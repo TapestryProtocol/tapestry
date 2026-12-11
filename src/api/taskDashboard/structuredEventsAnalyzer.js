@@ -10,7 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 
 class StructuredEventsAnalyzer {
     constructor(config) {
@@ -50,8 +50,8 @@ class StructuredEventsAnalyzer {
         }
         
         try {
-            // Use ps to check if process exists (works regardless of process owner)
-            const result = execSync(`ps -p ${pid} -o pid=`, { stdio: 'pipe', encoding: 'utf8' });
+            // Use ps to check if process exists (works regardless of process owner); an argument list, never a shell
+            const result = execFileSync('ps', ['-p', String(pid), '-o', 'pid='], { stdio: 'pipe', encoding: 'utf8' });
             // If ps finds the process, it returns the PID, otherwise empty/error
             return result.trim() === pid.toString();
         } catch (error) {

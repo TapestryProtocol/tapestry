@@ -32,6 +32,11 @@
  *                                destination path; an enumeration with no enumerating element skipped, as the route
  *                                skips it); opts.edges adds relationships, opts.edit(state, at) edits
  *   cy(state, cypher, params)    one statement on the engine, its rows
+ *   seededState()                (story graph-operations-first-slice #96) one seed-firmware run on an empty graph, memoized
+ *   todayState()                 today's install's graph for firmware/active, memoized (async)
+ *   seededOverTodayState()       today's install, then seed-firmware over it: headers labelled NostrEvent and the
+ *                                installed-firmware list, memoized (async)
+ *   withoutNodes(state, uuids), withoutLabel(state, uuid, label)  copies with nodes removed, or a label taken off
  *
  * Runs (each a child process, test/helpers/operationsHarness.js, every endpoint dead):
  *   runSeed({ state, firmwareDir, requests, cli, spy, noAssistant, lifecycleFailures, graphFailures, lock, label })
@@ -41,7 +46,8 @@
  *   statusFirmware(state, opts)  lifecycle status's firmware part, run in a child whose Neo4j driver and graph seam both
  *                                answer from `state` through the engine; opts.supersets (story graph-operations-first-
  *                                slice #69) names slugs the same child asks _concepts.supersetsOf about, one at a time:
- *                                out.supersets[slug] = { superset } | { code }; opts.noAssistant leaves TA_PUBKEY unset
+ *                                out.supersets[slug] = { superset } | { code }; opts.noAssistant leaves TA_PUBKEY unset;
+ *                                opts.firmwareDir null gives an empty folder; opts.runs runs the whole status (story #96)
  *
  * Readers: live, nodesAt, byKey, relsOf, tagsOf, tagSet, propJson, entries, installedGraphAddress (the reserved
  * 39999:<ta>:installed-firmware, Amendment 3 item 3) and oldInstalledGraphAddress, installedGraphJson, listedIn, the
@@ -473,7 +479,7 @@ function readStoreEntry(lmdb, key) {
   return line ? JSON.parse(line) : null;
 }
 /** One harness run of seed-firmware's world; see the file's header. → { req, cmd, spy, error, file, state(), dir, env, raw } */
-function runSeed({ state = null, file = null, firmwareDir = null, requests = [], cli = [], spy = false, noAssistant = false, lifecycleFailures = {}, graphFailures = null, lock = null, lmdb = null, label = 'seed-firmware-' } = {}) {
+function runSeed({ state = null, file = null, firmwareDir = null, requests = [], cli = [], spy = false, noAssistant = false, lifecycleFailures = {}, graphFailures = null, lock = null, lmdb = null, label = 'seed-firmware-', preload = [], rulebook = null, firmwareList = false } = {}) {
   const dir = S.tmp(label);
   const graphFile = path.join(dir, 'graph.json');
   const base = state ? JSON.parse(JSON.stringify(state)) : file ? CG.readState(file) : emptyGraph();
@@ -484,7 +490,10 @@ function runSeed({ state = null, file = null, firmwareDir = null, requests = [],
   LF.newFakeState(lifecycleFile, { failures: lifecycleFailures });
   const env = envFor(dir, { firmwareDir, noAssistant, lmdb });
   if (lock) LF.writeLock(env.TAPESTRY_BACKUPS_DIR, lock);
-  const spec = { spy, scenarios: [{ lifecycleFake: { stateFile: lifecycleFile }, graphFake: { stateFile: graphFile, engine: 'cypher' }, requests, cli }] };
+  // preload and the scenario's rulebook (story graph-operations-first-slice #111, review round 1): the harness's own.
+  // The graph as given: the harness adds no installed-firmware list (story graph-operations-first-slice #110, ADR 0110
+  // Decision 11), since seed-firmware's cases are about the graph it finds.
+  const spec = { spy, firmwareList, ...(preload.length ? { preload } : {}), scenarios: [{ lifecycleFake: { stateFile: lifecycleFile }, graphFake: { stateFile: graphFile, engine: 'cypher' }, requests, cli, ...(rulebook ? { rulebook } : {}) }] };
   const r = S.runHarness(spec, { dir, env });
   return { ...S.answered(r), file: graphFile, state: () => CG.readState(graphFile), lifecycle: () => LF.readState(lifecycleFile), dir, env, raw: r };
 }
@@ -541,9 +550,20 @@ function relIs(entry, type, from, to, keyOf = () => null) {
   return e.type === type && end(e.from, from) && end(e.to, to);
 }
 
-/** lifecycle status's firmware part over `state`, in a child: its driver and its graph seam answer from the engine. */
-function statusFirmware(state, { firmwareDir = null, lmdb = null, supersets = null, noAssistant = false } = {}) {
+/**
+ * lifecycle status's firmware part over `state`, in a child: its driver and its graph seam answer from the engine.
+ * firmwareDir: a folder for TAPESTRY_FIRMWARE_DIR; left out, the checkout's firmware/active; null, an empty folder, so
+ * the instance carries no firmware files (story graph-operations-first-slice #96). runs (story #96): a list of
+ * { failReads, failDriver }, each a whole status run in the same child, its driver and graph seam failing every read
+ * while failReads holds, and the driver alone (src/lib/neo4j-driver's runCypher) while failDriver holds (review round 1,
+ * finding 5); out.runs then holds each run's answer.
+ */
+function statusFirmware(state, { firmwareDir = undefined, lmdb = null, supersets = null, noAssistant = false, runs = null } = {}) {
   const dir = S.tmp('seed-firmware-status-');
+  if (firmwareDir === null) {
+    firmwareDir = path.join(dir, 'no-firmware');
+    fs.mkdirSync(firmwareDir, { recursive: true });
+  }
   const file = path.join(dir, 'graph.json');
   CG.writeState(file, { ...JSON.parse(JSON.stringify(state)), failures: {}, log: [] });
   const script = [
@@ -555,15 +575,27 @@ function statusFirmware(state, { firmwareDir = null, lmdb = null, supersets = nu
     `const fake = CG.fakeGraph(${show(file)});`,
     "const driverFile = require.resolve(path.join(ROOT, 'src/lib/neo4j-driver.js'));",
     'const toJS = (x) => x;',
+    'let failing = false;',
+    'let driverFailing = false;',
+    "const read = async (q, p) => { if (failing) throw Object.assign(new Error('the graph does not answer (test)'), { code: 'ServiceUnavailable' }); return fake.read(q, p); };",
+    "const driverRead = async (q, p) => { if (driverFailing) throw Object.assign(new Error('the driver does not answer (test)'), { code: 'ServiceUnavailable' }); return read(q, p); };",
     "require.cache[driverFile] = { id: driverFile, filename: driverFile, loaded: true, children: [], paths: [], exports: {",
-    '  runCypher: (q, p) => fake.read(q, p), streamCypher: async (q, p, on) => { for (const r of await fake.read(q, p)) on(r); },',
+    '  runCypher: (q, p) => driverRead(q, p), streamCypher: async (q, p, on) => { for (const r of await driverRead(q, p)) on(r); },',
     '  writeCypher: async () => { throw new Error("lifecycle status writes nothing"); }, getDriver: () => { throw new Error("no driver in this child"); }, toJS,',
     '} };',
     "const seam = require(path.join(ROOT, 'src/operations/graph.js'));",
-    "for (const k of ['writeTransaction', 'read']) seam[k] = fake[k];",
+    "seam.writeTransaction = fake.writeTransaction; seam.read = read;",
     '(async () => {',
     '  try {',
     "    const status = require(path.join(ROOT, 'src/operations/catalog/lifecycle/status.js'));",
+    `    const runs = ${show(runs)};`,
+    '    if (Array.isArray(runs)) {',
+    '      const out = [];',
+    "      for (const r of runs) { failing = !!r.failReads; driverFailing = !!r.failDriver; out.push(await status.run({}, { via: 'cli', caller: { role: 'local', pubkey: null } })); }",
+    '      failing = false; driverFailing = false;',
+    "      process.stdout.write('RESULT:' + JSON.stringify({ runs: out }) + '\\n');",
+    '      return;',
+    '    }',
     "    const part = await status.parts.firmware();",
     "    const schema = status.result && status.result.schema && status.result.schema.properties && status.result.schema.properties.firmware;",
     `    const slugs = ${show(supersets)};`,
@@ -591,7 +623,67 @@ function statusFirmware(state, { firmwareDir = null, lmdb = null, supersets = nu
   return out;
 }
 
+// ── the shared graph states (story graph-operations-first-slice #96) ──
+let SHARED_FW = null;
+/** A copy of firmware/active for the shared states, made again when a suite's cleanup has removed it. */
+function sharedFirmware() {
+  if (!SHARED_FW || !fs.existsSync(path.join(SHARED_FW, 'manifest.json'))) SHARED_FW = copyFirmware({}, { label: 'shared-firmware-' });
+  return SHARED_FW;
+}
+let SEEDED_STATE = null;
+/**
+ * The graph after one lifecycle seed-firmware run over a copy of firmware/active on an empty graph: a header for each of
+ * the 41 concepts, none labelled NostrEvent, and the installed-firmware list, version 1.0.0. Memoized: copy it before a
+ * change.
+ */
+function seededState() {
+  if (SEEDED_STATE) return SEEDED_STATE;
+  needDecl();
+  const a = runSeed({ firmwareDir: sharedFirmware(), label: 'shared-seeded-', requests: [seed('seed', 'owner')] });
+  const d = data(a, 'seed');
+  assert(countOf(d, 'added') > 0, `the seed run installed the firmware; got ${show(d.counts)}`);
+  SEEDED_STATE = a.state();
+  return SEEDED_STATE;
+}
+let TODAY_STATE = null;
+/** The graph today's install leaves for firmware/active (todaysGraph over its oracle): 41 headers labelled NostrEvent, no list. */
+async function todayState() {
+  if (!TODAY_STATE) TODAY_STATE = todaysGraph(await oracle(sharedFirmware()));
+  return TODAY_STATE;
+}
+let SEEDED_OVER_TODAY = null;
+/**
+ * Today's install, then one lifecycle seed-firmware run over it: 41 headers labelled NostrEvent and the
+ * installed-firmware list, version 1.0.0. The state an instance reaches once seed-firmware runs after today's install.
+ */
+async function seededOverTodayState() {
+  if (SEEDED_OVER_TODAY) return SEEDED_OVER_TODAY;
+  needDecl();
+  const a = runSeed({ state: await todayState(), firmwareDir: sharedFirmware(), label: 'shared-seeded-over-today-', requests: [seed('seed', 'owner')] });
+  data(a, 'seed');
+  SEEDED_OVER_TODAY = a.state();
+  return SEEDED_OVER_TODAY;
+}
+/** A copy of `state` with the nodes at these addresses, and their relationships, removed; each address must be there once. */
+function withoutNodes(state, uuids) {
+  const s = JSON.parse(JSON.stringify(state));
+  const gone = new Set(s.nodes.filter((n) => n.props && uuids.includes(n.props.uuid) && !n.labels.includes('NostrEventTag')).map((n) => n.eid));
+  assert(gone.size === uuids.length, `the state holds each of ${uuids.length} addresses once; found ${gone.size}`);
+  s.nodes = s.nodes.filter((n) => !gone.has(n.eid));
+  s.rels = s.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to));
+  return s;
+}
+/** A copy of `state` with `label` taken off the node at `uuid`. */
+function withoutLabel(state, uuid, label = 'NostrEvent') {
+  const s = JSON.parse(JSON.stringify(state));
+  const n = s.nodes.find((x) => x.props && x.props.uuid === uuid && !x.labels.includes('NostrEventTag'));
+  assert(n && n.labels.includes(label), `the state has a node at ${uuid} labelled ${label}`);
+  n.labels = n.labels.filter((l) => l !== label);
+  return s;
+}
+
 module.exports = {
+  sharedFirmware, seededState, todayState, seededOverTodayState, withoutNodes, withoutLabel,
   ROOT, NL, TA, ACTIVE, ROUTE, STATUS, DECL, SEED, TARGET, FIVE, COMMUNITY, DEPARTED_GRAPHS, ROLE_LABELS, assert, show, tmp: S.tmp, dtag, census,
   needDecl, needTarget, needSeed, copyFirmware, applyChanges, fileSha, sha256, readFirmwareJson, oracle, buildTarget, targetLetters, keptOnFirstContact,
   enumeratedOnTodaysInstall,

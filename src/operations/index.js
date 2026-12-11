@@ -21,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const { validateDeclaration, builtInRefusalsFor, METHODS } = require('./declaration');
 const { checkInputs } = require('./inputs');
-const { isRefusal } = require('./refusal');
+const { isRefusal, refusal } = require('./refusal');
 const { hasFileResult } = require('./files');
 const { findRule } = require('./rules');
 
@@ -141,6 +141,13 @@ async function loadReader(op) {
   }
 }
 
+/** firmware-unlisted, thrown when the reader's load found firmware and no installed-firmware list. */
+function refuseUnlisted() {
+  const R = require('../lib/installedFirmware');
+  if (R.firmwareState() !== 'unlisted') return;
+  throw refusal('firmware-unlisted', `${R.unlisted().message} Nothing changed.`);
+}
+
 /**
  * Check the inputs, run the operation, and give the answer every surface sends.
  *
@@ -163,6 +170,11 @@ async function callOperation(op, raw, context, { source = 'query' } = {}) {
     // (ADR graph-operations-first-slice/0093 Decision 1). It loads at most once every five seconds; a load that fails
     // is recorded and logged, and the operation goes on.
     if (READS_FIRMWARE.has(op.group)) await loadReader(op);
+    // A write of the graph or rules group waits for the installed-firmware list, since what it may change depends on what
+    // firmware made (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 6). Only a
+    // load that found firmware and no list refuses; with nothing read yet, the helpers take every node under the
+    // assistant for firmware's.
+    if (op.kind === 'write' && (op.group === 'graph' || op.group === 'rules')) refuseUnlisted();
     // A write that applies goes through the write path (ADR graph-operations-foundation/0004 Decisions 1 and 3).
     const data = typeof op.declaration.apply === 'function'
       ? await require('./write').applyWrite(op, checked.inputs, ctx)

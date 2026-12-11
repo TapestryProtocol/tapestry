@@ -86,6 +86,9 @@ async function quietly(fn) {
 // ── The stand-in for src/firmware/install.js, in this process ───────────────────────────────────────────────────────
 
 const MARKER = Object.freeze({ marker: 'the stand-in install handler' });
+/** What the stand-in install answers; a dry run, so the route writes no installed-firmware list (story #110, ADR 0110 Decision 7). */
+const INSTALL_BODY = Object.freeze({ success: true, created: 0 });
+const DRY = { versionId: 'v0.0.1', dryRun: true };
 const record = { install: [], bridge: [] };
 /**
  * What the stand-in handleFirmwareInstall does on its next call: 'return' gives MARKER, 'throw' throws a marked error,
@@ -106,6 +109,9 @@ function standInInstall(...args) {
     return p;
   }
   record.gave = MARKER;
+  // It answers through the response it is given, as the real install does (story graph-operations-first-slice #110:
+  // the route holds that response and answers itself).
+  if (args[1] && typeof args[1].json === 'function') args[1].json({ ...INSTALL_BODY });
   return MARKER;
 }
 const STAND_IN = {
@@ -190,6 +196,7 @@ async function callHere(handler, c = {}) {
     returnedWhatItGave: gave !== undefined && returned === gave,
     installCalls: calls.length,
     sameArgs: calls.length === 1 && calls[0].length === 2 && calls[0][0] === req && calls[0][1] === res,
+    sameReq: calls.length === 1 && calls[0].length === 2 && calls[0][0] === req,
     bridgeCalls: record.bridge.length,
     appHandleCalls,
     threw: threwErr ? String(threwErr.message) : null,
@@ -266,14 +273,20 @@ function refusalProblems(got) {
   return out;
 }
 
-/** Every way `got` differs from AC4's hand-on, as lines. */
+/**
+ * Every way `got` differs from AC4's hand-on, as lines. Since story graph-operations-first-slice #110 (ADR 0110
+ * Decision 7) the route hands the request and a response it holds to the install, then answers what the install
+ * answered; for a dry run, with list: not-run beside it.
+ */
 function handOnProblems(got) {
   const out = [];
-  if (got.threw) out.push(`threw ${got.threw}`);
+  if (got.threw || got.rejected) out.push(`threw ${got.threw || got.rejected}`);
   if (got.installCalls !== 1) out.push(`handleFirmwareInstall called once; got ${got.installCalls}`);
-  else if (!got.sameArgs) out.push('handleFirmwareInstall was given the same request and response, and nothing else');
-  if (!got.returnedMarker || !got.returnedWhatItGave) out.push('the route returned, as it came and not awaited, what handleFirmwareInstall returned');
-  if (got.writes.length) out.push(`the route wrote nothing itself; got ${show(got.writes)}`);
+  else if (!got.sameReq) out.push('handleFirmwareInstall was given the same request and a response');
+  const j = got.json || {};
+  if (got.status !== 200 || j.success !== true || j.created !== 0 || !j.list || j.list.state !== 'not-run') out.push(`the route answered 200 with the install's answer and list not-run; got ${got.status} ${show(got.json)}`);
+  const others = got.writes.filter(([k]) => k !== 'status' && k !== 'json');
+  if (others.length) out.push(`the route wrote nothing else; got ${show(others)}`);
   if (got.consoleCalls) out.push(`the route logged nothing; console was called ${got.consoleCalls} times`);
   return out;
 }
@@ -286,14 +299,11 @@ function handOnProblems(got) {
 function failedHandOnProblems(got, how) {
   const out = [];
   if (got.installCalls !== 1) out.push(`handleFirmwareInstall called once; got ${got.installCalls}`);
-  else if (!got.sameArgs) out.push('handleFirmwareInstall was given the same request and response, and nothing else');
-  if (how === 'throw') {
-    if (got.threw !== 'MARKED-INSTALL-THROW' || !got.threwWhatItGave) out.push(`the route threw the stand-in's own error, there and then; got threw ${show(got.threw)}, rejected ${show(got.rejected)}`);
-  } else {
-    if (got.threw) out.push(`the route threw nothing itself; threw ${show(got.threw)}`);
-    if (!got.returnedWhatItGave) out.push('the route returned, not awaited, the very promise handleFirmwareInstall returned');
-    if (got.rejected !== 'MARKED-INSTALL-REJECT') out.push(`that promise rejects with the stand-in's error; got ${show(got.rejected)}`);
-  }
+  else if (!got.sameReq) out.push('handleFirmwareInstall was given the same request and a response');
+  // The route awaits the install (story #110), so either failure comes back as its promise's rejection.
+  const want = how === 'throw' ? 'MARKED-INSTALL-THROW' : 'MARKED-INSTALL-REJECT';
+  if (got.threw) out.push(`the route threw nothing there and then; threw ${show(got.threw)}`);
+  if (got.rejected !== want) out.push(`the route's promise rejects with the stand-in's error; got ${show(got.rejected)}`);
   if (got.writes.length) out.push(`the route wrote nothing itself; got ${show(got.writes)}`);
   if (got.consoleCalls) out.push(`the route logged nothing; console was called ${got.consoleCalls} times`);
   return out;
@@ -394,10 +404,10 @@ const label = (v) => (v === null ? 'unset' : show(v));
 
 const FAILURES = ['throw', 'reject'];
 
-test('FR6: with the setting unset and every value but `off`, each registration hands the same request and response to handleFirmwareInstall once, returns what it returns, writes and logs nothing; an install that throws or rejects comes through as it was', async () => {
+test('FR6: with the setting unset and every value but `off`, each registration hands the same request to handleFirmwareInstall once and answers what it answered, a dry run with list not-run, logging nothing; an install that throws or rejects comes through as it was', async () => {
   routeModule();
-  const cases = ON_VALUES.map((trust) => ({ trust, body: { versionId: 'v0.0.1' } }))
-    .concat(FAILURES.map((install) => ({ trust: null, install, body: { versionId: 'v0.0.1' } })));
+  const cases = ON_VALUES.map((trust) => ({ trust, body: DRY }))
+    .concat(FAILURES.map((install) => ({ trust: null, install, body: DRY })));
   const { firmware, normalize } = await bothAnswer(cases);
   const wrong = [];
   ON_VALUES.forEach((v, i) => {
@@ -418,7 +428,7 @@ test('FR6: with the setting unset and every value but `off`, each registration h
 
 test('FR7: one loaded route, three calls: unset hands on, `off` refuses, deleted again hands on', async () => {
   routeModule();
-  const cases = [{ trust: null }, { trust: 'off' }, { trust: null }];
+  const cases = [{ trust: null, body: DRY }, { trust: 'off' }, { trust: null, body: DRY }];
   const { firmware, normalize } = await bothAnswer(cases);
   for (const [name, got] of [['firmware', firmware], ['normalize', normalize]]) {
     const a = handOnProblems(got[0]);
@@ -482,7 +492,7 @@ async function throughTheCheck(handler, { peer, headers = {}, sess = {}, body = 
   record.bridge.length = 0;
   let returned = null;
   if (passed) returned = await handler(req, res);
-  return { passed, status: res.statusCode, body: res.body, installCalls: record.install.length, bridgeCalls: record.bridge.length, handedOn: returned === MARKER };
+  return { passed, status: res.statusCode, body: res.body, installCalls: record.install.length, bridgeCalls: record.bridge.length, handedOn: returned === MARKER, answered: !!(res.body && res.body.list && res.body.list.state === 'not-run') };
 }
 
 const NAMES_THE_SETTING = /TAPESTRY_LOCAL_TRUST|local trust|seed-firmware/i;
@@ -539,12 +549,12 @@ test('FR12: with the setting unset: no session through a forwarding header is 40
     const s = await throughTheCheck(handler, { peer: '127.0.0.1', headers: FORWARDED, sess: CALLERS.stranger });
     if (s.passed || s.status !== 403) wrong.push(`a stranger, forwarded: 403 and never reached; got ${show(s)}`);
     for (const [lab, where] of [
-      ['an admin, forwarded', { peer: '127.0.0.1', headers: FORWARDED, sess: CALLERS.admin }],
-      ['the owner, forwarded', { peer: '127.0.0.1', headers: FORWARDED, sess: CALLERS.owner }],
-      ...LOOPBACK.map((peer) => [`${peer}, no header, no session`, { peer }]),
+      ['an admin, forwarded', { peer: '127.0.0.1', headers: FORWARDED, sess: CALLERS.admin, body: DRY }],
+      ['the owner, forwarded', { peer: '127.0.0.1', headers: FORWARDED, sess: CALLERS.owner, body: DRY }],
+      ...LOOPBACK.map((peer) => [`${peer}, no header, no session`, { peer, body: DRY }]),
     ]) {
       const r = await throughTheCheck(handler, where);
-      if (!(r.passed && r.installCalls === 1 && r.handedOn && r.status === null)) wrong.push(`${lab}: reaches the stand-in install; got ${show(r)}`);
+      if (!(r.passed && r.installCalls === 1 && r.answered && r.status === 200)) wrong.push(`${lab}: reaches the stand-in install; got ${show(r)}`);
     }
   });
   assert(wrong.length === 0, wrong.join(`${NL}        `));

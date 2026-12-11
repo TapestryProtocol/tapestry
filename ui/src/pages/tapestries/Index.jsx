@@ -4,49 +4,58 @@ import DataTable from '../../components/DataTable';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import AuthorCell from '../../components/AuthorCell';
 import useProfiles from '../../hooks/useProfiles';
-import { useConfig } from '../../context/ConfigContext';
 import { useAuth } from '../../context/AuthContext';
 import { hasAdminAccess } from '../../utils/auth';
 import { queryRelay } from '../../api/relay';
 import { cypher } from '../../api/cypher';
 import {
-  TAPESTRY_KIND, HELD_TAPESTRIES_CYPHER, tapestryConceptOf,
+  TAPESTRY_KIND, HELD_TAPESTRIES_CYPHER,
   heldTapestries, recordFilters, mergeTapestryRows,
 } from './tapestryRows.mjs';
+import useTapestryConcept from './useTapestryConcept';
 
 // A tapestry is an element of a `tapestry` concept: a kind-39999 addressable record z-tagged
-// to `39998:<pubkey>:tapestry`. The directory lists two sets (ADR tapestries/0009):
+// to the concept's address. The directory lists two sets (ADR tapestries/0009):
 //   - the elements of this instance's own tapestry concept, read from the relay as before
-//     (ADR tapestries/0001);
+//     (ADR tapestries/0001), at the address the server answers (ADR
+//     graph-operations-first-slice/0113 Decision 12). When the concept is not installed there
+//     are none, and the page says so. When the graph can't be read, the server's failed answer
+//     still gives the kernel rule's address (Amendment 2), and the page lists what the relay
+//     holds there, as it did before the graph was asked, and says so;
 //   - the tapestries the graph holds under another author's tapestry concept, such as one
 //     brought in with `import nostr`. The graph says which; the relay supplies each record.
 
 export default function TapestriesIndex() {
   const navigate = useNavigate();
-  const { taPubkey } = useConfig();
+  const concept = useTapestryConcept();
   const { user } = useAuth();
   const isOwner = hasAdminAccess(user); // creating a tapestry is owner-only (tapestries #3)
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [graphFailed, setGraphFailed] = useState(false);
+  // The graph couldn't be read, but the failed answer gave an address: list the relay's alone.
+  const relayOnly = !!concept.error && !!concept.relayAddress;
 
   useEffect(() => {
-    if (!taPubkey) return; // wait for the runtime-resolved TA pubkey (never hardcode)
+    if (concept.loading) return; // wait for the server's answer on the tapestry concept
+    if (concept.error && !concept.relayAddress) { setLoading(false); return; } // said above the table; nothing to list
     let cancelled = false;
+    // Not installed: no own concept to scan for, and '' drops no held row as the own.
+    const ownConcept = concept.installed ? concept.address : (concept.relayAddress || '');
 
     async function load() {
       try {
         setLoading(true);
         setError(null);
-        const ownConcept = tapestryConceptOf(taPubkey);
         // The two reads settle on their own: a failed graph read leaves the own tapestries listed.
         const [own, graph] = await Promise.allSettled([
-          queryRelay({ kinds: [TAPESTRY_KIND], '#z': [ownConcept] }),
-          cypher(HELD_TAPESTRIES_CYPHER, { ownConcept }),
+          ownConcept ? queryRelay({ kinds: [TAPESTRY_KIND], '#z': [ownConcept] }) : Promise.resolve([]),
+          // With the graph unreadable the held Tapestries can't be known; the line above says so.
+          concept.error ? Promise.resolve([]) : cypher(HELD_TAPESTRIES_CYPHER, { ownConcept }),
         ]);
         if (own.status === 'rejected') throw own.reason;
-        const held = graph.status === 'fulfilled' ? heldTapestries(graph.value, taPubkey) : [];
+        const held = graph.status === 'fulfilled' ? heldTapestries(graph.value, ownConcept) : [];
         // Each held tapestry's record, by address. null when the scan failed: then whether
         // the relay has a record is unknown, and the rows are named from the graph.
         let heldEvents = [];
@@ -69,7 +78,7 @@ export default function TapestriesIndex() {
 
     load();
     return () => { cancelled = true; };
-  }, [taPubkey]);
+  }, [concept.loading, concept.error, concept.installed, concept.address, concept.relayAddress]);
 
   const authors = useMemo(() => rows.map((r) => r.author), [rows]);
   // The column's text, on the row so the table's filter and sort see it.
@@ -117,15 +126,24 @@ export default function TapestriesIndex() {
         )}
       </div>
 
-      {loading && <p>Loading tapestries…</p>}
+      {concept.error && !relayOnly && <p className="error">Could not read the tapestry concept: {concept.error}</p>}
+      {relayOnly && (
+        <p className="text-muted">
+          The graph couldn't be read, so this list shows only the Tapestries the relay holds under this instance's tapestry concept.
+        </p>
+      )}
+      {!concept.loading && !concept.error && !concept.installed && (
+        <p className="text-muted">The tapestry concept is not installed on this instance, so it has no Tapestries of its own.</p>
+      )}
+      {loading && (!concept.error || relayOnly) && <p>Loading tapestries…</p>}
       {error && <p className="error">Error: {error}</p>}
-      {!loading && !error && (
+      {!loading && !error && (!concept.error || relayOnly) && (
         <>
           <p className="subtitle">
             {rows.length} tapestries
             {otherCount > 0 && `, ${otherCount} under another author's tapestry concept`}
           </p>
-          {graphFailed && (
+          {graphFailed && !relayOnly && (
             <p className="text-muted">
               The graph couldn't be read, so tapestries under another author's tapestry concept aren't listed.
             </p>

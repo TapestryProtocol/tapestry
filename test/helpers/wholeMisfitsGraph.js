@@ -25,8 +25,14 @@
  *   underScroll   in scroll's superset, nodes no walk takes: a change entry, a node with no tapestryKey and one keyed '{}'
  *
  * The firmware nodes' addresses need the run's assistant key and firmware folder, so they are worked out in a child
- * process with the environment the harness gives a run (graphOpsSuite's childEnv), as describe-node.test.js takes one.
- * If K.firmwareNodeAddresses() answers a problem there, the seed throws, saying so.
+ * process with the environment the harness gives a run (graphOpsSuite's childEnv), from the target lifecycle
+ * seed-firmware builds. If the target answers a problem there, the seed throws, saying so.
+ *
+ * Since story graph-operations-first-slice #110 (ADR graph-operations-first-slice/0110), what firmware made is read from
+ * the installed-firmware list, not the files: the seed holds that list (test/helpers/firmwareListSeed.js), naming every
+ * node of the target but its relationship letters' stand-ins, and the target's relationships. A node the list doesn't
+ * name isn't firmware's, whatever its shape. addSetLinks names the set links' nodes in it too; their look-alikes stay
+ * out. Because the list is in the seed, a run's harness adds none, and a state read after a run compares with the seed.
  *
  * seedWholeMisfits() → misfitsGraph's seed ({ state, keys, uuids, file, … }) with the keys above, and fwAddresses.
  * addBrokenConcepts(state, n) adds n more concepts with schemas that don't compile, each with one element → their keys.
@@ -44,6 +50,7 @@
  * firmwareSetLinks() and addSetLinks(state, keys, links) add the nodes lifecycle seed-firmware leaves for firmware's
  * set links, with their install record, and their look-alikes (story graph-operations-first-slice #95; each function's
  * comment says what it adds).
+ * LIST is the list's address; listed(state) the addresses it names; nameInList(state, addresses) names more.
  */
 
 const path = require('path');
@@ -51,6 +58,8 @@ const { spawnSync } = require('child_process');
 const S = require('./graphOpsSuite');
 const MG = require('./misfitsGraph');
 const P = require('./propertyGraph');
+const IG = require('./installedFirmwareGraph');
+const SL = require('./firmwareListSeed');
 
 const { TA, ADMIN, ROOT } = S;
 const KEYS = Object.freeze({
@@ -66,26 +75,57 @@ const KEYS = Object.freeze({
 const BROKEN_SCHEMA = Object.freeze({ type: 'object', properties: { size: { type: 'not-a-type' } } });
 
 /**
- * Firmware's own addresses for this run, in a child with the run's environment → { addresses, setHeader, problems,
- * letters }: letters are the addresses lifecycle seed-firmware's target gives its sets' relationship letters, which
- * K.firmwareNodeAddresses() leaves out (ADR 0078 open question 6).
+ * Firmware's own addresses for this run, from the target lifecycle seed-firmware builds, in a child with the run's
+ * environment → { addresses, setHeader, problems, letters, listNodes, listRelationships }:
+ *   addresses          the target's 39999 nodes that are neither elements nor relationship letters, sorted: the free
+ *                      ones are where the seed puts fwMisfitA, fwMisfitB, fwFits and fwNoJson
+ *   setHeader          set's header address, when the target has it
+ *   letters            the addresses the target gives its sets' relationship letters (stand-ins: the install puts each
+ *                      at a d-tag of its own)
+ *   listNodes          every address of the target but the letters': what the seed's list names
+ *   listRelationships  the target's relationships that touch no letter, in the list's shape
  */
+const LIST = `39999:${TA}:${IG.INSTALLED_D}`;
 function firmwareAddresses() {
   const dir = S.tmp('whole-misfits-fw-');
   const child = spawnSync(process.execPath, ['-e', `
-    const K = require(${JSON.stringify(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'))});
-    const X = require(${JSON.stringify(path.join(ROOT, 'src/operations/catalog/graph/_elements.js'))});
-    const got = K.firmwareNodeAddresses();
-    const addresses = [...got.addresses].filter((a) => !K.isFirmware(a) && !X.firmwareElementOf(a) && a.startsWith('39999:')).sort();
-    const setHeader = '39998:${TA}:set';
     const F = require(${JSON.stringify(path.join(ROOT, 'src/api/normalize/firmware.js'))});
     const target = require(${JSON.stringify(path.join(ROOT, 'src/firmware/target.js'))}).buildTarget({ dir: F.firmwareDir(), ta: '${TA}' });
-    const letters = (target.nodes || []).filter((n) => n && n.letter && typeof n.address === 'string').map((n) => n.address).sort();
-    process.stdout.write('RESULT:' + JSON.stringify({ addresses, problems: got.problems, setHeader: K.isFirmware(setHeader) ? setHeader : null, letters }));
+    const nodes = (target.nodes || []).filter((n) => n && typeof n.address === 'string');
+    const letters = nodes.filter((n) => n.letter).map((n) => n.address).sort();
+    const isLetter = new Set(letters);
+    const addresses = nodes.filter((n) => !n.letter && n.role !== 'element' && n.address.startsWith('39999:')).map((n) => n.address).sort();
+    const setHeader = '39998:${TA}:set';
+    const listNodes = nodes.filter((n) => !isLetter.has(n.address)).map((n) => n.address);
+    const listRelationships = (target.relationships || []).filter((r) => r && !isLetter.has(r.from) && !isLetter.has(r.to))
+      .map((r) => ({ nodeFrom: { slug: r.from }, relationshipType: { slug: r.type }, nodeTo: { slug: r.to } }));
+    process.stdout.write('RESULT:' + JSON.stringify({ addresses, problems: (target.problems || []).map((p) => (p && p.message) || String(p)), setHeader: nodes.some((n) => n.address === setHeader) ? setHeader : null, letters, listNodes, listRelationships }));
   `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), maxBuffer: 64 * 1024 * 1024 });
   const line = (child.stdout || '').split('RESULT:')[1];
   if (!line) throw new Error(`wholeMisfitsGraph: the child gave no firmware addresses: ${(child.stderr || '').slice(-600)}`);
   return JSON.parse(line);
+}
+
+/** The list node's json tag in `state`, and its parsed JSON; null when the state holds no list. */
+function listTag(state) {
+  const node = state.nodes.find((n) => n.props && n.props.uuid === LIST && !n.labels.includes('NostrEventTag'));
+  if (!node) return null;
+  const rel = state.rels.find((r) => r.type === 'HAS_TAG' && r.from === node.eid && (state.nodes.find((t) => t.eid === r.to) || { props: {} }).props.type === 'json');
+  const tag = rel && state.nodes.find((t) => t.eid === rel.to);
+  return tag ? { tag, json: JSON.parse(tag.props.value) } : null;
+}
+/** The addresses the seed's installed-firmware list names. */
+function listed(state) {
+  const t = listTag(state);
+  return t ? t.json.graph.nodes.map((n) => n.uuid || n.slug) : [];
+}
+/** Names `addresses` in the seed's installed-firmware list too; `state` is changed in place. */
+function nameInList(state, addresses) {
+  const t = listTag(state);
+  if (!t) throw new Error('wholeMisfitsGraph: the state holds no installed-firmware list');
+  const have = new Set(t.json.graph.nodes.map((n) => n.uuid || n.slug));
+  for (const a of addresses) if (!have.has(a)) { t.json.graph.nodes.push({ slug: a, uuid: a, name: a }); have.add(a); }
+  t.tag.props.value = JSON.stringify(t.json);
 }
 
 /** A concept header by hand, with its superset; `schemas` JSON schema nodes, each holding `schema`. → { header, superset } */
@@ -209,6 +249,7 @@ function firmwareSetLinks() {
  *                 whole record: a set whose slug a release changed and whose file it kept
  *   recordOnly    a node of the assistant's with the first's name and whole record and none of the letter tags
  *   bigRecord     as the first, its installed record over 10,000 characters
+ * The 22 are named in the state's installed-firmware list (story graph-operations-first-slice #110); no look-alike is.
  * → { links: [{ key, address, file }], alike, halfInstalled, halfCameFrom, otherFile, elementFile, theirs, badRecord,
  *     badRecord2, oldSet, recordOnly, bigRecord } (keys), with record(file), the record given a node for a file.
  */
@@ -238,6 +279,8 @@ function addSetLinks(state, k, fl) {
     const n = make(link, { props: record(link.file, link) });
     out.links.push({ key: n.props.tapestryKey, address: n.props.uuid, file: link.file });
   }
+  // Story 110: a set link's node is firmware's because the installed-firmware list names it, not for its shape.
+  if (listed(state).length) nameInList(state, out.links.map((l) => l.address));
   const whole = record(first.file, first);
   out.alike = make(first).props.tapestryKey;
   out.halfInstalled = make(first, { props: { installed: whole.installed } }).props.tapestryKey;
@@ -259,7 +302,7 @@ function addSetLinks(state, k, fl) {
 
 async function seedWholeMisfits() {
   const fw = firmwareAddresses();
-  if (fw.problems.length) throw new Error(`wholeMisfitsGraph: K.firmwareNodeAddresses() answers a problem in the run's environment: ${fw.problems.join('; ')}`);
+  if (fw.problems.length) throw new Error(`wholeMisfitsGraph: firmware's target answers a problem in the run's environment: ${fw.problems.join('; ')}`);
   if (fw.addresses.length < 4) throw new Error(`wholeMisfitsGraph: firmware gives fewer than four addresses of its own nodes to seed; got ${fw.addresses.length}`);
   if (!fw.setHeader) throw new Error("wholeMisfitsGraph: set's header address isn't a firmware concept's in the run's environment");
   const seed = await MG.seedMisfits();
@@ -314,8 +357,11 @@ async function seedWholeMisfits() {
   for (const n of [entry, keyless, braced]) b.link(scrollSup, 'HAS_ELEMENT', n);
   k.underScrollEntry = entry.props.tapestryKey;
 
+  // The installed-firmware list: the target's nodes but its letters' stand-ins, and its relationships.
+  SL.addSeedList(s, { ta: TA, nodes: fw.listNodes, relationships: fw.listRelationships });
+
   seed.fwAddresses = { a: aAt, b: bAt, fits: fitsAt, noJson: noJsonAt, header: fw.setHeader, letters: fw.letters };
   return seed;
 }
 
-module.exports = { seedWholeMisfits, addBrokenConcepts, addProbes, addSetLinks, firmwareAddresses, firmwareSetLinks, KEYS, BROKEN_SCHEMA, ADMIN, OTHER_AUTHOR };
+module.exports = { seedWholeMisfits, addBrokenConcepts, addProbes, addSetLinks, firmwareAddresses, firmwareSetLinks, listed, nameInList, LIST, KEYS, BROKEN_SCHEMA, ADMIN, OTHER_AUTHOR };

@@ -19,6 +19,7 @@
  * See engineering-team/decisions/relay-scan-bounds/0001-*.md
  */
 const { spawn } = require('child_process');
+const { answerFailure } = require('../../lib/answer-failure');
 
 const HEADER_FILTER = { kinds: [9998, 39998] };
 const ITEM_FILTER = { kinds: [9999, 39999] };
@@ -180,8 +181,7 @@ async function handleListItemCounts(req, res) {
     cache = { validator, payload };
     res.json({ success: true, ...payload, cached: false });
   } catch (err) {
-    console.error('[dlists/item-counts] error:', err.message);
-    res.json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'dlist item counts', status: 200, body: { success: false, error: 'Could not count the list items.' } });
   }
 }
 

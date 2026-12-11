@@ -689,10 +689,11 @@ test('SF29 [AC7]: the internal command, with no sign-in, answers as the route do
 test('SF30 [AC7, regression]: what stays as it was: today\'s install module, its route POST /api/firmware/install, and its passes', () => {
   const src = fs.readFileSync(path.join(F.ROOT, 'src/api/firmware/index.js'), 'utf8');
   // Since story graph-operations-first-slice #73 the route is registered through src/api/firmware/installRoute.js,
-  // which hands on to handleFirmwareInstall while local trust is on.
+  // which hands on to handleFirmwareInstall while local trust is on; since story #110 it hands it a response it holds,
+  // and answers once the installed-firmware list is written.
   assert(/app\.post\('\/api\/firmware\/install', firmwareInstallRoute\)/.test(src), 'POST /api/firmware/install is still registered');
   const route = fs.readFileSync(path.join(F.ROOT, 'src/api/firmware/installRoute.js'), 'utf8');
-  assert(/return handleFirmwareInstall\(req, res\);/.test(route), 'the route still hands on to handleFirmwareInstall');
+  assert(/await handleFirmwareInstall\(req, held\);/.test(route), 'the route still hands on to handleFirmwareInstall');
   const inst = fs.readFileSync(path.join(F.ROOT, 'src/firmware/install.js'), 'utf8');
   assert(/module\.exports = \{ install, pass1_bootstrap, pass2_enrich, pass_communityReferences, handleFirmwareInstall \}/.test(inst), 'install.js still exports today\'s install and its passes');
   assert(/overwrite: true/.test(inst) && /signAndFinalize/.test(inst), 'today\'s install still signs, as it did');
@@ -740,6 +741,14 @@ const ppAddress = (o, slug) => [...o.letters.values()].find((l) => l.role === 'p
  * first run (C2); and a run with a firmware that drops dog-breed's enumeration (C3).
  */
 let ADMIN_GRAPH = null;
+/** `state` without the node at the installed-firmware list's address, its tags, and every relationship touching them. */
+function withoutList(state) {
+  const list = state.nodes.find((n) => n.props && n.props.uuid === F.installedGraphAddress() && !n.labels.includes('NostrEventTag'));
+  if (!list) return state;
+  const gone = new Set([list.eid, ...state.rels.filter((r) => r.from === list.eid && r.type === 'HAS_TAG').map((r) => r.to)]);
+  return { ...state, nodes: state.nodes.filter((n) => !gone.has(n.eid)), rels: state.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to)) };
+}
+
 async function adminGraph() {
   if (ADMIN_GRAPH) return ADMIN_GRAPH;
   F.needDecl();
@@ -758,9 +767,18 @@ async function adminGraph() {
     relationships: [{ nodeFrom: { slug: dogPP }, relationshipType: { slug: 'IS_A_PROPERTY_OF' }, nodeTo: { slug: relaySchema } }],
     imports: [],
   };
-  const c1 = F.runSeed({ state: s0, firmwareDir: firmwareA(), label: 'seed-firmware-admin-graph-', requests: [{ id: 'element', method: 'POST', url: '/api/tapestry/graph/create-element', caller: 'admin', body: { concept: graphKey, name: 'installed firmware', fields } }] });
+  // graph create-element refuses firmware-unlisted while firmware has no installed-firmware list (story
+  // graph-operations-first-slice #110, ADR 0110 Decision 6). A list naming the headers stands in for that call, not an
+  // element of graph, so create-element doesn't find it by its name; it is taken out again, so seed-firmware's first run
+  // meets the graph as an admin's element made before there were lists left it.
+  const s0l = JSON.parse(JSON.stringify(s0));
+  const headers = s0l.nodes.filter((n) => typeof n.props.uuid === 'string' && n.props.uuid.startsWith(`39998:${TA}:`) && !n.labels.includes('NostrEventTag')).map((n) => n.props.uuid);
+  require('../../helpers/installedFirmwareGraph').addList(s0l, { ta: TA, nodes: headers });
+  const stand = s0l.nodes.find((n) => n.props.uuid === F.installedGraphAddress() && !n.labels.includes('NostrEventTag'));
+  s0l.rels = s0l.rels.filter((r) => !(r.type === 'HAS_ELEMENT' && r.to === stand.eid));
+  const c1 = F.runSeed({ state: s0l, firmwareDir: firmwareA(), label: 'seed-firmware-admin-graph-', requests: [{ id: 'element', method: 'POST', url: '/api/tapestry/graph/create-element', caller: 'admin', body: { concept: graphKey, name: 'installed firmware', fields } }] });
   const made = F.data(c1, 'element');
-  const sc1 = c1.state();
+  const sc1 = withoutList(c1.state());
   const c2 = F.runSeed({ state: sc1, firmwareDir: firmwareA(), label: 'seed-firmware-first-admin-', requests: [F.seed('first', 'owner')] });
   const sc2 = c2.state();
   const fc = F.copyFirmware({ 'manifest.json': (m) => { delete m.enumerations['dog-breeds']; return m; } }, { from: firmwareA(), label: 'seed-firmware-fc-' });
@@ -929,6 +947,164 @@ test('SF40 [AC6, Decision 10, Amendment 4; review round 4, R4-N2]: rulesCheck ju
   const found = (() => { const m = show(rc).match(/"(?:findings|count|found|total)"\s*:\s*(\d+)/); return m ? Number(m[1]) : null; })();
   assert(found !== null && found >= on(rover).length && (found > 20 || found === rc.first.length), `the number found counts what it reports, the first 20 of it; got ${found} and ${rc.first.length}`);
   assert(rc.judged > 0 && rc.judged <= F.census().total, `judged is at most the target's ${F.census().total} nodes, never each concept's scope; got ${rc.judged}`);
+});
+
+// ── Story graph-operations-first-slice #110 (ADR graph-operations-first-slice/0110 Decisions 4, 8 and 9) ──────────────
+// Named SF1-110 to SF3-110, apart from this suite's own SF1 to SF40.
+
+const LF = require('../../helpers/lifecycleFakes');
+const H = require('../../helpers/firmwareListGraph');
+
+/** seed-firmware called in a child through callOperation, the graph and the lifecycle system faked, run `runId` holding the lock. */
+function seedInChild({ heldLock }) {
+  // heldLock true gives the lock's own run id; a string gives that id, another run's.
+  const dir = S.tmp('seed-firmware-held-');
+  const env = { ...S.childEnv(dir), TAPESTRY_FIRMWARE_DIR: firmwareA() };
+  const runId = LF.newId();
+  LF.writeLock(env.TAPESTRY_BACKUPS_DIR, { runId, op: 'migrate', pid: process.pid, stage: 'online' });
+  const graphFile = path.join(dir, 'graph.json');
+  const base = F.emptyGraph();
+  base.log = [];
+  base.failures = {};
+  fs.writeFileSync(graphFile, JSON.stringify(base));
+  const lifecycleFile = path.join(dir, 'lifecycle.json');
+  LF.newFakeState(lifecycleFile, {});
+  const script = [
+    `'use strict';`,
+    `for (const k of ['log', 'info', 'debug', 'warn']) console[k] = () => {};`,
+    `const path = require('path');`,
+    `const R = (p) => require(path.join(${show(F.ROOT)}, p));`,
+    `const seam = R('src/operations/graph.js');`,
+    `const fake = R('test/helpers/cypherGraphFake.js').fakeGraph(${show(graphFile)});`,
+    `for (const k of ['writeTransaction', 'read']) seam[k] = fake[k];`,
+    `const system = R('src/operations/catalog/lifecycle/_system.js');`,
+    `Object.assign(system, R('test/helpers/lifecycleFakes.js').fakeSystem(${show(lifecycleFile)}));`,
+    `const { findOperation, callOperation } = R('src/operations/index.js');`,
+    `const op = findOperation('lifecycle', 'seed-firmware');`,
+    `const ctx = { via: 'job', caller: { role: 'local', pubkey: null }${heldLock ? `, heldLock: ${show(typeof heldLock === 'string' ? heldLock : runId)}` : ''} };`,
+    `callOperation(op, {}, ctx, { source: 'body' }).then((a) => {`,
+    `  const lock = R('src/operations/catalog/lifecycle/_store.js').inspectLock();`,
+    `  process.stdout.write('RESULT:' + JSON.stringify({ status: a.status, code: a.body && a.body.code, error: a.body && a.body.error, lock: lock && lock.runId }) + '\\n');`,
+    `}, (e) => process.stdout.write('RESULT:' + JSON.stringify({ threw: e.message }) + '\\n'));`,
+  ].join(F.NL);
+  const file = path.join(dir, 'held.js');
+  fs.writeFileSync(file, script);
+  const r = spawnSync(process.execPath, [file], { cwd: F.ROOT, env, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
+  const line = String(r.stdout || '').split(F.NL).find((l) => l.startsWith('RESULT:'));
+  assert(line, `the child answered nothing: ${String(r.stderr || '').slice(-600)}`);
+  return { ...JSON.parse(line.slice(7)), runId };
+}
+
+test('SF1-110 [AC8; Decision 8]: with the lock held by a migration\'s run, seed-firmware given heldLock runs and leaves the lock; without it, busy', () => {
+  F.needDecl();
+  const held = seedInChild({ heldLock: true });
+  assert(held.status === 200, `with heldLock: 200; got ${show(held).slice(0, 500)}`);
+  assert(held.lock === held.runId, `the lock is still the run's after; got ${show(held.lock)}`);
+  const plain = seedInChild({ heldLock: false });
+  assert(plain.status === 409 && plain.code === 'busy', `without heldLock: 409 busy; got ${show(plain).slice(0, 500)}`);
+  // Review round 1, finding 10: a heldLock naming another run than the lock's is refused busy, and the lock stays.
+  const other = seedInChild({ heldLock: LF.newId() });
+  assert(other.status === 409 && other.code === 'busy', `with another run's id: 409 busy; got ${show(other).slice(0, 500)}`);
+  assert(other.lock === other.runId, `the lock is still the run's; got ${show(other.lock)}`);
+});
+
+test('SF2-110 [AC8]: over HTTP, a body with heldLock is refused unknown-input, and a held lock still answers busy', () => {
+  F.needDecl();
+  const lock = { runId: LF.newId(), op: 'migrate', pid: process.pid, stage: 'online' };
+  const a = F.runSeed({ firmwareDir: firmwareA(), lock, label: 'seed-firmware-held-http-', requests: [F.seed('sf2-held', 'owner', { heldLock: lock.runId }), F.seed('sf2-plain', 'owner')] });
+  F.refused(a, 'sf2-held', 400, 'unknown-input');
+  F.refused(a, 'sf2-plain', 409, 'busy');
+});
+
+test('SF3-110 [AC4; Decision 9]: after its transaction commits, seed-firmware loads the reader (F1, then F2) before the rules check reads, though a read loaded it just before', () => {
+  F.needDecl();
+  const dir = S.tmp('seed-firmware-reload-');
+  const graphFile = path.join(dir, 'graph.json');
+  const base = F.emptyGraph();
+  base.log = [];
+  base.failures = {};
+  fs.writeFileSync(graphFile, JSON.stringify(base));
+  const lifecycleFile = path.join(dir, 'lifecycle.json');
+  LF.newFakeState(lifecycleFile, {});
+  const env = { ...S.childEnv(dir), TAPESTRY_FIRMWARE_DIR: firmwareA() };
+  // Review round 1, finding 10: a graph read just before the run loads the reader, so the snapshot is fresh when the
+  // run commits; the reload after the commit still reads.
+  const before = { id: 'sf3-read', method: 'GET', url: `/api/tapestry/graph/describe-node?node=${encodeURIComponent(`39998:${TA}:word`)}`, caller: 'owner' };
+  const r = S.runHarness({ firmwareLoad: 'through-graph', firmwareList: false, scenarios: [{ lifecycleFake: { stateFile: lifecycleFile }, graphFake: { stateFile: graphFile, engine: 'cypher' }, requests: [before, F.seed('sf3', 'owner')] }] }, { dir, env });
+  const a = S.answered(r);
+  assert([200, 404].includes(a.req('sf3-read').status), `the read before gets past its inputs; got ${a.req('sf3-read').status} ${show(a.req('sf3-read').body).slice(0, 300)}`);
+  const d = F.data(a, 'sf3');
+  const log = JSON.parse(fs.readFileSync(graphFile, 'utf8')).log || [];
+  // The install's commit is the first of a transaction that wrote; the rules check runs in a transaction of its own after.
+  let wrote = false;
+  const commit = log.findIndex((e) => {
+    if (e.call === 'begin') wrote = false;
+    if (e.call === 'tx.run' && e.kind === 'write') wrote = true;
+    return e.call === 'commit' && wrote;
+  });
+  assert(commit >= 0, 'the run committed a transaction that wrote');
+  const next = log.findIndex((e, i) => i > commit && e.call === 'begin');
+  const reads = log.slice(commit + 1, next < 0 ? undefined : next).filter((e) => e.call === 'read').map((e) => e.query);
+  const isF1 = (q) => /^MATCH \(h:NostrEvent\|TapestryNode \{uuid: \$handle\}\) WHERE h:ConceptHeader/.test(q);
+  const isF2 = (q) => /^MATCH \(n:NostrEvent\|TapestryNode \{uuid: \$uuid\}\)-\[:/.test(q);
+  assert(reads.length >= 2 && isF1(reads[0]) && isF2(reads[1]), `the first two reads after the commit are F1 and F2; got ${show(reads.slice(0, 3).map((q) => q.slice(0, 80)))}`);
+  assert(d.rulesCheck && /property-has-one-parent/.test(show(d.rulesCheck)), `rulesCheck names the rules it ran; got ${show(d.rulesCheck).slice(0, 300)}`);
+});
+
+/** The reader over `state` in a child, then `fn` run there. */
+const overSeeded = (state, fn, args) => H.inChild(fn, { state, args });
+
+test('SL1 [AC4; Decision 4]: over the seeded install, every relationship letter seed-firmware wrote is firmware\'s', async () => {
+  F.needDecl();
+  const state = await F.seededOverTodayState();
+  const letters = state.nodes.filter((n) => !n.labels.includes('Set') && !n.labels.includes('NostrEventTag') && n.props.pubkey === TA && typeof n.props.uuid === 'string')
+    .filter((n) => { const types = new Set(F.tagsOf(state, n).map((t) => t[0])); return ['nodeFrom', 'nodeTo', 'relationshipType'].every((t) => types.has(t)); })
+    .map((n) => n.props.uuid);
+  const want = new Set((await F.oracle()).relationshipLetters.map((l) => l.address)).size;
+  assert(letters.length > 0 && letters.length === want, `the graph's relationship letters number the target's (${want}); got ${letters.length}`);
+  const out = overSeeded(state, (ctx, addresses) => (async () => {
+    await ctx.R.ensure(ctx.read, { now: 0 });
+    return addresses.filter((a) => !(ctx.R.isFirmwareNode && ctx.R.isFirmwareNode(a)));
+  })(), letters);
+  assert(out.length === 0, `isFirmwareNode is true for each; not for ${show(out.slice(0, 5))}`);
+});
+
+test('SL2 [AC2, AC4; Decision 4]: over the seeded install, no folder: the helpers answer from the list, and unlink-set refuses each listed set link', async () => {
+  F.needDecl();
+  const state = await F.seededOverTodayState();
+  const out = overSeeded(state, (ctx) => (async () => {
+    await ctx.R.ensure(ctx.read, { now: 0 });
+    const K = ctx.req('src/operations/catalog/graph/_concepts.js');
+    const concepts = ctx.R.concepts().map((c) => c.address || ctx.R.conceptAddress(c.slug));
+    let addresses = null;
+    try { addresses = K.firmwareNodeAddresses().addresses.size; } catch (e) { addresses = e.message; }
+    const inst = ctx.R.installed();
+    return {
+      concepts: concepts.length,
+      notFirmware: concepts.filter((a) => { try { return !K.isFirmware(a); } catch { return true; } }),
+      addresses, nodes: inst.nodes.size,
+      links: inst.relationships.filter((x) => x.type === 'IS_A_SUPERSET_OF').map((x) => [x.from, x.to]),
+    };
+  })());
+  assert(out.concepts === 41 && out.notFirmware.length === 0, `isFirmware is true for each of the 41 concepts; not for ${show(out.notFirmware.slice(0, 5))} of ${out.concepts}`);
+  assert(out.addresses === out.nodes, `firmwareNodeAddresses().addresses.size equals installed().nodes.size; got ${show(out.addresses)} and ${out.nodes}`);
+  const at = (uuid) => state.nodes.find((n) => n.props.uuid === uuid && !n.labels.includes('NostrEventTag'));
+  const pairs = out.links.map(([from, to]) => [at(from), at(to)]).filter(([x, y]) => x && y);
+  assert(pairs.length > 0, 'the list names set links whose ends are in the graph');
+  // A set of the owner's above each listed set, so unlink-set's last-parent guard, which runs first, lets each call
+  // reach the firmware check.
+  const s2 = JSON.parse(JSON.stringify(state));
+  const mine = F.addNode(s2, ['Set'], { uuid: `owner-set-${s2.nextEid}`, name: 'a set of the owner\'s' });
+  const byEid = new Map(s2.nodes.map((n) => [n.eid, n]));
+  for (const y of new Set(pairs.map(([, y]) => y.eid))) F.addRel(s2, mine, 'IS_A_SUPERSET_OF', byEid.get(y));
+  const a = H.opsRun({ state: s2, label: 'sl2-', requests: pairs.map(([x, y], i) => ({ id: `sl2-${i}`, method: 'POST', url: '/api/tapestry/graph/unlink-set', caller: 'owner', body: { set: y.props.tapestryKey, parent: x.props.tapestryKey } })) });
+  pairs.forEach((_, i) => {
+    const r = a.req(`sl2-${i}`);
+    assert(r.status === 409 && r.body && r.body.code === 'firmware-link', `sl2-${i} is refused firmware-link; got ${r.status} ${show(r.body).slice(0, 300)}`);
+  });
+  const after = a.state();
+  const linkCount = (x) => x.rels.filter((r) => r.type !== 'HAS_TAG').length;
+  assert(linkCount(after) === linkCount(s2), 'no link is gone after');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

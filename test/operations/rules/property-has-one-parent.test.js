@@ -77,6 +77,15 @@ const out = {};
     out.rule = rule ? { name: rule.name, summary: rule.summary, refuses: rule.refuses, refusals: rule.refusals, hasViolations: typeof rule.violations === 'function', hasScan: typeof rule.scan === 'function' } : null;
     if (rule) {
       const read = G.readerOver(G.readState(${JSON.stringify(file)}));
+      // Story graph-operations-first-slice #110: firmware's own concepts come from the installed-firmware list, so the
+      // reader is loaded first, over a copy of the graph with the list a harness run adds.
+      const listed = ${JSON.stringify(file)} + '.listed.json';
+      require('fs').copyFileSync(${JSON.stringify(file)}, listed);
+      const ta = require(ROOT + '/src/utils/assistantKeys.js').getOwnerAssistantPubkey() || undefined;
+      require(ROOT + '/test/helpers/installedFirmwareGraph.js').addDefaultList(G, listed, { ta });
+      const R = require(ROOT + '/src/lib/installedFirmware.js');
+      R.invalidate();
+      await R.ensure(G.readerOver(G.readState(listed)));
       out.calls = {};
       for (const [name, c] of Object.entries(${JSON.stringify(calls)})) {
         try {

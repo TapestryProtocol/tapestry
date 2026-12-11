@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { dataPath } = require('../../../lib/instance-paths');
+const { answerFailure, logFailure } = require('../../../lib/answer-failure');
 
 class Neo4jHealthDataParser {
     constructor() {
@@ -190,7 +191,7 @@ class Neo4jHealthDataParser {
             console.log('Successfully loaded enhanced metrics');
             return parsed;
         } catch (error) {
-            console.error('Failed to read enhanced metrics:', error);
+            logFailure('neo4j enhanced metrics', error);
             return null;
         }
     }
@@ -366,7 +367,7 @@ class Neo4jHealthDataParser {
                     peakThreadCount = parseInt(fields[0], 10) || threadCount;
                 }
             } catch (e) {
-                console.error('Error getting thread stats:', e.message);
+                logFailure('neo4j thread stats', e);
             }
             
             // Get safepoint info
@@ -391,7 +392,7 @@ class Neo4jHealthDataParser {
                     safepointOverhead = Math.min(100, (safepointTime / 1000) * 100);
                 }
             } catch (e) {
-                console.error('Error getting safepoint info:', e.message);
+                logFailure('neo4j safepoint info', e);
             }
             
             return {
@@ -403,8 +404,7 @@ class Neo4jHealthDataParser {
             };
             
         } catch (error) {
-            console.error('Error getting JVM metrics:', error);
-            return { error: error.message };
+            return { error: logFailure('neo4j jvm metrics', error) };
         }
     }
 
@@ -445,7 +445,7 @@ class Neo4jHealthDataParser {
                     classLoadingTime = parseFloat(fields[2]) / 1000; // Convert to seconds
                 }
             } catch (e) {
-                console.error('Error getting class loading time:', e.message);
+                logFailure('neo4j class loading time', e);
             }
             
             // Calculate metrics
@@ -464,8 +464,7 @@ class Neo4jHealthDataParser {
             };
             
         } catch (error) {
-            console.error('Error getting class loading metrics:', error);
-            return { error: error.message };
+            return { error: logFailure('neo4j class loading', error) };
         }
     }
 }
@@ -497,11 +496,9 @@ async function handleCompleteNeo4jHealth(req, res) {
             }
         });
     } catch (error) {
-        console.error('Error getting complete Neo4j health data:', error);
-        res.status(500).json({
-            status: 'error',
-            message: 'Failed to get complete Neo4j health data',
-            error: error.message
+        answerFailure(res, error, {
+            label: 'neo4j health',
+            body: (reason) => ({ status: 'error', message: 'Failed to get complete Neo4j health data', error: reason })
         });
     }
 }

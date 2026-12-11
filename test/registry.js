@@ -202,6 +202,7 @@ const suites = [
   { file: 'brain-first-tapestry-authoring.test.js' },
   { file: 'graph-only-concepts-in-tapestries.test.js' },
   { file: 'tapestries-under-another-concept.test.js' },
+  { file: 'tapestries-pages-read-graph.test.js' },
   { file: 'b-coverage-audit-and-disposition.test.js' },
   { file: 'adoption-candidates-queue.test.js' },
   { file: 'inverse-queue-publish-candidates.test.js' },
@@ -307,6 +308,14 @@ const suites = [
   // security-auth-exposure #13: one helper runs cypher-shell, with the credentials in the child's environment, no
   // shell and a fixed error (ADR 0007). Stack-free: child_process is a stand-in.
   { file: 'one-helper-runs-cypher-shell.test.js' },
+  // security-auth-exposure #14: a failure answer is a fixed sentence (ADR 0008). The helper, the scan with its
+  // shrink-only list, the runtime walk of the public and signed-in routes, the converted handlers, and the two
+  // host-state reads. Stack-free: child_process is a stand-in.
+  { file: 'answer-failure.test.js' },
+  { file: 'failure-answers-scan.test.js' },
+  { file: 'failure-answers-walk.test.js' },
+  { file: 'failure-answers-handlers.test.js' },
+  { file: 'host-state-reads.test.js' },
   // security-auth-exposure #15: the unused copies of scripts that passed a password are gone and nothing names them.
   { file: 'unused-script-copies-deleted.test.js' },
   // security-auth-exposure #16: no shell script puts a password on a command line (ADR 0009). Stack-free: the scan
@@ -317,6 +326,9 @@ const suites = [
   // security-auth-exposure #19: the container start's node programs read the Neo4j password from their environment.
   // Stack-free: each program runs against a stand-in neo4j-driver.
   { file: 'entrypoint-password-off-node-command-line.test.js' },
+  // graph-operations-first-slice #117: the list-misfits measurement container's stop removes only a container its start
+  // labelled. Docker-free: a stand-in docker first on PATH.
+  { file: 'measure-container-stop.test.js' },
   { file: 'shell-input-hardening.test.js' },
   { file: 'assistant-profile-check.test.js' },
   { file: 'assistant-trusted-content.test.js' },

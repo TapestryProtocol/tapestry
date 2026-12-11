@@ -14,19 +14,20 @@
  *        changed, was and now, and the core nodes renamed; no letter is out of date
  *   UC2  a rename of a lettered concept (beagle): a value edited by hand stays, the rest follows, its elements still read
  *        as its elements, and the answer says its letter is out of date
- *   UC3  a slug: the slug tag changes and oSlugs stays; create-concept then finds the concept by its new slug, refuses
- *        its old name key-in-use while the concept keeps that key, and makes a new concept for a name with the old slug
- *        and another key, at the next nonce; another author's slug doesn't count
+ *   UC3  a slug: the slug tag changes and oSlugs stays; a slug is checked for its shape alone (story
+ *        graph-operations-first-slice #103, ADR 0103 Decision 6), so create-concept named by the new slug makes a
+ *        second concept that holds it too; the name the concept was made with, and a name that gives its address and
+ *        the slug it was made with, answer already-exists with it; a slug only another author holds is taken
  *   UC4  a description is set, and then removed: the tag goes and the JSON's default for the current names comes back
  *   UC5  the same values again change nothing, record nothing, and answer unchanged
  *   UC6  each refusal: unknown-concept (no node, or not a header), not-own-concept (another author's, the owner's own
- *        key's), firmware-concept, name-keyed (a new singular; a new plural is allowed), nothing-to-change, slug-in-use
- *        from concept-slug-unique naming the concept, bad-name, and a slug that isn't kebab-case; nothing changes
+ *        key's), firmware-concept, name-keyed (a new singular; a new plural is allowed), nothing-to-change, bad-name,
+ *        and a slug that isn't kebab-case; nothing changes. A slug another own concept holds is taken (slug-shared)
  *   UC7  nothing is signed; a visitor gets 401, a stranger 403, a text/plain body 415, and none changes anything; an
- *        admin's update is the admin's; the command updates too, its refusal matching the route's; it is listed with its
- *        guard, repeatKey and refusals, and has its /docs entry
+ *        admin's update is the admin's; the command updates too, its refusal matching the route's; it is listed with no
+ *        guard, its repeatKey and refusals (firmware-slug among them, slug-in-use not), and has its /docs entry
  *   (review round 1) UC8 a rename of a concept whose names tag has no plural lands, and repeating it answers
- *        unchanged; UC9 a bad name is refused before the rule reads the graph; UC10 a rename onto a name-keyed name is
+ *        unchanged; UC9 a bad name is refused before anything is read; UC10 a rename onto a name-keyed name is
  *        refused (the owner's ruling)
  *   (review round 2) UC11 a tag the update can't find when it writes fails the update, which changes nothing
  *   Story graph-operations-first-slice #49 (ADR graph-operations-first-slice/0049 Decision 6; its test plan), over a seed
@@ -48,7 +49,6 @@ const { test, run } = S.makeSuite('operations: graph update-concept');
 const ROUTE = '/api/tapestry/graph/update-concept';
 const CREATE = '/api/tapestry/graph/create-concept';
 const DECLS = ['create-concept', 'update-concept'].map((n) => path.join(ROOT, `src/operations/catalog/graph/${n}.js`));
-const RULE = 'concept-slug-unique';
 const NOBODY = '00000000-0000-4000-8000-0000000000bb';
 
 function needDecls() {
@@ -91,7 +91,7 @@ function main() {
       create('c-old-name', { name: 'lamp' }),
       post('desc', 'owner', { concept: lamp.conceptHeader, description: 'A thing that gives light.' }),
       post('desc-clear', 'owner', { concept: lamp.conceptHeader, description: '' }),
-      post('slug-in-use', 'owner', { concept: lamp.conceptHeader, slug: 'beagle' }),
+      post('slug-shared', 'owner', { concept: lamp.conceptHeader, slug: 'beagle' }),
       post('slug-bad', 'owner', { concept: lamp.conceptHeader, slug: 'Not Kebab' }),
       post('name-bad', 'owner', { concept: lamp.conceptHeader, name: '   ' }),
       post('beagle', 'owner', { concept: k.beagle, name: 'hound', plural: 'hounds' }),
@@ -105,7 +105,7 @@ function main() {
       post('nothing', 'owner', { concept: lamp.conceptHeader }),
       post('dh-slug', 'owner', { concept: dogHouse.conceptHeader, slug: 'kennel' }),
       create('c-dog-house', { name: 'dog house' }),
-      post('other-slug', 'owner', { concept: lamp.conceptHeader, slug: 'nostr-relay' }),
+      post('other-slug', 'owner', { concept: lamp.conceptHeader, slug: 'widget' }),
       post('mouse-rat', 'owner', { concept: k.mouse, name: 'rat' }),
       post('mouse-rat-again', 'owner', { concept: k.mouse, name: 'rat' }),
       post('order-name-slug', 'owner', { concept: lamp.conceptHeader, name: '   ', slug: 'beagle' }),
@@ -193,23 +193,31 @@ test('UC2: a rename of a lettered concept keeps a hand edit, follows the rest, k
   }
 });
 
-test('UC3: a slug: create-concept finds the concept by it, refuses its old name while the key stays, and other authors\' slugs don\'t count', async () => {
-  const { lamp, dogHouse } = await main();
+test('UC3: a slug: create-concept makes a second concept that holds it, finds the concept by the name it was made with, and a slug only other authors hold is taken', async () => {
+  const { lamp, dogHouse, k } = await main();
   const d = await ok('slug');
   assert(d.outcome === 'updated' && show(d.changed) === show(['slug']) && d.concept.slug === 'lantern', `updated, the slug changed; got ${show(d)}`);
   assert(show(field(d, 'slug')) === show({ change: 'concept-updated', concept: lamp.conceptHeader, field: 'slug', was: 'lamp', now: 'lantern' }), `its entry; got ${show(d.change)}`);
-  const found = await ok('c-new-slug');
-  assert(found.outcome === 'already-exists' && found.concept.conceptHeader === lamp.conceptHeader, `create-concept finds it by its new slug; got ${show(found)}`);
-  const old = await refused('c-old-name', 409, 'key-in-use');
-  assert(old.rule === RULE && (String(old.error).includes(lamp.address) || String(old.error).includes(lamp.conceptHeader)), `its old name is refused while it keeps the key that name gives (AC6, corrected); got ${show(old)}`);
+  const made2 = await ok('c-new-slug');
+  assert(made2.outcome === 'created' && made2.concept.address === `39998:${TA}:lantern` && made2.concept.key === 'lantern' && made2.concept.slug === 'lantern', `lantern is a second concept, at its own address and with its own key (ADR 0103 Decision 3); got ${show(made2.concept)}`);
+  const near = (made2.similar || []).find((x) => x.concept === lamp.conceptHeader);
+  assert(near && near.match === 'same-slug' && near.own === true && near.slug === 'lantern', `its similar lists lamp, which holds the slug, as same-slug and own (Decision 7); got ${show(made2.similar)}`);
+  const old = await ok('c-old-name');
+  assert(old.outcome === 'already-exists' && old.concept.conceptHeader === lamp.conceptHeader, `its old name answers it: the address lamp gives, and the slug lamp was made with; got ${show(old)}`);
+  const by = Object.fromEntries((old.differs || []).map((x) => [x.input, x]));
+  assert(by.name && by.name.given === 'lamp' && by.name.holds === 'light', `differs names the name, given lamp, held light; got ${show(old.differs)}`);
   const dh = await ok('dh-slug');
   assert(dh.outcome === 'updated' && dh.concept.slug === 'kennel', `dog-house's slug is kennel; got ${show(dh.concept)}`);
   const made = await ok('c-dog-house');
-  assert(made.outcome === 'created' && made.concept.address === `39998:${TA}:dog-house~1` && made.concept.key === 'dogHouse', `a name with the old slug and another key is a new concept, at the next nonce; got ${show(made.concept)}`);
-  assert(dogHouse.address === `39998:${TA}:dog-house`, 'the old one keeps its address');
+  assert(made.outcome === 'already-exists' && made.concept.conceptHeader === dogHouse.conceptHeader, `dog house gives dog-house's address and the slug it was made with, so it answers it; got ${show(made.concept)}`);
+  const dhBy = Object.fromEntries((made.differs || []).map((x) => [x.input, x]));
+  assert(dhBy.name && dhBy.name.given === 'dog house' && dhBy.name.holds === 'dog-house', `differs names the name; got ${show(made.differs)}`);
   const other = await ok('other-slug');
-  assert(other.outcome === 'updated' && other.concept.slug === 'nostr-relay', `another author's slug doesn't count for this instance's (rule 10 is per author); got ${show(other)}`);
+  assert(other.outcome === 'updated' && other.concept.slug === 'widget', `a slug only other authors hold is taken; got ${show(other)}`);
   const g = await graph();
+  assert(C.nodesAt(g, `39998:${TA}:dog-house~1`).length === 0, 'nothing at dog-house~1');
+  assert(dogHouse.address === `39998:${TA}:dog-house`, 'the old one keeps its address');
+  void k;
   const hj = C.json(g, lamp.conceptHeader);
   assert(show(hj.conceptHeader.oSlugs) === show({ singular: 'lamp', plural: 'lamps' }), `oSlugs stays as it was made; got ${show(hj.conceptHeader.oSlugs)}`);
 });
@@ -242,8 +250,8 @@ test('UC6: each refusal, naming what was wrong; nothing changes', async () => {
   assert(/tapestry owner goal/.test(String(nk.error)), `name-keyed names the concept; got ${show(nk)}`);
   assert((await ok('goal-plural')).outcome === 'updated', 'a name-keyed concept\'s plural can change');
   await refused('nothing', 400, 'nothing-to-change');
-  const inUse = await refused('slug-in-use', 409, 'slug-in-use');
-  assert(inUse.rule === RULE && String(inUse.error).includes(`39998:${TA}:beagle`), `slug-in-use comes from ${RULE} and names the concept that has it; got ${show(inUse)}`);
+  const shared = await ok('slug-shared');
+  assert(shared.outcome === 'updated' && shared.concept.slug === 'beagle' && show(shared.changed) === show(['slug']), `a slug another own concept holds is taken (ADR 0103 Decision 6); got ${show(shared)}`);
   const badSlug = (await main()).a.req('slug-bad');
   assert(badSlug.status === 400 && badSlug.body.code === 'invalid-input' && badSlug.body.input === 'slug', `a slug that isn't kebab-case: 400 invalid-input; got ${badSlug.status} ${show(badSlug.body)}`);
   const badName = await refused('name-bad', 400, 'bad-name');
@@ -251,6 +259,7 @@ test('UC6: each refusal, naming what was wrong; nothing changes', async () => {
   const g = await graph();
   assert(C.node(g, k.relay).props.name === 'nostr relay' && C.node(g, k.recipe).props.name === 'recipe' && C.tagArrays(g, k.word).find((t) => t[0] === 'names')[2] === 'words', 'another author\'s, the owner\'s and the firmware\'s concepts are as they were');
   assert(C.node(g, k.goal).props.name === 'tapestry owner goal', 'the name-keyed concept keeps its singular name');
+  assert(C.tags(await graph(), k.beagle).find((t) => t.type === 'slug').value === 'beagle', 'beagle still holds the slug beagle');
   void lamp;
 });
 
@@ -266,7 +275,7 @@ test('UC8: a rename of a concept whose names tag has no plural lands, and the sa
   assert(C.node(g, k.mouse).props.name === 'rat', 'the header\'s name follows too');
 });
 
-test('UC9: a bad name is refused before the rule reads the graph: bad-name, not slug-in-use', async () => {
+test('UC9: a bad name is refused before anything is read', async () => {
   const x = await refused('order-name-slug', 400, 'bad-name');
   assert(x.input === 'name', `the name's problem comes first, though the slug is another concept's; got ${show(x)}`);
 });
@@ -315,12 +324,13 @@ test('UC7: nothing is signed; callers, the command, the list and /docs', async (
   const route = a.req('other').body;
   assert(rc.code === 1 && rb.code === route.code && rb.error === route.error, `the command's refusal is the route's; command ${show(rb)}, route ${show(route)}`);
   const e = ((a.req('list').body.data || {}).operations || []).find((o) => o.group === 'graph' && o.name === 'update-concept');
-  assert(e && e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([RULE]) && show(e.repeatKey) === show(['concept', 'name', 'plural', 'slug', 'description']),
-    `listed: a write, ${RULE}, repeatKey [concept, name, plural, slug, description]; got ${show(e && { kind: e.kind, guards: e.guards, repeatKey: e.repeatKey })}`);
+  assert(e && e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([]) && show(e.repeatKey) === show(['concept', 'name', 'plural', 'slug', 'description']),
+    `listed: a write, no guard, repeatKey [concept, name, plural, slug, description]; got ${show(e && { kind: e.kind, guards: e.guards, repeatKey: e.repeatKey })}`);
   const codes = e.refusals.map((x) => x.code);
-  for (const code of ['nothing-to-change', 'bad-name', 'bad-description', 'unknown-concept', 'not-own-concept', 'firmware-concept', 'name-keyed', 'not-installed', 'slug-in-use', 'invalid-input', 'wrong-content-type', 'sign-in-required', 'not-allowed']) {
+  for (const code of ['nothing-to-change', 'bad-name', 'bad-description', 'unknown-concept', 'not-own-concept', 'firmware-concept', 'name-keyed', 'not-installed', 'firmware-slug', 'invalid-input', 'wrong-content-type', 'sign-in-required', 'not-allowed']) {
     assert(codes.includes(code), `its refusals include ${code}; got ${show(codes)}`);
   }
+  assert(!codes.includes('slug-in-use'), `slug-in-use is not among them; got ${show(codes)}`);
   const child = spawnSync(process.execPath, ['-e', `
     const { withOperationDocs } = require(${JSON.stringify(path.join(ROOT, 'src/operations/openapi.js'))});
     const p = withOperationDocs({}).paths[${JSON.stringify(ROUTE)}];

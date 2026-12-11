@@ -125,6 +125,15 @@ On 2026-12-10 the Product Owner read the owner's instance with read-only calls, 
 
 On the owner's yes, one read-only SSH session called the four reads on staging's Neo4j 5.26.10, for seven concepts. Every answer agreed with the others (ADR 0003, Measured, "On staging"). No one has opened the page there as the owner or an admin yet. The records are in the main checkout's `tmp/explorer-3/staging/`.
 
+**On production (2026-12-11).** The promotion, TapestryProtocol/tapestry#349, was cut at `b6b63ce3b`, staging's head after this story's staging record, whose deploy was smoke-tested. Its bundle held 31 merged PRs: this story's #342 and #347, and 29 more. It merged at 03:19:06 UTC as `c29a2f0c7`, with `--match-head-commit`, after a safe verdict on the first check (03:19:03). Deploy run 48704878550 succeeded in 3 min 43 s. The smoke test was clean on all five tiers, signed out:
+
+- production served the bundle staging serves, with the Overview's card titles and the Elements and Sets tables' headings;
+- the served API document gained `graph batch`, `graph list-sets` and `graph list-tapestries`, 54 paths before and 57 after, and lost none;
+- the four reads the story adds or changes answered 401 to a signed-out caller;
+- a concept's Elements tab showed the sign-in prompt with no console error.
+
+No one has opened the page on production as the owner or an admin, and none of the four reads ran on production's Neo4j. The records are in the main checkout's `tmp/explorer-3/prod/`.
+
 ## Deviations
 
 These are the build's own small calls, each logged at Implementation.

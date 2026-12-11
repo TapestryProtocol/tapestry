@@ -23,22 +23,28 @@
  *        whose refusal names its superset's tapestryKey; nothing changes
  *   LS7  a parent that is neither a superset nor a set is refused not-a-parent: an element, and a concept header, whose
  *        refusal names its superset's tapestryKey; nothing changes
- *   LS8  a set under itself is refused cycle, by class-thread-acyclic, naming it; nothing changes
- *   LS9  a set under a set already below it, one link down or two, is refused cycle, naming the chain from the set down
- *        to the parent, in order; nothing changes
- *   LS10 across two concepts too: a superset under a set of a concept below it is refused cycle, naming the whole chain
+ *   LS8  a set under itself is linked, its loop naming the set alone (story graph-operations-first-slice #102, ADR
+ *        graph-operations-first-slice/0102 Decision 3); each of LS8 to LS10 runs on a copy of the seed of its own, since
+ *        the link now stays
+ *   LS9  a set under a set already below it, one link down or two, is linked, its loop naming the chain from the set
+ *        down to the parent, in order
+ *   LS10 across two concepts too: a superset under a set of a concept below it is linked, its loop the whole chain, and
+ *        its concepts the one it brings, as ADR 0072 reads them
  *   LS11 the owner's sets go under a firmware concept's set and its superset, beside an older redundancy a reinstall
  *        would prune, which doesn't block them
  *   LS12 firmware-prunes, shape 1: a link from a firmware concept's superset straight to a set already below it through
  *        another set is refused, naming the link and seed-firmware; nothing changes
  *   LS13 firmware-prunes, shape 2: a link that would make an earlier direct link from that superset prunable is refused,
  *        naming the earlier link: the set itself was under the superset, or a set below it was; nothing changes
- *   LS14 under the owner's own concept, or a firmware concept whose folder has no manifest.json, both shapes are linked
+ *   LS14 under the owner's own concept both shapes are linked; under a firmware concept whose folder has no
+ *        manifest.json, shape 1 is refused firmware-prunes since story 110 (the list, not the folder, says what is
+ *        firmware's)
  *   LS15 an admin's call is recorded as the admin's
- *   LS16 nothing is signed and no key is read, accepted, refused or repeated
+ *   LS16 nothing is signed and no key is read, accepted, refused or repeated (refused: an element as the parent)
  *   LS17 a visitor is refused 401 and a stranger 403, and neither links anything: the command links that pair afterwards
- *   LS18 the command links a set too, recorded as the command's, and its refusal matches the route's
- *   LS19 it is listed for an admin with its guard, repeatKey, inputs and refusals, and has its /docs entry
+ *   LS18 the command links a set too, recorded as the command's, and its refusal (not-a-parent) matches the route's
+ *   LS19 it is listed for an admin with no guard, its repeatKey, inputs and refusals (unreached-parent among them, story
+ *        graph-operations-first-slice #101; no cycle, story #102), and has its /docs entry
  *   LS20 a trust-pipeline card set, labelled Set but with no address, is refused not-a-set, named as a node with no
  *        address (ADR 0028 Amendment 3); nothing changes
  *   LS21 a card set as the parent is refused not-a-parent, named the same way; nothing changes
@@ -49,18 +55,20 @@
  *   ADR graph-operations-first-slice/0072 Question 4):
  *   LS24 pet dog's superset under pet's superset names pet, by key and name, with a note that every node below the set
  *        is now an instance of pet and must fit its schema, naming graph list-misfits; the answer fits the declared result
- *   LS25 a link inside one concept names none, with no note: two sets of pet, a set under its own concept's superset,
- *        and LS14's two links inside toy
- *   LS26 already-linked names none, with no note: LS4's repeats, a repeat of LS24's link, and a repeat that raced
+ *   LS25 a link inside one concept names none, with no note and loop null: two sets of pet, a set under its own
+ *        concept's superset, and LS14's two links inside toy
+ *   LS26 already-linked names none, with no note and loop null: LS4's repeats, a repeat of LS24's link, and a repeat
+ *        that raced
  *   LS27 a link that brings several concepts names each, by name, a header with no name last with a null name; LS1's
  *        Indoor pets names household and pet; LS2's class links name mammal
  *   LS28 a concept that already reached the set through another path isn't named
- *   LS29 the refused cases answer as before, with no concepts: cycle, firmware-prunes, not-a-set
- *   LS30 the description says what a link claims and no longer that it makes one concept a kind of another; the result
- *        declares concepts and note
+ *   LS29 the refused cases answer as before, with no concepts: firmware-prunes, not-a-set
+ *   LS30 the description says what a link claims and no longer that it makes one concept a kind of another, and has no
+ *        cycle sentence; the result declares concepts, note and loop
  *   LS31 the write walks up from parent and from set to read their concepts, two reads each starting from one end and
  *        pointing only up, and reads nothing below set: no element link, no tag, no schema, no walk down from set; the
- *        transaction runs a fixed number of statements
+ *        transaction runs a fixed number of statements, and the lock on parent is its first (no guard reads before it,
+ *        story #102)
  *   LS32 a concept's name is its header's tapestryValue, else its name, else null for an empty one; two concepts of one
  *        name are both answered, by key; names sort as conceptsOf sorts them, a capital before a lower-case letter
  */
@@ -79,7 +87,6 @@ const { test, run } = S.makeSuite('operations: graph link-set');
 const ROUTE = '/api/tapestry/graph/link-set';
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/link-set.js');
 const MISSING = 'src/operations/catalog/graph/link-set.js does not exist yet (ADR graph-operations-first-slice/0028 Decision 1)';
-const RULE = 'class-thread-acyclic';
 const PROP = CT.PROP;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -87,6 +94,15 @@ const F = 'fw:nostr-relay/superset';
 const OBF = 'fw:nostr-relay/sets/organization-by-firmware';
 const OBM = 'fw:nostr-relay/sets/organization-by-monetization';
 const PROFILE = 'fw:nostr-relay/sets/profile-relays';
+
+/**
+ * Story graph-operations-first-slice #110 (ADR 0110 Decision 3): which concepts are firmware's is read from the
+ * installed-firmware list, not the files. The run's list names the firmware concepts' headers (the seed's fw:<slug>
+ * nodes), and it runs with no firmware folder.
+ */
+function firmwareListOf(g) {
+  return { nodes: Object.keys(g.uuids).filter((n) => /^fw:[^/]+$/.test(n)).map((n) => g.uuids[n]).filter(Boolean) };
+}
 
 let MAIN = null;
 function main() {
@@ -100,6 +116,7 @@ function main() {
   const history = (id, node) => ({ id, method: 'GET', url: `/api/tapestry/graph/history?node=${node}&limit=200`, caller: 'owner' });
   const r = S.runHarness({
     spy: true,
+    firmwareList: firmwareListOf(g),
     scenarios: [{
       graphFake: { stateFile: file },
       requests: [
@@ -119,10 +136,6 @@ function main() {
         post('ls6-header', 'owner', k.feline, k.Mammals),
         post('ls7-element', 'owner', k.Tabbies, k.Goldie),
         post('ls7-header', 'owner', k.Tabbies, k.canine),
-        post('ls8-self', 'owner', k.Cars, k.Cars),
-        post('ls9-one-down', 'owner', k.Cars, k.Sedans),
-        post('ls9-two-down', 'owner', k.Vehicles, k.Sedans),
-        post('ls10-across', 'owner', k.Machines, k.Sedans),
         post('ls11-under-a-firmware-set', 'owner', k['Relay notes'], k[OBM]),
         post('ls11-under-a-firmware-superset', 'owner', k['My relationship types'], k['fw:relationship-type/superset']),
         post('ls12-shape-1', 'owner', k['Favourite relays'], k[F]),
@@ -147,13 +160,41 @@ function main() {
       ],
       cli: [
         { id: 'ls18-cli', argv: ['graph', 'link-set', '--set', k.Kittens, '--parent', k['Outdoor pets']] },
-        { id: 'ls18-refused', argv: ['graph', 'link-set', '--set', k.Cars, '--parent', k.Cars] },
+        { id: 'ls18-refused', argv: ['graph', 'link-set', '--set', k.Tabbies, '--parent', k.Goldie] },
       ],
     }],
-  }, { dir });
+  }, { dir, env: S.childEnv(dir, { firmwareFolder: 'empty' }) });
   MAIN = { r, a: S.answered(r), g, file, k, nobody };
   return MAIN;
 }
+/**
+ * LS8 to LS10: each link that closes a loop, on a copy of the seed of its own (one harness run each, since one run
+ * installs one graph fake), since the link now stays (story graph-operations-first-slice #102).
+ */
+let LOOPS = null;
+function loops() {
+  if (LOOPS) return LOOPS;
+  const g = CT.linkSetGraph();
+  const k = g.keys;
+  const cases = [['ls8-self', k.Cars, k.Cars], ['ls9-one-down', k.Cars, k.Sedans], ['ls9-two-down', k.Vehicles, k.Sedans], ['ls10-across', k.Machines, k.Sedans]];
+  const files = {};
+  const answers = {};
+  for (const [id, set, parent] of cases) {
+    const dir = tmp(`link-set-${id}-`);
+    files[id] = g.file(dir);
+    answers[id] = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: files[id] }, requests: [{ id, method: 'POST', url: ROUTE, caller: 'owner', body: { set, parent } }] }] }, { dir }));
+  }
+  LOOPS = { a: { req: (id) => answers[id].req(id) }, k, files };
+  return LOOPS;
+}
+function looped(id) {
+  const x = loops().a.req(id);
+  needDecl(`${id} answered ${x.status} ${said(x)}`);
+  assert(x.status === 200 && x.body && x.body.success === true, `${id} must answer 200; got ${x.status} ${said(x)}`);
+  return { d: x.body.data, state: S.readState(loops().files[id]) };
+}
+/** loop.sets as names, in order. */
+const loopNames = (d) => (d.loop && Array.isArray(d.loop.sets) ? d.loop.sets.map((x) => x.name) : null);
 const graph = () => S.readState(main().file);
 const before = () => main().g.state;
 const name = (key) => main().g.names[key];
@@ -300,31 +341,32 @@ test('LS7: a parent that is neither a superset nor a set is refused not-a-parent
   assert(links(k.Goldie, k.Tabbies) === 0 && links(k.canine, k.Tabbies) === 0, 'Tabbies was linked under neither');
 });
 
-test('LS8: a set under itself is refused cycle, by class-thread-acyclic, naming it; nothing changes', () => {
-  const { k } = main();
-  const b = refused('ls8-self', 409, 'cycle');
-  assert(b.rule === RULE, `the refusal comes from ${RULE}; got ${show(b)}`);
-  assert(names(b.error, k.Cars), `it names the set, Cars; got ${show(b.error)}`);
-  assert(links(k.Cars, k.Cars) === 0 && entriesFor(k.Cars, k.Cars).length === 0, 'no link from Cars to itself, and no entry');
+test('LS8: a set under itself is linked, its loop naming the set alone', () => {
+  const { k } = loops();
+  const { d, state } = looped('ls8-self');
+  assert(d.outcome === 'linked', `linked; got ${show(d)}`);
+  assert(d.loop && d.loop.length === 1 && same(d.loop.sets, [{ tapestryKey: k.Cars, name: 'Cars' }]), `loop { length: 1, sets: [Cars] }; got ${show(d.loop)}`);
+  assert(CT.relsBetween(state, k.Cars, k.Cars) === 1 && CT.entriesNaming(state, k.Cars, k.Cars).length === 1, 'the link from Cars to itself, and its entry');
 });
 
-test('LS9: a set under a set already below it, one link down or two, is refused cycle, naming the chain from the set down to the parent', () => {
-  const { k } = main();
-  for (const [id, chain] of [['ls9-one-down', ['Cars', 'Sedans']], ['ls9-two-down', ['Vehicles', 'Cars', 'Sedans']]]) {
-    const b = refused(id, 409, 'cycle');
-    assert(b.rule === RULE, `${id}: the refusal comes from ${RULE}; got ${show(b)}`);
-    assert(namesInOrder(b.error, chain.map((n) => k[n])), `${id}: it names the chain from the set down to the parent, ${chain.join(' → ')}, in that order; got ${show(b.error)}`);
+test('LS9: a set under a set already below it, one link down or two, is linked, its loop naming the chain from the set down to the parent', () => {
+  const { k } = loops();
+  for (const [id, chain, from, to] of [['ls9-one-down', ['Cars', 'Sedans'], k.Sedans, k.Cars], ['ls9-two-down', ['Vehicles', 'Cars', 'Sedans'], k.Sedans, k.Vehicles]]) {
+    const { d, state } = looped(id);
+    assert(d.outcome === 'linked', `${id}: linked; got ${show(d)}`);
+    assert(d.loop && d.loop.length === chain.length && same(loopNames(d), chain), `${id}: the loop is the chain from the set down to the parent, ${chain.join(' → ')}; got ${show(d.loop)}`);
+    assert(same(d.loop.sets.map((x) => x.tapestryKey), chain.map((n) => k[n])), `${id}: each by its tapestryKey; got ${show(d.loop.sets)}`);
+    assert(CT.relsBetween(state, from, to) === 1 && CT.entriesNaming(state, from, to).length === 1, `${id}: the link was made and recorded`);
   }
-  assert(links(k.Sedans, k.Cars) === 0 && links(k.Sedans, k.Vehicles) === 0, 'neither link was made');
-  assert(entriesFor(k.Sedans, k.Cars).length === 0 && entriesFor(k.Sedans, k.Vehicles).length === 0, 'and neither recorded an entry');
 });
 
-test('LS10: across two concepts too: a superset under a set of a concept below it is refused cycle, naming the whole chain', () => {
-  const { k } = main();
-  const b = refused('ls10-across', 409, 'cycle');
+test('LS10: across two concepts too: a superset under a set of a concept below it is linked, its loop the whole chain, its concepts the one it brings', () => {
+  const { k } = loops();
+  const { d, state } = looped('ls10-across');
   const chain = ['Machines', 'Movers', 'Vehicles', 'Cars', 'Sedans'];
-  assert(b.rule === RULE && namesInOrder(b.error, chain.map((n) => k[n])), `Machines under Sedans: the chain ${chain.join(' → ')}, through both concepts, in order; got ${show(b)}`);
-  assert(links(k.Sedans, k.Machines) === 0 && entriesFor(k.Sedans, k.Machines).length === 0, 'no link, no entry');
+  assert(d.outcome === 'linked' && d.loop && d.loop.length === 5 && same(loopNames(d), chain), `Machines under Sedans: linked, the loop ${chain.join(' → ')}, through both concepts, in order; got ${show(d)}`);
+  assert(same(d.concepts.map((c) => c.concept), [k.vehicle]), `it brings Machines' elements into vehicle, which reached Sedans and not Machines (ADR 0072 Question 4); got ${show(d.concepts)}`);
+  assert(CT.relsBetween(state, k.Sedans, k.Machines) === 1, 'the link was made');
 });
 
 test('LS11: the owner\'s sets go under a firmware concept\'s set and its superset, beside an older redundancy a reinstall would prune', () => {
@@ -357,14 +399,17 @@ test('LS13: firmware-prunes, shape 2: a link that would make an earlier direct l
   assert(entriesFor(k[OBF], k['Bookmarked relays']).length === 0 && entriesFor(k[OBF], k['Relay folders']).length === 0, 'neither recorded an entry');
 });
 
-test('LS14: under the owner\'s own concept, or a firmware concept whose folder has no manifest.json, both shapes are linked', () => {
+test('LS14: under the owner\'s own concept both shapes are linked; under a firmware concept whose folder has no manifest.json, shape 1 is now refused firmware-prunes', () => {
   const { k } = main();
   const shape1 = ok('ls14-owner-shape-1');
   assert(shape1.outcome === 'linked' && links(k.Toys, k.Jigsaws) === 1, `Jigsaws, already below Toys through Puzzles, straight under Toys: linked, since toy isn't firmware's; got ${show(shape1)}`);
   const shape2 = ok('ls14-owner-shape-2');
   assert(shape2.outcome === 'linked' && links(k.Puzzles, k.Blocks) === 1, `Blocks, straight under Toys, under Puzzles too: linked; got ${show(shape2)}`);
-  const noManifest = ok('ls14-no-manifest');
-  assert(noManifest.outcome === 'linked' && links(k['fw:property/superset'], k['Field details']) === 1, `Field details straight under property's superset: linked, since install prunes only concepts whose folder has a manifest.json (ADR Decision 6); got ${show(noManifest)}`);
+  // Story 110: the list says which concepts are firmware's, and no folder is read, so whether a concept's folder has a
+  // manifest.json no longer counts: property is firmware's, and the prune covers its superset.
+  const noManifest = refused('ls14-no-manifest', 409, 'firmware-prunes');
+  assert(names(noManifest.error, k['Field details']) && names(noManifest.error, k['fw:property/superset']), `Field details straight under property's superset: refused, naming the link; got ${show(noManifest.error)}`);
+  assert(links(k['fw:property/superset'], k['Field details']) === 0, 'the link was rolled back');
 });
 
 test('LS15: an admin\'s call is recorded as the admin\'s', () => {
@@ -374,7 +419,7 @@ test('LS15: an admin\'s call is recorded as the admin\'s', () => {
 
 test('LS16: nothing is signed and no key is read, accepted, refused or repeated', () => {
   assert(ok('ls1-link').outcome === 'linked', 'the path under test ran (LS1 linked a set)');
-  assert(answer('ls8-self').body.code === 'cycle' && answer('ls4-again').body.data.outcome === 'already-linked', 'and it refused and repeated');
+  assert(answer('ls7-element').body.code === 'not-a-parent' && answer('ls4-again').body.data.outcome === 'already-linked', 'and it refused and repeated');
   const { spy } = main().a;
   assert(Array.isArray(spy), `the harness's spy recorded its calls; got ${show(spy)}`);
   assert(spy.length === 0, `nothing signs, publishes or reads a key (ADR graph-operations-foundation/0004 Decision 10); the spy saw: ${show(spy)}`);
@@ -401,21 +446,22 @@ test('LS18: the command links a set too, recorded as the command\'s, and its ref
   const no = command('ls18-refused');
   assert(no.code === 1, `a refused command exits 1; got ${no.code} ${no.stderr}`);
   const rb = JSON.parse(no.stdout);
-  const route = answer('ls8-self').body;
+  const route = answer('ls7-element').body;
   assert(rb.code === route.code && rb.error === route.error && rb.rule === route.rule, `the command's refusal is the route's; command ${show(rb)}, route ${show(route)}`);
 });
 
-test('LS19: it is listed for an admin with its guard, repeatKey, inputs and refusals, and has its /docs entry', () => {
+test('LS19: it is listed for an admin with no guard, its repeatKey, inputs and refusals, and has its /docs entry', () => {
   const list = main().a.req('list');
   const ops = (list.body.data && list.body.data.operations) || [];
   needDecl(`the list for an admin has graph ${ops.filter((o) => o.group === 'graph').map((o) => o.name).join(', ')}`);
   const e = ops.find((o) => o.group === 'graph' && o.name === 'link-set');
   assert(e, `graph link-set is listed for an admin; problems: ${show(list.body.data && list.body.data.problems)}`);
   assert(e.kind === 'write' && e.method === 'POST' && e.access === 'owner-and-admins' && e.route === ROUTE, `a POST write at ${ROUTE}, for the owner and admins; got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route })}`);
-  assert(same(e.guards, [RULE]) && same(e.repeatKey, ['set', 'parent']), `guards [${RULE}], repeatKey [set, parent]; got ${show({ guards: e.guards, repeatKey: e.repeatKey })}`);
+  assert(same(e.guards, []) && same(e.repeatKey, ['set', 'parent']), `no guards (story #102), repeatKey [set, parent]; got ${show({ guards: e.guards, repeatKey: e.repeatKey })}`);
   assert(same(Object.keys(e.inputs).sort(), ['parent', 'set']) && e.inputs.set.required === true && e.inputs.parent.required === true, `two required inputs, set and parent; got ${show(e.inputs)}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
-  for (const c of ['cycle:409', 'unknown-node:404', 'not-a-set:409', 'not-a-parent:409', 'firmware-prunes:409', 'wrong-content-type:415', 'invalid-input:400', 'missing-input:400', 'sign-in-required:401', 'not-allowed:403']) {
+  assert(!codes.includes('cycle:409'), `no cycle refusal (story #102); got ${show(codes)}`);
+  for (const c of ['unknown-node:404', 'not-a-set:409', 'not-a-parent:409', 'unreached-parent:409', 'firmware-prunes:409', 'wrong-content-type:415', 'invalid-input:400', 'missing-input:400', 'sign-in-required:401', 'not-allowed:403']) {
     assert(codes.includes(c), `its refusals include ${c}; got ${show(codes)}`);
   }
   const child = spawnSync(process.execPath, ['-e', `
@@ -523,7 +569,7 @@ test('LS24: pet dog\'s superset under pet\'s superset names pet, by key and name
   }
 });
 
-test('LS25: a link inside one concept names none, with no note', () => {
+test('LS25: a link inside one concept names none, with no note and loop null', () => {
   const { k } = main();
   for (const [id, what] of [
     ['ls25-two-sets', 'Garden pets under Outdoor pets, two sets of pet'],
@@ -535,15 +581,16 @@ test('LS25: a link inside one concept names none, with no note', () => {
     assert(d.outcome === 'linked', `${id}: ${what} is linked; got ${show(d)}`);
     assert(Array.isArray(d.concepts) && d.concepts.length === 0, `${id}: ${what} brings no concept, so concepts is empty; got ${show(conceptNames(d))}`);
     assert(d.note === null, `${id}: with no concept, the note claims nothing new: null; got ${show(d.note)}`);
+    assert(d.loop === null, `${id}: the link closes no loop: loop null; got ${show(d.loop)}`);
   }
   assert(links(k['Outdoor pets'], k['Garden pets']) === 1 && links(k.Pets, k['Pond pets']) === 1, '(both links were made)');
 });
 
-test('LS26: already-linked names none, with no note', () => {
+test('LS26: already-linked names none, with no note and loop null', () => {
   for (const id of ['ls4-again', 'ls4-redundant-again', 'ls24-pet-dog-again']) {
     const d = ok(id);
     assert(d.outcome === 'already-linked' && d.change === null, `${id}: already-linked; got ${show(d)}`);
-    assert(Array.isArray(d.concepts) && d.concepts.length === 0 && d.note === null, `${id}: a repeat brings no concept: concepts [], note null; got ${show({ concepts: d.concepts, note: d.note })}`);
+    assert(Array.isArray(d.concepts) && d.concepts.length === 0 && d.note === null && d.loop === null, `${id}: a repeat brings no concept and closes no loop: concepts [], note null, loop null; got ${show({ concepts: d.concepts, note: d.note, loop: d.loop })}`);
   }
   const { k, g } = main();
   const body = { set: k.Kittens, parent: k['Outdoor pets'] };
@@ -554,7 +601,7 @@ test('LS26: already-linked names none, with no note', () => {
   G.writeState(file, s);
   const x = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [{ id: 'raced', method: 'POST', url: ROUTE, caller: 'owner', body }] }] }, { dir })).req('raced');
   assert(x.status === 200 && x.body.data.outcome === 'already-linked', `(the raced repeat is already-linked; got ${x.status} ${said(x)})`);
-  assert(Array.isArray(x.body.data.concepts) && x.body.data.concepts.length === 0 && x.body.data.note === null, `a repeat that raced names none either; got ${show(x.body.data)}`);
+  assert(Array.isArray(x.body.data.concepts) && x.body.data.concepts.length === 0 && x.body.data.note === null && x.body.data.loop === null, `a repeat that raced names none either, and loop is null; got ${show(x.body.data)}`);
 });
 
 test('LS27: a link that brings several concepts names each, by name, a header with no name last; LS1 and LS2 name theirs', () => {
@@ -581,13 +628,13 @@ test('LS28: a concept that already reached the set through another path isn\'t n
 });
 
 test('LS29: the refused cases answer as before, with no concepts', () => {
-  for (const [id, status, code] of [['ls8-self', 409, 'cycle'], ['ls9-two-down', 409, 'cycle'], ['ls12-shape-1', 409, 'firmware-prunes'], ['ls13-shape-2', 409, 'firmware-prunes'], ['ls6-element', 409, 'not-a-set']]) {
+  for (const [id, status, code] of [['ls12-shape-1', 409, 'firmware-prunes'], ['ls13-shape-2', 409, 'firmware-prunes'], ['ls6-element', 409, 'not-a-set']]) {
     const b = refused(id, status, code);
     assert(b.success === false && !('concepts' in b) && !('note' in b) && !(b.data && 'concepts' in b.data), `${id}: refused ${code}, with no concepts and no note; got ${show(b)}`);
   }
 });
 
-test('LS30: the description says what a link claims, not that it makes one concept a kind of another; the result declares concepts and note', () => {
+test('LS30: the description says what a link claims, not that it makes one concept a kind of another, and has no cycle sentence; the result declares concepts, note and loop', () => {
   const list = main().a.req('list');
   const e = ((list.body.data && list.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'link-set');
   assert(e, 'graph link-set is listed');
@@ -608,17 +655,23 @@ test('LS30: the description says what a link claims, not that it makes one conce
   assert(!/every node below/i.test(help), `the help speaks of the elements of set and of the sets below it, not every node below it; got ${show(help)}`);
   assert(e.result.description.includes('`concepts`') && e.result.description.includes('`note`'), `the result's description names concepts and note; got ${show(e.result.description)}`);
   const schema = e.result.schema;
-  assert(same([...schema.required].sort(), ['change', 'concepts', 'link', 'note', 'outcome']), `the result requires link, outcome, concepts, note and change; got ${show(schema.required)}`);
+  assert(!/cycle/i.test(e.description) && !e.description.includes('class-thread-acyclic'), `the description has no cycle sentence and names no rule (story #102); got ${show(e.description)}`);
+  assert(same([...schema.required].sort(), ['change', 'concepts', 'link', 'loop', 'note', 'outcome']), `the result requires link, outcome, concepts, note, loop and change; got ${show(schema.required)}`);
+  const loop = schema.properties.loop;
+  assert(loop && loop.nullable === true && loop.type === 'object' && same([...loop.required].sort(), ['length', 'sets']) && loop.properties.sets.type === 'array', `loop: { length, sets } or null; got ${show(loop)}`);
   const c = schema.properties.concepts;
   assert(c && c.type === 'array' && c.items && same([...c.items.required].sort(), ['concept', 'name']) && c.items.properties.name.nullable === true, `concepts: a list of { concept, name }, name nullable; got ${show(c)}`);
   assert(schema.properties.note && schema.properties.note.nullable === true, `note: a string or null; got ${show(schema.properties.note)}`);
 });
 
-// The statements one link's transaction runs, Pet dogs under Pets, as the fake logs them: the guard's reads, the two
-// ends' reads, the repeat check, the two walks up for the concepts, firmware's prune read before and after, the MERGE,
-// the rule's re-check and the change entry (19 reads, 2 writes). A new read or write in link-set's transaction changes
-// this number: account for it here, and in LS31's checks.
-const LINK_STATEMENTS = 21;
+// The statements one link's transaction runs, Pet dogs under Pets, as the fake logs them: the lock on parent first (two
+// statements, story graph-operations-first-slice #101), the two ends' reads, the repeat check, the walk above parent
+// that asks whether a superset reaches it (one read, since Pets is a superset), the two walks up for the concepts, the
+// walk above parent for the loop (story #102: one level, since Pets is directly under nothing), firmware's prune read and
+// its loop read before and after, the MERGE and the change entry. No guard reads before the lock, and no rule runs after
+// the MERGE (story #102). A new read or write in link-set's transaction changes this number: account for it here, and
+// in LS31's checks.
+const LINK_STATEMENTS = 25;
 
 test('LS31: the write walks up from parent and from set to read their concepts, and reads nothing below set', () => {
   const g = CT.linkSetGraph();
@@ -643,6 +696,11 @@ test('LS31: the write walks up from parent and from set to read their concepts, 
     `two reads answer concepts by walking only up, one from set and one from parent; got ${show(walks.map((l) => ({ query: l.query, params: l.params, rels: l.rels })))}`);
   const down = reads.filter((l) => startsAt(l, set) && l.rels.some((r) => r.dir !== 'up'));
   assert(down.length === 0, `no read that starts from set walks down from it, or both ways; got ${show(down.map((l) => ({ query: l.query, rels: l.rels })))}`);
+  const firstRun = inTx.findIndex((l) => l.call === 'tx.run');
+  assert(firstRun === 0 && inTx[0].kind === 'copies' && show(inTx[0].keys) === show([parent]),
+    `the transaction's first statement is the lock on parent: no guard reads before it (story #102; ADR 0101 Decision 11); got ${show(inTx.slice(0, firstRun + 1).map((l) => `${l.call} ${l.kind} ${l.query.replace(/\s+/g, ' ').slice(0, 90)}`))}`);
+  const reach = reads.filter((l) => (l.rels || []).some((r) => /IS_THE_CONCEPT_FOR/.test(r.rel)) && !/ AS concept\b/.test(l.query));
+  assert(reach.length >= 1 && reach.every((l) => l.rels.filter((r) => /IS_A_SUPERSET_OF/.test(r.rel)).every((r) => r.dir === 'up')), `the walk above parent that asks whether it is reached reads only up; got ${show(reach.map((l) => ({ query: l.query, rels: l.rels })))}`);
   assert(inTx.length === LINK_STATEMENTS, `the transaction runs ${LINK_STATEMENTS} statements; it ran ${inTx.length}. A new read or write in link-set's transaction must be accounted for in LINK_STATEMENTS and in LS31's checks: ${show(inTx.map((l) => `${l.call} ${l.query.slice(0, 90)}`))}`);
 });
 

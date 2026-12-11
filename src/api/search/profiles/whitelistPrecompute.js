@@ -7,6 +7,7 @@
 const neo4j = require('neo4j-driver');
 const { getNeo4jConnection, getOwnerPubkey } = require('../../../utils/config');
 const CustomerManager = require('../../../utils/customerManager');
+const { answerFailure } = require('../../../lib/answer-failure');
 
 // TTL for precomputed cache
 const PRECOMPUTE_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -159,8 +160,7 @@ async function handlePrecomputeWhitelistMaps(req, res) {
 
     res.json({ success: true, refreshedAt: Date.now(), summary });
   } catch (error) {
-    console.error('Precompute API error:', error);
-    res.status(500).json({ success: false, error: error.message || String(error) });
+    answerFailure(res, error, { label: 'whitelist precompute', body: { success: false, error: 'The whitelist could not be computed.' } });
   }
 }
 
@@ -191,8 +191,7 @@ async function handlePrecomputeWhitelistStatus(req, res) {
       observers
     });
   } catch (error) {
-    console.error('Precompute Status API error:', error);
-    res.status(500).json({ success: false, error: error.message || String(error) });
+    answerFailure(res, error, { label: 'whitelist precompute status', body: { success: false, error: 'The whitelist status could not be read.' } });
   }
 }
 

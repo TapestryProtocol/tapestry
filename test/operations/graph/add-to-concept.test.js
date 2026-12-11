@@ -26,7 +26,7 @@
  *   AT9  another author's node is filed beside their letter: tapestryOwnSections holds the section, their letter as it was
  *   AT10 an admin's letter and a stranger's node are someone else's (beside); the owner's letter is the instance's own
  *   AT11 a person node takes its section's name from fields, cleaned, and the slug it gives; nothing else of it changes
- *   AT12 a placeholder, and firmware's own element, are filed beside: firmware's file stays as it is
+ *   AT12 a placeholder, and firmware's own element, are filed beside: what firmware made stays as it is
  *   AT13 a section the view already holds is merged into, own or beside
  *   AT14 name-in-use isn't checked for a node kept beside; another author's element of the name is no clash
  *   AT15 a JSON held in the store is written back inline; a node with no json tag gets one
@@ -116,10 +116,12 @@ const post = (id, caller, body, extra = {}) => ({ id, method: 'POST', url: ROUTE
 const add = (id, node, concept, extra = {}, caller = 'owner') => post(id, caller, { node, concept, ...extra });
 const get = (id, url) => ({ id, method: 'GET', url, caller: 'owner' });
 
+/** Whether a run wrote nothing: the two states' nodes and links, but the installed-firmware list the harness adds (story 110). */
+const sameGraph = (after, before) => { const [x, y] = [M.withoutList(after), M.withoutList(before)]; return show(x.nodes) === show(y.nodes) && show(x.rels) === show(y.rels); };
 /** One harness run over a state file; { r, a }. */
 function runOn(file, requests, { cli = [], spy = false, env = null } = {}) {
   const dir = path.dirname(file);
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
+  const r = S.runHarness({ spy, firmwareList: M.firmwareListOf(S.readState(file)), scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
   return { r, a: S.answered(r) };
 }
 /** A fresh seed in a directory of its own; { file, dir, k, u, seed }. `mutate(state, keys)` changes it first. */
@@ -398,7 +400,7 @@ test('AT11 [AC5, Decision 7]: a person node takes its section\'s name from field
   assert(show(into(g, k.personNode)) === show([k.petSuperset]), `it is an element of pet now; got ${show(into(g, k.personNode))}`);
 });
 
-test('AT12 [AC5]: a placeholder, and firmware\'s own element, are filed beside: firmware\'s file stays as the graph recorded it', async () => {
+test('AT12 [AC5; story 110]: a placeholder, and firmware\'s own element, which the installed-firmware list names, are filed beside: what firmware made stays as the graph recorded it', async () => {
   const p = await ok('placeholder');
   const { k, before } = await main();
   const g = await graph();
@@ -406,10 +408,9 @@ test('AT12 [AC5]: a placeholder, and firmware\'s own element, are filed beside: 
   assert(show(ownSections(g, k.placeholder)) === show({ beagle: { name: 'Far Away', slug: 'far-away', description: 'an event the graph does not hold' } }), `its section's name comes from fields; got ${show(nodeByKey(g, k.placeholder).props)}`);
   assert(same(propsBut(nodeByKey(g, k.placeholder), 'tapestryOwnSections'), nodeByKey(before, k.placeholder).props) && C.tags(g, k.placeholder).length === 0, 'it is still a placeholder, with no tags and no created_at');
   const f = await ok('firmware');
-  assert(f.outcome === 'added' && f.kept === 'beside', `firmware's own element is filed beside its definition (Decision 2); got ${show(f).slice(0, 300)}`);
+  assert(f.outcome === 'added' && f.kept === 'beside', `firmware's own element, which the list names, is filed beside (Decision 2); got ${show(f).slice(0, 300)}`);
   assert(show(C.tagArrays(g, k.firmwareRover)) === show(C.tagArrays(before, k.firmwareRover)), "firmware's rover keeps its file's tags and JSON, exactly");
-  const file = fs.readFileSync(path.join(ROOT, 'firmware/versions/v1.0.0', M.FIRMWARE_FILES.rover), 'utf8');
-  assert(show(C.json(g, k.firmwareRover)) === show(JSON.parse(file)), 'its json tag still holds its file\'s JSON');
+  assert(show(C.json(g, k.firmwareRover)) === show(C.json(before, k.firmwareRover)), 'its json tag still holds the JSON firmware made');
   assert(show(ownSections(g, k.firmwareRover)) === show({ pet: { name: 'Rover', slug: 'rover', description: "firmware's rover, filed as a pet" } }), `the owner's pet section is kept beside it; got ${show(nodeByKey(g, k.firmwareRover).props.tapestryOwnSections)}`);
 });
 
@@ -1207,7 +1208,7 @@ test('AT43 [AC3, AC8]: the refusal run changed nothing and recorded nothing, and
   const { file, before, a } = await ref();
   const after = S.readState(file);
   assert(entriesIn(after).length === entriesIn(before).length, `no change entry was recorded; ${entriesIn(before).length} before, ${entriesIn(after).length} after`);
-  assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'the graph is as it was: every refusal comes before anything is written');
+  assert(sameGraph(after, before), 'the graph is as it was: every refusal comes before anything is written');
   assert(Array.isArray(a.spy) && a.spy.length === 0, `nothing signed or read a key; the spy saw ${show(a.spy)}`);
 });
 
@@ -1221,7 +1222,7 @@ test('AT44 [Decision 2]: with no assistant key it is refused not-installed, and 
   assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
   assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own, nor where a node's section for the concept is kept: the firmware isn't installed. ${ADVICE} Nothing changed.`, `the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
   const after = S.readState(file);
-  assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'and nothing changes');
+  assert(sameGraph(after, before), 'and nothing changes');
 });
 
 test('AT45: an add whose entry can\'t be recorded keeps nothing', async () => {
@@ -1231,7 +1232,7 @@ test('AT45: an add whose entry can\'t be recorded keeps nothing', async () => {
   const { a } = runOn(file, [add('fail', k.commandBeagle, k.pet, { fields: { description: 'doomed' } })]);
   assert(a.req('fail').status === 500, `the write fails; got ${a.req('fail').status} ${show(a.req('fail').body).slice(0, 300)}`);
   const after = S.readState(file);
-  assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'and keeps neither the link, nor the section, nor the tag (ADR 0004 Decision 3)');
+  assert(sameGraph(after, before), 'and keeps neither the link, nor the section, nor the tag (ADR 0004 Decision 3)');
 });
 
 test('AT46 [Decision 4]: an add whose node a delete removed while it waited answers unknown-node, never a 500', async () => {

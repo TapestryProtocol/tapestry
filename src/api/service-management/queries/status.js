@@ -7,6 +7,7 @@ const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { dataPath } = require('../../../lib/instance-paths');
+const { answerFailure, logFailure } = require('../../../lib/answer-failure');
 
 class ServiceStatusChecker {
     constructor() {
@@ -37,7 +38,7 @@ class ServiceStatusChecker {
         } catch (error) {
             return {
                 status: 'error',
-                error: error.message
+                error: logFailure('service status read', error)
             };
         }
     }
@@ -187,10 +188,9 @@ async function handleServiceStatus(req, res) {
 
         res.json(statusData);
     } catch (error) {
-        console.error('Service status API error:', error);
-        res.status(500).json({
-            error: 'Failed to get service status',
-            message: error.message
+        answerFailure(res, error, {
+            label: 'service status',
+            body: (reason) => ({ error: 'Failed to get service status', message: reason })
         });
     }
 }

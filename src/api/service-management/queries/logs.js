@@ -4,6 +4,7 @@
  */
 
 const { execSync } = require('child_process');
+const { answerFailure, logFailure } = require('../../../lib/answer-failure');
 
 class ServiceLogsRetriever {
     constructor() {
@@ -39,10 +40,11 @@ class ServiceLogsRetriever {
                 service
             };
         } catch (error) {
+            const reason = logFailure('service logs read', error);
             return {
                 success: false,
-                error: error.message,
-                logs: `Error retrieving logs for ${service}: ${error.message}`,
+                error: reason,
+                logs: `Could not read the logs for ${service} (${reason}).`,
                 service
             };
         }
@@ -117,10 +119,9 @@ async function handleServiceLogs(req, res) {
         }
         
     } catch (error) {
-        console.error('Service logs API error:', error);
-        res.status(500).json({
-            error: 'Internal server error',
-            message: error.message
+        answerFailure(res, error, {
+            label: 'service logs',
+            body: (reason) => ({ error: 'Internal server error', message: reason })
         });
     }
 }

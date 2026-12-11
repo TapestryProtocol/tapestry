@@ -85,7 +85,9 @@ const KERNEL = record({
 
 /* ── Loader ───────────────────────────────────────────────────────────────── */
 
-const EXPORTS = ['tapestryConceptOf', 'rowFromEvent', 'heldTapestries', 'recordFilters', 'mergeTapestryRows'];
+// Re-aimed by graph-operations-first-slice #113 (ADR graph-operations-first-slice/0113 Decision 12): tapestryConceptOf is
+// gone, and heldTapestries takes the own concept's address, which the server answers, in place of a key.
+const EXPORTS = ['rowFromEvent', 'heldTapestries', 'recordFilters', 'mergeTapestryRows'];
 
 let _rows;
 async function loadRows() {
@@ -106,8 +108,7 @@ async function loadRows() {
 /* ── P-class: the pure module ─────────────────────────────────────────────── */
 
 test('P1 (AC4): a record of the own tapestry concept makes the row it made before', async () => {
-  const { rowFromEvent, tapestryConceptOf } = await loadRows();
-  assert(tapestryConceptOf(TA) === OWN_CONCEPT, `tapestryConceptOf(<pubkey>) must be 39998:<pubkey>:tapestry (got ${tapestryConceptOf(TA)}).`);
+  const { rowFromEvent } = await loadRows();
   const row = rowFromEvent(DOG);
   assert(row && row.uuid === `39999:${TA}:tapestry-for-dog-ca3b675e`, `uuid must be 39999:<pubkey>:<d-tag> (got ${short(row)}).`);
   assert(row.title === 'Tapestry for Dog' && row.description === 'Dog and dog breed.' && row.author === TA,
@@ -127,12 +128,12 @@ test('P2 (AC4): a record with no d tag makes no row; one with no JSON, or JSON t
 
 test('P3 (AC1): a graph row under another author\'s tapestry concept is kept, with its address split', async () => {
   const { heldTapestries } = await loadRows();
-  const held = heldTapestries([KERNEL_ROW], TA);
+  const held = heldTapestries([KERNEL_ROW], OWN_CONCEPT);
   assert(held.length === 1, `one graph row, one held tapestry (got ${short(held)}).`);
   const h = held[0];
   assert(h.uuid === KERNEL_ROW.uuid && h.author === PEER && h.dTag === 'the-kernel-64a5bd77' && h.name === 'the kernel' && h.concept === PEER_CONCEPT,
     `a held tapestry is { uuid, author, dTag, name, concept } (got ${short(h)}).`);
-  const colon = heldTapestries([graphRow({ dTag: 'a:b:c' })], TA);
+  const colon = heldTapestries([graphRow({ dTag: 'a:b:c' })], OWN_CONCEPT);
   assert(colon.length === 1 && colon[0].dTag === 'a:b:c', `a d tag may hold colons: split the address on its first two only (got ${short(colon)}).`);
 });
 
@@ -148,7 +149,7 @@ test('P4 (AC1, AC6): only an element of some tapestry concept other than the ins
     graphRow({ dTag: 'near-6', concept: null }),
     KERNEL_ROW,
   ];
-  const held = heldTapestries(rows, TA);
+  const held = heldTapestries(rows, OWN_CONCEPT);
   assert(held.length === 1 && held[0].uuid === KERNEL_ROW.uuid,
     `only 39998:<64 hex>:tapestry, and not the instance's own, counts (got ${short(held.map((h) => h.uuid))}).`);
 });
@@ -163,11 +164,11 @@ test('P5: a graph row with no usable address is dropped, a uuid returned twice i
     KERNEL_ROW,
     { ...KERNEL_ROW, concept: `39998:${WRITER}:tapestry` },                                      // the same node under a second concept
   ];
-  const held = heldTapestries(rows, TA);
+  const held = heldTapestries(rows, OWN_CONCEPT);
   assert(held.length === 1 && held[0].concept === PEER_CONCEPT, `one entry per uuid, the first kept (got ${short(held)}).`);
   assert(held[0].author === PEER, 'the author is the pubkey in the address.');
   for (const empty of [undefined, null, []]) {
-    assert(Array.isArray(heldTapestries(empty, TA)) && heldTapestries(empty, TA).length === 0, `heldTapestries(${empty}) must be [].`);
+    assert(Array.isArray(heldTapestries(empty, OWN_CONCEPT)) && heldTapestries(empty, OWN_CONCEPT).length === 0, `heldTapestries(${empty}) must be [].`);
   }
 });
 
@@ -178,14 +179,14 @@ test('P6 (AC2): the relay filters ask for the held records by address, a batch a
     KERNEL_ROW,
     graphRow({ dTag: 'second-1' }),
     graphRow({ author: WRITER, dTag: 'third-1' }),
-  ], TA);
+  ], OWN_CONCEPT);
   const [one, ...rest] = recordFilters(held);
   assert(rest.length === 0, `three addresses fit one filter (got ${rest.length + 1}).`);
   assert(JSON.stringify(one.kinds) === '[39999]', `the filter is for kind 39999 (got ${short(one)}).`);
   assert(one.authors.length === 2 && one.authors.includes(PEER) && one.authors.includes(WRITER), `each author once (got ${short(one.authors)}).`);
   assert(one['#d'].length === 3 && one['#d'].includes('the-kernel-64a5bd77'), `each d tag once (got ${short(one['#d'])}).`);
   assert(!('#z' in one), 'the records are asked for by address: the relay may not hold the concept header a z filter would need.');
-  const many = heldTapestries(Array.from({ length: 45 }, (_, i) => graphRow({ dTag: `t-${i}` })), TA);
+  const many = heldTapestries(Array.from({ length: 45 }, (_, i) => graphRow({ dTag: `t-${i}` })), OWN_CONCEPT);
   const batches = recordFilters(many, 20);
   assert(batches.length === 3 && batches[0]['#d'].length === 20 && batches[2]['#d'].length === 5,
     `45 addresses in batches of 20 are three filters of 20, 20 and 5 (got ${short(batches.map((f) => f['#d'].length))}).`);
@@ -193,7 +194,7 @@ test('P6 (AC2): the relay filters ask for the held records by address, a batch a
 
 test('P7 (AC1, AC2, AC3): a held tapestry whose record the relay has is a row from that record, marked as another author\'s concept', async () => {
   const { heldTapestries, mergeTapestryRows } = await loadRows();
-  const rows = mergeTapestryRows({ ownEvents: [DOG], held: heldTapestries([KERNEL_ROW], TA), heldEvents: [KERNEL] });
+  const rows = mergeTapestryRows({ ownEvents: [DOG], held: heldTapestries([KERNEL_ROW], OWN_CONCEPT), heldEvents: [KERNEL] });
   assert(rows.length === 2, `the own tapestry and the held one (got ${short(rows.map((r) => r.title))}).`);
   const [dog, kernel] = rows;
   assert(dog.uuid === `39999:${TA}:tapestry-for-dog-ca3b675e` && dog.ownConcept === true && dog.inRelay === true,
@@ -206,7 +207,7 @@ test('P7 (AC1, AC2, AC3): a held tapestry whose record the relay has is a row fr
 
 test('P8 (AC5): a held tapestry with no record in the relay is still a row, named from the graph and marked', async () => {
   const { heldTapestries, mergeTapestryRows } = await loadRows();
-  const held = heldTapestries([KERNEL_ROW, graphRow({ dTag: 'unnamed-1', name: null })], TA);
+  const held = heldTapestries([KERNEL_ROW, graphRow({ dTag: 'unnamed-1', name: null })], OWN_CONCEPT);
   const rows = mergeTapestryRows({ ownEvents: [], held, heldEvents: [] });
   assert(rows.length === 2, `both held tapestries are listed (got ${short(rows)}).`);
   const kernel = rows.find((r) => r.uuid === KERNEL_ROW.uuid);
@@ -221,7 +222,7 @@ test('P8 (AC5): a held tapestry with no record in the relay is still a row, name
 
 test('P9 (AC2, AC4): the relay\'s answer is matched by address, the newest version wins, and a tapestry in both reads is one row', async () => {
   const { heldTapestries, mergeTapestryRows } = await loadRows();
-  const held = heldTapestries([KERNEL_ROW, graphRow({ author: WRITER, dTag: 'third-1', name: 'third' })], TA);
+  const held = heldTapestries([KERNEL_ROW, graphRow({ author: WRITER, dTag: 'third-1', name: 'third' })], OWN_CONCEPT);
   // authors × d tags also matches PEER:third-1, which the graph does not hold.
   const stray = record({ pubkey: PEER, dTag: 'third-1', concept: PEER_CONCEPT, title: 'not held' });
   const older = record({ pubkey: PEER, dTag: 'the-kernel-64a5bd77', concept: PEER_CONCEPT, title: 'older title', createdAt: 1780000000 });
@@ -267,9 +268,9 @@ test('P10: the graph read is a plain read the public query route accepts, anchor
 test('S1 (AC4): the list still scans the relay for the instance\'s own tapestry concept', () => {
   const src = safeRead(INDEX);
   assert(src, 'ui/src/pages/tapestries/Index.jsx missing — re-baseline.');
-  assert(/queryRelay\(/.test(src) && /'#z'/.test(src) && /tapestryConceptOf\(taPubkey\)/.test(src),
-    'Index.jsx must still read kind-39999 records z-tagged to tapestryConceptOf(taPubkey) from the relay (ADR tapestries/0001 stands for the own concept).');
-  assert(/taPubkey/.test(src) && !/['"`][0-9a-f]{64}['"`]/.test(src), 'the assistant pubkey must come from useConfig() at runtime — never a literal.');
+  assert(/queryRelay\(/.test(src) && /'#z'/.test(src) && /useTapestryConcept/.test(src),
+    'Index.jsx must still read kind-39999 records z-tagged to the own tapestry concept from the relay (ADR tapestries/0001), at the address the server answers (ADR graph-operations-first-slice/0113 Decision 12).');
+  assert(!/['"`][0-9a-f]{64}['"`]/.test(src) && !/39998/.test(src), 'no key literal, and no tapestry concept address built in the page.');
 });
 
 test('S2 (AC1): the list reads the graph for tapestries under another author\'s concept, through the existing public query route', () => {
@@ -322,7 +323,7 @@ test('H1 (live): the graph read answers through POST /api/neo4j/query as a publi
   for (const row of data.data) {
     assert('uuid' in row && 'author' in row && 'name' in row && 'concept' in row, `each row must carry uuid, author, name and concept (got ${short(row)}).`);
   }
-  heldTapestries(data.data, TA);
+  heldTapestries(data.data, OWN_CONCEPT);
 });
 
 /* ── Run ──────────────────────────────────────────────────────────────────── */

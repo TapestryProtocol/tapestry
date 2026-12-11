@@ -75,18 +75,21 @@ const RESULT_SCHEMA = {
       },
       note: { type: 'string', description: 'What this part knows, in words' },
     }),
-    firmware: part('The firmware this instance carries, how much of it is in the graph and which install put it there, and what lifecycle seed-firmware last installed.', {
-      version: { type: 'string', description: "The version of the firmware the instance carries (its active manifest's)" },
+    firmware: part('The firmware installed in the graph, how much of it is there and which install put it there, the version this instance carries, and what lifecycle seed-firmware last installed.', {
+      // Story graph-operations-first-slice #96, ADR graph-operations-first-slice/0096 Decisions 6 and 7: the concepts
+      // counted are the installed firmware's, from the installed-firmware reader; version stays the carried one.
+      version: { type: 'string', nullable: true, description: "The version of the firmware the instance carries (its active manifest's), or null when it carries no firmware files; `installedVersion` says what is installed" },
+      basis: { type: 'string', enum: ['list', 'kernel'], description: "What the concepts counted are: 'list', those lifecycle seed-firmware's installed-firmware graph names; 'kernel', the kernel's slugs, while the graph holds no such list (today's install records none)" },
       // Story graph-operations-first-slice #69, ADR graph-operations-first-slice/0069 Decision 3: a concept is in the graph
       // when a node is at its header's address, labelled NostrEvent or not, so either install counts.
       installed: { type: 'string', enum: ['all', 'some', 'none'], description: "Whether all, some or none of the firmware's concepts are in the graph: a concept is when a node is at its header's address (39998:<assistant>:<slug>), labelled NostrEvent or not, so either install counts, today's install or lifecycle seed-firmware. 'all' with `installedVersion` equal to `version` leaves nothing to install or update; when they differ, lifecycle seed-firmware updates it to `version`. A write also needs each concept's superset, which this doesn't check" },
-      conceptsInGraph: count("How many of the firmware's concepts have a node at their header's address, from either install"),
-      concepts: count('How many concepts the firmware has'),
-      missing: { type: 'array', items: { type: 'string' }, description: "The slugs of the firmware's concepts with no node at their header's address" },
+      conceptsInGraph: count("How many of the installed firmware's concepts have a node at their header's address, from either install"),
+      concepts: count("How many concepts the installed firmware has: those its installed-firmware graph names, or the kernel's slugs (`basis`)"),
+      missing: { type: 'array', items: { type: 'string' }, description: "The slugs of the installed firmware's concepts with no node at their header's address, in slug order" },
       // The name stays (ADR graph-operations-first-slice/0069 Amendment 2): it counts the label, not the letters.
-      withLetters: count("How many of the concepts in the graph have a header labelled NostrEvent, the label a node gets when an event is imported at its address, as today's install imports each header; a letter that export nostr signs doesn't add that label, and importing that letter does. That label is what GET /api/ready and GET /api/firmware/install-status count"),
+      withLetters: count("How many of the concepts in the graph have a header labelled NostrEvent, the label a node gets when an event is imported at its address, as today's install imports each header; a letter that export nostr signs doesn't add that label, and importing that letter does. With no installed-firmware list (`basis` 'kernel') that label is what GET /api/ready and GET /api/firmware/install-status count; with one they count a header labelled TapestryNode too"),
       installedBy: { type: 'string', nullable: true, enum: ['seed-firmware', 'install', null], description: "Which install put the concepts there: 'seed-firmware' when its installed-firmware graph is there (`seeded`), whichever install wrote the headers first, else 'install' (today's install, whose headers it imports as signed events labelled NostrEvent) when any header has that label; null when no concept is in the graph, or neither install's record is" },
-      installedVersion: { type: 'string', nullable: true, description: "The version that install recorded: `seeded.version` for seed-firmware; null for today's install, which records no version in the graph (`version` is the one the instance carries), and when nothing is installed" },
+      installedVersion: { type: 'string', nullable: true, description: "The version that install recorded: `seeded.version` for seed-firmware; null for today's install, which records no version in the graph (`version` is the one the instance carries, if any), and when nothing is installed" },
       // Story graph-operations-first-slice #37, ADR graph-operations-first-slice/0037 Decision 12.
       seeded: {
         type: 'object',
@@ -161,29 +164,37 @@ const bareVersion = (v) => String(v || '').replace(/^v/, '');
 /**
  * The firmware part's first sentence: whether the firmware is installed, by which install, and whether the version that
  * install recorded is the one the instance carries (ADR graph-operations-first-slice/0069 Decision 4, as review round
- * 1's findings 1 and 3 amend it).
+ * 1's findings 1 and 3 amend it). The concepts counted are the installed firmware's (ADR graph-operations-first-slice/0096
+ * Decision 7): with basis 'kernel' they are the kernel's, and the sentence says so; `carried` is null when the instance
+ * carries no firmware files, and nothing is then said of what it carries.
  */
-function firmwareSentence({ installed, present, total, missing, carried, installedBy, installedVersion, seeded, assistant }) {
+function firmwareSentence({ installed, present, total, missing, carried, installedBy, installedVersion, listed, seeded, assistant, basis }) {
+  const kernel = basis === 'kernel';
+  const ofWhat = kernel ? `the kernel's ${total} concepts` : `the ${total} concepts lifecycle seed-firmware installed${listed ? ` (firmware ${listed})` : ''}`;
   if (installed === 'none') {
-    if (!assistant) return `Firmware is not installed: this instance has no assistant key, so none of the ${total} concepts of the firmware it carries (${carried}) has an address here, and nothing can be installed until it has one.`;
-    return `Firmware is not installed: none of the ${total} concepts of the firmware this instance carries (${carried}) are in the graph; lifecycle seed-firmware installs it.`;
+    if (!assistant) return `Firmware is not installed: this instance has no assistant key, so none of the kernel's ${total} concepts has an address here, and nothing can be installed until it has one.`;
+    if (!carried) return `Firmware is not installed: none of ${ofWhat} are in the graph, and this instance carries no firmware files.`;
+    return `Firmware is not installed: none of ${ofWhat} are in the graph; this instance carries ${carried}, which lifecycle seed-firmware installs.`;
   }
+  const carries = carried ? `; this instance carries ${carried}` : '';
   const by = installedBy === 'seed-firmware'
     ? `put there by lifecycle seed-firmware${seeded && seeded.at ? ` at ${seeded.at}` : ''}`
     : installedBy === 'install'
-      ? `put there by today's install, which records no version in the graph; this instance carries ${carried}`
-      : `with neither install's record in the graph (no header labelled NostrEvent, and no installed-firmware graph); this instance carries ${carried}`;
+      ? `put there by today's install, which records no version in the graph${carries}`
+      : `with neither install's record in the graph (no header labelled NostrEvent, and no installed-firmware graph)${carries}`;
   const named = missing.slice(0, MISSING_NAMED).join(', ');
   const more = missing.length > MISSING_NAMED ? `, and ${missing.length - MISSING_NAMED} more` : '';
   const missingWords = installed === 'some' ? `; missing: ${named}${more}` : '';
-  // The concepts counted are the carried firmware's, so when seed-firmware installed another version, say both.
-  if (installedVersion && bareVersion(installedVersion) !== bareVersion(carried)) {
-    const counted = installed === 'all' ? `all ${total} of ${carried}'s concepts` : `${present} of ${carried}'s ${total} concepts`;
-    return `Firmware ${installedVersion} is installed, and this instance carries ${carried}: ${counted} are in the graph, ${by}${missingWords}; lifecycle seed-firmware updates it to ${carried}.`;
+  const counted = kernel
+    ? `${present} of the kernel's ${total} concepts are in the graph`
+    : installed === 'all' ? `all ${total} of its concepts are in the graph` : `${present} of its ${total} concepts are in the graph`;
+  // seed-firmware installed another version than the one carried: say both.
+  if (installedVersion && carried && bareVersion(installedVersion) !== bareVersion(carried)) {
+    return `Firmware ${installedVersion} is installed, and this instance carries ${carried}: ${counted}, ${by}${missingWords}; lifecycle seed-firmware updates it to ${carried}.`;
   }
   const what = installedVersion ? `Firmware ${installedVersion}` : 'Firmware';
-  if (installed === 'all') return `${what} is installed: all ${total} of its concepts are in the graph, ${by}.`;
-  return `${what} is partly installed: ${present} of its ${total} concepts are in the graph, ${by}${missingWords}.`;
+  if (installed === 'all') return `${what} is installed: ${counted}, ${by}.`;
+  return `${what} is partly installed: ${counted}, ${by}${missingWords}.`;
 }
 
 const status = {
@@ -193,7 +204,7 @@ const status = {
   access: 'owner-and-admins',
   summary: 'The last backup, the firmware version, the migrations applied, and how fresh the cache is',
   description: [
-    'Four parts, each saying plainly what it knows. **backup**: the most recent backup the instance holds, how many it holds, the last backup or restore run, and one that was interrupted. **firmware**: the version the instance carries; whether all, some or none of its concepts are in the graph, each counted when a node is at its header\'s address, so either install counts (`installed: \'all\'` with `installedVersion` equal to `version` leaves nothing to install or update, and when they differ lifecycle seed-firmware updates it); how many of those have a header labelled `NostrEvent` (`withLetters`, what `GET /api/ready` counts; a letter export nostr signs doesn\'t add the label); which install put them there (`installedBy`) and the version it recorded (`installedVersion`, null for today\'s install, which records none); and what lifecycle seed-firmware last installed (`seeded`: the version, when, by whom, from what, and how many of its nodes were edited since; null when it has installed nothing). **migrations**: the whole graph\'s tapestryKeys and whether the uniqueness rule is in place, then each migration lifecycle migrate can run, whether the graph has it, and its last run — who ran it, when, and the backup taken before it. **cache**: how many nodes have a cached Tapestry JSON, and how many do not.',
+    'Four parts, each saying plainly what it knows. **backup**: the most recent backup the instance holds, how many it holds, the last backup or restore run, and one that was interrupted. **firmware**: the version the instance carries (null when it carries no firmware files); whether all, some or none of the installed firmware\'s concepts are in the graph (those lifecycle seed-firmware\'s installed-firmware graph names, or the kernel\'s slugs while there is none: `basis`), each counted when a node is at its header\'s address, so either install counts (`installed: \'all\'` with `installedVersion` equal to `version` leaves nothing to install or update, and when they differ lifecycle seed-firmware updates it); how many of those have a header labelled `NostrEvent` (`withLetters`, what `GET /api/ready` counts while no installed-firmware list is in the graph; a letter export nostr signs doesn\'t add the label); which install put them there (`installedBy`) and the version it recorded (`installedVersion`, null for today\'s install, which records none); and what lifecycle seed-firmware last installed (`seeded`: the version, when, by whom, from what, and how many of its nodes were edited since; null when it has installed nothing). **migrations**: the whole graph\'s tapestryKeys and whether the uniqueness rule is in place, then each migration lifecycle migrate can run, whether the graph has it, and its last run — who ran it, when, and the backup taken before it. **cache**: how many nodes have a cached Tapestry JSON, and how many do not.',
     'A part that cannot be read answers `known: false` with its `problem`, and the others still answer. Status changes nothing.',
   ].join('\n\n'),
   inputs: {},
@@ -219,18 +230,23 @@ const status = {
       return { known: true, last, count: store.count(), lastRun: store.lastRun(), interrupted, note: words.join(' ') };
     },
     async firmware() {
-      const { readInstallState } = require('../../../api/firmware');
-      const s = await readInstallState();
-      const { getOwnerAssistantPubkey } = require('../../../utils/assistantKeys');
       const graph = require('../../graph');
       const read = (cypher, params) => graph.read(cypher, params);
+      // The installed firmware's concepts, from the installed-firmware reader loaded through this read: a failed load
+      // throws, so the part answers known: false rather than the reader's last snapshot (story
+      // graph-operations-first-slice #96, ADR graph-operations-first-slice/0096 Decision 7).
+      const { readInstallState } = require('../../../api/firmware');
+      const s = await readInstallState({ read });
+      const { getOwnerAssistantPubkey } = require('../../../utils/assistantKeys');
       // Each concept counts when a node is at its header's address, labelled NostrEvent or not: the writes' guard's
       // label match (story graph-operations-first-slice #69, ADR graph-operations-first-slice/0069 Decisions 1 to 3).
-      // The list of concepts and the version carried still come from readInstallState (Decision 2).
-      const slugs = [...new Set([...(s.installed || []), ...(s.missing || [])])];
-      const { present, withLetters } = await require('../graph/_concepts').firmwareHeadersIn(read, slugs);
-      const has = new Set(present);
-      const missing = slugs.filter((x) => !has.has(x));
+      const concepts = s.concepts || [];
+      const { present: at, withLetters: lettered } = await require('../graph/_concepts').headersAt(read, concepts.map((c) => c.address).filter(Boolean));
+      const has = new Set(at);
+      const letters = new Set(lettered);
+      const present = concepts.filter((c) => c.address && has.has(c.address)).map((c) => c.slug);
+      const withLetters = concepts.filter((c) => c.address && letters.has(c.address)).map((c) => c.slug);
+      const missing = concepts.filter((c) => !(c.address && has.has(c.address))).map((c) => c.slug);
       const installed = present.length === 0 ? 'none' : missing.length === 0 ? 'all' : 'some';
       // What seed-firmware last installed, from its installed-firmware graph (ADR graph-operations-first-slice/0037
       // Decision 12).
@@ -238,11 +254,13 @@ const status = {
       const seeded = await require('./_seed').seeded(read, ta);
       const installedBy = installed === 'none' ? null : seeded ? 'seed-firmware' : withLetters.length ? 'install' : null;
       const installedVersion = installedBy === 'seed-firmware' ? (seeded.version || null) : null;
-      const words = [firmwareSentence({ installed, present: present.length, total: s.totalCount, missing, carried: s.activeVersion, installedBy, installedVersion, seeded, assistant: !!ta })];
+      const words = [firmwareSentence({ installed, present: present.length, total: s.totalCount, missing, carried: s.carriedVersion, installedBy, installedVersion, listed: s.installedVersion, seeded, assistant: !!ta, basis: s.basis })];
       // Headers with no NostrEvent label, signed or not: export nostr's letter doesn't add the label (ADR
-      // graph-operations-first-slice/0069 Amendment 2), so the readers that count it go on counting them missing.
+      // graph-operations-first-slice/0069 Amendment 2), so with no installed-firmware list the readers that count it go
+      // on counting them missing. With a list they count a TapestryNode too (the owner's ruling of 2026-12-10, ADR
+      // graph-operations-first-slice/0096 Decision 4), and there is nothing to say.
       const unlabelled = present.length - withLetters.length;
-      if (unlabelled > 0) {
+      if (unlabelled > 0 && s.basis === 'kernel') {
         const one = unlabelled === 1;
         words.push(`${unlabelled} of the concepts in the graph ${one ? 'has' : 'have'} no NostrEvent label, so GET /api/ready, GET /api/firmware/install-status and the Firmware Explorer page count ${one ? 'it' : 'them'} missing, whether or not export nostr has signed ${one ? 'it' : 'them'}, until those readers count the node at each address as status does.`);
       }
@@ -251,7 +269,7 @@ const status = {
       else words.push(`lifecycle seed-firmware installed firmware ${seeded.version}${installedBy === 'seed-firmware' ? '' : ` at ${seeded.at}`}${seeded.by && seeded.by.role ? ` (by the ${seeded.by.role})` : ''}: ${seeded.nodes} nodes, ${seeded.changedSince} of them edited since.`);
       return {
         known: true,
-        version: s.activeVersion,
+        version: s.carriedVersion,
         installed,
         conceptsInGraph: present.length,
         concepts: s.totalCount,
@@ -260,6 +278,7 @@ const status = {
         installedBy,
         installedVersion,
         seeded,
+        basis: s.basis,
         note: words.join(' '),
       };
     },

@@ -12,9 +12,11 @@
  * clients/cli/bin/tapestry.js, holding an admin's own key. The scratch stack's run of the same steps is the plan's
  * live check.
  *
- *   X3 the agent links Novels under Classics, links it again, is refused Classics under Novels (a cycle), unlinks Novels
- *      from Classics, and is refused Novels' last parent; history for Novels reads the two entries back, newest first,
- *      each recorded as the agent's own
+ *   X3 the agent links Novels under Classics, links it again, links Classics under Novels, which closes a loop of two
+ *      its answer names (story graph-operations-first-slice #102; until then it was refused a cycle), unlinks that link
+ *      again, unlinks Novels from Classics, and is refused Novels' last parent while it holds an element (not-empty,
+ *      story graph-operations-first-slice #101); history for Novels reads the four entries back, newest first, each
+ *      recorded as the agent's own
  */
 
 const fs = require('fs');
@@ -89,7 +91,7 @@ function needDecl(op, r) {
   if (!fs.existsSync(DECL[op])) throw new Error(`src/operations/catalog/graph/${op}.js does not exist yet (ADR graph-operations-first-slice/0028 Decision 1): the external CLI exited ${r.code}: ${String(r.stderr || r.stdout).trim().split(NL)[0]}`);
 }
 
-test('X3: the agent links a set, links it again, is refused a cycle, unlinks the set, and is refused its last parent, each through the external CLI', async () => {
+test('X3: the agent links a set, links it again, closes a loop and takes it out, unlinks the set, and is refused its last parent while it holds an element, each through the external CLI', async () => {
   const owner = makeKey();
   const admin = makeKey();
   const g = CT.agentGraph();
@@ -113,10 +115,17 @@ test('X3: the agent links a set, links it again, is refused a cycle, unlinks the
   const a = json(again.stdout);
   assert(a && a.success && a.data.outcome === 'already-linked' && a.data.change === null, `already-linked, change null; got ${show(a)}`);
 
-  const cycle = await cli(['graph', 'link-set', '--set', k.Classics, '--parent', k.Novels], env);
-  assert(cycle.code === 1, `a refusal exits 1; ${said(cycle)}`);
-  const c = json(cycle.stdout);
-  assert(c && c.success === false && c.code === 'cycle' && c.rule === 'class-thread-acyclic', `Classics under Novels, which is below it, is refused cycle by class-thread-acyclic; got ${show(c)}`);
+  const loop = await cli(['graph', 'link-set', '--set', k.Classics, '--parent', k.Novels], env);
+  assert(loop.code === 0, `Classics under Novels, which is below it, is linked (story #102); ${said(loop)}`);
+  const c = json(loop.stdout);
+  assert(mine(c) && c.data.outcome === 'linked' && c.data.loop && c.data.loop.length === 2
+    && show(c.data.loop.sets.map((x) => x.tapestryKey)) === show([k.Classics, k.Novels]), `linked, its loop of two, Classics then Novels, recorded as the agent's own; got ${show(c)}`);
+  assert(/graph unlink-set/.test(c.data.note), `the note names graph unlink-set; got ${show(c.data.note)}`);
+
+  const undo = await cli(['graph', 'unlink-set', '--set', k.Classics, '--parent', k.Novels], env);
+  assert(undo.code === 0, `the agent takes the loop's link out again; ${said(undo)}`);
+  const un = json(undo.stdout);
+  assert(mine(un) && un.data.outcome === 'unlinked' && un.data.reached === true, `unlinked, Classics still reached; got ${show(un)}`);
 
   const unlink = await cli(['graph', 'unlink-set', '--set', k.Novels, '--parent', k.Classics], env);
   needDecl('unlink-set', unlink);
@@ -127,13 +136,14 @@ test('X3: the agent links a set, links it again, is refused a cycle, unlinks the
   const last = await cli(['graph', 'unlink-set', '--set', k.Novels, '--parent', k.Books], env);
   assert(last.code === 1, `a refusal exits 1; ${said(last)}`);
   const lp = json(last.stdout);
-  assert(lp && lp.success === false && lp.code === 'last-parent' && lp.rule === 'set-has-a-parent', `Novels from Books, its last parent, is refused last-parent by set-has-a-parent; got ${show(lp)}`);
+  assert(lp && lp.success === false && lp.code === 'not-empty' && lp.rule === undefined, `Novels from Books, its last parent, is refused not-empty while it holds an element, with no rule; got ${show(lp)}`);
+  assert(String(lp.error).includes('War and peace'), `the message names the element Novels holds; got ${show(lp.error)}`);
 
   const hist = await cli(['graph', 'history', '--node', k.Novels], env);
   assert(hist.code === 0, `the agent's history must succeed; ${said(hist)}`);
   const h = json(hist.stdout);
   const ops = h && h.success ? h.data.entries.map((e) => e.operation) : null;
-  assert(show(ops) === show(['graph unlink-set', 'graph link-set']), `history for Novels: the unlink, then the link, newest first; the repeat and the refusals recorded nothing; got ${show(h)}`);
+  assert(show(ops) === show(['graph unlink-set', 'graph unlink-set', 'graph link-set', 'graph link-set']), `history for Novels: the two unlinks, then the two links, newest first; the repeat and the refusal recorded nothing; got ${show(h)}`);
   assert(h.data.entries.every((e) => e.by.role === 'admin' && e.by.pubkey === admin.pubkey), 'each is recorded as the agent\'s');
   const st = S.readState(file);
   assert(CT.relsBetween(st, k.Books, k.Novels) === 1 && CT.relsBetween(st, k.Classics, k.Novels) === 0 && CT.relsBetween(st, k.Novels, k.Classics) === 0, 'the graph ends as it began: Novels under Books only, and no link between Novels and Classics');
