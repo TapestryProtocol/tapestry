@@ -1,6 +1,6 @@
 # Story 5: One word: each validation node's mark and its reason
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Feature
 

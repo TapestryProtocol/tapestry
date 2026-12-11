@@ -104,3 +104,70 @@ The owner fixes findings before the pull request, so each one below is asked too
 **CHANGES_REQUESTED**
 
 Two findings block. One is a departure from ADR Decision 5's look for JSON values. The other is B34's caption missing from one card, which the "Designed states" criterion names. Both are small, and the rest of the diff meets the story, the ADR and the plan. The seven non-blocking asks go into the same round, because the owner fixes findings before the pull request.
+
+## Round 2 (2026-12-11)
+
+**Diff:** `git diff e3697defe..3e358cf63`, on top of round 1's diff. Three commits:
+- `4495c9ab4`: ADR 0005's Amendment 1, round 1's decisions, for the owner's ratification.
+- `7468f5489`: the tests. WL24, WL22, WL23 and WL6's two mono cases in the pure-module suite; WP15 in the page suite; CK20 in `check-node`; NC10 in `list-node-concepts`; `seed.spoil()` in `test/helpers/wordGraph.js`, which writes three bytes the store's MessagePack can't decode. The test plan records each, and its red run.
+- `3e358cf63`: the fix. `explorerWord.js` (`monoWith`, `wordOutcome`, `orderChecks`, the comment), `_word.js`'s `storedJsonOf`, which `check-node.js` and `list-node-concepts.js` call, `WordConcepts.jsx`'s status region, `explorer.css`, `nameOrder` exported from `_conceptParts.js`, and the two header lines put back. The Implementer left two lines for the story's Deviations; I took them out of the story and into this review and Loom, as story 4's practice is.
+
+**Against:** round 1's two blocking findings and seven asked non-blocking ones, Amendment 1, the story, the test plan and the design guide.
+
+**Method.** As in round 1, with one independent reviewer, as story 4's round 2 had. I edited the CSS during the fix (the wrap rule's reach and the square tag's `min-height`), so I am not independent of it. The reviewer read the three commits with no word of the Implementer's view, ran nothing, and wrote nothing. I checked each of its findings against the code, the plan and the lmdb module.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261211T232752Z-66663-b9fa`.** `gate:status` reads: `20261211T232752Z-66663-b9fa [explorer-5-review-r2] started 2026-12-11T23:27:52.396Z on 3e358cf6 — FAIL, exit 1, 5803 passed, 1 failed, 179 skipped, 320/320 suites; failed: failure-answers-walk`. The list derived again from `779b9d98e..3e358cf63` is round 1's 102 entries. The three new tests (WL24, CK20, NC10) account for the three passes over round 1's count. The one failure is again "no ~/.tapestry/lmdb" on this machine. Alone with `HOME` set to a new empty folder, the suite passed 21 of 21 and left the folder empty. The stubs refused `docker` seven times, as in round 1. `curl` was never called.
+  - The story's suites: `check-node` 20/0, `list-node-concepts` 10/0, `list-validation-nodes` 11/0, `list-concept-relationships` 21/0, `loops-sweep` 33/0, `element-schemas` 14/0, `tapestry-explorer-word-lib` 27/0, `-word` 18/0, `-concept` 28/0, `-wiring` 11/0; the guards `list-elements` 30/0, `describe-node` 18/0, `external-cli` 55/0, `openapi-coverage` 13/0, `openapi-document` 10/0.
+- [x] **The new tests fail on the old code.** The Tester's run (test plan, Verification, "Review round 1"): WL24, WL6, WL22 and WL23 failed in the pure-module suite (23/4), WP15 in the page suite (17/1), CK20 in `check-node` (19/1) and NC10 in `list-node-concepts` (9/1), each for its finding's reason. Each guard beside them passed.
+- [ ] **Full `npm test`:** not run here, for round 1's reason.
+- [x] **harness-lint:** clean (0 violations) at `3e358cf63`.
+- [x] **Browser run** (`tmp/explorer-5/browser/notes.md`, "Review round 2"): a build of the fixed files, served by the fake, in Light at 760 px. The fake gained an object constant with a long key, a held list, and a word type of 100 characters with no space. The object and the list show as JSON in mono, and text values stay plain. The long JSON, the long square tag, and X137 naming that word type each wrap inside the card; before the wrap rule reached `.explorer-word-cards`, X137 ran past it. The page has no sideways scroll. The card "Which concepts it belongs to" holds one status region after its title. One-line square tags keep the 20 px box.
+
+### Round 1's findings
+
+| Finding | Result |
+|---|---|
+| Blocking 1: list and object values not in mono | Fixed. `monoWith` (`explorerWord.js:61-63`) marks each value slot whose value is a list or an object (`:116`, `:118`, `:122`). WL24 fails if every value goes mono, if an enum's `{value}` goes mono, or if `sentenceOf` drops mono. |
+| Blocking 2: no B34 caption on "Which concepts it belongs to" | Fixed. `WordConcepts.jsx:62` places Reading's `Status` right after the title, as `ConceptOverview.jsx:153-159` does, with X85's fourth form while reading and empty after. WP15 pins its place, its caption, and that it stays mounted after the read lands, fails, and is tried again. |
+| Non-blocking 1: `wordOutcome` | Fixed, `explorerWord.js:228-230`, as `pageOutcome` reads it. WL22. |
+| Non-blocking 2: `orderChecks` | Fixed, `explorerWord.js:199-200`. WL23, in either order. |
+| Non-blocking 3: an entry the store can't decode | Fixed, `_word.js:109-116`: the store opens outside the catch. CK20 and NC10 pin the word reading `unreadable`, rule 1 still winning over rule 3, and a store that can't open still answering 500. D59's order (`check-node.js:74-79`) is unchanged. See Non-blocking 1 below. |
+| Non-blocking 4: long runs overflow the card | Fixed, and wider than asked: the browser run found X137 overflowing too, so the rule sits on `.explorer-word-cards` and `.explorer-title-fail`. `.explorer-square-tag` takes `min-height` in place of `height`, so a tag that wraps grows. See Non-blocking 3 below. |
+| Non-blocking 5: the comment and `.filter(Boolean)` | Fixed, `explorerWord.js:104`, `:150`. |
+| Non-blocking 6: `nameOrder` copied | Fixed, `_conceptParts.js:379`, `_word.js:40`. The new requires make no loop. |
+| Non-blocking 7: two header lines realigned | Put back. |
+| Noted: what the point of view decides | Written into Amendment 1's first bullet. |
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+The owner fixes findings before the pull request, so each one below is asked too.
+
+1. **The catch in `storedJsonOf` is wider than Amendment 1 says** (`_word.js:113`). Once the store has opened, any error from reading the entry is caught, an LMDB fault such as a full reader table or a damaged page included. So a fault in the whole store would show "Could not be checked" with RS10 on every word, with no "Try again". Amendment 1 promises that only for an entry the store can't decode. lmdb's `get` reads the bytes and then decodes them (`node_modules/lmdb/dist/index.cjs:1701-1720`), and its documented `getBinary` reads the bytes alone. Asked change: in the catch, read the entry again with `getBinary`. If that throws, the store itself failed, so the error fails the read. If it gives bytes, only their decoding failed, and the word reads `unreadable`. A test pins it, stubbing the store so that both reads throw. Amendment 1's bullet says so.
+2. **Docs that lag the code.**
+   - The test plan's line 53 still names `optimizeDeps.include`, which Amendment 1 corrected in the ADR.
+   - ADR Decision 3 (line 105) says the store is read through `_schemas.js`'s `tapestryJsonOf`. The reads now go through `_word.js`'s `storedJsonOf`, which Amendment 1's bullet should name.
+   - The plan's line 401 says the Tester's throwaway fix sat in `_schemas.js`. It should say that the build placed it in `_word.js`, so that `tapestryJsonOf`'s other callers are unchanged.
+3. **The square tag's height** (`explorer.css:896`). The design guide's Square tag is "a box 20 px high". With `min-height`, a word type too long for one line grows its box, a case the guide doesn't name. One-line tags are unchanged. Asked change: record it in Amendment 1 and in the comment at `explorer.css:876-878`. It goes to the product team at the book's close, since engineering doesn't write the design guide.
+4. **`_conceptParts.js`'s header** doesn't list the newly exported `nameOrder`. Asked change: add its line.
+
+### Noted, no change asked
+
+- **The two lines the Implementer wrote into the story.** They are this round's deviations: the catch in `_word.js` rather than `tapestryJsonOf`, and the square tag's height. They go into the Loom deviations, with round 1's list.
+
+### Completion detection
+
+The story's book, `engineering-team/audits/tapestry-explorer-first-version/book.md`, is open. This epic's queue stories 5 and 6 (the tier and fields, the failing words of a concept) are still to come, so the book is not complete.
+
+### Harness friction
+
+1. None new. The scoped gate's one failure is round 1's ledger row `2026-12-11-failure-walk-home-lmdb-check`.
+
+### Verdict (round 2)
+
+**PASS.** Both blocking findings and all seven asked ones are fixed, and each fix that asked for a test has one that fails on the old code. Nothing new blocks. The four non-blocking asks are small: one narrows a catch, and three are docs. They go into the same round's follow-up, since the owner fixes findings before the pull request.
