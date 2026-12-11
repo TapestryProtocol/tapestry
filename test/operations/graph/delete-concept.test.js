@@ -53,6 +53,22 @@ function assertNames(text, nodes, what) {
   for (const n of byKey.slice(5)) assert(!namesNode(text, n), `${what}: the message names five and no more, not ${n.props.name} (${n.props.tapestryKey}); got ${show(text)}`);
 }
 
+/**
+ * The seed's installed-firmware list (story graph-operations-first-slice #110): what a harness run adds, with the
+ * tapestry concept's header and superset, a firmware concept the kernel doesn't hold. What firmware made is read from
+ * the list, not from the firmware files. Put in the seed, so the graph before a run holds it and the run adds none.
+ */
+function withList(s, p) {
+  const IG = require('../../helpers/installedFirmwareGraph');
+  const CG = require('../../helpers/cypherGraphFake');
+  const header = nodeOf(s, p.k.tapestryHeader);
+  const superset = s.rels.filter((r) => r.type === 'IS_THE_CONCEPT_FOR' && r.from === header.eid).map((r) => s.nodes.find((n) => n.eid === r.to))[0];
+  const file = path.join(tmp('delete-concept-list-'), 'state.json');
+  CG.writeState(file, s);
+  IG.addDefaultList(CG, file, { ta: TA, given: { nodes: [header.props.uuid, superset.props.uuid], relationships: [{ nodeFrom: { slug: header.props.uuid }, relationshipType: { slug: 'IS_THE_CONCEPT_FOR' }, nodeTo: { slug: superset.props.uuid } }] } });
+  Object.assign(s, CG.readState(file));
+}
+
 // ── PLAIN: lamp deleted, then again ──
 let PLAIN = null;
 function plain() {
@@ -111,7 +127,7 @@ let DRY = null;
 function dry() {
   if (DRY) return DRY;
   DRY = (async () => {
-    const { file, p, before } = await G.fresh('delete-concept-dry', { store: true });
+    const { file, p, before } = await G.fresh('delete-concept-dry', { store: true, mutate: withList });
     const preview = (id, concept, more = {}) => del(id, { concept, dryRun: true, ...more });
     const a = G.runOn(file, [
       preview('lamp', headerOf(p, 'lamp')),
@@ -175,7 +191,7 @@ let REF = null;
 function ref() {
   if (REF) return REF;
   REF = (async () => {
-    const { file, p, before } = await G.fresh('delete-concept-ref', { store: true });
+    const { file, p, before } = await G.fresh('delete-concept-ref', { store: true, mutate: withList });
     const lamp = headerOf(p, 'lamp');
     const lampTag = G.ownTagsOf(before, [lamp])[0].props.tapestryKey;
     const entry = before.nodes.find((n) => n.labels.includes('GraphChange')).props.tapestryKey;
@@ -544,10 +560,17 @@ test('DC23: a firmware concept is refused firmware-concept, and one the server f
 
 test('DC24: a part that is another concept\'s too, or isn\'t the kind of node its wiring says, is refused shared-part', async () => {
   const { p } = await ref();
-  for (const id of ['hut', 'igloo']) assert(namesNode(err(await refused(`ac3-${id}`, 409, 'shared-part')), nodeOf(p.state, p.made.hut.nodes.conceptGraph)), `${id}: names the concept graph wired to both headers`);
-  assert(namesNode(err(await refused('ac3-tent', 409, 'shared-part')), nodeOf(p.state, p.node.tentTapestry)), 'tent: names the tapestry wired as a second concept graph');
+  // Story #106's review, finding 6: the sentence on graph describe-concept is for a shared property alone.
+  for (const id of ['hut', 'igloo']) {
+    const e = err(await refused(`ac3-${id}`, 409, 'shared-part'));
+    assert(namesNode(e, nodeOf(p.state, p.made.hut.nodes.conceptGraph)) && !/describe-concept/.test(e), `${id}: names the concept graph wired to both headers, and no graph describe-concept; got ${show(e)}`);
+  }
+  const tent = err(await refused('ac3-tent', 409, 'shared-part'));
+  assert(namesNode(tent, nodeOf(p.state, p.node.tentTapestry)) && !/describe-concept/.test(tent), `tent: names the tapestry wired as a second concept graph, and no graph describe-concept; got ${show(tent)}`);
   const villa = err(await refused('ac3-villa', 409, 'shared-part'));
-  assert(namesNode(villa, nodeOf(p.state, p.prop.roof)) && /rules (check|repair)/.test(villa), `villa: names the property under two concepts, and rules check or repair; got ${show(villa)}`);
+  // Story graph-operations-first-slice #106 (ADR 0106 Decision 12): rules check and rules repair no longer run
+  // property-has-one-parent, so the refusal names graph describe-concept, which reports a tangled tree.
+  assert(namesNode(villa, nodeOf(p.state, p.prop.roof)) && /graph describe-concept/.test(villa) && !/rules (check|repair)/.test(villa), `villa: names the property under two concepts, and graph describe-concept, not rules check or repair; got ${show(villa)}`);
   assert(namesNode(err(await refused('ac3-lodge', 409, 'shared-part')), nodeOf(p.state, p.node.lodgeStray)), 'lodge: names the node that isn\'t a property hanging under its primary property');
 });
 

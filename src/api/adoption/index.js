@@ -27,6 +27,7 @@ const { classifyBValue, dispositionOf } = require('../../lib/bValueForms');
 const { runCypher } = require('../../lib/neo4j-driver');
 const { getConfigFromFile } = require('../../utils/config');
 const { getManifest } = require('../normalize/firmware');
+const { answerFailure, logFailure } = require('../../lib/answer-failure');
 
 const REGISTRY_SLUG = 'shared-concept';
 const LEDGER_SLUG = 'adoption-disposition';
@@ -115,8 +116,7 @@ async function handleAdoptionQueue(req, res) {
       deferredInUse: publish.deferredInUse,
     });
   } catch (error) {
-    console.error('adoption-queue error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'adoption queue', body: { success: false, error: 'Could not read the adoption queue.' } });
   }
 }
 
@@ -305,8 +305,7 @@ async function handleTrustedDictionary(req, res) {
     // ("gum1" in version 1), so GUM₂ / GUM₃ can arrive without a new shape.
     return res.json({ success: true, metric: out.metric, entries: out.entries, snapshots, pov: out.pov });
   } catch (error) {
-    console.error('trusted-dictionary error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'trusted dictionary', body: { success: false, error: 'Could not read the trusted dictionary.' } });
   }
 }
 
@@ -387,7 +386,7 @@ async function assembleConceptDictionary({ authors, wotPov, userPubkey } = {}) {
   try {
     gum2Inputs = await recognitionInputs({ rows, authors });
   } catch (err) {
-    console.error('concept-dictionary: GUM₂ inputs unavailable:', err && err.message ? err.message : err);
+    logFailure('concept dictionary inputs', err);
   }
 
   // One trust read for both metrics: GUM₁'s filers and GUM₂'s recognizers.
@@ -473,8 +472,7 @@ async function handleConceptDictionary(req, res) {
     const out = await assembleConceptDictionary({ authors, wotPov, userPubkey });
     return res.json({ success: true, metric: out.metric, authors, entries: out.entries, pov: out.pov });
   } catch (error) {
-    console.error('concept-dictionary error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'concept dictionary', body: { success: false, error: 'Could not read the concept dictionary.' } });
   }
 }
 
@@ -518,8 +516,7 @@ async function handleConceptItems(req, res) {
     const out = await assembleConceptItems({ coord, shared, authors, wotPov, userPubkey, match });
     return res.json({ success: true, ...out });
   } catch (error) {
-    console.error('concept-items error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'concept items', body: { success: false, error: 'Could not read the concept items.' } });
   }
 }
 
@@ -563,8 +560,7 @@ async function handleAdoptionTwins(req, res) {
 
     return res.json({ success: true, twins });
   } catch (error) {
-    console.error('adoption-twins error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'adoption twins', body: { success: false, error: 'Could not read the adoption twins.' } });
   }
 }
 

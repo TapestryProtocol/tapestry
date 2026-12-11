@@ -25,6 +25,7 @@
 
 const { sameHost, firstD, HANDLE_RE, HEADER_KIND, ACTIONS, defaultDeps } = require('./myAssistantDisposition');
 const { nextCreatedAt } = require('../../lib/headerDispositionCompose');
+const { answerFailure } = require('../../lib/answer-failure');
 
 const PHASES = ['prepare', 'commit'];
 // A signed version may be at most this far ahead of the server's clock (ADR 0005); the relay refuses events
@@ -140,8 +141,7 @@ function createMeDispositionHandler(action, phase, deps = {}) {
       await d.importToGraph(ev, selfCoord);
       return res.json({ success: true, result: spec.done, event: ev });
     } catch (error) {
-      console.error(`list-headers/me/${action}/${phase} error:`, error.message);
-      return res.status(500).json({ success: false, error: error.message });
+      return answerFailure(res, error, { label: 'list header disposition', body: { success: false, error: 'The list header could not be updated.' } });
     }
   };
 }

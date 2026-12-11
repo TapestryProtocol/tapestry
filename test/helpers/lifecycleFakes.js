@@ -544,6 +544,9 @@ function fakeSystem(stateFile) {
       if (/-\s*\[/.test(q) && /count\s*\(/i.test(q)) { note('relationships'); return one(g.relationships, 'count'); }
       if (/count\s*\(/i.test(q)) { note('nodes'); return one(nodeCount(g), 'count'); }
       if (/RETURN\s+1\b/i.test(q)) { note('ping'); return one(1, '1'); }
+      // Story graph-operations-first-slice #110: the installed-firmware reader's reads (src/lib/installedFirmware.js),
+      // which the installed-firmware-list migration's plan makes. This graph holds no firmware: no rows.
+      if (/\(\s*\w+\s*:\s*NostrEvent\|TapestryNode\b/.test(q) && (/\{\s*uuid:\s*\$(?:handle|uuid)\s*\}/.test(q) || /\.uuid\s+IN\s+\$uuids/.test(q))) { note('firmware-reader'); return []; }
       note('unknown');
       throw new Error(`the fake graph database doesn't know this query: ${q}`);
     },

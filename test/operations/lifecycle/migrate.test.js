@@ -599,6 +599,78 @@ test('M23: a run that outlasts its wait answers state running with its run id an
   assert(k.lastRun && k.lastRun.runId === d.runId && k.lastRun.outcome === 'done' && k.applied === true, `status shows the run, finished; got ${show(k)}`);
 });
 
+// ── installed-firmware-list (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 8) ──
+
+const H = require('../../helpers/firmwareListGraph');
+const SF = require('../../helpers/seedFirmwareFixtures');
+const LIST_MIGRATION = 'installed-firmware-list';
+const KEYED = () => F.nodeGraph({ nodes: [], relationships: 0, schema: F.migratedSchema() });
+
+/** The migration's plan over `state` in a child, its system's cypher the engine over the state; the carried folder when given. */
+function listPlan(state, { carried = false } = {}) {
+  return H.inChild((ctx) => (async () => {
+    const M = ctx.req('src/operations/catalog/lifecycle/_migrations.js');
+    const m = M.byName('installed-firmware-list');
+    if (!m) return { missing: M.names() };
+    return m.plan({ cypher: (q, p) => ctx.read(q, p) });
+  })(), { state, firmwareFolder: carried ? SF.copyFirmware() : 'empty' });
+}
+
+test('MG1 [AC8; Decision 8]: the third migration is installed-firmware-list, requiring tapestry-keys', () => {
+  const M = require(MIGRATIONS);
+  assert(same(M.names(), ['tapestry-keys', 'event-less-nodes', LIST_MIGRATION]), `the migrations; got ${show(M.names())}`);
+  const m = M.byName(LIST_MIGRATION);
+  assert(m && same(m.requires, ['tapestry-keys']), `requires is ['tapestry-keys']; got ${show(m && m.requires)}`);
+});
+
+test('MG2 [AC8; Decision 8]: plan over firmware with a list: applied, listed, its version', async () => {
+  const p = listPlan((await H.fw()).state);
+  assert(same(p, { applied: true, needsBackup: false, changes: { list: false }, details: { state: 'listed', version: '1.0.0' } }), `the plan; got ${show(p)}`);
+});
+
+test('MG3 [AC8]: plan over an empty graph: applied, none', () => {
+  const p = listPlan(H.empty());
+  assert(same(p, { applied: true, needsBackup: false, changes: { list: false }, details: { state: 'none' } }), `the plan; got ${show(p)}`);
+});
+
+test('MG4 [AC8]: plan over firmware with no list: not applied; a backup only when firmware is carried', async () => {
+  const { state } = await H.fwNoList();
+  const carried = listPlan(state, { carried: true });
+  assert(same(carried, { applied: false, needsBackup: true, changes: { list: true }, details: { state: 'unlisted', carried: '1.0.0' } }), `carried; got ${show(carried)}`);
+  const bare = listPlan(state);
+  assert(same(bare, { applied: false, needsBackup: false, changes: { list: true }, details: { state: 'unlisted', carried: null } }), `no folder; got ${show(bare)}`);
+});
+
+test('MG5 [AC8]: migrate over firmware with a list, or an empty graph, answers already-applied and changes nothing', async () => {
+  const want = { migration: LIST_MIGRATION, state: 'already-applied', runId: null, backup: null, report: null, note: `${LIST_MIGRATION} is already applied: nothing was changed, and no backup was taken.` };
+  for (const [name, state] of [['FW', (await H.fw()).state], ['EMPTY', H.empty()]]) {
+    const a = H.opsRun({ state, lifecycle: { graph: KEYED() }, label: 'mg5-', requests: [post('mg5', 'owner', { migration: LIST_MIGRATION })] });
+    const r = a.req('mg5');
+    assert(r.status === 200 && r.body && same(r.body.data, want), `${name}: 200 ${show(want)}; got ${r.status} ${show(r.body).slice(0, 500)}`);
+    assert(!F.trace(path.join(a.dir, 'lifecycle.json')).includes('dump'), `${name}: no backup was taken`);
+    const st = a.state();
+    assert(same({ n: st.nodes, r: st.rels }, { n: state.nodes, r: state.rels }), `${name}: the state equals the seed`);
+  }
+});
+
+test('MG6 [AC8]: over a graph where tapestry-keys isn\'t applied: 409 run-tapestry-keys-first', async () => {
+  const a = H.opsRun({ state: (await H.fwNoList()).state, firmwareList: false, lifecycle: { graph: UNMIGRATED() }, label: 'mg6-', requests: [post('mg6', 'owner', { migration: LIST_MIGRATION })] });
+  const r = a.req('mg6');
+  assert(r.status === 409 && r.body && r.body.code === 'run-tapestry-keys-first' && /tapestry-keys/.test(r.body.error), `409 run-tapestry-keys-first naming tapestry-keys; got ${r.status} ${show(r.body).slice(0, 400)}`);
+});
+
+test('MG11 [AC8]: status lists three migrations; installed-firmware-list is unapplied with no list, applied with one', async () => {
+  for (const [name, state, applied] of [['FW-NOLIST', (await H.fwNoList()).state, false], ['FW', (await H.fw()).state, true]]) {
+    const a = H.opsRun({ state, firmwareList: false, lifecycle: { graph: KEYED() }, label: 'mg11-', requests: [getStatus('mg11')] });
+    const r = a.req('mg11');
+    assert(r.status === 200, `${name}: status answers 200; got ${r.status} ${show(r.body).slice(0, 300)}`);
+    const ms = r.body.data.migrations.migrations;
+    assert(ms.length === 3, `${name}: three migrations; got ${show(ms.map((m) => m.name))}`);
+    const third = ms[2];
+    assert(third.name === LIST_MIGRATION && third.applied === applied && same(third.requires, ['tapestry-keys']), `${name}: the third is ${LIST_MIGRATION}, applied ${applied}, requiring tapestry-keys; got ${show(third)}`);
+  }
+});
+
 module.exports = { run: () => S.run() };
 
 if (require.main === module) {

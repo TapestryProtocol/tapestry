@@ -5,6 +5,7 @@
 
 // Import API modules
 const brainstormConfig = require('../utils/brainstormConfig');
+const { logFailure } = require('../lib/answer-failure');
 const { getStrfryStatus } = require('./strfry/strfryStatus');
 const { handleRouterStatus } = require('./strfry/routerStatus');
 const { handleUpdateRouterConfig, handleToggleStream, handleGetPresets, handleListPlugins, handleRestartRouter, handleRestoreDefaults, initRouter } = require('./strfry/routerConfig');
@@ -803,9 +804,8 @@ async function handleGetInstanceStatus(req, res) {
         console.log('Combined instance status data collected successfully');
         res.json(result);
     } catch (error) {
-        console.error('Error collecting combined instance status data:', error);
         result.success = false;
-        result.error = error.message;
+        result.error = `Could not read the instance's status (${logFailure('instance status', error)}).`;
         res.json(result);
     }
 }

@@ -449,7 +449,8 @@ test('W1: this instance\'s relay first — the local write comes before any rela
   const r = failed.result || {};
   if (failed.res.statusCode !== 200 || !failed.body || failed.body.success !== true) wrong.push(`the request itself answers: ${failed.res.statusCode} ${show(failed.body)}`);
   if (!(r.ok === false && r.stage === 'local' && r.outcome === 'not-delivered')) wrong.push(`want ok false, stage local, not-delivered: ${show(r)}`);
-  if (r.message !== DM.PUBLISH.localFailed('strfry import failed (fixture)')) wrong.push(`message: want ${show(DM.PUBLISH.localFailed('strfry import failed (fixture)'))}, got ${show(r.message)}`);
+  // The reason is one from the closed list, never the error's text (ADR security-auth-exposure/0008).
+  if (r.message !== DM.PUBLISH.localFailed('unexpected')) wrong.push(`message: want ${show(DM.PUBLISH.localFailed('unexpected'))}, got ${show(r.message)}`);
   if (failed.calls.publishToRelays.length || failed.calls.isPublicHostname.length) wrong.push('nothing is looked up or sent after a failed local write');
   assert(wrong.length === 0, wrong.join('; '));
 });

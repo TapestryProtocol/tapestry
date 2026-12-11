@@ -40,6 +40,7 @@ const { normalizeRelayUrl, MAX_RELAYS } = require('../../lib/relay-list');
 const { buildOffer } = require('../../lib/duty-menu');
 const { SELF_MAP_KIND, readSelfEntries, sameSelfEntries, ownsTag, keptTags, buildSelfMapEvent, scoreSelfEntries } = require('../../lib/self-map');
 const { isPublicRelayHostWithin, within, LOOKUP_BUDGET_MS } = require('../../utils/relayHostGuard');
+const { logFailure } = require('../../lib/answer-failure');
 
 const HEX64 = /^[0-9a-f]{64}$/i;
 const TREASURE_MAP_KIND = 10040;
@@ -252,7 +253,7 @@ async function applySelfMap({ viewer, assistantPubkey, privkeyBytes, on }, deps 
   try {
     await d.importEvent(signed);
   } catch (err) {
-    const reason = err && err.message ? err.message : String(err);
+    const reason = logFailure('self map local write', err);
     return {
       result: {
         ok: false, stage: 'local', outcome: 'not-delivered', on, published: false, localOnly, selfEntries: target.length,

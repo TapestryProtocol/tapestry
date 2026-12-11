@@ -14,6 +14,7 @@
 
 const { exec } = require('child_process');
 const neo4j = require('neo4j-driver');
+const { decodeStoredKey } = require('../../lib/stored-key');
 const nostrTools = require('nostr-tools');
 const { getConfigFromFile } = require('../../utils/config');
 const { ownerScoreSigners } = require('./ownerScoreSigners');
@@ -138,7 +139,7 @@ function processUserRecord(record) {
 function secretOf(privkey) {
   if (privkey instanceof Uint8Array) return privkey;
   const s = String(privkey);
-  if (s.startsWith('nsec')) return nostrTools.nip19.decode(s).data;
+  if (s.startsWith('nsec')) return decodeStoredKey(s, 'the signing key');
   return Uint8Array.from(Buffer.from(s, 'hex'));
 }
 

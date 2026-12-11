@@ -6,7 +6,7 @@
  *
  * A write through the write path (src/operations/write.js). Its guard is the rule node-has-a-concept (design D9), which
  * runs before apply, and again after apply's delete, for another write that took the node's other concept away meanwhile
- * (as unlink-set runs set-has-a-parent). It takes out every way the concept's class thread, or the set's, reaches the
+ * (as unlink-set judges the graph it would leave, after its delete). It takes out every way the concept's class thread, or the set's, reaches the
  * node (M1, _memberships.js), and refuses one that would also take the node out of a concept the call didn't name. It
  * takes out only the owner's claims: a membership another author's letter claims, or firmware's definition makes, stays.
  * It is safe to repeat by node, concept and set, records a change entry that keeps each section it takes out whole, and

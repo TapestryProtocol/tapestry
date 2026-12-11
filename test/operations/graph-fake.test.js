@@ -79,6 +79,10 @@
  *       for [] or null, one for a value that isn't a list, after a WITH too; a statement that writes after an UNWIND is
  *       still a write a read refuses
  *
+ * Story graph-operations-first-slice #102 (ADR graph-operations-first-slice/0102 Decision 14), over the Cypher engine:
+ *   F33 EXISTS { MATCH … WITH DISTINCT v [WHERE …] [MATCH … [WHERE …]] } keeps the WHERE after the WITH, the MATCH after
+ *       it and that MATCH's WHERE, as the four statements the story rewrote use them
+ *
  * Story graph-operations-first-slice #93 (ADR graph-operations-first-slice/0093 Decision 5; its test plan): the reader's
  * load, src/lib/installedFirmware.js's ensure, runs over this fake as it does over test/helpers/cypherEngine.js. Each runs
  * in a child, so the reader's snapshot and the assistant's key are its own:
@@ -86,6 +90,17 @@
  *       rows; the statements are the reader's, taken by running its ensure with a recording read
  *   GF2 the reader's ensure over readerOver(state) resolves for each, with the fourteen kernel types afterwards; over
  *       seedGraph()'s state, which holds three of firmware's types and four of an admin's, problems() is []
+ * Story graph-operations-first-slice #111 (ADR graph-operations-first-slice/0111 Decision 9): the load runs a third
+ * statement, F3, over the graph-rule concept's elements:
+ *   GF1 compares the three
+ *   GF3 over four states of the rulebook, the fake answers F3 with the rows the Cypher engine answers, as sets of rows
+ * Story graph-operations-first-slice #110 (ADR graph-operations-first-slice/0110 Decision 1): with no list that names a
+ * header of the assistant's the load runs a fourth statement, F4, looking for a kernel header:
+ *   GF1 compares the four over seedGraph, seedConcepts and empty, and the three over listed; F4 finds a kernel header
+ *       over seedGraph and none over empty
+ *   GF2 seedGraph() is a graph today's install leaves, with no list (ADR 0110 Decision 11 has the harness add one), so
+ *       problems() is firmware-unlisted alone over it, and [] over it with the harness's default list
+ *   GF3 F3 third and F4 fourth over an empty graph
  */
 
 const fs = require('fs');
@@ -805,6 +820,44 @@ test('F32: a read may UNWIND: one row per item, joined to a class thread and the
   assert(err && /a read must write nothing/.test(err.message), `a statement that writes after an UNWIND is still a write, which a read refuses; got ${err && err.message}`);
 });
 
+// ── story graph-operations-first-slice #102: the engine's EXISTS { MATCH … WITH … } ──
+
+test('F33: the Cypher engine\'s EXISTS { MATCH … WITH DISTINCT … [WHERE …] [MATCH … [WHERE …]] } keeps the WHERE and the MATCH after its WITH', async () => {
+  const E = require('../helpers/cypherEngine');
+  const s = G.emptyState();
+  let n = 0;
+  const add = (labels, props = {}) => { const x = { eid: s.nextEid++, labels: [...labels, 'TapestryNode'], props: { tapestryKey: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, ...props } }; s.nodes.push(x); return x; };
+  const link = (a, type, b) => { s.rels.push({ eid: s.nextEid++, type, from: a.eid, to: b.eid, props: {} }); };
+  // A concept's superset over a set over an element; a second superset with a header that isn't a ConceptHeader, over
+  // an element of its own; a loop of two sets under the first superset, which a path walks more than one way.
+  const h = add(['ListHeader', 'ConceptHeader']);
+  const sup = add(['ListItem', 'Superset']);
+  const set = add(['ListItem', 'Set']);
+  const e = add(['ListItem']);
+  link(h, 'IS_THE_CONCEPT_FOR', sup); link(sup, 'IS_A_SUPERSET_OF', set); link(set, 'HAS_ELEMENT', e);
+  const other = add(['ListHeader']);
+  const sup2 = add(['ListItem', 'Superset']);
+  const e2 = add(['ListItem']);
+  link(other, 'IS_THE_CONCEPT_FOR', sup2); link(sup2, 'HAS_ELEMENT', e2);
+  const ringA = add(['ListItem', 'Set']);
+  const ringB = add(['ListItem', 'Set']);
+  const e3 = add(['ListItem']);
+  link(sup, 'IS_A_SUPERSET_OF', ringA); link(ringA, 'IS_A_SUPERSET_OF', ringB); link(ringB, 'IS_A_SUPERSET_OF', ringA); link(ringB, 'HAS_ELEMENT', e3);
+  const k = (x) => x.props.tapestryKey;
+  const ask = (cypher, params) => E.run(s, cypher, params, { write: false }).rows.map((r) => r.ok);
+  // The MATCH after the WITH, and its WHERE: a superset with a ConceptHeader over it.
+  const headed = 'MATCH (e:TapestryNode {tapestryKey: $e}) RETURN EXISTS { MATCH (e)<-[:HAS_ELEMENT]-()<-[:IS_A_SUPERSET_OF*0..]-(s:Superset) WITH DISTINCT s MATCH (s)<-[:IS_THE_CONCEPT_FOR]-(h) WHERE h:ConceptHeader } AS ok';
+  assert(show(ask(headed, { e: k(e) })) === show([true]), `an element below a superset whose header is a ConceptHeader: true; got ${show(ask(headed, { e: k(e) }))}`);
+  assert(show(ask(headed, { e: k(e3) })) === show([true]), 'and one below a loop under it, each superset taken once: true');
+  assert(show(ask(headed, { e: k(e2) })) === show([false]), `one whose superset's header isn't a ConceptHeader: false, the MATCH's WHERE kept; got ${show(ask(headed, { e: k(e2) }))}`);
+  const anyHeader = 'MATCH (e:TapestryNode {tapestryKey: $e}) RETURN EXISTS { MATCH (e)<-[:HAS_ELEMENT]-()<-[:IS_A_SUPERSET_OF*0..]-(s:Superset) WITH DISTINCT s MATCH (s)<-[:IS_A_SUPERSET_OF]-(x) } AS ok';
+  assert(show(ask(anyHeader, { e: k(e) })) === show([false]), `a MATCH after the WITH that finds nothing: false, the MATCH kept; got ${show(ask(anyHeader, { e: k(e) }))}`);
+  // The WHERE right after the WITH: the superset found is the one named.
+  const named = 'MATCH (e:TapestryNode {tapestryKey: $e}) RETURN EXISTS { MATCH (e)<-[:HAS_ELEMENT]-()<-[:IS_A_SUPERSET_OF*0..]-(s:TapestryNode) WITH DISTINCT s WHERE s.tapestryKey = $want } AS ok';
+  assert(show(ask(named, { e: k(e3), want: k(sup) })) === show([true]), 'the superset above it, named: true');
+  assert(show(ask(named, { e: k(e3), want: k(sup2) })) === show([false]), `a superset not above it, named: false, the WITH's WHERE kept; got ${show(ask(named, { e: k(e3), want: k(sup2) }))}`);
+});
+
 // ── story 93: the reader's load over the fake ──
 
 const READER = path.join(ROOT, 'src/lib/installedFirmware.js');
@@ -833,6 +886,8 @@ function readerChild(body, states) {
   if (res.error) throw new Error(`the child failed: ${res.error.split('\n').slice(0, 4).join(' | ')}`);
   return res.ok;
 }
+/** A statement on one line, its runs of white space made one space. */
+const oneLine = (q) => String(q).replace(/\s+/g, ' ').trim();
 let READER_STATES = null;
 /** The four states GF1 and GF2 run over, by name. */
 async function readerStates() {
@@ -861,21 +916,66 @@ test('GF1 [story 93 AC5]: over four states the fake answers the reader\'s F1 and
       out[name] = said.map(([cypher, params]) => {
         let fake; try { fake = canon(G.exec(state, cypher, params).rows); } catch (e) { fake = 'threw: ' + e.message.slice(0, 300); }
         const engine = canon(E.run(state, cypher, params, { write: false, atomic: false }).rows);
-        return { fake, engine };
+        return { fake, engine, cypher };
       });
     }
     return out;`, await readerStates());
+  const F4 = /^MATCH \(h:NostrEvent\|TapestryNode\) WHERE h\.uuid IN \$uuids RETURN h\.uuid AS uuid LIMIT 1$/;
   for (const [name, pairs] of Object.entries(a)) {
-    assert(pairs.length === 2, `${name}: the reader's load ran two statements; got ${pairs.length}`);
+    // Story 110: F4 runs when no list names a header of the assistant's, so over every state but listed.
+    const want = name === 'listed' ? 3 : 4;
+    assert(pairs.length === want, `${name}: the reader's load ran ${want} statements; got ${pairs.length}`);
+    if (want === 4) assert(F4.test(oneLine(pairs[3].cypher)), `${name}: the fourth statement is F4; got ${show(pairs[3].cypher)}`);
     pairs.forEach((p, i) => {
       assert(JSON.stringify(p.fake) === JSON.stringify(p.engine), `${name}: the fake answers F${i + 1} as the Cypher engine does; got ${show(p.fake).slice(0, 400)} and ${show(p.engine).slice(0, 400)}`);
     });
   }
   assert(a.listed[0].engine.length === 14 && a.listed[1].engine.length === 1, `over the listed state F1 finds fourteen elements and F2 the list; got ${a.listed[0].engine.length} and ${a.listed[1].engine.length}`);
+  assert(a.seedGraph[3].engine.length === 1 && a.empty[3].engine.length === 0, `F4 finds a kernel header over seedGraph and none over empty; got ${a.seedGraph[3].engine.length} and ${a.empty[3].engine.length}`);
 });
 
-test('GF2 [story 93 AC5]: the reader\'s ensure over readerOver(state) resolves, with the fourteen kernel types after it; over seedGraph()\'s state problems() is []', async () => {
+test('GF3 [story 111 AC8]: over four states of the rulebook the fake answers the reader\'s F3 with the Cypher engine\'s rows, as sets of rows', () => {
   const H = require('../helpers/installedFirmwareGraph');
+  const full = G.emptyState();
+  H.seedRulebook(full);
+  const mixed = G.emptyState();
+  H.seedRulebook(mixed, { inSet: ['set-has-a-parent'], extra: [{ name: 'their-rule', number: 40, status: 'enforced', author: 'ee'.repeat(32) }] });
+  const untagged = G.emptyState();
+  H.seedRulebook(untagged);
+  const bare = untagged.nodes.find((n) => n.props.uuid === `39999:${TA}:rule-set-has-a-parent`);
+  const tagRel = untagged.rels.find((r) => r.from === bare.eid && r.type === 'HAS_TAG');
+  untagged.rels = untagged.rels.filter((r) => r !== tagRel);
+  untagged.nodes = untagged.nodes.filter((n) => n.eid !== tagRel.to);
+  const a = readerChild(`
+    const canon = (rows) => rows.map((r) => JSON.stringify(Object.keys(r).sort().reduce((o, k) => { o[k] = r[k]; return o; }, {}))).sort();
+    const said = [];
+    await R.ensure(async (cypher, params) => { said.push([cypher, params]); return []; });
+    if (said.length < 3) return { statements: said.length };
+    const [cypher, params] = said[2];
+    const out = { statements: said.length, params, fourth: said[3] ? said[3][0] : null };
+    for (const [name, state] of Object.entries(states)) {
+      let fake; try { fake = canon(G.exec(state, cypher, params).rows); } catch (e) { fake = 'threw: ' + e.message.slice(0, 300); }
+      out[name] = { fake, engine: canon(E.run(state, cypher, params, { write: false, atomic: false }).rows) };
+    }
+    return out;`, { empty: G.emptyState(), full, mixed, untagged });
+  // Story 110: over an empty graph F4 runs fourth, after F3.
+  assert(a.statements === 4 && /WHERE h\.uuid IN \$uuids RETURN h\.uuid AS uuid LIMIT 1$/.test(oneLine(a.fourth)), `the reader's load runs F3 third and F4 fourth; got ${a.statements} statements, the fourth ${show(a.fourth)}`);
+  for (const name of ['empty', 'full', 'mixed', 'untagged']) {
+    assert(JSON.stringify(a[name].fake) === JSON.stringify(a[name].engine), `${name}: the fake answers F3 as the Cypher engine does; got ${show(a[name].fake).slice(0, 400)} and ${show(a[name].engine).slice(0, 400)}`);
+  }
+  assert(a.empty.engine.length === 0 && a.full.engine.length === 12 && a.mixed.engine.length === 13, `none, twelve, and thirteen rows; got ${[a.empty.engine.length, a.full.engine.length, a.mixed.engine.length]}`);
+  const noJson = a.untagged.engine.map((r) => JSON.parse(r)).filter((r) => r.json === null);
+  assert(noJson.length === 1 && noJson[0].name === 'set-has-a-parent', `the element with no json tag has json null; got ${show(noJson)}`);
+});
+
+test('GF2 [story 93 AC5; story 110]: the reader\'s ensure over readerOver(state) resolves, with the fourteen kernel types after it; over seedGraph()\'s state problems() is firmware-unlisted alone, and [] with the harness\'s list', async () => {
+  const H = require('../helpers/installedFirmwareGraph');
+  // seedGraph() is a graph today's install leaves, with no installed-firmware list; the harness adds its default list
+  // before a run (ADR 0110 Decision 11), so this state, with that list, is what the other suites' operations read.
+  const file = path.join(tmp('graph-fake-seed-list-'), 'graph.json');
+  G.writeState(file, S.seedGraph().state);
+  H.addDefaultList(G, file, { ta: TA });
+  const states = { ...(await readerStates()), seedGraphListed: G.readState(file) };
   const a = readerChild(`
     const out = {};
     for (const [name, state] of Object.entries(states)) {
@@ -883,12 +983,14 @@ test('GF2 [story 93 AC5]: the reader\'s ensure over readerOver(state) resolves, 
       await R.ensure(G.readerOver(state));
       out[name] = { types: Object.keys(R.relationshipTypes()).sort(), problems: R.problems() };
     }
-    return out;`, await readerStates());
+    return out;`, states);
   const want = H.TYPES.map((t) => t.slug).sort();
   for (const [name, x] of Object.entries(a)) {
     assert(want.every((s) => x.types.includes(s)), `${name}: relationshipTypes() has the fourteen kernel slugs; got ${show(x.types)}`);
   }
-  assert(Array.isArray(a.seedGraph.problems) && a.seedGraph.problems.length === 0, `over seedGraph()'s state problems() is []; got ${show(a.seedGraph.problems)}`);
+  const codes = (x) => (Array.isArray(x.problems) ? x.problems.map((p) => p.code) : x.problems);
+  assert(show(codes(a.seedGraph)) === show(['firmware-unlisted']), `over seedGraph()'s state, with no list, problems() is firmware-unlisted alone; got ${show(a.seedGraph.problems)}`);
+  assert(show(codes(a.seedGraphListed)) === '[]', `over seedGraph()'s state with the harness's list problems() is []; got ${show(a.seedGraphListed.problems)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

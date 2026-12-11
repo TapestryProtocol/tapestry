@@ -24,7 +24,7 @@
  *   CHANGED_ELSEWHERE, changedElsewhere({ conceptUuids, labels, uuid })  the nodes another operation changes, by
  *                                                     their concepts, then by their role labels, and the operation each
  *                                                     refusal names; say.changedElsewhere words it
- *   firmwareElements(), firmwareElementOf(uuid)       the address install gives each firmware element file, and the file
+ *   firmwareElementOf(uuid)                           the installed-firmware list's address, when firmware made the node
  *   repeatsOf(read, { concept, name, authors, address })  every element of the concept the name repeats, by those
  *                                                     authors: E3 with e.pubkey IN $authors; findRepeat is its first
  *                                                     with the assistant alone
@@ -430,45 +430,15 @@ function installName(data) {
   return name || null;
 }
 
-let firmwareElementsCache = null;
 /**
- * The address install gives each element file of the active firmware: 39999:<TA>:<childDTag(name, 39998:<TA>:<slug>)>,
- * today's create-element's d-tag for the file's name under its concept's firmware header (fact 8), mapped to the
- * file's path in the firmware, such as concepts/dog/elements/rover.json. Worked out once per process; empty, and not
- * kept, when the instance has no assistant key.
+ * The installed-firmware list's address when the reader says firmware made the node at `uuid`, such as an element or a
+ * set the list names; null otherwise (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110
+ * Decision 3). A refusal names the list as where firmware's own is recorded.
  */
-function firmwareElements() {
-  if (firmwareElementsCache) return firmwareElementsCache;
-  const { getOwnerAssistantPubkey } = require('../../../utils/assistantKeys');
-  const ta = getOwnerAssistantPubkey();
-  const out = new Map();
-  if (!ta) return out;
-  const fs = require('fs');
-  const path = require('path');
-  const firmware = require('../../../api/normalize/firmware');
-  const root = firmware.firmwareDir();
-  for (const c of firmware.getManifest().concepts || []) {
-    if (!isObject(c) || typeof c.slug !== 'string' || typeof c.dir !== 'string') continue;
-    const dir = path.join(root, c.dir, 'elements');
-    if (!fs.existsSync(dir)) continue;
-    const base = String(c.dir).replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/$/, '');
-    for (const file of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
-      let data = null;
-      try { data = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')); } catch { continue; }
-      const name = installName(data);
-      if (!name) continue;
-      const address = `39999:${ta}:${dtag.childDTag(name, `39998:${ta}:${c.slug}`)}`;
-      if (!out.has(address)) out.set(address, path.posix.join(base, 'elements', file));
-    }
-  }
-  firmwareElementsCache = out;
-  return out;
-}
-
-/** The firmware file whose element sits at `uuid`, such as concepts/dog/elements/rover.json; or null. */
 function firmwareElementOf(uuid) {
   if (typeof uuid !== 'string' || !uuid) return null;
-  return firmwareElements().get(uuid) || null;
+  const R = require('../../../lib/installedFirmware');
+  return R.isFirmwareNode(uuid) ? R.listAddress() : null;
 }
 
 // ── a change to an element's JSON (ADR 0021 Decisions 8 and 9) ──
@@ -571,7 +541,7 @@ module.exports = {
   BAD_NAME, BAD_FIELDS, MADE_ELSEWHERE_REFUSAL, NO_SUPERSET, NOT_INSTALLED, UNKNOWN_SET, NOT_A_SET, NOT_IN_CLASS_THREAD, NO_FREE_ADDRESS, RESERVED_KEY,
   say, conceptLabel, cleanName, parseFields, madeElsewhere, conceptsReaching, whereTo, findRepeat, differsOf, freeAddress,
   elementJson, elementTags, describeElement, link,
-  CHANGED_ELSEWHERE, CHANGED_BY_LABEL, CONCEPTS, changedElsewhere, firmwareElements, firmwareElementOf, repeatsOf, mergeSection, renamedJson,
+  CHANGED_ELSEWHERE, CHANGED_BY_LABEL, CONCEPTS, changedElsewhere, firmwareElementOf, repeatsOf, mergeSection, renamedJson,
   // lifecycle seed-firmware's builder names each element file as install does (ADR graph-operations-first-slice/0037 Decision 4).
   installName,
 };

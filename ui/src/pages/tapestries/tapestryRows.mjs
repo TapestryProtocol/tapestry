@@ -12,13 +12,13 @@
 
 export const TAPESTRY_KIND = 39999;
 
-/** Every instance's tapestry concept has the same d-tag, so its handle is `39998:<pubkey>:tapestry`. */
+/**
+ * The shape of another author's tapestry concept, which this instance did not write: every
+ * instance's tapestry concept has the same d-tag. This instance's own address comes from the server
+ * (ADR graph-operations-first-slice/0113 Decision 12); this shape only recognises others'
+ * (Decision 13).
+ */
 const TAPESTRY_CONCEPT = /^39998:[0-9a-f]{64}:tapestry$/;
-
-/** The handle of the tapestry concept whose header `pubkey` signed. */
-export function tapestryConceptOf(pubkey) {
-  return `39998:${pubkey}:tapestry`;
-}
 
 /**
  * The kind-39999 nodes the graph holds whose `z` tag names a tapestry concept other than
@@ -76,15 +76,16 @@ export function rowFromEvent(ev) {
  * address. One entry per uuid.
  *
  * @param {Array<{uuid, author, name, concept}>} graphRows
- * @param {string} taPubkey  this instance's assistant pubkey, resolved at runtime
+ * @param {string|null} ownConcept  this instance's tapestry concept's address, as the server
+ *        answers it; null or '' when it is not installed, and then no row is dropped as the own
  * @returns {Array<{uuid, author, dTag, name, concept}>}
  */
-export function heldTapestries(graphRows, taPubkey) {
-  const own = tapestryConceptOf(taPubkey);
+export function heldTapestries(graphRows, ownConcept) {
+  const own = typeof ownConcept === 'string' && ownConcept ? ownConcept : null;
   const byUuid = new Map();
   for (const row of graphRows || []) {
     if (!row || typeof row.concept !== 'string') continue;
-    if (!TAPESTRY_CONCEPT.test(row.concept) || row.concept === own) continue;
+    if (!TAPESTRY_CONCEPT.test(row.concept) || (own && row.concept === own)) continue;
     const address = parseAddress(row.uuid);
     if (!address || address.kind !== String(TAPESTRY_KIND) || !address.pubkey || !address.dTag) continue;
     if (byUuid.has(row.uuid)) continue;

@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const StructuredEventsAnalyzer = require('../taskDashboard/structuredEventsAnalyzer');
+const { answerFailure } = require('../../lib/answer-failure');
 
 /**
  * API endpoint to serve detailed single task data for the task explorer
@@ -88,11 +89,9 @@ async function getTaskExplorerSingleTaskData(req, res) {
         res.json(response);
 
     } catch (error) {
-        console.error('Error in getTaskExplorerSingleTaskData:', error);
-        res.status(500).json({ 
-            error: 'Internal server error',
-            message: error.message,
-            details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+        answerFailure(res, error, {
+            label: 'task explorer task',
+            body: (reason) => ({ error: 'Internal server error', message: reason })
         });
     }
 }

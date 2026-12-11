@@ -20,12 +20,16 @@
  *   CE6 entryOf answers batch only for a row that holds batchId and a whole batchIndex, and no batch key otherwise
  *   CE7 recordChange with no batch sends the statement and parameters it sent before; with one, batchId as text and
  *       batchIndex as an integer, and answers batch; a batch of any other shape is thrown
+ *   CE8 CHANGE keeps firmwareOverride, a boolean, for the repairs of property-has-one-parent recorded before rules repair
+ *       stopped running it; such an entry is found whole through graph history by the property's key (story
+ *       graph-operations-first-slice #106, ADR graph-operations-first-slice/0106 Consequences; its review, finding 7)
  */
 
 const path = require('path');
+const crypto = require('crypto');
 const S = require('../helpers/graphOpsSuite');
 
-const { ROOT, assert, show } = S;
+const { ROOT, OWNER, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: the change entry\'s new fields');
 
 const changes = () => require(path.join(ROOT, 'src/operations/changes.js'));
@@ -139,5 +143,25 @@ test('CE7: recordChange with no batch sends what it sent before; with one, batch
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+test('CE8: an entry rules repair recorded for property-has-one-parent, firmwareOverride and all, is declared and read back whole', () => {
+  const { CHANGE } = changes();
+  const p = CHANGE.properties || {};
+  assert(p.firmwareOverride && p.firmwareOverride.type === 'boolean' && /property-has-one-parent/.test(p.firmwareOverride.description), `CHANGE keeps firmwareOverride, a boolean, for the old repairs; got ${show(p.firmwareOverride)}`);
+  // The entry as rules repair recorded one before story #106: the link taken off a firmware concept's property.
+  const seed = S.seedGraph();
+  const s = seed.state;
+  const [property, schema, concept] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  const change = { change: 'relationship-removed', type: 'IS_A_PROPERTY_OF', from: property, to: schema, node: property, concept, rule: 'property-has-one-parent', count: 1, firmwareOverride: true };
+  const id = crypto.randomUUID();
+  s.nodes.push({ eid: s.nextEid++, labels: ['GraphChange', 'TapestryNode'], props: { tapestryKey: id, at: '2026-12-01T00:00:00.000Z', byRole: 'owner', byPubkey: OWNER, operation: 'rules repair', keys: [property, schema, concept], changes: JSON.stringify([change]) } });
+  const dir = tmp('change-entry-fields-old-repair-');
+  const file = seed.file(dir);
+  const r = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [{ id: 'h', method: 'GET', url: `/api/tapestry/graph/history?node=${property}`, caller: 'owner' }] }] }, { dir }));
+  const x = r.req('h');
+  assert(x.status === 200 && x.body && x.body.data, `graph history answers; got ${x.status} ${show(x.body).slice(0, 400)}`);
+  const want = { id, at: '2026-12-01T00:00:00.000Z', by: { role: 'owner', pubkey: OWNER }, operation: 'rules repair', changes: [change] };
+  assert(show(x.body.data.entries) === show([want]), `the one entry, whole, firmwareOverride and rule kept; got ${show(x.body.data.entries)}`);
+});
 
 module.exports = { run };

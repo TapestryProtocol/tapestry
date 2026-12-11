@@ -23,11 +23,10 @@
  *        property node out
  *   HL3  a rename of the plural alone beside add-property: the same, against add-property then that rename
  *   HL4  a rename, then add-property, one after the other: the property write keeps the rename's names, and adds weight
- *   HL5  mark-field: its first two statements that write set and clear the lock on lamp's header, before its MERGE, and
- *        the rule field-mark-allowed's reads run again after them
- *   HL6  a mark beside update-property's change of the field to an object: refused not-plain, with the rule's name, and
- *        nothing written
- *   HL7  a mark beside remove-property of the field: refused unknown-field, with the rule's name, and nothing written
+ *   HL5  mark-field: its first two statements that write set and clear the lock on lamp's header, before its MERGE; it
+ *        reads nothing before them, and its checks' reads come after (story graph-operations-first-slice #105)
+ *   HL6  a mark beside update-property's change of the field to an object: refused not-plain, and nothing written
+ *   HL7  a mark beside remove-property of the field: refused unknown-field, and nothing written
  */
 
 const fs = require('fs');
@@ -44,7 +43,6 @@ const rem = P.post('remove');
 const mark = P.post('mark');
 const UPDATE_CONCEPT = '/api/tapestry/graph/update-concept';
 const rename = (id, body) => ({ id, method: 'POST', url: UPDATE_CONCEPT, caller: 'owner', body });
-const RULE = 'field-mark-allowed';
 const ROLES = ['conceptHeader', 'jsonSchema', 'primaryProperty', 'propertyTreeGraph'];
 
 // ── helpers ──
@@ -300,13 +298,26 @@ async function raceMark(name, which) {
   const r = P.runOn(file, [mark('race', 'owner', { concept: M.LAMP, field: 'color' })]);
   return { M, file, from, r, after: S.readState(file) };
 }
+/** The marks from the first set (found by its uuid, as P.SET1 is) to the node `color` keys; both must be there. */
 const markEdges = (s, color) => {
-  const set = P.node(s, P.SET1);
+  const set = s.nodes.find((n) => n.props.uuid === P.SET1);
   const p = P.node(s, color);
-  return set && p ? s.rels.filter((x) => x.type === 'HAS_ELEMENT' && x.from === set.eid && x.to === p.eid).length : 0;
+  assert(set && p, `the first set and color's node are in the graph; got ${show({ set: !!set, color: !!p })}`);
+  return s.rels.filter((x) => x.type === 'HAS_ELEMENT' && x.from === set.eid && x.to === p.eid).length;
 };
 
-test('HL5: mark-field locks the concept\'s header before its MERGE, and runs field-mark-allowed again after the lock', async () => {
+/** What a read in a mark's transaction is, by the statement's shape (_fields.js's S1–S5). */
+function readOf(st) {
+  const q = String(st.query || '');
+  if (/^MATCH \(s:TapestryNode \{uuid: \$uuid\}\) WHERE s:Set/.test(q)) return 'first set';
+  if (/^MATCH \(h:TapestryNode \{tapestryKey: \$key\}\) WHERE h:ConceptHeader OR h:ListHeader OPTIONAL MATCH \(h\)-\[:HAS_TAG\]/.test(q)) return 'concept';
+  if (/^MATCH \(h:TapestryNode \{tapestryKey: \$key\}\) WHERE h:ConceptHeader OR h:ListHeader MATCH \(h\)<-\[:\w+\]-/.test(q)) return 'property node';
+  if (/^MATCH \(s:TapestryNode \{uuid: \$set\}\)-\[:\w+\]->\(p:Property\)/.test(q)) return 'marks';
+  if (/^MATCH \(h:TapestryNode \{tapestryKey: \$key\}\) WHERE h:ConceptHeader OR h:ListHeader MATCH \(h\)-\[:\w+\]->\(:Superset\)/.test(q)) return 'elements';
+  return `other: ${q.slice(0, 80)}`;
+}
+
+test('HL5: mark-field locks the concept\'s header before its MERGE, reads nothing before the lock, and its checks\' reads come after', async () => {
   const M = await marks();
   const s = S.readState(M.markAlone);
   const t = P.transactions(s.log, M.base.log.length).find((x) => x.end === 'commit' && x.steps.some((st) => st.kind === 'merge'));
@@ -314,27 +325,30 @@ test('HL5: mark-field locks the concept\'s header before its MERGE, and runs fie
   const writes = t.steps.filter((st) => st.call === 'tx.run');
   assert(writes[0] && writes[0].kind === 'copies' && show(writes[0].keys) === show([M.LAMP]) && writes[1] && writes[1].kind === 'copies' && show(writes[1].keys) === show([M.LAMP]) && writes[2] && writes[2].kind === 'merge',
     `its first two statements that write set and clear the lock on lamp's header (${M.LAMP}), then it MERGEs the mark; got ${show(writes.slice(0, 3))}`);
-  const guard = t.steps.slice(0, t.steps.indexOf(writes[0])).filter((st) => st.call === 'tx.read').map((st) => st.query);
-  const again = t.steps.slice(t.steps.indexOf(writes[1]) + 1).filter((st) => st.call === 'tx.read').slice(0, guard.length).map((st) => st.query);
-  assert(guard.length > 0 && show(again) === show(guard), `the rule's reads before the lock run again, in order, right after it; before: ${show(guard)}; after: ${show(again)}`);
+  const before = t.steps.slice(0, t.steps.indexOf(writes[0])).filter((st) => st.call === 'tx.read');
+  assert(before.length === 0, `nothing is read before the lock; got ${show(before.map((st) => st.query))}`);
+  const checks = t.steps.slice(t.steps.indexOf(writes[1]) + 1, t.steps.indexOf(writes[2])).filter((st) => st.call === 'tx.read').map(readOf);
+  assert(show(checks) === show(['first set', 'concept', 'property node', 'marks', 'elements']),
+    `between the lock and the MERGE, the checks' reads in the ADR's order: the first set, the concept, the property node, the marks, the elements; got ${show(checks)}`);
 });
 
 test('HL6: a mark beside update-property\'s change of the field to an object is refused not-plain, and writes nothing', async () => {
   const { M, from, r, after } = await raceMark('race-object', 'toObject');
   assert(metAt(after, from, M.LAMP), `mark-field never waited for lamp's header (no failures.meanwhile in its transaction), so a type change in flight on lamp could land on the field it marks; the answer: ${show({ status: r.req('race').status, body: r.req('race').body })}`);
   const x = r.req('race');
-  assert(x.status === 409 && x.body.code === 'not-plain' && x.body.rule === RULE, `refused not-plain by ${RULE}, as the same mark after the type change is; got ${x.status} ${show(x.body)}`);
+  assert(x.status === 409 && x.body.code === 'not-plain' && !Object.prototype.hasOwnProperty.call(x.body, 'rule'), `refused not-plain, with no rule, as the same mark after the type change is; got ${x.status} ${show(x.body)}`);
   assert(/object/i.test(x.body.error), `it says what the field holds now; got ${show(x.body.error)}`);
   const other = S.readState(M.toObject);
   assert(P.same(P.graphOf(after), P.graphOf(other)), 'the graph is as the type change left it: no mark, no copies, no change entry');
   assert(markEdges(after, M.color) === 0, `no mark from the first set to color; got ${markEdges(after, M.color)}`);
+  assert(markEdges(S.readState(M.markAlone), M.color) === 1, 'the count finds the mark where one was made (the mark of color alone)');
 });
 
 test('HL7: a mark beside remove-property of the field is refused unknown-field, and writes nothing', async () => {
   const { M, from, r, after } = await raceMark('race-removed', 'removed');
   assert(metAt(after, from, M.LAMP), `mark-field never waited for lamp's header (no failures.meanwhile in its transaction), so a removal in flight on lamp could take out the field it marks; the answer: ${show({ status: r.req('race').status, body: r.req('race').body })}`);
   const x = r.req('race');
-  assert(x.status === 404 && x.body.code === 'unknown-field' && x.body.rule === RULE, `refused unknown-field by ${RULE}, as the same mark after the removal is; got ${x.status} ${show(x.body)}`);
+  assert(x.status === 404 && x.body.code === 'unknown-field' && !Object.prototype.hasOwnProperty.call(x.body, 'rule'), `refused unknown-field, with no rule, as the same mark after the removal is; got ${x.status} ${show(x.body)}`);
   const other = S.readState(M.removed);
   assert(P.same(P.graphOf(after), P.graphOf(other)), 'the graph is as the removal left it: no mark, no copies, no change entry');
 });

@@ -29,6 +29,7 @@ const { resyncedHeaderTags, wiredTarget, tagDiff } = require('../../lib/conceptH
 const { checkEditFields } = require('../../lib/conceptHeaderEdit');
 const edit = require('./editConcept');
 const { readSource, readCommunity } = require('./newConcept');
+const { answerFailure } = require('../../lib/answer-failure');
 
 const ROUTE = '/api/dictionaries/concepts/resync';
 const EVENT_ID_RE = /^[0-9a-f]{64}$/;
@@ -96,8 +97,7 @@ function createResyncConceptHandler(deps = {}) {
       const out = await edit.signAndFollow(d, keys, template, coord, 'dictionaries/concepts/resync');
       return res.status(out.status).json(out.body);
     } catch (err) {
-      console.error('dictionaries/concepts/resync error:', err.message);
-      return res.status(500).json({ success: false, error: err.message });
+      return answerFailure(res, err, { label: 'concept resync', body: { success: false, error: 'The concept could not be resynced.' } });
     }
   };
 }

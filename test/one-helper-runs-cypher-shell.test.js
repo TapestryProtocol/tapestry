@@ -970,12 +970,12 @@ for (const name of Object.keys(HANDLERS)) {
 /* ─────────────── AC-7: the pattern can't come back ─────────────── */
 
 const ALLOWED_TO_NAME = new Set(['src/lib/cypher-shell.js']);
-// orphaned-processes.js looks for the name in `ps` output and starts nothing: its two lines are allowed by content, and
-// any other line there that names the program is read like any other file's.
+// process-label.js gives a running process a label, the program's name among them, and starts nothing: its two lines
+// are allowed by content, and any other line there that names the program is read like any other file's.
 const ALLOWED_LINES = {
-  'src/api/task-watchdog/queries/orphaned-processes.js': [
-    /^const \{ stdout \} = await execAsync\('ps aux \| grep -E "\(brainstorm\|neo4j\|cypher-shell\|strfry\)" \| grep -v grep'\);$/,
-    /^proc\.command\.includes\('cypher-shell'\) \|\|$/,
+  'src/lib/process-label.js': [
+    /^const LABELS = Object\.freeze\(\['cypher-shell', 'neo4j', 'strfry', 'brainstorm script', 'other'\]\);$/,
+    /^if \(program === 'cypher-shell'\) return 'cypher-shell';$/,
   ],
 };
 // Lines the wider rule allows, by content, each with its reason.
@@ -1181,7 +1181,7 @@ test('AC-7 the scan reads every line of code in src/api/index.js, to its end', (
 });
 
 test('AC-7 the scan catches -p joined to its value, --password, a secret variable, and a cypher-shell start in the file allowed to name it', () => {
-  const ORPHANS = 'src/api/task-watchdog/queries/orphaned-processes.js';
+  const ORPHANS = 'src/lib/process-label.js';
   const flagged = (name, rel, src, which) => {
     const r = sweep([{ rel, src }]);
     assert(r[which].length === 1, `${name}: ${which} ${show(r[which])}`);
@@ -1192,7 +1192,7 @@ test('AC-7 the scan catches -p joined to its value, --password, a secret variabl
   flagged('a variable named for a secret', 'src/x.js', "execFileSync('cypher-shell', ['-u', user, nsecValue]);", 'passes');
   flagged('-p joined, in the file allowed to name the program', ORPHANS, "function zz(s, q) { return require('child_process').execFileSync('cypher-shell', ['-u', 'neo4j', `-p${s}`, q]); }", 'passes');
   flagged('a start, in the file allowed to name the program', ORPHANS, "function zz(q) { return require('child_process').execFileSync('cypher-shell', [q]); }", 'starts');
-  // The file's own two lines, which look for the name in ps output, pass.
+  // The file's own two lines, which compare a program's name with it, pass.
   const own = fs.readFileSync(path.join(ROOT, ORPHANS), 'utf8');
   const r = sweep([{ rel: ORPHANS, src: own }]);
   assert(r.starts.length === 0 && r.passes.length === 0, `${ORPHANS} as it is: ${show(r)}`);

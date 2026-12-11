@@ -123,6 +123,11 @@ module.exports = {
     if (typeof concept.uuid !== 'string' || !concept.uuid) throw new Error(`the concept header ${concept.key} has no address, so an element of it has none either`);
     if (!header || typeof header.oKey !== 'string' || !header.oKey) throw new Error(`the concept header ${concept.key} has no key, so an element's JSON has no section to file its fields under`);
 
+    // 3a. The lock on the set given, when it isn't the concept's superset (story graph-operations-first-slice #101, ADR
+    // graph-operations-first-slice/0101 Decision 11): an unlink-set of it, which locks it too, runs before this call or
+    // after it, so it can't leave the set unreached while an element goes in. Nothing here has read the set before it.
+    if (typeof inputs.set === 'string' && inputs.set && inputs.set !== superset) await S.lockNode(tx, inputs.set);
+
     // 4. Where the element goes, and the concepts that reach it (Decision 3).
     const where = await X.whereTo(read, { concept, superset, set: inputs.set });
     const otherKeys = where.concepts.map((c) => c.concept).filter((k) => k !== concept.key);
