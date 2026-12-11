@@ -535,6 +535,16 @@ test('WL21 [AC9; W8 mended]: unlink-set of stray from pet: unlinked, reached, wo
   const ch = changeOf(w.a, 'wl21');
   assert(ch.some((c) => c.change === 'set-unlinked' && c.from === ws.pet && c.to === ws.stray), `a set-unlinked from pet's superset; got ${show(ch)}`);
   assert(ch.some((c) => c.change === 'set-linked' && c.from === w.k.supersets.word && c.to === ws.stray), `a set-linked from word's superset; got ${show(ch)}`);
+  // Review finding 7: the removal is recorded first, and the restore takes no lock beyond the set's (Decision 10).
+  const order = ch.map((c) => c.change);
+  assert(order.indexOf('set-unlinked') >= 0 && order.indexOf('set-unlinked') < order.indexOf('set-linked'), `set-unlinked, then set-linked; got ${show(order)}`);
+  const file = fileOf('wl21-locks', w.before);
+  okOf(runOn(file, [post('wl21-again', 'unlink-set', { set: ws.stray, parent: ws.pet })]), 'wl21-again');
+  const t = transactions(S.readState(file).log).find((x) => x.end === 'commit' && x.steps.some(isMerge));
+  assert(t, 'the restore committed in one transaction with its merge');
+  const del = t.steps.findIndex(isRelDelete);
+  const locksAfter = t.steps.slice(del + 1).filter((st) => isLockNode(st) || isConceptLock(st) || /tapestryLock/.test(String(st.query)));
+  assert(del >= 0 && !locksAfter.some((st) => JSON.stringify(st).includes(w.k.supersets.word)), `no lock on word's superset after the delete; got ${show(locksAfter.map((st) => st.keys || st.query))}`);
   const fw = { word: w.k.word, jsonSchema: w.k.supersets && nodeKeyOfHeader(w.end, 'json-schema') };
   assert(r10Breaks(w.end, { ...fw, nodes: [w.k.wordElements.stray] }).length === 0, 'Tabby keeps R10');
   const base = cutLinks(copy(w.before), ws.pet, ws.stray);
@@ -796,6 +806,15 @@ test('WL32 [AC20]: the words: create-concept, link-set, unlink-set, migrate, the
   assert(/word-over-concepts/.test(catalog), 'the catalog names word-over-concepts');
   const skill = fs.readFileSync(path.join(ROOT, 'clients/cli/skill/SKILL.md'), 'utf8');
   assert(/word's link/.test(skill) && /word-over-concepts/.test(skill), 'the skill says word\'s link stays and names the migration');
+  // Review finding 12: the three sentences no test held.
+  const prunes = decl('src/operations/catalog/graph/link-set.js').refusals.find((r) => r.code === 'firmware-prunes');
+  assert(/link from word's superset/.test(prunes.when) && /R10/.test(prunes.when), `firmware-prunes' when says word's link for R10 never counts; got ${prunes.when}`);
+  const first = (mg.refusals || []).find((r) => r.code === 'run-tapestry-keys-first');
+  assert(first && /word-over-concepts/.test(first.when), `run-tapestry-keys-first's when names word-over-concepts; got ${show(first)}`);
+  const dc = words_(decl('src/operations/catalog/graph/delete-concept.js'));
+  assert(/the link from word's superset to its superset/.test(dc), 'delete-concept says the link from word\'s superset goes with the concept');
+  assert(/above word's superset/.test(ust) && /`note`/.test(ust), 'unlink-set says it merges no link to a superset above word\'s, and its note says so');
+  assert(!/the only parent that put it under word's, it links/.test(skill), 'the skill\'s unlink-set sentence follows the description');
   for (const [what, text] of [['create-concept', cc], ['link-set', ls], ['unlink-set', ust], ['migrate', words_(mg)]]) assert(!TASK_ID.test(text), `${what}'s words name no task id`);
 });
 

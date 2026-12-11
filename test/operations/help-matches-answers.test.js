@@ -74,6 +74,8 @@
  *        declare-shared, which the first paragraph named before; no other test reads the rest for operations [AC5]
  *   HM21 create-concept's fourth paragraph and link-set's second point to the sections by their titles     [AC7, AC8]
  *   HM22 neither section names a board id or something still to come; its examples are pet, pet dog, pet cat [AC10]
+ *   HM24 word's link (story graph-operations-first-slice #104, review finding 12): link-set's firmware-prunes, migrate's
+ *        run-tapestry-keys-first and delete-concept's description each say what R10's link does there
  */
 
 const fs = require('fs');
@@ -880,6 +882,16 @@ test('HM22: neither section names a board id or something still to come, and its
     const others = rows.filter((r) => r.kind === 'example' && !EXAMPLES.includes(r.span)).map((r) => r.span);
     assert(others.length === 0, `${title}: each example is one of ${show(EXAMPLES)}; got ${show(others)}`);
   }
+});
+
+test('HM24: link-set\'s firmware-prunes says word\'s link for R10 never counts; migrate\'s run-tapestry-keys-first names word-over-concepts; delete-concept says word\'s link goes with the concept', () => {
+  const when = (o, code) => ((o.refusals || []).find((r) => r.code === code) || {}).when || '';
+  const prunes = when(opOf('graph', 'link-set'), 'firmware-prunes');
+  assert(/link from word's superset/.test(prunes) && /R10/.test(prunes) && /never counts/.test(prunes), `firmware-prunes' when; got ${prunes}`);
+  const first = when(opOf('lifecycle', 'migrate'), 'run-tapestry-keys-first');
+  assert(holdsWord(first, 'word-over-concepts'), `run-tapestry-keys-first's when; got ${first}`);
+  const dc = helpOf(opOf('graph', 'delete-concept'));
+  assert(/the link from word's superset to its superset among them/.test(dc), 'delete-concept\'s description says the link from word\'s superset goes with it');
 });
 
 module.exports = { run };
