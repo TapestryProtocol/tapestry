@@ -28,7 +28,7 @@
  *   LR11  every key of the table before this change is still a key, and every entry outside the 74 has the access
  *         and kind it had (test/fixtures/legacy-routes-owner-only/route-table-before.json, taken from staging);
  *         and the only other paths whose resolved access moved are the two POST /api/tapestry-key/:key also
- *         matches                                                                                                [AC4]
+ *         matches; a key a later ADR moved (MOVED_LATER) has, and resolves to, the access that ADR gives it    [AC4]
  *   LR12  the firmware install's in-process bridge request, as it builds it, passes the central check on every
  *         /api/normalize/ and /api/tapestry-key/ route the install posts to                                     [AC5]
  *   LR13  no operation's description or refusal names one of the 74 routes in a sentence that doesn't say only
@@ -371,7 +371,16 @@ test('LR10 [AC3]: the owner\'s session reaches each of the 21; a direct-local ca
 
 // ── AC4 ──
 
-test('LR11 [AC4]: every key of the table before is still a key, every entry outside the 74 has its access and kind, and only the two paths POST /api/tapestry-key/:key also matches resolve otherwise', () => {
+/**
+ * The keys of the table before that a later ADR moved, each with the access it must have now and the ADR that moved it.
+ * The fixture stays the table as staging had it before this change; LR11 holds these to their new access.
+ */
+const MOVED_LATER = Object.freeze({
+  'GET /api/tapestry/lifecycle/download-backup': { access: 'owner-only', by: 'ADR graph-operations-first-slice/0126 Decision 2' },
+  'POST /api/tapestry/lifecycle/upload-backup': { access: 'owner-only', by: 'ADR graph-operations-first-slice/0126 Decision 2' },
+});
+
+test('LR11 [AC4]: every key of the table before is still a key, every entry outside the 74 has its access and kind (the two backup routes a later ADR moved at theirs), and only the two paths POST /api/tapestry-key/:key also matches resolve otherwise', () => {
   const { ROUTE_ACCESS, resolveRouteAccess } = table();
   const before = Object.keys(BEFORE);
   const missing = ALL_74.filter((k) => !before.includes(k));
@@ -382,6 +391,11 @@ test('LR11 [AC4]: every key of the table before is still a key, every entry outs
     if (!now) { wrong.push(`${key}: no longer a key`); continue; }
     if (ALL_74.includes(key)) continue;
     const was = BEFORE[key];
+    const later = MOVED_LATER[key];
+    if (later) {
+      if (now.access !== later.access || now.kind !== was.kind) wrong.push(`${key}: ${later.by} makes it ${later.access}, kind ${was.kind}; now ${show({ access: now.access, kind: now.kind })}`);
+      continue;
+    }
     if (now.access !== was.access || now.kind !== was.kind) wrong.push(`${key}: was ${show(was)}, now ${show({ access: now.access, kind: now.kind })}`);
   }
   // Resolved access of each other key's own path: the strictest matching entry wins, so a pattern among the 74 can
@@ -391,10 +405,11 @@ test('LR11 [AC4]: every key of the table before is still a key, every entry outs
     if (ALL_74.includes(key)) continue;
     const { method, path: p } = split(key);
     if (method === 'USE') continue;
-    const was = BEFORE[key].access;
+    const was = MOVED_LATER[key] ? MOVED_LATER[key].access : BEFORE[key].access;
     const nowResolved = resolveRouteAccess(method, fill(p));
     if (nowResolved !== was && !(ALSO_MATCHED_BY_KEY.includes(key) && nowResolved === 'owner-only')) moved.push(`${key}: was ${was}, resolves ${nowResolved}`);
   }
+  for (const key of Object.keys(MOVED_LATER)) if (!before.includes(key)) wrong.push(`${key}: MOVED_LATER names it, but the fixture doesn't`);
   assert(wrong.length === 0 && moved.length === 0, `the table moved outside the 74:${NL}        ${[...wrong, ...moved].join(NL + '        ')}`);
 });
 

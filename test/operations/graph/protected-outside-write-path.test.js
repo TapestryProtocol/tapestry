@@ -142,7 +142,8 @@ test('OW2 [AC1]: an admin\'s list leaves the three out; the owner\'s has them; /
     const o = r.req('owner').body.data.operations.find((x) => x.group === 'lifecycle' && x.name === n);
     assert(o && o.access === 'owner-only', `the owner's list has lifecycle ${n}, owner-only; got ${show(o && o.access)}`);
   }
-  for (const n of ['backup', 'list-backups', 'status', 'upload-backup']) assert(names('admin').includes(n), `the admin's list keeps lifecycle ${n}; got ${show(names('admin'))}`);
+  // upload-backup and download-backup are the owner's since story graph-operations-first-slice #126 (its AH11).
+  for (const n of ['backup', 'list-backups', 'status']) assert(names('admin').includes(n), `the admin's list keeps lifecycle ${n}; got ${show(names('admin'))}`);
   const yaml = require(require.resolve('js-yaml', { paths: [ROOT] }));
   const { withOperationDocs } = require(path.join(ROOT, 'src/operations/openapi.js'));
   const doc = withOperationDocs(yaml.load(fs.readFileSync(path.join(ROOT, 'src/api/openapi.yaml'), 'utf8')));

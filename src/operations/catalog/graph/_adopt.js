@@ -236,7 +236,10 @@ async function adoptOne(inputs, ctx) {
   // 4. The item path: the event recorded in this transaction, then added to the concept with tolerate.
   if (path === 'item') {
     const L = require('../import/_letters');
-    const rec = await L.record(tx, event, { own: R.ownKeys(), caller: ctx.caller });
+    // Guarded as the write is: for a held caller, the recording is judged too, as import nostr's is (ADR
+    // graph-operations-first-slice/0124 Decision 2), with no ruling, since graph adopt takes none (story
+    // graph-operations-first-slice #126, review round 1, finding 1).
+    const rec = await L.record(tx, event, { own: R.ownKeys(), caller: ctx.caller, guarded: require('../../protected').isGuarded(ctx.caller) });
     if (rec.outcome === 'own' || !isText(rec.node)) throw new Error(`the item ${ref} couldn't be recorded as its author's node (${rec.outcome})`);
     const added = await require('./add-to-concept').apply({ node: rec.node, concept: concept.key, tolerate: true }, ctx);
     answer.element = rec.node;

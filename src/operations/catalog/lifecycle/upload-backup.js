@@ -20,11 +20,13 @@ module.exports = {
   group: 'lifecycle',
   name: 'upload-backup',
   kind: 'write',
-  access: 'owner-and-admins',
+  // The owner and a local caller only: what it keeps is what lifecycle restore, the owner's only, reads (story
+  // graph-operations-first-slice #126, ADR graph-operations-first-slice/0126 Decision 2).
+  access: 'owner-only',
   summary: 'Upload a backup (the tar download-backup gives) to keep it here, ready to restore',
   description: [
     'The body is the backup\'s tar, as `lifecycle download-backup` gives it. It is checked before it is kept: only a backup\'s five files, each the size and sha256 its manifest records, a dump the graph database can load, and a key that is the assistant it names. The same backup again is already held; a different one under the same id is refused. Restore it with `lifecycle restore`.',
-    'From a shell inside the instance: `tapestry lifecycle upload-backup < backup.tar`.',
+    'It is the owner\'s only, as `lifecycle restore` is: an admin is refused, and nothing is kept. From a shell inside the instance: `tapestry lifecycle upload-backup < backup.tar`.',
   ].join('\n\n'),
   inputs: {},
   body: { file: { contentTypes: ['application/x-tar', 'application/octet-stream'], maxBytes: MAX_BYTES } },

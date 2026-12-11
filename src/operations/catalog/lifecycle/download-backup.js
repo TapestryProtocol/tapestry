@@ -13,11 +13,13 @@ module.exports = {
   group: 'lifecycle',
   name: 'download-backup',
   kind: 'read',
-  access: 'owner-and-admins',
+  // The owner and a local caller only: the file holds the instance's keys (story graph-operations-first-slice #126, ADR
+  // graph-operations-first-slice/0126 Decision 2).
+  access: 'owner-only',
   summary: 'Download a backup as one file (a tar), to keep off the box or upload to another instance',
   description: [
     'The backup\'s five files — manifest.json, admins.json, identity/tapestry-assistant.json, identity/master-key and neo4j.dump — as one POSIX tar, which `tar` can list and unpack, and identity/owner-assistant.json after the master key when the backup carries the owner\'s own Tapestry Assistant. Upload it to another instance with `lifecycle upload-backup`.',
-    '**The file is a key:** it holds the instance assistant\'s secret key, the owner\'s own Tapestry Assistant\'s when there is one, and the master key they are encrypted under, so anyone with it can sign as the instance. Keep it like one.',
+    '**The file is a key:** it holds the instance assistant\'s secret key, the owner\'s own Tapestry Assistant\'s when there is one, and the master key they are encrypted under, so anyone with it can sign as the instance. Keep it like one. It is the owner\'s only: an admin is refused, and nothing is read.',
     'From a shell inside the instance, `tapestry lifecycle download-backup --backup <id> > backup.tar` writes the same file.',
   ].join('\n\n'),
   inputs: { backup: C.idInput('The id of the backup to download') },
