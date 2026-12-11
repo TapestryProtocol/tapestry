@@ -75,9 +75,9 @@ A new file, `src/api/firmware/carried.js`, exports `carried({ activeDir, version
 
 It reads with `fs` and does not require the files module. It never throws for a missing folder. `handleVersions` and `readInstallState` call it. It goes on the allowed list, and it leaves the list with the story that removes `firmware/` from the repository.
 
-### Decision 6. What the versions route and status's `version` answer with no files (a proposal for the owner)
+### Decision 6. What the versions route and status's `version` answer with no files (accepted by the owner)
 
-This decision is a proposal. The owner rules on it before the build.
+This decision was a proposal. The owner accepted it as written on 2026-12-10.
 
 - `GET /api/firmware/versions` describes the carried files. With none it answers `versions: []` and `activeDir: null`. It always adds `installed`: `{ version, at, source }` from the list, or null with no list. The page already hides its versions table when the array is empty.
 - Status's `version` stays the carried version and becomes nullable. With no files it is null, and `installedVersion` holds what is installed. The key is kept so that a reader of today's answer sees the same meaning.
