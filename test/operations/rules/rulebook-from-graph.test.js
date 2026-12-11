@@ -28,8 +28,17 @@
  *   RB18 list-rules and RB19 check answer with the firmware folder empty as with firmware/active; RB20 neither the files
  *        module nor element-sync is loaded; RB21 what still fails with the folder empty
  *   RB22 the harness gives a graph with no rulebook firmware 1.0.0's; RB23 not when the graph holds a rule
- *   RB24 the protected paths are untouched, and the address is written in the reader alone
+ *   RB24 the protected paths are untouched but for relationship-type-allowed.js, whose messages are as they were, and
+ *        the address is written in the reader alone
  *   RB25 the words
+ *
+ * The owner's ruling of 2026-12-11 on ADR 0111 Decision 7: relationship-type-allowed.js reads the reader.
+ *   RT1  with the firmware folder empty and no load, the kernel's types are reserved, a declared type passes, and
+ *        neither the files module nor src/firmware/ is loaded
+ *   RT2  after a load, a firmware type's other alias is reserved and the declared types' read walks the graph's names;
+ *        no copy is kept from one load to the next
+ *   RT3  the concept's handle is the reader's conceptAddress: null with no assistant key; the file writes no address out
+ *   RT4  graph add-relationship with the firmware folder empty: a declared type is added, a reserved one refused
  */
 
 const fs = require('fs');
@@ -463,15 +472,21 @@ test('RB23 [AC8]: a graph that holds a rule answers its own: number 60, and the 
 
 // ── the protected paths and the words ──
 
-test('RB24 [AC10]: no change under the protected paths; the graph-rule address is written in the reader alone', () => {
+const RULE_FILE = 'src/operations/rules/relationship-type-allowed.js';
+test('RB24 [AC10]: nothing changes under the protected paths but relationship-type-allowed.js, whose violations are as they were; the graph-rule address is written in the reader alone', () => {
   const base = ['origin/staging', 'staging'].map((ref) => spawnSync('git', ['merge-base', 'HEAD', ref], { cwd: ROOT, encoding: 'utf8' })).find((b) => b.status === 0 && b.stdout.trim());
   let skipped = false;
   if (!base) skipped = true;
   else {
-    const diff = spawnSync('git', ['diff', '--name-only', base.stdout.trim()], { cwd: ROOT, encoding: 'utf8' });
+    const sha = base.stdout.trim();
+    const diff = spawnSync('git', ['diff', '--name-only', sha], { cwd: ROOT, encoding: 'utf8' });
     const kept = /^(src\/firmware\/|firmware\/|src\/operations\/rules\/|docs\/GRAPH_RULES\.md$|src\/operations\/catalog\/lifecycle\/_seed\.js$)/;
-    const touched = diff.stdout.split('\n').filter((f) => kept.test(f));
-    assert(touched.length === 0, `nothing changes there; got ${show(touched)}`);
+    const touched = diff.stdout.split('\n').filter((f) => kept.test(f) && f !== RULE_FILE);
+    assert(touched.length === 0, `nothing else changes there; got ${show(touched)}`);
+    // The owner's ruling: no message of the rule changes, so another branch's change to one merges cleanly.
+    const was = spawnSync('git', ['show', `${sha}:${RULE_FILE}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+    const tail = (text) => text.slice(text.indexOf('module.exports = {'));
+    if (was.status === 0) assert(tail(was.stdout) === tail(fs.readFileSync(path.join(ROOT, RULE_FILE), 'utf8')), 'relationship-type-allowed.js\'s exports, its refusals and its messages, are as they were');
   }
   for (const rel of [X_FILE, LIST_FILE, CHECK_FILE]) {
     const text = S.stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -493,6 +508,82 @@ test('RB25 [AC11]: the descriptions and the catalog\'s row say the rulebook is r
   assert(a.check.includes('graph-rule concept'), `check's description names the graph-rule concept; got ${show(a.check)}`);
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `list-rules` |')) || '';
   assert(row && !row.includes('installed') && !row.includes("from the firmware's files"), `the catalog's row for list-rules holds no installed and no "from the firmware's files"; got ${show(row)}`);
+});
+
+// ── relationship-type-allowed reads the reader (the owner's ruling of 2026-12-11 on ADR 0111 Decision 7) ──
+
+test('RT1 [AC12]: with the firmware folder empty and no load, the kernel\'s types are reserved and a declared type passes; neither the files module nor src/firmware/ is loaded', () => {
+  const dir = tmp('rulebook-from-graph-rule-');
+  const a = inChild(new Function('ctx', 'args', `
+    const rule = ctx.req(${show(RULE_FILE)});
+    return (async () => {
+      const out = {};
+      for (const t of args.types) out[t] = (await rule.violations([{ type: t, from: 'a', to: 'b' }], ctx.read)).map((v) => v.code);
+      out.CITES = (await rule.violations([{ type: 'CITES', from: 'a', to: 'b' }], ctx.read)).map((v) => v.code);
+      out.NOPE = (await rule.violations([{ type: 'NOPE', from: 'a', to: 'b' }], ctx.read)).map((v) => v.code);
+      out.cached = ctx.cached();
+      return out;
+    })().catch((e) => ({ threw: String(e && e.message) }));`), { state: S.seedGraph().state, args: { types: H.TYPES.map((t) => t.alias) }, env: { TAPESTRY_FIRMWARE_DIR: S.childEnv(dir, { firmwareFolder: 'empty' }).TAPESTRY_FIRMWARE_DIR } });
+  assert(!a.threw, `the rule answers with no firmware folder; it threw ${show(a.threw)}`);
+  for (const t of H.TYPES) assert(show(a[t.alias]) === show(['reserved-type']), `${t.alias} is reserved; got ${show(a[t.alias])}`);
+  assert(show(a.CITES) === '[]' && show(a.NOPE) === show(['undeclared-type']), `CITES, declared, passes; NOPE is undeclared; got ${show([a.CITES, a.NOPE])}`);
+  const loaded = a.cached.filter((k) => k === FILES_MODULE || k.startsWith('src/firmware/'));
+  assert(loaded.length === 0, `neither the files module nor src/firmware/ was loaded; got ${show(loaded)}`);
+});
+
+test('RT2 [AC12]: after a load, the graph\'s alias of a firmware type is reserved and the declared types\' read walks the graph\'s names; no copy is kept between loads', () => {
+  const state = G.emptyState();
+  H.seedFirmware(state, { change: { CLASS_THREAD_TERMINATION: { alias: 'HOLDS' } } });
+  const kernel = G.emptyState();
+  H.seedFirmware(kernel);
+  const a = inChild(new Function('ctx', 'args', `
+    const rule = ctx.req(${show(RULE_FILE)});
+    const codes = async (t) => (await rule.violations([{ type: t, from: 'a', to: 'b' }], ctx.read)).map((v) => v.code);
+    return (async () => {
+      const out = {};
+      out.before = await codes('HOLDS');
+      await ctx.R.ensure(ctx.read, { now: 1000000 });
+      out.holds = await codes('HOLDS');
+      ctx.said.length = 0;
+      out.declared = await codes('DECLARED_NOWHERE');
+      out.statements = ctx.said.map(([q]) => q);
+      ctx.state = args.kernel;
+      await ctx.R.ensure(ctx.read, { now: 1005001 });
+      out.after = await codes('HOLDS');
+      return out;
+    })();`), { state, args: { kernel } });
+  assert(show(a.before) === '[]', `before the load HOLDS isn't reserved, and the graph declares it; got ${show(a.before)}`);
+  assert(show(a.holds) === show(['reserved-type']), `after it HOLDS, the graph's alias of CLASS_THREAD_TERMINATION, is reserved; got ${show(a.holds)}`);
+  const walk = a.statements.find((q) => /\*0\.\./.test(q)) || '';
+  assert(/\[:HOLDS\]/.test(walk) && !/\[:HAS_ELEMENT\]/.test(walk), `the declared types' read walks HOLDS, the graph's name; got ${show(walk)}`);
+  assert(show(a.after) === show(['undeclared-type']), `after a load over a graph whose alias is the kernel's, HOLDS isn't reserved: no copy is kept; got ${show(a.after)}`);
+});
+
+test('RT3 [AC12]: the concept\'s handle is the reader\'s conceptAddress; with no assistant key the rule names none; the file writes no address out', () => {
+  const a = inChild(new Function('ctx', `
+    const rule = ctx.req(${show(RULE_FILE)});
+    return rule.violations([{ type: 'NOPE', from: 'a', to: 'b' }], ctx.read).then((v) => v.map((x) => x.message));`), { env: { TA_PUBKEY: null } });
+  assert(a.length === 1 && !/39998:/.test(a[0]), `with no assistant key the message names no handle; got ${show(a)}`);
+  const b = inChild(new Function('ctx', `
+    const rule = ctx.req(${show(RULE_FILE)});
+    return rule.violations([{ type: 'NOPE', from: 'a', to: 'b' }], ctx.read).then((v) => v.map((x) => x.message));`), { state: S.seedGraph().state });
+  assert(b.length === 1 && b[0].includes(`39998:${TA}:relationship-type`), `with one, the message names the reader's address; got ${show(b)}`);
+  const text = S.stripComments(fs.readFileSync(path.join(ROOT, RULE_FILE), 'utf8'));
+  assert(!/39998/.test(text) && !/\$\{ta\}/.test(text) && /conceptAddress\(/.test(text), 'relationship-type-allowed.js writes no address out, and asks the reader\'s conceptAddress');
+  assert(!/normalize\/firmware/.test(text) && /relationshipTypes\(\)/.test(text) && /\.rel\(\)/.test(text), 'it reads relationshipTypes() and rel() from the reader, not the files module');
+});
+
+test('RT4 [AC12]: graph add-relationship with the firmware folder empty adds a declared type and refuses a reserved one', () => {
+  const seed = S.seedGraph();
+  const k = seed.keys;
+  const r = runOver(seed.state, [
+    { id: 'declared', method: 'POST', url: '/api/tapestry/graph/add-relationship', caller: 'owner', body: { from: k.A, to: k.B, type: 'CITES' } },
+    { id: 'reserved', method: 'POST', url: '/api/tapestry/graph/add-relationship', caller: 'owner', body: { from: k.A, to: k.B, type: 'HAS_ELEMENT' } },
+  ], { folder: 'empty' });
+  const d = r.a.req('declared');
+  assert(d.status === 200, `a declared type is added; got ${d.status} ${show(d.body).slice(0, 300)}`);
+  const x = r.a.req('reserved');
+  assert(x.status === 409 && x.body && x.body.code === 'reserved-type', `a reserved type is refused reserved-type; got ${x.status} ${show(x.body).slice(0, 300)}`);
 });
 
 module.exports = { run };

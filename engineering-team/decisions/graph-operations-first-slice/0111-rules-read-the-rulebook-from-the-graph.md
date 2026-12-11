@@ -3,6 +3,7 @@
 **Status:** Proposed
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/111-rules-read-the-rulebook-from-the-graph.md`
+**Rulings:** the owner ruled on 2026-12-11: Decision 5 is accepted, and Decision 7's three edits are accepted and built in this story. See "The owner's rulings" below.
 **Builds on:** ADR graph-operations-first-slice/0080 (the installed-firmware reader, its kernel table, `ensure`), 0093 (`callOperation` loads the reader for four groups; the fakes and the harness), 0096 (`concepts()`, `basis()`), 0050 (what a check didn't run), 0051 (`rules list-rules`), 0037 (seed-firmware, the installed-firmware graph), 0043 (firmware ships as pinned releases)
 
 ## Context
@@ -45,7 +46,7 @@
 - **Keep the comparison with the files.** `list-rules.js` then stays on the allowed list. Rejected.
 - **Keep the key and answer null always.** A key that says nothing. Rejected.
 - **Give the key a new meaning: whether the element is as seed-firmware installed it,** from the node's own record and `_seed.js`'s `contentOf`. It needs each element's name and tags, answers null on every instance today's install wrote, and repeats what `graph describe-node` says under `provenance.installed`. Kept as the fallback if the owner wants the key.
-- **Take the key out.** Proposed (Decision 5).
+- **Take the key out.** Chosen (Decision 5, accepted by the owner on 2026-12-11).
 
 ## Decision
 
@@ -119,9 +120,9 @@ The description's third paragraph says the rulebook is the graph-rule concept's 
 
 The description says the rules come from the graph-rule concept's elements in this instance's graph, which firmware installs, and drops the paragraph on `installed`. `docs/GRAPH_OPERATIONS_CATALOG.md`'s row for `list-rules` says the same.
 
-### Decision 5. `installed` leaves `rules list-rules` (a proposal for the owner)
+### Decision 5. `installed` leaves `rules list-rules`
 
-**This decision takes a key out of an operation's answer, so it is the owner's to accept.**
+**This decision takes a key out of an operation's answer, so it was the owner's to accept. The owner accepted it on 2026-12-11.**
 
 `installed` goes from each rule's entry, from `RULE.required` and from `listed`'s arguments.
 
@@ -133,14 +134,14 @@ The description says the rules come from the graph-rule concept's elements in th
 
 - **`src/firmware/element-sync.js` stays unedited.** `list-rules.js` stops requiring it, and after this story `src/firmware/install.js` is its only caller under `src/`. It stays on the allowed list as today's install's and leaves with it.
 - **The mark check is copied, never exported from `_seed.js`.** This story adds no second copy. The reader's copy (ADR 0080 Decision 8), pinned to `_seed.js`'s `seeded` by a test, already says whether the graph holds a list, and F3's test of which elements count uses that answer. `_seed.js` is not edited and gains no export. With Decision 5 accepted, no node's own `installed` record is read here.
-- **`installed` in `rules list-rules`:** it goes, as Decision 5 proposes.
+- **`installed` in `rules list-rules`:** it goes, as Decision 5 says.
 - **`pruned` in `graph link-set`:** this story doesn't reach it. It is one of the three things `firmwareLinks()` in `_sets.js` answers, worked out from the firmware's files, and that function stays on the allowed list for the story that moves what firmware made. **A proposal for the owner, to rule on with that story:** `pruned` names the supersets that today's install's prune pass covers. It describes what a rerun of that install would do, and the installed list records no such thing, so it stays while that install is the install and leaves with it.
 
-### Decision 7. The protected rule: a separate proposal, not built here
+### Decision 7. The protected rule reads the reader
 
-**This story does not edit `src/operations/rules/relationship-type-allowed.js`. The story is done without the change below. It is written out so the owner can rule on it.**
+**Written as a proposal for the owner, since `src/operations/rules/` is protected. The owner accepted all three edits on 2026-12-11, and this story builds them. No message text in the file changes.**
 
-Three edits, by this branch's line numbers. None touches the messages in `violations` (lines 147 to 168), which the other unmerged story changes.
+Three edits, by the line numbers of the branch's base. None touches the messages in `violations` (lines 147 to 168), which the other unmerged story changes.
 
 **(a) Lines 58 to 82, `firmwareReserved` and `firmwareTypes()`,** become:
 
@@ -184,21 +185,17 @@ The header comment's line that says the reserved types are read from the active 
 
 **Who loads the reader for it.** The rule runs in the guards of `graph add-relationship` and `graph remove-relationship`, both graph operations, so `callOperation` has loaded the reader. A caller that reaches the rule with no load gets the kernel's fourteen.
 
-**Until the owner rules, these still read the files:**
+**What still reads the files after this story:**
 
-- `relationship-type-allowed.js`, on the first reserved-type question of a process and at each judgement of a type that isn't reserved. With no firmware folder, `graph add-relationship` and `graph remove-relationship` answer 500.
 - `property-has-one-parent.js` and `word-types-hold-concept-keys.js`, through `_concepts.js`'s `isFirmware` and `firmwareNodeAddresses` (Context 8). They need no edit in the protected folder. They follow when the story that moves what firmware made changes `_concepts.js`.
 
-### Decision 8. The allowed list holds 17
+### Decision 8. The allowed list holds 16
 
-`test/operations/firmware-files-readers.test.js`'s list goes from 19 to 17. Off it: `src/operations/catalog/rules/_rules.js` and `src/operations/catalog/rules/list-rules.js`.
+`test/operations/firmware-files-readers.test.js`'s list goes from 19 to 16. Off it: `src/operations/catalog/rules/_rules.js`, `src/operations/catalog/rules/list-rules.js` and, with Decision 7 accepted, `src/operations/rules/relationship-type-allowed.js`.
 
-Staying, of this story's three: `src/operations/rules/relationship-type-allowed.js`. A new check, FL6, holds why:
+A new check, FL6, holds that no file under `src/operations/catalog/rules/` or `src/operations/rules/` requires the files module or anything under `src/firmware/`.
 
-- no file under `src/operations/catalog/rules/` requires the files module or anything under `src/firmware/`;
-- under `src/operations/rules/`, the files module is named in `relationship-type-allowed.js` alone, inside `firmwareTypes` and `declaredTypes` and nowhere else.
-
-If the owner accepts Decision 7's edits (a) and (b), the list holds 16 and FL6's second line says no file under `src/operations/rules/` names the files module.
+As first written, before the ruling, the list held 17, with `relationship-type-allowed.js` on it and FL6 holding the files module inside its `firmwareTypes` and `declaredTypes`.
 
 ### Decision 9. The fakes run F3, and the harness gives a suite firmware 1.0.0's rulebook unless it seeds its own
 
@@ -209,25 +206,32 @@ If the owner accepts Decision 7's edits (a) and (b), the list holds 16 and FL6's
 
 ## Consequences
 
-- **Enables:** `rules list-rules` answers with no firmware folder. `rules check` takes its numbers, its order and its `notRun` from the installed firmware. A hand-built firmware's rules show without a code change, once its elements are in the graph.
+- **Enables:** `rules list-rules`, `graph add-relationship` and `graph remove-relationship` answer with no firmware folder. `rules check` takes its numbers, its order and its `notRun` from the installed firmware. A hand-built firmware's rules show without a code change, once its elements are in the graph.
 - **Costs:**
   - One more read in every load of the reader, for every group that loads it and for the routes that call `ensure`: about 49 KB on firmware 1.0.0, at most once in five seconds a process.
   - The rulebook an instance answers is as old as its installed firmware. A rule file added to the code shows with no number until its element is installed.
   - With no installed list, the owner's own element of the graph-rule concept counts as a rule of the book.
   - The harness answers a rulebook that the test graph doesn't hold. One option turns that off.
 - **Changes an answer?** Yes.
-  - `rules list-rules` loses `installed` (Decision 5, a proposal). Its words are the graph's. With no assistant key, or no rule in the graph, `bookRead` is false where the files made it true.
+  - `rules list-rules` loses `installed` (Decision 5). Its words are the graph's. With no assistant key, or no rule in the graph, `bookRead` is false where the files made it true.
   - `rules check`'s `notRun`, `complete` and order follow the graph's rulebook. On an instance whose install ran with the files it carries, they are what they were.
   - The reader's `problems()` gains `unreadable-rule` and `duplicate-rule`.
+  - `relationship-type-allowed` reserves the types the reader answers, after each load, with the graph's aliases (Decision 7). On firmware 1.0.0 these are the fourteen the files declare.
 - **Firmware reinstall required?** No.
 - **Not done here, said plainly:** `rules check` and `rules check-brain` don't yet pass their whole suites with no firmware folder. A finding of `property-has-one-parent` or `word-types-hold-concept-keys`, and a brain rule's way on, reach `_concepts.js`'s helpers for what firmware made, which read the files (Context 8 and 9). That is the other story's, and it is the epic's condition for this one that this story can't meet alone.
 - **Not checked, for the build:**
   - whether any suite beyond those in Context 11 counts the reader's reads;
   - the plan Neo4j picks for F3, which has F1's shape.
 
+## The owner's rulings (2026-12-11)
+
+- **Decision 5 is accepted.** `installed` leaves `rules list-rules`. The fallback, a key read from seed-firmware's record, is not built.
+- **Decision 7 is accepted, all three edits.** `firmwareTypes()` reads the reader's `relationshipTypes()`, `INIT`, `PROP` and `TERM` come from the reader's `rel()`, and `conceptHandle()` answers the reader's `conceptAddress`. No message text in the file changes, since another unmerged branch changes the `undeclared-type` message. Nothing else under `src/operations/rules/` changes.
+- So the allowed list holds 16 (Decision 8), and `graph add-relationship` and `graph remove-relationship` answer with no firmware folder.
+
 ## Out of scope
 
-- Any edit under `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` or to `src/operations/catalog/lifecycle/_seed.js`.
+- Any edit under `src/firmware/`, `firmware/` or to `src/operations/catalog/lifecycle/_seed.js`, or to `docs/GRAPH_RULES.md`. Under `src/operations/rules/`, any edit but Decision 7's three.
 - `isFirmware`, `firmwareNodeAddresses`, `firmwareElements`, `firmwareLinks` and `firmwareMemberships`, and `pruned` with them.
 - `seed-firmware.js`, and calling the reader's `ensure` or `invalidate` from it.
 - `rules repair` and `rules check-brain`, whose code is not edited.

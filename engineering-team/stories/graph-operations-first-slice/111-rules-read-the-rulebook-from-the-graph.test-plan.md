@@ -44,6 +44,7 @@ A state with an installed-firmware list that doesn't name the default rows gets 
 | AC9 | FL1, FL6 |
 | AC10 | RB24 |
 | AC11 | RB25, the help suite |
+| AC12 | RT1, RT2, RT3, RT4, FL6, RB24 |
 
 ## The reader loads the rulebook (new suite)
 
@@ -128,8 +129,18 @@ Each child runs with `S.childEnv(dir, { firmwareFolder: 'empty' })`.
 
 ## The list
 
-- **FL1** `LISTED.length === 17`: `src/operations/catalog/rules/_rules.js` and `src/operations/catalog/rules/list-rules.js` are off it, and the requirers match. FL2 uses `list-rules.js` as its example of a listed file; it takes `src/operations/rules/relationship-type-allowed.js` in its place.
-- **FL6** No file under `src/operations/catalog/rules/` matches `normalize/firmware` or `/firmware/` followed by a file name of `src/firmware/` (`element-sync`, `target`, `install`, `graph-rules`), comments stripped. Under `src/operations/rules/`, the files that match `normalize/firmware` are exactly `['src/operations/rules/relationship-type-allowed.js']`, and `S.functionsHolding(text, /normalize\/firmware/)` over it answers `firmwareTypes` and `declaredTypes`, once each.
+- **FL1** `LISTED.length === 16`: `src/operations/catalog/rules/_rules.js`, `src/operations/catalog/rules/list-rules.js` and `src/operations/rules/relationship-type-allowed.js` are off it, and the requirers match. FL2 uses `list-rules.js` as its example of a listed file; it takes `src/api/property/index.js` in its place.
+- **FL6** No file under `src/operations/catalog/rules/` or `src/operations/rules/` matches `normalize/firmware` or `/firmware/` followed by a file name of `src/firmware/` (`element-sync`, `target`, `install`, `graph-rules`), comments stripped.
+
+(Added after the owner's ruling of 2026-12-11 on the ADR's Decision 7. As first planned, the list held 17 and FL6 held the files module inside `relationship-type-allowed.js`'s `firmwareTypes` and `declaredTypes`.)
+
+## The protected rule (new suite, after the owner's ruling)
+
+- **RT1** In a child with the firmware folder set to an empty one and no load: the rule answers `reserved-type` for each of the kernel's fourteen aliases, nothing for `CITES` (declared in `seedGraph()`'s state), `undeclared-type` for `NOPE`; `require.cache` holds neither the files module nor a file under `src/firmware/`.
+- **RT2** Over `seedFirmware(state, { change: { CLASS_THREAD_TERMINATION: { alias: 'HOLDS' } } })`: before a load `HOLDS` passes (declared, not reserved); after one it is `reserved-type`, and the declared types' walk names `[:HOLDS]`, not `[:HAS_ELEMENT]`. After a later load over a state whose alias is the kernel's, `HOLDS` is `undeclared-type`: no copy is kept.
+- **RT3** With no assistant key the `undeclared-type` message names no address; with one it names `39998:<TA>:relationship-type`. The file, comments stripped, holds no `39998` and no `${ta}`, calls `conceptAddress(`, `relationshipTypes()` and `.rel()`, and names no `normalize/firmware`.
+- **RT4** Through the harness with the firmware folder empty, over `seedGraph()`'s state: `graph add-relationship` with `CITES` answers 200; with `HAS_ELEMENT`, 409 `reserved-type`.
+- **RB24** allows `relationship-type-allowed.js` in the diff, and holds its text from `module.exports = {` on (the refusals and every message) equal to the merge base's.
 
 ## The protected paths and the words
 
@@ -139,6 +150,5 @@ Each child runs with `S.childEnv(dir, { firmwareFolder: 'empty' })`.
 
 ## What isn't tested here
 
-- The edit to `relationship-type-allowed.js`, which this story doesn't make. FL6 holds the file as it is. If the owner accepts the ADR's Decision 7, FL1 goes to 16, FL6's second line to an empty list, and that rule's suite gains a run with the firmware folder empty.
 - `rules check-brain` with no firmware folder. Its code doesn't change, and a finding's way on reaches `isFirmwareNode`, which reads the files until another story.
 - F3 against a real Neo4j.
