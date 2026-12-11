@@ -148,49 +148,49 @@ how each applies here.
 
 ## Acceptance criteria
 
-- [ ] **AC-1 Reads go through the driver, with constant queries and a 15-second timeout.** `getNeo4jStatus` makes 8
+- [x] **AC-1 Reads go through the driver, with constant queries and a 15-second timeout.** `getNeo4jStatus` makes 8
       reads, `handleNeo4jStatus` 6 and the constraints route 2, each one `runCypher` call with `{ timeout: 15000 }`
       whose query equals its text in "The change". The parameters are `{ since }` for the recent relationships and
       none for the others. No other driver function is called.
-- [ ] **AC-2 The hour's start is a Neo4j integer parameter.** `since` reaches the driver as a Neo4j integer equal to
+- [x] **AC-2 The hour's start is a Neo4j integer parameter.** `since` reaches the driver as a Neo4j integer equal to
       the current second less 3600, and the query text holds no number from the clock.
-- [ ] **AC-3 Counts are what they were.** On the Cypher engine, over one graph of users and relationships with
+- [x] **AC-3 Counts are what they were.** On the Cypher engine, over one graph of users and relationships with
       timestamps before, at and after the hour's start and relationships with none, each new count query gives what
       the old text gives with the value written in.
-- [ ] **AC-4 Answers keep their keys and counts.** Given rows holding the values story 13's suite recorded (5 for
+- [x] **AC-4 Answers keep their keys and counts.** Given rows holding the values story 13's suite recorded (5 for
       each count, and the names its stand-in printed), each of the three answers the body that suite recorded from
       the code before story 13, but for the changes AC-5 and AC-6 name. The constraints route answers what was
       recorded. `GET /api/neo4j-status` answers it with `constraints` and `indexes` the lists of AC-5.
       `getNeo4jStatus` answers it unchanged when its rows also hold a uniqueness constraint on `NostrUser`'s `pubkey`
       and every expected index online. The constraints route answers `set up`, with the current time, when every
       expected name is held.
-- [ ] **AC-5 Constraint and index answers are name lists, and the pages show them.** `GET /api/neo4j-status`'s
+- [x] **AC-5 Constraint and index answers are name lists, and the pages show them.** `GET /api/neo4j-status`'s
       `status.constraints` and `status.indexes` are the `name` of each row, in order, and `[]` with no row or no
       password. Run on a stand-in page, `neo4j-control-panel.html` and `control-panel.html` show each name as a list
       item, a name with markup in it as text, and `No constraints found` or `No indexes found` for an empty list.
-- [ ] **AC-6 The index check reports Neo4j's indexes.** The old check, given what `SHOW INDEXES` prints on Neo4j 5,
+- [x] **AC-6 The index check reports Neo4j's indexes.** The old check, given what `SHOW INDEXES` prints on Neo4j 5,
       answers `missing`. `getNeo4jStatus` answers `indexes.status` `ok` when every expected index is online and
       `missing` when one is absent or not online. Its constraint check answers `ok` for a uniqueness constraint on
       `NostrUser`'s `pubkey` under either of Neo4j 5's type names, and `missing` for none, for one on another label
       or property, or for another kind of constraint.
-- [ ] **AC-7 Failures answer fixed sentences.** For each driver failure kind (sign-in refused, Neo4j unreachable,
+- [x] **AC-7 Failures answer fixed sentences.** For each driver failure kind (sign-in refused, Neo4j unreachable,
       database error, timed out): `getNeo4jStatus` answers with each failed count at 0 and each failed status
       `error`, and writes one `[failure] <label>: <reason>` line per failed read; `handleNeo4jStatus`, failing at each
       of its 6 reads, answers 200 with its sentence and what was read before, makes no later read, and writes one
       line; the constraints route answers 200 with its sentence and writes one line. Neither an answer nor any log
       line holds text from the driver's error.
-- [ ] **AC-8 No Neo4j child process.** While each runs, the only child process started is the service check, and only
+- [x] **AC-8 No Neo4j child process.** While each runs, the only child process started is the service check, and only
       by `getNeo4jStatus` and `handleNeo4jStatus`. None of the 3 files requires `src/lib/cypher-shell.js` or names
       `runCypherShell`, the constraints route defines no `runCypher`, and loading any of them loads neither helper.
-- [ ] **AC-9 The gate is as it was.** With the service check answering other than running, `handleNeo4jStatus`
+- [x] **AC-9 The gate is as it was.** With the service check answering other than running, `handleNeo4jStatus`
       answers `{ success: true, status }` with no driver call. With no password, `getNeo4jStatus` answers its early
       body, `handleNeo4jStatus` its sentence, and the constraints route `Neo4j password not configured
       (NEO4J_PASSWORD)`, each with no driver call.
-- [ ] **AC-10 The lists shrink.** Story 13's suite holds none of the 8 sites, its three handler cases or anything only
+- [x] **AC-10 The lists shrink.** Story 13's suite holds none of the 8 sites, its three handler cases or anything only
       they used, and its fixture none of their texts or answers; it passes, its scan still finding no start of
       `cypher-shell` outside the helper. `known.json` has no entry for `neo4j-constraints.js`, the ceiling is 278
       sites in 134 files, and the failure-answers scan passes.
-- [ ] **AC-11 The docs line.** `docs/DEVELOPMENT.md`'s list of what a run from a checkout doesn't do no longer names
+- [x] **AC-11 The docs line.** `docs/DEVELOPMENT.md`'s list of what a run from a checkout doesn't do no longer names
       `GET /api/status/neo4j-constraints`, and `test/operations/run-from-checkout.test.js`'s RDOC4 holds it to that.
 - [ ] **AC-12 Live check.** On an instance with this change, the instance status, `GET /api/neo4j-status` and the
       constraints route answer the counts they answered before, the control panels list the constraints and indexes
@@ -198,8 +198,23 @@ how each applies here.
       runs in the epic's measurement record (the last story of the breakdown in `docs/loom/`).
 - [ ] **AC-13 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
       `npm run gate:status`.
-- [ ] **AC-14 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
+- [x] **AC-14 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
+
+## Test evidence
+
+- `test/instance-status-reads-on-the-driver.test.js`: 25 passed, 0 failed. Before the change, 3 passed and 22 failed:
+  no read reached the driver, the three files still started `cypher-shell`, `GET /api/neo4j-status` answered text
+  where the lists go, `neo4j-control-panel.html` stopped on `constraints.trim is not a function`, and
+  `control-panel.html` showed the names as one block of text. The three that passed were the old-text check of AC-3,
+  the old index check of AC-6 and the gate case of AC-9, which hold before and after.
+- `test/one-helper-runs-cypher-shell.test.js` 55 passed (AC-10; 69 before, the 14 gone being the 8 sites' AC-2 cases
+  and the 3 AC-4 and 3 AC-6 handler cases). `test/failure-answers-scan.test.js` 31, with the ceiling at 278 sites in
+  134 files; `test/failure-answers-handlers.test.js` 35, `test/failure-answers-walk.test.js` 21,
+  `test/answer-failure.test.js` 55, `test/host-state-reads.test.js` 16, `test/count-routes-on-the-driver.test.js` 28,
+  `test/event-sync-on-the-driver.test.js` 31 and `test/operations/run-from-checkout.test.js` 67 (AC-11), each with
+  none failed. `scripts/harness-lint.sh` is clean.
+- AC-12 is owed to the epic's measurement record. AC-13 waits for a gate run.
 
 ## Changes a caller can see
 
