@@ -457,6 +457,10 @@ R2-1 to R2-6 are fixed, in `670e3d189` (the new tests, failing) and `474770c6c` 
 
 Both copies of `resolveValues` changed together, and K13's text comparison holds them as one text. `src/operations/cli.js` now requires `tty`, as `flags.js` does.
 
+### Linux, after the round
+
+CI on Linux failed two cases that pass on macOS. FV31: a child's standard input from Node's spawn is a socket there, so opening a link to `/dev/stdin` failed with ENXIO and its real path is `socket:[n]`; R2-3's checks missed it and the call exited 2 with a read error. `resolveValues`, in both copies, now reads each hop of a link before anything is opened and also compares the path's device and inode, links followed, with descriptor 0's, for anything but a regular file or a folder (ADR 0115 Amendment 14). FV31 gains a link to the link and a link to `/dev/fd/0`. XB3: on Linux Node threw E2BIG from `spawn`, so the control's promise rejected and the case failed; the control now counts E2BIG thrown, sent as an `'error'` event, or given as `spawnSync`'s error, and the case goes on. B5, below, now survives on both systems, since the check before the open finds the FIFO first; the check when a file is opened stays for a name the earlier checks miss.
+
 ### The mutants
 
 Each ran alone against the new suite, then `external-cli` if the first passed, and each file was put back with `git checkout`. Round 2's N01, N02 and N07 are in code that the fixes replaced, so they ran on the code of `670e3d189` with the new tests; there the baseline fails FV23 at its last row and FV29 to FV32, and a mutant counts as killed when it fails an earlier row or another case. A mutant of `resolveValues`' copied text went into both copies.

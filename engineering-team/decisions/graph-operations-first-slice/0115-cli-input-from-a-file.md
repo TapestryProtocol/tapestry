@@ -268,3 +268,13 @@ A regular file that is also on standard input, named by its own path, is read as
 ## Amendment 13 (2026-12-11, at review round 2): the home told by device and inode
 
 Amendment 7 compared the path as typed with the home as strings, the home taken as given and as it resolves. On macOS's file system, which ignores letter case, `<HOME>/keys/other` with the home's folder in capitals, `keys` a link to a folder that can't be listed, was sent; so was `<link to the home>/keys/other`. Now each folder above the path as typed, and above its real path, is compared with the home by device and inode, links followed. The home named in other capitals, through a link to it, or through a link it was given as, is the same folder. FV23 and FV32 hold this.
+
+## Amendment 14 (2026-12-11, after review round 2): a link to standard input on Linux
+
+Amendment 12 said its second check caught a link to `/dev/stdin` on Linux. It doesn't when standard input is a socket, as it is for a child Node spawns: opening `/dev/stdin`, which goes through `/proc/self/fd/0`, fails with ENXIO, and the link's real path is `socket:[n]`, which is no name for standard input. CI on Linux failed FV31 there. A path now also reads standard input as `-` does, before the checks of Decision 11 and before anything is opened, when:
+
+- one of the three names, or `/proc/<this process>/fd/0`, is the path or any hop of a link from it, each hop read with `readlink` and taken both as written and under its folder's real path;
+- a hop reads `socket:[n]` or `pipe:[n]` with descriptor 0's inode; or
+- the path, links followed, is no regular file and no folder and has descriptor 0's device and inode, which `stat` gives for a socket or a pipe without opening it.
+
+Amendment 12's real-path match and its check at open both stay, and a regular file on standard input, named by its own path, is still read as a file. FV31 adds a link to the link and a link to `/dev/fd/0`, and holds every row on Linux and macOS.

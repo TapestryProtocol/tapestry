@@ -131,6 +131,39 @@ function idAt(p) {
 }
 
 /**
+ * Whether a path names standard input, found before anything is opened (ADR 0115 Amendments 8, 12 and 14). `fd0` is
+ * descriptor 0's stats, in bigint, or null. It does when one of the names for standard input, or /proc/<this
+ * process>/fd/0, is the path or any hop of a link from it, each hop read with readlink and taken as written and under
+ * its folder's real path; when a hop reads socket:[n] or pipe:[n] with descriptor 0's inode; or when the path, links
+ * followed, is no regular file and no folder and has descriptor 0's device and inode. On Linux standard input from a
+ * spawn is a socket, which /dev/stdin can't open (ENXIO) and whose real path is socket:[n], so neither the real path
+ * nor an open finds it there; the hops and the device and inode do.
+ */
+function namesStdin(abs, fd0) {
+  const own = `/proc/${process.pid}/fd/0`;
+  const isName = (p) => STDIN_PATHS.has(p) || p === own;
+  const underReal = (p) => { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch { return p; } };
+  const seen = new Set();
+  for (let at = abs; at && !seen.has(at) && seen.size < 40;) {
+    seen.add(at);
+    const real = underReal(at);
+    if (isName(at) || isName(real)) return true;
+    let to;
+    try { to = fs.readlinkSync(at); } catch { break; }
+    const anon = /^(?:socket|pipe):\[(\d+)\]$/.exec(to);
+    if (anon) {
+      if (fd0 && !fd0.isFile() && String(fd0.ino) === anon[1]) return true;
+      break;
+    }
+    at = path.resolve(path.dirname(real), to);
+  }
+  if (!fd0 || fd0.isFile() || fd0.isDirectory()) return false;
+  let s;
+  try { s = fs.statSync(abs, { bigint: true }); } catch { return false; }
+  return !s.isFile() && !s.isDirectory() && idOf(s) === idOf(fd0);
+}
+
+/**
  * The device and inode of every file under a folder, from one walk (ADR 0115 Amendments 7 and 11). A link is followed,
  * to a folder or to a file, and each folder is walked once, by its device and inode, so a link that loops ends. Only
  * the pairs are kept, not the paths.
@@ -279,6 +312,12 @@ async function resolveValues(inputs, opts) {
   const { suffix, stdin: mark } = FILE_FORM;
   const known = new Set(declared || []);
   const named = new Map();
+  // Descriptor 0's stats, asked for the first time a path is checked; opts.stdin is not touched.
+  let fd0;
+  const fd0Stat = () => {
+    if (fd0 === undefined) { try { fd0 = fs.fstatSync(0, { bigint: true }); } catch { fd0 = null; } }
+    return fd0;
+  };
   const readsStdin = (v) => {
     if (v === mark) return true;
     if (typeof v !== 'string' || v === '') return false;
@@ -286,7 +325,7 @@ async function resolveValues(inputs, opts) {
       const abs = path.resolve(cwd, v);
       let real = null;
       try { real = fs.realpathSync(abs); } catch { real = null; }
-      named.set(v, STDIN_PATHS.has(abs) || STDIN_PATHS.has(real));
+      named.set(v, STDIN_PATHS.has(abs) || STDIN_PATHS.has(real) || namesStdin(abs, fd0Stat()));
     }
     return named.get(v);
   };
@@ -323,8 +362,7 @@ async function resolveValues(inputs, opts) {
   if (reader && (!stdin || stdin.isTTY)) return { usage: `${reader.flag} ${typedIn} reads standard input, not from a terminal. Send the text in:\n  ${words} < <file>` };
 
   const guard = guardOf(guarded);
-  let stdinId = null;
-  try { stdinId = idOf(fs.fstatSync(0, { bigint: true })); } catch { stdinId = null; }
+  const stdinId = fd0Stat() ? idOf(fd0Stat()) : null;
   // The form that reads standard input: by its name, or found when a file opens as it (Amendment 12).
   let stdinBy = reader;
   const asStdin = (fi, vi) => (onTerminal) => {
