@@ -28,7 +28,7 @@
  *   RB18 list-rules and RB19 check answer with the firmware folder empty as with firmware/active; RB20 neither the files
  *        module nor element-sync is loaded; RB21 a finding of word-types-hold-concept-keys with the folder empty (story 110)
  *   RB22 the harness gives a graph with no rulebook firmware 1.0.0's; RB23 not when the graph holds a rule
- *   RB24 the protected paths are untouched but for relationship-type-allowed.js, whose messages are as they were, and
+ *   RB24 story 111's merge left the protected paths untouched but for relationship-type-allowed.js, whose messages are as they were, and
  *        the address is written in the reader alone
  *   RB25 the words
  *
@@ -509,32 +509,28 @@ test('RB23 [AC8]: a graph that holds a rule answers its own: number 60, and the 
 
 const RULE_FILE = 'src/operations/rules/relationship-type-allowed.js';
 test('RB24 [AC10]: nothing changes under the protected paths but relationship-type-allowed.js, whose violations are as they were; the graph-rule address is written in the reader alone', () => {
-  const base = ['origin/staging', 'staging'].map((ref) => spawnSync('git', ['merge-base', 'HEAD', ref], { cwd: ROOT, encoding: 'utf8' })).find((b) => b.status === 0 && b.stdout.trim());
+  // What story 111's own merge changed under the protected paths. Pinned to that merge, not to a diff from staging:
+  // a diff from staging judged every later branch by story 111's rule, so a branch the owner allows to change a
+  // protected file failed here (the trap firmware-set-links' FL15 and firmware-from-list's WT1 fell into).
+  const MERGED_AS = '8653493917444f89ac35df26ff066ba78ad11b7c';
+  const git = (args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   let skipped = false;
-  if (!base) skipped = true;
+  if (git(['cat-file', '-e', `${MERGED_AS}^1`]).status !== 0) skipped = true; // a shallow clone without the merge
   else {
-    const sha = base.stdout.trim();
-    const diff = spawnSync('git', ['diff', '--name-only', sha], { cwd: ROOT, encoding: 'utf8' });
     const kept = /^(src\/firmware\/|firmware\/|src\/operations\/rules\/|docs\/GRAPH_RULES\.md$|src\/operations\/catalog\/lifecycle\/_seed\.js$)/;
-    // ADR graph-operations-first-slice/0110 ruling 4 allows story 110 one message in word-types-hold-concept-keys.js.
-    const ruled = [RULE_FILE, 'src/operations/rules/word-types-hold-concept-keys.js'];
-    const touched = diff.stdout.split('\n').filter((f) => kept.test(f) && !ruled.includes(f));
-    assert(touched.length === 0, `nothing else changes there; got ${show(touched)}`);
+    const touched = git(['diff', '--name-only', `${MERGED_AS}^1`, MERGED_AS]).stdout.split('\n').filter((f) => kept.test(f) && f !== RULE_FILE);
+    assert(touched.length === 0, `story 111 changed nothing else there; got ${show(touched)}`);
     // The owner's ruling: no message of the rule changes, so another branch's change to one merges cleanly.
-    const was = spawnSync('git', ['show', `${sha}:${RULE_FILE}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
     const tail = (text) => text.slice(text.indexOf('module.exports = {'));
-    // Story graph-operations-first-slice #99 changes one sentence of one message: the not-installed undeclared-type
-    // refusal names lifecycle seed-firmware. That sentence is put back to its old words before the compare, so every
-    // other export, refusal and message is still held as it was; a base that already holds the new words compares as is.
-    const NEW_WORDS = 'so it declares no types. Install the firmware first with lifecycle seed-firmware.`';
-    const OLD_WORDS = 'so it declares no types. Install the firmware first.`';
-    const now = fs.readFileSync(path.join(ROOT, RULE_FILE), 'utf8');
-    if (was.status === 0) {
-      const asWas = was.stdout.includes(NEW_WORDS) ? now : now.split(NEW_WORDS).join(OLD_WORDS);
-      assert(now.split(NEW_WORDS).length === 2, `relationship-type-allowed.js holds story 99's words once; got ${show(now.split(NEW_WORDS).length - 1)}`);
-      assert(tail(was.stdout) === tail(asWas), 'relationship-type-allowed.js\'s exports, its refusals and its messages, are as they were, but for story 99\'s sentence');
-    }
+    const was = git(['show', `${MERGED_AS}^1:${RULE_FILE}`]);
+    const then = git(['show', `${MERGED_AS}:${RULE_FILE}`]);
+    assert(was.status === 0 && then.status === 0 && tail(was.stdout) === tail(then.stdout), 'story 111 left relationship-type-allowed.js\'s exports, its refusals and its messages as they were');
   }
+  // Story graph-operations-first-slice #99 changed one sentence of one message since: the not-installed undeclared-type
+  // refusal names lifecycle seed-firmware.
+  const NEW_WORDS = 'so it declares no types. Install the firmware first with lifecycle seed-firmware.`';
+  const now = fs.readFileSync(path.join(ROOT, RULE_FILE), 'utf8');
+  assert(now.split(NEW_WORDS).length === 2, `relationship-type-allowed.js holds story 99's words once; got ${show(now.split(NEW_WORDS).length - 1)}`);
   for (const rel of [X_FILE, LIST_FILE, CHECK_FILE]) {
     const text = S.stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
     assert(!/39998:/.test(text) && !/:graph-rule\b/.test(text), `${rel} writes no address out; got ${show((text.match(/.*(39998:|:graph-rule).*/) || [''])[0])}`);

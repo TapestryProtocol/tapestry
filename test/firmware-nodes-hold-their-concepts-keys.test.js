@@ -13,8 +13,9 @@
  * graph (test/helpers/conceptGraph.js's seed). The live checks of a fresh install and a reinstall are the plan's, on a
  * scratch stack.
  *
- *   FN1  src/lib/jsonSchemaWordTypes.js exports JSON_SCHEMA_WORD_TYPES, frozen: [word, validationTool, jsonSchema], and
- *        src/api/normalize/firmware.js exports the same array (story graph-operations-first-slice #112, ADR 0112 Decision 11)
+ *   FN1  src/lib/jsonSchemaWordTypes.js exports JSON_SCHEMA_WORD_TYPES, frozen: [word, validationTool, jsonSchema]
+ *        (story graph-operations-first-slice #112, ADR 0112 Decision 11; the files module stopped exporting it in story
+ *        graph-operations-first-slice #120, ADR 0120 Decision 3)
  *   FN2  every json-schema.json of firmware's concepts holds those word types
  *   FN3  each installed concept's concept-header.json holds [word, conceptHeader] and the keys of the concepts the
  *        manifest's existing-nodes make its header an element of: the eight headers gain nodeType, graphType or
@@ -48,7 +49,6 @@ const REPO = path.join(__dirname, '..');
 const FIRMWARE = path.join(REPO, 'firmware/versions/v1.0.0');
 const CONCEPTS = path.join(FIRMWARE, 'concepts');
 const MANIFEST = path.join(FIRMWARE, 'manifest.json');
-const FIRMWARE_JS = path.join(REPO, 'src/api/normalize/firmware.js');
 const WORD_TYPES_JS = path.join(REPO, 'src/lib/jsonSchemaWordTypes.js');
 const NORMALIZE = path.join(REPO, 'src/api/normalize/index.js');
 const PROPERTY = path.join(REPO, 'src/api/property/index.js');
@@ -89,11 +89,9 @@ const constant = () => {
 const tests = [];
 function t(name, fn) { tests.push([name, fn]); }
 
-t('FN1 [Decision 8; ADR 0112 Decision 11]: src/lib/jsonSchemaWordTypes.js exports JSON_SCHEMA_WORD_TYPES, frozen: [word, validationTool, jsonSchema]; the files module exports the same array', () => {
+t('FN1 [Decision 8; ADR 0112 Decision 11; ADR 0120 Decision 3]: src/lib/jsonSchemaWordTypes.js exports JSON_SCHEMA_WORD_TYPES, frozen: [word, validationTool, jsonSchema]', () => {
   const c = constant();
   assert(Array.isArray(c), `src/lib/jsonSchemaWordTypes.js exports JSON_SCHEMA_WORD_TYPES, a list (ADR 0047 Decision 8); got ${show(c)}`);
-  delete require.cache[require.resolve(FIRMWARE_JS)];
-  assert(require(FIRMWARE_JS).JSON_SCHEMA_WORD_TYPES === c, 'src/api/normalize/firmware.js exports the same array, for the readers that have not moved');
   assert(show(c) === show(WANT), `it is ${show(WANT)}, coarse to fine; got ${show(c)}`);
   assert(Object.isFrozen(c), 'it is frozen, so no writer changes it for the next');
 });
