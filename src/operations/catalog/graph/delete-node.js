@@ -156,7 +156,7 @@ module.exports = {
     const key = inputs.node;
 
     // 1. What needs no graph (Decision 2).
-    if (!K.assistant()) throw refusal(NOT_INSTALLED.code, "This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again. Nothing changed.");
+    if (!K.assistant()) throw refusal(NOT_INSTALLED.code, `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own. ${K.NO_ASSISTANT_KEY} Nothing changed.`);
 
     // 2. The lock on the node (Decision 7): two deletes of one node, and a delete beside an update of it, go one at a
     // time. Neo4j 5.26 lets a lock statement that waited for a node another transaction deleted go on with no error, and
