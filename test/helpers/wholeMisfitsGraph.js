@@ -205,8 +205,12 @@ function firmwareSetLinks() {
  *   elementFile   as alike with the whole record, its cameFrom naming one of firmware's elements' files
  *   theirs        as the first with the whole record, by another author
  *   badRecord     as alike with cameFrom right and installed '[1]'; badRecord2 with installed {"digest":1,"parts":{}}
+ *   oldSet        a node labelled Set, at an address the target doesn't list, with no letter tags and the first's
+ *                 whole record: a set whose slug a release changed and whose file it kept
+ *   recordOnly    a node of the assistant's with the first's name and whole record and none of the letter tags
+ *   bigRecord     as the first, its installed record over 10,000 characters
  * → { links: [{ key, address, file }], alike, halfInstalled, halfCameFrom, otherFile, elementFile, theirs, badRecord,
- *     badRecord2 } (keys), with record(file), the record given a node for a file.
+ *     badRecord2, oldSet, recordOnly, bigRecord } (keys), with record(file), the record given a node for a file.
  */
 const OTHER_AUTHOR = 'ef'.repeat(32);
 function addSetLinks(state, k, fl) {
@@ -220,11 +224,11 @@ function addSetLinks(state, k, fl) {
     cameFrom: JSON.stringify({ kind: 'file', address: file, id: (link && link.cameFrom && link.cameFrom.id) || sha(file) }),
     installed: JSON.stringify({ version: fl.version, source: fl.source, digest: sha(`node ${file}`), parts: { name: sha('name'), tags: sha('tags') }, at: '2026-12-10T00:00:00.000Z' }),
   });
-  const make = (link, { props = {}, author = TA } = {}) => {
-    const d = crypto.randomBytes(16).toString('hex');
+  const LETTER = new Set(['nodeFrom', 'nodeTo', 'relationshipType']);
+  const make = (link, { props = {}, author = TA, d = crypto.randomBytes(16).toString('hex'), labels = ['ListItem', 'TapestryNode'], letter = true } = {}) => {
     const uuid = `39999:${author}:${d}`;
-    const n = b.add(['ListItem', 'TapestryNode'], { uuid, kind: 39999, pubkey: author, name: link.name, created_at: 1763000000, tapestryKey: b.key(), ...props });
-    link.tags.map((t) => (t[0] === 'd' ? ['d', d] : t)).forEach((t, i) => b.tag(n, t, i));
+    const n = b.add(labels, { uuid, kind: 39999, pubkey: author, name: link.name, created_at: 1763000000, tapestryKey: b.key(), ...props });
+    link.tags.filter((t) => letter || !LETTER.has(t[0])).map((t) => (t[0] === 'd' ? ['d', d] : t)).forEach((t, i) => b.tag(n, t, i));
     b.link(gadgetSup, 'HAS_ELEMENT', n);
     return n;
   };
@@ -244,6 +248,11 @@ function addSetLinks(state, k, fl) {
   out.theirs = make(first, { props: whole, author: OTHER_AUTHOR }).props.tapestryKey;
   out.badRecord = make(first, { props: { cameFrom: whole.cameFrom, installed: '[1]' } }).props.tapestryKey;
   out.badRecord2 = make(first, { props: { cameFrom: whole.cameFrom, installed: JSON.stringify({ digest: 1, parts: {} }) } }).props.tapestryKey;
+  out.oldSet = make(first, { props: whole, d: 'a-set-slug-the-target-dropped', labels: ['ListItem', 'Set', 'TapestryNode'], letter: false }).props.tapestryKey;
+  out.recordOnly = make(first, { props: whole, letter: false }).props.tapestryKey;
+  const big = JSON.parse(whole.installed);
+  big.parts.pad = 'p'.repeat(12000);
+  out.bigRecord = make(first, { props: { cameFrom: whole.cameFrom, installed: JSON.stringify(big) } }).props.tapestryKey;
   out.record = record;
   return out;
 }
