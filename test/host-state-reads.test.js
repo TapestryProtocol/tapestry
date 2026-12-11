@@ -34,10 +34,9 @@ const MARK_TEXT = `${MARK} $HOME;|&'"<>`;
 
 /* ─────────────── the machine the reads see ─────────────── */
 
-const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'host-state-reads-'));
+const DIR = path.join(os.tmpdir(), `host-state-reads-${crypto.randomBytes(6).toString('hex')}`);
 const LOG_DIR = path.join(DIR, 'log');
 const QUEUE_DIR = path.join(LOG_DIR, 'taskQueue');
-fs.mkdirSync(QUEUE_DIR, { recursive: true });
 const CONF = [
   `BRAINSTORM_LOG_DIR=${LOG_DIR}`,
   `BRAINSTORM_MODULE_MANAGE_DIR=${path.join(ROOT, 'src/manage')}`,
@@ -45,21 +44,43 @@ const CONF = [
   `BRAINSTORM_MODULE_BASE_DIR=${ROOT}`,
   '',
 ].join(NL);
-fs.writeFileSync(path.join(DIR, 'brainstorm.conf'), CONF);
-process.env.BRAINSTORM_LOG_DIR = LOG_DIR;
-process.env.BRAINSTORM_CONF_PATH = path.join(DIR, 'brainstorm.conf');
-
-// The code reads /etc/brainstorm.conf by that name: answer it from the temp conf, and nothing else.
+const ENV_KEYS = ['BRAINSTORM_LOG_DIR', 'BRAINSTORM_CONF_PATH'];
 const realRead = fs.readFileSync;
 const realExists = fs.existsSync;
-fs.readFileSync = function readFileSync(p, ...rest) {
-  if (p === '/etc/brainstorm.conf') return realRead.call(fs, path.join(DIR, 'brainstorm.conf'), ...rest);
-  return realRead.call(fs, p, ...rest);
-};
-fs.existsSync = function existsSync(p) {
-  if (p === '/etc/brainstorm.conf') return true;
-  return realExists.call(fs, p);
-};
+let savedEnv = null;
+
+/**
+ * Everything the suite changes outside itself happens here, inside run(), and teardown() puts it back: the temp
+ * folders, the two environment keys, /etc/brainstorm.conf answered from the temp conf, and the child_process stand-in.
+ */
+function setup() {
+  fs.mkdirSync(QUEUE_DIR, { recursive: true });
+  fs.writeFileSync(path.join(DIR, 'brainstorm.conf'), CONF);
+  savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
+  process.env.BRAINSTORM_LOG_DIR = LOG_DIR;
+  process.env.BRAINSTORM_CONF_PATH = path.join(DIR, 'brainstorm.conf');
+  // The code reads /etc/brainstorm.conf by that name: answer it from the temp conf, and nothing else.
+  fs.readFileSync = function readFileSync(p, ...rest) {
+    if (p === '/etc/brainstorm.conf') return realRead.call(fs, path.join(DIR, 'brainstorm.conf'), ...rest);
+    return realRead.call(fs, p, ...rest);
+  };
+  fs.existsSync = function existsSync(p) {
+    if (p === '/etc/brainstorm.conf') return true;
+    return realExists.call(fs, p);
+  };
+  standIn.install({ marker: MARK_TEXT, kind: 'exit', stderr: true, rules: [] });
+}
+
+function teardown() {
+  standIn.uninstall();
+  fs.readFileSync = realRead;
+  fs.existsSync = realExists;
+  if (savedEnv) {
+    for (const k of ENV_KEYS) { if (savedEnv[k] === undefined) delete process.env[k]; else process.env[k] = savedEnv[k]; }
+    savedEnv = null;
+  }
+  fs.rmSync(DIR, { recursive: true, force: true });
+}
 
 /** The running processes: each one's arguments hold the marker. */
 const PROCESSES = [
@@ -85,8 +106,6 @@ function processRows(call) {
 }
 const READ_PROCESSES = '^(?:/bin/|/usr/bin/)?ps\\b';
 const UPTIME = { match: '^(?:/usr/bin/)?uptime\\b', stdout: ' 10:00:00 up 1 day,  1 user,  load average: 0.10, 0.20, 0.30\n' };
-
-standIn.install({ marker: MARK_TEXT, kind: 'exit', stderr: true, rules: [] });
 
 /** Run fn with the stand-in answering this way; what it answered, logged and started. */
 async function called(rules, fn) {
@@ -388,6 +407,7 @@ async function run() {
   let fail = 0;
   const failures = [];
   try {
+    setup();
     for (const [name, fn] of tests) {
       try {
         await fn();
@@ -400,10 +420,7 @@ async function run() {
       }
     }
   } finally {
-    standIn.uninstall();
-    fs.readFileSync = realRead;
-    fs.existsSync = realExists;
-    fs.rmSync(DIR, { recursive: true, force: true });
+    teardown();
   }
   console.log(`${NL}host-state-reads: ${pass} passed, ${fail} failed`);
   return { pass, fail, failures };
