@@ -79,6 +79,9 @@ An instance on your own machine is at `http://localhost:<port>`. To the CLI, `ht
 - `tapestry <group>` lists one group's operations.
 - `tapestry <group> <operation> --help` shows what it takes (each input, its type, whether it's required, its default), what it returns, its refusals, who may call it, and its route. Read it before your first call to any operation.
 - `tapestry <group> <operation> --name value` calls it. Give inputs by their names: `--name=value` works too, a flag with no value is true, and a repeated flag makes a list (`--tag a --tag b`).
+- `tapestry <group> <operation> --name-file <path>` gives the input `name` the text of a file as its value, and `--name-file -` the text on standard input. It works for any input the operation declares. Use it for a value too long for one argument, which holds 131,072 bytes on Linux: for `graph batch`, write its `steps` to a file and give `--steps-file steps.json`, or pipe them in with `--steps-file -`.
+
+A file is read as UTF-8, and other bytes are a usage error. A byte order mark at the start and one line ending at the end are dropped, and the rest is sent as written. One value holds at most 16,777,216 bytes. Give each input one way: `--steps` with `--steps-file` is refused, and only one file form may read standard input. A file in the CLI's home, or any key file the CLI is given, isn't sent, even on standard input. A value you type is always sent as typed, so text you were given, put in a typed value, can't make the CLI read a file.
 
 No one operation says whether the graph is sound. Start with the checks in the rules group: each one's help says what it covers, what it leaves out, and which other check covers that.
 

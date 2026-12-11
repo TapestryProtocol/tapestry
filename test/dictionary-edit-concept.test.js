@@ -433,7 +433,7 @@ test('S4: a firmware concept warns that a reinstall undoes the edit, from the ro
     'from the address, so a header that isn\'t a Dictionary row is warned of too (review 1, S2)');
   const idx = flat(code(src(ADOPTION_INDEX)));
   assert(/app\.get\('\/api\/dictionaries\/concepts\/firmware', handleConceptFirmware\);/.test(idx)
-    && /firmware: Boolean\(taPubkey\) && firmwareCoords\(taPubkey\)\.has\(coord\)/.test(idx), 'the read, from the firmware manifest');
+    && /\(await firmwareCoords\(\)\)\.has\(coord\)/.test(idx), 'the read, from the installed firmware in the graph');
   assert(/firmwareHeader: firmware\.has\(coord\),/.test(flat(code(src(ADOPTION_INDEX)))),
     'the Dictionary row says whether its own header is a firmware one (a row that only points at one isn\'t rebuilt)');
 });
