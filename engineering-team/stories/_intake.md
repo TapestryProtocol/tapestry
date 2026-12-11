@@ -3161,6 +3161,9 @@ call.
 
 ## 2026-12-10 — `docker/entrypoint.sh` puts the Neo4j password on a command line at container start (security)
 
+**PICKED UP** 2026-12-10 → `stories/security-auth-exposure/19-container-start-password-off-node-command-line.md`: the two `node -e` programs read the password from their environment; `set-initial-password` is kept and accepted.
+
+
 **Raw request:** none as such. Left out of `security-auth-exposure` #16, which allows these lines by their text in its sweep.
 
 **What was found:** three places, each run once at container start:
