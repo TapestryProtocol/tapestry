@@ -54,7 +54,10 @@ const PATH = '/api/firmware/install';
 const MESSAGE = 'Firmware was not installed. This route installs through calls the server makes to itself, which it accepts '
   + 'only while local trust is on, and local trust is off here (TAPESTRY_LOCAL_TRUST=off). Put firmware in with '
   + 'lifecycle seed-firmware instead. Nothing changed.';
-const VISITOR_401 = 'Sign in as the owner or an admin to do this.';
+// POST /api/firmware/install is owner-only (ADR graph-operations-first-slice/0125 Decision 1): the central check refuses a
+// visitor with these words, and an admin with ADMIN_403.
+const VISITOR_401 = 'Sign in as the owner to do this.';
+const ADMIN_403 = 'Only the owner can do this.';
 
 const read = (abs) => fs.readFileSync(abs, 'utf8');
 const rel = (abs) => path.relative(ROOT, abs).split(path.sep).join('/');
@@ -504,16 +507,17 @@ async function offAnswers(handler, where) {
   const s = await throughTheCheck(handler, { ...where, sess: CALLERS.stranger });
   if (s.passed || s.status !== 403) wrong.push(`a stranger: 403 and never reached; got ${show(s)}`);
   if (NAMES_THE_SETTING.test(show(s.body))) wrong.push(`a stranger: the body names neither the setting nor seed-firmware; got ${show(s.body)}`);
-  for (const who of ['admin', 'owner']) {
-    const r = await throughTheCheck(handler, { ...where, sess: CALLERS[who] });
-    const ok = r.passed && r.status === 409 && r.body && r.body.code === 'local-trust-off' && r.body.success === false
-      && r.body.error === MESSAGE && r.installCalls === 0 && r.bridgeCalls === 0;
-    if (!ok) wrong.push(`${who}: reaches the route and receives the 409; got ${show(r)}`);
-  }
+  const a = await throughTheCheck(handler, { ...where, sess: CALLERS.admin });
+  if (a.passed || a.status !== 403 || !a.body || a.body.error !== ADMIN_403) wrong.push(`an admin: 403 ${show(ADMIN_403)} by the central check, and never reached; got ${show(a)}`);
+  if (NAMES_THE_SETTING.test(show(a.body))) wrong.push(`an admin: the body names neither the setting nor seed-firmware; got ${show(a.body)}`);
+  const r = await throughTheCheck(handler, { ...where, sess: CALLERS.owner });
+  const ok = r.passed && r.status === 409 && r.body && r.body.code === 'local-trust-off' && r.body.success === false
+    && r.body.error === MESSAGE && r.installCalls === 0 && r.bridgeCalls === 0;
+  if (!ok) wrong.push(`owner: reaches the route and receives the 409; got ${show(r)}`);
   return wrong;
 }
 
-test('FR10: with `off`, from each loopback peer with no header: no session 401 and a stranger 403 by the central check; an admin and the owner reach the route and receive the 409', async () => {
+test('FR10: with `off`, from each loopback peer with no header: no session 401, a stranger and an admin 403 by the central check; the owner reaches the route and receives the 409', async () => {
   routeModule();
   const handler = firmwareHandler();
   const wrong = [];
@@ -537,7 +541,7 @@ test('FR11: with `off`, the same four callers through a forwarding header and fr
   assert(wrong.length === 0, wrong.join(`${NL}        `));
 });
 
-test('FR12: with the setting unset: no session through a forwarding header is 401 and a stranger 403; an admin, the owner and a loopback caller with no header reach the install', async () => {
+test('FR12: with the setting unset: no session through a forwarding header is 401, a stranger and an admin 403; the owner and a loopback caller with no header reach the install', async () => {
   routeModule();
   const handler = firmwareHandler();
   const wrong = [];
@@ -546,9 +550,9 @@ test('FR12: with the setting unset: no session through a forwarding header is 40
     if (v.passed || v.status !== 401 || !v.body || v.body.error !== VISITOR_401) wrong.push(`no session, forwarded: 401 and never reached; got ${show(v)}`);
     const s = await throughTheCheck(handler, { peer: '127.0.0.1', headers: FORWARDED, sess: CALLERS.stranger });
     if (s.passed || s.status !== 403) wrong.push(`a stranger, forwarded: 403 and never reached; got ${show(s)}`);
-    for (const [lab, where] of [
-      ['an admin, forwarded', { peer: '127.0.0.1', headers: FORWARDED, sess: CALLERS.admin, body: DRY }],
-      ['the owner, forwarded', { peer: '127.0.0.1', headers: FORWARDED, sess: CALLERS.owner, body: DRY }],
+    const a = await throughTheCheck(handler, { peer: '127.0.0.1', headers: FORWARDED, sess: CALLERS.admin, body: DRY });
+    if (a.passed || a.status !== 403 || !a.body || a.body.error !== ADMIN_403 || a.installCalls !== 0) wrong.push(`an admin, forwarded: 403 ${show(ADMIN_403)} and never reached (ADR 0125); got ${show(a)}`);
+    for (const [lab, where] of [      ['the owner, forwarded', { peer: '127.0.0.1', headers: FORWARDED, sess: CALLERS.owner, body: DRY }],
       ...LOOPBACK.map((peer) => [`${peer}, no header, no session`, { peer, body: DRY }]),
     ]) {
       const r = await throughTheCheck(handler, where);
@@ -558,10 +562,10 @@ test('FR12: with the setting unset: no session through a forwarding header is 40
   assert(wrong.length === 0, wrong.join(`${NL}        `));
 });
 
-test('FR13: the route table gives POST /api/firmware/install to the owner\'s side, as an action, as it did', () => {
+test('FR13: the route table gives POST /api/firmware/install to the owner alone, as an action (ADR graph-operations-first-slice/0125 Decision 1)', () => {
   const { ROUTE_ACCESS, resolveRouteAccess } = require(ROUTES);
-  assert(show(ROUTE_ACCESS[`POST ${PATH}`]) === show({ access: 'owner', kind: 'action' }), `the entry is the owner's side's action; got ${show(ROUTE_ACCESS[`POST ${PATH}`])}`);
-  assert(resolveRouteAccess('POST', PATH) === 'owner', `resolves to owner; got ${resolveRouteAccess('POST', PATH)}`);
+  assert(show(ROUTE_ACCESS[`POST ${PATH}`]) === show({ access: 'owner-only', kind: 'action' }), `the entry is the owner's alone, an action; got ${show(ROUTE_ACCESS[`POST ${PATH}`])}`);
+  assert(resolveRouteAccess('POST', PATH) === 'owner-only', `resolves to owner-only; got ${resolveRouteAccess('POST', PATH)}`);
 });
 
 // ── AC6 and AC7 ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -574,7 +578,7 @@ test('FR14: src/api/openapi.yaml lists 200, 401, 403 and 409 for POST /api/firmw
   for (const c of ['200', '401', '403', '409']) assert(codes.includes(c), `it lists ${c}; lists ${show(codes)}`);
   const r = op.responses['409'];
   const d = String(r.description || '');
-  for (const words of ['local-trust-off', `${TRUST}=off`, 'Given to the owner or an admin, for every body, a dry run included.', 'lifecycle seed-firmware']) {
+  for (const words of ['local-trust-off', `${TRUST}=off`, 'Given to the owner, for every body, a dry run included.', 'lifecycle seed-firmware']) {
     assert(d.includes(words), `the 409's description holds ${show(words)}; got ${show(d)}`);
   }
   const schema = r.content && r.content['application/json'] && r.content['application/json'].schema;
@@ -583,16 +587,16 @@ test('FR14: src/api/openapi.yaml lists 200, 401, 403 and 409 for POST /api/firmw
   assert(props.code.example === 'local-trust-off', `the 409's code example is local-trust-off; got ${show(props.code.example)}`);
   assert(props.success.example === false, `the 409's success example is false; got ${show(props.success.example)}`);
   const od = String(op.description || '');
-  for (const words of [`${TRUST}=off the owner and an admin are answered 409`, 'nothing is installed', 'lifecycle seed-firmware']) {
+  for (const words of [`${TRUST}=off the owner is answered 409`, 'nothing is installed', 'lifecycle seed-firmware']) {
     assert(od.includes(words), `the operation's description holds ${show(words)}; got ${show(od)}`);
   }
 });
 
-test('FR15: the TAPESTRY_LOCAL_TRUST row of CONFIGURATION.md says the route refuses the owner or an admin with a 409, the install\'s line of DEVELOPMENT.md that it refuses with a 409, and each points to lifecycle seed-firmware', () => {
+test('FR15: the TAPESTRY_LOCAL_TRUST row of CONFIGURATION.md says the route refuses the owner with a 409, the install\'s line of DEVELOPMENT.md that it refuses with a 409, and each points to lifecycle seed-firmware', () => {
   const row = read(CONFIG_DOC).split(NL).find((l) => l.startsWith(`| \`${TRUST}\``));
   const line = read(DEV_DOC).split(NL).find((l) => l.includes(`POST ${PATH}`));
   for (const [name, text, says] of [
-    ['CONFIGURATION.md', row, `With \`off\`, \`POST ${PATH}\` refuses the owner or an admin with a 409`],
+    ['CONFIGURATION.md', row, `With \`off\`, \`POST ${PATH}\` refuses the owner, the one signed-in caller it takes, with a 409`],
     ['DEVELOPMENT.md', line, 'with local trust off refuses with a 409 and installs nothing'],
   ]) {
     assert(text, `${name} has the line`);

@@ -622,13 +622,13 @@ When the flag is on and Redis is unreachable, `/api/run-task` returns `503` with
 
 ### 10.2 BullBoard UI (operator queue inspector)
 
-When the flag is on, BullBoard is mounted at `https://<host>/admin/queues` behind **owner-or-admin auth** (story #18 / ADR 0016, widened from owner-only in story #13). The owner and any pubkey listed in `BRAINSTORM_ADMIN_PUBKEYS` get full access — view queues, retry / remove / **pause** jobs. The board shows per-task queues with active / waiting / completed / failed counts.
+When the flag is on, BullBoard is mounted at `https://<host>/admin/queues` behind **owner-only auth** (`requireOwnerOnly`; ADR graph-operations-first-slice/0125 Decision 3). Story #18 / ADR 0016 had widened it to admins; ADR 0125 made it the owner's alone again, since its router retries, removes and pauses jobs. The owner's signed-in session gets full access: view queues, retry / remove / **pause** jobs. An admin gets 403, and a caller with no session, a direct-local one included, gets 401. The board shows per-task queues with active / waiting / completed / failed counts.
 
 The admin-management endpoints (`/api/admin/list|add|remove`) deliberately use a stricter owner-only gate; admins cannot promote or remove other admins. Only the owner can change the admin list.
 
-> **Be careful.** Retry / remove / pause directly affect running calculations. The board title says "Owner + Admin" as a reminder; the auth gate prevents access by non-owner / non-admin sessions but does NOT prevent admins from making destructive choices.
+> **Be careful.** Retry / remove / pause directly affect running calculations. The board title says "owner only" as a reminder.
 
-**Dashboard shortcut** (story #19 / ADR 0017). The Tapestry dashboard at `/tapestry` displays an "🛠️ Admin tools" panel for owner + admin sessions, with one-click links to BullBoard (`/admin/queues/`) and the Neo4j Browser (env-aware URL from `/api/status:neo4jBrowserUrl`). The panel is hidden entirely for non-owner / non-admin / unauthenticated visitors. BullBoard's own header also carries a `← Tapestry Dashboard` back-link, closing the navigation loop. Operators don't need to type `/admin/queues/` directly anymore.
+**Dashboard shortcut** (story #19 / ADR 0017). The Tapestry dashboard at `/tapestry` displays an "🛠️ Admin tools" panel for owner + admin sessions, with one-click links to BullBoard (`/admin/queues/`) and the Neo4j Browser (env-aware URL from `/api/status:neo4jBrowserUrl`). The panel is hidden entirely for non-owner / non-admin / unauthenticated visitors; an admin who follows its BullBoard link gets 403, since BullBoard is the owner's alone. BullBoard's own header also carries a `← Tapestry Dashboard` back-link, closing the navigation loop. Operators don't need to type `/admin/queues/` directly anymore.
 
 ### 10.3 Per-task concurrency config
 

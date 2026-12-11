@@ -83,7 +83,9 @@ async function quietly(fn) {
 const ROUTE = Object.freeze({
   public: ['GET', '/api/auth/status'],
   signedIn: ['POST', '/api/assistant/provision-key'],
-  ownerSide: ['POST', '/api/firmware/install'],
+  // POST /api/firmware/install was this suite's owner's-side route until ADR graph-operations-first-slice/0125 made it
+  // owner-only; a restore upload stays the owner's side's.
+  ownerSide: ['POST', '/api/restore/upload'],
   ownerOnly: ['PUT', '/api/publish-policy'],
   unmatched: ['POST', '/api/story-seventy/no-such-route'],
 });
@@ -451,7 +453,7 @@ test('LT8: with `off`, every row of LT4 that carries a header or comes from a no
   assert(wrong.length === 0, wrong.slice(0, 12).join(`${NL}        `));
 });
 
-test('LT9: with `off`, POST /api/neo4j/query: a write from loopback with no session is 403 from the handler; an admin\'s reaches the write', async () => {
+test('LT9: with `off`, POST /api/neo4j/query: a write from loopback with no session is 403 from the handler, and so is an admin\'s (ADR graph-operations-first-slice/0125 Decision 2); the owner\'s reaches the write', async () => {
   const driverId = require.resolve(DRIVER);
   const queryId = require.resolve(QUERYPOST);
   const saved = { driver: require.cache[driverId], query: require.cache[queryId] };
@@ -487,8 +489,12 @@ test('LT9: with `off`, POST /api/neo4j/query: a write from loopback with no sess
         const a = await judge({ peer, route, body, sess: session(ADMIN) });
         assert(a.passed && !a.stamped, `${peer}, admin: the central check passes it, unstamped; got ${show(answer(a))}`);
         const ar = await handle(a.req);
-        assert(ar.statusCode === 200 && ar.body && ar.body.success === true, `${peer}, admin: the write answers; got ${ar.statusCode} ${show(ar.body)}`);
-        assert(calls.length === 1 && calls[0][0] === 'write' && calls[0][1] === body.cypher, `${peer}, admin: the write reached the driver; got ${show(calls)}`);
+        assert(ar.statusCode === 403 && calls.length === 0, `${peer}, admin: the handler refuses the write 403 and runs nothing; got ${ar.statusCode} ${show(ar.body)}, calls ${show(calls)}`);
+        const o = await judge({ peer, route, body, sess: session(OWNER) });
+        assert(o.passed && !o.stamped, `${peer}, owner: the central check passes it, unstamped; got ${show(answer(o))}`);
+        const or = await handle(o.req);
+        assert(or.statusCode === 200 && or.body && or.body.success === true, `${peer}, owner: the write answers; got ${or.statusCode} ${show(or.body)}`);
+        assert(calls.length === 1 && calls[0][0] === 'write' && calls[0][1] === body.cypher, `${peer}, owner: the write reached the driver; got ${show(calls)}`);
       }
     });
   } finally {
