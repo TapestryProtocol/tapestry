@@ -302,3 +302,63 @@ S2 and S7 were run against every probe of rounds 2 and 3: the answers are the sa
 **APPROVED**
 
 Findings 1 to 3 and 10 to 12 are closed. No new finding. Not run here: `npm test` and a real Neo4j.
+
+## Round 4
+
+**Diff:** `4f2a3cd62..8c44809ac` (suites from staging `731cd7882`, the loop fix `8c44809ac`). The branch has since been rebased and pushed as `5c90e7f8c`; against `8c44809ac`, `protected.js`, `write.js`, the two suites, the other changed suites and ADR 0100 are the same, and `firmware-from-list.test.js` differs only by the newer staging's change to FH7's title and its `want`. Checked on a copy of `8c44809ac` outside the worktree, over the suite's WORLD graph on the Cypher engine.
+
+**Gates.** `protected-concepts.test.js` 31, `loops-sweep.test.js` 29, `firmware-from-list.test.js` 33, `slug-may-repeat.test.js` 42, `rules/retired-rules.test.js` 16, all passed. `npm test` and a real Neo4j were not run here.
+
+### The fix
+
+Before it, `needed` left out a concept when another of the node's concepts was below it, and on a loop each is below the other, so both were left out and the node needed no ruling. Now a concept is left out only when another is strictly below it, and the moved check skips one only when another is strictly above it. Off a loop, strictly below and below are the same, so nothing else changes. Without the `WITH DISTINCT` clauses SW28 still passes, in time, on the Cypher engine (mutations L8 to L10), so only SW29's reading of the source holds them; what they save on Neo4j isn't measured here.
+
+### Probes
+
+Rounds 2 and 3, rerun (`probes2/r2.js` to `r5.js` over this copy): every answer is as it was. The only differences are the random keys and, where a refusal names several concepts, their order, which follows the keys.
+
+The loops (`probes4/loops.js`). Toy is marked, ball is below toy, the owner's rulings name toy, ball and shelf. Each line is an admin's write.
+
+- **L0, no loop, for comparison.** Shelf marked and under toy (the owner's link). With shelf's ruling, `update-concept` of toy, a relationship out of Teddy and `create-element` in toy are 403 naming toy. With toy's ruling, `create-element` in shelf is 200.
+- **L1, two marked concepts on one loop the owner made.** Shelf marked; toy's superset under shelf's and shelf's under toy's. With no ruling, `create-element` in toy and a relationship out of Teddy are each 403 naming shelf and toy; before the fix the relationship was 200 with no ruling, which is the hole Amendment 3 names. With shelf's ruling alone: `create-element` in toy, `update-concept` of toy, a relationship out of Teddy and `delete-node` of Teddy are 200. With toy's ruling alone: `create-element` in shelf, `update-concept` of shelf and a relationship out of Oak are 200. Ball's ruling on toy: 403. `unlink-set` of toy from shelf is 403 naming toy with shelf's ruling, 403 naming both with none, and 200 with toy's.
+- **L2, a marked concept on a loop with a free one.** The owner loops toy with free shelf. `create-element` in shelf with no ruling is 403 naming shelf and toy. With shelf's ruling, written for a concept that was free, `create-element` in shelf, `update-concept` of toy and `delete-node` of Teddy are 200.
+- **L3, a loop the write makes.** Toy and shelf marked, unrelated: toy's superset under shelf's, and shelf's under toy's, are each 403 naming shelf with toy's ruling. Shelf under toy by the owner: closing the loop (toy's superset under shelf's) is 403 with shelf's ruling and 200 with toy's; after it, shelf's ruling opens toy (`update-concept`, `create-element`, `delete-node` of Teddy, 200 each), where before the link it was 403. The same with ball: toy's superset under ball's is 200 with toy's ruling, and then ball's ruling opens toy's header and Teddy. The owner then deletes toy's ruling: toy's ruling is refused as no ruling, and ball's still opens toy. With free shelf: shelf's superset under toy's, then toy's under shelf's, each 200 with toy's ruling; shelf's ruling then opens toy.
+- **L4, as batch steps.** The loop is the owner's; no allowed step can make one. Steps of `create-element` and `add-relationship` follow L1: a batch citing shelf's ruling makes an element in toy; a step citing shelf's ruling adds a relationship out of Teddy; a batch citing toy's ruling adds one out of Oak; each 200. A batch with no ruling, or citing ball's, is 403 at step 0 naming shelf and toy. With no loop, a batch citing shelf's ruling with a step in toy is 403 naming toy.
+
+### Findings
+
+**Blocking**
+
+13. **On a loop, a ruling on one concept opens the others, and an admin can make the loop with the higher concept's ruling alone.** `protected.js:296` and `:311` (a ruling opens `c` when it names any concept in `up(c)`), with `needed` and the moved check now keeping each concept on a loop. L1 is the rule Amendment 3 writes. On a loop the owner made, it follows from Decision 2's words, since each concept is above the other. L3 is the trouble. Toy's ruling opens ball, since ball is below toy, so an admin holding it may put toy's superset under ball's; from then on ball's ruling opens toy's header and toy's own elements, and it still does after the owner deletes toy's ruling. Decision 2 says a ruling on a subconcept opens "not its parent's own nodes", and that sentence wasn't amended. With no loop this can't be done: a ruling on toy alone can't make ball's ruling open toy, and round 3's ruled link of toy under crate needed a ruling that named both. The same holds for a free concept: a ruling the owner wrote for free shelf opens toy once an admin holding toy's ruling has looped them. **Fix:** a ruling opens `c` when it names `c`, or names a protected concept strictly above `c` (above it and not below it). Then a node of concepts on one loop needs a ruling that names each of them; closing a loop needs a ruling that names every protected concept on it; and a concept strictly above the loop still opens it. On a copy with that change at the two lines: `protected-concepts.test.js` 31 passed; the loop probes answer 403 for every L1, L2 and L3 write above that passes with one concept's ruling, a ruling on toy and shelf both still closes and opens the loop, and toy's ruling still opens toy's header. The one test that changes is SW28's ruled Nemo move, which then needs a ruling that names bird as well as fish (or expects 403 naming bird). Amendment 3's item 1 and Decision 2's "What it opens" say the new rule. **Tests:** L1 with one concept's ruling refused, naming the other; L3's closing link refused with toy's ruling alone, naming ball; the same link passing with a ruling on toy and ball.
+
+**Non-blocking**
+
+14. **FH7's new check binds four files for a reason that held one story's diff, and misses where that story's message lives.** `test/operations/graph/firmware-from-list.test.js` FH7. Story 110's AC4 says no new code, field or message uses the word "protected". The merge-base check held that while its branch was open; on staging it checks nothing, and on any later branch that adds the word under `src/` it fails, so it had to go. Its replacement forbids the word in `_concepts.js`, `_elements.js`, `_memberships.js` and `_sets.js` from now on, which AC4 never asked, and doesn't look at `index.js`, `declaration.js` and `src/lib/installedFirmware.js`, where `firmware-unlisted` and its words are. **Fix:** hold AC4 by what the story made: the words of `firmware-unlisted` as GT1 answers them, and the `when` of the six firmware codes as the list answers them, hold no "protected". Then the four files' check can go.
+15. **No test has two moved protected concepts on one loop.** Mutation L3 (the moved check keeps the old, non-strict skip) survives. SW28's `link-set` of Box under Fish moves toy alone; bird and fish stay as they were. **Test:** a link that makes a loop of two marked concepts, with a ruling that names one, refused naming the other (under finding 13's rule) or passing (under Amendment 3's).
+
+GT7 holds what its story meant. AC6's "write.js is unchanged" was a scope line of that story's own diff; what it guarded, that `firmware-unlisted` isn't refused inside `writeStep`, is the text check GT7 keeps and the answers GT1 to GT6 hold. SR6 and RF8 compare `ownInputs`, as the twelve earlier suites do, and PC18 holds `ruling` on every write.
+
+### Mutations
+
+10 on the changed lines of `protected.js`, each on a copy, against `protected-concepts.test.js` and `loops-sweep.test.js`: 8 killed, 2 survived.
+
+| Id | Mutation | Result | First test to fail |
+|---|---|---|---|
+| L1 | `strictlyBelow` is below, loop or not (the code before the fix, in both places) | killed | SW28 |
+| L2 | `needed` uses below, loop or not; the moved check stays strict | killed | SW28 |
+| L3 | the moved check uses below, loop or not; `needed` stays strict | survived | |
+| L4 | `needed` keeps the higher concept and drops the lower | killed | PC7 |
+| L5 | the moved check judges the lower moved concept and skips the higher | killed | PC20 |
+| L6 | `upOf` answers an empty set for a concept with no `up` | survived | |
+| L7 | `strictlyBelow`'s second clause tests a concept against itself, so nothing is left out | killed | PC7 |
+| L8 | pairs: no `WITH DISTINCT` after the walk from the marked superset | killed | SW29 |
+| L9 | `nodesOf`: no `WITH DISTINCT` after the thread walk | killed | SW29 |
+| L10 | every `WITH DISTINCT` becomes `WITH` | killed | SW29 |
+
+L3 is finding 15. L6 changes no answer: `needed` takes its concepts from `byNode` and the moved check from `up`, so every concept `upOf` is asked about is in `up`, and the fallback is never used. L8 to L10 are killed by SW29 alone.
+
+### Verdict, round 4
+
+**CHANGES_REQUESTED**
+
+The fix closes the hole it names: on a loop of two protected concepts a write needs a ruling, and every probe of rounds 2 and 3 answers as before. Finding 13 is the rule it chose. A ruling on any concept on a loop opens them all, and an admin holding only the higher concept's ruling can close a loop, after which a subconcept's ruling, or a ruling written for a free concept, opens the parent's own nodes. What the admin opened that way outlives the parent's ruling. A ruling that opens a concept named on it, or one strictly above it, keeps Decision 2 true on loops; the alternative is the owner ruling that Amendment 3 stands, with its consequence written into it. Findings 14 and 15 are tests.
