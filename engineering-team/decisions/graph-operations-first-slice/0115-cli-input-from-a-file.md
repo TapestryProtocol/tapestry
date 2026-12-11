@@ -245,3 +245,26 @@ A home whose `keys` folder is a link to a folder elsewhere held a profile's key 
 ## Amendment 9 (2026-12-10, at review round 1): a body too large
 
 When the instance, or a proxy in front of it, answers 413, `send` throws a `Failed` (exit 3): `<origin> answered <the call> with HTTP 413: the instance, or a proxy in front of it, refused the request's body (<n> bytes) as too large.` Before, a long `--steps-file` against a proxy with a 1 MB limit was told the answer wasn't JSON and asked whether the address was a Tapestry instance. The 414 and 431 message stays a read's alone: a write answered 414 or 431 keeps the older words.
+
+## Amendment 10 (2026-12-11, at review round 2): the key files are listed when a file is checked
+
+Amendment 6 had `main` list the key files before it called `resolveValues`, so every operation call ran `keyFilesOf` and read `config.json`, with a file form or without one. A call that took its instance from `--instance` or `TAPESTRY_INSTANCE` and its key from the environment or a signer read `config.json` for nothing. `guarded.keyFiles` is now a getter, and `resolveValues` asks for it the first time a file or a redirected standard input is about to be checked, and keeps the list for the rest of the call. A call with no file form, and a usage error found before a read, never ask for it. FV29 holds this beside a `config.json` that isn't JSON.
+
+## Amendment 11 (2026-12-11, at review round 2): the home is walked once a call, and what the walk covers
+
+Amendment 7's walk ran once for each file value and held every path before it compared one. It now runs at most once a call, the first time a file needs it, and keeps only a set of device and inode pairs, which every later value in the call is compared with. Folders are told apart by device and inode too, so a link that loops still ends.
+
+What the walk covers is unchanged and is stated here: it follows every link in the home, to a folder or to a file. So a file outside the home is the CLI's own, by any of its names, when a link in the home names it or names a folder above it. The cost grows with what the home and its links hold: a home that links to a folder of many thousands of files takes a fraction of a second for the call, once, and a home that holds only the CLI's own files takes a few milliseconds.
+
+## Amendment 12 (2026-12-11, at review round 2): standard input under another name
+
+Amendment 8's three names were matched as typed, after `path.resolve`. A link to `/dev/stdin`, or a FIFO that is also standard input named by its path, opened as a file, so `--text-file - --tags-file in` read standard input twice and, inside the instance, `--note-file in` took the file body's bytes as the note. Two checks are added:
+
+- Before the checks of Decision 11, a path whose real path is one of the three names reads standard input as `-` does, so the once, terminal and file-body rules apply to it with their own messages. On macOS a link to `/dev/stdin` resolves to `/dev/fd/0` and is caught here.
+- When a file is opened, if it is no regular file and has the device and inode of descriptor 0, it is standard input under a name no check knew. Before a byte is read the same rules are applied to it: a second reader of standard input in the call gives the once message, an operation whose body is a file gives the file-body message, and a terminal gives the terminal message. With none of those, it is read as a file, which reads standard input once. On Linux a link to `/dev/stdin` is caught here, since its real path is the pipe's.
+
+A regular file that is also on standard input, named by its own path, is read as a file: a fresh open has its own offset, so it takes nothing from standard input. FV31 and K13 hold both checks.
+
+## Amendment 13 (2026-12-11, at review round 2): the home told by device and inode
+
+Amendment 7 compared the path as typed with the home as strings, the home taken as given and as it resolves. On macOS's file system, which ignores letter case, `<HOME>/keys/other` with the home's folder in capitals, `keys` a link to a folder that can't be listed, was sent; so was `<link to the home>/keys/other`. Now each folder above the path as typed, and above its real path, is compared with the home by device and inode, links followed. The home named in other capitals, through a link to it, or through a link it was given as, is the same folder. FV23 and FV32 hold this.

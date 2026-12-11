@@ -178,7 +178,9 @@ async function operation(io, env, home, g, group, rest) {
     get stdin() { return io.stdin(); },
     cwd: process.cwd(),
     fileBody: !!(op.body && op.body.file),
-    guarded: { home, keyFiles: identity.keyFilesOf({ keyFile: g.keyFile, env, home }) },
+    // A getter, read the first time a file is checked, so a call that checks none reads no config.json (ADR 0115
+    // Amendment 10).
+    guarded: { home, get keyFiles() { return identity.keyFilesOf({ keyFile: g.keyFile, env, home }); } },
     words: ['tapestry', ...io.argv].join(' '),
     operation: `${group} ${name}`,
   });
