@@ -181,7 +181,7 @@ FH cases run in a child that loads the reader over the state, then requires the 
   - none of `_concepts.js`, `_elements.js`, `_memberships.js`, `_sets.js` matches `/firmware\/target/`;
   - `S.functionsHolding(text, /normalize\/firmware/)` is `['conceptNodes']` for `_concepts.js` and `[]` for the other three;
   - none of the four matches `/manifestUuid|firmwareLinks|firmwareMemberships|firmwareElements\b/`;
-  - none of the four files holds the word `protected`. (Until story 100 it was checked over the lines this story adds under `src/`, against the merge base; story 100 adds the word under `src/` by design, so that diff check went.)
+  - `firmware-unlisted`'s words, as GT1's writes and command answer them, and the `when` of `firmware-unlisted` and the six firmware codes, as the list route answers them, use no word `protected`; the list lists each code. (Until story 100 it was checked over the lines this story adds under `src/`, against the merge base; story 100 adds the word under `src/` by design, so that diff check went.)
 
 ## The operations over a list: OP cases
 
