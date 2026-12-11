@@ -12,8 +12,8 @@
  * test/helpers/installedFirmwareGraph.js.
  *
  *   IF1  before any load: relName, rel(), relationshipTypes(), installed() and problems() answer the kernel's
- *   IF2  conceptAddress: the sixteen slugs at 39998:<TA>:<slug>; any other slug, and every slug with no assistant, null
- *   IF3  KERNEL is frozen at every level and holds the helper's fourteen types and sixteen slugs, no more
+ *   IF2  conceptAddress: the seventeen slugs at 39998:<TA>:<slug>; any other slug, and every slug with no assistant, null
+ *   IF3  KERNEL is frozen at every level and holds the helper's fourteen types and seventeen slugs, no more
  *   IF4  ensure over an empty graph runs two statements and answers the kernel's; with no assistant, none, no-assistant
  *   IF5  a full seed, no list: the fourteen, each with its element's values, no problem
  *   IF6  graphOpsSuite's seedGraph(): the kernel's fourteen, no admin type among them, no problem
@@ -39,7 +39,7 @@
  *   IF13b now as a function, exactly 5,000 ms, a clock set back, a load after a failed one, invalidate() during a load
  *   IF14 the reader, required and run in a child with an empty firmware folder, loads neither the files module nor
  *        anything under src/firmware/, and its source names neither
- *   IH1  the helper leaves sixteen headers, sixteen supersets, fourteen elements and, with list, the installed graph;
+ *   IH1  the helper leaves seventeen headers, seventeen supersets, fourteen elements and, with list, the installed graph;
  *        it reuses a header the state holds, and its source names neither the firmware's folder nor the server's
  *   IH2  the helper's tables equal the reader's KERNEL and, while firmware/active exists, its files
  *   IH3  three other readers accept the helper's graph: _concepts.js's supersetsOf, _rho.js, _seed.js's seeded
@@ -170,7 +170,7 @@ test('IF1 [AC1, AC2; Decisions 1, 2, 4]: before any load the getters answer the 
   assert(a.statements === 0, `no statement ran; got ${a.statements}`);
 });
 
-test('IF2 [AC1, AC2; Decision 2]: conceptAddress is 39998:<TA>:<slug> for the sixteen, null for any other slug, and null for all with no assistant', () => {
+test('IF2 [AC1, AC2; Decision 2]: conceptAddress is 39998:<TA>:<slug> for the seventeen, null for any other slug, and null for all with no assistant', () => {
   const fn = new Function('ctx', 'args', 'return Object.fromEntries(args.map((s) => [s, ctx.R.conceptAddress(s)]));');
   const slugs = [...H.SLUGS, 'dog', ''];
   const a = inChild(fn, { args: slugs });
@@ -180,7 +180,7 @@ test('IF2 [AC1, AC2; Decision 2]: conceptAddress is 39998:<TA>:<slug> for the si
   assert(Object.values(none).every((x) => x === null), `with no assistant key every slug answers null; got ${show(none)}`);
 });
 
-test('IF3 [AC2; Decision 2]: KERNEL is frozen at every level and holds the fourteen types and sixteen slugs, no more', () => {
+test('IF3 [AC2; Decision 2]: KERNEL is frozen at every level and holds the fourteen types and seventeen slugs, no more', () => {
   const a = inChild(new Function('ctx', `
     const K = ctx.R.KERNEL;
     const deep = (x) => x === null || typeof x !== 'object' || (Object.isFrozen(x) && Object.values(x).every(deep));
@@ -192,7 +192,7 @@ test('IF3 [AC2; Decision 2]: KERNEL is frozen at every level and holds the fourt
   assert(a.frozen, 'KERNEL is frozen at every level');
   assert(!a.changed, 'an assignment to a type\'s alias changes nothing');
   assert(a.types.length === 14 && H.TYPES.every((t) => a.types.some((k) => k.slug === t.slug && k.alias === t.alias && k.category === t.category)), `KERNEL.types is the helper's fourteen; got ${show(a.types)}`);
-  assert(Array.isArray(a.slugs) && sameList(a.slugs, H.SLUGS), `KERNEL.slugs is the helper's sixteen; got ${show(a.slugs)}`);
+  assert(Array.isArray(a.slugs) && sameList(a.slugs, H.SLUGS), `KERNEL.slugs is the helper's seventeen; got ${show(a.slugs)}`);
 });
 
 test('IF4 [AC2, AC5; Decisions 3, 4]: ensure over an empty graph runs two statements and answers the kernel\'s; with no assistant key it runs none and reports no-assistant', () => {
@@ -604,7 +604,7 @@ test('IF14 [AC1; Decision 1]: with an empty firmware folder, the reader loads an
 
 // ── the helper ──
 
-test('IH1 [AC8; Decision 10]: the helper leaves sixteen headers, sixteen supersets, fourteen elements and, with list, the installed graph; it reuses a header the state holds; it names neither folder', () => {
+test('IH1 [AC8; Decision 10]: the helper leaves seventeen headers, seventeen supersets, fourteen elements and, with list, the installed graph; it reuses a header the state holds; it names neither folder', () => {
   const st = emptyState();
   const seeded = H.seedFirmware(st, { list: { version: '1.0.0' } });
   const live = st.nodes.filter((n) => !n.labels.includes('NostrEventTag'));
@@ -612,7 +612,7 @@ test('IH1 [AC8; Decision 10]: the helper leaves sixteen headers, sixteen superse
   const supersets = live.filter((n) => n.labels.includes('Superset'));
   const holder = supersets.find((n) => n.props.uuid === `39999:${TA}:relationship-type-superset`);
   const elements = st.rels.filter((r) => r.type === 'HAS_ELEMENT' && r.from === holder.eid).map((r) => st.nodes.find((n) => n.eid === r.to));
-  assert(headers.length === 16 && supersets.length === 16 && elements.length === 14, `sixteen headers, sixteen supersets and fourteen elements; got ${[headers.length, supersets.length, elements.length]}`);
+  assert(headers.length === 17 && supersets.length === 17 && elements.length === 14, `seventeen headers, seventeen supersets and fourteen elements; got ${[headers.length, supersets.length, elements.length]}`);
   for (const e of elements) {
     const tag = st.nodes.find((n) => n.eid === st.rels.find((r) => r.from === e.eid && r.type === 'HAS_TAG').to);
     const rt = JSON.parse(tag.props.value).relationshipType;
@@ -654,7 +654,7 @@ test('IH3 [AC8; Decision 10]: _concepts.js\'s supersetsOf, _rho.js and _seed.js\
       const seeded = await ctx.req('src/operations/catalog/lifecycle/_seed.js').seeded(ctx.read, ctx.TA);
       return { supersets: Object.keys(sup).filter((k) => typeof sup[k] === 'string').length, found: d.found, aliases: [...d.aliases], unreadable: d.unreadable, version: seeded && seeded.version };
     })();`), { state: st, args: [...H.SLUGS], reader: false });
-  assert(a.supersets === 16, `supersetsOf finds each of the sixteen concepts' supersets; got ${a.supersets}`);
+  assert(a.supersets === 17, `supersetsOf finds each of the seventeen concepts' supersets; got ${a.supersets}`);
   assert(a.found && a.aliases.length === 14 && !a.unreadable, `_rho.js reads fourteen relationship types; got ${show(a)}`);
   assert(a.version === '7.7.7', `seeded answers the version; got ${show(a.version)}`);
 });

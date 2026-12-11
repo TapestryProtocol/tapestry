@@ -79,19 +79,26 @@ function choiceCounts(rows) {
 }
 
 // A piece of a words string as parts, [{ text, bold }], with each {concept} slot holding `name`. The name goes in after
-// the bold marks are read, so a name that holds "**" stays plain text.
-function piecesOf(template, name) {
-  return template.split('**').map((text, i) => ({ text: text.split('{concept}').join(name), bold: i % 2 === 1 }));
+// the bold marks are read, so a name that holds "**" stays plain text. A bold part carries `key` when one is given:
+// the tapestryKey of the concept it names, for a link (ADR tapestry-explorer-read/0003 Decision 9).
+function piecesOf(template, name, key) {
+  return template.split('**').map((text, i) => {
+    const bold = i % 2 === 1;
+    const part = { text: text.split('{concept}').join(name), bold };
+    if (bold && typeof key === 'string' && key !== '') part.key = key;
+    return part;
+  });
 }
 
 // The words of a row's "Sits under" cell as parts, each concept's name bold (the words file's X88 to X92). A chain
 // reads X89's first piece for its first step and X89's ", then" piece for each further step. A chain that stops short
 // of the word ends with X90's words after its slot. A concept with no name reads X84, plain. `WORDS` is
-// explorerWords.js's, passed in since this module requires nothing.
-function sitsUnderParts(placement, WORDS) {
+// explorerWords.js's, passed in since this module requires nothing. Each bold concept name carries its step's
+// tapestryKey as `key`, and the bold "word" of X88, X90 and X91 carries `wordKey`, the answer's word (story 3).
+function sitsUnderParts(placement, WORDS, wordKey) {
   const reading = placement ? placement.reading : null;
-  if (reading === 'is-word') return piecesOf(WORDS.X88, '');
-  if (reading === 'under-none') return piecesOf(WORDS.X91, '');
+  if (reading === 'is-word') return piecesOf(WORDS.X88, '', wordKey);
+  if (reading === 'under-none') return piecesOf(WORDS.X91, '', wordKey);
   if (reading === 'no-superset') return piecesOf(WORDS.X92, '');
   if (reading !== 'reaches-word' && reading !== 'outside') return [];
   const then = WORDS.X89.indexOf(', then ');
@@ -101,11 +108,11 @@ function sitsUnderParts(placement, WORDS) {
   const out = [];
   placement.chain.forEach((step, i) => {
     const piece = i === 0 ? first : further;
-    if (typeof step.name === 'string' && step.name !== '') { out.push(...piecesOf(piece, step.name)); return; }
+    if (typeof step.name === 'string' && step.name !== '') { out.push(...piecesOf(piece, step.name, step.tapestryKey)); return; }
     const at = piece.indexOf(SLOT);
     out.push({ text: piece.slice(0, at), bold: false }, { text: WORDS.X84, bold: false }, ...piecesOf(piece.slice(at + SLOT.length), ''));
   });
-  if (reading === 'outside') out.push(...piecesOf(WORDS.X90.slice(WORDS.X90.indexOf(SLOT) + SLOT.length), ''));
+  if (reading === 'outside') out.push(...piecesOf(WORDS.X90.slice(WORDS.X90.indexOf(SLOT) + SLOT.length), '', wordKey));
   return out.filter((p) => p.text !== '');
 }
 
