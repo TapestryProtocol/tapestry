@@ -12,7 +12,8 @@
  * case. The states:
  *   SEEDED            today's install, then lifecycle seed-firmware over it (seedFirmwareFixtures.seededOverTodayState):
  *                     41 headers labelled NostrEvent and the installed-firmware list, version 1.0.0
- *   SEEDED_ONLY       seed-firmware alone on an empty graph (seededState): 41 headers, none labelled NostrEvent
+ *   SEEDED_ONLY       seed-firmware alone on an empty graph (seededState): 41 headers labelled TapestryNode, none
+ *                     labelled NostrEvent, and the list
  *   TODAY             today's install alone: 41 headers labelled NostrEvent, no list
  *   EMPTY             no nodes
  *   minus(slugs)      SEEDED with those headers removed; unlabelled(slug) SEEDED with that header's NostrEvent label off
@@ -20,6 +21,10 @@
  *   RG1 to RG5   install-status (AC1, AC3); RG6 to RG8 manifest (AC4); RG9, RG10 concept (AC5); RG11 versions (AC8);
  *   CV1 to CV3   src/api/firmware/carried.js (AC8, AC10); RG12 the page's fixture (AC9); RD1 to RD6 and a source check of
  *                src/api/firmware/ready.js (AC2)
+ *   Review round 1: RG13 the routes registered with the real install module and no folder (finding 3); RG14 to RG17
+ *   what the manifest and concept routes answer that RG1 to RG11 left loose (finding 4); RD8 a list that names no header
+ *   (finding 2); RD9, RD10 and RD3 re-aimed, the owner's ruling of 2026-12-10: with a list, a header labelled
+ *   TapestryNode counts, and with none the NostrEvent label alone does (finding 1)
  */
 
 const fs = require('fs');
@@ -67,15 +72,17 @@ const firmware11 = () => {
 
 /**
  * The routes' answers over `state`, in a child. calls: [{ route, params }] or route names. opts: carried (a firmware
- * folder; left out, an empty one), noAssistant, failReads, env (more variables), carriedFn. → { results, carried }.
+ * folder; left out, an empty one), noAssistant, failReads, env (more variables), carriedFn, realInstall (the real
+ * src/firmware/install.js, not the stand-in), lmdb ([[key, value]] put into the child's store). → { results, registered,
+ * carried }.
  */
-function routes(state, calls, { carried = null, noAssistant = false, failReads = false, env = {}, carriedFn = null } = {}) {
+function routes(state, calls, { carried = null, noAssistant = false, failReads = false, env = {}, carriedFn = null, realInstall = false, lmdb = null } = {}) {
   const dir = tmp('firmware-routes-');
   const stateFile = path.join(dir, 'graph.json');
   CG.writeState(stateFile, { ...copy(state), failures: {}, log: [] });
   const specFile = path.join(dir, 'spec.json');
   const list = calls.map((c) => (typeof c === 'string' ? { route: c } : c));
-  fs.writeFileSync(specFile, JSON.stringify({ stateFile, calls: list, failReads, carriedFn }));
+  fs.writeFileSync(specFile, JSON.stringify({ stateFile, calls: list, failReads, carriedFn, realInstall, lmdb }));
   const e = S.childEnv(dir, { firmwareFolder: carried || 'empty' });
   if (noAssistant) delete e.TA_PUBKEY;
   delete e.TAPESTRY_FIRMWARE_ON_BOOT;
@@ -95,6 +102,25 @@ function body(state, call, opts) {
   return r.body;
 }
 const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o ? o[k] : undefined]));
+
+/** A copy of `state` with the json tag of the node at `address` set to fn(its JSON, parsed), or to fn's string as is. */
+function withJson(state, address, fn) {
+  const s = copy(state);
+  const node = s.nodes.find((n) => n.props && n.props.uuid === address && !n.labels.includes('NostrEventTag'));
+  assert(node, `the state has a node at ${address}`);
+  const tags = new Set(s.rels.filter((r) => r.from === node.eid && r.type === 'HAS_TAG').map((r) => r.to));
+  const tag = s.nodes.find((n) => tags.has(n.eid) && n.props && n.props.type === 'json');
+  assert(tag, `the node at ${address} has a json tag`);
+  const next = fn(JSON.parse(tag.props.value));
+  tag.props.value = typeof next === 'string' ? next : JSON.stringify(next);
+  return s;
+}
+/** A copy of `state` with `label` taken off every header of the assistant's (39998:<TA>:*). */
+function headersWithout(state, label) {
+  const s = copy(state);
+  for (const n of s.nodes) if (n.props && String(n.props.uuid || '').startsWith(`39998:${TA}:`) && !n.labels.includes('NostrEventTag')) n.labels = n.labels.filter((l) => l !== label);
+  return s;
+}
 
 // ── install-status (AC1, AC3) ──
 
@@ -277,12 +303,15 @@ function maskAt(x, at) {
   return x;
 }
 
-test('RG12 [AC9; Decision 10]: SEEDED: the four answers the Firmware page reads equal tests/brainstorm/fixtures/firmware-explorer-seeded.json (UPDATE_FIXTURES=1 writes it)', async () => {
+test('RG12 [AC9; Decision 10; review finding 7]: SEEDED: the four answers the Firmware page reads, and TODAY\'s manifest and install-status, equal tests/brainstorm/fixtures/firmware-explorer-seeded.json (UPDATE_FIXTURES=1 writes it)', async () => {
   const s = await seeded();
   const r = routes(s, ['manifest', 'versions', 'install-status', { route: 'concept', params: { slug: 'word' } }]).results;
   for (const x of r) assert(x.status === 200 && x.body && x.body.success === true, `each answers 200 with success; got ${show(x).slice(0, 300)}`);
   const at = listOf(s).at;
-  const got = maskAt({ manifest: r[0].body, versions: r[1].body, installStatus: r[2].body, concept: { word: r[3].body } }, at);
+  // Review round 1, finding 7: the page's line for a graph with no list reads TODAY's answers too.
+  const t = routes(await today(), ['manifest', 'install-status']).results;
+  for (const x of t) assert(x.status === 200 && x.body && x.body.success === true, `TODAY: each answers 200 with success; got ${show(x).slice(0, 300)}`);
+  const got = maskAt({ manifest: r[0].body, versions: r[1].body, installStatus: r[2].body, concept: { word: r[3].body }, today: { manifest: t[0].body, installStatus: t[1].body } }, at);
   if (process.env.UPDATE_FIXTURES === '1') {
     fs.mkdirSync(path.dirname(FIXTURE), { recursive: true });
     fs.writeFileSync(FIXTURE, `${JSON.stringify(got, null, 2)}\n`);
@@ -291,6 +320,61 @@ test('RG12 [AC9; Decision 10]: SEEDED: the four answers the Firmware page reads 
   assert(fs.existsSync(FIXTURE), `${path.relative(ROOT, FIXTURE)} does not exist: run this suite with UPDATE_FIXTURES=1 to write it`);
   const want = maskAt(JSON.parse(fs.readFileSync(FIXTURE, 'utf8')), at);
   assert(same(got, want), `the routes' answers differ from ${path.relative(ROOT, FIXTURE)}: if the change is meant, run this suite with UPDATE_FIXTURES=1 to write it again`);
+});
+
+// ── review round 1 (findings 3 and 4) ──
+
+const HEADER_FILE = (slug) => JSON.parse(fs.readFileSync(path.join(ACTIVE, `concepts/${slug}/concept-header.json`), 'utf8')).conceptHeader;
+
+test('RG13 [AC7; review finding 3]: an empty firmware folder and the real install module: the five GETs and the POST register, each GET answers, and the POST refuses in plain words', async () => {
+  const out = routes(await seeded(), ['manifest', 'versions', 'install-status', 'ready', { route: 'concept', params: { slug: 'word' } }, 'install'], { realInstall: true });
+  for (const p of ['/api/firmware/manifest', '/api/firmware/versions', '/api/firmware/install-status', '/api/ready', '/api/firmware/concept/:slug', 'POST /api/firmware/install']) {
+    assert(out.registered.includes(p), `${p} is registered; got ${show(out.registered)}`);
+  }
+  const [m, v, i, r, c, p] = out.results;
+  assert(m.status === 200 && m.body.success === true && m.body.version === '1.0.0' && m.body.concepts.length === 41, `the manifest answers; got ${show(m).slice(0, 300)}`);
+  assert(v.status === 200 && v.body.success === true && same(v.body.versions, []), `versions answers; got ${show(v).slice(0, 300)}`);
+  assert(i.status === 200 && i.body.success === true && i.body.installedCount === 41, `install-status answers; got ${show(i).slice(0, 300)}`);
+  assert(isReady(r), `ready answers 200; got ${show(r)}`);
+  assert(c.status === 200 && c.body.success === true && c.body.installed === true, `the concept route answers; got ${show(c).slice(0, 300)}`);
+  assert(p.status === 503 && p.body && p.body.success === false && /carries no firmware files/.test(String(p.body.error)),
+    `the POST answers 503 and says the instance carries no firmware files; got ${show(p)}`);
+  assert(!/manifest\.json|no-firmware|\/var\/|\/tmp\//.test(String(p.body.error)), `the refusal names no path; got ${show(p.body.error)}`);
+});
+
+test('RG14 [AC4; review finding 4, X31]: carrying 1.1.0, the manifest route still answers the installed version, 1.0.0, and the list\'s date', async () => {
+  const s = await seeded();
+  const b = body(s, 'manifest', { carried: firmware11() });
+  assert(b.success === true && b.version === '1.0.0' && b.date === listOf(s).at && b.concepts.length === 41, `version 1.0.0, the list's date, 41 concepts; got ${show(pick(b, ['success', 'version', 'date']))} and ${b.concepts && b.concepts.length}`);
+});
+
+test('RG15 [AC4; review finding 4, X20]: a relationship-type element whose category differs from the kernel\'s: the manifest route answers the reader\'s problem', async () => {
+  const s = await seeded();
+  const authors = F.installedGraphJson(s).graph.nodes.map((n) => n.slug).find((a) => { const n = F.nodesAt(s, a)[0]; const j = n ? F.jsonTagOf(s, n) : null; return j && j.relationshipType && j.relationshipType.slug === 'AUTHORS'; });
+  assert(authors, 'the list names the AUTHORS element');
+  const changed = withJson(s, authors, (j) => ({ ...j, relationshipType: { ...j.relationshipType, category: 'custom' } }));
+  const b = body(changed, 'manifest');
+  const d = (b.problems || []).filter((p) => p.code === 'differs-from-kernel');
+  assert(b.success === true && d.length === 1 && d[0].message.includes('AUTHORS'), `one differs-from-kernel problem naming AUTHORS; got ${show(b.problems)}`);
+});
+
+test('RG16 [AC4, AC5; Decision 8; review finding 4, X28]: a header whose json tag is a store reference: the manifest and concept routes name it from the store', async () => {
+  const want = HEADER_FILE('concept-header');
+  const key = 'firmware-routes-concept-header-json';
+  let stored = null;
+  const s = withJson(await seeded(), headerOf('concept-header'), (j) => { stored = j; return `lmdb:${key}`; });
+  const out = routes(s, ['manifest', { route: 'concept', params: { slug: 'concept-header' } }], { lmdb: [[key, stored]] });
+  const [m, c] = out.results.map((x) => x.body);
+  const entry = (m.concepts || []).find((x) => x.slug === 'concept-header');
+  assert(entry && entry.name === want.oNames.singular && entry.description === want.description, `the manifest names concept-header ${show(want.oNames.singular)} from the store; got ${show(entry)}`);
+  assert(c.success === true && c.name === want.oNames.singular, `the concept route names it from the store; got ${show(pick(c, ['success', 'name', 'error']))}`);
+});
+
+test('RG17 [AC5; review finding 4, X23]: the concept route names concept-header from its header\'s JSON, which differs from its slug', async () => {
+  const want = HEADER_FILE('concept-header');
+  assert(want.oNames.singular !== 'concept-header', 'the header\'s name differs from its slug');
+  const b = body(await seeded(), { route: 'concept', params: { slug: 'concept-header' } });
+  assert(b.success === true && b.name === want.oNames.singular && b.plural === want.oNames.plural, `named ${show(want.oNames.singular)}; got ${show(pick(b, ['success', 'name', 'plural']))}`);
 });
 
 // ── readiness (AC2) ──
@@ -309,9 +393,12 @@ test('RD2 [AC2]: SEEDED minus dog: 503 { ready: false, unmet: firmware }', async
   assert(unmet(r, 'firmware'), `503 firmware; got ${show(r)}`);
 });
 
-test('RD3 [AC2; ADR 0069 Context 4]: SEEDED with dog\'s header unlabelled: 503 firmware, since ready counts headers labelled NostrEvent', async () => {
-  const r = ready(await unlabelled('dog'));
-  assert(unmet(r, 'firmware'), `503 firmware; got ${show(r)}`);
+test('RD3 [AC2; the owner\'s ruling, 2026-12-10]: SEEDED, a list: dog\'s header without the NostrEvent label still counts as a TapestryNode, 200; with neither label, 503 firmware', async () => {
+  const noLetter = await unlabelled('dog');
+  const r = ready(noLetter);
+  assert(isReady(r), `no NostrEvent label, a TapestryNode: 200; got ${show(r)}`);
+  const neither = ready(F.withoutLabel(noLetter, headerOf('dog'), 'TapestryNode'));
+  assert(unmet(neither, 'firmware'), `neither label: 503 firmware; got ${show(neither)}`);
 });
 
 test('RD4 [AC2, AC7]: TODAY: 200; EMPTY: 503 firmware; EMPTY with no assistant key: 503 firmware', async () => {
@@ -345,6 +432,33 @@ test('RD6 [AC2, AC3]: on boot, carried at 1.0.0 or with no folder: the marker 1.
     const none = ready(s, { carried, env });
     assert(unmet(none, 'firmware'), `${label}, no marker: 503 firmware; got ${show(none)}`);
   }
+});
+
+test('RD8 [AC2; review finding 2]: a list that names no header, over a graph with nothing else: 503 firmware, and install-status counts the kernel\'s sixteen', () => {
+  const st = H.listAlone();
+  const out = routes(st, ['ready', 'install-status']);
+  assert(unmet(out.results[0], 'firmware'), `503 firmware; got ${show(out.results[0])}`);
+  const b = out.results[1].body;
+  assert(b.installedCount === 0 && b.totalCount === 16 && b.basis === 'kernel' && same(b.missing, KERNEL), `0 of the kernel's 16, basis kernel; got ${show(pick(b, ['installedCount', 'totalCount', 'basis', 'missing']))}`);
+});
+
+test('RD9 [AC2, AC3, AC7; the owner\'s ruling, 2026-12-10]: seed-firmware alone, no folder: 200, and install-status counts all 41 of the list\'s headers; status agrees', () => {
+  const s = seededOnly();
+  const out = routes(s, ['ready', 'install-status']);
+  assert(isReady(out.results[0]), `200 { ready: true }; got ${show(out.results[0])}`);
+  const want = { installed: true, partial: false, installedCount: 41, totalCount: 41, missing: [], basis: 'list', installedVersion: '1.0.0' };
+  assert(same(pick(out.results[1].body, Object.keys(want)), want), `install-status is ${show(want)}; got ${show(out.results[1].body).slice(0, 400)}`);
+  const p = F.statusFirmware(s, { firmwareDir: null }).part;
+  assert(p.installed === 'all' && p.conceptsInGraph === 41 && p.withLetters === 0 && p.basis === 'list', `status: all 41, withLetters 0, basis list; got ${show(pick(p, ['installed', 'conceptsInGraph', 'withLetters', 'basis']))}`);
+  assert(!/count (them|it) missing/.test(p.note), `status says no reader counts them missing; got ${show(p.note)}`);
+});
+
+test('RD10 [AC2; the owner\'s ruling, 2026-12-10]: no list, and every header a TapestryNode without the NostrEvent label: 503 firmware, and install-status counts none of the kernel\'s sixteen', async () => {
+  const st = headersWithout(await today(), 'NostrEvent');
+  const out = routes(st, ['ready', 'install-status']);
+  assert(unmet(out.results[0], 'firmware'), `503 firmware; got ${show(out.results[0])}`);
+  const b = out.results[1].body;
+  assert(b.installedCount === 0 && b.totalCount === 16 && b.basis === 'kernel', `0 of the kernel's 16, basis kernel; got ${show(pick(b, ['installedCount', 'totalCount', 'basis']))}`);
 });
 
 test('RD7 [AC2; Decision 4]: src/api/firmware/ready.js still exports createReadyHandler alone and answers its three bodies', () => {

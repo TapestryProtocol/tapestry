@@ -15,6 +15,8 @@
  *   IC3  a header of the assistant's outside the kernel that the list names (dog) is in: sixteen plus one
  *   IC4  with no list, and before the first load: the kernel's sixteen at their addresses; basis() is 'kernel'
  *   IC5  with no assistant key: sixteen, each address null; basis() is 'kernel'
+ *   IC6  a list that names no header of the assistant's (none at all, or only another author's): the kernel's sixteen at
+ *        their addresses, and basis() is 'kernel' (review finding 2)
  */
 
 const fs = require('fs');
@@ -119,6 +121,15 @@ test('IC5 [AC1, AC7; Decision 1]: with no assistant key, concepts() is the sixte
   need(x);
   assert(x.basis === 'kernel', `basis() is 'kernel'; got ${show(x.basis)}`);
   assert(show(slugsOf(x.concepts)) === show(SORTED_KERNEL) && x.concepts.every((c) => c.address === null), `the sixteen, each address null; got ${show(x.concepts)}`);
+});
+
+test('IC6 [AC1, AC2; review finding 2]: a list that names no header of the assistant\'s answers the kernel\'s sixteen, and basis() kernel', () => {
+  for (const [label, state] of [['a list naming nothing', H.listAlone()], ['a list naming only another author\'s header', H.listAlone({ nodes: [at('word', OTHER)] })]]) {
+    const x = inChild(LOADED, { state });
+    need(x);
+    assert(x.basis === 'kernel', `${label}: basis() is 'kernel'; got ${show(x.basis)}`);
+    assert(show(slugsOf(x.concepts)) === show(SORTED_KERNEL) && x.concepts.every((c) => c.address === at(c.slug)), `${label}: the kernel's sixteen at their addresses; got ${show(x.concepts)}`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

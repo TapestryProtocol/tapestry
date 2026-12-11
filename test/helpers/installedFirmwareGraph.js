@@ -34,6 +34,8 @@
  *   addresses is every node the firmware has (the seventeen headers and supersets, the firmware's elements), made or
  *   reused; the list names exactly these.
  *
+ *   listAlone(opts) → a state holding only the installed-firmware graph, naming opts.nodes (default none)
+ *
  * It requires nothing of the server's code and reads none of the firmware's files.
  */
 
@@ -151,4 +153,24 @@ function seedFirmware(state, {
   return out;
 }
 
-module.exports = { TA, TYPES, SLUGS, INSTALLED_D, seedFirmware };
+/**
+ * A graph that holds only seed-firmware's installed-firmware graph, with its mark, naming `nodes` (default none): what
+ * a damaged or hand-made list looks like (story graph-operations-first-slice #96, review finding 2). Nothing else is in
+ * the graph. → the state.
+ */
+function listAlone({ ta = TA, version = '1.0.0', at = '2026-12-10T00:00:00.000Z', nodes = [] } = {}) {
+  const s = { nodes: [], rels: [], failures: {}, log: [], nextEid: 1 };
+  const address = `39999:${ta}:${INSTALLED_D}`;
+  const json = {
+    word: { slug: 'graph--installed-firmware', name: 'graph: installed firmware', wordTypes: ['word', 'graph'] },
+    graph: { nodes: nodes.map((a) => ({ slug: a, uuid: a, name: a })), relationships: [], imports: [] },
+    installedFirmware: { version, at, references: [] },
+  };
+  const ig = { eid: s.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { uuid: address, name: 'installed firmware', kind: 39999, pubkey: ta, tapestryKey: crypto.randomUUID(), installed: JSON.stringify({ version, at }) } };
+  const tag = { eid: s.nextEid++, labels: ['NostrEventTag'], props: { type: 'json', value: JSON.stringify(json) } };
+  s.nodes.push(ig, tag);
+  s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: ig.eid, to: tag.eid, props: {} });
+  return s;
+}
+
+module.exports = { TA, TYPES, SLUGS, INSTALLED_D, seedFirmware, listAlone };

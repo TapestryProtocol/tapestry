@@ -551,8 +551,9 @@ function relIs(entry, type, from, to, keyOf = () => null) {
  * lifecycle status's firmware part over `state`, in a child: its driver and its graph seam answer from the engine.
  * firmwareDir: a folder for TAPESTRY_FIRMWARE_DIR; left out, the checkout's firmware/active; null, an empty folder, so
  * the instance carries no firmware files (story graph-operations-first-slice #96). runs (story #96): a list of
- * { failReads }, each a whole status run in the same child, its driver and graph seam failing every read while failReads
- * holds; out.runs then holds each run's answer.
+ * { failReads, failDriver }, each a whole status run in the same child, its driver and graph seam failing every read
+ * while failReads holds, and the driver alone (src/lib/neo4j-driver's runCypher) while failDriver holds (review round 1,
+ * finding 5); out.runs then holds each run's answer.
  */
 function statusFirmware(state, { firmwareDir = undefined, lmdb = null, supersets = null, noAssistant = false, runs = null } = {}) {
   const dir = S.tmp('seed-firmware-status-');
@@ -572,9 +573,11 @@ function statusFirmware(state, { firmwareDir = undefined, lmdb = null, supersets
     "const driverFile = require.resolve(path.join(ROOT, 'src/lib/neo4j-driver.js'));",
     'const toJS = (x) => x;',
     'let failing = false;',
+    'let driverFailing = false;',
     "const read = async (q, p) => { if (failing) throw Object.assign(new Error('the graph does not answer (test)'), { code: 'ServiceUnavailable' }); return fake.read(q, p); };",
+    "const driverRead = async (q, p) => { if (driverFailing) throw Object.assign(new Error('the driver does not answer (test)'), { code: 'ServiceUnavailable' }); return read(q, p); };",
     "require.cache[driverFile] = { id: driverFile, filename: driverFile, loaded: true, children: [], paths: [], exports: {",
-    '  runCypher: (q, p) => read(q, p), streamCypher: async (q, p, on) => { for (const r of await read(q, p)) on(r); },',
+    '  runCypher: (q, p) => driverRead(q, p), streamCypher: async (q, p, on) => { for (const r of await driverRead(q, p)) on(r); },',
     '  writeCypher: async () => { throw new Error("lifecycle status writes nothing"); }, getDriver: () => { throw new Error("no driver in this child"); }, toJS,',
     '} };',
     "const seam = require(path.join(ROOT, 'src/operations/graph.js'));",
@@ -585,8 +588,8 @@ function statusFirmware(state, { firmwareDir = undefined, lmdb = null, supersets
     `    const runs = ${show(runs)};`,
     '    if (Array.isArray(runs)) {',
     '      const out = [];',
-    "      for (const r of runs) { failing = !!r.failReads; out.push(await status.run({}, { via: 'cli', caller: { role: 'local', pubkey: null } })); }",
-    '      failing = false;',
+    "      for (const r of runs) { failing = !!r.failReads; driverFailing = !!r.failDriver; out.push(await status.run({}, { via: 'cli', caller: { role: 'local', pubkey: null } })); }",
+    '      failing = false; driverFailing = false;',
     "      process.stdout.write('RESULT:' + JSON.stringify({ runs: out }) + '\\n');",
     '      return;',
     '    }',

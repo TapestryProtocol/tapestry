@@ -41,6 +41,12 @@
  *   FS20 empty: none of the kernel's 16, and the sentence says no files are carried; no assistant key, says so
  *   FS21 every read failing: { known: false, problem } even after a good run in the same process; the other parts answer
  *   FS22 status.js no longer holds firmwareHeadersIn; _concepts.headersAt answers by address
+ * Story 96, review round 1: FS1, FS4, FS13 and FS16 are re-aimed to the owner's ruling of 2026-12-10 (with a list,
+ * GET /api/ready and install-status count a header labelled TapestryNode, so the NostrEvent label sentence is said only
+ * with no list); FS19 and FS20 pin more of the sentence (finding 6), and:
+ *   FS23 seeded, every header removed, no folder: the list's version named, and no files carried (finding 6)
+ *   FS24 the driver failing while the seam answers: the part is known (finding 5)
+ *   FS25 firmwareHeadersIn answers present only what the read found (finding 8)
  */
 
 const F = require('../../helpers/seedFirmwareFixtures');
@@ -93,13 +99,10 @@ test('FS1 [AC2, AC3, AC4]: seeded from files: all, every concept in the graph, n
   const first = firstSentence(p.note);
   assert(/\binstalled\b/i.test(first) && !/not installed|partly/i.test(first) && first.includes('1.0.0') && /seed-firmware/.test(first),
     `the note's first sentence says firmware 1.0.0 is installed, by seed-firmware; got ${show(p.note)}`);
-  const rest = String(p.note).slice(first.length);
-  assert(/GET \/api\/ready/.test(rest) && new RegExp(`\\b${SLUGS.length}\\b`).test(rest) && /NostrEvent label/.test(rest),
-    `a later sentence says ${SLUGS.length} have no NostrEvent label, naming GET /api/ready; got ${show(p.note)}`);
-  // Review round 1, finding 4: the sentence names all three readers that count only the NostrEvent label; the first sentence says
-  // when seed-firmware installed it, and the note doesn't give that time twice (finding 5).
-  assert(new RegExp(`${SLUGS.length} of the concepts in the graph have no NostrEvent label`).test(rest) && /GET \/api\/firmware\/install-status/.test(rest) && /Firmware Explorer page/.test(rest),
-    `the NostrEvent label sentence counts the concepts in the graph and names GET /api/firmware/install-status and the Firmware Explorer page too; got ${show(p.note)}`);
+  // Story 96, the owner's ruling of 2026-12-10: with an installed-firmware list, GET /api/ready and install-status count
+  // a header labelled TapestryNode too, so no sentence says they count these missing. The first sentence says when
+  // seed-firmware installed it, and the note doesn't give that time twice (story 69, review round 1, finding 5).
+  assert(!/count (them|it) missing/.test(p.note) && !/no NostrEvent label/.test(p.note), `no sentence says a reader counts them missing; got ${show(p.note)}`);
   assert(p.seeded.at && first.includes(p.seeded.at) && String(p.note).split(p.seeded.at).length === 2, `the first sentence holds seeded.at, and the note gives it once; got ${show(p.note)}`);
 });
 
@@ -133,8 +136,9 @@ test('FS4 [AC2, AC4]: seeded, then dog\'s header removed: some, missing [dog], a
   const first = firstSentence(p.note);
   assert(/partly installed/i.test(first) && /\bdog\b/.test(first), `the first sentence says partly installed and names dog; got ${show(p.note)}`);
   const n = SLUGS.length;
-  assert(first.includes(`${n - 1} of its ${n} concepts`) && String(p.note).includes(`${n - 1} of the concepts in the graph have no NostrEvent label`),
-    `the counts in words: "${n - 1} of its ${n}" first, then "${n - 1} of the concepts in the graph have no NostrEvent label"; got ${show(p.note)}`);
+  // Story 96, the owner's ruling of 2026-12-10: with a list, no sentence on the NostrEvent label follows.
+  assert(first.includes(`${n - 1} of its ${n} concepts`) && !/no NostrEvent label/.test(p.note),
+    `the counts in words, "${n - 1} of its ${n}", and no sentence on the NostrEvent label; got ${show(p.note)}`);
 });
 
 test('FS5 [AC5]: status and the writes\' guard agree: each slug status lists as present has a superset; on the empty graph, and for word once removed, the guard refuses not-installed', async () => {
@@ -260,11 +264,12 @@ test('FS12 [AC4; finding 4]: twelve headers removed: ten named, then "and 2 more
   assert(firstSentence(q.note).includes(`missing: ${ten.join(', ')}.`) && !/more/.test(firstSentence(q.note)), `ten removed: ten named, no "more"; got ${show(q.note)}`);
 });
 
-test('FS13 [AC4; finding 4]: every header but dog\'s given the NostrEvent label: "1 of the concepts in the graph has no NostrEvent label", and "it" after', () => {
-  const s = JSON.parse(JSON.stringify(seeded()));
-  for (const n of s.nodes) if (n.props && SLUGS.some((x) => x !== 'dog' && n.props.uuid === headerOf(x)) && !n.labels.includes('NostrEvent')) n.labels.push('NostrEvent');
+test('FS13 [AC4; finding 4; story 96, the owner\'s ruling]: today\'s install, no list, word\'s header without the NostrEvent label: "1 of the concepts in the graph has no NostrEvent label", and "it" after', async () => {
+  // Story 96: with a list, GET /api/ready counts a TapestryNode too (the owner's ruling of 2026-12-10), so the sentence
+  // is said only with no list, where the NostrEvent label alone counts.
+  const s = F.withoutLabel(await F.todayState(), headerOf('word'));
   const p = partOf(s);
-  assert(p.withLetters === SLUGS.length - 1, `withLetters ${SLUGS.length - 1}; got ${p.withLetters}`);
+  assert(p.basis === 'kernel' && p.conceptsInGraph === 16 && p.withLetters === 15, `basis kernel, 16 in the graph, withLetters 15; got ${show({ basis: p.basis, conceptsInGraph: p.conceptsInGraph, withLetters: p.withLetters })}`);
   assert(/1 of the concepts in the graph has no NostrEvent label, so GET \/api\/ready, GET \/api\/firmware\/install-status and the Firmware Explorer page count it missing, whether or not export nostr has signed it, until those readers count the node at each address as status does\./.test(p.note),
     `the singular, naming the three readers; got ${show(p.note)}`);
 });
@@ -330,8 +335,9 @@ test('FS16 [AC3, AC4; Amendment 2]: seeded, then each header signed as export no
   const note = String(p.note);
   assert(!/no letter/.test(note) && !/until (they are|it is) signed/.test(note),
     `the note neither says the headers have no letter nor that they wait to be signed: export nostr signed them; got ${show(note)}`);
-  assert(/GET \/api\/ready/.test(note) && new RegExp(`${SLUGS.length} of the concepts in the graph have no NostrEvent label`).test(note) && /whether or not export nostr has signed them/.test(note),
-    `the note says how many have no NostrEvent label and names GET /api/ready, whether or not export nostr signed them; got ${show(note)}`);
+  // Story 96, the owner's ruling of 2026-12-10: with a list, GET /api/ready counts them as TapestryNodes, so no
+  // sentence says it counts them missing.
+  assert(!/count (them|it) missing/.test(note), `no sentence says a reader counts them missing; got ${show(note)}`);
   // With its installed-firmware graph gone too, the first sentence names neither install's record without saying "no letter".
   const t = seededThenSigned();
   const g = t.nodes.find((n) => n.props && n.props.uuid === F.installedGraphAddress());
@@ -375,6 +381,8 @@ test('FS19 (plan FS14) [story 96 AC6, AC7]: today\'s install, no firmware folder
   const want = { installed: 'all', concepts: 16, basis: 'kernel', installedBy: 'install', installedVersion: null, version: null };
   for (const [k, v] of Object.entries(want)) assert(show(p[k]) === show(v), `${k} is ${show(v)}; got ${show(p[k])}`);
   assert(firstSentence(p.note).includes("16 of the kernel's 16 concepts"), `the first sentence counts the kernel's 16; got ${show(p.note)}`);
+  // Review round 1, finding 6 (S8): with no files, nothing is said of what the instance carries.
+  assert(!/carries/.test(p.note) && !/null/.test(p.note), `the note says nothing of what is carried, and never null; got ${show(p.note)}`);
 });
 
 test('FS20 (plan FS15) [story 96 AC6, AC7]: an empty graph, no firmware folder: none of the kernel\'s 16, and a sentence that says no files are carried; with no assistant key, it says so', () => {
@@ -385,6 +393,8 @@ test('FS20 (plan FS15) [story 96 AC6, AC7]: an empty graph, no firmware folder: 
   assert(!/seed-firmware installs it/.test(p.note), `no pointer at seed-firmware, which needs files; got ${show(p.note)}`);
   const n = noFolder(F.emptyGraph(), { noAssistant: true }).part;
   assert(n.installed === 'none' && /no assistant key/.test(firstSentence(n.note)), `no assistant key: none, and the sentence says so; got ${show({ installed: n.installed, note: n.note })}`);
+  // Review round 1, finding 6 (S5): the sixteen are missing, in slug order.
+  assert(show(n.missing) === show(KERNEL) && n.concepts === 16 && n.conceptsInGraph === 0, `no assistant key: missing is the kernel's sixteen; got ${show({ missing: n.missing, concepts: n.concepts })}`);
 });
 
 test('FS21 (plan FS16) [story 96 AC6; Decision 7]: with every read failing the firmware part is { known: false, problem } and the other parts answer; after a good run in the same process, still unknown', () => {
@@ -426,6 +436,42 @@ test('FS22 (plan FS17) [story 96 AC6; Decision 7]: status calls headersAt, not f
   assert(!got.error, `the child failed: ${got.error}`);
   assert(show([...got.present].sort()) === show([headerOf('dog'), headerOf('word')].sort()) && show(got.withLetters) === show([headerOf('word')]),
     `present: both addresses; withLetters: word's only; got ${show(got)}`);
+});
+
+// ── story 96, review round 1 (findings 5, 6 and 8) ──
+
+test('FS23 [story 96 AC6; review finding 6, S3 and S11]: seeded, every header then removed, no folder: none of the 41 the list names, the list\'s version named, and no files carried', () => {
+  const p = noFolder(seededWithout(SLUGS.map(headerOf))).part;
+  assert(p.installed === 'none' && p.concepts === 41 && p.basis === 'list', `none of 41, basis list; got ${show({ installed: p.installed, concepts: p.concepts, basis: p.basis })}`);
+  const first = firstSentence(p.note);
+  assert(first === 'Firmware is not installed: none of the 41 concepts lifecycle seed-firmware installed (firmware 1.0.0) are in the graph, and this instance carries no firmware files.',
+    `the first sentence names the list's version and carries nothing; got ${show(first)}`);
+});
+
+test('FS24 [story 96 AC6; Decision 7; review finding 5, X2 and S1]: the driver failing while the graph seam answers: the firmware part is known, so status loads the reader through its own read', () => {
+  const out = noFolder(seeded(), { runs: [{ failDriver: true }] });
+  const fw = out.runs[0].firmware;
+  assert(fw && fw.known === true && fw.installed === 'all' && fw.concepts === 41 && fw.basis === 'list', `known, all 41 of the list; got ${show(fw).slice(0, 300)}`);
+});
+
+test('FS25 [review finding 8, K7]: firmwareHeadersIn answers present only the slugs whose address the read found', () => {
+  const dir = F.tmp('status-firmware-fhi-absent-');
+  const script = [
+    "'use strict';",
+    "for (const k of ['log', 'info', 'debug', 'warn']) console[k] = () => {};",
+    `const C = require(${show(CONCEPTS_FILE)});`,
+    `const TA = ${show(TA)};`,
+    "const read = async () => [{ uuid: `39998:${TA}:dog`, letter: true }];",
+    "C.firmwareHeadersIn(read, ['word', 'dog', 'set']).then((r) => process.stdout.write('RESULT:' + JSON.stringify(r) + '\\n'), (e) => process.stdout.write('RESULT:' + JSON.stringify({ error: String(e && e.stack || e) }) + '\\n'));",
+  ].join('\n');
+  const file = path.join(dir, 'fhi.js');
+  require('fs').writeFileSync(file, script);
+  const r = require('child_process').spawnSync(process.execPath, [file], { cwd: ROOT, env: F.envFor(dir, {}), encoding: 'utf8', timeout: 60000 });
+  const line = (r.stdout || '').split('\n').find((l) => l.startsWith('RESULT:'));
+  assert(line, `the child printed no result: ${(r.stderr || '').slice(-400)}`);
+  const got = JSON.parse(line.slice(7));
+  assert(!got.error, `the child failed: ${got.error}`);
+  assert(show(got.present) === show(['dog']) && show(got.withLetters) === show(['dog']), `present and withLetters: dog alone; got ${show(got)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

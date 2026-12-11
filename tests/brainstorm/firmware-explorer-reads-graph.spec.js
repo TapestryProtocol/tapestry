@@ -18,11 +18,17 @@ const SEEDED = require('./fixtures/firmware-explorer-seeded.json');
  *        nodes' names from the fixture.                                                                     [AC9]
  *   B4 — with the manifest's version and install-status's activeVersion null, "vnull" is nowhere on the page, and the
  *        header line still shows 41 concepts.                                                               [AC9]
- *   B5 — no category filter and no Enumerations tab are drawn, and no request reached a route this spec doesn't
- *        answer.                                                                                            [AC9]
+ *   B5 — no category filter, no Integrations divider and no Enumerations tab are drawn, and no request reached a
+ *        route this spec doesn't answer.                                                                    [AC9]
+ *   Review round 1, finding 7:
+ *   B4 also: the banner reads "All 41 concepts are installed." and "(v)" is nowhere on the page.
+ *   B6 — not installed, with no version recorded: the summary heading says so, and neither "vnull" nor "(v)" is drawn.
+ *   B7 — the page says what the concepts are: with a list (the fixture's SEEDED answers) one line names the list; with
+ *        none (its TODAY answers, 16 concepts) the line says they are the kernel's 16.
  *
  * ── Fixed here (test plan B0) ────────────────────────────────────────────────────────────────────────────────────
- * The page's words in place of a missing version: NO_VERSION below.
+ * The page's words in place of a missing version: NO_VERSION below. The words that say what the concepts are: BASIS_LIST
+ * and BASIS_KERNEL below.
  *
  * ── Hermetic by construction ─────────────────────────────────────────────────────────────────────────────────────
  * Every /api route is mocked. The catch-all is registered FIRST (so every later route wins), answers 599 and is
@@ -41,6 +47,8 @@ const SEEDED = require('./fixtures/firmware-explorer-seeded.json');
 const OWNER = { pubkey: 'a0'.repeat(32), classification: 'owner', assistantPubkey: 'a1'.repeat(32) };
 const URL_PATH = '/tapestry/settings/firmware';
 const NO_VERSION = 'no version recorded';
+const BASIS_LIST = 'These are the concepts in the installed-firmware list in the graph.';
+const BASIS_KERNEL = (n) => `The graph holds no installed-firmware list, so these are the kernel's ${n} concepts.`;
 
 const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const squash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -176,9 +184,12 @@ test.describe('The Firmware page shows the firmware installed in the graph (grap
     fixture.installStatus.activeVersion = null;
     await mock(page, fixture);
     await open(page);
+    const main = page.locator('.firmware-explorer').first();
+    await expect(main.getByText('All 41 concepts are installed.', { exact: true })).toBeVisible();
     const body = await page.locator('body').innerText();
     expect(body).not.toContain('vnull');
     expect(body).not.toContain('null concepts');
+    expect(body).not.toContain('(v)');
     const line = squash(await headerLine(page).innerText());
     expect(line).toContain('41 concepts');
     expect(line).toContain(NO_VERSION);
@@ -194,7 +205,34 @@ test.describe('The Firmware page shows the firmware installed in the graph (grap
       expect(first.startsWith('All ('), `select ${i} is not a category filter`).toBe(false);
     }
     await expect(main.locator('.firmware-concept-btn', { hasText: 'Enumerations' })).toHaveCount(0);
+    await expect(main.locator('.firmware-sidebar-divider', { hasText: 'Integrations' })).toHaveCount(0);
     await page.waitForTimeout(500);
     expect(log.unmocked, 'the 599 catch-all was never hit').toEqual([]);
+  });
+
+  test('B6: not installed, with no version recorded: the summary heading says so, and neither "vnull" nor "(v)" is drawn (AC9)', async ({ page }) => {
+    const fixture = copy(SEEDED);
+    fixture.manifest.version = null;
+    Object.assign(fixture.installStatus, { installed: false, partial: false, installedCount: 0, missing: fixture.manifest.concepts.map((c) => c.slug), installedSlugs: [], activeVersion: null });
+    await mock(page, fixture);
+    const main = await open(page);
+    await expect(main.getByText(`Active Firmware Summary (${NO_VERSION})`, { exact: true })).toBeVisible();
+    const body = await page.locator('body').innerText();
+    expect(body).not.toContain('vnull');
+    expect(body).not.toContain('(v)');
+  });
+
+  test('B7: the page says what the concepts are: the installed-firmware list\'s, or with none the kernel\'s 16 (AC9)', async ({ page }) => {
+    await mock(page);
+    let main = await open(page);
+    await expect(main.locator('.firmware-basis')).toHaveText(BASIS_LIST);
+    expect(SEEDED.today && SEEDED.today.manifest.basis, 'the fixture holds the routes\' TODAY answers').toBe('kernel');
+    const today = { ...copy(SEEDED), manifest: copy(SEEDED.today.manifest), installStatus: copy(SEEDED.today.installStatus) };
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await mock(page, today);
+    main = await open(page);
+    await expect(main.locator('.firmware-basis')).toHaveText(BASIS_KERNEL(16));
+    const line = squash(await headerLine(page).innerText());
+    expect(line).toContain('16 concepts');
   });
 });
