@@ -5,6 +5,7 @@
 **Story:** `engineering-team/stories/14-community-class-thread-pull.md`
 **Supersedes:** ADR 0010 §"Decision" mechanism (z-tag recursive walk + classification rule). ADR 0010's owner-only endpoint surface, honest invariants, trust posture, and consequence framing remain in force; only the *walk mechanism* and *classification rule* are replaced.
 **Builds on:** ADR 0005 Rev 2, ADR 0007, ADR 0008.
+**Amended by:** `graph-operations-first-slice` ADR 0098 (2026-12-10): in trust constraint 2, the anchor edge is established by firmware install, or by the pull's anchor step, which runs before the walk and writes that one edge and no other from a local node; the walk still never MERGEs an edge whose parent is local, and the audit query still expects 0. Trust constraint 1 now covers the anchor's letter too.
 
 **Numbering note:** the superseded ADR was originally numbered 0009 in commit `e0d568b2`; renumbered to 0010 to yield slot 0009 to the parallel graperank-shared-csv-coordination ADR. This amendment is therefore 0011 (one above the renumbered original).
 
