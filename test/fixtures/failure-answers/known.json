@@ -110,7 +110,6 @@
     "src/api/status/queries/calculation_editing.js": 1,
     "src/api/status/queries/calculation_unedited.js": 1,
     "src/api/status/queries/calculation_working.js": 1,
-    "src/api/status/queries/neo4j-constraints.js": 1,
     "src/api/status/queries/strfry.js": 1,
     "src/api/status/queries/system.js": 1,
     "src/api/streaming-etl/index.js": 3,

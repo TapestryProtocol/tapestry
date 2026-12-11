@@ -7,9 +7,8 @@
  *
  * Stack-free: no Neo4j, no strfry, no network. child_process is replaced by test/helpers/cypherShellStandIn.js, which
  * records every call and answers it from rules, building a failure the way Node builds it, so the suite sees what the
- * code would get from a real child process. Route
- * handlers are called in this process with mock req and res; the eight scripts run in a child with the stand-in as a
- * preload and their /var and /etc paths sent to a temp folder. stdout and stderr are captured at the stream, so every
+ * code would get from a real child process. The
+ * eight scripts run in a child with the stand-in as a preload and their /var and /etc paths sent to a temp folder. stdout and stderr are captured at the stream, so every
  * console method and any direct write is caught.
  *
  * The password is random per run and holds a space and a `$` (the conf reader stops at the first quote, so the one in
@@ -19,7 +18,12 @@
  * AC-2's "same text" check compares each call site's query (or stdin, or file, with its --format and --param values)
  * with test/fixtures/one-helper-runs-cypher-shell/before.json, which collectBefore() below recorded against the code
  * before the change: each command line the old code built was run through the real /bin/sh with a cypher-shell on
- * PATH that wrote down what it received. AC-6 compares each handler's answer with the answers recorded there.
+ * PATH that wrote down what it received.
+ *
+ * No route handler runs cypher-shell now: event sync's two sites moved to the Bolt driver in story 22, the count routes'
+ * in story 23, and the instance status reads' eight in story 24, with their recorded answers
+ * (test/fixtures/instance-status-reads-on-the-driver/answers-before.json). So AC-4 and AC-6, which were about route
+ * answers, hold no test here any more.
  */
 
 const fs = require('fs');
@@ -106,74 +110,6 @@ async function captured(fn) {
   }
 }
 
-/* ─────────────── rules ─────────────── */
-
-const SERVICE_RULES = [
-  { cypher: false, match: 'supervisorctl', stdout: `neo4j                            RUNNING   pid 7, uptime 1:00:00${NL}` },
-  { cypher: false, match: 'systemctl is-active', stdout: `active${NL}` },
-];
-const HANDLER_CYPHER = [
-  { cypher: true, match: 'SHOW CONSTRAINTS YIELD', stdout: `name${NL}"nostrEvent_id"${NL}"csi_constraint"${NL}` },
-  { cypher: true, match: 'SHOW INDEXES YIELD', stdout: `name${NL}"csi_index"${NL}` },
-  { cypher: true, match: 'SHOW CONSTRAINTS', stdout: `id, name, type, entityType, labelsOrTypes, properties${NL}1, "c", "UNIQUENESS", "NODE", ["NostrUser"], ["pubkey"]${NL}` },
-  { cypher: true, match: 'SHOW INDEXES', stdout: `id, name, state, type${NL}1, "i", "ONLINE", "RANGE INDEX"${NL}` },
-  { cypher: true, match: '', stdout: `count${NL}5${NL}` },
-];
-const handlerRules = (failure, only) => [
-  ...SERVICE_RULES,
-  ...(failure ? [{ cypher: true, match: only || '', fail: failure.fail, stderr: failure.stderr }] : []),
-  ...HANDLER_CYPHER,
-];
-
-/* ─────────────── route handlers ─────────────── */
-
-const mod = (rel) => require(path.join(ROOT, rel));
-
-function mkRes(done) {
-  return {
-    statusCode: 200, body: undefined,
-    status(c) { this.statusCode = c; return this; },
-    json(o) { this.body = o; done(this); return this; },
-  };
-}
-
-/** Call a handler; resolves { status, body } when it answers, or { timedOut } after a while. */
-function callHandler(handler, req) {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve({ timedOut: true }), 1500);
-    const res = mkRes((r) => { clearTimeout(timer); resolve({ status: r.statusCode, body: JSON.parse(JSON.stringify(r.body)) }); });
-    Promise.resolve(handler({ query: {}, body: {}, params: {}, headers: {}, session: {}, ...req }, res)).catch((e) => {
-      clearTimeout(timer); resolve({ threw: String(e && e.message) });
-    });
-  });
-}
-
-const HANDLERS = {
-  constraints: () => callHandler(mod('src/api/status/queries/neo4j-constraints.js').handleGetNeo4jConstraintsStatus, {}),
-  neo4jStatusQuery: () => callHandler(mod('src/api/status/queries/neo4j.js').handleNeo4jStatus, {}),
-  neo4jStatusApi: () => callHandler(mod('src/api/neo4j/neo4jStatus.js').getNeo4jStatus, {}),
-};
-
-// What the Neo4j status, which has no error field, answers when every cypher-shell call fails: its success answer with each
-// count left at its starting value and each status query marked 'error'. The count routes and the list, ranking and
-// network status moved to the Bolt driver (story 23), so the instance status, which runs three of them, left this suite;
-// the Neo4j status, its part that stays on cypher-shell, is the neo4jStatusApi case.
-const failedNeo4j = (x) => ({ ...x, constraints: { status: 'error' }, indexes: { status: 'error' }, users: { total: 0 }, relationships: { total: 0, recent: 0, follows: 0, reports: 0, mutes: 0 } });
-
-/** Each of the 3 handler cases, how it is driven, and its fixed answer for a failed cypher-shell call. */
-const ERR_KEYS = ['error', 'success'];
-const ROUTES = [
-  { route: 'status/queries/neo4j-constraints.js', run: 'constraints', status: 200, keys: ['constraintsTimestamp', 'error', 'setupTime', 'status', 'success'], error: 'Could not read constraints and indexes from Neo4j.' },
-  { route: 'status/queries/neo4j.js', run: 'neo4jStatusQuery', status: 200, keys: ['error', 'status', 'success'], error: 'Could not run a status query against Neo4j.' },
-  { route: 'neo4j/neo4jStatus.js', run: 'neo4jStatusApi', status: 200, sameShape: true, failed: failedNeo4j },
-];
-
-/** Keys of an object, recursively, as paths: the body's shape. */
-function shapeOf(x, at = '') {
-  if (!x || typeof x !== 'object' || Array.isArray(x)) return [at];
-  return Object.keys(x).sort().flatMap((k) => shapeOf(x[k], `${at}.${k}`));
-}
-
 /* ─────────────── what reaches cypher-shell ─────────────── */
 
 const VALUE_FLAGS = new Set(['-a', '--address', '-u', '--username', '-p', '--password', '--format', '--param', '-P', '--file', '-f', '-d', '--database']);
@@ -218,16 +154,8 @@ const body = (t) => t.query || t.input || t.file || '';
 const all = () => true;
 const has = (re) => (t) => re.test(body(t));
 const SITES = [
-  // Route handlers: 8 sites in 3 files. Event sync's two moved to the Bolt driver (story 22), and the count routes' eight
-  // (story 23).
-  { id: 'neo4j-constraints runCypher', file: 'src/api/status/queries/neo4j-constraints.js', runs: ['constraints'], pick: all },
-  { id: 'neo4j status executeCypher', file: 'src/api/status/queries/neo4j.js', runs: ['neo4jStatusQuery'], pick: all },
-  { id: 'neo4jStatus constraints', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/^SHOW CONSTRAINTS$/) },
-  { id: 'neo4jStatus indexes', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/^SHOW INDEXES$/) },
-  { id: 'neo4jStatus users', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/userCount/) },
-  { id: 'neo4jStatus relationships', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/relationshipCount/) },
-  { id: 'neo4jStatus relationship types', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/\[r:(FOLLOWS|REPORTS|MUTES)\]/) },
-  { id: 'neo4jStatus recent relationships', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/recentCount/) },
+  // Route handlers: none. Event sync's two sites moved to the Bolt driver (story 22), the count routes' eight (story 23)
+  // and the instance status reads' eight (story 24).
   // Scripts: 18 sites in 8 files.
   { id: 'createReconciliationQueue count', file: 'src/pipeline/reconcile/createReconciliationQueue.js', source: /runCypherShellSync\(\{(?=[^}]*query: countQuery)(?=[^}]*format: 'plain')(?=[^}]*connection: neo4j\(\))/ },
   { id: 'createReconciliationQueue page', file: 'src/pipeline/reconcile/createReconciliationQueue.js', source: /runCypherShellSync\(\{(?=[^}]*label: 'reconcile page of users')(?=[^}]*query[,\s}])(?=[^}]*format: 'plain')(?=[^}]*connection: neo4j\(\))/ },
@@ -333,19 +261,12 @@ function runScript(name, extraRules = [], extraEnv = {}) {
   return { calls, output: `${r.stdout || ''}${r.stderr || ''}`, status: r.status, files };
 }
 
-/* ─────────────── collecting what each site delivers, and each handler's answer ─────────────── */
+/* ─────────────── collecting what each site delivers ─────────────── */
 
-/** Run one scenario in success mode; { texts: [...], calls: [...], response }, a text for each cypher-shell call. */
+/** Run one script in success mode; { texts: [...], calls: [...] }, a text for each cypher-shell call. */
 async function runScenario(name, scriptEnv) {
-  if (SCRIPTS[name]) {
-    const calls = runScript(name, [], scriptEnv).calls.filter((c) => c.cypher);
-    return { texts: calls.map(textsOf), calls };
-  }
-  standIn.setRules(handlerRules(null));
-  standIn.takeCalls();
-  const { result } = await captured(() => HANDLERS[name]());
-  const calls = standIn.takeCalls().filter((c) => c.cypher);
-  return { texts: calls.map(textsOf), calls, response: result };
+  const calls = runScript(name, [], scriptEnv).calls.filter((c) => c.cypher);
+  return { texts: calls.map(textsOf), calls };
 }
 
 /** Each run site's recorded cypher-shell calls, for one run of every scenario. */
@@ -362,7 +283,7 @@ async function callsBySite(scriptEnv) {
 
 const canonText = (t) => JSON.stringify({ query: t.query, input: t.input, file: t.file, format: t.format, params: t.params });
 
-/** Every site's delivered texts and every handler's answer, from the code as it is. */
+/** Every site's delivered texts, from the code as it is. */
 async function collect() {
   const byRun = {};
   for (const site of SITES) for (const r of site.runs || []) if (!byRun[r]) byRun[r] = await runScenario(r);
@@ -371,9 +292,7 @@ async function collect() {
     if (!site.runs) continue;
     sites[site.id] = site.runs.flatMap((r) => byRun[r].texts.filter(sitePicks(site))).map(canonText).sort();
   }
-  const responses = {};
-  for (const name of Object.keys(HANDLERS)) responses[name] = byRun[name] ? byRun[name].response : (await runScenario(name)).response;
-  return { sites, responses };
+  return { sites };
 }
 
 /* ─────────────── setup ─────────────── */
@@ -395,7 +314,7 @@ function setUp() {
   fs.writeFileSync(recorder, "const fs = require('fs'); let s = ''; try { s = fs.readFileSync(0, 'utf8'); } catch (e) {} fs.writeFileSync(process.env.CSI_ARGV_OUT, JSON.stringify({ argv: process.argv.slice(2), stdin: s }));\n");
   fs.writeFileSync(path.join(FAKEBIN, 'cypher-shell'), `#!/bin/sh\nexec "${process.execPath}" "${recorder}" "$@"\n`, { mode: 0o755 });
   Date.now = () => NOW;
-  standIn = require(STANDIN_FILE).install(handlerRules(null));
+  standIn = require(STANDIN_FILE).install([]);
 }
 
 function tearDown() {
@@ -608,19 +527,15 @@ test("each site keeps the timeout and buffer limit it had before the change", as
   assert(problems.length === 0, `\n        - ${problems.join('\n        - ')}`);
 });
 
-test("AC-1 each site gives cypher-shell the user and password in its environment; a script gives its address and drops the inherited NEO4J_URI; a handler keeps the inherited one", async () => {
-  const handlerScripts = new Set(Object.keys(SCRIPTS));
+test("AC-1 each site gives cypher-shell the user and password in its environment, gives its address and drops the inherited NEO4J_URI", async () => {
   // The scripts read their address from NEO4J_URI, as the conf exports it; a stale NEO4J_ADDRESS is inherited too.
   const bySite = await withEnv({ NEO4J_URI: INHERITED_URI }, () => callsBySite({ NEO4J_ADDRESS: INHERITED_ADDRESS }));
   const problems = [];
   for (const site of SITES) {
     if (!site.runs) continue;
-    const script = handlerScripts.has(site.runs[0]);
     for (const c of bySite[site.id]) {
       const env = c.options.env || {};
-      const want = script
-        ? { NEO4J_USERNAME: USER, NEO4J_PASSWORD: ENV_PASSWORD, NEO4J_ADDRESS: ADDRESS, NEO4J_URI: undefined }
-        : { NEO4J_USERNAME: USER, NEO4J_PASSWORD: PASSWORD, NEO4J_ADDRESS: undefined, NEO4J_URI: INHERITED_URI };
+      const want = { NEO4J_USERNAME: USER, NEO4J_PASSWORD: ENV_PASSWORD, NEO4J_ADDRESS: ADDRESS, NEO4J_URI: undefined };
       for (const [k, v] of Object.entries(want)) if (env[k] !== v) problems.push(`${site.id}: ${k} is ${env[k] === undefined ? 'unset' : (k === 'NEO4J_PASSWORD' ? 'not the password' : show(env[k]))}, expected ${v === undefined ? 'unset' : (k === 'NEO4J_PASSWORD' ? 'the password' : show(v))}`);
       if (!env.PATH) problems.push(`${site.id}: the child's environment has no PATH`);
     }
@@ -789,43 +704,15 @@ test('the helper against a real program: statements reach stdin whole, and outFi
   assert(!c.error && c.result === '' && c.outFile === 'x\n1\n', `outFile: result ${show(c.result)}, file ${show(c.outFile)}, error ${show(c.error)}`);
 });
 
-/* ─────────────── AC-4 and AC-5: routes ─────────────── */
+/* ─────────────── AC-4: routes ─────────────── */
 
-for (const r of ROUTES) {
-  test(`AC-4 ${r.route}: a failure answers the fixed message and holds none of the connection settings`, async () => {
-    const baseline = before().responses[r.run];
-    const problems = [];
-    for (const f of FAILURES) {
-      standIn.setRules(handlerRules(f, r.only));
-      standIn.takeCalls();
-      const { result, output } = await captured(() => HANDLERS[r.run]());
-      const ran = standIn.takeCalls().filter((c) => c.cypher);
-      if (ran.length === 0) { problems.push(`${f.name}: cypher-shell was never called`); continue; }
-      if (!result || result.timedOut || result.threw) { problems.push(`${f.name}: no answer (${show(result)})`); continue; }
-      if (result.status !== r.status) problems.push(`${f.name}: status ${result.status}, expected ${r.status}`);
-      if (r.sameShape) {
-        if (show(shapeOf(result.body)) !== show(shapeOf(baseline.body))) problems.push(`${f.name}: body shape ${show(shapeOf(result.body))}, today ${show(shapeOf(baseline.body))}`);
-        else if (show(result.body) !== show(r.failed(baseline.body))) problems.push(`${f.name}: body ${show(result.body)}, expected ${show(r.failed(baseline.body))}`);
-      } else {
-        if (show(Object.keys(result.body || {}).sort()) !== show(r.keys)) problems.push(`${f.name}: body keys ${show(Object.keys(result.body || {}).sort())}, expected ${show(r.keys)}`);
-        const e = result.body && result.body.error;
-        const ok = r.error instanceof RegExp ? r.error.test(e) : e === r.error;
-        if (!ok) problems.push(`${f.name}: error ${show(e)}, expected ${show(String(r.error))}`);
-        if (result.body && result.body.success !== false) problems.push(`${f.name}: success is ${show(result.body.success)}`);
-      }
-      const inBody = traces(JSON.stringify(result.body));
-      if (inBody.length) problems.push(`${f.name}: the body holds ${inBody.join(', ')}`);
-      const inLog = traces(output);
-      if (inLog.length) problems.push(`${f.name}: the console holds ${inLog.join(', ')}`);
-    }
-    assert(problems.length === 0, `\n        - ${problems.join('\n        - ')}`);
-  });
-}
+// No route handler runs cypher-shell now (see the header): AC-4's failure answers are tested in the suites of stories
+// 22, 23 and 24.
 
 /* ─────────────── AC-5: scripts ─────────────── */
 
 const SCRIPT_FAILURES = FAILURES.filter((f) => ['program missing', 'non-zero exit with stderr', 'timeout'].includes(f.name));
-const SCRIPT_FILES = [...new Set(SITES.filter((s) => s.runs && SCRIPTS[s.runs[0]]).map((s) => s.file))];
+const SCRIPT_FILES = [...new Set(SITES.filter((s) => s.runs).map((s) => s.file))];
 
 for (const file of SCRIPT_FILES) {
   test(`AC-5 ${path.basename(file)}: a failed cypher-shell call logs the fixed message and none of the connection settings`, async () => {
@@ -862,14 +749,8 @@ test('AC-5 createReconciliationQueue.js: it does not parse, so its three calls a
 
 /* ─────────────── AC-6: successful answers are unchanged ─────────────── */
 
-for (const name of Object.keys(HANDLERS)) {
-  test(`AC-6 ${name} answers as before when cypher-shell succeeds`, async () => {
-    const was = before().responses[name];
-    const now = (await nowCollected()).responses[name];
-    assert(was, `the fixture has no answer for ${name}`);
-    assert(show(now) === show(was), `${name}: the answer differs\n        now: ${show(now)}\n        before: ${show(was)}`);
-  });
-}
+// No route handler runs cypher-shell now (see the header): each moved handler's answers are compared with the ones
+// recorded here in the suites of stories 22, 23 and 24.
 
 /* ─────────────── AC-7: the pattern can't come back ─────────────── */
 
@@ -1161,8 +1042,8 @@ async function run() {
 async function collectBefore() {
   setUp();
   try {
-    const { sites, responses } = await collect();
-    return { recorded: 'against the code before story security-auth-exposure #13, by collectBefore() in test/one-helper-runs-cypher-shell.test.js', sites, responses };
+    const { sites } = await collect();
+    return { recorded: 'against the code before story security-auth-exposure #13, by collectBefore() in test/one-helper-runs-cypher-shell.test.js', sites };
   } finally {
     tearDown();
   }

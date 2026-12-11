@@ -47,6 +47,7 @@ with no timestamp.
 | AC-3 | `AC-3 on the Cypher engine, the counts of getNeo4jStatus and GET /api/neo4j-status are what the old texts counted` | new suite | handler, engine |
 | AC-4 | `AC-4 <handler> answers as it did on cypher-shell for the same output`, one per handler | new suite | handler |
 | AC-4 | `AC-4 the constraints route answers set up, with the current time, when every expected name is held` | new suite | handler |
+| AC-4 | `AC-4 a count that is not a whole number of 0 or more, or with no row, stays at 0 in both answers` | new suite | handler |
 | AC-5 | `AC-5 GET /api/neo4j-status answers constraints and indexes as the names of the rows, in order` | new suite | handler |
 | AC-5 | `AC-5 <page> lists each constraint and index name, a name with markup as text, and says when there are none`, one per page | new suite | page in vm |
 | AC-6 | `AC-6 the old index check answers missing for what SHOW INDEXES prints on Neo4j 5` | new suite | fixture |
@@ -62,7 +63,7 @@ with no timestamp.
 | AC-9 | `AC-9 with no password, each answers as before and makes no driver call` | new suite | handler |
 | AC-10 | the whole suite, with the instance status sites and handler cases removed (below) | `test/one-helper-runs-cypher-shell.test.js` | unit, scan |
 | AC-10 | `R10 known.json holds exactly the ceiling, in sites and in files, and the scan finds the same`, with the ceiling at 278 in 134 | `test/failure-answers-scan.test.js` | scan |
-| AC-11 | `RDOC4: ... it says Redis has no password and no longer lists the constraints route` | `test/operations/run-from-checkout.test.js` | doc |
+| AC-11 | `RDOC4: ... it says Redis has no password, and no longer lists the constraints route` | `test/operations/run-from-checkout.test.js` | doc |
 | AC-12 | an instance with this change | none | live, in the epic's measurement record |
 | AC-13 | the whole registry, read with `npm run gate:status` | `test/registry.js` | gate |
 | AC-14 | `git diff --name-only` against the base names nothing under the protected paths | none | manual |
