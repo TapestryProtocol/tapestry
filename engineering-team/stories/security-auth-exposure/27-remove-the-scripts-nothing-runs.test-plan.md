@@ -42,20 +42,20 @@ The new suite holds the 12 paths, the three folders and the search terms. It rea
 
 ## Edge cases
 
-- [ ] **Live paths that look like a deleted one.** `src/api/pipeline/reconcile/commands/execute.js` (the live route
+- [x] **Live paths that look like a deleted one.** `src/api/pipeline/reconcile/commands/execute.js` (the live route
       handler), `src/pipeline/reconciliation/reconciliation.sh` and
       `src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.sh` must not count as matches. The control
       feeds each to the search and expects nothing.
-- [ ] **A path built from a variable.** A shell script would write `$BRAINSTORM_MODULE_PIPELINE_DIR/reconcile/…`; the
+- [x] **A path built from a variable.** A shell script would write `$BRAINSTORM_MODULE_PIPELINE_DIR/reconcile/…`; the
       `PIPELINE_DIR` pattern finds it, and the control plants one.
-- [ ] **The state folder.** `/var/lib/brainstorm/pipeline/reconcile/queue` holds `pipeline/reconcile`, so once the
+- [x] **The state folder.** `/var/lib/brainstorm/pipeline/reconcile/queue` holds `pipeline/reconcile`, so once the
       installer stops creating it the search passes, and while it does the search fails.
-- [ ] **The suite itself.** It holds every term, so its own file is left out, and the test says so.
-- [ ] **The control.** The search is run over made-up files that each hold one term, and must report each. A search
+- [x] **The suite itself.** It holds every term, so its own file is left out, and the test says so.
+- [x] **The control.** The search is run over made-up files that each hold one term, and must report each. A search
       that reads nothing can't pass.
-- [ ] **A stale exclusion.** Each excluded path must exist, so a renamed or deleted record does not leave a silent
+- [x] **A stale exclusion.** Each excluded path must exist, so a renamed or deleted record does not leave a silent
       hole in the list.
-- [ ] **Story 28.** Once the helper and story 13's fixture are gone, AC-4 must still pass: it checks the fixture only
+- [x] **Story 28.** Once the helper and story 13's fixture are gone, AC-4 must still pass: it checks the fixture only
       when it exists, and the require check holds with no helper.
 
 ## Known limits
@@ -80,5 +80,9 @@ node test/scripts-nothing-runs-are-gone.test.js
 
 ## Verification
 
-- **Before the deletion:** to be recorded when the suite is written.
-- **After the deletion:** to be recorded with the deletion.
+- **Before the deletion** (2026-12-11): 3 passed, 4 failed. Both AC-1 tests fail with all 12 files and the three
+  folders present. AC-2's search fails on 47 lines in 9 files: story 13's suite and fixture, the rule test's comment,
+  `src/pipeline/README.md`, `OPEN.md`, the commented lines in `processAllTasks_backup.sh`, and the state folder in
+  `bin/install.js`, `setup/install-pipeline.sh` and `setup/setup-queue-directories.sh`. AC-4 fails on the fixture's 9
+  sites. The control, the stale-entry check and AC-3 pass.
+- **After the deletion** (2026-12-11): 7 passed, 0 failed.

@@ -1396,9 +1396,7 @@ async function setupPipelineDirectories() {
       '/var/lib/brainstorm/pipeline/stream/queue',
       '/var/lib/brainstorm/pipeline/stream/queue_tmp',
       '/var/lib/brainstorm/pipeline/stream/content/queue',
-      '/var/lib/brainstorm/pipeline/stream/content/queue_tmp',
-      '/var/lib/brainstorm/pipeline/reconcile/queue',
-      '/var/lib/brainstorm/pipeline/reconcile/queue_tmp'
+      '/var/lib/brainstorm/pipeline/stream/content/queue_tmp'
     ];
     
     for (const dir of pipelineDirs) {

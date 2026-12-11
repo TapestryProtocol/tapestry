@@ -30,10 +30,7 @@ Located in the `batch/` directory, this component processes historical data in b
 
 ### 3. Reconciliation
 
-Located in the `reconcile/` directory, this component ensures consistency between strfry and Neo4j.
-
-- **createReconciliationQueue.js**: Compares event IDs in Neo4j with the latest events in strfry to identify pubkeys that need updating.
-- **processReconciliationQueue.js**: Processes the reconciliation queue, updating relationships in Neo4j based on the latest events in strfry.
+Located in the `reconciliation/` directory, this component repairs drift between strfry and Neo4j. It runs as four tasks, each with its own script: `reconcileRecent.sh`, `reconcileNetwork.sh`, `reconcileAll.sh` and `reconcileAuthor.sh`. OPERATIONS.md §12 describes each task and how to run it.
 
 ## Configuration
 
@@ -58,9 +55,11 @@ pipeline/
 │   ├── kind3EventsToFollows.js
 │   ├── processNostrEvents.sh
 │   └── ...
-├── reconcile/              # Reconciliation components
-│   ├── createReconciliationQueue.js
-│   ├── processReconciliationQueue.js
+├── reconciliation/         # Reconciliation components
+│   ├── reconcileAll.sh
+│   ├── reconcileAuthor.sh
+│   ├── reconcileNetwork.sh
+│   ├── reconcileRecent.sh
 │   └── ...
 ├── stream/                 # Stream processing components
 │   ├── addToQueue.mjs
@@ -93,15 +92,7 @@ Run the batch processor to process all event kinds:
 
 ### Reconciliation
 
-1. Create the reconciliation queue:
-   ```bash
-   node /usr/local/lib/node_modules/brainstorm/src/pipeline/reconcile/createReconciliationQueue.js
-   ```
-
-2. Process the reconciliation queue:
-   ```bash
-   node /usr/local/lib/node_modules/brainstorm/src/pipeline/reconcile/processReconciliationQueue.js
-   ```
+OPERATIONS.md §12 describes each of the four reconciliation tasks and how to run it, and §13.4 how to schedule them.
 
 ## Relationship Properties
 

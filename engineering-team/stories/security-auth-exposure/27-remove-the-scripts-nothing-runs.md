@@ -1,6 +1,6 @@
 # Story 27: Remove the scripts nothing runs
 
-**Status:** In progress
+**Status:** In progress (Review)
 **Created:** 2026-12-11
 **Type:** Refactor
 **Epic:** `security-auth-exposure`
@@ -31,8 +31,6 @@ retire `src/lib/cypher-shell.js` with no caller left.
 | `src/neo4jDbHealth/neo4jMaintenance.sh` | | starts the one above; nothing starts it |
 | `src/manage/deleteRels/deleteFollows/deleteFollows.js` | 2 | a copy of `deleteAllRelationships.js`; nothing starts it |
 | `src/manage/deleteRels/deleteFollows/deleteFollows.sh` | | starts the one above; nothing starts it |
-
-The calls column adds up to story 13's 12 sites.
 
 
 ### Evidence, file by file
@@ -83,9 +81,11 @@ and the task registry (`src/manage/taskQueue/taskRegistry.json`).
 - **No loop starts scripts by pattern.** The `find … -name "*.sh"` and `*.js` lines in the `Dockerfile` (line 120) and
   `setup/configure-sudo-privileges.sh` (lines 69 and 72) only set the execute bit.
 - **The near misses.** `src/api/pipeline/reconcile/commands/execute.js` is the live `POST /api/reconciliation` handler,
-  in a different folder. `src/pipeline/reconciliation/` is the live reconciliation. `bin/install.js` creates
-  `/var/lib/brainstorm/pipeline/reconcile/queue` and `queue_tmp`, the state folders only these scripts used; it starts
-  nothing there.
+  in a different folder. `src/pipeline/reconciliation/` is the live reconciliation, and keeps its state in
+  `/var/lib/brainstorm/pipeline/reconciliation/`. Three install files create `/var/lib/brainstorm/pipeline/reconcile/`,
+  the state folder only these scripts used, and start nothing there: `bin/install.js` (its `queue` and `queue_tmp`),
+  `setup/install-pipeline.sh` (the folder) and `setup/setup-queue-directories.sh` (its `queue` and `queue_temp`). The
+  new suite's first run found the two setup scripts, which the first search had missed.
 
 What names them, and what this story does with each:
 
@@ -97,6 +97,8 @@ What names them, and what this story does with each:
 | `src/pipeline/README.md` | the reconcile folder, its two scripts and how to run them | points at `src/pipeline/reconciliation/` and OPERATIONS.md §12 |
 | `src/manage/processAllTasks_backup.sh` | a commented-out start of `runFullReconciliation.sh` | drops the five comment lines |
 | `bin/install.js` | the reconcile state folders | stops creating them |
+| `setup/install-pipeline.sh` | the reconcile state folder | stops creating it |
+| `setup/setup-queue-directories.sh` | the reconcile state folders | stops creating them |
 | `OPEN.md` row 329 | the parse error | says the file is gone, without its name |
 | `engineering-team/stories/_intake.md` | the two backups | gets a `RESOLVED` marker |
 
@@ -128,23 +130,42 @@ that reaches Neo4j is one the instance runs, and the last `cypher-shell` helper 
 
 ## Acceptance criteria
 
-- [ ] **AC-1 The files are gone.** None of the 12 paths exists in the tree or in `git ls-files`, and neither do the
+- [x] **AC-1 The files are gone.** None of the 12 paths exists in the tree or in `git ls-files`, and neither do the
       folders `src/pipeline/reconcile/`, `src/neo4jDbHealth/` and `src/manage/deleteRels/deleteFollows/`.
-- [ ] **AC-2 No caller or living doc names them.** No git-tracked file outside the records listed under "History stays
+- [x] **AC-2 No caller or living doc names them.** No git-tracked file outside the records listed under "History stays
       as written" holds any of the six names, the reconcile folder's path (with or without `src/`, or after
       `PIPELINE_DIR`), `neo4jDbHealth`, or `deleteRels/deleteFollows`.
-- [ ] **AC-3 The live counterparts are there.** `systemd/reconcile.service` runs
+- [x] **AC-3 The live counterparts are there.** `systemd/reconcile.service` runs
       `src/pipeline/reconciliation/reconciliation.sh`, the `neo4j-metrics-collector` unit runs
       `src/manage/healthMonitor/neo4jMetricsCollector.sh`, the delete-all route starts `deleteAllRelationships.sh`, and
       each of those files exists.
-- [ ] **AC-4 The 12 calls leave the cypher-shell site list.** Story 13's fixture lists no site, and no JavaScript
+- [x] **AC-4 The 12 calls leave the cypher-shell site list.** Story 13's fixture lists no site, and no JavaScript
       under `src/`, `lib/` or `bin/` requires `lib/cypher-shell`.
-- [ ] **AC-5 The suites that named them pass.** `test/one-helper-runs-cypher-shell.test.js`,
+- [x] **AC-5 The suites that named them pass.** `test/one-helper-runs-cypher-shell.test.js`,
       `test/operations/rules/relationship-type-allowed.test.js`, the failure-answers suites and the
       `*-on-the-driver` suites pass, and `bash scripts/harness-lint.sh` passes.
 - [ ] **AC-6 The test gate is as it was.** Every suite that passed on the base passes after the change.
-- [ ] **AC-7 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`, `src/firmware/`,
+- [x] **AC-7 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`, `src/firmware/`,
       `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
+
+## Test evidence
+
+- `node test/scripts-nothing-runs-are-gone.test.js`, like each suite below run alone on 2026-12-11: 3 passed, 4
+  failed before the deletion (both AC-1 tests, the AC-2 search with 47 lines in 9 files, AC-4 with the fixture's 9
+  sites); 7 passed, 0 failed after.
+- `test/one-helper-runs-cypher-shell.test.js`: 28 passed, 0 failed. It lost the 19 tests that ran or read the 12
+  sites and gained the one that checks none is left.
+- `test/operations/rules/relationship-type-allowed.test.js`: 12 passed. `failure-answers-scan`: 31 passed;
+  `failure-answers-handlers`: 35 passed; `failure-answers-walk`: 21 passed.
+- The `*-on-the-driver` suites: count routes 28, customer GrapeRank 36, delete all relationships 29, event sync 31,
+  instance status reads 26 passed, none failed.
+- Others that read the tree: `no-password-on-a-shell-command-line` 88, `config-parse-leak` 11,
+  `unused-script-copies-deleted` 7, `answer-failure` 55, `legacy-update-path-retired` 10,
+  `reconciliation-rearchitecture` 15, `stack-free-npm-test` 6, `operations/lifecycle/tapestry-key-paths` 20 passed,
+  none failed.
+- `bash scripts/harness-lint.sh`: clean, 0 violations.
+- AC-6 waits for the registry run, which this story's implementer did not start.
+- AC-7: `git diff --name-only` against the base names nothing under the protected paths.
 
 ## Concepts touched
 
