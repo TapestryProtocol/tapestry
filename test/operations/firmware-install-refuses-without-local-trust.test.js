@@ -7,15 +7,16 @@
  *
  * Stack-free. No install runs: a stand-in for src/firmware/install.js sits in require.cache while the suite runs, and
  * records each call of handleFirmwareInstall and createInternalBridge. The firmware registration
- * (registerFirmwareApiRoutes) is loaded in this process with a stand-in app; the normalize registration
- * (registerNormalizeRoutes) in a child process of its own (test/helpers/firmwareInstallRouteChild.js), so its stand-ins
+ * (registerFirmwareApiRoutes) is loaded in this process with a stand-in app, and again, with the firmware's files
+ * carried, in a child process of its own (test/helpers/firmwareInstallRouteChild.js), so its stand-ins
  * reach no other suite. Every require.cache entry the suite replaces or loads fresh is put back afterwards, and so is
  * every variable of the environment it sets. The central check is the real src/middleware/auth.js, with the owner and
  * an admin from a conf and a settings file in a temp folder.
  *
  *   FR1-FR2  with `off`, each registration's handler answers 409 and hands nothing on, for every body  [AC1]
  *   FR3      the message, word for word, holding nothing from the environment or the request            [AC2]
- *   FR4-FR5  both registrations pass the one export of installRoute.js; neither passes the handler       [AC3]
+ *   FR4-FR5  the firmware registration passes the one export of installRoute.js, and the normalize routes register
+ *            no install route (story graph-operations-first-slice #112, ADR 0112 Decision 6)               [AC3]
  *   FR6-FR8  with the setting unset or any value but `off`, the route is today's; read on each request   [AC4]
  *   FR9      install.js still exports the handler and still answers success the way it did              [AC8]
  *   FR10-FR13 after the central check: a visitor and a stranger learn nothing new                       [AC5]
@@ -206,7 +207,7 @@ async function callHere(handler, c = {}) {
   };
 }
 
-// ── The normalize registration, in a child process ─────────────────────────────────────────────────────────────────
+// ── The firmware registration, in a child process ──────────────────────────────────────────────────────────────────
 
 let childDir = null;
 function childEnv() {
@@ -226,19 +227,20 @@ function childEnv() {
     NEO4J_URI: 'bolt://127.0.0.1:9',
   };
   delete env[TRUST];
+  delete env.TAPESTRY_FIRMWARE_DIR; // the checkout's firmware/active: files carried, so the install route is registered
   return env;
 }
 
-/** The normalize registration's answers to `cases`, from one child: { registered, isRouteExport, results }. */
-function normalizeAnswers(cases) {
+/** The firmware registration's answers to `cases`, from one child: { registered, isRouteExport, results }. */
+function childAnswers(cases) {
   const r = spawnSync(process.execPath, [CHILD], {
     cwd: ROOT, input: JSON.stringify({ cases }), encoding: 'utf8', env: childEnv(), maxBuffer: 64 << 20, timeout: 120000,
   });
   const at = (r.stdout || '').lastIndexOf('@@RESULT@@');
   assert(at >= 0, `the child printed no result (exit ${r.status}): ${String(r.stderr || r.stdout).slice(-800)}`);
   const out = JSON.parse(r.stdout.slice(at + 10).split('\n')[0]);
-  assert(!out.error, `the normalize registration failed in the child: ${String(out.error).slice(0, 1000)}`);
-  assert(out.registered === 1, `registerNormalizeRoutes registers POST ${PATH} once; got ${out.registered}`);
+  assert(!out.error, `the firmware registration failed in the child: ${String(out.error).slice(0, 1000)}`);
+  assert(out.registered === 1, `registerFirmwareApiRoutes registers POST ${PATH} once in the child; got ${out.registered}`);
   return out;
 }
 
@@ -247,8 +249,8 @@ async function bothAnswer(cases) {
   const handler = firmwareHandler();
   const firmware = [];
   for (const c of cases) firmware.push(await callHere(handler, c));
-  const normalize = normalizeAnswers(cases).results;
-  return { firmware, normalize };
+  const child = childAnswers(cases).results;
+  return { firmware, child };
 }
 
 // ── What a refusal and a hand-on look like ──────────────────────────────────────────────────────────────────────────
@@ -321,8 +323,8 @@ const OFF_BODIES = [
 
 test('FR1: with `off`, each registration\'s handler, alone, answers an empty body 409 { success: false, code: local-trust-off, error } and hands nothing on', async () => {
   routeModule();
-  const { firmware, normalize } = await bothAnswer([{ trust: 'off', body: {} }]);
-  for (const [name, got] of [['the firmware registration', firmware[0]], ['the normalize registration', normalize[0]]]) {
+  const { firmware, child } = await bothAnswer([{ trust: 'off', body: {} }]);
+  for (const [name, got] of [['the firmware registration', firmware[0]], ['the firmware registration, in a child', child[0]]]) {
     const p = refusalProblems(got);
     assert(p.length === 0, `${name}: ${p.join('; ')}`);
   }
@@ -331,10 +333,10 @@ test('FR1: with `off`, each registration\'s handler, alone, answers an empty bod
 test('FR2: with `off`, the same answer for a dry run, for each single pass, and for a request with no body', async () => {
   routeModule();
   const cases = OFF_BODIES.map(([, c]) => ({ trust: 'off', ...c }));
-  const { firmware, normalize } = await bothAnswer(cases);
+  const { firmware, child } = await bothAnswer(cases);
   const wrong = [];
   OFF_BODIES.forEach(([label], i) => {
-    for (const [name, got] of [['firmware', firmware[i]], ['normalize', normalize[i]]]) {
+    for (const [name, got] of [['firmware', firmware[i]], ['child', child[i]]]) {
       const p = refusalProblems(got);
       if (p.length) wrong.push(`${name} / ${label}: ${p.join('; ')}`);
       else if (show(got.json) !== show(firmware[0].json)) wrong.push(`${name} / ${label}: the same body as the empty body's; got ${show(got.json)}`);
@@ -351,8 +353,8 @@ test('FR3: the error is AC2\'s sentence, word for word; with a marker in every o
     headers: { 'x-marker': 'MARKER-HEADER', 'user-agent': 'MARKER-AGENT', host: 'marker.example.test' },
     body: { versionId: 'MARKER-BODY', dryRun: 'MARKER-DRY', note: 'MARKER-NOTE' },
   };
-  const { firmware, normalize } = await bothAnswer([{ trust: 'off', body: {} }, marked]);
-  for (const [name, got] of [['firmware', firmware], ['normalize', normalize]]) {
+  const { firmware, child } = await bothAnswer([{ trust: 'off', body: {} }, marked]);
+  for (const [name, got] of [['firmware', firmware], ['child', child]]) {
     assert(got[0].json && got[0].json.error === MESSAGE, `${name}: the error is AC2's sentence; got ${show(got[0].json && got[0].json.error)}`);
     const p = refusalProblems(got[1]);
     assert(p.length === 0, `${name}, marked: ${p.join('; ')}`);
@@ -365,16 +367,6 @@ test('FR3: the error is AC2\'s sentence, word for word; with a marker in every o
 
 // ── AC3 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('FR4: each registration registers the export of src/api/firmware/installRoute.js for POST /api/firmware/install, once', async () => {
-  const { firmwareInstallRoute } = routeModule();
-  assert(typeof firmwareInstallRoute === 'function', `installRoute.js exports firmwareInstallRoute, a function; got ${typeof firmwareInstallRoute}`);
-  const posted = firmwareRegistration();
-  assert(posted.length === 1, `the firmware registration registers it once; got ${posted.length}`);
-  assert(posted[0] === firmwareInstallRoute, 'the firmware registration passes the export of installRoute.js');
-  const out = normalizeAnswers([]);
-  assert(out.isRouteExport === true, 'the normalize registration passes the export of installRoute.js');
-});
-
 /** The non-comment lines of a JavaScript file. */
 function codeLines(abs) {
   return read(abs).split(NL).filter((l) => { const t = l.trim(); return t && !t.startsWith('//') && !t.startsWith('*') && !t.startsWith('/*'); });
@@ -382,12 +374,18 @@ function codeLines(abs) {
 
 const JS = /\.(c|m)?js$/;
 
-test('FR5: neither registration file passes handleFirmwareInstall to app.post, and under src/ and bin/ only install.js and installRoute.js name it', () => {
-  for (const f of [FW_API, NORMALIZE]) {
-    const src = read(f);
-    assert(!/app\.post\(\s*['"`]\/api\/firmware\/install['"`]\s*,\s*handleFirmwareInstall\s*\)/.test(src), `${rel(f)} passes handleFirmwareInstall to app.post`);
-    assert(/app\.post\(\s*['"`]\/api\/firmware\/install['"`]\s*,\s*firmwareInstallRoute\s*\)/.test(src), `${rel(f)} registers POST ${PATH} with firmwareInstallRoute`);
-  }
+test('FR4-FR5: the firmware registration registers the export of src/api/firmware/installRoute.js for POST /api/firmware/install, once, and passes it no handler of its own; the normalize routes name no install route; under src/ and bin/ only install.js and installRoute.js name handleFirmwareInstall', async () => {
+  const { firmwareInstallRoute } = routeModule();
+  assert(typeof firmwareInstallRoute === 'function', `installRoute.js exports firmwareInstallRoute, a function; got ${typeof firmwareInstallRoute}`);
+  const posted = firmwareRegistration();
+  assert(posted.length === 1, `the firmware registration registers it once; got ${posted.length}`);
+  assert(posted[0] === firmwareInstallRoute, 'the firmware registration passes the export of installRoute.js');
+  const out = childAnswers([]);
+  assert(out.isRouteExport === true, 'in a child, with the firmware\'s files carried, the firmware registration passes the export of installRoute.js');
+  const fw = read(FW_API);
+  assert(!/app\.post\(\s*['"`]\/api\/firmware\/install['"`]\s*,\s*handleFirmwareInstall\s*\)/.test(fw), `${rel(FW_API)} passes handleFirmwareInstall to app.post`);
+  const normalize = S.stripComments(read(NORMALIZE));
+  assert(!normalize.includes('/api/firmware/install') && !normalize.includes('installRoute'), `${rel(NORMALIZE)} names no install route (ADR 0112 Decision 6)`);
   // A registration anywhere the server loads code from, the entrypoint in bin/ included, which Express would reach
   // before src/api's, would put the unguarded handler back.
   const naming = ['src', 'bin'].flatMap((d) => filesUnder(path.join(ROOT, d)))
@@ -408,17 +406,17 @@ test('FR6: with the setting unset and every value but `off`, each registration h
   routeModule();
   const cases = ON_VALUES.map((trust) => ({ trust, body: DRY }))
     .concat(FAILURES.map((install) => ({ trust: null, install, body: DRY })));
-  const { firmware, normalize } = await bothAnswer(cases);
+  const { firmware, child } = await bothAnswer(cases);
   const wrong = [];
   ON_VALUES.forEach((v, i) => {
-    for (const [name, got] of [['firmware', firmware[i]], ['normalize', normalize[i]]]) {
+    for (const [name, got] of [['firmware', firmware[i]], ['child', child[i]]]) {
       const p = handOnProblems(got);
       if (p.length) wrong.push(`${name} / ${label(v)}: ${p.join('; ')}`);
     }
   });
   FAILURES.forEach((how, j) => {
     const i = ON_VALUES.length + j;
-    for (const [name, got] of [['firmware', firmware[i]], ['normalize', normalize[i]]]) {
+    for (const [name, got] of [['firmware', firmware[i]], ['child', child[i]]]) {
       const p = failedHandOnProblems(got, how);
       if (p.length) wrong.push(`${name} / unset, the install ${how === 'throw' ? 'throws' : 'rejects'}: ${p.join('; ')}`);
     }
@@ -429,8 +427,8 @@ test('FR6: with the setting unset and every value but `off`, each registration h
 test('FR7: one loaded route, three calls: unset hands on, `off` refuses, deleted again hands on', async () => {
   routeModule();
   const cases = [{ trust: null, body: DRY }, { trust: 'off' }, { trust: null, body: DRY }];
-  const { firmware, normalize } = await bothAnswer(cases);
-  for (const [name, got] of [['firmware', firmware], ['normalize', normalize]]) {
+  const { firmware, child } = await bothAnswer(cases);
+  for (const [name, got] of [['firmware', firmware], ['child', child]]) {
     const a = handOnProblems(got[0]);
     const b = refusalProblems(got[1]);
     const c = handOnProblems(got[2]);

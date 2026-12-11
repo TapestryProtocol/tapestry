@@ -1,9 +1,10 @@
 'use strict';
 /**
  * The child process of test/operations/firmware-install-refuses-without-local-trust.test.js (graph-operations-first-slice
- * #73): it loads registerNormalizeRoutes for real, with stand-ins, and calls the handler it registers for
- * POST /api/firmware/install once per case. A child of its own, so the stand-ins it puts in require.cache never reach
- * another suite.
+ * #73): it loads registerFirmwareApiRoutes for real, with stand-ins and the firmware's files carried, and calls the
+ * handler it registers for POST /api/firmware/install once per case (story graph-operations-first-slice #112: the
+ * normalize routes no longer register it, ADR 0112 Decision 6). A child of its own, so the stand-ins it puts in
+ * require.cache never reach another suite.
  *
  * stdin: { cases: [{ trust, body?, noBody?, headers?, markEnv?, install? }] }
  *   trust    the value of TAPESTRY_LOCAL_TRUST for the call; null deletes it
@@ -108,8 +109,8 @@ async function main() {
     post: (p, h) => { if (p === '/api/firmware/install') registered.push(h); },
     put: () => {}, delete: () => {}, patch: () => {}, use: () => {},
   };
-  const { registerNormalizeRoutes } = require(path.join(ROOT, 'src/api/normalize'));
-  await registerNormalizeRoutes(app);
+  const { registerFirmwareApiRoutes } = require(path.join(ROOT, 'src/api/firmware'));
+  registerFirmwareApiRoutes(app);
 
   const routeFile = path.join(ROOT, 'src/api/firmware/installRoute.js');
   let routeExport = null;

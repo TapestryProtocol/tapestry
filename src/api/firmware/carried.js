@@ -11,6 +11,12 @@
  *                 { dir, error } when that manifest doesn't parse; [] when there is no versions folder
  *     activeDir   the name of the version folder the active folder links to, or null when it is not a link
  *
+ *   carriedEnumerations({ activeDir } = {}) → the `enumerations` object of the active folder's manifest.json, or {} when
+ *     there is no manifest, it doesn't parse, or the section is absent or isn't an object (story
+ *     graph-operations-first-slice #112, ADR graph-operations-first-slice/0112 Decision 5). It holds the
+ *     enforce-wordType-conditionals switches apply-enumerations reads: an instruction to today's install, with no home in
+ *     the graph yet.
+ *
  * The active folder is TAPESTRY_FIRMWARE_DIR when it is set, read at each call, else the checkout's firmware/active,
  * and the versions folder is then the checkout's firmware/versions. With TAPESTRY_FIRMWARE_DIR set there is no versions
  * folder: the folder it names is one firmware, not a list of them. It reads with fs alone, never through the files
@@ -79,4 +85,11 @@ function carried({ activeDir, versionsDir } = {}) {
   return { version, versions: versionsIn(versions), activeDir: linked };
 }
 
-module.exports = { carried };
+function carriedEnumerations({ activeDir } = {}) {
+  const active = activeDir === undefined ? defaults().activeDir : activeDir;
+  const m = active ? manifestIn(active) : null;
+  const e = m && m.manifest && typeof m.manifest === 'object' ? m.manifest.enumerations : null;
+  return e && typeof e === 'object' && !Array.isArray(e) ? e : {};
+}
+
+module.exports = { carried, carriedEnumerations };
