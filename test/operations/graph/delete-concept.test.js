@@ -547,7 +547,9 @@ test('DC24: a part that is another concept\'s too, or isn\'t the kind of node it
   for (const id of ['hut', 'igloo']) assert(namesNode(err(await refused(`ac3-${id}`, 409, 'shared-part')), nodeOf(p.state, p.made.hut.nodes.conceptGraph)), `${id}: names the concept graph wired to both headers`);
   assert(namesNode(err(await refused('ac3-tent', 409, 'shared-part')), nodeOf(p.state, p.node.tentTapestry)), 'tent: names the tapestry wired as a second concept graph');
   const villa = err(await refused('ac3-villa', 409, 'shared-part'));
-  assert(namesNode(villa, nodeOf(p.state, p.prop.roof)) && /rules (check|repair)/.test(villa), `villa: names the property under two concepts, and rules check or repair; got ${show(villa)}`);
+  // Story graph-operations-first-slice #106 (ADR 0106 Decision 12): rules check and rules repair no longer run
+  // property-has-one-parent, so the refusal names graph describe-concept, which reports a tangled tree.
+  assert(namesNode(villa, nodeOf(p.state, p.prop.roof)) && /graph describe-concept/.test(villa) && !/rules (check|repair)/.test(villa), `villa: names the property under two concepts, and graph describe-concept, not rules check or repair; got ${show(villa)}`);
   assert(namesNode(err(await refused('ac3-lodge', 409, 'shared-part')), nodeOf(p.state, p.node.lodgeStray)), 'lodge: names the node that isn\'t a property hanging under its primary property');
 });
 
