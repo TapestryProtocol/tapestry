@@ -613,12 +613,15 @@ function requiredUnderOperations(file, seen = new Set()) {
   return seen;
 }
 
-test('LD1: lifecycle seed-firmware and status, and each file under src/operations/ they require, call no server; both are open to the owner and admins', () => {
+test('LD1: lifecycle seed-firmware and status, and each file under src/operations/ they require, call no server; status is open to the owner and admins, seed-firmware to the owner', () => {
+  // seed-firmware is owner-only since story graph-operations-first-slice #124 (ADR graph-operations-first-slice/0124
+  // Decision 1); a local caller still runs it.
+  const WANT = { 'seed-firmware.js': 'owner-only', 'status.js': 'owner-and-admins' };
   for (const name of ['seed-firmware.js', 'status.js']) {
     const file = path.join(LIFECYCLE, name);
     const decl = read(file);
     const acc = [...decl.matchAll(/\baccess:\s*'([^']+)'/g)].map((m) => m[1]);
-    assert(show(acc) === show(['owner-and-admins']), `lifecycle ${name}: access 'owner-and-admins'; got ${show(acc)}`);
+    assert(show(acc) === show([WANT[name]]), `lifecycle ${name}: access '${WANT[name]}'; got ${show(acc)}`);
     for (const f of requiredUnderOperations(file)) {
       const text = read(f);
       for (const bad of ['fetch(', 'http://', 'TAPESTRY_API_BASE']) {
