@@ -312,6 +312,7 @@ const suites = [
   // shrink-only list, the runtime walk of the public and signed-in routes, the converted handlers, and the two
   // host-state reads. Stack-free: child_process is a stand-in.
   { file: 'answer-failure.test.js' },
+  { file: 'strfry-import-never-stops-the-server.test.js' },
   { file: 'failure-answers-scan.test.js' },
   { file: 'failure-answers-walk.test.js' },
   { file: 'failure-answers-handlers.test.js' },
