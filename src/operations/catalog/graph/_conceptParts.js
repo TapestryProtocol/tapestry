@@ -25,7 +25,7 @@
  *                          2's rule for the chain; ADR 0003 Decision 1's for the steps)
  *   conceptOrder(keys, graph)  pure: one word's concepts in B11's order, most specific first, each once (ADR
  *                          tapestry-explorer-read/0005 Decision 1); graph list-validation-nodes reads it
- *   conceptNode(read, key) the node a `concept` input names, refused as graph list-elements refuses it: unknown-node
+ *   conceptNode(read, key)  the node a `concept` input names, refused as graph list-elements refuses it: unknown-node
  *                          for a key no node has (a change entry aside), not-a-concept for a node that is no concept
  *                          header, each in list-elements' words (ADR tapestry-explorer-read/0003 Decisions 1 and 3)
  *   coreRoles(read, key)   every keyed node in each of the concept's eight roles, with its labels, in three statements
@@ -376,4 +376,4 @@ async function coreRoles(read, key) {
   return { rows, missing: ROLES.filter((role) => !rows.some((r) => r.role === role)) };
 }
 
-module.exports = { setsWalk, propertiesWalk, countParts, placementGraph, placementOf, conceptOrder, conceptNode, coreRoles, UNKNOWN_NODE, NOT_A_CONCEPT };
+module.exports = { setsWalk, propertiesWalk, countParts, placementGraph, placementOf, conceptOrder, conceptNode, coreRoles, nameOrder, UNKNOWN_NODE, NOT_A_CONCEPT };

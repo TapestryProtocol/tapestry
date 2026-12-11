@@ -9,7 +9,8 @@
  *                                     order: the cause first (RS11, RS10, RS5 or RS4), then RS1 for a pass, then one
  *                                     sentence a finding for a fail. An "if" finding gives none, and a finding under a
  *                                     "contains" folds into it. A fail left with no sentence gives RS8. `answer` is the
- *                                     whole check-node answer, for its build date and for RS7's second form
+ *                                     whole check-node answer, for its build date and for RS7's second form. `mono`
+ *                                     names the path, the name, and each value slot whose value is a list or an object
  *   lineOf(reason)                    the reason's line id: RL1, RL4, RL5, RL6, or null for RS1
  *   linesOf(reasons)                  each reason's line where it shows: a line shared by several reasons of one row
  *                                     shows once, under the last of them; null elsewhere
@@ -25,7 +26,8 @@
  *   kindLine(concepts)                K5 with the one concept's name, K6 with the count, null for none
  *   seenFrom(concepts, from)          `from` when it names a concept of the word, else the first concept's key
  *   orderChecks(validationNodes, checks)
- *                                     for each row of the page read, the check of its JSON Schema node, or null
+ *                                     for each row of the page read, the check of its JSON Schema node for its concept,
+ *                                     or null
  *   titleFail(rows, seen, answer, WORDS)
  *                                     the first row of the concept seen from whose check fails, rows as [{ node, check }],
  *                                     with its first reason and that reason's line; null otherwise
@@ -53,6 +55,11 @@ function slots(text, values) {
 
 function reason(id, fills = {}, { form = 0, mono = [], details = null } = {}) {
   return { id, form, fills, mono, details };
+}
+
+/** `mono` with each slot of `values` whose value is a list or an object, shown as JSON in mono (ADR 0005 Decision 5). */
+function monoWith(mono, values) {
+  return [...mono, ...Object.keys(values).filter((slot) => values[slot] !== null && typeof values[slot] === 'object')];
 }
 
 function markOf(check) {
@@ -94,7 +101,7 @@ function dateText(iso) {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
-/** The sentence of one finding of a fail, or null when it gives none. */
+/** The sentence of one finding of a fail. */
 function findingReason(f, check, answer, WORDS) {
   const at = typeof f.path === 'string' ? f.path : '';
   const params = f.params || {};
@@ -104,13 +111,15 @@ function findingReason(f, check, answer, WORDS) {
       : reason('RS2', { path: `${at}.${params.missingProperty}` }, { mono: ['path'] });
   }
   if (f.keyword === 'const') {
+    const wanted = params.allowedValue;
     if (Array.isArray(f.holds) && f.holds.length > 0) {
-      return reason('RS6', { path: at, value: valueText(params.allowedValue), items: listText(f.holds) }, { form: 1, mono: ['path'] });
+      return reason('RS6', { path: at, value: valueText(wanted), items: listText(f.holds) }, { form: 1, mono: monoWith(['path'], { value: wanted }) });
     }
-    return reason('RS6', { path: at, value: valueText(params.allowedValue), 'what it holds': valueText(f.holds) }, { mono: ['path'] });
+    return reason('RS6', { path: at, value: valueText(wanted), 'what it holds': valueText(f.holds) }, { mono: monoWith(['path'], { value: wanted, 'what it holds': f.holds }) });
   }
   if (f.keyword === 'enum') {
-    return reason('RS6', { path: at, value: oneOfText(params.allowedValues, WORDS), 'what it holds': valueText(f.holds) }, { mono: ['path'] });
+    // {value} joins the allowed values in words, so it is no one JSON value and stays plain.
+    return reason('RS6', { path: at, value: oneOfText(params.allowedValues, WORDS), 'what it holds': valueText(f.holds) }, { mono: monoWith(['path'], { 'what it holds': f.holds }) });
   }
   if (f.keyword === 'contains' && at === WORD_TYPES && typeof f.wants === 'string' && f.wants !== '') {
     // The second form, when the word passes every JSON Schema of the concept whose key the constant is.
@@ -138,7 +147,7 @@ function reasonsOf(check, answer, WORDS) {
   const findings = (Array.isArray(check.findings) ? check.findings : []).filter((f) => f && f.keyword !== 'if');
   const containers = findings.filter((f) => f.keyword === 'contains' && typeof f.schemaPath === 'string').map((f) => `${f.schemaPath}/`);
   const own = findings.filter((f) => !(typeof f.schemaPath === 'string' && containers.some((p) => f.schemaPath.startsWith(p))));
-  const out = own.map((f) => findingReason(f, check, answer, WORDS)).filter(Boolean);
+  const out = own.map((f) => findingReason(f, check, answer, WORDS));
   return out.length ? out : [reason('RS8')];
 }
 
@@ -187,7 +196,8 @@ function seenFrom(concepts, from) {
 
 function orderChecks(validationNodes, checks) {
   const list = Array.isArray(checks) ? checks : [];
-  return (validationNodes || []).map((row) => list.find((c) => c && c.schema && c.schema.tapestryKey === row.tapestryKey) || null);
+  return (validationNodes || []).map((row) => list.find((c) => c && c.schema && c.concept
+    && c.schema.tapestryKey === row.tapestryKey && c.concept.tapestryKey === row.concept) || null);
 }
 
 function titleFail(rows, seen, answer, WORDS) {
@@ -213,8 +223,11 @@ function typesNote(wordTypes, keys) {
 
 function wordOutcome(status, body) {
   if (status === 401 || status === 403) return 'refused';
-  // A key that names no node, a change entry's, or a key that is no tapestryKey at all.
-  if (status === 404 || status === 400) return 'not-found';
+  // As explorerConcept.js's pageOutcome reads them: a key that names no node, a change entry's, or a key that is no
+  // tapestryKey at all. Any other 404 or 400, such as a route that never loaded, says nothing of the word.
+  const code = body && typeof body.code === 'string' ? body.code : null;
+  if (status === 404 && code === 'unknown-node') return 'not-found';
+  if (status === 400 && code === 'invalid-input' && body.input === 'node') return 'not-found';
   if (status !== 200) return 'failed';
   const concepts = body && body.data ? body.data.concepts : null;
   if (!Array.isArray(concepts)) return 'failed';

@@ -853,6 +853,12 @@
   align-items: flex-start;
   gap: var(--space-1);
 }
+/* A word page's text can hold runs with no space to wrap at: a reason's JSON (a constant that is a whole section), a
+   long word type, a check's own words. Such a run wraps anywhere rather than run past the card. */
+.explorer .explorer-word-cards,
+.explorer .explorer-title-fail {
+  overflow-wrap: anywhere;
+}
 
 /* The fail under a word's title (B10): the Fails mark, then the first reason, on a line that wraps; its line under
    them. */
@@ -887,8 +893,9 @@
 .explorer .explorer-square-tag {
   display: inline-flex;
   align-items: center;
-  height: var(--tag-h);
+  min-height: var(--tag-h);
   padding: 0 var(--space-1);
   border: var(--line-1) solid var(--border-hairline);
   border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
 }

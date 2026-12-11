@@ -27,7 +27,7 @@
  *                                 nodes found, [{ tapestryKey, uuid }]
  *   readSchema(value, label)      one schema node's json tag read as schemaOf reads it → { schema }, or { problem } naming
  *                                 label (ADR tapestry-explorer-read/0005 Decision 3); schemaOf calls it
- *   problemsOf(schema, json)    { problems: [{ path, message }] }, or { problem } when the schema doesn't compile
+ *   problemsOf(schema, json)      { problems: [{ path, message }] }, or { problem } when the schema doesn't compile
  *   fits(read, concept, json, { record })  a write's check: { fits: true | false | null, problems, problem, waiting };
  *                                 null with no schema to check against, or when the JSON misses only its graphContext
  *                                 (waiting); record names the install record's sections the node carries, set aside

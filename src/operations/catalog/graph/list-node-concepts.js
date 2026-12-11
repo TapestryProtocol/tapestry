@@ -7,15 +7,14 @@
  *
  * Its concepts and their sets come from _word.js's walk up from the node, each concept's sets in graph list-elements'
  * order (_walk.js's setsByElement), and each concept's key from _concepts.js's headersByKey. Its word types come from
- * the Tapestry JSON the Tapestry LMDB holds for it (_schemas.js's tapestryJsonOf).
+ * the Tapestry JSON the Tapestry LMDB holds for it (_word.js's storedJsonOf: an entry the store can't decode gives none).
  */
 
 const graph = require('../../graph');
 const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
-const { tapestryJsonOf } = require('./_schemas');
-// The walk up from a node and its refusal of a node no node has (ADR 0005 Decision 1).
-const { wordOf, UNKNOWN_NODE } = require('./_word');
+// The walk up from a node, its refusal of a node no node has, and the store's entry (ADR 0005 Decision 1).
+const { wordOf, storedJsonOf, UNKNOWN_NODE } = require('./_word');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
@@ -94,7 +93,7 @@ module.exports = {
       node: key,
       pov: { name: pov.name, observer: pov.observer, cutoff: pov.cutoff, scored: pov.scored },
       concepts: word.concepts.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name, key: c.key, sets: c.sets })),
-      wordTypes: wordTypesOf(tapestryJsonOf(key)),
+      wordTypes: wordTypesOf(storedJsonOf(key)),
     };
   },
 };

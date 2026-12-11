@@ -3,9 +3,9 @@ import { joinNames, typesNote } from '@tapestry/explorerWord';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
-import { Bars } from './Reading';
+import { Bars, Status } from './Reading';
 import SquareTag from './SquareTag';
-import { FAILED, IN, useReadOne } from './readAll';
+import { FAILED, IN, READING, useReadOne } from './readAll';
 
 /**
  * The card "Which concepts it belongs to" on a word's page (tapestry-explorer-read #5; ADR tapestry-explorer-read/0005
@@ -13,8 +13,10 @@ import { FAILED, IN, useReadOne } from './readAll';
  * concept in B11's order, the page read's, matched by tapestryKey though the read answers by name: X135 with the concept
  * in bold and the sets that hold the word itself as plain text, or L19 where the read gives no sets. Then X136 with
  * each word type as stored, a square tag in mono, or "Not set" (X83); then X137 when the word types name a concept
- * key the graph does not join the word to. While it reads, the title over still bars; a failed read shows X43 with
- * "Try again", which repeats this read alone. A 401 or a 403 goes to the gate.
+ * key the graph does not join the word to. Under the title, a status region stands in every state, as Overview's cards'
+ * do: while the card reads, it holds X85's fourth form with FILLS.wordConcepts over still bars (B34), and it is empty
+ * once the read lands or fails. A failed read shows X43 with "Try again", which repeats this read alone. A 401 or a
+ * 403 goes to the gate.
  */
 
 const CONCEPTS = '/api/tapestry/graph/list-node-concepts';
@@ -57,6 +59,7 @@ export default function WordConcepts({ nodeKey, order, onReadStatus }) {
   return (
     <Card className="explorer-mounted-card">
       <h2 className="h4">{WORDS.X134}</h2>
+      <Status caption={read.state === READING ? fill(WORDS.X85[3], { name: FILLS.wordConcepts }) : null} />
       {body}
     </Card>
   );

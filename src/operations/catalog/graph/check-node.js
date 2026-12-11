@@ -8,7 +8,7 @@
  * Each check follows the first of D59's rules that holds:
  *   1. the JSON Schema can't be used (_schemas.js's readSchema of its json tag, then its compile): unchecked, cause schema;
  *   2. the store holds no Tapestry JSON for the node: fails, cause no-json;
- *   3. the store's entry isn't an object: unchecked, cause unreadable-json;
+ *   3. the store's entry isn't an object, or the store can't decode it: unchecked, cause unreadable-json;
  *   4. otherwise passes, or fails with a finding for each of ajv's errors.
  * The schema is read as rule 4 and the derive step read it; the check is _schemas.js's validatorOf with detail, and
  * every part of the JSON is judged: word's list of word types, graphContext and the install record's sections too.
@@ -17,9 +17,9 @@
 const graph = require('../../graph');
 const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
-const { readSchema, validatorOf, tapestryJsonOf } = require('./_schemas');
-// The walk up from a node, its refusal of a node no node has, and the order by name (ADR 0005 Decision 1).
-const { wordOf, nameOrder, UNKNOWN_NODE } = require('./_word');
+const { readSchema, validatorOf } = require('./_schemas');
+// The walk up from a node, its refusal of a node no node has, the order by name, and the store's entry (ADR 0005 Decision 1).
+const { wordOf, nameOrder, storedJsonOf, UNKNOWN_NODE } = require('./_word');
 
 /** The keywords whose findings carry `holds`, the value at the instance path. */
 const HOLDS = new Set(['const', 'enum', 'contains']);
@@ -65,7 +65,7 @@ function findingOf(err, problem, schema, json) {
   return f;
 }
 
-/** One check, by D59's four rules in order. `stored` is tapestryJsonOf's answer for the node. */
+/** One check, by D59's four rules in order. `stored` is _word.js's storedJsonOf answer for the node. */
 function checkOf(s, concept, stored) {
   const base = { schema: { tapestryKey: s.tapestryKey, name: s.name }, concept: { tapestryKey: concept.tapestryKey, name: concept.name, key: concept.key } };
   const label = `${concept.name ? `"${concept.name}"` : concept.tapestryKey}'s JSON schema node (${s.tapestryKey})`;
@@ -119,7 +119,7 @@ const CHECK = {
       properties: { ...REF, key: { type: 'string', nullable: true, description: "Its header's key, oKeys.singular, else its singular name's; null when it has none" } },
     },
     outcome: { type: 'string', enum: ['passes', 'fails', 'unchecked'], description: 'passes, fails, or unchecked when it could not be checked' },
-    cause: { type: 'string', nullable: true, enum: ['schema', 'no-json', 'unreadable-json', null], description: "schema: the JSON Schema can't be used; no-json: the store holds no Tapestry JSON for the node; unreadable-json: what it holds isn't an object; null when the check ran" },
+    cause: { type: 'string', nullable: true, enum: ['schema', 'no-json', 'unreadable-json', null], description: "schema: the JSON Schema can't be used; no-json: the store holds no Tapestry JSON for the node; unreadable-json: what it holds isn't an object, or can't be decoded; null when the check ran" },
     problem: { type: 'string', nullable: true, description: "With cause schema, why it can't be used, in _schemas.js's words; else null" },
     findings: { type: 'array', items: FINDING, description: 'With fails and no cause, one for each of ajv\'s errors, in its order; else empty' },
   },
@@ -133,7 +133,7 @@ module.exports = {
   summary: "A node checked against each JSON Schema node of its concepts, with the Tapestry JSON the Tapestry LMDB holds for it",
   description: [
     "Check a node (`node`, its tapestryKey) against each JSON Schema node of its concepts, those `graph list-validation-nodes` lists: the Tapestry JSON the Tapestry LMDB holds under its tapestryKey, whole and strictly, with nothing set aside, not word's list of word types, not graphContext, not the install record's cameFrom or installed. It reads no other place.",
-    "Each check follows the first rule that holds: the JSON Schema can't be used (its json tag can't be read as the derive step reads it, or it doesn't compile): `unchecked`, cause `schema`, with the `problem` in words; the store holds no Tapestry JSON for the node: `fails`, cause `no-json`; what the store holds isn't an object: `unchecked`, cause `unreadable-json`; otherwise `passes`, or `fails` with a finding for each of ajv's errors, in its order, as { keyword, path, schemaPath, params, words }, with `holds` for const, enum and contains, and `wants` for contains.",
+    "Each check follows the first rule that holds: the JSON Schema can't be used (its json tag can't be read as the derive step reads it, or it doesn't compile): `unchecked`, cause `schema`, with the `problem` in words; the store holds no Tapestry JSON for the node: `fails`, cause `no-json`; what the store holds isn't an object, or can't be decoded: `unchecked`, cause `unreadable-json`; otherwise `passes`, or `fails` with a finding for each of ajv's errors, in its order, as { keyword, path, schemaPath, params, words }, with `holds` for const, enum and contains, and `wants` for contains.",
     "`built` says whether the node carries tapestryJsonUpdatedAt, and `builtAt` gives it as an ISO 8601 date: a number above 10^12 read as milliseconds, any other positive number as seconds, null for anything else. `json` is `held`, `missing` (no entry, or one with no data) or `unreadable`. `checks` holds each check, as { schema, concept, outcome, cause, problem, findings }, by concept name, then schema name, then the schema's tapestryKey.",
     "Read from a point of view, the owner's by default or `pov=everyone`: the point of view decides nothing here, and the answer says which it read from. No paging. Changes nothing, the store included.",
   ].join('\n\n'),
@@ -151,7 +151,7 @@ module.exports = {
         pov: R.POV,
         built: { type: 'boolean', description: 'Whether the node carries tapestryJsonUpdatedAt' },
         builtAt: { type: 'string', nullable: true, description: 'That value as an ISO 8601 date; null when it is no positive number' },
-        json: { type: 'string', enum: ['held', 'missing', 'unreadable'], description: "What the store holds for the node: held, missing (no entry, or one with no data), or unreadable (data that isn't an object)" },
+        json: { type: 'string', enum: ['held', 'missing', 'unreadable'], description: "What the store holds for the node: held, missing (no entry, or one with no data), or unreadable (data that isn't an object, or an entry the store can't decode)" },
         checks: { type: 'array', items: CHECK, description: 'One for each JSON Schema node of its concepts: by concept name, then schema name, then tapestryKey' },
       },
     },
@@ -165,7 +165,7 @@ module.exports = {
     const word = await wordOf(read, key, { keys: true, schemas: true, json: true });
     const concepts = new Map(word.concepts.map((c) => [c.tapestryKey, c]));
     const built = word.node.builtAt !== null && word.node.builtAt !== undefined;
-    const stored = tapestryJsonOf(key);
+    const stored = storedJsonOf(key);
     return {
       node: key,
       pov: { name: pov.name, observer: pov.observer, cutoff: pov.cutoff, scored: pov.scored },

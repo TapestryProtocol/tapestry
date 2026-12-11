@@ -12,7 +12,7 @@ import { FAILED, IN } from './readAll';
  * The card "Validation nodes" on a word's page (tapestry-explorer-read #5; ADR tapestry-explorer-read/0005 Decision 7;
  * design guide, Mark row). Its rows come from the page read, one for each JSON Schema node in B11's order; the marks
  * come from the check read, which the page sends and hands in as `check` ({ state, value, retry }), placed by each
- * row's JSON Schema node (orderChecks).
+ * row's JSON Schema node and its concept (orderChecks).
  *
  * A row: the JSON Schema node's name as a link to its own page, the mark, "seen from here" (X131) on the seen-from
  * concept's row, then the concept's name as semibold plain text, then each reason with its line once under the last

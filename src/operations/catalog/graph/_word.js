@@ -17,7 +17,11 @@
  *                                      those headers through the JSON schema's wiring type, { tapestryKey, name,
  *                                      concept }, concept the header's tapestryKey; with `json`, each also carries
  *                                      `json`, its json tag's value (null with none). Unordered: each read orders them
- *   nameOrder(a, b)     names from A to Z without case, then as written, then by tapestryKey; a node with no name last
+ *   nameOrder(a, b)     _conceptParts.js's: names from A to Z without case, then as written, then by tapestryKey; a
+ *                       node with no name last
+ *   storedJsonOf(key)   _schemas.js's tapestryJsonOf of the node, save that an entry the store can't decode reads as
+ *                       one whose data isn't an object, { problem }, so its word alone reads unreadable; a store that
+ *                       can't open still fails the read (ADR 0005 Decision 3, Amendment 1)
  *
  * W1, the walk, is one statement from the node up, as graph search's and graph list-elements' walks go: the node, no
  * change entry; each node that holds it directly through the class thread's termination; up the class thread's
@@ -33,18 +37,13 @@ const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { types, setsByElement } = require('./_walk');
 const { rel, headersByKey } = require('./_concepts');
+const { nameOrder } = require('./_conceptParts');
+const { tapestryJsonOf } = require('./_schemas');
 
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node that names no node of the graph (a change entry is not one)' });
 
 const text = (x) => (typeof x === 'string' && x !== '' ? x : null);
 const keyed = (k) => typeof k === 'string' && k !== '' && k !== '{}';
-const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-
-/** Names from A to Z without case, then as written, then by tapestryKey; a node with no name last. */
-function nameOrder(a, b) {
-  if (a.name === null || b.name === null) return ((a.name === null) - (b.name === null)) || byCode(a.tapestryKey, b.tapestryKey);
-  return byCode(a.name.toLowerCase(), b.name.toLowerCase()) || byCode(a.name, b.name) || byCode(a.tapestryKey, b.tapestryKey);
-}
 
 /** The node keyed $key, no change entry: its facts and its build date as stored. */
 const nodeStatement = () => `MATCH (n:TapestryNode {tapestryKey: $key})
@@ -106,4 +105,14 @@ async function wordOf(read, key, { keys = false, schemas = false, json = false }
   return { node, concepts, schemaNodes };
 }
 
-module.exports = { UNKNOWN_NODE, wordOf, nameOrder };
+/** The node's Tapestry JSON (see above): the store opens first, outside the catch, and only the entry's read is caught. */
+function storedJsonOf(key) {
+  require('../../../lib/tapestry-store').getDb();
+  try {
+    return tapestryJsonOf(key);
+  } catch (err) {
+    return { problem: `its tapestryJson can't be decoded: ${err && err.message}` };
+  }
+}
+
+module.exports = { UNKNOWN_NODE, wordOf, nameOrder, storedJsonOf };
