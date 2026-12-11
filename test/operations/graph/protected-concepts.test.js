@@ -29,6 +29,12 @@
  *   PC18 the catalog: every write through the path takes ruling and lists protected-concept; no other operation does;
  *        a declaration of its own ruling input is left out
  *   PC19 the external CLI's skill and README say what an agent does when refused: stop, ask the owner, --ruling <key>
+ *   Review round 1 (engineering-team/reviews/graph-operations-first-slice/100-protected-concepts-guard.md):
+ *   PC20 (finding 1) link-set and unlink-set: the set that moves counts as changed, both ways; a ruling on one protected
+ *        concept can't put another under it; a control concept's superset can't be moved at all
+ *   PC21 (finding 2) a node of two protected concepts needs a ruling that opens both, before the write and after it;
+ *        a concept another of the node's concepts is below needs no opener of its own
+ *   PC22 (finding 3) a marked header with no superset is protected
  */
 
 const fs = require('fs');
@@ -54,6 +60,29 @@ function refused(r, what, keys) {
 function passed(r, what) {
   assert(r.status === 200, `${what}: 200; got ${r.status} ${show(r.body).slice(0, 500)}`);
 }
+
+/** The first concept header named `name` in a state → its tapestryKey. */
+function headerNamed(state, name) {
+  const n = state.nodes.find((x) => x.labels.includes('ConceptHeader') && x.props.name === name);
+  assert(n, `the graph has a header named ${name}`);
+  return n.props.tapestryKey;
+}
+
+/** The owner's `setup` (each must answer 200), then `next(setupAnswers, k)`'s requests, over one copy of `graph`. */
+async function after(graph, setup, next, spec) {
+  const g = await graph();
+  const { dir, file } = put(g.state);
+  const s = go(file, dir, setup);
+  for (const q of setup) passed(s.req(q.id), `setup ${q.id}`);
+  const mid = readState(file);
+  const a = go(file, dir, next(s, g.k), spec);
+  return { a, k: g.k, s, mid, state: readState(file) };
+}
+const linked = (state, parent, set) => {
+  const eid = (key) => (state.nodes.find((n) => n.props.tapestryKey === key) || {}).eid;
+  return state.rels.some((r) => r.type === 'IS_A_SUPERSET_OF' && r.from === eid(parent) && r.to === eid(set));
+};
+const mark = (id, node, k) => post(id, 'add-to-concept', { node, concept: k.protected.conceptHeader, fields: { description: 'the owner keeps it' } });
 
 /** One run over a copy of `graph` → { a, state (after), before (the state it began with) }. */
 async function over(graph, requests, spec) {
@@ -330,14 +359,15 @@ PC.stateOf = async (read) => { n += 1; if (n === 2) throw new Error('the protect
 });
 
 // ── PC17 ──
-test('PC17: changedKeys gives node, from, concept and nodes, each once, and never a change\'s to alone', () => {
+test('PC17: changedKeys gives node, from, concept and nodes, each once, and a change\'s to only when a set is linked or unlinked', () => {
   const PC = require(path.join(ROOT, 'src/operations/protected.js'));
   const rows = [
     [{ change: 'relationship-added', type: 'CITES', from: 'a', to: 'b' }, ['a']],
     [{ change: 'relationship-removed', type: 'CITES', from: 'a', to: 'b', count: 2 }, ['a']],
     [{ change: 'element-created', node: 'e', from: 's', concept: 'h' }, ['e', 's', 'h']],
     [{ change: 'membership-added', type: 'HAS_ELEMENT', from: 's', to: 'e', concept: 'h' }, ['s', 'h']],
-    [{ change: 'set-linked', from: 'p', to: 's' }, ['p']],
+    [{ change: 'set-linked', from: 'p', to: 's' }, ['p', 's']],
+    [{ change: 'set-unlinked', from: 'p', to: 's' }, ['p', 's']],
     [{ change: 'node-deleted', node: 'e', nodes: ['x', 'y'] }, ['e', 'x', 'y']],
     [{ change: 'concept-created', concept: 'h', nodes: ['h', 'c1', 'c2'] }, ['h', 'c1', 'c2']],
     [{ change: 'copies-set', nodes: ['e1', 'e2'], concept: 'h' }, ['h', 'e1', 'e2']],
@@ -409,6 +439,91 @@ test('PC19: the external CLI\'s skill and README say what an agent does when ref
   assert(/no ruling opens/i.test(section), 'the section says no ruling opens the owner\'s list and rulings');
   const readme = read('clients/cli/README.md');
   assert(readme.includes('`protected-concept`') && readme.includes('--ruling <key>') && /ask the owner/.test(readme), 'the README says the same in brief');
+});
+
+// ── PC20 (review round 1, finding 1) ──
+test('PC20: link-set and unlink-set count the set that moves: a ruling on one protected concept can\'t put another under it, and a control concept\'s superset can\'t move', async () => {
+  // shelf marked too; the admin holds shelfRuling only.
+  const { k } = await world();
+  const { a, mid, state } = await after(world, [mark('markShelf', k.shelf.conceptHeader, k)], () => [
+    post('inToy', 'create-element', el(k.toy.conceptHeader, 'Rex', { ruling: k.shelfRuling }), 'admin'),
+    post('linkToy', 'link-set', { set: k.toy.nodes.superset, parent: k.shelf.nodes.superset, ruling: k.shelfRuling }, 'admin'),
+    post('inToyAgain', 'create-element', el(k.toy.conceptHeader, 'Rex', { ruling: k.shelfRuling }), 'admin'),
+    post('linkRuling', 'link-set', { set: k.ruling.nodes.superset, parent: k.shelf.nodes.superset, ruling: k.shelfRuling }, 'admin'),
+  ]);
+  for (const id of ['inToy', 'linkToy', 'inToyAgain']) refused(a.req(id), id, [k.toy.conceptHeader]);
+  refused(a.req('linkRuling'), 'linkRuling', [k.ruling.conceptHeader]);
+  assert(!linked(state, k.shelf.nodes.superset, k.toy.nodes.superset) && !linked(state, k.shelf.nodes.superset, k.ruling.nodes.superset), 'neither superset was linked under shelf\'s');
+  assert(entryCount(state) === entryCount(mid), 'no entry was recorded');
+
+  // shelf free: with no ruling, toy's superset can't go under shelf's, nor ruling's; shelf's under toy's needs toy's ruling.
+  const two = await over(world, [
+    post('toyUnderShelf', 'link-set', { set: k.toy.nodes.superset, parent: k.shelf.nodes.superset }, 'admin'),
+    post('rulingUnderShelf', 'link-set', { set: k.ruling.nodes.superset, parent: k.shelf.nodes.superset }, 'admin'),
+    post('shelfUnderToy', 'link-set', { set: k.shelf.nodes.superset, parent: k.toy.nodes.superset }, 'admin'),
+    post('shelfUnderToyShelfRuling', 'link-set', { set: k.shelf.nodes.superset, parent: k.toy.nodes.superset, ruling: k.shelfRuling }, 'admin'),
+    post('shelfUnderToyRuled', 'link-set', { set: k.shelf.nodes.superset, parent: k.toy.nodes.superset, ruling: k.toyRuling }, 'admin'),
+  ]);
+  refused(two.a.req('toyUnderShelf'), 'toyUnderShelf', [k.toy.conceptHeader]);
+  refused(two.a.req('rulingUnderShelf'), 'rulingUnderShelf', [k.ruling.conceptHeader]);
+  refused(two.a.req('shelfUnderToy'), 'shelfUnderToy', [k.toy.conceptHeader]);
+  refused(two.a.req('shelfUnderToyShelfRuling'), 'shelfUnderToyShelfRuling', [k.toy.conceptHeader]);
+  passed(two.a.req('shelfUnderToyRuled'), 'shelfUnderToyRuled');
+  assert(data(two.a.req('shelfUnderToyRuled')).change.ruling === k.toyRuling, `the link's entry names toy's ruling; got ${show(data(two.a.req('shelfUnderToyRuled')).change)}`);
+  assert(linked(two.state, k.toy.nodes.superset, k.shelf.nodes.superset) && !linked(two.state, k.shelf.nodes.superset, k.toy.nodes.superset), 'only shelf\'s superset went under toy\'s');
+
+  // unlink: the owner put toy's superset under free shelf's; taking it out again changes toy.
+  const three = await after(world, [post('ownerLink', 'link-set', { set: k.toy.nodes.superset, parent: k.shelf.nodes.superset })], () => [
+    post('unlink', 'unlink-set', { set: k.toy.nodes.superset, parent: k.shelf.nodes.superset }, 'admin'),
+    post('unlinkShelfRuling', 'unlink-set', { set: k.toy.nodes.superset, parent: k.shelf.nodes.superset, ruling: k.shelfRuling }, 'admin'),
+    post('unlinkRuled', 'unlink-set', { set: k.toy.nodes.superset, parent: k.shelf.nodes.superset, ruling: k.toyRuling }, 'admin'),
+  ]);
+  refused(three.a.req('unlink'), 'unlink', [k.toy.conceptHeader]);
+  refused(three.a.req('unlinkShelfRuling'), 'unlinkShelfRuling', [k.toy.conceptHeader]);
+  passed(three.a.req('unlinkRuled'), 'unlinkRuled');
+  assert(!linked(three.state, k.shelf.nodes.superset, k.toy.nodes.superset), 'the ruled unlink took toy\'s superset out');
+});
+
+// ── PC21 (review round 1, finding 2) ──
+test('PC21: a node of two protected concepts needs a ruling that opens both, before the write and after it; a concept another of its concepts is below needs no opener', async () => {
+  const k0 = (await world()).k;
+  const fields = { description: 'one more section' };
+  const { a, s } = await after(world, [
+    mark('markShelf', k0.shelf.conceptHeader, k0),
+    post('both', 'create-element', W.element(k0.ruling.conceptHeader, 'toy and shelf ruling', { concepts: [k0.toy.conceptHeader, k0.shelf.conceptHeader] })),
+  ], (setup, k) => [
+    post('oakIntoToy', 'add-to-concept', { node: k.oak, concept: k.toy.conceptHeader, fields, ruling: k.toyRuling }, 'admin'),
+    post('teddyIntoShelf', 'add-to-concept', { node: k.teddy, concept: k.shelf.conceptHeader, fields, ruling: k.shelfRuling }, 'admin'),
+    post('oakIntoToyBoth', 'add-to-concept', { node: k.oak, concept: k.toy.conceptHeader, fields, ruling: setup.req('both').body.data.element.tapestryKey }, 'admin'),
+  ]);
+  const k = k0;
+  refused(a.req('oakIntoToy'), 'oakIntoToy', [k.shelf.conceptHeader]);
+  assert(/doesn't name it/.test(err(a.req('oakIntoToy'))), `the words say the ruling doesn't name shelf; got ${err(a.req('oakIntoToy'))}`);
+  refused(a.req('teddyIntoShelf'), 'teddyIntoShelf', [k.toy.conceptHeader]);
+  passed(a.req('oakIntoToyBoth'), 'oakIntoToyBoth');
+  assert(data(a.req('oakIntoToyBoth')).change.ruling === s.req('both').body.data.element.tapestryKey, 'the entry names the ruling on both');
+
+  const two = await over(world, [
+    post('teddyIntoBall', 'add-to-concept', { node: k.teddy, concept: k.ball.conceptHeader, fields, ruling: k.ballRuling }, 'admin'),
+    post('redByBall', 'update-node', { node: k.red, concept: k.ball.conceptHeader, description: 'a red ball, rounder', ruling: k.ballRuling }, 'admin'),
+    post('teddyIntoBallByToy', 'add-to-concept', { node: k.teddy, concept: k.ball.conceptHeader, fields, ruling: k.toyRuling }, 'admin'),
+  ]);
+  refused(two.a.req('teddyIntoBall'), 'teddyIntoBall', [k.toy.conceptHeader]);
+  passed(two.a.req('redByBall'), 'redByBall: Red is in ball and, through the thread, in toy; ball is below toy, so ballRuling opens it');
+  passed(two.a.req('teddyIntoBallByToy'), 'teddyIntoBallByToy: toyRuling opens toy and ball below it');
+});
+
+// ── PC22 (review round 1, finding 3) ──
+test('PC22: a marked header with no superset is protected', async () => {
+  const { k, state } = await world();
+  const widget = headerNamed(state, 'widget');
+  const { a, mid, state: end } = await after(world, [mark('markWidget', widget, k)], () => [
+    post('outOfWidget', 'add-relationship', { from: widget, to: k.oak, type: 'CITES' }, 'admin'),
+    post('intoWidget', 'add-relationship', { from: k.oak, to: widget, type: 'CITES' }, 'admin'),
+  ]);
+  refused(a.req('outOfWidget'), 'outOfWidget', [widget]);
+  passed(a.req('intoWidget'), 'intoWidget: pointing at it is free');
+  assert(entryCount(end) === entryCount(mid) + 1, 'only the free write recorded an entry');
 });
 
 module.exports = { run };
