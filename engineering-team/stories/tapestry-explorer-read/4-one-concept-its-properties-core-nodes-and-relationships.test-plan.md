@@ -341,7 +341,7 @@ Story 4 changes what the earlier suites expect in these places only:
 - [x] Names: case ties, no name (PR5, CN2, CC10, CC11).
 - [x] Paging: every page of each read (PR8, CN8, RL13, CG20); a cursor with other inputs (PR11, CN9, RL14); a later page that fails or is refused (CG24).
 - [x] Odd JSON: broken schema, broken graph list, no `graph` object (PR10, RL7, RL8).
-- [ ] For a contrast or color check in the browser: exempt elements, not containers (never an `a` or a `button`), and after a hover or click wait for transitions to finish before measuring. *(Ratified 2026-11-01, appearance-setting book close, reviews 4-R1/R2.)* Applies to the browser run below.
+- [x] For a contrast or color check in the browser: exempt elements, not containers (never an `a` or a `button`), and after a hover or click wait for transitions to finish before measuring. *(Ratified 2026-11-01, appearance-setting book close, reviews 4-R1/R2.)* The second browser run below follows it.
 
 ## Left to review
 
@@ -354,15 +354,47 @@ Story 4 changes what the earlier suites expect in these places only:
 The ADR leaves these out of the gate on purpose.
 
 - **Decision 11's measure**, before Review, on the owner's yes before any setup: `graph list-concept-relationships` for the concept **word**, every page, cold and warm. Over 2 seconds cold stops Implementation.
-- **Browser run**, every `/api` route answered by a fake, in Light and in Dark, at full width and at 760 px. It covers R3-DogProperties, R3-DogCoreNodes, R3-DogRelationships and R3-GrokBotProperties, with R3-FailurePart and R3-DarkFailurePart for the states.
-  - **Done 2026-12-11**, at review round 1's ask. It used the page build of `13900afa6`; the fix round changes no page code. A fake answered every `/api` route with the drawings' figures. The notes and 13 screenshots are in the main checkout's `tmp/explorer-4/browser/` (`r2-notes.md`, `r2-shots/`).
+- **Browser run**, every read the Explorer makes answered by a fake, in Light and in Dark, at full width and at 760 px. It covers R3-DogProperties, R3-DogCoreNodes, R3-DogRelationships and R3-GrokBotProperties, with R3-FailurePart and R3-DarkFailurePart for the states.
+  - **Done 2026-12-11** in two runs. The first ran at review round 1's ask. The second ran at round 2's ask and drew every cell the first left out. Both used the page build of `13900afa6`, and no commit since changes page code. The records are in the main checkout's `tmp/explorer-4/browser/`: `r2-notes.md` with 13 shots in `r2-shots/`, and `r3-notes.md` with 35 shots in `r3-shots/`.
+  - The fake answers every read the Explorer makes with the drawings' figures. It answers 404 to the app frame's own routes, such as the relay list and the user's settings. The frame shows no error for them.
+  - The first run's fake named the core nodes graph's wiring IS_THE_CORE_NODES_GRAPH_FOR. The graph calls it IS_THE_CORE_GRAPH_FOR. So the first run's shots 04 and 09 show the wrong name on one type button and one row. The page shows a type as the read gives it. The second run used the real name.
+  - The cells, by shot. "r3" is the second run and "r2" the first:
+
+    | Screen | Light 1440 | Light 760 | Dark 1440 | Dark 760 |
+    |---|---|---|---|---|
+    | dog Properties | r3 02 | r3 14 | r3 18 | r3 29 |
+    | dog Core nodes | r3 03 | r3 15 | r3 19 | r3 30 |
+    | dog Relationships | r3 01 | r3 16 | r3 20 | r3 31 |
+    | grok bot Properties | r3 04 | r3 17 | r3 21 | r3 32 |
+    | X115, `?type=` | r3 05 | | r3 22 | |
+    | X80, grok bot `?filter=zzz` | r3 06 | | r3 23 | |
+    | X81, dog `?filter=zzz` | r3 07 | | r3 24 | |
+    | Properties failure | r3 08 | | r2 06 | r3 33 |
+    | Core nodes failure | r3 10 | r2 11 | r3 25 | r3 35 |
+    | Relationships failure | r3 09 | | r2 07 | r3 34 |
+    | Reading (X85), Properties | r3 11 | | r3 26 | |
+    | Reading (X85), Core nodes | r3 12 | | r3 27 | |
+    | Reading (X85), Relationships | r3 13 | | r3 28 | |
+    | Odd cases: custom nip, sampler | | r2 10 and text | | |
+
   - dog's Properties: the primary property alone, as group (`object`), Yes, under the JSON schema, with "No concept". X120 follows, then X119 for 3 fields: slug, breed, name. The total reads "1 property".
   - dog's Core nodes: CP6, eight rows in role order, labels in mono, "8 nodes".
   - dog's Relationships: nine type buttons with HAS_ELEMENT off, 8 rows, the Elements tab note, "8 relationships". `?type=` with no type reads X115 under the buttons.
   - grok bot's Properties: 7 rows, each with its closed triangle, its type words and Required. project and reportsTo link to the concepts project and grok bot. The total reads "7 properties".
+  - X80 on grok bot reads "No property here has “zzz” in its name." with Clear the filter. grok bot shows no filter box, because the box shows above 10 rows (guide item 15). X81 on dog reads "No relationship here has “zzz” in the name at either end." with Clear the filter, and the nine type buttons stay.
   - Odd cases: a missing role reads "Not set" with no labels, and the total counts only rows that name a node. A doubled superset gives two rows and "9 nodes". Three parents read "…, owner and 1 more". A node with no name reads "no name of its own". X119 with one field reads its singular form.
-  - Each part's failure keeps its caption and shows X43 with Try again: Core nodes in Light, Properties and Relationships in Dark.
-  - In Dark, a pressed type button reads near-white on slate, and the others read violet on the card. At 760 px a wide table scrolls inside its card (B4), and the page itself never scrolls sideways.
+  - Each part's failure keeps its caption and shows X43 with Try again, in both schemes.
+  - Reading (X85): the caption stays, and "Reading the properties of the concept dog…" (or the core nodes, or the relationships) sits in a live region over five bars. No type button shows while Relationships reads.
+  - At 760 px the Properties table is 771 px in a 710 px box and scrolls inside its card (B4). The Core nodes and Relationships tables fit. The page's own width stays 760 px on every screen, so the page never scrolls sideways. The type buttons wrap to three rows.
+  - Contrast in the second run, measured on each text element and never on its button or link, on load with no press before it (the rule in Edge cases). Every figure passes 4.5:1, and the reading bars carry no text:
+
+    | Text | Light | Dark |
+    |---|---|---|
+    | Notes (X120, X119), X80, X81, the reading caption | 19.15 | 15.37 |
+    | A table cell | | 15.37 |
+    | A pressed type button's text | 16.90 | 11.35 |
+    | An unpressed type button's text | 5.67 | 6.27 |
+    | The failure text | 5.91 | 9.00 |
 - **The check figures**, confirmed on the owner's instance at review, read only, on the owner's yes:
   - custom nip's 5 Properties rows;
   - physics glossary entry's 16 rows and four sources;
