@@ -221,3 +221,14 @@ The owner chose to fix both before the PR.
 - **Non-blocking 1,** fixed by `b817251a5`, which changes the test plan alone. The table of cells now says the reviews asked for the four screens at both widths and for each state in each scheme, so no round asked for a blank cell. I listed every blank: each is a state at 760 px, or the odd-cases row the first run drew at one width. Each state has a shot in each scheme, and the four screens fill every column, so the sentence holds. The contrast table's one blank now reads "not measured".
 - **Non-blocking 3,** fixed in the main checkout's `tmp/explorer-4/browser/r3-notes.md`. It now says "8 relationships" shows in shots 01 and 20, and that the 760 px shots stop at the sixth row (16, 31) or cut grok bot's total (17, 32).
 - harness-lint is clean at `b817251a5`. No source or test changed, so the gate of round 3 stands. The verdict stays **PASS**.
+
+### The merge of staging, checked
+
+Merging `origin/staging` (`f2da17f0e`) gave one conflict, in `test/helpers/graphFake.js`, and the merge commit `68086b873` keeps both sides. The scoped gate on it failed staging's loops sweep, SW24, on `list-properties.js` (ADR 0004 Amendment 1 says why). The owner ruled the fix. I checked it:
+- `da13e7be1` adds SW31 to `test/operations/graph/loops-sweep.test.js`, and `_conceptParts.js`'s entry lists `list-sets` and `list-concept-relationships`. SW31's 27 rows are cat's class thread over the six loops: the superset, the seven sets under it, the twelve links among the sets, and the seven elements. A run with `setsWalk` held to one level fails it (`20261211T171139Z-67663-b3f3`).
+- `93b6f7cba` renames the local read to `parentsRead`, and changes nothing else in source. It records Amendment 1, a Deviations bullet and the test plan's section "The merge of staging: the loops sweep".
+- Only `graphFake.js`, `docs/GRAPH_OPERATIONS_CATALOG.md` and `docs/STACK.md` changed on both sides. The docs merged with no conflict, and `catalog-counts` holds their counts.
+- **Scoped gate, run `20261211T171256Z-75226-09ff`** on `93b6f7cb`: `PASS, exit 0, 5413 passed, 0 failed, 163 skipped, 301/301 suites`. Its 95 entries are round 3's, derived again from the PR's 35 files. The `operations` entry runs staging's new suites, the sweep among them. The stubs refused `docker` seven times, as before.
+- harness-lint is clean at `93b6f7cba`.
+
+The verdict stays **PASS**.
