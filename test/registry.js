@@ -341,6 +341,9 @@ const suites = [
   // security-auth-exposure #26: deleting all relationships runs on the Bolt driver (ADR 0010 and its amendments).
   // Stack-free: the script runs in a child with child_process and the driver helper as preloaded stand-ins.
   { file: 'delete-all-relationships-on-the-driver.test.js' },
+  // security-auth-exposure #27: the scripts nothing runs are gone, and no caller or living doc names them. Stack-free:
+  // it reads the tree with git ls-files.
+  { file: 'scripts-nothing-runs-are-gone.test.js' },
   // graph-operations-first-slice #117: the list-misfits measurement container's stop removes only a container its start
   // labelled. Docker-free: a stand-in docker first on PATH.
   { file: 'measure-container-stop.test.js' },
