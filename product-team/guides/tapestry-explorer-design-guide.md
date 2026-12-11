@@ -881,7 +881,7 @@ The last three entries of this group are the state blocks: the reading state, th
   5. An element inside a cell lays out the content of that cell. A builder leaves the table's own parts as table parts.
   6. An open description stands inside the name cell, under the name. The cell shows three lines of it and "…", and then the text control "Show all" or "Show less" (X70).
   7. In a table where any row has a description, a row with no description keeps an empty space of 44 px in the triangle's place, so the names line up. The first heading of that table takes an inset of `--space-12`, so "Name" stands over the names. A table where no row has a description has no triangle, no empty space and no inset.
-  8. A heading holds its label and, where the column sorts, the sort button. A heading whose label is a term holds two buttons: the term, then the sort. The sort button's visible words are its state (X78). It reads "Sort" on a column that is not sorted. On the sorted column it reads "A to Z" or "Z to A", and "Low to high" or "High to low" for numbers. Its accessible name is "Sort by" and the column. On the sorted column the name ends with a comma and the visible words. The sorted column also tells assistive technology its direction.
+  8. A heading holds its label and, where the column sorts, the sort button. A heading whose label is a term holds two buttons: the term, then the sort. The sort button's visible words are its state (X78). It reads "Sort" on a column that is not sorted. On the sorted column it reads "A to Z" or "Z to A", and "Low to high" or "High to low" for numbers. On the marks column of an Elements table it reads "Fails first" or "Passes first" (X243, B7). Its accessible name is "Sort by" and the column. On the sorted column the name ends with a comma and the visible words. The sorted column also tells assistive technology its direction.
   9. The triangle serves the disclosure and nothing else.
   10. A number is right-aligned, in tabular figures.
   11. A mark stands in its cell with its reason under it. A Fails mark shows its first reason under the pill, in `body-small`.
@@ -1402,7 +1402,7 @@ Screens: R3-GraphPicker is the part. R3-PickerOpen, R3-PickerBrain, R3-PickerOth
 
 **B15 · Search.**
 
-- The search box has a visible label. No one-key shortcut moves focus to it.
+- The search box has a visible label. No one-key shortcut moves focus to it. On the not-found page the link "Search the whole graph" (X51) puts the cursor in it, with nothing typed (P14, PRD D56). That is a press, not a key.
 - Typing two or more characters shows up to eight results in a floating panel. With fewer characters the panel reads "Type two or more characters." (X56). The last line of the panel is the link "Open the results page" (X213).
 - The arrow keys move the marked result. Enter with a result marked opens it. Enter with none marked opens the results page. Esc closes the panel.
 - Search matches a whole word or the start of a word, in names, descriptions and field values. "geon" finds "Geon / 4-geon" and "geons". The screens draw a match at the start of a word only. No screen draws a match in the middle of a word.
@@ -1699,7 +1699,7 @@ Eight screens draw no page type. R3-TrailRules draws the trail rules as strips. 
 - **Paging.** A table of more than 25 rows shows 25 rows to a page, with "Previous" and "Next" (X71) and the total "{a} to {b} of {n}" (X72). A page is 25 rows so that one page fits two screens. A row is 48 px high, because each control in it needs a target 44 px high. A last page of one row reads "Row {n} of {n}" (X75). A table of more than 40 pages adds the labeled box "Go to page" (X76). A page number past the end opens the last page.
 - **Filter box.** It shows when a table holds more than 10 rows. It filters the whole table by name, on every page. It is apart from search, and the label of each control says which: "Filter these concepts by name" (X79) against "Search the whole graph" (X10).
 - **Filter and paging.** Typing in the filter, choosing a filter choice or sorting returns to page 1. The total then reads "{m} of {n} {things}" (X73), as in "12 of 98 concepts". Above 25 matches it reads "{a} to {b} of {m} that match, of {n}" (X74).
-- **Sorting.** A column heading holds two buttons: the term with its hint, then the sort button. The sort button reads "Sort" on a column that is not sorted. On the sorted column it reads "A to Z" or "Z to A", and "Low to high" or "High to low" on a column of numbers (X78). The triangle serves the disclosure only. Every table opens sorted by name, A to Z.
+- **Sorting.** A column heading holds two buttons: the term with its hint, then the sort button. The sort button reads "Sort" on a column that is not sorted. On the sorted column it reads "A to Z" or "Z to A", and "Low to high" or "High to low" on a column of numbers (X78). On the marks column of an Elements table it reads "Fails first" or "Passes first" (X243, B7). The triangle serves the disclosure only. Every table opens sorted by name, A to Z.
 - **Numbers** are right-aligned. The heading row stays in view while the table scrolls.
 - **Nothing to show.** With 0 rows the nothing-to-show block takes the table's place, and the total line is absent.
 - **A wide table** scrolls sideways inside its card.
@@ -1859,6 +1859,7 @@ X97 states the consequence and says that the Explorer cannot change it. It leave
 - The marks column holds the mark for this concept's JSON Schema. The mark in the list is the mark the word's own page gives for that concept. A Fails shows its first reason under the mark, then "and {n} more reasons" (X106) when there are more. A Could not be checked shows its reason and its line under the mark. A Passes shows no reason until the reader opens the row. Opening a row shows every reason.
 - Filter choices (X103): "All {n}", "Passes {n}", "Fails {n}", "Could not be checked {n}". The list names the words that could not be checked too.
 - The counts of the mark choices cover every element of the concept. So each count shows only when the Explorer has checked every element.
+- The marks column sorts Fails first (PRD D56). The first press on its sort button orders the rows Fails, then Could not be checked, then Passes, and the button reads "Fails first" (X243). The next press reverses the order, and the button reads "Passes first". Within each mark the rows keep name order, A to Z. A row whose mark did not arrive ("No mark", X39) comes last either way. One press puts every word that needs a look at the top, and "Could not be checked" stays in the middle both ways.
 - While the Explorer works the marks out, a cell with no mark yet reads "Checking…", and the filter reads "All {n}" and "Checked {m} of {n}" (X104). The reader cannot use the three mark choices or the sort on the marks column yet. Each carries the hint "You can use this when the Explorer has checked every element." (X105).
 - If the marks fail, the rows stay and the cells read "No mark" (X39). A failure strip sits above the table with the title "The Explorer could not work out the marks." (X36), a second line (X37 or X38) and "Try again". The three mark choices show no count, and the reader cannot use them (X105). The sort on the marks column stays usable.
 - A cell never reads "Could not be checked" for a mark that has not arrived.
@@ -2099,6 +2100,8 @@ Screens: R3-Refused, R3-RefusedSignedOut, R3-DarkRefused.
 ### P14 · Not found
 
 The frame, then one card with three lines. The title X49: "No node in this graph has this tapestryKey." The second line X50: "The key {tapestryKey} names nothing here. A tapestryKey names a node on one instance only." The third line X51: "Check the key, or search by name.", with the two links "Search the whole graph" and "Go to Concepts". The trail reads "Whole graph".
+
+"Search the whole graph" puts the cursor in the search box of the context row, which carries the same words (X10), with nothing typed (PRD D56). The page, its address and its trail stay. The key names nothing, so the reader searches by a name they type, and search works from there as everywhere else (B15). "Go to Concepts" opens the Concepts table of the whole graph.
 
 Screen: R3-NotFound.
 
