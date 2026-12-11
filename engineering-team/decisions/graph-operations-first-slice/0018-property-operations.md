@@ -536,3 +536,12 @@ Story 43 (Loom A10.18.a) builds Amendment 3 item 1's fix. Architecture was skipp
        - set-json-tag finds any node with tags by its uuid. create-property given a parent finds any parent node. So those two reach a concept graph create-concept made too (review round 2, finding 1).
        - Beside a property write, such a route can write back what it read before that write committed: save-schema, for one, a whole schema. That is the rename's failure, in another route. This ADR leaves those routes as they are (Consequences; Out of scope).
      - **The headers of concepts keyed `word` or `graphContext`** (`_elements.RESERVED_KEYS`). update-node and delete-node don't lock them, though update-node writes the copies of every concept its node belongs to. So a mark on such a concept wouldn't go one after the other with an element write, and the stale copy the story's live check found before the fix (its L3) could come back there. On a fresh install, item 3 holds for every concept a mark can reach. On a scratch stack, the rule refuses each of `word`'s fields `no-property-node`, and firmware has no concept keyed `graphContext` (review rounds 1 and 2). An instance whose `word` fields have property nodes, or that holds a concept keyed `graphContext`, isn't covered.
+
+## Amendment 5 (2026-12-10, after ADR 0105 was accepted): mark-field checks once, after its lock
+
+ADR graph-operations-first-slice/0105 (story 105) replaces Amendment 4, item 2's two runs of `field-mark-allowed`. mark-field has no guard; its eight refusals are checks of its own inputs (`_fields.js`'s `checkMark`), and they run once, after `S.lockNode` on the concept's header, with nothing read before the lock (ADR 0105, Option B).
+
+- A type change or a removal that commits while the mark waits for the lock is still refused, `not-plain`, `unknown-field` or `no-property-node`, as item 2 says, now with no `rule`.
+- A mark that arrives while a property write adds its field, or makes it plain, waits for the lock and is made, where item 2's run before the lock refused it.
+- A refused mark takes the lock too, and the rollback clears it.
+- Item 2's guard before apply, and its listing in the operations list and /docs, are gone. Item 3's lock order is unchanged.

@@ -442,3 +442,10 @@ The three descriptions that Decisions 1 and 2 quote are stored in the firmware f
 6. **A list under an `integer` item type is sent as integers only when every item is a safe integer.** Otherwise every item goes as a float, so the list stays one type. A single number follows the same rule.
 7. **`mapNodes` returns what it changed and records no entry.** The write that calls it puts those changes in its own entry.
 8. **A known limit.** map-fields compares copies as the driver reads them, and a float that holds a whole number reads like an integer. So a float copy of an integer field stays a float.
+
+## Amendment 3 (2026-12-10, after ADR graph-operations-first-slice/0105 was accepted): mark-field checks its own inputs
+
+ADR graph-operations-first-slice/0105 (story graph-operations-first-slice #105) replaces mark-field's guard. The firmware's fifteen rules don't hold `field-mark-allowed`, and the owner ruled that mark-field keeps its eight refusals as checks of its own inputs.
+
+- **Decision 5.** The eight violations, their order, codes, statuses and messages stand, as mark-field's own checks: `checkMark` and `MARK_REFUSALS` in `_fields.js`. No operation runs the rule as a guard. Its file, `src/operations/rules/field-mark-allowed.js`, stays as it is, loaded and unused by any operation, until the task that rewrites the rulebook deletes it.
+- **Decision 7.** mark-field declares `guards: []` and `refusals` of the eight, then `too-many-elements`. A refusal has no `rule`. `apply` takes the lock on the concept's header, then runs the checks once, and reads the concept, the property node and the first set through them; it reads the elements itself only when the field was already marked. Its step 1, "which the guard has already checked", no longer holds.
