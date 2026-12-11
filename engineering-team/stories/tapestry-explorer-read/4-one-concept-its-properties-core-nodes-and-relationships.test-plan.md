@@ -109,12 +109,12 @@ The ADR names the modules and sketches their functions. A test needs exact names
   - a property described by a `description` tag alone.
 - **place.** Depth and the note's order:
   - its primary property holds name, address (object, holding street and city) and tags (array);
-  - its section in stored order: name, phone {ext}, address {street, zip, city}, contact {email}, tags {items {label}};
-  - so `withNoNode` reads `['phone', 'address.zip', 'contact', 'contact.email']`;
+  - its section in stored order: name, phone {ext}, address {street, zip, city}, contact {email}, ghost {echo}, tags {items {label}};
+  - so `withNoNode` reads `['phone', 'address.zip', 'contact', 'contact.email', 'ghost']`;
   - a node under the primary property that is no `Property` is no row: phone;
   - a property ext sits under phone, so ext is a row whose parent is phone, and ext stands for `phone.ext` (review round 1);
   - a property by the low peer counts;
-  - a property with no key is no row.
+  - a property with no key is no row: ghost. echo, keyed, sits under it and stands for `ghost.echo`, so ghost stands for no field (review round 2).
 - **deep.** A chain of 40 property nodes under the primary property: 41 rows, past `treeOf`'s 33 levels.
 - **tangle.** One property under two parents. One parent requires it and the other does not.
 - **sources.**
@@ -157,7 +157,7 @@ The ADR names the modules and sketches their functions. A test needs exact names
   - its JSON names delta graph in `graph.nodes` and in `graph.imports`;
   - delta graph lists AUTHORS from graph node one to graph node two.
 
-`seed.expected` holds the hand answers, by the seed's ids. The three suites compare with them. Review round 1 moved one figure: place gains the row ext, so its rows, its total and its `counts.properties` each grow by one. Its `withNoNode` stays as it was.
+`seed.expected` holds the hand answers, by the seed's ids. The three suites compare with them. Review round 1 moved one figure: place gains the row ext, so its rows, its total and its `counts.properties` each grow by one. Its `withNoNode` stays as it was. Review round 2 moved one more: place's section gains ghost {echo}, so its `withNoNode` ends with `ghost`. No row, total or count moves.
 
 ## The earlier stories' suites
 
@@ -193,6 +193,7 @@ Story 4 changes what the earlier suites expect in these places only:
 |---|---|
 | Decisions 1 to 3: listing, refusals, shapes, the command, read only, one source, the catalog | PR1, PR11 to PR16; CN1, CN7 to CN12; RL1, RL13 to RL18 |
 | Decision 1: a field's path through a node with no `Property` label | PR17 |
+| Decision 1: a node with no key stands for no field | PR18 |
 | Decision 2: a doubled role, a missing role, a superset with no label, a key `{}`, one node in two roles | CN3 to CN6, CN13 |
 | Decision 2: the page's roles are the server's `ROLES` | CC15 |
 | Decision 3: own graphs, further graphs, imports followed one step, ends by uuid or slug, types by alias, rows the graph does not hold, unique rows, the point of view | RL4 to RL11 |
@@ -224,6 +225,7 @@ Story 4 changes what the earlier suites expect in these places only:
 - PR15: the command prints the route's body, refusals included.
 - PR16: one source (`propertiesWalk` and `conceptNode` from `./_conceptParts`), no hex, and the catalog row.
 - PR17 (review round 1, Blocking 2): a field's path runs through any node of IS_A_PROPERTY_OF. place's ext sits under phone, a node with no `Property` label. ext is a row whose one parent is phone. `withNoNode` holds `phone` and not `phone.ext`, from everyone and from the owner.
+- PR18 (review round 2, Non-blocking 1): only a keyed property node stands for a field. place's ghost has no key and holds echo. `withNoNode` holds `ghost` and not `ghost.echo`, from everyone and from the owner.
 
 ### `test/operations/graph/list-core-nodes.test.js` (CN)
 
@@ -444,3 +446,5 @@ PR17 fails with: `PR17 expects place's withNoNode to read ["phone","address.zip"
 A probe in memory, outside the repository, ran a walk with no label on its end through the graph fake over this seed. It reached phone, with no `Property` label, and gave ext's parent as phone. So a fix can meet PR17.
 
 **After the fix.** `walkOf` now walks `propertiesWalk(rels, 'p')`, which asks no label of its end, and links each node to any node it sits under. A node stands for a field only when it is keyed and labelled `Property`. Gate run `20261211T163541Z-49438-2cfa` (log in the main checkout's `tmp/explorer-4/r2-fix.log`): list-properties, list-core-nodes, list-concept-relationships, list-concepts, catalog-counts, tapestry-explorer-concept and tapestry-explorer-concept-lib, 133 passed, 0 failed, with no line from a stub. Review round 1's scoped gate, the same 95 entries, then gave 4,799 passed, 0 failed and 163 skipped across 272 suites (gate run `20261211T163646Z-50160-ae68`, log `tmp/explorer-4/r2-gate.log`). Its only stub lines are the same seven docker probes round 1's run printed.
+
+**Review round 2.** Its Non-blocking 1 became PR18: place's section gains ghost {echo}, and `withNoNode` must hold `ghost` and not `ghost.echo`. PR18 guards what the fix already does, so it passes on `72e17f142` (gate run `20261211T164749Z-55305-5ec0`, with list-concepts: 38 passed, 0 failed). To show that it bites, one run dropped the key test from `list-properties.js` (a node stood for a field when labelled `Property` alone), and the file was then restored from git. PR18 failed, and so did PR8, PR9 and PR17, which compare place's whole `withNoNode` (gate run `20261211T164817Z-55617-bb72`, log `tmp/explorer-4/r3-mutant.log`: 14 passed, 4 failed).

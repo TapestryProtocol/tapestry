@@ -34,6 +34,8 @@
  *   PR17 a field's path runs through any node of IS_A_PROPERTY_OF: place's ext sits under phone, a node with no
  *        Property label, so ext is a row under phone, and withNoNode holds phone and not phone.ext (review round 1,
  *        Blocking 2)
+ *   PR18 only a keyed node stands for a field: place's ghost, a Property node with no key, holds echo, so withNoNode
+ *        holds ghost and not ghost.echo (review round 2, Non-blocking 1)
  *
  * EXPECTED NOW: every test fails. src/operations/catalog/graph/list-properties.js does not exist yet, and the catalog's
  * §1 has no list-properties row (ADR tapestry-explorer-read/0004 Decision 1).
@@ -41,6 +43,9 @@
  * EXPECTED AFTER REVIEW ROUND 1's TESTS: PR17 fails, and so do PR8 and PR9, which compare place's schemaFields with the
  * hand answer. Each fails for one reason: the schemaFields walk links a node only to parents labelled Property, so
  * phone.ext has no path and reads as a field with no node. Every other test passes.
+ *
+ * Review round 2 added PR18. It guards the key half of the same rule, so it passes now and fails when a node with no
+ * key may stand for a field.
  */
 
 const fs = require('fs');
@@ -295,7 +300,7 @@ test('PR8: pages of 2, followed to the end, give every row once in tapestryKey o
   }
 });
 
-test('PR9: schemaFields names the fields of the concept\'s own section with no property node: dog\'s slug, breed and name; place\'s phone, address.zip, contact and contact.email in stored order, with item fields left out; none for custom nip; none with no section', () => {
+test('PR9: schemaFields names the fields of the concept\'s own section with no property node: dog\'s slug, breed and name; place\'s phone, address.zip, contact, contact.email and ghost in stored order, with item fields left out; none for custom nip; none with no section', () => {
   const { a, seed } = main();
   const wrong = [];
   for (const id of ['dog', 'place', 'custom-nip', 'legacy-thing', 'tangle', 'deep', 'sources']) {
@@ -419,6 +424,19 @@ test('PR17: a field\'s path runs through any node of IS_A_PROPERTY_OF, whatever 
     if (!same(got, want)) wrong.push(`${id}: withNoNode reads ${show(got)}`);
   }
   assert(wrong.length === 0, `PR17 expects place's withNoNode to read ${show(want)}. A field has a node when a property node of the walk carries its path: the names of the nodes from just under a primary property down to it, through IS_A_PROPERTY_OF, with no label asked of the nodes between. phone has no Property label, so it stands for no field; ext, a keyed property node under it, stands for phone.ext (${ADR} Decision 1, The fields with no property node; review round 1, Blocking 2). ${wrong.join('; ')}`);
+});
+
+test('PR18: only a keyed property node stands for a field: place\'s ghost is a Property node with no key, and echo, keyed, sits under it; withNoNode holds ghost and not ghost.echo, from everyone and from the owner', () => {
+  const { a, seed } = main();
+  const want = seed.expected.properties.place.schemaFields.withNoNode;
+  const wrong = [];
+  for (const id of ['place', 'place-owner']) {
+    const got = ok(a, id).schemaFields.withNoNode;
+    if (!got.includes('ghost')) wrong.push(`${id}: withNoNode lacks ghost, which has no key and so stands for no field`);
+    if (got.includes('ghost.echo')) wrong.push(`${id}: withNoNode holds ghost.echo, though echo, a keyed property node, stands for it`);
+    if (!same(got, want)) wrong.push(`${id}: withNoNode reads ${show(got)}`);
+  }
+  assert(wrong.length === 0, `PR18 expects place's withNoNode to read ${show(want)}. A node with no key, or a key of {}, is no row, so it stands for no field, while a path still runs through it (${ADR} Decision 1, The fields with no property node; review round 2, Non-blocking 1). ${wrong.join('; ')}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

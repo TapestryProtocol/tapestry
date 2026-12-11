@@ -29,10 +29,11 @@
  *                    description tag alone. Its schema requires nothing at the top.
  *   place            depth and the note's order. Its primary property holds name, address (object, holding street and
  *                    city, which the low peer wrote) and tags (array). Its section, in stored order: name, phone {ext},
- *                    address {street, zip, city}, contact {email}, tags {items {label}}. A node named phone sits under
- *                    the primary property with no Property label, and the property ext sits under phone, so ext
- *                    stands for phone.ext and phone for no field (review round 1, Blocking 2). A Property node named
- *                    ghost has no key, and echo sits under it.
+ *                    address {street, zip, city}, contact {email}, ghost {echo}, tags {items {label}}. A node named
+ *                    phone sits under the primary property with no Property label, and the property ext sits under
+ *                    phone, so ext stands for phone.ext and phone for no field (review round 1, Blocking 2). A
+ *                    Property node named ghost has no key, and echo sits under it, so echo stands for ghost.echo and
+ *                    ghost for no field (review round 2, Non-blocking 1).
  *   deep             a chain of 40 property nodes, d1 to d40, under the primary property: 41 rows.
  *   tangle           door sits under the primary property, which requires it, and under roof, which does not.
  *   sources          breed takes its values from the superset of the concept dog breed; color from the set colors,
@@ -252,6 +253,7 @@ function seedParts({ owner = S.OWNER, ta = S.TA } = {}) {
           phone: { type: 'object', properties: { ext: { type: 'string' } } },
           address: { type: 'object', required: ['city'], properties: { street: { type: 'string' }, zip: { type: 'string' }, city: { type: 'string' } } },
           contact: { type: 'object', properties: { email: { type: 'string' } } },
+          ghost: { type: 'object', properties: { echo: { type: 'boolean' } } },
           tags: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' } } } },
         },
       },
@@ -508,7 +510,7 @@ function seedParts({ owner = S.OWNER, ta = S.TA } = {}) {
           'pl-echo': row({ parents: [{ tapestryKey: null, name: 'ghost' }], type: 'boolean', required: false }),
           'pl-ext': row({ parents: [ref('pl-phone')], type: 'string', required: false }),
         },
-        schemaFields: { read: true, withNoNode: ['phone', 'address.zip', 'contact', 'contact.email'] },
+        schemaFields: { read: true, withNoNode: ['phone', 'address.zip', 'contact', 'contact.email', 'ghost'] },
       },
       deep: {
         rows: Object.fromEntries([['deep-pp', pp('deep', { required: false })], ...chain.map((id, i) => [id, row({ parents: [ref(i === 0 ? 'deep-pp' : chain[i - 1])] })])]),
