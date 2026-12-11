@@ -305,3 +305,52 @@ None new.
 ### Verdict (round 4)
 
 **CHANGES_REQUESTED.** The code has needed no change since round 2, and the gate passes. Two sentences of the story still state what the records contradict: that every cited run has a log, and that a wrapped row stands 69 px. The rest is wording and one firmer check.
+
+## Round 5 (2026-12-11)
+
+**Diff:** `git diff 696f5c2ab..75f9b6b8d`. `3d46a249c`: CG10 checks that the title bar carries `explorer-bar-long`, and the test plan's "Review round 4 additions". `75f9b6b8d`: corrections to the story, the plan and the ledger row.
+
+**Against:** round 4's two blocking and four non-blocking findings, which the owner ruled to fix at the round 4 gate.
+
+**Method.** A check of just this fix round. One independent reviewer read the diff against round 4's asks, every log and gate record the new text cites, and the file times. It listed every test run the plan cites. I checked each finding against the cited lines.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261211T005552Z-34917-a235`:** `PASS, exit 0, 4539 passed, 0 failed, 163 skipped, 257/257 suites`, on `3d46a249c` with three files uncommitted. The list is round 1's 93 suites, byte for byte.
+- [x] **The new check bites.** With the title bar's class renamed, the page suite reads 15 passed, 1 failed, CG10 on the new check (`tmp/explorer-3/review/r4-bite.log`). On the branch it reads 16 passed, 0 failed (`r4-tests.log`).
+- [ ] **Full `npm test`:** not run here, for round 1's reason.
+- [x] **harness-lint:** clean on the final tree.
+- [x] **House rules.** No 64-hex literal, no name of a person or host, no ticket id, no new tooling.
+
+### Round 4's findings
+
+| Finding | Result |
+|---|---|
+| Blocking 1: the story's claim of a log for each cited run | Fixed. The plan now names the logs of the Test Design run (`red-final.log`) and of round 1's figures after the fix (`gate-r2.log`). Every cited suite run names a log, apart from round 1's first, which says it kept none and names the run that repeated it. |
+| Blocking 2: the story's 69 px row | Fixed. The story gives the ADR's rule and both heights. |
+| Non-blocking 1 to 4 | Fixed. Non-blocking 1 below is a new miscount in this round's own paragraph. |
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+1. **The story (line 156) says the round corrects "two sentences of this story".** It corrects three: lines 145, 152 and 154. Round 4 rated the same kind of miscount non-blocking. Say three.
+2. **The plan (line 396) says "The story's last sentence and this plan changed after the run started."** The files are right: the story changed at 00:56:03 and the plan at 00:58:29, after the run's start at 00:55:52. The story's last sentence is its "Linked artifacts" entry, which the round left alone. Say "the story".
+3. **Two checks the records cite have no log.** The plan (line 396) says harness-lint reads the story and the plan clean after their change, and names no log. Round 3's table (line 381) cites a run by hand of the CG15 guard, with no log either. The story's "One test run kept no log" holds for the suite runs. Say so, or say each of the two kept none.
+
+### Notes
+
+1. The plan cites the gate runs of rounds 2 to 4 by run id. Their records stood only in the worktree's `tmp/gate-runs/`. I copied the six the records cite into the main checkout's `tmp/gate-runs/`, so they outlast the worktree.
+2. **At this gate the owner ratifies ADR 0003's Amendments 1 and 2, and accepts or returns the corrected `heldBack` helper**, as the ADR and the story say.
+
+### Harness friction
+
+None new.
+
+### Verdict (round 5)
+
+**PASS.** The code has needed no change since round 2, round 3's code reviewer found nothing to change in it, and the scoped gate passes. Every acceptance criterion has its tests in the plan's table, and each passes. The records now agree with the code and the logs. Three non-blocking findings remain, each a word or a clause.
+
+**Completion detection.** The story's book, `tapestry-explorer-first-version`, holds 28 queue stories in five epics. Stories 1 to 3 of `tapestry-explorer-read` are done, and story 4 waits to be built. The book is not complete, so there is no close to offer.
