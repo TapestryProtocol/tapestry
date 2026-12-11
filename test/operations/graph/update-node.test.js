@@ -57,7 +57,8 @@
  *   UN35 inputs are checked: missing, the wrong type, unknown
  *   UN36 a visitor gets 401, a stranger 403, a text/plain body 415; the command's refusal is the route's
  *   UN37 the refusal run changed nothing and recorded nothing
- *   UN38 with no assistant key it is refused not-installed, and nothing changes
+ *   UN38 with no assistant key it is refused not-installed, its sentence saying what makes one (story 97), and
+ *        nothing changes
  *   UN39 a write whose entry can't be recorded keeps nothing
  *   UN40 the marks: a changed marked field follows onto the node, and a field taken out takes its copy with it
  *   UN41 the new and changed modules require nothing that signs
@@ -557,7 +558,6 @@ async function refused(id, status, code) {
   return x.body;
 }
 const err = (body) => String(body && body.error);
-const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 
 test('UN20: a changed section that doesn\'t fit is refused invalid-fields by element-fits-schema, each problem named in words', async () => {
   const big = await refused('size-big', 400, 'invalid-fields');
@@ -734,8 +734,8 @@ test('UN38: with no assistant key it is refused not-installed, and nothing chang
   });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant key, 409 not-installed (Decision 2); got ${x.status} ${show(x.body)}`);
-  assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
-  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own: the firmware isn't installed. ${ADVICE} Nothing changed.`, `the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
+assert(S.installAdviceIn(x.body.error).length === 0, `it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own. ${S.MAKES_KEY} Nothing changed.`, `the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   const after = S.readState(file);
   assert(show(after.nodes) === show(before.nodes), 'and nothing changes');
 });

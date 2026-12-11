@@ -46,7 +46,8 @@
  *   DN27 a node no concept's class thread reaches is refused not-an-element, naming raw delete-node
  *   DN28 a node other nodes are elements through is refused holds-elements, naming how many and the first five
  *   DN29 more than 10,000 relationships is too-many-relationships, by the node's own or with its tags'; 10,000 goes
- *   DN30 with no assistant key it is refused not-installed, and nothing changes
+ *   DN30 with no assistant key it is refused not-installed, its sentence saying what makes one (story 97), and
+ *        nothing changes
  *   DN31 inputs are checked: missing, not a tapestryKey, unknown
  *   DN32 a visitor gets 401, a stranger 403, a text/plain body 415; the command's refusal is the route's
  *   DN33 the refusal run changed nothing and recorded nothing
@@ -143,7 +144,6 @@ function transactions(log, from = 0) {
   return out;
 }
 const err = (body) => String(body && body.error);
-const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 const changeOf = (d) => (d && d.change && Array.isArray(d.change.changes) ? d.change.changes.find((c) => c.change === 'node-deleted') : null) || null;
 
 // ── RICH: rich deleted, then again, then history ──
@@ -768,8 +768,8 @@ test('DN30: with no assistant key it is refused not-installed, and nothing chang
   const { a } = runOn(file, [post('ni', 'owner', { node: k.lucky })], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant key, 409 not-installed (Decision 2); got ${x.status} ${show(x.body)}`);
-  assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
-  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own: the firmware isn't installed. ${ADVICE} Nothing changed.`, `the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
+assert(S.installAdviceIn(x.body.error).length === 0, `it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own. ${S.MAKES_KEY} Nothing changed.`, `the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   assert(show(S.readState(file).nodes) === show(before.nodes), 'and nothing changes');
 });
 
