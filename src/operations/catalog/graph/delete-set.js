@@ -5,7 +5,8 @@
  *
  * A write through the write path (src/operations/write.js), with no guard, by delete-concept's steps (_removal.js) for a
  * set alone. It locks the header of each concept whose class thread reaches the set, which is what create-element into
- * it locks, then the set. A set's last parent goes with it, which unlink-set refuses to take out. It signs nothing.
+ * it locks, then the set. A set's last parent goes with it, which unlink-set refuses to take out while the set holds
+ * anything. It signs nothing.
  */
 
 const { refusal } = require('../../refusal');

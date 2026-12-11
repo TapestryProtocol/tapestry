@@ -490,7 +490,7 @@ test('SR15: another author\'s key doesn\'t count: nostr relay is made as the ins
   assert(d.outcome === 'created' && d.concept.address === at('nostr-relay'), `made; got ${show(d.concept)}`);
 });
 
-test('SR16: the 11 rules check-brain runs on this seed, and the three rules check runs, answer the same over MAIN\'s end state and over it with each shared slug made unique', async () => {
+test('SR16: the 11 rules check-brain runs on this seed, and the two rules check runs (set-has-a-parent is retired), answer the same over MAIN\'s end state and over it with each shared slug made unique', async () => {
   await main();
   const g = await graph();
   // The own headers that share a slug tag with another own header.
@@ -559,7 +559,7 @@ async function all(state, name) {
     assert(out.shared[op].status === 200 && out.solo[op].status === 200, `${op} answers 200 over both; got ${show([out.shared[op].status, out.solo[op].status, out.shared[op].body])}`);
     assert(show(out.shared[op]) === show(out.solo[op]), `${op}: the same findings, by rule and by node, with shared slugs and without; shared ${show(out.shared[op]).slice(0, 800)}, solo ${show(out.solo[op]).slice(0, 800)}`);
   }
-  assert(out.shared.brain.rules.length === 11 && out.shared.check.rules.length === 3, `check-brain runs 11 rules on this seed and check three; got ${show([out.shared.brain.rules, out.shared.check.rules])}`);
+  assert(out.shared.brain.rules.length === 11 && out.shared.check.rules.length === 2, `check-brain runs 11 rules on this seed and check two; got ${show([out.shared.brain.rules, out.shared.check.rules])}`);
 });
 
 test('SR17: in every transaction that reads the own concepts, the concept lock comes first, and they are read once', async () => {

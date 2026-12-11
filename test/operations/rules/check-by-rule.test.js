@@ -319,7 +319,9 @@ test('BR10 [AC3]: complete is false on a page with a cursor, and true on the las
     const ROOT = ${JSON.stringify(ROOT)};
     const rules = require(path.join(ROOT, 'src/operations/rules'));
     const X = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
-    const book = X.rulebook().filter((r) => r.status !== 'retired');
+    // Story graph-operations-first-slice #101 (ADR 0101 Decisions 12 to 14): a rule on RETIRED never runs, so a check
+    // whose book holds one is never complete. The path to true is shown over a book without it.
+    const book = X.rulebook().filter((r) => r.status !== 'retired' && !X.RETIRED.includes(r.name));
     const keys = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
     const lowest = [...book].sort((a, b) => a.number - b.number)[0].name;
     const all = book.map((r) => ({
@@ -329,6 +331,9 @@ test('BR10 [AC3]: complete is false on a page with a cursor, and true on the las
     }));
     rules.loadRules = () => ({ rules: all, problems: [] });
     delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
+    const X2 = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+    const realBook = X2.rulebook;
+    X2.rulebook = () => realBook().filter((r) => !X2.RETIRED.includes(r.name));
     const graph = require(path.join(ROOT, 'src/operations/graph'));
     graph.read = async () => [];
     const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
@@ -340,7 +345,7 @@ test('BR10 [AC3]: complete is false on a page with a cursor, and true on the las
   const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir) });
   const out = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
   assert(out, `the child answered; got ${String(child.stderr).slice(-600)}`);
-  const n = rulebook.entries().filter((e) => !/^retired/.test(String(e.fields.status))).length;
+  const n = rulebook.entries().filter((e) => !/^retired/.test(String(e.fields.status)) && e.name !== 'set-has-a-parent').length;
   assert(out.length === 2 && show(out[0]) === show({ n: 1, cursor: true, stopped: 'page-full', complete: false, notRun: 0, judged: 1, found: 1 }), `the first page: every rule is to run, and it isn't complete yet; got ${show(out)}`);
   assert(show(out[1]) === show({ n: 1, cursor: false, stopped: null, complete: true, notRun: 0, judged: 2 * n, found: 2 }), `the last page: complete, with the totals; got ${show(out[1])}`);
 });
@@ -353,9 +358,11 @@ test('BR11 [AC10]: the schema, the description and the catalog\'s row', async ()
   const f = s.properties.violations.items;
   assert(f.required.includes('subject') && f.properties.subject && f.properties.subject.required.includes('kind') && f.properties.node.nullable === true, `a finding declares its subject, and that node may be null; got ${show([f.required, f.properties.subject, f.properties.node])}`);
   for (const w of ['`stopped`', 'so far', '20,000', '20 seconds', '`subject`', SETS]) assert(e.description.includes(w), `the description says ${w}; got ${show(e.description).slice(0, 200)}`);
+  // Story graph-operations-first-slice #101 (ADR 0101 Decision 19): each names set-has-a-parent as retired.
+  assert(e.description.split(/(?<=[.!?])\s+/).some((x) => x.includes(SETS) && x.includes('`retired`')), `the description names ${SETS} as retired; got ${show(e.description)}`);
   for (const field of ['judged', 'found', 'notJudged']) assert(/so far/.test(s.properties[field].description), `${field} says it counts so far; got ${show(s.properties[field].description)}`);
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `check` |')) || '';
-  for (const w of ['`stopped`', '0053', SETS]) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 200)}`);
+  for (const w of ['`stopped`', '0053', SETS, '`retired`']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 200)}`);
   const repair = ok(r, 'list').operations.find((o) => o.group === 'rules' && o.name === 'repair');
   assert(/<kind>=/.test(repair.inputs.violation.description), `rules repair says an id has two forms; got ${show(repair.inputs.violation.description)}`);
 });

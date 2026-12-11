@@ -105,7 +105,9 @@ function loaded() {
     const { loadRules } = require(${show(path.join(ROOT, 'src/operations/rules'))});
     const { operations, problems } = loadOperations();
     const L = loadRules();
-    const ran = L.rules.filter((r) => typeof r.scan === 'function').map((r) => r.name);
+    // Story graph-operations-first-slice #101 (ADR 0101 Decisions 13 and 14): the check runs rulesAsked()'s rules, and
+    // coverageOf names the retired ones with RETIRED.
+    const ran = X.rulesAsked().map((r) => r.name);
     const names = deriveAllNames(${show(NAME)}, ${show(PLURAL)});
     const built = K.conceptNodes({ names, d: 'coffee-house', ta: process.env.TA_PUBKEY });
     const tag = built.nodes.jsonSchema.tags.find((t) => t[0] === 'json');
@@ -117,7 +119,7 @@ function loaded() {
       rules: B.RULES.map((r) => ({ id: r.id, name: r.name, built: !!r.rule })),
       book: X.rulebook().map((r) => r.name),
       ran,
-      coverage: X.coverageOf({ ran, book: X.rulebook(), loaded: L.rules, problems: L.problems }),
+      coverage: X.coverageOf({ ran, book: X.rulebook(), loaded: L.rules, problems: L.problems, retired: X.RETIRED }),
       shared: Object.fromEntries(Object.entries(X).filter(([, v]) => v && typeof v === 'object')),
     };
     process.stdout.write('\\n@@' + JSON.stringify(out) + '@@\\n');

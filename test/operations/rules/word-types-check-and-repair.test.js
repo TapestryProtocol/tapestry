@@ -189,7 +189,8 @@ test('WC5 [AC2, AC4, Decision 3]: a concept\'s scope and a node\'s: what each ju
 test('WC6 [Decision 5]: rules left out run both rules with a scan; naming this one runs it alone', async () => {
   const { r } = await mainRun();
   const all = ok(r, 'graph-all');
-  assert(show(all.rules) === show([OTHER_RULE, 'set-has-a-parent', RULE]), `left out, rules are every rule with a scan; got ${show(all.rules)}`);
+  // Story graph-operations-first-slice #101 (ADR 0101 Decision 13): set-has-a-parent is retired from the check.
+  assert(show(all.rules) === show([OTHER_RULE, RULE]), `left out, rules are every rule with a scan but the retired one; got ${show(all.rules)}`);
   assert(show(ok(r, 'graph').rules) === show([RULE]), 'naming this rule runs it alone');
   const mine = all.violations.filter((v) => v.rule === RULE).map((v) => v.id);
   assert(show(mine) === show(ok(r, 'graph').violations.map((v) => v.id)), 'run with the other rule, this rule finds what it finds alone');

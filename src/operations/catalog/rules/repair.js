@@ -71,7 +71,7 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'Fix one violation, or every violation of one rule in a scope; the choices it leaves, with the way on',
   description: [
-    'Takes `violation`, a violation\'s id as `rules check` gives it in `violations`, or `rule` and `scope` together (a scope as `rules check` takes one). It repairs two rules. property-has-one-parent: it takes off a property\'s IS_A_PROPERTY_OF to its own concept\'s JSON schema node when the property also hangs under one parent in that concept\'s tree, keeping that link. word-types-hold-concept-keys: it gives each of the instance\'s own nodes the concept keys its `word.wordTypes` lack, added at the end of the list, sorted; a node with no list gets `["word", ...keys]`, and one with no word block gets one made from its name. One violation adds its one key; `rule` with a scope adds every key in it. It leaves firmware\'s own nodes, whose keys a firmware reinstall gives, and another author\'s, each with why and the way on. The violations of set-has-a-parent carry no fix: it leaves each in `left`, with why and the way on, and changes nothing.',
+    'Takes `violation`, a violation\'s id as `rules check` gives it in `violations`, or `rule` and `scope` together (a scope as `rules check` takes one). It repairs two rules. property-has-one-parent: it takes off a property\'s IS_A_PROPERTY_OF to its own concept\'s JSON schema node when the property also hangs under one parent in that concept\'s tree, keeping that link. word-types-hold-concept-keys: it gives each of the instance\'s own nodes the concept keys its `word.wordTypes` lack, added at the end of the list, sorted; a node with no list gets `["word", ...keys]`, and one with no word block gets one made from its name. One violation adds its one key; `rule` with a scope adds every key in it. It leaves firmware\'s own nodes, whose keys a firmware reinstall gives, and another author\'s, each with why and the way on.',
     "It judges again in its own transaction, after locking each concept or node it may change, so it writes on the graph as it is: a violation is found by its id among its node's violations; one whose node breaks the rule differently since its check is refused (`changed-since-check`), naming its violation's id now; one that is gone answers `nothing-to-repair`. For property-has-one-parent it changes the instance's own concepts; a firmware concept only with `firmwareOverride: true` (refused `firmware-concept` without it); and never another author's. `firmwareOverride` doesn't reach word-types-hold-concept-keys: firmware's own nodes carry no fix. Each fix it makes is answered in `fixed`, and every violation it doesn't fix in `left`, with why and the way on.",
     'At most 100 fixes a call: `remaining` says how many more there are, and the next call fixes them. The answer names the relationship elements that still record a removed link, which `graph delete-node` deletes, and, for a node given its keys, whether its letter and its cached copy now differ from it. One change entry records every link taken off and every node\'s word types changed; nothing is signed or sent.',
   ].join('\n\n'),
@@ -117,12 +117,12 @@ module.exports = {
     let wanted = null;
     if (hasViolation) {
       wanted = X.parseId(inputs.violation);
-      [rule] = X.rulesNamed([wanted.rule], 'violation');
+      [rule] = X.rulesAsked([wanted.rule], 'violation');
       // A finding about one node is looked for in that node's scope; any other, among the rule's items over the graph
       // (ADR graph-operations-first-slice/0053 Decision 2).
       scope = wanted.subject.kind === 'node' ? { kind: 'node', key: wanted.subject.key } : { kind: 'graph' };
     } else {
-      [rule] = X.rulesNamed([inputs.rule], 'rule');
+      [rule] = X.rulesAsked([inputs.rule], 'rule');
       scope = await X.scopeOf(read, inputs.scope);
     }
     // Decision 7 and Amendment 1: a fix is made only in a concept that is the instance's own (its header's author is

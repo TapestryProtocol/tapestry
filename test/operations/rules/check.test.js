@@ -15,8 +15,8 @@
  *   CK2  a finding as check answers it: id, rule, code, message, node, primary, concepts, parents, fix or choice
  *   CK3  an id is the same for the same finding on the same graph, and changes when the node's parents do
  *   CK4  a concept's scope and a node's: what each finds and judges; a node that isn't a property judges nothing
- *   CK5  rules: every rule with a scan when left out; unknown-rule and not-checkable, naming the rule, the rules
- *        the check runs and rules check-brain, and no board id (story 88, AC4)
+ *   CK5  rules: every rule with a scan but a retired one when left out (story #101); unknown-rule and not-checkable,
+ *        naming the rule, the rules the check runs and rules check-brain, and no board id (story 88, AC4)
  *   CK6  unknown-node: a scope naming no node, a change entry or a tag; missing-input for no scope
  *   CK7  paging: limit and cursor page the findings in order; a cursor from another scope is refused
  *   CK8  a check changes nothing and records nothing
@@ -180,14 +180,15 @@ test('CK5 [AC5, Decision 5; story 88, AC4]: rules: every rule with a scan when l
   const { r } = await mainRun();
   assert(show(keysOf(ok(r, 'graph-rules'))) === show(keysOf(ok(r, 'graph'))), 'naming the rule finds what naming it finds again');
   // Story graph-operations-first-slice #47 (ADR 0047 Decision 5): left out, rules are every rule with a scan. Story #53
-  // (ADR 0053 Decision 6) gives set-has-a-parent one.
+  // (ADR 0053 Decision 6) gave set-has-a-parent one; story #101 (ADR 0101 Decision 13) retires it from the check.
   const all = ok(r, 'graph-all');
-  assert(show(all.rules) === show([RULE, 'set-has-a-parent', 'word-types-hold-concept-keys']), `left out, rules are every rule with a scan; got ${show(all.rules)}`);
+  assert(show(all.rules) === show([RULE, 'word-types-hold-concept-keys']), `left out, rules are every rule with a scan but the retired one; got ${show(all.rules)}`);
   assert(show(all.violations.filter((v) => v.rule === RULE).map((v) => v.node.tapestryKey)) === show(keysOf(ok(r, 'graph'))), `run beside the other rule, ${RULE} finds what it finds alone`);
   const u = refused(r, 'r-unknown-rule', 400, 'unknown-rule');
   assert(/no-such-rule/.test(u.error) && u.error.includes(RULE), `unknown-rule names the rule asked for and the rules there are; got ${show(u.error)}`);
   const n = refused(r, 'r-not-checkable', 409, 'not-checkable');
   assert(/class-thread-acyclic/.test(n.error) && all.rules.every((x) => n.error.includes(x)) && /rules check-brain/.test(n.error), `not-checkable names the rule, the rules the check runs and rules check-brain (story 88, AC4); got ${show(n.error)}`);
+  assert(!n.error.includes('set-has-a-parent'), `the rules it names as run are the two: not the retired one (story #101); got ${show(n.error)}`);
   assert(!/\bA\d+\.\d+/.test(n.error), `not-checkable names no board id (story 88, AC4); got ${show(n.error)}`);
 });
 

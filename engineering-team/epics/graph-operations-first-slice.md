@@ -147,6 +147,11 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     answer names each concept whose class thread the link newly brings the nodes below `set` into, by key and name, with
     a note naming `graph list-misfits`; it walks up from both ends and reads no schema, and its help says what the link
     claims (ADR 0072 Question 4).
+101. `stories/graph-operations-first-slice/101-unlink-set-refuses-by-r6.md`: `graph unlink-set` stops running the old
+    rule `set-has-a-parent` and refuses, `not-empty`, only a removal that would leave elements or sets under a node no
+    superset reaches (R6), so an empty set can leave its last parent; `graph create-set` and `graph link-set` refuse a
+    parent no superset reaches; and `rules check` names `set-has-a-parent` in `notRun` as `retired` (the first of six
+    stories, 101 to 106, that bring the write guards into line with the firmware's fifteen rules).
 103. `stories/graph-operations-first-slice/103-a-concepts-slug-may-repeat.md`: `graph create-concept` and
     `graph update-concept` stop running the rule `concept-slug-unique`, which the firmware's fifteen rules dropped, so two
     of the instance's concepts may hold one slug; create-concept finds a repeated call by the address the name gives and

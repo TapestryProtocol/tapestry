@@ -40,7 +40,7 @@ const RULE = Object.freeze({
       description: 'What a write that breaks it is refused with',
       items: { type: 'object', required: ['code', 'status', 'when'], properties: { code: { type: 'string' }, status: { type: 'integer' }, when: { type: 'string' } } },
     },
-    checked: { type: 'boolean', description: 'Whether rules check can run it' },
+    checked: { type: 'boolean', description: 'Whether rules check can run it: false for a rule with no scan, and for a retired one, which the firmware\'s rules dropped' },
     repaired: { type: 'boolean', description: 'Whether rules repair makes a fix for some of its violations' },
     installed: { type: 'string', nullable: true, enum: ['same', 'differs', 'missing', 'blocked', null], description: "The graph's element for it, as the next firmware install would find it; null when there is nothing to compare" },
   },
@@ -59,7 +59,7 @@ async function installedOf(read, book) {
   return new Map(files.map((r) => [r.name, INSTALLED[planElement({ json: r.json, found: found.get(nameOf(r)) || [], ta }).action]]));
 }
 
-function listed({ book, loaded, installed }) {
+function listed({ book, loaded, installed, retired = X.RETIRED }) {
   const inBook = new Map(book.map((r) => [r.name, r]));
   const code = new Map(loaded.map((r) => [r.name, r]));
   const rank = (n) => (inBook.has(n) && inBook.get(n).number !== null ? inBook.get(n).number : Infinity);
@@ -74,7 +74,8 @@ function listed({ book, loaded, installed }) {
       ...Object.fromEntries(WORDS.map((w) => [w, typeof item[w] === 'string' && item[w] ? item[w] : null])),
       refuses: rule ? rule.refuses : null,
       refusals: rule ? rule.refusals.map(({ code: c, status, when }) => ({ code: c, status, when })) : [],
-      checked: !!rule && typeof rule.scan === 'function',
+      // A retired rule isn't checked, scan or not (ADR graph-operations-first-slice/0101 Decision 16).
+      checked: !!rule && typeof rule.scan === 'function' && !retired.includes(name),
       repaired: !!rule && rule.fixes === true,
       installed: installed.get(name) || null,
     };
