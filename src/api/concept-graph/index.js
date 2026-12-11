@@ -37,6 +37,7 @@ const { getConceptCoreNodes } = require('../../lib/conceptCoreNodes');
 const { listConceptHeaders } = require('../../lib/conceptHeaders');
 const { readNodeJson } = require('../../lib/nodeJson');
 const installedFirmware = require('../../lib/installedFirmware');
+const { answerFailure } = require('../../lib/answer-failure');
 
 /** The read the installed-firmware reader loads through (ADR 0096 Decision 3). */
 const read = (cypher, params) => runCypher(cypher, params);
@@ -214,8 +215,10 @@ async function handleNodeJson(req, res) {
     const nodes = await readNodeJson(uuids);
     res.json({ success: true, count: nodes.length, nodes });
   } catch (err) {
-    console.error('[concept-graph] node-json error:', err);
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, {
+      label: 'concept-graph node-json',
+      body: (reason) => ({ success: false, error: `Could not read the nodes from the graph (${reason}).` }),
+    });
   }
 }
 
@@ -241,10 +244,12 @@ async function handleFirmwareConcept(req, res) {
     const installed = rows.length > 0;
     res.json({ success: true, slug, installed, address: installed ? address : null, basis });
   } catch (err) {
-    console.error('[concept-graph] firmware-concept error:', err);
     let address = null;
     try { address = installedFirmware.conceptAddress(slug); } catch { /* no address to give */ }
-    res.status(500).json({ success: false, slug, error: err.message, address });
+    answerFailure(res, err, {
+      label: 'concept-graph firmware-concept',
+      body: (reason) => ({ success: false, slug, error: `Could not read the concept from the graph (${reason}).`, address }),
+    });
   }
 }
 

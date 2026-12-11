@@ -2812,7 +2812,7 @@
       "body": {
         "success": false,
         "slug": "tapestry",
-        "error": "bolt://localhost secret detail",
+        "error": "Could not read the concept from the graph (unexpected).",
         "address": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:tapestry"
       }
     },
@@ -2820,7 +2820,7 @@
       "status": 500,
       "body": {
         "success": false,
-        "error": "bolt://localhost secret detail"
+        "error": "Could not read the nodes from the graph (unexpected)."
       }
     }
   }
