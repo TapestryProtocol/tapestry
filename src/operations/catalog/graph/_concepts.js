@@ -196,9 +196,11 @@ const BAD_DESCRIPTION = Object.freeze({ code: 'bad-description', status: 400, wh
 const NOT_INSTALLED = Object.freeze({ code: 'not-installed', status: 409, when: "The firmware isn't installed: the graph lacks the concept-header concept, or a concept a new concept's nodes join, or the instance has no assistant key; the refusal names what is missing" });
 /**
  * The sentence every refusal of the graph operations made for want of an assistant key ends with (story 97). No install
- * makes the key, so it names what does, as an instance is set up, and the command that says whether it has one.
+ * makes the key, so it names the two things that do when an instance is set up, and the command that says when an
+ * instance has none. lifecycle restore isn't one of them: its safety backup reads the instance's key first, so it needs
+ * one already.
  */
-const NO_ASSISTANT_KEY = "The assistant key is made as an instance is set up: setup/create_nostr_identity.sh makes one when a container starts, node scripts/run-from-checkout.js up makes one for a run from a checkout, and lifecycle restore puts a backup's in place. lifecycle status says whether this instance has one.";
+const NO_ASSISTANT_KEY = "The assistant key is made when an instance is set up: setup/create_nostr_identity.sh makes one when a container starts with none in secure storage, and node scripts/run-from-checkout.js up makes one for each run from a checkout. lifecycle status says when an instance has none.";
 const NO_FREE_ADDRESS = Object.freeze({ code: 'no-free-address', status: 409, when: `Every address the name gives is held, its d-tag and each versioning nonce to ~${MAX_NONCE}` });
 const UNKNOWN_CONCEPT = Object.freeze({ code: 'unknown-concept', status: 404, when: 'A concept that names no concept header: a node labelled ConceptHeader, or ListHeader' });
 const NOT_OWN_CONCEPT = Object.freeze({ code: 'not-own-concept', status: 409, when: "A concept that isn't this instance's own: its header's author isn't the instance's assistant (another author's, or the owner's own key's); this write can't sign a new version of it" });

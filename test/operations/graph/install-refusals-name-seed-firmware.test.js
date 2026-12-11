@@ -18,7 +18,15 @@
  * AC1, AC5; its sentences, K1 to K11, are held in their operations' suites, by running them):
  *   KR1  no string literal or template under src/operations/catalog/graph/ that names "no assistant key" also names
  *        seed-firmware or "Install it first"; a failure names each file and line. It read the folder's files, and
- *        found at least eight literals that name "no assistant key"
+ *        found at least eight literals that name "no assistant key". And each file holds as many literals with the
+ *        install advice (seed-firmware, with "Install it first" or "Install the firmware first", any case) as
+ *        ADVICE_COUNTS says, every file it doesn't name none; a failure names the file, the count it found and the
+ *        count the table gives. It reads one literal at a time, so it can't tell which refusal a literal ends up in: a
+ *        keyless refusal built from two literals, its words in one and the advice in another (as _removal.js and
+ *        create-set.js built theirs before story 97), passes the first check, and the second catches it only when it
+ *        adds an advice literal to a file. A new keyless refusal that reuses a file's advice literal, through a builder
+ *        such as _removal.js's notInstalled(what), is held by its operation's suite alone, by running it. A comment
+ *        isn't a literal, so a comment that names the advice is counted nowhere
  *   KR2  the sentence that says what makes the key is written once in the folder's source, as the constant
  *        NO_ASSISTANT_KEY of _concepts.js, which exports it; _concepts.js and each file of the story's table use it
  */
@@ -37,6 +45,17 @@ const TABLE = ['_properties.js', '_elements.js', '_concepts.js', '_memberships.j
 /** Story 97's table: the files whose refusal fires for want of an assistant key. */
 const KEYLESS = ['_properties.js', '_elements.js', '_memberships.js', '_removal.js', 'create-set.js', 'update-node.js', 'delete-node.js'];
 const CONSTANT = 'NO_ASSISTANT_KEY';
+/**
+ * How many literals of each file hold the install advice: every refusal of the folder that names lifecycle
+ * seed-firmware as the way to install. A file it doesn't name holds none. A change here is read first: is the new
+ * advice for a refusal made for want of an install, and not of an assistant key?
+ */
+const ADVICE_COUNTS = Object.freeze({ '_concepts.js': 2, '_fields.js': 1, '_properties.js': 1, '_removal.js': 1, 'create-set.js': 1 });
+/** A literal that holds the install advice: seed-firmware, with "Install it first" or "Install the firmware first", any case. */
+const holdsAdvice = (text) => {
+  const lower = text.toLowerCase();
+  return lower.includes('seed-firmware') && (lower.includes('install it first') || lower.includes('install the firmware first'));
+};
 
 /** Every .js file under dir, at any depth, as absolute paths, sorted. */
 function jsFiles(dir) {
@@ -188,9 +207,11 @@ test('KR1: no keyless refusal under src/operations/catalog/graph/ sends a caller
   assert(files.length >= KEYLESS.length + 1, `the sweep read the graph operations' files; it found ${files.length}`);
   let keyless = 0;
   const hits = [];
+  const advice = {};
   for (const f of files) {
     const { literals, done } = scan(fs.readFileSync(f, 'utf8'));
     assert(done, `the sweep read ${path.relative(ROOT, f)} to its end, outside any comment, literal or template`);
+    advice[path.relative(GRAPH, f)] = literals.filter(({ text }) => holdsAdvice(text)).length;
     for (const { line, text } of literals) {
       if (!text.includes('no assistant key')) continue;
       keyless++;
@@ -199,6 +220,10 @@ test('KR1: no keyless refusal under src/operations/catalog/graph/ sends a caller
   }
   assert(keyless >= 8, `the sweep found the literals that name "no assistant key", at least eight; it found ${keyless}`);
   assert(hits.length === 0, `no literal that names "no assistant key" names seed-firmware or "Install it first" (story 97 AC5); found one at ${hits.join(', ')}`);
+  const off = [...new Set([...Object.keys(advice), ...Object.keys(ADVICE_COUNTS)])].sort()
+    .filter((f) => (advice[f] || 0) !== (ADVICE_COUNTS[f] || 0))
+    .map((f) => `src/operations/catalog/graph/${f} holds ${advice[f] || 0}, the table ${ADVICE_COUNTS[f] || 0}`);
+  assert(off.length === 0, `each file holds as many literals with the install advice as the table gives (story 97 AC5); ${off.join('; ')}`);
 });
 
 test('KR2: the sentence that says what makes the key is one constant of _concepts.js, which the keyless refusals use', () => {

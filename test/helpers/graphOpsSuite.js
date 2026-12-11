@@ -44,7 +44,7 @@ const show = (x) => JSON.stringify(x);
  * The sentence every no-assistant-key refusal of the graph operations ends with (story 97 AC1). It is written out here,
  * not read from the source's constant, so a change to that constant fails the suites that hold the refusals whole.
  */
-const MAKES_KEY = "The assistant key is made as an instance is set up: setup/create_nostr_identity.sh makes one when a container starts, node scripts/run-from-checkout.js up makes one for a run from a checkout, and lifecycle restore puts a backup's in place. lifecycle status says whether this instance has one.";
+const MAKES_KEY = "The assistant key is made when an instance is set up: setup/create_nostr_identity.sh makes one when a container starts with none in secure storage, and node scripts/run-from-checkout.js up makes one for each run from a checkout. lifecycle status says when an instance has none.";
 /** The install advice a no-assistant-key refusal never gives (story 97 AC4): the words of it that `text` holds, any case. */
 function installAdviceIn(text) {
   const lower = String(text).toLowerCase();
