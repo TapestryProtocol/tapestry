@@ -53,6 +53,9 @@ test('RC1 [AC1]: rule 7\'s Check field says what graph list-misfits does with a 
   const check = checkOf(RULE7);
   holdsBothModes(check, 'rule 7\'s Check field');
   assert(/firmware's own nodes in a list of their own/.test(check), 'rule 7\'s Check field says firmware\'s own nodes come in a list of their own');
+  assert(/against each of those concepts that has a schema/.test(check), 'rule 7\'s Check field says the read with no concept judges against each concept that has a schema');
+  assert(/or every author's/.test(check), 'rule 7\'s Check field says list-misfits judges from the owner\'s point of view or every author\'s');
+  assert(/lists each node that fails any of them once, with its concepts and findings/.test(check), 'rule 7\'s Check field says each node is listed once, with its concepts and findings');
   assert(/neither `rules check` nor `rules check-brain` runs it/.test(check), `rule 7's Check field says neither rules check nor rules check-brain runs it; got ${show(check.slice(-400))}`);
 });
 
@@ -61,6 +64,7 @@ test('RC2 [AC2]: rule 10\'s Check field says the same of list-misfits, and that 
   holdsBothModes(check, 'rule 10\'s Check field');
   assert(/`rules check-brain` runs firmware's own copy of this rule over the whole graph/.test(check), `rule 10's Check field says rules check-brain runs firmware's copy of it over the whole graph; got ${show(check.slice(-400))}`);
   assert(/`rules check` doesn't run it/.test(check), 'rule 10\'s Check field says rules check doesn\'t run it');
+  assert(/from the owner's point of view whatever nodes it lists/.test(check), 'rule 10\'s Check field says values are judged from the owner\'s point of view whatever nodes list-misfits lists');
 });
 
 test('RC3 [AC3]: neither Check field promises a check still to come, or names a task of the team\'s board', () => {
@@ -68,7 +72,7 @@ test('RC3 [AC3]: neither Check field promises a check still to come, or names a 
     const check = checkOf(from);
     assert(!/will run it/.test(check), `${what}'s Check field promises no run still to come; got ${show(check.match(/[^.]*will run it[^.]*/))}`);
     assert(!/not built yet, and report/.test(check), `${what}'s Check field promises no node form still to come`);
-    const ids = check.match(/\b[ADEGK][0-9]+\.[0-9]+(\.[a-z])?\b/g) || [];
+    const ids = check.match(/\b[A-Z][0-9]+\.[0-9]+(\.[a-z])?\b/g) || [];
     assert(ids.length === 0, `${what}'s Check field names no task of the team's board; got ${show(ids)}`);
   }
 });

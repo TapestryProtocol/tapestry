@@ -33,14 +33,15 @@ As an agent or a teammate reading how a graph rule is checked, I want the rulebo
 
 **Only the Check fields.** Neither rule's meaning, refusals, repair or enforcement changes, and no code does. The words follow what `graph list-misfits` already does and already says in its help.
 
-**Firmware's copies change with the rulebook.** The two element files are generated, and a stack-free test fails while they differ from the rulebook (GB9), so they change in the same commit. On an instance that `lifecycle seed-firmware` installed, the next run answers these two `graph rule` nodes `changed` and writes them, then `unchanged`, as for any change to the code that builds firmware's nodes (seed-firmware's row in `docs/GRAPH_OPERATIONS_CATALOG.md`). Both are protected paths; the change to them was approved for this story.
+**Firmware's copies change with the rulebook.** The two element files are generated, and a stack-free test fails while they differ from the rulebook (GB9), so they change in the same commit. On an instance that `lifecycle seed-firmware` installed, the next run compares each node's content with the target's, so it answers these two `graph rule` nodes `changed` and writes them, then `unchanged` (`src/operations/catalog/lifecycle/_seed.js`). A node the owner has edited answers `kept`, as for any change to firmware's files. Both are protected paths; the change to them was approved for this story.
 
 **A Decisions section, no ADR.** Nothing is chosen between: the words record what is built.
 
 ## Out of scope
 
 - Any change to what `rules check`, `rules check-brain` or `graph list-misfits` judge.
-- The other ten entries of the rulebook.
+- The other ten entries of the rulebook, six of which still say `rules check` will run a rule it has no scan for, each with a board id, and rule 7's Refuses and Repair fields, which name board tasks too. They want their own story.
+- Rule 10's Enforced by field, which says a value let through by two writes at once is one "which `rules check` will find".
 
 ## Linked artifacts
 
