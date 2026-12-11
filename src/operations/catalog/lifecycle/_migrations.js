@@ -490,8 +490,8 @@ async function surveyWord(system) {
   // graph-operations-first-slice/0110 Decisions 1 and 2), which callOperation loads for the graph, rules, import and
   // export groups only. The survey loads it through its own read, as installed-firmware-list's plan does, so a process
   // that has read nothing doesn't take every concept under the assistant for firmware's. With firmware and no list (the
-  // state unlisted) the reader takes them all for firmware's (ADR 0110 Decision 5), so none is owed until
-  // installed-firmware-list has written the list.
+  // state unlisted) the reader takes them all for firmware's (ADR 0110 Decision 5), so none would be owed: the
+  // migration requires installed-firmware-list, and lifecycle migrate refuses it until the list is written.
   await require('../../../lib/installedFirmware').ensure(q);
   const R = K.rel();
   const ta = K.assistant();
@@ -680,7 +680,10 @@ const MIGRATIONS = [
   {
     name: 'word-over-concepts',
     summary: "Put the superset of each of this instance's own concepts whose intension is a JSON schema under word's superset, where word's doesn't reach it already, as the firmware's rule R10 asks",
-    requires: ['tapestry-keys'],
+    // installed-firmware-list too: which concepts are firmware's is the installed-firmware list's answer, and on
+    // firmware with no list the reader takes every concept for firmware's, so the survey would owe none and answer
+    // applied (ADR graph-operations-first-slice/0104, implementation notes).
+    requires: ['tapestry-keys', 'installed-firmware-list'],
     plan: planWord,
     apply: applyWord,
     describe: describeWord,
