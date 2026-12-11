@@ -240,7 +240,7 @@ If a violation names only nodes you didn't write and the first check already sho
 - Offer a concept for other authors to affiliate with: `graph declare-shared`, then `export nostr`. `graph defer-sharing` marks a concept as kept to itself on purpose. `graph wire-to-shared` affiliates one of yours with another author's shared concept.
 - Bring in other authors' work: `import nostr` records nostr events as nodes. `graph adopt` makes an item of a list the owner watches an element of the owner's concept.
 - Publish: `export nostr`, with `dryRun` first.
-- Move a tapestry between instances: `export file` downloads a tapestry and everything beneath it as one JSON file that names no instance; `import file` brings such a file into this instance under its own key, with `dryRun` first.
+- Move a tapestry between instances: `export file` downloads a tapestry and everything beneath it as one JSON file that names no instance; `import file`, the owner's alone, brings such a file into this instance under its own key, with `dryRun` first.
 - The instance itself: `lifecycle status` before anything else. Backups: `lifecycle backup`, `lifecycle list-backups`, `lifecycle download-backup` and `lifecycle upload-backup`. Automatic adopting: `lifecycle auto-adopt` and `lifecycle auto-adopt-results`. `lifecycle restore`, `lifecycle migrate` and `lifecycle seed-firmware` are the owner's alone.
 
 ## Never
