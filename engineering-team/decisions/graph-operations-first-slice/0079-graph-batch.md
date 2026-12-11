@@ -1,6 +1,7 @@
 # ADR 0079: `graph batch` runs each step through its own operation, in one transaction
 
 **Status:** Accepted
+**Amended by:** graph-operations-first-slice ADR 0115 (2026-12-10): Decision 12's "No change to `clients/cli`" no longer holds. Both commands take `--steps-file <path>` and `--steps-file -`, which carry a list longer than one argument. The two command lines of Decision 12 still work.
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/79-graph-batch.md`
 **Builds on:** ADR graph-operations-foundation/0004 (the write path: Decisions 1 to 3, the change entry in Decision 5, JSON bodies in Decision 8), 0001 (one declaration, every surface), 0006 (the external CLI, Decision 6); ADR graph-operations-first-slice/0020 (`create-element`: `fields` as JSON text in Decision 1, the repeat in Decision 6, the lock in Decision 7, the guards inside `apply` in Decision 12), 0026 (Decision 6 and Amendment 2, the retry)

@@ -34,6 +34,8 @@ const { hasFileBody } = require('./files');
 const { findRule } = require('./rules');
 
 const NAME_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+// No input's name holds a hyphen, so --<input>-file is never an input's own name: both commands read it as the file
+// form (ADR graph-operations-first-slice/0115 Decision 16). A change that lets a name hold one rules on that form first.
 const INPUT_NAME_RE = /^[A-Za-z][A-Za-z0-9]*$/;
 const METHODS = Object.freeze({ read: 'GET', write: 'POST' });
 const ACCESS = Object.freeze(['owner-and-admins', 'owner-only']);

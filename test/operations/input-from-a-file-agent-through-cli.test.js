@@ -84,7 +84,7 @@ const BASE = {
   kind: 'read',
   access: 'owner-and-admins',
   summary: 'A test operation',
-  description: 'Made by test/operations/input-from-a-file-agent-through-cli.test.js.',
+  description: 'Made by the suite of story 115.',
   inputs: {},
   result: { description: 'Anything', schema: { type: 'object' } },
   refusals: [],

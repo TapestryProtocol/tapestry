@@ -85,6 +85,11 @@ async function send(origin, method, route, { cookie, body, timeout, version }) {
     try { to = new URL(loc, origin).href; } catch { /* as given */ }
     throw new Failed(`${origin} answered ${what} with a redirect (HTTP ${res.status}) to ${to || 'nowhere'}. Redirects aren't followed, so nothing was sent there; if that is the instance, use its address.`);
   }
+  // A read's inputs travel in its address, which the instance or a proxy may find too long (ADR
+  // graph-operations-first-slice/0115 Decision 13).
+  if (method === 'GET' && (res.status === 414 || res.status === 431)) {
+    throw new Failed(`${origin} answered ${what} with HTTP ${res.status}: its inputs are too long for a read's address, where a read's inputs travel.`);
+  }
   let json;
   try { json = JSON.parse(text); } catch { json = undefined; }
   if (!json || typeof json !== 'object' || Array.isArray(json)) {

@@ -1,6 +1,6 @@
 # Story 115: An input's value from a file or standard input
 
-**Status:** Draft
+**Status:** In Progress
 **Created:** 2026-12-10
 **Type:** Feature
 

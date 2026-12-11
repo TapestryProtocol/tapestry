@@ -203,3 +203,26 @@ No file under `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH
 - **A read's long inputs.** A read that needs one is a case for the instance: a body on a read, or a write-shaped route.
 - **`graph batch`'s description** naming the file form, once the CLIs in use all read it.
 - **A file for one value inside JSON,** such as one step's `fields`.
+
+## Amendment 1 (2026-12-10, at Implementation): the key file comes from the identity
+
+Decision 11 gives `guarded` as the home and the run's key file, and says nothing of where the key file comes from. `clients/cli/src/identity.js` now puts `keyFile` on the identity it resolves: the file the key was read from (`--key-file`, `TAPESTRY_KEY_FILE`, `config.json`'s `keyFile`, a profile's `keyFile`, or `<home>/key`), or null for a key from the environment or a signer. No output names it. The implementation notes didn't list `identity.js`.
+
+## Amendment 2 (2026-12-10, at Implementation): a hard link to the CLI's own files counts too
+
+Decision 3 compares the real path, links followed, with the home and the key file. A hard link has a real path of its own, so a hard link to the key in the working folder would pass. The check also compares the opened file's device and inode with the key file's and with each file under the home. Where `fs.realpathSync` can't resolve a path that opened (Linux's `/proc/self/fd/N` for a pipe), the device and inode check is the one that runs. FV15 holds a hard link.
+
+## Amendment 3 (2026-12-10, at Implementation): the 414 and 431 message is in `send`
+
+Decision 13 places the message in `request` in `clients/cli/src/instance.js`. The function there is `send`, which every call goes through. The message is thrown there, for a GET only, before the answer is read as JSON.
+
+## Amendment 4 (2026-12-10, at Implementation): `resolveValues` also takes `operation`
+
+Decision 11's signature has no way to name the operation, which Decision 9's note and Decision 12's file-body message both name. `resolveValues` takes `operation`, the words `<group> <operation>`, beside the other options. Both commands export it, and the command inside the instance exports its copy of the help line as `FILE_FORM_LINE`, as the external CLI's `operations.js` does, so K13 compares the two.
+
+## Amendment 5 (2026-12-10, at Implementation): K13, not K11, and HM23 admits `graph batch`
+
+- The test plan names the new case in `test/external-cli.test.js` K11, a number that suite already gives the dots case. It is K13 there.
+- Decision 15 has the skill name `graph batch` under "Find and call an operation". `test/operations/help-matches-answers.test.js` HM23 held that outside story 92's two sections the skill names only `import nostr`, `export nostr` and `graph declare-shared`. HM23 now admits `graph batch` beside them, and SK5 holds the name and its input `steps` to the catalog.
+- The new suite also has FV21, for the plan's edge cases.
+

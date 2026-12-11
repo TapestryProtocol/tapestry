@@ -111,10 +111,12 @@ function readKeyFile(file) {
   return secretFrom(fs.readFileSync(file, 'utf8'), file);
 }
 
-function withKey(sk, source) {
+/** An identity from a key; `keyFile` is the file it was read from, if any, which a file form never sends (ADR 0115). */
+function withKey(sk, source, keyFile = null) {
   const pubkey = getPublicKey(sk);
   return {
     source,
+    keyFile,
     pubkey,
     npub: nip19.npubEncode(pubkey),
     sign: async (t) => finalizeEvent({ kind: t.kind, created_at: t.created_at, tags: t.tags, content: t.content }, sk),
@@ -210,7 +212,7 @@ function profileIdentity({ name, via }, { keyFile, env, home, io }) {
     throw new Usage(`No profile '${name}' in ${file}. Profiles there: ${names.join(', ')}.`);
   }
   const entry = entryOf(name, profiles[name], home, file);
-  if (entry.keyFile) return { ...withKey(readProfileKey(entry.keyFile, name, file), `key file ${entry.keyFile} (profile ${name})`), profile: name };
+  if (entry.keyFile) return { ...withKey(readProfileKey(entry.keyFile, name, file), `key file ${entry.keyFile} (profile ${name})`, entry.keyFile), profile: name };
   return { ...withSigner(entry.signer, entry.pubkey, `signer (profile ${name})`, io), profile: name };
 }
 
@@ -237,15 +239,15 @@ function resolveIdentity({ keyFile, profile, env, home, io }) {
 
 /** With no profile: the first of the six sources, as before profiles. */
 function firstSource({ keyFile, env, home, io }) {
-  if (keyFile) { const f = path.resolve(keyFile); return withKey(readKeyFile(f), `key file ${f}`); }
-  if (env.TAPESTRY_KEY_FILE) { const f = path.resolve(env.TAPESTRY_KEY_FILE); return withKey(readKeyFile(f), `key file ${f}`); }
+  if (keyFile) { const f = path.resolve(keyFile); return withKey(readKeyFile(f), `key file ${f}`, f); }
+  if (env.TAPESTRY_KEY_FILE) { const f = path.resolve(env.TAPESTRY_KEY_FILE); return withKey(readKeyFile(f), `key file ${f}`, f); }
   if (env.TAPESTRY_SECRET_KEY) return withKey(secretFrom(env.TAPESTRY_SECRET_KEY, 'TAPESTRY_SECRET_KEY'), 'TAPESTRY_SECRET_KEY');
   if (env.TAPESTRY_SIGNER) return withSigner(env.TAPESTRY_SIGNER, env.TAPESTRY_PUBKEY, 'signer (TAPESTRY_SIGNER)', io);
   const config = readConfig(home);
-  if (config.keyFile) { const f = path.resolve(home, config.keyFile); return withKey(readKeyFile(f), `key file ${f} (config.json)`); }
+  if (config.keyFile) { const f = path.resolve(home, config.keyFile); return withKey(readKeyFile(f), `key file ${f} (config.json)`, f); }
   if (config.signer) return withSigner(config.signer, config.pubkey, 'signer (config.json)', io);
   const made = path.join(home, 'key');
-  if (fs.existsSync(made)) return withKey(readKeyFile(made), `key file ${made}`);
+  if (fs.existsSync(made)) return withKey(readKeyFile(made), `key file ${made}`, made);
   throw new Setup(noKeyHelp(home));
 }
 

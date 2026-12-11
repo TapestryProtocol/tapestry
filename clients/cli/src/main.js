@@ -9,6 +9,9 @@
  *   tapestry <group>                                one group's operations
  *   tapestry <group> <operation> --help             its inputs, result, refusals, who may call it and its route
  *   tapestry <group> <operation> [--name value …]   call it: the instance's JSON answer, alone on stdout
+ *   tapestry <group> <operation> --name-file <path>  an input's value from a file, or from standard input with -
+ *            (ADR graph-operations-first-slice/0115); a typed value is sent as typed, and the CLI's home and key are
+ *            never sent
  *   tapestry whoami | login | logout | use <url> | key new [--file <path> | --profile <name>] | key show | key list
  *            | help | --version
  *
@@ -17,7 +20,7 @@
  */
 
 const path = require('path');
-const { parseFlags, parseGlobal } = require('./flags');
+const { parseFlags, parseGlobal, resolveValues } = require('./flags');
 const { EXIT } = require('./commands');
 const { CliError, Usage, Setup, messageOf } = require('./errors');
 const identity = require('./identity');
@@ -168,7 +171,21 @@ async function operation(io, env, home, g, group, rest) {
   if (f.usage) throw new Usage(`${f.usage}\nRun \`tapestry ${group} ${name} --help\` for its inputs.`);
   if (f.help) { io.out(ops.helpFor(op, data)); return EXIT.ANSWERED; }
 
-  const r = await ops.callOperation(ctx, op, f.inputs);
+  // The file form (ADR graph-operations-first-slice/0115 Decision 11): after help, so help reads nothing, and before
+  // the call, so a problem sends nothing to the operation's route.
+  const resolved = await resolveValues(f.inputs, {
+    declared: Object.keys(op.inputs || {}),
+    stdin: io.stdin(),
+    cwd: process.cwd(),
+    fileBody: !!(op.body && op.body.file),
+    guarded: { home, keyFile: ctx.identity.keyFile },
+    words: ['tapestry', ...io.argv].join(' '),
+    operation: `${group} ${name}`,
+  });
+  if (resolved.usage) throw new Usage(`${resolved.usage}\nRun \`tapestry ${group} ${name} --help\` for its inputs.`);
+  for (const note of resolved.notes) io.err(`${note}\n`);
+
+  const r = await ops.callOperation(ctx, op, resolved.inputs);
   io.out(json(r.json));
   if (r.status >= 200 && r.status < 300 && r.json.success === true) return EXIT.ANSWERED;
   if (r.status >= 500) { io.err(`${group} ${name} failed on ${ctx.origin} (HTTP ${r.status}): ${messageOf(r.json)}\n`); return EXIT.FAILED; }
@@ -201,17 +218,20 @@ async function run(argv, io, env) {
 /**
  * Run the CLI.
  * @param {string[]} argv  the words after `tapestry`
- * @param {{ stdout: { write: Function }, stderr: { write: Function } }} [io]
+ * @param {{ stdin?: import('stream').Readable, stdout: { write: Function }, stderr: { write: Function } }} [io]
+ *   stdin is read only when a file form names - (ADR graph-operations-first-slice/0115 Decision 6); process.stdin when
+ *   it is left out
  * @param {object} [env]   the environment (process.env)
  * @returns {Promise<number>} the exit code
  */
-async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }, env = process.env) {
+async function main(argv, io = { stdin: undefined, stdout: process.stdout, stderr: process.stderr }, env = process.env) {
   const out = (s) => io.stdout.write(s);
   const err = (s) => io.stderr.write(s);
+  const stdin = () => (io.stdin !== undefined ? io.stdin : process.stdin);
   try {
     if (typeof fetch !== 'function' || typeof AbortSignal.timeout !== 'function' || typeof Headers === 'undefined'
       || typeof Headers.prototype.getSetCookie !== 'function') throw new Usage(`This CLI needs Node 20 or later (this is Node ${process.versions.node}).`);
-    return await run(argv || [], { out, err }, env);
+    return await run(argv || [], { out, err, stdin, argv: argv || [] }, env);
   } catch (e) {
     if (e instanceof CliError) {
       if (e.body !== undefined) out(json(e.body));
