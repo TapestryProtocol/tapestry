@@ -22,9 +22,9 @@ Stack-free. Two new suites, found by `test/operations.test.js` and runnable alon
 | L8 | project's superset | `{ sourcePath: 'project.slug' }`, no destinationPath, into tea house's schema | never read |
 | L9 | project's superset | none, to `f.bot.project` (a property node) | `graph enumerate`'s form beside the new one |
 
-Elements added by hand, as the helper adds project's, each with a json tag: to person, `nameless`, whose JSON is a word block alone (no section, so no slug); `garbled`, whose json tag is `{ not json`; `objectPath`, whose `person.callSign` is `{ "a": 1 }` and whose section slug is `object-path`; `numberPath`, whose `person.callSign` is the number `7`; and to project, `cacheDiffers`, the assistant's, whose json tag's `project.slug` is `from-the-tag` and whose tapestry-store entry says `from-the-cache`. Cabin is checked to hold no element (setup assertion); if the seed gives it one, use another seeded concept with none.
+Elements added by hand, as the helper adds project's, each with a json tag: to person, `nameless`, whose JSON is a word block alone (no section, so no slug); `garbled`, whose json tag is `{ not json`; `objectPath`, whose `person.callSign` is `{ "a": 1 }` and whose section slug is `object-path`; `numberPath`, whose `person.callSign` is the number `7`; and to project, `cacheDiffers`, the assistant's, whose json tag's `project.slug` is `from-the-tag` and whose tapestry-store entry says `from-the-cache`. Cabin is checked to hold no element (setup assertion); if the seed gives it one, use another seeded concept with none. The seed gives word no JSON schema node, so L6's is made by hand, an eventless `JSONSchema` node `IS_THE_JSON_SCHEMA_FOR` word's header.
 
-The project elements' slugs, from their names: `infinite-harness`, `loom`, `owners-plan`, `peer-hi-project`, `no-author-project`, `deep-project` (in flagship) count from the owner's point of view; `peer-lo-project`, `at-cutoff-project`, `unscored-project` and `admin-project` don't.
+The project elements' slugs, from their names: `infinite-harness`, `loom`, `owner-s-plan` (P.slugOf of "Owner's Plan"), `peer-hi-project`, `no-author-project`, `deep-project` (in flagship) count from the owner's point of view; `peer-lo-project`, `at-cutoff-project`, `unscored-project` and `admin-project` don't.
 
 **LINKED**, `prepareLinked`, unchanged: its person-to-`bot.spare` link with `sourcePath: 'slug'` is now read. The existing EV suite runs over it.
 
@@ -37,7 +37,7 @@ Calls the rule's `violations(items, read)` directly in a child with the TA and o
 | Id | AC | Input | Expected |
 |---|---|---|---|
 | SL1 | AC1 | `spare: 'nope'` | one finding: `code` `value-not-allowed`, `field` `bot.spare`, `values` `['nope']`, `source` `{ concept: c.project, name: 'project', superset: sup.project }`, the item itself as `item`. The rule's one declared refusal is still `value-not-allowed` (400) |
-| SL2 | AC1 | SL1's message | names `bot.spare`, `"nope"`, `project.slug`, project's name and tapestryKey, the counted slugs sorted (`deep-project`, `infinite-harness`, `loom`, `no-author-project`, `owners-plan`, `peer-hi-project`, and `from-the-tag`), `graph list-elements`, `graph create-element`, `graph add-to-concept`, and ends `Nothing changed.`; holds no `tapestry:` |
+| SL2 | AC1 | SL1's message | names `bot.spare`, `"nope"`, `project.slug`, project's name and tapestryKey, the counted slugs sorted (`deep-project`, `from-the-tag`, `infinite-harness`, `loom`, `no-author-project`, `owner-s-plan`, `peer-hi-project`), `graph list-elements`, `graph create-element`, `graph add-to-concept`, and ends `Nothing changed.`; holds no `tapestry:` |
 | SL3 | AC2, AC3 | `spare: 'loom'`; `'deep-project'` (in a set below the superset); `'no-author-project'` | no finding for each |
 | SL4 | AC2 | `spare: 'brand-new'`, then a project element `Brand New` added by hand to the state, then the same item | a finding, then none, with no other change |
 | SL5 | AC5 | `spare: 'peer-lo-project'`; `'at-cutoff-project'`; `'admin-project'` | one finding each; with `codes: true`, `reasons` `['not-counted']`; the message says the elements holding it don't count from the owner's point of view |
@@ -80,9 +80,10 @@ Over FRESH, through the real catalog, by the owner.
 | `test/operations/rules/enumerated-value-allowed.test.js` | EV12 turns over: `firmwareEdge`'s `spare: 'anything at all'` gives one finding on `bot.spare`, since LINKED's link from person with `sourcePath: 'slug'` allows ada's, grace's and wanderer's section slugs (stand-ins). EV11's "after one read" becomes two. The header's EV12 and EV11 lines follow. EV15's regexes are kept and still pass on the new entry; EV16 passes once the element is made again (the story's Rulings, item 1) | Decision 1 |
 | `test/operations/rules/check-brain-set-links.test.js` | BS3: `enumerated-value-allowed` joins `READS_THEM`; it lists every set-link node, finds nothing on them, and counts each `no-json`, as word-types-hold-concept-keys does. BS2 keeps its assertions; its findings now include Rover's | relationship is now an enumerated concept |
 | `test/operations/graph/one-judge-a-call.test.js` | OJ19 (new): with no concept, a concept's firmware-form fields are read once a call, and each source once a call, over the shared read. The new reads must not match the suite's markers for a schema read (`(js:JSONSchema)` with `jt.value AS json`) or a fields read (FIELDS' first line), so OJ1 to OJ4 keep their counts | AC9 |
+| `test/operations/rules/check-brain.test.js` | CB40: `firmwareEdge` leaves the list of cases with no finding, and gives one finding at `bot.spare`, reason `not-a-source-value`; the guard-agreement check already holds it. Found at Phase 3: the suite runs over LINKED, whose firmware-form link EV12 turns over | Decision 1 |
 | `test/operations/graph/rules-7-10-check-fields.test.js` | none expected: RC2's and RC6's sentences are kept in the new entry, and RC4 passes once the element is made again | AC10 |
 
-Run untouched for AC12: `create-element.test.js`, `update-node.test.js`, `update-node-beside.test.js`, `add-to-concept.test.js`, `add-to-concept-tolerate.test.js`, `enumerate.test.js`, `unenumerate.test.js`, `describe-concept.test.js`, `describe-node-fits.test.js`, `list-misfits.test.js`, `list-misfits-whole-graph.test.js`, `check-brain.test.js`, `firmware-set-links.test.js`, `core-nodes-graph-slug.test.js`, `help-matches-answers.test.js`, `catalog-counts.test.js`, `graph-fake.test.js`, `failure-answers-scan.test.js` and the seed-firmware suites. If `help-matches-answers.test.js` reads check-brain's paragraph for rule 10, it follows the new words in the same commit as the code.
+Run untouched for AC12: `create-element.test.js`, `update-node.test.js`, `update-node-beside.test.js`, `add-to-concept.test.js`, `add-to-concept-tolerate.test.js`, `enumerate.test.js`, `unenumerate.test.js`, `describe-concept.test.js`, `describe-node-fits.test.js`, `list-misfits.test.js`, `list-misfits-whole-graph.test.js`, `check-brain.test.js` (but for CB40's one case, above), `firmware-set-links.test.js`, `core-nodes-graph-slug.test.js`, `help-matches-answers.test.js`, `catalog-counts.test.js`, `graph-fake.test.js`, `failure-answers-scan.test.js` and the seed-firmware suites. If `help-matches-answers.test.js` reads check-brain's paragraph for rule 10, it follows the new words in the same commit as the code.
 
 ## Edge cases
 
@@ -116,4 +117,14 @@ Run untouched for AC12: `create-element.test.js`, `update-node.test.js`, `update
 
 ## Verification
 
-The new tests fail on `9bd3c5e20`: rule 10 reads no link into a JSON schema node, so every SL row that expects a finding gives none, FI1 and FI3's first call are made, FI5 and FI7 report no rule 10 finding, and EV12's new form fails. Confirmed at the Phase 3 commit, with the output pasted here.
+The new tests fail on `9bd3c5e20`: rule 10 reads no link into a JSON schema node, so every SL row that expects a finding gives none, FI1 and FI3's first call are made, FI5 and FI7 report no rule 10 finding, and EV12's new form fails. Confirmed at the Phase 3 commit:
+
+```
+operations: rule enumerated-value-allowed, firmware's form of the link: 5 passed, 17 failed, 0 skipped
+  (SL3, SL7, SL9, SL15, SL17 pass: each expects no finding; SL22 fails with E.schemaFieldsOf is not a function)
+operations: rule 10 on a fresh install, firmware's enumerations: 1 passed, 6 failed, 0 skipped
+  (FI2 passes: both values are made today; FI1 fooGraph is made, 200)
+operations: rule enumerated-value-allowed: 15 passed, 2 failed (EV11 reads 1, EV12 no finding)
+operations: rules check-brain on a fresh install, and the nodes for firmware's set links: 4 passed, 1 failed (BS3)
+operations: graph list-misfits, one schema judge a call: 18 passed, 1 failed (OJ19: no finding at bot.spare)
+```
