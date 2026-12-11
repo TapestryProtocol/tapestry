@@ -88,8 +88,12 @@ const upd = (id, body, caller) => post(id, ROUTE, body, caller);
 const add = (id, body) => post(id, ADD, body);
 const get = (id, url) => ({ id, method: 'GET', url, caller: 'owner' });
 
+/** The installed-firmware list's address (story graph-operations-first-slice #110), which firmware's refusals name. */
+const LIST = `39999:${S.TA}:installed-firmware`;
 function runOn(file, requests, { cli = [], spy = false } = {}) {
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir: path.dirname(file) });
+  // Story graph-operations-first-slice #110: what firmware made is read from the installed-firmware list, which names
+  // firmware's concepts, elements and memberships in the seed (membershipGraph's firmwareListOf).
+  const r = S.runHarness({ spy, firmwareList: M.firmwareListOf(S.readState(file)), scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir: path.dirname(file) });
   return S.answered(r);
 }
 
@@ -419,14 +423,15 @@ test('UB12 [AC3, Decision 2]: a new name for a node kept beside is refused by it
     assert(body.input === 'node' && /\bname\b/i.test(err(body)), `${id}: ${code}, naming the input node, saying the name isn't the owner's to change; got ${show(body)}`);
   }
   const fw = await refused('fw-rename', 409, 'firmware-node');
-  assert(/json-data-type\/elements\/number\.json/.test(err(fw)), `firmware's refusal names its file; got ${err(fw)}`);
+  // Story graph-operations-first-slice #110: the refusal names the installed-firmware list, and no file.
+  assert(err(fw).includes(LIST) && !/\.json\b/.test(err(fw)), `firmware's refusal names the installed-firmware list and no file; got ${err(fw)}`);
 });
 
-test('UB13 [AC3, Decision 2]: a section the author\'s letter, or firmware\'s file, holds stays theirs: refused by kind, naming the section', async () => {
+test('UB13 [AC3, Decision 2]: a section the author\'s letter, or firmware, holds stays theirs: refused by kind, naming the section', async () => {
   const peer = await refused('peer-letter', 409, 'not-own-node');
   assert(peer.input === 'node' && err(peer).includes(OTHER) && /\bbeagle\b/.test(err(peer)) && /\bletter\b/i.test(err(peer)), `Peer Item's beagle section, its letter's: names the author, the section and the letter; got ${err(peer)}`);
   const fw = await refused('fw-file', 409, 'firmware-node');
-  assert(/json-data-type\/elements\/number\.json/.test(err(fw)) && /jsonDataType/.test(err(fw)) && /seed-firmware|A10\.37/.test(err(fw)), `firmware's number: names its file, the section and lifecycle seed-firmware; got ${err(fw)}`);
+  assert(err(fw).includes(LIST) && !/\.json\b/.test(err(fw)) && /jsonDataType/.test(err(fw)) && /seed-firmware/.test(err(fw)), `firmware's number: names the installed-firmware list (story graph-operations-first-slice #110), the section and lifecycle seed-firmware; got ${err(fw)}`);
 });
 
 test('UB14 [AC3, Decision 2]: a node kept beside with the section in neither place is no-section, pointing to add-to-concept; a concept header kept beside is still made-elsewhere', async () => {

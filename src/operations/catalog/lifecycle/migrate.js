@@ -21,14 +21,14 @@ module.exports = {
   name: 'migrate',
   kind: 'write',
   access: 'owner-and-admins',
-  summary: 'Run a migration: give every node a tapestryKey (tapestry-keys), or take NostrEvent off event-less sets (event-less-nodes)',
+  summary: 'Run a migration: give every node a tapestryKey (tapestry-keys), take NostrEvent off event-less sets (event-less-nodes), or write the installed-firmware list (installed-firmware-list)',
   description: [
-    'Runs one migration, named by `migration`. **tapestry-keys** gives every node that lacks one a tapestryKey — a random UUID, set once and never changed — and the label TapestryNode, keeping every key a node already has, then adds the uniqueness rule `tapestry_key` and the index `tapestry_node_uuid`. When some key is already held by more than one node, it changes none of them and leaves the rule out, naming each such key and its nodes for the owner to decide. **event-less-nodes** (after tapestry-keys) takes the label NostrEvent off the sets made with no event, which keep their key and their other labels.',
+    'Runs one migration, named by `migration`. **tapestry-keys** gives every node that lacks one a tapestryKey — a random UUID, set once and never changed — and the label TapestryNode, keeping every key a node already has, then adds the uniqueness rule `tapestry_key` and the index `tapestry_node_uuid`. When some key is already held by more than one node, it changes none of them and leaves the rule out, naming each such key and its nodes for the owner to decide. **event-less-nodes** (after tapestry-keys) takes the label NostrEvent off the sets made with no event, which keep their key and their other labels. **installed-firmware-list** (after tapestry-keys) writes the installed-firmware list for firmware installed before there was one, through `lifecycle seed-firmware` from the firmware the instance carries; it is applied when the list is there or the graph holds no firmware.',
     'When data will change, it **takes a backup first** — the graph is offline for that while, as for `lifecycle backup` — and names it in the answer. The changes themselves go in with the graph online, while the instance keeps writing. Run again with nothing left to change, it answers `already-applied` and takes no backup.',
     'It runs as a job of its own, so it finishes even if the caller goes away. Over HTTP it waits `wait` seconds (50 by default) and then answers `running` with its run id; the command waits to the end unless given `--wait`. `lifecycle status` shows each migration, whether it is applied, and its last run.',
   ].join('\n\n'),
   inputs: {
-    migration: { schema: { type: 'string', minLength: 1, maxLength: 64 }, required: true, description: 'The migration to run: tapestry-keys or event-less-nodes' },
+    migration: { schema: { type: 'string', minLength: 1, maxLength: 64 }, required: true, description: 'The migration to run: tapestry-keys, event-less-nodes or installed-firmware-list' },
     wait: { schema: { type: 'integer', minimum: 0, maximum: 600 }, required: false, description: 'Seconds to wait for the job before answering running (over HTTP 50 by default; the command waits to the end)' },
   },
   result: {
@@ -78,10 +78,11 @@ module.exports = {
         console.log('This migration runs as a job of its own. If this command is interrupted, the job still finishes, and `tapestry lifecycle status` shows how it went.');
       }
       const by = (context && context.caller && context.caller.pubkey) || 'local';
+      const byRole = (context && context.caller && context.caller.role) || 'local';
       started = true;
       const jobs = require('./_jobs');
       const record = await jobs.runDetached(
-        { op: 'migrate', runId: lock.runId, migration: name, by, startedAt: new Date().toISOString() },
+        { op: 'migrate', runId: lock.runId, migration: name, by, byRole, startedAt: new Date().toISOString() },
         { waitMs },
       );
       if (record && record.outcome === 'running') {

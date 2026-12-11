@@ -479,7 +479,7 @@ function readStoreEntry(lmdb, key) {
   return line ? JSON.parse(line) : null;
 }
 /** One harness run of seed-firmware's world; see the file's header. → { req, cmd, spy, error, file, state(), dir, env, raw } */
-function runSeed({ state = null, file = null, firmwareDir = null, requests = [], cli = [], spy = false, noAssistant = false, lifecycleFailures = {}, graphFailures = null, lock = null, lmdb = null, label = 'seed-firmware-', preload = [], rulebook = null } = {}) {
+function runSeed({ state = null, file = null, firmwareDir = null, requests = [], cli = [], spy = false, noAssistant = false, lifecycleFailures = {}, graphFailures = null, lock = null, lmdb = null, label = 'seed-firmware-', preload = [], rulebook = null, firmwareList = false } = {}) {
   const dir = S.tmp(label);
   const graphFile = path.join(dir, 'graph.json');
   const base = state ? JSON.parse(JSON.stringify(state)) : file ? CG.readState(file) : emptyGraph();
@@ -491,7 +491,9 @@ function runSeed({ state = null, file = null, firmwareDir = null, requests = [],
   const env = envFor(dir, { firmwareDir, noAssistant, lmdb });
   if (lock) LF.writeLock(env.TAPESTRY_BACKUPS_DIR, lock);
   // preload and the scenario's rulebook (story graph-operations-first-slice #111, review round 1): the harness's own.
-  const spec = { spy, ...(preload.length ? { preload } : {}), scenarios: [{ lifecycleFake: { stateFile: lifecycleFile }, graphFake: { stateFile: graphFile, engine: 'cypher' }, requests, cli, ...(rulebook ? { rulebook } : {}) }] };
+  // The graph as given: the harness adds no installed-firmware list (story graph-operations-first-slice #110, ADR 0110
+  // Decision 11), since seed-firmware's cases are about the graph it finds.
+  const spec = { spy, firmwareList, ...(preload.length ? { preload } : {}), scenarios: [{ lifecycleFake: { stateFile: lifecycleFile }, graphFake: { stateFile: graphFile, engine: 'cypher' }, requests, cli, ...(rulebook ? { rulebook } : {}) }] };
   const r = S.runHarness(spec, { dir, env });
   return { ...S.answered(r), file: graphFile, state: () => CG.readState(graphFile), lifecycle: () => LF.readState(lifecycleFile), dir, env, raw: r };
 }

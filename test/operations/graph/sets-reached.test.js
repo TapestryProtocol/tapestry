@@ -135,7 +135,11 @@ function main() {
   const file = reachFile('main');
   const rs6 = reachFile('rs6');
   // One harness run installs one graph fake, so each state file has a run of its own.
-  const r = S.runHarness({ spy: true, scenarios: [{ graphFake: { stateFile: file }, requests: MAIN_REQUESTS() }] }, { dir: path.dirname(file) });
+  // What firmware made is read from the installed-firmware list (story graph-operations-first-slice #110, ADR 0110
+  // Decision 11): the list the harness adds names the firmware link RS14 unlinks.
+  const u = seed().g.uuids;
+  const firmwareList = { nodes: [u[FW_PARENT], u[FW_SET]], relationships: [{ nodeFrom: { slug: u[FW_PARENT] }, relationshipType: { slug: PROP }, nodeTo: { slug: u[FW_SET] } }] };
+  const r = S.runHarness({ spy: true, firmwareList, scenarios: [{ graphFake: { stateFile: file }, requests: MAIN_REQUESTS() }] }, { dir: path.dirname(file) });
   const r6 = S.runHarness({ scenarios: [{ graphFake: { stateFile: rs6 }, requests: [unlink('rs6', 'Empties', 'Cats')] }] }, { dir: path.dirname(rs6) });
   // delete-set reads what the fake's own Cypher can't, so RS5 runs every statement on the Cypher engine, as
   // delete-set.test.js does.

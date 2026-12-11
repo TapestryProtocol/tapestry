@@ -69,9 +69,13 @@ function deepFreeze(x) {
 /**
  * The kernel table (Decision 2): the one place for the assumption that firmware keeps today's slugs and that a firmware
  * concept's header sits at 39998:<assistant>:<slug>. The assistant is read at each call, never kept here.
+ * referenceSuperset is the same kind of assumption for a community reference (Decision 3, as amended): for a firmware
+ * concept that references a curator's concept 39998:<curator>:<d>, today's install links the concept's superset to
+ * 39999:<curator>:<d>-superset (src/firmware/install.js, its community-reference pass).
  */
 const KERNEL = deepFreeze({
   headerKind: 39998,
+  referenceSuperset: { kind: 39999, suffix: '-superset' },
   slugs: [
     'word', 'relationship', 'graph', 'set', 'concept-header', 'property', 'superset', 'primary-property',
     'core-nodes-graph', 'concept-graph', 'validation-tool', 'relationship-type', 'property-tree-graph', 'json-schema',
@@ -227,7 +231,8 @@ function listOf(row, address) {
   const relationships = (Array.isArray(g.relationships) ? g.relationships : []).filter(isObject)
     .map((r) => ({ from: slugOf(r.nodeFrom), type: slugOf(r.relationshipType), to: slugOf(r.nodeTo) }))
     .filter((r) => r.from && r.type && r.to);
-  return { list: deepFreeze({ source: 'seed-firmware', version: fw.version || null, at: fw.at || null, nodes: [...new Set(nodes)], relationships }) };
+  const kept = keptOf(fw, slugOf);
+  return { list: deepFreeze({ source: 'seed-firmware', version: fw.version || null, at: fw.at || null, nodes: [...new Set(nodes)], relationships, kept }) };
 }
 
 /**
@@ -283,6 +288,7 @@ async function load(read, at, gen) {
       types: kernelTypes(), at, generation: gen,
       problems: [{ code: 'no-assistant', message: "This instance has no assistant key, so its firmware's nodes have no address to read; the kernel table answers." }],
     });
+    // made stays unset: with no assistant key, nothing is firmware's (madeState answers 'none').
   }
   const { installedGraphAddress } = require('../operations/catalog/lifecycle/_seed');
   const handle = addressOf(ta, 'relationship-type');
@@ -336,8 +342,10 @@ async function load(read, at, gen) {
     const json = JSON.parse(JSON.stringify(used.type.json));
     types.set(slug, deepFreeze({ ...json, relationshipType: { ...json.relationshipType } }));
   }
+  const made = await madeOf(read, ta, list);
+  if (made.state === 'unlisted') problems.push({ ...UNLISTED });
   const book = rulesOf(ruleRows, { listed, ta });
-  return snapshotOf({ types, list, problems: [...problems, ...book.problems], at, generation: gen, rules: book.rules });
+  return withMade(snapshotOf({ types, list, problems: [...problems, ...book.problems], at, generation: gen, rules: book.rules }), made);
 }
 
 const nowOf = (now) => (typeof now === 'function' ? now() : Number.isFinite(now) ? now : Date.now());
@@ -454,4 +462,164 @@ function graphRules() {
   return current().rules.slice();
 }
 
-module.exports = { KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems, concepts, basis, graphRules, ownsHeader };
+// ── what firmware made (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 1) ──
+//   firmwareState()                  'listed': an installed list names a header of the assistant's; 'unlisted': a kernel
+//                                    concept's header is there, and no such list; 'none': neither, or no assistant key;
+//                                    'unread': nothing loaded in this process yet
+//   isFirmwareConcept(address)       a firmware concept's header: one the list names; under the assistant, with no list
+//                                    or unread; a kernel concept's, with none
+//   isFirmwareNode(address)          a node firmware made: one the list names; any of the assistant's, unlisted or unread
+//   madeRelationship(type, from, to) a relationship firmware made, from graph.relationships or keptRelationships; with
+//                                    no list or unread, any between two of the assistant's nodes
+//   madeReference(from, to)          a link firmware made from a concept's superset to a curator's superset, for a
+//                                    community reference the list names; with no list or unread, any from the
+//                                    assistant's node to another author's superset
+//   madeInto(type, to)               the addresses the list names a relationship of that type from, to `to`
+//   listAddress()                    the list's address, 39999:<assistant>:installed-firmware; null with no assistant key
+//   unlisted()                       { code: 'firmware-unlisted', message } while firmware's own can't be told apart
+//                                    (unlisted or unread), null otherwise
+// The relationship's type may be given as its slug or its name: both are compared by name.
+
+const UNLISTED = Object.freeze({
+  code: 'firmware-unlisted',
+  message: "This instance's firmware has no installed-firmware list, so its own nodes can't be told from firmware's, and every node under its assistant is taken for firmware's. Run `tapestry lifecycle migrate --migration installed-firmware-list`, which writes the list with lifecycle seed-firmware.",
+});
+const UNREAD = Object.freeze({
+  code: 'firmware-unlisted',
+  message: "The installed firmware hasn't been read in this process, so this instance's own nodes can't be told from firmware's, and every node under its assistant is taken for firmware's.",
+});
+/** F4: whether any kernel concept's header is there, when no list names one (Decision 1). */
+const KERNEL_HEADER = 'MATCH (h:NostrEvent|TapestryNode) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid LIMIT 1';
+
+/** installedFirmware.keptRelationships, in graph.relationships' form → [{ from, type, to }]. */
+function keptOf(fw, slugOf) {
+  return (Array.isArray(fw.keptRelationships) ? fw.keptRelationships : []).filter(isObject)
+    .map((r) => ({ from: slugOf(r.nodeFrom), type: slugOf(r.relationshipType), to: slugOf(r.nodeTo) }))
+    .filter((r) => r.from && r.type && r.to);
+}
+
+/** The headers of the assistant's a list names, by address. */
+function headersIn(list, ta) {
+  const prefix = addressOf(ta, '');
+  return new Set(list.nodes.filter((a) => typeof a === 'string' && a.startsWith(prefix) && a.length > prefix.length));
+}
+
+/** This load's state, and its lookups: { state, headers, edges (from|name|to), into (name|to → [from]) }. */
+async function madeOf(read, ta, list) {
+  const headers = headersIn(list, ta);
+  if (headers.size) return { state: 'listed', headers, ...edgesOf(list) };
+  const rows = await read(KERNEL_HEADER, { uuids: KERNEL.slugs.map((slug) => addressOf(ta, slug)) });
+  return { state: rows.length ? 'unlisted' : 'none' };
+}
+/** A type's name: the kernel's alias for a kernel slug, any other as given, so a list's slug and a caller's name meet. */
+const nameOf = (type) => (KERNEL_BY_SLUG.has(type) ? kernelAlias(type) : type);
+function edgesOf(list) {
+  const edges = new Set();
+  const into = new Map();
+  for (const r of [...list.relationships, ...(list.kept || [])]) {
+    const name = nameOf(r.type);
+    edges.add(`${r.from}|${name}|${r.to}`);
+    const k = `${name}|${r.to}`;
+    if (!into.has(k)) into.set(k, []);
+    if (!into.get(k).includes(r.from)) into.get(k).push(r.from);
+  }
+  return { edges, into };
+}
+function withMade(snap, made) {
+  snap.made = made;
+  return snap;
+}
+
+function firmwareState() {
+  if (!snapshot) return 'unread';
+  return (snapshot.made && snapshot.made.state) || 'none';
+}
+/** The assistant's d-tag of an address when it is the assistant's; null otherwise. */
+function assistantD(address, ta, kind = null) {
+  if (typeof address !== 'string' || !ta) return null;
+  const parts = address.split(':');
+  if (parts.length < 3 || parts[1] !== ta || (kind !== null && parts[0] !== String(kind))) return null;
+  const d = parts.slice(2).join(':');
+  return d || null;
+}
+const underAssistant = (state) => state === 'unlisted' || state === 'unread';
+
+function isFirmwareConcept(address) {
+  const ta = assistant();
+  if (!assistantD(address, ta, KERNEL.headerKind)) return false;
+  const state = firmwareState();
+  if (state === 'listed') return snapshot.made.headers.has(address);
+  if (underAssistant(state)) return true;
+  return KERNEL.slugs.some((slug) => addressOf(ta, slug) === address);
+}
+
+function isFirmwareNode(address) {
+  const ta = assistant();
+  if (!assistantD(address, ta)) return false;
+  const state = firmwareState();
+  if (state === 'listed') return current().listed.has(address);
+  if (underAssistant(state)) return true;
+  return isFirmwareConcept(address);
+}
+
+function madeRelationship(type, from, to) {
+  if (typeof type !== 'string' || !type) return false;
+  const state = firmwareState();
+  if (state === 'listed') return snapshot.made.edges.has(`${from}|${nameOf(type)}|${to}`);
+  if (underAssistant(state)) {
+    const ta = assistant();
+    return !!assistantD(from, ta) && !!assistantD(to, ta);
+  }
+  return false;
+}
+
+/**
+ * Whether firmware made a link from `from` to `to` for a community reference (Decision 3, as amended): listed, when the
+ * list makes `from` the superset of a header that the list says REFERENCES a curator's concept whose superset, by
+ * KERNEL.referenceSuperset, is `to`; with no list or unread, when `from` is the assistant's and `to` is another author's
+ * node at a superset's address.
+ */
+function madeReference(from, to) {
+  if (typeof from !== 'string' || typeof to !== 'string') return false;
+  const state = firmwareState();
+  const { kind, suffix } = KERNEL.referenceSuperset;
+  if (underAssistant(state)) {
+    const ta = assistant();
+    const parts = to.split(':');
+    return !!assistantD(from, ta) && !assistantD(to, ta) && parts.length >= 3 && parts[0] === String(kind) && parts.slice(2).join(':').endsWith(suffix);
+  }
+  if (state !== 'listed') return false;
+  const REF = nameOf('REFERENCES');
+  for (const header of madeInto(REL_KEYS.INIT, from)) {
+    const prefix = `${header}|${REF}|`;
+    for (const edge of snapshot.made.edges) {
+      if (!edge.startsWith(prefix)) continue;
+      const parts = edge.slice(prefix.length).split(':');
+      if (parts.length >= 3 && parts[0] === String(KERNEL.headerKind) && `${kind}:${parts[1]}:${parts.slice(2).join(':')}${suffix}` === to) return true;
+    }
+  }
+  return false;
+}
+
+function madeInto(type, to) {
+  if (firmwareState() !== 'listed' || typeof type !== 'string') return [];
+  return [...(snapshot.made.into.get(`${nameOf(type)}|${to}`) || [])];
+}
+
+function listAddress() {
+  const ta = assistant();
+  return ta ? require('../operations/catalog/lifecycle/_seed').installedGraphAddress(ta) : null;
+}
+
+function unlisted() {
+  if (!assistant()) return null;
+  const state = firmwareState();
+  if (state === 'unlisted') return { ...UNLISTED };
+  if (state === 'unread') return { ...UNREAD };
+  return null;
+}
+
+module.exports = {
+  KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems, concepts, basis,
+  graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, madeRelationship, madeReference, madeInto, listAddress, unlisted,
+};

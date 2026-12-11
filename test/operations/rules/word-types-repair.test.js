@@ -151,6 +151,10 @@ async function copy(mutate = null) {
   if (mutate) mutate(s, b, k, ctx);
   const file = path.join(tmp('wt-repair-'), 'graph.json');
   G.writeState(file, s);
+  // Story graph-operations-first-slice #110: what firmware made is read from the installed-firmware list, so the copy
+  // holds one, as a harness adds it (the kernel's headers and their supersets, core nodes graph's among them), naming
+  // fwSchema too. It is in the copy before any snapshot, so the harness adds none and a before-and-after compares alike.
+  require('../../helpers/installedFirmwareGraph').addDefaultList(G, file, { ta: TA, given: { nodes: [fw.props.uuid] } });
   return { ctx, k, file };
 }
 

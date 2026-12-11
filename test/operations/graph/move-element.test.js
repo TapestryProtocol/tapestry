@@ -45,6 +45,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const C = require('../../helpers/conceptGraph');
 const ME = require('../../helpers/moveElementGraph');
+const MG = require('../../helpers/membershipGraph');
 const G = require('../../helpers/graphFake');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
@@ -71,7 +72,7 @@ const listSet = (id, key) => get(id, `/api/tapestry/graph/list-elements?set=${ke
 /** One harness run over a state file; { r, a }. */
 function runOn(file, requests, { cli = [], spy = false, env = null } = {}) {
   const dir = path.dirname(file);
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
+  const r = S.runHarness({ spy, firmwareList: MG.firmwareListOf(S.readState(file)), scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
   return { r, a: S.answered(r) };
 }
 /** A fresh seed in a directory of its own; { file, dir, k, u, seed }. `mutate(state, keys)` changes it first. */
@@ -100,7 +101,8 @@ const nodeByKey = (g, key) => g.nodes.find((n) => n.props.tapestryKey === key) |
 const entriesIn = (g) => g.nodes.filter((n) => n.labels.includes('GraphChange'));
 const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, key) => { o[key] = v[key]; return o; }, {}) : v));
 const same = (a, b) => canon(a) === canon(b);
-const graphOf = (s) => ({ nodes: s.nodes, rels: s.rels });
+/** What a run wrote: the state's nodes and links but the installed-firmware list the harness adds (story 110). */
+const graphOf = (s) => { const g = MG.withoutList(s); return { nodes: g.nodes, rels: g.rels }; };
 const into = (g, key) => C.into(g, key, HAS_ELEMENT).sort();
 const tagSet = (g, key) => C.tags(g, key).map((t) => `${t.type}:${t.value}`).sort();
 const jsonValues = (g, key) => C.tags(g, key).filter((t) => t.type === 'json').map((t) => t.value);
@@ -806,11 +808,13 @@ test('ME37 [AC5, open question 2]: a node from doesn\'t hold directly, when to d
   assert(/add-to-concept/.test(none) && has(none, k.whiskers, k.beagle, k.showBeagles), `Whiskers is no element of beagle: the refusal names graph add-to-concept with the node, beagle and set show beagles; got ${none}`);
 });
 
-test('ME38 [AC5, open question 3]: a link from from that firmware\'s definition makes is refused firmware-membership: a manifest\'s edge, and an element file\'s concept a move would leave, before leaves-concept', async () => {
+test('ME38 [AC5, open question 3; story 110 AC3]: a link from from that firmware made is refused firmware-membership: one the installed-firmware list names, and a concept the list makes the node an element of, which the move would leave, before leaves-concept', async () => {
+  const { k, before } = await ref();
+  const list = `the installed-firmware list (39999:${ME.TA}:installed-firmware)`;
   const edge = err(await refused('fw-manifest', 409, 'firmware-membership', 'node'));
-  assert(/manifest/.test(edge) && /json-data-type/.test(edge), `fwInteger is in the numeric set by json-data-type's manifest edge: named; got ${edge}`);
+  assert(has(edge, list, `which names the membership of ${uuidOf(before, k.fwInteger)} in ${uuidOf(before, k.numericTypes)}`), `the list names fwInteger in the numeric set, the edge json-data-type's manifest makes: named, with the words of OP7; got ${edge}`);
   const file = err(await refused('fw-file', 409, 'firmware-membership', 'node'));
-  assert(file.includes('string.json'), `fwString would leave json-data-type, the concept its element file ${ME.FW_STRING_FILE} puts it in: the claim is refused first (Decision 7, the order); got ${file}`);
+  assert(has(file, list, `which makes ${uuidOf(before, k.fwString)} an element of ${uuidOf(before, k.jsonDataType)}`), `fwString would leave json-data-type, whose superset the list names it in (its element file's concept): the claim is refused first (Decision 7, the order), with the words of OP8; got ${file}`);
 });
 
 test('ME39 [AC5, open question 3, Decision 6]: a link another author\'s letter claims is refused author-claim, naming their key and the tag, what makes it again, and that each point of view decides', async () => {

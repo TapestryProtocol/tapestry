@@ -14,9 +14,10 @@
  *   IF1  before any load: relName, rel(), relationshipTypes(), installed() and problems() answer the kernel's
  *   IF2  conceptAddress: the seventeen slugs at 39998:<TA>:<slug>; any other slug, and every slug with no assistant, null
  *   IF3  KERNEL is frozen at every level and holds the helper's fourteen types and seventeen slugs, no more
- *   IF4  ensure over an empty graph runs three statements (story graph-operations-first-slice #111 adds F3, the
- *        rulebook) and answers the kernel's; with no assistant, none, no-assistant
- *   IF5  a full seed, no list: the fourteen, each with its element's values, no problem
+ *   IF4  ensure over an empty graph runs four statements (story graph-operations-first-slice #111 adds F3, the
+ *        rulebook; story #110 adds F4, which looks for a kernel header when no list names one) and answers the
+ *        kernel's; with no assistant, none, no-assistant
+ *   IF5  a full seed, no list: the fourteen, each with its element's values, no problem but firmware-unlisted
  *   IF6  graphOpsSuite's seedGraph(): the kernel's fourteen, no admin type among them, no problem
  *   IF7  an element under a set below the superset is found
  *   IF8  with a list, a firmware element the kernel doesn't hold is a type; an admin's isn't; with no list, neither
@@ -196,9 +197,18 @@ test('IF3 [AC2; Decision 2]: KERNEL is frozen at every level and holds the fourt
   assert(Array.isArray(a.slugs) && sameList(a.slugs, H.SLUGS), `KERNEL.slugs is the helper's seventeen; got ${show(a.slugs)}`);
 });
 
-test('IF4 [AC2, AC5; Decisions 3, 4]: ensure over an empty graph runs three statements and answers the kernel\'s; with no assistant key it runs none and reports no-assistant', () => {
+// Story graph-operations-first-slice #110 (ADR 0110 Decision 4): with no list and an assistant key, a load runs a fourth
+// statement, F4, looking for a kernel header; and with one found, problems() holds firmware-unlisted. The cases below
+// that aren't about either leave that entry out.
+const UNLISTED = 'firmware-unlisted';
+const besidesUnlisted = (p) => p.filter((x) => x.code !== UNLISTED);
+const unlistedOnly = (p) => p.length === 1 && p[0].code === UNLISTED;
+// A load over a graph with no list: F1, F2, F3 and F4.
+const LOAD = 4;
+
+test('IF4 [AC2, AC5; Decisions 3, 4]: ensure over an empty graph runs four statements and answers the kernel\'s; with no assistant key it runs none and reports no-assistant', () => {
   const a = inChild(loadAndAnswer());
-  assert(a.statements === 3, `three statements ran; got ${a.statements}`);
+  assert(a.statements === LOAD, `four statements ran, F4 among them (story 110); got ${a.statements}`);
   assert(JSON.stringify(a.rel) === JSON.stringify(KERNEL_REL) && sameList(Object.keys(a.types), H.TYPES.map((t) => t.slug)), `the kernel's answers; got ${show({ rel: a.rel, types: Object.keys(a.types) })}`);
   assert(a.problems.length === 0 && a.installed.source === null, `no problem, no list; got ${show({ problems: a.problems, installed: a.installed })}`);
   const b = inChild(loadAndAnswer(), { env: { TA_PUBKEY: null } });
@@ -220,8 +230,8 @@ test('IF5 [AC3; Decision 3]: a full seed with no list answers the fourteen with 
     const raw = a.raw[t.slug];
     assert(raw && raw.word && raw.word.slug === t.slug && raw.relationshipType.name === t.slug.toLowerCase().replace(/_/g, ' '), `${t.slug} answers its element's word and relationshipType.name; got ${show(raw)}`);
   }
-  assert(a.problems.length === 0, `no problem; got ${show(a.problems)}`);
-  assert(a.statements === 3, `three statements; got ${a.statements}`);
+  assert(unlistedOnly(a.problems), `no problem but firmware-unlisted (story 110); got ${show(a.problems)}`);
+  assert(a.statements === LOAD, `four statements, F4 among them; got ${a.statements}`);
 });
 
 test('IF5e [AC3; Decision 3; review round 1, finding 1]: with no list, an element another key signed is never firmware\'s, whatever its slug and wherever its address sorts', () => {
@@ -231,7 +241,7 @@ test('IF5e [AC3; Decision 3; review round 1, finding 1]: with no list, an elemen
     const a = inChild(loadAndAnswer(), { state: st, args: { names: ['CLASS_THREAD_TERMINATION'] } });
     assert(a.names.CLASS_THREAD_TERMINATION === 'HAS_ELEMENT' && a.rel.TERM === 'HAS_ELEMENT', `author ${author.slice(0, 4)}…: the kernel's HAS_ELEMENT answers; got ${show([a.names.CLASS_THREAD_TERMINATION, a.rel.TERM])}`);
     assert(a.types.CLASS_THREAD_TERMINATION.category === 'classThread', `and its category; got ${show(a.types.CLASS_THREAD_TERMINATION)}`);
-    assert(a.problems.length === 0, `author ${author.slice(0, 4)}…: nothing reported, since the element is someone's own; got ${show(a.problems)}`);
+    assert(besidesUnlisted(a.problems).length === 0, `author ${author.slice(0, 4)}…: nothing reported but firmware-unlisted, since the element is someone's own; got ${show(a.problems)}`);
   }
 });
 
@@ -263,7 +273,7 @@ test('IF6 [AC3; Decision 3]: seedGraph()\'s partial seed answers the kernel\'s f
   assert(sameList(Object.keys(a.types), H.TYPES.map((t) => t.slug)), `the fourteen; got ${show(Object.keys(a.types))}`);
   for (const x of ['CITES', 'DEPENDS_ON', 'BROKEN', 'NO_ALIAS']) assert(!(x in a.types), `${x} isn't among them`);
   assert(a.names.CITES && a.names.CITES.threw, `relName('CITES') throws; got ${show(a.names.CITES)}`);
-  assert(a.problems.length === 0, `no problem, since the broken ones are an admin's; got ${show(a.problems)}`);
+  assert(besidesUnlisted(a.problems).length === 0, `no problem but firmware-unlisted, since the broken ones are an admin's; got ${show(a.problems)}`);
 });
 
 test('IF7 [AC3; Decision 3]: a firmware element under a set below the superset is found', () => {
@@ -306,13 +316,13 @@ test('IF5a [AC3; Decision 5]: a firmware element\'s alias or category that diffe
   const a = inChild(loadAndAnswer(), { state: st, args: { names: ['CLASS_THREAD_TERMINATION'] } });
   assert(a.names.CLASS_THREAD_TERMINATION === 'HOLDS' && a.rel.TERM === 'HOLDS', `relName and rel().TERM are HOLDS; got ${show([a.names.CLASS_THREAD_TERMINATION, a.rel.TERM])}`);
   const d = problemsOf(a, 'differs-from-kernel');
-  assert(a.problems.length === 1 && d.length === 1 && ['CLASS_THREAD_TERMINATION', 'HAS_ELEMENT', 'HOLDS'].every((w) => d[0].message.includes(w)),
+  assert(besidesUnlisted(a.problems).length === 1 && d.length === 1 && ['CLASS_THREAD_TERMINATION', 'HAS_ELEMENT', 'HOLDS'].every((w) => d[0].message.includes(w)),
     `one differs-from-kernel naming the slug, the kernel's alias and the graph's; got ${show(a.problems)}`);
   const st2 = emptyState();
   H.seedFirmware(st2, { change: { AUTHORS: { category: 'custom' } } });
   const b = inChild(loadAndAnswer(), { state: st2 });
   assert(b.types.AUTHORS.category === 'custom', `a changed category is used; got ${show(b.types.AUTHORS)}`);
-  assert(b.problems.length === 1 && b.problems[0].code === 'differs-from-kernel' && b.problems[0].message.includes('AUTHORS'), `and reported the same way; got ${show(b.problems)}`);
+  assert(besidesUnlisted(b.problems).length === 1 && besidesUnlisted(b.problems)[0].code === 'differs-from-kernel' && besidesUnlisted(b.problems)[0].message.includes('AUTHORS'), `and reported the same way; got ${show(b.problems)}`);
 });
 
 test('IF5b [AC3; Decision 5]: a listed element whose alias can\'t be written, whose JSON doesn\'t parse, or whose LMDB entry is gone, is left out and reported unreadable-type; the kernel answers', () => {
@@ -348,7 +358,7 @@ test('IF5c [AC3; Decision 5]: two listed elements with one slug: the one with th
   const b = inChild(loadAndAnswer(), { state: st2, args: { names: ['AUTHORS'] } });
   assert(b.names.AUTHORS === 'AUTHORS', `no list: firmware's own AUTHORS is used over the lower address's WROTE; got ${show(b.names.AUTHORS)}`);
   const d2 = problemsOf(b, 'duplicate-type');
-  assert(both2.length === 2 && b.problems.length === 1 && d2.length === 1 && both2.every((x) => d2[0].message.includes(x)), `and one duplicate-type naming ${show(both2)}; got ${show(b.problems)}`);
+  assert(both2.length === 2 && besidesUnlisted(b.problems).length === 1 && d2.length === 1 && both2.every((x) => d2[0].message.includes(x)), `and one duplicate-type naming ${show(both2)}; got ${show(b.problems)}`);
 });
 
 test('IF5d [AC3; Decision 3]: an alias of 65 characters is left out; one of 64 is used', () => {
@@ -428,7 +438,7 @@ test('IF11 [AC4; Decisions 7, 8]: no node, a node with no mark, and one with no 
   for (const [what, st] of Object.entries(states)) {
     const a = inChild(loadAndAnswer(), { state: st });
     const i = a.installed;
-    assert(i.source === null && i.version === null && i.nodes.length === 0 && i.relationships.length === 0 && a.problems.length === 0, `${what}: source null, empty lists, nothing reported; got ${show({ i, p: a.problems })}`);
+    assert(i.source === null && i.version === null && i.nodes.length === 0 && i.relationships.length === 0 && besidesUnlisted(a.problems).length === 0, `${what}: source null, empty lists, nothing reported but firmware-unlisted; got ${show({ i, p: a.problems })}`);
   }
   const bad = withNode({ installed: JSON.stringify({ version: '1.0.0' }) }, '{"installedFirmware": {');
   // Review round 1, finding 11: with the list unreadable, which elements are firmware's falls back to the kernel's slugs
@@ -438,7 +448,7 @@ test('IF11 [AC4; Decisions 7, 8]: no node, a node with no mark, and one with no 
   const tj = JSON.parse(termTag.props.value); tj.relationshipType.alias = 'HOLDS'; termTag.props.value = JSON.stringify(tj);
   const b = inChild(loadAndAnswer(), { state: bad });
   assert(b.installed.source === null && problemsOf(b, 'unreadable-list').length === 1, `a mark with JSON that doesn't parse: source null, one unreadable-list; got ${show({ i: b.installed, p: b.problems })}`);
-  assert(b.rel.TERM === 'HOLDS' && b.problems.length === 2 && problemsOf(b, 'differs-from-kernel').length === 1, `and the assistant's changed alias is used, reported; got ${show([b.rel.TERM, b.problems])}`);
+  assert(b.rel.TERM === 'HOLDS' && besidesUnlisted(b.problems).length === 2 && problemsOf(b, 'differs-from-kernel').length === 1, `and the assistant's changed alias is used, reported; got ${show([b.rel.TERM, b.problems])}`);
 });
 
 test('IF12 [AC4; Decision 7]: a list whose JSON is offloaded is read through the LMDB; with its entry missing it is unreadable-list', () => {
@@ -446,7 +456,7 @@ test('IF12 [AC4; Decision 7]: a list whose JSON is offloaded is read through the
   const a = inChild(loadAndAnswer(), { state: st, lmdb: seeded.lmdbEntries });
   assert(a.installed.source === 'seed-firmware' && a.installed.version === LIST.version && sameList(a.installed.nodes, seeded.addresses), `IF10's answer; got ${show({ source: a.installed.source, version: a.installed.version, nodes: a.installed.nodes.length })}`);
   const b = inChild(loadAndAnswer(), { state: st });
-  assert(b.installed.source === null && b.problems.length === 1 && b.problems[0].code === 'unreadable-list', `its entry missing: IF11's last case; got ${show({ i: b.installed, p: b.problems })}`);
+  assert(b.installed.source === null && besidesUnlisted(b.problems).length === 1 && besidesUnlisted(b.problems)[0].code === 'unreadable-list', `its entry missing: IF11's last case; got ${show({ i: b.installed, p: b.problems })}`);
 });
 
 test('IF12a [AC4; Decision 8]: the reader answers a list exactly when _seed.js\'s seeded does, with the same version, over every state, seed-firmware\'s own included', () => {
@@ -531,11 +541,11 @@ test('IF13 [AC5; Decisions 4, 6]: five seconds, invalidate(), one load for two c
       out.termAfterFail = R.rel().TERM;
       return out;
     })();`), { state: st });
-  assert(a.first === 3, `the first ensure runs three statements; got ${a.first}`);
+  assert(a.first === LOAD, `the first ensure runs ${LOAD} statements; got ${a.first}`);
   assert(a.at4999 === 0 && a.term4999 === 'HAS_ELEMENT', `at now + 4999 none, and the answer is the last load's; got ${show([a.at4999, a.term4999])}`);
-  assert(a.at5001 === 3 && a.term5001 === 'HOLDS', `at now + 5001 three, and the change is seen; got ${show([a.at5001, a.term5001])}`);
-  assert(a.afterInvalidate === 3, `after invalidate() the next runs three; got ${a.afterInvalidate}`);
-  assert(a.together === 3, `two calls started together run three statements in all; got ${a.together}`);
+  assert(a.at5001 === LOAD && a.term5001 === 'HOLDS', `at now + 5001 ${LOAD}, and the change is seen; got ${show([a.at5001, a.term5001])}`);
+  assert(a.afterInvalidate === LOAD, `after invalidate() the next runs ${LOAD}; got ${a.afterInvalidate}`);
+  assert(a.together === LOAD, `two calls started together run ${LOAD} statements in all; got ${a.together}`);
   assert(a.getters === 0, `the getters run no statement; got ${a.getters}`);
   assert(a.rejected === 'the graph is gone' && a.termAfterFail === 'HOLDS', `a read that throws rejects with its error, and the answers stay; got ${show([a.rejected, a.termAfterFail])}`);
 });
@@ -573,9 +583,9 @@ test('IF13b [AC5; Decision 6; review round 1, finding 5]: now as a function, exa
       await first;
       return out;
     })();`), { state: st });
-  assert(a.fnFirst === 3 && a.fnAt5000 === 0 && a.fnAt5001 === 3, `now as a function: three, then none at exactly 5,000 ms, then three after; got ${show([a.fnFirst, a.fnAt5000, a.fnAt5001])}`);
-  assert(a.setBack === 3, `a clock set back is a stale snapshot: three statements; got ${a.setBack}`);
-  assert(a.failed === 'the graph is gone' && a.recovered === 3, `after a failed load the next ensure loads; got ${show([a.failed, a.recovered])}`);
+  assert(a.fnFirst === LOAD && a.fnAt5000 === 0 && a.fnAt5001 === LOAD, `now as a function: ${LOAD}, then none at exactly 5,000 ms, then ${LOAD} after; got ${show([a.fnFirst, a.fnAt5000, a.fnAt5001])}`);
+  assert(a.setBack === LOAD, `a clock set back is a stale snapshot: ${LOAD} statements; got ${a.setBack}`);
+  assert(a.failed === 'the graph is gone' && a.recovered === LOAD, `after a failed load the next ensure loads; got ${show([a.failed, a.recovered])}`);
   assert(a.afterInvalidateDuringLoad === 'HOLDS', `an ensure after invalidate() during a load answers the graph as it is now; got ${show(a.afterInvalidateDuringLoad)}`);
 });
 

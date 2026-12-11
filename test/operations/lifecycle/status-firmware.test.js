@@ -21,7 +21,7 @@
  *        guard refuses not-installed. The guard asks only the slugs code names, each in the installed-firmware reader's
  *        kernel table (story graph-operations-first-slice #93, ADR 0093 Decision 2), so dog, which isn't one, is left to
  *        FS4
- *   FS6  one label match: _concepts exports FIRMWARE_HEADER_LABELS and firmwareHeadersIn; supersetsOf builds its
+ *   FS6  one label match: _concepts exports FIRMWARE_HEADER_LABELS, not firmwareHeadersIn (story 110); supersetsOf builds its
  *        query from the constant
  *   FS7  the schema: withLetters, installedBy and installedVersion declared; the old "counting the headers a letter
  *        backs" gone; every answer above validates against the declared part
@@ -46,7 +46,7 @@
  * with no list); FS19 and FS20 pin more of the sentence (finding 6), and:
  *   FS23 seeded, every header removed, no folder: the list's version named, and no files carried (finding 6)
  *   FS24 the driver failing while the seam answers: the part is known (finding 5)
- *   FS25 firmwareHeadersIn answers present only what the read found (finding 8)
+ *   (FS15 and FS25, firmwareHeadersIn's own cases, went with it in story 110)
  */
 
 const F = require('../../helpers/seedFirmwareFixtures');
@@ -160,11 +160,10 @@ test('FS5 [AC5]: status and the writes\' guard agree: each slug status lists as 
   }
 });
 
-test('FS6 [AC1; story 96 Decision 7]: one label match: _concepts exports FIRMWARE_HEADER_LABELS, firmwareHeadersIn and headersAt, and supersetsOf, lock and headersAt build their queries from the constant; firmwareHeadersIn calls headersAt', () => {
+test('FS6 [AC1; story 96 Decision 7]: one label match: _concepts exports FIRMWARE_HEADER_LABELS and headersAt, and supersetsOf, lock and headersAt build their queries from the constant; firmwareHeadersIn is gone (story 110)', () => {
   const C = require(CONCEPTS_FILE);
   assert(C.FIRMWARE_HEADER_LABELS === 'NostrEvent|TapestryNode', `FIRMWARE_HEADER_LABELS is 'NostrEvent|TapestryNode'; got ${show(C.FIRMWARE_HEADER_LABELS)}`);
-  assert(typeof C.firmwareHeadersIn === 'function' && typeof C.headersAt === 'function', '_concepts exports firmwareHeadersIn and headersAt');
-  assert(/\bheadersAt\(/.test(String(C.firmwareHeadersIn)), 'firmwareHeadersIn calls headersAt');
+  assert(typeof C.headersAt === 'function' && C.firmwareHeadersIn === undefined, '_concepts exports headersAt, and no firmwareHeadersIn');
   for (const [name, fn] of [['supersetsOf', C.supersetsOf], ['lock', C.lock], ['headersAt', C.headersAt]]) {
     const src = String(fn);
     assert(src.includes('FIRMWARE_HEADER_LABELS') && !src.includes('NostrEvent|TapestryNode'), `${name} builds its query from FIRMWARE_HEADER_LABELS, with no label union of its own`);
@@ -281,37 +280,6 @@ test('FS14 [AC3, AC4; finding 4]: seeded, then its installed-firmware graph remo
   // Story 96: with the list gone, the kernel's slugs are counted.
   assert(p.installed === 'all' && p.concepts === K && p.basis === 'kernel' && p.installedBy === null && p.installedVersion === null && p.seeded === null, `all of the kernel's ${K}, installedBy null, seeded null; got ${show({ installed: p.installed, concepts: p.concepts, basis: p.basis, installedBy: p.installedBy, seeded: p.seeded })}`);
   assert(/neither install's record/.test(firstSentence(p.note)) && /carries 1\.0\.0/.test(firstSentence(p.note)), `the first sentence says neither record is in the graph and names the version carried; got ${show(p.note)}`);
-});
-
-test('FS15 [AC1; finding 4]: firmwareHeadersIn alone: one read; two rows at one address give one present slug labelled NostrEvent either way round; a slug given twice is answered once; present in the order given', () => {
-  const dir = F.tmp('status-firmware-fhi-');
-  const script = [
-    "'use strict';",
-    "for (const k of ['log', 'info', 'debug', 'warn']) console[k] = () => {};",
-    `const C = require(${show(CONCEPTS_FILE)});`,
-    `const TA = ${show(TA)};`,
-    '(async () => {',
-    '  const out = {};',
-    '  for (const order of [[true, false], [false, true]]) {',
-    '    const asked = [];',
-    "    const read = async (q, p) => { asked.push(p.uuids); return [{ uuid: `39998:${TA}:dog`, letter: order[0] }, { uuid: `39998:${TA}:dog`, letter: order[1] }, { uuid: `39998:${TA}:set`, letter: false }, { uuid: `39998:${TA}:superset`, letter: false }]; };",
-    "    out[order.join()] = { r: await C.firmwareHeadersIn(read, ['superset', 'dog', 'set', 'dog', 'no-such-slug']), asked };",
-    '  }',
-    "  process.stdout.write('RESULT:' + JSON.stringify(out) + '\\n');",
-    "})().catch((e) => process.stdout.write('RESULT:' + JSON.stringify({ error: String(e && e.stack || e) }) + '\\n'));",
-  ].join('\n');
-  const file = path.join(dir, 'fhi.js');
-  require('fs').writeFileSync(file, script);
-  const r = require('child_process').spawnSync(process.execPath, [file], { cwd: ROOT, env: F.envFor(dir, {}), encoding: 'utf8', timeout: 60000 });
-  const line = (r.stdout || '').split('\n').find((l) => l.startsWith('RESULT:'));
-  assert(line, `the child printed no result: ${(r.stderr || '').slice(-400)}`);
-  const out = JSON.parse(line.slice(7));
-  assert(!out.error, `the child failed: ${out.error}`);
-  for (const k of ['true,false', 'false,true']) {
-    const { r: x, asked } = out[k];
-    assert(show(x.present) === show(['superset', 'dog', 'set']) && show(x.withLetters) === show(['dog']), `rows ${k}: present [superset, dog, set] in the order given, dog once, labelled NostrEvent; got ${show(x)}`);
-    assert(asked.length === 1 && asked[0].length === 3 && new Set(asked[0]).size === 3, `one read, each address asked once, none for a slug with no address; got ${show(asked)}`);
-  }
 });
 
 // ── the letter export nostr signs carries no NostrEvent label (_record.js, ADR 0069 Amendment 2) ──
@@ -454,26 +422,6 @@ test('FS24 [story 96 AC6; Decision 7; review finding 5, X2 and S1]: the driver f
   const out = noFolder(seeded(), { runs: [{ failDriver: true }] });
   const fw = out.runs[0].firmware;
   assert(fw && fw.known === true && fw.installed === 'all' && fw.concepts === 41 && fw.basis === 'list', `known, all 41 of the list; got ${show(fw).slice(0, 300)}`);
-});
-
-test('FS25 [review finding 8, K7]: firmwareHeadersIn answers present only the slugs whose address the read found', () => {
-  const dir = F.tmp('status-firmware-fhi-absent-');
-  const script = [
-    "'use strict';",
-    "for (const k of ['log', 'info', 'debug', 'warn']) console[k] = () => {};",
-    `const C = require(${show(CONCEPTS_FILE)});`,
-    `const TA = ${show(TA)};`,
-    "const read = async () => [{ uuid: `39998:${TA}:dog`, letter: true }];",
-    "C.firmwareHeadersIn(read, ['word', 'dog', 'set']).then((r) => process.stdout.write('RESULT:' + JSON.stringify(r) + '\\n'), (e) => process.stdout.write('RESULT:' + JSON.stringify({ error: String(e && e.stack || e) }) + '\\n'));",
-  ].join('\n');
-  const file = path.join(dir, 'fhi.js');
-  require('fs').writeFileSync(file, script);
-  const r = require('child_process').spawnSync(process.execPath, [file], { cwd: ROOT, env: F.envFor(dir, {}), encoding: 'utf8', timeout: 60000 });
-  const line = (r.stdout || '').split('\n').find((l) => l.startsWith('RESULT:'));
-  assert(line, `the child printed no result: ${(r.stderr || '').slice(-400)}`);
-  const got = JSON.parse(line.slice(7));
-  assert(!got.error, `the child failed: ${got.error}`);
-  assert(show(got.present) === show(['dog']) && show(got.withLetters) === show(['dog']), `present and withLetters: dog alone; got ${show(got)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

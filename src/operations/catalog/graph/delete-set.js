@@ -18,7 +18,7 @@ const D = require('./_removal');
 
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A set that names no node of the graph (a change entry is not one), and whose deletion no change entry records' });
 const NOT_A_SET = Object.freeze({ code: 'not-a-set', status: 409, when: "A set that isn't one: an element, a concept header, a concept's superset or properties set (graph delete-concept), a node with no address, such as one of the trust pipeline's card sets, or any other node" });
-const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own sets, which its file in the firmware defines and a firmware reinstall would make again, the set of marked fields among them; the refusal names the file" });
+const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own sets, which the installed-firmware list names and a firmware reinstall would make again, the set of marked fields among them; the refusal names the list" });
 
 const SET = Object.freeze({
   type: 'object',
@@ -114,7 +114,7 @@ module.exports = {
     N.refuseUnlessOwn(f, { input: 'set' });
     const file = S.firmwareSetOf(f.uuid);
     const label = labelOf(f.name, f.uuid || key);
-    if (file) throw refusal(FIRMWARE_NODE.code, `${label} is one of firmware's own sets, which its file ${file} defines: a firmware reinstall would make it again, so it changes in firmware's definition, through lifecycle seed-firmware (A10.37), never here. Nothing changed.`, { input: 'set' });
+    if (file) throw refusal(FIRMWARE_NODE.code, `${label} is one of firmware's own sets, which the installed-firmware list (${file}) names: a firmware reinstall would make it again, so it changes in firmware's definition, through lifecycle seed-firmware, never here. Nothing changed.`, { input: 'set' });
 
     // 5 to 8.
     const parents = [...new Set((await S.parentsOf(read, [key])).map((p) => p.parent))].sort();

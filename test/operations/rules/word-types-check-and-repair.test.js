@@ -100,7 +100,8 @@ async function mainRun() {
     { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' },
   ];
   const r = P.runOn(file, requests);
-  const after = S.readState(file);
+  // The harness adds the installed-firmware list before the run (story graph-operations-first-slice #110): it isn't the run's.
+  const after = require('../../helpers/membershipGraph').withoutList(S.readState(file));
   main = { ctx, file, r, before, after };
   return main;
 }

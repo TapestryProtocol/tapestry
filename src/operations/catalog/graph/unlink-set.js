@@ -21,7 +21,7 @@ const { refusal } = require('../../refusal');
 const N = require('./_nodes');
 const S = require('./_sets');
 
-const FIRMWARE_LINK = Object.freeze({ code: 'firmware-link', status: 409, when: "The link is one the firmware's definition makes (a set file, existing-sets, a concept manifest or a community reference), which stays as firmware defines it until lifecycle seed-firmware" });
+const FIRMWARE_LINK = Object.freeze({ code: 'firmware-link', status: 409, when: "The link is one firmware made, which the installed-firmware list names, or, while firmware has no list, one firmware may have made; it stays as firmware made it until lifecycle seed-firmware" });
 const PEER_LINK = Object.freeze({ code: 'peer-link', status: 409, when: "The link is one another author's event claims (their set's s tag names the parent), which the instance records as theirs; whether it counts is decided per point of view" });
 const NOT_EMPTY = Object.freeze({ code: 'not-empty', status: 409, when: 'Without the link no superset would reach the set, and it holds an element or a set: by the firmware\'s rules a node that holds one must be a set, which a superset reaches. The refusal names the set, the parent it stays under and what it holds' });
 
@@ -85,7 +85,9 @@ module.exports = {
     if (!(await S.isLinked(read, parent, set))) return already();
     const made = await S.isFirmwareLink(read, parentNode, setNode);
     if (made) {
-      throw refusal(FIRMWARE_LINK.code, `The link from ${S.describe(parentNode)} to ${S.describe(setNode)} is firmware's own: it comes from ${made.what}. Firmware's class threads stay as its definition makes them, and a firmware reinstall can put the link back, so it isn't taken out. Nothing changed. Firmware changes through lifecycle seed-firmware (A10.37).`);
+      const which = `The link from ${S.describe(parentNode)} to ${S.describe(setNode)}`;
+      if (made.part === 'unlisted') throw refusal(FIRMWARE_LINK.code, `${which} may be firmware's own: ${made.what} So it isn't taken out. Nothing changed.`);
+      throw refusal(FIRMWARE_LINK.code, `${which} is firmware's own: it comes from ${made.what}. Firmware's class threads stay as firmware made them, and a firmware reinstall can put the link back, so it isn't taken out. Nothing changed. Firmware changes through lifecycle seed-firmware.`);
     }
     const claim = await S.peerClaim(read, parentNode, setNode);
     if (claim) {

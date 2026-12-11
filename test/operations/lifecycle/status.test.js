@@ -200,7 +200,9 @@ test('P2: migrations counts keys across the whole graph and lists each migration
   assert(m && m.known === true && m.keys && m.keys.nodes === 3 && m.keys.withLabel === 2 && m.keys.withoutKey === 2 && m.keys.rule === false && m.keys.index === false,
     `keys is { nodes: 3, withLabel: 2, withoutKey: 2 ('{}' counts as none), rule: false, index: false }; got ${show(m)}`);
   const names = (m.migrations || []).map((x) => x.name);
-  assert(same(names, ['tapestry-keys', 'event-less-nodes']), `migrations lists tapestry-keys, then event-less-nodes; got ${show(names)}`);
+  // Story graph-operations-first-slice #110 adds installed-firmware-list; with no firmware in this graph it's applied.
+  assert(same(names, ['tapestry-keys', 'event-less-nodes', 'installed-firmware-list']), `migrations lists tapestry-keys, event-less-nodes, then installed-firmware-list; got ${show(names)}`);
+  assert(m.migrations[2].applied === true && same(m.migrations[2].requires, ['tapestry-keys']), `installed-firmware-list: applied (no firmware here), requires tapestry-keys; got ${show(m.migrations[2])}`);
   const k = m.migrations[0];
   assert(k.applied === false && same(k.requires, []) && k.lastRun && k.lastRun.runId === runs[0].runId && k.lastRun.outcome === 'failed' && k.lastRun.by === runs[0].by && /no space/.test(k.lastRun.error),
     `tapestry-keys: not applied, and its last run from the run file, failed, with its error; got ${show(k)}`);

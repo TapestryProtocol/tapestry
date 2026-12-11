@@ -22,6 +22,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const G = require('../../helpers/deleteConceptGraph');
+const { addSeedList } = require('../../helpers/firmwareListSeed');
 
 const { ROOT, NL, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: an admin agent deletes a concept and a set through the external CLI');
@@ -84,7 +85,9 @@ const said = (r) => `exit ${r.code}; stdout ${show(String(r.stdout).slice(-300))
 async function agentOn(label) {
   const owner = makeKey();
   const admin = makeKey();
-  const { file, p } = await G.fresh(label);
+  // Story graph-operations-first-slice #110: what firmware made is read from the installed-firmware list, which the
+  // seed holds, naming firmware's set of marked fields (first) besides the kernel's headers.
+  const { file, p } = await G.fresh(label, { mutate: (s, q) => { addSeedList(s, { nodes: [G.nodeOf(s, q.set.first).props.uuid] }); } });
   const inst = await startInstance(owner, admin, file);
   const keyFile = path.join(tmp(`${label}-key-`), 'agent.key');
   fs.writeFileSync(keyFile, `${admin.nsec}${NL}`);

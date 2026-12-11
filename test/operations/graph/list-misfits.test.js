@@ -360,6 +360,17 @@ const out = {};
     const read = G.readerOver(G.readState(${JSON.stringify(file)}));
     const concept = ${JSON.stringify(k.beagle)};
     const pov = await R.resolvePov(read, 'owner');
+    // Story graph-operations-first-slice #110: what firmware made is read from the installed-firmware list, so the
+    // reader is loaded first, as the route loads it, over a copy of the graph with the list a harness run adds.
+    {
+      const listed = ${JSON.stringify(file)} + '.listed.json';
+      require('fs').copyFileSync(${JSON.stringify(file)}, listed);
+      const ta = require(ROOT + '/src/utils/assistantKeys.js').getOwnerAssistantPubkey() || undefined;
+      require(ROOT + '/test/helpers/installedFirmwareGraph.js').addDefaultList(G, listed, { ta });
+      const IF = require(ROOT + '/src/lib/installedFirmware.js');
+      IF.invalidate();
+      await IF.ensure(G.readerOver(G.readState(listed)));
+    }
 
     // LM25: jsonFrom, given the node's row and tags, answers what jsonOf answers.
     out.shared = { differ: [], checked: 0 };

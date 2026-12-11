@@ -60,9 +60,15 @@ const create = (id, body) => ({ id, method: 'POST', url: CREATE, caller: 'owner'
 const update = (id, body) => ({ id, method: 'POST', url: UPDATE, caller: 'owner', body });
 const get = (id, route, params) => ({ id, method: 'GET', url: `/api/tapestry/${route}?${new URLSearchParams(params).toString()}`, caller: 'owner' });
 const LIST = { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' };
+/**
+ * What firmware names is read from the installed-firmware list (story graph-operations-first-slice #110, ADR 0110
+ * Decision 11, and its Amendment): the list each run hands the harness names image's header, as seed-firmware's list of
+ * firmware 1.0.0 names all 41, though the graph here holds no image concept (SR32).
+ */
+const FIRMWARE_LIST = Object.freeze({ nodes: [at('image')] });
 /** One harness run over a state file; the answers carry each request's route, by id (`urls`). */
 function runOn(file, requests, spy = false) {
-  const a = S.answered(S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli: [] }] }, { dir: path.dirname(file) }));
+  const a = S.answered(S.runHarness({ spy, firmwareList: FIRMWARE_LIST, scenarios: [{ graphFake: { stateFile: file }, requests, cli: [] }] }, { dir: path.dirname(file) }));
   a.urls = Object.fromEntries(requests.map((r) => [r.id, String(r.url).split('?')[0]]));
   return a;
 }

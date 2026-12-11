@@ -104,7 +104,8 @@ function mainRun() {
     get('all'), get('owner', 'owner'), get('visitor', 'visitor'), get('stranger', 'stranger'), get('extra', 'admin', '?rule=x'),
     { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' },
   ], [{ id: 'cli', argv: ['rules', 'list-rules'] }]);
-  const after = G.readState(path.join(dir, 'graph.json'));
+  // The harness adds the installed-firmware list before the run (story graph-operations-first-slice #110): it isn't the run's.
+  const after = require('../../helpers/membershipGraph').withoutList(G.readState(path.join(dir, 'graph.json')));
   main = { r, missing, moved, theirs, both, unchanged: before === JSON.stringify([after.nodes, after.rels]) };
   return main;
 }

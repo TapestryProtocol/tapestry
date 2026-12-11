@@ -62,6 +62,18 @@
  * suite that seeds no rulebook keeps today's numbers and order; spec.rulebook or a scenario's rulebook 'graph' answers
  * the graph's rows alone, as 'through-graph' does.
  *
+ * spec.firmwareList (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 11): when the
+ * graph fake is installed, a state that holds a kernel concept's header under the assistant and no installed-firmware
+ * graph gains one (test/helpers/installedFirmwareGraph.js's addList), so the reader answers 'listed', as every instance
+ * will once seed-firmware has run. Left out, it names the kernel headers the state holds, the supersets they point to,
+ * the relationship-type elements the reader takes for firmware's with no list (the assistant's, of a kernel slug), and
+ * the rulebook's elements (the assistant's under graph-rule; with none, those of the rulebook the harness answers in the
+ * graph's place), with each header's IS_THE_CONCEPT_FOR. false leaves the state as it is, for the cases of firmware
+ * with no list. An object is that list, added to the default ({ version, at, nodes, relationships, kept }), and is
+ * written even over a state with no kernel header. With no assistant key nothing is added. At the end of the run the list added is taken
+ * out again when the run left it as it was added, so the state file holds what the operations wrote and nothing more;
+ * spec.keepFirmwareList true keeps it, for a suite that reads the list in the state after the run or builds a seed so.
+ *
  * spec.preload (story graph-operations-first-slice #79, its test plan), when the spec has it: a list of absolute paths of
  * modules the suite wrote, each required once, in order, before any scenario runs and before the catalog loads. A
  * suite uses one to change what a test needs changed in the child alone: a cap shrunk, a function wrapped, the clock
@@ -102,6 +114,7 @@ const OUT = process.argv[3] ? path.resolve(process.argv[3]) : null;
 const result = { error: null, scenarios: [], runs: {} };
 
 function finish(code) {
+  takeBackFirmwareList();
   result.runs = globalThis.__opsRuns || {};
   result.reader = readerInfo();
   result.spy = globalThis.__signingSpy || null;
@@ -391,10 +404,28 @@ function installGraphFake(cfg) {
   if (!fs.existsSync(path.join(ROOT, 'src/operations/graph.js'))) throw new Error('src/operations/graph.js does not exist yet (ADR graph-operations-foundation/0004 Decision 9)');
   const seam = need('src/operations/graph.js');
   const fakeFile = cfg.engine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js';
+  addFirmwareList(require(path.join(__dirname, fakeFile)), cfg.stateFile);
   const fake = require(path.join(__dirname, fakeFile)).fakeGraph(cfg.stateFile);
   for (const k of ['writeTransaction', 'read']) seam[k] = fake[k];
   graphFakeInstalled = cfg.stateFile;
   graphFakeEngine = cfg.engine === 'cypher' ? 'cypher' : null;
+}
+
+/** Story graph-operations-first-slice #110 (ADR 0110 Decision 11): spec.firmwareList, as the header says. */
+function addFirmwareList(fake, stateFile) {
+  if (spec.firmwareList === false) return;
+  const { getOwnerAssistantPubkey } = need('src/utils/assistantKeys.js');
+  const ta = getOwnerAssistantPubkey() || null;
+  if (!ta) return;
+  defaultList = { fake, stateFile, token: require(path.join(__dirname, 'installedFirmwareGraph.js')).addDefaultList(fake, stateFile, { ta, given: spec.firmwareList }) };
+}
+/** The list addFirmwareList added, taken out at the end of the run when the run left it as it was (finish). */
+let defaultList = null;
+function takeBackFirmwareList() {
+  if (!defaultList || !defaultList.token || spec.keepFirmwareList === true) return;
+  try {
+    require(path.join(__dirname, 'installedFirmwareGraph.js')).takeBackDefaultList(defaultList.fake, defaultList.stateFile, defaultList.token);
+  } catch (e) { process.stderr.write(`operationsHarness: the installed-firmware list it added wasn't taken out: ${e.message}\n`); }
 }
 
 /** Story graph-operations-first-slice #32 (ADR 0032): the fake relays and DNS in, once a run, before the catalog loads. */
