@@ -243,7 +243,7 @@ docker compose exec tapestry supervisorctl restart brainstorm
 docker compose exec tapestry supervisorctl restart neo4j
 
 # Run a Cypher query
-docker compose exec tapestry bash -c "echo 'MATCH (n) RETURN count(n)' | cypher-shell -u neo4j -p <password>"
+docker compose exec tapestry bash -c 'source /etc/brainstorm.conf; export NEO4J_USERNAME="$NEO4J_USER"; echo "MATCH (n) RETURN count(n)" | cypher-shell'
 
 # Scan strfry events
 docker compose exec tapestry strfry scan '{"kinds":[39998]}'
