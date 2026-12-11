@@ -350,13 +350,15 @@ const metAt = (state, from, at) => transactions(state.log, from).some((t) => t.s
 // ── AC1: reached, and what a node holds ──
 test('RS1 [AC1]: reachedBySuperset reads reached as the engine does: an IS_THE_CONCEPT_FOR link at the node or above it, no label read', () => {
   const d = needDirect('RS1');
-  // The answer is { reached } and nothing else: no operation reads which superset the walk met (ADR 0101 Decision 2).
-  const only = (r) => r && same(Object.keys(r).filter((x) => x !== 'reads').sort(), ['reached']);
+  // The answer is { reached, path } and nothing else: no operation reads which superset the walk met (ADR 0101 Decision
+  // 2); path is story #102's (ADR 0102 Decision 7), an array when reached and null when not. loops.test.js LP21 holds
+  // what each path is.
+  const only = (r) => r && same(Object.keys(r).filter((x) => x !== 'reads').sort(), ['path', 'reached']) && (r.reached ? Array.isArray(r.path) : r.path === null);
   // Ghost and Hybrid list Old note, an element under nothing, as their first parent and Cats as their second: a walk
   // that follows only the first parent of a level reads them as unreached.
   for (const n of ['Empties', 'Holders', 'Twice', 'Ring B', 'Knot A', 'Self', 'D14', 'House cats', 'Ghost', 'Hybrid']) {
     const r = d.reach[n];
-    assert(only(r) && r.reached === true, `${n} is reached, and the answer says only that; got ${show(r)}`);
+    assert(only(r) && r.reached === true, `${n} is reached, and the answer says only that and its path; got ${show(r)}`);
   }
   for (const n of ['Cats', 'Dogs']) {
     const r = d.reach[n];

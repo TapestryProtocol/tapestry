@@ -633,10 +633,12 @@ const CITED_FIRST = Object.freeze([
 ]);
 /** "A node in more than one concept": each span, and what it must be. */
 const CITED_SECOND = Object.freeze([
-  ...['link-set', 'describe-concept', 'list-misfits', 'add-to-concept', 'create-concept', 'create-element', 'describe-node'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
+  ...['link-set', 'describe-concept', 'list-misfits', 'add-to-concept', 'create-concept', 'create-element', 'describe-node', 'unlink-set'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
   { span: 'superset', kind: 'result', ops: [['graph', 'describe-concept']], path: 'superset' },
   { span: 'concepts', kind: 'result', ops: [['graph', 'link-set'], ['graph', 'create-element'], ['graph', 'describe-node']], path: 'concepts' },
   { span: 'note', kind: 'result', ops: [['graph', 'link-set']], path: 'note' },
+  // Story graph-operations-first-slice #102: a link may close a loop, which the answer names.
+  { span: 'loop', kind: 'result', ops: [['graph', 'link-set']], path: 'loop' },
   { span: 'concept', kind: 'input', ops: [LM, ATC] },
   { span: 'no-schema', kind: 'refusal', ops: [LM] },
   { span: 'node', kind: 'input', ops: [ATC] },

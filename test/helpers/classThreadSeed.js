@@ -656,6 +656,103 @@ function reachGraph() {
   return Object.assign(b, { firmwareSet: `fw:json-data-type/sets/${def.sets[0].file}` });
 }
 
+/**
+ * loopGraph(), for test/operations/graph/loops.test.js and loops-sweep.test.js (story graph-operations-first-slice #102,
+ * ADR graph-operations-first-slice/0102; its test plan's graphs). It seeds no loop a superset reaches: the suites make
+ * each with graph link-set. Every set is an element of firmware's set concept's superset, as create-set leaves one, and
+ * every element has a json tag that holds its word section and its concepts' sections.
+ *   cat "Cats", its schema asking that a cat section's `lives` be an integer
+ *     Cats ─▶ Ring A ─▶ Ring B; Tom in Ring A; Rex, Odd in Ring B (Odd's lives is a word: it doesn't fit cat's schema)
+ *     Cats ─▶ Self; Felix in Self
+ *     Cats ─▶ Tri A ─▶ Tri B ─▶ Tri C; Luna in Tri C; Tri A ─▶ Side; Milo in Side
+ *     Cats ─▶ Knot A ─▶ Knot B, Cats ─▶ Knot B; Max in Knot B
+ *     Cats ─▶ Top ─▶ Mid ─▶ Low, Cats ─▶ Low; no element
+ *   dog "Dogs": Tom, Rex, Max and Robin are its elements too
+ *   bird "Birds": Robin
+ *   fish "Fish" ─▶ Reef; Nemo in Fish, Coral in Reef
+ *   toy "Toys" ─▶ Box
+ *   rope "Ropes" ─▶ Strand 01 ─▶ Strand 02 ─▶ … ─▶ Strand 14, a chain of fourteen sets
+ *   Adrift A ─▶ Adrift B ─▶ Adrift A, under no superset, as an old route leaves them; Stray, an element, in Adrift A
+ *   hat "Hats", with word's superset over it, as story 104 will link every concept's superset under word's
+ *   shelf "Shelves" ─▶ Over ─▶ json-data-type's superset, the owner's set over a firmware superset
+ *   firmware (addFirmware, pruned): concept-header, set, superset, word, json-data-type and nostr-kind, nostr-relay,
+ *     each with a manifest.json, and property, without one. The owner's sets beside it, as LS12 and LS14 build them:
+ *     organization-by-monetization ─▶ Relay notes; property's superset ─▶ Field notes. And a superset already below
+ *     itself, seeded: nostr-kind's superset ─▶ Kind notes ─▶ nostr-kind's superset, Kind notes ─▶ Kind more
+ *   U, G
+ */
+function loopGraph() {
+  const b = builder();
+  addFirmware(b, { concepts: ['concept-header', 'set', 'superset', 'word', 'json-data-type', 'nostr-kind', 'nostr-relay', 'property'], pruned: true });
+  const SETS = 'fw:set/superset';
+  const set = (name, under = [], opts = {}) => { b.set(name, { under, ...opts }); b.rel('HAS_ELEMENT', SETS, name); };
+  const json = (name, sections) => b.tags(name, [['d', slugOf(name)], ['name', name], ['json', JSON.stringify({ word: { name, slug: slugOf(name) }, ...sections })]]);
+  const element = (name, under, sections) => { b.element(name, { under }); json(name, sections); };
+  b.concept('cat', { superset: 'Cats' });
+  b.node('Cats schema', ['NostrEvent', 'ListItem', 'JSONSchema'], { uuid: `39999:${TA}:cat-schema`, name: 'JSON schema for the concept of cats', pubkey: TA, kind: 39999, id: hex() });
+  b.tags('Cats schema', [['d', 'cat-schema'], ['json', JSON.stringify({ jsonSchema: { type: 'object', properties: { cat: { type: 'object', properties: { lives: { type: 'integer' } } } } } })]]);
+  b.rel('IS_THE_JSON_SCHEMA_FOR', 'Cats schema', 'cat');
+  b.concept('dog', { superset: 'Dogs' });
+  b.concept('bird', { superset: 'Birds' });
+  b.concept('fish', { superset: 'Fish' });
+  b.concept('toy', { superset: 'Toys' });
+  b.concept('rope', { superset: 'Ropes' });
+  b.concept('hat', { superset: 'Hats' });
+  b.concept('shelf', { superset: 'Shelves' });
+  // Each concept's superset is an instance of the superset concept and of the set concept, as graph create-concept
+  // makes one, so rules check-brain's R5 and R9 find nothing in the seed (story #102's sweep, SW19).
+  for (const sup of ['Cats', 'Dogs', 'Birds', 'Fish', 'Toys', 'Ropes', 'Hats', 'Shelves']) {
+    b.rel('HAS_ELEMENT', 'fw:superset/superset', sup);
+    b.rel('HAS_ELEMENT', SETS, sup);
+  }
+  set('Ring A', ['Cats']);
+  set('Ring B', ['Ring A']);
+  set('Self', ['Cats']);
+  set('Tri A', ['Cats']);
+  set('Tri B', ['Tri A']);
+  set('Tri C', ['Tri B']);
+  set('Side', ['Tri A']);
+  set('Knot A', ['Cats']);
+  set('Knot B', ['Knot A', 'Cats']);
+  set('Top', ['Cats']);
+  set('Mid', ['Top']);
+  set('Low', ['Mid', 'Cats']);
+  const cat = { cat: { lives: 9 } };
+  element('Tom', ['Ring A', 'Dogs'], { ...cat, dog: {} });
+  element('Rex', ['Ring B', 'Dogs'], { ...cat, dog: {} });
+  element('Odd', ['Ring B'], { cat: { lives: 'many' } });
+  element('Felix', ['Self'], cat);
+  element('Luna', ['Tri C'], cat);
+  element('Milo', ['Side'], cat);
+  element('Max', ['Knot B', 'Dogs'], { ...cat, dog: {} });
+  element('Robin', ['Birds', 'Dogs'], { bird: {}, dog: {} });
+  set('Reef', ['Fish']);
+  element('Nemo', ['Fish'], { fish: {} });
+  element('Coral', ['Reef'], { fish: {} });
+  set('Box', ['Toys']);
+  let above = 'Ropes';
+  for (let i = 1; i <= 14; i++) {
+    const s = `Strand ${String(i).padStart(2, '0')}`;
+    set(s, [above]);
+    above = s;
+  }
+  set('Adrift A');
+  set('Adrift B', ['Adrift A']);
+  b.link('Adrift B', 'Adrift A');
+  element('Stray', ['Adrift A'], {});
+  b.link('fw:word/superset', 'Hats');
+  set('Over', ['Shelves']);
+  b.link('Over', 'fw:json-data-type/superset');
+  set('Relay notes', ['fw:nostr-relay/sets/organization-by-monetization']);
+  set('Field notes', ['fw:property/superset']);
+  set('Kind notes', ['fw:nostr-kind/superset']);
+  b.link('Kind notes', 'fw:nostr-kind/superset');
+  set('Kind more', ['Kind notes']);
+  b.user('U', 'ee'.repeat(32));
+  b.entry('G');
+  return b;
+}
+
 // ── reading a committed state ──
 function indexOf(state) {
   return { byKey: new Map(state.nodes.map((n) => [n.props.tapestryKey, n])), byEid: new Map(state.nodes.map((n) => [n.eid, n])) };
@@ -697,6 +794,6 @@ function entriesNaming(state, from, to) {
 module.exports = {
   TA, OWNER, PEER, PROP, FIRMWARE,
   builder, categoryToSlug, firmwareDefinition, addFirmware,
-  linkSetGraph, unlinkSetGraph, firmwareSweepGraph, ruleGraph, agentGraph, reachGraph,
+  linkSetGraph, unlinkSetGraph, firmwareSweepGraph, ruleGraph, agentGraph, reachGraph, loopGraph,
   relsBetween, parentsOf, elementsOf, entriesNaming,
 };
