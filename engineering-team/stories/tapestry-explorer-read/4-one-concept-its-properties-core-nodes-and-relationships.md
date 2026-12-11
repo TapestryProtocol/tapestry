@@ -1,6 +1,6 @@
 # Story 4: One concept: its properties, its core nodes and its relationships
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Feature
 
@@ -99,7 +99,7 @@ On 2026-12-10, with the reads that `tapestry-explorer-read` #3 records, the Prod
 
 - ADR: `engineering-team/decisions/tapestry-explorer-read/0004-properties-core-nodes-and-relationships-three-reads-and-three-tables.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.test-plan.md`
-- Review: [engineering-team/reviews/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md](../../reviews/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md) (rounds 1 and 2)
+- Review: [engineering-team/reviews/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md](../../reviews/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md) (rounds 1 to 3)
 
 ## Deviations
 

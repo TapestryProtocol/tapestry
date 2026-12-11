@@ -159,3 +159,58 @@ The reads, the tables and the type filter match the ADR, the gate is clean, and 
 ### Verdict (round 2)
 
 **CHANGES_REQUESTED.** The code fix is right, every new test bites, and the gate passes. The browser run still leaves undrawn cells that round 1 asked for, the reading state among them, in both schemes. The ask needs a browser run and its record, with no code change. Non-blocking 1 asks for one seed line and one expected field.
+
+## Round 3 (2026-12-11)
+
+**Diff:** `git diff 72e17f142..9bcbf4f35`, on top of round 2's diff. Two commits:
+- `3fdb94f4c`: the test for round 2's Non-blocking 1. place's section gains ghost {echo}, and PR18 expects `ghost` in `withNoNode` with no `ghost.echo`. The test plan records PR18 and its two runs.
+- `9bcbf4f35`: the second browser run's record, for round 2's Blocking 1 and Non-blocking 2 and 4. Manual checks gain a table of screen, scheme and width, the states in both schemes, X80 and X81, and contrast figures. The record says what the fake answers, and which shots of the first run show the fake's wrong wiring name. The contrast rule in Edge cases is ticked.
+
+No commit since round 2 changes source. `git diff 13900afa6 HEAD -- ui/` is empty, so both browser runs drew the page under review.
+
+**Against:** round 2's blocking finding and its asked non-blocking ones, the story's criterion "Designed states", the test plan, and the design guide.
+
+**Method.** As in rounds 1 and 2. One independent reviewer opened all 35 shots of the second run and the first run's shots the record cites. It checked each against the record and the story, with no word of the Implementer's view, and ran nothing. I checked each of its findings against the shots, the guide and the code, and I ran the gate again.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261211T165500Z-86805-689a`** on `9bcbf4f3`. `gate:status` reads `PASS, exit 0, 4800 passed, 0 failed, 163 skipped, 272/272 suites`. The list derived again from `3cec51379..9bcbf4f35` names round 2's 34 changed files and its 95 entries. PR18 accounts for the one pass over round 2's count. The stubs refused `docker` seven times, the same seven probes as before. Log: the main checkout's `tmp/explorer-4/r3-gate.log`.
+- [x] **PR18 bites.** The test plan records the mutant run `20261211T164817Z-55617-bb72`. With the key test dropped, PR18 fails, and so do PR8, PR9 and PR17.
+- [ ] **Full `npm test`:** not run here, for round 1's reason.
+- [x] **harness-lint:** clean (0 violations) at `9bcbf4f35`.
+- [x] **House rules.** The diff holds no 64-character hex, no name of a person or host, and no new tooling.
+
+### Round 2's findings
+
+| Finding | Result |
+|---|---|
+| Blocking 1: the browser run leaves cells undrawn | Fixed. Each listed cell has a shot, and each shot matches its label: dog's Properties and Core nodes at 760 px (r3 14, 15, 29, 30); grok bot's Properties in Dark at full width (r3 21) and in Light at 760 px (r3 17); dog's Relationships in Light (r3 01, 16); X115 in Light (r3 05); each failure in its other scheme (r3 08, 09, 25, 35); the reading state in both schemes (r3 11 to 13, 26 to 28); X80 and X81 in both (r3 06, 07, 23, 24). Manual checks hold the table of cells. |
+| Non-blocking 1: nothing tests the key half of the fix | Fixed by PR18. |
+| Non-blocking 2: the record leaves out two facts | Fixed. The record says the fake answers every read the Explorer makes, and answers 404 to the frame's own routes. It says the first run's shots 04 and 09 show IS_THE_CORE_NODES_GRAPH_FOR. The second run's shots show IS_THE_CORE_GRAPH_FOR (r3 16, 31). |
+| Non-blocking 3: a node with no label can start a path | Stands as written. No change. |
+| Non-blocking 4: the contrast rule | Followed. The second run measured text elements on load, with no press before a measure. Every figure passes 4.5:1. |
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+1. **The record's tables leave blanks they do not explain.** The table of cells has no shot for X115, X80, X81 or the reading state at 760 px, and none for two failures in Light at 760 px. The contrast table has no Light figure for a table cell. Round 2 asked for none of these, so the run meets its ask, but a reader of the record cannot tell that. **Asked change:** one sentence under the table of cells saying no round asked for its blank cells, and the contrast table's blank marked "not measured".
+2. **X80 and X81 are drawn from the address alone.** The run reached both through `?filter=zzz` on tables of 7 and 8 rows. Those tables show no filter box, because the box needs more than 10 rows (`ui/src/pages/explorer/ExplorerTable.jsx:257`, guide item 15). So no shot shows X80 or X81 as a reader meets them after typing. The page suite types into the box to reach both (CG17 for X80, CG20 for X81). The filter row itself stays, as the guide asks (`ExplorerTable.jsx:256`). No change.
+3. **The run's notes claim totals the 760 px shots do not show.** The main checkout's `tmp/explorer-4/browser/r3-notes.md` says dog's Relationships reads "8 relationships", "the same in both schemes and widths". Shots r3 16 and 31 stop at the sixth row, and r3 17 and 32 cut grok bot's total at the bottom edge. The record in the repo claims no width for a total. **Asked change:** correct that sentence of the notes. The notes sit outside the repo, so this needs no commit.
+4. **The full-width shots are small.** At about 0.28 scale, the Dark shots 18 to 21 show only counts and buttons legibly. The cropped shots of states read well. For a later run, crop at full scale. No change.
+5. **What a reader sees at 760 px.** The Properties table's last heading, "Takes its values from", is cut at the card's edge, with a thin scrollbar as the only cue (r3 14, 17, 29, 32). This is B4's design: a wide table scrolls inside its card. Light's skeleton bars are faint (r3 11 to 13). They carry no text, the caption above them names the read in a live region, and they come from story 3's `Reading.jsx`. No change.
+6. **The first run's shot 06 shows grok bot.** The record cites it for Dark's Properties failure and names no concept there, so the record holds. No change.
+
+### Completion detection
+
+The story's book, `engineering-team/audits/tapestry-explorer-first-version/book.md`, computes completion over 28 stories in five epics. This epic's queue stories 5 and 6 are still to come, so the book is not complete.
+
+### Harness friction
+
+1. None new.
+
+### Verdict (round 3)
+
+**PASS.** Every cell rounds 1 and 2 asked for is drawn, and each shot matches the record. No source changed since round 2, which found the code right, and the gate passes with PR18. Non-blocking 1 and 3 each ask for one sentence: one in the test plan, one in the run's notes.
