@@ -61,3 +61,7 @@ We chose **Option A**.
 ## Amendment 1 (2026-12-10, story graph-operations-first-slice #101) — a fifth reason
 
 `notRun`'s `why` gains `retired`: a rule the firmware's rules dropped, which `rules check` doesn't run though its rule file has a scan. `set-has-a-parent` is the one such rule today (ADR graph-operations-first-slice/0101 Decisions 12 and 14). The text above stays as it was written.
+
+## Amendment 2 (2026-12-11, story graph-operations-first-slice #106): five rules are `retired`
+
+`retired` is now the reason for five rules: `field-mark-allowed`, `concept-slug-unique`, `class-thread-acyclic`, `set-has-a-parent` and `property-has-one-parent` (ADR graph-operations-first-slice/0106 Decisions 1 to 3). `coverageOf` asks `retired` before `no-scan`, so the three of them whose files declare no scan are `retired` where they were `no-scan`; `not-loaded` and `no-code` still come first. A check that names no rule runs `word-types-hold-concept-keys` and has eleven rules in `notRun`. The text above stays as it was written.

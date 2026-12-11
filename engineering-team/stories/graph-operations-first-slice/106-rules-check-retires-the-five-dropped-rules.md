@@ -1,6 +1,6 @@
 # Story 106: rules check and rules repair retire the five dropped rules
 
-**Status:** Draft
+**Status:** Built, before review
 **Created:** 2026-12-11
 **Type:** Feature
 
@@ -55,3 +55,21 @@ ADR 0106 holds four, each with the default this story is written to: whether the
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0106-rules-check-retires-the-five-dropped-rules.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/106-rules-check-retires-the-five-dropped-rules.test-plan.md`
 - Builds on: ADR `engineering-team/decisions/graph-operations-first-slice/0101-unlink-set-refuses-by-r6.md` (Decisions 12 to 18 and 23); ADR `engineering-team/decisions/graph-operations-first-slice/0045-property-has-one-parent.md`; ADR `engineering-team/decisions/graph-operations-first-slice/0050-check-says-which-rules-it-didnt-run.md`; ADR `engineering-team/decisions/graph-operations-first-slice/0051-rules-list-rules.md`; ADR `engineering-team/decisions/graph-operations-first-slice/0054-repair-gives-nodes-their-word-types.md`; ADR `engineering-team/decisions/graph-operations-first-slice/0018-property-operations.md`
+
+## Notes
+
+Where the build parted from the test plan, and why. Each is the smallest change that kept the planned check.
+
+- **SR16.** Story 103's `slug-may-repeat.test.js` SR16 counts the rules `rules check` runs on its seed. Story 101's branch set it to two; this story sets it to one, and its title says stories 101 and 106 retire five.
+- **RF11.** The plan said no finding of `rules check-brain` over PARENTS names one of the eleven properties. Some do: R1's `no-concept`, since the seed doesn't make the properties instances of a concept. So RF11 runs check-brain over PARENTS and over a copy with each of the eleven cut to one `IS_A_PROPERTY_OF` parent, and holds that what it finds about the eleven is the same in both. It also checks that no finding is about a parent, and that R1 names P9's node in no concept.
+- **RF9's snapshot** is `test/fixtures/retired-rules-words-repair.json`, taken on the tests commit. The seed's keys are random, so each key is given as its name in the seed and each id as `<node>:<key>`.
+- **RF14** reads a source file's strings and comments, each alone. Split into sentences as a whole, code between two strings made one sentence of them.
+- **`word-types-repair.test.js`** WR6, WR14 and WR16 passed `firmwareOverride: true`, which is now refused `unknown-input`. Each now holds that firmware's own nodes, or another author's, are left without it, and that the input is refused with nothing changed.
+- **`check-by-rule.test.js`**, not in the plan's list. BR5 read rule 11's findings from `rules check`; it works them out from the rule's file. BR9 pages over the word-types seed, and its hold that the same rules named in another order carry on with one cursor went, since the check runs one rule. BR13 counts rule 11's findings through the walk in this process.
+- **`rules-agent-through-cli.test.js`** XR2, not in the plan, paged a check of rule 11. It now pages word-types-hold-concept-keys over robot's three elements, each with robot's key taken out of its wordTypes.
+- **`check.test.js`** loses CK1 to CK4 and CK7, and `repair.test.js` RP1 to RP12: they held rule 11's findings and its fix. RF7 and RF15 hold the refusal and the property writes; the word-types suites hold what a check and a repair do with findings.
+- **`check-not-run.test.js`** pages over the word-types seed, where the one rule finds more than a page; CR2 holds that naming that rule leaves no rule `not-asked`.
+- **`rules list-rules`** answers `retired` between `refusals` and `checked`.
+- **`changes.js`** keeps `firmwareOverride` in a change entry's schema, for repairs recorded before this story; its comment and description say so.
+- **Left alone:** `check-brain.js`'s description still says `rules check` runs the three rules of the old rulebook that have a scan. ADR 0106 puts any change to `rules check-brain` out of scope, so a later change fixes the count there.
+

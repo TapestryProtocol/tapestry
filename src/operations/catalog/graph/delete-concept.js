@@ -123,7 +123,7 @@ module.exports = {
     if (nameKeyed(String(name || ''))) throw refusal(NAME_KEYED.code, `${label} is one the server finds by its name for its own features, so deleting it would break what looks it up. Nothing changed.`, { input: 'concept' });
     const concepts = await D.conceptsFor(read, keys);
     const shared = await D.sharedPart(read, concept, { nodes: facts, conceptsOf: concepts.addresses });
-    if (shared) throw refusal(D.SHARED_PART.code, `${label} has a part that isn't only its own: ${shared.why}. Deleting the concept would take that too, or leave it half wired. Nothing changed.${shared.property ? ' rules check names a property under two parents, and rules repair takes off an extra link to a JSON schema.' : ''}`, { input: 'concept' });
+    if (shared) throw refusal(D.SHARED_PART.code, `${label} has a part that isn't only its own: ${shared.why}. Deleting the concept would take that too, or leave it half wired. Nothing changed.${shared.property ? ' graph describe-concept names a property under two parents.' : ''}`, { input: 'concept' });
     if (!concept.roles.superset.length) throw refusal(D.NO_SUPERSET.code, `${label} has no superset, through which its elements are found, so whether it has any can't be told (BIBLE §10, rule 1). Nothing changed. POST /api/normalize/skeleton makes it one.`, { input: 'concept' });
 
     // 5 to 8.
