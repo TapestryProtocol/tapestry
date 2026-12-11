@@ -403,3 +403,17 @@ Review round 5 passed with three non-blocking findings, and the owner ruled to f
 
 - CG15's guard, run by hand on the files round 3 named, reads as round 3 says (`tmp/explorer-3/review/cg15-guard.log`, from `tmp/explorer-3/review/cg15-guard.js`). It matches `3fe8bea20`'s `ConceptOverview.jsx` and `ConceptsTable.jsx` and the copy that names its part `part`. It matches neither file now, nor `conceptPath(row.tapestryKey)`.
 - harness-lint on this round's final tree reads clean (`tmp/explorer-3/review/r5-lint.log`).
+
+## The merge of staging: tapestry joins the reader's table
+
+Staging's story `graph-operations-first-slice` #93 moved `firmwareUuid` onto the installed-firmware reader, as the ledger row `2026-12-10-tapestries-read-needs-tapestry-in-kernel` foresaw. With the merge, `firmwareUuid('tapestry')` answers null on an instance with no installed list, and GN9 of `names-from-reader` finds that `list-tapestries.js` names a slug outside the reader's table. The scoped gate on the merge, run `20261211T012021Z-4505-3856`, reads 4,688 passed, 8 failed: LT2 to LT5, LT7, LT9 and LT15, and GN9 (`tmp/explorer-3/review/gate-merge.log`).
+
+The owner ruled to add `tapestry` to the reader's table, `KERNEL.slugs` in `src/lib/installedFirmware.js` (ADR 0003, Amendment 3). This table is the list of concept slugs the code names. It is apart from the firmware's kernel of four concept headers. The tests that pin the table's size change with it:
+
+| Suite | Test | Change |
+|---|---|---|
+| `test/helpers/installedFirmwareGraph.js` | `SLUGS` | holds `tapestry`, seventeen slugs; the helper seeds seventeen headers and supersets |
+| `operations/installed-firmware` | IF2, IF3, IH1, IH3 | seventeen slugs, headers and supersets |
+| `operations/graph/names-from-reader` | GN3, GN5 | seventeen kernel slugs; 24 of firmware 1.0.0's 41 concepts outside them |
+
+**Verification, before the change.** The five suites that read the table, with `list-tapestries`, read 87 passed, 14 failed (`tmp/explorer-3/review/kernel-red.log`). Each failure names `tapestry`: the seven LT tests and GN9 as above; IF2 and GN3, `tapestry`'s address null; IF3 and IH2, the table without it; IH3 and GN11, the refusal "no tapestry concept with a superset".
