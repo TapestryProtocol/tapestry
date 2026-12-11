@@ -22,7 +22,8 @@
  *   BS1  INSTALLED holds one set-link node for each of firmware's set files; K.isFirmwareSetLink marks each and
  *        K.isFirmwareNode none (the gap this story is about)
  *   BS2  rules check-brain over the whole graph, every page: no finding names a set-link node, and no reader asks
- *        K.isFirmwareNode about one; the readers do ask about the nodes the findings name
+ *        K.isFirmwareNode about one; each reader whose rule found something asks, from its own file, about one of
+ *        its findings' nodes (review 118, finding 2)
  *   BS3  each rule that runs, alone: which list the set-link nodes among their items (R1, tapestry-link-names-a-node,
  *        word-types-hold-concept-keys), what each answers for them (no finding), and that the others list none
  *   BS4  a page of five at a time gives the same findings and the same asks as BS2
@@ -46,8 +47,19 @@ const LETTER = ['nodeFrom', 'nodeTo', 'relationshipType'];
 const RAN = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'tapestry-link-names-a-node', 'enumerated-value-allowed', 'word-types-hold-concept-keys'];
 /** The rules whose items, on a fresh install, take in every node with a key, set-link nodes among them. */
 const READS_THEM = ['r1', 'tapestry-link-names-a-node', 'word-types-hold-concept-keys'];
-/** The seven readers that choose a way on with K.isFirmwareNode, by rule. */
-const READERS = ['r1', 'r3', 'r4', 'r5', 'r6', 'r7', 'r9', 'enumerated-value-allowed', 'tapestry-link-names-a-node'];
+/** The seven readers that choose a way on with K.isFirmwareNode: the file each rule's way on asks from. */
+const READER_OF = Object.freeze({
+  r1: 'brain-rules/r1.js',
+  r3: 'brain-rules/r3.js',
+  r4: 'brain-rules/_sorts.js',
+  r5: 'brain-rules/r5.js',
+  r6: 'brain-rules/r6.js',
+  r7: 'brain-rules/_sorts.js',
+  r9: 'brain-rules/_sorts.js',
+  'enumerated-value-allowed': 'brain-rules/enumerated-value-allowed.js',
+  'tapestry-link-names-a-node': 'brain-rules/tapestry-link-names-a-node.js',
+});
+const READERS = Object.keys(READER_OF);
 
 /** INSTALLED: a first lifecycle seed-firmware run over a copy of firmware/active, its graph's file, and its set-link nodes. */
 let INSTALLED = null;
@@ -89,7 +101,17 @@ const out = {};
     const K = require(ROOT + '/src/operations/catalog/graph/_concepts.js');
     const asked = [];
     const isFirmwareNode = K.isFirmwareNode;
-    K.isFirmwareNode = (address) => { asked.push(address); return isFirmwareNode(address); };
+    const askers = [];
+    const OPS = ROOT + '/src/operations/';
+    // The file under src/operations/ that asked: the first frame past _concepts.js and this child.
+    const asker = () => {
+      for (const line of String(new Error().stack).split('\\n').slice(2)) {
+        const m = line.match(/\\(?(\\/[^():]+\\.js):\\d+:\\d+\\)?\\s*$/);
+        if (m && m[1].startsWith(OPS) && !m[1].endsWith('/catalog/graph/_concepts.js')) return m[1].slice(OPS.length);
+      }
+      return null;
+    };
+    K.isFirmwareNode = (address) => { asked.push(address); askers.push([asker(), address]); return isFirmwareNode(address); };
     const I = require(ROOT + '/src/operations/index.js');
     const B = require(ROOT + '/src/operations/brain-rules');
     const checkBrain = async (limit) => {
@@ -130,7 +152,7 @@ function checkRun(limit) {
   if (CHECKS.has(limit)) return CHECKS.get(limit);
   const p = (async () => {
     const I = await installedRun();
-    return childRun(I.file, I.env, `out.check = await checkBrain(${limit}); out.asked = asked;`);
+    return childRun(I.file, I.env, `out.check = await checkBrain(${limit}); out.asked = asked; out.askers = askers;`);
   })();
   CHECKS.set(limit, p);
   return p;
@@ -141,7 +163,7 @@ const addressesOf = (links) => new Set(links.map((l) => l.address));
 /** The findings that name a node, as { rule, code, key, address }. */
 const onNodes = (violations) => violations.filter((v) => v.node).map((v) => ({ rule: v.rule, code: v.code, key: v.node.tapestryKey, address: v.node.address }));
 
-test('BS1 [AC1]: INSTALLED holds one set-link node for each set file; K.isFirmwareSetLink marks each, K.isFirmwareNode none', async () => {
+test('BS1 [AC3]: INSTALLED holds one set-link node for each set file; K.isFirmwareSetLink marks each, K.isFirmwareNode none', async () => {
   const I = await installedRun();
   assert(I.sets > 0 && I.links.length === I.sets, `one set-link node for each of firmware's ${I.sets} set files; got ${I.links.length}`);
   assert(I.links.every((l) => typeof l.key === 'string' && l.key && typeof l.address === 'string' && l.address), `each has a key and an address; got ${show(I.links.slice(0, 2))}`);
@@ -170,13 +192,22 @@ test('BS2 [AC2, AC3]: rules check-brain over the whole graph: no finding names a
   assert(onLinks.length === 0, `no finding names a set-link node; got ${show(onLinks)}`);
   const askedOfLinks = asked.filter((a) => addresses.has(a));
   assert(askedOfLinks.length === 0, `no reader asked K.isFirmwareNode about a set-link node's address; got ${show(askedOfLinks)}`);
-  // The wrap is live: each finding with a node and a way on was asked about.
+  // The wrap is live and sees the readers: for each reader whose rule found something, its own file asked about one of
+  // its findings' nodes (review 118, finding 2). A finding may have no ask by design (R1's structural nodes, a value kept
+  // beside a node), so it is one ask a rule, not one a finding.
   const byReader = found.filter((f) => READERS.includes(f.rule));
   assert(byReader.length > 0, `a fresh install has findings a reader gives a way on for, so the wrap is exercised; got ${show(check.violations.map((v) => [v.rule, v.code]))}`);
-  for (const f of byReader) assert(asked.includes(f.address), `${f.rule}'s finding on ${f.key} asked K.isFirmwareNode about its address ${f.address}`);
+  const { askers } = await checkRun(200);
+  for (const rule of [...new Set(byReader.map((f) => f.rule))]) {
+    const mine = new Set(byReader.filter((f) => f.rule === rule).map((f) => f.address));
+    const fromIt = askers.filter(([file, address]) => file === READER_OF[rule] && mine.has(address));
+    assert(fromIt.length > 0, `${rule}'s way on, in ${READER_OF[rule]}, asked K.isFirmwareNode about one of its findings' nodes; asks from that file: ${show(askers.filter(([file]) => file === READER_OF[rule]).length)}, files that asked: ${show([...new Set(askers.map(([file]) => file))])}`);
+  }
+  const fromReaders = askers.filter(([file]) => Object.values(READER_OF).includes(file));
+  assert(!fromReaders.some(([, a]) => addresses.has(a)), 'no reader file asked about a set-link node');
 });
 
-test('BS3 [AC2, AC4]: each rule alone: R1, tapestry-link-names-a-node and word-types-hold-concept-keys list the set-link nodes and find nothing on them; the others list none', async () => {
+test('BS3 [AC4]: each rule alone: R1, tapestry-link-names-a-node and word-types-hold-concept-keys list the set-link nodes and find nothing on them; the others list none', async () => {
   const I = await installedRun();
   const out = childRun(I.file, I.env, `
     const keys = new Set(${JSON.stringify(I.links.map((l) => l.key))});
@@ -209,7 +240,7 @@ test('BS3 [AC2, AC4]: each rule alone: R1, tapestry-link-names-a-node and word-t
   assert(!out.asked.some((a) => addresses.has(a)), `judging the set-link nodes alone asks K.isFirmwareNode about none of them; got ${show(out.asked.filter((a) => addresses.has(a)))}`);
 });
 
-test('BS4 [AC2]: a page of five at a time gives the same findings and the same asks', async () => {
+test('BS4 [AC3]: a page of five at a time gives the same findings and the same asks', async () => {
   const whole = await checkRun(200);
   const paged = await checkRun(5);
   assert(paged.check.calls.length > 1, `five to a page takes more than one call; got ${show(paged.check.calls)}`);
@@ -231,13 +262,16 @@ test('BS5 (guard): one set-link node taken out of its set: R1 names it, and the 
   assert(s.rels.length < before, `setup: the set-link node had a HAS_ELEMENT link to take out; got ${before} links before and ${s.rels.length} after`);
   const file = path.join(tmp('bs-damaged-'), 'graph.json');
   G.writeState(file, s);
-  const out = childRun(file, I.env, 'out.check = await checkBrain(200); out.asked = asked;');
+  const out = childRun(file, I.env, 'out.check = await checkBrain(200); out.asked = asked; out.askers = askers;');
   const named = onNodes(out.check.violations).filter((f) => f.key === victim.key);
   assert(named.length === 1 && named[0].rule === 'r1' && named[0].code === 'no-concept', `R1 names it, no-concept; got ${show(named)}`);
   assert(out.asked.includes(victim.address), `R1's way on asked K.isFirmwareNode about its address, so BS2 would see a reached node; got ${show(out.asked.length)} asks`);
+  assert(out.askers.some(([f, a]) => f === READER_OF.r1 && a === victim.address), `the ask came from R1's reader, ${READER_OF.r1}; got ${show(out.askers.filter(([, a]) => a === victim.address))}`);
   const finding = out.check.violations.find((v) => v.node && v.node.tapestryKey === victim.key);
   // What the way on says today, on a graph damaged first (ADR 0095 Consequences): the instance's own node's text.
   assert(/^Add it to a concept \(graph add-to-concept\)/.test(finding.choice.wayOn), `R1 gives it the way on of the instance's own node, as ADR 0095's Consequences read from the code; got ${show(finding.choice.wayOn)}`);
 });
 
-run();
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };
