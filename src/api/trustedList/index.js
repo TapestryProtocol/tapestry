@@ -79,11 +79,18 @@ async function publishToStrfry(event) {
   // above ~600–700 members) always failed to publish — which in turn
   // triggered the empty-membership retraction (B4a). stdin has no such cap.
   const { spawn } = require('child_process');
-  // A failure is a fixed message with the exit code or the signal, never stderr (ADR security-auth-exposure/0008):
-  // reasonOf reads it as a child process's failure.
+  // A failure is a fixed message with the exit code or the signal, never stderr or Node's own message (ADR
+  // security-auth-exposure/0008): reasonOf reads it as a child process's failure.
   const failed = (message, fields) => Object.assign(new Error(message), { spawnargs: ['import', '--no-verify'] }, fields);
+  const codeOf = (err) => ({ code: err && typeof err.code === 'string' ? err.code : undefined });
   return new Promise((resolve, reject) => {
-    const child = spawn('/usr/local/bin/strfry', ['import', '--no-verify']);
+    let child;
+    try {
+      child = spawn('/usr/local/bin/strfry', ['import', '--no-verify']);
+    } catch (err) {
+      reject(failed('strfry import could not start', codeOf(err)));
+      return;
+    }
     let stdout = '';
     let settled = false;
     const finish = (fn, arg) => { if (!settled) { settled = true; fn(arg); } };
@@ -96,7 +103,7 @@ async function publishToStrfry(event) {
     child.stdout.on('data', (d) => { stdout += d; });
     // Read so the pipe never fills; never answered or logged.
     child.stderr.on('data', () => {});
-    child.on('error', (err) => { clearTimeout(timer); finish(reject, err); });
+    child.on('error', (err) => { clearTimeout(timer); finish(reject, failed('strfry import could not start', codeOf(err))); });
     child.on('close', (code, signal) => {
       clearTimeout(timer);
       if (code === 0) finish(resolve, stdout);
@@ -104,7 +111,7 @@ async function publishToStrfry(event) {
       else finish(reject, failed('strfry import was stopped by a signal', { status: null, signal: typeof signal === 'string' ? signal : null }));
     });
 
-    child.stdin.on('error', (err) => { clearTimeout(timer); finish(reject, err); });
+    child.stdin.on('error', (err) => { clearTimeout(timer); finish(reject, failed('strfry import could not be written to', codeOf(err))); });
     child.stdin.write(JSON.stringify(event) + '\n');
     child.stdin.end();
   });

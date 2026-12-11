@@ -642,3 +642,62 @@ C29 was killed by its own throw in the `invalid` walk; D1 is the same mutation w
 - The other suites the test plan names pass in the scratch copy with the counts it gives: `one-helper-runs-cypher-shell` 105, `admin-action-sweep` 9, `task-process-reads-owner` 6, `assistant-publish-relays` 39, `assistant-self-map-publish` 96, `negentropy-sync-presets` 95, and the seven suites round 1 adjusted. `harness-lint` needs a git checkout and was not run here.
 - AC-11: the diff touches none of the five protected paths.
 - The machine: `git status --short` is empty after the pass, and `~/.tapestry/lmdb` does not exist.
+
+## Fixes, round 2
+
+Failing tests first, then the fixes, in two commits on the same branch, after a rebase onto `origin/staging`. Each line
+names the test that covers the finding.
+
+Round 1's partials:
+
+- 8. Closed by findings 26 and 27.
+- 10. Closed by finding 32.
+- 14. `R37 the Neo4j status, with no credentials …` reaches the catch: with the password unset the read takes its early
+  answer, and a service check that throws rejects into it. The catch stays; its answer goes through `logFailure`.
+- 22. Mutation 47 is finding 33; mutations 56 and 67 are finding 35.
+
+New findings:
+
+23. The list update answers a relay's refusal as `relay refused (<word>)`, the NIP-01 prefix word from a closed list,
+    and drops the relay's text. This applies Decision 1 to a relay's refusal and keeps ADR curated-dlist-update/0006's
+    per-place reason as the prefix word. The story records it under "Where the code differs" and "Changes a caller can
+    see"; ADR 0008 has no amendment for it. The R23 cases cover a long tail, an escape character, markup, a line break,
+    an unknown prefix, no prefix, an Error with a code and the local write; H12 of `curated-dlist-update-publish`
+    checks the handler's answer.
+24. A bare string answers `timed out`, a refusal's word or `unreachable`; a fulfilled connection failure answers
+    `connection failure`. Anything else that is not an Error answers a reason from `reasonOf`. R24.
+25. `withTimeout` rejects with its own `TimedOut` error, which answers `timed out`; so do the library's two timeout
+    texts. R25, and the story's "Changes a caller can see".
+26. A frame is logged only when its relative path matches `PRINTABLE_PATH` and its function slot is an identifier
+    (with `new` or `async` before it and `[as name]` after it, at most 80 characters). The comment says a message cut
+    after its stack was read can't be told apart. R26.
+27. The R8 rename case reads the stack before renaming, and two R27 cases add a last line that occurs twice and a last
+    line that appears in a frame's path. C20, C21 and C22 each fail a test.
+28. Both wrappers reject with a fixed message when the program can't start, as well as on an exit, a signal and their
+    own timeout. `runOnePin` takes its lookup, its aggregation and its publish as optional deps, as `runOneNotePin`
+    does. R28 covers both wrappers (six failures and a child that never ends) and both refreshes (the answer, and a
+    `[failure]` line logged).
+29. R1's reader reads double-quoted labels, dotted calls and renamed imports, takes a lookup keyed only by one
+    identifier, and takes a table only when its body holds keys, single-quoted strings, brackets, braces and commas.
+    R29.
+30. The walk waits a second after its last request, then takes each request's whole output and child processes. A late
+    control logs a failed child's message 300 ms after answering, and R30 checks the walk keeps it with its request.
+31. R31 checks that each may-time-out route starts no child process and runs out of time in some walk, and that no
+    request in the writes-fail run runs out of time. The list's comment says story 20 owns the two answers.
+32. R10 asserts that the list equals the ceiling, in sites and in files, and its control lowers and raises a listed
+    file's entry as well as adding a new file.
+33. R33 makes the snapshot read throw an Error holding the marker. Logging `error.message` there fails it.
+34. `killed by` takes a signal name of at most 12 characters after `SIG`. R34 pins the start anchor, `exit 0`, leading
+    zeros and the bound.
+35. R35 runs `startChild` with an argument Node refuses and checks the emitted error and the log. A source check holds
+    the profile publish to `decodeStoredKey`. Mutation 32 stays equivalent.
+36. The test plan gives three R9 cases and lists round 2's tests. The story's "Changes a caller can see" names the
+    relay timeouts. The ADR 0008 Decision 3 table is unchanged: bringing it in line with the round 1 helper would change
+    what the decision says (a `CypherShellError`'s reason only when it is on the list, a path only when printable), so
+    it is left for the decider.
+37. The Neo4j status catch has a case (round 1's 14 above). R12 checks that a task whose process is alive reads as
+    running; the stand-in now refuses an argument that is not a string, as Node does, so the pid passed without
+    `String()` fails it. R37 in the walk fails a chunked answer that ends before its last chunk and a stream with no
+    event.
+38. The walk reads a chunked answer chunk by chunk, so a line of `0` in the data does not end it. The two
+    `src/api/normalize/` copies of `publishToStrfry` are in the story's hand-off list for stories 20 and 21.

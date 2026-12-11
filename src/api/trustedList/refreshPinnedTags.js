@@ -128,7 +128,13 @@ function applyDisputesFunction(byTarget, cutoff) {
  * Refresh one pinned-tag's TL.
  * Returns { status, error?, errorReason?, tlEventId?, dTag?, memberCount? }.
  */
-async function runOnePin(pinEvent) {
+async function runOnePin(pinEvent, options = {}) {
+  // Injectable deps ({ lookupTag, aggregateProfilesTagged, publishTL }) for hermetic tests, as runOneNotePin has;
+  // the defaults hit the real stack.
+  const deps = options.deps || options;
+  const lookupTag = deps.lookupTag || lookupTagEvent;
+  const aggregateProfilesTagged = deps.aggregateProfilesTagged || ((args) => profileTags.aggregateProfilesTagged(args));
+  const publishTL = deps.publishTL || buildAndPublishTL;
   const curation = profileTags.parseCurationMethod(pinEvent);
   if (!curation || curation.method !== 'nip85:rank') {
     return { status: 'unsupported', errorReason: 'curation method not supported in v1' };
@@ -142,7 +148,7 @@ async function runOnePin(pinEvent) {
     return { status: 'error', errorReason: 'pin event has no referenced tag event id' };
   }
 
-  const tag = await lookupTagEvent(tagEventId);
+  const tag = await lookupTag(tagEventId);
   if (!tag) {
     return { status: 'error', errorReason: 'referenced tag event missing from local strfry' };
   }
@@ -159,7 +165,7 @@ async function runOnePin(pinEvent) {
   const cutoff = Number.isFinite(curation.cutoff) ? curation.cutoff : 1;
   const minRankForTag = Number.isFinite(minRank) ? minRank : 0;
 
-  const { byTarget, wotFiltering } = await profileTags.aggregateProfilesTagged({
+  const { byTarget, wotFiltering } = await aggregateProfilesTagged({
     tagEventId, povSuffix, minRank,
   });
   // ADR trusted-lists/0001: the pipeline-wide membership method, resolved
@@ -206,7 +212,7 @@ async function runOnePin(pinEvent) {
   });
 
   try {
-    const { event } = await buildAndPublishTL({
+    const { event } = await publishTL({
       kind: 30392,
       dTag,
       title: tag.name,

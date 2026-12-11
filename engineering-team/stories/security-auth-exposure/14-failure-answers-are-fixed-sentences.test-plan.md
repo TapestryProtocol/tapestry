@@ -88,7 +88,7 @@ Review round 1 added these, named by the finding they cover (R1 is finding 1, an
 | 2, 3, 6 | `R6 in the writes-fail run, no answer and no line written holds child-process text` | walk |
 | 7 | three `R7 …` cases: the exported `REASON`, a free-text reason, a signal or status that is not a name or a whole number | unit |
 | 8 | five `R8 …` cases: a frame-like message line, renamed, replaced or assigned, 20 frames, frames from outside | unit |
-| 9 | two `R9 …` cases: a path that is not shown, and a child failure's line with no path | unit |
+| 9 | three `R9 …` cases: a path that is not shown, a child failure's line with no path, and a name or code that is not a short word | unit |
 | 10 | `R10 known.json holds at most the ceiling, and the scan finds no more`, and `R10 adding a site and raising its entry to match fails the ceiling` | static |
 | 4 | `AC-5 <route> answers a fixed sentence, and neither the answer nor any log line quotes the key` (5 routes) | handler |
 | 11 | `AC-5 the owner-scores hand-over logs no stored key it cannot decode` | unit |
@@ -98,6 +98,30 @@ Review round 1 added these, named by the finding they cover (R1 is finding 1, an
 | 17 | the controls for a spread error and a `.stderr` property read | static |
 | 19 | `R19 the dashboard read answers no stored message beside any error status, parse_error included` | handler |
 | 22 | `R22 …` unit cases in `answer-failure`, three handler cases and one gatherer case in `host-state-reads`, and two in-process cases in the handler suite (the profile search stream's error event, the customer kind 10040 check) | unit, handler |
+
+Review round 2 added these:
+
+| Finding | Test name | Level |
+|---|---|---|
+| 23 | `R23 a relay refusal answers its NIP-01 prefix word alone, whatever follows it` (a long tail, an escape character, markup, a line break, a bare string, an unknown prefix, no prefix, an Error with a code) | unit |
+| 23 | `R23 the local write answers a reason, never a refusal it did not get from a relay` | unit |
+| 23 | `curated-dlist-update-publish` H12 now expects `relay refused (blocked)` and `connection failure` | handler |
+| 24 | `R24 a string the library rejects with is answered only as a refusal word or a reason` | unit |
+| 25 | `R25 the handler's own time limits, and the library's, answer "timed out"` | unit |
+| 26 | `R26 a frame whose path holds a control character, or is 5,000 characters long, is not logged`, and `R26 a function slot is logged only when it is an identifier, with new or async before it and [as name] after it` | unit |
+| 27 | the R8 rename case, now renamed after its stack was read, and two `R27 …` cases (the frames after the message are logged; a last line that occurs twice) | unit |
+| 28 | `R28 <wrapper> rejects with a fixed message, no field holds the child's output, and its reason is the failure's` (the local import and the list update's scan, each with six failures and a child that never ends) | unit |
+| 28 | `R28 <refresh>, when its publish throws an Error that holds the child's text, answers "publish failed (<reason>)" and logs the failure` (both refreshes) | unit |
+| 29 | four `R29 …` cases: double-quoted labels, a table holding a double-quoted string or a request value, a lookup keyed by request input, a call through a dot or a renamed import | static |
+| 30 | `R30 a line a request writes after it has answered is judged with it: the late control fails AC-7` | walk |
+| 31 | `R31 each route on the may-time-out list starts no child process, and does run out of time in some walk`, and `R31 in the writes-fail run, no request runs out of time` | walk |
+| 32 | `R10 known.json holds exactly the ceiling, in sites and in files, and the scan finds the same`, and its control | static |
+| 33 | `R33 the dashboard read, when reading its snapshot throws an error that holds the marker, answers the fallback and logs no marker` | handler |
+| 34 | `R34 REASON is anchored at its start, refuses exit 0 and leading zeros, and bounds the signal name` | unit |
+| 35 | `R35 startChild, when Node refuses an argument, emits a fixed error and logs no part of the command`, and `R35 the profile publish decodes a stored key only through decodeStoredKey` | unit, static |
+| 37 | `R37 the Neo4j status, with no credentials and a service check that throws, answers its sentence with a reason` | unit |
+| 37 | R12 also checks that a task whose process is alive reads as running | handler |
+| 37 | `R37 every chunked answer reached its last chunk, and each stream answered an event` | walk |
 
 Where each test lives: AC-1 in `test/answer-failure.test.js`; AC-2 and the walk's AC-7 in
 `test/failure-answers-walk.test.js`; AC-3, AC-4's sign-in check, AC-5, the handlers' AC-7 and AC-8 in
@@ -159,7 +183,14 @@ Where each test lives: AC-1 in `test/answer-failure.test.js`; AC-2 and the walk'
   and every other call fails. Each publishing route then reads what it needs and its write fails. AC-5's key runs use
   the same scenario, so each Assistant publish reaches the stored key.
 - **A chunked answer ends at its last chunk.** The walk's client used to wait for the socket to close; a stream that
-  sets its own `Connection: keep-alive` kept it open past the request's time.
+  sets its own `Connection: keep-alive` kept it open past the request's time. The client reads the chunks one by
+  one and records whether the last one arrived.
+- **What a request does after it answers.** The walk waits a second after its last request, then takes each
+  request's output and child processes. Its controls include one that answers at once and logs a failed child's
+  message 300 ms later.
+- **The stand-in refuses what Node refuses.** An argument that is not a string throws `ERR_INVALID_ARG_TYPE`, as Node
+  does, and a rule `{ hang: true }` gives a spawned child that never ends until it is killed. The wrapper cases cut
+  the wrappers' own timers short.
 - **Registration.** The five suites are in `test/registry.js` after story 13's.
 
 ## How the written suite differs from the plan
@@ -197,7 +228,7 @@ Where each test lives: AC-1 in `test/answer-failure.test.js`; AC-2 and the walk'
 ```
 node test/answer-failure.test.js
 node test/failure-answers-scan.test.js
-node test/failure-answers-walk.test.js        # about 35 s: six walks, one per failure kind, in parallel
+node test/failure-answers-walk.test.js        # about 40 s: six walks, one per failure kind, in parallel
 node test/failure-answers-handlers.test.js    # about 30 s: twelve failure runs and one success run
 node test/host-state-reads.test.js
 ```
@@ -269,3 +300,31 @@ their own, and that run started them on their own. Run properly, six expected th
 `dlist-curation-header-endpoint` (H10), `dlist-curation-merge-preserve` (U9, the local read) and `dictionary-gum2`
 (S1, a source check of the log line). One more expected it after round 1's fixes: `curated-dlist-update-publish`
 (H22). Each now expects a reason from the closed list. `~/.tapestry/lmdb` does not exist after the runs.
+
+Run on 2026-12-10 with review round 2's tests, before its fixes, after a rebase onto `origin/staging`. The tests for
+findings 23 to 28 and 34 fail for their finding's reason. The other new tests close gaps in the tests themselves
+(the reader, the walk, the ceiling, the mutation cases) and pass at once.
+
+- `answer-failure`: 49 passed, 3 failed. A frame's path and function slot are unbounded, and `REASON` takes a signal
+  name of any length.
+- `failure-answers-scan`: 31 passed.
+- `failure-answers-walk`: 20 passed.
+- `failure-answers-handlers`: 27 passed, 7 failed. The list update exports no place-reason functions to test, the
+  local import rejects with Node's message when the program is missing, and the pinned-tag refresh takes no deps.
+- `host-state-reads`: 16 passed.
+- `curated-dlist-update-publish`: 68 passed, 1 failed. H12 gets the relay's whole message.
+
+Run on 2026-12-10 after review round 2's fixes. Every suite passes:
+
+- `answer-failure`: 52 passed.
+- `failure-answers-scan`: 31 passed. `known.json` holds 287 sites in 137 files, equal to the ceiling.
+- `failure-answers-walk`: 20 passed.
+- `failure-answers-handlers`: 34 passed.
+- `host-state-reads`: 16 passed.
+
+Also passing: `one-helper-runs-cypher-shell` (105), `admin-action-sweep` (9), `task-process-reads-owner` (6),
+`assistant-publish-relays` (39), `assistant-self-map-publish` (96), `negentropy-sync-presets` (95),
+`curated-dlist-update-publish` (69), `note-trusted-list` (15), and the 169 suites that name a file the branch
+changes, each through its exported `run()`: 3,817 tests, none failed. `harness-lint` (85) ran on its own, since it
+takes longer than the batch runner allows, and `bash scripts/harness-lint.sh` is clean. `~/.tapestry/lmdb` does not
+exist after the runs.

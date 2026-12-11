@@ -184,6 +184,10 @@ the two key decoders, and the two host-state reads. Class B on public and signed
   - `src/api/strfry/negentropySync.js:249` answers error text.
   - Two older copies that nothing requires: `src/api/search/profiles/index_works_but_slow.js:97` and
     `src/api/search/profiles/keyword/handler-works-but-slow.js:344`. This story leaves both as they are.
+- **Two more local imports, handed to stories 20 and 21.** `src/api/normalize/helpers.js:54` and
+  `src/api/normalize/index.js:119` each have their own `publishToStrfry`, whose error holds the child's message. The
+  signed-in route that uses one answers through the helper, so its answer holds a reason; the error itself is the
+  shape this story changed in the trusted-list copy.
 
 ## Where the code differs
 
@@ -216,20 +220,39 @@ the two key decoders, and the two host-state reads. Class B on public and signed
   a write's stderr when the read before it succeeded. The local strfry import and the list update's scan now reject
   with a fixed message and the exit code, and the refreshes answer `publish failed (<reason>)`. A walk run where the
   reads succeed and the writes fail now covers the publishing routes.
-- **A relay's own refusal is kept in the list update.** ADR curated-dlist-update/0006 §4 reports a relay's reason for
-  each item. The library rejects a refusal with an Error that holds the relay's words, so the list update keeps a
-  message that reads as a NIP-01 refusal (`blocked: …`, `rate-limited: …` and the other prefixes). Any other Error
-  answers its reason from the closed list.
+- **A relay's refusal answers its prefix word.** This applies Decision 1 to a relay's refusal. ADR
+  curated-dlist-update/0006 §4 reports a reason for each place, and that reason is kept as the refusal's NIP-01
+  prefix word, from a closed list (`duplicate`, `pow`, `blocked`, `rate-limited`, `invalid`, `restricted`, `mute`,
+  `error`, `auth-required`): `relay refused (blocked)`. The relay's words after the colon are not answered. Round 1
+  kept them; review round 2 took them out.
+- **The list update's places name their time limits.** The handler's own limits on a connection and a send, and the
+  library's, answer `timed out`. A bare string the library rejects a connection with answers `timed out`,
+  `unreachable` or a refusal's word, never the string. A send that fulfills with a connection failure answers
+  `connection failure`.
+- **The two local strfry calls reject with fixed messages in every case.** A program that is missing or refused its
+  arguments rejects with `strfry import could not start` or `strfry scan could not start` and the error's code, not
+  Node's message. A pinned-tag refresh takes its tag lookup, its aggregation and its publish as optional arguments,
+  as the note refresh does, so a test can make the publish fail.
+- **Frames are bounded.** A frame is logged only when its path under the checkout is short and printable and its
+  function slot is an identifier (with `new` or `async` before it and `[as name]` after it, at most 80 characters).
+  A message cut short after its stack was read can't be told apart from frames; the bounds hold such a line to a
+  name and a path.
+- **The walk reads what a request does after it answers.** It waits a second after the last request and then takes
+  each request's output and child processes, so a line logged after the answer is judged with it. It reads a chunked
+  answer chunk by chunk, records whether the whole body arrived, and fails a stream that ended early. Each route on
+  the may-time-out list must start no child process and must run out of time in some walk.
 - **The closed list is one pattern.** `answer-failure.js` exports `REASON`; `reasonOf` answers `unexpected` for
   anything that does not match it, a `CypherShellError` included, and the tests use the same pattern.
 - **The walk fails on a throw outside a handler and on a request that runs out of time.** A route that may run out of
   time is on a short list with its reason. Two reads of outside relays are
   on that list. The profile search stream only looked stuck: it sets its own `Connection: keep-alive`, so the walk now
   ends a chunked answer at its last chunk.
-- **The scan has a ceiling.** Besides each file's count, the suite holds a total: at most 287 sites in 137 files,
-  lowered with each fix and never raised. Round 1's fixes were at sites the scan can't see, so the total stays.
+- **The scan has a ceiling.** Besides each file's count, the suite holds a total of 287 sites in 137 files. The list
+  must equal it, so a fix lowers both in its own commit and nothing raises them. The fixes so far were at sites the
+  scan can't see, so the total stays.
 - **Labels from a lookup.** Four template labels became lookups of fixed strings. The scan suite checks every label
-  given to the helpers, a lookup's strings included, against the pattern.
+  given to the helpers, by any name a file calls them, against the pattern. It reads single- and double-quoted
+  labels and lookups keyed by one identifier into a table of single-quoted strings.
 
 ## Changes a caller can see
 
@@ -243,6 +266,11 @@ A search of `public/` and `ui/` found no page that matches on the old sentences.
   `Internal server error while publishing signed event`.
 - A pinned-tag refresh whose publish fails reports `publish failed (<reason>)` in place of strfry's message.
 - In the list update, a failed local write or read reports a reason from the closed list in place of the error's
+  text.
+- In the list update, a relay that refuses a send reports `relay refused (<word>)`, the NIP-01 prefix word alone,
+  where it reported the relay's whole message.
+- In the list update, a connection or a send that runs out of time reports `timed out`, a connection that fails
+  `unreachable`, and a send that fulfills with a connection failure `connection failure`, in place of the library's
   text.
 
 ## Answered at the Architecture gate (owner, 2026-12-10)

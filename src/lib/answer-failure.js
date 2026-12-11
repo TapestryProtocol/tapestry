@@ -9,8 +9,9 @@
  *   reasonOf(err)                        a reason from the closed list
  *   logFailure(label, err)               writes one line to stderr and returns the reason. The line holds the label,
  *                                        the reason, the error's name and code, and up to eight stack frames from this
- *                                        checkout's own files; for a system error that is not a child process's, its
- *                                        syscall and path (the path only when short and printable).
+ *                                        checkout's own files (a frame only when its path is short and printable and
+ *                                        its function an identifier); for a system error that is not a child
+ *                                        process's, its syscall and path (the path only when short and printable).
  *                                        Never its message, cmd, spawnargs, stdout or stderr.
  *   answerFailure(res, err, { label, status, body })
  *                                        logFailure, then answers `body` with `status` (500 when not given). body is
@@ -27,7 +28,8 @@
  * The closed list of reasons:
  *   the reason a CypherShellError already has, when it is one of those below
  *   not installed, timed out, output too large, exit <n>, killed by <signal>   a child process failed (n a whole
- *                                                                              number above 0, signal a signal name)
+ *                                                                              number above 0, signal a signal name of
+ *                                                                              at most 15 characters)
  *   sign-in refused, Neo4j unreachable, database error                         a Neo4j driver error, by its code
  *   file missing, not permitted                                                ENOENT, EACCES or EPERM from a file call
  *   unreachable                              ECONNREFUSED, ENOTFOUND, ETIMEDOUT, ECONNRESET from a network call
@@ -40,11 +42,13 @@ const LABEL = /^[a-z0-9][a-z0-9 -]{0,60}$/;
 const ROOT = path.resolve(__dirname, '..', '..');
 const MAX_FRAMES = 8;
 const NETWORK = new Set(['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET']);
-const SIGNAL = /^SIG[A-Z0-9]+$/;
+const SIGNAL = /^SIG[A-Z0-9]{1,12}$/;
 /** The closed list, as one pattern: every reason the helper gives matches it, and nothing else does. */
-const REASON = /^(?:not installed|timed out|output too large|exit [1-9]\d{0,9}|killed by SIG[A-Z0-9]+|sign-in refused|Neo4j unreachable|database error|file missing|not permitted|unreachable|unexpected)$/;
-// A path is logged only when it is short and printable.
+const REASON = /^(?:not installed|timed out|output too large|exit [1-9]\d{0,9}|killed by SIG[A-Z0-9]{1,12}|sign-in refused|Neo4j unreachable|database error|file missing|not permitted|unreachable|unexpected)$/;
+// A path is logged only when it is short and printable: a system error's, and each frame's.
 const PRINTABLE_PATH = /^[\w@%+=:,./-]{1,200}$/;
+// A frame's function slot, as V8 writes it: an identifier, maybe with `new` or `async` before it and `[as name]` after.
+const FUNCTION_SLOT = /^(?:(?:new|async) )?[\w$.<>]{1,80}(?: \[as [\w$.<>]{1,80}\])?$/;
 
 function checkLabel(label) {
   if (typeof label !== 'string' || !LABEL.test(label)) {
@@ -116,6 +120,9 @@ function framesOf(e) {
   // The message can hold newlines and lines that look like frames, so cut it by its own text where the stack starts
   // with it; otherwise keep only what follows the message's last line. A stack that holds neither (the message was
   // replaced after the stack was read, or the stack was assigned) gives no frames: what it holds can't be told apart.
+  // Nor can a message cut short after the stack was read: the stack still starts with its first lines, and the rest
+  // of the old message reads as frames. So each frame is held to a printable path under the checkout and a function
+  // slot that is an identifier, which holds such a line to a name and a path.
   let rest;
   if (stack === head || stack.startsWith(`${head}\n`)) {
     rest = stack.slice(head.length);
@@ -131,8 +138,10 @@ function framesOf(e) {
     if (!m) continue;
     const file = m[2];
     if (!file.startsWith(`${ROOT}${path.sep}`) || file.includes(`${path.sep}node_modules${path.sep}`)) continue;
-    const fn = m[1] && /^[\w$.<> [\]]+$/.test(m[1]) ? m[1] : '<anonymous>';
-    frames.push(`${fn} (${path.relative(ROOT, file)}:${m[3]}:${m[4]})`);
+    const rel = path.relative(ROOT, file);
+    if (!PRINTABLE_PATH.test(rel)) continue;
+    const fn = m[1] && m[1].length <= 80 && FUNCTION_SLOT.test(m[1]) ? m[1] : '<anonymous>';
+    frames.push(`${fn} (${rel}:${m[3]}:${m[4]})`);
     if (frames.length === MAX_FRAMES) break;
   }
   return frames;

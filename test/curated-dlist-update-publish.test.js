@@ -868,7 +868,7 @@ test('H12: a relay publish that fulfills with "connection failure: …" is "fail
   assert(placeOf(resultFor(cf.res.body, 'upgrade'), RELAY).status === 'published', 'AC-8: a partial failure is shown, never hidden — the rest are reported');
   const rej = await runUpdate({ knobs: { relayPublish: (e) => (e.kind === 5 ? 'reject' : 'store') } });
   const delRow = resultFor(rej.res.body, 'delete', DELETE_REFS);
-  // The relay's reason is its NIP-01 prefix word alone, never the text after it (ADR security-auth-exposure/0008 Amendment 2).
+  // The relay's reason is its NIP-01 prefix word alone, never the text after it (ADR security-auth-exposure/0008 Decision 1).
   assert(rej.res.statusCode === 200 && placeOf(delRow, RELAY).status === 'failed' && placeOf(delRow, RELAY).error === 'relay refused (blocked)',
     `ADR 0006 §4: a rejected publish is failed, with the relay's reason; got ${rej.res.statusCode} ${brief(delRow)}`);
 });
