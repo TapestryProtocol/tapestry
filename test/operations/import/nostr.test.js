@@ -14,7 +14,8 @@
  * module refuses; W imports as the admin, the owner, a direct-local caller and the command, with the spy on.
  *
  *   IN1  the declaration: import nostr, a write for the owner and admins, with run and no apply, guards or repeatKey;
- *        five inputs, none required, each described; nine refusals of its own at their statuses
+ *        six inputs (ruling since story graph-operations-first-slice #124), none required, each described; nine
+ *        refusals of its own at their statuses
  *   IN2  listed for agents with its inputs and every refusal, and its /docs entry, POST /api/tapestry/import/nostr
  *   IN3  no-source; two-sources for each pair; ids and addresses together are one source
  *   IN4  too-many: more than 200 ids and addresses together; 201 ids alone and no ids at all are refused too, naming ids
@@ -163,14 +164,14 @@ function main() {
   return MAIN;
 }
 
-test('IN1 [Decisions 1 and 10]: the declaration: a write for the owner and admins with run, five optional inputs, nine refusals of its own', async () => {
+test('IN1 [Decisions 1 and 10]: the declaration: a write for the owner and admins with run, six optional inputs, nine refusals of its own', async () => {
   F.needDecl();
   const d = require(F.DECL);
   assert(d.group === 'import' && d.name === 'nostr' && d.kind === 'write' && d.access === 'owner-and-admins', `import nostr, a write for the owner and admins; got ${show({ group: d.group, name: d.name, kind: d.kind, access: d.access })}`);
   assert(typeof d.run === 'function' && d.apply === undefined && d.guards === undefined && d.repeatKey === undefined,
     'it runs with run, not through the write path: no apply, no guards, no repeatKey (Decision 10: what makes a repeat safe is each event\'s address or id, and no guard runs, D4)');
   const ins = d.inputs || {};
-  assert(show(Object.keys(ins).sort()) === show(['addresses', 'filter', 'graph', 'ids', 'relay']), `five inputs; got ${show(Object.keys(ins))}`);
+  assert(show(Object.keys(ins).sort()) === show(['addresses', 'filter', 'graph', 'ids', 'relay', 'ruling']), `six inputs, ruling the owner's protected concepts take (story graph-operations-first-slice #124); got ${show(Object.keys(ins))}`);
   for (const [name, input] of Object.entries(ins)) {
     assert(!input.required, `${name} is optional`);
     assert(typeof input.description === 'string' && input.description.trim().length > 0, `${name} has a description`);
@@ -184,7 +185,7 @@ test('IN2 [AC7]: listed for agents with its inputs and every refusal, and its /d
   const e = ((w.req('list').body.data || {}).operations || []).find((o) => o.group === 'import' && o.name === 'nostr');
   assert(e, `import nostr is listed; problems: ${show((w.req('list').body.data || {}).problems)}`);
   assert(e.route === F.ROUTE && e.method === 'POST' && e.kind === 'write' && e.access === 'owner-and-admins', `its route, method, kind and access; got ${show({ route: e.route, method: e.method, kind: e.kind, access: e.access })}`);
-  assert(show(Object.keys(e.inputs || {}).sort()) === show(['addresses', 'filter', 'graph', 'ids', 'relay']), `its inputs; got ${show(e.inputs)}`);
+  assert(show(Object.keys(e.inputs || {}).sort()) === show(['addresses', 'filter', 'graph', 'ids', 'relay', 'ruling']), `its inputs; got ${show(e.inputs)}`);
   const codes = (e.refusals || []).map((x) => x.code);
   for (const code of [...Object.keys(CODES), 'unknown-input', 'invalid-input', 'wrong-content-type', 'sign-in-required', 'not-allowed']) assert(codes.includes(code), `its refusals include ${code}; got ${show(codes)}`);
   const child = spawnSync(process.execPath, ['-e', `
