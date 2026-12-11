@@ -10,6 +10,9 @@
  * copy of the link, since older paths could have made two, then judges once, by the firmware's R6, the graph the call
  * would leave: when no superset reaches the set any more and it holds an element or a set, it refuses not-empty, which
  * rolls the delete back (ADR 0101 Decision 4). Its answer says whether a superset still reaches the set (`reached`).
+ * When one does, it locks the nodes between the set and that superset and reads again, until a read's path holds no node
+ * it hasn't locked, so no other call takes a link of that path before this one commits (story graph-operations-first-slice
+ * #102, ADR graph-operations-first-slice/0102 Decisions 8 to 10).
  * When the set's own letter still names the parent, its answer says so: export nostr is what sends a new one (D2).
  */
 
@@ -43,7 +46,7 @@ module.exports = {
   summary: 'Take a set out from under one of its parents',
   description: [
     "Takes out the class-thread link from the superset or set `parent` to the set or superset `set`, each named by its tapestryKey: every copy of it there is, with their count in the change entry when there is more than one. `set` stays under its other parents, and an element that `parent`'s concepts reached only through this link is no longer one of their elements. Called again, or when `set` isn't directly under `parent`, it changes nothing, records nothing and answers `already-unlinked`.",
-    "It judges the graph the call would leave by the firmware's rule R6: every element link and every class-thread link starts at a set, and a set is a superset or a node a superset reaches through class-thread links. So a set may leave its last parent once it holds nothing. When no superset would reach `set` without this link and `set` holds an element or a set, whoever wrote it, the call is refused `not-empty`, naming what it holds: link the set under another parent first (graph link-set), or empty it. A concept's superset is reached at itself, so it leaves its last parent whatever it holds.",
+    "It judges the graph the call would leave by the firmware's rule R6: every element link and every class-thread link starts at a set, and a set is a superset or a node a superset reaches through class-thread links. So a set may leave its last parent once it holds nothing. When no superset would reach `set` without this link and `set` holds an element or a set, whoever wrote it, the call is refused `not-empty`, naming what it holds: link the set under another parent first (graph link-set), or empty it. A concept's superset is reached at itself, so it leaves its last parent whatever it holds. On a loop, where each set is below every other, the link to take out is one whose removal leaves each set that holds something reached: the link that closed the loop is, while the link from a superset down into the loop is refused `not-empty` when the loop would hang from nothing.",
     "`reached` says whether a superset still reaches `set`, on both outcomes. `false` after `unlinked` means none does and the set holds nothing: no class thread reaches it, and no write puts anything under it until `graph link-set` puts it under a parent again; `graph delete-set` deletes it. A repeat of the call that left it so answers `already-unlinked` with `reached: false`. On `already-unlinked`, `false` can also be a set an old route left under no superset with elements or sets in it, which `graph link-set` mends by putting it under a parent a superset reaches.",
     "It leaves alone a link firmware's definition makes, and a link another author's event claims, which the instance records as theirs. When the set's own letter, an event this instance signed, still names `parent` in its `s` tag, `letters` says so. Nothing is signed.",
   ].join('\n\n'),
@@ -99,8 +102,21 @@ module.exports = {
     const removed = counters.relationshipsDeleted;
     // An unlink that raced this call took it out first.
     if (!removed) return already();
-    // One judging, after the delete and under the set's lock (ADR 0101 Decision 4): the graph as the call would leave it.
-    const { reached } = await S.reachedBySuperset(read, set);
+    // The judging, after the delete and under the set's lock (ADR 0101 Decision 4): the graph as the call would leave it.
+    // When a superset reaches the set, the nodes between are locked and the reach read again, until a read's path holds
+    // no node this call hasn't locked (ADR 0102 Decision 8): no other call can then take a link of that path. Each round
+    // locks one node more at least, so the rounds end; a set directly under a superset locks nothing.
+    const locked = new Set([set]);
+    let reach = await S.reachedBySuperset(read, set);
+    for (;;) {
+      if (!reach.reached) break;
+      const fresh = [...new Set(reach.path.filter((k) => !locked.has(k)))].sort();
+      if (!fresh.length) break;
+      await S.lockNodes(ctx.tx, fresh);
+      for (const k of fresh) locked.add(k);
+      reach = await S.reachedBySuperset(read, set);
+    }
+    const { reached } = reach;
     if (!reached) {
       const held = await S.holdsOf(read, set);
       if (held.elements.count || held.sets.count) {

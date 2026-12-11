@@ -67,6 +67,10 @@
  * suite uses one to change what a test needs changed in the child alone: a cap shrunk, a function wrapped, the clock
  * held still.
  *
+ * spec.progressFile (story graph-operations-first-slice #102, its test plan's sweep), when the spec has it: the path of a
+ * file that gets each request's id on a line of its own just before the request is sent, so a suite that kills a run
+ * which never ends can name the call in flight.
+ *
  * spec.spy (ADR 0004 Decision 10) records, in the result's `spy`, every call of what signs or reads a key: nostr-tools'
  * finalizeEvent (from 'nostr-tools' or 'nostr-tools/pure'), src/api/normalize/helpers.js's loadTAKey and
  * signAndFinalize, any method of src/utils/secureKeyStorage.js's SecureKeyStorage, and any child process whose command
@@ -469,6 +473,7 @@ for (const k of QUIETED) ORIGINAL_CONSOLE[k] = console[k];
           const which = x.app || 'real';
           if (!apps[which]) apps[which] = await startApp(which === 'fixture' ? spec.fixtureDir : null);
         }
+        if (spec.progressFile) fs.appendFileSync(spec.progressFile, `${group.map((x) => x.id).join(' ')}\n`);
         if (Array.isArray(r.together)) out.requests.push(...(await Promise.all(group.map((x) => send(apps[x.app || 'real'].port, x)))));
         else out.requests.push(await send(apps[r.app || 'real'].port, r));
         if (scenario.pauseMs) await sleep(scenario.pauseMs);

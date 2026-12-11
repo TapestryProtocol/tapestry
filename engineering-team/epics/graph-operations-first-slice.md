@@ -152,6 +152,11 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     superset reaches (R6), so an empty set can leave its last parent; `graph create-set` and `graph link-set` refuse a
     parent no superset reaches; and `rules check` names `set-has-a-parent` in `notRun` as `retired` (the first of six
     stories, 101 to 106, that bring the write guards into line with the firmware's fifteen rules).
+102. `stories/graph-operations-first-slice/102-link-set-allows-a-loop.md`: `graph link-set` stops running the old rule
+    `class-thread-acyclic`, so a set may go under one of its own subsets, and its answer names the loop it closed; a loop
+    through a firmware superset the old install prunes stays refused, `firmware-prunes`; `graph unlink-set` locks the
+    path by which its set is still reached, which closes the race of two unlink-sets on one loop; four statements Neo4j
+    can't prune are rewritten; and one sweep runs every operation that walks a class thread over loops (ADR 0102).
 103. `stories/graph-operations-first-slice/103-a-concepts-slug-may-repeat.md`: `graph create-concept` and
     `graph update-concept` stop running the rule `concept-slug-unique`, which the firmware's fifteen rules dropped, so two
     of the instance's concepts may hold one slug; create-concept finds a repeated call by the address the name gives and

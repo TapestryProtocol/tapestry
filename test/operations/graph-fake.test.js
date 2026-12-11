@@ -79,6 +79,10 @@
  *       for [] or null, one for a value that isn't a list, after a WITH too; a statement that writes after an UNWIND is
  *       still a write a read refuses
  *
+ * Story graph-operations-first-slice #102 (ADR graph-operations-first-slice/0102 Decision 14), over the Cypher engine:
+ *   F33 EXISTS { MATCH … WITH DISTINCT v [WHERE …] [MATCH … [WHERE …]] } keeps the WHERE after the WITH, the MATCH after
+ *       it and that MATCH's WHERE, as the four statements the story rewrote use them
+ *
  * Story graph-operations-first-slice #93 (ADR graph-operations-first-slice/0093 Decision 5; its test plan): the reader's
  * load, src/lib/installedFirmware.js's ensure, runs over this fake as it does over test/helpers/cypherEngine.js. Each runs
  * in a child, so the reader's snapshot and the assistant's key are its own:
@@ -807,6 +811,44 @@ test('F32: a read may UNWIND: one row per item, joined to a class thread and the
   assert(show(after) === show([{ n: 'Loom', x: 'p' }, { n: 'Loom', x: 'q' }]), `an UNWIND after a WITH, one row per item; got ${show(after)}`);
   const err = await refusedWith(fake.read('UNWIND $rows AS row MATCH (n:TapestryNode {tapestryKey: row.key}) SET n += row.props', { rows: [] }));
   assert(err && /a read must write nothing/.test(err.message), `a statement that writes after an UNWIND is still a write, which a read refuses; got ${err && err.message}`);
+});
+
+// ── story graph-operations-first-slice #102: the engine's EXISTS { MATCH … WITH … } ──
+
+test('F33: the Cypher engine\'s EXISTS { MATCH … WITH DISTINCT … [WHERE …] [MATCH … [WHERE …]] } keeps the WHERE and the MATCH after its WITH', async () => {
+  const E = require('../helpers/cypherEngine');
+  const s = G.emptyState();
+  let n = 0;
+  const add = (labels, props = {}) => { const x = { eid: s.nextEid++, labels: [...labels, 'TapestryNode'], props: { tapestryKey: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, ...props } }; s.nodes.push(x); return x; };
+  const link = (a, type, b) => { s.rels.push({ eid: s.nextEid++, type, from: a.eid, to: b.eid, props: {} }); };
+  // A concept's superset over a set over an element; a second superset with a header that isn't a ConceptHeader, over
+  // an element of its own; a loop of two sets under the first superset, which a path walks more than one way.
+  const h = add(['ListHeader', 'ConceptHeader']);
+  const sup = add(['ListItem', 'Superset']);
+  const set = add(['ListItem', 'Set']);
+  const e = add(['ListItem']);
+  link(h, 'IS_THE_CONCEPT_FOR', sup); link(sup, 'IS_A_SUPERSET_OF', set); link(set, 'HAS_ELEMENT', e);
+  const other = add(['ListHeader']);
+  const sup2 = add(['ListItem', 'Superset']);
+  const e2 = add(['ListItem']);
+  link(other, 'IS_THE_CONCEPT_FOR', sup2); link(sup2, 'HAS_ELEMENT', e2);
+  const ringA = add(['ListItem', 'Set']);
+  const ringB = add(['ListItem', 'Set']);
+  const e3 = add(['ListItem']);
+  link(sup, 'IS_A_SUPERSET_OF', ringA); link(ringA, 'IS_A_SUPERSET_OF', ringB); link(ringB, 'IS_A_SUPERSET_OF', ringA); link(ringB, 'HAS_ELEMENT', e3);
+  const k = (x) => x.props.tapestryKey;
+  const ask = (cypher, params) => E.run(s, cypher, params, { write: false }).rows.map((r) => r.ok);
+  // The MATCH after the WITH, and its WHERE: a superset with a ConceptHeader over it.
+  const headed = 'MATCH (e:TapestryNode {tapestryKey: $e}) RETURN EXISTS { MATCH (e)<-[:HAS_ELEMENT]-()<-[:IS_A_SUPERSET_OF*0..]-(s:Superset) WITH DISTINCT s MATCH (s)<-[:IS_THE_CONCEPT_FOR]-(h) WHERE h:ConceptHeader } AS ok';
+  assert(show(ask(headed, { e: k(e) })) === show([true]), `an element below a superset whose header is a ConceptHeader: true; got ${show(ask(headed, { e: k(e) }))}`);
+  assert(show(ask(headed, { e: k(e3) })) === show([true]), 'and one below a loop under it, each superset taken once: true');
+  assert(show(ask(headed, { e: k(e2) })) === show([false]), `one whose superset's header isn't a ConceptHeader: false, the MATCH's WHERE kept; got ${show(ask(headed, { e: k(e2) }))}`);
+  const anyHeader = 'MATCH (e:TapestryNode {tapestryKey: $e}) RETURN EXISTS { MATCH (e)<-[:HAS_ELEMENT]-()<-[:IS_A_SUPERSET_OF*0..]-(s:Superset) WITH DISTINCT s MATCH (s)<-[:IS_A_SUPERSET_OF]-(x) } AS ok';
+  assert(show(ask(anyHeader, { e: k(e) })) === show([false]), `a MATCH after the WITH that finds nothing: false, the MATCH kept; got ${show(ask(anyHeader, { e: k(e) }))}`);
+  // The WHERE right after the WITH: the superset found is the one named.
+  const named = 'MATCH (e:TapestryNode {tapestryKey: $e}) RETURN EXISTS { MATCH (e)<-[:HAS_ELEMENT]-()<-[:IS_A_SUPERSET_OF*0..]-(s:TapestryNode) WITH DISTINCT s WHERE s.tapestryKey = $want } AS ok';
+  assert(show(ask(named, { e: k(e3), want: k(sup) })) === show([true]), 'the superset above it, named: true');
+  assert(show(ask(named, { e: k(e3), want: k(sup2) })) === show([false]), `a superset not above it, named: false, the WITH's WHERE kept; got ${show(ask(named, { e: k(e3), want: k(sup2) }))}`);
 });
 
 // ── story 93: the reader's load over the fake ──
