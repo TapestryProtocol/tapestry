@@ -375,6 +375,50 @@ test('OW21 [Decision 2; review round 1, finding 1]: a graph import\'s second rea
   assert(d.counts.protected === 1, `counts.protected 1; got ${show(d.counts)}`);
 });
 
+test('OW27 [Decision 2; review round 2, finding 1]: a letter held on both readings of a graph import recorded nothing, and its words say only what the judge says', async () => {
+  const w = await W.world();
+  const { k, addr } = w;
+  const a1 = item('gb1', 1700000311, [['z', addr.toy]]);
+  const a2 = item('gb2', 1700000312);
+  // G1 lists both nodes itself, so its relationship, out of a node of toy, is made on its first reading as Root's node
+  // and again on its second, when Root's imports follow it: held both times.
+  const g1 = F.graphLetter(al, { d: 'gb-g1', at: 1700000313, nodes: [{ slug: 'gb1', uuid: A(a1) }, { slug: 'gb2', uuid: A(a2) }], relationships: [['gb1', 'IS_A_PROPERTY_OF', 'gb2']] });
+  const root = F.graphLetter(al, { d: 'gb-root', at: 1700000314, nodes: [{ slug: 'gb-g1', uuid: A(g1) }], imports: [{ slug: 'gb-g1', uuid: A(g1) }] });
+  const r = importRun(w.state, [imp('owner', 'owner', { ids: [a1.id, a2.id] }), imp('graph', 'admin', { graph: A(root) })], [a1, a2, g1, root], 'ow27');
+  const state = r.state();
+  const d = F.data(r, 'graph');
+  const x = eventOf(d, g1);
+  assert(!nodeAt(state, g1), 'G1 is not in the graph');
+  assert(x.outcome === 'protected' && x.node === null, `G1 answers protected with no node; got ${show(x)}`);
+  assert(show(x.concepts) === show([k.toy.conceptHeader]), `G1 names toy; got ${show(x.concepts)}`);
+  assert(/^import nostr would change "toy"/.test(x.reason), `the words are the judge's alone; got ${x.reason}`);
+  assert(!/recorded earlier|before this call/.test(x.reason), `the words claim no record; got ${x.reason}`);
+  const n1 = nodeAt(state, a1);
+  assert(!state.rels.some((rel) => rel.from === n1.eid && rel.type === 'IS_A_PROPERTY_OF'), 'gb1 IS_A_PROPERTY_OF nothing');
+});
+
+test('OW28 [Decision 2; review round 2, finding 2]: a letter already in the graph, held on a graph import\'s second reading, keeps its node, and its words don\'t say it was recorded in this call', async () => {
+  const w = await W.world();
+  const { k, addr } = w;
+  const a1 = item('gc1', 1700000321, [['z', addr.toy]]);
+  const a2 = item('gc2', 1700000322);
+  const g1 = F.graphLetter(al, { d: 'gc-g1', at: 1700000323, relationships: [['gc1', 'IS_A_PROPERTY_OF', 'gc2']] });
+  const g2 = F.graphLetter(al, { d: 'gc-g2', at: 1700000324, nodes: [{ slug: 'gc1', uuid: A(a1) }, { slug: 'gc2', uuid: A(a2) }] });
+  const root = F.graphLetter(al, { d: 'gc-root', at: 1700000325, nodes: [{ slug: 'gc-g1', uuid: A(g1) }], imports: [{ slug: 'gc-g2', uuid: A(g2) }, { slug: 'gc-g1', uuid: A(g1) }] });
+  // The owner records G1 first, so the admin's first reading of it is unchanged.
+  const r = importRun(w.state, [imp('owner', 'owner', { ids: [a1.id, a2.id, g1.id] }), imp('graph', 'admin', { graph: A(root) })], [a1, a2, g1, g2, root], 'ow28');
+  const state = r.state();
+  const d = F.data(r, 'graph');
+  const x = eventOf(d, g1);
+  const g1Node = nodeAt(state, g1);
+  assert(g1Node, 'G1\'s node stays in the graph');
+  assert(x.outcome === 'protected' && x.node === g1Node.props.tapestryKey, `G1 answers protected and names its node; got ${show(x)}`);
+  assert(show(x.concepts) === show([k.toy.conceptHeader]), `G1 names toy; got ${show(x.concepts)}`);
+  assert(/^This letter's node was in the graph before this call, and it stays as it was\./.test(x.reason), `the words say the node was there before the call; got ${x.reason}`);
+  assert(!/recorded earlier in this call/.test(x.reason), `the words claim no record in this call; got ${x.reason}`);
+  assert(entriesFor(state, g1Node.props.tapestryKey).length === 1, 'G1 has only the owner\'s entry');
+});
+
 // One staged run over WORLD for the touches: the owner's imports and marks, then the admin's imports.
 let TOUCH = null;
 function touchRun() {

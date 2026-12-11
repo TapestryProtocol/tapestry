@@ -49,8 +49,12 @@ const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 const quote = (x) => JSON.stringify(x);
 const L = () => require('./_letters');
 
-/** The words before the judge's for a letter recorded earlier in a graph import whose second reading was held. */
+/**
+ * The words before the judge's for a letter whose node a graph import's first reading left in the graph and whose second
+ * reading was held: recorded (or updated) earlier in this call, or already in the graph before it (unchanged).
+ */
 const AGAIN_HELD = 'This letter was recorded earlier in this call, as a node of another graph, and its node and that record stay. Only the relationships reading it again would add, through the slugs of the graphs followed since, were held: ';
+const AGAIN_HELD_KEPT = 'This letter\'s node was in the graph before this call, and it stays as it was. Only the relationships reading it again would add, through the slugs of the graphs followed since, were held: ';
 const OUTCOMES = Object.freeze(['recorded', 'updated', 'unchanged', 'older', 'own', 'not-found', 'invalid', 'unread', 'failed', 'protected']);
 const COUNT_OF = Object.freeze({ 'not-found': 'notFound' });
 
@@ -61,7 +65,7 @@ const EVENT = {
     ref: { type: 'string', nullable: true, description: 'What was asked for, as given: an id, note, nevent, address or naddr, or what a graph listed; null for an event a filter read' },
     id: { type: 'string', nullable: true, description: "The event's id; for a ref that wasn't read or found, the id it names, if it names one" },
     address: { type: 'string', nullable: true, description: "The event's address, kind:pubkey:d-tag, for a replaceable or addressable event; null for any other" },
-    outcome: { type: 'string', enum: [...OUTCOMES], description: "recorded (a new node, or a placeholder filled), updated (a newer version, or a node today's importers made brought into the recorder's shape), unchanged, older (a version older than the one recorded), own (the instance's own node is at its address or holds its id, and nothing changed), not-found, invalid, unread (a request to the relay didn't finish), failed (the graph refused its write twice) or protected (an admin's event that would change a concept the owner protects, which the ruling cited doesn't open, or the owner's protected or ruling concept: rolled back, and not tried again; node null, unless a graph import recorded the letter earlier in the call, when node is that record's and only the relationships reading it again would add were held)" },
+    outcome: { type: 'string', enum: [...OUTCOMES], description: "recorded (a new node, or a placeholder filled), updated (a newer version, or a node today's importers made brought into the recorder's shape), unchanged, older (a version older than the one recorded), own (the instance's own node is at its address or holds its id, and nothing changed), not-found, invalid, unread (a request to the relay didn't finish), failed (the graph refused its write twice) or protected (an admin's event that would change a concept the owner protects, which the ruling cited doesn't open, or the owner's protected or ruling concept: rolled back, and not tried again; node null, unless a graph import's first reading of the letter left its node in the graph, recorded earlier in the call or there before it, when node is that node and only the relationships reading it again would add were held)" },
     node: { type: 'string', nullable: true, description: "The tapestryKey of its node, or of the node that holds a newer version or is the instance's own; null for one not recorded" },
     reason: { type: 'string', nullable: true, description: 'Why, for invalid, failed and protected: for protected, what to do, in words' },
     concepts: { type: 'array', items: { type: 'string' }, description: 'For protected only: the concepts the event would have changed, by their headers\' tapestryKeys' },
@@ -476,7 +480,11 @@ async function importGraph(call, start) {
       if (again.outcome === 'failed') Object.assign(before.entry, { outcome: 'failed', reason: again.reason || null });
       // Held the second time: the first record stays, with its node and entry, and only the relationships this reading
       // would add, through the slugs of the graphs followed since, were rolled back (ADR 0124 Decision 2).
-      else if (again.outcome === 'protected') Object.assign(before.entry, { outcome: 'protected', reason: `${AGAIN_HELD}${again.reason || ''}`, concepts: again.concepts || [] });
+      // A first reading that left no node (held, or failed) recorded nothing, so the second's words are the judge's own.
+      else if (again.outcome === 'protected') {
+        const kept = before.entry.node ? (before.entry.outcome === 'unchanged' ? AGAIN_HELD_KEPT : AGAIN_HELD) : '';
+        Object.assign(before.entry, { outcome: 'protected', reason: `${kept}${again.reason || ''}`, concepts: again.concepts || [] });
+      }
       else if (before.entry.outcome === 'unchanged' && again.outcome === 'updated') before.entry.outcome = 'updated';
     } else {
       await read([r]);

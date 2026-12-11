@@ -37,6 +37,8 @@ The letters an import reads are alice's (`KEYS.alice`), on `wss://relay.example.
 | Review round 1: export holds a `changed` letter (finding 2) | OW13 |
 | Review round 1: the touches of a merge, a wire, a merged placeholder and an author (finding 3) | OW22, OW23, OW24, OW25 |
 | Review round 1: the state after the write decides (finding 4) | OW26 |
+| Review round 2: a letter held on both readings of a graph import (finding 1) | OW27 |
+| Review round 2: a letter already in the graph, held on the second reading (finding 2) | OW28 |
 
 ## Tests
 
@@ -83,6 +85,11 @@ Added at review round 1, each over WORLD. The first is its own run; OW22 to OW26
 - **OW24** (the merged placeholder's key) The owner puts Q2's id placeholder (from b2's `e` tag) into toy. An admin's import of Q2, which would merge it: `protected`, naming toy; the placeholder stays.
 - **OW25** (AUTHORS) The owner puts alice's person node into ball. An admin's import of a new letter by alice, n6, which would make a new AUTHORS out of that node: `protected`, naming ball.
 - **OW26** (the state after) The owner marks the placeholder at alice's header address hp (from e5's `a` tag). A placeholder has no header label, so before the write no concept is protected there. An admin's import of hp's header letter fills it, and it becomes a marked header: held by the state after alone, naming hp's key; the placeholder stays a placeholder.
+
+Added at review round 2, each its own run over WORLD:
+
+- **OW27** The owner imports gb1 (z into toy) and gb2. G1 lists both as nodes and has `gb1 IS_A_PROPERTY_OF gb2`; Root lists G1 as a node and imports it. An admin's graph import of Root reads G1 twice and is held both times. G1 is not in the graph; its answer is `protected` with `node` null, names toy, and its reason is the judge's words alone.
+- **OW28** As OW21, but the owner imports G1 too before the admin's graph import, so the first reading is `unchanged`. The second reading is held; G1 keeps its node, names toy, and its reason says the node was in the graph before this call, not that it was recorded in it. G1 has only the owner's entry.
 
 ## Existing suites
 

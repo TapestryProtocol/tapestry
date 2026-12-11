@@ -38,4 +38,5 @@ ADR 0124 Out of scope.
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0124-writes-outside-the-write-path.md`
 - ADR 0100: `engineering-team/decisions/graph-operations-first-slice/0100-protected-concepts-guard.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/124-writes-outside-the-write-path.test-plan.md`
-- Tests: `test/operations/graph/protected-outside-write-path.test.js` (OW1 to OW20), over `test/helpers/outsideWritePathGraph.js`
+- Tests: `test/operations/graph/protected-outside-write-path.test.js` (OW1 to OW28), over `test/helpers/outsideWritePathGraph.js`
+- Review: `engineering-team/reviews/graph-operations-first-slice/124-writes-outside-the-write-path.md` (two rounds)
