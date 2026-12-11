@@ -40,6 +40,7 @@ if (typeof globalThis.WebSocket === 'undefined') {
 }
 
 const { SimplePool } = require(NOSTR_TOOLS_PATH);
+const { answerFailure } = require('../../lib/answer-failure');
 
 // Hardwired for now; the eventual source is the relevant relay set from the
 // concept graph (story Out of scope — one more call site for that sweep).
@@ -115,9 +116,10 @@ async function handleSharedByMe(req, res) {
     try {
       localEvents = await strfryScan(filter);
     } catch (err) {
-      return res.status(503).json({
-        success: false,
-        error: `Could not read local declarations: ${err.message}`,
+      return answerFailure(res, err, {
+        label: 'shared by me local read',
+        status: 503,
+        body: (reason) => ({ success: false, error: `Could not read local declarations (${reason}).` }),
       });
     }
 
@@ -161,8 +163,7 @@ async function handleSharedByMe(req, res) {
       concepts,
     });
   } catch (error) {
-    console.error('concept/shared-by-me error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'shared by me', body: { success: false, error: 'Could not list what you shared.' } });
   }
 }
 

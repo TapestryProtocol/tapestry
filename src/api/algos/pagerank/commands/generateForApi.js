@@ -14,6 +14,7 @@ const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { dataPath } = require('../../../../lib/instance-paths');
+const { answerFailure } = require('../../../../lib/answer-failure');
 
 /**
  * Generate PageRank data
@@ -67,16 +68,19 @@ function handleGenerateForApiPageRank(req, res) {
     }, (error, stdout, stderr) => {
       console.log('PageRank calculation completed');        
       if (error) {
-        console.error('Error generating PageRank data:', error);
-        return res.json({
-          success: false,
-          metaData: {
+        return answerFailure(res, error, {
+          label: 'pagerank generate',
+          status: 200,
+          body: (reason) => ({
+            success: false,
+            metaData: {
               pubkey: pubkey,
               about: 'PageRank scores for the given pubkey',
               use: '(Brainstorm base url)/api/personalized-pagerank?pubkey=abc123...',
               optional: 'limit=123'
             },
-            error
+            error: reason
+          })
         });
       }
       console.log('PageRank data generated successfully');
@@ -178,15 +182,18 @@ function handleGenerateForApiPageRank(req, res) {
       }
     });
   } catch (e) {
-    console.error('Error generating PageRank data:', e);
-    return res.json({
-      success: false,
-      metaData: {
-        pubkey: pubkey,
-        about: 'PageRank scores for the given pubkey',
-        use: '<Brainstorm base url>/api/personalized-pagerank?pubkey=<pubkey>'
-      },
-      e
+    return answerFailure(res, e, {
+      label: 'pagerank generate',
+      status: 200,
+      body: (reason) => ({
+        success: false,
+        metaData: {
+          pubkey: pubkey,
+          about: 'PageRank scores for the given pubkey',
+          use: '<Brainstorm base url>/api/personalized-pagerank?pubkey=<pubkey>'
+        },
+        e: reason
+      })
     });
   }
 }

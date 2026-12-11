@@ -24,7 +24,7 @@
  *   LW7  rule 10's findings, and both rules for one concept
  *   LW8  a node's JSON is read once a chunk; each concept is sorted once a call
  *   LW9  conceptsNotJudged holds at most 50, by key, and says when there were more
- *   LW10 with firmware's nodes not to be told apart, firmware.problem says why
+ *   LW10 with the firmware folder empty nothing changes: the installed-firmware list says what firmware made (story 110)
  *   LW11 a concept with no schema node is judged against nothing and counted; concepts counts the headers
  *   LW12 a concept whose schema can't be used is named in conceptsNotJudged, and its elements aren't named
  *   LW13 JSON that isn't there or can't be read is named apart, never as a misfit
@@ -358,6 +358,8 @@ const settle = async (f) => { try { return { value: await f() }; } catch (e) { r
   try {
     const G = require(ROOT + '/test/helpers/graphFake.js');
     Object.assign(require(ROOT + '/src/operations/graph.js'), G.fakeGraph(FILE));
+    // The operations route loads the installed-firmware reader before a call (story 110); a direct call loads it here.
+    await require(ROOT + '/src/lib/installedFirmware').ensure((c, p) => require(ROOT + '/src/operations/graph.js').read(c, p)).catch(() => {});
     const R = require(ROOT + '/src/operations/reads.js');
     // The body runs in a function of its own, so a return in it still writes what it found.
     await (async () => {
@@ -488,7 +490,7 @@ function walkRun() {
   return WALK;
 }
 
-/** LW10: the firmware folder pointed at an empty folder, so firmware's nodes can't be told apart. */
+/** LW10: the firmware folder pointed at an empty folder, which since story 110 no operation reads. */
 let FWLESS = null;
 function fwlessRun() {
   if (FWLESS) return FWLESS;
@@ -781,13 +783,13 @@ test('LW5 [AC3, Decision 3]: firmware\'s own misfits come in their own list: the
   assert(d.misfits === top, `the top-level misfits leave firmware's out; got ${d.misfits} for ${top}`);
 });
 
-test('LW10 [AC3, Decision 3]: with the firmware folder empty, firmware.problem says why; the two firmware nodes join the top-level list; the firmware concept\'s header, which K.isFirmware still marks, stays under firmware', async () => {
+test('LW10 [AC3, Decision 3; story 110]: with the firmware folder empty nothing changes, since the installed-firmware list, not the files, says what firmware made: firmware.problem is null; the two firmware nodes and the firmware concept\'s header stay under firmware', async () => {
   const { k } = await seedRun();
   const out = await fwlessRun();
   assert(out.answer && !out.answer.threw, `the call answers; got ${show(out.answer).slice(0, 500)}`);
   const d = out.answer.value;
-  assert(typeof d.firmware.problem === 'string' && d.firmware.problem.length > 0, `firmware.problem says why; got ${show(d.firmware.problem)}`);
-  assert(byKey(d.elements, k.fwMisfitA) && byKey(d.elements, k.fwMisfitB), `the two firmware nodes are in the top-level list now; got ${show(d.elements.map((e) => e.name))}`);
+  assert(d.firmware.problem === null, `firmware.problem is null; got ${show(d.firmware.problem)}`);
+  assert(byKey(d.firmware.elements, k.fwMisfitA) && byKey(d.firmware.elements, k.fwMisfitB) && !byKey(d.elements, k.fwMisfitA) && !byKey(d.elements, k.fwMisfitB), `the two firmware nodes stay under firmware; got ${show(d.elements.map((e) => e.name))}`);
   assert(byKey(d.firmware.elements, k.fwHeader) && !byKey(d.elements, k.fwHeader), `the firmware concept's header stays under firmware; got ${show(d.firmware.elements.map((e) => e.name))}`);
 });
 

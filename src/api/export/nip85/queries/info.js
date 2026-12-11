@@ -12,6 +12,7 @@
 const { execFileSync } = require('child_process');
 const { getConfigFromFile } = require('../../../../utils/config');
 const { getOwnAssistantPubkeyFor } = require('../../../../utils/assistantKeys');
+const { logFailure } = require('../../../../lib/answer-failure');
 /**
  * Get information about Kind 10040 events
  * @param {Object} req - Express request object
@@ -55,7 +56,7 @@ function handleGetKind10040Info(req, res) {
         eventId = latestEvent.id;
       }
     } catch (error) {
-      console.error('Error getting latest event:', error);
+      logFailure('latest kind 10040 read', error);
     }
     
     return res.json({
@@ -114,7 +115,7 @@ async function handleGetKind30382Info(req, res) {
     try {
       count = parseInt(execFileSync('strfry', countArgs).toString().trim(), 10);
     } catch (error) {
-      console.error('Error getting event count:', error);
+      logFailure('event count', error);
     }
     
     // Get most recent kind 30382 event
@@ -129,7 +130,7 @@ async function handleGetKind30382Info(req, res) {
         timestamp = latestEvent.created_at;
       }
     } catch (error) {
-      console.error('Error getting latest event:', error);
+      logFailure('latest kind 10040 read', error);
     }
     
     return res.json({

@@ -21,8 +21,16 @@
  *   - with opts.words (story graph-operations-first-slice #75, the shares-word match), also: living will/living wills,
  *     sale/sales, bird bath/bird baths and coffee house/coffee houses, each this instance's own; a header named of,
  *     another author's (OTHER), header only; and twelve headers named bird feeder, each by another author, header only.
+ *   - with opts.pair (story graph-operations-first-slice #103, its test plan's PAIR), also: c/cs at 39998:<TA>:c, and
+ *     c++/c++s at 39998:<TA>:c~1 with its core nodes at c~1-<suffix>, as graph create-concept leaves c and then c++;
+ *     a header named gadget/gadgets at 39998:<TA>:elsewhere, its slug and key gadget, header only (an address its name
+ *     doesn't give), and a second such header at 39998:<TA>:abroad, read after it; far/fars at 39998:<TA>:far~99 and
+ *     twin/twins at 39998:<TA>:twin~1 (read first) and at 39998:<TA>:twin, each header only and made with its name's
+ *     slug; a header at 39998:<TA>:plainhead named plainhead, with a names tag and no json tag, so no oSlugs and no
+ *     oKeys; and spanner/spanners, own, whose slug tag is set, a firmware concept's slug, as an import could leave it.
  * keys names each header's tapestryKey (beagle, cat, bird, mouse, goal, relay, recipe, word, conceptHeader, …; with
- * words, livingWill, sale, of, birdBath, coffeeHouse and birdFeeders),
+ * words, livingWill, sale, of, birdBath, coffeeHouse and birdFeeders; with pair, c, cpp, gadget, gadgetAbroad, far,
+ * twinAtNonce, twin, plainhead and spanner),
  * beagleNodes the beagle's eight by role, rover, and supersets (each firmware concept's superset by slug).
  *
  * Readers over a state: node(state, key), byUuid(state, uuid), tags(state, key) in the order made, json(state, key),
@@ -91,10 +99,20 @@ function lettered(b, { uuid, kind, tags, roleLabels = [], author }) {
 /**
  * A concept as today's create-concept makes it, imported as lettered nodes, wired as the route wires it and, for this
  * instance's assistant, made elements of the firmware supersets the route names. `edit(json, role)` may change a
- * node's JSON first, as a hand edit would. → { header, nodes: { [role]: node } }
+ * node's JSON first, as a hand edit would. `dTag` gives the header another d-tag, as the route takes one; `coreD` then
+ * moves the core nodes from the route's d-tag (the name's slug) to <coreD>-<suffix>, where graph create-concept puts
+ * them for a nonce. → { header, nodes: { [role]: node } }
  */
-async function concept(b, { name, plural, description, author = TA, edit = null, headerOnly = false }) {
-  const made = await todaysConcept({ name, plural, description, ta: author });
+async function concept(b, { name, plural, description, author = TA, edit = null, headerOnly = false, dTag, coreD }) {
+  const made = await todaysConcept({ name, plural, description, ta: author, dTag });
+  if (coreD) {
+    const from = made.events.find((e) => e.kind === 39999).tags.find((t) => t[0] === 'd')[1].replace(/-superset$/, '');
+    const move = (x) => JSON.parse(JSON.stringify(x).split(`:${author}:${from}-`).join(`:${author}:${coreD}-`).split(`["d","${from}-`).join(`["d","${coreD}-`));
+    made.events = move(made.events);
+    made.wiring = move(made.wiring);
+    made.memberships = move(made.memberships);
+    made.labels = move(made.labels);
+  }
   const d = made.events[0].uuid.split(':').slice(2).join(':');
   const nodes = {};
   for (const e of headerOnly ? made.events.slice(0, 1) : made.events) {
@@ -121,7 +139,7 @@ function setTag(b, node, type, value, value1) {
   if (value1 !== undefined) t.props.value1 = value1;
 }
 
-async function seedConcepts({ without = [], words = false } = {}) {
+async function seedConcepts({ without = [], words = false, pair = false } = {}) {
   const b = builder();
   const keys = { supersets: {} };
   for (const [slug, singular, pluralName] of FIRMWARE) {
@@ -176,6 +194,24 @@ async function seedConcepts({ without = [], words = false } = {}) {
       keys.birdFeeders.push((await concept(b, { name: 'bird feeder', plural: 'bird feeders', author, headerOnly: true })).header.props.tapestryKey);
     }
     keys.coffeeHouse = (await concept(b, { name: 'coffee house', plural: 'coffee houses' })).header.props.tapestryKey;
+  }
+
+  if (pair) {
+    keys.c = (await concept(b, { name: 'c', plural: 'cs' })).header.props.tapestryKey;
+    const cpp = await concept(b, { name: 'c++', plural: 'c++s', dTag: 'c~1', coreD: 'c~1' });
+    keys.cpp = cpp.header.props.tapestryKey;
+    keys.cppNodes = Object.fromEntries(ROLES.map((r) => [r, cpp.nodes[r].props.tapestryKey]));
+    keys.gadget = (await concept(b, { name: 'gadget', plural: 'gadgets', dTag: 'elsewhere', headerOnly: true })).header.props.tapestryKey;
+    // A second holder of the key gadget, read after the first and first by address.
+    keys.gadgetAbroad = (await concept(b, { name: 'gadget', plural: 'gadgets', dTag: 'abroad', headerOnly: true })).header.props.tapestryKey;
+    // far, made at the last nonce, and twin at twin~1 (read first) and at twin, both made with the name's slug.
+    keys.far = (await concept(b, { name: 'far', plural: 'fars', dTag: 'far~99', headerOnly: true })).header.props.tapestryKey;
+    keys.twinAtNonce = (await concept(b, { name: 'twin', plural: 'twins', dTag: 'twin~1', headerOnly: true })).header.props.tapestryKey;
+    keys.twin = (await concept(b, { name: 'twin', plural: 'twins', headerOnly: true })).header.props.tapestryKey;
+    keys.plainhead = lettered(b, { uuid: `39998:${TA}:plainhead`, kind: 39998, tags: [['d', 'plainhead'], ['names', 'plainhead', 'plainheads']], roleLabels: ['ConceptHeader'], author: TA }).props.tapestryKey;
+    const spanner = await concept(b, { name: 'spanner', plural: 'spanners' });
+    setTag(b, spanner.header, 'slug', 'set');
+    keys.spanner = spanner.header.props.tapestryKey;
   }
 
   b.add(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: `39998:${TA}:held`, name: 'not a concept', id: hex('held'), tapestryKey: key() });

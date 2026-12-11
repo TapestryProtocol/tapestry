@@ -3,9 +3,11 @@
  * The migrations lifecycle migrate can run — ADR graph-operations-foundation/0003 Decisions 3, 4 and 5, with Decision
  * 4's check for shared keys as ADR graph-operations-foundation/0009 amends it. A helper of the lifecycle operations.
  *
- * Each entry is { name, summary, requires, plan(system), apply(plan, system, progress) }:
+ * Each entry is { name, summary, requires, plan(system), apply(plan, system, progress, run) }:
  *   plan     only reads; resolves { applied, changes, needsBackup, details }
- *   apply    makes the changes and resolves the migration's report
+ *   apply    makes the changes and resolves the migration's report; run is { runId, by, byRole }, the run that holds
+ *            the lifecycle lock (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110
+ *            Decision 8)
  *   progress(fields) writes { stage, … } into the run's file, so status can show a running migration
  *
  * Whether a migration is applied is read from the graph each time, never recorded (Sub-decision 2), so a restore of a
@@ -340,6 +342,119 @@ function describeEventLess(report) {
   return words.join(' ');
 }
 
+// ── installed-firmware-list (ADR graph-operations-first-slice/0110 Decision 8) ─────────────────────────────────────
+
+/**
+ * The version of the firmware the instance carries, or null when it carries none: read through src/api/firmware/carried.js,
+ * the one file that reads the carried folder outside the install (story graph-operations-first-slice #96).
+ */
+function carriedVersion() {
+  try {
+    return require('../../../api/firmware/carried').carried({ versionsDir: null }).version;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The backups the failed attempts of migration `name` kept, as the next attempt treats them before it takes its own
+ * (ADR graph-operations-first-slice/0110 Decision 8): { keep, remove }. The attempts looked at are those finished
+ * since the last one that was done. An attempt whose record says `wroteNothing` changed nothing, so its backup can go.
+ * Any other may have written (it failed after seed-firmware's transaction committed, or was interrupted), so the
+ * first of those whose backup is still there is kept: the copy of the graph from before any write. Every other backup
+ * of these attempts goes, so with the attempt's own there are at most two. Only backups still in the store, with this
+ * migration's note and not deleted already, count. A run still going, which has no outcome yet, isn't looked at.
+ */
+function failedAttemptBackups(name) {
+  const store = require('./_store');
+  const finished = store.runs()
+    .filter((r) => r.op === 'migrate' && r.migration === name && r.outcome && r.finishedAt)
+    .sort((x, y) => String(x.finishedAt).localeCompare(String(y.finishedAt)));
+  let since = 0;
+  finished.forEach((r, i) => { if (r.outcome === 'done') since = i + 1; });
+  const held = finished.slice(since).filter((r) => {
+    if (r.backupDeleted || !store.isId(r.backup)) return false;
+    const manifest = store.readManifest(r.backup);
+    return !!manifest && manifest.note === `Before lifecycle migrate ${name}`;
+  });
+  const kept = held.find((r) => r.wroteNothing !== true) || null;
+  return { keep: kept ? kept.backup : null, remove: held.filter((r) => r !== kept).map((r) => ({ runId: r.runId, backup: r.backup })) };
+}
+
+/**
+ * seed-firmware's refusals that come before its transaction commits, or roll it back: an attempt that ends in one
+ * wrote nothing. Any other answer, `graph-unavailable` among them, may come after the commit.
+ */
+const SEED_REFUSALS_BEFORE_WRITE = new Set(['unknown-version', 'firmware-unreadable', 'no-assistant', 'not-firmware', 'address-held', 'busy']);
+/** An error that says the attempt wrote nothing (Decision 8). */
+function wroteNothing(message) {
+  const err = new Error(message);
+  err.wroteNothing = true;
+  return err;
+}
+
+
+/**
+ * Applied when firmware has an installed-firmware list, or there is no firmware: the reader, loaded through the plan's
+ * own read, says which. A backup is needed only when the list would be written, from the firmware the instance carries.
+ */
+async function planList(system) {
+  const R = require('../../../lib/installedFirmware');
+  R.invalidate();
+  await R.ensure((q, params) => read(system, q, params));
+  const state = R.firmwareState();
+  if (state === 'listed') return { applied: true, needsBackup: false, changes: { list: false }, details: { state, version: R.installed().version } };
+  if (state !== 'unlisted') return { applied: true, needsBackup: false, changes: { list: false }, details: { state } };
+  const carried = carriedVersion();
+  return { applied: false, needsBackup: carried !== null, changes: { list: true }, details: { state, carried } };
+}
+
+/**
+ * lifecycle seed-firmware, inside this run: it takes no lock of its own (heldLock), and its change entry carries the
+ * run's caller. A refusal or failure fails the run with seed-firmware's words.
+ */
+async function applyList(plan, system, progress, run = {}) {
+  // The list may be there by now: something else wrote it while the backup was taken (review round 1, finding 12).
+  if (plan.applied) {
+    const R = require('../../../lib/installedFirmware');
+    const d = plan.details || {};
+    return { already: true, state: d.state || null, version: d.version || null, list: R.listAddress(), counts: null, relationships: null, change: null, note: null };
+  }
+  if (!plan.details || !plan.details.carried) {
+    throw wroteNothing("this instance carries no firmware files (its firmware folder has no manifest.json), so the installed-firmware list can't be written from them; nothing was changed. Put the firmware back in its folder and run installed-firmware-list again");
+  }
+  progress({ stage: 'seed-firmware', version: plan.details.carried });
+  const { findOperation, callOperation, runAfterAnswer } = require('../../index');
+  const op = findOperation('lifecycle', 'seed-firmware');
+  if (!op) throw wroteNothing("lifecycle seed-firmware isn't among the operations; nothing was changed");
+  const R = require('../../../lib/installedFirmware');
+  const caller = { role: run.byRole || 'local', pubkey: run.by && run.by !== 'local' ? run.by : null };
+  const a = await callOperation(op, {}, { via: 'job', caller, heldLock: run.runId }, { source: 'body' });
+  await runAfterAnswer(a.after, op);
+  if (a.status !== 200 || !a.body || a.body.success !== true) {
+    const b = a.body || {};
+    const words = `seed-firmware answered ${a.status}${b.code ? ` ${b.code}` : ''}: ${b.error || 'no words'}`;
+    throw SEED_REFUSALS_BEFORE_WRITE.has(b.code) ? wroteNothing(words) : new Error(words);
+  }
+  const d = a.body.data || {};
+  return { version: d.version, list: R.listAddress(), counts: d.counts, relationships: countsOf(d.relationships), change: d.change, note: d.note };
+}
+
+/** seed-firmware's relationships answer, as counts. */
+function countsOf(rels) {
+  const r = rels || {};
+  return Object.fromEntries(['added', 'removed', 'changed', 'kept'].map((k) => [k, Array.isArray(r[k]) ? r[k].length : Number(r[k]) || 0]));
+}
+
+function describeList(report) {
+  if (report.already) {
+    return report.state === 'listed'
+      ? `The installed-firmware list (${report.list}) for firmware ${report.version} was already there; nothing was changed.`
+      : 'There is no firmware to write an installed-firmware list for; nothing was changed.';
+  }
+  return `Wrote the installed-firmware list (${report.list}) for firmware ${report.version}, through seed-firmware: ${report.note || ''}`.trim();
+}
+
 // ── The list ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const MIGRATIONS = [
@@ -359,9 +474,19 @@ const MIGRATIONS = [
     apply: applyEventLess,
     describe: describeEventLess,
   },
+  {
+    name: 'installed-firmware-list',
+    summary: "Write the installed-firmware list for firmware installed before there was one, through lifecycle seed-firmware from the firmware the instance carries, so firmware's own nodes can be told from the instance's",
+    requires: ['tapestry-keys'],
+    plan: planList,
+    apply: applyList,
+    // Before its backup, an attempt deletes the failed attempts' backups but the first from before a write (failedAttemptBackups).
+    oneFailedBackup: true,
+    describe: describeList,
+  },
 ];
 
 const names = () => MIGRATIONS.map((m) => m.name);
 const byName = (name) => MIGRATIONS.find((m) => m.name === name) || null;
 
-module.exports = { MIGRATIONS, names, byName, keyCountsOf, readSchema, keyHash };
+module.exports = { MIGRATIONS, names, byName, keyCountsOf, readSchema, keyHash, failedAttemptBackups };

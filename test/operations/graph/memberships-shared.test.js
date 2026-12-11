@@ -25,7 +25,8 @@
  *   MS6  F.conceptsOfNodes(read, keys, { without }) leaves those relationships out of the walk
  *   MS7  M1 (M.waysIn) and M2 (M.reaches), over the fake
  *   MS8  M.keptIn: json-tag for the instance's own node, beside for every other, firmware's own elements among them
- *   MS9  M.firmwareMemberships: rover's element file, the integer's manifest edge; empty with no key, and not kept
+ *   MS9  M.firmwareMembership answers from the installed-firmware list (story 110): a membership it names, a concept it
+ *        makes the node an element of, null for the owner's; with no list, the unlisted words
  *   MS10 the rule node-has-a-concept loads: refuses, its one refusal last-concept (409); loading it opens nothing
  *   MS11 its guard form { node, concept, set }: a finding when the call would leave the node in no concept but word,
  *        none for a repeat, a reserved key, a tag or anything apply refuses
@@ -56,8 +57,8 @@
  *   is header-as-element.test.js):
  *   HA16 M.keptIn: beside for a firmware concept's header, json-tag for the instance's own other headers, beside for
  *        another author's (Decision 3)
- *   HA9b M.firmwareMemberships holds each concept-header existing-node of the manifest's elements, as an edge from the
- *        parent concept's superset to the header, naming the manifest entry (Decision 4)
+ *   HA9b M.firmwareMembership names a header membership the installed-firmware list holds, as the manifest's elements
+ *        entries make them, from the parent concept's superset to the header (Decision 4; story 110)
  */
 
 const fs = require('fs');
@@ -131,13 +132,19 @@ async function c(name, f) { try { out.cases[name] = { value: await f() }; } catc
   try {
     const { readerOver } = require(ROOT + '/test/helpers/graphFake.js');
     const MG = require(ROOT + '/test/helpers/membershipGraph.js');
+    const IF = require(ROOT + '/test/helpers/installedFirmwareGraph.js');
+    const R = require(ROOT + '/src/lib/installedFirmware.js');
     const seed = await MG.seedMemberships();
+    // Story graph-operations-first-slice #110: what firmware made is read from the installed-firmware list.
+    IF.addList(seed.state, { ta: MG.TA, ...MG.firmwareListOf(seed.state) });
     const k = seed.keys;
     out.keys = Object.fromEntries(Object.entries(k).filter(([, v]) => typeof v === 'string'));
     out.uuids = seed.uuids;
     out.own = { peerItem: null, fwNumber: null, personInPet: null, peerTwoOwn: null };
     for (const n of Object.keys(out.own)) out.own[n] = JSON.parse(seed.state.nodes.find((x) => x.props.tapestryKey === k[n]).props.tapestryOwnSections);
     const read = readerOver(seed.state);
+    R.invalidate();
+    await R.ensure(read);
     const F = require(ROOT + '/src/operations/catalog/graph/_fields.js');
     const N = require(ROOT + '/src/operations/catalog/graph/_nodes.js');
     const rules = require(ROOT + '/src/operations/rules');
@@ -206,7 +213,47 @@ async function c(name, f) { try { out.cases[name] = { value: await f() }; } catc
       for (const [n, key] of Object.entries(at)) o[n] = keptIn(await N.whoseNode(read, key));
       return o;
     });
-    await c('firmwareMemberships', async () => strings(fn(M(), 'firmwareMemberships', ${JSON.stringify(MEMBERSHIPS)}, 'Decision 11')()));
+    // Story graph-operations-first-slice #110: firmwareMembership answers from the installed-firmware list.
+    const what = async (st, keys, node, ways, left = []) => {
+      const at = (n) => st.nodes.find((x) => x.props.tapestryKey === keys[n]).props.uuid;
+      const fm = fn(M(), 'firmwareMembership', ${JSON.stringify(MEMBERSHIPS)}, 'story 110');
+      const r = await fm(read, { facts: { uuid: at(node) }, ways: ways.map((w) => ({ uuid: at(w) })), left: left.map((c) => ({ uuid: at(c) })) });
+      return r ? r.what : null;
+    };
+    const addresses = (st, keys) => Object.fromEntries(Object.entries(keys).filter(([, v]) => typeof v === 'string').map(([n, key]) => [n, (st.nodes.find((x) => x.props.tapestryKey === key) || { props: {} }).props.uuid]).filter(([, u]) => u));
+    await c('firmwareMembership', async () => ({
+      state: R.firmwareState(), list: R.listAddress(), at: addresses(seed.state, k),
+      integer: await what(seed.state, k, 'fwInteger', ['numericTypes']),
+      rover: await what(seed.state, k, 'firmwareRover', ['walkers'], ['dog']),
+      number: await what(seed.state, k, 'fwNumber', ['petSuperset'], ['pet']),
+      whiskers: await what(seed.state, k, 'whiskers', ['petSuperset'], ['pet']),
+      nodeless: await fn(M(), 'firmwareMembership', ${JSON.stringify(MEMBERSHIPS)}, 'story 110')(read, { facts: {}, ways: [], left: [] }),
+    }));
+    // The same seed with no list: every membership the assistant's nodes hold might be firmware's.
+    await c('firmwareMembershipUnlisted', async () => {
+      const bare = await MG.seedMemberships();
+      R.invalidate();
+      await R.ensure(readerOver(bare.state));
+      try {
+        return { state: R.firmwareState(), message: (R.unlisted() || {}).message || null, integer: await what(bare.state, bare.keys, 'fwInteger', ['numericTypes']) };
+      } finally { R.invalidate(); await R.ensure(read); }
+    });
+    // Story #49's header memberships, in header-as-element's seed with its list.
+    await c('firmwareMembershipHeaders', async () => {
+      const HE = require(ROOT + '/test/helpers/headerElementGraph.js');
+      const hs = await HE.seedHeaderElements();
+      IF.addList(hs.state, { ta: MG.TA, ...MG.firmwareListOf(hs.state) });
+      R.invalidate();
+      await R.ensure(readerOver(hs.state));
+      try {
+        return {
+          state: R.firmwareState(), list: R.listAddress(), at: addresses(hs.state, hs.keys),
+          word: await what(hs.state, hs.keys, 'word', ['nodeTypeSuperset']),
+          golden: await what(hs.state, hs.keys, 'goldenRetriever', ['dogBreedSuperset']),
+          beagle: await what(hs.state, hs.keys, 'beagle', ['petSuperset'], ['pet']),
+        };
+      } finally { R.invalidate(); await R.ensure(read); }
+    });
     await c('rule', async () => { const r = rule(); return { name: r.name, summary: r.summary, refuses: r.refuses, refusals: r.refusals }; });
     await c('guard', async () => {
       const r = rule();
@@ -495,36 +542,15 @@ test('MS8 [Decision 2]: M.keptIn: json-tag for the instance\'s own node, beside 
   for (const [n, kept] of Object.entries(want)) assert(v[n] === kept, `${n}: ${kept}; got ${show(v)}`);
 });
 
-test('MS9 [Decision 11]: M.firmwareMemberships names rover\'s element file and json-data-type\'s manifest edge; with no assistant key it is empty, and isn\'t kept', () => {
-  const names = value('firmwareMemberships');
-  const has = (s) => names.some((x) => x.includes(s));
-  const { firmwareElementAddress } = require('../../helpers/updateNodeGraph');
-  const rover = firmwareElementAddress('Rover', 'dog');
-  const integer = firmwareElementAddress('integer', 'json-data-type');
-  assert(has(rover) && has(`39998:${TA}:dog`), `(a) concepts/dog/elements/rover.json makes rover's address, ${rover}, an element of dog; got ${names.length} strings`);
-  assert(has(integer) && has(`39999:${TA}:the-set-of-numeric-json-data-types`), `(b) json-data-type's manifest edge numeric-types → integer, each name resolved to its file's address; got ${show(names.filter((x) => /integer|numeric/.test(x)).slice(0, 10))}`);
-  const dir = tmp('memberships-keyless-');
-  const script = path.join(dir, 'child.js');
-  fs.writeFileSync(script, `'use strict';
-${STRINGS}
-const fs = require('fs');
-const ROOT = ${JSON.stringify(ROOT)};
-const p = ROOT + '/' + ${JSON.stringify(MEMBERSHIPS)};
-if (!fs.existsSync(p)) { process.stdout.write('RESULT:' + JSON.stringify({ error: ${JSON.stringify(MEMBERSHIPS)} + ' does not exist yet (${ADR} Implementation notes)' })); process.exit(0); }
-const M = require(p);
-const addresses = (x) => strings(x).filter((s) => /3999[89]:/.test(s)).length;
-const keyless = addresses(M.firmwareMemberships());
-process.env.TA_PUBKEY = ${JSON.stringify(TA)};
-const keyed = addresses(M.firmwareMemberships());
-process.stdout.write('RESULT:' + JSON.stringify({ keyless, keyed }));
-`);
-  const env = S.childEnv(dir);
-  delete env.TA_PUBKEY;
-  const child = spawnSync(process.execPath, [script], { cwd: ROOT, encoding: 'utf8', env, timeout: 60000 });
-  const line = (child.stdout || '').split('RESULT:')[1];
-  const r = line ? JSON.parse(line) : { error: (child.stderr || '').slice(-400) };
-  if (r.error) throw new Error(r.error);
-  assert(r.keyless === 0 && r.keyed > 0, `with no assistant key it names no address; once the key is there it is worked out, so the empty one wasn't kept; got ${show(r)}`);
+test('MS9 [Decision 11; story 110 AC3]: M.firmwareMembership answers from the installed-firmware list: the membership it names, the concept it makes the node an element of, null for the owner\'s; with no list, the unlisted words', () => {
+  const v = value('firmwareMembership');
+  const list = `the installed-firmware list (${v.list})`;
+  assert(v.state === 'listed' && v.list === `39999:${TA}:installed-firmware`, `the seed carries a list and the reader read it; got ${show({ state: v.state, list: v.list })}`);
+  assert(v.integer === `${list}, which names the membership of ${v.at.fwInteger} in ${v.at.numericTypes}`, `(b) json-data-type's manifest edge numeric-types → integer: the list names it; got ${show(v.integer)}`);
+  assert(v.rover === `${list}, which makes ${v.at.firmwareRover} an element of ${v.at.dog}`, `(a) leaving dog by a way the list doesn't name: the list makes rover an element of dog, as its element file did; got ${show(v.rover)}`);
+  assert(v.number === null && v.whiskers === null && v.nodeless === null, `the owner's membership of firmware's number in pet, the owner's whiskers, and no node: null; got ${show({ number: v.number, whiskers: v.whiskers, nodeless: v.nodeless })}`);
+  const u = value('firmwareMembershipUnlisted');
+  assert(u.state === 'unlisted' && typeof u.message === 'string' && u.integer === u.message, `with no list, the unlisted words, not a guess; got ${show(u)}`);
 });
 
 test('MS10 [AC7, Decision 12]: the rule node-has-a-concept loads, refuses, with one refusal, last-concept (409); loading it opens nothing', () => {
@@ -782,24 +808,13 @@ test('HA16 [story 49 AC1, ADR 0049 Decision 3]: M.keptIn keeps a firmware concep
   }
 });
 
-test('HA9b [story 49 AC4, ADR 0049 Decision 4]: M.firmwareMemberships holds firmware\'s own header memberships, each existing-node of the manifest\'s elements whose core-node-type is concept-header, naming the manifest entry', () => {
-  const names = value('firmwareMemberships');
-  // The firmware manifest's elements, read here as install's pass 1c reads them; categoryToSlug as install has it.
-  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'firmware/versions/v1.0.0/manifest.json'), 'utf8'));
-  const categoryToSlug = (category) => ({ properties: 'property', sets: 'set' })[category] || category.replace(/s$/, '');
-  const want = [];
-  for (const [category, data] of Object.entries(manifest.elements || {})) {
-    if (Array.isArray(data)) continue;
-    for (const e of data['existing-nodes'] || []) {
-      if (e['core-node-type'] === 'concept-header') want.push({ category, edge: `superset-of:39998:${TA}:${categoryToSlug(category)} node:39998:${TA}:${e.concept}`, concept: e.concept });
-    }
-  }
-  assert(want.length >= 4 && want.some((w) => w.edge.includes(':dog-breed node:') && w.concept === 'irish-setter'), `the premise: the manifest lists header memberships, irish setter's in dog breed among them; got ${show(want)}`);
-  const missing = want.filter((w) => !names.includes(w.edge));
-  assert(missing.length === 0, `each is an edge, from the parent concept's superset (superset-of:<its header>) to the header (node:<its address>), as remove-from-concept's firmware check looks one up (${ADR49} Decision 4); missing ${show(missing.map((w) => w.edge))}`);
-  for (const w of want) {
-    assert(names.some((x) => /manifest/.test(x) && x.includes(w.category) && x.includes(w.concept) && !x.startsWith('superset-of:')), `${w.concept}'s edge says where it comes from: the firmware manifest's elements.${w.category} entry for ${w.concept}, which install's pass 1c wires; got ${show(names.filter((x) => x.includes(w.category)).slice(0, 5))}`);
-  }
+test('HA9b [story 49 AC4, ADR 0049 Decision 4; story 110 AC3]: M.firmwareMembership names a header membership the installed-firmware list holds, as the manifest\'s elements entries make them, from the parent concept\'s superset to the header', () => {
+  const v = value('firmwareMembershipHeaders');
+  const list = `the installed-firmware list (${v.list})`;
+  assert(v.state === 'listed', `header-as-element's seed carries a list; got ${show(v.state)}`);
+  assert(v.word === `${list}, which names the membership of ${v.at.word} in ${v.at.nodeTypeSuperset}`, `elements.node-types names word's header: the list holds it in node type's superset; got ${show(v.word)}`);
+  assert(v.golden === `${list}, which names the membership of ${v.at.goldenRetriever} in ${v.at.dogBreedSuperset}`, `elements.dog-breeds names golden retriever's header: the list holds it in dog breed's superset; got ${show(v.golden)}`);
+  assert(v.beagle === null, `beagle's header in pet, the owner's: null; got ${show(v.beagle)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -120,7 +120,12 @@ module.exports = {
     // 2. The locks (Decision 4): the node, then the concept's header, as update-node and delete-node take theirs. Two
     // calls on one node go one at a time, and an add beside a create-element in the concept waits on the header. A
     // concept header as the node takes the two headers' locks in tapestryKey order (ADR 0049 Decision 5).
-    for (const k of await M.lockOrder(read, key, inputs.concept)) await S.lockNode(tx, k);
+    const locked = await M.lockOrder(read, key, inputs.concept);
+    for (const k of locked) await S.lockNode(tx, k);
+    // Then the set given (story graph-operations-first-slice #101, ADR graph-operations-first-slice/0101 Decision 11):
+    // an unlink-set of it, which locks it too, runs before this call or after it, so it can't leave the set unreached
+    // while the node goes in. Nothing here has read the set before it.
+    if (set && !locked.includes(set)) await S.lockNode(tx, set);
 
     // 3. The node, the concept and where it goes (Decisions 2 and 3).
     const { facts, conceptKeys } = await M.theNode(read, key);

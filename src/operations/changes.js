@@ -52,11 +52,12 @@ const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-
  * copy went, and membership-added for the link into to, unless it was there, each naming the move's concept; and
  * tag-removed and tag-added for its n tags (story graph-operations-first-slice #23, ADR
  * graph-operations-first-slice/0023 Decision 13).
- * A repair's are relationship-removed, one for each link it took off, adding node (the property), concept, the rule it
- * repaired, and firmwareOverride: true when it changed a firmware concept with the override (story
- * graph-operations-first-slice #45, ADR graph-operations-first-slice/0045 Decision 9); and field-changed, one for each
- * node it gave word types, with field word.wordTypes (or word, for a word block it made), was, now and the rule (story
- * graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 3).
+ * A repair's are field-changed, one for each node it gave word types, with field word.wordTypes (or word, for a word
+ * block it made), was, now and the rule (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054
+ * Decision 3). A repair recorded before story #106 (ADR graph-operations-first-slice/0106 Decision 7) may also hold
+ * relationship-removed, one for each link it took off, adding node (the property), concept, the rule it repaired, and
+ * firmwareOverride: true when it changed a firmware concept with the override (story #45, ADR
+ * graph-operations-first-slice/0045 Decision 9).
  * An export's are letter-sent, one for each letter a relay accepted, or whose read-back didn't answer (unread, recorded
  * on its node only in sentIds), adding address and kind, the letter's; was and now, its { id, created_at } before and
  * after (was null for a node's first letter, and the same as now for a letter re-sent unchanged, or one the node
@@ -94,13 +95,13 @@ const CHANGE = Object.freeze({
     reused: { type: 'boolean', description: 'For an item adopted, true when an external source already naming the item was linked to rather than a new one made' },
     tolerated: { type: 'array', items: { type: 'object' }, description: "For an item adopted by the item path, each misfit graph add-to-concept's tolerate let through, as the answer's tolerated lists it; empty otherwise" },
     catchUp: { type: 'boolean', description: "For a property, true when the change was made while the write brought the concept's property nodes in line with its schema, before its own change; absent otherwise" },
-    rule: { type: 'string', description: 'For a repair, the rule whose violation the change fixed, such as property-has-one-parent; for a misfit tolerated, the rule whose refusal tolerate set aside, element-fits-schema or enumerated-value-allowed' },
+    rule: { type: 'string', description: 'For a repair, the rule whose violation the change fixed, such as word-types-hold-concept-keys; for a misfit tolerated, the rule whose refusal tolerate set aside, element-fits-schema or enumerated-value-allowed' },
     problems: {
       type: 'array',
       description: "For a misfit tolerated, each problem as the answer's tolerated lists it: a field, and what is wrong",
       items: { type: 'object', required: ['path', 'message'], properties: { path: { type: 'string' }, message: { type: 'string' } } },
     },
-    firmwareOverride: { type: 'boolean', description: 'For a repair, true when it changed a firmware concept with firmwareOverride; absent otherwise' },
+    firmwareOverride: { type: 'boolean', description: 'For a repair recorded before rules repair stopped running property-has-one-parent, true when it changed a firmware concept with firmwareOverride; absent otherwise' },
     property: { type: 'string', description: "The node property a mark carries, <concept key>_<field>, such as dog_breed; or, for a section's change kept beside a node, tapestryOwnSections" },
     nodes: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of the nodes the change touched: those whose copy it set or removed, a concept's nodes it made, renamed or deleted, or, for a deleted node, the nodes at the other end of its relationships and its tags'" },
     address: { type: 'string', description: "For a letter sent, the letter's address, kind:pubkey:d-tag, which is its node's" },

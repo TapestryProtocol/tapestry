@@ -43,6 +43,7 @@ const WS_PATH = 'ws';
 // Shared note enrichment (author + mention display names from local kind-0). Extracted
 // so the profile "latest note" and per-user notes read paths reuse the same logic/shape.
 const { enrichNotes } = require('../_shared/noteEnrichment');
+const { answerFailure } = require('../../lib/answer-failure');
 
 const FETCH_TIMEOUT_MS = 8000;
 const FEED_CAP = 50;
@@ -269,7 +270,7 @@ async function handleGetFeed(req, res) {
     const r = await buildFeed({ sessionPubkey: req.session?.pubkey, until: req.query.until });
     res.json({ success: true, ...r });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'feed read', body: { success: false, error: 'Could not build the feed.' } });
   }
 }
 

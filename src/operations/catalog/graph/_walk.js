@@ -75,10 +75,12 @@ function pageOf(T, opts, limit) {
 
 /**
  * The test that some concept header's class thread reaches `e`: header, initiation, a superset, propagations,
- * termination, `e` (ADR graph-operations-first-slice/0078 Decision 1). walkOf and conceptsOf walk the same thread.
+ * termination, `e` (ADR graph-operations-first-slice/0078 Decision 1). walkOf and conceptsOf walk the same thread. Each
+ * superset above `e` is taken once before its header is read, so Neo4j walks each node once and a loop in the thread
+ * costs what a chain does (story graph-operations-first-slice #102, ADR graph-operations-first-slice/0102 Decision 14).
  */
 function reachedBy(T) {
-  return `EXISTS { MATCH (e)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h) WHERE h:ConceptHeader OR h:ListHeader }`;
+  return `EXISTS { MATCH (e)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(s:Superset) WITH DISTINCT s MATCH (s)<-[:${T.INIT}]-(h) WHERE h:ConceptHeader OR h:ListHeader }`;
 }
 
 /**
