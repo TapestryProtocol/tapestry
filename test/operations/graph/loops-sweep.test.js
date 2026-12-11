@@ -15,11 +15,13 @@
  * of their own, each with the same kill: export nostr's scope and send order (SW21), the class-thread pull with its
  * relays and Neo4j stubbed (SW22), and the derive step with Neo4j stubbed onto the engine (SW23).
  *
- *   SW1–SW20  the calls of Decision 13's table, each answered as the plan says
+ *   SW1–SW20  the calls of Decision 13's table, each answered as the plan says; SW26, graph create-set under a set on a
+ *             loop, which SW24 found walks a class thread too
  *   SW21      export nostr's scope over the loops: each node once; the two sets of Ring go out together, by tapestryKey
  *   SW22      the class-thread pull of a curator's thread holding a loop: each set fetched once, the walk ends
  *   SW23      the derive step: a set on a loop lists itself among its indirect child and parent sets
- *   SW24      every file that walks a class thread is on the sweep's list, and each listed operation has a call
+ *   SW24      every file that walks a class thread is on the sweep's list with its count of paths, and each listed
+ *             operation has a call; SW24b, the shapes of a reader its patterns see (what they can't see is at READERS)
  *   SW25      the four rewritten statements take each node once (DISTINCT) before their test or count
  */
 
@@ -44,6 +46,10 @@ let SEED = null;
 function seed() {
   if (SEED) return SEED;
   const g = CT.loopGraph();
+  // The set concept's JSON schema, firmware's own, which graph create-set's guard reads (SW26).
+  g.node('Sets schema', ['NostrEvent', 'ListItem', 'JSONSchema'], { uuid: `39999:${CT.TA}:set-schema`, name: 'JSON schema for the concept of sets', pubkey: CT.TA, kind: 39999, id: 'ab'.repeat(32) });
+  g.tags('Sets schema', [['d', 'set-schema'], ['json', fs.readFileSync(path.join(CT.FIRMWARE, 'concepts/set/json-schema.json'), 'utf8')]]);
+  g.rel('IS_THE_JSON_SCHEMA_FOR', 'Sets schema', 'fw:set');
   const state = JSON.parse(JSON.stringify(g.state));
   // graph search's full-text index, online, as test/helpers/searchGraph.js keeps it (SW8).
   state.fulltextIndexes = [{ ...SG.INDEX, state: 'ONLINE', populationPercent: 100 }];
@@ -98,6 +104,7 @@ const CALLS = () => {
     get('sw9', 'list-concepts', { placement: true, ...ev }),
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
+    post('sw26', 'create-set', { parent: k['Ring B'], name: 'Litter' }),
     post('sw12', 'move-element', { node: k.Tom, from: k['Ring A'], to: k['Ring B'] }),
     post('sw13', 'remove-from-concept', { node: k.Rex, concept: k.cat, set: k['Ring A'] }),
     post('sw14', 'remove-from-concept', { node: k.Robin, concept: k.bird }),
@@ -151,16 +158,16 @@ const once = (list) => list.length === new Set(list).size;
 const graph = () => CG.readState(sweep().file);
 const links = (state, parent, set, type = CT.PROP) => CT.relsBetween(state, keyOf(parent), keyOf(set), type);
 
-const TWELVE = ['Ring A', 'Ring B', 'Self', 'Tri A', 'Tri B', 'Tri C', 'Side', 'Knot A', 'Knot B', 'Top', 'Mid', 'Low'];
+const THIRTEEN = ['Ring A', 'Ring B', 'Self', 'Tri A', 'Tri B', 'Tri C', 'Side', 'Knot A', 'Knot B', 'Top', 'Mid', 'Lower', 'Low'];
 const SEVEN = ['Tom', 'Rex', 'Odd', 'Felix', 'Luna', 'Milo', 'Max'];
 
-test('SW1 [AC12]: graph walk from Cats\' superset down meets the twelve sets once each, at their distance', () => {
+test('SW1 [AC12]: graph walk from Cats\' superset down meets the thirteen sets once each, at their distance', () => {
   const d = ok('sw1');
   const sets = d.nodes.filter((n) => n.depth > 0);
   assert(once(sets.map((n) => n.tapestryKey)), `each node once; got ${show(namesOf(sets))}`);
   const at = Object.fromEntries(sets.map((n) => [nameOf(n.tapestryKey), n.depth]));
-  const want = { 'Ring A': 1, Self: 1, 'Tri A': 1, 'Knot A': 1, 'Knot B': 1, Top: 1, Low: 1, 'Ring B': 2, 'Tri B': 2, Side: 2, Mid: 2, 'Tri C': 3 };
-  assert(same(at, want), `the twelve, each at its distance; want ${show(want)}; got ${show(at)}`);
+  const want = { 'Ring A': 1, Self: 1, 'Tri A': 1, 'Knot A': 1, 'Knot B': 1, Top: 1, Low: 1, 'Ring B': 2, 'Tri B': 2, Side: 2, Mid: 2, 'Tri C': 3, Lower: 3 };
+  assert(same(at, want), `the thirteen, each at its distance; want ${show(want)}; got ${show(at)}`);
 });
 
 test('SW2 [AC12]: graph walk up from Ring B meets Ring A, then Cats\' superset; Ring B isn\'t met again', () => {
@@ -178,10 +185,10 @@ test('SW3 [AC12]: graph list-elements counts each element once: by concept, and 
   assert(same(namesOf(ok('sw3-self').elements), ['Felix']), `Self: Felix; got ${show(namesOf(ok('sw3-self').elements))}`);
 });
 
-test('SW4 [AC12]: graph list-sets of cat: the superset and the twelve once each; inside names each direct holder, itself for Self', () => {
+test('SW4 [AC12]: graph list-sets of cat: the superset and the thirteen once each; inside names each direct holder, itself for Self', () => {
   const d = ok('sw4');
   const keys = d.sets.map((s) => s.tapestryKey);
-  assert(once(keys) && same(namesOf(d.sets), sorted(['Cats', ...TWELVE])), `Cats and the twelve once each; got ${show(namesOf(d.sets))}`);
+  assert(once(keys) && same(namesOf(d.sets), sorted(['Cats', ...THIRTEEN])), `Cats and the thirteen once each; got ${show(namesOf(d.sets))}`);
   const inside = (n) => namesOf((d.sets.find((s) => s.tapestryKey === keyOf(n)) || {}).inside || []);
   assert(same(inside('Ring A'), sorted(['Cats', 'Ring B'])), `Ring A inside Cats and Ring B; got ${show(inside('Ring A'))}`);
   assert(same(inside('Self'), sorted(['Cats', 'Self'])), `Self inside Cats and itself; got ${show(inside('Self'))}`);
@@ -190,19 +197,21 @@ test('SW4 [AC12]: graph list-sets of cat: the superset and the twelve once each;
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
   const cat = ok('sw5-cat');
-  assert(cat.elements.kept === 7, `cat: 7 elements; got ${show(cat.elements)}`);
+  assert(cat.elements.kept === 7 && same(namesOf(cat.elements.first || []), sorted(SEVEN)), `cat: 7 elements, the seven once each; got ${show(cat.elements)}`);
   const listed = namesOf(cat.sets.listed || []);
   assert(same(listed, sorted(['Ring A', 'Self', 'Tri A', 'Knot A', 'Knot B', 'Top', 'Low'])), `directly under Cats; got ${show(listed)}`);
   for (const id of ['sw5-bird', 'sw5-fish']) {
     const d = ok(id);
-    assert(d.elements.kept === 3, `${id}: 3 elements, Robin, Nemo and Coral; got ${show(d.elements)}`);
+    assert(d.elements.kept === 3 && same(namesOf(d.elements.first || []), sorted(['Robin', 'Nemo', 'Coral'])), `${id}: 3 elements, Robin, Nemo and Coral; got ${show(d.elements)}`);
   }
 });
 
-test('SW6 [AC12]: graph describe-node: Self\'s link to itself once; Tom\'s concepts cat and dog once each; Robin\'s bird, fish and dog', () => {
+test('SW6 [AC12]: graph describe-node: Self\'s link to itself once among its outgoing and once among its incoming relationships; Tom\'s concepts cat and dog once each; Robin\'s bird, fish and dog', () => {
   const self = ok('sw6-self');
-  const out = (self.relationships.out || []).filter((r) => r.tapestryKey === keyOf('Self') || (r.node && r.node.tapestryKey === keyOf('Self')));
-  assert(out.length <= 1, `Self's link to itself is listed once at most; got ${show(self.relationships)}`);
+  // A link from a node to itself starts and ends at it, so it is one of each list, as Neo4j reads it either way.
+  const toSelf = (list) => (list || []).filter((r) => r.type === CT.PROP && r.from === keyOf('Self') && r.to === keyOf('Self'));
+  assert(toSelf(self.relationships.out).length === 1, `Self's link to itself once among its outgoing relationships; got ${show(self.relationships.out)}`);
+  assert(toSelf(self.relationships.in).length === 1, `and once among its incoming ones; got ${show(self.relationships.in)}`);
   const conceptsOf = (d) => namesOf(d.concepts);
   assert(same(conceptsOf(ok('sw6-tom')), sorted(['cat', 'dog'])), `Tom: cat and dog, once each; got ${show(conceptsOf(ok('sw6-tom')))}`);
   assert(same(conceptsOf(ok('sw6-robin')), sorted(['bird', 'dog', 'fish'])), `Robin: bird, fish and dog; got ${show(conceptsOf(ok('sw6-robin')))}`);
@@ -221,19 +230,25 @@ test('SW8 [AC12]: graph search for Rex within cat finds Rex once', () => {
   assert(same(d.matches.map((m) => nameOf(m.tapestryKey)), ['Rex']), `Rex, once; got ${show(d.matches.map((m) => nameOf(m.tapestryKey)))}`);
 });
 
-test('SW9 [AC12]: graph list-concepts with placement: bird and fish read outside; cat answers', () => {
+test('SW9 [AC12]: graph list-concepts with placement: bird and fish read outside; cat under none, as before the loops', () => {
   const d = ok('sw9');
   const of = (n) => d.concepts.find((c) => c.tapestryKey === keyOf(n));
   for (const n of ['bird', 'fish']) assert(of(n) && of(n).placement && of(n).placement.reading === 'outside', `${n} reads outside; got ${show(of(n) && of(n).placement)}`);
-  assert(of('cat'), 'cat is listed');
+  assert(of('cat') && of('cat').placement && of('cat').placement.reading === 'under-none' && same(of('cat').placement.chain, []), `cat sits under no concept; got ${show(of('cat') && of('cat').placement)}`);
 });
 
 test('SW10, SW11 [AC12]: create-element in Ring B and add-to-concept of Nemo with set Ring A', () => {
   const made = ok('sw10');
   assert(made.outcome === 'created', `Kit is made; got ${show(made)}`);
-  assert(links(graph(), 'Ring B', made.element.tapestryKey ? null : null) >= 0, '(the element is in the graph)');
+  assert(CT.relsBetween(graph(), keyOf('Ring B'), made.element && made.element.tapestryKey, 'HAS_ELEMENT') === 1, `Kit is in Ring B, by one link; got ${show(made.element)}`);
   const added = ok('sw11');
   assert(added.outcome === 'added', `Nemo is added to cat; got ${show(added)}`);
+});
+
+test('SW26 [AC12]: create-set under Ring B, a set on a loop: created, and cat\'s class thread reaches it, named once', () => {
+  const d = ok('sw26');
+  assert(d.outcome === 'created' && same(d.set.parents, [keyOf('Ring B')]), `Litter is made under Ring B; got ${show(d)}`);
+  assert(same((d.threads || []).map((t) => nameOf(t.concept)), ['cat']), `cat's thread reaches it, once; got ${show(d.threads)}`);
 });
 
 test('SW12 [AC12]: move-element of Tom from Ring A to Ring B: moved; Tom\'s concepts are cat and dog before and after', () => {
@@ -330,17 +345,24 @@ function ruleAnswer(label) {
   return x.body.data;
 }
 
-// The plan's R10 on Stray: R10 isn't built, and check-brain names it not-built in notRun (the story's Notes).
-test('SW19 [AC12, AC15]: rules check-brain names no set of a loop a superset reaches; R6 on Adrift A and Adrift B; R1 on Stray', () => {
+// The plan's R10 on Stray: R10 isn't built, and check-brain names it not-built in notRun (the story's Notes). The loop of
+// bird's and fish's supersets makes the two concepts one extension, so each element of either is an element of both,
+// and word-types-hold-concept-keys names each one whose wordTypes lack a key, as after any link between two concepts
+// (ADR 0102 Decision 13). The seed gives no node wordTypes, so it names every element for each of its concepts; for
+// bird's key that is Nemo and Coral, which the loop brought in. Robin left both concepts at SW14.
+test('SW19 [AC12, AC15]: rules check-brain names no set of a loop a superset reaches; R6 on Adrift A and Adrift B; R1 on Stray; bird\'s key on Nemo and Coral, the elements the loop brought into bird', () => {
   const d = ruleAnswer('brain');
   const found = d.violations.map((v) => [v.rule, nameOf(v.subject && v.subject.key)]);
-  const loopSets = [...TWELVE, 'Toys', 'Box', 'Birds', 'Fish', 'Reef'];
+  const loopSets = [...THIRTEEN, 'Toys', 'Box', 'Birds', 'Fish', 'Reef'];
   const onLoops = found.filter(([, n]) => loopSets.includes(n));
   assert(!onLoops.length, `no finding names a set of a loop; got ${show(onLoops)}`);
   const has = (rule, n) => found.some(([r, m]) => r === rule && m === n);
   assert(has('r6', 'Adrift A') && has('r6', 'Adrift B'), `R6 on Adrift A and Adrift B; got ${show(found.filter(([, n]) => /Adrift/.test(n)))}`);
   assert(has('r1', 'Stray'), `R1 on Stray; got ${show(found.filter(([, n]) => n === 'Stray'))}`);
   assert((d.notRun || []).some((x) => x.name === 'r10' && x.why === 'not-built'), `R10 is named not-built; got ${show(d.notRun)}`);
+  const lacking = (key) => sorted(d.violations.filter((v) => v.rule === 'word-types-hold-concept-keys' && v.key === key).map((v) => nameOf(v.subject && v.subject.key)));
+  assert(same(lacking('bird'), ['Coral', 'Nemo']), `word-types-hold-concept-keys names Nemo and Coral for bird's key, once each; got ${show(lacking('bird'))}`);
+  assert(same(lacking('fish'), ['Coral', 'Nemo']), `and for fish's key the same two; got ${show(lacking('fish'))}`);
 });
 
 test('SW20 [AC12]: rules check returns, judges no node twice, and names class-thread-acyclic not run, no-scan', () => {
@@ -471,28 +493,44 @@ test('SW23 [AC12]: the derive step: Ring A lists itself among its indirect child
 
 // ── AC13: no reader is left out ──
 /**
- * Every file that walks a class thread (ADR 0102 Decision 16), with the operations that run it. Each operation has a
- * call above; an entry with no operation says why.
+ * Every file that walks a class thread (ADR 0102 Decision 16), with the operations that run it and how many
+ * variable-length class-thread paths its text holds (`paths`). Each operation has a call above; an entry with no
+ * operation says why.
+ *
+ * What SW24 sees, and what it can't. It reads the text of every .js file under src/operations (the two rules folders
+ * aside), src/api/concept/pullClassThread.js and src/lib/installedFirmware.js. A file walks a class thread when its
+ * text holds a variable-length path whose types include the class thread's (`[:${…PROP}*`, `[r:…|…*`, with or without
+ * backticks, the type given as IS_A_SUPERSET_OF or as any expression that ends in PROP), or when it calls a walk:
+ * ancestors, parentsOf, reachedBySuperset or childrenOf of _sets.js, or _elements.js's conceptsReaching. It can't see a
+ * walk written any other way: a loop of its own over one-hop reads, a path whose type comes from a name that doesn't
+ * end in PROP, or a statement put together from text kept elsewhere. It reads no file outside those three places, so
+ * the derive step (src/lib/derivers, which SW23 runs), the old routes under src/api and src/firmware aren't held by it.
+ * The count pins how many paths a file holds, not which: a path swapped for another leaves it unchanged, and SW25 holds
+ * the four rewritten statements' text.
  */
 const READERS = Object.freeze({
-  'src/operations/catalog/export/_scope.js': { ops: ['export nostr'] },
-  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept'] },
-  'src/operations/catalog/graph/_concepts.js': { ops: [], why: 'its path is text a concept graph keeps in its JSON, which no operation runs' },
-  'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element'] },
-  'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'] },
-  'src/operations/catalog/graph/_fields.js': { ops: ['graph describe-node', 'graph create-element'] },
-  'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'] },
-  'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'] },
-  'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'] },
-  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept'] },
-  'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'] },
-  'src/operations/catalog/graph/link-set.js': { ops: ['graph link-set'] },
-  'src/operations/catalog/graph/list-elements.js': { ops: ['graph list-elements'] },
-  'src/operations/catalog/graph/list-misfits.js': { ops: ['graph list-misfits'] },
-  'src/operations/catalog/graph/search.js': { ops: ['graph search'] },
-  'src/operations/catalog/graph/unlink-set.js': { ops: ['graph unlink-set'] },
-  'src/operations/catalog/lifecycle/_seed.js': { ops: [], why: 'lifecycle seed-firmware walks firmware\'s own class threads, five levels at most, and is outside what this epic may change; its own suites run it' },
-  'src/lib/installedFirmware.js': { ops: ['graph walk'], why: 'every graph operation loads the installed firmware\'s reader before it runs' },
+  'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
+  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept'], paths: 2 },
+  'src/operations/catalog/graph/_concepts.js': { ops: [], paths: 1, why: 'its path is text a concept graph keeps in its JSON, which no operation runs' },
+  'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element'], paths: 2 },
+  'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 2 },
+  'src/operations/catalog/graph/_fields.js': { ops: ['graph describe-node', 'graph create-element'], paths: 3 },
+  'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
+  'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
+  'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
+  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept'], paths: 4 },
+  'src/operations/catalog/graph/create-set.js': { ops: ['graph create-set'], paths: 0 },
+  'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },
+  'src/operations/catalog/graph/describe-concept.js': { ops: ['graph describe-concept'], paths: 0 },
+  'src/operations/catalog/graph/describe-node.js': { ops: ['graph describe-node'], paths: 0 },
+  'src/operations/catalog/graph/link-set.js': { ops: ['graph link-set'], paths: 0 },
+  'src/operations/catalog/graph/list-elements.js': { ops: ['graph list-elements'], paths: 2 },
+  'src/operations/catalog/graph/list-misfits.js': { ops: ['graph list-misfits'], paths: 1 },
+  'src/operations/catalog/graph/move-element.js': { ops: ['graph move-element'], paths: 0 },
+  'src/operations/catalog/graph/search.js': { ops: ['graph search'], paths: 1 },
+  'src/operations/catalog/graph/unlink-set.js': { ops: ['graph unlink-set'], paths: 0 },
+  'src/operations/catalog/lifecycle/_seed.js': { ops: [], paths: 1, why: 'lifecycle seed-firmware walks firmware\'s own class threads, five levels at most, and is outside what this epic may change; its own suites run it' },
+  'src/lib/installedFirmware.js': { ops: ['graph walk'], paths: 1, why: 'every graph operation loads the installed firmware\'s reader before it runs' },
 });
 /** The operation each sweep call runs. */
 const CALLED = () => {
@@ -500,10 +538,29 @@ const CALLED = () => {
   for (const q of [...LOOPS(), ...CALLS()]) out.add(`graph ${q.url.split('/').pop().split('?')[0]}`);
   return out;
 };
-const VAR_PATH = /\[:?\s*(?:\\?`)?(?:\$\{(?:\w+\.)?PROP\}|IS_A_SUPERSET_OF)(?:\\?`)?\s*\*/;
-const WALK_CALL = /\b(?:S\.)?(?:ancestors|parentsOf|reachedBySuperset)\(/;
+// A relationship type in a path: `${…}` or a word, with or without backticks (escaped, inside a template).
+const TYPE = '(?:\\\\?`)?(?:\\$\\{[^}]*\\}|\\w+)(?:\\\\?`)?';
+// The class thread's type: any expression that ends in PROP, or its name.
+const PROP_TYPE = '(?:\\\\?`)?(?:\\$\\{[^}]*\\bPROP\\}|IS_A_SUPERSET_OF)(?:\\\\?`)?';
+const OR = '\\s*\\|\\s*:?\\s*';
+/** A variable-length path whose types include the class thread's, with or without a variable: [:T*, [r:A|T*1.. */
+const VAR_PATH = new RegExp(`\\[\\s*(?:\\w+\\s*)?:?\\s*(?:${TYPE}${OR})*${PROP_TYPE}(?:${OR}${TYPE})*\\s*\\*`, 'g');
+/** A call of a walk named only here: _sets.js's and _elements.js's. */
+const WALK_CALL = /\b(?:ancestors|parentsOf|reachedBySuperset|conceptsReaching)\(/;
+/**
+ * Whether `text` calls _sets.js's childrenOf: by the name it binds _sets.js to, or by the name it takes from it.
+ * _properties.js has a childrenOf of its own, over a property tree, which this leaves out.
+ */
+function callsSetChildren(text, file) {
+  if (file.endsWith('/graph/_sets.js')) return /\bchildrenOf\(/.test(text);
+  const from = String.raw`require\(\s*['"][^'"]*\/_sets(?:\.js)?['"]\s*\)`;
+  const named = [...text.matchAll(new RegExp(String.raw`\b(?:const|let|var)\s+(\w+)\s*=\s*${from}`, 'g'))].map((m) => `\\b${m[1]}\\.childrenOf\\(`);
+  const taken = [...text.matchAll(new RegExp(String.raw`\{([^}]*)\}\s*=\s*${from}`, 'g'))].some((m) => /\bchildrenOf\b/.test(m[1]));
+  return named.some((re) => new RegExp(re).test(text)) || (taken && /(?<![.\w])childrenOf\(/.test(text));
+}
+const pathsIn = (text) => (text.match(VAR_PATH) || []).length;
 
-test('SW24 [AC13]: every file that walks a class thread is on the sweep\'s list, each listed file still does, and each listed operation has a call', () => {
+test('SW24 [AC13]: every file that walks a class thread is on the sweep\'s list with its count of paths, each listed file still walks, and each listed operation has a call', () => {
   const files = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
@@ -513,15 +570,40 @@ test('SW24 [AC13]: every file that walks a class thread is on the sweep\'s list,
   };
   walk('src/operations');
   files.push('src/api/concept/pullClassThread.js', 'src/lib/installedFirmware.js');
-  const walks = files.filter((f) => { const s = fs.readFileSync(path.join(ROOT, f), 'utf8'); return VAR_PATH.test(s) || WALK_CALL.test(s); });
+  const text = Object.fromEntries(files.map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
+  const walks = files.filter((f) => pathsIn(text[f]) || WALK_CALL.test(text[f]) || callsSetChildren(text[f], f));
   const missing = walks.filter((f) => !READERS[f]);
   assert(!missing.length, `files that walk a class thread and aren't on the sweep's list: ${show(missing)}`);
   const stale = Object.keys(READERS).filter((f) => !walks.includes(f));
   assert(!stale.length, `listed files that no longer walk a class thread: ${show(stale)}`);
+  const counts = Object.entries(READERS).filter(([f, r]) => pathsIn(text[f]) !== r.paths).map(([f, r]) => `${f}: ${pathsIn(text[f])}, listed ${r.paths}`);
+  assert(!counts.length, `listed files whose count of variable-length class-thread paths changed; a new path joins the sweep (a call that runs it) before its count is: ${show(counts)}`);
   const called = CALLED();
   const uncalled = Object.entries(READERS).flatMap(([f, r]) => r.ops.filter((o) => !called.has(o)).map((o) => `${f}: ${o}`));
   assert(!uncalled.length, `listed operations with no call in the sweep: ${show(uncalled)}`);
   for (const [f, r] of Object.entries(READERS)) assert(r.ops.length || (r.why && !TASK_ID.test(r.why)), `${f} lists no operation and says why`);
+});
+
+test('SW24b [AC13]: the patterns SW24 reads by see each shape of a new reader the review tried, and none of the shapes a walk isn\'t', () => {
+  const sees = [
+    '`MATCH (a)-[:${T.PROP}*0..]->(b)`',
+    '`MATCH (a)-[r:${T.PROP}*0..]->(b)`',
+    '`MATCH (a)-[:${T.PROP}|${T.TERM}*1..]->(b)`',
+    '`MATCH (a)-[:${T.TERM}|${T.PROP}*1..]->(b)`',
+    '`MATCH (a)-[:${rel().PROP}*0..]->(b)`',
+    '`MATCH (a)-[:\\`${PROP}\\`*]->(b)`',
+    "'MATCH (a)-[:IS_A_SUPERSET_OF*]->(b)'",
+  ];
+  const missed = sees.filter((t) => pathsIn(t) !== 1);
+  assert(!missed.length, `each is one variable-length class-thread path; missed ${show(missed)}`);
+  const not = ['`MATCH (a)-[:${T.PROP}]->(b)`', '`MATCH (a)-[:${T.TERM}*]->(b)`', '`[x IN list WHERE x > 0 | x * 2]`'];
+  const wrong = not.filter((t) => pathsIn(t) !== 0);
+  assert(!wrong.length, `none of these is one; got ${show(wrong)}`);
+  const sets = "const S = require('./_sets');\nasync function f(read, k) { return S.childrenOf(read, k); }";
+  const taken = "const { childrenOf } = require('../graph/_sets');\nasync function f(read, k) { return childrenOf(read, k); }";
+  const tree = "const P = require('./_properties');\nfunction f(t) { return P.childrenOf(t, t.root); }";
+  assert(callsSetChildren(sets, 'src/x.js') && callsSetChildren(taken, 'src/x.js') && !callsSetChildren(tree, 'src/x.js'), '_sets.js\'s childrenOf by either name is seen, and _properties.js\'s isn\'t');
+  assert(WALK_CALL.test('await EL.conceptsReaching(read, key)') && WALK_CALL.test('await X.reachedBySuperset(read, key)'), 'conceptsReaching and reachedBySuperset are seen by any name of their file');
 });
 
 // ── AC14: four statements take each node once ──

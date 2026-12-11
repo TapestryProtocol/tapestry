@@ -24,6 +24,7 @@
  *   LP10 a loop below that superset: linked                                         LP21 the reach's path
  *   LP11 a firmware superset without a manifest: linked                             LP22, LP23 unlink-set's locks, by the spy
  *   LP12 a superset already below itself: a second loop through it is linked        LP24, LP25 the words
+ *   LP26 a set no superset reached before: the note names the undo it would refuse   LP27 two pruned supersets at once
  */
 
 const fs = require('fs');
@@ -126,12 +127,12 @@ function main() {
   return MAIN;
 }
 
-// ── one call alone over the seed, spied (LP22, LP23) ──
+// ── one call alone over the seed, spied (LP22, LP23); or a few, over a state of their own (LP26, LP27) ──
 const ALONE = {};
-function alone(id, request) {
+function alone(id, request, { state = seed().state, more = [] } = {}) {
   if (ALONE[id]) return ALONE[id];
-  const file = stateFile(id);
-  const r = S.runHarness({ spy: true, scenarios: [{ graphFake: { stateFile: file }, requests: [request] }] }, { dir: path.dirname(file) });
+  const file = stateFile(id, state);
+  const r = S.runHarness({ spy: true, scenarios: [{ graphFake: { stateFile: file }, requests: [request, ...more] }] }, { dir: path.dirname(file) });
   ALONE[id] = { a: S.answered(r), file };
   return ALONE[id];
 }
@@ -186,6 +187,8 @@ const mainRefused = (id, status, code) => refused(main().a, id, status, code);
 const names = (text, n) => String(text).includes(keyOf(n)) || String(text).includes(String((seed().state.nodes.find((x) => x.props.tapestryKey === keyOf(n)) || { props: {} }).props.name || n));
 /** Whether a not-empty refusal names `n` among what the set holds: "1 set ("<name>" (<key>)" or "1 element (…". */
 const holds = (text, n, noun) => String(text).includes(`1 ${noun} ("${n}" (${keyOf(n)})`);
+/** The command a note names to take the link from `parent` to `set` out again. */
+const undo = (set, parent) => `graph unlink-set --set ${keyOf(set)} --parent ${keyOf(parent)}`;
 /** The loop an answer should give: { length, sets: [{ tapestryKey, name }] } for these node names. */
 const loopOf = (length, list) => ({ length, sets: list.map((n) => ({ tapestryKey: keyOf(n), name: seed().state.nodes.find((x) => x.props.tapestryKey === keyOf(n)).props.name })) });
 function entryOf(list) {
@@ -226,6 +229,7 @@ test('LP1 [AC2, AC3]: Self under Self is linked, the link is in the graph, and l
   const d = mainOk('lp1-self');
   assert(d.outcome === 'linked', `linked; got ${show(d)}`);
   assert(same(d.loop, loopOf(1, ['Self'])), `loop { length: 1, sets: [Self] }; got ${show(d.loop)}`);
+  assert(typeof d.note === 'string' && /under itself/.test(d.note) && d.note.includes(`${undo('Self', 'Self')} takes the link out again`), `the note says Self is under itself and names ${undo('Self', 'Self')}; got ${show(d.note)}`);
   // lp17-self later unlinks it, which records a set-unlinked entry of its own.
   const linked = entriesNaming(graphOf(), 'Self', 'Self').filter((e) => e.changes.some((c) => c.change === 'set-linked'));
   assert(linked.length === 1, `its change entry is kept; got ${show(entriesNaming(graphOf(), 'Self', 'Self').map((e) => e.changes))}`);
@@ -237,7 +241,7 @@ test('LP2 [AC2, AC3, AC4, AC5]: Ring A under Ring B is linked; loop is Ring A th
   assert(same(d.loop, loopOf(2, ['Ring A', 'Ring B'])), `loop { length: 2, sets: [Ring A, Ring B] }; got ${show(d.loop)}`);
   assert(Array.isArray(d.concepts) && d.concepts.length === 0, `a loop inside one concept brings no concept; got ${show(d.concepts)}`);
   assert(typeof d.note === 'string' && /loop/i.test(d.note) && /holds?\b/.test(d.note), `the note says a loop was closed and that each set on it holds the others' elements; got ${show(d.note)}`);
-  assert(d.note.includes('graph unlink-set') && d.note.includes(keyOf('Ring A')) && d.note.includes(keyOf('Ring B')), `the note names graph unlink-set with the same set and parent; got ${show(d.note)}`);
+  assert(d.note.includes(`${undo('Ring A', 'Ring B')} takes the link out again`), `the note names graph unlink-set with the same set and parent, in that order; got ${show(d.note)}`);
 });
 
 test('LP3 [AC3]: Tri A under Tri C answers the chain from set down to parent, Tri A, Tri B, Tri C; Side isn\'t named', () => {
@@ -262,8 +266,10 @@ test('LP5 [AC2, AC3, AC4, AC5]: Fish under Birds closes nothing and names bird; 
   assert(same((birds.concepts || []).map((c) => c.concept), [keyOf('fish')]), `it names fish, the concept the nodes below Birds weren't in (L4); got ${show(birds.concepts)}`);
   const n = birds.note || '';
   const misfits = n.indexOf('graph list-misfits');
-  const undo = n.indexOf('graph unlink-set');
-  assert(misfits >= 0 && undo > misfits, `the note's sentence on the concepts comes first, then the one on the loop; got ${show(n)}`);
+  const command = undo('Birds', 'Fish');
+  const undoAt = n.indexOf('graph unlink-set');
+  assert(misfits >= 0 && undoAt > misfits, `the note's sentence on the concepts comes first, then the one on the loop; got ${show(n)}`);
+  assert(n.includes(command), `the loop's sentence names ${command}: set, then parent; got ${show(n)}`);
 });
 
 test('LP6 [AC3]: a chain of fourteen closed answers length 14 and names the first twelve, from set down', () => {
@@ -278,6 +284,18 @@ test('LP7 [AC3, AC4]: a plain link inside one concept, and the repeat of Ring, a
   assert(plain.outcome === 'linked' && plain.loop === null && same(plain.concepts, []) && plain.note === null, `Side under Top: linked, loop null, no concepts, note null; got ${show(plain)}`);
   const again = mainOk('lp7-again');
   assert(again.outcome === 'already-linked' && again.loop === null && again.note === null && again.change === null, `the repeat of Ring: already-linked, loop null, note null; got ${show(again)}`);
+});
+
+test('LP26 [AC4]: Adrift A, over Ring A by an old route\'s link and reached by nothing else, under Ring A: the note says this link is what reaches it, and the undo it would name is refused', () => {
+  const state = add(copy(seed().state), 'Adrift A', 'Ring A');
+  const { a } = alone('lp26', link('lp26', 'Adrift A', 'Ring A'), { state, more: [unlink('lp26-undo', 'Adrift A', 'Ring A')] });
+  const d = ok(a, 'lp26');
+  assert(d.outcome === 'linked' && same(d.loop, loopOf(2, ['Adrift A', 'Ring A'])), `linked, loop Adrift A then Ring A; got ${show(d)}`);
+  const n = d.note || '';
+  assert(!/takes the link out again/.test(n), `the note doesn't say ${undo('Adrift A', 'Ring A')} takes the link out: it would be refused; got ${show(n)}`);
+  assert(n.includes(undo('Adrift A', 'Ring A')) && /no superset reached/i.test(n) && n.includes('graph link-set'), `it says no superset reached Adrift A before, names the undo it would refuse, and graph link-set as the way on; got ${show(n)}`);
+  const b = refused(a, 'lp26-undo', 409, 'not-empty');
+  assert(names(b.error, 'Adrift A'), `the undo is refused not-empty, naming Adrift A; got ${show(b.error)}`);
 });
 
 // ── AC6: the other refusals ──
@@ -332,6 +350,22 @@ test('LP13 [AC7]: word\'s superset under Hats, which it is over, and Over, a set
   assert(links(g, 'Hats', WORD) === 0 && links(g, JDT_SET, 'Over') === 0, 'neither link is in the graph');
 });
 
+test('LP27 [AC7]: a loop through two pruned firmware supersets at once is refused firmware-prunes, naming both in tapestryKey order', () => {
+  // set's superset is over superset's superset, both concepts with a manifest. Linked under it, set's superset closes a
+  // loop through both. The walk up from the parent meets superset's superset first; the two keys are swapped in this
+  // copy when needed, so its key is the higher one and the order met isn't tapestryKey order.
+  const state = copy(seed().state);
+  const node = (n) => state.nodes.find((x) => x.props.tapestryKey === keyOf(n));
+  const [x, y] = [node('fw:set/superset'), node('fw:superset/superset')];
+  if (y.props.tapestryKey < x.props.tapestryKey) [x.props.tapestryKey, y.props.tapestryKey] = [y.props.tapestryKey, x.props.tapestryKey];
+  const [xKey, yKey] = [x.props.tapestryKey, y.props.tapestryKey];
+  const { a } = alone('lp27', post('lp27', 'link-set', { set: xKey, parent: yKey }), { state });
+  const b = refused(a, 'lp27', 409, 'firmware-prunes');
+  const list = b.error.slice(b.error.indexOf(' through '));
+  assert(list.includes(xKey) && list.includes(yKey), `it names both supersets; got ${show(b.error)}`);
+  assert(list.indexOf(xKey) < list.indexOf(yKey), `by tapestryKey: set's superset first; got ${show(b.error)}`);
+});
+
 // ── AC8: the reach's path ──
 let DIRECT = null;
 function direct() {
@@ -347,7 +381,9 @@ function direct() {
   reversed.rels.reverse();
   reversed.nodes.reverse();
   files.tieReversed = stateFile('direct-tie-reversed', reversed);
-  const asks = [['seed', 'Cats'], ['seed', 'Ring A'], ['seed', 'Ring B'], ['seed', 'Adrift A'], ['lowCut', 'Low'], ['tie', 'Low'], ['tieReversed', 'Low']];
+  // Low under Ring A and Box, cut from Cats: two supersets, Cats and Toys, are met at one level.
+  files.twoTops = stateFile('direct-two-tops', add(add(cut(copy(seed().state), 'Cats', 'Low'), 'Ring A', 'Low'), 'Box', 'Low'));
+  const asks = [['seed', 'Cats'], ['seed', 'Ring A'], ['seed', 'Ring B'], ['seed', 'Adrift A'], ['lowCut', 'Low'], ['tie', 'Low'], ['tieReversed', 'Low'], ['twoTops', 'Low']];
   const script = `'use strict';
 const ROOT = ${JSON.stringify(ROOT)};
 (async () => {
@@ -361,7 +397,9 @@ const ROOT = ${JSON.stringify(ROOT)};
       const read = readerOver(JSON.parse(require('fs').readFileSync(files[which], 'utf8')));
       const first = await Sets.reachedBySuperset(read, keys[n]);
       const second = await Sets.reachedBySuperset(read, keys[n]);
-      out.answers.push({ which, n, first, second });
+      // Neo4j gives a statement's rows in no set order: the same graph, its rows given last first.
+      const backwards = await Sets.reachedBySuperset(async (q, p) => [...(await read(q, p))].reverse(), keys[n]);
+      out.answers.push({ which, n, first, second, backwards });
     }
   } catch (err) { out.error = String(err && err.stack || err); }
   process.stdout.write('RESULT:' + JSON.stringify(out));
@@ -384,38 +422,46 @@ test('LP21 [AC8]: reachedBySuperset answers path: empty at a superset and direct
     ['seed', 'Ring A', true, []],
     ['seed', 'Ring B', true, keys(['Ring A'])],
     ['seed', 'Adrift A', false, null],
-    ['lowCut', 'Low', true, keys(['Mid', 'Top'])],
+    ['lowCut', 'Low', true, keys(['Lower', 'Mid', 'Top'])],
     ['tie', 'Low', true, [sortedByKey(['Ring A', 'Knot A']).map(keyOf)[0]]],
     ['tieReversed', 'Low', true, [sortedByKey(['Ring A', 'Knot A']).map(keyOf)[0]]],
+    // Of the two supersets met at one level, the one with the lower key is the top, and the path is the set under it.
+    ['twoTops', 'Low', true, [sortedByKey(['Cats', 'Toys'])[0] === 'Cats' ? keyOf('Ring A') : keyOf('Box')]],
   ];
   const problems = [];
   for (const [which, n, reached, p] of want) {
     const x = of(which, n);
     if (!x || !same(x.first, { reached, path: p })) problems.push(`${n} (${which}): want ${show({ reached, path: p })}; got ${show(x && x.first)}`);
     else if (!same(x.first, x.second)) problems.push(`${n} (${which}): a second call answered ${show(x.second)}`);
+    else if (!same(x.first, x.backwards)) problems.push(`${n} (${which}): with the rows given last first it answered ${show(x.backwards)}`);
   }
   assert(!problems.length, problems.join(' | '));
 });
 
 // ── AC9: unlink-set locks the path it relies on ──
-test('LP22 [AC9]: unlink-set of Low from Cats: the DELETE, a reach read, the locks on Mid and Top in tapestryKey order, a second reach read; no superset locked', () => {
+// Low's path, cut from Cats, nearest first; and the order the locks take it in. loopGraph() fixes the four keys so that
+// order is neither the path's nor its reverse, so a lock taken nearest first or farthest first fails LP22 and LP15.
+const LOW_PATH = ['Lower', 'Mid', 'Top'];
+const LOCK_ORDER = ['Mid', 'Top', 'Lower'];
+
+test('LP22 [AC9]: unlink-set of Low from Cats: the DELETE, a reach read, the locks on Lower, Mid and Top in tapestryKey order, a second reach read; no superset locked', () => {
+  assert(same(sortedByKey(LOW_PATH), LOCK_ORDER) && !same(LOCK_ORDER, LOW_PATH) && !same(LOCK_ORDER, [...LOW_PATH].reverse()), `(the seed's keys put the path in the order Mid, Top, Lower; got ${show(sortedByKey(LOW_PATH))})`);
   const { a, file } = alone('lp22', unlink('lp22', 'Low', 'Cats'));
   const d = ok(a, 'lp22');
   assert(d.outcome === 'unlinked' && d.reached === true, `unlinked, reached: true; got ${show(d)}`);
   const t = transactions(S.readState(file).log).find((x) => x.end === 'commit' && x.steps.some(isDelete));
   assert(t, 'the call\'s transaction commits');
-  const pair = sortedByKey(['Mid', 'Top']);
-  const want = ['reach', pair, pair, 'reach'];
+  const want = ['reach', LOCK_ORDER, LOCK_ORDER, 'reach'];
   assert(same(afterDelete(t.steps), want), `after the DELETE: ${show(want)}; got ${show(afterDelete(t.steps))}`);
   const locked = t.steps.filter(isLock).flatMap((s) => (s.keys || []).map(nameOf));
   assert(!locked.includes('Cats'), `no superset is locked; got ${show(locked)}`);
 });
 
-// The statements unlink-set of Low from Mid runs, as story 101 built it, counted on its code: Low is directly under Cats,
-// so the path is empty, and the call takes no lock and no read beyond them.
+// The statements unlink-set of Low from Lower runs, as story 101 built it, counted on its code: Low is directly under
+// Cats, so the path is empty, and the call takes no lock and no read beyond them.
 const DIRECT_UNLINK_STATEMENTS = 11;
-test('LP23 [AC9]: unlink-set of Low from Mid, Low directly under Cats: story 101\'s statements and no more, no lock after the DELETE', () => {
-  const { a, file } = alone('lp23', unlink('lp23', 'Low', 'Mid'));
+test('LP23 [AC9]: unlink-set of Low from Lower, Low directly under Cats: story 101\'s statements and no more, no lock after the DELETE', () => {
+  const { a, file } = alone('lp23', unlink('lp23', 'Low', 'Lower'));
   const d = ok(a, 'lp23');
   assert(d.outcome === 'unlinked' && d.reached === true, `unlinked, reached: true; got ${show(d)}`);
   const t = transactions(S.readState(file).log).find((x) => x.end === 'commit' && x.steps.some(isDelete));
@@ -450,8 +496,7 @@ test('LP15 [AC9]: unlink-set of Low from Cats while another write moves Mid from
   assert(r.x.status === 200 && r.x.body.data.outcome === 'unlinked' && r.x.body.data.reached === true, `unlinked, reached: true; got ${r.x.status} ${said(r.x)}`);
   const s = S.readState(r.file);
   const t = transactions(s.log, r.from).find((x) => x.end === 'commit' && x.steps.some(isDelete));
-  const pair = sortedByKey(['Mid', 'Top']);
-  const want = ['reach', pair, pair, 'reach', ['Ring A'], ['Ring A'], 'reach'];
+  const want = ['reach', LOCK_ORDER, LOCK_ORDER, 'reach', ['Ring A'], ['Ring A'], 'reach'];
   assert(t && same(afterDelete(t.steps), want), `after the DELETE: ${show(want)}; got ${show(t && afterDelete(t.steps))}`);
   assert(links(s, 'Cats', 'Low') === 0 && links(s, 'Ring A', 'Mid') === 1, 'the link is gone, and Mid is under Ring A');
 });
@@ -505,6 +550,12 @@ test('LP24 [AC16]: link-set\'s description names loop and graph unlink-set, says
   assert(sch.required.includes('loop') && sch.properties.loop && sch.properties.loop.nullable === true, `the result requires loop, nullable; got ${show(sch.properties.loop)}`);
   assert(sch.properties.loop.properties && sch.properties.loop.properties.length && sch.properties.loop.properties.sets, `loop is { length, sets }; got ${show(sch.properties.loop)}`);
   assert(!TASK_ID.test(e.description) && !TASK_ID.test(sch.properties.loop.description || ''), 'no task id in the new words');
+  const prunes = (e.refusals.find((x) => x.code === 'firmware-prunes') || {}).when || '';
+  assert(/loop/.test(prunes) && /below itself/.test(prunes), `firmware-prunes' when says a loop that puts such a superset below itself; got ${show(prunes)}`);
+  const sets = (sch.properties.loop.properties.sets || {}).description || '';
+  assert(/\bfirst 12\b/.test(sets), `loop's sets say the first 12 are named; got ${show(sets)}`);
+  const note = sch.properties.note.description || '';
+  assert(/loop/.test(note) && note.includes('graph unlink-set'), `note's description says what it holds when loop isn't null; got ${show(note)}`);
   const ul = entryOf(main().a.req('list'))('graph', 'unlink-set');
   assert(/loop/.test(ul.description), `unlink-set's description says which link of a loop to take out; got ${show(ul.description)}`);
 });

@@ -134,7 +134,7 @@ function builder() {
 
   function node(name, labels, props) {
     if (nodes[name]) throw new Error(`classThreadSeed: two nodes are named ${name}`);
-    const n = { eid: state.nextEid++, labels: [...labels, 'TapestryNode'], props: { ...props, tapestryKey: crypto.randomUUID() } };
+    const n = { eid: state.nextEid++, labels: [...labels, 'TapestryNode'], props: { ...props, tapestryKey: props.tapestryKey || crypto.randomUUID() } };
     state.nodes.push(n);
     nodes[name] = n;
     keys[name] = n.props.tapestryKey;
@@ -163,10 +163,14 @@ function builder() {
     rel('IS_THE_CONCEPT_FOR', header, superset);
     headers.push(header);
   }
-  /** A set under each of `under`: lettered (create-set's) or event-less (add-subset's); its s tag names `claims`. */
-  function set(name, { under = [], author = TA, letter = false, claims = under[0] || null, uuid = null, displayName = name } = {}) {
+  /**
+   * A set under each of `under`: lettered (create-set's) or event-less (add-subset's); its s tag names `claims`. `key`
+   * gives it that tapestryKey in place of a random one.
+   */
+  function set(name, { under = [], author = TA, letter = false, claims = under[0] || null, uuid = null, displayName = name, key = null } = {}) {
     const address = uuid || `39999:${author}:${slugOf(name)}`;
     const props = { uuid: address, name: displayName, pubkey: author, kind: 39999 };
+    if (key) props.tapestryKey = key;
     if (letter) props.id = hex();
     node(name, letter ? ['NostrEvent', 'ListItem', 'Set'] : ['ListItem', 'Set'], props);
     const t = [['d', address.split(':').slice(2).join(':')], ['name', displayName], ['z', `39998:${TA}:set`]];
@@ -666,7 +670,9 @@ function reachGraph() {
  *     Cats ─▶ Self; Felix in Self
  *     Cats ─▶ Tri A ─▶ Tri B ─▶ Tri C; Luna in Tri C; Tri A ─▶ Side; Milo in Side
  *     Cats ─▶ Knot A ─▶ Knot B, Cats ─▶ Knot B; Max in Knot B
- *     Cats ─▶ Top ─▶ Mid ─▶ Low, Cats ─▶ Low; no element
+ *     Cats ─▶ Top ─▶ Mid ─▶ Lower ─▶ Low, Cats ─▶ Low; no element. These four have fixed tapestryKeys (PATH_KEYS) whose
+ *       order is Mid, Top, Lower, Low: cut from Cats, Low is reached by the path [Lower, Mid, Top], and the order a
+ *       lock takes them in differs from that path's order and from its reverse
  *   dog "Dogs": Tom, Rex, Max and Robin are its elements too
  *   bird "Birds": Robin
  *   fish "Fish" ─▶ Reef; Nemo in Fish, Coral in Reef
@@ -681,6 +687,14 @@ function reachGraph() {
  *     itself, seeded: nostr-kind's superset ─▶ Kind notes ─▶ nostr-kind's superset, Kind notes ─▶ Kind more
  *   U, G
  */
+/** The fixed tapestryKeys of loopGraph()'s Top, Mid, Lower and Low, in tapestryKey order Mid, Top, Lower, Low. */
+const PATH_KEYS = Object.freeze({
+  Mid: '10200000-0000-4000-8000-000000000001',
+  Top: '10200000-0000-4000-8000-000000000002',
+  Lower: '10200000-0000-4000-8000-000000000003',
+  Low: '10200000-0000-4000-8000-000000000004',
+});
+
 function loopGraph() {
   const b = builder();
   addFirmware(b, { concepts: ['concept-header', 'set', 'superset', 'word', 'json-data-type', 'nostr-kind', 'nostr-relay', 'property'], pruned: true });
@@ -714,9 +728,10 @@ function loopGraph() {
   set('Side', ['Tri A']);
   set('Knot A', ['Cats']);
   set('Knot B', ['Knot A', 'Cats']);
-  set('Top', ['Cats']);
-  set('Mid', ['Top']);
-  set('Low', ['Mid', 'Cats']);
+  set('Top', ['Cats'], { key: PATH_KEYS.Top });
+  set('Mid', ['Top'], { key: PATH_KEYS.Mid });
+  set('Lower', ['Mid'], { key: PATH_KEYS.Lower });
+  set('Low', ['Lower', 'Cats'], { key: PATH_KEYS.Low });
   const cat = { cat: { lives: 9 } };
   element('Tom', ['Ring A', 'Dogs'], { ...cat, dog: {} });
   element('Rex', ['Ring B', 'Dogs'], { ...cat, dog: {} });
@@ -794,6 +809,6 @@ function entriesNaming(state, from, to) {
 module.exports = {
   TA, OWNER, PEER, PROP, FIRMWARE,
   builder, categoryToSlug, firmwareDefinition, addFirmware,
-  linkSetGraph, unlinkSetGraph, firmwareSweepGraph, ruleGraph, agentGraph, reachGraph, loopGraph,
+  linkSetGraph, unlinkSetGraph, firmwareSweepGraph, ruleGraph, agentGraph, reachGraph, loopGraph, PATH_KEYS,
   relsBetween, parentsOf, elementsOf, entriesNaming,
 };
