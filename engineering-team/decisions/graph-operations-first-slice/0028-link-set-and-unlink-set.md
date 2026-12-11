@@ -418,3 +418,7 @@ ADR graph-operations-first-slice/0011 (list-elements) adopts Decision 5's readin
 ## Amendment 4 (2026-12-10, story graph-operations-first-slice #101) — unlink-set judges by R6
 
 ADR graph-operations-first-slice/0101 Decisions 4 to 6 replace Decision 4 and Decision 9 here, and Amendment 3 item 2. unlink-set has no guard. It takes the link out, then reads whether a superset still reaches the set and, when none does, what the set holds. It refuses `not-empty` when the set holds an element or a set, and its answer carries `reached` on both outcomes. A set that holds nothing may leave its last parent. link-set now locks `parent` first and refuses `unreached-parent` (ADR 0101 Decisions 9 and 11). The text above stays as it was written.
+
+## Amendment 5 (2026-12-11, story graph-operations-first-slice #102): link-set allows a loop
+
+ADR graph-operations-first-slice/0102 Decision 1 replaces Decision 3 here and the rule's part of Decision 9. link-set runs no rule, before its write or after it, and a link may close a loop in a class thread; the answer names the loop in `loop` (ADR 0102 Decision 3). Decision 6 here gains ADR 0102 Decision 6: link-set also refuses `firmware-prunes` for a link that would close a loop through a firmware superset whose folder has a manifest. After its delete, unlink-set locks each node of the path by which its set is still reached and reads the reach again (ADR 0102 Decision 8), so two unlink-sets can't together leave a loop under no superset. The text above stays as it was written.

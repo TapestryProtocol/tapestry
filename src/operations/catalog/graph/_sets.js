@@ -1,8 +1,10 @@
 'use strict';
 /**
  * The class thread's sets (story graph-operations-first-slice #28, ADR graph-operations-first-slice/0028 Decision 2):
- * what graph link-set and unlink-set, and the rules class-thread-acyclic and set-has-a-parent, share. Since story #101
- * (ADR graph-operations-first-slice/0101) unlink-set judges by the firmware's R6, below, not by set-has-a-parent.
+ * what graph link-set and unlink-set share, and what the rules class-thread-acyclic and set-has-a-parent read. Since
+ * story #101 (ADR graph-operations-first-slice/0101) unlink-set judges by the firmware's R6, below, not by
+ * set-has-a-parent; since story #102 (ADR graph-operations-first-slice/0102) link-set runs no rule and a link may close
+ * a loop, which link-set names with ancestors, isAbove and chain.
  *
  * A class-thread link runs from a parent to a set by the class thread's propagation type. What counts as which
  * (Decision 5, refined by Amendment 3): a superset is a node labelled Superset that has an address, its uuid; a set,
@@ -30,6 +32,8 @@
  *   firmwareSetOf(uuid)                            the firmware set file that defines the set at an address, or null
  *   isFirmwareLink(read, parentNode, setNode)      the part of that definition that makes a link, or null
  *   firmwarePrunes(read, { parent, set, before })  the links firmware's prune would take out (Decision 6)
+ *   firmwareLoops(read, { parent, set, before })   the supersets the prune covers that are below themselves (ADR 0102
+ *                                                  Decision 6)
  *   peerClaim(read, parentNode, setNode)           a peer's letter that claims the link, or null (Decision 7)
  *   ownLetters(read, parentNode, setNode)          the instance's own letters that still name the parent (Decision 7)
  *   describe(node)                                 "<name>" (<tapestryKey>), for messages
@@ -46,8 +50,9 @@
  *
  * And what the firmware's R6 asks of the set writes (story graph-operations-first-slice #101, ADR
  * graph-operations-first-slice/0101): whether a superset reaches a node, and what a node holds.
- *   reachedBySuperset(read, key)                   { reached }: whether an IS_THE_CONCEPT_FOR link ends at the node or
- *                                                  above it, one read a level (Decisions 1 and 2)
+ *   reachedBySuperset(read, key)                   { reached, path }: whether an IS_THE_CONCEPT_FOR link ends at the
+ *                                                  node or above it, one read a level (Decisions 1 and 2), and the nodes
+ *                                                  between (ADR 0102 Decision 7)
  *   holdsOf(read, key)                             the nodes its element and class-thread links run to, each counted
  *                                                  once, the first five of each named (Decision 3)
  *   heldWords(held)                                what holdsOf found, in words, for messages
@@ -464,6 +469,32 @@ async function firmwarePrunes(read, { parent, set, before = null }) {
   return out.filter((l) => !before.some((b) => b.parent === l.parent && b.set === l.set));
 }
 
+/**
+ * The supersets at or above `parent` whose firmware concept's folder has a manifest.json and that are below themselves
+ * in the class thread → [{ superset, node }], by tapestryKey (ADR graph-operations-first-slice/0102 Decision 6). Read
+ * after a link from `parent` to `set`, one the link put below itself is `set`, or has `set` above it. A reinstall's
+ * prune takes out each direct link from such a superset to a set that is also below it through another set, and every
+ * set on the loop is. Given `before`, what it found before the link was made, it answers only the supersets that
+ * weren't among them, so a loop already in the graph never blocks an unrelated link.
+ */
+async function firmwareLoops(read, { parent, set, before = null }) {
+  const { pruned } = firmwareLinks();
+  if (!pruned.size) return [];
+  const nodes = new Map();
+  const self = await nodeOf(read, parent);
+  if (self) nodes.set(parent, self);
+  const up = await ancestors(read, parent, { nodes });
+  const out = [];
+  for (const key of [...new Set([parent, ...up.keys()])].sort()) {
+    const n = nodes.get(key);
+    if (!n || kindOf(n) !== 'superset') continue;
+    if (!(await descriptorsOf(read, n)).some((d) => pruned.has(d))) continue;
+    if (isAbove(await ancestors(read, key), key)) out.push({ superset: key, node: n });
+  }
+  if (!Array.isArray(before)) return out;
+  return out.filter((l) => !before.some((b) => b.superset === l.superset));
+}
+
 // ── peers' links and the instance's own letters (Decision 7) ──
 /** The instance's own keys: its assistant's and its owner's. */
 function ownKeys() {
@@ -611,19 +642,27 @@ function describeSet({ key, address = null, name = null, slug = null, descriptio
 /** A parent no superset reaches (Decision 9): create-set and link-set refuse to put anything under it. */
 const UNREACHED_PARENT = Object.freeze({ code: 'unreached-parent', status: 409, when: 'A parent no superset reaches: no IS_THE_CONCEPT_FOR link ends at it or at any node above it, so by the firmware\'s rules it is no set and nothing may go under it; the refusal names it, and the way on' });
 
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 /**
  * Whether a superset reaches the node `key` (Decisions 1 and 2): an IS_THE_CONCEPT_FOR link ends at it, or at a node
  * above it by class-thread links, however many. Labels aren't read. It walks up a level at a time, one read a level,
  * each node read once, and stops at the first level that holds such a node; a loop nothing reaches ends once each of its
- * nodes is read. → { reached }. A key that names no node, or a change entry, isn't reached.
+ * nodes is read. → { reached, path }. `path` is the tapestryKeys of the nodes between `key` and that superset, nearest
+ * first, neither end among them: [] for a superset and for a node directly under one, null when none reaches it (ADR
+ * graph-operations-first-slice/0102 Decision 7). Of several ways up it answers one by tapestryKey: each level's nodes
+ * are taken in tapestryKey order, a parent is kept with the first child it was found through, and of the supersets met
+ * at one level the lowest key is the top, so the same graph gives the same path. A key that names no node, or a change
+ * entry, isn't reached.
  */
 async function reachedBySuperset(read, key) {
-  if (typeof key !== 'string' || !key) return { reached: false };
+  if (typeof key !== 'string' || !key) return { reached: false, path: null };
   const { INIT, PROP } = aliases();
   const seen = new Set([key]);
+  const via = new Map(); // a node above `key` → the child it was first found through
   let level = [key];
   while (level.length) {
-    const rows = await read(
+    const rows = (await read(
       `UNWIND $keys AS key
        MATCH (n:TapestryNode {tapestryKey: key})
        WHERE NOT n:GraphChange
@@ -631,17 +670,23 @@ async function reachedBySuperset(read, key) {
        WHERE NOT u:GraphChange
        RETURN key, EXISTS { MATCH (h)-[:${INIT}]->(n) } AS top, u.tapestryKey AS parent`,
       { keys: level },
-    );
-    if (rows.some((r) => r.top === true)) return { reached: true };
+    )).filter((r) => typeof r.key === 'string').sort((a, b) => cmp(a.key, b.key) || cmp(a.parent || '', b.parent || ''));
+    const top = rows.find((r) => r.top === true);
+    if (top) {
+      const path = [];
+      for (let k = via.get(top.key); k !== undefined && k !== key; k = via.get(k)) path.push(k);
+      return { reached: true, path: path.reverse() };
+    }
     const next = [];
     for (const r of rows) {
       if (typeof r.parent !== 'string' || !r.parent || seen.has(r.parent)) continue;
       seen.add(r.parent);
+      via.set(r.parent, r.key);
       next.push(r.parent);
     }
-    level = next;
+    level = next.sort(cmp);
   }
-  return { reached: false };
+  return { reached: false, path: null };
 }
 
 /** How many of a node's links holdsOf names, at most. */
@@ -725,6 +770,7 @@ module.exports = {
   isFirmwareLink,
   firmwareSetOf,
   firmwarePrunes,
+  firmwareLoops,
   peerClaim,
   ownLetters,
   requireParent,

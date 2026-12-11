@@ -1,6 +1,6 @@
 # ADR 0102: link-set allows a loop in a class thread
 
-**Status:** Proposed
+**Status:** Accepted under the owner's standing instruction of 2026-12-10; its three open questions take the design's defaults, listed for his review
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/102-link-set-allows-a-loop.md`
 **Builds on:** ADR graph-operations-first-slice/0028 (Decision 3, the rule; Decision 6, firmware's prune; Decision 8, the walks; Decision 9, the run after the write; Amendment 2, the lock), 0072 (Question 4: the concepts a link brings nodes into, and the note), 0101 (Decisions 2, 4 and 11: the reach, unlink-set's steps, the locks; Decision 22, which hands this story the race), 0061 (`rules check-brain`'s bound of 12 sets), 0078 (the walk that reads every concept's thread)
@@ -109,7 +109,7 @@ B is chosen. An agent that puts a set under its own subset by mistake would othe
 4. **The note says what a loop means.** When `loop` isn't null, `note` holds a sentence that says the link closed a loop, that every set on it is now below every other and holds its elements, and that `graph unlink-set` with the same `set` and `parent` takes the link out again. It comes after the sentence on `concepts` when there is one. `note` is null only when `concepts` is empty and `loop` is null.
 5. **`concepts` is read as before:** the concepts that reach `parent` less those that reach `set`. A link that closes a loop inside one concept brings none. A link that closes a loop of two concepts names the one the elements weren't in (L4).
 6. **A loop through a superset the prune covers is refused.** After the MERGE, where `S.firmwarePrunes` reads again, link-set reads each superset at or above `parent` whose firmware concept's folder has a `manifest.json` and asks whether the link put it below itself: it is `set`, or `set` is above it. One that was below itself before the link doesn't count, as a redundancy already in the graph doesn't count today. Any that does refuses the call `firmware-prunes` (409) and rolls the link back. The words name the superset and say that a firmware reinstall would take out every element directly in it and every other set directly under it. `FIRMWARE_PRUNES`' `when` gains the case. `_sets.js` holds the read, as `firmwareLoops(read, { parent, set, before })`.
-7. **The reach says its path.** `S.reachedBySuperset` answers `{ reached, superset, path }`. `path` is the tapestryKeys of the nodes between the node and that superset, nearest first, neither end among them: empty for a superset and for a node directly under one, null when no superset reaches it. The walk is ADR 0101 Decision 2's. Of several ways up it answers the one found first, each level's keys taken in tapestryKey order, so the same graph gives the same path.
+7. **The reach says its path.** `S.reachedBySuperset` answers `{ reached }` since story 101, and this story adds `path`, so it answers `{ reached, path }`. `path` is the tapestryKeys of the nodes between the node and the superset the walk found, nearest first, neither end among them: empty for a superset and for a node directly under one, null when no superset reaches it. The walk is ADR 0101 Decision 2's. Of several ways up it answers the one found first, each level's keys taken in tapestryKey order, so the same graph gives the same path.
 8. **unlink-set locks the path it relies on.** After its delete, in place of ADR 0101 Decision 4's one read of the reach:
    - it reads `reachedBySuperset` of the set;
    - when no superset reaches the set, it goes on as ADR 0101 has it: `holdsOf`, then `not-empty` or `reached: false`;
@@ -194,7 +194,40 @@ The three columns that keep each node once ran as `VarLengthExpand(Pruning,BFS,A
 | `EXISTS` over 12 levels, not found, as `rules check-brain` reads | 67,281 | 15,229,662 (1.1 s) |
 | the same, found, on dense 6 | | 62 |
 
-The build adds: the operator and the hits of each of Decision 14's four statements as rewritten, on `ring 50` and `dense 6`; the reads and the locks unlink-set makes for a set 1, 5 and 15 sets below its superset, counted by the harness's spy; and what the caller of each of two unlink-sets on one loop saw, run once by hand on a throwaway Neo4j.
+The build measured the rest on 2026-12-11, on a stock `neo4j:5.26` community container (5.26.35), started for the trial and removed after it.
+
+**Decision 14's four statements as rewritten.** `ring 50` and `dense 6` as above, each with a copy under no superset for the case that finds nothing. All four ran as `VarLengthExpand(Pruning,BFS,All)` on both shapes, each answered under 130 ms, and each gave the answer its case calls for. The figures are database hits from `PROFILE`.
+
+| Statement | ring 50, found | ring 50, not found | dense 6, found | dense 6, not found |
+|---|---|---|---|---|
+| `M.reaches` | 665 | 661 | 537 | 533 |
+| `reachedBy` (`graph list-misfits`) | 263 | 254 | 91 | 82 |
+| `graph search`'s concept test | 264 | 254 | 92 | 82 |
+| the enumeration reads' `held` | 166 | 306 | 96 | 90 |
+
+On dense 6 the old `M.reaches` and an `EXISTS` that finds nothing were each ended at 60 s. On ring 50 the rewritten `M.reaches` reads 665 hits where the old one read 162 in the table above. This run's graph held both copies of each shape and an index on tapestryKey, and the old statement wasn't run on it, so the two figures are left uncompared.
+
+**unlink-set's reads and locks**, counted at the write path's transaction on Neo4j: a set `x` under Cats' superset and under a second parent, unlinked from Cats.
+
+| Where the second parent leaves `x` | Reads after the delete | Lock statements after it | Nodes locked after it |
+|---|---|---|---|
+| directly under another superset (1 level below) | 2 | 0 | 0 |
+| 5 levels below Cats' superset | 12 | 2 | 4 |
+| 15 levels below it | 32 | 2 | 14 |
+
+Before its delete each call made 6 reads and the two statements of the lock on `x`. A reach of a set k levels below reads k + 1 times (ADR 0101's Measured), and a set with a path reads the reach twice, 2(k + 1) in all.
+
+**Two calls that take two locks in opposite orders.** Each pair was started together through `callOperation` and the write path, on the story suites' loop seed, ten times: five with 150 ms before each statement, so that each call held its first lock when the other asked for it, and five with no wait.
+
+| Pair | Runs | One call ended by `DeadlockDetected` and run again | What the callers saw |
+|---|---|---|---|
+| two `graph add-to-concept`, each naming the other's set as `node` | 10 | 10 | both `made-elsewhere` (409) |
+| `graph create-element` with `set` S beside `graph add-to-concept` with `node` S | 10 | 10 | `created`, and `made-elsewhere` |
+| `graph create-element` with `set` S beside `graph remove-from-concept` with `node` S | 10 | 9 | `created`, and `made-elsewhere` |
+| `graph move-element` of A to B beside B to A, each `to` an element | 10 | 10 | both `not-a-set` (409) |
+| Context 10's race: two `graph unlink-set` on Knot, Knot A and Knot B each from Cats | 20 | 20 | one `unlinked` with `reached: true`, the other `not-empty`; the loop stayed under Cats by the other link |
+
+No caller saw an error or a 500. The run that wasn't ended had calls that didn't overlap. A call that was run again answered about a second later than the other (0.9 to 1.3 s with no wait, against 40 to 110 ms), the driver's wait before it retries. In the race the call run again found its set reached by nothing and holding the other, and was refused, as Decision 10 has it.
 
 ## Out of scope
 
@@ -207,7 +240,7 @@ The build adds: the operator and the hits of each of Decision 14's four statemen
 
 ## Open questions
 
-Three points are new and are the owner's to rule on. Each has the answer this ADR builds on until he does.
+Three points are new and are the owner's to rule on. Under his standing instruction of 2026-12-10 the story builds each as proposed, and each is listed here for his review.
 
 1. **Decision 6.** link-set refuses a loop through a firmware superset the old install's prune covers. The fifteen allow that loop, and the breakdown says link-set accepts a loop. Proposed: refuse, since the other choice lets one reinstall delete the superset's direct elements and sets.
 2. **Decision 3.** link-set's answer gains `loop`. Proposed: yes.

@@ -146,7 +146,7 @@ Each test that holds the `cycle` refusal, the guard or a count this story change
 | Test | Today (after story 101) | Becomes |
 |---|---|---|
 | a test that counts unlink-set's statements for a set two or more below its superset | story 101's count | the count with the path's locks and the second read |
-| RS1 | `{ reached, superset }` compared whole | with `path` |
+| RS1 | `{ reached }` compared whole | with `path` |
 | RS23 and any test over story 101's seeded Ring or Knot | `reached: true` on one read | the same answer, with the locks of Decision 8 |
 
 **`test/operations/help-matches-answers.test.js`**: its spans for link-set's description and result follow LS30.

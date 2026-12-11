@@ -520,11 +520,16 @@ async function waysIn(read, { anchor, node }) {
   return out;
 }
 
-/** M2: whether the class thread of the concept keyed `concept` reaches the node keyed `anchor`, its superset included. */
+/**
+ * M2: whether the class thread of the concept keyed `concept` reaches the node keyed `anchor`, its superset included.
+ * The anchor is taken once before it is counted, so Neo4j walks each node once and a loop in the thread costs what a
+ * chain does (story graph-operations-first-slice #102, ADR graph-operations-first-slice/0102 Decision 14).
+ */
 async function reaches(read, { concept, anchor }) {
   const { INIT, PROP } = S.aliases();
   const rows = await read(
     `MATCH (h:TapestryNode {tapestryKey: $concept})-[:\`${INIT}\`]->(:Superset)-[:\`${PROP}\`*0..]->(a:TapestryNode {tapestryKey: $anchor})
+     WITH DISTINCT a
      RETURN count(*) AS n`,
     { concept, anchor },
   );

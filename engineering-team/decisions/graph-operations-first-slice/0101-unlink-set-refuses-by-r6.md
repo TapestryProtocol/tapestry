@@ -183,3 +183,12 @@ None. The five this ADR raised were put to the owner, who ruled on each on 2026-
 - **`docs/GRAPH_OPERATIONS_CATALOG.md`:** rows `unlink-set`, `link-set`, `create-set`, `check`, `repair`.
 - **`clients/cli/skill/SKILL.md`:** read on staging, it describes neither the old refusal nor the rule, so nothing in it changes. The test plan holds that it names neither `last-parent` nor `set-has-a-parent`.
 - **The fake graph.** Whether `test/helpers/graphFake.js` runs the level read and `holdsOf` as written, and whether `failures.meanwhile` fires on a second lock taken later in a transaction, was not checked. The test designer adds what is missing and says so in the plan.
+
+## Amendment 1 (2026-12-11, story graph-operations-first-slice #102): the path, the locks after the delete, and the trial on Neo4j
+
+1. **Decision 2.** `S.reachedBySuperset` answers `{ reached, path }`: `path` is the tapestryKeys between the node and the superset the walk found, nearest first, or null when none reaches it (ADR graph-operations-first-slice/0102 Decision 7).
+2. **Decision 4.** Its one read of the reach after the delete becomes ADR 0102 Decision 8. unlink-set locks each node of `path` it doesn't hold yet, in tapestryKey order, and reads the reach again, until a read's path holds no node it hasn't locked.
+3. **Decision 22** is closed by ADR 0102 Decisions 8 to 10.
+4. **The stopgap under Consequences** ("More locks, and three pairs of calls that take two in opposite orders") is replaced by the trial it named. On 2026-12-11, on a throwaway `neo4j:5.26` community container, each pair ran ten times through `callOperation` and the write path, the two calls started together; the second pair ran once with add-to-concept and once with remove-from-concept. In five runs of each, every statement waited 150 ms first, so that each call held its first lock when the other asked for it. In 39 of the 40 runs Neo4j ended one call of the pair with `DeadlockDetected`, `session.executeWrite` ran it again, and its caller got the answer its operation gives: both `made-elsewhere` for two add-to-concepts, `created` and `made-elsewhere` for the second pair, both `not-a-set` for two move-elements. No caller saw an error. The run again cost about a second, the driver's wait before it retries. In the run that wasn't ended the calls didn't overlap. ADR 0102's Measured has the table. The three pairs stay as they are.
+
+The text above stays as it was written.
