@@ -12,8 +12,9 @@
  *                                                 with (madeSlug) and key (Decision 4)
  *   standingAt(own, name, ta, slug)               the own concept a create of `name` repeats, or null (ADR 0103
  *                                                 Decision 3)
- *   keyHolder(own, key)                           the own concept that holds a key, with key-in-use's message, or null
- *                                                 (ADR 0103 Decision 2)
+ *   derivedOf(json, singular, slugTagValue)       a header's slug, made slug and key, from its JSON or its name
+ *   keyHolder(own, key, { except, ending })       the own concept that holds a key, with key-in-use's message, or null
+ *                                                 (ADR 0103 Decisions 2 and 6)
  *   describeConcept(read, headerKey)              a concept, as the operations answer it (Decision 11), or null
  *   conceptFacts(read, headerKey)                 a concept's nodes, with their properties and tags, for an update
  *   nearMatches(read, asked)                      the concepts close to one asked for, capped (Decision 8; by word,
@@ -209,6 +210,11 @@ const NAME_KEYED = Object.freeze({ code: 'name-keyed', status: 409, when: "A new
 const NOTHING_TO_CHANGE = Object.freeze({ code: 'nothing-to-change', status: 400, when: 'A call that names no field to change: name, plural, slug or description' });
 /** create-concept's own check (ADR graph-operations-first-slice/0103 Decision 2): a key stays with one own concept. */
 const KEY_IN_USE = Object.freeze({ code: 'key-in-use', status: 409, when: "A name whose key another of this instance's own concepts holds, when the call repeats none: a concept's key, what its elements' JSON is filed under, never changes; the refusal names the concept that holds it" });
+/**
+ * update-concept's, the same code and status (ADR graph-operations-first-slice/0103 Decision 6): a rename that would move
+ * a header's key onto one another own concept holds. Only a header whose JSON holds no oKeys has a key a rename moves.
+ */
+const RENAME_KEY_IN_USE = Object.freeze({ code: 'key-in-use', status: 409, when: "A new singular name for a concept whose JSON holds no key (oKeys), whose key is then its singular name's, when another of this instance's own concepts holds the key the new name gives; the refusal names the concept that holds it" });
 /** update-concept's (ADR graph-operations-first-slice/0103 Decision 6): a firmware concept's slug stays firmware's. */
 const FIRMWARE_SLUG = Object.freeze({ code: 'firmware-slug', status: 409, when: "A slug the active firmware names one of its concepts by, which a ref by that slug should name alone; the refusal names that concept's address. A concept that already holds such a slug keeps it" });
 
@@ -502,9 +508,27 @@ function readJson(raw) {
 }
 
 /**
+ * A header's slug, made slug and key from its JSON, its singular name and its slug tag's value: { slug, madeSlug, oKey }.
+ * slug is the tag's value, else oSlugs.singular, else the slug of the singular name; madeSlug is oSlugs.singular, else
+ * the slug of the singular name; oKey is oKeys.singular, else the key of the singular name. So for a header whose JSON
+ * holds no oSlugs and no oKeys, its made slug and key follow its singular name, and a rename moves them (ADR
+ * graph-operations-first-slice/0103 Decisions 3 and 6).
+ */
+function derivedOf(json, singular, slugTagValue) {
+  const ch = json && isObject(json.conceptHeader) ? json.conceptHeader : {};
+  const fromName = (f) => (singular ? f(singular) : null);
+  const madeSlug = (isObject(ch.oSlugs) && typeof ch.oSlugs.singular === 'string' && ch.oSlugs.singular) || fromName(CN.toSlugName);
+  return {
+    slug: slugTagValue || (isObject(ch.oSlugs) && ch.oSlugs.singular) || fromName(CN.toSlugName),
+    madeSlug,
+    oKey: (isObject(ch.oKeys) && typeof ch.oKeys.singular === 'string' && ch.oKeys.singular) || fromName(CN.toKeyName),
+  };
+}
+
+/**
  * One concept header's facts, from its rows of C2 or C8b: { key, uuid, name, author, hasLetter, names, slug, madeSlug,
  * oKey, description, json }. madeSlug is the slug it was made with, oSlugs.singular, which no write changes; for a
- * header with no oSlugs, the slug of its singular name (ADR graph-operations-first-slice/0103 Decision 3).
+ * header with no oSlugs, the slug of its singular name (ADR graph-operations-first-slice/0103 Decision 3; derivedOf).
  */
 function headerOf(rows) {
   const r0 = rows[0];
@@ -515,9 +539,7 @@ function headerOf(rows) {
   const singular = (namesTag && namesTag.value) || (isObject(ch.oNames) && ch.oNames.singular) || r0.name || '';
   const plural = (namesTag && namesTag.value1) || (isObject(ch.oNames) && ch.oNames.plural) || '';
   const slugTag = tag('slug');
-  const slug = (slugTag && slugTag.value) || (isObject(ch.oSlugs) && ch.oSlugs.singular) || (singular ? CN.toSlugName(singular) : null);
-  const madeSlug = (isObject(ch.oSlugs) && typeof ch.oSlugs.singular === 'string' && ch.oSlugs.singular) || (singular ? CN.toSlugName(singular) : null);
-  const oKey = (isObject(ch.oKeys) && typeof ch.oKeys.singular === 'string' && ch.oKeys.singular) || (singular ? CN.toKeyName(singular) : null);
+  const { slug, madeSlug, oKey } = derivedOf(json, singular, slugTag && slugTag.value);
   const descTag = tag('description');
   const description = (descTag && descTag.value) || (typeof ch.description === 'string' ? ch.description : null);
   return { key: r0.key || null, uuid: r0.uuid || null, name: r0.name || null, author: r0.author || null, hasLetter: r0.hasLetter === true, names: { singular, plural }, slug, madeSlug, oKey, description, json };
@@ -658,17 +680,21 @@ function standingAt(own, name, ta, slug) {
   return null;
 }
 
+/** How key-in-use's message ends for create-concept (ADR graph-operations-first-slice/0103 Decision 2). */
+const NEW_CONCEPT_KEY = "and a concept's key never changes. Give the new concept another name.";
 /**
  * The own concept that holds `key`, from the list ownConcepts read, the first by address when more than one does, with
- * key-in-use's message (ADR graph-operations-first-slice/0103 Decision 2). → { concept, message }, or null
+ * key-in-use's message (ADR graph-operations-first-slice/0103 Decision 2). `except`, a header's tapestryKey, is left
+ * out: update-concept's own concept. `ending` ends the message after "can't share a key, ": create-concept's by
+ * default. → { concept, message }, or null
  */
-function keyHolder(own, key) {
-  const holders = own.filter((c) => c.oKey === key).sort((a, b) => String(a.uuid).localeCompare(String(b.uuid)));
+function keyHolder(own, key, { except = null, ending = NEW_CONCEPT_KEY } = {}) {
+  const holders = own.filter((c) => c.oKey === key && (except === null || c.key !== except)).sort((a, b) => String(a.uuid).localeCompare(String(b.uuid)));
   if (!holders.length) return null;
   const c = holders[0];
   return {
     concept: c,
-    message: `The key ${key}, which elements' JSON is filed under, belongs to ${c.names.singular || c.name || 'a concept'} (${c.uuid}), whose slug is ${c.slug}: two of this instance's concepts can't share a key, and a concept's key never changes. Give the new concept another name.`,
+    message: `The key ${key}, which elements' JSON is filed under, belongs to ${c.names.singular || c.name || 'a concept'} (${c.uuid}), whose slug is ${c.slug}: two of this instance's concepts can't share a key, ${ending}`,
   };
 }
 
@@ -979,7 +1005,7 @@ const CONCEPT = Object.freeze({
     address: { type: 'string', description: "The header's nostr address, 39998:<assistant>:<d>: the address a letter for it would carry" },
     names: { ...NAMES, description: 'Its singular and plural names' },
     slug: { type: 'string', nullable: true, description: 'Its slug: a kebab-case handle a ref can name it by. Two of this instance\'s concepts may hold one slug, and a ref by it then names both' },
-    key: { type: 'string', nullable: true, description: "Its key, oKeys.singular: what its elements' JSON is filed under. It never changes" },
+    key: { type: 'string', nullable: true, description: "Its key, oKeys.singular: what its elements' JSON is filed under. It never changes, but for a header whose JSON holds no oKeys: its key is then its singular name's, and follows a rename" },
     description: { type: 'string', nullable: true, description: "Its description: the header's description tag, else its JSON's" },
     hasLetter: { type: 'boolean', description: 'Whether its header came from a nostr event' },
   },
@@ -1006,10 +1032,10 @@ const SIMILAR = Object.freeze({
 module.exports = {
   ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR, WORD_CANDIDATES, MAX_WORD_CANDIDATES,
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
-  KEY_IN_USE, FIRMWARE_SLUG,
+  KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,
   rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, LETTER_TAGS, MAX_RECORD, cleanInputs,
-  conceptNodes, readJson, headerOf, ownConcepts, standingAt, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
+  conceptNodes, readJson, derivedOf, headerOf, ownConcepts, standingAt, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, firmwareHeadersIn, headersAt,
 };

@@ -789,8 +789,8 @@ test('SR33: firmware-slug comes after the concept\'s own checks (not-own-concept
 test('SR39: over PAIRS, a rename of plainhead, whose header holds no JSON, onto cat\'s key is refused key-in-use naming cat; plainhead is still found by its name', async () => {
   const { a, k, file } = await pairs();
   const body = refusedOf(a, 'plain-cat', 409, 'key-in-use');
-  const want = `The key cat, which elements' JSON is filed under, belongs to cat (${at('cat')}), whose slug is feline: two of this instance's concepts can't share a key.`;
-  assert(String(body.error).startsWith(want) && /Nothing changed\./.test(body.error) && body.input === 'name' && !('rule' in body), `key-in-use, naming cat, input name, no rule; got ${show(body)}`);
+  const want = `The key cat, which elements' JSON is filed under, belongs to cat (${at('cat')}), whose slug is feline: two of this instance's concepts can't share a key, and plainhead (${at('plainhead')}) has no key in its JSON, so its key would be the new name's. Nothing changed. Choose another name.`;
+  assert(body.error === want && body.input === 'name' && !('rule' in body), `key-in-use, naming cat, word for word, input name, no rule; got ${show(body)}`);
   const again = okOf(a, 'plainhead-again');
   assert(again.outcome === 'already-exists' && again.concept.conceptHeader === k.plainhead, `plainhead again answers plainhead; got ${show(again).slice(0, 400)}`);
   const g = S.readState(file);

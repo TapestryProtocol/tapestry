@@ -452,7 +452,7 @@ function throwFindings(found, every, wayOn, inputOf = null) {
 
 /**
  * Run the rule element-fits-schema over `items` and throw its first finding as the write path throws a guard's, with
- * `rule` set (as _concepts.js's recheck does): each element write calls it in apply, once it has built the JSON it
+ * `rule` set (src/operations/write.js, step 2): each element write calls it in apply, once it has built the JSON it
  * would store (Decisions 12 and 16). With `every`, the refusal's message joins every finding's, so a change that
  * breaks two concepts' sections names the problems of both; its code is the first finding's (ADR 0021 Decision 11).
  * With `wayOn`, throwFindings ends it with that sentence when tolerate would save the change. With `inputOf`, a
