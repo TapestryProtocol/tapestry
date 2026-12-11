@@ -35,6 +35,8 @@ This guide tells a builder how the Explorer looks and how it behaves. The first 
 
 **Handles.** The later sections define the page types P1 to P15 and the behaviors B1 to B35. Each behavior stands once, in full, under its number, and a builder builds from these. The entries below cite them by those handles. The section "Visual identity" defines the visual decisions V1 to V25.
 
+**The terms panel and the hints wait for a later phase (PRD D58).** The owner moved them out of the first version on 2026-12-11. Wherever this guide names the link "What the terms mean" (X4), the terms panel, a hint or a term button, the first version builds none of it. A label that would carry a hint stands as plain text, and a column heading holds its words, then the sort button. The guide keeps those parts as drawn, for that later phase. When they come, the terms live in each instance's graph, as elements of a concept, and not in the words file.
+
 **Terms of this guide.**
 
 - "The owner" is the person who asked for the Explorer. "An instance's owner" is the role.
@@ -53,7 +55,7 @@ This guide tells a builder how the Explorer looks and how it behaves. The first 
 
 Each principle binds every screen and every piece, and a reviewer can check each one. Each ends with its reason or its source.
 
-1. **The Explorer only reads.** No control adds, edits, deletes, connects, saves or publishes anything. The theme of the first version is "Read the graph", and every change to the graph belongs to a later phase. The terms panel says so in a standing line (X7). Advanced says so under its title (X196).
+1. **The Explorer only reads.** No control adds, edits, deletes, connects, saves or publishes anything. The theme of the first version is "Read the graph", and every change to the graph belongs to a later phase. Advanced says so under its title (X196). In a later phase the terms panel says so too, in a standing line (X7, PRD D58).
 
 2. **The graph decides.** The Explorer reads what a word belongs to from the graph alone. A count equals the number of rows in the table it stands for. The owner's answer on membership was "Follow the graph", and the approved discovery brief sets the rule for counts.
 
@@ -71,7 +73,7 @@ Each principle binds every screen and every piece, and a reviewer can check each
 
 9. **Every part that loads has three designed states.** While the Explorer reads, the part shows a skeleton under a caption that says what the Explorer is reading. Where the reading state is one value or one line, words stand in the value's place and no bar shows: "Checking who is signed in…" (X21), "Checking…" in place of a mark (X104), the tier line TL6, the name of a link's target (X145), a trail step's cut key, and the card "Compared" (X205) while it reads X210. A failure says what happened and what to do. It sits inside the part that failed, and the rest of the page stays readable. A part with nothing to show says what the Explorer lists there. Where a control leads somewhere useful, the part offers it: "Clear the filter" under a filter, the two links of X51 on the not-found page, "Open Properties" under X120, and "Search the whole graph" (X59) under X58 inside a tapestry. Some places with nothing to show hold one sentence and no control, such as X61, X64, X65, X98 and X109. The design guardrail asks for all three states. It also asks that an empty state say what will appear and how to start, and that a part show a skeleton at least while it reads. The one-sentence empty states and the reading states made of words set those two rules aside, and the owner confirmed both on 2026-12-11 (calls 83 and 84).
 
-10. **The brief's terms, exactly.** Labels use the terms of the owner's brief: Node, Relationship, Word, Concept, element, set, superset, property, core nodes, concept header, JSON Schema, Validation node, Graph, tapestry, brain, and Tier 1, Tier 2 and Tier 3 with "generic", "schema-driven" and "custom". Labels use the owner's storage terms exactly: tapestryValue, Tapestry LMDB, tapestryKey, json tag node, Tapestry JSON. Plain language holds everywhere else. A person who has never met the terms must get through each step. The terms panel and the hints serve that person.
+10. **The brief's terms, exactly.** Labels use the terms of the owner's brief: Node, Relationship, Word, Concept, element, set, superset, property, core nodes, concept header, JSON Schema, Validation node, Graph, tapestry, brain, and Tier 1, Tier 2 and Tier 3 with "generic", "schema-driven" and "custom". Labels use the owner's storage terms exactly: tapestryValue, Tapestry LMDB, tapestryKey, json tag node, Tapestry JSON. Plain language holds everywhere else. A person who has never met the terms must get through each step. In the first version the kind line and the sentence under each title serve that person. The terms panel and the hints wait for a later phase (PRD D58).
 
 11. **Rendering tiers stay apart from the design system's tiers.** The brief's Tier 1, Tier 2 and Tier 3 say how a page lays a word out. They never use the design system's TierTile, its VerificationCoin or any `--trust-*` token. The brief keeps the rendering tiers apart from the design system's verification tiers.
 
@@ -811,6 +813,7 @@ A screen on the canvas is a still. It cannot show these things, so this guide gi
 
 #### Term button and hint
 
+- **Status:** a later phase (PRD D58). The first version builds no term button and no hint, and a label that would carry one stands as plain text.
 - **Source:** hand-built from tokens. The design system's Tooltip measures 3.6:1 in Dark, and a screen cannot draw it open.
 - **Screen:** [R3-Hint](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Hint)
 - **Visual:** The term is a button, 44 px high, that shows the term with a dotted underline. In a column heading the term is `caption` at semibold weight. The hint is a floating card, 320 px wide, with `--space-4` of padding and the stacking order 60. It holds the term in semibold, its definition, then "Example: " (X19) and the example where the term has one.
@@ -967,6 +970,7 @@ Each panel of this group is a floating card. One floating thing is open at a tim
 
 #### Terms panel
 
+- **Status:** a later phase (PRD D58). The first version builds no terms panel and no link to it.
 - **Source:** hand-built from tokens.
 - **Screen:** [R3-Terms](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Terms)
 - **Visual:** A floating card at the top right of the page's content, 720 px wide, with `--space-6` of padding and the stacking order 30. It holds the title "What the terms mean" (X4) in the class `h4`, the text control "Close" with the accessible name "Close what the terms mean" (L5), the standing line X7, and then the terms in two columns. A term is its name, its definition in `body-small` and its example in `caption`. Under the entry of Word a block spans both columns, with a title and four lines. The panel never scrolls. At 760 px it takes the full width of the content.
@@ -1341,7 +1345,7 @@ The top bar is one shared part. Every page mounts it. Left to right it holds:
 2. the page's name, "Explorer" (X1);
 3. the instance's web address as plain text. Every screen shows the sample home.tapestry.example;
 4. the role line: "Your instance" (X2) for an instance's owner, "You are an admin here" (X3) for an admin. While the Explorer reads the reader's role, the line is absent;
-5. the link "What the terms mean" (X4), which opens the terms panel;
+5. the link "What the terms mean" (X4), which opens the terms panel, in a later phase (PRD D58);
 6. the account button, a plain disc on the canvas, with the accessible name "Account menu" (X5). It opens the account menu.
 
 No alert sits in the top bar. A failure shows in the page.

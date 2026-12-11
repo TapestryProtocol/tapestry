@@ -34,7 +34,7 @@ These rules bind the Explorer's own words: every string of the words file and ev
 
 1. **No filler.** A string states a fact, names a control or says what to do. X56 reads "Type two or more characters."
 2. **No superlatives and no praise.** Nothing is "seamless" or "effortless". A mark states a result and grades nothing.
-3. **No term without its explanation.** Every term of the brief that stands in a label has a sentence in the terms panel. The labels listed under "The terms and how the Explorer explains them" also carry a hint.
+3. **No term without its explanation.** Every term of the brief that stands in a label has a sentence in the terms panel. The labels listed under "The terms and how the Explorer explains them" also carry a hint. In the first version, which builds no terms panel and no hint (PRD D58), the kind line and the sentence under each title carry this rule.
 4. **Active voice, with a named actor.** "The Explorer could not check who is signed in." (X212). A string that holds "is", "are" or "was" followed by "by" needs a second reading, because that shape signals the passive. The three marks and "Not set" are fixed terms, so this rule leaves them alone. A state label with no verb may stand: "Built", "Never built", "Copied".
 5. **Short sentences.** One fact to a sentence where the fact is new to the reader. RS4 takes three sentences: "graphContext is missing. Building a word writes its Tapestry JSON and adds graphContext. No build has run on this word."
 6. **Specific over vague.** A string gives the number and the name. X38: "The checks did not finish. {m} of {n} elements have no mark."
@@ -74,7 +74,7 @@ These rules bind the Explorer's own words: every string of the words file and ev
 
 The terms table lives in the words file under T ids: T1 to T53, the four lines T2a to T2d, and T-none. This guide does not repeat it. Each row gives the term, its sentence and an example from the owner's instance. Each sentence agrees with the owner's answers (D29 to D46).
 
-The Explorer explains a term in up to three ways:
+The Explorer explains a term in up to three ways, listed below. The first version builds the first alone: the hint and the panel wait for a later phase (PRD D58), and the terms will then live in each instance's graph.
 1. **The kind line and the sentence under the title** say on every page what the thing is (K1 to K26). The sentence comes from the terms table. On a word's page, K5 puts T2 under the title: "A node whose data is expected to be JSON."
 2. **A hint.** A term with a hint is a button that shows the term with a dotted underline. Pressing it or pointing at it opens the hint, and Esc closes it. The hint holds the term's sentence, then "Example: " (X19) and the example where the row has one. The screen R3-Hint shows one hint open.
 3. **The panel.** The top bar link "What the terms mean" (X4) opens the panel. It lists every row in the order T1 to T32, then T52 and T53, then T33 to T51. Its first line is X7. The screen R3-Terms shows it open.
