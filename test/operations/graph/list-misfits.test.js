@@ -816,7 +816,7 @@ const fieldOf = (section, label) => (section.split('\n').find((l) => l.startsWit
 test('LM23 [AC5, Decision 9]: the rulebook\'s rules 7 and 10 name it in their Check fields, and firmware\'s copies of them; the catalog has its row; BIBLE §10\'s Tolerated misfits bullet names it', () => {
   for (const [from, file] of [['## 7. `element-fits-schema`', 'element-fits-schema.json'], ['## 10. `enumerated-value-allowed`', 'enumerated-value-allowed.json']]) {
     const s = sectionOf('docs/GRAPH_RULES.md', from);
-    assert(/graph list-misfits/.test(fieldOf(s, 'Check')), `the rulebook's ${from.slice(3)} says, in its Check field, that graph list-misfits judges one concept's elements now (Decision 9); got ${show(fieldOf(s, 'Check').slice(0, 300))}`);
+    assert(/graph list-misfits/.test(fieldOf(s, 'Check')), `the rulebook's ${from.slice(3)} names graph list-misfits in its Check field (Decision 9; what it says of each mode is story graph-operations-first-slice #97's); got ${show(fieldOf(s, 'Check').slice(0, 300))}`);
     assert(/dlist-watchlist\/0003/.test(fieldOf(s, 'Source')), `its Source gives ADR dlist-watchlist/0003; got ${show(fieldOf(s, 'Source').slice(0, 300))}`);
     const element = fs.readFileSync(path.join(ROOT, 'firmware/versions/v1.0.0/concepts/graph-rule/elements', file), 'utf8');
     assert(/graph list-misfits/.test(element), `firmware's copy of it, ${file}, made with node src/firmware/graph-rules.js, says so too`);

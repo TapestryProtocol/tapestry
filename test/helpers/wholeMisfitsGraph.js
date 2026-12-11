@@ -41,6 +41,9 @@
  *   headerEntry  a change entry labelled ConceptHeader too
  *   and a second IS_THE_JSON_SCHEMA_FOR link from gadget's one JSON schema node to its header
  *   → their keys, with setLinkAddress.
+ * firmwareSetLinks() and addSetLinks(state, keys, links) add the nodes lifecycle seed-firmware leaves for firmware's
+ * set links, with their install record, and their look-alikes (story graph-operations-first-slice #95; each function's
+ * comment says what it adds).
  */
 
 const path = require('path');
@@ -169,6 +172,91 @@ function addProbes(state, k, fw) {
   return out;
 }
 
+/**
+ * What firmware's install target holds for its sets' links in this run's environment, in a child (story
+ * graph-operations-first-slice #95) → { version, source, links, setFiles, elementFile, problems }: links are the
+ * target's nodes that have a letter, each { address (the stand-in), name, tags, file, cameFrom }; elementFile the file of
+ * one of firmware's elements.
+ */
+function firmwareSetLinks() {
+  const dir = S.tmp('whole-misfits-links-');
+  const child = spawnSync(process.execPath, ['-e', `
+    const F = require(${JSON.stringify(path.join(ROOT, 'src/api/normalize/firmware.js'))});
+    const target = require(${JSON.stringify(path.join(ROOT, 'src/firmware/target.js'))}).buildTarget({ dir: F.firmwareDir(), ta: '${TA}' });
+    const nodes = target.nodes || [];
+    const links = nodes.filter((n) => n && n.letter).map((n) => ({ address: n.address, name: n.name, tags: n.tags, file: n.file, cameFrom: n.cameFrom }));
+    const element = nodes.find((n) => n && n.role === 'element' && typeof n.file === 'string');
+    process.stdout.write('RESULT:' + JSON.stringify({ version: target.version, source: target.source && target.source.digest, links, setFiles: nodes.filter((n) => n && n.role === 'set').map((n) => n.file), elementFile: element ? element.file : null, problems: target.problems || [] }));
+  `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), maxBuffer: 64 * 1024 * 1024 });
+  const line = (child.stdout || '').split('RESULT:')[1];
+  if (!line) throw new Error(`wholeMisfitsGraph: the child gave no set links: ${(child.stderr || '').slice(-600)}`);
+  return JSON.parse(line);
+}
+
+/**
+ * The nodes lifecycle seed-firmware leaves for firmware's set links, and their look-alikes, each an element of gadget's
+ * superset, the concept the seed judges with a schema, so that one with no json tag is named no-json (story
+ * graph-operations-first-slice #95; its test plan, "The graphs"). `fl` is firmwareSetLinks()'s answer.
+ *   links         one for each of the target's set links: at a random d-tag, the target's name and tags but d, the
+ *                 assistant as author, no json tag, cameFrom and installed as the install writes them
+ *   alike         as the first, at another random d-tag, with neither property
+ *   halfInstalled, halfCameFrom   as alike with installed alone, or cameFrom alone
+ *   otherFile     as alike with the whole record, its cameFrom naming a path no set file of the firmware has
+ *   elementFile   as alike with the whole record, its cameFrom naming one of firmware's elements' files
+ *   theirs        as the first with the whole record, by another author
+ *   badRecord     as alike with cameFrom right and installed '[1]'; badRecord2 with installed {"digest":1,"parts":{}}
+ *   oldSet        a node labelled Set, at an address the target doesn't list, with no letter tags and the first's
+ *                 whole record: a set whose slug a release changed and whose file it kept
+ *   recordOnly    a node of the assistant's with the first's name and whole record and none of the letter tags
+ *   bigRecord     as the first, its installed record over 10,000 characters
+ * → { links: [{ key, address, file }], alike, halfInstalled, halfCameFrom, otherFile, elementFile, theirs, badRecord,
+ *     badRecord2, oldSet, recordOnly, bigRecord } (keys), with record(file), the record given a node for a file.
+ */
+const OTHER_AUTHOR = 'ef'.repeat(32);
+function addSetLinks(state, k, fl) {
+  const b = P.over(state);
+  const gadgetSup = b.byKey(k.gadgetSuperset);
+  if (!gadgetSup) throw new Error("wholeMisfitsGraph: the seed lacks gadget's superset");
+  if (!fl.links.length) throw new Error("wholeMisfitsGraph: firmware's target holds no set links");
+  const crypto = require('crypto');
+  const sha = (x) => crypto.createHash('sha256').update(String(x)).digest('hex');
+  const record = (file, link) => ({
+    cameFrom: JSON.stringify({ kind: 'file', address: file, id: (link && link.cameFrom && link.cameFrom.id) || sha(file) }),
+    installed: JSON.stringify({ version: fl.version, source: fl.source, digest: sha(`node ${file}`), parts: { name: sha('name'), tags: sha('tags') }, at: '2026-12-10T00:00:00.000Z' }),
+  });
+  const LETTER = new Set(['nodeFrom', 'nodeTo', 'relationshipType']);
+  const make = (link, { props = {}, author = TA, d = crypto.randomBytes(16).toString('hex'), labels = ['ListItem', 'TapestryNode'], letter = true } = {}) => {
+    const uuid = `39999:${author}:${d}`;
+    const n = b.add(labels, { uuid, kind: 39999, pubkey: author, name: link.name, created_at: 1763000000, tapestryKey: b.key(), ...props });
+    link.tags.filter((t) => letter || !LETTER.has(t[0])).map((t) => (t[0] === 'd' ? ['d', d] : t)).forEach((t, i) => b.tag(n, t, i));
+    b.link(gadgetSup, 'HAS_ELEMENT', n);
+    return n;
+  };
+  const first = fl.links[0];
+  const out = { links: [] };
+  for (const link of fl.links) {
+    const n = make(link, { props: record(link.file, link) });
+    out.links.push({ key: n.props.tapestryKey, address: n.props.uuid, file: link.file });
+  }
+  const whole = record(first.file, first);
+  out.alike = make(first).props.tapestryKey;
+  out.halfInstalled = make(first, { props: { installed: whole.installed } }).props.tapestryKey;
+  out.halfCameFrom = make(first, { props: { cameFrom: whole.cameFrom } }).props.tapestryKey;
+  out.otherFile = make(first, { props: record('concepts/no-such-concept/sets/no-such-set.json') }).props.tapestryKey;
+  if (!fl.elementFile) throw new Error("wholeMisfitsGraph: firmware's target holds no element file");
+  out.elementFile = make(first, { props: record(fl.elementFile) }).props.tapestryKey;
+  out.theirs = make(first, { props: whole, author: OTHER_AUTHOR }).props.tapestryKey;
+  out.badRecord = make(first, { props: { cameFrom: whole.cameFrom, installed: '[1]' } }).props.tapestryKey;
+  out.badRecord2 = make(first, { props: { cameFrom: whole.cameFrom, installed: JSON.stringify({ digest: 1, parts: {} }) } }).props.tapestryKey;
+  out.oldSet = make(first, { props: whole, d: 'a-set-slug-the-target-dropped', labels: ['ListItem', 'Set', 'TapestryNode'], letter: false }).props.tapestryKey;
+  out.recordOnly = make(first, { props: whole, letter: false }).props.tapestryKey;
+  const big = JSON.parse(whole.installed);
+  big.parts.pad = 'p'.repeat(12000);
+  out.bigRecord = make(first, { props: { cameFrom: whole.cameFrom, installed: JSON.stringify(big) } }).props.tapestryKey;
+  out.record = record;
+  return out;
+}
+
 async function seedWholeMisfits() {
   const fw = firmwareAddresses();
   if (fw.problems.length) throw new Error(`wholeMisfitsGraph: K.firmwareNodeAddresses() answers a problem in the run's environment: ${fw.problems.join('; ')}`);
@@ -230,4 +318,4 @@ async function seedWholeMisfits() {
   return seed;
 }
 
-module.exports = { seedWholeMisfits, addBrokenConcepts, addProbes, firmwareAddresses, KEYS, BROKEN_SCHEMA, ADMIN };
+module.exports = { seedWholeMisfits, addBrokenConcepts, addProbes, addSetLinks, firmwareAddresses, firmwareSetLinks, KEYS, BROKEN_SCHEMA, ADMIN, OTHER_AUTHOR };
