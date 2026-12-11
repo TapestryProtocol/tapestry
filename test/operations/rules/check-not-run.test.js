@@ -130,7 +130,9 @@ test('CR9: what went unjudged, and a rule file that failed to load, reach the an
     const before = X.rulebook().length;
     firmware.firmwareDir = real;
     const after = X.rulebook().length;
-    const book = X.rulebook().filter((r) => r.status !== 'retired');
+    // Story graph-operations-first-slice #101 (ADR 0101 Decisions 12 to 14): a rule on RETIRED never runs, so a check
+    // whose book holds one is never complete. The path to true is shown over a book without it.
+    const book = X.rulebook().filter((r) => r.status !== 'retired' && !X.RETIRED.includes(r.name));
     // Story graph-operations-first-slice #53 (ADR 0053 Decision 1): an item says what it is about, and so does an entry.
     const all = book.map((r) => ({ name: r.name, scan: async () => [{ node: '00000000-0000-4000-8000-000000000001' }], violations: async () => [] }));
     rules.loadRules().rules; // loaded for real, then answered for below
@@ -138,6 +140,9 @@ test('CR9: what went unjudged, and a rule file that failed to load, reach the an
     const modules = require.cache[require.resolve(path.join(ROOT, 'src/operations/rules'))].exports;
     modules.loadRules = () => shape;
     delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
+    const X2 = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+    const realBook = X2.rulebook;
+    X2.rulebook = () => realBook().filter((r) => !X2.RETIRED.includes(r.name));
     const graph = require(path.join(ROOT, 'src/operations/graph'));
     graph.read = async () => [];
     const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));

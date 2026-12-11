@@ -1,25 +1,26 @@
 'use strict';
 /**
  * graph unlink-set — take a set out from under one of its parents (catalog §2, Sets; story
- * graph-operations-first-slice #28, AC4–AC6; ADR graph-operations-first-slice/0028 Decision 1).
+ * graph-operations-first-slice #28, AC4–AC6; ADR graph-operations-first-slice/0028 Decision 1; story #101, ADR
+ * graph-operations-first-slice/0101 Decisions 4 to 8).
  *
- * A write through the write path: its guard is set-has-a-parent, it is safe to repeat by set and parent, it records a
- * change entry when it takes the link out, and it signs nothing. It leaves alone the links firmware makes and the ones
- * a peer's event claims (Decisions 6 and 7). It locks the set before it reads anything (Amendments 2 and 3). It removes
- * every copy of the link, since older paths could have made two, then runs the rule again, for a parent another writer
- * took out meanwhile (Decision 9), which rolls it back, naming the parent the set stays under. When the set's own
- * letter still names the parent, its answer says so: export nostr (A10.34) is what sends a new one (D2).
+ * A write through the write path: it has no guard, it is safe to repeat by set and parent, it records a change entry
+ * when it takes the link out, and it signs nothing. It leaves alone the links firmware makes and the ones a peer's event
+ * claims (ADR 0028 Decisions 6 and 7). It locks the set before it reads anything (Amendments 2 and 3). It removes every
+ * copy of the link, since older paths could have made two, then judges once, by the firmware's R6, the graph the call
+ * would leave: when no superset reaches the set any more and it holds an element or a set, it refuses not-empty, which
+ * rolls the delete back (ADR 0101 Decision 4). Its answer says whether a superset still reaches the set (`reached`).
+ * When the set's own letter still names the parent, its answer says so: export nostr is what sends a new one (D2).
  */
 
 const { CHANGE_ENTRY } = require('../../changes');
 const { refusal } = require('../../refusal');
-const { findRule } = require('../../rules');
 const N = require('./_nodes');
 const S = require('./_sets');
 
-const RULE = 'set-has-a-parent';
 const FIRMWARE_LINK = Object.freeze({ code: 'firmware-link', status: 409, when: "The link is one the firmware's definition makes (a set file, existing-sets, a concept manifest or a community reference), which stays as firmware defines it until lifecycle seed-firmware" });
 const PEER_LINK = Object.freeze({ code: 'peer-link', status: 409, when: "The link is one another author's event claims (their set's s tag names the parent), which the instance records as theirs; whether it counts is decided per point of view" });
+const NOT_EMPTY = Object.freeze({ code: 'not-empty', status: 409, when: 'Without the link no superset would reach the set, and it holds an element or a set: by the firmware\'s rules a node that holds one must be a set, which a superset reaches. The refusal names the set, the parent it stays under and what it holds' });
 
 const LETTERS = Object.freeze({
   type: 'array',
@@ -42,39 +43,43 @@ module.exports = {
   summary: 'Take a set out from under one of its parents',
   description: [
     "Takes out the class-thread link from the superset or set `parent` to the set or superset `set`, each named by its tapestryKey: every copy of it there is, with their count in the change entry when there is more than one. `set` stays under its other parents, and an element that `parent`'s concepts reached only through this link is no longer one of their elements. Called again, or when `set` isn't directly under `parent`, it changes nothing, records nothing and answers `already-unlinked`.",
-    "It refuses the set's last parent (the rule `set-has-a-parent`): link the set under another parent first, or delete it once it is empty. A concept's superset has no last parent to keep, since it stays its concept's superset. It leaves alone a link firmware's definition makes, and a link another author's event claims, which the instance records as theirs. When the set's own letter, an event this instance signed, still names `parent` in its `s` tag, `letters` says so. Nothing is signed.",
+    "It judges the graph the call would leave by the firmware's rule R6: every element link and every class-thread link starts at a set, and a set is a superset or a node a superset reaches through class-thread links. So a set may leave its last parent once it holds nothing. When no superset would reach `set` without this link and `set` holds an element or a set, whoever wrote it, the call is refused `not-empty`, naming what it holds: link the set under another parent first (graph link-set), or empty it. A concept's superset is reached at itself, so it leaves its last parent whatever it holds.",
+    "`reached` says whether a superset still reaches `set`, on both outcomes. `false` means none does: it holds nothing, no class thread reaches it, and no write puts anything under it until `graph link-set` puts it under a parent again; `graph delete-set` deletes it. A repeat of the call that left it so answers `already-unlinked` with `reached: false`.",
+    "It leaves alone a link firmware's definition makes, and a link another author's event claims, which the instance records as theirs. When the set's own letter, an event this instance signed, still names `parent` in its `s` tag, `letters` says so. Nothing is signed.",
   ].join('\n\n'),
   inputs: {
     set: N.keyInput("The tapestryKey of the set to take out: a set, or a concept's superset"),
     parent: N.keyInput('The tapestryKey of the parent to take it out from under: a superset or a set'),
   },
   result: {
-    description: "The link, whether this call took it out or it wasn't there, the instance's own letters that still name the parent, and the change entry this call recorded (null when it changed nothing)",
+    description: "The link, whether this call took it out or it wasn't there, whether a superset still reaches the set, the instance's own letters that still name the parent, and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
-      required: ['link', 'outcome', 'letters', 'change'],
+      required: ['link', 'outcome', 'reached', 'letters', 'change'],
       properties: {
         link: S.LINK,
         outcome: { type: 'string', enum: ['unlinked', 'already-unlinked'], description: "unlinked, or already-unlinked when the set wasn't directly under the parent" },
+        reached: { type: 'boolean', description: "Whether a superset reaches the set now: an IS_THE_CONCEPT_FOR link ends at it or at a node above it. false: it holds nothing, and graph link-set puts it under a parent again or graph delete-set deletes it" },
         letters: LETTERS,
         change: CHANGE_ENTRY,
       },
     },
   },
-  refusals: [S.UNKNOWN_SET_OR_PARENT, S.NOT_A_SET, S.NOT_A_PARENT, FIRMWARE_LINK, PEER_LINK],
-  guards: [{ rule: RULE, items: (inputs) => [{ set: inputs.set, without: inputs.parent }] }],
+  refusals: [S.UNKNOWN_SET_OR_PARENT, S.NOT_A_SET, S.NOT_A_PARENT, FIRMWARE_LINK, PEER_LINK, NOT_EMPTY],
+  guards: [],
   repeatKey: ['set', 'parent'],
 
   async apply(inputs, ctx) {
     const { set, parent } = inputs;
     // A relationship's DELETE doesn't lock its ends (the live check, ADR 0028 Amendment 2), so the set is locked before
     // anything here reads (Amendment 3, item 1): two unlink-sets of one set then run one after the other, and the
-    // re-check below sees the other's delete. A key that names no node locks nothing, and unknown-node follows.
+    // judging below sees the other's delete. A key that names no node locks nothing, and unknown-node follows.
     await S.lockNode(ctx.tx, set);
     const read = (cypher, params) => ctx.tx.read(cypher, params);
     const { setNode, parentNode } = await S.requireEnds(ctx.tx, { set, parent });
     const link = { set, parent };
-    if (!(await S.isLinked(read, parent, set))) return { data: { link, outcome: 'already-unlinked', letters: [] }, changes: [] };
+    const already = async () => ({ data: { link, outcome: 'already-unlinked', reached: (await S.reachedBySuperset(read, set)).reached, letters: [] }, changes: [] });
+    if (!(await S.isLinked(read, parent, set))) return already();
     const made = await S.isFirmwareLink(read, parentNode, setNode);
     if (made) {
       throw refusal(FIRMWARE_LINK.code, `The link from ${S.describe(parentNode)} to ${S.describe(setNode)} is firmware's own: it comes from ${made.what}. Firmware's class threads stay as its definition makes them, and a firmware reinstall can put the link back, so it isn't taken out. Nothing changed. Firmware changes through lifecycle seed-firmware (A10.37).`);
@@ -93,17 +98,18 @@ module.exports = {
     );
     const removed = counters.relationshipsDeleted;
     // An unlink that raced this call took it out first.
-    if (!removed) return { data: { link, outcome: 'already-unlinked', letters: [] }, changes: [] };
-    // The re-check (Decision 9). The guard found another parent, so a finding now means another write took it away while
-    // this call ran. The rule decides, and the refusal names the parent the set stays under (Amendment 3, item 2).
-    const rule = findRule(RULE);
-    const found = await rule.violations([{ set }], read);
-    if (found.length) {
-      throw refusal(found[0].code, `${S.describe(setNode)} stays under ${S.describe(parentNode)}: another write took it out from under its other parent while this call ran, so ${S.describe(parentNode)} is now its last parent, and taking it out would leave the set under no superset or set, where no class thread would reach it or its elements. Nothing changed. Link it under another parent first (graph link-set), or delete it once it is empty (graph delete-set).`, { rule: rule.name });
+    if (!removed) return already();
+    // One judging, after the delete and under the set's lock (ADR 0101 Decision 4): the graph as the call would leave it.
+    const { reached } = await S.reachedBySuperset(read, set);
+    if (!reached) {
+      const held = await S.holdsOf(read, set);
+      if (held.elements.count || held.sets.count) {
+        throw refusal(NOT_EMPTY.code, `${S.describe(setNode)} stays under ${S.describe(parentNode)}: without that link no superset would reach it, and it holds ${S.heldWords(held)}. By the firmware's rules a node that holds an element or a set must be a set, which a superset reaches. Nothing changed. Link it under another parent first (graph link-set), or empty it.`, { input: 'set' });
+      }
     }
     const letters = await S.ownLetters(read, parentNode, setNode);
     const change = { change: 'set-unlinked', type: PROP, from: parent, to: set };
     if (removed > 1) change.count = removed;
-    return { data: { link, outcome: 'unlinked', letters }, changes: [change] };
+    return { data: { link, outcome: 'unlinked', reached, letters }, changes: [change] };
   },
 };

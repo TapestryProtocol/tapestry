@@ -54,3 +54,19 @@ As an agent or the owner, I want `graph unlink-set` to refuse only a removal tha
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0101-unlink-set-refuses-by-r6.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/101-unlink-set-refuses-by-r6.test-plan.md`
 - Builds on: ADR `engineering-team/decisions/graph-operations-first-slice/0028-link-set-and-unlink-set.md` (Decisions 4 and 9, Amendments 2 and 3); ADR `engineering-team/decisions/graph-operations-first-slice/0027-create-set.md` (Decisions 4 and 5); ADR `engineering-team/decisions/graph-operations-first-slice/0050-check-says-which-rules-it-didnt-run.md`; ADR `engineering-team/decisions/graph-operations-first-slice/0053-check-goes-rule-by-rule.md` (Decisions 6 and 7); ADR `engineering-team/decisions/graph-operations-first-slice/0061-check-brain-runs-r3-r5-r6.md`
+
+## Notes
+
+Where the build parted from the test plan, and why. Each is the smallest change that kept the planned check.
+
+- **One graph per harness run.** A harness run installs one fake graph, so `sets-reached.test.js` gives each state file its own run: the main file, RS6's, RS5's, RS20's spied file, each race of RS13 and RS21, and the other writes each race waits on.
+- **RS5 runs on the Cypher engine.** `graph delete-set` reads an undirected relationship the path fake can't run, so RS5's file sets `engine: 'cypher'`.
+- **The seed.** `reachGraph()` installs the `concept-header` concept beside the plan's four, since delete-set refuses `not-installed` without it. Its `set` concept has no JSON schema, so before the build RS18's create-set under Strays was refused `no-schema`; after it, `unreached-parent` comes first. `Kittens` gets a HAS_ELEMENT to the change entry `G`, which RS2 needs to show a change entry isn't counted.
+- **RS20 reads one spied file.** The plan's five writes run in one harness run, in order, and the test matches the i-th locking transaction to the i-th write. add-to-concept's six locks are compared as the first six of its `copies` writes, since its mark copies, a write of the same shape, come later.
+- **RS12's reach read.** The plan found it as the first read of IS_THE_CONCEPT_FOR. `requireEnds` and the firmware-link check read that type before the DELETE, so the test finds the reach as the first read of IS_THE_CONCEPT_FOR and IS_A_SUPERSET_OF together.
+- **`holdsOf`'s answer** is `{ elements: { count, first }, sets: { count, first } }`, `first` the first five `{ tapestryKey, name }` by tapestryKey.
+- **link-set's lock** is the first statement of `apply`. Its guard, `class-thread-acyclic`, reads before `apply` runs, so LS31 checks that only reads come before the lock.
+- **create-element** locks `set` only when it isn't the concept's superset, which it knows after reading the concept; CE12 checks that no read naming the set comes before its lock. **add-to-concept** locks `set` after the node's and the header's locks, unless it is one of them.
+- **UL16.** Its command line now unlinks `House cats` and is compared with UL21's route answer, since the set it used holds nothing and is now unlinked.
+- **create-element's CE12** passed before the build as well: before it there was no second lock to check.
+- **CR9 and BR10**, which the plan didn't name, failed after the build. Each shows that a check can be `complete`, over a stubbed book in which every rule has a scan, and with `set-has-a-parent` now `retired` no such book is complete. Each now leaves the rules on `RETIRED` out of its stubbed book and its stubbed rules, so the path to `complete: true` is still shown.

@@ -138,7 +138,17 @@ B is chosen.
 
 ## Measured
 
-Nothing yet. The build fills this in: the reads unlink-set makes for a set 1, 5 and 15 levels below its superset, and for a set on a loop of 50 sets cut off from every superset, counted by the harness's spy on `read`.
+Measured 2026-12-10 on the fake graph (`test/helpers/graphFake.js`'s `readerOver`), counting each call of `read` that `reachedBySuperset` makes. One chain of sets 15 deep under one concept's superset, and a loop of 50 sets with no IS_THE_CONCEPT_FOR link above any of them:
+
+| Node | reached | Reads |
+|---|---|---|
+| the superset itself | true | 1 |
+| a set 1 level below it | true | 2 |
+| a set 5 levels below | true | 6 |
+| a set 15 levels below | true | 16 |
+| a set on the loop of 50 | false | 50 |
+
+A set k levels below its superset costs k + 1 reads, as Decision 2 has it. On the loop each set is read once, and the walk stops when a level brings no node it hasn't read. unlink-set adds one read, `holdsOf`, only when the set is left unreached. RS23 in `test/operations/graph/sets-reached.test.js` holds the same rule over the story's seed. Neo4j wasn't measured: the harness runs no database.
 
 ## Out of scope
 

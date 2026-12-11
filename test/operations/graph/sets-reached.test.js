@@ -339,6 +339,9 @@ const isLock = (s) => s.call === 'tx.run' && s.kind === 'copies';
 const lockKeys = (steps) => steps.filter(isLock).map((s) => (Array.isArray(s.keys) && s.keys.length === 1 ? nameOf(s.keys[0]) : show(s.keys)));
 const isDelete = (s) => s.call === 'tx.run' && s.kind === 'delete';
 const readsInit = (s) => s.call === 'tx.read' && (s.rels || []).some((r) => /IS_THE_CONCEPT_FOR/.test(r.rel));
+// The reach's read walks up by IS_A_SUPERSET_OF and asks of each node whether an IS_THE_CONCEPT_FOR link ends at it: it
+// reads both. requireEnds and the firmware-link check read IS_THE_CONCEPT_FOR alone, before the DELETE.
+const readsReach = (s) => readsInit(s) && (s.rels || []).some((r) => /IS_A_SUPERSET_OF/.test(r.rel));
 const readsHolds = (s) => s.call === 'tx.read' && (s.rels || []).some((r) => r.dir === 'down' && /HAS_ELEMENT/.test(r.rel) && /IS_A_SUPERSET_OF/.test(r.rel));
 const metAt = (state, from, at) => transactions(state.log, from).some((t) => t.steps.some((st) => st.call === 'meanwhile' && st.at === at));
 
@@ -517,8 +520,8 @@ test('RS12 [AC5]: by the spy, the lock first, then the delete, then the reach is
   const steps = holders[0].steps;
   assert(isLock(steps[0]), `its first statement is the lock; got ${show(steps[0])}`);
   const del = steps.findIndex(isDelete);
-  const reach = steps.findIndex(readsInit);
-  assert(del >= 0 && reach > del, `the DELETE comes before the read of whether Holders is reached; got ${show(steps.map((s) => (s.call === 'tx.run' ? s.kind : `read ${(s.rels || []).map((r) => r.rel).join(',')}`)))}`);
+  const reach = steps.findIndex(readsReach);
+  assert(del >= 0 && reach > del && !steps.slice(0, del).some(readsReach), `the DELETE comes before the read of whether Holders is reached; got ${show(steps.map((s) => (s.call === 'tx.run' ? s.kind : `read ${(s.rels || []).map((r) => r.rel).join(',')}`)))}`);
   assert(same(nodeIn(g, keyOf('Holders')).props, nodeIn(seed().state, keyOf('Holders')).props), 'Holders\' properties are as they were');
   const empties = txs.find((t) => t.end === 'commit' && lockKeys(t.steps)[0] === 'Empties' && t.steps.some(isDelete));
   assert(empties, 'RS3\'s transaction is in the log');
@@ -657,7 +660,8 @@ test('RS20 [AC9]: by the spy, link-set locks parent first; create-element, add-t
 
   const at = spiedTx('rs20-add-to-concept');
   assert(at.x.status === 200, `add-to-concept of Fido with set Bin answers 200; got ${at.x.status} ${said(at.x)}`);
-  assert(same(lockKeys(at.steps), ['Fido', 'Fido', 'cat', 'cat', 'Bin', 'Bin']), `add-to-concept locks the node, the header, then Bin; got ${show(lockKeys(at.steps))}`);
+  // The six locks come first; the node's mark copies, a write of the same shape, come later.
+  assert(same(lockKeys(at.steps).slice(0, 6), ['Fido', 'Fido', 'cat', 'cat', 'Bin', 'Bin']), `add-to-concept locks the node, the header, then Bin; got ${show(lockKeys(at.steps))}`);
   const atBin = at.steps.findIndex((s) => isLock(s) && same(s.keys, [keyOf('Bin')]));
   assert(!at.steps.slice(0, atBin).some((s) => s.call === 'tx.read' && Object.values(s.params || {}).includes(keyOf('Bin'))), 'it reads nothing of Bin before Bin\'s lock');
   assert(leavesProps(at.g, 'Bin'), 'the lock leaves Bin\'s properties as they were');

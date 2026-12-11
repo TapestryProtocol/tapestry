@@ -1,7 +1,8 @@
 'use strict';
 /**
  * The class thread's sets (story graph-operations-first-slice #28, ADR graph-operations-first-slice/0028 Decision 2):
- * what graph link-set and unlink-set, and the rules class-thread-acyclic and set-has-a-parent, share.
+ * what graph link-set and unlink-set, and the rules class-thread-acyclic and set-has-a-parent, share. Since story #101
+ * (ADR graph-operations-first-slice/0101) unlink-set judges by the firmware's R6, below, not by set-has-a-parent.
  *
  * A class-thread link runs from a parent to a set by the class thread's propagation type. What counts as which
  * (Decision 5, refined by Amendment 3): a superset is a node labelled Superset that has an address, its uuid; a set,
@@ -42,6 +43,15 @@
  *   findSetRepeat(read, { parent, name, ta, address })  R7: this instance's own set under parent the call repeats (Decision 7)
  *   setDiffers(repeat, { name, description })      each input given that differs from what the repeated set holds
  *   describeSet({ key, address, name, slug, description, parents, hasLetter })  a set as an answer gives it (Decision 13)
+ *
+ * And what the firmware's R6 asks of the set writes (story graph-operations-first-slice #101, ADR
+ * graph-operations-first-slice/0101): whether a superset reaches a node, and what a node holds.
+ *   reachedBySuperset(read, key)                   { reached, superset }: whether an IS_THE_CONCEPT_FOR link ends at the
+ *                                                  node or above it, one read a level (Decisions 1 and 2)
+ *   holdsOf(read, key)                             the element and class-thread links that start at it, counted, the
+ *                                                  first five of each named (Decision 3)
+ *   heldWords(held)                                what holdsOf found, in words, for messages
+ *   requireReached(read, node, input)              unreached-parent when no superset reaches node (Decision 9)
  */
 
 const CN = require('../../../lib/conceptNames');
@@ -597,6 +607,100 @@ function describeSet({ key, address = null, name = null, slug = null, descriptio
   };
 }
 
+// ── whether a superset reaches a node (story graph-operations-first-slice #101, ADR graph-operations-first-slice/0101) ──
+/** A parent no superset reaches (Decision 9): create-set and link-set refuse to put anything under it. */
+const UNREACHED_PARENT = Object.freeze({ code: 'unreached-parent', status: 409, when: 'A parent no superset reaches: no IS_THE_CONCEPT_FOR link ends at it or at any node above it, so by the firmware\'s rules it is no set and nothing may go under it; the refusal names it, and the way on' });
+
+/**
+ * Whether a superset reaches the node `key` (Decisions 1 and 2): an IS_THE_CONCEPT_FOR link ends at it, or at a node
+ * above it by class-thread links, however many. Labels aren't read. It walks up a level at a time, one read a level,
+ * each node read once, and stops at the first level that holds such a node; a loop nothing reaches ends once each of its
+ * nodes is read. → { reached, superset }, superset the tapestryKey of the superset met (the lowest key, when one level
+ * holds two), or null. A key that names no node, or a change entry, isn't reached.
+ */
+async function reachedBySuperset(read, key) {
+  if (typeof key !== 'string' || !key) return { reached: false, superset: null };
+  const { INIT, PROP } = aliases();
+  const seen = new Set([key]);
+  let level = [key];
+  while (level.length) {
+    const rows = await read(
+      `UNWIND $keys AS key
+       MATCH (n:TapestryNode {tapestryKey: key})
+       WHERE NOT n:GraphChange
+       OPTIONAL MATCH (n)<-[:${PROP}]-(u:TapestryNode)
+       WHERE NOT u:GraphChange
+       RETURN key, EXISTS { MATCH (h)-[:${INIT}]->(n) } AS top, u.tapestryKey AS parent`,
+      { keys: level },
+    );
+    const tops = [...new Set(rows.filter((r) => r.top === true).map((r) => r.key))].sort();
+    if (tops.length) return { reached: true, superset: tops[0] };
+    const next = [];
+    for (const r of rows) {
+      if (typeof r.parent !== 'string' || !r.parent || seen.has(r.parent)) continue;
+      seen.add(r.parent);
+      next.push(r.parent);
+    }
+    level = next;
+  }
+  return { reached: false, superset: null };
+}
+
+/** How many of a node's links holdsOf names, at most. */
+const HELD_NAMED = 5;
+/**
+ * What the node `key` holds (Decision 3): how many HAS_ELEMENT links and how many class-thread links start at it, change
+ * entries left out, whoever wrote the node at the end, and the first five nodes of each by tapestryKey, with their names.
+ * A link from the node to itself is a set it holds. → { elements: { count, first: [{ tapestryKey, name }] }, sets: … }
+ */
+async function holdsOf(read, key) {
+  const { PROP } = aliases();
+  const rows = await read(
+    `MATCH (n:TapestryNode {tapestryKey: $key})-[r:HAS_ELEMENT|${PROP}]->(m:TapestryNode)
+     WHERE NOT n:GraphChange AND NOT m:GraphChange
+     RETURN type(r) AS type, m.tapestryKey AS key, m.name AS name`,
+    { key },
+  );
+  const of = (type) => {
+    const links = rows.filter((r) => r.type === type && typeof r.key === 'string');
+    const byKey = new Map();
+    for (const r of links) if (!byKey.has(r.key)) byKey.set(r.key, { tapestryKey: r.key, name: typeof r.name === 'string' && r.name ? r.name : null });
+    const first = [...byKey.values()].sort((a, b) => (a.tapestryKey < b.tapestryKey ? -1 : a.tapestryKey > b.tapestryKey ? 1 : 0)).slice(0, HELD_NAMED);
+    return { count: links.length, first };
+  };
+  return { elements: of('HAS_ELEMENT'), sets: of(PROP) };
+}
+
+/** "1 element", "7 sets", "no sets", for messages. */
+function countOf(n, noun) {
+  if (!n) return `no ${noun}s`;
+  return `${n} ${noun}${n === 1 ? '' : 's'}`;
+}
+/** What holdsOf found, in words: the counts, and the first of each named. */
+function heldWords(held) {
+  const named = (part, noun) => {
+    if (!part.count) return null;
+    const names = part.first.map((x) => describe({ key: x.tapestryKey, name: x.name })).join(', ');
+    const more = part.count > part.first.length ? `, the first ${part.first.length} by tapestryKey` : '';
+    return `${countOf(part.count, noun)} (${names}${more})`;
+  };
+  const parts = [named(held.elements, 'element'), named(held.sets, 'set')];
+  const listed = parts.filter(Boolean);
+  if (!held.elements.count) listed.push(countOf(0, 'element'));
+  if (!held.sets.count) listed.push(countOf(0, 'set'));
+  return listed.join(' and ');
+}
+
+/**
+ * Decision 9: refuse unreached-parent when no superset reaches `node`, a node nodeOf read; `input` names the input it
+ * came from. → the walk's answer, when it is reached
+ */
+async function requireReached(read, node, input) {
+  const r = await reachedBySuperset(read, node.key);
+  if (r.reached) return r;
+  throw refusal(UNREACHED_PARENT.code, `No superset reaches ${describe(node)}, which ${input} names: no IS_THE_CONCEPT_FOR link ends at it or at any node above it, so by the firmware's rules it is no set, and nothing may go under it. Nothing changed. Put it under a superset, or under a set a superset reaches, first (graph link-set), or delete it (graph delete-set).`, { input });
+}
+
 module.exports = {
   UNKNOWN_SET_OR_PARENT,
   NOT_A_SET,
@@ -631,4 +735,9 @@ module.exports = {
   findSetRepeat,
   setDiffers,
   describeSet,
+  UNREACHED_PARENT,
+  reachedBySuperset,
+  holdsOf,
+  heldWords,
+  requireReached,
 };

@@ -57,3 +57,7 @@ We chose **Option A**.
 ## Out of scope
 
 - Any scan, and `rules list-rules`.
+
+## Amendment 1 (2026-12-10, story graph-operations-first-slice #101) — a fifth reason
+
+`notRun`'s `why` gains `retired`: a rule the firmware's rules dropped, which `rules check` doesn't run though its rule file has a scan. `set-has-a-parent` is the one such rule today (ADR graph-operations-first-slice/0101 Decisions 12 and 14). The text above stays as it was written.

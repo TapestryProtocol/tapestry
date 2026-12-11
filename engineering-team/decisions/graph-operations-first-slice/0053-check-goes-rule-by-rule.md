@@ -142,3 +142,7 @@ On Neo4j 5.26.10 in a container on a laptop, heap 768 MB, the operations called 
 - A scan for any other rule, and any repair.
 - A time limit on a read, and timings on a graph of a million nodes or on a server under load.
 - The rulebook's wording.
+
+## Amendment 1 (2026-12-10, story graph-operations-first-slice #101) — rule 6 leaves the check
+
+Decision 6 no longer holds for `rules check` and `rules repair`: they don't run rule 6's scan, and a call that names `set-has-a-parent` is refused `not-checkable` (ADR graph-operations-first-slice/0101 Decision 13). The scan stays in the rule's file, and `rulesNamed` still answers it, so the install's check runs it as before (ADR 0101 Decision 23). The text above stays as it was written.

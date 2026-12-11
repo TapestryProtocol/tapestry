@@ -324,3 +324,7 @@ Decision 16 says a reinstall's pass 1d MERGEs a set's registration again from it
   - A reinstall whose Pass 3 fails leaves those sets out of `set` until the next one, since install logs that failure and goes on (`install.js:1289–1295`). Ledger row `2026-11-15-reinstall-drops-a-supersets-own-membership` records it, for whoever changes pass 1e or Pass 3.
 
 Nothing in create-set changes.
+
+## Amendment 2 (2026-12-10, story graph-operations-first-slice #101) — a parent no superset reaches
+
+Decision 4 changes: a parent that no superset reaches, through IS_THE_CONCEPT_FOR and class-thread links, is refused `unreached-parent` after step 5's repeat (ADR graph-operations-first-slice/0101 Decision 9). AC4 allowed a parent in no class thread, and CS8 tested it; CS8 now expects the refusal. The text above stays as it was written.
