@@ -296,3 +296,13 @@ The owner chose to wire that end state directly (2026-11-15), so a reinstall lea
 - Pointing to another author's concept in place of making one (the shared-concepts app layer).
 - Changing a concept's key, labels or address; `graph delete-concept` (A10.17); properties and the schema (A10.18).
 - Today's routes, which keep finding concepts by name among event nodes (D15).
+
+## Amendment 6 (2026-12-10, after ADR 0103 was accepted): a concept's slug may repeat
+
+ADR graph-operations-first-slice/0103 (story 103) takes the rule `concept-slug-unique` out of both operations, by the owner's rulings of 2026-12-10. The text above is unchanged; where it differs from what follows, this amendment holds.
+
+- **Decision 5.** The rule stays, its file loaded and listed by `rules list-rules`, but it is neither operation's guard. Both declare `guards: []`, and `K.recheck` and `K.createItems` are gone (ADR 0103 Decision 1).
+- **Decision 6.** The rule no longer runs a second time after the lock. create-concept reads the instance's own concepts once, after `K.lock`, and every read that decides the call comes after the lock (ADR 0103 Decisions 4 and 5).
+- **Decision 7.** Step 3 finds the repeat by address and made slug: an own concept whose header is at an address the name gives, plain or with a nonce to `~99`, and whose `oSlugs.singular` (for a header with none, the slug of its singular name) is the slug the name gives. The slug tag plays no part. `key-in-use` (409) is the operation's own refusal, declared in its `refusals`, with no `rule` field and no citation of BIBLE §10 (ADR 0103 Decisions 2 and 3). So `cat`, whose slug is `feline`, is a repeat of the seeded cat, which Amendment 3.2 gave as the case of `key-in-use`; CC8 now uses `web 3` after `web3`.
+- **Decision 8.** `same-slug` takes any other concept with the slug, the instance's own among them, sorted first (ADR 0103 Decision 7).
+- **Decision 9.** The guard and `slug-in-use` go: another own concept may hold the slug given. A slug the active firmware names one of its concepts by is refused `firmware-slug` (409). A header whose JSON holds no `oKeys` has its singular name's key, which a rename moves, so update-concept refuses `key-in-use` (409) for a rename onto a key another own concept holds, and answers the key and slug the concept holds after the write (ADR 0103 Decision 6).
