@@ -297,6 +297,10 @@ const suites = [
   { file: 'admin-action-sweep.test.js' },
   { file: 'admin-action-sweep-access.test.js' },
   { file: 'admin-action-sweep-named.test.js' },
+  // graph-operations-first-slice #125: the legacy routes that write the concept graph, run code, control services, sign
+  // or hold keys are the owner's alone, and an admin's write Cypher is refused (ADR graph-operations-first-slice/0125).
+  // Stack-free: the real middleware in front of markers in a child process; queryPost with the driver stubbed.
+  { file: 'legacy-routes-owner-only.test.js' },
   // security-auth-exposure #9 — the config reader logs key names, never values (ngit c549202b).
   { file: 'config-secret-logging.test.js' },
   // security-auth-exposure #18: the two task reads that answer process command lines are the owner's side's.
@@ -341,6 +345,12 @@ const suites = [
   // security-auth-exposure #26: deleting all relationships runs on the Bolt driver (ADR 0010 and its amendments).
   // Stack-free: the script runs in a child with child_process and the driver helper as preloaded stand-ins.
   { file: 'delete-all-relationships-on-the-driver.test.js' },
+  // security-auth-exposure #27: the scripts nothing runs are gone, and no caller or living doc names them. Stack-free:
+  // it reads the tree with git ls-files.
+  { file: 'scripts-nothing-runs-are-gone.test.js' },
+  // security-auth-exposure #28: the cypher-shell helper is retired; story 13's scan stays with no exception. Stack-free:
+  // it reads the tree with git ls-files and loads three modules.
+  { file: 'cypher-shell-helper-retired.test.js' },
   // graph-operations-first-slice #117: the list-misfits measurement container's stop removes only a container its start
   // labelled. Docker-free: a stand-in docker first on PATH.
   { file: 'measure-container-stop.test.js' },
@@ -479,6 +489,7 @@ const suites = [
   // suites of their own (ADR test-gate-speed/0001). Stack-free in every run: it drives the engine in a child over
   // fixture suites in a temp dir (test/helpers/gateFixtures.js).
   { file: 'gate-side-by-side.test.js' },
+  { file: 'gate-parts-by-time.test.js' },
   // owner-assistant #1 (Loom G5.9.a, ADR owner-assistant/0002): the owner's work stays the SBA's, and customer code
   // never writes or removes the owner's key slot. Stack-free. The backup half is operations/lifecycle/owner-assistant-backup.test.js.
   { file: 'owner-assistant-authoring.test.js' },

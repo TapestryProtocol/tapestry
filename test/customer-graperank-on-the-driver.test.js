@@ -7,7 +7,7 @@
  *          amendment for this story
  *
  * Stack-free: no Neo4j, no APOC, no network, no root. Each script runs in a child Node process with two preloads:
- *   - test/helpers/cypherShellStandIn.js, as story 13's suite uses it: child_process answers the scripts' `source … &&
+ *   - test/helpers/childProcessStandIn.js: child_process answers the scripts' `source … &&
  *     echo $KEY` reads from the case's conf, and `mkdir`, `chown` and `chmod` with nothing; it records every call, pins
  *     Date.now, and sends every path under /var/lib/, /var/log/ and /etc/ to a temp folder.
  *   - test/helpers/neo4jDriverStandIn.js in its preload form: it stands in for src/lib/neo4j-driver.js, answers from the
@@ -16,8 +16,9 @@
  * The child's exit code, stdout, stderr, both stand-ins' calls and every file it left are read after it ends.
  *
  * test/fixtures/customer-graperank-on-the-driver/before.json holds what the code before this story gave for each case
- * of AC-4, recorded by `node test/customer-graperank-on-the-driver.test.js --record-before` with the cypher-shell
- * stand-in printing each read's rows in plain format, and the 4 texts story 13 recorded for these sites.
+ * of AC-4, recorded on 2026-12-11 with the cypher-shell stand-in printing each read's rows in plain format, and the 4
+ * texts story 13 recorded for these sites. The code that recorded it ran the scripts as they were before this story;
+ * story 28 took it out with the cypher-shell helper, and the fixture stays as the record.
  */
 
 const fs = require('fs');
@@ -30,11 +31,10 @@ const SD = require('./helpers/neo4jDriverStandIn');
 const E = require('./helpers/cypherEngine');
 
 const ROOT = path.resolve(__dirname, '..');
-const CSI_FILE = path.join(ROOT, 'test/helpers/cypherShellStandIn.js');
+const CPS_FILE = path.join(ROOT, 'test/helpers/childProcessStandIn.js');
 const SD_FILE = path.join(ROOT, 'test/helpers/neo4jDriverStandIn.js');
 const DRIVER_HELPER = require.resolve(path.join(ROOT, 'src/lib/neo4j-driver.js'));
 const FIXTURE = path.join(ROOT, 'test/fixtures/customer-graperank-on-the-driver/before.json');
-const STORY13_FIXTURE = path.join(ROOT, 'test/fixtures/one-helper-runs-cypher-shell/before.json');
 const neo4jPkg = require(path.join(ROOT, 'node_modules/neo4j-driver'));
 
 const SCORECARDS_REL = 'src/algos/customers/personalizedGrapeRank/initializeScorecards.js';
@@ -80,8 +80,6 @@ const list = (problems) => `\n        - ${problems.join('\n        - ')}`;
 
 /* ─────────────── the cases ─────────────── */
 
-const SCORE_COLUMNS = ['pubkey', 'influence', 'average', 'confidence', 'input'];
-const APOC_COLUMNS = ['batches', 'total', 'timeTaken', 'committedOperations', 'failedOperations', 'failedBatches', 'retries', 'errorMessages'];
 const int = (n) => ({ $int: String(n) });
 
 const CUSTOMER_ROWS = [
@@ -142,26 +140,10 @@ const SCRIPTS = {
 
 /* ─────────────── running a case ─────────────── */
 
-/** A value as cypher-shell's plain format prints it. */
-function plainValue(v) {
-  if (v === null || v === undefined) return 'NULL';
-  if (typeof v === 'string') return `"${v}"`;
-  if (typeof v === 'object' && '$int' in v) return v.$int;
-  if (typeof v === 'object') return '{}';
-  return String(v);
-}
-/** Rows as cypher-shell prints them in plain format: the header, then a line per row. */
-const plain = (columns, rows) => [columns.join(', '), ...rows.map((r) => columns.map((k) => plainValue(r[k])).join(', '))].join(NL) + NL;
-const COLUMNS = { customer: SCORE_COLUMNS, reachable: ['hops'], owner: SCORE_COLUMNS, apoc: APOC_COLUMNS };
-
-/** The cypher-shell stand-in's rules: any extra rules first, the conf values, and for the old code each read's rows as plain text. */
-function csiRules(c, old, extra = []) {
+/** The child_process stand-in's rules: any extra rules first, then the conf values. */
+function cpsRules(c, extra = []) {
   const conf = { ...CONF, ...(c.conf || {}) };
-  const rules = [...extra, ...Object.entries(conf).map(([k, v]) => ({ cypher: false, match: `echo \\$${k}\\b`, stdout: `${v}${NL}` }))];
-  // The old update ran its statement from a file, so cypher-shell's command line names the file.
-  const oldPick = { ...PICK, apoc: 'updateNeo4j\\.cypher' };
-  if (old) for (const [read, rows] of Object.entries(c.reads || {})) rules.push({ cypher: true, match: oldPick[read], stdout: plain(COLUMNS[read], rows) });
-  return rules;
+  return [...extra, ...Object.entries(conf).map(([k, v]) => ({ match: `echo \\$${k}\\b`, stdout: `${v}${NL}` }))];
 }
 /** The driver stand-in's rules: each read's rows, then any extra rules first. */
 const driverRules = (c, extra = []) => [...extra, ...Object.entries(c.reads || {}).map(([read, rows]) => ({ match: PICK[read], rows }))];
@@ -169,32 +151,32 @@ const driverRules = (c, extra = []) => [...extra, ...Object.entries(c.reads || {
 let TMP;
 let runs = 0;
 /**
- * Run a case's script in a child. old: the code before the change, with cypher-shell answering; otherwise the driver
- * stand-in answers. csiExtra: cypher-shell stand-in rules put before the conf's. closeFails: the driver stand-in's
- * closeDriver rejects with the marker. Returns { status, signal, stdout, stderr, csiCalls, driverCalls, files, root }.
+ * Run a case's script in a child, the driver stand-in answering. cpsExtra: child_process stand-in rules put before the
+ * conf's. closeFails: the driver stand-in's closeDriver rejects with the marker. Returns { status, signal, stdout,
+ * stderr, cpsCalls, driverCalls, files, root }.
  */
-function runCase(c, { old = false, extraRules = [], csiExtra = [], closeFails = false, args, timeout = 30000 } = {}) {
+function runCase(c, { extraRules = [], cpsExtra = [], closeFails = false, args, timeout = 30000 } = {}) {
   const s = SCRIPTS[c.script];
   const dir = path.join(TMP, `run-${++runs}`);
   const root = path.join(dir, 'root');
   fs.mkdirSync(root, { recursive: true });
   s.prepare(root, c);
-  const csiScenario = path.join(dir, 'csi.json');
-  const csiRecord = path.join(dir, 'csi-calls.json');
-  fs.writeFileSync(csiScenario, JSON.stringify({ rules: csiRules(c, old, csiExtra), record: csiRecord, fakeRoot: root, now: NOW }));
+  const cpsScenario = path.join(dir, 'cps.json');
+  const cpsRecord = path.join(dir, 'cps-calls.json');
+  fs.writeFileSync(cpsScenario, JSON.stringify({ rules: cpsRules(c, cpsExtra), record: cpsRecord, fakeRoot: root, now: NOW }));
   const sdScenario = path.join(dir, 'sd.json');
   const sdRecord = path.join(dir, 'sd-calls.json');
   fs.writeFileSync(sdScenario, JSON.stringify({ rules: driverRules(c, extraRules), record: sdRecord, marker: MARK, closeFails }));
-  const env = { ...process.env, CSI_SCENARIO: csiScenario, BRAINSTORM_LOG_DIR: path.join(root, 'log'), BRAINSTORM_CONF_PATH: path.join(root, 'etc/brainstorm.conf'), BRAINSTORM_TASK_PID: '4242', HOME: dir };
+  const env = { ...process.env, CHILD_PROCESS_SCENARIO: cpsScenario, BRAINSTORM_LOG_DIR: path.join(root, 'log'), BRAINSTORM_CONF_PATH: path.join(root, 'etc/brainstorm.conf'), BRAINSTORM_TASK_PID: '4242', HOME: dir };
   for (const k of ['NEO4J_URI', 'NEO4J_USER', 'NEO4J_PASSWORD', 'NEO4J_USERNAME', 'NEO4J_ADDRESS', 'SDRIVER_SCENARIO']) delete env[k];
-  const preload = ['-r', CSI_FILE];
-  if (!old) { env.SDRIVER_SCENARIO = sdScenario; preload.push('-r', SD_FILE); }
+  env.SDRIVER_SCENARIO = sdScenario;
+  const preload = ['-r', CPS_FILE, '-r', SD_FILE];
   const r = spawnSync(process.execPath, [...preload, path.join(ROOT, s.rel), ...(args || c.args)], { cwd: root, env, encoding: 'utf8', timeout });
   const read = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
   const files = {};
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else files[path.relative(root, p)] = fs.readFileSync(p, 'utf8'); } };
   walk(root);
-  return { status: r.status, signal: r.signal, stdout: r.stdout || '', stderr: r.stderr || '', csiCalls: read(csiRecord) || [], driverCalls: read(sdRecord), files, root };
+  return { status: r.status, signal: r.signal, stdout: r.stdout || '', stderr: r.stderr || '', cpsCalls: read(cpsRecord) || [], driverCalls: read(sdRecord), files, root };
 }
 
 const TIME = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
@@ -278,7 +260,7 @@ test('AC-1 in every case, no child process runs cypher-shell', () => {
   const problems = [];
   for (const c of CASES) {
     const r = newRun(c.id);
-    const shells = r.csiCalls.filter((k) => k.cypher || /cypher-shell/.test(`${k.command || ''} ${k.file || ''} ${(k.args || []).join(' ')}`));
+    const shells = r.cpsCalls.filter((k) => /cypher-shell/.test(`${k.command || ''} ${k.file || ''} ${(k.args || []).join(' ')}`));
     if (shells.length) problems.push(`${c.id}: ${shells.length} cypher-shell call(s)`);
     if (r.status === null) problems.push(`${c.id}: the script did not end`);
   }
@@ -393,7 +375,7 @@ test('AC-4 the update sets up its log folder with the commands the old code ran,
   const logDir = `/var/log/brainstorm/customers/${NAME}`;
   const logFile = `${logDir}/updateNeo4jWithApoc.log`;
   const want = [`mkdir -p ${logDir}`, `chown brainstorm:brainstorm ${logDir}`, `touch ${logFile}`, `chown brainstorm:brainstorm ${logFile}`];
-  const commands = (r) => r.csiCalls.filter((k) => !k.cypher).map((k) => k.command || [k.file, ...(k.args || [])].join(' '));
+  const commands = (r) => r.cpsCalls.map((k) => k.command || [k.file, ...(k.args || [])].join(' '));
   const problems = [];
   const update = commands(newRun('update'));
   if (show(update.slice(0, 4)) !== show(want)) problems.push(`update: the first commands are ${show(update.slice(0, 5))}`);
@@ -638,7 +620,7 @@ test("AC-8 initializeScorecards: when main's catch runs (no customer folder), th
 });
 
 test('AC-8 updateNeo4jWithApoc: when main rejects (its log folder cannot be made), the script exits 1 with one fixed line and closes the driver after it', () => {
-  const r = runCase(caseById('update'), { csiExtra: [{ cypher: false, match: '^mkdir -p ', fail: 'exit', stderr: 'mkdir: cannot create directory\n' }] });
+  const r = runCase(caseById('update'), { cpsExtra: [{ match: '^mkdir -p ', fail: 'exit', stderr: 'mkdir: cannot create directory\n' }] });
   const problems = [];
   if (r.status !== 1) problems.push(`exit ${r.status}, expected 1`);
   const lines = linesStarting(r.stderr, '[failure] apoc score update: ');
@@ -753,36 +735,6 @@ test("edge: the customer is the owner and a conf value is empty, so the owner's 
   assert(problems.length === 0, list(problems));
 });
 
-/* ─────────────── recording what the old code gave ─────────────── */
-
-/** Run every case on the code before the change and write the fixture. Refuses once the scripts left cypher-shell. */
-function recordBefore() {
-  for (const rel of FILES) {
-    if (!/lib\/cypher-shell/.test(fs.readFileSync(path.join(ROOT, rel), 'utf8'))) throw new Error(`${rel} no longer runs cypher-shell: the fixture records the code before story 25`);
-  }
-  setUp();
-  try {
-    const story13 = JSON.parse(fs.readFileSync(STORY13_FIXTURE, 'utf8')).sites;
-    const ids = ['initializeScorecards own scores', 'initializeScorecards owner reachable', "initializeScorecards owner's scores", 'updateNeo4jWithApoc file'];
-    const sites = Object.fromEntries(ids.map((id) => [id, story13[id]]));
-    const recorded = {};
-    for (const c of CASES) {
-      const r = runCase(c, { old: true });
-      const cypherCalls = r.csiCalls.filter((k) => k.cypher).length;
-      recorded[c.id] = { ...normalized(r, c.script), cypherShellCalls: cypherCalls };
-    }
-    fs.mkdirSync(path.dirname(FIXTURE), { recursive: true });
-    fs.writeFileSync(FIXTURE, `${JSON.stringify({
-      recorded: 'against the code before story security-auth-exposure #25, by recordBefore() in test/customer-graperank-on-the-driver.test.js; sites copied from test/fixtures/one-helper-runs-cypher-shell/before.json',
-      sites,
-      runs: recorded,
-    }, null, 2)}\n`);
-    console.log(`recorded ${CASES.length} runs to ${path.relative(ROOT, FIXTURE)}`);
-  } finally {
-    tearDown();
-  }
-}
-
 /* ─────────────── Run ─────────────── */
 
 async function run() {
@@ -811,12 +763,8 @@ async function run() {
 }
 
 if (require.main === module) {
-  if (process.argv.includes('--record-before')) {
-    recordBefore();
-  } else {
-    process.exitCode = 1;
-    run().then(({ fail }) => { process.exitCode = fail === 0 ? 0 : 1; }).catch((e) => { console.error(e); process.exitCode = 1; });
-  }
+  process.exitCode = 1; // cleared only by a summary with no failures
+  run().then(({ fail }) => { process.exitCode = fail === 0 ? 0 : 1; }).catch((e) => { console.error(e); process.exitCode = 1; });
 }
 
 module.exports = { run };

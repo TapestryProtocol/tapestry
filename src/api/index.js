@@ -569,11 +569,12 @@ async function register(app) {
     app.post('/api/tagging-edges/pass/stop', adminApi.requireOwnerOrAdmin, taggingEdgesPass.handlePassStop);
     app.get('/api/tagging-edges/pass/record', adminApi.requireOwnerOrAdmin, taggingEdgesPass.handlePassRecord);
 
-    // ── BullBoard (task queue operations UI) — owner+admin at /admin/queues ──
+    // ── BullBoard (task queue operations UI): the owner only, at /admin/queues ──
     // Story #13 / ADR 0010 (mount). Story #18 / ADR 0016 widened the gate from
-    // owner-only to owner+admin via requireOwnerOrAdmin. Admin-management
-    // endpoints above (/api/admin/list|add|remove) still use requireOwnerOnly —
-    // see ADR 0016 §Decision §privilege-escalation guardrail.
+    // owner-only to owner+admin; ADR graph-operations-first-slice/0125 Decision 3
+    // made it the owner's alone again: its router retries and removes jobs, and
+    // the central check passes paths outside /api/ on, so this guard is what holds
+    // it. requireOwnerOnly refuses an admin and a caller with no session.
     // Mounted only when TASK_QUEUE_ENABLED=true; when the flag is off, the
     // queue isn't initialized and the route isn't mounted.
     if (brainstormConfig.get('TASK_QUEUE_ENABLED') === 'true') {
@@ -582,7 +583,7 @@ async function register(app) {
             const { mountBullBoard } = require('../manage/taskQueue/queue/bullBoardMount');
             mountBullBoard(app, {
                 queues: taskQueue.getAllQueues(),
-                authMiddleware: adminApi.requireOwnerOrAdmin
+                authMiddleware: adminApi.requireOwnerOnly
             });
         } catch (e) {
             console.warn(`[api] Skipping BullBoard mount: ${e.message}`);

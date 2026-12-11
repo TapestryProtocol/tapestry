@@ -56,3 +56,8 @@ work. For REPORTS it is OPEN.md row `2026-09-27-reports-writers-disagree-on-shap
 `engineering-team/decisions/done/tagging-edges/0001-tagging-edge-contract.md` § Context (the existing FOLLOWS / MUTES /
 REPORTS writers) and § Consequences, "New debt / follow-ups" item 4; OPEN.md row 5; related OPEN.md row
 `2026-09-27-reports-writers-disagree-on-shape`.
+
+**2026-12-11 (security-auth-exposure #27): the reconcile queue writer is gone.** Story 27 deleted
+`src/pipeline/reconcile/processReconciliationQueue.js` with the rest of its folder; nothing ran it. The bullet above
+records it as it was read on 2026-09-27. The writers left are the stream consumer, the batch transfer and the
+reconciliation calculators.

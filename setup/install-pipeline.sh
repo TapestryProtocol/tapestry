@@ -80,7 +80,6 @@ sudo chmod +x *.js
 echo "=== /var/lib/brainstorm files Installation ==="
 
 sudo mkdir -p /var/lib/brainstorm/pipeline/stream
-sudo mkdir -p /var/lib/brainstorm/pipeline/reconcile
 sudo mkdir -p /var/lib/brainstorm/data/published
 sudo mkdir -p /var/lib/brainstorm/algos/personalizedGrapeRank/tmp
 cd /var/lib

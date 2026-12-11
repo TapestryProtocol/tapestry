@@ -27,6 +27,7 @@ module.exports = {
     'and catches the items that arrived while it was off or the instance was down.',
     'It starts off on a new instance, and the setting survives a restart and a redeploy.',
     'The program sees a change within about 2 s: turning it on starts the first sweep at once, and turning it off stops both arrivals and sweeps.',
+    'The automatic adopt adds nothing to a concept the owner protects, whoever turned it on: such an item fails with reason protected-concept, and the owner adopts it with graph adopt.',
     'Give on, sweepMinutes or both. lifecycle auto-adopt-results shows what it did, and why it skipped any item.',
   ].join(' '),
   inputs: {

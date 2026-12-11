@@ -34,7 +34,8 @@ const realSpawnSync = FCP.REAL.spawnSync;
 
 const ROOT = path.resolve(__dirname, '..');
 const DRIVER_HELPER = require.resolve(path.join(ROOT, 'src/lib/neo4j-driver.js'));
-const SHELL_HELPER = require.resolve(path.join(ROOT, 'src/lib/cypher-shell.js'));
+// Deleted in story 28; a require of it would show in require.cache under this path.
+const SHELL_HELPER = path.join(ROOT, 'src/lib/cypher-shell.js');
 const FIXTURE = path.join(ROOT, 'test/fixtures/count-routes-on-the-driver/answers-before.json');
 const neo4jPkg = require(path.join(ROOT, 'node_modules/neo4j-driver'));
 

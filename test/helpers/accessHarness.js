@@ -12,7 +12,9 @@
  * spec.mode === 'middleware'
  *   Builds an Express app: JSON body parser → a test session injector (header X-Test-Session) → the REAL
  *   authMiddleware → a marker handler on every route in spec.routes (optionally behind a real route guard named by
- *   route.realGuard). Listens on an ephemeral loopback port and sends every request in spec.requests:
+ *   route.realGuard: requireSyncManager, requireSyncManagerOrPovSync, requireOwnerOnly or requireOwnerOrAdmin). A
+ *   route whose method is USE is mounted with app.use. Listens on an ephemeral loopback port and sends every request
+ *   in spec.requests:
  *     { id, method, url, caller }   caller ∈ spec.callers: { session|null, proxied: bool, body? }
  *   A proxied caller sends X-Forwarded-For, as all nginx traffic does; a direct-local caller sends none.
  *   Result: { results: [{ id, status, reached, body }] }  (body kept for refusals only).
@@ -82,6 +84,11 @@ async function runMiddleware() {
     const sync = require(path.join(ROOT, 'src/api/strfry/negentropyAccess.js'));
     realGuards.requireSyncManagerOrPovSync = sync.requireSyncManagerOrPovSync;
     realGuards.requireSyncManager = sync.requireSyncManager;
+  } catch { /* reported per route below */ }
+  try {
+    const adminApi = require(path.join(ROOT, 'src/api/admin/index.js'));
+    realGuards.requireOwnerOnly = adminApi.requireOwnerOnly;
+    realGuards.requireOwnerOrAdmin = adminApi.requireOwnerOrAdmin;
   } catch { /* reported per route below */ }
 
   const app = express();

@@ -80,10 +80,12 @@
  * 'private-relay' (the Map's relay is INTRANET, a host that isn't public, holding faraway's 9), 'broader-key' (the Map
  * names 30382).
  *
- * runAdopt({ file, items, rank, requests, cli, spy, ownRelay, timing }) is one harness run with the cypher engine, the
- * relay fake and the rank fake → { req, cmd, spy, error, state(), relayLog(), rankLog() }. ownRelay is merged into the
- * instance's relay's fixture entry (relayFake.js: connect 'refuse', noEose [n], close, …) and timing is relayFake's
- * ({ CONNECT_MS, REQUEST_MS }), both for review round 1's relay failures (Amendment 3.6).
+ * runAdopt({ file, items, rank, requests, cli, spy, ownRelay, timing, preload, env }) is one harness run with the cypher
+ * engine, the relay fake and the rank fake → { req, cmd, spy, error, state(), relayLog(), rankLog() }. ownRelay is merged
+ * into the instance's relay's fixture entry (relayFake.js: connect 'refuse', noEose [n], close, …) and timing is
+ * relayFake's ({ CONNECT_MS, REQUEST_MS }), both for review round 1's relay failures (Amendment 3.6). preload is the
+ * harness's spec.preload, and env is added to the child's environment (story graph-operations-first-slice #126: the
+ * automatic adopt's program run through a preload, its switch in a folder of the run's own).
  */
 
 const crypto = require('crypto');
@@ -394,13 +396,14 @@ async function fresh(prefix, opts) {
 
 // ── a run ──
 /** One harness run: the cypher engine over `file`, the relay fake holding `items` at the instance's relay, the rank fake. */
-function runAdopt({ file, items = ALL_ITEMS, rank = rankFixture('standard'), requests = [], cli = [], spy = false, ownRelay = {}, timing = {} }) {
+function runAdopt({ file, items = ALL_ITEMS, rank = rankFixture('standard'), requests = [], cli = [], spy = false, ownRelay = {}, timing = {}, preload = null, env = {} }) {
   const dir = path.dirname(file);
   const id = crypto.randomUUID();
   const relayFile = R.writeFixture(path.join(dir, `relays-${id}.json`), { relays: { [OWN_RELAY]: { ...ownRelay, events: items } }, dns: {}, timing });
   const rankFile = RF.writeFixture(path.join(dir, `rank-${id}.json`), rank);
   const spec = { owner: OWNER, spy, scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, relayFake: { file: relayFile }, rankFake: { file: rankFile }, requests, cli }] };
-  const r = S.runHarness(spec, { dir, env: IF.envFor(dir, { signing: true, ownerKey: OWNER }) });
+  if (preload) spec.preload = preload;
+  const r = S.runHarness(spec, { dir, env: { ...IF.envFor(dir, { signing: true, ownerKey: OWNER }), ...env } });
   return { ...S.answered(r), file, state: () => CG.readState(file), relayLog: () => R.readLog(relayFile), rankLog: () => RF.readLog(rankFile), raw: r };
 }
 /** A POST of graph adopt. */

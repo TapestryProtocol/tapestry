@@ -3,8 +3,8 @@
 **Id:** 2026-11-22-gate-parts-balance-by-bytes
 **Type:** cleanup
 **Opened:** 2026-11-22 (story `test-gate-speed` #1, review round 1, non-blocking 3)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-11. The parts balance by each suite's time in `test/gate-timings.json`, and the gate runs in six parts (ADR `test-gate-speed/0001` Amendment 5).
 
 `GATE_PART=<i>/<n>` places each suite, largest test file first, in the part whose files total the fewest bytes so far
 (ADR `test-gate-speed/0001` Amendment 3). A file's size is only a rough guide to how long it runs:

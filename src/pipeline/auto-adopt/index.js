@@ -357,12 +357,17 @@ function start(deps) {
 function defaultDeps() {
   return {
     subscribe: (opts) => require('../tagging-edges/realtime/subscription').subscribe(opts),
-    /** graph adopt, in-process, as `tapestry graph adopt` runs it (Decision 5): local, typed inputs, then its after-work. */
+    /**
+     * graph adopt, in-process, as `tapestry graph adopt` runs it (Decision 5): local, typed inputs, then its after-work.
+     * The caller is held (story graph-operations-first-slice #126, ADR graph-operations-first-slice/0126 Decision 1): an
+     * item into a concept the owner protects fails protected-concept, whoever turned the switch on. The change entry of
+     * an item it adopts still records local.
+     */
     async adopt(inputs) {
       const OPS = require('../../operations');
       const op = OPS.findOperation('graph', 'adopt');
       if (!op) return { status: 500, body: { success: false, code: 'failed', error: "graph adopt failed: it isn't in this instance's catalog" } };
-      const answer = await OPS.callOperation(op, inputs, { via: 'cli', caller: { role: 'local', pubkey: null } }, { source: 'body' });
+      const answer = await OPS.callOperation(op, inputs, { via: 'cli', caller: { role: 'local', pubkey: null, held: true } }, { source: 'body' });
       await OPS.runAfterAnswer(answer.after, op);
       return { status: answer.status, body: answer.body };
     },

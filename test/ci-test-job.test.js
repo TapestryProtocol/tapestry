@@ -196,17 +196,23 @@ function jobBlocks(src) {
 // Amendment 3 the gate splits across two runners. Two parts run npm test, and one stack-free job, the check main's
 // ruleset requires by name, carries the verdict. It must run even when a part fails, and must fail unless every part
 // succeeded: a skipped check reads as passing.
-test('W10 (test-gate-speed #1 AC4; ADR test-gate-speed/0001 Amendment 3): two parts (stack-free-part, matrix part [1, 2], GATE_PART) and a stack-free job that needs them, runs if: always() and fails unless they succeeded; no GATE_JOBS', () => {
+test('W10 (test-gate-speed #1 AC4; ADR test-gate-speed/0001 Amendments 3 and 5): the parts (stack-free-part, matrix part [1, …, n] with n of 2 or more, GATE_PART <part>/n) and a stack-free job that needs them, runs if: always() and fails unless they succeeded; no GATE_JOBS', () => {
   const src = workflow();
   const jobs = jobBlocks(src);
   const ids = Object.keys(jobs).sort();
   assert(JSON.stringify(ids) === JSON.stringify(['stack-free', 'stack-free-part']),
     `the workflow must have two jobs: stack-free-part, the parts, and stack-free, the check main's ruleset requires by name (ADR test-gate-speed/0001 Amendment 3; ADR test-hermeticity-ci/0001 Amendment 3); found ${JSON.stringify(ids)}.`);
   const part = flat(jobs['stack-free-part']);
-  assert(/strategy:\s*(fail-fast:\s*false\s*)?matrix:\s*part:\s*\[\s*1\s*,\s*2\s*\]/.test(part),
-    'stack-free-part must run as a matrix of part: [1, 2] (Amendment 3).');
-  assert(/GATE_PART:\s*['"]?\$\{\{\s*matrix\.part\s*\}\}\/2['"]?/.test(part),
-    'each part must run npm test with GATE_PART: ${{ matrix.part }}/2 (Amendment 3).');
+  const matrix = /strategy:\s*(fail-fast:\s*false\s*)?matrix:\s*part:\s*\[([\d\s,]+)\]/.exec(part);
+  const listed = matrix ? matrix[2].split(',').map((x) => Number(x.trim())) : [];
+  const n = listed.length;
+  assert(n >= 2 && listed.every((v, i) => v === i + 1),
+    `stack-free-part must run as a matrix of part: [1, 2, …, n], n of 2 or more (Amendments 3 and 5); found ${matrix ? `[${matrix[2]}]` : 'no part matrix'}.`);
+  const denom = /GATE_PART:\s*['"]?\$\{\{\s*matrix\.part\s*\}\}\/(\d+)['"]?/.exec(part);
+  assert(denom && Number(denom[1]) === n,
+    `each part must run npm test with GATE_PART: \${{ matrix.part }}/${n}, the matrix's count, so the parts cover every suite exactly once (Amendments 3 and 5); found ${denom ? denom[0] : 'no GATE_PART'}.`);
+  assert(!/GATE_TIMINGS/.test(src),
+    'the workflow must not set GATE_TIMINGS: every part reads the checked-in test/gate-timings.json, so all parts compute the same split (Amendment 5).');
   assert(/run:\s*npm ci\b/.test(part) && /run:\s*npm test\b/.test(part) && /timeout-minutes:\s*40\b/.test(part) && /fetch-depth:\s*0/.test(part),
     'each part must keep the gate\'s own steps (full-history checkout, npm ci, then npm test) and the 40-minute hang guard (ADR test-hermeticity-ci/0001).');
   const check = flat(jobs['stack-free']);

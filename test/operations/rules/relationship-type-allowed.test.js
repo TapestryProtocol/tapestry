@@ -152,9 +152,9 @@ function typesTheCodeNames() {
     }
   };
   walk(path.join(ROOT, 'src'));
-  // The types the code builds at run time, which no pattern spells out (ADR 0004 Context 4): the trust pipeline's map
-  // (src/pipeline/reconcile/processReconciliationQueue.js) and the tagging-edges pass's constant.
-  for (const t of ['FOLLOWS', 'MUTES', 'REPORTS']) if (!found.has(t)) found.set(t, 'src/pipeline/reconcile/processReconciliationQueue.js');
+  // The types the code builds at run time, which no pattern spells out (ADR 0004 Context 4): the trust pipeline's
+  // choice by event kind (src/pipeline/stream/wot/updateNostrRelationships.sh) and the tagging-edges pass's constant.
+  for (const t of ['FOLLOWS', 'MUTES', 'REPORTS']) if (!found.has(t)) found.set(t, 'src/pipeline/stream/wot/updateNostrRelationships.sh');
   if (!found.has('TAGS')) found.set('TAGS', 'src/pipeline/tagging-edges/graph.js');
   return found;
 }
