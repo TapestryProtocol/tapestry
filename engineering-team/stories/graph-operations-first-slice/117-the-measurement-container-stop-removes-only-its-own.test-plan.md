@@ -7,7 +7,7 @@ Stack-free and docker-free. One new suite, `test/measure-container-stop.test.js`
 
 | Case | What it holds | Why it fails before the change |
 |---|---|---|
-| **MC1** [AC1] | `start`'s `docker run` carries `--label tapestry.measure=list-misfits`, and `start` exits 0. | `start` sets no label. |
+| **MC1** [AC1] | `start`'s `docker run` has `--label tapestry.measure=list-misfits`, and `start` exits 0. | `start` sets no label. |
 | **MC2** [AC2] | `stop` on a container with the label runs `docker rm -f <name>`, prints that it was removed, exits 0. | Passes before and after: today's removal stays. |
 | **MC3** [AC2] | `stop` with no container of that name runs no `rm`, says nothing was there, exits 0. | `stop` runs `rm -f` whatever is there, and exits 1 under `set -e` when nothing is. |
 | **MC4** [AC2] | `stop` on a container with no label, or another label, runs no `rm`, names the container on stderr, exits 1. | `stop` removes it. |
