@@ -134,6 +134,71 @@ test('AC-1 a Neo4j driver error gets sign-in refused, Neo4j unreachable or datab
   }
 });
 
+// Story security-auth-exposure #22 (ADR 0010 Decision 7): the two rows added to ADR 0008 Decision 3's table, and
+// fixedFailure.
+test('AC-1 a Neo4j driver error whose transaction timed out gets timed out', () => {
+  const neo4j = require(path.join(ROOT, 'node_modules/neo4j-driver'));
+  const { reasonOf } = helper();
+  for (const code of ['Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration', 'Neo.ClientError.Transaction.TransactionTimedOut']) {
+    const e = new neo4j.Neo4jError(`bolt://${MARK}:7687 MATCH (n {x: '${MARK}'})`, code);
+    assert(reasonOf(e) === 'timed out', `${code}: reasonOf gave ${JSON.stringify(reasonOf(e))}`);
+  }
+  const other = new neo4j.Neo4jError(`bolt://${MARK}:7687`, 'Neo.ClientError.Transaction.TransactionNotFound');
+  assert(reasonOf(other) === 'database error', `another transaction error: reasonOf gave ${JSON.stringify(reasonOf(other))}`);
+});
+
+test('AC-1 a FixedFailure gets its own reason, and one whose reason is off the list gets unexpected', () => {
+  const neo4j = require(path.join(ROOT, 'node_modules/neo4j-driver'));
+  const h = helper();
+  assert(typeof h.fixedFailure === 'function', 'answer-failure.js exports no fixedFailure');
+  const cases = [
+    [new neo4j.Neo4jError(`bolt://${MARK}:7687`, neo4j.error.SERVICE_UNAVAILABLE), 'Neo4j unreachable'],
+    [new neo4j.Neo4jError(`bolt://${MARK}:7687`, 'Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration'), 'timed out'],
+    [new Error(`fa ${MARK}`), 'unexpected'],
+  ];
+  for (const [err, want] of cases) {
+    const f = h.fixedFailure('fa import', err);
+    assert(h.reasonOf(f) === want, `a FixedFailure of ${want}: reasonOf gave ${JSON.stringify(h.reasonOf(f))}`);
+  }
+  const named = Object.assign(new Error('fa'), { name: 'FixedFailure', reason: `fa ${MARK}` });
+  assert(h.reasonOf(named) === 'unexpected', `an error named FixedFailure with a free-text reason: ${JSON.stringify(h.reasonOf(named))}`);
+});
+
+test('fixedFailure builds its message from the label and the reason, with label, reason and a short code as its only own properties, and refuses a label that is not fixed', async () => {
+  const neo4j = require(path.join(ROOT, 'node_modules/neo4j-driver'));
+  const h = helper();
+  assert(typeof h.fixedFailure === 'function', 'answer-failure.js exports no fixedFailure');
+  const driverErr = new neo4j.Neo4jError(`bolt://${MARK}:7687 MATCH (n {x: '${MARK}'})`, neo4j.error.SERVICE_UNAVAILABLE);
+  driverErr.cause = new Error(MARK);
+  const got = await capture(() => h.fixedFailure('fa import', driverErr));
+  const f = got.value;
+  assert(got.err === '' && got.out === '', `fixedFailure wrote to the log: ${JSON.stringify(got.err + got.out)}`);
+  assert(f instanceof Error && f.name === 'FixedFailure', `the error is ${f && f.name}`);
+  assert(f.message === 'fa import failed: Neo4j unreachable', `the message is ${JSON.stringify(f.message)}`);
+  assert(JSON.stringify(Object.keys(f).sort()) === JSON.stringify(['code', 'label', 'reason']), `its own properties: ${JSON.stringify(Object.keys(f))}`);
+  assert(f.label === 'fa import' && f.reason === 'Neo4j unreachable' && f.code === 'ServiceUnavailable', `its fields: ${JSON.stringify(Object.assign({}, f))}`);
+  assert(f.cause === undefined, 'it has a cause');
+  const text = `${f.stack}\n${util.inspect(f)}\n${JSON.stringify(f)}`;
+  assert(!text.includes(MARK), 'the error holds text from the error it replaces');
+  // A code longer than 60 characters, or one that is not a short word, is left off.
+  const long = h.fixedFailure('fa import', new neo4j.Neo4jError(MARK, 'Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration'));
+  assert(JSON.stringify(Object.keys(long).sort()) === JSON.stringify(['label', 'reason']) && long.message === 'fa import failed: timed out', `a long code: ${JSON.stringify({ keys: Object.keys(long), m: long.message })}`);
+  const odd = h.fixedFailure('fa import', Object.assign(new Error(MARK), { code: `E ${MARK}` }));
+  assert(!('code' in odd) && odd.message === 'fa import failed: unexpected', `a code with a space: ${JSON.stringify(Object.assign({}, odd))}`);
+  // The reason is checked against the closed list: an error that only says it is one of ours keeps its text out.
+  for (const name of ['CypherShellError', 'FixedFailure']) {
+    const posed = h.fixedFailure('fa import', Object.assign(new Error('x'), { name, reason: `fa ${MARK}` }));
+    const seen = `${posed.message}\n${posed.stack}\n${util.inspect(posed)}\n${JSON.stringify(posed)}`;
+    assert(posed.message === 'fa import failed: unexpected' && posed.reason === 'unexpected', `an error named ${name} with a free-text reason: ${JSON.stringify(posed.message)}`);
+    assert(!seen.includes(MARK), `an error named ${name}: its free-text reason is in the new error`);
+  }
+  for (const label of ['Fa Import', '', 'fa\nimport', `a${'b'.repeat(61)}`, 7, null]) {
+    let threw = null;
+    try { h.fixedFailure(label, driverErr); } catch (e) { threw = e; }
+    assert(threw instanceof TypeError, `the label ${JSON.stringify(label)} was taken`);
+  }
+});
+
 test('AC-1 a missing file gets "file missing", and a refused one "not permitted"', async () => {
   const { reasonOf } = helper();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'answer-failure-'));

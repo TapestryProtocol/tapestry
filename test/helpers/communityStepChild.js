@@ -18,7 +18,7 @@
  *                 create-concept with overwrite does on every install. Then install({ pass1: false, pass2: false, dryRun }).
  *   direct        call pass_communityReferences() once, in place of the installs, and report the pending it returns
  *   failImportAt  an address: executeCypher refuses a batch that imports a letter there, before any of it runs, as
- *                 cypher-shell stops at a batch's first failing statement
+ *                 a batch whose first statement fails is rolled back whole
  *   failPruneAt   an address: executeCypher refuses a batch that imports nothing and deletes at that address, a prune
  *                 (ADR 0035 Amendment 1 item 2's tests), before any of it runs
  *   failPublishAt an address: POST /api/strfry/publish of a letter there answers 200 with success false and stores
@@ -30,8 +30,9 @@
  *
  * The stubs:
  *   - src/api/neo4j/eventSync.js: the real module's builders (buildImportCypher, and buildPruneCypher once it exists),
- *     with an executeCypher that runs each statement on the engine in order, each committed or rolled back on its own,
- *     as cypher-shell runs a piped batch, and stops at the first that fails.
+ *     with an executeCypher that runs a batch as one transaction, as the real one does on the driver (story
+ *     security-auth-exposure #22): each statement on a copy of the graph in order, stopping at the first that fails,
+ *     and the copy kept only when every statement succeeds.
  *   - src/lib/neo4j-driver.js: runCypher and writeCypher run on the engine; nothing makes a driver.
  *   - src/api/normalize/helpers.js: loadTAKey does nothing; signAndFinalize makes the assistant's letter, each later
  *     than the last; anything else that would sign, publish or import throws.
@@ -90,14 +91,15 @@ async function main() {
     const list = Array.isArray(statements) ? statements : [statements];
     if (importMark && list.some((q) => String(q).includes(importMark))) {
       calls.failedImports.push(sc.failImportAt);
-      throw new Error(`cypher-shell: the import of ${sc.failImportAt} failed at its first statement (communityStepChild's failImportAt)`);
+      throw new Error(`the import of ${sc.failImportAt} failed at its first statement (communityStepChild's failImportAt)`);
     }
     if (pruneMark && !list.some(imports) && list.some((q) => String(q).includes(pruneMark) && /\bDELETE\b/.test(String(q)))) {
       calls.failedPrunes.push(sc.failPruneAt);
-      throw new Error(`cypher-shell: the prune at ${sc.failPruneAt} failed at its first statement (communityStepChild's failPruneAt)`);
+      throw new Error(`the prune at ${sc.failPruneAt} failed at its first statement (communityStepChild's failPruneAt)`);
     }
-    for (const q of list) C.run(state, q, {});
-    return '';
+    const copy = JSON.parse(JSON.stringify({ nodes: state.nodes, rels: state.rels, nextEid: state.nextEid }));
+    for (const q of list) C.run(copy, q, {});
+    Object.assign(state, copy);
   }
   stub('src/api/neo4j/eventSync.js', { ...real, executeCypher });
   stub('src/lib/neo4j-driver.js', {

@@ -64,6 +64,17 @@ const NO_LONGER_ANSWERS_STDOUT = new Set([
 ]);
 
 /**
+ * event-check's success answer as the Bolt driver gives it (story security-auth-exposure #22, AC-11). In the success run
+ * every child answers two lines of sample text and the walk's driver answers no rows. On cypher-shell the Neo4j read was
+ * a child, whose text parsed into a row with no id, so the answer was missing_from_strfry with neo4j {created_at: null};
+ * on the driver the read finds nothing, so the answer is not_found. Same keys, same status.
+ */
+const DRIVER_NOW_READS = new Set([
+  'GET /api/neo4j/event-check as public',
+  'GET /api/neo4j/event-check as signed-in',
+]);
+
+/**
  * Success answers left as they are (story 14, Where the code differs). Their failure answers are converted; what they
  * answer when the program succeeds is not judged here.
  *   HOST_STATE_SUCCESS  reads that answer host state by design; queued for the owner's decision
@@ -278,13 +289,25 @@ test('AC-8 with every child answering sample output, each answer equals the unch
   const was = before().success;
   const bad = [];
   for (const x of r.success.data.results) {
-    if (NO_LONGER_ANSWERS_STDOUT.has(x.key)) continue;
+    if (NO_LONGER_ANSWERS_STDOUT.has(x.key) || DRIVER_NOW_READS.has(x.key)) continue;
     const old = was[x.key];
     if (!old) { bad.push(`${x.key}: not in the fixture`); continue; }
     if (old.status !== x.status) bad.push(`${x.key}: status ${x.status}, was ${old.status}`);
     else if (old.body !== normal(x.body)) bad.push(`${x.key}: the body changed:${NL}            now ${normal(x.body).slice(0, 160)}${NL}            was ${old.body.slice(0, 160)}`);
   }
   assert(bad.length === 0, `${bad.length}:${NL}        - ${bad.join(`${NL}        - `)}`);
+});
+
+test('AC-8 exception: event-check reads Neo4j through the driver, which finds no node, so it answers not_found (story 22)', async () => {
+  const r = await runs();
+  for (const key of DRIVER_NOW_READS) {
+    const x = r.success.data.results.find((y) => y.key === key);
+    assert(x, `${key}: not called`);
+    const old = before().success[key];
+    assert(old && old.status === x.status && old.keys === keysOf(x.body), `${key}: status ${x.status} and keys ${keysOf(x.body)}, was ${old && old.status} and ${old && old.keys}`);
+    const want = { ...JSON.parse(old.body), status: 'not_found', needsUpdate: false, neo4j: null, strfry: null };
+    assert(normal(x.body) === JSON.stringify(want), `${key}: the body is ${normal(x.body).slice(0, 200)}, expected ${JSON.stringify(want)}`);
+  }
 });
 
 test('AC-8 exception: the signed-in kind 10040 publish no longer answers the script\'s stdout', async () => {

@@ -6,8 +6,8 @@
  *   Plan:  engineering-team/stories/graph-operations-first-slice/98-class-thread-pull-makes-its-anchor.test-plan.md
  *
  * Stack-free. Each case runs handlePullCommunityClassThread in a child process (test/helpers/classThreadPullChild.js)
- * with the Neo4j driver, the importer (the real builders, and an executeCypher that throws as it does with no
- * cypher-shell), the firmware manifest, the assistant's keys and fetch stood in for. Letters are signed here, with keys
+ * with the Neo4j driver, the importer (the real builders, and an executeCypher that throws as it does with no Neo4j
+ * to reach), the firmware manifest, the assistant's keys and fetch stood in for. Letters are signed here, with keys
  * made here: a curator's and a stranger's.
  *
  *   PA1   a labelled anchor is used: nothing fetched or published for it, anchor.source graph, today's keys
@@ -51,7 +51,7 @@ const { test, run } = S.makeSuite('operations: graph, the class-thread pull make
 
 const CHILD = path.join(ROOT, 'test/helpers/classThreadPullChild.js');
 const PULL = path.join(ROOT, 'src/api/concept/pullClassThread.js');
-const NOT_INSTALLED = 'cypher-shell failed (event import): not installed';
+const NOT_INSTALLED = 'event import failed: Neo4j unreachable';
 const LABEL = 'MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n:Superset';
 const LINK = 'MATCH (a:NostrEvent|TapestryNode {uuid:$from}), (b:NostrEvent|TapestryNode {uuid:$to}) WITH a, b, EXISTS { (a)-[:IS_A_SUPERSET_OF]->(b) } AS had MERGE (a)-[:IS_A_SUPERSET_OF]->(b) RETURN had';
 const flat = (cypher) => String(cypher || '').replace(/\s+/g, ' ').trim();
