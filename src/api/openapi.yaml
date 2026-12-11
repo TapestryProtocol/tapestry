@@ -3622,6 +3622,10 @@ paths:
     post:
       tags: [Neo4j]
       summary: Run Cypher query. Reads are public; a write runs only for the owner's session or a direct-local caller, and an admin's write gets 403.
+      description: >-
+        Anyone may read. A read from anyone but the owner's session or a direct-local caller, an admin included, is
+        planned first and must be a plain read of the graph: LOAD CSV, a procedure other than db.labels,
+        db.relationshipTypes and db.propertyKeys, and a SHOW other than constraints and indexes get 403.
       requestBody:
         required: true
         content:
@@ -3633,6 +3637,9 @@ paths:
                 cypher:
                   type: string
                   description: Cypher query string
+                params:
+                  type: object
+                  description: Query parameters
       responses:
         '200':
           description: Query results
@@ -3647,6 +3654,12 @@ paths:
                     type: array
                     items:
                       type: object
+        '400':
+          description: No cypher, a cypher that isn't a string, or params that isn't an object
+        '403':
+          description: >-
+            A write, or a read that isn't a plain read of the graph, from anyone but the owner's session or a
+            direct-local caller
 
   /api/neo4j/event-check:
     get:

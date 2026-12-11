@@ -11,7 +11,7 @@
  */
 
 const { runCypher, explainCypher, writeCypher } = require('../../lib/neo4j-driver');
-const { isOwner, isOwnerSession } = require('../../middleware/auth');
+const { isOwnerSession } = require('../../middleware/auth');
 
 // Detect write operations that require WRITE access mode
 const WRITE_KEYWORDS = /\b(CREATE|MERGE|DELETE|SET|REMOVE|DETACH|DROP|CALL\s*\{)\b/i;
@@ -61,11 +61,20 @@ function publicPlanRefusal(plan) {
 }
 
 async function queryPost(req, res) {
-    const cypherCommand = (req.body && req.body.cypher) || '';
-    const params = (req.body && req.body.params) || {};
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const cypherCommand = body.cypher == null ? '' : body.cypher;
+    const params = body.params == null ? {} : body.params;
 
+    // Input checking: a cypher that isn't a string, or params that isn't an object, is refused with 400
+    // (ADR graph-operations-first-slice/0125 Amendment 2).
+    if (typeof cypherCommand !== 'string') {
+        return res.status(400).json({ success: false, error: '"cypher" must be a string' });
+    }
     if (!cypherCommand.trim()) {
         return res.status(400).json({ success: false, error: 'Missing "cypher" in request body' });
+    }
+    if (typeof params !== 'object' || Array.isArray(params)) {
+        return res.status(400).json({ success: false, error: '"params" must be an object' });
     }
 
     try {
@@ -80,8 +89,11 @@ async function queryPost(req, res) {
             return res.status(403).json({ success: false, error: 'Write queries require owner authentication' });
         }
 
-        // The owner's side (the owner and admins) and a direct-local caller read without the public plan check.
-        const isPublic = !isOwner(req) && !req.localTrusted;
+        // The owner's session and a direct-local caller read without the plan check. Everyone else, an admin
+        // included, gets it (ADR graph-operations-first-slice/0125 Amendment 2): a procedure such as apoc.load.*
+        // or a LOAD CSV fetches URLs from inside the container, where a loopback request is stamped direct-local
+        // and passes every owner-only route.
+        const isPublic = !isOwnerSession(req) && !req.localTrusted;
 
         // A public read must be a plain read of the graph: plan it first, and refuse anything that
         // reaches outside it (security-auth-exposure #12).

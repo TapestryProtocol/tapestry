@@ -1,6 +1,6 @@
 # ADR 0125: The legacy routes that write the concept graph, run code or sign, owner-only
 
-**Status:** Accepted (the owner, 2026-12-11: every route that writes the concept graph owner-only, and the routes that run code, control services, sign or hold keys owner-only; see "The owner's choice")
+**Status:** Accepted (the owner, 2026-12-11: every route that writes the concept graph owner-only, and the routes that run code, control services, sign or hold keys owner-only; see "The owner's choice"; amended by the owner's ruling on review round 1, Amendment 2)
 **Date:** 2026-12-11
 **Story:** `engineering-team/stories/graph-operations-first-slice/125-legacy-routes-owner-only.md`
 **Builds on:** ADR graph-operations-first-slice/0100 (the protected-concepts guard, Decision 3: who is held), 0124 (the writes outside the write path, Out of scope: the routes under `/api`); ADR security-auth-exposure/0005 (one route table, the central check)
@@ -55,7 +55,7 @@ These 51 entries in `ROUTE_ACCESS` become `OWNER_ONLY_ACTION`:
 
 ### Decision 2. Write Cypher is the owner's and a local caller's
 
-- `queryPost` lets a write through only for the owner's session or a direct-local caller. An admin's write gets 403, and nothing runs. Reads answer as today, for every caller.
+- `queryPost` lets a write through only for the owner's session or a direct-local caller. An admin's write gets 403, and nothing runs. Reads answer as today, for every caller. (Amendment 2 changes this for an admin's read: it gets the plan check a visitor's read gets.)
 - The owner's session is told apart the way the central check tells it for `owner-only`: a signed-in session whose pubkey is `BRAINSTORM_OWNER_PUBKEY`. `auth.js` exports that check, and both use it.
 - The route stays `public` in the table, and `CUSTOMER_OR_OWNER_ROUTES` keeps it.
 
@@ -68,7 +68,7 @@ These 21 entries become `OWNER_ONLY_ACTION` (`run-script` is in Decision 1):
 - **They sign or make keys:** `POST /api/trusted-list/publish`, `POST /api/generate-nip85`, `POST /api/publish-kind30382`, `POST /api/create-all-customer-relays`.
 - **They wipe:** `POST /api/strfry/wipe`, `DELETE /api/search/profiles/meili/wipe`, `POST /api/search/profiles/meili/prune-unscored`.
 - **They hold customers' keys:** `POST /api/backup-customers`, `POST /api/restore/customer`.
-- **The job queue:** `USE /admin/queues`. Its own guard (`requireOwnerOrAdmin`) still refuses a direct-local caller, so only the owner's session reaches it.
+- **The job queue:** `USE /admin/queues`. Its own guard (`requireOwnerOrAdmin`) still refuses a direct-local caller, so only the owner's session reaches it. That guard let an admin through too; Amendment 1 item 1 says why and what the build changed.
 
 ### Decision 4. The words that send a caller to one of these routes
 
@@ -76,7 +76,7 @@ An operation's description or refusal that sends its caller to one of these rout
 
 ## Consequences
 
-- An agent's admin key writes the concept graph only through the operations, where the guard holds it. It no longer runs code, controls services, signs through these routes, wipes, or reads customers' keys.
+- An agent's admin key writes the concept graph only through the operations, where the guard holds it. It no longer runs any script or task it names, controls services, signs through these routes, wipes, or reads customers' keys (the backup download is owner-only by Amendment 2). It still starts two fixed jobs; see Out of scope.
 - An admin signed in to the control panel's legacy pages gets 403 from these routes' buttons, with the words "Only the owner can do this."
 - Five concept-graph routes have no operation that does the same write, so an admin can't make those changes: `fork-node`, `prune-superset-edges`, `skeleton`, `json`, and the goal and work-record routes.
 - The owner and a direct-local caller see no change. On an instance run from a checkout with local trust on, every caller on the machine is local and passes (ADR 0100 Decision 3).
@@ -89,11 +89,23 @@ An operation's description or refusal that sends its caller to one of these rout
 Four things the build found that Decisions 1 to 4 and "What changes" didn't say:
 
 1. **The queue dashboard's guard.** The central check passes every path outside `/api/` on, and `src/api/index.js` mounts `/admin/queues` behind `requireOwnerOrAdmin`, not the central check. So the table's entry holds nothing there, and an admin still reached the dashboard with the entry owner-only. The build mounts it behind `requireOwnerOnly`, the guard the admin-management routes use: the owner's session passes, an admin gets 403, and a caller with no session, a direct-local one included, gets 401. This takes back ADR 0016's widening for this mount. The board's title and its boot log say "owner only", OPERATIONS.md §10.2 says who may use it, and `test/bullboard-admin-access.test.js` T4, T6 and T8 now pin the owner-only guard.
-2. **Two paths `POST /api/tapestry-key/:key` also matches.** The strictest matching entry wins, and `:key` matches one segment, so `POST /api/tapestry-key/offload` and `POST /api/tapestry-key/offload-all` resolve as owner-only now, though their own entries keep `owner`. Both handlers answer that the route is closed, so an admin gets 403 where it got that answer. LR11 names the two.
-3. **The API description.** `src/api/openapi.yaml` describes 54 of the 72 routes, each as the owner's, an admin's or a direct-local caller's. Each now says the owner or a direct-local caller, never an admin, and its 403 is a new `NotOwner` response. The firmware install's 409 is the owner's alone there and in `docs/CONFIGURATION.md`; `POST /api/run-task` gives the central check's owner-only words for its 401 and 403; `POST /api/neo4j/query` says an admin's write gets 403.
+2. **Two paths `POST /api/tapestry-key/:key` also matches.** The strictest matching entry wins, and `:key` matches one segment, so `POST /api/tapestry-key/offload` and `POST /api/tapestry-key/offload-all` resolve as owner-only now, though their own entries keep `owner`. Both handlers answer that the route is closed, so an admin gets 403 where it got that answer. LR11 names the two. `POST /api/tapestry-key/initialize` is matched by `:key` the same way, so its own entry is shadowed: it would resolve owner-only without it. The entry is kept for clarity, so the table names the route Decision 1 names, and LR1 checks it.
+3. **The API description.** `src/api/openapi.yaml` describes 54 of the 72 routes, each as the owner's, an admin's or a direct-local caller's. Each now says the owner or a direct-local caller, never an admin. Its 403 says the caller is signed in but not the owner: 18 of them refer to a new `NotOwner` response, and the other 36 give those words inline, with what else their handler refuses. LR20 holds each to that. The firmware install's 409 is the owner's alone there and in `docs/CONFIGURATION.md`; `POST /api/run-task` gives the central check's owner-only words for its 401 and 403; `POST /api/neo4j/query` says an admin's write gets 403.
 4. **The words Decision 4 covers.** The test plan's LR13 asks more than Decision 4: no sentence of an operation's description or refusal names one of the 72 without saying it is the owner's, whether or not it sends the caller there. The build changes eight such sentences under `src/operations/catalog/`; `graph mark-field`'s description now names `graph set-schema` first, as its refusal does, and its pinned hash moves once. `graph mark-field`'s `no-property-node` refusal and its `when` keep their words: they are the rule `field-mark-allowed`'s, word for word, its suite holds them to that, and the rule is under the protected `src/operations/rules/`. LR13 lets a sentence through when it is a rule's own words. Other text outside the operations still names `POST /api/normalize/skeleton` with no word on who may call it: the rule `property-has-one-parent`'s way out (`src/operations/rules/property-has-one-parent.js`) and the own texts of brain rules R5 and R7 (`src/operations/brain-rules/`). All of these are left for a change of their own.
 
 Tests that had an admin reach one of these routes now expect 403: `admin-action-sweep-named` N5, `task-routes-owner-admin` T5, `offload-guard` G1, G2 and G4 (item 2), `openapi-document` N2, `tagging-edges-pass-routes` PX33, PX34 and PX37 (an admin runs the gap-filling pass from `POST /api/tagging-edges/pass/run`, which stays the owner's side's), and, under `test/operations/`, `firmware-install-refuses-without-local-trust` FR10 to FR15 and `listen-host-and-local-trust` LT9 (whose owner's-side example route is now `POST /api/restore/upload`).
+
+## Amendment 2 (the owner's ruling on review round 1, 2026-12-11)
+
+Review round 1 (`engineering-team/reviews/graph-operations-first-slice/125-legacy-routes-owner-only.md`) found three things the decisions left open. The owner ruled on each:
+
+1. **The backup download is owner-only.** `POST /api/backup-customers` is owner-only by Decision 3 because the zips it writes hold customers' keys: each carries `secure-keys-manifest.json`, with every customer's relay key. `GET /api/backups/download` streams any zip in the backups folder, and it was `owner`, so an admin could list the backups and download one. Its entry becomes `OWNER_ONLY_READ`. `GET /api/backups`, which lists the zips' names, stays the owner's side's. An admin on the control panel's customer backup page (`public/pages/manage/customer-backup.html`) still sees the list, and gets 403 from each download link. LR14 and LR15.
+2. **An admin's read on `POST /api/neo4j/query` is planned.** Decision 2 left an admin's read as it was: no plan check. But `apoc.load.*` is on the procedure allowlist, and a request Neo4j makes to the control panel's own port carries no forwarding header, so the central check would stamp it direct-local and pass it on every owner-only route. Only Neo4j's `internal.dbms.cypher_ip_blocklist` stopped that, and no stack-free test reaches it. Now only the owner's session and a direct-local caller read without the plan check; an admin's read gets the check a visitor's gets (`publicPlanRefusal` on `explainCypher`, from story security-auth-exposure/12). The same check closes the writes the keyword test can't see, such as `CALL gds.pageRank.write(...)` or a write built inside `apoc.periodic.iterate`, for everyone but those two callers: they are procedure calls. For the owner's session and a direct-local caller, Neo4j's refusal to write in the READ session `runCypher` opens still holds those, as before. LR6 and LR16.
+
+   **What an admin loses.** Through this route, an admin can no longer call a procedure other than `db.labels`, `db.relationshipTypes` and `db.propertyKeys` (so no `apoc.*`, `gds.*` or `dbms.*`), use `LOAD CSV`, or run a `SHOW` other than constraints and indexes or an administrative command. Each of its reads also costs one EXPLAIN first. No page of the control panel sends such a query: the queries under `ui/src/` are plain reads, `CALL db.labels()`, the Dashboard's `SHOW CONSTRAINTS` and `SHOW INDEXES`, and a `CALL (...) { ... }` subquery on the concepts page, all of which a visitor may run already, and no page under `public/` calls the route. So an admin page loses nothing.
+3. **Input checking.** `queryPost` read `cypher` and `params` from the body without checking their types. Now a cypher that isn't a string is refused with 400, and so is params that isn't an object, before anything is planned or run. A body with no cypher gets 400 as before. LR17 and LR18.
+
+The review's nits are done too: LR13 now asks for "only the owner" and refuses a sentence that names an admin or the owner's side; LR19 holds the owner's session to an authenticated one; LR20 holds the API description's 403s and texts; Decision 3 points to Amendment 1; Amendment 1 says how the 403s are written and that `tapestry-key/initialize` is shadowed. The API description's `POST /api/neo4j/query` now says who gets the plan check, and documents its 400 and 403.
 
 ## Out of scope
 
@@ -102,3 +114,4 @@ Tests that had an admin reach one of these routes now expect 403: `admin-action-
 - `GET` routes that act (`GET /api/personalized-pagerank`, `GET .../precompute-whitelist-maps`): they stay as they are, apart from `GET /api/systemd-services`.
 - `io/imports/:tempId/execute` imports events with `strfry import --no-verify`. Owner-only now; the import still trusts what the owner uploads.
 - `delete-customer`, which answers 401 to everyone.
+- Two routes that start a fixed job stay open to admins, as score and trust runs: `POST /api/customer-schedule/trigger` posts to `/api/run-task?taskName=processCustomer` on loopback for a known customer, and `POST /api/process-all-active-customers` runs `processAllActiveCustomers.sh`, whose `publishNip85.sh` signs kind 30382 events with each customer's relay key. Neither takes a script or task name from the caller.

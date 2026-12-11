@@ -13,8 +13,9 @@
  *           'owner-only'  the owner and direct-local callers, never an admin (auth.js refuses an admin 403); the
  *                         /api/sba/ routes, whose guard refuses direct-local callers too (ADR owner-assistant/0004).
  *                         The routes that write the concept graph, run code, control services, sign or hold keys are
- *                         here too (ADR graph-operations-first-slice/0125): an admin writes the concept graph through
- *                         the operations, where the protected-concepts guard holds it
+ *                         here too, with the download of the customer backups those keys are in (ADR
+ *                         graph-operations-first-slice/0125, with its Amendment 2): an admin writes the concept graph
+ *                         through the operations, where the protected-concepts guard holds it
  *   kind    'read'        changes nothing and starts no heavy work
  *           'action'      changes something the instance keeps, or starts heavy work, whatever the HTTP method
  *   why     required on every action open to 'public' or 'signed-in'. Those entries ARE the allowlist (story AC-4):
@@ -142,7 +143,7 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/auth/verify-user': allow('public', WHY_HANDSHAKE),
   'POST /api/backup-customers': OWNER_ONLY_ACTION,
   'GET /api/backups': OWNER_READ,
-  'GET /api/backups/download': OWNER_READ,
+  'GET /api/backups/download': OWNER_ONLY_READ,
   'POST /api/batch-transfer': OWNER_ACTION,
   'GET /api/blacklist-count': PUBLIC_READ,
   'GET /api/brain/direction/:slug': PUBLIC_READ,
