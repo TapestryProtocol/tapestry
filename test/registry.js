@@ -527,6 +527,9 @@ const suites = [
   // graph-operations-first-slice #121: a strfry import that can't be written to never stops the server. Each case runs in
   // a child process of its own. Stack-free: strfry import is a stand-in, or the real exec with no strfry on PATH.
   { file: 'strfry-import-never-stops-the-server.test.js' },
+  // graph-operations-first-slice #122: no write to strfry import stops its process, in the seven other places that write
+  // to it. Each case runs in a child process of its own. Stack-free: a stand-in import, or the real exec with no strfry.
+  { file: 'strfry-import-writes-never-stop-a-process.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so
