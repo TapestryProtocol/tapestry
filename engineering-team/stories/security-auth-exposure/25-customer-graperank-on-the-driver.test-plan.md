@@ -5,7 +5,7 @@
 for this story
 **Book:** none yet
 **Date:** 2026-12-11
-**State:** designed. `test/customer-graperank-on-the-driver.test.js`, to be registered after story 24's suite.
+**State:** written. `test/customer-graperank-on-the-driver.test.js`, registered after story 24's suite.
 
 ## Coverage map
 
@@ -52,7 +52,8 @@ into `cypher-shell`'s plain text and the suite hands the same rows to the driver
 | AC-5 | `AC-5 streamCypher opens a read session, passes its txConfig to run, hands each record on before the result completes, and closes the session` | helper, fake `driver()` |
 | AC-6 | `AC-6 the pubkeys, the customer id and the file name reach the driver as parameters, the id as a Neo4j integer, and no query text holds them` | child |
 | AC-6 | `AC-6 a customer id that isn't 1 to 15 digits sends no read and no write` | child |
-| AC-7 | `AC-7 the update is one writeCypher call with no transaction config, and its text with the values written in is the statement the old code wrote` | child, fixture |
+| edge | `edge: a score row with no pubkey is skipped, and hops read as an integer, a number, null or absent` | child |
+| AC-7 | `AC-7 the update is one writeCypher call with no transaction config, and its text with the values written in is the statement the old code wrote, without its semicolon` | child, fixture |
 | AC-8 | `AC-8 in every case the last driver call is closeDriver, and the script ends` | child |
 | AC-8 | `AC-8 neither file calls process.exit` | source |
 | AC-9 | `AC-9 initializeScorecards: each failure kind at each read falls back to a cold start with a fixed line, exit 0, and nothing of the driver's error` | child |
@@ -111,16 +112,16 @@ Checked against the code, and run before and after the code commit.
 
 ## Edge cases
 
-- [ ] **Rows as the driver gives them.** `hops` as a Neo4j integer, as a number, as `null` and absent; a score as a
+- [x] **Rows as the driver gives them.** `hops` as a Neo4j integer, as a number, as `null` and absent; a score as a
       float, a whole number, `null` and a string; a pubkey that is `null`.
-- [ ] **The customer is the owner**, so no reachability read is made.
-- [ ] **A conf value empty**, so no read is made and no driver call but `closeDriver`.
-- [ ] **A customer id of `7x`, `-1`, an empty string and 16 digits**, none of which reaches the driver.
-- [ ] **A failure at the customer's read, at the reachability read and at the owner's read**, each on its own, so each
+- [x] **The customer is the owner**, so no reachability read is made.
+- [x] **A conf value empty**, so no read is made and no driver call but `closeDriver`.
+- [x] **A customer id of `7x`, `-1`, an empty string and 16 digits**, none of which reaches the driver.
+- [x] **A failure at the customer's read, at the reachability read and at the owner's read**, each on its own, so each
       fallback line is seen.
-- [ ] **A script that never closes the driver.** The stand-in's held timer keeps it running until the suite's timeout,
+- [x] **A script that never closes the driver.** The stand-in's held timer keeps it running until the suite's timeout,
       shown with a one-line script, so AC-8's check that the script ends can fail.
-- [ ] **A pass that only looks right.** Each "no call" assertion is paired with one that the script ran to its end.
+- [x] **A pass that only looks right.** Each "no call" assertion is paired with one that the script ran to its end.
 
 ## Known limits
 

@@ -20,6 +20,9 @@
  *   // Several writes that land together or not at all: one transaction, one list of rows per statement
  *   await writeStatements([{ cypher: 'MATCH …', params: { uuid } }, { cypher: 'MERGE …' }], { timeout: 30000 });
  *
+ *   // A read of many rows, each handed on as it comes, with an optional transaction config
+ *   await streamCypher('MATCH (u:NostrUser) RETURN u.pubkey AS pubkey', {}, (row) => seen.add(row.pubkey), { timeout: 300000 });
+ *
  *   // A whole number as a Neo4j integer: a JavaScript number goes over Bolt as a float
  *   const rows = await runCypher('MATCH (n) WHERE n.hops <= $hops RETURN count(n) AS c', { hops: wholeNumber(2) });
  *
@@ -149,14 +152,16 @@ function wholeNumber(n) {
  * Run a read and hand each record to onRecord(row) as a plain object, as the driver delivers it. The result is
  * subscribed to, never awaited whole, so the driver keeps none of the records: memory is what onRecord keeps. For a
  * read of millions of rows, such as backup's count of every key (graph-operations-foundation ADR 0003 Amendment 2).
+ * txConfig (e.g. { timeout: ms }) goes to session.run, as runCypher's does (ADR security-auth-exposure/0010, its
+ * amendment for the customer GrapeRank scripts); omit it for no per-query deadline.
  * Resolves when the last record has been handed on; the session is closed either way.
  */
-async function streamCypher(cypher, params = {}, onRecord) {
+async function streamCypher(cypher, params = {}, onRecord, txConfig) {
   const driver = getDriver();
   const session = driver.session({ defaultAccessMode: neo4j.session.READ });
   try {
     await new Promise((resolve, reject) => {
-      session.run(cypher, params).subscribe({
+      session.run(cypher, params, txConfig).subscribe({
         onNext: (record) => {
           const obj = {};
           for (const key of record.keys) obj[key] = toJS(record.get(key));

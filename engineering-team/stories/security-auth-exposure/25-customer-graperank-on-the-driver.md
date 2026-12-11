@@ -1,6 +1,6 @@
 # Story 25: The customer GrapeRank scripts run on the Bolt driver
 
-**Status:** Design
+**Status:** Implemented, waiting for review
 **Created:** 2026-12-11
 **Type:** Refactor
 **Epic:** `security-auth-exposure`
@@ -81,7 +81,7 @@ the close and the stand-in's preload form; this section says how each applies he
   - `CUSTOMER_SCORES`: `MATCH (u:NostrUserWotMetricsCard {customer_id: $customerId}) WHERE u.influence IS NOT NULL RETURN u.observee_pubkey AS pubkey, u.influence AS influence, u.average AS average, u.confidence AS confidence, u.input AS input`.
 - **The score update is one write.** `updateNeo4jWithApoc.js` runs `APOC_UPDATE` with one `writeCypher` call, a write
   session, with no timeout, as it had none (Decision 6), and with the parameters `file` and `customerId`.
-  `APOC_UPDATE` is the statement it writes today, with `apoc.load.json($file)` in the outer statement,
+  `APOC_UPDATE` is the statement it writes today, without its trailing semicolon, with `apoc.load.json($file)` in the outer statement,
   `{customer_id: $customerId}` in the inner one, and `params: {file: $file, customerId: $customerId}` added to the
   procedure's config: the two statements are strings, which the outer query's parameters don't reach, and APOC hands
   `params` to both. `file` is `file:///graperank_updates_<name>.json`, the name it has. It logs
@@ -138,46 +138,46 @@ the close and the stand-in's preload form; this section says how each applies he
 
 ## Acceptance criteria
 
-- [ ] **AC-1 No Neo4j child process.** While either script runs, in every case of the suite, no child process runs
+- [x] **AC-1 No Neo4j child process.** While either script runs, in every case of the suite, no child process runs
       `cypher-shell`. Neither file requires `src/lib/cypher-shell.js` or names `runCypherShell`, and each requires
       `src/lib/neo4j-driver.js` only inside a function.
-- [ ] **AC-2 The reads go through the driver, with constant queries.** The reachability check is one `runCypher` call
+- [x] **AC-2 The reads go through the driver, with constant queries.** The reachability check is one `runCypher` call
       with `{ timeout: 30000 }` and each score read one `streamCypher` call with `{ timeout: 300000 }`, each query
       equal to its text in "The change". No other driver function is called by `initializeScorecards.js` but
       `closeDriver`.
-- [ ] **AC-3 The reads find what the old texts found.** On the Cypher engine, over a graph of cards of two customers
+- [x] **AC-3 The reads find what the old texts found.** On the Cypher engine, over a graph of cards of two customers
       and users, with and without `influence`, each score query with its parameters gives the rows the old text gives
       with the values written in. The reachability query with its values written in is the text story 13 recorded.
-- [ ] **AC-4 Same outputs and scorecards for the same rows.** For each case the suite recorded from the code before
+- [x] **AC-4 Same outputs and scorecards for the same rows.** For each case the suite recorded from the code before
       this story (warm start from the customer's scores, from the owner's within 3 hops, as the owner, with the owner
       out of reach, with no owner in the conf, with a conf value empty; cold start; `ratees.csv` missing; the update's
       success, its scorecards missing, its conf value empty, and its usage error), the script on the driver stand-in,
       given as rows what the `cypher-shell` stand-in printed, gives the same exit code, the same lines on stdout and
       stderr, the same `scorecards_init.json`, events and log file, and leaves the same files, but for the lines
       "Where outputs change" names.
-- [ ] **AC-5 Streaming bounds memory.** The two score reads reach the script only through `streamCypher`'s callback.
+- [x] **AC-5 Streaming bounds memory.** The two score reads reach the script only through `streamCypher`'s callback.
       The helper's `streamCypher`, run against a fake of the package's `driver()`, opens a read session, passes its
       `txConfig` to `session.run`, hands each record on before the result completes, never awaits the result whole,
       and closes the session.
-- [ ] **AC-6 Values are parameters.** The customer's and the owner's pubkeys reach the reachability read as
+- [x] **AC-6 Values are parameters.** The customer's and the owner's pubkeys reach the reachability read as
       `customerPubkey` and `ownerPubkey`; the customer id reaches the customer's score read and the update as a Neo4j
       integer equal to the command-line id; the update file's name reaches the update as `file`. No query text holds
       any of them. A customer id that isn't 1 to 15 digits sends no read and no write.
-- [ ] **AC-7 The score update is one write.** `updateNeo4jWithApoc.js` makes one `writeCypher` call with no
+- [x] **AC-7 The score update is one write.** `updateNeo4jWithApoc.js` makes one `writeCypher` call with no
       transaction config. Its text, with the parameters' values written in and the `params` entry taken out, is the
-      statement the old code wrote to `updateNeo4j.cypher`.
-- [ ] **AC-8 The driver is closed on every exit path.** In every case of the suite, failures included, the script's
+      statement the old code wrote to `updateNeo4j.cypher`, without its trailing semicolon.
+- [x] **AC-8 The driver is closed on every exit path.** In every case of the suite, failures included, the script's
       last driver call is `closeDriver`, and the script ends while the stand-in holds the event loop open until the
       driver is closed. Neither file calls `process.exit`.
-- [ ] **AC-9 Failures are fixed sentences.** For each driver failure kind (sign-in refused, Neo4j unreachable,
+- [x] **AC-9 Failures are fixed sentences.** For each driver failure kind (sign-in refused, Neo4j unreachable,
       database error, timed out) at each read, the warm start falls back to a cold start with its line and
       `warm_start_error` naming `<label> failed: <reason>`, and the script exits 0; at the update, the script exits 1
       with its lines naming `apoc score update failed: <reason>`. No line, log file, event or file left holds text
       from the driver's error.
-- [ ] **AC-10 The conf is read as the config suites allow.** Both files keep their `source` reads, with bash's stderr
+- [x] **AC-10 The conf is read as the config suites allow.** Both files keep their `source` reads, with bash's stderr
       ignored and only `.status` logged; `test/config-parse-leak.test.js`, `test/config-source-stderr.test.js` and
       `test/graperank-shared-csv-race.test.js` pass unchanged.
-- [ ] **AC-11 The lists shrink.** Story 13's suite holds none of the 4 sites, the two scripts' cases or anything only
+- [x] **AC-11 The lists shrink.** Story 13's suite holds none of the 4 sites, the two scripts' cases or anything only
       they used, and its fixture none of their texts; it passes. `known.json` held no entry for these files, so its
       ceiling stays at 278 sites in 134 files, and the failure-answers scan passes.
 - [ ] **AC-12 Live check.** On a running instance with this change, `calculateCustomerGrapeRank` runs to the end for
@@ -186,8 +186,26 @@ the close and the stand-in's preload form; this section says how each applies he
       `docs/loom/`).
 - [ ] **AC-13 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
       `npm run gate:status`.
-- [ ] **AC-14 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
+- [x] **AC-14 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
+
+## Test evidence
+
+- `test/customer-graperank-on-the-driver.test.js`: 29 passed, 0 failed. At the tests commit, before the change, 8
+  passed and 21 failed: no case reached the driver, both scripts still started `cypher-shell` and called
+  `process.exit`, `streamCypher` gave `session.run` no transaction config, and the warm start read the stand-in's
+  default text. The 8 that passed were the 7 cases of AC-4 whose outputs don't depend on what a read answers (no owner
+  in the conf, a conf value empty, cold start, and the update's four, whose changed lines AC-4 leaves out and AC-7
+  checks), which hold before and after, and the stand-in's own held-loop case of AC-8.
+- `test/one-helper-runs-cypher-shell.test.js` 49 passed (AC-11; 55 before, the 6 gone being the 4 sites' AC-2 cases,
+  and the AC-5 cases of the two scripts). `test/config-parse-leak.test.js` 11, `test/config-source-stderr.test.js` 4,
+  `test/graperank-shared-csv-race.test.js` 13 (AC-10); `test/answer-failure.test.js` 55,
+  `test/failure-answers-scan.test.js` 31 with the ceiling at 278 sites in 134 files, `test/failure-answers-handlers.test.js`
+  35, `test/failure-answers-walk.test.js` 21; `test/event-sync-on-the-driver.test.js` 31,
+  `test/count-routes-on-the-driver.test.js` 28, `test/instance-status-reads-on-the-driver.test.js` 26 and
+  `test/operations/lifecycle/migrate-job.test.js` 16, each with none failed. `scripts/harness-lint.sh` is clean.
+- AC-12 is owed to the epic's measurement record. AC-13 waits for a gate run.
+- AC-14: `git diff --name-only` against the base names nothing under the protected paths.
 
 ## Decisions beyond ADR 0010
 
@@ -200,6 +218,8 @@ ADR 0010's amendment of this story records the first four.
 - **A failed close is logged and leaves the exit code.**
 - **`updateNeo4j.cypher` goes.** The product owner may want it kept for whoever reads it by hand (Open questions).
 - **A score row with no pubkey is skipped**, where the old parse kept it under `NULL`.
+- **The update is sent without its trailing semicolon.** `cypher-shell` read the semicolon as the end of a statement;
+  the driver is given one statement, as `executeCypher` strips its statements' semicolons (Decision 1).
 
 ## Concepts touched
 
