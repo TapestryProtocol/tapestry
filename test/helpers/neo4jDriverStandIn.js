@@ -46,6 +46,8 @@
  *   unset), so a case can tell whether the script set its exit code before closing. With `closeFails: true` in the
  *   scenario, closeDriver lets the loop go and then rejects with an Error whose message holds the marker and the host,
  *   as a failed close of the real driver could (the review of story #25, should-fix 3).
+ *   With a `graph` in the scenario (story #26), a statement no rule answers runs on the Cypher engine over it, as with
+ *   install's engine, and the graph the run leaves is written to `graphRecord` when the process exits.
  */
 
 const path = require('path');
@@ -251,4 +253,6 @@ if (process.env.SDRIVER_SCENARIO && require.main !== module) {
     all.push(...api.takeCalls());
     if (scenario.record) fs.writeFileSync(scenario.record, JSON.stringify(writableInts(all)));
   });
+  if (scenario.graph) api.setEngine({ state: scenario.graph });
+  if (scenario.graph && scenario.graphRecord) process.on('exit', () => fs.writeFileSync(scenario.graphRecord, JSON.stringify(scenario.graph)));
 }

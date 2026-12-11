@@ -36,13 +36,6 @@
       "{\"query\":\"\\n      MATCH (a)-[r:FOLLOWS]->(b)\\n      WITH a, b, count(r) as relCount\\n      WHERE relCount > 1\\n      RETURN count(*) as duplicateRelPairs\\n    \",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}",
       "{\"query\":\"\\n      MATCH (n:NostrUser)\\n      WHERE NOT (n)--() \\n      RETURN count(n) as orphanedNodes\\n    \",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
     ],
-    "deleteAllRelationships count": [
-      "{\"query\":\"MATCH ()-[r]->() RETURN count(r) as count\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}",
-      "{\"query\":\"MATCH ()-[r]->() RETURN count(r) as count\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
-    ],
-    "deleteAllRelationships batch": [
-      "{\"query\":\"MATCH ()-[r]->() WITH r LIMIT 400000 DELETE r RETURN count(r) as deleted\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
-    ],
     "deleteFollows count": [
       "{\"query\":\"MATCH ()-[r:FOLLOWS]->() RETURN count(r) as count\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}",
       "{\"query\":\"MATCH ()-[r:FOLLOWS]->() RETURN count(r) as count\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"

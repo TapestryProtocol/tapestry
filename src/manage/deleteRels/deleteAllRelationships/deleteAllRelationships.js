@@ -4,25 +4,41 @@
  * 
  * This script deletes all relationships from Neo4j in batches
  * to avoid memory errors. It tracks progress and can be resumed if interrupted.
+ *
+ * Usage: node deleteAllRelationships.js [batch size]   (400000 when not given; deleteAllRelationships.sh gives none)
  */
 
-const { runCypherShellSync } = require('../../../lib/cypher-shell');
 const fs = require('fs');
 const path = require('path');
+const { logFailure, fixedFailure } = require('../../../lib/answer-failure');
+
+// Neo4j is reached through the Bolt driver helper, required when called, with its credentials from the conf (story
+// security-auth-exposure #26, ADR security-auth-exposure/0010 Decisions 8 and 9). A failed call is logged as a fixed
+// sentence, `<label> failed: <reason>`, which holds nothing of the driver's error (Decision 7).
+const driver = () => require('../../../lib/neo4j-driver');
 
 // Configuration
 const config = {
-  batchSize: 400000, // Number of relationships to delete in each batch
+  batchSize: 400000, // Number of relationships to delete in each batch, unless the first argument gives another
   progressFile: '/var/lib/brainstorm/manage/deleteRels/progress.json',
-  neo4jUri: process.env.NEO4J_URI || "bolt://localhost:7687",
-  neo4jUser: process.env.NEO4J_USER || "neo4j",
-  neo4jPassword: process.env.NEO4J_PASSWORD || "neo4jneo4j",
   logDir: process.env.BRAINSTORM_LOG_DIR || "/var/log/brainstorm"
 };
 
-// cypher-shell gets these in its environment, never on its command line; a failed call throws the helper's fixed
-// message (story security-auth-exposure #13).
-const neo4j = () => ({ user: config.neo4jUser, password: config.neo4jPassword, address: config.neo4jUri });
+// The batch size, when given, is a whole number from 1; it goes to Neo4j as an integer (Decision 5).
+const BATCH_SIZE = /^[1-9][0-9]{0,14}$/;
+const USAGE = 'Usage: node deleteAllRelationships.js [batch size, a whole number from 1]';
+
+// The two queries. Neither had a timeout, so neither has one (Decision 6). Each batch is one auto-commit write, a
+// transaction of its own, as each cypher-shell call was.
+const COUNT_RELATIONSHIPS = 'MATCH ()-[r]->() RETURN count(r) as count';
+const DELETE_BATCH = 'MATCH ()-[r]->() WITH r LIMIT $batchSize DELETE r RETURN count(r) as deleted';
+
+/** A row's whole number, or throw: no row, or a value that isn't one, fails the call as an error would. */
+function wholeOf(rows, key) {
+  const value = rows.length ? rows[0][key] : undefined;
+  if (!Number.isSafeInteger(value)) throw new TypeError(`no whole number in ${key}`);
+  return value;
+}
 
 // Ensure directories exist
 function ensureDirectories() {
@@ -73,39 +89,27 @@ function saveProgress(progress) {
 }
 
 // Get total count of ALL relationships
-function getTotalCount() {
+async function getTotalCount() {
   try {
     log('Counting total relationships...');
-    const query = 'MATCH ()-[r]->() RETURN count(r) as count';
-    const result = runCypherShellSync({ label: 'count relationships', query, format: 'plain', connection: neo4j() });
-    
-    // Parse the result (skip header and footer)
-    const lines = result.split('\n');
-    const countLine = lines[1]; // Second line contains the count
-    const count = parseInt(countLine.trim(), 10);
+    const rows = await driver().runCypher(COUNT_RELATIONSHIPS);
+    const count = wholeOf(rows, 'count');
     
     log(`Found ${count} relationships to delete`);
     return count;
   } catch (error) {
-    log(`Error counting relationships: ${error.message}`);
+    log(`Error counting relationships: ${fixedFailure('count relationships', error).message}`);
     return null;
   }
 }
 
 // Delete a batch of relationships
-function deleteBatch(batchSize) {
+async function deleteBatch(batchSize) {
   try {
-    const query = `MATCH ()-[r]->() WITH r LIMIT ${batchSize} DELETE r RETURN count(r) as deleted`;
-    const result = runCypherShellSync({ label: 'delete relationships batch', query, format: 'plain', connection: neo4j() });
-    
-    // Parse the result (skip header and footer)
-    const lines = result.split('\n');
-    const countLine = lines[1]; // Second line contains the count
-    const deleted = parseInt(countLine.trim(), 10);
-    
-    return deleted;
+    const rows = await driver().writeCypher(DELETE_BATCH, { batchSize: driver().wholeNumber(batchSize) });
+    return wholeOf(rows, 'deleted');
   } catch (error) {
-    log(`Error deleting batch: ${error.message}`);
+    log(`Error deleting batch: ${fixedFailure('delete relationships batch', error).message}`);
     return 0;
   }
 }
@@ -136,6 +140,14 @@ function logTimeEstimates(progress) {
 
 // Main function
 async function main() {
+  const arg = process.argv[2];
+  if (arg !== undefined && !BATCH_SIZE.test(arg)) {
+    console.error(USAGE);
+    process.exitCode = 1;
+    return;
+  }
+  const batchSize = arg === undefined ? config.batchSize : Number(arg);
+
   try {
     ensureDirectories();
     log('Starting ALL RELS relationship deletion process');
@@ -145,7 +157,7 @@ async function main() {
     
     // Get total count if not already known
     if (progress.totalCount === null) {
-      progress.totalCount = getTotalCount();
+      progress.totalCount = await getTotalCount();
       saveProgress(progress);
     }
     
@@ -157,7 +169,7 @@ async function main() {
       batchCount++;
       log(`Processing batch #${batchCount}...`);
       
-      const deleted = deleteBatch(config.batchSize);
+      const deleted = await deleteBatch(batchSize);
       if (deleted > 0) {
         progress.deleted += deleted;
         saveProgress(progress);
@@ -176,7 +188,7 @@ async function main() {
     }
     
     // Final verification
-    const remainingCount = getTotalCount();
+    const remainingCount = await getTotalCount();
     if (remainingCount === 0) {
       log('SUCCESS: All relationships have been deleted');
       // Clean up progress file
@@ -189,9 +201,14 @@ async function main() {
     
   } catch (error) {
     log(`Fatal error: ${error.message}`);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
-// Run the main function
-main();
+// Run the main function, then close the driver so the process can end; never process.exit, which could cut off the
+// close (Decision 8). The shell script reads the exit code. A failed close is logged and leaves the exit code as the
+// work set it.
+main()
+  .catch((err) => { logFailure('delete all relationships', err); process.exitCode = 1; })
+  .then(() => driver().closeDriver())
+  .catch((err) => { logFailure('close the driver', err); });
