@@ -51,21 +51,43 @@ const TERMS = [
 
 /**
  * Records of the past, which name these files as they were and are not edited. Each must exist, so the list holds no
- * stale entry.
+ * stale entry, and the list must equal PINNED_EXCLUSIONS, so widening it means changing the test's own assertion. The
+ * living files under engineering-team/ (the workflows, roles, templates, epics, designs, README.md, follow-ups.md) are
+ * searched.
  */
 const EXCLUDED = [
-  { prefix: 'engineering-team/', why: 'stories, reviews, ADRs, audits and the intake log record what was true when written' },
-  { prefix: 'ledger/', why: 'dated open-item notes' },
+  { prefix: 'engineering-team/stories/', why: 'the stories and the intake log record what was true when written' },
+  { prefix: 'engineering-team/reviews/', why: 'reviews record what the reviewer read at the time' },
+  { prefix: 'engineering-team/decisions/', why: 'ADRs record the code their decision was made against' },
+  { prefix: 'engineering-team/audits/', why: 'audits record the tree as it stood on their date' },
+  { prefix: 'ledger/', why: 'dated open-item notes; an open one that names a deleted file must say it is gone (below)' },
   { prefix: 'docs/loom/', why: 'the breakdowns that planned this work, this story included' },
   { prefix: 'docs/legacy/', why: "the prototype's docs, marked deprecated by their README" },
   { prefix: 'docs/TAGGING_EDGES_HANDOFF.md', why: 'a closed handoff that listed the reconcile folder as dead' },
   { prefix: 'CODEBASE_ANALYSIS.md', why: 'a snapshot generated on 2026-02-27' },
 ];
+const PINNED_EXCLUSIONS = [
+  'CODEBASE_ANALYSIS.md',
+  'docs/TAGGING_EDGES_HANDOFF.md',
+  'docs/legacy/',
+  'docs/loom/',
+  'engineering-team/audits/',
+  'engineering-team/decisions/',
+  'engineering-team/reviews/',
+  'engineering-team/stories/',
+  'ledger/',
+];
 const excluded = (rel) => EXCLUDED.some((e) => rel === e.prefix || (e.prefix.endsWith('/') && rel.startsWith(e.prefix)));
 
-/** The unit file, the route and the files they start, which stay. */
+/**
+ * The registry's four reconcile tasks, the live reconciliation (OPERATIONS.md section 12.7). systemd/reconcile.service
+ * is deprecated there, with its removal tracked, so it is not pinned here.
+ */
+const RECONCILE_TASKS = ['reconcileRecent', 'reconcileNetwork', 'reconcileAll', 'reconcileAuthor'];
+const REGISTRY = 'src/manage/taskQueue/taskRegistry.json';
+
+/** The metrics collector unit, the delete-all route and the files they start, which stay. */
 const COUNTERPARTS = [
-  { file: 'systemd/reconcile.service', holds: 'src/pipeline/reconciliation/reconciliation.sh' },
   { file: 'systemd/neo4j-metrics-collector.service', holds: 'src/manage/healthMonitor/neo4jMetricsCollector.sh' },
   { file: 'src/api/pipeline/batch/commands/deleteAllRelationships.js', holds: 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.sh' },
 ];
@@ -169,13 +191,40 @@ test('AC-2 the search finds a planted mention of each term, and passes the live 
   assert(live.length === 0, `a live path was taken for a deleted one: ${JSON.stringify(live)}`);
 });
 
-test('AC-2 each excluded path is there, so the list holds no stale entry', () => {
+test('AC-2 each excluded path is there, so the list holds no stale entry, and the list is the pinned one', () => {
   const missing = EXCLUDED.filter((e) => !fs.existsSync(path.join(ROOT, e.prefix))).map((e) => e.prefix);
   assert(missing.length === 0, `excluded but not in the tree (drop the entry): ${missing.join(', ')}`);
   for (const e of EXCLUDED) assert(e.why && e.why.length > 10, `${e.prefix} is excluded with no reason`);
+  const listed = EXCLUDED.map((e) => e.prefix).sort();
+  assert(JSON.stringify(listed) === JSON.stringify([...PINNED_EXCLUSIONS].sort()),
+    `the exclusions changed: ${JSON.stringify(listed)}; a new or wider one must be argued for and pinned here`);
+  for (const living of ['engineering-team/README.md', 'engineering-team/follow-ups.md', 'engineering-team/workflows/', 'engineering-team/roles/', 'engineering-team/templates/']) {
+    assert(!excluded(living) && !excluded(`${living}x.md`), `${living} is excluded, though it is read as current`);
+  }
 });
 
-test('AC-3 the reconcile unit, the metrics collector unit and the delete-all route start files that exist', () => {
+test('AC-2 an open ledger note that names a deleted file says the file is gone', () => {
+  const notes = trackedFiles().filter((rel) => rel.startsWith('ledger/') && rel.endsWith('.md'));
+  assert(notes.length > 10, `read only ${notes.length} ledger notes`);
+  const unmarked = [];
+  for (const rel of notes) {
+    const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    if (!/^\*\*Status:\*\*\s*OPEN\b/m.test(text)) continue;
+    const named = mentions([{ rel, text }]);
+    if (named.length > 0 && !/security-auth-exposure #27/.test(text)) unmarked.push(named[0]);
+  }
+  assert(unmarked.length === 0, `open notes name a deleted file with no line saying it is gone:\n        - ${unmarked.join('\n        - ')}`);
+});
+
+test("AC-3 the registry's reconcile tasks, the metrics collector unit and the delete-all route start files that exist", () => {
+  const tasks = JSON.parse(fs.readFileSync(path.join(ROOT, REGISTRY), 'utf8')).tasks || {};
+  for (const name of RECONCILE_TASKS) {
+    const t = tasks[name];
+    assert(t, `${REGISTRY} has no ${name} task`);
+    assert(/^\$BRAINSTORM_MODULE_SRC_DIR\/pipeline\/reconciliation\/[\w.-]+\.sh$/.test(t.script || ''), `${name} runs ${t.script}, not a script under pipeline/reconciliation/`);
+    const file = t.script.replace('$BRAINSTORM_MODULE_SRC_DIR/', 'src/');
+    assert(fs.existsSync(path.join(ROOT, file)), `${file}, which ${name} runs, does not exist`);
+  }
   for (const c of COUNTERPARTS) {
     const text = fs.readFileSync(path.join(ROOT, c.file), 'utf8');
     assert(text.includes(c.holds), `${c.file} does not start ${c.holds}`);

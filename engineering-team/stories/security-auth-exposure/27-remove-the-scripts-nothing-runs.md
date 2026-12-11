@@ -102,8 +102,12 @@ What names them, and what this story does with each:
 | `OPEN.md` row 329 | the parse error | says the file is gone, without its name |
 | `engineering-team/stories/_intake.md` | the two backups | gets a `RESOLVED` marker |
 
-History stays as written: stories, reviews, ADRs, audits and the intake log under `engineering-team/`, the notes under
-`ledger/`, and the breakdowns under `docs/loom/`. So do three docs that record a past state:
+History stays as written: the stories and the intake log (`engineering-team/stories/`), the reviews
+(`engineering-team/reviews/`), the ADRs (`engineering-team/decisions/`) and the audits (`engineering-team/audits/`), the
+notes under `ledger/`, and the breakdowns under `docs/loom/`. The living files under `engineering-team/` (the
+workflows, roles, templates, epics, designs, `README.md` and `follow-ups.md`) are searched like any other doc. The one
+open ledger note that names a deleted file,
+`ledger/2026-09-27-social-edge-properties-undocumented.md`, gets a dated line saying the file is gone. So do three docs that record a past state:
 `CODEBASE_ANALYSIS.md` (a snapshot generated on 2026-02-27), `docs/TAGGING_EDGES_HANDOFF.md` (a closed handoff) and
 `docs/legacy/` (the prototype's docs, which its README marks deprecated).
 
@@ -135,10 +139,11 @@ that reaches Neo4j is one the instance runs, and the last `cypher-shell` helper 
 - [x] **AC-2 No caller or living doc names them.** No git-tracked file outside the records listed under "History stays
       as written" holds any of the six names, the reconcile folder's path (with or without `src/`, or after
       `PIPELINE_DIR`), `neo4jDbHealth`, or `deleteRels/deleteFollows`.
-- [x] **AC-3 The live counterparts are there.** `systemd/reconcile.service` runs
-      `src/pipeline/reconciliation/reconciliation.sh`, the `neo4j-metrics-collector` unit runs
-      `src/manage/healthMonitor/neo4jMetricsCollector.sh`, the delete-all route starts `deleteAllRelationships.sh`, and
-      each of those files exists.
+- [x] **AC-3 The live counterparts are there.** The task registry's `reconcileRecent`, `reconcileNetwork`,
+      `reconcileAll` and `reconcileAuthor` tasks each run a script under `src/pipeline/reconciliation/`, the
+      `neo4j-metrics-collector` unit runs `src/manage/healthMonitor/neo4jMetricsCollector.sh`, the delete-all route
+      starts `deleteAllRelationships.sh`, and each of those files exists. `systemd/reconcile.service` is not one of
+      them: OPERATIONS.md §12.7 calls it deprecated.
 - [x] **AC-4 The 12 calls leave the cypher-shell site list.** Story 13's fixture lists no site, and no JavaScript
       under `src/`, `lib/` or `bin/` requires `lib/cypher-shell`.
 - [x] **AC-5 The suites that named them pass.** `test/one-helper-runs-cypher-shell.test.js`,
@@ -166,6 +171,27 @@ that reaches Neo4j is one the instance runs, and the last `cypher-shell` helper 
 - `bash scripts/harness-lint.sh`: clean, 0 violations.
 - AC-6 waits for the registry run, which this story's implementer did not start.
 - AC-7: `git diff --name-only` against the base names nothing under the protected paths.
+- The review (`engineering-team/reviews/security-auth-exposure/27-remove-the-scripts-nothing-runs.md`): PASS WITH
+  FIXES. 54 mutations: 37 killed, 11 equivalent or a known limit, 6 findings (C13, C14, T5, T11 for should-fix 1; C20
+  for nit 1; T12 for nit 3). Each change below fails with its mutation applied and passes on the tree:
+  - Should-fix 1: the exclusion of `engineering-team/` is now its `stories/`, `reviews/`, `decisions/` and `audits/`
+    folders, so the workflows, roles, templates, epics, `README.md` and `follow-ups.md` are searched; no living file
+    there names a deleted one. The stale-entry test now also asserts the list equals a fixed set and that the living
+    files are not excluded. C13 (`engineering-team/workflows/4-implementation.md` says to run `neo4jMaintenance.sh`)
+    and C14 (`engineering-team/follow-ups.md` says to run `deleteFollows.sh`) fail the AC-2 search; T5 (`src/` added
+    to the exclusions), T11 (`docs/loom/` widened to `docs/`) and the old `engineering-team/` entry put back each fail
+    the pinned-list test.
+  - Nit 1: the open ledger note gets a dated line, and a new test asks that an open ledger note naming a deleted file
+    also cite this story. It failed on the tree before the dated line, and fails on C20 applied to that state
+    and on the same line added to another open note. C20 added to the note after its dated line passes: the test can't
+    tell an instruction from a record in a note that already says the file is gone.
+  - Nit 2: AC-3 reads the registry's four reconcile tasks instead of the deprecated unit. Deleting `reconcileRecent.sh`
+    (P2), pointing `reconcileAll` under `pipeline/reconcile/`, or removing `reconcileNetwork` from the registry each
+    fail it; deleting `systemd/reconcile.service` passes it. P1 and P3 still fail it.
+  - Nit 3: recorded under Follow-ups for story 28.
+- After the review's fixes, run alone: `scripts-nothing-runs-are-gone` 8 passed (7 before them),
+  `one-helper-runs-cypher-shell` 28, `reconciliation-rearchitecture` 15, each with none failed.
+  `bash scripts/harness-lint.sh` is clean.
 
 ## Concepts touched
 
@@ -178,6 +204,16 @@ None. No concept, event kind, tag or firmware file is read or written differentl
   commented lines that name a deleted script.
 - **`CODEBASE_ANALYSIS.md`**, a dated snapshot, which still describes the reconcile folder.
 - **Anything under the protected paths** in AC-7.
+
+## Follow-ups
+
+- **Story 28 keeps story 13's AC-7 scan whole.** AC-4's require pattern here checks one spelling of the helper's path;
+  a `require('./cypher-shell')` from a file in `src/lib/` and an `exec('cypher-shell …')` are caught only by that scan
+  (the review's nit 3).
+- **`bin/install.js` still installs the deprecated `reconcile.service` and `reconcile.timer`.** OPERATIONS.md §12.7
+  tracks their removal.
+- **55 shell scripts still run `cypher-shell`.** ADR 0010's "Out of scope" leaves them; once story 28 retires the
+  helper, no JavaScript runs it.
 
 ## Open questions
 
