@@ -1,6 +1,6 @@
 # ADR 0104: A concept's superset goes under word's (R10)
 
-**Status:** Proposed
+**Status:** Accepted under the owner's standing instruction of 2026-12-10; open questions take the design's defaults, listed for his review; question 1 is measured below
 **Date:** 2026-12-11
 **Story:** `engineering-team/stories/graph-operations-first-slice/104-a-concepts-superset-goes-under-words.md`
 **Builds on:** ADR graph-operations-first-slice/0016 (create-concept: Decision 3, the wiring; Decision 6, the concept lock; Amendment 2, the memberships a reinstall leaves), 0017 (delete-concept: what goes with a concept), 0028 (link-set and unlink-set: Decision 6, firmware's prune; Amendment 2, the set's lock), 0101 (the reach; its Out of scope hands this story unlink-set under word's superset), 0102 (Decision 6, a loop through a firmware superset the prune covers), 0103 (create-concept's steps after its lock), 0059 (R1 and word), 0072 (Question 4: a node in two concepts); ADR graph-operations-foundation/0003 (Decisions 3 to 6, the migrations)
@@ -143,7 +143,20 @@ B is chosen. No write depends on reading the whole list of what sits under word'
 
 ## Measured
 
-Nothing was measured for this design. The build measures, on Neo4j 5.26, and records here:
+**Question 1, word's verdict on an element of a new concept, by each install route.** Taken on 2026-12-11, before any of the build's code, in the test harness only: the real catalog over `test/helpers/cypherEngine.js` (the graph fake's `engine: 'cypher'`), with lifecycle's system faked, through `test/helpers/seedFirmwareFixtures.js`'s `runSeed`, on firmware/active (1.0.0). No hosted brain, live instance or Neo4j was used. On each install, `graph create-concept` made `lamp`; the link from word's superset to lamp's superset was then added to the graph by hand, as the build will write it, and a copy was left without it; `graph create-element` made Anglepoise in lamp (with a `description`); then `graph describe-node` of Anglepoise, `graph list-misfits` over the whole graph and `graph list-misfits` with word's header as `concept`.
+
+| Install | `word.wordTypes` in word's schema | create-element's `concepts`, word | describe-node, word | list-misfits, whole graph and by word |
+|---|---|---|---|---|
+| `lifecycle seed-firmware` on an empty graph (`seededState()`) | `items: { type: string }`, no allowed list | `fits: null, waiting: true`, no problem | `fits: true` | Anglepoise not listed |
+| the old install, as the harness stands for it (`todayState()`: pass 3b's enum at each destination path, with the harness's stand-in values `concept-header-a`, `concept-header-b`) | `items.enum` of the two stand-ins | `fits: false`, problems at `word.wordTypes.0` and `.1` | `fits: false`, the same two | listed as a misfit of word in both, `element-fits-schema`, `invalid-fields` |
+| the old install with the enum the real step writes, every concept header's `oKeys.singular` (41 keys, `word` among them), put into `todayState()`'s word schema by hand | `items.enum` of the 41 firmware keys | `fits: false`, one problem: `word.wordTypes.1` (`lamp`) must be one of the 41 | `fits: false`, the same problem | listed as a misfit of word in both |
+| `lifecycle seed-firmware` over the old install (`seededOverTodayState()`) | the old install's enum, kept: first contact keeps the schemas pass 3b filled | `fits: false`, as on the old install | `fits: false` | listed as a misfit of word in both |
+
+Without the link, on every route, Anglepoise's only concept is lamp, it fits, and neither list-misfits names it. create-element answered `created` on every route, with and without the link: word's verdict never stops a write.
+
+So, by the harness: **on an instance the old install set up, and on one where `lifecycle seed-firmware` ran over the old install, every element of a concept under word's superset reads as a misfit of word** in create-element's `concepts`, describe-node and list-misfits, because word's schema there holds an allowed list of `wordTypes` that a person's concept key isn't on. On an instance `lifecycle seed-firmware` set up on an empty graph, word's schema holds no list, and the elements read as fitting. Open question 1 holds the merge on this result. Neither route was run on a live instance; the old install's list is the harness's model of pass 3b (`seedFirmwareFixtures.js`, `todaysGraph`, `withEnumerated`), and the real step's values are what `src/api/normalize/index.js`'s `handleApplyEnumerations` collects from the concept-header concept's elements.
+
+The build measures the rest on Neo4j 5.26 and records it here:
 
 - on a firmware 1.0.0 install by `lifecycle seed-firmware` and on one by `POST /api/firmware/install`: after `graph create-concept` and one `graph create-element`, word's entry in the element's `concepts`, and what `graph list-misfits` over the whole graph answers for it (Context 12);
 - the reads and the time of the migration's `plan` on a graph with 1,000 owed concepts and on the large graph of ADR 0059's Measured, and of `lifecycle status` before and after;
