@@ -185,6 +185,13 @@ test('fixedFailure builds its message from the label and the reason, with label,
   assert(JSON.stringify(Object.keys(long).sort()) === JSON.stringify(['label', 'reason']) && long.message === 'fa import failed: timed out', `a long code: ${JSON.stringify({ keys: Object.keys(long), m: long.message })}`);
   const odd = h.fixedFailure('fa import', Object.assign(new Error(MARK), { code: `E ${MARK}` }));
   assert(!('code' in odd) && odd.message === 'fa import failed: unexpected', `a code with a space: ${JSON.stringify(Object.assign({}, odd))}`);
+  // The reason is checked against the closed list: an error that only says it is one of ours keeps its text out.
+  for (const name of ['CypherShellError', 'FixedFailure']) {
+    const posed = h.fixedFailure('fa import', Object.assign(new Error('x'), { name, reason: `fa ${MARK}` }));
+    const seen = `${posed.message}\n${posed.stack}\n${util.inspect(posed)}\n${JSON.stringify(posed)}`;
+    assert(posed.message === 'fa import failed: unexpected' && posed.reason === 'unexpected', `an error named ${name} with a free-text reason: ${JSON.stringify(posed.message)}`);
+    assert(!seen.includes(MARK), `an error named ${name}: its free-text reason is in the new error`);
+  }
   for (const label of ['Fa Import', '', 'fa\nimport', `a${'b'.repeat(61)}`, 7, null]) {
     let threw = null;
     try { h.fixedFailure(label, driverErr); } catch (e) { threw = e; }

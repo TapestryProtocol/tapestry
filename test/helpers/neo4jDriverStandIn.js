@@ -22,10 +22,13 @@
  * one record, { fn, access: 'write', statements: [{ cypher, params }], txConfig, ran }, with rolledBack: true when it
  * failed; ran is how many of its statements ran. Parameters are copied as given.
  *
- * Rules, the first that matches answering: { fn, match, rows } or { fn, match, fail }, fn optional and match a pattern
+ * Rules, the first that matches answering: { fn, match, rows } (each value through toJS) or { fn, match, fail }, fn optional and match a pattern
  * (a RegExp, or a string read as one) tested against the query text. fail is a kind (below) or an Error to throw. No
  * match answers no rows, or, with an engine, runs on the engine. In writeStatements each statement is matched in turn;
  * a failing one rejects the call, and the statements after it are not run.
+ *
+ * A read (runCypher, streamCypher) refuses a statement that writes, in every form, with a Neo4jError whose code is
+ * Neo.ClientError.Statement.AccessMode, as Neo4j does in a READ session. explainCypher only plans, so it takes one.
  *
  * With an engine, a read runs on the graph; writeCypher and writeStatements run on a copy and save it only when every
  * statement succeeds and no relationship is left without its node (cypherEngine.danglingRels), as Neo4j's commit does.
@@ -71,6 +74,20 @@ function realToJS() {
   }
 }
 
+// The code Neo4j gives a write sent in a READ session; reasonOf reads it as a database error.
+const ACCESS_MODE = 'Neo.ClientError.Statement.AccessMode';
+const WRITE_WORD = /\b(CREATE|MERGE|SET|DELETE|REMOVE|DROP|FOREACH|LOAD\s+CSV)\b/i;
+
+/** Whether a statement writes: the engine's parse, or for one it can't parse, a write keyword outside its strings. */
+function writesIn(cypher) {
+  const q = String(cypher);
+  try {
+    return E.parse(q).writes;
+  } catch {
+    return WRITE_WORD.test(q.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`[^`]*`/g, "''"));
+  }
+}
+
 const copyParams = (p) => (p && typeof p === 'object' && !Array.isArray(p) ? { ...p } : p);
 const copyState = (s) => JSON.parse(JSON.stringify({ nodes: s.nodes || [], rels: s.rels || [], nextEid: s.nextEid }));
 
@@ -86,7 +103,8 @@ function install({ rules = [], engine = null, marker = `sd${crypto.randomBytes(6
     const rule = ruleFor(fn, cypher);
     if (rule) {
       if (rule.fail !== undefined) throw thrown(rule, cypher);
-      return (rule.rows || []).map((r) => ({ ...r }));
+      // As the real helper gives them: each value through toJS.
+      return (rule.rows || []).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, toJS(v)])));
     }
     if (graph) return E.run(graph, cypher, params || {}, { write, atomic: !write }).rows;
     return [];
@@ -94,6 +112,9 @@ function install({ rules = [], engine = null, marker = `sd${crypto.randomBytes(6
 
   async function read(fn, cypher, params, txConfig) {
     st.calls.push({ fn, access: 'read', cypher, params: copyParams(params), txConfig });
+    if (fn !== 'explainCypher' && writesIn(cypher)) {
+      throw new neo4j.Neo4jError(`Writing in read access mode not allowed (the stand-in's read session): ${String(cypher).slice(0, 200)}`, ACCESS_MODE);
+    }
     return answer(fn, cypher, params, st.engine && st.engine.state, false);
   }
 

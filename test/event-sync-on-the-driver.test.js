@@ -56,6 +56,12 @@ const NODE_READ = /RETURN e\.id AS id, e\.created_at AS created_at LIMIT 1/;
 const UUIDS_READ = /RETURN n\.uuid AS uuid/;
 const HOLDS_READ = /UNWIND \$uuids/;
 const DELETE_TAGS = /-\[r:HAS_TAG\]->\(t:NostrEventTag\) DETACH DELETE t/;
+// The exact texts ADR 0010 gives them.
+const EXACT = {
+  check: 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid}) RETURN e.id AS id, e.created_at AS created_at, e.uuid AS uuid, e.name AS name LIMIT 1',
+  node: 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid}) RETURN e.id AS id, e.created_at AS created_at LIMIT 1',
+  deleteTags: 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[r:HAS_TAG]->(t:NostrEventTag) DETACH DELETE t',
+};
 
 const PK = 'ab'.repeat(32);
 const SIG = 'ef'.repeat(64);
@@ -194,6 +200,7 @@ test('AC-1 event-check reads through runCypher with the uuid as a parameter and 
     assert(same(read[0].params, { uuid }), `${show(markOf(uuid))}: the parameters are ${show(read[0].params)}`);
     assert(same(read[0].txConfig, { timeout: 15000 }), `${show(markOf(uuid))}: the transaction config is ${show(read[0].txConfig)}`);
     assert(!read[0].cypher.includes(markOf(uuid)), `${show(markOf(uuid))}: the query text holds the uuid: ${read[0].cypher}`);
+    assert(read[0].cypher === EXACT.check, `the query is ${show(read[0].cypher)}`);
     assert(writes(calls).length === 0, `${show(markOf(uuid))}: event-check wrote`);
     assert(result.status === 200 && result.body && result.body.status === 'not_found', `${show(markOf(uuid))}: the route answered ${show(result)}`);
     texts.add(read[0].cypher);
@@ -222,6 +229,7 @@ test('AC-1 event-update reads the node through runCypher with the uuid as a para
     assert(same(read[0].params, { uuid }), `the parameters are ${show(read[0].params)}`);
     assert(same(read[0].txConfig, { timeout: 15000 }), `the transaction config is ${show(read[0].txConfig)}`);
     if (uuid !== UUID()) assert(!read[0].cypher.includes(markOf(uuid)), `the query text holds the uuid: ${read[0].cypher}`);
+    assert(read[0].cypher === EXACT.node, `the query is ${show(read[0].cypher)}`);
     assert(result.status === 200 && result.body.success === true, `the route answered ${show(result)}`);
   }
 });
@@ -248,7 +256,7 @@ test('AC-2 event-update at a node that exists hands the delete of its tags and t
   assert(w.length === 1 && w[0].fn === 'writeStatements', `the writes: ${show(w.map((c) => c.fn))}`);
   assert(same(w[0].txConfig, { timeout: 30000 }), `the transaction config is ${show(w[0].txConfig)}`);
   const [first, ...rest] = w[0].statements;
-  assert(DELETE_TAGS.test(first.cypher), `the first statement is not the delete of the node's tags: ${first.cypher}`);
+  assert(first.cypher === EXACT.deleteTags, `the first statement is not the delete of the node's tags: ${first.cypher}`);
   assert(same(first.params, { uuid: UUID() }), `the delete's parameters are ${show(first.params)}`);
   assert(!first.cypher.includes(UUID()), `the delete's text holds the uuid: ${first.cypher}`);
   const want = eventSync().buildImportCypher(EVENT()).map(stripped);
@@ -329,7 +337,9 @@ test("AC-3 on the Cypher engine, an update leaves the node with the new letter's
 
 /**
  * The real helper, loaded apart, over a fake of the package's driver(). script.rows[i] are the records the i-th run
- * answers (plain objects); script.failAt fails the run at that index with script.error. Returns { helper, log }.
+ * answers (plain objects); script.failAt fails the run at that index with script.error. executeWrite runs its work
+ * 1 + script.retries times, as the driver does after an error it can retry, and answers the last run's result; with
+ * script.commitError it rejects with that after the work resolves, as a failed commit does. Returns { helper, log }.
  */
 async function withRealHelper(script, fn) {
   const log = { sessions: [], drivers: 0 };
@@ -347,7 +357,13 @@ async function withRealHelper(script, fn) {
       const tx = { run(cypher, params, ...more) { s.txRuns.push({ cypher, params, more }); return answer(); } };
       return {
         run(cypher, params, txConfig) { s.runs.push({ cypher, params, txConfig }); return answer(); },
-        async executeWrite(work, txConfig) { s.executeWrites.push({ txConfig }); return work(tx); },
+        async executeWrite(work, txConfig) {
+          s.executeWrites.push({ txConfig, runs: 0 });
+          let out;
+          for (let k = 0; k <= (script.retries || 0); k++) { s.executeWrites[s.executeWrites.length - 1].runs++; out = await work(tx); }
+          if (script.commitError) throw script.commitError;
+          return out;
+        },
         async executeRead(work, txConfig) { s.executeReads.push({ txConfig }); return work(tx); },
         async close() { s.closed = true; },
       };
@@ -412,6 +428,29 @@ test('AC-4 writeStatements resolves one row list per statement, each row convert
   });
 });
 
+test('AC-4 writeStatements is safe to retry: when the driver runs the transaction function again, it resolves with the last run\'s rows alone', async () => {
+  const rows = [[{ n: 1 }], [{ n: 2 }], [{ n: 3 }], [{ n: 4 }]];
+  await withRealHelper({ rows, retries: 1 }, async (helper, log) => {
+    const got = await helper.writeStatements(statementsOf(2), { timeout: 1 });
+    const s = log.sessions[0];
+    assert(s.executeWrites.length === 1 && s.executeWrites[0].runs === 2 && s.txRuns.length === 4, `the fake did not run the work twice: ${show(s.executeWrites)}, ${s.txRuns.length} statements`);
+    assert(same(got, [[{ n: 3 }], [{ n: 4 }]]), `it resolved ${show(got)}; a retry must start with no rows`);
+    assert(s.closed, 'the session was not closed');
+  });
+});
+
+test('AC-4 writeStatements rejects with the error of a commit that fails after its statements ran, and closes its session', async () => {
+  const error = SD.failure('unreachable', { marker: MARK, cypher: 'the commit' });
+  await withRealHelper({ commitError: error }, async (helper, log) => {
+    let got = null;
+    try { await helper.writeStatements(statementsOf(3), { timeout: 1 }); } catch (e) { got = e; }
+    assert(got === error, `it rejected with ${got && got.message}`);
+    const s = log.sessions[0];
+    assert(s && s.txRuns.length === 3, `${s ? s.txRuns.length : 0} statements ran before the commit`);
+    assert(s.closed, 'the session was not closed');
+  });
+});
+
 test('AC-4 writeStatements with an empty list resolves [] and opens no session', async () => {
   await withRealHelper({}, async (helper, log) => {
     assert(typeof helper.writeStatements === 'function', 'src/lib/neo4j-driver.js exports no writeStatements');
@@ -429,6 +468,19 @@ test('AC-4 writeCypher passes txConfig to session.run, and a call with two argum
     const [a, b] = log.sessions;
     assert(a && b && a.mode === neo4jPkg.session.WRITE && b.mode === neo4jPkg.session.WRITE, `the access modes: ${show(log.sessions.map((s) => s.mode))}`);
     assert(same(a.runs[0].txConfig, { timeout: 4321 }), `with a txConfig, session.run got ${show(a.runs[0].txConfig)}`);
+    assert(b.runs[0].txConfig === undefined, `with two arguments, session.run got ${show(b.runs[0].txConfig)}`);
+    assert(a.closed && b.closed, 'a session was not closed');
+  });
+});
+
+test('AC-1 the helper\'s runCypher opens a read session and passes txConfig to session.run, and a call with two arguments passes none', async () => {
+  await withRealHelper({ rows: [[{ c: neo4jPkg.int(3) }], []] }, async (helper, log) => {
+    const got = await helper.runCypher('MATCH (n) RETURN count(n) AS c', { v: 1 }, { timeout: 15000 });
+    await helper.runCypher('MATCH (n) RETURN n', { v: 2 });
+    assert(same(got, [{ c: 3 }]), `runCypher resolved ${show(got)}`);
+    const [a, b] = log.sessions;
+    assert(a && b && a.mode === neo4jPkg.session.READ && b.mode === neo4jPkg.session.READ, `the access modes: ${show(log.sessions.map((s) => s.mode))}`);
+    assert(same(a.runs[0].txConfig, { timeout: 15000 }), `with a txConfig, session.run got ${show(a.runs[0].txConfig)}`);
     assert(b.runs[0].txConfig === undefined, `with two arguments, session.run got ${show(b.runs[0].txConfig)}`);
     assert(a.closed && b.closed, 'a session was not closed');
   });
@@ -690,6 +742,22 @@ test('control: the stand-in records parameters as given, answers its rules, and 
   const [w] = sd.takeCalls();
   assert(failed && failed.code === SD.KINDS.unreachable.code, `writeStatements did not fail as its rule says: ${failed && failed.code}`);
   assert(w.fn === 'writeStatements' && w.access === 'write' && w.ran === 2 && w.rolledBack === true && w.statements.length === 3 && same(w.txConfig, { timeout: 9 }), `the record: ${show(w)}`);
+  // A read refuses a statement that writes, even one a rule matches, as Neo4j refuses it in a READ session.
+  scenario({ driver: [{ match: /S22|s22/, rows: [{ a: 1 }] }] });
+  for (const q of ['MERGE (n:S22 {k: 1})', 'MATCH (n:S22) SET n.s22 = 1 RETURN n', 'MATCH (n:S22) DETACH DELETE n', 'CALL s22.proc() YIELD x CREATE (:S22)']) {
+    for (const fn of ['runCypher', 'streamCypher']) {
+      let refused = null;
+      try { if (fn === 'runCypher') await m.runCypher(q, {}); else await m.streamCypher(q, {}, () => {}); } catch (e) { refused = e; }
+      assert(refused instanceof neo4jPkg.Neo4jError && refused.code === 'Neo.ClientError.Statement.AccessMode', `${fn} ${show(q)}: ${refused ? `${refused.name} ${refused.code}` : 'not refused'}`);
+      assert(reasonOf(refused) === 'database error', `${fn} ${show(q)}: reasonOf gives ${show(reasonOf(refused))}`);
+    }
+  }
+  // Rule rows come back as the real helper gives them, each value through toJS.
+  scenario({ driver: [{ match: /s22int/, rows: [{ n: neo4jPkg.int(5), l: [neo4jPkg.int(1), 'y'] }] }] });
+  const ints = await m.runCypher('MATCH (s22int) RETURN 1', {});
+  const [wrote] = await m.writeStatements([{ cypher: 'MERGE (s22int:S22) RETURN 1' }]);
+  assert(same(ints, [{ n: 5, l: [1, 'y'] }]) && same(wrote, ints), `rule rows: ${show({ ints, wrote })}`);
+  sd.takeCalls();
 });
 
 test('control: the stand-in\'s engine form saves a writeStatements call only when every statement succeeds', async () => {
@@ -706,6 +774,10 @@ test('control: the stand-in\'s engine form saves a writeStatements call only whe
   assert(dangling && state.nodes.length === 2, 'a call that left a relationship without its node was kept');
   const rows = await m.runCypher('MATCH (n:S22) RETURN n.k AS k ORDER BY k', {});
   assert(same(rows, [{ k: 'a' }, { k: 'b' }]), `a read on the engine gave ${show(rows)}`);
+  let refused = null;
+  try { await m.runCypher("CREATE (:S22 {k: 'c'})", {}); } catch (e) { refused = e; }
+  assert(refused instanceof neo4jPkg.Neo4jError && refused.code === 'Neo.ClientError.Statement.AccessMode', `a write sent as a read on the engine: ${refused ? `${refused.name} ${refused.code}` : 'not refused'}`);
+  assert(state.nodes.length === 2, 'a write sent as a read changed the graph');
   sd.takeCalls();
 });
 
