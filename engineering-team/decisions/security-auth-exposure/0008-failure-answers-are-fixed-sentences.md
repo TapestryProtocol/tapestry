@@ -236,3 +236,4 @@ Story 28 (`engineering-team/stories/security-auth-exposure/28-retire-the-cypher-
 `cypher-shell` helper and its `CypherShellError` (ADR 0007, amendment of the same date). The first row of the reason
 table no longer applies: `answer-failure.js` reads the reason an error already has only from a `FixedFailure`, and an
 error named `CypherShellError` is read like any other, so its reason is `unexpected` unless its code says otherwise.
+The rows ADR 0010 Decision 7 added for driver errors are unchanged.

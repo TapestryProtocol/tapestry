@@ -269,6 +269,11 @@ test('AC-5 the child_process stand-in has no cypher-shell behaviour', () => {
     cp.execFileSync('cypher-shell', ['RETURN 1'], { env: { NEO4J_ADDRESS: 'a', NEO4J_URI: 'b' }, encoding: 'utf8' });
     const calls = s.takeCalls();
     assert(calls.length === 2 && calls.every((c) => !('cypher' in c)), `the recorded calls: ${show(calls)}`);
+    // A missing program, started through a shell, is named by the command's own first word.
+    s.setRules([{ match: '^neo4j-admin', fail: 'missing' }]);
+    let err = null;
+    try { cp.execSync('neo4j-admin dbms info', { encoding: 'utf8' }); } catch (e) { err = e; }
+    assert(err && err.status === 127 && /\/bin\/sh: 1: neo4j-admin: not found/.test(err.stderr), `a missing program: ${show(err && { status: err.status, stderr: err.stderr })}`);
   } finally {
     standIn.uninstall();
   }
@@ -278,7 +283,7 @@ test('AC-5 the suites of stories 25 and 26 have no record-before mode and no run
   const problems = [];
   for (const rel of LATER_SUITES) {
     const src = read(rel);
-    for (const [what, re] of [['--record-before', /--record-before/], ['recordBefore', /\brecordBefore\b/], ['a run of the old code', /\bold\s*:\s*true\b|\{\s*old\s*=\s*false\b/], ["story 13's fixture", /one-helper-runs-cypher-shell\/before\.json/], ['the old stand-in', /cypherShellStandIn|CSI_SCENARIO/]]) {
+    for (const [what, re] of [['--record-before', /--record-before/], ['recordBefore', /\brecordBefore\b/], ['a run of the old code', /\bold\s*:\s*true\b|[{,]\s*old\s*=\s*false\b/], ["story 13's fixture", /one-helper-runs-cypher-shell\/before\.json/], ['the old stand-in', /cypherShellStandIn|CSI_SCENARIO/]]) {
       if (re.test(src)) problems.push(`${rel} holds ${what}`);
     }
     if (!/childProcessStandIn/.test(src)) problems.push(`${rel} does not use ${STANDIN}`);
@@ -300,11 +305,27 @@ test('AC-6 ADR 0007 and ADR 0008 each have an amendment for this story', () => {
   assert(problems.length === 0, problems.join('; '));
 });
 
-/** Records of the past and the tests that name the retired files to check they are gone. */
+/**
+ * Records of the past, and the test files that name a retired term to check it is gone or to recall what a fixture
+ * was recorded with. Each entry must exist, so the list holds no stale entry, and the list must equal PINNED_NOT_LIVING,
+ * so widening it changes the test's own assertion. Every other file under test/ is searched.
+ */
 const NOT_LIVING = [
   'engineering-team/stories/', 'engineering-team/reviews/', 'engineering-team/decisions/', 'engineering-team/audits/',
-  'ledger/', 'docs/loom/', 'test/',
+  'ledger/', 'docs/loom/',
+  'test/answer-failure.test.js', 'test/count-routes-on-the-driver.test.js', 'test/customer-graperank-on-the-driver.test.js',
+  'test/delete-all-relationships-on-the-driver.test.js', 'test/event-sync-on-the-driver.test.js',
+  'test/instance-status-reads-on-the-driver.test.js', 'test/one-helper-runs-cypher-shell.test.js',
+  'test/scripts-nothing-runs-are-gone.test.js',
 ];
+const PINNED_NOT_LIVING = [
+  'docs/loom/', 'engineering-team/audits/', 'engineering-team/decisions/', 'engineering-team/reviews/',
+  'engineering-team/stories/', 'ledger/', 'test/answer-failure.test.js', 'test/count-routes-on-the-driver.test.js',
+  'test/customer-graperank-on-the-driver.test.js', 'test/delete-all-relationships-on-the-driver.test.js',
+  'test/event-sync-on-the-driver.test.js', 'test/instance-status-reads-on-the-driver.test.js',
+  'test/one-helper-runs-cypher-shell.test.js', 'test/scripts-nothing-runs-are-gone.test.js',
+];
+const notLiving = (rel) => NOT_LIVING.some((p) => rel === p || (p.endsWith('/') && rel.startsWith(p)));
 const RETIRED_TERMS = /lib\/cypher-shell(?![\w-])|\brunCypherShell(?:Sync)?\b|\bCypherShellError\b|\bcypherShellStandIn\b/;
 const SAYS_GONE = /\b(gone|deleted|retired|removed)\b/i;
 
@@ -319,13 +340,22 @@ function livingMentions(files) {
 }
 
 test("AC-6 no living doc or source names the helper's file or exports as present", () => {
-  const files = textFiles((rel) => rel !== SELF && !NOT_LIVING.some((p) => rel.startsWith(p)));
+  const files = textFiles((rel) => rel !== SELF && !notLiving(rel));
   assert(files.length > 500, `the search read only ${files.length} files`);
   const found = livingMentions(files);
   assert(found.length === 0, `these lines name the helper as present:\n        - ${found.join('\n        - ')}`);
   // Control: a planted line is found, and the same line saying the helper is gone passes.
   assert(livingMentions([{ rel: 'docs/DEVELOPMENT.md', text: 'Queries run through `src/lib/cypher-shell.js`.' }]).length === 1, 'the control misses a planted line');
   assert(livingMentions([{ rel: 'docs/DEVELOPMENT.md', text: '`src/lib/cypher-shell.js` is gone (story 28).' }]).length === 0, 'a line saying the helper is gone is flagged');
+});
+
+test('AC-6 each path left out of the search is there, the list is the pinned one, and test/ and src/ are searched', () => {
+  const missing = NOT_LIVING.filter((p) => !fs.existsSync(path.join(ROOT, p)));
+  assert(missing.length === 0, `stale entries: ${missing.join(', ')}`);
+  assert(show([...NOT_LIVING].sort()) === show([...PINNED_NOT_LIVING].sort()), `the list is ${show([...NOT_LIVING].sort())}`);
+  for (const rel of ['test/registry.js', 'test/helpers/childProcessStandIn.js', 'src/lib/answer-failure.js', 'docs/DEVELOPMENT.md']) {
+    assert(!notLiving(rel), `${rel} is left out of the search`);
+  }
 });
 
 /* ─────────────── Run ─────────────── */
