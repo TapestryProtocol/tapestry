@@ -324,3 +324,19 @@ list-tapestries               15 passed, 0 failed  LT15 passes: a guard of the c
 - a closed row whose names fit one line stands 49 px with the button; its names and the button's words start 16 px from the cell's edge, as plain cells do; a row whose names wrap stands 69 px, every line of names inset 16 px; an open row of five names stands 89 px.
 
 At 800 px the long set names of the fake wrap, and a row with the button stands taller, as wrapped text does. The records are in `tmp/explorer-3/browser/` (`fake-api-r1.js`, `dist4`, `r1-*.jpg`).
+
+## Review round 2 additions
+
+Review round 2 asks one change to the code, Non-blocking 1, and the fix round takes Notes 1 and 2 with it. The tests come first.
+
+| Finding | Test | On the code of `3fe8bea20` |
+|---|---|---|
+| Non-blocking 1: an Overview card's status region stands only while the card reads | CG8 and CG9. A card that has read, and a card whose read failed, keeps one status region right after its title, empty. After "Try again", the caption stands in that region, a render after it stood empty. | CG8 and CG9 fail: a card that has read holds no region. |
+| Note 1: CG10's check that the reading card goes | CG10. Once the page read answers, no bar of the title or of the reading card stays on the page. | Passes, as a guard. |
+| Note 2: `UnderLine` repeats the Concepts table's `SitsUnder` | CG15. `Parts.jsx` draws a bold part with a key as a link to that concept's Overview. `ConceptsTable.jsx` and `ConceptOverview.jsx` draw their parts through it, and draw no links of their own. | Fails. |
+
+The node harness renders each state afresh and does not model React's timing of effects. So no suite can tell a region React keeps from one it mounts again. The tests pin the region's place instead: the region stands right after the card's title in every state, and React keeps a node whose type and place hold from one render to the next. `heldBack` takes the render to search from, so it can look past the first load to the read after "Try again".
+
+**Verification, before the fix round:** the page suite reads 13 passed, 3 failed (CG8, CG9, CG15), each on its own check (`tmp/explorer-3/review/r2-tests-before.log`). The suite runs whole on CG8's first slug only, so the failed card's checks wait for the fix.
+
+**The run round 2 asked for.** Round 1's own tests, on round 1's source files: a tree of `0c5a3b0ca`, which adds the tests to `1fe123f9e` and changes no source file. `tapestry-explorer-concept-lib` reads 12 passed, 2 failed (CC5, CC7). `tapestry-explorer-concept` reads 11 passed, 5 failed (CG3, CG8, CG9, CG10, CG16). `list-tapestries` reads 15 passed, 0 failed. The log is `tmp/explorer-3/review/r1-tests-on-r1-source.log`.

@@ -773,14 +773,25 @@ function statusTexts(tree) {
     return [card ? (h ? flat(text(h)) : 'card') : 'page', flat(text(x))];
   });
 }
-/** Whether `caption` first stood in a status region a render after that same region stood empty, so a screen reader
- *  hears it (B34; the tables do the same, ElementsTable.jsx). */
-function heldBack(p, caption) {
-  const i = p.statuses.findIndex((s) => s.some(([, words]) => words === caption));
+/** Whether `caption` first stood in a status region, at render `from` or later, a render after that same region stood
+ *  empty, so a screen reader hears it (B34; the tables do the same, ElementsTable.jsx). */
+function heldBack(p, caption, from = 0) {
+  const i = p.statuses.findIndex((s, j) => j >= from && s.some(([, words]) => words === caption));
   if (i < 1) return false;
   const where = p.statuses[i].find(([, words]) => words === caption)[0];
   return p.statuses[i - 1].some(([w, words]) => w === where && words === '');
 }
+/** A card's status regions: how many it holds, whether the first stands right after the card's title, and its words.
+ *  A region that keeps its place keeps its node, so a caption that arrives later lands in a region that already stood
+ *  (review round 2, Non-blocking 1; the tables' regions do the same, ElementsTable.jsx). */
+function cardRegion(card, title) {
+  const isNode = (x) => !!x && typeof x === 'object' && !!x.props;
+  const regions = all(card, (x) => isNode(x) && x.props.role === 'status');
+  const kids = (card.children || []).filter(isNode);
+  const afterTitle = kids.length > 1 && /^h[1-6]$/.test(kids[0].type) && flat(text(kids[0])) === title && kids[1].props.role === 'status';
+  return { count: regions.length, afterTitle, words: regions.length ? flat(text(regions[0])) : null };
+}
+const regionWrong = (r, want) => (r.count === 1 && r.afterTitle && r.words === want ? null : `one status region right after the title, reading ${show(want)}; got ${r.count} region(s)${r.count ? `, ${r.afterTitle ? 'after the title' : 'not right after the title'}, reading ${show(r.words)}` : ''}`);
 /** A card's title element: the heading whose words are `title`. */
 const titleIn = (scope, title) => visibleAll(scope, (x) => /^h[1-6]$/.test(x.type) && flat(vtext(x)) === title)[0] || null;
 const hasClass = (x, name) => !!x && new RegExp(`(^|\\s)${name}(\\s|$)`).test(String(x.props.className || ''));
@@ -1072,7 +1083,7 @@ test('CG7: the three counts read X94 or W6, thousands with a comma; "{n} sets" a
   });
 });
 
-test('CG8: "Under which concepts" (X95) holds one X96 line a step, the concept names bold and the set names plain text; each bold name of another concept is a link to its Overview, and the bold "word" of X97 too; X97 for this concept after an outside chain or alone; X88 on the word\'s page; its title in h4; while it reads, the caption X85 over three bars; X43 with Try again, which repeats the placement read alone', async () => {
+test('CG8: "Under which concepts" (X95) holds one X96 line a step, the concept names bold and the set names plain text; each bold name of another concept is a link to its Overview, and the bold "word" of X97 too; X97 for this concept after an outside chain or alone; X88 on the word\'s page; its title in h4; while it reads, the caption X85 over three bars; X43 with Try again, which repeats the placement read alone; its status region stands in every state, so the caption after Try again lands in a region that already stood', async () => {
   const w = W();
   for (const slug of ['json-schema', 'custom-nip', 'dog', 'word']) {
     await withPage({ at: conceptPath(key(slug)) }, async (p) => {
@@ -1099,6 +1110,8 @@ test('CG8: "Under which concepts" (X95) holds one X96 line a step, the concept n
       if (show(links) !== show(wantLinks)) wrong.push(`the links want ${show(wantLinks)}, got ${show(links)} (story, planning call Q3)`);
       const t = titleIn(card, w.X95);
       if (!t || t.type !== 'h2' || !hasClass(t, 'h4')) wrong.push(`the title is an h2 in the class h4 (design guide, Mounted card); got ${t ? `${t.type}.${t.props.className}` : 'none'}`);
+      const region = regionWrong(cardRegion(card, w.X95), '');
+      if (region) wrong.push(`once it reads, the card keeps ${region} (review round 2, Non-blocking 1)`);
       assert(sameQuery(reads(p, 'placement')[0], { concept: key(slug), placement: 'true', pov: 'everyone' }), `CG8 (${slug}): the placement read is list-concepts?concept=<key>&placement=true&pov=everyone`);
       assert(wrong.length === 0, `CG8 (${slug}): ${wrong.join('; ')} (story, "Under which concepts"; ${ADR} Decision 10)`);
     });
@@ -1119,17 +1132,26 @@ test('CG8: "Under which concepts" (X95) holds one X96 line a step, the concept n
     held.release(null);
     await calm(p);
   });
-  await withPage({ at: conceptPath(key('custom-nip')), answers: { placement: [R500, null] } }, async (p) => {
+  const again = hold();
+  await withPage({ at: conceptPath(key('custom-nip')), answers: { placement: [R500, again] } }, async (p) => {
     const sentence = fill(w.X43, { name: w.under });
+    const caption = fill(w.X85[3], { name: w.under });
     const f = failure(p.env.tree, sentence);
     assert(f.alert && f.retry && hasText(p.env.tree, w.X95), `CG8: a failed read shows "${sentence}" with "${w.X33}" under the card's title`);
+    const failed = regionWrong(cardRegion(cardOf(p.env.tree, w.X95), w.X95), '');
+    assert(!failed, `CG8: the failed card keeps ${failed} (review round 2, Non-blocking 1)`);
+    const from = p.statuses.length;
     await press(p, f.retry, `"${w.X33}"`);
     assert(reads(p, 'placement').length === 2 && reads(p, 'counts').length === 1 && reads(p, 'tapestries').length === 1 && reads(p, 'page').length === 1, `CG8: Try again repeats the placement read alone; ${show(['page', 'counts', 'placement', 'tapestries'].map((k) => reads(p, k).length))}`);
+    const reading = regionWrong(cardRegion(cardOf(p.env.tree, w.X95), w.X95), caption);
+    assert(!reading && heldBack(p, caption, from), `CG8: after Try again, the caption "${caption}" stands in the region that stood empty in the failed card (B34; review round 2, Non-blocking 1); ${reading || `the regions read ${show(p.statuses.slice(from - 1))}`}`);
+    again.release(null);
+    await calm(p);
     assert(hasText(p.env.tree, plain(fill(w.X97, { concept: 'custom nip' }))), 'CG8: then the card reads its lines');
   });
 });
 
-test('CG9: "Tapestries that list this concept" (X98) names each tapestry that lists the concept, A to Z without case, as plain text, after reading every page; X98\'s empty line with none; its title in h4; while it reads, the caption X85 over three bars; X43 with Try again, which repeats that read alone', async () => {
+test('CG9: "Tapestries that list this concept" (X98) names each tapestry that lists the concept, A to Z without case, as plain text, after reading every page; X98\'s empty line with none; its title in h4; while it reads, the caption X85 over three bars; X43 with Try again, which repeats that read alone; its status region stands in every state', async () => {
   const w = W();
   for (const [slug, want] of [['nested', ['alpha', 'Beta', 'Zeta']], ['json-schema', ['firmware', 'validation']], ['dog', [w.X98[1]]]]) {
     await withPage({ at: conceptPath(key(slug)), caps: { tapestries: 1 } }, async (p) => {
@@ -1140,6 +1162,8 @@ test('CG9: "Tapestries that list this concept" (X98) names each tapestry that li
       assert(linksIn(card).length === 0, `CG9 (${slug}): each name stands as plain text until queue story 12`);
       const t = titleIn(card, w.X98[0]);
       assert(t && t.type === 'h2' && hasClass(t, 'h4'), `CG9 (${slug}): the title is an h2 in the class h4 (design guide, Mounted card; review round 1, Non-blocking 1); got ${t ? `${t.type}.${t.props.className}` : 'none'}`);
+      const region = regionWrong(cardRegion(card, w.X98[0]), '');
+      assert(!region, `CG9 (${slug}): once it reads, the card keeps ${region} (review round 2, Non-blocking 1)`);
       const rs = reads(p, 'tapestries');
       const pages = Math.max(1, slug === 'nested' ? 3 : slug === 'json-schema' ? 2 : 1);
       assert(rs.length === pages && rs.every((c) => sameQuery(c, { lists: key(slug), pov: 'everyone', limit: '200' })), `CG9 (${slug}): ${pages} read(s) of list-tapestries?lists=<key>&pov=everyone&limit=200, one a page; got ${show(rs.map((c) => c.url))}`);
@@ -1155,11 +1179,20 @@ test('CG9: "Tapestries that list this concept" (X98) names each tapestry that li
     held.release(null);
     await calm(p);
   });
-  await withPage({ at: conceptPath(key('nested')), answers: { tapestries: [R500, null] } }, async (p) => {
+  const again = hold();
+  await withPage({ at: conceptPath(key('nested')), answers: { tapestries: [R500, again] } }, async (p) => {
     const sentence = fill(w.X43, { name: w.tapestries });
+    const caption = fill(w.X85[3], { name: w.tapestries });
     const f = failure(p.env.tree, sentence);
     assert(f.alert && f.retry, `CG9: a failed read shows "${sentence}" with "${w.X33}"`);
+    const failed = regionWrong(cardRegion(cardOf(p.env.tree, w.X98[0]), w.X98[0]), '');
+    assert(!failed, `CG9: the failed card keeps ${failed} (review round 2, Non-blocking 1)`);
+    const from = p.statuses.length;
     await press(p, f.retry, `"${w.X33}"`);
+    const reading = regionWrong(cardRegion(cardOf(p.env.tree, w.X98[0]), w.X98[0]), caption);
+    assert(!reading && heldBack(p, caption, from), `CG9: after Try again, the caption "${caption}" stands in the region that stood empty in the failed card (B34; review round 2, Non-blocking 1); ${reading || `the regions read ${show(p.statuses.slice(from - 1))}`}`);
+    again.release(null);
+    await calm(p);
     assert(reads(p, 'tapestries').length === 2 && reads(p, 'placement').length === 1 && reads(p, 'counts').length === 1, 'CG9: Try again repeats the tapestries read alone');
     assert(!reads(p, 'tapestries')[1].query.get('cursor'), 'CG9: from its first page');
     const card = cardOf(p.env.tree, w.X98[0]);
@@ -1184,7 +1217,8 @@ test('CG10: while the page read runs, the main area reads "Reading this conceptâ
     held.release(null);
     await calm(p);
     assert(show(h1s(p.env.tree)) === show(['dog']) && reads(p, 'elements').length === 1 && !hasText(p.env.tree, reading), 'CG10: once it answers, the head, the tabs and the tab\'s read follow');
-    assert(cardsIn(p.env.tree).every((c) => hiddenBars(c).length !== 3 || flat(vtext(c)) !== ''), 'CG10: and the reading card goes');
+    const left = ['explorer-bar-long', 'explorer-bar-medium', 'explorer-bar-short'].filter((c) => all(p.env.tree, (x) => !!x && typeof x === 'object' && hasClass(x, c)).length);
+    assert(left.length === 0, `CG10: and the title bar and the reading card go, leaving no bar of theirs (review round 2, Note 1); got ${show(left)}`);
   });
   await withPage({ at: conceptPath(key('dog')), answers: { page: [R500, null] } }, async (p) => {
     const sentence = fill(w.X43, { name: w.thisConcept });
@@ -1398,7 +1432,15 @@ test('CG15: the files ADR Decision 5 and the Implementation notes name exist; Ex
   if (!/ConceptsTable/.test(cp) || !/useOutletContext/.test(cp)) wrong.push('ConceptsPage.jsx renders ConceptsTable and reads useOutletContext');
   for (const f of ['ConceptsTable.jsx', 'ElementsTable.jsx', 'SetsTable.jsx']) if (!/from\s*'\.\/readAll(\.js)?'/.test(src(f))) wrong.push(`${f} reads through './readAll'`);
   for (const f of ['ElementsTable.jsx', 'SetsTable.jsx']) if (!/ExplorerTable/.test(src(f)) || !/MoreList/.test(src(f))) wrong.push(`${f} draws ExplorerTable and MoreList`);
-  for (const f of ['Tabs.jsx', 'ConceptOverview.jsx', 'NotFound.jsx', 'ConceptsTable.jsx']) if (!/from\s*'@tapestry\/explorerAddress'/.test(src(f))) wrong.push(`${f} draws links, so it takes their addresses from '@tapestry/explorerAddress' (Decision 5: "Every link the Explorer draws takes its address from it")`);
+  // Review round 2, Note 2: the "Sits under" cells and the lines of "Under which concepts" draw their links through one
+  // component, so the two stay in step.
+  const partsSrc = src('Parts.jsx');
+  if (!/import\s*{[^}]*\bLink\b[^}]*}\s*from\s*'react-router-dom'/.test(partsSrc) || !/\.key\b/.test(partsSrc)) wrong.push('Parts.jsx draws a bold part with a key as a Link to that concept\'s Overview');
+  for (const f of ['ConceptsTable.jsx', 'ConceptOverview.jsx']) {
+    if (!/import\s+Parts\s+from\s*'\.\/Parts'/.test(src(f))) wrong.push(`${f} draws parts through './Parts'`);
+    if (/<Link\b[^>]*conceptPath\(\s*p\.key/.test(src(f))) wrong.push(`${f} draws no parts' links of its own`);
+  }
+  for (const f of ['Tabs.jsx', 'ConceptOverview.jsx', 'NotFound.jsx', 'ConceptsTable.jsx', 'Parts.jsx']) if (!/from\s*'@tapestry\/explorerAddress'/.test(src(f))) wrong.push(`${f} draws links, so it takes their addresses from '@tapestry/explorerAddress' (Decision 5: "Every link the Explorer draws takes its address from it")`);
   const spelled = fs.readdirSync(EXPLORER).filter((f) => /\.(jsx?|mjs)$/.test(f)).filter((f) => /\/explorer\/concept(?![a-z])|\/explorer\/concepts\b/.test(src(f)));
   if (spelled.length) wrong.push(`${spelled.join(', ')} spell${spelled.length > 1 ? '' : 's'} an Explorer address that src/lib/explorerAddress.js holds`);
   assert(wrong.length === 0, `CG15: ${wrong.join('; ')} (${ADR} Decision 5; Implementation notes)`);
