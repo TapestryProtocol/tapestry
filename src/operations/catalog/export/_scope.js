@@ -61,8 +61,9 @@ function typeText(t) {
   if (!TYPE.test(String(t))) throw new Error(`export nostr reads no relationship type ${JSON.stringify(t)}`);
   return t;
 }
+/** Firmware's relationship names, from the installed-firmware reader (story graph-operations-first-slice #80), each checked. */
 function rel() {
-  const R = require('../graph/_concepts').rel();
+  const R = require('../../../lib/installedFirmware').rel();
   for (const k of ['INIT', 'PROP', 'TERM', 'SCHEMA', 'PRIMARY', 'PROPERTIES', 'TREE', 'CORE', 'GRAPH']) typeText(R[k]);
   return R;
 }
@@ -147,8 +148,7 @@ async function jsonOf(read, keys) {
 // ── is it a graph element (Decision 1, story amendment 6) ──
 async function isGraphElement(read, key) {
   const R = rel();
-  const firmware = require('../../../api/normalize/firmware');
-  const header = firmware.conceptUuid('graph');
+  const header = require('../../../lib/installedFirmware').conceptAddress('graph');
   if (header) {
     const rows = await read(
       `MATCH (h:TapestryNode {uuid: $header})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..${CLASS_LEVELS}]->(s)-[:${R.TERM}]->(n:TapestryNode {tapestryKey: $key})
@@ -429,5 +429,7 @@ function namesOf(tags) {
 module.exports = {
   READ, START, NAMING_TAGS,
   isGraphElement, scopeOf, entriesOf, factsOf, factsOfRow, canBeLetter, isOwn, storedJson, nodesNamed,
+  // graph list-tapestries reads a tapestry's list as export reads it (ADR tapestry-explorer-read/0003 Decision 4).
+  jsonOf, listed,
   fingerprint, encodeCursor, decodeCursor, isAfter, positionOf, sendOrder, namesOf, rel,
 };

@@ -58,8 +58,7 @@ function cleanDescription(raw) {
  * header pointing to a superset.
  */
 async function setConceptOf(read) {
-  const { conceptUuid } = require('../../../api/normalize/firmware');
-  const uuid = conceptUuid('set');
+  const uuid = require('../../../lib/installedFirmware').conceptAddress('set');
   if (!uuid) return { uuid: null, concept: null, superset: null };
   const { INIT } = S.aliases();
   const rows = await read(
@@ -74,7 +73,7 @@ async function setConceptOf(read) {
 
 /** What the refusal not-installed says, naming what is missing. */
 function notInstalled(missing) {
-  return `This instance has ${missing}, so no set can be made: the firmware isn't installed. Install it first (POST /api/firmware/install), then try again.`;
+  return `This instance has ${missing}, so no set can be made: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again.`;
 }
 
 /** Every concept whose class thread reaches the node keyed `key`, as { concept, address }, by tapestryKey (E2). */
@@ -142,8 +141,8 @@ module.exports = {
               key: { type: 'string', nullable: true, description: "The concept's key" },
               fits: { type: 'boolean', nullable: true, description: "Whether the set's JSON fits the concept's schema; null when the concept has no schema to check against, or when the JSON misses only what the derive step builds (waiting)" },
               problems: { type: 'array', items: X.PROBLEM, description: 'Each problem with its JSON under that schema' },
-              problem: { type: 'string', nullable: true, description: 'Why there is no schema to check against, or that the concept waits for the derive step' },
-              waiting: { type: 'boolean', description: "Whether the JSON misses its graphContext, which only the derive step builds, so the problems about it were set aside (ADR graph-operations-first-slice/0042)" },
+              problem: { type: 'string', nullable: true, description: 'Why there is no schema to check against; or, when `waiting`, that only graphContext is left unjudged and there is nothing for the caller to do' },
+              waiting: { type: 'boolean', description: "Whether the JSON misses its graphContext, which only the derive step builds, so the problems about it were set aside (ADR graph-operations-first-slice/0042). No graph operation runs that step yet, so a node a graph operation makes stays waiting; there is nothing for the caller to do" },
             },
           },
         },

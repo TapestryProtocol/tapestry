@@ -19,16 +19,24 @@
  *   conceptsOf(read, keys, T)        the concepts whose class threads reach each node keyed, by name: graph search's S2,
  *                                    which graph describe-node reads too (ADR graph-operations-first-slice/0066
  *                                    Decision 4)
+ *   reachedCountOf(T)                WG0: every keyed node some concept header's class thread reaches, each once, how
+ *                                    many there are (`seen`) and how many the point of view keeps (`kept`), walked down
+ *                                    from the headers. Its parameters are reads.js's trustParams (ADR
+ *                                    graph-operations-first-slice/0078 Decision 2)
+ *   reachedPageOf(T, limit)          WG1: those nodes the point of view keeps after $after, in tapestryKey order, `limit`
+ *                                    of them, a checked whole number written into the text. Its parameters are
+ *                                    reachedCountOf's and $after, '' for the first chunk: graph list-misfits with no
+ *                                    concept walks them
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
  */
 
 const R = require('../../reads');
 
-/** The class thread's relationship types, as firmware names them (as _fields.js takes them). */
+/** The class thread's relationship types, as the installed firmware names them (as _fields.js takes them; ADR 0093). */
 function types() {
-  const { relAlias } = require('../../../api/normalize/firmware');
-  return { INIT: relAlias('CLASS_THREAD_INITIATION'), PROP: relAlias('CLASS_THREAD_PROPAGATION'), TERM: relAlias('CLASS_THREAD_TERMINATION') };
+  const { INIT, PROP, TERM } = require('../../../lib/installedFirmware').rel();
+  return { INIT, PROP, TERM };
 }
 
 /** The walk to `e`, from one of four fixed texts: a concept's or a set's, all or direct. Nothing comes from input. */
@@ -61,6 +69,63 @@ function pageOf(T, opts, limit) {
        ${R.trust('e')}
        WHERE counts
        RETURN ${R.nodeColumns('e')}
+       ORDER BY tapestryKey
+       LIMIT ${limit}`;
+}
+
+/**
+ * The test that some concept header's class thread reaches `e`: header, initiation, a superset, propagations,
+ * termination, `e` (ADR graph-operations-first-slice/0078 Decision 1). walkOf and conceptsOf walk the same thread.
+ */
+function reachedBy(T) {
+  return `EXISTS { MATCH (e)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h) WHERE h:ConceptHeader OR h:ListHeader }`;
+}
+
+/**
+ * WG0: every keyed node, no change entry, that some concept's thread reaches, once; and how many the point of view
+ * keeps. It walks down from the headers, so it reads the threads and not every node: WG1's nodes, counted with about a
+ * third of the hits of WG1's test run over every node (ADR graph-operations-first-slice/0078 Measured).
+ */
+function reachedCountOf(T) {
+  return `MATCH (h)-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->()-[:${T.TERM}]->(e:TapestryNode)
+       WHERE (h:ConceptHeader OR h:ListHeader)
+         AND e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}' AND NOT e:GraphChange
+       WITH DISTINCT e
+       ${R.trust('e')}
+       RETURN count(e) AS seen, count(CASE WHEN counts THEN 1 END) AS kept`;
+}
+
+/**
+ * Whether node variable `v` is a relationship letter as the install target builds one, for a node with an installed
+ * record: not labelled Set, and holding each of LETTER_TAGS (ADR graph-operations-first-slice/0095 Decision 1).
+ */
+function letterColumn(v) {
+  const { LETTER_TAGS } = require('./_concepts');
+  const tags = LETTER_TAGS.map((t, i) => `(${v})-[:HAS_TAG]->(t${i}:NostrEventTag)`).join(', ');
+  const types = LETTER_TAGS.map((t, i) => `t${i}.type = '${t}'`).join(' AND ');
+  return `CASE WHEN ${v}.installed IS NULL OR ${v}:Set THEN false ELSE EXISTS { MATCH ${tags} WHERE ${types} } END AS relationshipLetter`;
+}
+
+/**
+ * WG1: up to `limit` of those nodes the point of view keeps after $after, by tapestryKey. Nodes are walked in key order
+ * and each is kept when a thread reaches it, so Neo4j can read the tapestry_key index in order and stop at the limit
+ * (ADR graph-operations-first-slice/0078 Decision 2, shape B). $after is '' for the first chunk, never null: no key is
+ * '' and every text key sorts after it. With `$after IS NULL OR …` Neo4j scanned every node and sorted instead (ADR
+ * 0078 Measured). Each row carries the node's install record, cameFrom and installed, and whether it is a relationship
+ * letter (not a Set, and holding each of _concepts.js's LETTER_TAGS), by which a node firmware installed for one of its
+ * set links is firmware's own (ADR graph-operations-first-slice/0095 Decision 5). The tags are looked at only for a node
+ * with an installed record, so the other nodes cost two property reads each.
+ */
+function reachedPageOf(T, limit) {
+  if (!Number.isInteger(limit) || limit < 1) throw new Error(`_walk.js reachedPageOf: the limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
+  return `MATCH (e:TapestryNode)
+       WHERE e.tapestryKey > $after AND e.tapestryKey <> '{}'
+         AND NOT e:GraphChange
+         AND ${reachedBy(T)}
+       ${R.trust('e')}
+       WHERE counts
+       RETURN ${R.nodeColumns('e')}, e.cameFrom AS cameFrom, e.installed AS installed,
+         ${letterColumn('e')}
        ORDER BY tapestryKey
        LIMIT ${limit}`;
 }
@@ -101,4 +166,4 @@ async function conceptsOf(read, keys, T = types()) {
   return out;
 }
 
-module.exports = { types, walkOf, countOf, pageOf, countElements, asCount, conceptsOf };
+module.exports = { types, walkOf, countOf, pageOf, countElements, asCount, conceptsOf, reachedCountOf, reachedPageOf };

@@ -141,9 +141,10 @@ function expectedWords() {
     K1: { kind: words('K1', 'Kind line')[0], title: words('K1', 'Title')[0] },
     X33: words('X33')[0],
     // Story #2 (ADR tapestry-explorer-read/0002 Decision 7; its test plan): X40 holds both its strings, "Not counted"
-    // and "Not read", and X86 all five headings.
+    // and "Not read", and X86 all five headings. Story #3 (ADR tapestry-explorer-read/0003 Decision 10): X85 holds
+    // its four strings.
     X40: words('X40'),
-    X85: words('X85')[0],
+    X85: words('X85'),
     X86: words('X86'),
     L16: { title: words('L16')[0], body: words('L16')[1] },
   };

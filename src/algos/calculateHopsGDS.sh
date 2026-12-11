@@ -16,6 +16,9 @@ set -o pipefail # Fail if any pipeline command fails
 # Falls back to calculateHops.sh if GDS is not available.
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_OWNER_PUBKEY, BRAINSTORM_LOG_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Source structured logging utility
 source /usr/local/lib/node_modules/brainstorm/src/utils/structuredLogging.sh
@@ -48,7 +51,7 @@ progressMetadata=$(jq -n \
     '{ phase: $phase, step: $step, description: $description }')
 emit_task_event "PROGRESS" "calculateOwnerHops" "system" "$progressMetadata"
 
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" \
+cypher-shell -a "$NEO4J_URI" \
     "CALL gds.graph.drop('$GDS_GRAPH_NAME', false) YIELD graphName RETURN graphName" 2>/dev/null || true
 
 echo "$(date): Existing projection dropped (if any)"
@@ -62,7 +65,7 @@ progressMetadata=$(jq -n \
     '{ phase: $phase, step: $step, description: $description }')
 emit_task_event "PROGRESS" "calculateOwnerHops" "system" "$progressMetadata"
 
-projectionResult=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "
+projectionResult=$(cypher-shell -a "$NEO4J_URI" "
     MATCH (source:NostrUser)-[r:FOLLOWS]->(target:NostrUser)
     RETURN gds.graph.project(
         '$GDS_GRAPH_NAME',
@@ -82,7 +85,7 @@ progressMetadata=$(jq -n \
     '{ phase: $phase, step: $step, description: $description }')
 emit_task_event "PROGRESS" "calculateOwnerHops" "system" "$progressMetadata"
 
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" \
+cypher-shell -a "$NEO4J_URI" \
     "MATCH (u:NostrUser) CALL { WITH u SET u.hops = 999 } IN TRANSACTIONS OF 50000 ROWS"
 
 echo "$(date): All nodes initialized to 999 hops"
@@ -97,7 +100,7 @@ progressMetadata=$(jq -n \
     '{ phase: $phase, step: $step, description: $description, owner_pubkey: $owner_pubkey }')
 emit_task_event "PROGRESS" "calculateOwnerHops" "system" "$progressMetadata"
 
-bfsResult=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "
+bfsResult=$(cypher-shell -a "$NEO4J_URI" "
     MATCH (source:NostrUser {pubkey: '$BRAINSTORM_OWNER_PUBKEY'})
     CALL gds.bfs.stream('$GDS_GRAPH_NAME', {
         sourceNode: source
@@ -128,7 +131,7 @@ progressMetadata=$(jq -n \
 emit_task_event "PROGRESS" "calculateOwnerHops" "system" "$progressMetadata"
 
 # ── Phase 5: Set owner to 0 (BFS path to self has length 0) ──
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" \
+cypher-shell -a "$NEO4J_URI" \
     "MATCH (u:NostrUser {pubkey:'$BRAINSTORM_OWNER_PUBKEY'}) SET u.hops = 0"
 
 # ── Phase 6: Drop the projection ──
@@ -139,7 +142,7 @@ progressMetadata=$(jq -n \
     '{ phase: $phase, step: $step, description: $description }')
 emit_task_event "PROGRESS" "calculateOwnerHops" "system" "$progressMetadata"
 
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" \
+cypher-shell -a "$NEO4J_URI" \
     "CALL gds.graph.drop('$GDS_GRAPH_NAME') YIELD graphName RETURN graphName"
 
 echo "$(date): Graph projection dropped"

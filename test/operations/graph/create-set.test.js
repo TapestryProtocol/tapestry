@@ -19,7 +19,8 @@
  *   CS3  its JSON is firmware's set-file shape, keys in order, and fits the set concept's schema; word, which reaches
  *        the set concept's superset, is reported as waiting for the derive step, which builds the graphContext its
  *        schema requires, and doesn't stop it (story graph-operations-first-slice #42, AC4; ADR 0042 Decisions 3 and
- *        4); every entry says whether it waits, as the declared answer says it does
+ *        4); every entry says whether it waits, as the declared answer says it does; word's problem says no graph
+ *        operation runs that step yet and there is nothing to do (story 88, AC5)
  *   CS4  its two links: one from its parent by IS_A_SUPERSET_OF, one from the set concept's superset by HAS_ELEMENT;
  *        nothing else is wired
  *   CS5  graph history finds its entry by the set and by the parent; list-elements of the set concept lists it;
@@ -213,7 +214,14 @@ test('CS2: Kennel Club is the letter today\'s create-set would sign, plus json: 
   assert(C.tags(g, d.set.tapestryKey).every((t) => typeof t.key === 'string'), 'each tag node is keyed');
 });
 
-test('CS3: its JSON is firmware\'s set-file shape and fits the set concept\'s schema; word is reported as waiting for the derive step, and doesn\'t stop it', async () => {
+/**
+ * Story 88, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there
+ * is nothing to do, that the rest of the JSON fits and only graphContext stays unjudged, and doesn't say "waits for".
+ */
+const saysNothingToDo = (p) => /graphContext/.test(String(p)) && /derive step/.test(String(p)) && /no graph operation runs that step yet/.test(String(p)) && /nothing for you to do/.test(String(p))
+  && /the rest of the JSON fits/.test(String(p)) && /only its graphContext stays unjudged/.test(String(p)) && !/waits for/.test(String(p));
+
+test('CS3: its JSON is firmware\'s set-file shape and fits the set concept\'s schema; word is reported as waiting, with nothing to do, and doesn\'t stop it', async () => {
   const d = await ok('kennel');
   const { k } = await main();
   const json = C.json(await graph(), d.set.tapestryKey);
@@ -223,6 +231,7 @@ test('CS3: its JSON is firmware\'s set-file shape and fits the set concept\'s sc
   assert(cs[0].key === 'set' && cs[0].fits === true && show(cs[0].problems) === show([]) && cs[0].problem === null && cs[0].waiting === false, `it fits the set concept's schema (rule 4), and waits for nothing; got ${show(cs[0])}`);
   assert(cs[1].key === 'word' && cs[1].fits === null && cs[1].waiting === true && show(cs[1].problems) === show([]) && /derive step/.test(String(cs[1].problem)),
     `word's schema requires graphContext, which only the derive step builds: word is reported as waiting for it, not as failing, and not refused (story 42, AC4; ADR 0042 Decisions 3 and 4); got ${show(cs[1])}`);
+  assert(saysNothingToDo(cs[1].problem), `word's problem names graphContext and the derive step, says no graph operation runs that step yet and there is nothing to do, and doesn't say "waits for" (story 88, AC5); got ${show(cs[1].problem)}`);
   const entry = require(path.join(ROOT, 'src/operations/catalog/graph/create-set.js')).result.schema.properties.concepts.items;
   assert(entry.required.includes('waiting') && entry.properties.waiting && entry.properties.waiting.type === 'boolean',
     `the declared answer's concepts entry has a required boolean, waiting (ADR 0042 Decision 4); got ${show(entry)}`);
@@ -580,6 +589,7 @@ async function refused(id, status, code) {
   return x.body;
 }
 const err = (body) => String(body && body.error);
+const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 
 test('CS21: a visitor gets 401, a stranger 403, a text/plain body 415; the command\'s refusal is the route\'s', async () => {
   needDecl();
@@ -676,10 +686,14 @@ test('CS31: with no assistant key, or with no set concept superset, it is refuse
   const keyless = await variant({}, (k) => [post('ni', 'owner', { parent: k.beagleSuperset, name: 'Keyless' })], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = keyless.a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `with no assistant: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no set can be made: the firmware isn't installed. ${ADVICE}`, `with no assistant: the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
   assert(unchanged(keyless), 'and nothing is written');
   const setless = await variant({ noSetConcept: true }, (k) => [post('ni2', 'owner', { parent: k.beagleSuperset, name: 'Setless' })]);
   const y = setless.a.req('ni2');
   assert(y.status === 409 && y.body.code === 'not-installed' && String(y.body.error).includes(G.SET_CONCEPT), `with no set concept superset, 409 not-installed, naming the set concept's address (Decision 6); got ${y.status} ${show(y.body)}`);
+  assert(err(y.body).includes(ADVICE) && !err(y.body).includes('/api/firmware/install'), `with no set concept superset: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(y.body.error)}`);
+  assert(String(y.body.error) === `This instance has no set concept with a superset (${G.SET_CONCEPT}), so no set can be made: the firmware isn't installed. ${ADVICE}`, `with no set concept superset: the whole sentence, character for character (story 94 AC1); got ${show(y.body.error)}`);
   assert(unchanged(setless), 'and nothing is written');
 });
 

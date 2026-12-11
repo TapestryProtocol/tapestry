@@ -1,0 +1,338 @@
+'use strict';
+/**
+ * The installed firmware, read from the graph (story graph-operations-first-slice #80; ADR
+ * graph-operations-first-slice/0080). One module answers what code needs to know of the firmware an instance has
+ * installed, whichever way it was installed: from the graph, through a snapshot loaded ahead of use, and from the kernel
+ * table below before the first load and for whatever the graph doesn't hold.
+ *
+ *   KERNEL                    the kernel table (Decision 2), frozen: { headerKind, slugs, types }
+ *   MAX_AGE_MS                5,000: how old a snapshot may be before ensure loads again
+ *   await ensure(read, { now })  loads the snapshot, or loads it again when it is older than MAX_AGE_MS, when the clock
+ *                             reads earlier than its load, or after invalidate(); now is a number of ms or a function
+ *                             answering one (Date.now by default); read(cypher, params) answers rows. Two calls at once
+ *                             share one load, and one that waited on a load invalidate() outdated loads again. A load
+ *                             that fails throws, and the snapshot it had stays (Decisions 4 and 6); problems() then
+ *                             says so until a load succeeds (story graph-operations-first-slice #93, review round 1)
+ *   invalidate()              the next ensure loads
+ *   relName(slug)             the Neo4j name of a relationship type, such as IS_THE_CONCEPT_FOR for
+ *                             CLASS_THREAD_INITIATION; a name that is itself an alias is answered as given; an unknown
+ *                             one throws
+ *   rel()                     { INIT, PROP, TERM, SCHEMA, PRIMARY, PROPERTIES, TREE, CORE, GRAPH, MEMBER, ENUM }, each
+ *                             through relName
+ *   relationshipTypes()       { <slug>: { relationshipType: { slug, alias, category, … }, … } }: firmware's types only
+ *   conceptAddress(slug)      39998:<assistant>:<slug> for a slug of the kernel table, or one whose header the installed
+ *                             list names; null otherwise, and with no assistant key
+ *   installed()               { source, version, at, nodes (a Set of addresses), relationships ([{ from, type, to }]) }:
+ *                             seed-firmware's installed-firmware graph, or source null and empty lists (Decision 7)
+ *   problems()                what the last load found wrong, each { code, message }: no-assistant, differs-from-kernel,
+ *                             duplicate-type, unreadable-type, unreadable-list (Decisions 3, 5 and 8); and load-failed,
+ *                             after it, when a later load threw
+ *
+ * Which relationship-type elements are firmware's (Decision 3): with an installed list, those whose address it names;
+ * with none, those the assistant signed whose relationshipType.slug the kernel holds. An element of anyone else's is
+ * ignored, unreported. The getters answer from the newest snapshot this process loaded, so a long call may see firmware's
+ * answers change when another call's ensure loads (Decision 6).
+ *
+ * The getters run no statement. Nothing is opened when the module loads: the assistant's key, the LMDB and seed-firmware's
+ * installer (for the installed-firmware graph's address) are required when first needed. It never requires the
+ * firmware's files module and reads no file of the firmware.
+ */
+
+const MAX_AGE_MS = 5000;
+/** A name that may be written into a statement's text, as import nostr and export nostr test one. */
+const TYPE = /^[A-Z][A-Z0-9_]{0,63}$/;
+const LMDB_PREFIX = 'lmdb:';
+
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+function deepFreeze(x) {
+  if (x && typeof x === 'object' && !Object.isFrozen(x)) {
+    Object.freeze(x);
+    for (const v of Object.values(x)) deepFreeze(v);
+  }
+  return x;
+}
+
+/**
+ * The kernel table (Decision 2): the one place for the assumption that firmware keeps today's slugs and that a firmware
+ * concept's header sits at 39998:<assistant>:<slug>. The assistant is read at each call, never kept here.
+ */
+const KERNEL = deepFreeze({
+  headerKind: 39998,
+  slugs: [
+    'word', 'relationship', 'graph', 'set', 'concept-header', 'property', 'superset', 'primary-property',
+    'core-nodes-graph', 'concept-graph', 'validation-tool', 'relationship-type', 'property-tree-graph', 'json-schema',
+    'properties-set', 'graph-rule',
+    // graph list-tapestries names tapestry (ADR tapestry-explorer-read/0003, Amendment 3).
+    'tapestry',
+  ],
+  types: [
+    { slug: 'CLASS_THREAD_INITIATION', alias: 'IS_THE_CONCEPT_FOR', category: 'classThread' },
+    { slug: 'CLASS_THREAD_PROPAGATION', alias: 'IS_A_SUPERSET_OF', category: 'classThread' },
+    { slug: 'CLASS_THREAD_TERMINATION', alias: 'HAS_ELEMENT', category: 'classThread' },
+    { slug: 'CORE_NODE_JSON_SCHEMA', alias: 'IS_THE_JSON_SCHEMA_FOR', category: 'coreNodeWiring' },
+    { slug: 'CORE_NODE_PRIMARY_PROPERTY', alias: 'IS_THE_PRIMARY_PROPERTY_FOR', category: 'coreNodeWiring' },
+    { slug: 'CORE_NODE_PROPERTIES', alias: 'IS_THE_PROPERTIES_SET_FOR', category: 'coreNodeWiring' },
+    { slug: 'CORE_NODE_PROPERTY_TREE_GRAPH', alias: 'IS_THE_PROPERTY_TREE_GRAPH_FOR', category: 'coreNodeWiring' },
+    { slug: 'CORE_NODE_CORE_GRAPH', alias: 'IS_THE_CORE_GRAPH_FOR', category: 'coreNodeWiring' },
+    { slug: 'CORE_NODE_CONCEPT_GRAPH', alias: 'IS_THE_CONCEPT_GRAPH_FOR', category: 'coreNodeWiring' },
+    { slug: 'PROPERTY_MEMBERSHIP', alias: 'IS_A_PROPERTY_OF', category: 'propertyTree' },
+    { slug: 'PROPERTY_ENUMERATION', alias: 'ENUMERATES', category: 'propertyTree' },
+    { slug: 'AUTHORS', alias: 'AUTHORS', category: 'nostr' },
+    { slug: 'HAS_TAG', alias: 'HAS_TAG', category: 'nostr' },
+    { slug: 'REFERENCES', alias: 'REFERENCES', category: 'nostr' },
+  ],
+});
+
+/** The keys rel() answers, as catalog/graph/_concepts.js's rel() does, each a canonical slug. */
+const REL_KEYS = Object.freeze({
+  INIT: 'CLASS_THREAD_INITIATION', PROP: 'CLASS_THREAD_PROPAGATION', TERM: 'CLASS_THREAD_TERMINATION',
+  SCHEMA: 'CORE_NODE_JSON_SCHEMA', PRIMARY: 'CORE_NODE_PRIMARY_PROPERTY', PROPERTIES: 'CORE_NODE_PROPERTIES',
+  TREE: 'CORE_NODE_PROPERTY_TREE_GRAPH', CORE: 'CORE_NODE_CORE_GRAPH', GRAPH: 'CORE_NODE_CONCEPT_GRAPH',
+  MEMBER: 'PROPERTY_MEMBERSHIP', ENUM: 'PROPERTY_ENUMERATION',
+});
+
+const KERNEL_BY_SLUG = new Map(KERNEL.types.map((t) => [t.slug, t]));
+const kernelAlias = (slug) => KERNEL_BY_SLUG.get(slug).alias;
+/** The address rule (Decision 2): a firmware concept's header, under the instance's assistant `ta`, its slug the d-tag. */
+const addressOf = (ta, slug) => `${KERNEL.headerKind}:${ta}:${slug}`;
+
+// ── the snapshot ──
+
+const NO_LIST = Object.freeze({ source: null, version: null, at: null, nodes: Object.freeze([]), relationships: Object.freeze([]) });
+const NO_NODES = new Set();
+
+/** A snapshot from relationship types by slug, a list and problems; its lookups made once. */
+function snapshotOf({ types, list = NO_LIST, problems = [], at = null, generation = 0 }) {
+  const aliases = new Map();
+  for (const [slug, data] of types) aliases.set(slug, data.relationshipType.alias);
+  return {
+    at, generation,
+    types,
+    aliases,
+    byAlias: new Set(aliases.values()),
+    list,
+    listed: list.nodes.length ? new Set(list.nodes) : NO_NODES,
+    problems: deepFreeze(problems.map((p) => ({ ...p }))),
+  };
+}
+const kernelTypes = () => new Map(KERNEL.types.map((t) => [t.slug, deepFreeze({ relationshipType: { slug: t.slug, alias: t.alias, category: t.category } })]));
+
+const KERNEL_SNAPSHOT = snapshotOf({ types: kernelTypes() });
+let snapshot = null;
+let loading = null;
+let generation = 0;
+/** The last load's failure, { code: 'load-failed', message }, until a load succeeds. */
+let failure = null;
+
+const current = () => snapshot || KERNEL_SNAPSHOT;
+
+// ── the reads (Decision 3) ──
+
+/**
+ * F1: every element on the relationship-type concept's class thread, its author and its json tag. The path down the
+ * concept's sets has no bound: Neo4j uses a relationship once a path, so a loop ends it, and an element any depth down is
+ * one the reader sees (ADR Decision 3).
+ */
+const ELEMENTS = (INIT, PROP, TERM, TAG) => `MATCH (h:NostrEvent|TapestryNode {uuid: $handle}) WHERE h:ConceptHeader
+MATCH (h)-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e)
+WITH DISTINCT e
+OPTIONAL MATCH (e)-[:${TAG}]->(t:NostrEventTag {type: 'json'})
+RETURN e.uuid AS address, e.pubkey AS author, t.value AS json`;
+
+/** F2: the installed-firmware graph's json and its mark, as lifecycle/_seed.js's seeded reads them. */
+const LIST = (TAG) => `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid})-[:${TAG}]->(t:NostrEventTag {type: 'json'})
+RETURN t.value AS json, n.installed AS installed`;
+
+function assistant() {
+  const { getOwnerAssistantPubkey } = require('../utils/assistantKeys');
+  return getOwnerAssistantPubkey() || null;
+}
+
+/** A json tag's value, read through the LMDB when it is a reference → { value } or { unreadable: why }. */
+function jsonOf(raw, { text = true } = {}) {
+  if (typeof raw !== 'string' || !raw) return { unreadable: 'it has no json tag' };
+  let value = raw;
+  if (raw.startsWith(LMDB_PREFIX)) {
+    try { value = require('./tapestry-resolve').resolveValue(raw); } catch { value = null; }
+    if (value === null || value === undefined) return { unreadable: `its json tag is an LMDB reference (${raw}) whose entry is missing from the store` };
+    if (isObject(value)) return { value };
+    if (!(text && typeof value === 'string')) return { unreadable: `its json tag's entry in the store (${raw}) isn't a JSON object` };
+  }
+  try { value = JSON.parse(value); } catch { return { unreadable: "its json tag doesn't parse as JSON" }; }
+  return isObject(value) ? { value } : { unreadable: "its json tag isn't JSON of an object" };
+}
+
+/**
+ * One element's row → { address, author, slug (when its JSON names one), type?: { slug, alias, category, json },
+ * unreadable? }.
+ */
+function elementOf(row) {
+  const address = typeof row.address === 'string' ? row.address : '';
+  const author = typeof row.author === 'string' ? row.author : null;
+  const j = jsonOf(row.json);
+  if (j.unreadable) return { address, author, slug: null, unreadable: j.unreadable };
+  const rt = j.value.relationshipType;
+  if (!isObject(rt)) return { address, author, slug: null, unreadable: 'its JSON has no relationshipType section' };
+  const slug = typeof rt.slug === 'string' ? rt.slug : null;
+  if (!slug || !TYPE.test(slug)) return { address, author, slug, unreadable: `its relationshipType.slug ${JSON.stringify(rt.slug)} isn't a plain name of up to 64 capitals, digits and underscores` };
+  if (typeof rt.alias !== 'string' || !TYPE.test(rt.alias)) return { address, author, slug, unreadable: `its relationshipType.alias ${JSON.stringify(rt.alias)} isn't a plain name of up to 64 capitals, digits and underscores, so it can't be written into a statement` };
+  return { address, author, slug, type: { slug, alias: rt.alias, category: rt.category === undefined ? null : rt.category, json: j.value } };
+}
+
+/**
+ * The installed-firmware graph's row → { list } when it carries seed-firmware's mark (its installed property a JSON
+ * object, and a JSON object with an installedFirmware section), { problem } when it carries the record but its JSON
+ * can't be read, {} otherwise (Decision 8; the test lifecycle/_seed.js's installedGraphOf applies).
+ */
+function listOf(row, address) {
+  if (!row) return {};
+  const parse = (x) => { if (typeof x !== 'string') return isObject(x) ? x : null; try { return JSON.parse(x); } catch { return null; } };
+  if (!isObject(parse(row.installed))) return {};
+  const j = jsonOf(row.json, { text: false });
+  if (j.unreadable) {
+    return { problem: { code: 'unreadable-list', message: `The installed-firmware graph (${address}) carries seed-firmware's record, and ${j.unreadable}, so what it lists can't be read. Firmware's relationship types are told by the kernel table's slugs instead.` } };
+  }
+  const fw = j.value.installedFirmware;
+  if (!isObject(fw)) return {};
+  const references = new Set(Array.isArray(fw.references) ? fw.references : []);
+  const g = isObject(j.value.graph) ? j.value.graph : {};
+  const nodes = (Array.isArray(g.nodes) ? g.nodes : []).map((n) => (isObject(n) ? n.slug : null)).filter((s) => typeof s === 'string' && !references.has(s));
+  const slugOf = (x) => (isObject(x) && typeof x.slug === 'string' ? x.slug : null);
+  const relationships = (Array.isArray(g.relationships) ? g.relationships : []).filter(isObject)
+    .map((r) => ({ from: slugOf(r.nodeFrom), type: slugOf(r.relationshipType), to: slugOf(r.nodeTo) }))
+    .filter((r) => r.from && r.type && r.to);
+  return { list: deepFreeze({ source: 'seed-firmware', version: fw.version || null, at: fw.at || null, nodes: [...new Set(nodes)], relationships }) };
+}
+
+/** One load: F1 and F2, then which elements are firmware's, merged over the kernel (Decisions 3 and 5). */
+async function load(read, at, gen) {
+  const ta = assistant();
+  if (!ta) {
+    return snapshotOf({
+      types: kernelTypes(), at, generation: gen,
+      problems: [{ code: 'no-assistant', message: "This instance has no assistant key, so its firmware's nodes have no address to read; the kernel table answers." }],
+    });
+  }
+  const { installedGraphAddress } = require('../operations/catalog/lifecycle/_seed');
+  const handle = addressOf(ta, 'relationship-type');
+  const listAddress = installedGraphAddress(ta);
+  const TAG = kernelAlias('HAS_TAG');
+  const rows = await read(ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle });
+  const listRows = await read(LIST(TAG), { uuid: listAddress });
+  const problems = [];
+  const found = listOf(listRows[0] || null, listAddress);
+  if (found.problem) problems.push(found.problem);
+  const list = found.list || NO_LIST;
+  const listed = found.list ? new Set(found.list.nodes) : null;
+
+  // One row per element: the first with a json tag.
+  const byAddress = new Map();
+  for (const r of rows) {
+    const a = typeof r.address === 'string' ? r.address : '';
+    if (!byAddress.has(a) || (byAddress.get(a).json == null && r.json != null)) byAddress.set(a, r);
+  }
+  // With a list, the elements it names; with none, the assistant's own for a slug the kernel holds (review round 1,
+  // finding 1: any author's letter can join the concept through its z tag).
+  const isFirmware = (e) => (listed ? listed.has(e.address) : e.author === ta && !!e.slug && KERNEL_BY_SLUG.has(e.slug));
+  const bySlug = new Map();
+  for (const e of [...byAddress.values()].map(elementOf).sort((x, y) => (x.address < y.address ? -1 : x.address > y.address ? 1 : 0))) {
+    if (!isFirmware(e)) continue;
+    if (e.unreadable) {
+      problems.push({ code: 'unreadable-type', message: `Firmware's relationship-type element ${e.address || '(no address)'}${e.slug ? ` (${e.slug})` : ''} is left out: ${e.unreadable}.${e.slug && KERNEL_BY_SLUG.has(e.slug) ? ` The kernel table's ${e.slug} answers.` : ''}` });
+      continue;
+    }
+    if (!bySlug.has(e.slug)) bySlug.set(e.slug, []);
+    bySlug.get(e.slug).push(e);
+  }
+
+  const types = kernelTypes();
+  for (const [slug, elements] of bySlug) {
+    const k = KERNEL_BY_SLUG.get(slug);
+    // With no list, one that says what the kernel says is used before a lower address (Decision 5).
+    const agrees = !listed && k ? elements.find((e) => e.type.alias === k.alias && e.type.category === k.category) : null;
+    const used = agrees || elements[0];
+    if (elements.length > 1) {
+      problems.push({ code: 'duplicate-type', message: `Firmware has ${elements.length} relationship-type elements for ${slug}: ${elements.map((e) => e.address).join(', ')}. ${agrees ? `${used.address}, which says what the kernel table says,` : `The one with the lowest address, ${used.address},`} is used.` });
+    }
+    if (k && (k.alias !== used.type.alias || k.category !== used.type.category)) {
+      const parts = [];
+      if (k.alias !== used.type.alias) parts.push(`alias ${used.type.alias} where the kernel table has ${k.alias}`);
+      if (k.category !== used.type.category) parts.push(`category ${JSON.stringify(used.type.category)} where the kernel table has ${JSON.stringify(k.category)}`);
+      problems.push({ code: 'differs-from-kernel', message: `Firmware's relationship type ${slug} (${used.address}) has ${parts.join(', and ')}. The graph's is used; statements that write the name out still say ${k.alias}.` });
+    }
+    const json = JSON.parse(JSON.stringify(used.type.json));
+    types.set(slug, deepFreeze({ ...json, relationshipType: { ...json.relationshipType } }));
+  }
+  return snapshotOf({ types, list, problems, at, generation: gen });
+}
+
+const nowOf = (now) => (typeof now === 'function' ? now() : Number.isFinite(now) ? now : Date.now());
+
+/** Whether the snapshot answers for time t: loaded since the last invalidate(), not over MAX_AGE_MS before t, nor after it. */
+const fresh = (t) => !!snapshot && snapshot.generation === generation && t >= snapshot.at && t - snapshot.at <= MAX_AGE_MS;
+
+async function ensure(read, { now } = {}) {
+  const t = nowOf(now);
+  if (fresh(t)) return;
+  if (loading) {
+    await loading;
+    // invalidate() was called while that load ran, so what it read may be older than the change: load again.
+    if (snapshot && snapshot.generation !== generation) return ensure(read, { now: t });
+    return;
+  }
+  const gen = generation;
+  loading = (async () => {
+    try {
+      snapshot = await load(read, t, gen);
+      failure = null;
+    } catch (err) {
+      failure = { code: 'load-failed', message: `The last load of the installed firmware failed: ${String((err && err.message) || err)}. The answers are the snapshot before it${snapshot ? '' : ", the kernel table's"}.` };
+      throw err;
+    } finally {
+      loading = null;
+    }
+  })();
+  return loading;
+}
+
+function invalidate() {
+  generation += 1;
+}
+
+// ── the answers (Decision 4) ──
+
+function relName(slug) {
+  const s = current();
+  if (s.aliases.has(slug)) return s.aliases.get(slug);
+  if (s.byAlias.has(slug)) return slug;
+  throw new Error(`[installed firmware] Unknown relationship type: ${slug}`);
+}
+
+function rel() {
+  return Object.fromEntries(Object.entries(REL_KEYS).map(([k, slug]) => [k, relName(slug)]));
+}
+
+function relationshipTypes() {
+  return Object.fromEntries(current().types);
+}
+
+function conceptAddress(slug) {
+  if (typeof slug !== 'string' || !slug) return null;
+  const ta = assistant();
+  if (!ta) return null;
+  const address = addressOf(ta, slug);
+  if (KERNEL.slugs.includes(slug)) return address;
+  return current().listed.has(address) ? address : null;
+}
+
+function installed() {
+  const l = current().list;
+  return { source: l.source, version: l.version, at: l.at, nodes: new Set(l.nodes), relationships: l.relationships.map((r) => ({ ...r })) };
+}
+
+function problems() {
+  const out = current().problems.map((p) => ({ ...p }));
+  return failure ? [...out, { ...failure }] : out;
+}
+
+module.exports = { KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems };

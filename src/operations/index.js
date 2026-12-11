@@ -118,6 +118,30 @@ function findOperation(group, name, opts) {
 }
 
 /**
+ * The groups whose operations take firmware's relationship names or addresses, so callOperation loads the
+ * installed-firmware reader (src/lib/installedFirmware.js) before one of them runs (story graph-operations-first-slice
+ * #93, ADR graph-operations-first-slice/0093 Decision 1). The lifecycle group is left out: its operations answer when
+ * Neo4j can't be reached.
+ */
+const READS_FIRMWARE = Object.freeze(new Set(['graph', 'rules', 'import', 'export']));
+
+/**
+ * Load the reader's snapshot through the graph's read. A load that fails doesn't fail the operation: the reader keeps
+ * the snapshot it had (the kernel table before any), records the failure in problems(), and a line is logged. The
+ * operation goes on, so its own reads meet the graph as they did before the load was added, and an operation that
+ * refuses its inputs inside run refuses them over a dead graph too (ADR graph-operations-first-slice/0093 Decision 1,
+ * review round 1, findings 2 and 3).
+ */
+async function loadReader(op) {
+  const graph = require('./graph');
+  try {
+    await require('../lib/installedFirmware').ensure((cypher, params) => graph.read(cypher, params));
+  } catch (err) {
+    console.warn(`[installed firmware] ${op.group} ${op.name}: the load failed (${failureMessage(err)}); it runs on the last snapshot, or the kernel table before any`);
+  }
+}
+
+/**
  * Check the inputs, run the operation, and give the answer every surface sends.
  *
  * The operation gets `context.afterAnswer(fn)`: work to do once the answer is out — the route runs it when the
@@ -135,6 +159,10 @@ async function callOperation(op, raw, context, { source = 'query' } = {}) {
   if (!checked.ok) return { status: 400, body: { success: false, ...checked.refusal }, after };
   const ctx = { ...context, afterAnswer: (fn) => { if (typeof fn === 'function') after.push(fn); } };
   try {
+    // The reader's snapshot, loaded through a read of its own outside any transaction, after the inputs are checked
+    // (ADR graph-operations-first-slice/0093 Decision 1). It loads at most once every five seconds; a load that fails
+    // is recorded and logged, and the operation goes on.
+    if (READS_FIRMWARE.has(op.group)) await loadReader(op);
     // A write that applies goes through the write path (ADR graph-operations-foundation/0004 Decisions 1 and 3).
     const data = typeof op.declaration.apply === 'function'
       ? await require('./write').applyWrite(op, checked.inputs, ctx)

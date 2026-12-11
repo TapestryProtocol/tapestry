@@ -107,6 +107,7 @@ const changeOf = (d, name) => ((d && d.change && d.change.changes) || []).filter
 const keysOf = (list) => (Array.isArray(list) ? list.map((c) => c && c.concept) : ['(not a list)']).sort();
 const propsOf = (copies) => (Array.isArray(copies) ? copies.map((c) => (typeof c === 'string' ? c : c && c.property)) : copies && typeof copies === 'object' ? Object.keys(copies) : ['(not a list or an object)']).sort();
 const err = (body) => String(body && body.error);
+const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 const nowNone = (c) => !('now' in c) || c.now === null;
 const uuidOf = (g, key) => C.node(g, key).props.uuid;
 /** Whether an answer's links are these relationships, each { type, from, to } (N.RELATIONSHIP), whatever their keys' order. */
@@ -687,6 +688,8 @@ test('RM42 [Decision 2]: with no assistant key it is refused not-installed, and 
   const { a } = runOn(file, [rm('ni', k.twoHome, k.pet)], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `a node of two concepts, which the guard passes: 409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own, nor whose claim a membership is: the firmware isn't installed. ${ADVICE} Nothing changed.`, `the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
   const after = S.readState(file);
   assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'and nothing changes');
 });

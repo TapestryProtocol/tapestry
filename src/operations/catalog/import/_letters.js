@@ -172,30 +172,20 @@ function labelsOf(e) {
 
 // ── the claims (Decision 8) ──
 
-let TYPES = null;
+/**
+ * Firmware's relationship types outside its nostr category, less any alias a nostr type also has, and the editorial
+ * types: read from the installed-firmware reader's snapshot at each call (story graph-operations-first-slice #80, ADR
+ * graph-operations-first-slice/0080 Decision 9), which answers its kernel table until a load.
+ */
 function structureTypes() {
-  if (TYPES) return TYPES;
-  const fs = require('fs');
-  const path = require('path');
-  const firmware = require('../../../api/normalize/firmware');
   const nostr = new Set();
   const others = new Set();
-  const add = (rt) => {
-    if (!rt || typeof rt.alias !== 'string' || !TYPE.test(rt.alias)) return;
+  for (const data of Object.values(require('../../../lib/installedFirmware').relationshipTypes())) {
+    const rt = data && data.relationshipType;
+    if (!rt || typeof rt.alias !== 'string' || !TYPE.test(rt.alias)) continue;
     (rt.category === 'nostr' ? nostr : others).add(rt.alias);
-  };
-  const entry = (firmware.getManifest().concepts || []).find((c) => c && c.slug === 'relationship-type');
-  if (entry) {
-    const dir = path.join(firmware.firmwareDir(), entry.dir, 'elements');
-    if (fs.existsSync(dir)) {
-      for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
-        try { add(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).relationshipType); } catch { /* a broken file declares nothing */ }
-      }
-    }
   }
-  for (const data of Object.values(firmware.allRelationshipTypes() || {})) add(data && data.relationshipType);
-  TYPES = Object.freeze(new Set([...[...others].filter((t) => !nostr.has(t)), ...EDITORIAL]));
-  return TYPES;
+  return new Set([...[...others].filter((t) => !nostr.has(t)), ...EDITORIAL]);
 }
 
 /**
@@ -465,7 +455,7 @@ async function resolveEnds(tx, ends) {
 async function supersetsOf(tx, headers) {
   const out = new Map();
   if (!headers.length) return out;
-  const { INIT } = require('../graph/_concepts').rel();
+  const { INIT } = require('../../../lib/installedFirmware').rel();
   for (const r of await tx.read(SUPERSETS(INIT), { headers: [...new Set(headers)] })) {
     if (!out.has(r.header)) out.set(r.header, []);
     if (!out.get(r.header).some((s) => s.eid === r.eid)) out.get(r.header).push({ eid: r.eid, key: r.key, headerKey: r.headerKey });
@@ -480,7 +470,7 @@ async function supersetsOf(tx, headers) {
  */
 async function record(tx, e, ctx) {
   const own = Array.isArray(ctx.own) ? ctx.own : [];
-  const R = require('../graph/_concepts').rel();
+  const R = require('../../../lib/installedFirmware').rel();
   const key = keyOf(e);
 
   // 1. Find its node: at its key, with its id, and, for an event with an address, at a uuid that is its id.

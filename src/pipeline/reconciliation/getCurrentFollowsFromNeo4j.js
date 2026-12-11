@@ -65,7 +65,8 @@ const config = {
   neo4j: {
     uri: argv.neo4jUri,
     user: argv.neo4jUser,
-    password: argv.neo4jPassword
+    // The reconcile scripts leave the flag out and export NEO4J_PASSWORD; the flag still wins when given.
+    password: argv.neo4jPassword || process.env.NEO4J_PASSWORD || ''
   },
   outputDir: argv.outputDir,
   logFile: argv.logFile,

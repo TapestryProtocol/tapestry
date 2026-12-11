@@ -9,7 +9,7 @@
  * parseGlobal takes the CLI's own flags, which come before the command words, so they never meet an operation's inputs.
  */
 
-const { GLOBAL_FLAGS } = require('./commands');
+const { GLOBAL_FLAGS, FLAG_VALUES } = require('./commands');
 
 /** The flags after `<group> <operation>`: { inputs, help } or { usage } for a stray word. */
 function parseFlags(args) {
@@ -31,11 +31,11 @@ function parseFlags(args) {
 }
 
 /**
- * The global flags at the front of argv: { instance, keyFile, version, help, words } or { usage }.
+ * The global flags at the front of argv: { instance, keyFile, profile, version, help, words } or { usage }.
  * `--version`, `--help` and `-h` count there too.
  */
 function parseGlobal(argv) {
-  const out = { instance: undefined, keyFile: undefined, version: false, help: false, words: [] };
+  const out = { instance: undefined, keyFile: undefined, profile: undefined, version: false, help: false, words: [] };
   let i = 0;
   for (; i < argv.length; i++) {
     const a = argv[i];
@@ -47,8 +47,14 @@ function parseGlobal(argv) {
     let value;
     if (eq >= 0) value = a.slice(eq + 1);
     else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) value = argv[++i];
-    if (!value) return { usage: `${name} needs a value: ${name} <${name === '--instance' ? 'url' : 'path'}>.` };
-    if (name === '--instance') out.instance = value; else out.keyFile = value;
+    if (!value) return { usage: `${name} needs a value: ${name} <${FLAG_VALUES[name]}>.` };
+    if (name === '--instance') out.instance = value;
+    else if (name === '--profile') {
+      // Two values that differ are refused, as key new refuses them (review finding 13); the same one twice is one.
+      if (out.profile !== undefined && out.profile !== value) return { usage: `--profile is given twice, as '${out.profile}' and '${value}'. Give one.` };
+      out.profile = value;
+    }
+    else out.keyFile = value;
   }
   out.words = argv.slice(i);
   return out;

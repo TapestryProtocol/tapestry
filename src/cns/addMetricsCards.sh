@@ -5,6 +5,9 @@
 # bash addMetricsCards.sh <customer_id> <customer_pubkey>
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_LOG_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Check if CUSTOMER_PUBKEY is provided
 if [ -z "$1" ]; then
@@ -60,7 +63,7 @@ echo "$(date): Starting addMetricsCards for customer_id $CUSTOMER_ID with custom
 numCrds=1
 iterations=1
 while [[ "$numCrds" -gt 0 ]] && [[ "$iterations" -lt "$MAX_ITERATIONS" ]]; do
-    cypherResults=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER1")
+    cypherResults=$(cypher-shell -a "$NEO4J_URI" "$CYPHER1")
     numCrds="${cypherResults:8}"
     echo "$(date): numCrds = $numCrds"
     echo "$(date): numCrds = $numCrds" >> ${LOG_FILE}

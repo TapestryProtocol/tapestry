@@ -63,11 +63,11 @@ docker run --rm -d --name "$SCRATCH_REDIS" --network "$NET" --network-alias redi
 # mounts the working tree's src/ read-only the same way, so the scratch runs
 # the code under drill; on a deployed instance the image already matches and
 # the mount changes nothing. Data volumes stay fresh + anonymous (the point).
-docker run --rm -d --name "$SCRATCH" --network "$NET" \
+NEO4J_PASSWORD="${NEO4J_PASSWORD:-drill-scratch-pass}" docker run --rm -d --name "$SCRATCH" --network "$NET" \
   -v "$ROOT/src":/usr/local/lib/node_modules/brainstorm/src:ro \
   -e OWNER_PUBKEY="${OWNER_PUBKEY:-}" \
   -e ADMIN_PUBKEYS="${ADMIN_PUBKEYS:-}" \
-  -e NEO4J_PASSWORD="${NEO4J_PASSWORD:-drill-scratch-pass}" \
+  -e NEO4J_PASSWORD \
   -e DOMAIN_NAME=localhost \
   "$IMAGE" >/dev/null
 

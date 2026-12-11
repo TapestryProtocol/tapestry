@@ -48,6 +48,9 @@
  * to read. No test is a guard that passes now.
  * Story tapestry-explorer-read #2 adds explorerTable to S2's aliases, so S2 fails until ui/vite.config.js declares
  * @tapestry/explorerTable and its CommonJS include covers it (ADR tapestry-explorer-read/0002 Implementation notes).
+ * Story tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003 Decision 5) rewrites S1 for one route /explorer
+ * whose children are explorerRoutes, adds explorerAddress and explorerConcept to S2's aliases, and adds the four reads
+ * its page sends to S4's addresses. S1 and S2 fail until App.jsx and ui/vite.config.js change.
  * Inside S3, three checks hold today and must keep holding: /explorerx and /tapestry/explorer get no family, and
  * ui/src/styles.css paints the design family's ground in Light and in Dark. S3 still fails now, on /explorer.
  */
@@ -73,9 +76,11 @@ const ADR = 'ADR tapestry-explorer-read/0001';
 const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
 // Story tapestry-explorer-read #2 adds src/lib/explorerTable.js, aliased like the three (ADR tapestry-explorer-read/0002
 // Implementation notes; its test plan, "Story 1's suites"). Only S2 names it, so no other test here waits on it.
-const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable'];
+// Story tapestry-explorer-read #3 adds explorerAddress and explorerConcept (ADR tapestry-explorer-read/0003 Implementation notes).
+const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
-const ADDRESSES = ['/api/auth/user-classification', '/api/tapestry/graph/list-concepts'];
+// Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7).
+const ADDRESSES = ['/api/auth/user-classification', '/api/tapestry/graph/list-concepts', '/api/tapestry/graph/list-elements', '/api/tapestry/graph/list-sets', '/api/tapestry/graph/list-tapestries', '/api/tapestry/graph/resolve'];
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
 const CODE_FILE = /\.(jsx?|mjs|cjs|tsx?)$/;
 const NL = String.fromCharCode(10);
@@ -226,91 +231,57 @@ function elementOf(obj) {
   return el ? el.initializer : null;
 }
 
-test('S1: App.jsx routes /explorer/concepts to <ExplorerPage /> at top level, outside /tapestry, and /explorer sends there with <Navigate>', async () => {
+test('S1: App.jsx mounts one top-level route /explorer: <ExplorerPage /> with explorerRoutes as its children, outside /tapestry; the page is mounted nowhere else and no other route names an explorer path', async () => {
+  // Story tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003 Decision 5) replaces story 1's two routes with one,
+  // whose children ui/src/pages/explorer/explorerRoutes.jsx gives; test/tapestry-explorer-concept.test.js tests them.
+  const ADR3 = 'ADR tapestry-explorer-read/0003';
   const sf = parse(APP);
   const imports = importsOf(sf);
   const pageImport = [...imports].find(([, v]) => /^\.\/pages\/explorer\/ExplorerPage(\.jsx)?$/.test(v.from) && v.imported === 'default');
-  assert(pageImport, `${rel(APP)} imports no default export from './pages/explorer/ExplorerPage' (${ADR} Decision 4; plan, "The page and its pieces": ExplorerPage.jsx has a default export)`);
+  assert(pageImport, `${rel(APP)} imports no default export from './pages/explorer/ExplorerPage' (${ADR} Decision 4)`);
   const pageName = pageImport[0];
-  const isExplorerPath = (name) => {
-    const imp = imports.get(name);
-    return !!imp && imp.imported === 'EXPLORER_PATH' && /^\.\/config\/avatarMenuLinks(\.js)?$/.test(imp.from);
-  };
+  const routesImport = [...imports].find(([, v]) => /^\.\/pages\/explorer\/explorerRoutes(\.jsx)?$/.test(v.from) && (v.imported === 'default' || v.imported === 'explorerRoutes'));
   const wrong = [];
+  if (!routesImport) wrong.push(`${rel(APP)} imports no explorerRoutes (default or named) from './pages/explorer/explorerRoutes'`);
   const routes = topLevelRoutes(sf);
-
-  // The page's own route, at the top level of the router.
-  const pageRoutes = routes.filter((r) => {
-    const p = pathOf(r);
-    return p && (p.literal === EXPLORER_PATH_VALUE || (p.name && isExplorerPath(p.name)));
-  });
-  if (pageRoutes.length !== 1) {
-    wrong.push(`want one top-level route whose path is '${EXPLORER_PATH_VALUE}' or EXPLORER_PATH (imported from './config/avatarMenuLinks'); found ${pageRoutes.length}`);
+  const mine = routes.filter((r) => { const p = pathOf(r); return p && p.literal === '/explorer'; });
+  if (mine.length !== 1) {
+    wrong.push(`want one top-level route whose path is '/explorer'; found ${mine.length}`);
   } else {
-    const r = pageRoutes[0];
+    const r = mine[0];
     const jsx = jsxOf(elementOf(r));
-    if (!jsx || jsx.tag !== pageName) wrong.push(`the route ${pathOf(r).text} renders ${elementOf(r) ? flat(elementOf(r).getText()) : 'no element'}, want <${pageName} />`);
-    if (pathOf(r).name) {
-      let mod = null;
-      try { mod = await import(`${pathToFileURL(MENU_MODULE).href}?t=${Date.now()}`); } catch (err) {
-        wrong.push(`ui/src/config/avatarMenuLinks.js could not be loaded in Node to read EXPLORER_PATH: ${err.message}`);
-      }
-      if (mod && mod.EXPLORER_PATH !== EXPLORER_PATH_VALUE) wrong.push(`EXPLORER_PATH is ${show(mod.EXPLORER_PATH)}, want ${show(EXPLORER_PATH_VALUE)} (${ADR} Decision 6)`);
-    }
+    if (!jsx || jsx.tag !== pageName) wrong.push(`the route '/explorer' renders ${elementOf(r) ? flat(elementOf(r).getText()) : 'no element'}, want <${pageName} />`);
+    const kids = prop(r, 'children');
+    const init = kids && kids.initializer;
+    if (!init || !ts().isIdentifier(init) || !routesImport || init.text !== routesImport[0]) wrong.push(`the route '/explorer' takes ${init ? flat(init.getText()) : 'no children'} as its children, want the imported explorerRoutes`);
   }
-
-  // The page is mounted nowhere else: not inside /tapestry, not under a second path.
-  const pageRoute = pageRoutes.length === 1 ? pageRoutes[0] : null;
+  const pageRoute = mine.length === 1 ? mine[0] : null;
   walk(sf, (n) => {
     const tag = ts().isJsxSelfClosingElement(n) ? n.tagName.getText() : ts().isJsxOpeningElement(n) ? n.tagName.getText() : null;
     if (tag !== pageName) return;
     let inside = false;
     for (let up = n.parent; up; up = up.parent) if (up === pageRoute) inside = true;
-    if (!inside) wrong.push(`<${pageName} /> is mounted at line ${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}, outside the one top-level route ${EXPLORER_PATH_VALUE}`);
+    if (!inside) wrong.push(`<${pageName} /> is mounted at line ${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}, outside the one route '/explorer'`);
   });
-
-  // /explorer sends there.
-  const redirects = routes.filter((r) => { const p = pathOf(r); return p && p.literal === '/explorer'; });
-  if (redirects.length !== 1) {
-    wrong.push(`want one top-level route whose path is '/explorer'; found ${redirects.length}`);
-  } else {
-    const r = redirects[0];
-    const jsx = jsxOf(elementOf(r));
-    const nav = imports.get('Navigate');
-    if (!jsx || jsx.tag !== 'Navigate' || !nav || nav.from !== 'react-router-dom') {
-      wrong.push(`the route '/explorer' renders ${elementOf(r) ? flat(elementOf(r).getText()) : 'no element'}, want <Navigate> from react-router-dom`);
-    } else {
-      const to = jsxAttr(jsx.attrs, 'to');
-      let target = null;
-      if (to && to.initializer && ts().isStringLiteral(to.initializer)) target = { literal: to.initializer.text };
-      else if (to && to.initializer && ts().isJsxExpression(to.initializer) && to.initializer.expression) {
-        const e = to.initializer.expression;
-        if (isStringy(e)) target = { literal: e.text };
-        else if (ts().isIdentifier(e)) target = { name: e.text };
-      }
-      // From the top-level route '/explorer', a relative "concepts" resolves to /explorer/concepts as well.
-      const ok = target && (target.literal === EXPLORER_PATH_VALUE || target.literal === 'concepts' || target.literal === './concepts'
-        || (target.name && isExplorerPath(target.name)));
-      if (!ok) wrong.push(`the route '/explorer' sends to ${to ? flat(to.getText()) : 'nowhere (no to=)'}, want to={EXPLORER_PATH} or to="${EXPLORER_PATH_VALUE}" (or the relative "concepts")`);
-    }
-  }
-
-  // No other route anywhere names an explorer path.
-  const twoRoutes = new Set([...pageRoutes, ...redirects]);
   walk(sf, (n) => {
-    if (!ts().isObjectLiteralExpression(n) || twoRoutes.has(n)) return;
+    if (!ts().isObjectLiteralExpression(n) || n === pageRoute) return;
     const p = pathOf(n);
     if (p && p.literal !== undefined && /(^|\/)explorer(\/|$)/.test(p.literal)) wrong.push(`another route names an explorer path: ${p.text}`);
+    if (p && p.name === 'EXPLORER_PATH') wrong.push(`another route takes EXPLORER_PATH as its path: ${p.text}`);
   });
-
-  assert(wrong.length === 0, `${ADR} Decision 4 (a top-level route /explorer/concepts outside the /tapestry layout; /explorer sends the reader there); plan S1: ${unique(wrong).join('; ')}`);
+  let mod = null;
+  try { mod = await import(`${pathToFileURL(MENU_MODULE).href}?t=${Date.now()}`); } catch (err) {
+    wrong.push(`ui/src/config/avatarMenuLinks.js could not be loaded in Node to read EXPLORER_PATH: ${err.message}`);
+  }
+  if (mod && mod.EXPLORER_PATH !== EXPLORER_PATH_VALUE) wrong.push(`EXPLORER_PATH is ${show(mod.EXPLORER_PATH)}, want ${show(EXPLORER_PATH_VALUE)} (${ADR3} Decision 5: it keeps its value)`);
+  assert(wrong.length === 0, `${ADR3} Decision 5 (one route /explorer, <ExplorerPage /> with the inner route table as its children, outside the /tapestry layout); plan S1: ${unique(wrong).join('; ')}`);
 });
 
 // =================================================================================================================
 // S2: the aliases
 // =================================================================================================================
 
-test('S2: vite.config.js declares @tapestry/explorerGate, explorerConcepts, explorerWords and explorerTable, each resolving ../src/lib/<name>.js, and its CommonJS include covers each', () => {
+test('S2: vite.config.js declares @tapestry/explorerGate, explorerConcepts, explorerWords, explorerTable, explorerAddress and explorerConcept, each resolving ../src/lib/<name>.js, and its CommonJS include covers each', () => {
   const sf = parse(VITE);
   const decls = new Map();
   walk(sf, (n) => { if (ts().isVariableDeclaration(n) && ts().isIdentifier(n.name) && n.initializer) decls.set(n.name.text, n.initializer); });
@@ -453,10 +424,10 @@ function requestFindings(file) {
   return out;
 }
 
-test('S4: the Explorer sends GET alone, and only to /api/auth/user-classification and /api/tapestry/graph/list-concepts', () => {
+test('S4: the Explorer sends GET alone, and only to /api/auth/user-classification and the graph reads its pages read (list-concepts; story 3 adds list-elements, list-sets, list-tapestries and resolve)', () => {
   const hits = [];
   for (const f of explorerCodeFiles()) hits.push(...requestFindings(f));
-  assert(hits.length === 0, `${ADR} Decisions 2 and 3, and D3 (the Explorer reads and changes nothing: one role check, GET ${ADDRESSES[0]}, and the table's reads, GET ${ADDRESSES[1]}); plan S4: ${unique(hits).join('; ')}`);
+  assert(hits.length === 0, `${ADR} Decisions 2 and 3, and D3 (the Explorer reads and changes nothing: one role check, GET ${ADDRESSES[0]}, and the pages' reads, GET ${ADDRESSES.slice(1).join(', ')}; ADR tapestry-explorer-read/0003 Decisions 6 and 7 add four); plan S4: ${unique(hits).join('; ')}`);
 });
 
 /**

@@ -5,6 +5,9 @@
 
 # Source configuration
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Source structured logging utilities
 source "$BRAINSTORM_MODULE_BASE_DIR/src/utils/structuredLogging.sh"
@@ -76,7 +79,7 @@ emit_task_event "PROGRESS" "queryMissingNpubs" "system" '{
 }'
 
 # Execute query and save results
-cypherResults=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER_QUERY" 2>&1)
+cypherResults=$(cypher-shell -a "$NEO4J_URI" "$CYPHER_QUERY" 2>&1)
 
 # Check if query was successful
 if [ $? -ne 0 ]; then

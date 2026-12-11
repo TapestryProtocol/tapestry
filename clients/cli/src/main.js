@@ -4,17 +4,19 @@
  * graph-operations-foundation/0006; design D14). It signs in to a Tapestry instance with the agent's own key, made an
  * admin there, reads the instance's own list of operations, and calls them by group and name:
  *
- *   tapestry [--instance <url>] [--key-file <path>] <command…>
+ *   tapestry [--instance <url>] [--key-file <path>] [--profile <name>] <command…>
  *   tapestry                                        the operations this key may call here, then the CLI's own commands
  *   tapestry <group>                                one group's operations
  *   tapestry <group> <operation> --help             its inputs, result, refusals, who may call it and its route
  *   tapestry <group> <operation> [--name value …]   call it: the instance's JSON answer, alone on stdout
- *   tapestry whoami | login | logout | use <url> | key new [--file <path>] | key show | help | --version
+ *   tapestry whoami | login | logout | use <url> | key new [--file <path> | --profile <name>] | key show | key list
+ *            | help | --version
  *
  * Exit codes are the internal command's: 0 answered, 1 refused, 2 usage, 3 failed. The CLI reaches the instance only
  * through its sign-in and the routes under /api/tapestry/, and the agent's key signs nothing but the sign-in challenge.
  */
 
+const path = require('path');
 const { parseFlags, parseGlobal } = require('./flags');
 const { EXIT } = require('./commands');
 const { CliError, Usage, Setup, messageOf } = require('./errors');
@@ -37,6 +39,7 @@ function setupPage() {
     '',
     'To set up:',
     '  1. A key: tapestry key new, or TAPESTRY_KEY_FILE, TAPESTRY_SECRET_KEY, or TAPESTRY_SIGNER with TAPESTRY_PUBKEY.',
+    '     For several keys in one home: tapestry key new --profile <name>, then pick it with --profile or TAPESTRY_PROFILE.',
     "  2. Give its npub to the instance's owner, who can make it an admin.",
     '  3. The instance: tapestry use <url>, or --instance <url>, or TAPESTRY_INSTANCE.',
     '  4. Then: tapestry whoami, tapestry lifecycle status, and tapestry, which lists what you may call.',
@@ -45,10 +48,16 @@ function setupPage() {
   ].join('\n');
 }
 
-/** What every call needs: the instance, the identity, the home, and the HTTP settings. */
+/**
+ * What every call needs: the instance, the identity, the home, and the HTTP settings. With a profile picked, the
+ * identity comes first, so a wrong profile is the error even where no instance is set (ADR
+ * graph-operations-first-slice/0090 Decision 5).
+ */
 function context(io, env, home, g) {
+  const resolve = () => identity.resolveIdentity({ keyFile: g.keyFile, profile: g.profile, env, home, io });
+  const early = identity.picksProfile(g.profile, env) ? resolve() : null;
   const origin = resolveInstance({ instance: g.instance, env, home });
-  const id = identity.resolveIdentity({ keyFile: g.keyFile, env, home, io });
+  const id = early || resolve();
   return { origin, identity: id, home, io, http: { timeout: timeoutMs(env), version } };
 }
 
@@ -65,7 +74,7 @@ async function help(io, env, home, g) {
 
 async function own(cmd, io, env, home, g) {
   const ctx = context(io, env, home, g);
-  const who = { instance: ctx.origin, npub: ctx.identity.npub, pubkey: ctx.identity.pubkey, source: ctx.identity.source };
+  const who = { instance: ctx.origin, npub: ctx.identity.npub, pubkey: ctx.identity.pubkey, source: ctx.identity.source, profile: ctx.identity.profile };
   if (cmd === 'logout') {
     const r = await signOut(ctx);
     if (r.problem) io.err(`Couldn't tell ${ctx.origin} to end the sign-in (${r.problem}); it was forgotten here anyway.\n`);
@@ -82,7 +91,9 @@ async function own(cmd, io, env, home, g) {
     io.err(`${ops.notOwnerOrAdmin(ctx)}\n`);
     return EXIT.REFUSED;
   }
-  io.out(json({ ...who, role: (data.caller && data.caller.role) || 'owner or admin' }));
+  const role = (data.caller && data.caller.role) || 'owner or admin';
+  io.out(json({ ...who, role }));
+  if (role === 'local') io.err(`${ops.localNote(ctx)}\n`);
   return EXIT.ANSWERED;
 }
 
@@ -94,25 +105,50 @@ function use(io, home, rest) {
   return EXIT.ANSWERED;
 }
 
-function key(io, env, home, g, rest) {
-  const [sub, ...more] = rest;
-  if (sub === 'new') {
-    const f = parseFlags(more);
-    const only = 'tapestry key new takes only --file <path>.';
-    if (f.usage) throw new Usage(`${f.usage.split(':')[0]}: ${only}`);
-    if (f.help) { io.out('tapestry key new [--file <path>]: make a new key, readable only by you, and print its npub and hex, never the secret.\n'); return EXIT.ANSWERED; }
-    const names = Object.keys(f.inputs);
-    if (names.some((n) => n !== 'file') || (names.includes('file') && typeof f.inputs.file !== 'string')) throw new Usage(only);
+/** `tapestry key new`, for the home's own key, a file, or a profile (ADR graph-operations-first-slice/0090 Decision 7). */
+function keyNew(io, env, home, g, more) {
+  const f = parseFlags(more);
+  const only = 'tapestry key new takes only --file <path> or --profile <name>.';
+  if (f.usage) throw new Usage(`${f.usage.split(':')[0]}: ${only}`);
+  if (f.help) {
+    io.out('tapestry key new [--file <path> | --profile <name>]: make a new key, readable only by you, and print its npub and hex, never the secret. With a profile, the key goes in <home>/keys/<name> and the profile into config.json.\n');
+    return EXIT.ANSWERED;
+  }
+  const names = Object.keys(f.inputs);
+  if (names.some((n) => n !== 'file' && n !== 'profile') || (names.includes('file') && typeof f.inputs.file !== 'string')) throw new Usage(only);
+  const after = f.inputs.profile;
+  if (Array.isArray(after)) throw new Usage('--profile is given more than once: give one name.');
+  if (after === true) throw new Usage('--profile needs a value: --profile <name>.');
+  if (after !== undefined && g.profile !== undefined && after !== g.profile) {
+    throw new Usage(`Two profiles are given, '${g.profile}' before the command and '${after}' after it. Give one.`);
+  }
+  const picked = identity.pickProfile(after !== undefined ? after : g.profile, env);
+  if (!picked) {
     io.out(json(identity.newKey({ home, file: f.inputs.file })));
     return EXIT.ANSWERED;
   }
+  if (f.inputs.file !== undefined) {
+    throw new Usage(`A profile's key goes in ${path.join(home, 'keys', picked.name)}, so --file can't go with the profile '${picked.name}' (${picked.via}). Give one of them.`);
+  }
+  io.out(json(identity.newProfileKey({ home, name: picked.name })));
+  return EXIT.ANSWERED;
+}
+
+function key(io, env, home, g, rest) {
+  const [sub, ...more] = rest;
+  if (sub === 'new') return keyNew(io, env, home, g, more);
   if (sub === 'show') {
     if (more.length) throw new Usage(`Unexpected '${more[0]}': tapestry key show takes no words after it.`);
-    const id = identity.resolveIdentity({ keyFile: g.keyFile, env, home, io });
-    io.out(json({ source: id.source, npub: id.npub, pubkey: id.pubkey }));
+    const id = identity.resolveIdentity({ keyFile: g.keyFile, profile: g.profile, env, home, io });
+    io.out(json({ source: id.source, npub: id.npub, pubkey: id.pubkey, profile: id.profile }));
     return EXIT.ANSWERED;
   }
-  throw new Usage('tapestry key new [--file <path>] makes a key; tapestry key show says which key the CLI uses.');
+  if (sub === 'list') {
+    if (more.length) throw new Usage(`Unexpected '${more[0]}': tapestry key list takes no words after it.`);
+    io.out(json(identity.listProfiles(home)));
+    return EXIT.ANSWERED;
+  }
+  throw new Usage('tapestry key new [--file <path> | --profile <name>] makes a key; tapestry key show says which key the CLI uses; tapestry key list lists the profiles.');
 }
 
 function notListed(ctx, what, data) {

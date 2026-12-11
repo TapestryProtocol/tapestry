@@ -68,6 +68,9 @@ else
   NEO4J_PASSWORD="neo4j"
   echo "Warning: /etc/brainstorm.conf not found, using default Neo4j password"
 fi
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # This one handles all cases, including zero followers
 CYPHER1="
@@ -92,7 +95,7 @@ emit_task_event "PROGRESS" "calculateMuterInputs" "$CUSTOMER_PUBKEY" '{
     "calculation_type": "influence_aggregation"
 }'
 
-cypherResults=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER1")
+cypherResults=$(cypher-shell -a "$NEO4J_URI" "$CYPHER1")
 numUsersUpdated="${cypherResults:16}"
 
 echo "$(date): numUsersUpdated: $numUsersUpdated"

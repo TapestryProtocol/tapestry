@@ -5,6 +5,9 @@
 
 # Source configuration
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_LOG_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Source structured logging utilities
 source "${BRAINSTORM_MODULE_SRC_DIR}/utils/structuredLogging.sh"
@@ -150,7 +153,7 @@ emit_task_event "PROGRESS" "updateNpubsInNeo4j" "system" '{
 log_message "Executing APOC batch update query"
 
 # Execute the update query
-RESULT=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER_QUERY" 2>&1)
+RESULT=$(cypher-shell -a "$NEO4J_URI" "$CYPHER_QUERY" 2>&1)
 
 # Check if query was successful
 if [ $? -ne 0 ]; then
@@ -214,7 +217,7 @@ RETURN count(u) as users_with_npub
 LIMIT 1
 "
 
-VERIFICATION_RESULT=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$VERIFICATION_QUERY" 2>/dev/null | tail -n 1 | tr -d '"' || echo "0")
+VERIFICATION_RESULT=$(cypher-shell -a "$NEO4J_URI" "$VERIFICATION_QUERY" 2>/dev/null | tail -n 1 | tr -d '"' || echo "0")
 
 log_message "Verification: $VERIFICATION_RESULT NostrUsers now have npub property"
 log_message "Neo4j npub update process completed successfully"

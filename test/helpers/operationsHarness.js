@@ -48,6 +48,21 @@
  * 64-hex secret) or null. Before the catalog loads, src/utils/assistantKeys.js's getOwnerAssistantKeys answers that
  * key's { privkey, pubkey, npub, nsec }, or null for none (test/helpers/assistantKeysFake.js).
  *
+ * The installed-firmware reader (story graph-operations-first-slice #93, ADR graph-operations-first-slice/0093 Decision
+ * 5): callOperation loads src/lib/installedFirmware.js through its ensure before a graph, rules, import or export
+ * operation runs. Here ensure is replaced, before any scenario runs, with one that calls the real ensure with a read of
+ * its own: over the installed graph fake's state, through that fake's exec, adding nothing to its log and taking none of
+ * its failures; with no graph fake installed yet, a read that answers no rows, so the kernel table answers as it does
+ * before a load. So a suite that counts an operation's statements, or makes its first read fail, sees what it saw before
+ * the load. spec.firmwareLoad 'through-graph' leaves the read given to ensure as it is, so the load goes through the
+ * graph seam. Either way the result's `reader` is { ensureCalls, quietReads, problems }: how many times ensure was
+ * called, how many reads the harness's own read answered, and the reader's problems() at the end.
+ *
+ * spec.preload (story graph-operations-first-slice #79, its test plan), when the spec has it: a list of absolute paths of
+ * modules the suite wrote, each required once, in order, before any scenario runs and before the catalog loads. A
+ * suite uses one to change what a test needs changed in the child alone: a cap shrunk, a function wrapped, the clock
+ * held still.
+ *
  * spec.spy (ADR 0004 Decision 10) records, in the result's `spy`, every call of what signs or reads a key: nostr-tools'
  * finalizeEvent (from 'nostr-tools' or 'nostr-tools/pure'), src/api/normalize/helpers.js's loadTAKey and
  * signAndFinalize, any method of src/utils/secureKeyStorage.js's SecureKeyStorage, and any child process whose command
@@ -80,6 +95,7 @@ const result = { error: null, scenarios: [], runs: {} };
 
 function finish(code) {
   result.runs = globalThis.__opsRuns || {};
+  result.reader = readerInfo();
   result.spy = globalThis.__signingSpy || null;
   try { fs.writeFileSync(OUT, JSON.stringify(result)); } catch (e) { process.stderr.write(`operationsHarness: cannot write ${OUT}: ${e.message}\n`); code = 2; }
   process.exit(code);
@@ -149,6 +165,11 @@ function installSpies() {
 if (spec.spy) installSpies();
 // Story graph-operations-first-slice #34: the assistant's key, before anything loads the module that answers it.
 if (Object.prototype.hasOwnProperty.call(spec, 'assistantKeys')) require(path.join(__dirname, 'assistantKeysFake.js')).install({ root: ROOT, keys: spec.assistantKeys });
+// Story graph-operations-first-slice #79: the suite's own preloads. One that fails to load stops the run with the reason.
+let preloadError = null;
+for (const p of Array.isArray(spec.preload) ? spec.preload : []) {
+  try { require(path.resolve(p)); } catch (e) { preloadError = `the preload ${p} failed to load: ${String((e && e.message) || e).split('\n')[0]}`; break; }
+}
 
 const timer = setTimeout(() => { result.error = `the harness timed out after ${spec.timeoutMs || 60000} ms`; finish(1); }, spec.timeoutMs || 60000);
 timer.unref();
@@ -307,8 +328,37 @@ function installLifecycleFake(cfg) {
   lifecycleFakeInstalled = cfg.stateFile;
 }
 
+/**
+ * Story graph-operations-first-slice #93 (ADR 0093 Decision 5): the reader's ensure, replaced as the header says. It is
+ * installed once, before the scenarios; it reads the graph fake installed at the time of each load.
+ */
+const firmwareLoad = { ensureCalls: 0, quietReads: 0, reader: null };
+function installFirmwareLoad() {
+  if (!fs.existsSync(path.join(ROOT, 'src/lib/installedFirmware.js'))) return;
+  const reader = need('src/lib/installedFirmware.js');
+  firmwareLoad.reader = reader;
+  const real = reader.ensure;
+  if (spec.firmwareLoad === 'through-graph') {
+    reader.ensure = (read, opts) => { firmwareLoad.ensureCalls += 1; return real(read, opts); };
+    return;
+  }
+  const quiet = async (cypher, params) => {
+    firmwareLoad.quietReads += 1;
+    if (!graphFakeInstalled) return [];
+    const fake = require(path.join(__dirname, graphFakeEngine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js'));
+    return fake.exec(fake.readState(graphFakeInstalled), cypher, params || {}, { write: false }).rows;
+  };
+  reader.ensure = (read, opts) => { firmwareLoad.ensureCalls += 1; return real(quiet, opts); };
+}
+function readerInfo() {
+  let problems = null;
+  try { problems = firmwareLoad.reader ? firmwareLoad.reader.problems() : null; } catch (e) { problems = [{ code: 'threw', message: e.message }]; }
+  return { ensureCalls: firmwareLoad.ensureCalls, quietReads: firmwareLoad.quietReads, problems };
+}
+
 /** ADR graph-operations-foundation/0004 Decision 9: the graph fake in, over the graph kept in cfg.stateFile. */
 let graphFakeInstalled = null;
+let graphFakeEngine = null;
 function installGraphFake(cfg) {
   if (!cfg) return;
   if (graphFakeInstalled) {
@@ -321,6 +371,7 @@ function installGraphFake(cfg) {
   const fake = require(path.join(__dirname, fakeFile)).fakeGraph(cfg.stateFile);
   for (const k of ['writeTransaction', 'read']) seam[k] = fake[k];
   graphFakeInstalled = cfg.stateFile;
+  graphFakeEngine = cfg.engine === 'cypher' ? 'cypher' : null;
 }
 
 /** Story graph-operations-first-slice #32 (ADR 0032): the fake relays and DNS in, once a run, before the catalog loads. */
@@ -382,6 +433,8 @@ for (const k of QUIETED) ORIGINAL_CONSOLE[k] = console[k];
   for (const k of QUIETED) console[k] = (...a) => process.stderr.write(a.join(' ') + '\n');
   const apps = {};
   try {
+    if (preloadError) throw new Error(preloadError);
+    installFirmwareLoad();
     for (const scenario of spec.scenarios || []) {
       applyStubs(scenario.statusStubs);
       installLifecycleFake(scenario.lifecycleFake);

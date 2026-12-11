@@ -152,6 +152,10 @@ module.exports = {
     const start = source === 'graph' ? graphOf(inputs.graph) : null;
     const filter = source === 'filter' ? filterOf(inputs.filter) : null;
     const relay = await relayOf(inputs.relay);
+    // Firmware's relationship types and names, from the graph (story graph-operations-first-slice #80, ADR
+    // graph-operations-first-slice/0080 Decision 9).
+    const graph = require('../../graph');
+    await require('../../../lib/installedFirmware').ensure((cypher, params) => graph.read(cypher, params));
     const conn = await require('./_relay').open(relay.url);
     if (conn.error) throw unreachable(relay, conn.error);
     const call = {

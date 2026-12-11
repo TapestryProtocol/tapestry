@@ -5,6 +5,13 @@
  *
  *   walk(read, { concept, pov, limit, from }, { bounds, now })  → { page, judged, misfits, notJudged: { noJson,
  *                                   unreadable }, stopped, next }
+ *   callJudge(read)                 one call's judge → { judgePairs(pairs) }: every batch it judges shares one read and
+ *                                   compile of each concept's schema and one read of its enumerated fields, for as long
+ *                                   as the judge lives (ADR graph-operations-first-slice/0091 Decision 1). Both walks
+ *                                   make one where their call starts and drop it with their answer
+ *   judgePairs(read, pairs)         nodes judged now, each against one concept, by the same reads and rules as the walk,
+ *                                   with a judge of its own: graph describe-node judges a node's concepts with it (ADR
+ *                                   graph-operations-first-slice/0077 Decision 1)
  *   ELEMENT                         the schema of one element of a page
  *   OUTCOMES, KEPT_IN, STOPS        the values an element's outcome and keptIn, and an answer's stopped, take
  *   isPosition(p)                   whether `p` is a position a walk answered as `next`
@@ -59,54 +66,104 @@ function isPosition(p) {
 }
 
 /**
- * A chunk's elements, judged → one entry for each row, in order: { row, keptIn, outcome, findings, problem }, outcome
- * null for one that fits. Throws no-schema when rule 7 finds the concept's schema gone or broken.
+ * One call's judge (ADR graph-operations-first-slice/0091 Decision 1) → { judgePairs(pairs) }, judgePairs below with
+ * the judge's read. It makes one function with _schemas.js's sharing, kept to itself, and hands it to both rules as
+ * their read: rule 7 then judges by the one schema judge of its store, reading and compiling each concept's schema the
+ * first time a pair names the concept, and rule 10 reads each concept's enumerated fields once. Each batch reads its
+ * nodes' JSON with the plain `read`, and rule 10 reads its values and the owner's point of view each batch, as before.
+ * Nothing it holds outlives it: a call makes its own, never one at module level (Decision 5).
  */
-async function judgeChunk(read, concept, rows) {
+function callJudge(read) {
+  const shared = require('./_schemas').sharing(read);
+  return {
+    judgePairs: (pairs) => judgeWith(read, shared, pairs),
+  };
+}
+
+/**
+ * Nodes judged now, each against one concept (ADR graph-operations-first-slice/0077 Decision 1): `pairs` is a list of
+ * { row, concept }, row a node's row with its tapestryKey, concept a concept header's tapestryKey. → one entry for each
+ * pair, in order: { row, concept, keptIn, outcome, findings, problem }, or { row, concept, gone: true } for a node no
+ * longer there. outcome is null for one that fits, misfit, no-json, unreadable-json, or no-schema when rule 7 finds the
+ * concept's schema missing or broken, which no throw stands for: a pair with no-schema has no findings, rule 10's
+ * dropped. Each node's JSON is read once, however many pairs name it; rule 7 and rule 10 each run once over every pair.
+ * graph describe-node judges a node's concepts with it, and graph list-misfits its chunks with a judge of the same
+ * making (callJudge), so the two agree. Each call has a judge of its own, whatever `read` it is given (ADR 0091
+ * Decision 1).
+ */
+async function judgePairs(read, pairs) {
+  return callJudge(read).judgePairs(pairs);
+}
+
+/** judgePairs' work: the nodes' JSON read with `read`, both rules run over `shared`, a judge's function from sharing. */
+async function judgeWith(read, shared, pairs) {
   const M = require('./_memberships');
   const N = require('./_nodes');
   const Sch = require('./_schemas');
-  const nodes = await M.nodesWithJson(read, rows.map((r) => r.tapestryKey));
+  const nodes = await M.nodesWithJson(read, pairs.map((p) => p.row.tapestryKey));
+  // Each node's JSON, read once: { keptIn, json, record } (record, the install record's sections it carries), or
+  // { keptIn, outcome, problem } for one that can't be judged.
+  const views = new Map();
+  const viewOf = (key) => {
+    if (views.has(key)) return views.get(key);
+    const got = nodes.get(key);
+    let view = null;
+    if (got) {
+      const keptIn = M.keptIn(got.facts);
+      try {
+        const json = M.jsonFrom(got.facts, got.row, got.tags, keptIn, { letter: true });
+        view = !json.jsonTags.length && !Object.keys(json.own).length
+          ? { keptIn, outcome: 'no-json', problem: `${N.labelOf(got.facts)} has no json tag and no section kept beside it, so its JSON isn't built yet and there is nothing to judge.` }
+          : { keptIn, json: json.view, record: got.facts.record };
+      } catch (e) {
+        if (!e || e.code !== M.UNREADABLE_JSON.code) throw e;
+        view = { keptIn, outcome: 'unreadable-json', problem: e.message };
+      }
+    }
+    views.set(key, view);
+    return view;
+  };
   const out = [];
   const items = [];
-  for (const row of rows) {
-    const got = nodes.get(row.tapestryKey);
+  for (const { row, concept } of pairs) {
+    const view = viewOf(row.tapestryKey);
     // Gone between the walk's read and this one: nothing to judge, and nothing to name.
-    if (!got) { out.push({ row, gone: true }); continue; }
-    const keptIn = M.keptIn(got.facts);
-    let json;
-    try {
-      json = M.jsonFrom(got.facts, got.row, got.tags, keptIn, { letter: true });
-    } catch (e) {
-      if (!e || e.code !== M.UNREADABLE_JSON.code) throw e;
-      out.push({ row, keptIn, outcome: 'unreadable-json', findings: [], problem: e.message });
-      continue;
-    }
-    if (!json.jsonTags.length && !Object.keys(json.own).length) {
-      out.push({ row, keptIn, outcome: 'no-json', findings: [], problem: `${N.labelOf(got.facts)} has no json tag and no section kept beside it, so its JSON isn't built yet and there is nothing to judge.` });
-      continue;
-    }
-    // Two items, one for each rule, so each finding is matched back by the item it gives (Decision 8): never by a node
-    // key, since rule 7 reads an item with `node` as its check form.
-    const entry = { row, keptIn, outcome: null, findings: [], problem: null, seven: { concept, json: json.view, record: got.facts.record }, ten: { concept, json: json.view } };
+    if (!view) { out.push({ row, concept, gone: true }); continue; }
+    if (view.outcome) { out.push({ row, concept, keptIn: view.keptIn, outcome: view.outcome, findings: [], problem: view.problem }); continue; }
+    // Two items, one for each rule, so each finding is matched back by the item it gives (ADR dlist-watchlist/0003
+    // Decision 8): never by a node key, since rule 7 reads an item with `node` as its check form.
+    const entry = { row, concept, keptIn: view.keptIn, outcome: null, findings: [], problem: null, seven: { concept, json: view.json, record: view.record }, ten: { concept, json: view.json } };
     out.push(entry);
     items.push(entry);
   }
   if (items.length) {
-    const seven = await Sch.findingsOf(read, RULE7, items.map((e) => e.seven));
-    const gone = seven.find((f) => f.code === 'no-schema');
-    if (gone) throw refusal('no-schema', gone.message, { input: 'concept' });
-    const ten = await Sch.findingsOf(read, RULE10, items.map((e) => e.ten));
+    const seven = await Sch.findingsOf(shared, RULE7, items.map((e) => e.seven));
+    const ten = await Sch.findingsOf(shared, RULE10, items.map((e) => e.ten));
     const of = new Map();
     for (const e of items) { of.set(e.seven, e); of.set(e.ten, e); }
     // Rule 7's first, then rule 10's, as tolerate runs them.
     for (const f of [...seven, ...ten]) {
       const e = of.get(f.item);
       if (!e) throw new Error(`${f.rule} gave a finding about an item it wasn't given: ${JSON.stringify(f).slice(0, 200)}`);
+      if (e.outcome === 'no-schema') continue;
+      if (f.code === 'no-schema') { e.outcome = 'no-schema'; e.problem = f.message; e.findings = []; continue; }
       e.findings.push(Sch.toleratedOf(f));
     }
-    for (const e of items) if (e.findings.length) e.outcome = 'misfit';
+    for (const e of items) if (e.outcome === null && e.findings.length) e.outcome = 'misfit';
   }
+  for (const e of out) { delete e.seven; delete e.ten; }
+  return out;
+}
+
+/**
+ * A chunk's elements, judged against one concept by the call's judge (callJudge) → one entry for each row, in order:
+ * { row, keptIn, outcome, findings, problem }, outcome null for one that fits. The judge's judgePairs with the one
+ * concept; throws no-schema when rule 7 finds the concept's schema gone or broken.
+ */
+async function judgeChunk(judge, concept, rows) {
+  const out = await judge.judgePairs(rows.map((row) => ({ row, concept })));
+  const gone = out.find((e) => e.outcome === 'no-schema');
+  if (gone) throw refusal('no-schema', gone.problem, { input: 'concept' });
   return out;
 }
 
@@ -145,6 +202,10 @@ async function walk(read, { concept, pov, limit, from = null }, { bounds = WALK,
 
   const T = types();
   const params = { key: concept, ...R.trustParams(pov) };
+  // One judge for the call: the concept's schema read and compiled once, and its fields read once, however many chunks
+  // the call reads (ADR graph-operations-first-slice/0091 Decision 1). A change made after its first read waits for the
+  // next call (Decision 3).
+  const judge = callJudge(read);
   for (let first = true; ; first = false) {
     if (!first) {
       if (handled >= bounds.items) return answer('item-limit');
@@ -153,7 +214,7 @@ async function walk(read, { concept, pov, limit, from = null }, { bounds = WALK,
     // The read's size is a checked whole number, so it goes into the text: the driver would send a parameter as a float.
     const size = Math.max(1, Math.min(bounds.read, bounds.items - handled));
     const rows = await read(pageOf(T, { fromConcept: true, direct: false }, size), { ...params, after });
-    const judgedRows = rows.length ? await judgeChunk(read, concept, rows) : [];
+    const judgedRows = rows.length ? await judgeChunk(judge, concept, rows) : [];
     for (const x of judgedRows) {
       const named = !x.gone && x.outcome !== null;
       // The page is full: this element is the next call's first, judged again then.
@@ -173,4 +234,4 @@ async function walk(read, { concept, pov, limit, from = null }, { bounds = WALK,
   }
 }
 
-module.exports = { RULE7, RULE10, OUTCOMES, KEPT_IN, STOPS, elementSchema, isPosition, walk };
+module.exports = { RULE7, RULE10, OUTCOMES, KEPT_IN, STOPS, elementSchema, isPosition, walk, callJudge, judgePairs };

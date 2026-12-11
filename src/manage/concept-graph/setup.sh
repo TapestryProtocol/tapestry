@@ -25,6 +25,9 @@ else
   NEO4J_PASSWORD="neo4j"
   echo "Warning: /etc/brainstorm.conf not found, using default Neo4j password"
 fi
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # For every Event node of kind: 9998 or 39998, add the node label: ListHeader.
 CYPHER_COMMAND1="
@@ -155,7 +158,7 @@ CYPHER_COMMAND="${CYPHER_COMMAND1}${CYPHER_COMMAND2}${CYPHER_COMMAND3}${CYPHER_C
 # Run Cypher commands with stored password
 echo "$(date): Running Cypher commands to set up concept graph..."
 echo "$(date): Running Cypher commands to set up concept graph..." >> ${BRAINSTORM_LOG_DIR}/conceptGraphSetup.log
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER_COMMAND" >> ${BRAINSTORM_LOG_DIR}/conceptGraphSetup.log 2>&1
+cypher-shell -a "$NEO4J_URI" "$CYPHER_COMMAND" >> ${BRAINSTORM_LOG_DIR}/conceptGraphSetup.log 2>&1
 
 echo "$(date): Finished conceptGraphSetup - SUCCESS"
 echo "$(date): Finished conceptGraphSetup - SUCCESS" >> ${BRAINSTORM_LOG_DIR}/conceptGraphSetup.log

@@ -640,6 +640,7 @@ async function handleNormalizeSkeleton(req, res) {
           imports: [],
         },
         coreNodesGraph: {
+          slug: `core-nodes-graph-for-the-concept-of-${slugPlural}`,
           description: `the set of core nodes for the concept of ${plural.toLowerCase()}`,
           constituents: {
             conceptHeader: headerUuid,
@@ -1021,6 +1022,7 @@ async function handleNormalizeJson(req, res) {
           imports: [],
         },
         coreNodesGraph: {
+          slug: `core-nodes-graph-for-the-concept-of-${ngSlugPlural}`,
           description: `the set of core nodes for the concept of ${plural.toLowerCase()}`,
           constituents: {
             conceptHeader: h.headerUuid,
@@ -1653,6 +1655,7 @@ async function handleCreateConcept(req, res) {
         imports: [],
       },
       coreNodesGraph: {
+        slug: `core-nodes-graph-for-the-concept-of-${slugPlural}`,
         description: `the set of core nodes for the concept of ${names.oNames.plural}`,
         constituents: {
           conceptHeader: headerUuid,

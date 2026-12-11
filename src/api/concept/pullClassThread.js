@@ -132,7 +132,7 @@ async function handlePullCommunityClassThread(req, res) {
     if (!anchorRows.length) {
       return res.status(400).json({
         success: false,
-        error: `#11 anchor missing — community Superset ${communitySupersetUuid} not present in local Neo4j. Run firmware install first (POST /api/firmware/install) to wire the #11 anchor before invoking Phase B.`,
+        error: `#11 anchor missing — community Superset ${communitySupersetUuid} not present in local Neo4j. Run firmware install first (POST /api/firmware/install), which needs TAPESTRY_LOCAL_TRUST on, to wire the #11 anchor before invoking Phase B; lifecycle seed-firmware doesn't fetch the community Superset.`,
       });
     }
 

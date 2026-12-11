@@ -56,7 +56,8 @@
  *        anything is built: firmware's word, with no schema or with its real one, another author's word, and graph
  *        context; nothing changes
  *   CE34 (story 42's review round 2) an element made in a set under word's thread, with firmware word's real schema,
- *        is made: the named concept fits, and word is reported as waiting for the derive step, not as failing; the
+ *        is made: the named concept fits, and word is reported as waiting for the derive step, not as failing, its
+ *        problem saying no graph operation runs that step yet and there is nothing to do (story 88, AC5); the
  *        answer validates against the declared one
  *   CE40 the marks: Biscuit carries dog's marked fields as dog_breed and dog_age in the same write, its entry records
  *        the copies, and what can't be carried comes back as skipped
@@ -567,6 +568,7 @@ async function refused(id, status, code) {
   return x.body;
 }
 const err = (body) => String(body && body.error);
+const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 
 test('CE20: fields that don\'t fit are refused invalid-fields by element-fits-schema, every problem named in words', async () => {
   const fido = await refused('fido', 400, 'invalid-fields');
@@ -690,6 +692,8 @@ test('CE31: with no assistant key it is refused not-installed, and nothing chang
   });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(String(x.body.error).includes(ADVICE) && !String(x.body.error).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no element can be made: the firmware isn't installed. ${ADVICE}`, `the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
   const after = S.readState(file);
   assert(show(after.nodes) === show(before.nodes), 'and nothing is made');
 });
@@ -718,7 +722,14 @@ test('CE33: a concept keyed word or graphContext is refused reserved-key before 
   assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'and nothing changes');
 });
 
-test('CE34: an element made under word\'s thread reports word as waiting for the derive step, not failing, and is made', async () => {
+/**
+ * Story 88, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there
+ * is nothing to do, that the rest of the JSON fits and only graphContext stays unjudged, and doesn't say "waits for".
+ */
+const saysNothingToDo = (p) => /graphContext/.test(String(p)) && /derive step/.test(String(p)) && /no graph operation runs that step yet/.test(String(p)) && /nothing for you to do/.test(String(p))
+  && /the rest of the JSON fits/.test(String(p)) && /only its graphContext stays unjudged/.test(String(p)) && !/waits for/.test(String(p));
+
+test('CE34: an element made under word\'s thread reports word as waiting, with nothing to do, not failing, and is made', async () => {
   needDecl();
   // Firmware's word with its real schema, which requires the graphContext only the derive step builds, and beagle's
   // superset put under word's, so word's class thread reaches beagle's elements (story 42's review round 2,
@@ -742,6 +753,7 @@ test('CE34: an element made under word\'s thread reports word as waiting for the
   const word = cs.find((c) => c.concept === k.word);
   assert(word && word.key === 'word' && word.fits === null && word.waiting === true && show(word.problems) === show([]) && /derive step/.test(String(word.problem)),
     `word's schema requires graphContext, which only the derive step builds: word is reported as waiting for it, not as failing (story 42, AC4; ADR 0042 Decisions 3 and 4); got ${show(word || cs)}`);
+  assert(saysNothingToDo(word.problem), `word's problem names graphContext and the derive step, says no graph operation runs that step yet and there is nothing to do, and doesn't say "waits for" (story 88, AC5); got ${show(word.problem)}`);
   const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
   const validConcepts = new Ajv({ allErrors: true, strict: false }).compile(require(DECL).result.schema.properties.concepts);
   assert(validConcepts(cs), `the answer's concepts validate against the declared answer, word's waiting entry too (ADR 0042 Decision 4); got ${show(validConcepts.errors)}`);

@@ -133,10 +133,10 @@ const CHANGED_BY_LABEL = Object.freeze([
  * with an address, as _sets.js's kindOf reads a set (Amendment 1, item 2).
  */
 function changedElsewhere({ conceptUuids = [], labels = [], uuid = null } = {}) {
-  const firmware = require('../../../api/normalize/firmware');
+  const { conceptAddress } = require('../../../lib/installedFirmware');
   const have = new Set((Array.isArray(conceptUuids) ? conceptUuids : []).filter((u) => typeof u === 'string' && u));
   for (const [slug, operation, what] of CHANGED_ELSEWHERE) {
-    const at = firmware.conceptUuid(slug);
+    const at = conceptAddress(slug);
     if (at && have.has(at)) return { slug, operation, what, by: 'concept' };
   }
   const ls = Array.isArray(labels) ? labels : [];
@@ -152,9 +152,9 @@ function changedElsewhere({ conceptUuids = [], labels = [], uuid = null } = {}) 
 /** The firmware slug and operation of a concept whose elements another operation makes, by its header's address; or null. */
 function madeElsewhere(uuid) {
   if (typeof uuid !== 'string' || !uuid) return null;
-  const firmware = require('../../../api/normalize/firmware');
+  const { conceptAddress } = require('../../../lib/installedFirmware');
   for (const [slug, operation] of Object.entries(MADE_ELSEWHERE)) {
-    if (firmware.conceptUuid(slug) === uuid) return { slug, operation };
+    if (conceptAddress(slug) === uuid) return { slug, operation };
   }
   return null;
 }
@@ -169,7 +169,7 @@ function conceptLabel(concept) {
 /** What each shared refusal says, in words. */
 const say = {
   notInstalled() {
-    return "This instance has no assistant key, the would-be author of every node a write makes, so no element can be made: the firmware isn't installed. Install it first (POST /api/firmware/install), then try again.";
+    return "This instance has no assistant key, the would-be author of every node a write makes, so no element can be made: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again.";
   },
   madeElsewhere(concept, { slug, operation }) {
     const label = conceptLabel(concept);
@@ -253,13 +253,17 @@ function parseFields(value, { name, slug }) {
 }
 
 // ── where the element goes (Decision 3) ──
-/** E2: the concept headers whose class thread reaches the superset or set keyed `key` → [{ concept, uuid }]. */
+/**
+ * E2: the concept headers whose class thread reaches the superset or set keyed `key`, walking up from it → [{ concept,
+ * uuid, name }], `name` the header's as _walk.js's conceptsOf reads it (its tapestryValue, else its name), or null.
+ * graph link-set reads its new concepts with it (story graph-operations-first-slice #76).
+ */
 async function conceptsReaching(read, key) {
   const { INIT, PROP } = S.aliases();
   const rows = await read(
     `MATCH (t:TapestryNode {tapestryKey: $key})<-[:${PROP}*0..]-(s:Superset)<-[:${INIT}]-(h)
      WHERE h:ConceptHeader OR h:ListHeader
-     RETURN DISTINCT h.tapestryKey AS concept, h.uuid AS uuid`,
+     RETURN DISTINCT h.tapestryKey AS concept, h.uuid AS uuid, coalesce(h.tapestryValue, h.name) AS name`,
     { key },
   );
   const seen = new Set();
@@ -267,7 +271,7 @@ async function conceptsReaching(read, key) {
   for (const r of rows) {
     if (typeof r.concept !== 'string' || seen.has(r.concept)) continue;
     seen.add(r.concept);
-    out.push({ concept: r.concept, uuid: typeof r.uuid === 'string' ? r.uuid : null });
+    out.push({ concept: r.concept, uuid: typeof r.uuid === 'string' ? r.uuid : null, name: typeof r.name === 'string' && r.name ? r.name : null });
   }
   return out;
 }
@@ -556,8 +560,8 @@ const CONCEPTS = Object.freeze({
       key: { type: 'string', nullable: true, description: "The concept's key, the section its fields go in" },
       fits: { type: 'boolean', nullable: true, description: "Whether the node's JSON fits the concept's schema; null when there is no schema to check against, or when the JSON misses only what the derive step builds (waiting)" },
       problems: { type: 'array', items: PROBLEM, description: 'Each problem with its JSON under that schema' },
-      problem: { type: 'string', nullable: true, description: 'Why there is no schema to check against, or that the concept waits for the derive step' },
-      waiting: { type: 'boolean', description: "Whether the JSON misses its graphContext, which only the derive step builds, so the problems about it were set aside (ADR graph-operations-first-slice/0042)" },
+      problem: { type: 'string', nullable: true, description: 'Why there is no schema to check against; or, when `waiting`, that only graphContext is left unjudged and there is nothing for the caller to do' },
+      waiting: { type: 'boolean', description: "Whether the JSON misses its graphContext, which only the derive step builds, so the problems about it were set aside (ADR graph-operations-first-slice/0042). No graph operation runs that step yet, so a node a graph operation makes stays waiting; there is nothing for the caller to do" },
     },
   },
 });
