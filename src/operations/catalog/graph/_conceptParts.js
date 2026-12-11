@@ -28,6 +28,8 @@
  *   conceptNode(read, key)  the node a `concept` input names, refused as graph list-elements refuses it: unknown-node
  *                          for a key no node has (a change entry aside), not-a-concept for a node that is no concept
  *                          header, each in list-elements' words (ADR tapestry-explorer-read/0003 Decisions 1 and 3)
+ *   nameOrder(a, b)        names from A to Z without case, then as written, then by tapestryKey; a node with no name last;
+ *                          graph check-node and list-node-concepts order by it too (_word.js)
  *   coreRoles(read, key)   every keyed node in each of the concept's eight roles, with its labels, in three statements
  *                          → { rows, missing }: each row { role, ...R.nodeColumns' facts, labels }, in ROLES order, then
  *                          by tapestryKey, its labels from A to Z without case, then as written; missing, the roles no

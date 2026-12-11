@@ -21,7 +21,8 @@
  *                       node with no name last
  *   storedJsonOf(key)   _schemas.js's tapestryJsonOf of the node, save that an entry the store can't decode reads as
  *                       one whose data isn't an object, { problem }, so its word alone reads unreadable; a store that
- *                       can't open still fails the read (ADR 0005 Decision 3, Amendment 1)
+ *                       can't open, or whose raw read of the entry fails too (an LMDB fault), still fails the read
+ *                       (ADR 0005 Decision 3, Amendment 1)
  *
  * W1, the walk, is one statement from the node up, as graph search's and graph list-elements' walks go: the node, no
  * change entry; each node that holds it directly through the class thread's termination; up the class thread's
@@ -105,12 +106,17 @@ async function wordOf(read, key, { keys = false, schemas = false, json = false }
   return { node, concepts, schemaNodes };
 }
 
-/** The node's Tapestry JSON (see above): the store opens first, outside the catch, and only the entry's read is caught. */
+/**
+ * The node's Tapestry JSON (see above). The store opens first, outside the catch. When the entry's read throws, its raw
+ * bytes are read again with lmdb's getBinary: a fault of the store itself throws there too and fails the read; bytes
+ * that read mean only their decoding failed.
+ */
 function storedJsonOf(key) {
-  require('../../../lib/tapestry-store').getDb();
+  const db = require('../../../lib/tapestry-store').getDb();
   try {
     return tapestryJsonOf(key);
   } catch (err) {
+    db.getBinary(key);
     return { problem: `its tapestryJson can't be decoded: ${err && err.message}` };
   }
 }

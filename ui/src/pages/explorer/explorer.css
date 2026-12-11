@@ -876,7 +876,8 @@
 
 /* The card "Which concepts it belongs to": the label X136 in the muted caption, as a fact's term, over the word types,
    each a square tag (design guide, Square tag): mono in a box 20 px high, a hairline edge, the radius --radius-sm and no
-   fill, in a row that wraps, --space-1 apart. */
+   fill, in a row that wraps, --space-1 apart. A word type too long for one line wraps, and its box grows to hold it
+   (min-height; ADR 0005, Amendment 1). */
 .explorer .explorer-word-types {
   display: flex;
   flex-direction: column;
