@@ -32,6 +32,16 @@
  *   WL29 what the readers answer                    WL30 export's scope [guard]
  *   WL31 rules check-brain and rules check answer the same with the links and without [guard]
  *   WL32 the words
+ *   The review's findings (engineering-team/reviews/graph-operations-first-slice/104-…md):
+ *   WL33 unlink-set's restore leaves out a superset above word's superset: wordLink null, a note (finding 4)
+ *   WL34 link-set of firmware set's superset under pet's: firmware-prunes, word's own link to it kept (finding 3)
+ *   WL35 link-set that leaves firmware set's link to superset's redundant: firmware-prunes (finding 6)
+ *   WL36 who is owed the link: another author's, a firmware concept, a JSON schema node in a set below the JSON schema
+ *        concept's superset, a header that isn't one (finding 5)
+ *   WL37 word with two supersets: create-concept and unlink-set take the first by key (finding 8)
+ *   WL38 no assistant key: unlink-set reads nothing of word (finding 8)
+ *   WL39 a plain set under pet's superset and a concept's outside word: unlink-set from pet leaves nested outside
+ *        word's superset, wordLink null (Decision 11; finding 9)
  */
 
 const fs = require('fs');
@@ -790,5 +800,153 @@ test('WL32 [AC20]: the words: create-concept, link-set, unlink-set, migrate, the
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+// ── the review's findings ──
+/** A node, lettered as the seed's are not: enough for the reads these tests make. */
+function addNode(s, labels, props) {
+  const n = { eid: s.nextEid++, labels: [...labels, 'TapestryNode'], props: { pubkey: TA, tapestryKey: crypto.randomUUID(), ...props } };
+  s.nodes.push(n);
+  return n.props.tapestryKey;
+}
+let REVIEW = null;
+/**
+ * REVIEW, over WORDS: Rack, a plain set under firmware set's superset alone; pet's superset over dog's and over theirs';
+ * word's over theirs'; mug's JSON schema node moved into Schemas, a plain set under the JSON schema concept's superset;
+ * fakehead, a node with an IS_THE_CONCEPT_FOR link and a JSON schema node but no header label, its superset under word's.
+ */
+function review() {
+  if (REVIEW) return REVIEW;
+  REVIEW = (async () => {
+    const g = await C.seedConcepts({ wordLinks: true });
+    const s = copy(g.state);
+    const k = g.keys;
+    const ws = k.wordSupersets;
+    const word = k.supersets.word;
+    const js = k.supersets['json-schema'];
+    const rack = addNode(s, ['NostrEvent', 'ListItem', 'Set'], { uuid: `39999:${TA}:set-rack`, name: 'Rack' });
+    addLink(s, k.supersets.set, rack);
+    addLink(s, ws.pet, ws.dog);
+    addLink(s, ws.pet, ws.theirs);
+    addLink(s, word, ws.theirs);
+    const schemas = addNode(s, ['NostrEvent', 'ListItem', 'Set'], { uuid: `39999:${TA}:set-schemas`, name: 'Schemas' });
+    addLink(s, js, schemas);
+    const mugSchema = C.into(s, k.words.mug, 'IS_THE_JSON_SCHEMA_FOR')[0];
+    cutLinks(s, js, mugSchema, 'HAS_ELEMENT');
+    addLink(s, schemas, mugSchema, 'HAS_ELEMENT');
+    const fakehead = addNode(s, ['NostrEvent', 'ListItem'], { uuid: `39999:${TA}:fakehead`, name: 'fakehead' });
+    const fakeSup = addNode(s, ['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${TA}:fakehead-superset`, name: 'superset of fakehead' });
+    const fakeSchema = addNode(s, ['NostrEvent', 'ListItem', 'JSONSchema'], { uuid: `39999:${TA}:fakehead-schema`, name: 'JSON schema for fakehead' });
+    addLink(s, fakehead, fakeSup, 'IS_THE_CONCEPT_FOR');
+    addLink(s, fakeSchema, fakehead, 'IS_THE_JSON_SCHEMA_FOR');
+    addLink(s, js, fakeSchema, 'HAS_ELEMENT');
+    addLink(s, word, fakeSup);
+    const file = fileOf('review', s);
+    const before = S.readState(file);
+    const a = runOn(file, [
+      post('wl34', 'link-set', { set: k.supersets.set, parent: ws.pet }),
+      post('wl35', 'link-set', { set: k.supersets.superset, parent: rack }),
+      post('wl36-theirs-word', 'unlink-set', { set: ws.theirs, parent: word }),
+      post('wl36-theirs-pet', 'unlink-set', { set: ws.theirs, parent: ws.pet }),
+      post('wl36-dog-pet', 'unlink-set', { set: ws.dog, parent: ws.pet }),
+      post('wl36-mug', 'unlink-set', { set: ws.mug, parent: word }),
+      post('wl36-fakehead', 'unlink-set', { set: fakeSup, parent: word }),
+    ]);
+    return { file, k, a, before, end: S.readState(file), rack, fakeSup };
+  })();
+  return REVIEW;
+}
+
+test('WL33 [AC9; review finding 4]: over SEED, word\'s superset under cat\'s and cat\'s under beagle\'s; unlink-set of cat from beagle: unlinked, wordLink null, a note naming the loop; no link from word\'s superset to cat\'s', async () => {
+  const { state, k } = await seed();
+  const word = C.out(state, k.word, 'IS_THE_CONCEPT_FOR')[0];
+  const cat = C.out(state, k.cat, 'IS_THE_CONCEPT_FOR')[0];
+  const beagle = C.out(state, k.beagle, 'IS_THE_CONCEPT_FOR')[0];
+  const file = fileOf('restore-loop', state);
+  const a = runOn(file, [
+    post('word-under-cat', 'link-set', { set: word, parent: cat }),
+    post('cat-under-beagle', 'link-set', { set: cat, parent: beagle }),
+    post('wl33', 'unlink-set', { set: cat, parent: beagle }),
+  ]);
+  for (const id of ['word-under-cat', 'cat-under-beagle']) assert(okOf(a, id).outcome === 'linked', `${id}: linked`);
+  const d = okOf(a, 'wl33');
+  assert(d.outcome === 'unlinked' && d.wordLink === null, `unlinked, wordLink null; got ${show(d).slice(0, 500)}`);
+  assert(typeof d.note === 'string' && /loop/.test(d.note) && d.note.includes(word) && d.note.includes(cat), `the note names word's superset, cat's and the loop; got ${show(d.note)}`);
+  assert(linkCount(S.readState(file), word, cat) === 0, 'no link from word\'s superset to cat\'s');
+  assert(!changeOf(a, 'wl33').some((c) => c.change === 'set-linked'), 'no set-linked change');
+});
+
+test('WL34 [AC5; review finding 3]: link-set of firmware set\'s superset under pet\'s superset: firmware-prunes, naming word\'s superset and set\'s; word\'s own link to it kept', async () => {
+  const r = await review();
+  const body = refusedOf(r.a, 'wl34', 409, 'firmware-prunes');
+  assert(body.error.includes(r.k.supersets.word) && body.error.includes(r.k.supersets.set), `it names word's superset and set's; got ${show(body.error)}`);
+  assert(linkCount(r.end, r.k.wordSupersets.pet, r.k.supersets.set) === 0 && linkCount(r.end, r.k.supersets.word, r.k.supersets.set) === 1, 'no link written, and word\'s link to set\'s superset stays');
+});
+
+test('WL35 [AC5, guard; review finding 6]: link-set of firmware superset\'s superset under Rack, a plain set under set\'s superset: firmware-prunes, naming set\'s superset and superset\'s', async () => {
+  const r = await review();
+  const body = refusedOf(r.a, 'wl35', 409, 'firmware-prunes');
+  assert(body.error.includes(r.k.supersets.set) && body.error.includes(r.k.supersets.superset), `it names set's superset and superset's; got ${show(body.error)}`);
+  assert(linkCount(r.end, r.rack, r.k.supersets.superset) === 0, 'no link written');
+});
+
+test('WL36 [AC8, AC9; review finding 5]: who is owed the link: another author\'s concept and a firmware concept aren\'t (unlinked, wordLink null, nothing given back); a JSON schema node in a set below the JSON schema concept\'s superset is (word-link); a node with no header label isn\'t', async () => {
+  const r = await review();
+  const ws = r.k.wordSupersets;
+  const word = r.k.supersets.word;
+  for (const id of ['wl36-theirs-word', 'wl36-theirs-pet', 'wl36-dog-pet', 'wl36-fakehead']) {
+    const d = okOf(r.a, id);
+    assert(d.outcome === 'unlinked' && d.wordLink === null, `${id}: unlinked, wordLink null; got ${show(d).slice(0, 400)}`);
+  }
+  assert(linkCount(r.end, word, ws.theirs) === 0 && linkCount(r.end, word, ws.dog) === 0 && linkCount(r.end, word, r.fakeSup) === 0, 'no link given back to theirs\', dog\'s or fakehead\'s superset');
+  refusedOf(r.a, 'wl36-mug', 409, 'word-link');
+  assert(linkCount(r.end, word, ws.mug) === 1, 'word\'s link to mug stays');
+});
+
+test('WL37 [AC1, AC8; review finding 8]: word with a second superset, keyed after its first: create-concept links lamp under the first, and unlink-set of lamp from it is refused word-link', async () => {
+  const { state, k } = await seed();
+  const s = copy(state);
+  const first = C.out(s, k.word, 'IS_THE_CONCEPT_FOR')[0];
+  const second = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+  assert(first < second, 'the second superset\'s key sorts after the first');
+  addNode(s, ['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${TA}:word-superset-2`, name: 'a second superset for the concept of words', tapestryKey: second });
+  addLink(s, k.word, second, 'IS_THE_CONCEPT_FOR');
+  const file = fileOf('two-word-supersets', s);
+  const a = runOn(file, [post('lamp', 'create-concept', { name: 'lamp' })]);
+  const lamp = okOf(a, 'lamp').concept.nodes.superset;
+  const end = S.readState(file);
+  assert(linkCount(end, first, lamp) === 1 && linkCount(end, second, lamp) === 0, 'lamp\'s superset is under the first, and not the second');
+  const b = runOn(file, [post('wl37', 'unlink-set', { set: lamp, parent: first })]);
+  refusedOf(b, 'wl37', 409, 'word-link');
+});
+
+test('WL38 [AC9; review finding 8]: with no assistant key, unlink-set of kitten from pet: unlinked, wordLink null, and its transaction reads nothing of word or of JSON schemas', async () => {
+  const w = await words();
+  const file = fileOf('no-assistant', w.before);
+  const dir = path.dirname(file);
+  const env = S.childEnv(dir);
+  delete env.TA_PUBKEY;
+  const a = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests: [post('wl38', 'unlink-set', { set: w.k.wordSupersets.kitten, parent: w.k.wordSupersets.pet })] }] }, { dir, env }));
+  const d = okOf(a, 'wl38');
+  assert(d.outcome === 'unlinked' && d.wordLink === null, `unlinked, null; got ${show(d).slice(0, 400)}`);
+  const log = S.readState(file).log || [];
+  const steps = transactions(log).flatMap((t) => t.steps);
+  assert(steps.length > 0 && !steps.some((st) => /IS_THE_JSON_SCHEMA_FOR/.test(String(st.query))), `no read of a JSON schema; got ${show(steps.filter((st) => /IS_THE_JSON_SCHEMA_FOR/.test(String(st.query))).map((st) => st.query))}`);
+});
+
+test('WL39 [AC9; Decision 11; review finding 9]: Shelf under pet\'s superset and dog\'s, not set\'s: unlink-set of Shelf from pet: unlinked, wordLink null; word\'s superset then reaches nested\'s through nothing, so nested\'s elements break R10 until the migration runs', async () => {
+  const g = await C.seedConcepts({ wordLinks: true });
+  const s = copy(g.state);
+  const k = g.keys;
+  cutLinks(s, k.supersets.set, k.shelf);
+  addLink(s, k.wordSupersets.dog, k.shelf);
+  const file = fileOf('shelf-alone', s);
+  const a = runOn(file, [post('wl39', 'unlink-set', { set: k.shelf, parent: k.wordSupersets.pet })]);
+  const d = okOf(a, 'wl39');
+  assert(d.outcome === 'unlinked' && d.reached === true && d.wordLink === null, `unlinked, reached through dog's, null; got ${show(d).slice(0, 400)}`);
+  const end = S.readState(file);
+  const reach = (from) => { const seen = new Set([from]); const q = [from]; while (q.length) { const x = q.shift(); for (const y of linksFrom(end, x)) if (!seen.has(y)) { seen.add(y); q.push(y); } } return seen; };
+  assert(!reach(k.supersets.word).has(k.wordSupersets.nested), 'word\'s superset no longer reaches nested\'s');
+  assert(linksInto(end, k.wordSupersets.nested).every((p) => p === k.shelf), 'nested is under Shelf alone');
+});
 
 module.exports = { run };
