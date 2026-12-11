@@ -13,7 +13,7 @@
  *           'owner-only'  the owner and direct-local callers, never an admin (auth.js refuses an admin 403); the
  *                         /api/sba/ routes, whose guard refuses direct-local callers too (ADR owner-assistant/0004).
  *                         The routes that write the concept graph, run code, control services, sign or hold keys are
- *                         here too, with the download of the customer backups those keys are in (ADR
+ *                         here too, with the two reads that hand over customers' keys (ADR
  *                         graph-operations-first-slice/0125, with its Amendment 2): an admin writes the concept graph
  *                         through the operations, where the protected-concepts guard holds it
  *   kind    'read'        changes nothing and starts no heavy work
@@ -230,7 +230,7 @@ const ROUTE_ACCESS = Object.freeze({
   'GET /api/get-all-10040-authors-locally': PUBLIC_READ,
   'GET /api/get-blacklist-config': PUBLIC_READ,
   'GET /api/get-customer': PUBLIC_READ,
-  'GET /api/get-customer-relay-keys': OWNER_READ,
+  'GET /api/get-customer-relay-keys': OWNER_ONLY_READ,
   'GET /api/get-customers': PUBLIC_READ,
   'GET /api/get-follows-hops': PUBLIC_READ,
   'GET /api/get-follows-hops-paths': PUBLIC_READ,

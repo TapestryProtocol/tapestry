@@ -3655,7 +3655,9 @@ paths:
                     items:
                       type: object
         '400':
-          description: No cypher, a cypher that isn't a string, or params that isn't an object
+          description: >-
+            No cypher, a cypher that isn't a string, or params that isn't an object (0, false and '' included;
+            absent or null params are read as none)
         '403':
           description: >-
             A write, or a read that isn't a plain read of the graph, from anyone but the owner's session or a
