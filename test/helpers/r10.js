@@ -17,6 +17,11 @@
  *   - A node breaks R10 when it is in word and also in a concept other than word whose intension is no JSON schema, or
  *     when it is in neither: R10 says a node is an instance of word exactly when the intension of each other concept it
  *     is an instance of is a JSON schema.
+ * With no JSON schema concept in the graph no intension is a JSON schema here, so an element of word that is also in
+ * another concept breaks R10, as owedWordLink in src/operations/catalog/graph/_concepts.js owes no concept the link
+ * there. The engine reads such a graph the other way: until that concept is in, it takes every intension for a JSON
+ * schema (its engine.js:103-106, :138) and names nothing. No install leaves such a graph, and graph create-concept
+ * refuses not-installed on one (ADR 0104 Decision 2).
  * With no word header in the graph it answers [], as the engine runs R10 only on a graph that holds word. It judges
  * only the nodes it is given: firmware's own nodes fall short of R10 on firmware 1.0.0 (ADR 0104 Context 10).
  */

@@ -161,3 +161,22 @@ What the suites add, and where they differ from the plan above:
 - WL31 runs `rules check-brain` and `rules check` in a child process over `cypherEngine.js`, as `slug-may-repeat.test.js`'s SR16 does.
 - WM11 reads each batch as one statement, the lock, then the reach read again, then the MERGE (Decision 12); with SEED's five owed concepts besides the 1,200, the batches hold 500, 500 and 205.
 - WM15 runs the entry alone: a lifecycle instance always has an assistant key.
+- There is no WL10: the number was left out when the plan was written, and the tests keep their numbers.
+
+## After the review
+
+The review of the build (`engineering-team/reviews/graph-operations-first-slice/104-a-concepts-superset-goes-under-words.md`) asked for these tests, each written to fail before its fix where it holds a change of behaviour.
+
+| Finding | Tests |
+|---|---|
+| 1, 2 | **WM16** every statement the plan and apply send takes each node once after a variable-length walk (`DISTINCT`), tests no `EXISTS` over one, and matches a key or an address on `TapestryNode`. **SW28** in `loops-sweep.test.js`: over the word graph with a ring and a knot under pet's superset and a loop above the set that holds mug's JSON schema node, unlink-set and link-set of owed supersets answer inside five seconds, mug is still owed (`word-link`), and the migration's plan and apply end and link each unreached superset. The sweep's list names `graph link-set` and `graph unlink-set` for `_concepts.js` and `lifecycle migrate` for `_migrations.js`. The Neo4j figures are in ADR 0104's Measured. |
+| 3 | **WL34** over the review graph: `graph link-set` of firmware set's superset under pet's superset is refused `firmware-prunes`, naming word's superset and set's, and word's link to set's superset stays. WL13 runs with the 300 concepts owed the link, as R10's are. |
+| 4 | **WL33** over SEED: word's superset under cat's, cat's under beagle's, then unlink-set of cat from beagle answers `wordLink: null` and a `note`, with no link written. **WM17** cat's superset above word's superset is left out as `would-loop`, in the plan and in a batch that finds it there. |
+| 5 | **WL36** over the review graph: unlink-set of theirs from word's superset and from pet's, of dog from pet's, and of a superset whose header has no header label each answer `unlinked` with `wordLink: null` and give nothing back; unlink-set of mug from word's superset, with mug's JSON schema node in a set below the JSON schema concept's superset, is refused `word-link`. |
+| 6 | **WL35** `graph link-set` of firmware superset's superset under Rack, a plain set under set's superset, is refused `firmware-prunes`. |
+| 7 | **WL21** also holds that `set-unlinked` comes before `set-linked` and that no lock on word's superset follows the delete. WM11's order of locks before reads rests on the Neo4j trial, where the lock statements sit under the `collect` (Measured). |
+| 8 | **WL37** word with a second superset keyed after its first: create-concept links lamp under the first, and unlink-set of lamp from it is refused `word-link`. **WL38** with no assistant key, unlink-set of kitten from pet answers `wordLink: null` and reads no JSON schema. |
+| 9 | **WI1 to WI3** in `word-link-installs.test.js`: on `seededState()`, `todayState()` and `seededOverTodayState()`, what create-element, describe-node and list-misfits answer for Anglepoise in lamp, and what the migration's plan counts, to be changed with the ruling on question 1. **WL39** Shelf under pet's superset and dog's, not set's: unlink-set of Shelf from pet leaves nested outside word's superset with `wordLink: null`. |
+| 10 | No test: ADR 0104 Decision 2 and `test/helpers/r10.js`'s header say what each reads on a graph with no JSON schema concept. |
+| 11 | **WM18** a word schema with an allowed list of two: `allowedWordTypes: 2`, `misfitsOfWord: 2`, and a note; with no list, both null and no note. WI2 and WI3 give the count on the old install's seed: 1. |
+| 12 | **WL32** and **HM24** hold firmware-prunes' `when`, run-tapestry-keys-first's `when` and delete-concept's sentence. **WM19** holds the report's words, `no-superset` for a header with no superset, the first twenty and "and more", and progress to the end. WL32 holds that the skill's unlink-set sentence follows the description. |

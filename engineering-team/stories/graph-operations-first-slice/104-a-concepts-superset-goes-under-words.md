@@ -48,7 +48,7 @@ As an agent or a person building a concept graph through the operations, I want 
 - [ ] **AC20: The words reach agents.** create-concept's description says the superset goes under word's and what that means for elements. link-set's says word's link stays and that word's superset can't go below a concept. unlink-set's names `word-link` and `wordLink`. migrate's summary, description and input name `word-over-concepts`. The catalog's rows for the four and the CLI skill say the same. No text added or changed names a task id or a person.
 - [ ] **AC21: What isn't touched.** The diff changes nothing under `src/operations/rules/`, `src/operations/brain-rules/`, `src/firmware/` or `firmware/`, and neither `docs/GRAPH_RULES.md` nor `src/operations/catalog/lifecycle/_seed.js`. The reviewer holds this on the story's diff.
 - [ ] **AC22: Earlier ADRs are amended.** Once ADR 0104 is accepted, ADRs 0016, 0028, 0101, 0102 and graph-operations-foundation/0003 each have an Amendment section that points to it. Their text above the amendment is unchanged.
-- [ ] **AC23: Measured.** ADR 0104's Measured holds the figures its list names, taken on Neo4j 5.26. The first of them, word's verdict on an element of a new concept on an install by each route, is taken before anything else is built, and decides open question 1.
+- [ ] **AC23: Measured.** ADR 0104's Measured holds the figures its list names, taken on Neo4j 5.26. The first of them, word's verdict on an element of a new concept on an install by each route, is taken before anything else is built, and decides open question 1. A figure not taken is named in Measured, with whom it is left to.
 
 ## Out of scope
 
