@@ -24,10 +24,13 @@
  *   - with opts.pair (story graph-operations-first-slice #103, its test plan's PAIR), also: c/cs at 39998:<TA>:c, and
  *     c++/c++s at 39998:<TA>:c~1 with its core nodes at c~1-<suffix>, as graph create-concept leaves c and then c++;
  *     a header named gadget/gadgets at 39998:<TA>:elsewhere, its slug and key gadget, header only (an address its name
- *     doesn't give); a header at 39998:<TA>:plainhead named plainhead, with a names tag and no json tag, so no oSlugs;
- *     and spanner/spanners, own, whose slug tag is set, a firmware concept's slug, as an import could leave it.
+ *     doesn't give), and a second such header at 39998:<TA>:abroad, read after it; far/fars at 39998:<TA>:far~99 and
+ *     twin/twins at 39998:<TA>:twin~1 (read first) and at 39998:<TA>:twin, each header only and made with its name's
+ *     slug; a header at 39998:<TA>:plainhead named plainhead, with a names tag and no json tag, so no oSlugs and no
+ *     oKeys; and spanner/spanners, own, whose slug tag is set, a firmware concept's slug, as an import could leave it.
  * keys names each header's tapestryKey (beagle, cat, bird, mouse, goal, relay, recipe, word, conceptHeader, …; with
- * words, livingWill, sale, of, birdBath, coffeeHouse and birdFeeders; with pair, c, cpp, gadget, plainhead and spanner),
+ * words, livingWill, sale, of, birdBath, coffeeHouse and birdFeeders; with pair, c, cpp, gadget, gadgetAbroad, far,
+ * twinAtNonce, twin, plainhead and spanner),
  * beagleNodes the beagle's eight by role, rover, and supersets (each firmware concept's superset by slug).
  *
  * Readers over a state: node(state, key), byUuid(state, uuid), tags(state, key) in the order made, json(state, key),
@@ -199,6 +202,12 @@ async function seedConcepts({ without = [], words = false, pair = false } = {}) 
     keys.cpp = cpp.header.props.tapestryKey;
     keys.cppNodes = Object.fromEntries(ROLES.map((r) => [r, cpp.nodes[r].props.tapestryKey]));
     keys.gadget = (await concept(b, { name: 'gadget', plural: 'gadgets', dTag: 'elsewhere', headerOnly: true })).header.props.tapestryKey;
+    // A second holder of the key gadget, read after the first and first by address.
+    keys.gadgetAbroad = (await concept(b, { name: 'gadget', plural: 'gadgets', dTag: 'abroad', headerOnly: true })).header.props.tapestryKey;
+    // far, made at the last nonce, and twin at twin~1 (read first) and at twin, both made with the name's slug.
+    keys.far = (await concept(b, { name: 'far', plural: 'fars', dTag: 'far~99', headerOnly: true })).header.props.tapestryKey;
+    keys.twinAtNonce = (await concept(b, { name: 'twin', plural: 'twins', dTag: 'twin~1', headerOnly: true })).header.props.tapestryKey;
+    keys.twin = (await concept(b, { name: 'twin', plural: 'twins', headerOnly: true })).header.props.tapestryKey;
     keys.plainhead = lettered(b, { uuid: `39998:${TA}:plainhead`, kind: 39998, tags: [['d', 'plainhead'], ['names', 'plainhead', 'plainheads']], roleLabels: ['ConceptHeader'], author: TA }).props.tapestryKey;
     const spanner = await concept(b, { name: 'spanner', plural: 'spanners' });
     setTag(b, spanner.header, 'slug', 'set');

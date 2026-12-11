@@ -22,7 +22,7 @@
  *   SR8  lamp is still found by the name it was made with         SR9  tea-room repeats Tea Room
  *   SR10 c++ is made beside c                                     SR11 held is found again at held~1
  *   SR12 PAIRS: c, c++ and c#                                     SR13 key-in-use, the operation's own, word for word
- *   SR14 PAIRS: a key held off the name's addresses               SR15 another author's key doesn't count
+ *   SR14 PAIRS: a key two hold off the name's addresses           SR15 another author's key doesn't count
  *   SR16 rules check and check-brain don't read a slug            SR17 the own concepts read once, after the lock
  *   SR18 RACE: one name, one concept                              SR19 RACE: one key, one concept and a refusal
  *   SR20 feline is made beside cat                                SR21 same-slug: own first
@@ -31,8 +31,11 @@
  *   SR26 the words                                                SR27 every answer fits its declaration
  *   SR28 c++ again, and after its slug changed                    SR29 PAIRS: a header with no oSlugs
  *   SR30 x -y after x-y: the holder at an address the name gives  SR31 firmware-slug for set
- *   SR32 firmware-slug for image, which the graph doesn't hold    SR33 firmware-slug comes after the concept's checks
+ *   SR32 firmware-slug for image, which the graph doesn't hold    SR33 firmware-slug after the concept's checks, before name-keyed
  *   SR34 PAIRS: spanner keeps the firmware slug it has            SR35 set is firmware's set
+ *   SR36 PAIRS: a repeat at ~99, and the plain address first      SR37 key-in-use gives the slug the holder holds now
+ *   SR38 tearoom beside Tea Room: a key's case counts             SR39 PAIRS: a rename onto a held key is key-in-use
+ *   SR40 PAIRS: a rename moves the key of a header with no JSON   SR41 key-in-use comes before not-installed
  */
 
 const fs = require('fs');
@@ -105,6 +108,7 @@ function main() {
       create('cat', { name: 'cat' }),
       create('tea', { name: 'Tea Room' }),
       create('tea-dash', { name: 'tea-room' }),
+      create('tearoom', { name: 'tearoom' }),
       create('c', { name: 'c' }),
       create('cpp', { name: 'c++' }),
       create('cpp-again', { name: 'c++' }),
@@ -128,6 +132,7 @@ function main() {
     const stool = made('stool');
     const gizmo = made('gizmo');
     const cpp = made('cpp');
+    const web3 = made('web3');
     const afterOne = S.readState(file).log.length;
     const two = runOn(file, [
       update('slug-shared', { concept: lamp.conceptHeader, slug: 'beagle' }),
@@ -145,6 +150,9 @@ function main() {
       update('order-firmware', { concept: k.word, slug: 'set' }),
       update('order-name', { concept: stool.conceptHeader, name: '   ', slug: 'set' }),
       update('order-unknown', { concept: NOBODY, slug: 'set' }),
+      update('order-keyed', { concept: stool.conceptHeader, name: 'tapestry owner goal', slug: 'set' }),
+      update('web3-w3', { concept: web3.conceptHeader, slug: 'w3' }),
+      create('web-3-again', { name: 'web 3' }),
       LIST,
     ]);
     const three = runOn(file, [
@@ -158,7 +166,7 @@ function main() {
       { id: 'export', method: 'POST', url: '/api/tapestry/export/nostr', caller: 'owner', body: { node: 'beagle' } },
       get('list-concepts', 'graph/list-concepts', { limit: '200' }),
     ], true);
-    return { one, two, three, k, file, lamp, stool, gizmo, cpp, afterOne };
+    return { one, two, three, k, file, lamp, stool, gizmo, cpp, web3, afterOne };
   })();
   return MAIN;
 }
@@ -176,8 +184,15 @@ function pairs() {
       create('c', { name: 'c' }),
       create('cpp', { name: 'c++' }),
       create('c-sharp', { name: 'c#' }),
+      create('c-sharp-again', { name: 'c#' }),
       create('plainhead', { name: 'plainhead' }),
       create('gadget', { name: 'gadget' }),
+      create('far', { name: 'far' }),
+      create('twin', { name: 'twin' }),
+      update('plain-cat', { concept: k.plainhead, name: 'cat' }),
+      create('plainhead-again', { name: 'plainhead' }),
+      update('plain-foo', { concept: k.plainhead, name: 'foohead' }),
+      create('foohead', { name: 'foohead' }),
       update('spanner-rename', { concept: k.spanner, name: 'big spanner', plural: 'big spanners' }),
       update('spanner-set', { concept: k.spanner, slug: 'set' }),
       update('spanner-wrench', { concept: k.spanner, slug: 'wrench' }),
@@ -412,6 +427,18 @@ test('SR12: over PAIRS, c answers the concept at c and c++ the one at c~1, nothi
   assert(cpp.outcome === 'already-exists' && cpp.concept.conceptHeader === k.cpp && show(cpp.differs) === show([]), `c++: the concept at c~1; got ${show(cpp)}`);
   const sharp = okOf(a, 'c-sharp');
   assert(sharp.outcome === 'created' && sharp.concept.address === at('c~2'), `c# is made at c~2; got ${show(sharp.concept)}`);
+  const again = okOf(a, 'c-sharp-again');
+  assert(again.outcome === 'already-exists' && again.concept.conceptHeader === sharp.concept.conceptHeader && again.concept.address === at('c~2'), `c# again answers the concept at c~2; got ${show(again.concept)}`);
+});
+
+test('SR36: over PAIRS, far answers the header at far~99, the last nonce; twin answers the one at twin before the one at twin~1', async () => {
+  const { a, k } = await pairs();
+  const far = okOf(a, 'far');
+  assert(far.outcome === 'already-exists' && far.concept.conceptHeader === k.far && far.concept.address === at('far~99'), `far: the header at far~99; got ${show(far.concept)}`);
+  const twin = okOf(a, 'twin');
+  assert(twin.outcome === 'already-exists' && twin.concept.conceptHeader === k.twin && twin.concept.address === at('twin'), `twin: the header at the plain address, not the one at twin~1; got ${show(twin.concept)}`);
+  const g = S.readState((await pairs()).file);
+  assert(C.nodesAt(g, at('far')).length === 1 && C.nodesAt(g, at('twin~2')).length === 0, 'nothing new at far or twin~2');
 });
 
 test('SR13: web 3 after web3 is refused key-in-use, the operation\'s own, word for word; nothing is made or recorded', async () => {
@@ -428,10 +455,24 @@ test('SR13: web 3 after web3 is refused key-in-use, the operation\'s own, word f
   void w;
 });
 
-test('SR14: over PAIRS, gadget is refused key-in-use, naming the header at elsewhere', async () => {
+test('SR37: after web3\'s slug became w3, web 3 is refused key-in-use naming the slug web3 holds now, w3', async () => {
+  const { two } = await main();
+  assert(okOf(two, 'web3-w3').concept.slug === 'w3', 'web3\'s slug became w3');
+  const body = refusedOf(two, 'web-3-again', 409, 'key-in-use');
+  const want = `The key web3, which elements' JSON is filed under, belongs to web3 (${at('web3')}), whose slug is w3: two of this instance's concepts can't share a key, and a concept's key never changes. Give the new concept another name.`;
+  assert(body.error === want, `the message gives the slug the holder holds now; got ${show(body.error)}`);
+});
+
+test('SR38: tearoom after Tea Room is a new concept: keys that differ only in case are two keys', async () => {
+  const { one } = await main();
+  const d = okOf(one, 'tearoom');
+  assert(d.outcome === 'created' && d.concept.address === at('tearoom') && d.concept.key === 'tearoom', `tearoom is made, key tearoom beside teaRoom; got ${show(d).slice(0, 400)}`);
+});
+
+test('SR14: over PAIRS, gadget is refused key-in-use, naming the first of its two holders by address, at abroad', async () => {
   const { a } = await pairs();
   const body = refusedOf(a, 'gadget', 409, 'key-in-use');
-  assert(String(body.error).includes(at('elsewhere')) && !('rule' in body), `it names the holder at elsewhere, with no rule; got ${show(body)}`);
+  assert(String(body.error).includes(`(${at('abroad')})`) && !String(body.error).includes(at('elsewhere')) && !('rule' in body), `it names the first holder by address, at abroad, though elsewhere is read first, with no rule; got ${show(body)}`);
   assert(C.nodesAt(S.readState((await pairs()).file), at('gadget')).length === 0, 'nothing at gadget');
 });
 
@@ -449,7 +490,7 @@ test('SR15: another author\'s key doesn\'t count: nostr relay is made as the ins
   assert(d.outcome === 'created' && d.concept.address === at('nostr-relay'), `made; got ${show(d.concept)}`);
 });
 
-test('SR16: rules check-brain and rules check answer the same over MAIN\'s end state and over it with each shared slug made unique', async () => {
+test('SR16: the 11 rules check-brain runs on this seed, and the three rules check runs, answer the same over MAIN\'s end state and over it with each shared slug made unique', async () => {
   await main();
   const g = await graph();
   // The own headers that share a slug tag with another own header.
@@ -497,7 +538,7 @@ async function all(state, name) {
     if (!cursor) break;
   }
   const last = pages[pages.length - 1];
-  const found = pages.flatMap((d) => d.violations).map((v) => [v.rule, v.code, v.subject && v.subject.key, v.node].join('|')).sort();
+  const found = pages.flatMap((d) => d.violations).map((v) => [v.rule, v.code, v.subject && v.subject.key, v.node && v.node.tapestryKey].join('|')).sort();
   return { status: 200, found, rules: last.rules, notRun: last.notRun || null, notJudged: last.notJudged, judged: last.judged };
 }
 (async () => {
@@ -518,6 +559,7 @@ async function all(state, name) {
     assert(out.shared[op].status === 200 && out.solo[op].status === 200, `${op} answers 200 over both; got ${show([out.shared[op].status, out.solo[op].status, out.shared[op].body])}`);
     assert(show(out.shared[op]) === show(out.solo[op]), `${op}: the same findings, by rule and by node, with shared slugs and without; shared ${show(out.shared[op]).slice(0, 800)}, solo ${show(out.solo[op]).slice(0, 800)}`);
   }
+  assert(out.shared.brain.rules.length === 11 && out.shared.check.rules.length === 3, `check-brain runs 11 rules on this seed and check three; got ${show([out.shared.brain.rules, out.shared.check.rules])}`);
 });
 
 test('SR17: in every transaction that reads the own concepts, the concept lock comes first, and they are read once', async () => {
@@ -618,32 +660,65 @@ test('SR25: graph list-concepts lists both, once each', async () => {
   assert(count(k.beagle) === 1 && count(lamp.conceptHeader) === 1, `each once; got ${count(k.beagle)} and ${count(lamp.conceptHeader)} in ${show(Object.keys(d))}`);
 });
 
-test('SR26: the words: create-concept, K.CONCEPT\'s slug, update-concept, the catalog\'s rows and the CLI skill', async () => {
+test('SR26: the words: create-concept, K.CONCEPT\'s slug and key, SIMILAR, the refusals, update-concept, the catalog\'s rows and the CLI skill', async () => {
   const { one } = await main();
   const op = await listed(one);
+  const has = (text, words, what) => { for (const w of words) assert(String(text).includes(w), `${what} says: ${w}; got ${show(text)}`); };
   const cc = op('graph', 'create-concept');
   const paras = cc.description.split('\n\n');
   assert(paras.length === 4, `four paragraphs; got ${paras.length}`);
-  assert(/address/.test(paras[2]) && /made with/.test(paras[2]) && paras[2].includes('`key-in-use`'), `the third names the address the name gives, the slug the concept was made with and key-in-use; got ${show(paras[2])}`);
+  has(paras[2], [
+    'has its header at an address the name gives',
+    'was made with the slug the name gives',
+    "The slug the concept holds now doesn't count: one whose slug graph update-concept changed is still found by the name it was made with.",
+    'A name that gives the same address and another slug, such as `c++` beside `c`, is another concept',
+    'is refused (`key-in-use`)',
+    'two concepts may hold one slug',
+  ], "create-concept's third paragraph");
   assert(!paras[2].includes('has the slug the name gives') && !paras[2].includes('under another slug'), `the third holds none of the old words; got ${show(paras[2])}`);
+  has(paras[3], ["any other concept with the same slug, the instance's own or another author's (`same-slug`", "the instance's own first among the slug matches"], "create-concept's fourth paragraph");
   const result = cc.result;
   assert(!/had the slug/.test(result.description) && !/had the slug/.test(result.schema.properties.outcome.description), `the result's words hold no "had the slug"; got ${show([result.description, result.schema.properties.outcome.description])}`);
+  has(result.description, ['which was made with the name'], "the result's description");
+  has(result.schema.properties.outcome.description, ['was made with the name, at an address it gives'], "outcome's description");
   const slug = String(result.schema.properties.concept.properties.slug.description);
-  assert(!/rule 10/.test(slug) && !/unique/.test(slug) && /two/i.test(slug), `K.CONCEPT's slug: no rule 10, no unique, two may hold one; got ${show(slug)}`);
+  assert(!/rule 10/.test(slug) && !/unique/.test(slug), `K.CONCEPT's slug: no rule 10, no unique; got ${show(slug)}`);
+  has(slug, ["Two of this instance's concepts may hold one slug, and a ref by it then names both"], "K.CONCEPT's slug");
+  const keyWords = String(result.schema.properties.concept.properties.key.description);
+  has(keyWords, ['holds no oKeys', 'follows a rename'], "K.CONCEPT's key");
+  has(result.schema.properties.similar.description, ["any other with the slug, the instance's own or another author's (same-slug", "the instance's own first among the slug matches"], "SIMILAR's description");
+  const when = (o, code) => (o.refusals.find((r) => r.code === code) || {}).when;
+  const ccKey = when(cc, 'key-in-use');
+  has(ccKey, ['when the call repeats none', 'the refusal names the concept that holds it'], "create-concept's key-in-use reason");
+  assert(!/under another slug/.test(ccKey), `create-concept's key-in-use reason holds no "under another slug"; got ${show(ccKey)}`);
   const uc = op('graph', 'update-concept');
-  assert(!uc.description.includes('slug-in-use') && !uc.description.includes("can't have it") && uc.description.includes('ambiguous-ref') && uc.description.includes('firmware-slug'), `update-concept's words; got ${show(uc.description)}`);
+  has(when(uc, 'firmware-slug'), ['A slug the active firmware names one of its concepts by', "the refusal names that concept's address", 'A concept that already holds such a slug keeps it'], "update-concept's firmware-slug reason");
+  has(when(uc, 'key-in-use'), ['whose JSON holds no key', 'the refusal names the concept that holds it'], "update-concept's key-in-use reason");
+  assert(!uc.description.includes('slug-in-use') && !uc.description.includes("can't have it"), `update-concept holds no slug-in-use and no "can't have it"; got ${show(uc.description)}`);
+  has(uc.description.split('\n\n')[1], [
+    'A slug is checked for its shape, and one the firmware names one of its concepts by is refused (`firmware-slug`)',
+    'a concept that already holds such a slug keeps it',
+    "Another of this instance's concepts may hold the same slug: `graph resolve` then lists both",
+    'refuses the slug as `ambiguous-ref`',
+    "create-concept doesn't find a concept by its slug.",
+    '(`key-in-use`)',
+  ], "update-concept's second paragraph");
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n');
   const rows = ['create-concept', 'update-concept'].map((n) => catalog.find((l) => l.startsWith(`| \`${n}\` |`)));
   for (const row of rows) {
     assert(row && !row.includes(RULE) && !row.includes('slug-in-use') && !/by slug/.test(row), `the catalog's row: no ${RULE}, no slug-in-use, no "by slug"; got ${show(row)}`);
   }
-  const published = [cc.description, uc.description, result.description, slug, ...rows].join('\n');
+  has(rows[0], ['safe to repeat by the name it was made with', '(`key-in-use`)'], "the catalog's create-concept row");
+  has(rows[1], ['(`firmware-slug`)', '(`key-in-use`)'], "the catalog's update-concept row");
+  const published = [cc.description, uc.description, result.description, slug, keyWords, ccKey, when(uc, 'key-in-use'), ...rows].join('\n');
   assert(!published.includes('BIBLE §10, rule 10'), 'none cites BIBLE §10, rule 10');
   for (const re of TASK_ID) assert(!re.test(published), `nothing published holds a task id (${re})`);
+  // Guards: the skill holds no sentence on slugs today; these stop one that says a slug is unique, or that
+  // create-concept finds a concept by its slug.
   const skill = fs.readFileSync(path.join(ROOT, 'clients/cli/skill/SKILL.md'), 'utf8');
   const sentences = skill.split(/(?<=[.!?])\s+|\n\n/);
-  assert(!sentences.some((s) => /slug/i.test(s) && /unique/i.test(s)), 'the skill says no slug is unique');
-  assert(!sentences.some((s) => /create-concept/.test(s) && /by (its |the )?slug/i.test(s)), 'the skill says create-concept finds no concept by its slug');
+  assert(!sentences.some((x) => /slug/i.test(x) && /unique/i.test(x)), 'the skill says no slug is unique');
+  assert(!sentences.some((x) => /create-concept/.test(x) && /by (its |the )?slug/i.test(x)), 'the skill says create-concept finds no concept by its slug');
 });
 
 test('SR27: every answer fits its operation\'s declared result, and every refusal is one it lists', async () => {
@@ -660,6 +735,8 @@ test('SR27: every answer fits its operation\'s declared result, and every refusa
   assert(!cc.refusals.some((r) => r.code === 'slug-in-use') && !uc.refusals.some((r) => r.code === 'slug-in-use'), 'slug-in-use is in neither list');
   const fs409 = uc.refusals.find((r) => r.code === 'firmware-slug');
   assert(fs409 && fs409.status === 409, `firmware-slug is update-concept's, 409; got ${show(fs409)}`);
+  const uki = uc.refusals.find((r) => r.code === 'key-in-use');
+  assert(uki && uki.status === 409, `key-in-use is update-concept's too, 409; got ${show(uki)}`);
   const valid = { [CREATE]: ajv.compile(cc.result.schema), [UPDATE]: ajv.compile(uc.result.schema) };
   const declared = { [CREATE]: cc, [UPDATE]: uc };
   let n = 0;
@@ -700,12 +777,52 @@ test('SR32: the slug image, which firmware names and the graph doesn\'t hold: fi
   assert(t.length >= 2 && t.every((x) => !x.steps.some(isC2)), `the refused transactions on stool read no own concepts; got ${t.length}`);
 });
 
-test('SR33: firmware-slug comes after the concept\'s own checks: not-own-concept, firmware-concept, bad-name, unknown-concept', async () => {
+test('SR33: firmware-slug comes after the concept\'s own checks (not-own-concept, firmware-concept, bad-name, unknown-concept) and before name-keyed', async () => {
   const { two } = await main();
   refusedOf(two, 'order-other', 409, 'not-own-concept');
   refusedOf(two, 'order-firmware', 409, 'firmware-concept');
   refusedOf(two, 'order-name', 400, 'bad-name');
   refusedOf(two, 'order-unknown', 404, 'unknown-concept');
+  refusedOf(two, 'order-keyed', 409, 'firmware-slug');
+});
+
+test('SR39: over PAIRS, a rename of plainhead, whose header holds no JSON, onto cat\'s key is refused key-in-use naming cat; plainhead is still found by its name', async () => {
+  const { a, k, file } = await pairs();
+  const body = refusedOf(a, 'plain-cat', 409, 'key-in-use');
+  const want = `The key cat, which elements' JSON is filed under, belongs to cat (${at('cat')}), whose slug is feline: two of this instance's concepts can't share a key.`;
+  assert(String(body.error).startsWith(want) && /Nothing changed\./.test(body.error) && body.input === 'name' && !('rule' in body), `key-in-use, naming cat, input name, no rule; got ${show(body)}`);
+  const again = okOf(a, 'plainhead-again');
+  assert(again.outcome === 'already-exists' && again.concept.conceptHeader === k.plainhead, `plainhead again answers plainhead; got ${show(again).slice(0, 400)}`);
+  const g = S.readState(file);
+  assert(C.nodesAt(g, at('plainhead~')).length === 0, 'nothing at a nonce of plainhead');
+  assert(!S.entriesOf(g).some((e) => Array.isArray(e.changes) && e.changes.some((c) => c.change === 'concept-updated' && c.now === 'cat')), 'no change entry renames plainhead cat');
+});
+
+test('SR40: over PAIRS, plainhead renamed foohead answers the key and slug foohead, as the header now gives them; foohead is then refused key-in-use naming it', async () => {
+  const { a, k, file } = await pairs();
+  const d = okOf(a, 'plain-foo');
+  assert(d.outcome === 'updated' && d.concept.conceptHeader === k.plainhead && d.concept.names.singular === 'foohead' && d.concept.key === 'foohead' && d.concept.slug === 'foohead',
+    `updated, answering the key and slug the header gives after the write; got ${show(d.concept)}`);
+  const g = S.readState(file);
+  const names = C.tags(g, k.plainhead).find((t) => t.type === 'names');
+  assert(names && names.value === 'foohead', `its names tag is foohead; got ${show(names)}`);
+  const body = refusedOf(a, 'foohead', 409, 'key-in-use');
+  assert(String(body.error).includes(`(${at('plainhead')})`), `foohead is refused, naming the header at plainhead; got ${show(body)}`);
+});
+
+test('SR41: on a graph that lacks a superset a new concept joins, web 3 after web3 is refused key-in-use, not not-installed: the key check comes first', async () => {
+  const seed = await C.seedConcepts();
+  const file = seed.file(tmp('slug-may-repeat-order-'));
+  okOf(runOn(file, [create('web3', { name: 'web3' })]), 'web3');
+  const s = S.readState(file);
+  const gone = s.nodes.find((n) => n.props.uuid === `39999:${TA}:core-nodes-graph-superset`);
+  assert(gone, 'the seed holds the core nodes graph superset');
+  s.nodes = s.nodes.filter((n) => n !== gone);
+  s.rels = s.rels.filter((r) => r.from !== gone.eid && r.to !== gone.eid);
+  G.writeState(file, s);
+  const a = runOn(file, [create('web-3', { name: 'web 3' }), create('fresh', { name: 'fresh' })]);
+  refusedOf(a, 'web-3', 409, 'key-in-use');
+  refusedOf(a, 'fresh', 409, 'not-installed');
 });
 
 test('SR34: over PAIRS, spanner keeps the firmware slug it holds: a rename lands, set again is unchanged, wrench is taken', async () => {
