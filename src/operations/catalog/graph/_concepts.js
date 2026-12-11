@@ -821,12 +821,17 @@ async function headersAt(read, addresses) {
 }
 
 // ── word's link (story graph-operations-first-slice #104, ADR graph-operations-first-slice/0104 Decision 2) ──
-/** The tapestryKey of word's superset, the superset of the concept at word's address; null with none, or no assistant. */
+/**
+ * The tapestryKey of word's superset, the superset of the concept at word's address; null with none, or no assistant.
+ * Word has one superset; were there more, this takes the first by tapestryKey, the one create-concept's supersetsOf
+ * takes and links under (ADR graph-operations-first-slice/0104 Decision 1). The header is matched by its address with
+ * the labels supersetsOf uses, and the superset on TapestryNode.
+ */
 async function wordSuperset(read) {
   const uuid = firmwareUuid('word');
   if (!uuid) return null;
   const rows = await read(
-    `MATCH (h:${FIRMWARE_HEADER_LABELS})-[:${rel().INIT}]->(s:Superset) WHERE h.uuid = $uuid RETURN s.tapestryKey AS superset ORDER BY superset LIMIT 1`,
+    `MATCH (h:${FIRMWARE_HEADER_LABELS} {uuid: $uuid})-[:${rel().INIT}]->(s:TapestryNode) WHERE s:Superset RETURN s.tapestryKey AS superset ORDER BY superset LIMIT 1`,
     { uuid },
   );
   return rows.length && typeof rows[0].superset === 'string' ? rows[0].superset : null;
@@ -835,7 +840,13 @@ async function wordSuperset(read) {
  * Which of `supersets`, tapestryKeys, are the superset of a concept owed word's link: its header the instance's own
  * (by the assistant), its address not a firmware concept's, and its JSON schema node, the start of an
  * IS_THE_JSON_SCHEMA_FOR link to the header, an element of the JSON schema concept or of a set below its superset.
- * → Set of those keys; empty with no assistant or no JSON schema concept.
+ * → Set of those keys; empty with no assistant or no JSON schema concept. With no JSON schema concept in the graph no
+ * concept is owed one, where the firmware's engine reads every intension as a JSON schema until that concept is in;
+ * create-concept refuses not-installed on such a graph, so only an old route can leave one.
+ * The walk goes up from each JSON schema node and takes each superset above it once before it asks whether the JSON
+ * schema concept's header points to it, the shape ADR graph-operations-first-slice/0102 Decision 14 measured as pruned:
+ * a loop above the node costs what a chain does. Keys and addresses are matched on TapestryNode, where the key's rule
+ * and the address index are.
  */
 async function owedWordLink(read, supersets) {
   const ta = assistant();
@@ -844,9 +855,10 @@ async function owedWordLink(read, supersets) {
   if (!ta || !js || !keys.length) return new Set();
   const R = rel();
   const rows = await read(
-    `MATCH (h)-[:${R.INIT}]->(s:Superset)
-     WHERE s.tapestryKey IN $keys AND (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta
-     MATCH (jh {uuid: $js})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..]->(x)-[:${R.TERM}]->(j)-[:${R.SCHEMA}]->(h)
+    `MATCH (h:TapestryNode)-[:${R.INIT}]->(s:TapestryNode)
+     WHERE s.tapestryKey IN $keys AND s:Superset AND (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta
+     MATCH (j:TapestryNode)-[:${R.SCHEMA}]->(h)
+     WHERE EXISTS { MATCH (j)<-[:${R.TERM}]-()<-[:${R.PROP}*0..]-(x:Superset) WITH DISTINCT x MATCH (:TapestryNode {uuid: $js})-[:${R.INIT}]->(x) }
      RETURN DISTINCT s.tapestryKey AS superset, h.uuid AS uuid`,
     { keys, ta, js },
   );

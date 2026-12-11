@@ -464,14 +464,24 @@ function describeList(report) {
 // relationship type, read from the installed firmware.
 const WORD_BATCH = 500;
 const WORD_SHOWN = 20;
-const WORD_KINDS = ['firmware', 'no-json-schema', 'no-superset'];
+const WORD_KINDS = ['firmware', 'no-json-schema', 'no-superset', 'would-loop'];
 const concepts = () => require('../graph/_concepts');
+
+// Each walk takes each node once (RETURN DISTINCT, WITH DISTINCT) before anything is tested against it, the shape ADR
+// graph-operations-first-slice/0102 Decision 14 measured as pruned: a loop in a class thread costs what a chain does.
+// A node found by its key or its address is matched on TapestryNode, where the key's rule and the address index are.
+/** Every superset word's superset reaches, itself among them, each once. */
+const WORD_REACH = (R) => `MATCH (w:TapestryNode {tapestryKey: $word})-[:${R.PROP}*0..]->(n:Superset) RETURN DISTINCT n.tapestryKey AS key`;
+/** Every node above word's superset, each once: a link from word's superset to one of them would close a loop. */
+const WORD_ABOVE = (R) => `MATCH (a:TapestryNode)-[:${R.PROP}*1..]->(w:TapestryNode {tapestryKey: $word}) RETURN DISTINCT a.tapestryKey AS key`;
 
 /**
  * What the graph holds: word's superset, and each own concept's supersets, judged. → { word, unreached: [{ superset,
- * name }] by tapestryKey, leftOut: { firmware, no-json-schema, no-superset } }, or { word: null, why } when the graph
- * has no word concept, or it has no superset, or the instance has no assistant key. A concept is left out only when
- * word's superset doesn't reach it; one it reaches needs nothing, whatever it is.
+ * name }] by tapestryKey, leftOut: { firmware, no-json-schema, no-superset, would-loop } }, or { word: null, why } when
+ * the graph has no word concept, or it has no superset, or the instance has no assistant key. A concept is left out
+ * only when word's superset doesn't reach it; one it reaches needs nothing, whatever it is. An owed superset above
+ * word's superset is left out as would-loop: the link would close a loop through word's superset, which graph link-set
+ * refuses (ADR graph-operations-first-slice/0104 Decision 8).
  */
 async function surveyWord(system) {
   const K = concepts();
@@ -481,12 +491,12 @@ async function surveyWord(system) {
   const q = (cypher, params) => read(system, cypher, params);
   const word = await K.wordSuperset(q);
   if (!word) return { word: null, why: `the graph has no word concept with a superset at ${K.firmwareUuid('word')}` };
-  const reached = new Set((await q(
-    `MATCH (w:Superset {tapestryKey: $word})-[:${R.PROP}*0..]->(n:Superset) RETURN DISTINCT n.tapestryKey AS key`,
-    { word },
-  )).map((r) => r.key));
+  const reached = new Set((await q(WORD_REACH(R), { word })).map((r) => r.key));
+  const above = new Set((await q(WORD_ABOVE(R), { word })).map((r) => r.key));
   const schemas = new Set((await q(
-    `MATCH (jh {uuid: $js})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..]->(x)-[:${R.TERM}]->(j)-[:${R.SCHEMA}]->(h)
+    `MATCH (jh:TapestryNode {uuid: $js})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..]->(x)
+     WITH DISTINCT x
+     MATCH (x)-[:${R.TERM}]->(j)-[:${R.SCHEMA}]->(h)
      WHERE h.pubkey = $ta
      RETURN DISTINCT h.uuid AS uuid`,
     { js: K.firmwareUuid('json-schema'), ta },
@@ -504,6 +514,7 @@ async function surveyWord(system) {
     if (K.isFirmware(r.uuid)) leftOut.firmware++;
     else if (typeof r.superset !== 'string') leftOut['no-superset']++;
     else if (!schemas.has(r.uuid)) leftOut['no-json-schema']++;
+    else if (above.has(r.superset)) leftOut['would-loop']++;
     else if (!unreached.has(r.superset)) unreached.set(r.superset, { superset: r.superset, name: typeof r.name === 'string' ? r.name : null });
   }
   return { word, unreached: [...unreached.values()].sort((a, b) => (a.superset < b.superset ? -1 : a.superset > b.superset ? 1 : 0)), leftOut };
@@ -511,17 +522,73 @@ async function surveyWord(system) {
 const namesSorted = (list) => list.map((x) => x.name || x.superset).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 const WORD_NOTE = (why) => `The graph has no word concept to put concepts under (${why}), so R10 asks nothing of it. Install the firmware with lifecycle seed-firmware; this migration can run after that.`;
 
+/**
+ * Word's allowed list and what the run would do with it (ADR graph-operations-first-slice/0104, open question 1). An
+ * install by the old route writes into word's schema a list of the concept keys a word's `word.wordTypes` may hold
+ * (`items.enum`); an element brought under word whose wordTypes hold a value off that list reads as a misfit of word.
+ * → { allowed: the list's length, or null with no list, misfits: how many elements of the supersets the run would link
+ * hold such a value, each counted once, or null with no list }. One read of word's JSON schema node, and with a list
+ * and supersets to link, one read of their elements' json tags.
+ */
+async function wordTypesList(system, word, supersets) {
+  const K = concepts();
+  const R = K.rel();
+  const q = (cypher, params) => read(system, cypher, params);
+  const { readJson } = require('../graph/_fields');
+  const rows = await q(
+    `MATCH (h:TapestryNode)-[:${R.INIT}]->(w:TapestryNode {tapestryKey: $word})
+     WHERE h.uuid = $uuid
+     MATCH (h)<-[:${R.SCHEMA}]-(js:JSONSchema)
+     OPTIONAL MATCH (js)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
+     RETURN js.tapestryKey AS schema, t.value AS json`,
+    { word, uuid: K.firmwareUuid('word') },
+  );
+  const at = (o, path) => path.reduce((x, p) => (x && typeof x === 'object' ? x[p] : undefined), o);
+  let allowed = null;
+  for (const r of rows) {
+    const { json } = readJson(r.json);
+    const list = at(json, ['jsonSchema', 'properties', 'word', 'properties', 'wordTypes', 'items', 'enum']);
+    if (Array.isArray(list)) { allowed = list; break; }
+  }
+  if (!allowed) return { allowed: null, misfits: null };
+  if (!supersets.length) return { allowed: allowed.length, misfits: 0 };
+  const ok = new Set(allowed);
+  const elements = await q(
+    `UNWIND $keys AS k
+     MATCH (s:TapestryNode {tapestryKey: k})-[:${R.PROP}*0..]->(x:TapestryNode)
+     WITH DISTINCT x
+     MATCH (x)-[:${R.TERM}]->(e:TapestryNode)
+     WITH DISTINCT e
+     OPTIONAL MATCH (e)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
+     RETURN e.tapestryKey AS key, t.value AS json`,
+    { keys: supersets },
+  );
+  const off = new Set();
+  for (const r of elements) {
+    const types = at(readJson(r.json).json, ['word', 'wordTypes']);
+    if (Array.isArray(types) && types.some((t) => !ok.has(t))) off.add(r.key);
+  }
+  return { allowed: allowed.length, misfits: off.size };
+}
+const MISFIT_NOTE = (w) => `Word's schema here holds an allowed list of ${w.allowed} wordTypes, which an install by the old route writes. The run would bring ${w.misfits} element${w.misfits === 1 ? '' : 's'} under word whose wordTypes hold a value off that list, and each would then read as a misfit of word in graph describe-node, graph list-misfits and a write's concepts; no write is refused for it.`;
+
 async function planWord(system) {
   const sv = await surveyWord(system);
-  if (!sv.word) return { applied: true, needsBackup: false, changes: { links: 0 }, details: { word: null, leftOut: null, unreached: [] }, note: WORD_NOTE(sv.why) };
+  if (!sv.word) return { applied: true, needsBackup: false, changes: { links: 0 }, details: { word: null, leftOut: null, unreached: [], allowedWordTypes: null, misfitsOfWord: null }, note: WORD_NOTE(sv.why) };
   const n = sv.unreached.length;
-  return { applied: n === 0, needsBackup: n > 0, changes: { links: n }, details: { word: sv.word, leftOut: sv.leftOut, unreached: namesSorted(sv.unreached).slice(0, WORD_SHOWN) } };
+  const w = await wordTypesList(system, sv.word, sv.unreached.map((x) => x.superset));
+  const plan = { applied: n === 0, needsBackup: n > 0, changes: { links: n }, details: { word: sv.word, leftOut: sv.leftOut, unreached: namesSorted(sv.unreached).slice(0, WORD_SHOWN), allowedWordTypes: w.allowed, misfitsOfWord: w.misfits } };
+  if (w.misfits) plan.note = MISFIT_NOTE(w);
+  return plan;
 }
 
 /**
  * The unreached supersets in tapestryKey order, WORD_BATCH to a statement. Each statement locks its supersets as
- * _sets.js's lockNodes does, all of them before it reads (the collect), reads again which of them word's superset
- * reaches, and merges the link for the rest; a superset deleted since the survey matches nothing.
+ * _sets.js's lockNodes does, all of them before it reads: the collect is an aggregation, so every row's lock is taken
+ * before the first row goes on. It then reads word's reach once, each superset once (WORD_REACH's walk), and the nodes
+ * above word's superset once (WORD_ABOVE's), and merges the link for each superset in neither. A superset deleted
+ * since the survey matches nothing. All the reads come before any merge, so a superset under another of the same batch
+ * gets its own link: neither was reached when the batch read.
  */
 async function applyWord(plan, system, progress) {
   const sv = await surveyWord(system);
@@ -535,20 +602,28 @@ async function applyWord(plan, system, progress) {
     const batch = keys.slice(i, i + WORD_BATCH);
     progress({ stage: 'link', done: i, of: keys.length });
     const rows = await write(system, `UNWIND $keys AS k
-      MATCH (s:Superset {tapestryKey: k}) WHERE NOT s:GraphChange
+      MATCH (s:TapestryNode {tapestryKey: k}) WHERE s:Superset AND NOT s:GraphChange
       SET s.tapestryLock = true
       REMOVE s.tapestryLock
       WITH collect(s) AS locked
-      MATCH (w:Superset {tapestryKey: $word})
+      MATCH (w:TapestryNode {tapestryKey: $word})
+      OPTIONAL MATCH (w)-[:${PROP}*0..]->(r:Superset)
+      WITH DISTINCT locked, w, r
+      WITH locked, w, collect(r) AS reached
+      OPTIONAL MATCH (a:TapestryNode)-[:${PROP}*1..]->(w)
+      WITH DISTINCT locked, w, reached, a
+      WITH locked, w, reached, collect(a) AS above
       UNWIND locked AS s
-      WITH w, s, EXISTS { MATCH (w)-[:${PROP}*0..]->(s) } AS reached
-      FOREACH (x IN CASE WHEN reached THEN [] ELSE [1] END | MERGE (w)-[:${PROP}]->(s))
-      RETURN s.tapestryKey AS key, reached`, { keys: batch, word: sv.word });
+      WITH w, s, s IN reached AS reached, s IN above AS loops
+      FOREACH (x IN CASE WHEN reached OR loops THEN [] ELSE [1] END | MERGE (w)-[:${PROP}]->(s))
+      RETURN s.tapestryKey AS key, reached, loops`, { keys: batch, word: sv.word });
     for (const r of rows || []) {
       if (r.reached) report.alreadyReached++;
+      else if (r.loops) report.leftOut['would-loop']++;
       else linked.push(r.key);
     }
   }
+  progress({ stage: 'link', done: keys.length, of: keys.length });
   report.linked = linked.length;
   report.first = namesSorted(linked.map((k) => ({ superset: k, name: names.get(k) }))).slice(0, WORD_SHOWN);
   return report;
@@ -560,7 +635,7 @@ function describeWord(report) {
   if (report.alreadyReached) words.push(`${report.alreadyReached} more ${report.alreadyReached === 1 ? 'was' : 'were'} under it already by the time the run reached ${report.alreadyReached === 1 ? 'it' : 'them'}.`);
   const left = report.leftOut ? WORD_KINDS.filter((k) => report.leftOut[k]) : [];
   if (left.length) {
-    const said = { firmware: "firmware's own", 'no-json-schema': 'with no JSON schema for an intension', 'no-superset': 'with no superset' };
+    const said = { firmware: "firmware's own", 'no-json-schema': 'with no JSON schema for an intension', 'no-superset': 'with no superset', 'would-loop': "above word's superset, where the link would close a loop" };
     words.push(`Left out, outside word's superset: ${left.map((k) => `${report.leftOut[k]} ${said[k]}`).join('; ')}.`);
   }
   return words.join(' ');
