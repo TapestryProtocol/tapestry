@@ -147,7 +147,7 @@ The browser check is one Playwright spec in `tests/brainstorm/`, in the form the
 
 `registerFirmwareApiRoutes` registers the five GET routes first. It then looks at what the instance carries through `carried()`. When it carries no firmware manifest, `POST /api/firmware/install` is answered by a refusal, 503 `{ success: false, error }`, whose words say the instance carries no firmware files and name no path. `src/api/firmware/installRoute.js`, and through it `src/firmware/install.js`, which reads the firmware's files when it loads, are required only when files are carried, and then their export is the handler, as before. Neither file changes.
 
-`registerNormalizeRoutes` in `src/api/normalize/index.js` also registers that POST, and requires `installRoute.js` when it does. It runs first in `src/api/index.js`, so a server with no firmware folder still stops there. That registration is the story that removes `firmware/` to change.
+`registerNormalizeRoutes` in `src/api/normalize/index.js` also registers that POST, and requires `installRoute.js` when it does. It runs first in `src/api/index.js`, so a server with no firmware folder still stops there. That registration is for the story that moves the older routes onto the reader.
 
 ## Consequences
 

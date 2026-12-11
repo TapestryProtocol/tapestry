@@ -91,3 +91,85 @@ None.
 | `src/operations/catalog/graph/_concepts.js`: `headersAt`, `firmwareHeadersIn` | K1 to K7 | 7 | 5 | K1, K7 |
 | `src/operations/catalog/lifecycle/status.js`: the part, the sentence, the schema | S1 to S15 | 15 | 10 | S1, S3, S5, S8, S11 |
 | `ui/src/pages/settings/FirmwareExplorer.jsx` (browser spec) | U1 to U8 | 8 | 5 | U2, U7, U8 |
+
+## Round 2
+
+**Date:** 2026-12-10
+**Diff:** `git diff 157300d15..953b116a8` (tests `33ecc1e58`, fixes `953b116a8`), read against round 1's nine findings and the owner's ruling on AC7.
+
+### Quality gates
+
+- [ ] `npm test` and the full `test/operations.test.js`: not run here.
+- [x] `firmware-routes-read-graph.test.js`: 30 passed. `installed-firmware-concepts.test.js`: 6. `lifecycle/status-firmware.test.js`: 25. `lifecycle/status.test.js`: 10. `firmware-files-readers.test.js`: 5. `installed-firmware.test.js`: 26. `graph/names-from-reader.test.js`: 18.
+- [x] The browser spec: 8 passed (B0 to B7), against a scratch build as in round 1.
+- [x] 97 mutations: 87 killed, 10 survived. Round 1's set was run again where its text still matched (70 of 74, with the UI's 8), and 19 are new.
+- [x] Round 1's probes again at the head. Seed-firmware's graph alone answers 200 and 41 of 41, with files and with none. Today's install answers 200 and an empty graph 503, as at the merge base. A list that names no header answers 503 and counts the kernel's sixteen. The routes register with an empty folder and the real install module.
+- [x] No protected path in the diff, and `ready.js` unchanged. No person's name and no task id in an added line.
+- [x] `bash scripts/harness-lint.sh` after this section and the story's status: see the last line of this section.
+- [x] `~/.tapestry` doesn't exist after the runs.
+
+### The owner's ruling on AC7
+
+The change is one line in `readInstallState`: with `basis` `list` the count matches `NostrEvent|TapestryNode`, and with `kernel` it matches `NostrEvent` as before. It is right.
+
+- With no list nothing moved. N2 (both labels always) is killed by RD10, and the probe's answers for today's install and an empty graph equal the merge base's. The launcher's instances install through today's install and have no list.
+- With a list, seed-firmware's headers count. N1 (never both) and N3 (the two swapped) are killed by RD3, RD9 and RD10.
+- A header with neither label still counts as missing (RD3).
+- Status says its sentence about unlabelled headers only with `basis` `kernel`, since with a list the sentence would be false. N13, N14 and N15 are killed.
+- Decision 4, AC2 and the story's note on AC7 record the ruling and that it amends ADR 0069 Context 4 for instances with a list.
+
+### Round 1's findings
+
+1. **Closed.** The ruling above. The ADR's false sentence and the plan's SEEDED line are corrected, RD9 pins seed-firmware alone, and AC7 is ticked with a note.
+2. **Closed.** A list that names no header of the assistant's answers the kernel's sixteen and `kernel`. N10 and N11 are killed by IC6, and RD8 pins the 503.
+3. **Closed for this story.** The five GETs register first. The install route is required only when a manifest is carried, and `refuseInstall` answers 503 otherwise. N5, N7, N8, N9 and N12 (the refusal naming a path) are killed by RG13, which runs with the real install module. Decision 12 is taken up below.
+4. **Closed.** X31 is killed by RG14, X20 by RG15, X28 and X23 by RG16 and RG17.
+5. **Closed.** X2 and S1 are killed by FS24.
+6. **Closed.** S8 is killed by FS19, S5 by FS20, S3 and S11 by FS23.
+7. **Closed.** U2 is killed by B4, U8 by B5 and U7 by B6. The page says what its concepts are, and U9, U10 and U12 are killed by B7.
+8. **Closed.** K7 is killed by FS25, and the ADR says `firmwareHeadersIn` stays unused for the story that needs it or removes it.
+9. **Closed.** The story's note, the plan's numbers and the ADR's status line are right.
+
+### Decision 12 and the normalize registration
+
+`registerNormalizeRoutes` requires `../firmware/installRoute` as it registers, and `src/api/index.js` calls it before the firmware routes. So a real server with no firmware folder still stops there. Leaving that is right, for three reasons.
+
+- `src/api/normalize/index.js` requires the files module on its line 14 and reads names from it as it loads. The epic gives that file to the story of the older routes, whose done-when is that those routes' suites pass with no folder. A fix here would reach into that story's file and still leave the server stopped a few lines earlier.
+- This story's done-when in the epic is that these routes and status pass their suites with no folder. They do, and RG13 does it with the real install module.
+- The ADR's Consequences now say the instance answers once that registration stops requiring the install route.
+
+No change is needed in this story.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **Low. Decision 12 names the wrong story.** It says the normalize registration is "the story that removes `firmware/`" to change. The epic gives `src/api/normalize/index.js` to the older-routes story. **Fix:** name that story in Decision 12 and in the story's note, when that story is written.
+2. **Low. Express answers the first registration, so `refuseInstall` never runs in a real server today.** The normalize registration of the same POST comes first. The refusal is reached once the older-routes story drops that registration. That story should keep one registration and carry the refusal with it.
+3. **Low. N6 survives.** With the install route replaced by the refusal even when files are carried, every suite passes. **Fix:** one RG case with files carried that asserts the registered POST handler is `installRoute.js`'s export.
+4. **Low. N4 survives.** With a list, counting `TapestryNode` alone passes every suite, because each fixture header that has `NostrEvent` has `TapestryNode` too. **Fix:** in RD3, one header with `NostrEvent` and no `TapestryNode`, which must count.
+
+#### Left
+
+1. **Survivors that change nothing a reader can see.** I7, X15, X32, K1, C5, C7 and C9, as in round 1's Left 5. U11 (the kernel line's count written as 16) is the same: with `basis` `kernel` the count is always sixteen.
+2. **A list that names no header keeps its version.** `installedVersion` and the manifest route's `version` still come from that list while `basis` says `kernel`. It takes a damaged list to see it.
+
+### Mutations
+
+97 run, 87 killed, 10 survived.
+
+| Area | Ids | Run | Killed | Survived |
+|---|---|---|---|---|
+| `installedFirmware.js`: `concepts`, the empty-list fallback | I4 to I9, N10, N11 | 8 | 7 | I7 |
+| `index.js`: round 1's set | X1, X2, X4 to X32 | 31 | 29 | X15, X32 |
+| `index.js`: the AC7 count, `refuseInstall` | N1 to N9, N12 | 10 | 8 | N4, N6 |
+| `carried.js` | C1 to C11 | 11 | 8 | C5, C7, C9 |
+| `_concepts.js` | K1 to K7 | 7 | 6 | K1 |
+| `status.js`: round 1's set, the unlabelled sentence | S1 to S15, N13 to N15 | 18 | 18 | |
+| `FirmwareExplorer.jsx`: round 1's set, the basis line | U1 to U12 | 12 | 11 | U11 |
+
+**Round 2 verdict: PASS.** All nine findings are closed, the ruling is built as ruled, and the four notes above can go to the older-routes story. The story's status is set to Done. `bash scripts/harness-lint.sh`: 0 violations.
