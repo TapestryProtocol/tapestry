@@ -16,16 +16,25 @@
  * item by item; a null, as a field's value or as an item of a list, and a field left out, aren't judged. The allowed
  * values are the source's elements as they are
  * when a write is checked, so the rule takes no lock and keeps nothing (Decision 8).
+ *
+ * It reads firmware's form of the link too (story graph-operations-first-slice #123, ADR
+ * graph-operations-first-slice/0122 Decisions 1 to 3 and Amendment 1): an ENUMERATES from a source concept's superset
+ * into the concept's JSON schema node, carrying sourcePath and destinationPath, as firmware install writes its own. A
+ * second first read finds those links for each concept, so a concept neither form reaches costs two reads. The field is
+ * the value at destinationPath, and a value is allowed when it is a string equal to one an element of the source gives
+ * that counts from the owner's point of view: what the element's JSON holds at sourcePath, else its slug, then its
+ * name. Each source a call needs is read once for all its items. The link into word.wordTypes isn't read: the rule
+ * word-types-hold-concept-keys is in charge of it (Decision 3).
  */
 
 const NAME = 'enumerated-value-allowed';
 
 module.exports = {
   name: NAME,
-  summary: "Each value of a field an ENUMERATES ends at is tapestry:<tapestryKey>, naming an element of the link's source concept that counts from the owner's point of view",
+  summary: "Each value of a field an ENUMERATES ends at is tapestry:<tapestryKey>, naming an element of the link's source concept that counts from the owner's point of view; at a field firmware's form of the link names by its destinationPath, a value an element of the source gives at the link's sourcePath, else its slug or name",
   refuses: true,
   refusals: [
-    { code: 'value-not-allowed', status: 400, when: "The element's JSON holds, at a field a link makes enumerated, a value that isn't tapestry:<tapestryKey> of an element of the link's source concept from the owner's point of view: not a reference, a key that names no node, or a node the source doesn't hold, or doesn't hold from that point of view. The refusal names the field, each value and why, the source concept by name and key, and the way on: graph resolve, graph list-elements on the source, or graph create-element there" },
+    { code: 'value-not-allowed', status: 400, when: "The element's JSON holds, at a field a link makes enumerated, a value that isn't tapestry:<tapestryKey> of an element of the link's source concept from the owner's point of view: not a reference, a key that names no node, or a node the source doesn't hold, or doesn't hold from that point of view. At a field firmware's form of the link names (an ENUMERATES from the source's superset into the concept's JSON schema node, its destinationPath the field), a value that isn't text equal to one an element of the source gives, at the link's sourcePath, else its slug, then its name, from the owner's point of view. The refusal names the field, each value and why, the source concept by name and key, and the way on: graph resolve, graph list-elements on the source, or graph create-element there; for firmware's form, the values allowed now, the first 50, and graph create-element or graph add-to-concept on the source" },
   ],
 
   async violations(items, read) {
@@ -35,9 +44,13 @@ module.exports = {
     const E = require('../catalog/graph/_enumerations');
     const R = require('../reads');
     const fields = new Map();
-    for (const concept of new Set(list.map((i) => i.concept))) fields.set(concept, await E.enumeratedFieldsOf(read, concept));
-    if (![...fields.values()].some((f) => f.length)) return [];
+    const schemaFields = new Map();
+    for (const concept of new Set(list.map((i) => i.concept))) {
+      fields.set(concept, await E.enumeratedFieldsOf(read, concept));
+      schemaFields.set(concept, await E.schemaFieldsOf(read, concept));
+    }
+    if (![...fields.values(), ...schemaFields.values()].some((f) => f.length)) return [];
     const pov = await R.resolvePov(read, 'owner');
-    return E.check(read, list, { fields, pov });
+    return E.check(read, list, { fields, schemaFields, pov });
   },
 };

@@ -24,8 +24,8 @@
  *   FI5 graph list-misfits, with no concept: Rover under firmware with one rule 10 finding, at dog.breed, naming
  *       goldenRetriever, and no other rule 10 finding; with dog: Rover, the same
  *   FI6 graph describe-node of Rover: its dog concept doesn't fit, a problem at dog.breed from rule 10
- *   FI7 rules check-brain, enumerated-value-allowed alone, every page: one violation, Rover at dog.breed,
- *       not-a-source-value, a way on naming a firmware release; the 22 set-link nodes counted no-json
+ *   FI7 rules check-brain, enumerated-value-allowed alone, every page: one violation, Rover at dog.breed, its way on
+ *       naming a firmware release and not-a-source-value's sentence; the 22 set-link nodes counted no-json
  */
 
 const fs = require('fs');
@@ -89,7 +89,7 @@ function fresh() {
 function refusedByRule10(run1, id) {
   const r = run1.req(id);
   assert(r.status === 400 && r.body && r.body.success === false && r.body.code === 'value-not-allowed' && r.body.rule === RULE, `${id} is refused 400 value-not-allowed by ${RULE}; got ${r.status} ${show(r.body).slice(0, 700)}`);
-  return r.body;
+  return { ...r.body, message: r.body.error };
 }
 /** Whether a state holds a live node named `name`. */
 const holdsNamed = (s, name) => F.live(s).some((n) => n.props.name === name || n.props.tapestryValue === name);
@@ -137,10 +137,9 @@ test('FI4 [AC6]: graph add-to-concept of an own node to relationship with NOT_A_
   const ten = (d.tolerated || []).filter((t) => t.rule === RULE);
   assert(ten.length === 1 && ten[0].code === 'value-not-allowed' && ten[0].problems.length === 1 && ten[0].problems[0].path === 'relationship.relationshipType', `one tolerated finding of rule 10 at relationship.relationshipType; got ${show(d.tolerated)}`);
   assert(!/Nothing changed\./.test(ten[0].message), `its words drop "Nothing changed."; got ${show(ten[0].message)}`);
-  const s = three.state();
-  const entry = F.live(s).length && s.nodes.filter((n) => n.labels.includes('GraphChange')).find((n) => n.props.tapestryKey === (d.change && d.change.tapestryKey));
-  assert(entry, `the change entry is in the graph; got ${show(d.change)}`);
-  assert(/misfit-tolerated/.test(show(entry.props)), `the entry holds a misfit-tolerated change; got ${show(entry.props).slice(0, 600)}`);
+  const changes = (d.change && Array.isArray(d.change.changes)) ? d.change.changes : [];
+  const tolerated = changes.filter((x) => x.change === 'misfit-tolerated' && x.rule === RULE);
+  assert(tolerated.length === 1 && tolerated[0].problems.length === 1 && tolerated[0].problems[0].path === 'relationship.relationshipType', `the change entry holds one misfit-tolerated change of rule 10; got ${show(changes.map((x) => [x.change, x.rule]))}`);
 });
 
 test('FI5 [AC7; Rulings, item 2]: graph list-misfits on a fresh install: Rover under firmware with one rule 10 finding, at dog.breed, naming goldenRetriever; no other rule 10 finding; with dog, the same', async () => {
@@ -170,11 +169,12 @@ test('FI6 [AC7]: graph describe-node of Rover: its dog concept doesn\'t fit, a p
   const dog = (Array.isArray(concepts) ? concepts : []).find((c) => c && (c.key === 'dog' || /dog/.test(String(c.name))));
   assert(dog, `Rover's concepts name dog; got ${text.slice(0, 800)}`);
   assert(dog.fits === false, `dog: fits false; got ${show(dog).slice(0, 600)}`);
-  const fromTen = show(dog);
-  assert(/dog\.breed/.test(fromTen) && fromTen.includes(RULE), `a problem at dog.breed from ${RULE}; got ${fromTen.slice(0, 800)}`);
+  // describe-node's problems name no rule: rule 10's message is the one that says a link doesn't allow a value.
+  const breed = (dog.problems || []).filter((p) => p.path === 'dog.breed');
+  assert(breed.length === 1 && /its link doesn't allow/.test(breed[0].message) && /goldenRetriever/.test(breed[0].message), `one problem at dog.breed, rule 10's, naming goldenRetriever; got ${show(dog.problems).slice(0, 800)}`);
 });
 
-test('FI7 [AC8; Rulings, item 2]: rules check-brain, enumerated-value-allowed alone, every page: one violation, Rover at dog.breed, not-a-source-value, a way on naming a firmware release; the 22 set-link nodes counted no-json', async () => {
+test('FI7 [AC8; Rulings, item 2]: rules check-brain, enumerated-value-allowed alone, every page: one violation, Rover at dog.breed, a way on naming a firmware release and not-a-source-value; the 22 set-link nodes counted no-json', async () => {
   const { file, env, rover } = fresh();
   const dir = tmp('fi-brain-');
   const outFile = path.join(dir, 'out.json');
@@ -220,8 +220,9 @@ const out = {};
   assert(c.violations.length === 1 && c.found === 1, `one violation; got ${show(c.violations.map((v) => [v.node && v.node.name, v.key, v.reasons]))}`);
   const v = c.violations[0];
   assert(v.node && v.node.tapestryKey === rover && v.key === 'dog.breed' && v.code === 'value-not-allowed', `Rover, at dog.breed, value-not-allowed; got ${show(v).slice(0, 600)}`);
-  assert(show(v.reasons) === show(['not-a-source-value']), `its reason, not-a-source-value; got ${show(v.reasons)}`);
-  assert(v.choice && /firmware release/.test(v.choice.wayOn), `a way on naming a firmware release; got ${show(v.choice)}`);
+  // The answer's violations carry no reasons: the message and the way on say which, not-a-source-value's sentence.
+  assert(/"goldenRetriever" isn't a value any element of dog breed gives/.test(v.message), `its message says no element of dog breed gives goldenRetriever; got ${show(v.message)}`);
+  assert(v.choice && /firmware release/.test(v.choice.wayOn) && /A value no element of the source gives/.test(v.choice.wayOn), `a way on naming a firmware release, and not-a-source-value's sentence; got ${show(v.choice)}`);
   const noJson = (c.notJudged || []).filter((x) => x.rule === RULE && x.why === 'no-json');
   assert(noJson.length === 1 && noJson[0].count === 22, `the 22 set-link nodes counted no-json; got ${show(c.notJudged)}`);
 });
