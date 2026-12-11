@@ -119,3 +119,79 @@ The picker, the import read and the two routes do what the story's criteria and 
 ## After the fixes
 
 - [ ] Findings 1 to 8 settled, story `**Status:**` set to `Done` in the same commit.
+
+## Round 2
+
+**Reviewer:** the same Claude agent. It wrote none of the fixes.
+**Date:** 2026-12-10
+**Diff:** `git diff a82e15d8f..b12d13732` (tests `96678f544`, fixes `b12d13732`).
+
+### Gates
+
+- [ ] The full gate: not run here.
+- [x] The suites, one at a time, from a copy of the head: `tapestries-routes-read-graph` 36 passed, `tapestries-pages-read-graph` 25, `graph-only-concepts-in-tapestries` 24, `create-tapestry` 22, `add-a-concept-to-a-tapestry` 23, `tapestries-under-another-concept` 15, `brain-first-tapestry-authoring` 11, `firmware-files-readers` 5, `openapi-coverage` 13, `openapi-document` 10, `admin-action-sweep-access` 13.
+- [x] The browser spec against a build of the head: B0 to B14, 15 passed. The six older Tapestries specs: 52 passed, and `tapestries-nav-and-directory` AC-5 fails as it does at the base.
+- [x] The 18 survivors of round 1 rerun, and 29 fresh mutations, each in a scratch copy restored from `HEAD` after its run.
+- [x] No protected path in the diff, no person's name and no task id in an added line. `~/.tapestry` doesn't exist after the runs. The tree holds this file and the story's status line and nothing else.
+
+### The eight findings
+
+1. **Met.** With every read failing, `firmware-concept` answers 500 with `slug` and the address `conceptAddress` gives, and with no assistant key no address (TC11). The directory scans the relay once with `'#z': [<that address>]`, lists what it holds, and shows one line that names the relay as the source (B13, S10). The checks asked for are answered below.
+2. **Met.** B8 and B9 answer from the fixture's sections, `down` among them, and the routes suite writes `down` from the real handlers with the reads failing. AC7 and Decision 6 say what an empty graph shows. The line "No concepts found on this instance." stays for two reads that straddle a change, and the ADR says no state in its table shows it.
+3. **Met.** TR18 fails when the route builds the address (F10). B14 makes a Tapestry with the owner's own key and finds the `z` tag at the moved address (V23).
+4. **Met.** `concept-headers` loads no snapshot and TR17 fails if the load comes back. TR16 renames `HAS_TAG` and fails when `node-json` skips the load (N8).
+5. **Met.** The client leaves out an address over 512 characters, warns, and cuts chunks by count and by query length (P14, P15). Chunking on the client keeps the route a public GET, and the ADR gives that reason.
+6. **Met.** P15 sends 52 addresses, one with `&`, through a stand-in `fetch`. V17 and V18 are killed.
+7. **Met.** TR20, TC10, NJ5, P13 and TR19 kill N3, N6, N10, F6, J7, U2, U3, U5 and D2. B8 and B12 kill V9.
+8. **Stands, as a step at the rebase.** Nothing in this diff changes the three carried commits.
+
+Left 2 of round 1 is settled too: Decision 4 now names the two reads that make a node's JSON public already.
+
+### The 500 that carries an address
+
+- **The status.** A 500 is right. The handler failed to read, the file's other handlers answer the same way, and a client that reads only the status still sees a failure. A proxy that replaces the body loses the address, and the page then falls back to `Could not read the tapestry concept:` (B12, with a gateway's 502 page).
+- **An address the server didn't confirm.** The directory does use one, for a read of the relay and nothing else. That is what the page did on every load before this story. The create form ignores it: it draws no form on any failed read, and drawing one over that address fails B8 (X10). The 200 answer for a concept that is not installed still gives no address.
+- **What leaks.** Nothing new. The address is the kind, the assistant's public key and the slug. The key is already public, and the 200 answer gives the same address on an installed instance. The driver's message in `error` is Left 1 of round 1, unchanged, and the directory no longer prints it in this state.
+- **Where the rule lives.** In `KERNEL` still. The catch calls `installedFirmware.conceptAddress(slug)`, TR18 forbids `39998`, `TA_PUBKEY` and the assistant-key helpers in the route's file, and S10 forbids a built address in the client, the hook and `Index.jsx`.
+
+### The relay fallback
+
+Before this story the directory scanned the relay for its own Tapestries, asked the graph for the held ones, and on a failed graph read listed the relay's with the line "The graph couldn't be read, so tapestries under another author's tapestry concept aren't listed." The fallback lists the same rows from the same scan, at the address the answer gave. Its line reads "The graph couldn't be read, so this list shows only the Tapestries the relay holds under this instance's tapestry concept." It says where the list comes from, and shortening it to "The graph couldn't be read." fails S10 and B13 (X12). The older line still shows when the concept's read succeeds and the held read fails.
+
+### The builder's deviations
+
+1. **TC11 and P14 were corrected in the fixes commit.** Accepted. TC11 expected a 500 with no assistant key, where the handler reads nothing and answers 200, not installed, no address. P14's edge address was 511 characters. Both now hold what the code should do, and C2 and C3 show P14 holds the edge at 512 and at 513.
+2. **Chunking on the client in place of a POST body.** Accepted, for the reason in finding 5.
+
+### Left
+
+1. **X3 survives.** With the graph down the directory can still send the held-Tapestries read, which fails and changes nothing on the page. Amendment 2 says the page "makes no graph read". B13 could assert that `log.queries` is empty.
+2. **X13 survives.** Showing the older line beside the new one in the fallback passes. Both lines would be true. One `toHaveCount(0)` in B13 pins it.
+3. **C14 survives.** Leaving the joining `&` out of the count passes. The budget of 6,144 sits about 2 KB under the proxy's limit, so a few characters over it changes nothing.
+4. **C12 and X9 change nothing a user can see.** The server gives a string or null, and the hook's `installed` is never read while `error` is set.
+5. A failed load of the reader with Neo4j up also answers 500 with the address, so the directory shows the relay's list and skips the held read that might have worked. The line is still true of what is listed.
+
+### Mutations
+
+Round 1's 18 survivors: all killed. H1 was run reversed, the load put back, since the fix removed it. V5 and V6 were run as one change, since either alone changes nothing.
+
+Fresh: 29 run, 24 killed, 5 survived.
+
+| Area | Ids | Run | Killed | Survived |
+|---|---|---|---|---|
+| `concept-graph/index.js`: the 500 of `firmware-concept` | M1 to M4 | 4 | 4 | |
+| `conceptOptions.mjs`: the limits and the chunking (Node suites) | C1 to C8, C10, C14 | 10 | 9 | C14 |
+| `api/nodeJson.js`: the warning (Node suites) | C9 | 1 | 1 | |
+| `api/firmwareConcept.js`, `useTapestryConcept.js` (build and browser) | C11 to C13, X9 | 4 | 2 | C12, X9 |
+| `Index.jsx`: the fallback (build and browser) | X1 to X3, X5, X6, X8, X11 to X13 | 9 | 7 | X3, X13 |
+| `NewTapestry.jsx` (build and browser) | X10 | 1 | 1 | |
+
+Of the 10 browser-side kills among the fresh ones, 9 came from the browser spec alone: B13 killed seven, B8 one and B12 one. X12 was also caught by S10.
+
+### Verdict
+
+**PASS**
+
+## On PASS
+
+- [x] Story `**Status:**` set to `Done`. Finding 8 stands for the rebase. Left 1 to 5 of this round and Left 1, 3 and 4 of the first stand as written. Nothing was run against a real Neo4j, the full gate was not run here, and the pull request's CI is still to come.
