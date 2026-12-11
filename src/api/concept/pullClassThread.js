@@ -11,7 +11,8 @@
  *   1. labelled Superset: it is used, and nothing is fetched (anchor.source 'graph');
  *   2. holding the curator's letter (a 64-hex id, the curator's pubkey, kind 39999) with no label: it is labelled
  *      Superset (anchor.source 'labelled');
- *   3. anything else: GET /api/relay/external with strict=1 asks the reference's relay hints for the curator's kind-39999
+ *   3. anything else: GET /api/relay/external with strict=1 asks the community relay (COMMUNITY_RELAY, ADR graph-operations-first-slice/0112
+ *      Decision 9) for the curator's kind-39999
  *      letter at the Superset's d tag. A letter is kept only when its kind, pubkey and first d tag are those and
  *      nostr-tools' verifyEvent answers true for a JSON copy of it; of those, the newest, and the lower id at the same
  *      second. Its buildImportCypher and buildPruneCypher(…, { derivedEdges: true }) statements and the Superset label
@@ -70,7 +71,14 @@
 
 const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
 const { buildImportCypher, buildPruneCypher, executeCypher } = require('../neo4j/eventSync');
-const firmware = require('../normalize/firmware');
+const routeFirmware = require('../../lib/routeFirmware');
+const installedFirmware = require('../../lib/installedFirmware');
+const { answerFailure } = require('../../lib/answer-failure');
+
+// The community relay the class thread is walked on: a property of this route, not of a concept (story
+// graph-operations-first-slice #112, ADR graph-operations-first-slice/0112 Decision 9). The anchor step reads its
+// letter from the same relay.
+const COMMUNITY_RELAY = 'wss://dcosl.brainstorm.world';
 
 const API_BASE = process.env.TAPESTRY_API_BASE || 'http://localhost:80';
 
@@ -102,10 +110,10 @@ const HEX64 = /^[0-9a-f]{64}$/;
 
 /** The two refusals of the anchor step (ADR graph-operations-first-slice/0098 Decision 6): 409, nothing written. */
 function anchorUnread(address, hints) {
-  return `The community Superset ${address} isn't in this instance's graph, and none of the relays its community reference names could be read (${hints.join(', ')}). Nothing changed. Pull again when one answers, or record the letter with import nostr from a relay that holds it (addresses: ${address}) and pull again.`;
+  return `The community Superset ${address} isn't in this instance's graph, and the community relay could not be read (${hints.join(', ')}). Nothing changed. Pull again when it answers, or record the letter with import nostr from a relay that holds it (addresses: ${address}) and pull again.`;
 }
 function anchorNotFound(address, hints) {
-  return `The community Superset ${address} isn't in this instance's graph, and the relays its community reference names (${hints.join(', ')}) hold no letter at that address that its curator signed. Nothing changed. If another relay holds it, record the letter with import nostr from that relay (addresses: ${address}) and pull again.`;
+  return `The community Superset ${address} isn't in this instance's graph, and the community relay (${hints.join(', ')}) holds no letter at that address that its curator signed. Nothing changed. If another relay holds it, record the letter with import nostr from that relay (addresses: ${address}) and pull again.`;
 }
 
 /**
@@ -252,46 +260,49 @@ async function handlePullCommunityClassThread(req, res) {
       if (parts.length >= 3) slug = parts.slice(2).join(':');
     }
 
-    // ── Lookup communityReference from firmware manifest ────────────
-    const manifest = firmware.getManifest();
-    const entry = (manifest.concepts || []).find(c => c.slug === slug);
-    if (!entry || !entry.communityReference) {
+    // ── Lookup communityReference from the installed firmware ───────
+    // The concept is the one the installed firmware names whose slug, or whose header's whole address, is the handle:
+    // another author's address is not cut down to a slug (ADR graph-operations-first-slice/0112 Decision 9). Its
+    // community references are the addresses its header's pointer b tags name, read from the graph. With several, the
+    // first, in address order, whose community superset is in the graph.
+    await routeFirmware.load();
+    const entry = installedFirmware.concepts().find(c => c.address && (c.slug === handle || c.address === handle));
+    const refs = entry
+      ? ((await routeFirmware.communityReferences([entry.address])).get(entry.address) || []).filter(r => r.startsWith('39998:'))
+      : [];
+    if (!refs.length) {
       return res.status(400).json({
         success: false,
-        error: `no communityReference for handle "${handle}" — Phase B pull is only available for concepts carrying communityReference in the firmware manifest`,
+        error: `no communityReference for handle "${handle}" — Phase B pull is only available for concepts of the installed firmware whose header points at a community concept`,
       });
+    }
+    const supersetOf = (ref) => { const p = ref.split(':'); return `39999:${p[1]}:${p.slice(2).join(':')}-superset`; };
+    let headerATag = refs[0];
+    if (refs.length > 1) {
+      const wired = await runCypher(
+        `MATCH (s:Superset) WHERE s.uuid IN $u RETURN s.uuid AS uuid`,
+        { u: refs.map(supersetOf) }
+      );
+      const present = new Set(wired.map(r => r.uuid));
+      headerATag = refs.find(r => present.has(supersetOf(r))) || refs[0];
     }
 
-    const cr = entry.communityReference;
-    const parts = String(cr.headerATag || '').split(':');
-    if (parts.length < 3 || parts[0] !== '39998') {
-      return res.status(400).json({
-        success: false,
-        error: `malformed communityReference.headerATag "${cr.headerATag}"`,
-      });
-    }
+    const parts = headerATag.split(':');
     const curatorPk = parts[1];
     const conceptDTag = parts.slice(2).join(':');
     const curatorHeaderUuid = `39998:${curatorPk}:${conceptDTag}`;
     const communitySupersetUuid = `39999:${curatorPk}:${conceptDTag}-superset`;
     const curatorSetConceptUuid = `39998:${curatorPk}:set`;
-    const relays = (cr.relayHints || []).join(',');
-
-    if (!relays) {
-      return res.status(400).json({
-        success: false,
-        error: `no relayHints in communityReference for "${handle}"`,
-      });
-    }
+    const relays = COMMUNITY_RELAY;
 
     // ── The anchor step (ADR graph-operations-first-slice/0098) ───────
     // The community Superset is used when the graph holds it, labelled when the graph holds its letter, and else
-    // fetched from the relay hints, checked and written. Then the link from the concept's own superset.
+    // fetched from the community relay, checked and written. Then the link from the concept's own superset.
     const anchorStep = await makeAnchor({
       address: communitySupersetUuid,
       curatorPk,
       dTag: `${conceptDTag}-superset`,
-      hints: cr.relayHints,
+      hints: [COMMUNITY_RELAY],
       relays,
     });
     if (!anchorStep.ok) return res.status(anchorStep.status).json(anchorStep.body);
@@ -473,8 +484,7 @@ async function handlePullCommunityClassThread(req, res) {
       anchor,
     });
   } catch (err) {
-    console.error('[concept/pull-community-class-thread]', err);
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'pull community class thread', body: { success: false, error: 'Could not pull the community class thread.' } });
   }
 }
 

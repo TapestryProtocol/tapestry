@@ -212,7 +212,7 @@ test('control: the scanned files are the ones Decision 8 names, and only those',
 
 // The most the list may hold. Lower these with each fix that takes sites off the list; never raise them. A commit
 // that adds a site and raises its file's entry still fails here.
-const CEILING = { sites: 287, files: 137 };
+const CEILING = { sites: 281, files: 136 };
 
 /** Whether a list sits exactly at the ceiling: a message when it does not, or null. */
 function offCeiling(list) {

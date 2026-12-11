@@ -222,3 +222,15 @@ The instance was taken down with `run-from-checkout.js down`, which removed its 
 ### The whole run
 
 `node test/operations.test.js` on `e4b98338a`: 2483 passed, 15 failed, 20 skipped. All 15 are `describe-node`, each "the harness timed out after 100000 ms", while the instance check above loaded the machine. `describe-node` alone then gives 18 passed, 0 failed. No other suite failed.
+
+### Merging story 112
+
+Staging's story 112 (ADR 0112 Decision 9) moved the pull's concept and community reference out of the manifest and into the graph, and gave the route one relay, `COMMUNITY_RELAY`. The merge keeps both:
+
+- The anchor step runs where story 112 checked for the anchor, after its reads of the installed firmware. It asks `COMMUNITY_RELAY` for the letter: the reference has no relay hints left to ask.
+- The two refusal sentences say "the community relay" where they said "the relays its community reference names", which is no longer true. Codes, bodies, checks, writes and the link are unchanged.
+- `classThreadPullChild.js` stands in for the installed-firmware reader and `routeFirmware.communityReferences`, built from the spec's manifest, so the anchor cases stay the anchor step's. PA21 holds the two early 400s story 112 left, and PA23 the 500 body that `answerFailure` now gives.
+- IR2 runs story 112's routes child over the graph a seed-firmware install leaves, with a relay route that reads no relay, and expects `anchor-unread`. SW22 keeps story 112's fixture, with the anchor read answered as a labelled Superset.
+
+Run alone after the merge: class-thread-pull-anchor 23/0, loops-sweep, install-refusals-name-seed-firmware, and the suites story 112 touched (see the PR).
+

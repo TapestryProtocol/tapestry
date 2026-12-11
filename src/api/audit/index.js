@@ -20,14 +20,53 @@
 const { runCypher } = require('../../lib/neo4j-driver');
 const Ajv = require('ajv');
 const ajv = new Ajv({ allErrors: true, strict: false, validateSchema: false });
-const firmware = require('../normalize/firmware');
+const firmware = require('../../lib/routeFirmware');
+const installedFirmware = require('../../lib/installedFirmware');
+const { answerFailure } = require('../../lib/answer-failure');
 
 // ─── Config: firmware concept UUIDs ───────────────────────────────
-// Concept UUIDs are now computed from firmware slugs + TA pubkey.
-// The old FIRMWARE_CONCEPTS array with hardcoded d-tags is no longer needed.
+// Concept UUIDs come from the installed firmware in the graph (src/lib/routeFirmware.js; ADR
+// graph-operations-first-slice/0112 Decision 7): null for a slug the reader gives no address for. Each handler that
+// reads them loads the reader first.
 
 function firmwareConceptUuid(slug) {
   return firmware.conceptUuid(slug);
+}
+
+/**
+ * The firmware check's concepts (ADR 0112 Decision 7): those the reader gives an address for, as { name, uuid }, in the
+ * table's order, and the others, as { concept, slug }, under notChecked. Reporting a concept the reader can't place as
+ * missing would be false, so it is left unchecked.
+ */
+function firmwareCheckConcepts() {
+  const checked = [];
+  const notChecked = [];
+  for (const bc of FIRMWARE_CONCEPTS) {
+    const uuid = firmwareConceptUuid(bc.slug);
+    if (uuid) checked.push({ name: bc.name, uuid });
+    else notChecked.push({ concept: bc.name, slug: bc.slug });
+  }
+  return { checked, notChecked };
+}
+
+/**
+ * The JSON schema of the concept-header concept installed in the graph: the jsonSchema section of the JSON schema node
+ * joined to its header, its json tag read through the store when it is an LMDB reference; null when there is none.
+ */
+async function installedConceptHeaderSchema() {
+  const header = firmwareConceptUuid('concept-header');
+  if (!header) return null;
+  const rows = await runCypher(
+    `MATCH (js:JSONSchema)-[:${firmware.relAlias('CORE_NODE_JSON_SCHEMA')}]->(h:NostrEvent|TapestryNode {uuid: $header})
+     MATCH (js)-[:${firmware.relAlias('HAS_TAG')}]->(jt:NostrEventTag {type: 'json'})
+     RETURN jt.value AS json
+     LIMIT 1`,
+    { header }
+  );
+  let value = rows[0] ? rows[0].json : null;
+  if (typeof value === 'string' && value.startsWith('lmdb:')) value = require('../../lib/tapestry-resolve').resolveValue(value);
+  if (typeof value === 'string') { try { value = JSON.parse(value); } catch { value = null; } }
+  return value && typeof value === 'object' && value.jsonSchema && typeof value.jsonSchema === 'object' ? value.jsonSchema : null;
 }
 
 // Firmware concepts that the BIOS/firmware audit checks
@@ -157,6 +196,7 @@ async function handleWiring(req, res) {
 }
 
 async function handleLabels(req, res) {
+  await firmware.load();
   try {
     const results = [];
 
@@ -185,17 +225,15 @@ async function handleLabels(req, res) {
 
     res.json({ success: true, data: results });
   } catch (err) {
-    res.json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'audit labels', status: 200, body: { success: false, error: 'Could not read the label audit.' } });
   }
 }
 
 async function handleBios(req, res) {
+  await firmware.load();
   try {
-    // Batch all BIOS concepts into a single query using UNWIND
-    const uuids = FIRMWARE_CONCEPTS.map(bc => ({
-      name: bc.name,
-      uuid: firmwareConceptUuid(bc.slug),
-    }));
+    // Batch the BIOS concepts the installed firmware gives an address for into a single query using UNWIND
+    const { checked: uuids, notChecked } = firmwareCheckConcepts();
 
     const rows = await runCypher(`
       UNWIND $concepts AS c
@@ -222,11 +260,13 @@ async function handleBios(req, res) {
     res.json({
       success: true,
       data,
-      summary: { total: FIRMWARE_CONCEPTS.length, complete, partial: data.filter(d => d.exists && !d.complete).length, missing: data.filter(d => !d.exists).length },
-      firmwareReady: complete === FIRMWARE_CONCEPTS.length,
+      summary: { total: uuids.length, complete, partial: data.filter(d => d.exists && !d.complete).length, missing: data.filter(d => !d.exists).length },
+      firmwareReady: uuids.length > 0 && complete === uuids.length,
+      notChecked,
+      basis: installedFirmware.basis(),
     });
   } catch (err) {
-    res.json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'audit firmware', status: 200, body: { success: false, error: 'Could not read the firmware audit.' } });
   }
 }
 
@@ -316,7 +356,9 @@ async function handleThreads(req, res) {
 // ─── Health: aggregate all checks ─────────────────────────────────
 
 async function handleHealth(req, res) {
+  await firmware.load();
   try {
+    const { checked: firmwareConcepts } = firmwareCheckConcepts();
     // Run all checks in parallel
     const [statsRows, skeletonRows, orphanData, wiringData, labelData, firmwareData] = await Promise.all([
       // Stats — just totals
@@ -378,7 +420,7 @@ async function handleHealth(req, res) {
 
       // BIOS
       (async () => {
-        const uuids = FIRMWARE_CONCEPTS.map(bc => ({ name: bc.name, uuid: firmwareConceptUuid(bc.slug) }));
+        const uuids = firmwareConcepts;
         return runCypher(`
           UNWIND $concepts AS c
           OPTIONAL MATCH (h:NostrEvent|TapestryNode {uuid: c.uuid})
@@ -420,8 +462,8 @@ async function handleHealth(req, res) {
 
     // BIOS
     const firmwareComplete = firmwareData.filter(r => r.exists && r.cth && r.superset && r.schema && r.primaryProp && r.properties && r.coreGraph && r.conceptGraph && r.ptGraph && r.json).length;
-    const firmwareTotal = FIRMWARE_CONCEPTS.length;
-    const firmwareReady = firmwareComplete === firmwareTotal;
+    const firmwareTotal = firmwareConcepts.length;
+    const firmwareReady = firmwareTotal > 0 && firmwareComplete === firmwareTotal;
 
     // ── Build checks array ──
     const checks = [
@@ -478,7 +520,7 @@ async function handleHealth(req, res) {
       checks,
     });
   } catch (err) {
-    res.json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'audit health', status: 200, body: { success: false, error: 'Could not read the health audit.' } });
   }
 }
 
@@ -552,6 +594,7 @@ async function handleConceptsSummary(req, res) {
 // ─── Concept: comprehensive single-concept audit ──────────────────
 
 async function handleConcept(req, res) {
+  await firmware.load();
   try {
     const conceptName = req.query.concept;
     if (!conceptName) {
@@ -659,6 +702,7 @@ async function handleConcept(req, res) {
       }
 
       // Validate each node
+      let headerSchema; // the installed concept-header schema, read when a node first needs it
       for (const jr of jsonRows) {
         const node = nodes.find(n => n.uuid === jr.uuid);
         if (!node || !jr.jsonText) continue;
@@ -669,12 +713,13 @@ async function handleConcept(req, res) {
           const nodeZTags = (jr.zTags || []).filter(Boolean);
 
           if (nodeZTags.length === 0) {
-            // Fallback: if this is a kind 39998/9998 ConceptHeader, use firmware schema
+            // Fallback: if this is a kind 39998/9998 ConceptHeader, use the concept-header schema installed in the
+            // graph, read once a request (ADR graph-operations-first-slice/0112 Decision 7)
             const isConceptHeader = jr.uuid.startsWith('39998:') || jr.uuid.startsWith('9998:');
             if (isConceptHeader) {
-              const fwSchema = firmware.getConceptSchema('concept-header');
-              if (fwSchema && fwSchema.jsonSchema) {
-                const schemaCopy = { ...fwSchema.jsonSchema };
+              if (headerSchema === undefined) headerSchema = await installedConceptHeaderSchema();
+              if (headerSchema) {
+                const schemaCopy = { ...headerSchema };
                 delete schemaCopy.$schema;
                 const validate = ajv.compile(schemaCopy);
                 const isValid = validate(nodeJson);
@@ -903,7 +948,7 @@ async function handleConcept(req, res) {
       labels: { expected: labelMatch?.label || null, missing: missingLabels, count: missingLabels.length },
     });
   } catch (err) {
-    res.json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'audit concept', status: 200, body: { success: false, error: 'Could not read the concept audit.' } });
   }
 }
 

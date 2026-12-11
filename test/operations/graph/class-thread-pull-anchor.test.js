@@ -25,7 +25,7 @@
  *   PA12  relays read, nothing there: 409 anchor-not-found, its sentence
  *   PA13  no relay read: 409 anchor-unread, its sentence
  *   PA14  the request rejects, answers what isn't JSON, or answers with no success key: as PA13
- *   PA15  one relay read and one not, nothing there: anchor-not-found, the one under unreachable
+ *   PA15  a read that answers with an unreachable list, nothing there: anchor-not-found, the list passed on as it came
  *   PA16  the link, from the superset the header is the concept for, with no properties: its statement and the
  *         superset read character for character; a node gone before the link's statement gives link none
  *   PA17  no assistant key, no header, no superset, two supersets, a superset with no uuid: no link, and the walk runs
@@ -33,7 +33,7 @@
  *   PA19  a second pull finds the anchor and the link
  *   PA20  the walk is as it was: a walked letter still goes to executeCypher, and is counted under errors; a
  *         stranger's walked letter is skipped at the trust gate
- *   PA21  the four early refusals, character for character, with no read, write or request
+ *   PA21  the early refusals (as story 112 left them), character for character, with no read, write or request
  *   PA22  the old refusal's words are gone from the source
  *   PA23  a write that fails answers 500, and the next pull finds the letter and labels it
  */
@@ -52,7 +52,6 @@ const { test, run } = S.makeSuite('operations: graph, the class-thread pull make
 const CHILD = path.join(ROOT, 'test/helpers/classThreadPullChild.js');
 const PULL = path.join(ROOT, 'src/api/concept/pullClassThread.js');
 const NOT_INSTALLED = 'cypher-shell failed (event import): not installed';
-const WRITE_FAILED = 'Neo.TransientError.Transaction.Terminated: the write failed';
 const LABEL = 'MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n:Superset';
 const LINK = 'MATCH (a:NostrEvent|TapestryNode {uuid:$from}), (b:NostrEvent|TapestryNode {uuid:$to}) WITH a, b, EXISTS { (a)-[:IS_A_SUPERSET_OF]->(b) } AS had MERGE (a)-[:IS_A_SUPERSET_OF]->(b) RETURN had';
 const flat = (cypher) => String(cypher || '').replace(/\s+/g, ' ').trim();
@@ -65,11 +64,13 @@ const ADDRESS = `39999:${CURATOR}:moth-superset`;
 const HEADER = `39998:${CURATOR}:moth`;
 const LOCAL = `39999:${TA}:moths-superset`;
 const BUILT = `39999:${TA}:moth-superset`;
-const HINTS = ['wss://relay-one.invalid', 'wss://relay-two.invalid'];
+// The relay the anchor is read from: the route's community relay, since story graph-operations-first-slice #112 (ADR
+// 0112 Decision 9) took the relay hints out of the reference.
+const HINTS = ['wss://dcosl.brainstorm.world'];
 const TODAY = ['success', 'supersetUuid', 'fetched', 'materialized', 'edgesMerged', 'skipped', 'errors', 'truncated', 'depth'];
 const NEVER = ['/api/firmware/install', 'TAPESTRY_LOCAL_TRUST', 'seed-firmware'];
 
-const manifest = (reference) => ({ concepts: [{ slug: 'moth', dir: 'moth', ...(reference === undefined ? { communityReference: { headerATag: HEADER, relayHints: HINTS } } : reference) }] });
+const manifest = (reference) => ({ concepts: [{ slug: 'moth', dir: 'moth', ...(reference === undefined ? { communityReference: { headerATag: HEADER } } : reference) }] });
 
 /** A letter signed with `key`, as a relay would hand it on (a JSON copy). */
 function sign(key, { kind = 39999, d = 'moth-superset', createdAt = 1700000000, content = '', extra = [] } = {}) {
@@ -82,8 +83,8 @@ const LETTER = sign(curatorKey, { content: 'the moths superset' });
 const found = (events, unreachable = []) => ({ json: { success: true, events, count: events.length, relays: HINTS, unreachable } });
 const LABELLED = { labels: ['NostrEvent', 'ListItem', 'TapestryNode', 'Superset'], id: LETTER.id, pubkey: CURATOR, kind: 39999 };
 
-const UNREAD = (address, relays) => `The community Superset ${address} isn't in this instance's graph, and none of the relays its community reference names could be read (${relays.join(', ')}). Nothing changed. Pull again when one answers, or record the letter with import nostr from a relay that holds it (addresses: ${address}) and pull again.`;
-const NOT_FOUND = (address, relays) => `The community Superset ${address} isn't in this instance's graph, and the relays its community reference names (${relays.join(', ')}) hold no letter at that address that its curator signed. Nothing changed. If another relay holds it, record the letter with import nostr from that relay (addresses: ${address}) and pull again.`;
+const UNREAD = (address, relays) => `The community Superset ${address} isn't in this instance's graph, and the community relay could not be read (${relays.join(', ')}). Nothing changed. Pull again when it answers, or record the letter with import nostr from a relay that holds it (addresses: ${address}) and pull again.`;
+const NOT_FOUND = (address, relays) => `The community Superset ${address} isn't in this instance's graph, and the community relay (${relays.join(', ')}) holds no letter at that address that its curator signed. Nothing changed. If another relay holds it, record the letter with import nostr from that relay (addresses: ${address}) and pull again.`;
 
 /** Run the handler in the child on spec (over the defaults: PA2's state); → { results, log, state, res }. */
 function pull(over = {}) {
@@ -160,7 +161,7 @@ test('PA2 [AC2, AC3]: a missing anchor is fetched strictly, checked, and written
   assert(reads.length === 1, `one request for the anchor; got ${reads.length}`);
   const q = reads[0].query;
   assert(q.strict === '1', `it asks with strict=1; got ${show(q)}`);
-  assert(q.relays === HINTS.join(','), `it asks the two hints; got ${show(q.relays)}`);
+  assert(q.relays === HINTS.join(','), `it asks the community relay; got ${show(q.relays)}`);
   assert(same(filterOf(reads[0]), { kinds: [39999], authors: [CURATOR], '#d': ['moth-superset'] }), `the filter is { kinds: [39999], authors: [curator], '#d': ['moth-superset'] }; got ${q.filter}`);
   assertAnchorWritten(log, LETTER, 'PA2');
   const read = log.find((e) => e.via === 'read' && same(e.params, { u: ADDRESS }));
@@ -307,14 +308,14 @@ test('PA14 [AC6]: a request that rejects, an answer that isn\'t JSON, or one wit
     const out = pull({ anchor });
     assertRefused(out, 'anchor-unread', `PA14 ${what}`);
     assert(out.res.body.error === UNREAD(ADDRESS, HINTS), `PA14 ${what}: the sentence; got ${show(out.res.body.error)}`);
-    assert(same(out.res.body.unreachable, HINTS) && same(out.res.body.relays, HINTS), `PA14 ${what}: unreachable is the two hints; got ${show(out.res.body)}`);
+    assert(same(out.res.body.unreachable, HINTS) && same(out.res.body.relays, HINTS), `PA14 ${what}: unreachable is the community relay; got ${show(out.res.body)}`);
   }
 });
 
-test('PA15 [AC6]: one relay read and one not, and nothing there: anchor-not-found, the one under unreachable', () => {
-  const out = pull({ anchor: found([], [HINTS[1]]) });
+test('PA15 [AC6]: a read that answers with an unreachable list and nothing there: anchor-not-found, the list passed on as it came', () => {
+  const out = pull({ anchor: found([], [HINTS[0]]) });
   assertRefused(out, 'anchor-not-found', 'PA15');
-  assert(same(out.res.body.unreachable, [HINTS[1]]), `unreachable holds the one; got ${show(out.res.body.unreachable)}`);
+  assert(same(out.res.body.unreachable, [HINTS[0]]), `unreachable is the list the relay route answered; got ${show(out.res.body.unreachable)}`);
   assert(out.res.body.error === NOT_FOUND(ADDRESS, HINTS), `the sentence; got ${show(out.res.body.error)}`);
 });
 
@@ -363,7 +364,7 @@ test('PA18 [AC5]: a curator who is the assistant, or a superset at the anchor\'s
   const own = `39999:${TA}:moth-superset`;
   const ownReference = {
     address: own, curator: TA,
-    manifest: manifest({ communityReference: { headerATag: `39998:${TA}:moth`, relayHints: HINTS } }),
+    manifest: manifest({ communityReference: { headerATag: `39998:${TA}:moth` } }),
     node: { labels: ['NostrEvent', 'ListItem', 'TapestryNode', 'Superset'], id: LETTER.id, pubkey: TA, kind: 39999 },
   };
   const cases = {
@@ -413,13 +414,15 @@ test('PA20 [AC9]: the walk is as it was: a walked letter is published and handed
   assert(!writes(t.log).some((e) => names(e, theirUuid)), 'no statement names the stranger\'s letter');
 });
 
-test('PA21 [AC9]: the four early refusals keep their status and words, and read, write and ask nothing', () => {
+test('PA21 [AC9]: the early refusals keep their status and words, and read, write and ask nothing', () => {
+  // Story graph-operations-first-slice #112 (ADR 0112 Decision 9) left two: no handle, and no reference, which a
+  // reference that isn't a header address also answers. The 400s for a malformed headerATag and for no relay hints went.
   const tag = `30000:${CURATOR}:moth`;
+  const none = 'no communityReference for handle "moth" \u2014 Phase B pull is only available for concepts of the installed firmware whose header points at a community concept';
   const cases = [
     ['no handle', { handle: '' }, 'handle is required'],
-    ['no reference', { manifest: manifest({}) }, 'no communityReference for handle "moth" \u2014 Phase B pull is only available for concepts carrying communityReference in the firmware manifest'],
-    ['a malformed headerATag', { manifest: manifest({ communityReference: { headerATag: tag, relayHints: HINTS } }) }, `malformed communityReference.headerATag "${tag}"`],
-    ['no relay hints', { manifest: manifest({ communityReference: { headerATag: HEADER, relayHints: [] } }) }, 'no relayHints in communityReference for "moth"'],
+    ['no reference', { manifest: manifest({}) }, none],
+    ['a reference that isn\'t a header address', { manifest: manifest({ communityReference: { headerATag: tag } }) }, none],
   ];
   for (const [what, over, error] of cases) {
     const { res, log } = pull(over);
@@ -439,7 +442,8 @@ test('PA23 [AC3]: a label statement that fails answers 500; the next pull finds 
   const { results, log } = pull({ runs: 2, failWrite: nth });
   const failed = log.find((e) => e.failed);
   assert(failed && failed.run === 0 && failed.cypher === LABEL, `the label statement of the first run failed; got ${show(failed)}`);
-  assert(results[0].status === 500 && same(results[0].body, { success: false, error: WRITE_FAILED }), `the first: 500 { success: false, error }; got ${results[0].status} ${show(results[0].body)}`);
+  // The failure answers through answerFailure since story 112 (ADR security-auth-exposure/0008): its own words, not the error's.
+  assert(results[0].status === 500 && same(results[0].body, { success: false, error: 'Could not pull the community class thread.' }), `the first: 500 { success: false, error }; got ${results[0].status} ${show(results[0].body)}`);
   assert(publishes(log.filter((e) => e.run === 0)).length === 0, 'the first published nothing');
   const second = results[1];
   assert(second.status === 200 && second.body.anchor && second.body.anchor.source === 'labelled', `the second: 200, anchor.source labelled; got ${second.status} ${show(second.body)}`);

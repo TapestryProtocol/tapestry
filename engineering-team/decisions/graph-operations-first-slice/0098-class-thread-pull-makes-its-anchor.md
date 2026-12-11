@@ -5,6 +5,7 @@
 **Story:** `engineering-team/stories/graph-operations-first-slice/98-class-thread-pull-makes-its-anchor.md`
 **Builds on:** ADR community-reference/0008 (the community Superset and its link), 0010 and 0011 (the class-thread pull, its walk and its trust constraints), 0035 (import, then prune; a reference the instance curates itself); ADR graph-operations-first-slice/0037 (seed-firmware), 0043 (firmware ships as pinned releases), 0070 (local trust), 0028 (firmware's links, Decision 6), 0032 (import nostr)
 **Amends:** ADR community-reference/0008, 0010 and 0011, in the items Decision 7 lists
+**Amended by:** ADR graph-operations-first-slice/0112 Decision 9 (2026-12-11, on merging story 112): a community reference carries no relay hints, so the anchor step reads the letter from the route's community relay, `COMMUNITY_RELAY`, and its two refusals name that relay where they named the reference's. Its codes, checks, writes and link are as written.
 
 ## Context
 

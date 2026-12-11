@@ -8,7 +8,7 @@
  * Three test classes (the ADR's "For the Tester" notes, on the established split):
  *
  *   U-class (stack-free, always gates CI) — stubs for src/lib/neo4j-driver and
- *     src/api/normalize/firmware.js sit in require.cache only while
+ *     src/lib/routeFirmware.js sit in require.cache only while
  *     src/api/normalize/nodes.js loads; the real entries are then put back, so
  *     no other suite in the runner inherits them. U covers exactly what the
  *     ADR pins before the graph is consulted: the owner gate, body validation,
@@ -21,7 +21,7 @@
  *
  *   S-class (source assertions, stack-free) — the structural event-less
  *     guarantee: nodes.js requires exactly {crypto, lib/neo4j-driver,
- *     ./firmware, middleware/auth, lib/dtag} and names no signing or strfry
+ *     lib/routeFirmware, middleware/auth, lib/dtag} and names no signing or strfry
  *     function; the probe module has zero requires; both routes are registered
  *     in registerNormalizeRoutes and every advertised operation is a
  *     registered POST; the module header carries the event-less contract.
@@ -58,7 +58,7 @@ const NODES_MODULE = path.join(ROOT, 'src/api/normalize/nodes.js');
 const PROBE_MODULE = path.join(ROOT, 'src/api/normalize/nodePrimitivesProbe.js');
 const NORMALIZE_INDEX = path.join(ROOT, 'src/api/normalize/index.js');
 const DRIVER_PATH = path.join(ROOT, 'src/lib/neo4j-driver.js');
-const FIRMWARE_PATH = path.join(ROOT, 'src/api/normalize/firmware.js');
+const FIRMWARE_PATH = path.join(ROOT, 'src/lib/routeFirmware.js');
 const AUTH_PATH = path.join(ROOT, 'src/middleware/auth.js');
 const DTAG_PATH = path.join(ROOT, 'src/lib/dtag.js');
 const CONCEPT_DAG = path.join(ROOT, 'ui/src/pages/concepts/ConceptDag.jsx');
@@ -83,7 +83,7 @@ const EXPECTED_PROBE = { success: true, surface: 'node-primitives', operations: 
 
 // nodes.js's whole import surface (ADR Implementation notes), sorted.
 // lib/tapestry-key-cypher builds Cypher text and requires nothing (ADR graph-operations-foundation/0003 Decision 8).
-const EXPECTED_REQUIRES = ['../../lib/dtag', '../../lib/neo4j-driver', '../../lib/tapestry-key-cypher', '../../middleware/auth', './firmware', 'crypto'];
+const EXPECTED_REQUIRES = ['../../lib/dtag', '../../lib/neo4j-driver', '../../lib/routeFirmware', '../../lib/tapestry-key-cypher', '../../middleware/auth', 'crypto'];
 const FORBIDDEN = ['child_process', 'nostr-tools', 'assistantKeys', 'publishToStrfry', 'signAndFinalize', 'strfry'];
 
 const NODES_MISSING =
@@ -169,13 +169,12 @@ const firmwareStub = {
   getTAPubkey: () => firmwareState.ta,
   conceptUuid: (slug) => (slug === 'set' && firmwareState.setConcept && firmwareState.ta
     ? `39998:${firmwareState.ta}:set` : null),
-  conceptSlugFromUuid: (u) => (typeof u === 'string' && /:set$/.test(u) ? 'set' : null),
   relAlias: (x) => {
     if (REL_ALIASES[x]) return REL_ALIASES[x];
     throw new Error(`unknown relationship type ${x}`);
   },
-  getManifest: () => ({ concepts: [{ slug: 'set' }] }),
-  clearCache: () => {},
+  // src/lib/routeFirmware.js's relNames: one getter per key, each read through relAlias when asked.
+  relNames: (map) => Object.freeze(Object.defineProperties({}, Object.fromEntries(Object.entries(map).map(([k, slug]) => [k, { enumerable: true, get: () => firmwareStub.relAlias(slug) }])))),
 };
 
 // Put `exportsObj` in require.cache for `p`; returns a function restoring
@@ -204,6 +203,7 @@ function stubModule(p, exportsObj) {
  */
 function loadNodes(state = {}) {
   if (!fs.existsSync(NODES_MODULE)) throw new Error(NODES_MISSING);
+  if (!fs.existsSync(FIRMWARE_PATH)) throw new Error('src/lib/routeFirmware.js does not exist yet (ADR graph-operations-first-slice/0112 Decision 1)');
   Object.assign(firmwareState, { ta: FAKE_TA, setConcept: true }, state);
   require(AUTH_PATH);
   require(DTAG_PATH);

@@ -1,7 +1,7 @@
 'use strict';
 /**
  * The child process of test/operations/graph/class-thread-pull-anchor.test.js (graph-operations-first-slice #98): it
- * loads handlePullCommunityClassThread with its Neo4j driver, its importer, the firmware manifest, the assistant's
+ * loads handlePullCommunityClassThread with its Neo4j driver, its importer, the installed firmware, the assistant's
  * keys and fetch stood in for, and calls it once per run, the runs sharing one small graph state. A child of its own,
  * so the stand-ins it puts in require.cache never reach another suite.
  *
@@ -9,7 +9,7 @@
  *   address     the community Superset's address, 39999:<curator>:moth-superset
  *   curator     the curator's pubkey
  *   assistant   the instance's assistant pubkey, or null for no assistant key
- *   manifest    what getManifest answers
+ *   manifest    { concepts: [{ slug, communityReference? }] }: the installed firmware's concepts and their references
  *   handle      the request's handle (default 'moth')
  *   runs        how many times the handler is called on the one state (default 1)
  *   node        the node at the address: null, or { labels, id, pubkey, kind }
@@ -114,7 +114,19 @@ stub('src/api/neo4j/eventSync.js', {
   buildPruneCypher: real.buildPruneCypher,
   executeCypher: async (statements) => { log.push({ run, via: 'execute', statements }); throw new Error(NOT_INSTALLED); },
 });
-stub('src/api/normalize/firmware.js', { getManifest: () => spec.manifest });
+// The installed firmware, as the route reads it since story graph-operations-first-slice #112 (ADR 0112 Decision 9):
+// the list's concepts, each at its header 39998:<assistant>:<slug>, and the community references that header's
+// pointer b tags name. Both are made from the spec's manifest, so these cases stay the anchor step's: a concept with a
+// communityReference has its headerATag as its one reference, and a concept with none has none.
+const concepts = ((spec.manifest && spec.manifest.concepts) || []).map((c) => ({ slug: c.slug, address: `39998:${spec.assistant || 'a'.repeat(64)}:${c.slug}`, ref: c.communityReference }));
+stub('src/lib/installedFirmware.js', { concepts: () => concepts.map(({ slug, address }) => ({ slug, address })) });
+stub('src/lib/routeFirmware.js', {
+  load: async () => {},
+  communityReferences: async (addresses) => new Map(addresses.map((a) => {
+    const c = concepts.find((x) => x.address === a);
+    return [a, c && c.ref && typeof c.ref.headerATag === 'string' ? [c.ref.headerATag] : []];
+  })),
+});
 stub('src/utils/assistantKeys.js', { getOwnerAssistantPubkey: () => spec.assistant || null });
 
 const answer = (how) => {
