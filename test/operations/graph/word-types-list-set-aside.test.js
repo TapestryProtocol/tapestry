@@ -24,6 +24,8 @@
  *   SA4 an own concept with the same list at word's own path: the list is enforced
  *   SA5 the rule element-fits-schema over a write's item for word finds nothing; for cat, the list's problem
  *   SA6 with no assistant key, firmware's word can't be told, and the list is enforced
+ *   SA7 graph list-misfits', graph describe-node's and graph create-element's descriptions, and the catalog's row for
+ *       list-misfits, say that word's allowed list of wordTypes is set aside
  */
 
 const fs = require('fs');
@@ -219,6 +221,18 @@ test('SA6 [Decision 20]: with no assistant key, firmware\'s word can\'t be told 
   assert(noKey && !noKey.error, `the child ran with no assistant key; got ${show(noKey).slice(0, 500)}`);
   const r = noKey.offList.standing;
   assert(r.fits === false && r.problems.every(listProblem) && r.problems.length === 2, `the list is enforced; got ${show(r)}`);
+});
+
+test('SA7 [Decision 20]: list-misfits\', describe-node\'s and create-element\'s descriptions and the catalog\'s list-misfits row say word\'s allowed list of wordTypes is set aside', async () => {
+  const said = /allowed list of `?wordTypes`?[^.]*(?:is set aside|set aside)|set aside[^.]*allowed list of `?wordTypes`?/;
+  for (const op of ['list-misfits', 'describe-node', 'create-element']) {
+    const file = path.join(ROOT, 'src/operations/catalog/graph', `${op}.js`);
+    delete require.cache[require.resolve(file)];
+    const d = require(file).description;
+    assert(said.test(d) && /\bword\b/.test(d), `graph ${op}'s description says word's allowed list of wordTypes is set aside; got ${show(d).slice(0, 300)}`);
+  }
+  const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `list-misfits` |'));
+  assert(row && said.test(row), `the catalog's list-misfits row says so; got ${show(row).slice(0, 300)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
