@@ -3,6 +3,9 @@ set -e          # Exit immediately on command failure
 set -o pipefail # Fail if any pipeline command fails
 
 source /etc/brainstorm.conf # BRAINSTORM_LOG_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Source structured logging utilities
 source "$BRAINSTORM_MODULE_BASE_DIR/src/utils/structuredLogging.sh"
@@ -75,7 +78,7 @@ for reportType in $REPORT_TYPES; do
     # Sanitize reportType for use as Neo4j property name (replace hyphens, spaces, special chars with underscores)
     safeReportType=$(echo "$reportType" | sed 's/[^a-zA-Z0-9_]/_/g')
 
-    cypherResults1=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "
+    cypherResults1=$(cypher-shell -a "$NEO4J_URI" "
 MATCH (a:NostrUser)-[r:REPORTS {report_type: '$reportType'}]->(u:NostrUser)
 WITH u, SUM(a.influence) AS influenceTotal, COUNT(r) AS totalReportCount
 SET u.nip56_${safeReportType}_grapeRankScore = influenceTotal, u.nip56_${safeReportType}_reportCount = totalReportCount
@@ -84,7 +87,7 @@ RETURN COUNT(u) AS numReportedUsers")
     echo "$(date): for reportType: $reportType (safe: $safeReportType); numReportedUsers: $numReportedUsers"
     echo "$(date): for reportType: $reportType (safe: $safeReportType); numReportedUsers: $numReportedUsers" >> ${BRAINSTORM_LOG_DIR}/calculateReportScores.log
 
-    cypherResults2=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "
+    cypherResults2=$(cypher-shell -a "$NEO4J_URI" "
 MATCH (a:NostrUser)-[r:REPORTS {report_type: '$reportType'}]->(u:NostrUser)
 WHERE a.influence > 0.1
 WITH u, COUNT(r) AS verifiedReportCount
@@ -176,7 +179,7 @@ RETURN COUNT(u) AS numReportedUsers
 
 echo "cypherCommand: ${cypherCommand}"
 
-cypherResults3=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$cypherCommand")
+cypherResults3=$(cypher-shell -a "$NEO4J_URI" "$cypherCommand")
 
 numReportedUsers="${cypherResults3:17}"
 

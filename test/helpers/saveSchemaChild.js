@@ -135,6 +135,7 @@ async function main() {
     const child = new EventEmitter();
     let buf = '';
     child.stdin = {
+      on() { return this; }, // the caller drops a failed write's 'error'; this stand-in never fails one
       write(s) { buf += String(s); return true; },
       end() {
         if (/strfry import/.test(command)) {

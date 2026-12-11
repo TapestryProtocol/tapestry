@@ -22,7 +22,9 @@
  *   expressions  literals, $params, lists, maps {k: e}, v.p, v[e], list[a..b], v:L, + - * / %, unary -, = <> < > <= >=,
  *                =~, IS [NOT] NULL, IN, STARTS WITH, ENDS WITH, CONTAINS, NOT AND XOR OR (three-valued), CASE (both
  *                forms), [x IN list WHERE … | …], [(a)-[:R]->(b) WHERE … | …], a pattern as a predicate, EXISTS { … }
- *                and COUNT { … } (with or without MATCH), and the functions in FUNCTIONS; the aggregates count (also
+ *                (with or without MATCH, and with a WITH [DISTINCT] v, … [WHERE …] [MATCH … [WHERE …]] after its first
+ *                MATCH, story graph-operations-first-slice #102) and COUNT { … } (with or without MATCH), and the
+ *                functions in FUNCTIONS; the aggregates count (also
  *                count(*)), collect, sum, min, max and avg, each with DISTINCT; valueType reads a whole number as
  *                INTEGER, since the fake keeps a literal's and a parameter's numbers alike
  *
@@ -339,8 +341,23 @@ function parse(q) {
       if (isKw('MATCH')) take();
       const paths = patternList();
       const where = isKw('WHERE') ? (take(), expr()) : null;
+      // Story graph-operations-first-slice #102 (ADR graph-operations-first-slice/0102 Decision 14): EXISTS { MATCH …
+      // [WHERE …] WITH [DISTINCT] v, … [WHERE …] [MATCH … [WHERE …]] }, a subquery that takes each node once before it
+      // tests it. Only the names the WITH lists stay bound after it, as in Neo4j.
+      let then = null;
+      if (which === 'exists' && isKw('WITH')) {
+        take();
+        if (isKw('DISTINCT')) take();
+        const keep = [name()];
+        while (isOp(',')) { take(); keep.push(name()); }
+        const keepWhere = isKw('WHERE') ? (take(), expr()) : null;
+        let more = null;
+        let moreWhere = null;
+        if (isKw('MATCH')) { take(); more = patternList(); moreWhere = isKw('WHERE') ? (take(), expr()) : null; }
+        then = { keep, keepWhere, more, moreWhere };
+      }
       op('}');
-      return { k: which === 'exists' ? 'exists' : 'countSub', paths, where };
+      return { k: which === 'exists' ? 'exists' : 'countSub', paths, where, then };
     }
     if (t.t === 'id' && isOp('.', 1) && peek(2) && peek(2).t === 'id' && (isOp('(', 3) || isOp('.', 3))) throw cantRun(`the procedure or function ${t.v}.${peek(2).v}…`, q);
     if (t.t === 'id' && isOp('(', 1)) {
@@ -747,7 +764,16 @@ function evaluate(e, env, ctx) {
     }
     case 'patternPred': return matchPaths([e.path], env, ctx).length > 0;
     case 'patternComp': return matchPaths([e.path], env, ctx).filter((x) => !e.where || evaluate(e.where, x, ctx) === true).map((x) => evaluate(e.proj, x, ctx));
-    case 'exists': return matchPaths(e.paths, env, ctx).some((x) => !e.where || evaluate(e.where, x, ctx) === true);
+    case 'exists': {
+      const found = matchPaths(e.paths, env, ctx).filter((x) => !e.where || evaluate(e.where, x, ctx) === true);
+      if (!e.then) return found.length > 0;
+      const t = e.then;
+      return found.some((x) => {
+        const kept = Object.fromEntries(t.keep.map((v) => [v, x[v]]));
+        if (t.keepWhere && evaluate(t.keepWhere, kept, ctx) !== true) return false;
+        return !t.more || matchPaths(t.more, kept, ctx).some((y) => !t.moreWhere || evaluate(t.moreWhere, y, ctx) === true);
+      });
+    }
     case 'countSub': return matchPaths(e.paths, env, ctx).filter((x) => !e.where || evaluate(e.where, x, ctx) === true).length;
     case 'fn': return callFunction(e, e.args.map(ev), ctx);
     case 'agg': throw cantRun('an aggregate where Cypher reads none (outside a WITH or RETURN item)', ctx.q);

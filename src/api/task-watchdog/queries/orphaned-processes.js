@@ -1,9 +1,33 @@
 const fs = require('fs');
 const path = require('path');
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 const { promisify } = require('util');
+const { processLabel, LABELS } = require('../../../lib/process-label');
+const { logFailure, answerFailure } = require('../../../lib/answer-failure');
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
+
+// The processes this read reports: every labelled one. A process not tracked by a task is suspicious when it is one
+// the task queue starts (a Brainstorm script, a Neo4j client or Neo4j itself), as the read has always counted them.
+const REPORTED = new Set(LABELS.filter((l) => l !== 'other'));
+const SUSPICIOUS = new Set(LABELS.filter((l) => l !== 'other' && l !== 'strfry'));
+
+/**
+ * The running processes, each with a label and never its arguments (ADR security-auth-exposure/0008 Decision 7).
+ * Started without a shell; the lines are filtered here.
+ */
+async function readProcesses() {
+    const { stdout } = await execFileAsync('ps', ['-eo', 'user=,pid=,pcpu=,pmem=,args='], { maxBuffer: 16 * 1024 * 1024 });
+    const out = [];
+    for (const line of String(stdout).split('\n')) {
+        const parts = line.trim().split(/\s+/);
+        if (parts.length < 5) continue;
+        const label = processLabel(parts.slice(4));
+        if (!REPORTED.has(label)) continue;
+        out.push({ user: parts[0], pid: parts[1], cpu: parts[2], mem: parts[3], command: label });
+    }
+    return out;
+}
 
 /**
  * Orphaned Processes Handler
@@ -81,31 +105,9 @@ async function handleOrphanedProcesses(req, res) {
         // Get currently running processes
         let runningProcesses = [];
         try {
-            // Get processes related to Brainstorm tasks
-            const { stdout } = await execAsync('ps aux | grep -E "(brainstorm|neo4j|cypher-shell|strfry)" | grep -v grep');
-            const processLines = stdout.trim().split('\n').filter(line => line.trim());
-            
-            runningProcesses = processLines.map(line => {
-                const parts = line.trim().split(/\s+/);
-                if (parts.length >= 11) {
-                    return {
-                        user: parts[0],
-                        pid: parts[1],
-                        cpu: parts[2],
-                        mem: parts[3],
-                        vsz: parts[4],
-                        rss: parts[5],
-                        tty: parts[6],
-                        stat: parts[7],
-                        start: parts[8],
-                        time: parts[9],
-                        command: parts.slice(10).join(' ')
-                    };
-                }
-                return null;
-            }).filter(proc => proc !== null);
+            runningProcesses = await readProcesses();
         } catch (error) {
-            console.warn('Could not get process list:', error.message);
+            logFailure('orphaned processes read', error);
         }
 
         // Identify potentially orphaned processes
@@ -140,10 +142,8 @@ async function handleOrphanedProcesses(req, res) {
                 }
             } else {
                 // Process not tracked in events - suspicious
-                if (proc.command.includes('brainstorm') || 
-                    proc.command.includes('cypher-shell') ||
-                    (proc.command.includes('neo4j') && !proc.command.includes('systemd'))) {
-                    
+                if (SUSPICIOUS.has(proc.command)) {
+
                     suspiciousProcesses.push({
                         pid: pid,
                         command: proc.command,
@@ -166,13 +166,13 @@ async function handleOrphanedProcesses(req, res) {
         // Get additional system information
         let systemLoad = 'unknown';
         try {
-            const { stdout: loadOutput } = await execAsync('uptime');
-            const loadMatch = loadOutput.match(/load average: ([\d.]+)/);
+            const { stdout: loadOutput } = await execFileAsync('uptime', []);
+            const loadMatch = String(loadOutput).match(/load averages?: ([\d.]+)/);
             if (loadMatch) {
                 systemLoad = parseFloat(loadMatch[1]);
             }
         } catch (error) {
-            console.warn('Could not get system load:', error.message);
+            logFailure('system load read', error);
         }
 
         const responseData = {
@@ -200,12 +200,14 @@ async function handleOrphanedProcesses(req, res) {
         });
 
     } catch (error) {
-        console.error('Error in handleOrphanedProcesses:', error);
-        res.status(500).json({
-            timestamp: new Date().toISOString(),
-            status: 'error',
-            error: 'Failed to get orphaned processes',
-            message: error.message
+        answerFailure(res, error, {
+            label: 'orphaned processes',
+            body: (reason) => ({
+                timestamp: new Date().toISOString(),
+                status: 'error',
+                error: 'Failed to get orphaned processes',
+                message: reason
+            })
         });
     }
 }

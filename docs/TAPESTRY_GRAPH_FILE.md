@@ -1,6 +1,6 @@
 # The tapestry graph file (format `tapestry-graph-file`, version 1)
 
-A tapestry graph file is one JSON document that holds a tapestry and everything beneath it, written so that another instance can load it. It names no instance. `export file` writes it (`GET /api/tapestry/export/file?graph=<ref>`, or `tapestry export file --graph <ref>`; the owner and admins), and the Tapestries page offers it as **Export to file** on a tapestry's page. `import file` reads it (`POST /api/tapestry/import/file`, or `tapestry import file < tapestry.json`; the owner and admins), and the Tapestries list offers it as **Import from file** (below, "Reading a file").
+A tapestry graph file is one JSON document that holds a tapestry and everything beneath it, written so that another instance can load it. It names no instance. `export file` writes it (`GET /api/tapestry/export/file?graph=<ref>`, or `tapestry export file --graph <ref>`; the owner and admins), and the Tapestries page offers it as **Export to file** on a tapestry's page. `import file` reads it (`POST /api/tapestry/import/file`, or `tapestry import file < tapestry.json`; the owner only, since an import rewrites the owner's own nodes), and the Tapestries list offers it as **Import from file** (below, "Reading a file").
 
 Its first use is installing firmware without nostr: a small firmware graph, authored on a clean instance and published as a tapestry, is exported to this file and imported into an instance that holds none of its nodes (book `firmware-from-file`; ADRs firmware-from-file/0001 and 0002). Firmware as signed nostr releases (ADR graph-operations-first-slice/0043) remains the later end state.
 
@@ -123,6 +123,8 @@ This is `export nostr`'s scope for a graph, plus the property trees.
 
 `import file` reads a file into an instance, all or nothing (ADR firmware-from-file/0002). An instance that already holds some of the file's own nodes, from an earlier version of the same tapestry, is updated: the file's version replaces its own (story firmware-from-file #3). The body is the file's bytes, sent as `application/octet-stream`. With `dryRun` (`?dryRun=true`, or `--dryRun`), it answers what it would do and changes nothing.
 
+**Firmware.** Importing firmware over an instance that already has firmware installed (every instance does once it has booted) works and can be repeated: the file's version replaces the nodes, and nothing locks. On an instance with no firmware at all, importing a file that holds a firmware concept's header leaves the instance `firmware-unlisted`: every graph and rules write is then refused until `lifecycle migrate --migration installed-firmware-list` installs the repo's firmware. Import into a booted instance.
+
 **The order of work.** Steps 1–7 run alike for a dry run and a real one.
 1. **Parse** the body: UTF-8 JSON, `format` `tapestry-graph-file`, `formatVersion` the number 1.
 2. **Validate** it: unique addresses of the form `39998|39999:<64 hex or {{ASSISTANT_PUBKEY}}>:<d>` with a matching `kind`; labels from the list above, at least one; properties from the list above, each text, a number, true/false or a list of them; `integers` naming whole numbers; tags lists of one to six strings; relationships between addresses of the file, of an upper-case type other than `HAS_TAG`; every `{{…}}` either `{{ASSISTANT_PUBKEY}}` or `{{KEY:<an address of the file>}}`; every `dParent` an address, with no cycle; `root` an address of the file; at most 5,000 nodes.
@@ -138,7 +140,7 @@ Nothing is signed or sent to any relay.
 
 **What is here already.** A node of the file is the instance's own when its address, once substituted, carries the instance's key.
 - **An own node already at an address of the file** (a bare placeholder too) is changed to the file's version, keeping its key, its `created_at`, its other properties and every relationship to a node outside the file:
-  - its kept properties (the list above) become the file's, one the file doesn't list removed;
+  - its kept properties (the list above) become the file's, one the file doesn't list removed, except `pubkey`, which an update never touches;
   - its portable labels become the file's, one the file doesn't list removed;
   - its tag nodes are deleted and the file's written, as `lifecycle seed-firmware` rewrites a node.
 

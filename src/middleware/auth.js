@@ -9,6 +9,7 @@ const { getConfigFromFile, getAdminPubkeys } = require('../utils/config');
 const CustomerManager = require('../utils/customerManager');
 const { resolveRouteAccess, matchesRoute } = require('./routeAccess');
 const { localTrustOn } = require('../lib/instance-access');
+const { answerFailure } = require('../lib/answer-failure');
 
 // ── Signed-challenge verification (ADR security-auth-exposure/0003) ──
 // Loaded by name (ADR graph-operations-first-slice/0068 Decision 1), and resilient: with nostr-tools missing this module
@@ -145,11 +146,8 @@ function handleAuthVerify(req, res) {
             return res.json(responseData);
         }
     } catch (error) {
-        console.error('Error verifying authentication:', error);
-        return res.status(500).json({ 
-            error: error.message,
-            stack: error.stack
-        });
+        // A request body of any type gets the same fixed sentence, and no stack (ADR security-auth-exposure/0008).
+        return answerFailure(res, error, { label: 'sign-in check', body: { error: 'The sign-in check failed.' } });
     }
 }
 
@@ -261,12 +259,7 @@ function handleAuthTest(req, res) {
             configFilePreview: fileContents
         });
     } catch (error) {
-        console.error('Error in auth test endpoint:', error);
-        return res.status(500).json({
-            success: false,
-            error: error.message,
-            stack: error.stack
-        });
+        return answerFailure(res, error, { label: 'auth test', body: { success: false, error: 'The configuration check failed.' } });
     }
 }
 

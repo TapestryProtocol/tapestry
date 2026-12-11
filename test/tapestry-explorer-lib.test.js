@@ -141,9 +141,10 @@ function expectedWords() {
     K1: { kind: words('K1', 'Kind line')[0], title: words('K1', 'Title')[0] },
     X33: words('X33')[0],
     // Story #2 (ADR tapestry-explorer-read/0002 Decision 7; its test plan): X40 holds both its strings, "Not counted"
-    // and "Not read", and X86 all five headings.
+    // and "Not read", and X86 all five headings. Story #3 (ADR tapestry-explorer-read/0003 Decision 10): X85 holds
+    // its four strings.
     X40: words('X40'),
-    X85: words('X85')[0],
+    X85: words('X85'),
     X86: words('X86'),
     L16: { title: words('L16')[0], body: words('L16')[1] },
   };
@@ -220,7 +221,18 @@ test('W2: every string anywhere in WORDS appears among the quoted strings of its
   };
   const ids = Object.keys(WORDS);
   assert(ids.length > 0, 'W2: WORDS holds no id');
+  // A words gap an ADR names: a string the words file lacks, held in WORDS until the product team adds a row. Each
+  // must equal its own derivation from the words file, so the gap stays exactly as the ADR gives it.
+  const GAPS = {
+    // ADR tapestry-explorer-read/0004 Decision 10, case 5: X119's singular form, which the book's close sends back.
+    X119one: () => quoted(wordsFile().rows.get('X119').cells['Exact text'])[0].replace('{n} fields that have', '1 field that has'),
+  };
   for (const id of ids) {
+    if (GAPS[id]) {
+      const want = GAPS[id]();
+      if (WORDS[id] !== want) wrong.push(`WORDS.${id} is the words gap an ADR names, so it reads ${show(want)}; got ${show(WORDS[id])}`);
+      continue;
+    }
     const r = wordsFile().rows.get(id);
     if (!r) { wrong.push(`WORDS.${id}: the words file has no row ${id}`); continue; }
     const cols = WORDS_COLUMNS.filter((c) => c in r.cells);

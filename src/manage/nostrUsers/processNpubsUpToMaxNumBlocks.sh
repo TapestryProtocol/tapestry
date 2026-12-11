@@ -7,6 +7,9 @@ set -o pipefail # Fail if any pipeline command fails
 
 # Source configuration
 source /etc/brainstorm.conf # BRAINSTORM_LOG_DIR, NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Source structured logging utilities
 source "$BRAINSTORM_MODULE_BASE_DIR/src/utils/structuredLogging.sh"
@@ -47,7 +50,7 @@ count_missing_npubs() {
     RETURN count(u) as missing_count
     "
     
-    local result=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" \
+    local result=$(cypher-shell -a "$NEO4J_URI" \
         "$count_query" 2>/dev/null | tail -n 1 | tr -d '"' || echo "0")
     
     echo "$result"
@@ -62,7 +65,7 @@ count_total_users() {
     RETURN count(u) as total_count
     "
     
-    local result=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" \
+    local result=$(cypher-shell -a "$NEO4J_URI" \
         "$count_query" 2>/dev/null | tail -n 1 | tr -d '"' || echo "0")
     
     echo "$result"

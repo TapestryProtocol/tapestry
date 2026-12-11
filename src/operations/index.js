@@ -21,9 +21,10 @@ const fs = require('fs');
 const path = require('path');
 const { validateDeclaration, builtInRefusalsFor, METHODS } = require('./declaration');
 const { checkInputs } = require('./inputs');
-const { isRefusal } = require('./refusal');
+const { isRefusal, refusal } = require('./refusal');
 const { hasFileResult } = require('./files');
 const { findRule } = require('./rules');
+const { RULING_INPUT } = require('./protected');
 
 const DEFAULT_DIR = path.join(__dirname, 'catalog');
 const PREFIX = '/api/tapestry';
@@ -59,7 +60,9 @@ function describe(decl, file) {
     command: `tapestry ${decl.group} ${decl.name}`,
     summary: decl.summary,
     description: decl.description || '',
-    inputs: decl.inputs || {},
+    // A write through the write path also takes `ruling`, the owner's ruling it cites for a protected concept (story
+    // graph-operations-first-slice #100, ADR graph-operations-first-slice/0100 Decision 2), so every surface shows it.
+    inputs: typeof decl.apply === 'function' ? { ...(decl.inputs || {}), ruling: RULING_INPUT } : (decl.inputs || {}),
     result: hasFileResult(decl)
       ? { description: decl.result.description || '', file: { contentType: decl.result.file.contentType } }
       : { description: decl.result.description || '', schema: decl.result.schema },
@@ -118,6 +121,37 @@ function findOperation(group, name, opts) {
 }
 
 /**
+ * The groups whose operations take firmware's relationship names or addresses, so callOperation loads the
+ * installed-firmware reader (src/lib/installedFirmware.js) before one of them runs (story graph-operations-first-slice
+ * #93, ADR graph-operations-first-slice/0093 Decision 1). The lifecycle group is left out: its operations answer when
+ * Neo4j can't be reached.
+ */
+const READS_FIRMWARE = Object.freeze(new Set(['graph', 'rules', 'import', 'export']));
+
+/**
+ * Load the reader's snapshot through the graph's read. A load that fails doesn't fail the operation: the reader keeps
+ * the snapshot it had (the kernel table before any), records the failure in problems(), and a line is logged. The
+ * operation goes on, so its own reads meet the graph as they did before the load was added, and an operation that
+ * refuses its inputs inside run refuses them over a dead graph too (ADR graph-operations-first-slice/0093 Decision 1,
+ * review round 1, findings 2 and 3).
+ */
+async function loadReader(op) {
+  const graph = require('./graph');
+  try {
+    await require('../lib/installedFirmware').ensure((cypher, params) => graph.read(cypher, params));
+  } catch (err) {
+    console.warn(`[installed firmware] ${op.group} ${op.name}: the load failed (${failureMessage(err)}); it runs on the last snapshot, or the kernel table before any`);
+  }
+}
+
+/** firmware-unlisted, thrown when the reader's load found firmware and no installed-firmware list. */
+function refuseUnlisted() {
+  const R = require('../lib/installedFirmware');
+  if (R.firmwareState() !== 'unlisted') return;
+  throw refusal('firmware-unlisted', `${R.unlisted().message} Nothing changed.`);
+}
+
+/**
  * Check the inputs, run the operation, and give the answer every surface sends.
  *
  * The operation gets `context.afterAnswer(fn)`: work to do once the answer is out — the route runs it when the
@@ -135,6 +169,15 @@ async function callOperation(op, raw, context, { source = 'query' } = {}) {
   if (!checked.ok) return { status: 400, body: { success: false, ...checked.refusal }, after };
   const ctx = { ...context, afterAnswer: (fn) => { if (typeof fn === 'function') after.push(fn); } };
   try {
+    // The reader's snapshot, loaded through a read of its own outside any transaction, after the inputs are checked
+    // (ADR graph-operations-first-slice/0093 Decision 1). It loads at most once every five seconds; a load that fails
+    // is recorded and logged, and the operation goes on.
+    if (READS_FIRMWARE.has(op.group)) await loadReader(op);
+    // A write of the graph or rules group waits for the installed-firmware list, since what it may change depends on what
+    // firmware made (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 6). Only a
+    // load that found firmware and no list refuses; with nothing read yet, the helpers take every node under the
+    // assistant for firmware's.
+    if (op.kind === 'write' && (op.group === 'graph' || op.group === 'rules')) refuseUnlisted();
     // A write that applies goes through the write path (ADR graph-operations-foundation/0004 Decisions 1 and 3).
     const data = typeof op.declaration.apply === 'function'
       ? await require('./write').applyWrite(op, checked.inputs, ctx)

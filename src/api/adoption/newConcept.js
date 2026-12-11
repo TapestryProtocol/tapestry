@@ -35,6 +35,7 @@
 const { headerDTag } = require('../../lib/dtag');
 const { copiedHeaderTags } = require('../../lib/conceptHeaderCopy');
 const { sameHost, firstD, defaultDeps: dispositionDeps } = require('../list-headers/myAssistantDisposition');
+const { answerFailure } = require('../../lib/answer-failure');
 
 const ROUTE = '/api/dictionaries/concepts/new';
 const HEADER_KIND = 39998;
@@ -217,8 +218,7 @@ function createNewConceptHandler(deps = {}) {
       if (!stored) return res.status(502).json({ success: false, error: "The relay didn't keep the new header, so nothing was saved" });
       return res.json({ success: true, event: signed, coord });
     } catch (err) {
-      console.error('dictionaries/concepts/new error:', err.message);
-      return res.status(500).json({ success: false, error: err.message });
+      return answerFailure(res, err, { label: 'concept new', body: { success: false, error: 'The concept could not be created.' } });
     }
   };
 }

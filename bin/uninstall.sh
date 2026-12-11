@@ -53,7 +53,6 @@ SERVICES=(
 
 # same as SERVICES minue strfry
 # don't remove strfry.service; for some reason it does not seem to get properly restored
-# (also added step in update.js to cp this file from brainstorm)
 SYSTEMD_SERVICES_TO_REMOVE=(
   "brainstorm-control-panel"
   "addToQueue"

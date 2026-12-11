@@ -14,6 +14,15 @@
  *     { uuid: '39998:2d1f...:abc123' }
  *   );
  *
+ *   // A write, with an optional transaction config, as runCypher takes one
+ *   await writeCypher('MATCH (n {uuid: $uuid}) SET n.seen = true', { uuid }, { timeout: 30000 });
+ *
+ *   // Several writes that land together or not at all: one transaction, one list of rows per statement
+ *   await writeStatements([{ cypher: 'MATCH …', params: { uuid } }, { cypher: 'MERGE …' }], { timeout: 30000 });
+ *
+ *   // A whole number as a Neo4j integer: a JavaScript number goes over Bolt as a float
+ *   const rows = await runCypher('MATCH (n) WHERE n.hops <= $hops RETURN count(n) AS c', { hops: wholeNumber(2) });
+ *
  *   // Direct driver access (for transactions, etc.)
  *   const driver = getDriver();
  */
@@ -56,17 +65,21 @@ async function runCypher(cypher, params = {}, txConfig) {
   const driver = getDriver();
   const session = driver.session({ defaultAccessMode: neo4j.session.READ });
   try {
-    const result = await session.run(cypher, params, txConfig);
-    return result.records.map(record => {
-      const obj = {};
-      for (const key of record.keys) {
-        obj[key] = toJS(record.get(key));
-      }
-      return obj;
-    });
+    return rowsOf(await session.run(cypher, params, txConfig));
   } finally {
     await session.close();
   }
+}
+
+/** A result's records as plain objects, each value through toJS. */
+function rowsOf(result) {
+  return result.records.map(record => {
+    const obj = {};
+    for (const key of record.keys) {
+      obj[key] = toJS(record.get(key));
+    }
+    return obj;
+  });
 }
 
 /**
@@ -87,28 +100,51 @@ async function explainCypher(cypher, params = {}) {
 
 /**
  * Run a write query (CREATE, MERGE, DELETE, SET, etc.).
- * Same interface as runCypher but uses WRITE access mode.
+ * Same interface as runCypher but uses WRITE access mode. txConfig (e.g. { timeout: ms }) goes to session.run.
  */
-async function writeCypher(cypher, params = {}) {
+async function writeCypher(cypher, params = {}, txConfig) {
   const driver = getDriver();
   const session = driver.session({ defaultAccessMode: neo4j.session.WRITE });
   try {
-    const result = await session.run(cypher, params);
-    return result.records.map(record => {
-      const obj = {};
-      for (const key of record.keys) {
-        obj[key] = toJS(record.get(key));
-      }
-      return obj;
-    });
+    return rowsOf(await session.run(cypher, params, txConfig));
   } finally {
     await session.close();
   }
 }
 
 /**
- * Gracefully close the driver (call on process shutdown).
+ * Run a list of { cypher, params } in order, in one write transaction (session.executeWrite, given txConfig), so they
+ * land together or not at all (ADR security-auth-exposure/0010 Decision 1). Nothing runs after a statement that fails.
+ * The driver runs the transaction again for an error it can retry, so the statements must be safe to run twice.
+ * Resolves with one list of rows per statement; an empty list resolves [] without opening a session.
  */
+async function writeStatements(statements, txConfig) {
+  if (!statements.length) return [];
+  const driver = getDriver();
+  const session = driver.session({ defaultAccessMode: neo4j.session.WRITE });
+  try {
+    return await session.executeWrite(async (tx) => {
+      const out = [];
+      for (const { cypher, params } of statements) {
+        out.push(rowsOf(await tx.run(cypher, params || {})));
+      }
+      return out;
+    }, txConfig);
+  } finally {
+    await session.close();
+  }
+}
+
+/**
+ * A whole number as a Neo4j integer, for a parameter Neo4j must read as an integer (ADR security-auth-exposure/0010
+ * Decision 5): the driver sends a JavaScript number as a float, which LIMIT refuses and SET stores as a float. Throws a
+ * TypeError for anything but a safe integer, so a caller checks its input first.
+ */
+function wholeNumber(n) {
+  if (!Number.isSafeInteger(n)) throw new TypeError('wholeNumber: not a safe integer');
+  return neo4j.int(n);
+}
+
 /**
  * Run a read and hand each record to onRecord(row) as a plain object, as the driver delivers it. The result is
  * subscribed to, never awaited whole, so the driver keeps none of the records: memory is what onRecord keeps. For a
@@ -135,6 +171,9 @@ async function streamCypher(cypher, params = {}, onRecord) {
   }
 }
 
+/**
+ * Gracefully close the driver (call on process shutdown).
+ */
 async function closeDriver() {
   if (_driver) {
     await _driver.close();
@@ -185,4 +224,4 @@ function toJS(value) {
   return value;
 }
 
-module.exports = { getDriver, runCypher, explainCypher, writeCypher, streamCypher, closeDriver, toJS };
+module.exports = { getDriver, runCypher, explainCypher, writeCypher, writeStatements, streamCypher, closeDriver, toJS, wholeNumber };

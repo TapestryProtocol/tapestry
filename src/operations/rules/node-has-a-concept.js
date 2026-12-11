@@ -16,7 +16,7 @@
  *                            superset, or a set that isn't one or is outside the concept's class thread. None either when
  *                            M1 finds nothing: a repeat.
  *   { node }                 the check, which remove-from-concept's re-check after its write runs too: the node as it
- *                            stands, named when no concept but word reaches it. rules check (A10.31) will run it.
+ *                            stands, named when no concept but word reaches it. rules check has no scan for it.
  * Loading it opens nothing (ADR graph-operations-foundation/0001 Decision 10): it requires what it reads with when
  * violations() runs.
  */

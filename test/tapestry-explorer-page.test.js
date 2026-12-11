@@ -8,6 +8,10 @@
  * ADR:   engineering-team/decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md
  * Plan:  engineering-team/stories/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.test-plan.md
  *
+ * Story tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003 Decision 5) moves the Concepts table and K1's head into
+ * ConceptsPage.jsx, which ExplorerPage renders through <Outlet>. The react-router-dom stand-in's Outlet renders
+ * ConceptsPage with the outlet's context, and useOutletContext answers it, so every test here reads the same page.
+ *
  * Stack-free, from the outside. ui/src/pages/explorer/ExplorerPage.jsx (a default export with no props) renders
  * through test/helpers/jsxRender.js. The product's own account menu renders as it is. The test stands in for:
  *   - the design system's Button, Card and Wordmark (stubbed by key, pages/explorer/ds/<name>, so no test depends on
@@ -70,6 +74,9 @@ const { jsxEnv, text, all, lines, buttons } = require('./helpers/jsxRender');
 
 const ROOT = path.resolve(__dirname, '..');
 const PAGE = path.join(ROOT, 'ui/src/pages/explorer/ExplorerPage.jsx');
+// Story tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003 Decision 5): ExplorerPage renders its child route
+// through <Outlet>; at /explorer/concepts that child is ConceptsPage, which the Outlet stand-in renders.
+const CONCEPTS_PAGE = path.join(ROOT, 'ui/src/pages/explorer/ConceptsPage.jsx');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const NL = String.fromCharCode(10);
 const ELLIPSIS = String.fromCharCode(0x2026);
@@ -390,7 +397,13 @@ function stubMap(h, ref, seen) {
       Link: anchor,
       NavLink: anchor,
       Navigate: ({ to }) => { seen.navigated.push(to); return null; },
-      Outlet: () => null,
+      // Story 3: the page's child route at /explorer/concepts, with the context ExplorerPage gives its outlet.
+      Outlet: (props) => {
+        ref.outletContext = props && props.context;
+        const mod = ref.env.load(CONCEPTS_PAGE);
+        return h(mod.default, {});
+      },
+      useOutletContext: () => ref.outletContext,
       useNavigate: () => navigate,
       useLocation: () => location,
       useParams: () => params,
@@ -522,6 +535,7 @@ async function openPage(o = {}) {
   try {
     const ref = {};
     p.env = jsxEnv({ stubs: (h) => stubMap(h, ref, p.seen) });
+    ref.env = p.env;
     p.world = makeWorld(p.env, ref, { auth, pov: o.pov || 'nosfabrica', seen: p.seen });
     let mod;
     try { mod = p.env.load(PAGE); } catch (err) {

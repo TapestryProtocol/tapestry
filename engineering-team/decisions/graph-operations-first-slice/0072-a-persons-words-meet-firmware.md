@@ -1,6 +1,6 @@
 # ADR 0072: How a person's words meet firmware's concepts, and what a node in two concepts must fit
 
-**Status:** Proposed
+**Status:** Accepted (the decider, 2026-12-10, every recommendation as written)
 **Date:** 2026-12-09
 **Story:** `engineering-team/stories/graph-operations-first-slice/72-a-persons-words-meet-firmware.md`
 **Reviewed:** 2026-12-09, review round 1 (CHANGES NEEDED), with its findings folded in.
@@ -148,3 +148,7 @@ Each story below is drafted after the ruling, and none is built here.
 2. **Question 2.** "Pick by case, ask when unsure, always tell" accepts. "Always ask", "always use firmware's" or "always make a new one" changes it to C, B or A. "Ask the firmware's owner for a missing field" changes the second case's move.
 3. **Question 3.** "Flag firmware and match by word" accepts. "Flag only" changes it to B, and the skill then sends agents to `graph search` with `kind: concept` first. "Leave `similar` as it is" changes it to A, with the same line in the skill.
 4. **Question 4.** "Fit every concept, reported" accepts, link-set's new answer with it. "Fit every concept, and leave link-set's answer as it is" accepts the rest. "Only the concept it was made in" changes it to A, and rule 7's text and BIBLE §29 then need changing too.
+
+## Amendment 1 (2026-12-11, story graph-operations-first-slice #102): link-set's answer names a loop
+
+ADR graph-operations-first-slice/0102 Decision 3 adds `loop` to `graph link-set`'s answer, beside Question 4's `concepts` and `note`: the length of the loop the link closes and its first 12 sets, from `set` down to `parent`, or null when it closes none. `note` is null only when the link brings no concept and closes no loop. When it does both, the sentence on the concepts comes first and the one on the loop, which names `graph unlink-set`, after it. The text above stays as it was written.

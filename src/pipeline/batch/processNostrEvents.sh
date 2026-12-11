@@ -4,6 +4,9 @@
 # Handles kind 3 (FOLLOWS), kind 10000 (MUTES), and kind 1984 (REPORTS) events
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Change to the directory containing the script
 cd /usr/local/lib/node_modules/brainstorm/src/pipeline/batch/
@@ -83,7 +86,7 @@ EOF
     echo "Executing Cypher query for $RELATIONSHIP_TYPE relationships..."
     cp ${RELATIONSHIP_TYPE}CypherCommand.cypher /var/lib/neo4j/import/${RELATIONSHIP_TYPE}CypherCommand.cypher
     chown neo4j:neo4j /var/lib/neo4j/import/${RELATIONSHIP_TYPE}CypherCommand.cypher
-    cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -f /var/lib/neo4j/import/${RELATIONSHIP_TYPE}CypherCommand.cypher
+    cypher-shell -a "$NEO4J_URI" -f /var/lib/neo4j/import/${RELATIONSHIP_TYPE}CypherCommand.cypher
     
     # Clean up
     echo "Cleaning up..."

@@ -10,6 +10,7 @@ const { getConfigFromFile } = require('../../../../utils/config');
 const fs = require('fs');
 const path = require('path');
 const { nip19 } = require('nostr-tools');
+const { answerFailure } = require('../../../../lib/answer-failure');
 
 /**
  * Get detailed data for a specific user
@@ -326,8 +327,7 @@ function handleGetUserCounts(req, res) {
 
   exec(cmd, { maxBuffer: 16 * 1024 * 1024 }, async (error, stdout) => {
     if (error) {
-      console.error('handleGetUserCounts strfry scan error:', error.message);
-      return res.status(500).json({ success: false, message: error.message });
+      return answerFailure(res, error, { label: 'user counts', body: { success: false, message: 'Could not read the follow list.' } });
     }
 
     let followingCount = null;

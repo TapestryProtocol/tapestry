@@ -33,7 +33,8 @@
  *   CE10 an address held by a node outside the class thread makes the element take the next nonce
  *   CE11 a concept of another author takes an element, as do another author's concept named set and firmware's
  *        relationship type and graph; two schemas with one $id both check
- *   CE12 each transaction of the run starts with the lock, before any read
+ *   CE12 each transaction of the run starts with the lock, before any read; a lock on a set given (story
+ *        graph-operations-first-slice #101) comes before any read of that set
  *   CE13 nothing is signed; an admin's create is the admin's; the command creates one too, as the command's
  *   CE14 it is listed with its guard, repeatKey, inputs and every refusal, and has its /docs entry
  *   CE15 the change entry's fields name, slug and from describe an element and the set it was made in
@@ -50,13 +51,15 @@
  *   CE28 inputs are checked: missing, the wrong type, unknown
  *   CE29 a visitor gets 401, a stranger 403, a text/plain body 415; the command's refusal is the route's
  *   CE30 the refusal run changed nothing and recorded nothing
- *   CE31 with no assistant key it is refused not-installed, and nothing changes
+ *   CE31 with no assistant key it is refused not-installed, its sentence saying what makes one (story 97), and
+ *        nothing changes
  *   CE32 a write whose entry can't be recorded keeps nothing
  *   CE33 (review round 1, ADR 0020 Amendment 1) a concept keyed word or graphContext is refused reserved-key before
  *        anything is built: firmware's word, with no schema or with its real one, another author's word, and graph
  *        context; nothing changes
  *   CE34 (story 42's review round 2) an element made in a set under word's thread, with firmware word's real schema,
- *        is made: the named concept fits, and word is reported as waiting for the derive step, not as failing; the
+ *        is made: the named concept fits, and word is reported as waiting for the derive step, not as failing, its
+ *        problem saying no graph operation runs that step yet and there is nothing to do (story 88, AC5); the
  *        answer validates against the declared one
  *   CE40 the marks: Biscuit carries dog's marked fields as dog_breed and dog_age in the same write, its entry records
  *        the copies, and what can't be carried comes back as skipped
@@ -91,6 +94,7 @@ const S = require('../../helpers/graphOpsSuite');
 const C = require('../../helpers/conceptGraph');
 const E = require('../../helpers/createElementGraph');
 const FG = require('../../helpers/fieldGraph');
+const PG = require('../../helpers/protectedGraph');
 const { names } = require('../../helpers/todaysCreateConcept');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
@@ -418,9 +422,20 @@ test('CE12: each transaction of the run takes the lock first, before any read', 
   const made = txns.filter((t) => t.some((x) => x.call === 'tx.run' && x.kind === 'tags'));
   assert(made.length >= 15, `the fake logged each create's transaction; got ${made.length}`);
   // A transaction refused before its lock (a bad name, say) reads and writes nothing; MAIN has none, REF has those.
-  for (const t of txns.filter((x) => x.length)) {
+  // An admin's write reads the owner's protected concepts first, in the guard's own statement (ADR
+  // graph-operations-first-slice/0100 Decision 4): with none, that is its one read, and only it is left out. It decides
+  // nothing of the element's, so the lock still comes before every read the write makes.
+  for (const all of txns.filter((x) => x.length)) {
+    const t = PG.withoutGuardRead(all);
     assert(t[0] && t[0].call === 'tx.run' && t[0].kind === 'copies' && t[1] && t[1].call === 'tx.run' && t[1].kind === 'copies',
       `each transaction (creates and repeats alike) starts with the lock on the concept's header, set and removed, before any read (Decision 7); got ${show(t.slice(0, 3))}`);
+    // Story graph-operations-first-slice #101 (ADR 0101 Decision 11): a second lock, on a set given that isn't the
+    // concept's superset, comes before any read that names that set.
+    t.forEach((x, i) => {
+      if (i < 2 || x.call !== 'tx.run' || x.kind !== 'copies' || !Array.isArray(x.keys)) return;
+      const early = t.slice(0, i).filter((y) => y.call === 'tx.read' && Object.values(y.params || {}).some((v) => x.keys.includes(v)));
+      assert(!early.length, `the lock on ${show(x.keys)} comes before any read of it; got ${show(early.map((y) => y.query))}`);
+    });
   }
 });
 
@@ -690,6 +705,8 @@ test('CE31: with no assistant key it is refused not-installed, and nothing chang
   });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no element can be made. ${S.MAKES_KEY}`, `the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   const after = S.readState(file);
   assert(show(after.nodes) === show(before.nodes), 'and nothing is made');
 });
@@ -718,7 +735,14 @@ test('CE33: a concept keyed word or graphContext is refused reserved-key before 
   assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'and nothing changes');
 });
 
-test('CE34: an element made under word\'s thread reports word as waiting for the derive step, not failing, and is made', async () => {
+/**
+ * Story 88, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there
+ * is nothing to do, that the rest of the JSON fits and only graphContext stays unjudged, and doesn't say "waits for".
+ */
+const saysNothingToDo = (p) => /graphContext/.test(String(p)) && /derive step/.test(String(p)) && /no graph operation runs that step yet/.test(String(p)) && /nothing for you to do/.test(String(p))
+  && /the rest of the JSON fits/.test(String(p)) && /only its graphContext stays unjudged/.test(String(p)) && !/waits for/.test(String(p));
+
+test('CE34: an element made under word\'s thread reports word as waiting, with nothing to do, not failing, and is made', async () => {
   needDecl();
   // Firmware's word with its real schema, which requires the graphContext only the derive step builds, and beagle's
   // superset put under word's, so word's class thread reaches beagle's elements (story 42's review round 2,
@@ -742,6 +766,7 @@ test('CE34: an element made under word\'s thread reports word as waiting for the
   const word = cs.find((c) => c.concept === k.word);
   assert(word && word.key === 'word' && word.fits === null && word.waiting === true && show(word.problems) === show([]) && /derive step/.test(String(word.problem)),
     `word's schema requires graphContext, which only the derive step builds: word is reported as waiting for it, not as failing (story 42, AC4; ADR 0042 Decisions 3 and 4); got ${show(word || cs)}`);
+  assert(saysNothingToDo(word.problem), `word's problem names graphContext and the derive step, says no graph operation runs that step yet and there is nothing to do, and doesn't say "waits for" (story 88, AC5); got ${show(word.problem)}`);
   const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
   const validConcepts = new Ajv({ allErrors: true, strict: false }).compile(require(DECL).result.schema.properties.concepts);
   assert(validConcepts(cs), `the answer's concepts validate against the declared answer, word's waiting entry too (ADR 0042 Decision 4); got ${show(validConcepts.errors)}`);

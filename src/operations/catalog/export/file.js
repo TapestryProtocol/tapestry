@@ -104,7 +104,7 @@ async function refOf(read, input, ref) {
 async function isTapestry(read, key) {
   const Sc = require('./_scope');
   const R = Sc.rel();
-  const header = require('../../../api/normalize/firmware').conceptUuid('tapestry');
+  const header = require('../../../lib/installedFirmware').conceptAddress('tapestry');
   if (header) {
     const rows = await read(
       `MATCH (h:TapestryNode {uuid: $header})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..${CLASS_LEVELS}]->(s)-[:${R.TERM}]->(n:TapestryNode {tapestryKey: $key})

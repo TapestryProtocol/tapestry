@@ -42,7 +42,7 @@
  *   UN23 someone else's node is refused not-own-node: another author's letter, an admin's, a stranger's with none
  *   UN24 a node another operation changes is refused made-elsewhere, naming that operation, by its concepts or, before
  *        a reinstall has wired them, by its role labels (Amendment 1)
- *   UN25 firmware's own element is refused firmware-node, naming its file
+ *   UN25 firmware's own element is refused firmware-node, naming the installed-firmware list (story 110)
  *   UN26 a node no concept but word reaches is refused not-an-element
  *   UN27 a node key that names no node, or a change entry, is unknown-node
  *   UN28 concept: one that names no concept header, one keyed word or graphContext, one the node isn't of
@@ -57,7 +57,8 @@
  *   UN35 inputs are checked: missing, the wrong type, unknown
  *   UN36 a visitor gets 401, a stranger 403, a text/plain body 415; the command's refusal is the route's
  *   UN37 the refusal run changed nothing and recorded nothing
- *   UN38 with no assistant key it is refused not-installed, and nothing changes
+ *   UN38 with no assistant key it is refused not-installed, its sentence saying what makes one (story 97), and
+ *        nothing changes
  *   UN39 a write whose entry can't be recorded keeps nothing
  *   UN40 the marks: a changed marked field follows onto the node, and a field taken out takes its copy with it
  *   UN41 the new and changed modules require nothing that signs
@@ -84,6 +85,8 @@ const S = require('../../helpers/graphOpsSuite');
 const C = require('../../helpers/conceptGraph');
 const E = require('../../helpers/createElementGraph');
 const U = require('../../helpers/updateNodeGraph');
+const { addSeedList } = require('../../helpers/firmwareListSeed');
+const LIST = `39999:${S.TA}:installed-firmware`;
 const FG = require('../../helpers/fieldGraph');
 const { names } = require('../../helpers/todaysCreateConcept');
 
@@ -108,12 +111,18 @@ const get = (id, url) => ({ id, method: 'GET', url, caller: 'owner' });
 /** One harness run over a state file; { r, a }. */
 function runOn(file, requests, { cli = [], spy = false, env = null } = {}) {
   const dir = path.dirname(file);
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
+  // No firmware folder (story graph-operations-first-slice #110): what firmware made is the seed's list.
+  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : S.childEnv(dir, { firmwareFolder: 'empty' }) });
   return { r, a: S.answered(r) };
 }
-/** A fresh seed in a directory of its own; { file, k, u, seed }. */
+/**
+ * A fresh seed in a directory of its own; { file, k, u, seed }. It holds its installed-firmware list (story
+ * graph-operations-first-slice #110), naming the kernel's headers, dog's header and the firmware rover, which the
+ * cases treat as firmware's.
+ */
 async function fresh(mutate = null) {
   const seed = await U.seedUpdateNode();
+  addSeedList(seed.state, { nodes: [`39998:${TA}:dog`, seed.uuids.firmwareRover] });
   if (mutate) mutate(seed.state, seed.keys);
   return { file: seed.file(tmp('update-node-')), k: seed.keys, u: seed.uuids, seed };
 }
@@ -610,9 +619,10 @@ test('UN24: a node another operation changes is refused made-elsewhere, naming t
   }
 });
 
-test('UN25: firmware\'s own element is refused firmware-node, naming its file', async () => {
+test('UN25: firmware\'s own element is refused firmware-node, naming the installed-firmware list', async () => {
+  // Story graph-operations-first-slice #110: what firmware made is read from the list, not from its element file.
   const body = await refused('fw-rover', 409, 'firmware-node');
-  assert(/concepts\/dog\/elements\/rover\.json/.test(err(body)) && /seed-firmware|A10\.37|reinstall/i.test(err(body)), `names the file and how firmware changes (Decision 4); got ${show(body)}`);
+  assert(err(body).includes(`the installed-firmware list (${LIST}) names`) && /seed-firmware|A10\.37|reinstall/i.test(err(body)), `names the list and how firmware changes (Decision 4); got ${show(body)}`);
 });
 
 test('UN26: a node no concept but word reaches is refused not-an-element', async () => {
@@ -733,6 +743,8 @@ test('UN38: with no assistant key it is refused not-installed, and nothing chang
   });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant key, 409 not-installed (Decision 2); got ${x.status} ${show(x.body)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own. ${S.MAKES_KEY} Nothing changed.`, `the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   const after = S.readState(file);
   assert(show(after.nodes) === show(before.nodes), 'and nothing changes');
 });

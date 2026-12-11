@@ -37,6 +37,9 @@ else
   NEO4J_PASSWORD="neo4j"
   echo "Warning: /etc/brainstorm.conf not found, using default Neo4j password"
 fi
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Cypher command to set up constraints and indexes
 
@@ -91,7 +94,7 @@ emit_task_event "PROGRESS" "neo4jConstraintsAndIndexes" "system" '{
 
 # Run Cypher commands with stored password
 echo "$(date): Running Cypher commands to create constraints and indexes..." >> ${BRAINSTORM_LOG_DIR}/neo4jConstraintsAndIndexes.log
-sudo cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER_COMMAND" >> ${BRAINSTORM_LOG_DIR}/neo4jConstraintsAndIndexes.log 2>&1
+cypher-shell -a "$NEO4J_URI" "$CYPHER_COMMAND" >> ${BRAINSTORM_LOG_DIR}/neo4jConstraintsAndIndexes.log 2>&1
 STORED_PASSWORD_RESULT=$?
 
 # If stored password failed, try with default password
@@ -107,7 +110,7 @@ if [ $STORED_PASSWORD_RESULT -ne 0 ]; then
     }'
     
     echo "$(date): First attempt failed, trying with default password..." >> ${BRAINSTORM_LOG_DIR}/neo4jConstraintsAndIndexes.log
-    sudo cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p neo4j "$CYPHER_COMMAND" >> ${BRAINSTORM_LOG_DIR}/neo4jConstraintsAndIndexes.log 2>&1
+    NEO4J_PASSWORD=neo4j cypher-shell -a "$NEO4J_URI" "$CYPHER_COMMAND" >> ${BRAINSTORM_LOG_DIR}/neo4jConstraintsAndIndexes.log 2>&1
     DEFAULT_PASSWORD_RESULT=$?
 else
     DEFAULT_PASSWORD_RESULT=0
@@ -131,12 +134,12 @@ SHOW_CONSTRAINTS="SHOW CONSTRAINTS;"
 SHOW_INDEXES="SHOW INDEXES;"
 
 # Try with stored password first
-sudo cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$SHOW_CONSTRAINTS" > /tmp/neo4j_constraints.txt 2>&1
+cypher-shell -a "$NEO4J_URI" "$SHOW_CONSTRAINTS" > /tmp/neo4j_constraints.txt 2>&1
 SHOW_CONSTRAINTS_RESULT=$?
 
 # If that fails, try with default password
 if [ $SHOW_CONSTRAINTS_RESULT -ne 0 ]; then
-    sudo cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p neo4j "$SHOW_CONSTRAINTS" > /tmp/neo4j_constraints.txt 2>&1
+    NEO4J_PASSWORD=neo4j cypher-shell -a "$NEO4J_URI" "$SHOW_CONSTRAINTS" > /tmp/neo4j_constraints.txt 2>&1
     SHOW_CONSTRAINTS_RESULT=$?
 fi
 
@@ -153,8 +156,8 @@ CONSTRAINT_COUNT=$((CONSTRAINT_COUNT_USER + CONSTRAINT_COUNT_EVENT))
 
 # Show the indexes
 if [ $SHOW_CONSTRAINTS_RESULT -eq 0 ]; then
-    sudo cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$SHOW_INDEXES" > /tmp/neo4j_indexes.txt 2>&1 || \
-    sudo cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p neo4j "$SHOW_INDEXES" > /tmp/neo4j_indexes.txt 2>&1
+    cypher-shell -a "$NEO4J_URI" "$SHOW_INDEXES" > /tmp/neo4j_indexes.txt 2>&1 || \
+    NEO4J_PASSWORD=neo4j cypher-shell -a "$NEO4J_URI" "$SHOW_INDEXES" > /tmp/neo4j_indexes.txt 2>&1
     
     # Count indexes
     INDEX_COUNT_USER=$(grep -c "nostrUser_" /tmp/neo4j_indexes.txt 2>/dev/null || echo "0")

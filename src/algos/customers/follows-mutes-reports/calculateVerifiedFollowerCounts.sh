@@ -4,6 +4,9 @@
 # bash calculateVerifiedFollowerCounts.sh  7cc328a08ddb2afdf9f9be77beff4c83489ff979721827d628a542f32a247c0e 1 cloudfodder
 
 source /etc/brainstorm.conf # BRAINSTORM_LOG_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Source structured logging utilities
 source "$BRAINSTORM_MODULE_BASE_DIR/src/utils/structuredLogging.sh"
@@ -102,7 +105,7 @@ emit_task_event "PROGRESS" "calculateVerifiedFollowerCounts" "$CUSTOMER_PUBKEY" 
     "calculation_type": "count_aggregation"
 }'
 
-cypherResults=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER1")
+cypherResults=$(cypher-shell -a "$NEO4J_URI" "$CYPHER1")
 numUsersUpdated="${cypherResults:16}"
 
 echo "$(date): numUsersUpdated: $numUsersUpdated (with nonzero verifiedFollowerCount)"
@@ -134,7 +137,7 @@ emit_task_event "PROGRESS" "calculateVerifiedFollowerCounts" "$CUSTOMER_PUBKEY" 
     "calculation_type": "count_aggregation"
 }'
 
-cypherResults=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER2")
+cypherResults=$(cypher-shell -a "$NEO4J_URI" "$CYPHER2")
 numUsersUpdated="${cypherResults:16}"
 
 echo "$(date): numUsersUpdated: $numUsersUpdated (with zero verifiedFollowerCount)"

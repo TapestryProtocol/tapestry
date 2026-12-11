@@ -596,14 +596,14 @@ const conceptLabel = (h) => `${h.names.singular || 'That concept'} (${h.uuid})`;
 /** The assistant and the property concept's superset → { ta, superset, propertyUuid }, or not-installed. */
 async function requireInstalled(read) {
   const ta = K.assistant();
-  if (!ta) throw refusal(NOT_INSTALLED.code, "This instance has no assistant key, the would-be author of every property node these writes make: the firmware isn't installed. Install it first (POST /api/firmware/install), then try again. Nothing changed.");
+  if (!ta) throw refusal(NOT_INSTALLED.code, `This instance has no assistant key, the would-be author of every property node these writes make. ${K.NO_ASSISTANT_KEY} Nothing changed.`);
   const propertyUuid = K.firmwareUuid('property');
   let supersets;
   try {
     supersets = await K.supersetsOf(read, ['property']);
   } catch (e) {
     if (e && e.code === NOT_INSTALLED.code) {
-      throw refusal(NOT_INSTALLED.code, `This graph has no property concept with a superset (${propertyUuid || `39998:${ta}:property`}), whose elements a concept's property nodes are: the firmware isn't installed. Install it first (POST /api/firmware/install), then try again. Nothing changed.`);
+      throw refusal(NOT_INSTALLED.code, `This graph has no property concept with a superset (${propertyUuid || `39998:${ta}:property`}), whose elements a concept's property nodes are: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again. Nothing changed.`);
     }
     throw e;
   }

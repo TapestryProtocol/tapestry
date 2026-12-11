@@ -46,7 +46,7 @@ const MAX_TAG_OF = 10;
 // What one item holds (review finding 2): a tag value or a section's name past MAX_VALUE characters is cut, saying so;
 // a firmware record past MAX_RECORD characters isn't answered, and is reported.
 const MAX_VALUE = 2000;
-const MAX_RECORD = 10000;
+const MAX_RECORD = 10000; // _concepts.js's MAX_RECORD: no node is marked firmware's by a record not answered here
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const count = (n) => Number(n).toLocaleString('en-US');
@@ -105,7 +105,7 @@ module.exports = {
   description: [
     "Describes one node (`node`): its tapestryKey, or a ref graph resolve reads (a name, a slug, an address or an event id). A name two nodes share is refused ambiguous-ref with the candidates; pass the tapestryKey of the one meant. Nothing guesses. A tag's key describes its tag node; a change entry's key is refused, and graph history reads change entries.",
     `The answer holds: the node's facts, its kind, its labels and whether the point of view counts it; its JSON as the writes read it, with the letter's JSON and this instance's sections apart for a node whose sections are kept beside its author's letter; its tags other than json (${MAX_TAGS} listed); the concepts whose class thread reaches it (${MAX_CONCEPTS} listed); the concepts it is part of the structure of, as their header, superset, set, property or core node (${MAX_PART_OF} listed); its relationships counted by type each way, whatever the point of view (${MAX_TYPES} types each way), and the first ${MAX_RELATIONSHIPS} each way that the point of view keeps, tags left out, as graph list-relationships lists them; and where it came from and where it was sent: its author, its letter, the firmware record it carries, the relays export nostr sent its letter to, and the newest ${MAX_CHANGES} change entries that name it.`,
-    `Each concept listed says whether the node fits it now (\`fits\`), judged as graph list-misfits judges the concept's elements, so the two agree: the node's JSON as the writes read it (with this instance's sections laid over a letter kept beside), never the derived cache; the rules element-fits-schema (problems only about graphContext set aside) and enumerated-value-allowed (from the owner's point of view, whatever pov is). A node is an instance of every concept whose class thread reaches it, so after graph link-set brings it into a concept it must fit that concept's schema too, in its own section. When it doesn't fit, \`problems\` gives the first ${MAX_PROBLEMS}, each the field and what is wrong, and \`problemsMore\` counts the rest; each path and message is cut at ${count(MAX_VALUE)} characters. graph list-misfits on the concept lists every problem whole, and graph add-to-concept gives a node a section it lacks. A node the point of view leaves out is judged all the same, and graph list-misfits names it only with pov=everyone. JSON too large for fields to answer is judged whole. \`fits\` is null, with \`problem\` saying why, when the concept has no JSON schema to judge by or the node's JSON isn't there or can't be read; the read refuses nothing for it.`,
+    `Each concept listed says whether the node fits it now (\`fits\`), judged as graph list-misfits judges the concept's elements, so the two agree: the node's JSON as the writes read it (with this instance's sections laid over a letter kept beside), never the derived cache; the rules element-fits-schema (problems only about graphContext set aside, and, for word, those of the allowed list of wordTypes an install by the old route leaves in its schema) and enumerated-value-allowed (from the owner's point of view, whatever pov is). A node is an instance of every concept whose class thread reaches it, so after graph link-set brings it into a concept it must fit that concept's schema too, in its own section. When it doesn't fit, \`problems\` gives the first ${MAX_PROBLEMS}, each the field and what is wrong, and \`problemsMore\` counts the rest; each path and message is cut at ${count(MAX_VALUE)} characters. graph list-misfits on the concept lists every problem whole, and graph add-to-concept gives a node a section it lacks. A node the point of view leaves out is judged all the same, and graph list-misfits names it only with pov=everyone. JSON too large for fields to answer is judged whole. \`fits\` is null, with \`problem\` saying why, when the concept has no JSON schema to judge by or the node's JSON isn't there or can't be read; the read refuses nothing for it.`,
     "Read from a point of view: the owner's by default, or everyone's (`pov=everyone`). The node itself is described whoever wrote it, and node.counts says whether the point of view counts it; the point of view decides which relationships are listed. The counts by type count every relationship, whatever the point of view.",
     `What is wrong with the node, or worth knowing before writing to it, comes back in problems, each { code, message }: ${Object.entries(PROBLEMS).map(([c, w]) => `${c}, ${w}`).join('; ')}.`,
     'graph list-relationships pages every relationship; graph history pages every change entry that names the node; graph walk goes further out.',
@@ -131,7 +131,7 @@ module.exports = {
             hasLetter: { type: 'boolean', description: 'Whether it holds a signed event: an id, and it is no placeholder' },
             person: { type: 'boolean', description: 'Whether it is a NostrUser, which stands for a person' },
             placeholder: { type: 'boolean', description: "Whether it is a NostrEvent with no created_at, made for an event this graph doesn't hold" },
-            firmware: { type: 'boolean', description: "Whether it is one of firmware's own nodes, which a firmware reinstall rebuilds from its definition" },
+            firmware: { type: 'boolean', description: "Whether it is one of firmware's own nodes, which a firmware reinstall rebuilds from its definition: a node the installed-firmware list names: a firmware concept's header, a node at an address firmware's install definition lists, or a node firmware installed for a link between its sets" },
             counts: { type: 'boolean', description: 'Whether the point of view counts it: its author is none, the instance\'s own, or scored above the cutoff' },
           },
         },
@@ -214,7 +214,7 @@ module.exports = {
           properties: {
             author: { type: 'string', nullable: true, description: "Its author's hex pubkey; null when it records none" },
             own: { type: 'boolean', description: "Whether it is the instance's own" },
-            origin: { type: 'string', enum: ORIGINS, description: "Where it came from, in one word, from its labels and address: person (a NostrUser), placeholder, firmware (one of firmware's own nodes), imported (any other NostrEvent: it holds an event that came in as one, from the nostr import, or by a node made here being adopted when an event at its address came in; the label alone doesn't say which, and own, letter and sent say whose it is and whether this instance signed and sent it), tag (part of a letter), made-here (anything else)" },
+            origin: { type: 'string', enum: ORIGINS, description: "Where it came from, in one word, from its labels, its address and its install record: person (a NostrUser), placeholder, firmware (one of firmware's own nodes, which the installed-firmware list names by its address), imported (any other NostrEvent: it holds an event that came in as one, from the nostr import, or by a node made here being adopted when an event at its address came in; the label alone doesn't say which, and own, letter and sent say whose it is and whether this instance signed and sent it), tag (part of a letter), made-here (anything else)" },
             letter: {
               type: 'object',
               nullable: true,
@@ -336,10 +336,11 @@ async function describe(read, key, pov, D) {
      ${R.trust('n')}
      RETURN counts`, { key, ...R.trustParams(pov) });
   const counts = !!(t && t.counts === true);
-  const firmware = K.isFirmware(facts.uuid) || K.isFirmwareNode(facts.uuid);
   const labels = [...facts.labels].sort(byKey);
 
-  const { fields, tags } = await fieldsPart(read, key, facts, label, report, D);
+  const { fields, tags, letterTags } = await fieldsPart(read, key, facts, label, report, D);
+  // A set link's node is firmware's when the installed-firmware list names it (ADR graph-operations-first-slice/0110).
+  const firmware = K.isFirmwareOwn({ address: facts.uuid, author: facts.author, cameFrom: row.cameFrom, installed: row.installed, relationshipLetter: row.isSet !== true && letterTags });
   const concepts = await conceptsPart(read, key, D);
   const partOf = await partOfPart(read, key, kind, facts, label, report, D);
   const relationships = await relationshipsPart(read, key, pov, D);
@@ -392,12 +393,15 @@ async function describe(read, key, pov, D) {
 
 /**
  * The node's JSON and its tags, read as the writes read them (_memberships.js's readNode, keptIn and jsonRead), refusing
- * nothing: what can't be read is fields.problem and a report (Decision 2). → { fields, tags: { list, more } }
+ * nothing: what can't be read is fields.problem and a report (Decision 2). → { fields, tags: { list, more }, letterTags },
+ * letterTags whether the node holds each of _concepts.js's LETTER_TAGS, read from all its tags
  */
 async function fieldsPart(read, key, facts, label, report, D) {
   const M = require('./_memberships');
   const { row, tags } = await M.readNode(read, key, { values: true });
   const kept = M.keptIn(facts);
+  const { LETTER_TAGS } = require('./_concepts');
+  const letterTags = LETTER_TAGS.every((t) => tags.some((x) => x.type === t));
   const got = M.jsonRead(row, tags, kept, { letter: true });
   const offloaded = got.jsonTags.some((x) => typeof x.value === 'string' && x.value.startsWith('lmdb:'));
   const others = tags.filter((x) => x.type !== 'json')
@@ -413,7 +417,7 @@ async function fieldsPart(read, key, facts, label, report, D) {
   if (got.why) {
     out.problem = `${label}'s JSON can't be read: ${got.why}`;
     report('unreadable-json', `${out.problem}. fields.json is null; every write that reads the node's JSON refuses it (unreadable-json) until that is mended.`);
-    return { fields: out, tags: listed };
+    return { fields: out, tags: listed, letterTags };
   }
   const size = Math.max(sizeOf(got.view), kept === 'beside' ? sizeOf(got.base) : 0);
   if (size > D.MAX_JSON) {
@@ -422,12 +426,12 @@ async function fieldsPart(read, key, facts, label, report, D) {
     out.sections = sections.slice(0, D.MAX_SECTIONS);
     out.sectionsMore = sections.length > D.MAX_SECTIONS;
     report('json-too-large', `${out.problem}. fields.json is null; fields.sections gives each top-level section with its size.`);
-    return { fields: out, tags: listed };
+    return { fields: out, tags: listed, letterTags };
   }
   out.json = got.view;
   out.letter = kept === 'beside' ? got.base : null;
   out.ownSections = kept === 'beside' ? got.own : {};
-  return { fields: out, tags: listed };
+  return { fields: out, tags: listed, letterTags };
 }
 
 /**

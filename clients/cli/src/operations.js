@@ -14,15 +14,23 @@
 const Ajv = require('ajv');
 const { authed } = require('./signin');
 const { Refused, Failed, messageOf } = require('./errors');
-const { COMMANDS, RESERVED } = require('./commands');
+const { COMMANDS, RESERVED, GLOBAL_FLAGS, FLAG_VALUES, INSTANCE_SETTINGS, FILE_FORM } = require('./commands');
 
 const LIST_ROUTE = '/api/tapestry/operations';
 const PREFIX = '/api/tapestry/';
 const ADMIN_PAGE = '/pages/manage/manage-administrators.html';
 const typer = new Ajv({ allErrors: true, strict: false, coerceTypes: 'array', useDefaults: false });
+/** The help's line on the file form, after an operation's inputs (ADR graph-operations-first-slice/0115 Decision 15). */
+const FILE_FORM_LINE = `  Any input's value can come from a file: --<input>${FILE_FORM.suffix} <path>, or --<input>${FILE_FORM.suffix} ${FILE_FORM.stdin} for standard input.`;
 
 function notOwnerOrAdmin(ctx) {
   return `${ctx.identity.npub} is signed in to ${ctx.origin}, but the instance treats it as neither its owner nor an admin. The owner can make this key an admin on the instance's administrators page (${ADMIN_PAGE}).`;
+}
+
+/** What the role `local` means for a write (ADR graph-operations-first-slice/0090 Decision 9). */
+function localNote(ctx) {
+  const [localTrust] = INSTANCE_SETTINGS;
+  return `${ctx.origin} answered as local: it trusts this machine's loopback without a sign-in, so it can't tell who is calling, and a write made now names no pubkey. To have writes name ${ctx.identity.npub}, run the instance with ${localTrust}=off, or reach it at its public address.`;
 }
 
 /** The list for this key: { caller, operations, problems }, or { neither: body } when the key is neither owner nor admin. */
@@ -65,17 +73,20 @@ function ownCommands() {
     'Your own commands:',
     ...COMMANDS.map((c) => `  ${c.usage.padEnd(width)}  ${c.summary}`),
     '',
-    'Before the command: --instance <url>, --key-file <path>. Also: tapestry --version.',
+    `Before the command: ${GLOBAL_FLAGS.map((f) => `${f} <${FLAG_VALUES[f]}>`).join(', ')}. Also: tapestry --version.`,
     '',
   ].join('\n');
 }
 
 function operationsPage(ctx, data) {
   const role = data.caller && data.caller.role ? data.caller.role : 'owner or admin';
+  const who = ctx.identity.profile ? `${role}, profile ${ctx.identity.profile}` : role;
   return [
-    `Tapestry operations on ${ctx.origin}, for ${ctx.identity.npub} (${role}): tapestry <group> <operation> [--input value …]`,
+    `Tapestry operations on ${ctx.origin}, for ${ctx.identity.npub} (${who}): tapestry <group> <operation> [--input value …]`,
     '',
     listing(data.operations),
+    FILE_FORM_LINE.trim(),
+    '',
     ownCommands(),
   ].join('\n');
 }
@@ -102,6 +113,7 @@ function helpFor(op, data) {
     if (input.schema && input.schema.default !== undefined) notes.push(`default ${JSON.stringify(input.schema.default)}`);
     lines.push(`  --${name} <${typeOf(input.schema)}>  ${notes.join(', ')}${input.description ? ` — ${input.description}` : ''}`);
   }
+  if (inputs.length) lines.push(FILE_FORM_LINE);
   lines.push('', `Result: ${(op.result && op.result.description) || "see the route's /docs entry"}`, '', 'Refusals:');
   for (const r of op.refusals || []) lines.push(`  ${r.status} ${r.code} — ${r.when}`);
   return `${lines.join('\n')}\n`;
@@ -150,4 +162,4 @@ async function callOperation(ctx, op, inputs) {
   throw new Failed(`${ctx.origin} lists ${op.group} ${op.name} with the method ${JSON.stringify(op.method)}, which this CLI doesn't use.`);
 }
 
-module.exports = { fetchList, listFor, listing, ownCommands, operationsPage, helpFor, callOperation, queryOf, bodyOf, notOwnerOrAdmin, ADMIN_PAGE };
+module.exports = { fetchList, listFor, listing, ownCommands, operationsPage, helpFor, callOperation, queryOf, bodyOf, notOwnerOrAdmin, localNote, ADMIN_PAGE, FILE_FORM_LINE };

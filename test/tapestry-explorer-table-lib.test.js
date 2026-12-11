@@ -47,6 +47,31 @@
  * EXPECTED NOW (pre-implementation): every test FAILS. TL1 to TL8 because src/lib/explorerTable.js does not exist;
  * TC1 to TC3 because explorerConcepts.js exports none of the five functions; TW1 to TW3 because explorerWords.js holds
  * none of the new ids, no thing or things, and no parts. No test here is a guard that passes now.
+ *
+ * Story 4 (tapestry-explorer-read #4) adds the Relationships table's two rules: the filter box that matches either
+ * end, and the type filter whose chosen types live in the view.
+ *
+ * Story: engineering-team/stories/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-read/0004-properties-core-nodes-and-relationships-three-reads-and-three-tables.md
+ * Plan:  engineering-team/stories/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.test-plan.md
+ *
+ *   TY1      readView, viewParams and withView carry `types` for a spec with typeOf: repeated type parameters, one
+ *            empty type for none chosen, nothing for the opening set; a spec with no typeOf keeps five keys
+ *   TY2      arrange keeps the chosen types, then filters; total counts the chosen rows; null types mean the
+ *            opening set; whole counts every row given
+ *   TY3      arrange with spec.matches keeps a row by the name at either end, with the filter lowercased
+ *   TY4      typeCounts: one count for each type over the whole table, A to Z without case, then as written
+ *   TY5      toggleType: the type turned on or off, sorted, page 1, and null for the opening set
+ *   TY6      settleTypes: a stale type dropped, null for the opening set, and the same view object when settled
+ *   TY7      totalLine reads L20 over the chosen types
+ *
+ * Story 4 also gives WORDS.L20 the words file's eight forms (its CW5 checks them). TW1 checks story 2's two, the first
+ * two of the list, so it holds before and after.
+ *
+ * EXPECTED NOW (story 4 pre-implementation): TY1 to TY7 FAIL. TY1 fails because readView gives no `types`. TY2, TY3
+ * and TY7 fail because arrange gives no `whole` and never calls spec.matches: it reads neither typeOf nor matches yet.
+ * TY4 to TY6 fail because explorerTable.js exports no typeCounts, toggleType or settleTypes. Every message names what
+ * is missing, with ADR 0004 Decision 8 and the plan's line. Every test from story 2 PASSES.
  */
 
 const fs = require('fs');
@@ -161,7 +186,7 @@ function expectedWords() {
     X76: words('X76')[0],
     X77: words('X77')[0],
     X78: words('X78'),
-    X79: words('X79')[0],
+    X79: words('X79'),
     X80: words('X80')[0],
     X86: words('X86'),
     X87: words('X87'),
@@ -572,7 +597,9 @@ test('TW1: WORDS holds this story\'s ids as the words file holds them, bold mark
   const wrong = [];
   for (const [id, value] of Object.entries(want)) {
     if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
-    if (!same(WORDS[id], value)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(value)}`);
+    // Story 4 adds L20's other six forms after these two (tapestry-explorer-concept-lib.test.js's CW5).
+    const got = id === 'L20' && Array.isArray(WORDS.L20) ? WORDS.L20.slice(0, 2) : WORDS[id];
+    if (!same(got, value)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(value)}`);
   }
   assert(wrong.length === 0, `TW1: ${wrong.length} value(s) differ from the words file: ${wrong.join('; ')} (${ADR} Decision 7; ${PLAN})`);
 });
@@ -610,13 +637,330 @@ test('TW3: parts(template, values) fills each slot and gives the bold marks as b
   assert(wrong.length === 0, `TW3: ${wrong.join('; ')} (${ADR} Decision 7)`);
 });
 
+// ── TY: the Relationships table's rules in explorerTable.js (story 4) ─────────────────────────────────────────────
+
+const ADR4 = 'ADR tapestry-explorer-read/0004';
+const PLAN4 = 'story 4\'s test plan, "Names this plan fixes", src/lib/explorerTable.js';
+const HAS_ELEMENT = 'HAS_ELEMENT';
+const has = (o, k) => Boolean(o) && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
+/** explorerTable.js with the functions story 4 adds; a missing one fails with its name, the ADR decision and the plan's line. */
+function tableModule4(id, ...fns) {
+  const T = tableModule(id);
+  for (const f of fns) assert(typeof T[f] === 'function', `${id}: src/lib/explorerTable.js does not export ${f}() yet (${ADR4} Decision 8, "The type filter"; ${PLAN4}, ${f})`);
+  return T;
+}
+
+// tapestryKeys shaped as UUIDs, and dog's nodes, named as the owner's instance names them (the story's check figures).
+const tkey = (n) => `0a1b2c3d-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const node = (n, name) => ({ tapestryKey: tkey(n), name });
+const DOG = {
+  header: node(1, 'dog'),
+  superset: node(2, 'superset for the concept of dogs'),
+  schema: node(3, 'JSON schema for the concept of dogs'),
+  primary: node(4, 'primary property for the concept of dogs'),
+  properties: node(5, 'properties for the concept of dogs'),
+  treeGraph: node(6, 'property tree graph for the concept of dogs'),
+  conceptGraph: node(7, 'concept graph for the concept of dogs'),
+  coreGraph: node(8, 'core nodes graph for the concept of dogs'),
+  rover: node(9, 'Rover'),
+};
+const graph = (role, n) => ({ role, tapestryKey: n.tapestryKey, name: n.name });
+/** A row as list-concept-relationships answers it, with `key` for the suite to name it by. */
+const relRow = (type, from, to, listedBy) => ({
+  key: `${type} ${from.name} > ${to.name}`, type, from, to, listedBy, classThread: listedBy.length === 0 || type === 'IS_THE_CONCEPT_FOR',
+});
+/** dog's nine rows: the core nodes graph lists seven, the concept graph one of them, the property tree graph one more, and the class thread adds Rover. */
+function dogRows() {
+  const core = graph('coreNodesGraph', DOG.coreGraph);
+  return [
+    relRow(HAS_ELEMENT, DOG.superset, DOG.rover, []),
+    relRow('IS_A_PROPERTY_OF', DOG.primary, DOG.schema, [graph('propertyTreeGraph', DOG.treeGraph)]),
+    relRow('IS_THE_CONCEPT_FOR', DOG.header, DOG.superset, [graph('conceptGraph', DOG.conceptGraph), core]),
+    relRow('IS_THE_CONCEPT_GRAPH_FOR', DOG.conceptGraph, DOG.header, [core]),
+    relRow('IS_THE_CORE_GRAPH_FOR', DOG.coreGraph, DOG.header, [core]),
+    relRow('IS_THE_JSON_SCHEMA_FOR', DOG.schema, DOG.header, [core]),
+    relRow('IS_THE_PRIMARY_PROPERTY_FOR', DOG.primary, DOG.header, [core]),
+    relRow('IS_THE_PROPERTIES_SET_FOR', DOG.properties, DOG.header, [core]),
+    relRow('IS_THE_PROPERTY_TREE_GRAPH_FOR', DOG.treeGraph, DOG.header, [core]),
+  ];
+}
+const keyOf = (type, rows = dogRows()) => rows.find((r) => r.type === type).key;
+/** n more elements in dog's superset, each a HAS_ELEMENT row along the class thread. */
+const elements = (n) => Array.from({ length: n }, (_, i) => relRow(HAS_ELEMENT, DOG.superset, node(100 + i, `dog ${String(i + 1).padStart(2, '0')}`), []));
+/** The opening set of dog's rows: every type but HAS_ELEMENT, A to Z. */
+const OPENING = ['IS_A_PROPERTY_OF', 'IS_THE_CONCEPT_FOR', 'IS_THE_CONCEPT_GRAPH_FOR', 'IS_THE_CORE_GRAPH_FOR', 'IS_THE_JSON_SCHEMA_FOR', 'IS_THE_PRIMARY_PROPERTY_FOR', 'IS_THE_PROPERTIES_SET_FOR', 'IS_THE_PROPERTY_TREE_GRAPH_FOR'];
+const ALL_TYPES = [HAS_ELEMENT, ...OPENING];
+const openingOf = (rows) => [...new Set(rows.map((r) => r.type).filter((t) => t !== HAS_ELEMENT))].sort();
+const endName = (e) => (e && typeof e.name === 'string' ? e.name : null);
+
+/**
+ * The Relationships table's spec, as ADR 0004 Decision 8 sets it: no choice but "all", sorts by From, type, To and
+ * Listed by, typeOf and opening for the type filter, and matches for the filter box. `seen` collects each text that
+ * arrange gives matches. With `matches: false`, the spec keeps story 2's name test, the From name.
+ */
+function relSpec({ matches = true, seen = null } = {}) {
+  const spec = {
+    choices: ['all'],
+    sorts: ['from', 'type', 'to', 'listed'],
+    name: (r) => endName(r.from),
+    choice: () => null,
+    typeOf: (r) => r.type,
+    opening: openingOf,
+    columns: {
+      from: { kind: 'text', value: (r) => endName(r.from) },
+      type: { kind: 'text', value: (r) => r.type },
+      to: { kind: 'text', value: (r) => endName(r.to) },
+      listed: { kind: 'text', value: (r) => r.listedBy.map((g) => g.name).join(', ') },
+    },
+  };
+  if (matches) {
+    spec.matches = (r, text) => {
+      if (seen) seen.push(text);
+      return [r.from, r.to].some((e) => { const n = endName(e); return n !== null && n.toLowerCase().includes(text); });
+    };
+  }
+  return spec;
+}
+const REL_VIEW = { filter: '', choice: 'all', sort: 'from', dir: 'asc', page: 1, types: null };
+const typesShown = (a) => (a && Array.isArray(a.rows) ? a.rows.map((r) => r.type).sort() : a);
+/** arrange's answer, checked for `whole` first: without it, arrange does not read spec.typeOf yet. */
+function arrangeTypes(id, arrange, rows, view, spec) {
+  const got = arrange(rows, view, spec);
+  assert(has(got, 'whole'), `${id}: arrange gives no \`whole\` for a spec with typeOf, so it does not keep the chosen types yet; it gave total ${show(got && got.total)} of ${rows.length} rows (${ADR4} Decision 8: arrange "keeps the rows of the chosen types before the filter box"; ${PLAN4}, arrange with spec.typeOf)`);
+  return got;
+}
+
+test('TY1: with spec.typeOf, readView reads the chosen types from repeated type parameters, once each and sorted by code point, one empty type as none chosen and no type as the opening set; viewParams and withView write them between choice and sort, one empty type for none, nothing for the opening set; a spec with no typeOf keeps its five keys', () => {
+  const { readView, viewParams, withView } = tableModule('TY1', 'readView', 'viewParams', 'withView');
+  const spec = relSpec();
+  const opened = readView(new URLSearchParams(''), spec);
+  assert(has(opened, 'types'), `TY1: readView gives no \`types\` for a spec with typeOf, so the view does not carry the chosen types yet; got ${show(opened)} (${ADR4} Decision 8, "The chosen types live in the view"; ${PLAN4}, readView with spec.typeOf)`);
+  const wrong = [];
+  const reads = [
+    ['no type parameter: the opening set', '', REL_VIEW],
+    ['one empty type: none chosen', 'type=', { ...REL_VIEW, types: [] }],
+    ['two empty types: none chosen', 'type=&type=', { ...REL_VIEW, types: [] }],
+    ['two types, sorted', 'type=IS_THE_CONCEPT_FOR&type=HAS_ELEMENT', { ...REL_VIEW, types: [HAS_ELEMENT, 'IS_THE_CONCEPT_FOR'] }],
+    ['a type twice, kept once', 'type=HAS_ELEMENT&type=HAS_ELEMENT', { ...REL_VIEW, types: [HAS_ELEMENT] }],
+    ['an empty type beside a type', 'type=&type=HAS_ELEMENT', { ...REL_VIEW, types: [HAS_ELEMENT] }],
+    ['by code point, capitals first', 'type=custom_link&type=ZZ_CUSTOM&type=HAS_ELEMENT', { ...REL_VIEW, types: [HAS_ELEMENT, 'ZZ_CUSTOM', 'custom_link'] }],
+    ['a type the table may not hold, kept for settleTypes', 'type=STALE_TYPE', { ...REL_VIEW, types: ['STALE_TYPE'] }],
+    ['every part', 'filter=rover&type=HAS_ELEMENT&sort=to&dir=desc&page=2', { filter: 'rover', choice: 'all', sort: 'to', dir: 'desc', page: 2, types: [HAS_ELEMENT] }],
+  ];
+  for (const [what, search, want] of reads) {
+    let got;
+    try { got = readView(new URLSearchParams(search), spec); } catch (err) { wrong.push(`readView, ${what}: threw "${err.message}"`); continue; }
+    if (!same(got, want)) wrong.push(`readView, ${what} (${show(search)}): want ${show(want)}, got ${show(got)}`);
+  }
+  // A spec with a second choice shows where type stands among the parts.
+  const twoChoices = { ...spec, choices: ['all', 'thread'] };
+  const writes = [
+    ['the opening set writes nothing', REL_VIEW, spec, ''],
+    ['none chosen writes one empty type', { ...REL_VIEW, types: [] }, spec, 'type='],
+    ['two types, each its own parameter', { ...REL_VIEW, types: [HAS_ELEMENT, 'IS_A_PROPERTY_OF'] }, spec, 'type=HAS_ELEMENT&type=IS_A_PROPERTY_OF'],
+    ['the order filter, choice, type, sort, dir, page', { filter: 'dog', choice: 'thread', sort: 'type', dir: 'desc', page: 2, types: [HAS_ELEMENT] }, twoChoices, 'filter=dog&choice=thread&type=HAS_ELEMENT&sort=type&dir=desc&page=2'],
+  ];
+  for (const [what, view, s, want] of writes) {
+    let got;
+    try { got = viewParams(view, s); } catch (err) { wrong.push(`viewParams, ${what}: threw "${err.message}"`); continue; }
+    const text = got instanceof URLSearchParams ? got.toString() : `not a URLSearchParams: ${show(got)}`;
+    if (text !== want) wrong.push(`viewParams, ${what}: want ${show(want)}, got ${show(text)}`);
+    else if (!same(readView(new URLSearchParams(text), s), view)) wrong.push(`viewParams, ${what}: readView does not read back ${show(view)} from ${show(text)}`);
+  }
+  const rewrites = [
+    ['the old types dropped and the new written', 'tab=x&type=OLD_ONE&type=OLD_TWO&page=4', { ...REL_VIEW, types: [HAS_ELEMENT, 'IS_A_PROPERTY_OF'] }, 'tab=x&type=HAS_ELEMENT&type=IS_A_PROPERTY_OF'],
+    ['the opening set drops every type', 'type=HAS_ELEMENT&tab=x', REL_VIEW, 'tab=x'],
+    ['none chosen', 'tab=x&type=HAS_ELEMENT', { ...REL_VIEW, types: [] }, 'tab=x&type='],
+  ];
+  for (const [what, search, view, want] of rewrites) {
+    let got;
+    try { got = String(withView(new URLSearchParams(search), view, spec)); } catch (err) { wrong.push(`withView, ${what}: threw "${err.message}"`); continue; }
+    if (got !== want) wrong.push(`withView, ${what}: ${show(search)} with ${show(view.types)} should read ${show(want)}, got ${show(got)}`);
+  }
+  const plainView = readView(new URLSearchParams('type=HAS_ELEMENT&sort=sets'), SPEC);
+  if (!same(Object.keys(plainView).sort(), Object.keys(VIEW).sort()) || !same(plainView, { ...VIEW, sort: 'sets' })) wrong.push(`a spec with no typeOf reads the five keys of story 2's view; got ${show(plainView)}`);
+  assert(wrong.length === 0, `TY1: ${wrong.join('; ')} (${ADR4} Decision 8, "The chosen types live in the view"; ${PLAN4}, readView with spec.typeOf, viewParams and withView)`);
+});
+
+test('TY2: arrange with spec.typeOf keeps the rows of the chosen types, then filters them; null types mean the opening set; total counts the chosen rows and the pages run over them; whole counts every row given; a spec with no typeOf gives no whole', () => {
+  const { arrange } = tableModule('TY2', 'arrange');
+  const spec = relSpec();
+  const dog = dogRows();
+  const big = [...dog, ...elements(30)];
+  arrangeTypes('TY2', arrange, dog, REL_VIEW, spec);
+  const cases = [
+    ['dog as it opens: every type but HAS_ELEMENT', dog, {}, OPENING, { total: 8, matched: 8, whole: 9 }],
+    ['HAS_ELEMENT pressed', dog, { types: ALL_TYPES }, ALL_TYPES, { total: 9, matched: 9, whole: 9 }],
+    ['HAS_ELEMENT alone', dog, { types: [HAS_ELEMENT] }, [HAS_ELEMENT], { total: 1, matched: 1, whole: 9 }],
+    ['none chosen', dog, { types: [] }, [], { total: 0, matched: 0, whole: 9 }],
+    ['the chosen types, then the filter', dog, { filter: 'json' }, ['IS_A_PROPERTY_OF', 'IS_THE_JSON_SCHEMA_FOR'], { total: 8, matched: 2, whole: 9 }],
+    ['a filter that only a row of a type left out matches', dog, { filter: 'rover' }, [], { total: 8, matched: 0, whole: 9 }],
+    ['30 more elements, as dog opens: one page', big, {}, OPENING, { total: 8, matched: 8, pages: 1, whole: 39 }],
+    ['30 more elements with HAS_ELEMENT pressed, page 2', big, { types: ALL_TYPES, page: 2 }, null, { total: 39, matched: 39, pages: 2, page: 2, start: 26, end: 39, whole: 39 }],
+  ];
+  const wrong = [];
+  for (const [what, rows, view, wantTypes, extra] of cases) {
+    let got;
+    try { got = arrange(rows, { ...REL_VIEW, ...view }, spec); } catch (err) { wrong.push(`${what}: threw "${err.message}"`); continue; }
+    if (wantTypes && !same(typesShown(got), [...wantTypes].sort())) wrong.push(`${what}: want the types ${show(wantTypes)}, got ${show(typesShown(got))}`);
+    for (const [k, v] of Object.entries(extra)) if (!got || got[k] !== v) wrong.push(`${what}: want ${k} ${show(v)}, got ${show(got && got[k])}`);
+  }
+  const before = arrange(many(3), VIEW, arrangeSpec());
+  if (has(before, 'whole')) wrong.push(`a spec with no typeOf gives no whole; got ${show(before.whole)}`);
+  assert(wrong.length === 0, `TY2: ${wrong.join('; ')} (${ADR4} Decision 8, "The chosen types live in the view"; ${PLAN4}, arrange with spec.typeOf)`);
+});
+
+test('TY3: arrange with spec.matches keeps a row when matches gives true for the filter lowercased, so the Relationships filter keeps a row by the name in From or in To with case ignored; a spec with no matches keeps the name test', () => {
+  const { arrange } = tableModule('TY3', 'arrange');
+  const dog = dogRows();
+  const seen = [];
+  arrange(dog, { ...REL_VIEW, types: ALL_TYPES, filter: 'ROVER' }, relSpec({ seen }));
+  assert(seen.length > 0, `TY3: arrange never calls spec.matches, so the filter box cannot match a row by either end yet (${ADR4} Decision 8, "The filter box matches either end"; ${PLAN4}, arrange with spec.matches)`);
+  const wrong = [];
+  const texts = [...new Set(seen)];
+  if (!same(texts, ['rover'])) wrong.push(`arrange gives matches the text ${show(texts)} for the filter "ROVER", want the filter lowercased, ["rover"]`);
+  const spec = relSpec();
+  const cases = [
+    ['"ROVER" keeps the row whose To is Rover', spec, { types: ALL_TYPES, filter: 'ROVER' }, [keyOf(HAS_ELEMENT)]],
+    ['"superset" keeps a row by its To and a row by its From', spec, { types: ALL_TYPES, filter: 'superset' }, [keyOf(HAS_ELEMENT), keyOf('IS_THE_CONCEPT_FOR')]],
+    ['"Json Schema" keeps a row by either end, case ignored', spec, { filter: 'Json Schema' }, [keyOf('IS_A_PROPERTY_OF'), keyOf('IS_THE_JSON_SCHEMA_FOR')]],
+    ['"zebra" keeps no row', spec, { types: ALL_TYPES, filter: 'zebra' }, []],
+    ['with no matches, "rover" keeps no row: the name is From\'s', relSpec({ matches: false }), { types: ALL_TYPES, filter: 'rover' }, []],
+    ['with no matches, "superset" keeps the row whose From is the superset', relSpec({ matches: false }), { types: ALL_TYPES, filter: 'superset' }, [keyOf(HAS_ELEMENT)]],
+  ];
+  for (const [what, s, view, want] of cases) {
+    let got;
+    try { got = arrange(dog, { ...REL_VIEW, ...view }, s); } catch (err) { wrong.push(`${what}: threw "${err.message}"`); continue; }
+    const keys = Array.isArray(keysOf(got)) ? [...keysOf(got)].sort() : keysOf(got);
+    if (!same(keys, [...want].sort())) wrong.push(`${what}: want ${show(want)}, got ${show(keys)}`);
+  }
+  assert(wrong.length === 0, `TY3: ${wrong.join('; ')} (${ADR4} Decision 8, "The filter box matches either end"; ${PLAN4}, arrange with spec.matches)`);
+});
+
+test('TY4: typeCounts(rows, typeOf) gives one { type, count } for each type the table holds, counted over every row, A to Z without case, then as written', () => {
+  const { typeCounts } = tableModule4('TY4', 'typeCounts');
+  const typeOf = (r) => r.type;
+  const alpha = graph(null, node(80, 'alpha graph'));
+  const rows = [
+    ...dogRows(), ...elements(2),
+    relRow('ZZ_CUSTOM', DOG.header, DOG.schema, [alpha]),
+    relRow('custom_link', DOG.schema, DOG.primary, [alpha]),
+    relRow('Custom_Link', DOG.primary, DOG.schema, [alpha]),
+  ];
+  const before = show(rows);
+  const one = (type) => ({ type, count: 1 });
+  const cases = [
+    ['dog\'s nine rows: "HAS_ELEMENT 1" first', dogRows(), typeOf, [one(HAS_ELEMENT), ...OPENING.map(one)]],
+    ['two more elements and three types the reader does not know', rows, typeOf, [one('Custom_Link'), one('custom_link'), { type: HAS_ELEMENT, count: 3 }, ...OPENING.map(one), one('ZZ_CUSTOM')]],
+    ['the type read through typeOf', [{ kind: 'B' }, { kind: 'A' }, { kind: 'B' }], (r) => r.kind, [one('A'), { type: 'B', count: 2 }]],
+    ['no row', [], typeOf, []],
+  ];
+  const wrong = [];
+  for (const [what, list, of, want] of cases) {
+    let got;
+    try { got = typeCounts(list, of); } catch (err) { wrong.push(`${what}: threw "${err.message}"`); continue; }
+    if (!same(got, want)) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+  }
+  if (show(rows) !== before) wrong.push('typeCounts changed its rows');
+  assert(wrong.length === 0, `TY4: ${wrong.join('; ')} (${ADR4} Decision 8, "The type filter": each button counts "its count of rows in the whole table"; ${PLAN4}, typeCounts)`);
+});
+
+test('TY5: toggleType(view, type, rows, spec) gives a new view with the type turned on or off, the types sorted, on page 1, the rest of the view kept; a set equal to the opening set is null', () => {
+  const { toggleType } = tableModule4('TY5', 'toggleType');
+  const spec = relSpec();
+  const dog = dogRows();
+  const at = { ...REL_VIEW, filter: 'dogs', sort: 'type', dir: 'desc', page: 3 };
+  const without = (t) => OPENING.filter((x) => x !== t);
+  const cases = [
+    ['HAS_ELEMENT pressed as dog opens: turned on', null, HAS_ELEMENT, ALL_TYPES],
+    ['HAS_ELEMENT pressed again: the opening set', ALL_TYPES, HAS_ELEMENT, null],
+    ['IS_A_PROPERTY_OF pressed as dog opens: turned off', null, 'IS_A_PROPERTY_OF', without('IS_A_PROPERTY_OF')],
+    ['IS_A_PROPERTY_OF pressed again: the opening set', without('IS_A_PROPERTY_OF'), 'IS_A_PROPERTY_OF', null],
+    ['a type turned on takes its sorted place', [HAS_ELEMENT, 'IS_THE_JSON_SCHEMA_FOR'], 'IS_A_PROPERTY_OF', [HAS_ELEMENT, 'IS_A_PROPERTY_OF', 'IS_THE_JSON_SCHEMA_FOR']],
+    ['HAS_ELEMENT pressed with none chosen', [], HAS_ELEMENT, [HAS_ELEMENT]],
+    ['the last chosen type turned off: none chosen', [HAS_ELEMENT], HAS_ELEMENT, []],
+  ];
+  const wrong = [];
+  for (const [what, types, type, wantTypes] of cases) {
+    const view = { ...at, types };
+    const before = show(view);
+    let got;
+    try { got = toggleType(view, type, dog, spec); } catch (err) { wrong.push(`${what}: threw "${err.message}"`); continue; }
+    const want = { ...at, types: wantTypes, page: 1 };
+    if (!same(got, want)) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+    if (got === view || show(view) !== before) wrong.push(`${what}: toggleType changed the view it was given`);
+  }
+  assert(wrong.length === 0, `TY5: ${wrong.join('; ')} (${ADR4} Decision 8: "A press turns its type on or off and returns the table to page 1"; ${PLAN4}, toggleType)`);
+});
+
+test('TY6: settleTypes(view, rows, spec) drops each chosen type the rows do not hold and gives null for a set equal to the opening set; it gives the same view object back when nothing changes', () => {
+  const { settleTypes } = tableModule4('TY6', 'settleTypes');
+  const spec = relSpec();
+  const dog = dogRows();
+  const at = { ...REL_VIEW, filter: 'dogs', sort: 'to', dir: 'desc' };
+  const SAME = 'the same view';
+  const cases = [
+    ['the opening set', dog, null, SAME],
+    ['HAS_ELEMENT alone, which the rows hold', dog, [HAS_ELEMENT], SAME],
+    ['none chosen', dog, [], SAME],
+    ['a stale type beside a held one', dog, [HAS_ELEMENT, 'STALE_TYPE'], [HAS_ELEMENT]],
+    ['the opening set written out', dog, OPENING, null],
+    ['the opening set and a stale type', dog, [...OPENING, 'STALE_TYPE'], null],
+    ['a stale type alone: none chosen', dog, ['STALE_TYPE'], []],
+    ['none chosen, where the rows hold HAS_ELEMENT alone: the opening set', elements(2), [], null],
+  ];
+  const wrong = [];
+  for (const [what, rows, types, want] of cases) {
+    const view = { ...at, types };
+    const before = show(view);
+    let got;
+    try { got = settleTypes(view, rows, spec); } catch (err) { wrong.push(`${what}: threw "${err.message}"`); continue; }
+    if (show(view) !== before) wrong.push(`${what}: settleTypes changed the view it was given`);
+    if (want === SAME) {
+      if (got !== view) wrong.push(`${what}: want the same view object back, got ${show(got)}`);
+      continue;
+    }
+    if (!got || !same(got.types, want)) wrong.push(`${what}: want types ${show(want)}, got ${show(got && got.types)}`);
+    else if (got.filter !== at.filter || got.sort !== at.sort || got.dir !== at.dir) wrong.push(`${what}: the filter, sort and dir stay; got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `TY6: ${wrong.join('; ')} (${ADR4} Decision 8: the page "writes back with replace a list that equals the opening set as null, and drops a type the table does not hold"; ${PLAN4}, settleTypes)`);
+});
+
+test('TY7: totalLine reads L20 with the count of the chosen rows: 8 as dog opens, 9 with HAS_ELEMENT pressed, 1 for HAS_ELEMENT alone; X73 over the chosen rows with a filter; X72 past one page; no line when no row is of the chosen types', () => {
+  const { arrange, totalLine } = tableModule('TY7', 'arrange', 'totalLine');
+  const spec = relSpec();
+  const dog = dogRows();
+  const big = [...dog, ...elements(30)];
+  arrangeTypes('TY7', arrange, dog, REL_VIEW, spec);
+  const line = (rows, view) => {
+    const v = { ...REL_VIEW, ...view };
+    return totalLine(arrange(rows, v, spec), v);
+  };
+  const cases = [
+    ['dog as it opens', dog, {}, { id: 'L20', values: { n: 8 } }],
+    ['HAS_ELEMENT pressed', dog, { types: ALL_TYPES }, { id: 'L20', values: { n: 9 } }],
+    ['HAS_ELEMENT alone', dog, { types: [HAS_ELEMENT] }, { id: 'L20', values: { n: 1 } }],
+    ['a filter over the chosen rows', dog, { filter: 'json' }, { id: 'X73', values: { m: 2, n: 8 } }],
+    ['39 rows chosen', big, { types: ALL_TYPES }, { id: 'X72', values: { a: 1, b: 25, n: 39 } }],
+    ['the same 39 rows as they open', big, {}, { id: 'L20', values: { n: 8 } }],
+    ['none chosen', dog, { types: [] }, null],
+  ];
+  const wrong = [];
+  for (const [what, rows, view, want] of cases) {
+    let got;
+    try { got = line(rows, view); } catch (err) { wrong.push(`${what}: threw "${err.message}"`); continue; }
+    if (!same(got, want)) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `TY7: ${wrong.join('; ')} (${ADR4} Decision 8: "the total line reads {n} relationships over the chosen types", and "No row of the chosen types": no total line; ${PLAN4}, arrange with spec.typeOf)`);
+});
+
 // ── runner ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-read #2: the table rules and the Concepts table's modules under src/lib${NL}`);
+  console.log(`${NL}tapestry-explorer-read #2 and #4: the table rules and the Concepts table's modules under src/lib${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

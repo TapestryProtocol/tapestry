@@ -44,6 +44,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const H = require('../../helpers/sharingGraph');
 const CG = require('../../helpers/cypherGraphFake');
+const PG = require('../../helpers/protectedGraph');
 const OC = require('../../helpers/operationsCatalog');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
@@ -259,7 +260,8 @@ test('DS13 [AC5, Decision 7]: declared once: listed for agents with its kind, ac
   assert(mine.length === 1 && (data.problems || []).length === 0, `one declaration, and the catalog loads with no problems; got ${mine.length}, problems ${show(data.problems)}`);
   const e = mine[0];
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && e.method === 'POST' && e.route === ROUTE && e.command === 'tapestry graph declare-shared', `a write for the owner and admins at ${ROUTE}, its command tapestry graph declare-shared; got ${show({ kind: e.kind, access: e.access, method: e.method, route: e.route, command: e.command })}`);
-  assert(show(Object.keys(e.inputs || {})) === show(['concept']) && e.inputs.concept.required === true, `one input, concept, required; got ${show(e.inputs)}`);
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  assert(show(Object.keys(PG.ownInputs(e.inputs))) === show(['concept']) && e.inputs.concept.required === true, `one input, concept, required; got ${show(e.inputs)}`);
   assert(show(e.repeatKey) === show(['concept']), `repeatKey ['concept'] (Decision 7); got ${show(e.repeatKey)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
   const want = { 'unknown-concept': 404, 'not-own-concept': 409, 'firmware-concept': 409, 'not-installed': 409 };

@@ -16,7 +16,7 @@
     "kind": "a graph rule, about the owner's and the admins' own writes (D4).",
     "about": "the graph",
     "refusesOrReports": "it refuses the write, before anything changes:\n- `reserved-type` (409) for a reserved type, even a declared one, naming what makes it;\n- `undeclared-type` (409) for a type nothing declares.",
-    "check": "the same `violations` over a set of relationships names each one that breaks it. `rules check` (A10.31) will run it over the graph, judging each relationship by where it came from (D15). A relationship an import recorded is a peer's claim, not one of the owner's writes.",
+    "check": "the same `violations` over a set of relationships names each one that breaks it. `rules check` has no scan for it. Over the whole graph, `rules check-brain`'s R2 judges the relationship types in use, not each relationship: each type some link has must be declared by an element of a set on the relationship type concept's class thread. It doesn't judge reserved types or where a relationship came from, so a type the software writes and firmware doesn't declare, such as `TAGS`, is one of its findings. A relationship an import recorded is a peer's claim, not one of the owner's writes (D15).",
     "repair": "none yet.",
     "enforcedBy": "the guards of `graph add-relationship` and `graph remove-relationship`. The rule's code is in `src/operations/rules/relationship-type-allowed.js`. Built in story graph-operations-foundation #4 (ADR 0004).",
     "status": "enforced",

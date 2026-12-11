@@ -11,11 +11,11 @@
  * dummy (generic made-up data, never the real firmware), with the fake relays and the spy. R holds only refusals and a
  * dry run; C the callers and the command; G runs with MAX_NODES shrunk; K with no assistant key.
  *
- *   FI1  the declaration: import file, a write for the owner and admins with run, a file body of
+ *   FI1  the declaration: import file, a write for the owner only with run, a file body of
  *        application/octet-stream up to 64 MiB, one optional input dryRun, its six refusals at their statuses, and
  *        MAX_NODES 5000; listed for agents as POST /api/tapestry/import/file; its /docs entry is a POST
- *   FI2  a visitor 401 and a stranger 403, and neither imports; a direct-local caller's dry run and an admin's import
- *        are answered, and the admin's change entry is the admin's
+ *   FI2  a visitor 401, a stranger 403 and an admin 403, and none imports; a direct-local caller's dry run and the
+ *        owner's import are answered, and the change entry is the owner's (owner-only since PR #270's review)
  *   FI3  `tapestry import file --dryRun < file` previews and `tapestry import file < file` imports, recorded as local,
  *        stdout the JSON answer; from a terminal it is refused with usage
  *   FI4  bad-file (400): not JSON; not UTF-8; an empty body; a JSON list; a format other than tapestry-graph-file
@@ -150,6 +150,7 @@ function main() {
         post('c-stranger', 'stranger', bytes),
         post('c-local-dry', 'local', bytes, { dryRun: true }),
         post('c-admin', 'admin', bytes),
+        post('c-owner', 'owner', bytes),
         { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' },
       ],
     });
@@ -169,11 +170,11 @@ function main() {
   return MAIN;
 }
 
-test('FI1 [AC1, AC2, Decision 1]: the declaration, a write for the owner and admins with run, a file body of application/octet-stream, one optional input dryRun, six refusals and MAX_NODES; listed as POST /api/tapestry/import/file, and so in /docs', async () => {
+test('FI1 [AC1, AC2, Decision 1]: the declaration, a write for the owner only with run, a file body of application/octet-stream, one optional input dryRun, six refusals and MAX_NODES; listed as POST /api/tapestry/import/file, and so in /docs', async () => {
   I.needDecl();
   const decl = require(I.DECL);
-  assert(decl.group === 'import' && decl.name === 'file' && decl.kind === 'write' && decl.access === 'owner-and-admins',
-    `import file, a write for the owner and admins; got ${show({ group: decl.group, name: decl.name, kind: decl.kind, access: decl.access })}`);
+  assert(decl.group === 'import' && decl.name === 'file' && decl.kind === 'write' && decl.access === 'owner-only',
+    `import file, a write for the owner only; got ${show({ group: decl.group, name: decl.name, kind: decl.kind, access: decl.access })}`);
   assert(typeof decl.run === 'function' && decl.apply === undefined, 'it runs with run, not apply: a file body\'s operation opens its own transaction (ADR Decision 1)');
   const body = decl.body && decl.body.file;
   assert(body && show(body.contentTypes) === show(['application/octet-stream']) && body.maxBytes === 64 * 1024 * 1024,
@@ -190,7 +191,7 @@ test('FI1 [AC1, AC2, Decision 1]: the declaration, a write for the owner and adm
   const { c } = await main();
   const e = ((c.req('list').body.data || {}).operations || []).find((o) => o.group === 'import' && o.name === 'file');
   assert(e, `import file is listed for agents; problems: ${show((c.req('list').body.data || {}).problems)}`);
-  assert(e.route === I.ROUTE && e.method === 'POST' && e.kind === 'write' && e.access === 'owner-and-admins', `its route, method, kind and access; got ${show({ route: e.route, method: e.method, kind: e.kind, access: e.access })}`);
+  assert(e.route === I.ROUTE && e.method === 'POST' && e.kind === 'write' && e.access === 'owner-only', `its route, method, kind and access; got ${show({ route: e.route, method: e.method, kind: e.kind, access: e.access })}`);
   const codes = (e.refusals || []).map((x) => x.code);
   for (const code of Object.keys(CODES)) assert(codes.includes(code), `its listed refusals include ${code}; got ${show(codes)}`);
   const child = spawnSync(process.execPath, ['-e', `
@@ -202,20 +203,20 @@ test('FI1 [AC1, AC2, Decision 1]: the declaration, a write for the owner and adm
   assert(line && show(JSON.parse(line)) === show(['post']), `/docs has POST ${I.ROUTE}; got ${line} ${(child.stderr || '').slice(-300)}`);
 });
 
-test('FI2 [AC2]: a visitor 401 and a stranger 403, and neither imports; a direct-local caller\'s dry run and an admin\'s import are answered, the entry the admin\'s', async () => {
+test('FI2 [AC2]: a visitor 401, a stranger 403 and an admin 403, and none imports; a direct-local caller\'s dry run and the owner\'s import are answered, the entry the owner\'s', async () => {
   const { c, afterC, ex } = await main();
-  for (const [id, status] of [['c-visitor', 401], ['c-stranger', 403]]) {
+  for (const [id, status] of [['c-visitor', 401], ['c-stranger', 403], ['c-admin', 403]]) {
     const x = c.req(id);
     assert(x.status === status && !(x.body && x.body.success === true), `${id}: ${status}; got ${x.status} ${show(x.body).slice(0, 200)}`);
   }
   const dry = answered(c, 'c-local-dry');
   assert(dry.dryRun === true, `the direct-local caller's dry run answers the plan; got ${show(dry).slice(0, 300)}`);
-  const imp = answered(c, 'c-admin');
-  assert(imp.dryRun === false || imp.dryRun === undefined, 'the admin\'s call imported');
+  const imp = answered(c, 'c-owner');
+  assert(imp.dryRun === false || imp.dryRun === undefined, 'the owner\'s call imported');
   const entries = I.importEntries(afterC);
-  assert(entries.length === 1 && entries[0].byRole === 'admin', `one import file entry, the admin's (the visitor and stranger made none); got ${show(entries.map((x) => ({ by: x.byRole })))}`);
+  assert(entries.length === 1 && entries[0].byRole === 'owner', `one import file entry, the owner's (the visitor, stranger and admin made none); got ${show(entries.map((x) => ({ by: x.byRole })))}`);
   const widget = F.nodesAt(afterC, `39998:${B}:widget`);
-  assert(widget.length === 1, `widget's header is in the graph once, from the admin's import; got ${widget.length}`);
+  assert(widget.length === 1, `widget's header is in the graph once, from the owner's import; got ${widget.length}`);
   assert(ex.doc.nodes.length === 32, 'setup: the file holds the extended dummy\'s 32 nodes');
 });
 

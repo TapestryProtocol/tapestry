@@ -46,8 +46,8 @@
  *   E9        a header on the "already has a b" path whose import fails keeps its REFERENCES {source:'b-tag'} (item 2)
  *   E10       a publish answered without success true counts as failed: seededB is false, and the letter isn't
  *             imported (item 2)
- *   S13       graph sets' model of firmware's links (src/operations/catalog/graph/_sets.js, part d) leaves out the
- *             reference the assistant curates itself, and keeps each other (item 8)
+ *   (S13, on graph sets' own model of firmware's links, went with that model in story graph-operations-first-slice
+ *             #110)
  *
  * The assistants: production's is read from the manifest (the curator nostr-relay's reference names), and staging's is
  * made up, so the decision of which reference is the instance's own is the code's, made at run time.
@@ -585,37 +585,9 @@ test('E10 (Amendment 1 item 2): a seeded letter whose publish is answered withou
   assert(!bs.length, `${C.short(address)} holds ${bs.length} b tag nodes: the unpublished letter was imported`);
 });
 
-/** Graph sets' firmware links (src/operations/catalog/graph/_sets.js's firmwareLinks) under an assistant, as '<parent> <set>' keys, from a child with the assistant stubbed. */
-function firmwareLinkKeysUnder(ta) {
-  deadConf();
-  const code = [
-    "const path = require('path'); const Module = require('module');",
-    `const ROOT = ${JSON.stringify(C.ROOT)};`,
-    "const file = require.resolve(path.join(ROOT, 'src/utils/assistantKeys.js'));",
-    "const m = new Module(file); m.filename = file; m.loaded = true;",
-    `m.exports = { getOwnerAssistantPubkey: () => ${JSON.stringify(ta)} };`,
-    'require.cache[file] = m;',
-    "for (const k of ['log', 'info', 'warn', 'debug']) console[k] = () => {};",
-    "const { firmwareLinks } = require(path.join(ROOT, 'src/operations/catalog/graph/_sets.js'));",
-    "process.stdout.write('@@RESULT@@' + JSON.stringify([...firmwareLinks().pairs.keys()]) + '\\n');",
-  ].join('\n');
-  const r = spawnSync(process.execPath, ['-e', code], { encoding: 'utf8', env: { ...process.env, ...DEAD }, timeout: 60000 });
-  const at = (r.stdout || '').lastIndexOf('@@RESULT@@');
-  assert(at >= 0, `the child printed no firmware links (exit ${r.status}): ${brief(r.stderr || r.stdout, 600)}`);
-  return JSON.parse(r.stdout.slice(at + 10).split('\n')[0]);
-}
-
-test('S13 (AC-3, Amendment 1 item 8): graph sets\' model of firmware\'s links leaves out the community link of the reference the assistant curates itself, and keeps each other\'s', () => {
-  const linkOf = (ta, c) => `superset-of:${ownHeader(ta, c)} node:${c.supersetATag}`;
-  const prod = new Set(firmwareLinkKeysUnder(PROD));
-  const found = [];
-  if (prod.has(linkOf(PROD, SELF))) found.push(`it counts ${C.short(linkOf(PROD, SELF))}, the instance's own superset under itself, as firmware's`);
-  for (const c of OTHERS) if (!prod.has(linkOf(PROD, c))) found.push(`it lost ${c.slug}'s community link, ${C.short(linkOf(PROD, c))}`);
-  assert(!found.length, `firmwareLinks under production's assistant (ADR 0035 Amendment 1 item 8):${list(found)}`);
-  const staging = new Set(firmwareLinkKeysUnder(STAGING));
-  const lost = CRS.filter((c) => !staging.has(linkOf(STAGING, c))).map((c) => c.slug);
-  assert(!lost.length, `under an assistant that curates none of them, each of the six community links is firmware's; ${lost.join(', ')} aren't`);
-});
+// S13 checked graph sets' own model of firmware's links (_sets.js's firmwareLinks). Story graph-operations-first-slice
+// #110 took that model out (ADR graph-operations-first-slice/0110 Decision 3): the links firmware made are the ones
+// the installed-firmware list names, which seed-firmware writes from its target.
 
 /* ───────────── run ───────────── */
 

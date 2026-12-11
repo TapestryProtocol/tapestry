@@ -6,41 +6,30 @@
  *
  * POST /api/neo4j/event-update
  *   Body: { uuid } — update/import an event in Neo4j from strfry
+ *
+ * Neo4j is reached through the Bolt driver (src/lib/neo4j-driver.js; ADR security-auth-exposure/0010). The request's
+ * uuid is the query parameter $uuid, never part of a query's text.
  */
 const { exec } = require('child_process');
 const { classifyBValue } = require('../../lib/bValueForms');
 const { keyNode } = require('../../lib/tapestry-key-cypher');
-const { runCypherShell, CypherShellError } = require('../../lib/cypher-shell');
+const { answerFailure, fixedFailure } = require('../../lib/answer-failure');
 
-// What a route answers when cypher-shell fails: one fixed sentence (story security-auth-exposure #13). The
-// helper reads NEO4J_USER and NEO4J_PASSWORD from the conf for each call and gives them to cypher-shell in its
-// environment.
+// The driver helper, required when called and never when this file loads (ADR 0010 Decision 9).
+const driver = () => require('../../lib/neo4j-driver');
+
+// What a route answers when Neo4j or strfry fails: one fixed sentence (ADR security-auth-exposure/0008).
 const CHECK_FAILED = 'Could not read the event from Neo4j.';
 const UPDATE_FAILED = 'Could not update the event in Neo4j.';
 const UUIDS_FAILED = 'Could not read event uuids from Neo4j.';
-const answerFor = (error, fixed) => (error instanceof CypherShellError ? fixed : error.message);
 
-/**
- * Run a Cypher query and return parsed rows. The query goes to cypher-shell's stdin on one line.
- */
-function runCypher(query) {
-  const oneLine = query.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
-  return runCypherShell({ label: 'event read', input: `${oneLine}\n`, format: 'plain', timeout: 15000 })
-    .then((stdout) => parseCSV(stdout.trim()));
-}
+const EVENT_CHECK = 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid}) RETURN e.id AS id, e.created_at AS created_at, e.uuid AS uuid, e.name AS name LIMIT 1';
+const EVENT_NODE = 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid}) RETURN e.id AS id, e.created_at AS created_at LIMIT 1';
+const DELETE_TAGS = 'MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[r:HAS_TAG]->(t:NostrEventTag) DETACH DELETE t';
+const EVENT_UUIDS = 'MATCH (n:NostrEvent) RETURN n.uuid AS uuid';
 
-function parseCSV(raw) {
-  if (!raw) return [];
-  const lines = raw.split('\n');
-  if (lines.length < 2) return [];
-  const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
-  return lines.slice(1).map(line => {
-    const vals = line.split(',').map(v => v.replace(/^"|"$/g, '').trim());
-    const row = {};
-    headers.forEach((h, i) => { row[h] = vals[i] === 'NULL' ? null : vals[i]; });
-    return row;
-  });
-}
+const READ_TIMEOUT = { timeout: 15000 };
+const IMPORT_TIMEOUT = { timeout: 30000 };
 
 function esc(str) {
   if (str === null || str === undefined) return '';
@@ -91,9 +80,7 @@ async function handleEventCheck(req, res) {
     if (!uuid) return res.status(400).json({ success: false, error: 'Missing uuid parameter' });
 
     // Check Neo4j
-    const rows = await runCypher(
-      `MATCH (e:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'}) RETURN e.id AS id, e.created_at AS created_at, e.uuid AS uuid, e.name AS name LIMIT 1`
-    );
+    const rows = await driver().runCypher(EVENT_CHECK, { uuid }, READ_TIMEOUT);
     const neo4jNode = rows.length > 0 ? rows[0] : null;
 
     // Check strfry
@@ -143,8 +130,7 @@ async function handleEventCheck(req, res) {
       } : null,
     });
   } catch (error) {
-    console.error('Event check error:', error);
-    res.status(500).json({ success: false, error: answerFor(error, CHECK_FAILED) });
+    answerFailure(res, error, { label: 'event check', body: { success: false, error: CHECK_FAILED } });
   }
 }
 
@@ -369,13 +355,22 @@ function buildPruneCypher(event, { derivedEdges = false } = {}) {
   return statements;
 }
 
+/** Statement strings as writeStatements takes them, each trimmed of trailing semicolons. */
+function asStatements(statements) {
+  return statements.map((s) => ({ cypher: s.trim().replace(/;*$/, '') }));
+}
+
 /**
- * Execute Cypher statements via stdin. Resolves with cypher-shell's stdout; rejects with a CypherShellError, whose
- * message is fixed and holds no command, stderr or secret.
+ * Run statement strings in one write transaction, with a 30-second timeout (ADR security-auth-exposure/0010 Decision
+ * 1): all of them land or none. Resolves with no value once it commits. Rejects with a FixedFailure whose message is
+ * `event import failed: <reason>` and holds nothing of the driver's error, since the callers print or answer it.
  */
-function executeCypher(statements) {
-  const content = statements.map(s => s.trim().replace(/;*$/, '') + ';').join('\n') + '\n';
-  return runCypherShell({ label: 'event import', input: content, timeout: 30000 });
+async function executeCypher(statements) {
+  try {
+    await driver().writeStatements(asStatements(statements), IMPORT_TIMEOUT);
+  } catch (err) {
+    throw fixedFailure('event import', err);
+  }
 }
 
 /**
@@ -403,22 +398,17 @@ async function handleEventUpdate(req, res) {
     }
 
     // Check current Neo4j state
-    const rows = await runCypher(
-      `MATCH (e:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'}) RETURN e.id AS id, e.created_at AS created_at LIMIT 1`
-    );
+    const rows = await driver().runCypher(EVENT_NODE, { uuid }, READ_TIMEOUT);
     const neo4jNode = rows.length > 0 ? rows[0] : null;
 
-    // If exists in Neo4j, delete old tags first
+    // Import (or re-import) the event. When the node exists, the delete of its old tags comes first, in the same
+    // transaction, so a failed import leaves the node as it was (ADR 0010 Decision 2).
+    const statements = asStatements(buildImportCypher(strfryEvent));
     if (neo4jNode) {
       console.log(`Deleting old tags for ${uuid}`);
-      await executeCypher([
-        `MATCH (e:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'})-[r:HAS_TAG]->(t:NostrEventTag) DETACH DELETE t`
-      ]);
+      statements.unshift({ cypher: DELETE_TAGS, params: { uuid } });
     }
-
-    // Import (or re-import) the event
-    const importStatements = buildImportCypher(strfryEvent);
-    await executeCypher(importStatements);
+    await driver().writeStatements(statements, IMPORT_TIMEOUT);
 
     const action = neo4jNode ? 'updated' : 'imported';
     console.log(`Event ${action} in Neo4j: ${uuid}`);
@@ -430,8 +420,7 @@ async function handleEventUpdate(req, res) {
       eventId: strfryEvent.id,
     });
   } catch (error) {
-    console.error('Event update error:', error);
-    res.status(500).json({ success: false, error: answerFor(error, UPDATE_FAILED) });
+    answerFailure(res, error, { label: 'event update', body: { success: false, error: UPDATE_FAILED } });
   }
 }
 
@@ -442,12 +431,11 @@ async function handleEventUpdate(req, res) {
  */
 async function handleEventUuids(req, res) {
   try {
-    const rows = await runCypher('MATCH (n:NostrEvent) RETURN n.uuid AS uuid');
+    const rows = await driver().runCypher(EVENT_UUIDS, {}, READ_TIMEOUT);
     const uuids = rows.map(r => r.uuid).filter(Boolean);
     res.json({ success: true, uuids });
   } catch (error) {
-    console.error('Event uuids error:', error);
-    res.status(500).json({ success: false, error: answerFor(error, UUIDS_FAILED) });
+    answerFailure(res, error, { label: 'event uuids', body: { success: false, error: UUIDS_FAILED } });
   }
 }
 

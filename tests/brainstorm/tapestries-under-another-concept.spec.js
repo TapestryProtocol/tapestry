@@ -100,6 +100,12 @@ test.describe('Tapestries under another author\'s concept (tapestries #9)', () =
         body: JSON.stringify({ success: true, events: RELAY.filter((ev) => matches(ev, filter)) }),
       });
     });
+    // graph-operations-first-slice #113 (test plan RA6): the directory asks the server for the tapestry concept's
+    // address, and scans by what it answers.
+    await page.route('**/api/concept-graph/firmware-concept/**', (r) => r.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ success: true, slug: 'tapestry', installed: true, address: OWN_CONCEPT, basis: 'kernel' }),
+    }));
     await page.route('**/api/neo4j/query', (route) => {
       let body = {};
       try { body = route.request().postDataJSON() || {}; } catch { /* no body */ }

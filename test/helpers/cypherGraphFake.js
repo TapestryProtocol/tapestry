@@ -23,6 +23,9 @@
  * The state's `failures`, each used up as it fires:
  *   unreachable: { after }  after `after` more commits, every writeTransaction and read rejects as neo4j-driver does
  *                           when the database can't be reached: an error whose code is ServiceUnavailable
+ *   failReads: { times }   (story graph-operations-first-slice #93, review round 1) the next `times` calls of read()
+ *                           reject as unreachable does, then read() answers: a load of the installed-firmware reader
+ *                           whose first statement fails, with an operation's own reads after it answering
  *   failWrite: [{ match, times = 1, code = 'Neo.ClientError.Schema.ConstraintValidationFailed', message, after = 0 }]
  *                           a statement that writes, and whose parameters hold the string `match` anywhere (an event's
  *                           id), fails with that code, `times` times in all; with `after` (review round 1), the first
@@ -220,6 +223,11 @@ function fakeGraph(stateFile) {
       const s = readState(stateFile);
       const f = s.failures || {};
       if (f.unreachable && !(f.unreachable.after > 0)) throw unreachableError();
+      if (f.failReads && f.failReads.times > 0) {
+        f.failReads.times -= 1;
+        writeState(stateFile, { ...s, failures: f });
+        throw unreachableError();
+      }
       const rows = shapedRows(s, exec(s, cypher, params || {}, { write: false }).rows);
       const after = readState(stateFile);
       after.log = [...(after.log || []), { call: 'read', kind: kindOf(cypher), query: oneLine(cypher).slice(0, 200) }];

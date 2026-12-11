@@ -17,18 +17,30 @@
  * the tapestryJson it builds (src/lib/derivers/schema-verdicts.js), against the concepts the rule judges (ADR
  * graph-operations-first-slice/0042). A write judges the JSON it builds before the derive step has built its
  * graphContext, so a write's check sets aside the problems that are only about graphContext, and answers waiting
- * (Decision 3).
+ * (Decision 3). Word's own schema may hold an allowed list of wordTypes, which the old install writes and which goes
+ * stale with the first concept made after it: every check sets that list's problems aside, and nothing else of word's
+ * schema (ADR graph-operations-first-slice/0104 Decision 20, the owner's ruling on its question 1).
  *
- *   schemaOf(read, concept)       E1 → { schema, node, nodeUuid, name, label, header: true }, or { problem, label,
- *                                 header, name, nodes }, where header is false when the key names no concept header,
- *                                 and nodes are the schema nodes found, [{ tapestryKey, uuid }]
+ *   schemaOf(read, concept)       E1 → { schema, node, nodeUuid, name, label, address, header: true }, or { problem,
+ *                                 label, header, name, address, nodes }, where header is false when the key names no
+ *                                 concept header, address is the header's (null with none), and nodes are the schema
+ *                                 nodes found, [{ tapestryKey, uuid }]
  *   problemsOf(schema, json)      { problems: [{ path, message }] }, or { problem } when the schema doesn't compile
  *   fits(read, concept, json, { record })  a write's check: { fits: true | false | null, problems, problem, waiting };
  *                                 null with no schema to check against, or when the JSON misses only its graphContext
  *                                 (waiting); record names the install record's sections the node carries, set aside
  *   judge(read)                   a checker for one call, or one derive pass, which reads and compiles each concept's
- *                                 schema once; its check(concept, json, { writing, record }) sets nothing aside unless
- *                                 writing, and the record sections `record` names, those the node carries
+ *                                 schema once; its check(concept, json, { writing, record }) sets aside word's allowed
+ *                                 list of wordTypes always, graphContext's problems only when writing, and the record
+ *                                 sections `record` names, those the node carries. Over a
+ *                                 function sharing made, the one judge of that function's store; over any other read,
+ *                                 a new one
+ *   sharing(read)                 a new function that reads as `read` does, with a store of its own, { judge, fields }:
+ *                                 judge reads and compiles each concept's schema once, and _enumerations.js's
+ *                                 enumeratedFieldsOf keeps each concept's fields in fields. graph list-misfits' judge for
+ *                                 one call makes one, so the two rules it runs share what they read (ADR
+ *                                 graph-operations-first-slice/0091 Decision 1)
+ *   sharedOf(r)                   the store of a function sharing made, else null
  *   recordCarried(props)          the record sections a node carries, from its properties (ADR 0037 Amendment 3, item 6)
  *   tapestryJsonOf(node)          the node's tapestryJson → { json }, or { problem, missing } (ADR 0042 Decision 1)
  *   validatorOf(schema)           a schema compiled once, as the check compiles one → { check(json) → { fits, problems,
@@ -75,8 +87,8 @@ const TOP = "the element's JSON";
 
 /** The type a schema node points to its concept's header with, as firmware names it (as _fields.js reads it). */
 function schemaType() {
-  const { relAlias } = require('../../../api/normalize/firmware');
-  return relAlias('CORE_NODE_JSON_SCHEMA');
+  const { rel } = require('../../../lib/installedFirmware');
+  return rel().SCHEMA;
 }
 
 /** "<name>" (<address>), or the tapestryKey alone, for messages. */
@@ -91,11 +103,11 @@ function labelOf(row, key) {
  * or { problem, label, header, name, nodes } saying why there is none: no JSON schema node; more than one, since which
  * one counts isn't guessed (BIBLE §10, rule 11); a node with no json tag; JSON that doesn't parse; an LMDB entry that is
  * missing; or something other than an object. header is false when the key names no concept header. name is the
- * header's name, and nodes the schema nodes found, { tapestryKey, uuid }, which the derive step's verdicts name (ADR
+ * header's name, address its address (what tells word's schema; Decision 20 of ADR 0104), and nodes the schema nodes found, { tapestryKey, uuid }, which the derive step's verdicts name (ADR
  * graph-operations-first-slice/0042 Decision 5).
  */
 async function schemaOf(read, concept) {
-  if (typeof concept !== 'string' || !concept) return { problem: 'no concept was named', label: 'a concept', header: false, name: null, nodes: [] };
+  if (typeof concept !== 'string' || !concept) return { problem: 'no concept was named', label: 'a concept', header: false, name: null, address: null, nodes: [] };
   const rows = await read(
     `MATCH (h:TapestryNode {tapestryKey: $key})
      WHERE h:ConceptHeader OR h:ListHeader
@@ -104,16 +116,17 @@ async function schemaOf(read, concept) {
      RETURN h.name AS name, h.uuid AS uuid, js.tapestryKey AS schema, js.uuid AS schemaUuid, jt.value AS json`,
     { key: concept },
   );
-  if (!rows.length) return { problem: `No concept header has the tapestryKey ${concept}`, label: concept, header: false, name: null, nodes: [] };
+  if (!rows.length) return { problem: `No concept header has the tapestryKey ${concept}`, label: concept, header: false, name: null, address: null, nodes: [] };
   const label = labelOf(rows[0], concept);
   const name = typeof rows[0].name === 'string' && rows[0].name ? rows[0].name : null;
+  const address = typeof rows[0].uuid === 'string' && rows[0].uuid ? rows[0].uuid : null;
   const byKey = new Map();
   for (const r of rows) {
     if (typeof r.schema === 'string' && r.schema && !byKey.has(r.schema)) byKey.set(r.schema, { tapestryKey: r.schema, uuid: typeof r.schemaUuid === 'string' && r.schemaUuid ? r.schemaUuid : null });
   }
   const found = [...byKey.values()].sort((a, b) => (a.tapestryKey < b.tapestryKey ? -1 : a.tapestryKey > b.tapestryKey ? 1 : 0));
   const keys = found.map((n) => n.tapestryKey);
-  const none = (problem) => ({ problem, label, header: true, name, nodes: found });
+  const none = (problem) => ({ problem, label, header: true, name, address, nodes: found });
   if (!found.length) return none(`${label} has no JSON schema node`);
   if (found.length > 1) return none(`${label} has more than one JSON schema node (${keys.join(', ')}), and which one counts isn't guessed (BIBLE §10, rule 11)`);
   const node = keys[0];
@@ -127,7 +140,7 @@ async function schemaOf(read, concept) {
   if (!isObject(section)) return none(`${label}'s JSON schema node (${node}) has a jsonSchema section that isn't an object, so it isn't a schema`);
   const { $schema, ...schema } = section;
   void $schema;
-  return { schema, node, nodeUuid: found[0].uuid, name, label, header: true };
+  return { schema, node, nodeUuid: found[0].uuid, name, label, address, header: true };
 }
 
 /**
@@ -140,7 +153,7 @@ function tapestryJsonOf(node) {
   const store = require('../../../lib/tapestry-store');
   const entry = store.get(node);
   const data = entry && typeof entry === 'object' ? entry.data : undefined;
-  if (data === null || data === undefined) return { problem: "it has no tapestryJson yet; the derive step builds it (cache rebuild, or a firmware reinstall's derive pass)", missing: true };
+  if (data === null || data === undefined) return { problem: 'it has no tapestryJson: the derive step builds it, and no operation of the catalog runs that step but lifecycle seed-firmware, on the firmware nodes it writes', missing: true };
   if (!isObject(data)) return { problem: "its tapestryJson isn't an object" };
   return { json: data };
 }
@@ -248,6 +261,28 @@ function aboutGraphContext(err) {
 }
 
 /**
+ * Word's allowed list of wordTypes (ADR graph-operations-first-slice/0104 Decision 20): the old install's enumeration
+ * step writes the concept keys it found into word's schema as word.wordTypes.items.enum, and the list is stale from the
+ * first concept made after it. An error is the list's when ajv raises it with the keyword enum at that schema path, for
+ * one item of /word/wordTypes. Every other error under word's schema is kept, at word.wordTypes too.
+ */
+const WORD_TYPES_LIST = '#/properties/word/properties/wordTypes/items/enum';
+const WORD_TYPE_ITEM = /^\/word\/wordTypes\/\d+$/;
+function aboutWordTypesList(err) {
+  return Boolean(err && err.keyword === 'enum' && err.schemaPath === WORD_TYPES_LIST && WORD_TYPE_ITEM.test(String(err.instancePath || '')));
+}
+/**
+ * Whether `address` is firmware's word concept's header: the address the installed-firmware reader gives word, as
+ * _concepts.js's firmwareUuid('word') answers it (ADR graph-operations-first-slice/0093 Decision 2). Never by a name: a
+ * concept another author calls word is judged by its whole schema. False with no assistant key.
+ */
+function isWordHeader(address) {
+  if (typeof address !== 'string' || !address) return false;
+  const word = require('../../../lib/installedFirmware').conceptAddress('word');
+  return typeof word === 'string' && word.length > 0 && address === word;
+}
+
+/**
  * The JSON as a schema judges it: lifecycle seed-firmware's install record, the top-level cameFrom and installed the
  * derive step puts in from the node's own properties, set aside, as graphContext is local to the instance (ADR
  * graph-operations-first-slice/0037 Decision 6). Only the sections `record` names are, those the node carries: a
@@ -276,12 +311,43 @@ function recordCarried(props) {
  * nodes name it (Decision 12; ADR 0042 Decision 6).
  *   check(concept, json, { writing }) → { header, label, name, node, nodeUuid, nodes, fits: true | false | null,
  *   problems, problem, waiting }
+ * When the concept is firmware's word, the problems of word's allowed list of wordTypes are set aside first, writing or
+ * not; with nothing else wrong, fits is true (ADR graph-operations-first-slice/0104 Decision 20).
  * With writing, the check of a write's JSON, the problems only about graphContext are set aside when the JSON has no
  * top-level graphContext: with nothing else wrong, fits is null and waiting true; with other problems too, fits is false,
  * those alone are listed, and waiting is true (ADR 0042 Decision 3). Without it, as the rule's check form and the derive
  * step judge a node's tapestryJson, nothing is set aside.
  */
 function judge(read) {
+  const store = sharedOf(read);
+  return store ? store.judge : judgeOver(read);
+}
+
+/**
+ * Each store sharing made, by the function it answered (ADR graph-operations-first-slice/0091 Decision 1): only that
+ * function reaches its store, so the store goes when the function does, and no other read ever has one.
+ */
+const SHARED = new WeakMap();
+
+/**
+ * A new function that reads exactly as `read` does, with a store of its own: { judge, fields }, judge today's judge over
+ * `read`, and fields a Map from a concept's key to the promise of its enumerated fields (_enumerations.js). graph
+ * list-misfits' callJudge makes one for a call and hands it to both rules as their read; a call of sharing never shares
+ * what another made, even for a `read` sharing made itself (ADR graph-operations-first-slice/0091 Decisions 1 and 5).
+ */
+function sharing(read) {
+  const shared = (cypher, params) => read(cypher, params);
+  SHARED.set(shared, { judge: judgeOver(read), fields: new Map() });
+  return shared;
+}
+
+/** The store of a function sharing made, { judge, fields }, else null. */
+function sharedOf(r) {
+  return (typeof r === 'function' && SHARED.get(r)) || null;
+}
+
+/** A new judge over `read`: judge's work, for one call or one store. */
+function judgeOver(read) {
   const memo = new Map();
   const of = (concept) => {
     if (!memo.has(concept)) {
@@ -291,7 +357,7 @@ function judge(read) {
         if (!s.schema) return { ...facts, problem: s.problem };
         const c = compile(s.schema);
         if (c.reason) return { ...facts, header: true, problem: `${s.label}'s JSON schema doesn't compile: ${c.reason}` };
-        return { ...facts, header: true, validate: c.validate };
+        return { ...facts, header: true, validate: c.validate, word: isWordHeader(s.address) };
       })();
       memo.set(concept, reading);
       // A read that failed isn't kept: the next check of the concept reads it again, so one transient failure doesn't
@@ -302,18 +368,23 @@ function judge(read) {
   };
   async function check(concept, given, { writing = false, record = [] } = {}) {
     const j = await of(concept);
-    const { validate, problem: why, ...facts } = j;
+    const { validate, problem: why, word, ...facts } = j;
     if (!validate) return { ...facts, fits: null, problems: [], problem: why, waiting: false };
     const json = withoutRecord(given, record);
     if (validate(json)) return { ...facts, fits: true, problems: [], problem: null, waiting: false };
     let errors = validate.errors || [];
+    // Word's allowed list of wordTypes, on every reading, before graphContext's (ADR 0104 Decision 20).
+    if (word) {
+      errors = errors.filter((e) => !aboutWordTypesList(e));
+      if (!errors.length) return { ...facts, fits: true, problems: [], problem: null, waiting: false };
+    }
     let waiting = false;
     if (writing && !(isObject(json) && Object.prototype.hasOwnProperty.call(json, 'graphContext'))) {
       const kept = errors.filter((e) => !aboutGraphContext(e));
       waiting = kept.length < errors.length;
       errors = kept;
     }
-    if (!errors.length) return { ...facts, fits: null, problems: [], problem: `${j.label} waits for the derive step, which builds the node's graphContext`, waiting: true };
+    if (!errors.length) return { ...facts, fits: null, problems: [], problem: `The schema of ${j.label} asks for graphContext, which only the derive step builds, and no graph operation runs that step yet. There is nothing for you to do: the rest of the JSON fits ${j.label}, and only its graphContext stays unjudged until an operation runs that step.`, waiting: true };
     return { ...facts, fits: false, problems: errors.map(problemOf), problem: null, waiting };
   }
   return { check };
@@ -415,7 +486,7 @@ function throwFindings(found, every, wayOn, inputOf = null) {
 
 /**
  * Run the rule element-fits-schema over `items` and throw its first finding as the write path throws a guard's, with
- * `rule` set (as _concepts.js's recheck does): each element write calls it in apply, once it has built the JSON it
+ * `rule` set (src/operations/write.js, step 2): each element write calls it in apply, once it has built the JSON it
  * would store (Decisions 12 and 16). With `every`, the refusal's message joins every finding's, so a change that
  * breaks two concepts' sections names the problems of both; its code is the first finding's (ADR 0021 Decision 11).
  * With `wayOn`, throwFindings ends it with that sentence when tolerate would save the change. With `inputOf`, a
@@ -439,6 +510,6 @@ async function checkRule(read, name, items, { every = false, wayOn = null } = {}
 }
 
 module.exports = {
-  MAX_LISTED, TOP, schemaOf, problemsOf, problemOf, listProblems, judge, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried,
+  MAX_LISTED, TOP, schemaOf, problemsOf, problemOf, listProblems, judge, sharing, sharedOf, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried,
   TOLERABLE, toleratedOf, tolerateFindings, TOLERATED_ITEM,
 };

@@ -19,15 +19,16 @@
  *   CS3  its JSON is firmware's set-file shape, keys in order, and fits the set concept's schema; word, which reaches
  *        the set concept's superset, is reported as waiting for the derive step, which builds the graphContext its
  *        schema requires, and doesn't stop it (story graph-operations-first-slice #42, AC4; ADR 0042 Decisions 3 and
- *        4); every entry says whether it waits, as the declared answer says it does
+ *        4); every entry says whether it waits, as the declared answer says it does; word's problem says no graph
+ *        operation runs that step yet and there is nothing to do (story 88, AC5)
  *   CS4  its two links: one from its parent by IS_A_SUPERSET_OF, one from the set concept's superset by HAS_ELEMENT;
  *        nothing else is wired
  *   CS5  graph history finds its entry by the set and by the parent; list-elements of the set concept lists it;
  *        list-relationships of the parent lists the link
  *   CS6  a set under a set: Ribbons under show beagles, whose s tag names show beagles, in beagle's class thread
  *   CS7  a set under walkers is in dog's and pet's class threads: threads lists both, by tapestryKey
- *   CS8  a firmware concept's superset, another author's superset and another author's set each take a set, and a set
- *        in no class thread takes one too, with no threads
+ *   CS8  a firmware concept's superset, another author's superset and another author's set each take a set; a set in
+ *        no class thread is refused unreached-parent (story graph-operations-first-slice #101, ADR 0101 Decision 9)
  *   CS9  a name is trimmed and collapsed; a description left out or blank leaves no tag and no JSON description; a name
  *        of 200 characters is made
  *   CS10 the same call again is already-exists: nothing changes, nothing is recorded, the same set, nothing differs
@@ -55,7 +56,8 @@
  *   CS28 the refusal run changed nothing and recorded nothing
  *   CS29 a set concept whose schema asks more refuses JSON that doesn't fit: invalid-fields, by element-fits-schema
  *   CS30 a set concept with no schema, or one that can't be read, is refused no-schema
- *   CS31 with no assistant key, or with no set concept superset, it is refused not-installed
+ *   CS31 with no assistant key, or with no set concept superset, it is refused not-installed; the keyless sentence
+ *        says what makes the key (story 97), the setless one names lifecycle seed-firmware (story 94)
  *   CS32 a write whose entry can't be recorded keeps nothing
  *   CS33 a mark on the set concept's slug reaches the set in the same write, its entry records the copy; another
  *        concept above the set concept's superset joins wordTypes and the report
@@ -69,6 +71,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const C = require('../../helpers/conceptGraph');
 const G = require('../../helpers/createSetGraph');
+const PG = require('../../helpers/protectedGraph');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph create-set');
@@ -213,7 +216,14 @@ test('CS2: Kennel Club is the letter today\'s create-set would sign, plus json: 
   assert(C.tags(g, d.set.tapestryKey).every((t) => typeof t.key === 'string'), 'each tag node is keyed');
 });
 
-test('CS3: its JSON is firmware\'s set-file shape and fits the set concept\'s schema; word is reported as waiting for the derive step, and doesn\'t stop it', async () => {
+/**
+ * Story 88, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there
+ * is nothing to do, that the rest of the JSON fits and only graphContext stays unjudged, and doesn't say "waits for".
+ */
+const saysNothingToDo = (p) => /graphContext/.test(String(p)) && /derive step/.test(String(p)) && /no graph operation runs that step yet/.test(String(p)) && /nothing for you to do/.test(String(p))
+  && /the rest of the JSON fits/.test(String(p)) && /only its graphContext stays unjudged/.test(String(p)) && !/waits for/.test(String(p));
+
+test('CS3: its JSON is firmware\'s set-file shape and fits the set concept\'s schema; word is reported as waiting, with nothing to do, and doesn\'t stop it', async () => {
   const d = await ok('kennel');
   const { k } = await main();
   const json = C.json(await graph(), d.set.tapestryKey);
@@ -223,6 +233,7 @@ test('CS3: its JSON is firmware\'s set-file shape and fits the set concept\'s sc
   assert(cs[0].key === 'set' && cs[0].fits === true && show(cs[0].problems) === show([]) && cs[0].problem === null && cs[0].waiting === false, `it fits the set concept's schema (rule 4), and waits for nothing; got ${show(cs[0])}`);
   assert(cs[1].key === 'word' && cs[1].fits === null && cs[1].waiting === true && show(cs[1].problems) === show([]) && /derive step/.test(String(cs[1].problem)),
     `word's schema requires graphContext, which only the derive step builds: word is reported as waiting for it, not as failing, and not refused (story 42, AC4; ADR 0042 Decisions 3 and 4); got ${show(cs[1])}`);
+  assert(saysNothingToDo(cs[1].problem), `word's problem names graphContext and the derive step, says no graph operation runs that step yet and there is nothing to do, and doesn't say "waits for" (story 88, AC5); got ${show(cs[1].problem)}`);
   const entry = require(path.join(ROOT, 'src/operations/catalog/graph/create-set.js')).result.schema.properties.concepts.items;
   assert(entry.required.includes('waiting') && entry.properties.waiting && entry.properties.waiting.type === 'boolean',
     `the declared answer's concepts entry has a required boolean, waiting (ADR 0042 Decision 4); got ${show(entry)}`);
@@ -282,7 +293,7 @@ test('CS7: a set under walkers is in dog\'s and pet\'s class threads: threads li
   assert(show(keysIn(d.threads)) === show(sorted([k.dog, k.pet])), `threads: dog and pet, whose class threads both reach walkers, in tapestryKey order (rule 3); got ${show(d.threads)}`);
 });
 
-test('CS8: a firmware concept\'s superset, another author\'s superset and another author\'s set each take a set; one in no class thread has no threads', async () => {
+test('CS8: a firmware concept\'s superset, another author\'s superset and another author\'s set each take a set; one in no class thread is refused', async () => {
   const { k } = await main();
   const g = await graph();
   for (const [id, parent, concept] of [['fw-parent', k.relationshipTypeSuperset, k.relationshipType], ['peer-parent', k.relaySuperset, k.relay], ['peer-set-parent', k.peerSet, k.relay]]) {
@@ -291,8 +302,11 @@ test('CS8: a firmware concept\'s superset, another author\'s superset and anothe
     assert(show(keysIn(d.threads)) === show([concept]), `${id}: threads names the concept whose class thread reaches the parent; got ${show(d.threads)}`);
     assert(C.node(g, d.set.tapestryKey).props.pubkey === TA, `${id}: the set is this instance's own claim, its author the assistant`);
   }
-  const lost = await ok('orphan-parent');
-  assert(lost.outcome === 'created' && show(lost.threads) === show([]), `a set under a set no concept's class thread reaches is made, with no threads (Decision 4); got ${show(lost)}`);
+  // Story graph-operations-first-slice #101 (ADR 0101 Decision 9): a parent no superset reaches is refused.
+  needDecl();
+  const lost = (await main()).a.req('orphan-parent');
+  assert(lost.status === 409 && lost.body.code === 'unreached-parent' && lost.body.input === 'parent', `a set under a set no concept's class thread reaches is refused unreached-parent, naming parent; got ${lost.status} ${show(lost.body).slice(0, 400)}`);
+  assert(!g.nodes.some((n) => n.props.name === 'Lost'), 'no set named Lost was made');
 });
 
 test('CS9: a name is trimmed and collapsed; a description left out or blank leaves no tag and no JSON description; a name of 200 characters is made', async () => {
@@ -388,7 +402,11 @@ test('CS14: each transaction takes the lock first, before any read; the lock is 
   }
   const made = txns.filter((t) => t.some((x) => x.call === 'tx.run' && x.kind === 'tags'));
   assert(made.length >= 15, `the fake logged each create's transaction; got ${made.length}`);
-  for (const t of txns.filter((x) => x.length)) {
+  // An admin's write reads the owner's protected concepts first, in the guard's own statement (ADR
+  // graph-operations-first-slice/0100 Decision 4): with none, that is its one read, and only it is left out. It decides
+  // nothing of the set's, so the lock still comes before every read the write makes.
+  for (const all of txns.filter((x) => x.length)) {
+    const t = PG.withoutGuardRead(all);
     assert(t[0] && t[0].call === 'tx.run' && t[0].kind === 'copies' && t[1] && t[1].call === 'tx.run' && t[1].kind === 'copies',
       `each transaction (creates and repeats alike) starts with the lock, set and removed, before any read (Decision 5); got ${show(t.slice(0, 3))}`);
   }
@@ -453,7 +471,7 @@ test('CS16: it is listed with its guard, repeatKey, inputs and every refusal, an
   assert(ins.parent && ins.parent.required === true && ins.name && ins.name.required === true && ins.description && !ins.description.required && (ins.description.schema || {}).maxLength === 10000,
     `parent and name are required; description is not, up to 10,000 characters; got ${show(ins)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
-  const want = { 'bad-name': 400, 'bad-description': 400, 'not-installed': 409, 'unknown-node': 404, 'not-a-parent': 409, 'no-free-address': 409, 'invalid-fields': 400, 'no-schema': 409 };
+  const want = { 'bad-name': 400, 'bad-description': 400, 'not-installed': 409, 'unknown-node': 404, 'not-a-parent': 409, 'unreached-parent': 409, 'no-free-address': 409, 'invalid-fields': 400, 'no-schema': 409 };
   for (const [code, st] of Object.entries(want)) assert(status[code] === st, `its refusals include ${code} (${st}), Decision 15's; got ${show(status)}`);
   for (const code of ['missing-input', 'invalid-input', 'unknown-input', 'wrong-content-type', 'sign-in-required', 'not-allowed']) assert(code in status, `its refusals include ${code}; got ${show(Object.keys(status))}`);
   const child = spawnSync(process.execPath, ['-e', `
@@ -479,6 +497,7 @@ test('CS18: the catalog\'s §2 row gives create-set as built: its inputs, its ru
   const row = text.split('\n').find((l) => l.startsWith('| `create-set` |')) || '';
   assert(row.includes('`parent`') && row.includes('`name`') && row.includes('`description?`'), `its inputs: parent, name and description? (Decision 1); got ${show(row)}`);
   assert(row.includes('`element-fits-schema`') && /differs/.test(row) && /already-exists/.test(row), `it names its rule, and the repeat's answer and report (Decisions 7 and 9); got ${show(row)}`);
+  assert(row.includes('`unreached-parent`'), `it names unreached-parent (story graph-operations-first-slice #101); got ${show(row)}`);
 });
 
 test('CS19: the fake graph runs R6 and R7 as the ADR writes them, answering as Neo4j would', async () => {
@@ -580,6 +599,7 @@ async function refused(id, status, code) {
   return x.body;
 }
 const err = (body) => String(body && body.error);
+const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 
 test('CS21: a visitor gets 401, a stranger 403, a text/plain body 415; the command\'s refusal is the route\'s', async () => {
   needDecl();
@@ -676,10 +696,14 @@ test('CS31: with no assistant key, or with no set concept superset, it is refuse
   const keyless = await variant({}, (k) => [post('ni', 'owner', { parent: k.beagleSuperset, name: 'Keyless' })], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = keyless.a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `with no assistant: it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no set can be made. ${S.MAKES_KEY}`, `with no assistant: the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   assert(unchanged(keyless), 'and nothing is written');
   const setless = await variant({ noSetConcept: true }, (k) => [post('ni2', 'owner', { parent: k.beagleSuperset, name: 'Setless' })]);
   const y = setless.a.req('ni2');
   assert(y.status === 409 && y.body.code === 'not-installed' && String(y.body.error).includes(G.SET_CONCEPT), `with no set concept superset, 409 not-installed, naming the set concept's address (Decision 6); got ${y.status} ${show(y.body)}`);
+  assert(err(y.body).includes(ADVICE) && !err(y.body).includes('/api/firmware/install'), `with no set concept superset: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(y.body.error)}`);
+  assert(String(y.body.error) === `This instance has no set concept with a superset (${G.SET_CONCEPT}), so no set can be made: the firmware isn't installed. ${ADVICE}`, `with no set concept superset: the whole sentence, character for character (story 94 AC1); got ${show(y.body.error)}`);
   assert(unchanged(setless), 'and nothing is written');
 });
 
@@ -733,6 +757,8 @@ test('CS34: create-set reads a parent as link-set does: the same nodes accepted,
         `${name}: the same refusal, in the same words (Decision 4); create-set ${show(cs.body)}, link-set ${show(ls.body)}`);
     }
   }
+  // Story graph-operations-first-slice #101: both refuse the orphan set, in requireReached's words.
+  assert(a.req('cs-orphanSet').body.code === 'unreached-parent', `the orphan set, which no superset reaches, is refused unreached-parent; got ${show(a.req('cs-orphanSet').body)}`);
 });
 
 test('CS35: the new module requires nothing that signs, publishes or reads a key', () => {

@@ -5,6 +5,9 @@
 
 # Source configuration
 source /etc/brainstorm.conf # BRAINSTORM_LOG_DIR, NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Script directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -109,7 +112,7 @@ fi
 
 # Step 5: Verify updates
 log_message "Step 5: Verifying updates were successful"
-UPDATED_COUNT=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" \
+UPDATED_COUNT=$(cypher-shell -a "$NEO4J_URI" \
     "MATCH (u:NostrUser) WHERE u.npub IS NOT NULL AND u.pubkey IS NOT NULL AND u.hops < 100 RETURN count(u) as total" \
     --format plain 2>/dev/null | tail -n 1 | tr -d '"' || echo "0")
 

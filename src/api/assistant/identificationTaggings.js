@@ -30,6 +30,8 @@ const {
   OFFERED_TAGGINGS, taggingDTag,
 } = require('../../lib/identification-tags');
 const { lookupByAddresses, tagRelays } = require('./attention');
+const { logFailure } = require('../../lib/answer-failure');
+const { decodeStoredKey } = require('../../lib/stored-key');
 
 const HEX64 = /^[0-9a-f]{64}$/i;
 
@@ -94,7 +96,8 @@ function defaultDeps() {
 function privkeyBytesOf(privkey) {
   if (privkey instanceof Uint8Array) return privkey;
   const s = String(privkey);
-  if (s.startsWith('nsec')) return getNostrTools().nip19.decode(s).data;
+  // A key that can't be decoded throws a fixed error that holds none of it (ADR security-auth-exposure/0008).
+  if (s.startsWith('nsec')) return decodeStoredKey(s, 'the Assistant key');
   return Uint8Array.from(Buffer.from(s, 'hex'));
 }
 
@@ -182,7 +185,7 @@ async function publishAssistantTaggingsFor({ viewer, keys }, deps) {
     try {
       await d.importEvent(signed);
     } catch (err) {
-      const reason = err && err.message ? err.message : String(err);
+      const reason = logFailure('assistant tagging local write', err);
       results.push({
         key: entry.key, name: entry.name, ok: false, stage: 'local', outcome: 'not-delivered', localOnly,
         message: localFailureMessage(subject, reason),

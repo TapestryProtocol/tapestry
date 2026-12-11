@@ -49,7 +49,7 @@ const D6_NODE = 'MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphCha
 const NOT_INSTALLED = Object.freeze({ code: 'not-installed', status: 409, when: "The instance has no assistant key, so it can't tell its own nodes from another author's (design D4), or firmware's own" });
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node that names no node of the graph, and whose deletion no change entry records (a change entry is not a node)' });
 const MADE_ELSEWHERE = Object.freeze({ code: 'made-elsewhere', status: 409, when: 'A node another operation deletes, by its concepts or its role labels: a concept header or one of its core nodes, its JSON schema among them (graph delete-concept, A10.17), a set (graph delete-set, A10.17), a property (graph remove-property, A10.18) or a graph rule (the rulebook); the refusal names the operation to use' });
-const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own elements, which its file in the firmware defines and a firmware reinstall would make again: it changes through lifecycle seed-firmware (A10.37); the refusal names the file" });
+const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own elements, which the installed-firmware list names and a firmware reinstall would make again: it changes through lifecycle seed-firmware; the refusal names the list. So is a node firmware installed for one of its sets' links, which the list names too" });
 const NOT_AN_ELEMENT = Object.freeze({ code: 'not-an-element', status: 409, when: "A node no concept's class thread reaches, such as a tag: it is no element of any concept (design D9); raw delete-node (A10.30, the owner's) removes any node" });
 const HOLDS_ELEMENTS = Object.freeze({ code: 'holds-elements', status: 409, when: 'A node other nodes are elements through: a class-thread link runs from it to another node, which deleting it would take out of the concepts whose class thread runs through it (design D9); the refusal names how many, and the first five' });
 const TOO_MANY = Object.freeze({ code: 'too-many-relationships', status: 409, when: `A node whose delete would remove more than ${count(CAP)} relationships, its tags' counted: one call removes at most ${count(CAP)}, each recorded in its change entry; raw delete-node (A10.30, the owner's) removes any node` });
@@ -120,7 +120,7 @@ module.exports = {
   summary: "Delete one of this instance's own elements, with its relationships and its tags, the whole node kept in its change entry",
   description: [
     "Deletes the element whose tapestryKey is `node`, one of this instance's own: its author is the instance's assistant or its owner, with a letter or without, or it records none. It goes with every relationship it had, in and out, and its tags with theirs. Nothing else is deleted: each node at the other end stays. Nothing is signed or sent anywhere.",
-    "It refuses a node that came from another author's event, an admin's included (`not-own-node`), a person node (`person-node`) and a placeholder the import made (`placeholder-node`). It also refuses what another operation deletes (`made-elsewhere`: a concept header or core node and a JSON schema, `graph delete-concept`; a set, `graph delete-set`; a property, `graph remove-property`; a graph rule, the rulebook), firmware's own elements (`firmware-node`), a node no concept reaches (`not-an-element`), a node other nodes are elements through (`holds-elements`) and one whose delete would remove more than 10,000 relationships (`too-many-relationships`).",
+    "It refuses a node that came from another author's event, an admin's included (`not-own-node`), a person node (`person-node`) and a placeholder the import made (`placeholder-node`). It also refuses what another operation deletes (`made-elsewhere`: a concept header or core node and a JSON schema, `graph delete-concept`; a set, `graph delete-set`; a property, `graph remove-property`; a graph rule, the rulebook), firmware's own elements and the nodes firmware installed for its sets' links, each of which the installed-firmware list names (`firmware-node`), a node no concept reaches (`not-an-element`), a node other nodes are elements through (`holds-elements`) and one whose delete would remove more than 10,000 relationships (`too-many-relationships`).",
     "Its change entry keeps the whole node, its properties, labels, tags and relationships, and JSON held only in the store, so `graph history` shows what went and a mistaken delete can be undone from the entry alone. The same call again changes nothing and records nothing (`already-gone`), saying when, by whom and through which operation it went.",
     "The node's letter, if it has one, stays wherever it was sent, and importing it again makes the node again, as a new node: `export retract` (A10.34) takes a letter back. The derive step's cached copy of its JSON stays in the store until `cache rebuild` (A10.36). `letterRemains` and `cacheRemains` say when either is so.",
   ].join('\n\n'),
@@ -156,7 +156,7 @@ module.exports = {
     const key = inputs.node;
 
     // 1. What needs no graph (Decision 2).
-    if (!K.assistant()) throw refusal(NOT_INSTALLED.code, "This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own: the firmware isn't installed. Install it first (POST /api/firmware/install), then try again. Nothing changed.");
+    if (!K.assistant()) throw refusal(NOT_INSTALLED.code, `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own. ${K.NO_ASSISTANT_KEY} Nothing changed.`);
 
     // 2. The lock on the node (Decision 7): two deletes of one node, and a delete beside an update of it, go one at a
     // time. Neo4j 5.26 lets a lock statement that waited for a node another transaction deleted go on with no error, and
@@ -178,7 +178,7 @@ module.exports = {
     if (elsewhere) throw refusal(MADE_ELSEWHERE.code, sayElsewhere(labelOf(facts), elsewhere), { input: 'node' });
     const file = X.firmwareElementOf(facts.uuid);
     if (file) {
-      throw refusal(FIRMWARE_NODE.code, `${labelOf(facts)} is one of firmware's own elements, which its file ${file} defines: a firmware reinstall would make it again as that file says, so it changes in firmware's definition, through lifecycle seed-firmware (A10.37), never here. Nothing changed.`, { input: 'node' });
+      throw refusal(FIRMWARE_NODE.code, `${labelOf(facts)} is one of firmware's own elements, which the installed-firmware list (${file}) names: a firmware reinstall would make it again, so it changes in firmware's definition, through lifecycle seed-firmware, never here. Nothing changed.`, { input: 'node' });
     }
     if (!conceptKeys.length) {
       throw refusal(NOT_AN_ELEMENT.code, `${labelOf(facts)} is an element of no concept: no concept's class thread reaches it, as for a tag, so it is no element to delete here (design D9). Nothing changed. raw delete-node (A10.30, to come) is the owner's way to remove any node.`, { input: 'node' });

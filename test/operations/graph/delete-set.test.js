@@ -20,6 +20,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const G = require('../../helpers/deleteConceptGraph');
+const PG = require('../../helpers/protectedGraph');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
 const { OTHER, NOBODY, post, nodeOf, without, diff } = G;
@@ -56,6 +57,28 @@ const orphan = (s, p) => {
   const x = nodeOf(s, p.set.sloops);
   s.rels = s.rels.filter((r) => !(r.type === 'IS_A_SUPERSET_OF' && r.to === x.eid));
 };
+/**
+ * The seed's installed-firmware list (story graph-operations-first-slice #110) names firmware's set of marked fields
+ * (first) too: what firmware made is read from the list, not from the firmware files.
+ */
+const LIST = `39999:${TA}:installed-firmware`;
+const listFirst = (s, p) => {
+  if (!s.nodes.some((n) => n.props.uuid === LIST && !n.labels.includes('NostrEventTag'))) {
+    // The list a harness run adds, when the seed has none (the harness takes its own back out after a run).
+    const fake = require('../../helpers/graphFake');
+    const tmpFile = require('path').join(require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'delete-set-list-')), 'state.json');
+    fake.writeState(tmpFile, s);
+    require('../../helpers/installedFirmwareGraph').addDefaultList(fake, tmpFile, { ta: TA });
+    Object.assign(s, fake.readState(tmpFile));
+  }
+  const list = s.nodes.find((n) => n.props.uuid === LIST && !n.labels.includes('NostrEventTag'));
+  const tag = list && s.rels.filter((r) => r.type === 'HAS_TAG' && r.from === list.eid).map((r) => s.nodes.find((n) => n.eid === r.to)).find((n) => n && n.props.type === 'json');
+  if (!tag) throw new Error(`delete-set's seed must hold the installed-firmware list ${LIST}`);
+  const json = JSON.parse(tag.props.value);
+  const first = nodeOf(s, p.set.first).props.uuid;
+  if (!json.graph.nodes.some((n) => n.uuid === first)) json.graph.nodes.push({ slug: first, uuid: first, name: first });
+  tag.props.value = JSON.stringify(json);
+};
 let MAIN = null;
 function main() {
   if (MAIN) return MAIN;
@@ -91,7 +114,7 @@ let DRY = null;
 function dry() {
   if (DRY) return DRY;
   DRY = (async () => {
-    const { file, p, before } = await G.fresh('delete-set-dry', { mutate: orphan });
+    const { file, p, before } = await G.fresh('delete-set-dry', { mutate: (s, q) => { orphan(s, q); listFirst(s, q); } });
     const a = G.runOn(file, [
       ...PREVIEWS.map(([id, more]) => del(id, { set: p.set[id], dryRun: true, ...more })),
       ...['apple', 'kitchen', 'stone', 'pea', 'map', 'dream', 'king'].map((id) => del(id, { set: p.set[id], dryRun: true, withLinks: true })),
@@ -139,7 +162,7 @@ let REF = null;
 function ref() {
   if (REF) return REF;
   REF = (async () => {
-    const { file, p, before } = await G.fresh('delete-set-ref');
+    const { file, p, before } = await G.fresh('delete-set-ref', { mutate: listFirst });
     const entry = before.nodes.find((n) => n.labels.includes('GraphChange')).props.tapestryKey;
     const flower = p.set.flower;
     const a = G.runOn(file, [
@@ -271,8 +294,9 @@ test('DS9: a node that isn\'t a set is refused not-a-set: an element, a property
   for (const id of ['superset', 'bare-superset', 'header', 'properties-set']) assert(/delete-concept/.test(err(await refused(`no-${id}`, 409, 'not-a-set'))), `${id}: names graph delete-concept (Decision 12)`);
 });
 
-test('DS10: one of firmware\'s sets is refused firmware-node, the set of marked fields among them', async () => {
-  await refused('no-first', 409, 'firmware-node');
+test('DS10: one of firmware\'s sets is refused firmware-node, the set of marked fields among them, naming the installed-firmware list', async () => {
+  const body = await refused('no-first', 409, 'firmware-node');
+  assert(String(body.error).includes(`the installed-firmware list (${LIST}) names`), `names the list it is read from (story graph-operations-first-slice #110); got ${show(body.error)}`);
 });
 
 test('DS11: a dry run stops at each of those too', async () => {
@@ -433,6 +457,8 @@ test('DS25: more than 10,000 relationships is refused too-many-relationships; wi
   delete env.TA_PUBKEY;
   const x = G.runOn(bare.file, [del('ni', { set: p.set.flower })], { env }).req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed' && nodeOf(G.readState(bare.file), p.set.flower), `with no assistant key, 409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `with no assistant key: it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own. ${S.MAKES_KEY} Nothing changed.`, `with no assistant key: the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   const seed = await G.seedConcepts({ without: ['concept-header'] });
   const none = path.join(tmp('delete-set-bare-'), 'graph.json');
   G.writeState(none, seed.state);
@@ -456,7 +482,8 @@ test('DS27: it is listed with no guard, repeatKey [set], its three inputs and ev
   const e = ((a.req('list').body.data || {}).operations || []).find((o) => o.group === 'graph' && o.name === 'delete-set');
   assert(e, `graph delete-set is listed; problems: ${show((a.req('list').body.data || {}).problems)}`);
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === '[]' && show(e.repeatKey) === show(['set']), `a write for the owner and admins, no guard, repeatKey [set]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
-  assert(show(sorted(Object.keys(e.inputs))) === show(['dryRun', 'set', 'withLinks']) && e.inputs.set.required === true && e.inputs.withLinks.schema.type === 'boolean' && e.inputs.dryRun.schema.type === 'boolean', `its inputs: set, withLinks and dryRun; got ${show(e.inputs)}`);
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  assert(show(sorted(Object.keys(PG.ownInputs(e.inputs)))) === show(['dryRun', 'set', 'withLinks']) && e.inputs.set.required === true && e.inputs.withLinks.schema.type === 'boolean' && e.inputs.dryRun.schema.type === 'boolean', `its inputs: set, withLinks and dryRun; got ${show(e.inputs)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
   for (const code of ['not-installed', 'person-node', 'placeholder-node', 'not-own-node', 'not-a-set', 'firmware-node', 'too-many-relationships', 'not-empty', 'in-use', 'claimed', 'still-linked']) assert(status[code] === 409, `its refusals include ${code} (409); got ${show(status)}`);
   assert(status['unknown-set'] === 404 || status['unknown-node'] === 404, `and one for a set that names no node (404); got ${show(status)}`);

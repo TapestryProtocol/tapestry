@@ -323,3 +323,7 @@ The digest is the same string's hash either way (the sorted keys joined by `\n`)
 
 **Tests.** `migrate-job.test.js` K5 checks that with no rule the keys are read through `cypherEach`, never through `cypher`, and that the counts and digest are as before. The fake system gains `cypherEach`, which logs its read as `cypher` does, marked streamed, so story 2's traces (`count:keys`) are unchanged. The live check's measurement 5 adds the time and the worker's peak memory of `countGraph`, before migrate, on a scratch graph keyed to production's size.
 
+
+## Amendment 3 (2026-12-11, story graph-operations-first-slice #104): a third migration, and the plan's note
+
+The list of migrations gains a third entry, `word-over-concepts`, with `requires: ['tapestry-keys']` (ADR graph-operations-first-slice/0104 Decision 12). It puts the superset of each of the instance's own concepts whose intension is a JSON schema under word's superset, where word's doesn't reach it already, 500 to a statement, each statement locking its supersets before it reads the reach again and merges. A plan may answer a `note` beside `applied` (ADR graph-operations-first-slice/0104 Decision 13): on a graph with no word concept, or an instance with no assistant key, this one reads as applied and says why, and `already-applied` then adds that note to its own. The text above stays as it was written.

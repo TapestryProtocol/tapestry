@@ -44,7 +44,7 @@ module.exports = {
   group: 'import',
   name: 'file',
   kind: 'write',
-  access: 'owner-and-admins',
+  access: 'owner-only',
   summary: 'Import a tapestry file (what export file writes) into this instance, under its own key',
   description: [
     'The body is a tapestry file, format tapestry-graph-file version 1 (docs/TAPESTRY_GRAPH_FILE.md), sent as application/octet-stream. Its nodes and relationships are made here, all or nothing, in one transaction: the assistant-pubkey placeholder in the file becomes this instance\'s assistant pubkey, each element\'s, set\'s and property\'s address is recomputed over its parent\'s address here (dParent), and each tapestry: link the file wrote as a key placeholder for one of its addresses names the new node\'s key. A link the file left out is restored where this instance holds its other end.',
@@ -123,7 +123,7 @@ module.exports = {
     const caller = context && context.caller;
     const { change, made, changed } = await graph.writeTransaction(async (tx) => {
       // The lock every concept write takes first (Decision 2, step 8.1), as lifecycle seed-firmware takes it.
-      await tx.run('MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n.tapestryLock = true REMOVE n.tapestryLock', { uuid: `39998:${ta}:concept-header` });
+      await tx.run('MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n.tapestryLock = true REMOVE n.tapestryLock', { uuid: require('../../../lib/installedFirmware').conceptAddress('concept-header') });
       const readT = (q, params) => tx.read(q, params);
       const now = await heldAt(readT, lookups);
       // A node that arrived at a file address since the read: its key isn't the one the links were given.
@@ -330,6 +330,8 @@ async function writeTags(tx, rows, labels) {
  */
 async function updateNodes(tx, groups) {
   const { KEEP_PROPERTIES } = require('../export/_file');
+  // An update never touches pubkey: an own node's is this instance's, and a file that leaves it out mustn't clear it.
+  const UPDATE_PROPERTIES = KEEP_PROPERTIES.filter((k) => k !== 'pubkey');
   const { LABELS } = require('../graph/_eventless');
   const keys = [];
   for (const [labels, all] of groups) {
@@ -339,11 +341,11 @@ async function updateNodes(tx, groups) {
       const { rows: out } = await tx.run(
         `UNWIND $rows AS x
          MATCH (n:NostrEvent|TapestryNode {uuid: x.uuid})
-         SET ${KEEP_PROPERTIES.map((k) => `n.${k} = x.${k}`).join(', ')}, n.tapestryKey = x.key, n:TapestryNode:${labels}
+         SET ${UPDATE_PROPERTIES.map((k) => `n.${k} = x.${k}`).join(', ')}, n.tapestryKey = x.key, n:TapestryNode:${labels}
          ${others.length ? `REMOVE ${others.map((l) => `n:${l}`).join(', ')}` : ''}
          RETURN count(n) AS made`,
         // Every kept property named in the row (none is uuid or key), null where the file has none, so the SET removes it.
-        { rows: rows.map((r) => ({ ...Object.fromEntries(KEEP_PROPERTIES.map((k) => [k, r.props[k] === undefined ? null : r.props[k]])), uuid: r.uuid, key: r.key })) },
+        { rows: rows.map((r) => ({ ...Object.fromEntries(UPDATE_PROPERTIES.map((k) => [k, r.props[k] === undefined ? null : r.props[k]])), uuid: r.uuid, key: r.key })) },
       );
       const made = out.length ? Number(out[0].made) : 0;
       if (made !== rows.length) throw new Error(`the nodes labelled ${labels} were not all changed: ${made} of ${rows.length}`);

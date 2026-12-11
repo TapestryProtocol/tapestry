@@ -18,7 +18,7 @@ const crypto = require('crypto');
  * page; Cancel imports nothing; a refusal shows its message, with nothing to import.
  *
  *   IM1 — the owner sees "Import from file".                                                   [AC2 +]
- *   IM2 — an admin who is not the owner sees it too.                                           [AC2 +]
+ *   IM2 — an admin who is not the owner sees no Import control (owner-only since PR #270).  [AC2 −]
  *   IM3 — a signed-in guest sees no Import control (the page still renders).                   [AC2 −]
  *   IM4 — a signed-out visitor sees no Import control.                                         [AC2 −]
  *   IM5 — picking a file previews it, before anything is imported: the file's bytes go to the
@@ -129,10 +129,11 @@ test.describe('Import a tapestry file (firmware-from-file #2)', () => {
     await expect(importButton(page)).toBeVisible({ timeout: 10000 });
   });
 
-  test('IM2: an admin who is not the owner sees "Import from file"', async ({ page }) => {
+  test('IM2: an admin who is not the owner sees no Import control (import file is owner-only)', async ({ page }) => {
     await mock(page, { classification: 'admin' });
     await open(page);
-    await expect(importButton(page)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: /create new tapestry/i })).toBeVisible({ timeout: 10000 });
+    await expect(importButton(page)).toHaveCount(0);
   });
 
   test('IM3: a signed-in guest sees no Import control', async ({ page }) => {

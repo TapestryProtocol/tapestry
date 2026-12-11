@@ -1,9 +1,10 @@
 'use strict';
 /**
  * The child process of test/operations/firmware-install-refuses-without-local-trust.test.js (graph-operations-first-slice
- * #73): it loads registerNormalizeRoutes for real, with stand-ins, and calls the handler it registers for
- * POST /api/firmware/install once per case. A child of its own, so the stand-ins it puts in require.cache never reach
- * another suite.
+ * #73): it loads registerFirmwareApiRoutes for real, with stand-ins and the firmware's files carried, and calls the
+ * handler it registers for POST /api/firmware/install once per case (story graph-operations-first-slice #112: the
+ * normalize routes no longer register it, ADR 0112 Decision 6). A child of its own, so the stand-ins it puts in
+ * require.cache never reach another suite.
  *
  * stdin: { cases: [{ trust, body?, noBody?, headers?, markEnv?, install? }] }
  *   trust    the value of TAPESTRY_LOCAL_TRUST for the call; null deletes it
@@ -12,7 +13,7 @@
  *   install  what the stand-in handleFirmwareInstall does: 'return' (the default) gives a marker, 'throw' throws a
  *            marked error, 'reject' returns a promise that rejects with one
  * stdout: one line `@@RESULT@@<json>` with { registered, isRouteExport, results }, where each result is
- *   { status, json, writes, returnedMarker, returnedWhatItGave, installCalls, sameArgs, bridgeCalls, appHandleCalls,
+ *   { status, json, writes, returnedMarker, returnedWhatItGave, installCalls, sameArgs, sameReq, bridgeCalls, appHandleCalls,
  *     threw, threwWhatItGave, rejected, consoleCalls }. The route's return value is taken as it comes, not awaited; a
  *   promise it returns is awaited apart. consoleCalls counts calls of console's log, warn, error and info in the call.
  *
@@ -65,6 +66,8 @@ async function main() {
       return p;
     }
     record.gave = MARKER;
+    // It answers through the response it is given, as the real install does (story graph-operations-first-slice #110).
+    if (args[1] && typeof args[1].json === 'function') args[1].json({ success: true, created: 0 });
     return MARKER;
   };
   stubModule(require.resolve(path.join(ROOT, 'src/firmware/install')), {
@@ -106,8 +109,8 @@ async function main() {
     post: (p, h) => { if (p === '/api/firmware/install') registered.push(h); },
     put: () => {}, delete: () => {}, patch: () => {}, use: () => {},
   };
-  const { registerNormalizeRoutes } = require(path.join(ROOT, 'src/api/normalize'));
-  await registerNormalizeRoutes(app);
+  const { registerFirmwareApiRoutes } = require(path.join(ROOT, 'src/api/firmware'));
+  registerFirmwareApiRoutes(app);
 
   const routeFile = path.join(ROOT, 'src/api/firmware/installRoute.js');
   let routeExport = null;
@@ -165,6 +168,7 @@ async function main() {
       returnedWhatItGave: gave !== undefined && returned === gave,
       installCalls: calls.length,
       sameArgs: calls.length === 1 && calls[0].length === 2 && calls[0][0] === req && calls[0][1] === res,
+      sameReq: calls.length === 1 && calls[0].length === 2 && calls[0][0] === req,
       bridgeCalls: record.bridge.length,
       appHandleCalls,
       threw: threwErr ? String(threwErr.message) : null,

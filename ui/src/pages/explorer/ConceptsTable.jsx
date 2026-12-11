@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
+import { conceptPath } from '@tapestry/explorerAddress';
 import {
   NAMES, COUNTS, namesDone, cellState, sitsState, stripShows, countText, mergeCounts, mergePlacement, choiceOf, choiceCounts,
   sitsUnderParts, sitsUnderText,
@@ -12,6 +13,7 @@ import Parts from './Parts';
 import Skeleton from './Skeleton';
 import FailurePanel from './FailurePanel';
 import NothingToShow from './NothingToShow';
+import { readAll } from './readAll';
 
 /**
  * The Concepts table: every concept header of the whole graph, seen from everyone's point of view
@@ -29,6 +31,11 @@ import NothingToShow from './NothingToShow';
  * it late: a write is weighed against the last one sent until the address shows that one. The table's filter box
  * takes the address's key, which is new for every navigation, so it can tell a late render from an address that
  * moved. The first read follows the address: the rows show once every read its view needs has ended.
+ *
+ * Story tapestry-explorer-read/3 (ADR tapestry-explorer-read/0003 Decisions 6 and 9): the reads go through readAll.js.
+ * A Name cell is a link to the concept's "Overview" when its row has a superset. In a "Sits under" cell each bold
+ * concept name is a link to that concept's "Overview", and the bold "word" a link to the word's, through the
+ * placement answer's `word`.
  */
 
 const LIST = '/api/tapestry/graph/list-concepts';
@@ -39,36 +46,6 @@ const COUNT_KEYS = ['sets', 'properties', 'elements'];
 const CHOICES = ['all', 'word', 'outside', 'no-superset'];
 const VIEW = { choices: CHOICES, sorts: ['name', ...COUNT_KEYS, 'sits-under'] };
 const NOUN = { one: WORDS.L20[1], many: WORDS.L20[0], thing: FILLS.thing, things: FILLS.things };
-
-// One page of a read: the answer's data, { refused: status } for a 401 or a 403, or null when the read failed.
-async function readPage(query, cursor) {
-  try {
-    const res = await fetch(`${LIST}?${new URLSearchParams(cursor ? { ...query, cursor } : query)}`);
-    if (res.status === 401 || res.status === 403) return { refused: res.status };
-    if (!res.ok) return null;
-    const body = await res.json();
-    return body && body.success === true && body.data ? body.data : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Follows one read's cursor to the end while `live()` holds, handing each page's rows to `onRows`. Answers 'in',
- * 'failed', { refused } or null when the table left the page.
- */
-async function readAll(query, live, onRows) {
-  let cursor = null;
-  do {
-    const page = await readPage(query, cursor);
-    if (!live()) return null;
-    if (page && page.refused) return page;
-    if (!page) return COUNTS.failed;
-    onRows(page.concepts);
-    cursor = page.cursor;
-  } while (cursor);
-  return COUNTS.in;
-}
 
 const nameOf = (row) => (typeof row.name === 'string' && row.name !== '' ? row.name : null);
 const descriptionOf = (row) => (typeof row.description === 'string' && row.description !== '' ? row.description : null);
@@ -81,6 +58,8 @@ export default function ConceptsTable({ onReadStatus }) {
   const [namesRun, setNamesRun] = useState(1);
   const [countsRun, setCountsRun] = useState(0);
   const [placementRun, setPlacementRun] = useState(0);
+  // The concept word's tapestryKey, as the placement read answers it: the link of each bold "word".
+  const [word, setWord] = useState(null);
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   // Whether the rows have shown since the names were last read: until then the table follows the address's first read.
@@ -94,7 +73,7 @@ export default function ConceptsTable({ onReadStatus }) {
     let live = true;
     (async () => {
       const read = [];
-      const end = await readAll(NAMES_QUERY, () => live, (page) => { read.push(...page); });
+      const end = await readAll(LIST, NAMES_QUERY, 'concepts', () => live, (page) => { read.push(...page); });
       if (end === null) return;
       if (end.refused) { onReadStatus(end.refused); return; }
       if (end === COUNTS.failed) { setNames(NAMES.failed); return; }
@@ -112,7 +91,10 @@ export default function ConceptsTable({ onReadStatus }) {
     if (!placementRun) return undefined;
     let live = true;
     (async () => {
-      const end = await readAll(PLACEMENT_QUERY, () => live, (page) => { setRows((before) => mergePlacement(before, page)); });
+      const end = await readAll(LIST, PLACEMENT_QUERY, 'concepts', () => live, (page, data) => {
+        setRows((before) => mergePlacement(before, page));
+        if (typeof data.word === 'string' && data.word !== '') setWord(data.word);
+      });
       if (end === null) return;
       if (end.refused) { onReadStatus(end.refused); return; }
       setPlacement(end);
@@ -124,7 +106,7 @@ export default function ConceptsTable({ onReadStatus }) {
     if (!countsRun) return undefined;
     let live = true;
     (async () => {
-      const end = await readAll(COUNTS_QUERY, () => live, (page) => { setRows((before) => mergeCounts(before, page)); });
+      const end = await readAll(LIST, COUNTS_QUERY, 'concepts', () => live, (page) => { setRows((before) => mergeCounts(before, page)); });
       if (end === null) return;
       if (end.refused) { onReadStatus(end.refused); return; }
       setCounts(end);
@@ -197,16 +179,20 @@ export default function ConceptsTable({ onReadStatus }) {
     };
     const sitsCell = (row) => {
       const state = sitsState(row, placement);
-      if (state === COUNTS.in) return <Parts of={sitsUnderParts(row.placement, WORDS)} />;
+      if (state === COUNTS.in) return <Parts of={sitsUnderParts(row.placement, WORDS, word)} />;
       if (state === COUNTS.pending) return <span className="explorer-bar explorer-bar-sits" aria-hidden="true" />;
       return WORDS.X40[1];
     };
+    const nameCell = (row) => {
+      const name = nameOf(row) || <span className="caption">{WORDS.X84}</span>;
+      return row.hasSuperset === true ? <Link to={conceptPath(row.tapestryKey)} className="explorer-link">{name}</Link> : name;
+    };
     return [
-      { key: 'name', term: WORDS.X86[0], width: '30%', cell: (row) => nameOf(row) || <span className="caption">{WORDS.X84}</span> },
+      { key: 'name', term: WORDS.X86[0], width: '30%', cell: nameCell },
       ...COUNT_KEYS.map((k, i) => ({ key: k, term: WORDS.X86[i + 1], numeric: true, width: '11%', cell: countCell(k) })),
       { key: 'sits-under', term: WORDS.X86[4], width: '37%', oneLine: true, cell: sitsCell },
     ];
-  }, [counts, placement]);
+  }, [counts, placement, word]);
 
   const choices = CHOICES.map((key, i) => {
     let count = counted[key];
@@ -239,7 +225,7 @@ export default function ConceptsTable({ onReadStatus }) {
         spec={spec}
         columns={columns}
         choices={choices}
-        filterLabel={WORDS.X79}
+        filterLabel={WORDS.X79[0]}
         noun={NOUN}
         rowKey={(row) => row.tapestryKey}
         rowName={(row) => nameOf(row) || WORDS.X84}
@@ -257,7 +243,7 @@ export default function ConceptsTable({ onReadStatus }) {
   return (
     <Card className="explorer-table-card">
       <p className="explorer-table-head body-small">{WORDS.CP1}</p>
-      <p role="status" className="explorer-status body-small">{captionOn && reading ? WORDS.X85 : null}</p>
+      <p role="status" className="explorer-status body-small">{captionOn && reading ? WORDS.X85[0] : null}</p>
       {body}
     </Card>
   );

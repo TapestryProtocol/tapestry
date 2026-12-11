@@ -1,0 +1,6 @@
+Neo4j 5.26.35 community, 2026-12-11T07:25:15.185Z
+
+## Deadlock: the second batch against a transaction that holds word's superset and 1,000 other nodes and waits on the batch's first superset
+apply: {"error":"Neo.TransientError.Transaction.DeadlockDetected"}; the other transaction: got the lock; links from word's superset before 9, after 509
+plan after: applied false, links 503
+a second run: linked 503, alreadyReached 0; plan after it: applied true, links 0

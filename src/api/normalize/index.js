@@ -11,28 +11,20 @@ const { keyNode } = require('../../lib/tapestry-key-cypher');
 const { getOwnerAssistantKeys } = require('../../utils/assistantKeys');
 const { exec } = require('child_process');
 const crypto = require('crypto');
-const firmware = require('./firmware');
+// The installed firmware, read from the graph on each request (src/lib/routeFirmware.js; ADR
+// graph-operations-first-slice/0112 Decisions 1 to 3): registerNormalizeRoutes loads it before every /api/normalize route.
+const firmware = require('../../lib/routeFirmware');
 const { buildImportCypher, executeCypher } = require('../neo4j/eventSync');
+const { answerFailure } = require('../../lib/answer-failure');
 const dtag = require('../../lib/dtag');
 // The form of a tapestryKey, as the graph operations check it (ADR graph-operations-foundation/0004 Decision 7).
 const { KEY_PATTERN } = require('../../operations/catalog/graph/_nodes');
 
-// ── Relationship type aliases from firmware ──────────────────
-// Use REL.XXX instead of hardcoded strings. These resolve to the
-// Neo4j alias (e.g., REL.CLASS_THREAD_INITIATION → REL.CLASS_THREAD_INITIATION).
-const REL = {
-  CLASS_THREAD_INITIATION:      firmware.relAlias('CLASS_THREAD_INITIATION'),
-  CLASS_THREAD_PROPAGATION:     firmware.relAlias('CLASS_THREAD_PROPAGATION'),
-  CLASS_THREAD_TERMINATION:     firmware.relAlias('CLASS_THREAD_TERMINATION'),
-  CORE_NODE_JSON_SCHEMA:        firmware.relAlias('CORE_NODE_JSON_SCHEMA'),
-  CORE_NODE_PRIMARY_PROPERTY:   firmware.relAlias('CORE_NODE_PRIMARY_PROPERTY'),
-  CORE_NODE_PROPERTIES:         firmware.relAlias('CORE_NODE_PROPERTIES'),
-  CORE_NODE_PROPERTY_TREE_GRAPH: firmware.relAlias('CORE_NODE_PROPERTY_TREE_GRAPH'),
-  CORE_NODE_CORE_GRAPH:         firmware.relAlias('CORE_NODE_CORE_GRAPH'),
-  CORE_NODE_CONCEPT_GRAPH:      firmware.relAlias('CORE_NODE_CONCEPT_GRAPH'),
-  PROPERTY_MEMBERSHIP:          firmware.relAlias('PROPERTY_MEMBERSHIP'),
-  PROPERTY_ENUMERATION:         firmware.relAlias('PROPERTY_ENUMERATION'),
-};
+// ── Relationship type aliases from the installed firmware ────
+// Use REL.XXX instead of hardcoded strings. Each key is a getter that answers the Neo4j alias the installed firmware
+// gives at the moment it is read (e.g., REL.CLASS_THREAD_INITIATION → IS_THE_CONCEPT_FOR), so requiring this file reads
+// no name, and a request reads the names its own load found (ADR graph-operations-first-slice/0112 Decision 3).
+const REL = firmware.REL;
 
 // ── Lazy-load nostr-tools ─────────────────────────────────────
 let _nt = null;
@@ -122,6 +114,9 @@ function publishToStrfry(event) {
       if (err) reject(new Error(`strfry import failed: ${err.message}`));
       else resolve();
     });
+    // A child that exits before it reads (strfry not installed) fails the write with EPIPE; its exit says
+    // why, through exec's callback, so the stream's error is dropped rather than left to stop the process.
+    child.stdin.on('error', () => {});
     child.stdin.write(JSON.stringify(event) + '\n');
     child.stdin.end();
   });
@@ -209,32 +204,9 @@ async function importEventDirect(event, uuid) {
   }
 }
 
-// ── UUID lookups (via firmware) ───────────────────────────────
-// Concept UUIDs are computed from firmware slug + TA pubkey via firmware.conceptUuid().
-// Reverse lookup via firmware.conceptSlugFromUuid().
-
-// Reverse lookup: z-tag UUID → role name
-// Uses firmware.conceptSlugFromUuid() with a compatibility map for legacy role names
-function roleFromZTag(zTagValue) {
-  const slug = firmware.conceptSlugFromUuid(zTagValue);
-  if (!slug) return null;
-  // Map firmware slugs to legacy role names used in the codebase
-  const slugToRole = {
-    'superset': 'superset',
-    'json-schema': 'schema',
-    'graph': 'graph',
-    'relationship': 'relationship',
-    'set': 'set',
-    'property': 'property',
-    'primary-property': 'primaryProperty',
-    'node-type': 'nodeType',
-    'relationship-type': 'relationshipType',
-    'list': 'list',
-    'json-data-type': 'jsonDataType',
-    'graph-type': 'graphType',
-  };
-  return slugToRole[slug] || slug;
-}
+// ── UUID lookups (via the installed firmware) ─────────────────
+// Concept UUIDs come from the installed-firmware reader via firmware.conceptUuid(): 39998:<assistant>:<slug> for a
+// kernel slug, or one the installed list names; null otherwise, and with no assistant key.
 
 // ── Node role definitions ────────────────────────────────────
 const NODE_ROLES = ['superset', 'schema', 'primary-property', 'properties', 'core-graph', 'concept-graph', 'property-graph'];
@@ -640,6 +612,7 @@ async function handleNormalizeSkeleton(req, res) {
           imports: [],
         },
         coreNodesGraph: {
+          slug: `core-nodes-graph-for-the-concept-of-${slugPlural}`,
           description: `the set of core nodes for the concept of ${plural.toLowerCase()}`,
           constituents: {
             conceptHeader: headerUuid,
@@ -1021,6 +994,7 @@ async function handleNormalizeJson(req, res) {
           imports: [],
         },
         coreNodesGraph: {
+          slug: `core-nodes-graph-for-the-concept-of-${ngSlugPlural}`,
           description: `the set of core nodes for the concept of ${plural.toLowerCase()}`,
           constituents: {
             conceptHeader: h.headerUuid,
@@ -1653,6 +1627,7 @@ async function handleCreateConcept(req, res) {
         imports: [],
       },
       coreNodesGraph: {
+        slug: `core-nodes-graph-for-the-concept-of-${slugPlural}`,
         description: `the set of core nodes for the concept of ${names.oNames.plural}`,
         constituents: {
           conceptHeader: headerUuid,
@@ -5671,6 +5646,10 @@ async function registerNormalizeRoutes(app) {
   // Load TA signing key from secure storage at startup
   await loadTAKey();
 
+  // Every route below reads the installed firmware's names and addresses, so the reader loads before each request
+  // (ADR graph-operations-first-slice/0112 Decision 2). A failed load is logged and the request goes on.
+  app.use('/api/normalize', firmware.loadFirst);
+
   app.post('/api/normalize/skeleton', handleNormalizeSkeleton);
   app.post('/api/normalize/json', handleNormalizeJson);
   app.post('/api/normalize/create-concept', handleCreateConcept);
@@ -5732,9 +5711,8 @@ async function registerNormalizeRoutes(app) {
   const { handleNodePrimitivesProbe } = require('./nodePrimitivesProbe');
   app.get('/api/normalize/node-primitives', handleNodePrimitivesProbe);
 
-  // Firmware install: the route refuses while local trust is off (src/api/firmware/installRoute.js)
-  const { firmwareInstallRoute } = require('../firmware/installRoute');
-  app.post('/api/firmware/install', firmwareInstallRoute);
+  // The firmware install's route is registered once, by registerFirmwareApiRoutes (src/api/firmware/index.js; ADR
+  // graph-operations-first-slice/0112 Decision 6).
 }
 
 module.exports = { registerNormalizeRoutes };
@@ -6019,9 +5997,16 @@ async function handleApplyEnumerations(req, res) {
 
     const store = require('../../lib/tapestry-store');
 
-    // Load manifest enumerations to look up enforce-wordType-conditionals
-    const manifest = firmware.getManifest();
-    const manifestEnumerations = manifest.enumerations || {};
+    // The enumeration switches are an instruction to today's install, read from the firmware files the instance
+    // carries (src/api/firmware/carried.js; ADR graph-operations-first-slice/0112 Decision 5). With none carried, no
+    // switch is read and no enumeration is enforced.
+    // The line is logged only when no switch was read and no firmware version is carried, so a manifest whose switches
+    // are enforced is never said to be missing.
+    const { carried, carriedEnumerations } = require('../firmware/carried');
+    const manifestEnumerations = carriedEnumerations();
+    if (!Object.keys(manifestEnumerations).length && !carried().version) {
+      log.push('  The instance carries no firmware files, so no enforce-wordType-conditionals switch was read: none is enforced.');
+    }
 
     /** Navigate a dotted path into an object. Returns undefined if path doesn't resolve. */
     function getByPath(obj, dotPath) {
@@ -6331,7 +6316,6 @@ async function handleApplyEnumerations(req, res) {
     log.push(`\n── Summary: ${updated} schema(s) updated ──`);
     return res.json({ success: true, updated, log });
   } catch (error) {
-    console.error('normalize/apply-enumerations error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'normalize apply enumerations', body: { success: false, error: 'Could not apply the enumerations.' } });
   }
 }

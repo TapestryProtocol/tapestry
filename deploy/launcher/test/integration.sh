@@ -176,7 +176,7 @@ step "details, and a marker to prove data survives"
 DETAIL="$(api GET "/api/brains/$SLUG")"
 PW="$(field "$DETAIL" neo4jPassword)"
 [ "${#PW}" = 32 ] && ok "owner reads the password" || die "no password in: $DETAIL"
-cypher() { docker exec "$C" cypher-shell -u neo4j -p "$PW" --format plain "$1"; }
+cypher() { NEO4J_PASSWORD="$PW" docker exec -e NEO4J_USERNAME=neo4j -e NEO4J_PASSWORD "$C" cypher-shell --format plain "$1"; }
 cypher "CREATE (:IntegrationMarker {v: 'still here'})" >/dev/null || die "could not write a marker"
 
 step "destroy keeps the volumes"

@@ -190,20 +190,34 @@ const settle = async (f) => { try { return { value: await f() }; } catch (e) { r
 (async () => {
   try {
     const G = require(ROOT + '/test/helpers/graphFake.js');
-    // A node at an address of firmware's own nodes whose d-tag isn't a firmware concept's (isFirmwareNode, not isFirmware).
+    // A node at an address of firmware's own nodes whose d-tag isn't a firmware concept's (isFirmwareNode, not
+    // isFirmware). What firmware made is read from the installed-firmware list (story graph-operations-first-slice
+    // #110): the node is added, the seed's list names it, and the reader loads the list before firmwareNodeAddresses.
     const K = require(ROOT + '/src/operations/catalog/graph/_concepts.js');
-    const fwAddress = [...K.firmwareNodeAddresses().addresses].sort().find((a) => !K.isFirmware(a));
+    const R = require(ROOT + '/src/lib/installedFirmware.js');
     const fwKey = require('crypto').randomUUID();
-    if (fwAddress) {
+    {
+      // The list a harness run adds, when the seed has none (the harness takes its own back out after a run).
+      const ta0 = G.readState(${JSON.stringify(file)}).nodes.find((n) => n.props.tapestryKey === ${JSON.stringify(ctx.c.word)}).props.pubkey;
+      require(ROOT + '/test/helpers/installedFirmwareGraph.js').addDefaultList(G, ${JSON.stringify(file)}, { ta: ta0 });
       const st = G.readState(${JSON.stringify(file)});
+      const ta = ta0;
+      const address = '39999:' + ta + ':a-firmware-node-no-concept-names';
+      const list = st.nodes.find((n) => n.props.uuid === '39999:' + ta + ':installed-firmware' && !n.labels.includes('NostrEventTag'));
+      const tag = list && st.rels.filter((r) => r.type === 'HAS_TAG' && r.from === list.eid).map((r) => st.nodes.find((n) => n.eid === r.to)).find((n) => n && n.props.type === 'json');
+      if (!tag) throw new Error("describe-node's seed must hold the installed-firmware list");
+      const json = JSON.parse(tag.props.value);
+      json.graph.nodes.push({ slug: address, uuid: address, name: address });
+      tag.props.value = JSON.stringify(json);
       const EG = require(ROOT + '/test/helpers/enumerationGraph.js');
-      const b = EG.builder(st);
-      if (!b.byUuid(fwAddress)) b.add(['ListItem', 'TapestryNode'], { uuid: fwAddress, kind: 39999, pubkey: st.nodes.find((n) => n.props.tapestryKey === ${JSON.stringify(ctx.c.word)}).props.pubkey, name: 'firmware node', tapestryKey: fwKey });
+      EG.builder(st).add(['ListItem', 'TapestryNode'], { uuid: address, kind: 39999, pubkey: ta, name: 'firmware node', tapestryKey: fwKey });
       G.writeState(${JSON.stringify(file)}, st);
     }
-    out.fwAddress = fwAddress || null;
     Object.assign(require(ROOT + '/src/operations/graph.js'), G.fakeGraph(${JSON.stringify(file)}));
     const read = G.readerOver(G.readState(${JSON.stringify(file)}));
+    await R.ensure(read, { now: Date.now() });
+    const fwAddress = [...K.firmwareNodeAddresses().addresses].sort().find((a) => a.endsWith(':a-firmware-node-no-concept-names') && !K.isFirmware(a));
+    out.fwAddress = fwAddress || null;
     const W = require(ROOT + '/src/operations/catalog/graph/_walk.js');
     const REL = require(ROOT + '/src/operations/catalog/graph/_relationships.js');
     const D = require(${JSON.stringify(DECL)});
@@ -329,12 +343,13 @@ test('DN5 [AC1, Decision 4]: concepts are those whose class thread reaches the n
   const { ctx } = await mainRun();
   const { out } = await capsRun();
   const odd = await main('odd');
-  assert(show(odd.concepts.map((c) => c.tapestryKey)) === show([ctx.c.agent, ctx.c.bot]) && show(odd.concepts.map((c) => c.name)) === show(['agent', 'bot']) && odd.conceptsMore === false, `oddOne: agent and bot, by name; got ${show(odd.concepts)}`);
+  // Word's too: create-concept puts each concept's superset under word's (story graph-operations-first-slice #104).
+  assert(show(odd.concepts.map((c) => c.tapestryKey)) === show([ctx.c.agent, ctx.c.bot, ctx.c.word]) && show(odd.concepts.map((c) => c.name)) === show(['agent', 'bot', 'word']) && odd.conceptsMore === false, `oddOne: agent, bot and word, by name; got ${show(odd.concepts)}`);
   // Each entry also says whether the node fits the concept (story 77, ADR 0077), which describe-node-fits.test.js holds.
   const refs = (list) => list.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name }));
   assert(show(refs(odd.concepts)) === show(out.conceptsOf.odd), `the concepts are _walk.js's conceptsOf; got ${show([odd.concepts, out.conceptsOf.odd])}`);
   const r2 = await main('r2');
-  assert(show(refs(r2.concepts)) === show(out.conceptsOf.r2) && r2.concepts.length === 3, `R2, under android's superset under bot's under agent's: three concepts; got ${show(r2.concepts)}`);
+  assert(show(refs(r2.concepts)) === show(out.conceptsOf.r2) && r2.concepts.length === 4 && r2.concepts.some((c) => c.tapestryKey === ctx.c.word), `R2, under android's superset under bot's under agent's, and so under word's: four concepts; got ${show(r2.concepts)}`);
   assert(show((await main('plain')).concepts) === show([]), 'a node no class thread reaches has none');
 });
 
@@ -342,8 +357,9 @@ test('DN6 [AC1, Decision 6]: partOf names the concept a header heads, the concep
   const { ctx } = await mainRun();
   const parts = async (id) => (await main(id)).partOf.map((p) => [p.concept, p.as]);
   assert(show(await parts('bot')) === show([[ctx.c.bot, 'conceptHeader']]), `bot heads bot; got ${show(await parts('bot'))}`);
-  assert(show(await parts('superset')) === show(sorted([ctx.c.bot, ctx.c.agent]).map((k) => [k, 'superset'])), `bot's superset: bot's and agent's class threads reach it; got ${show(await parts('superset'))}`);
-  assert(show(await parts('crew')) === show(sorted([ctx.c.bot, ctx.c.agent]).map((k) => [k, 'set'])), `crew: bot and agent; got ${show(await parts('crew'))}`);
+  // Word's class thread reaches them too: create-concept puts each concept's superset under word's (story #104).
+  assert(show(await parts('superset')) === show(sorted([ctx.c.bot, ctx.c.agent, ctx.c.word]).map((k) => [k, 'superset'])), `bot's superset: bot's, agent's and word's class threads reach it; got ${show(await parts('superset'))}`);
+  assert(show(await parts('crew')) === show(sorted([ctx.c.bot, ctx.c.agent, ctx.c.word]).map((k) => [k, 'set'])), `crew: bot, agent and word; got ${show(await parts('crew'))}`);
   assert(show(await parts('project')) === show([[ctx.c.bot, 'property']]), `project is in bot's tree; got ${show(await parts('project'))}`);
   assert(show(await parts('primary')) === show([[ctx.c.bot, 'primaryProperty']]), `bot's primary property; got ${show(await parts('primary'))}`);
   assert(show(await parts('schema')) === show([[ctx.c.bot, 'jsonSchema']]), `bot's JSON schema node; got ${show(await parts('schema'))}`);
@@ -441,7 +457,8 @@ test('DN18 [AC3, review finding 1]: an LMDB reference too long for the store is 
   const d = await main('long-ref');
   assert(show(codesOf(d)) === show(['unreadable-json']) && d.fields.json === null && d.fields.offloaded === true, `Long Ref: described, unreadable-json; got ${show(d.problems)} ${show(d.fields).slice(0, 300)}`);
   assert(/longer than any the store holds/.test(d.fields.problem) && d.fields.problem.length < 400, `fields.problem says the key is too long, and doesn't quote it whole; got ${show(d.fields.problem).slice(0, 300)}`);
-  assert(d.concepts.length === 2 && d.concepts.some((c) => c.tapestryKey === ctx.c.bot) && d.provenance.letter !== null, `the rest of its answer is there; got ${show(d.concepts)}`);
+  // Three concepts: agent, bot and word, whose superset create-concept puts bot's under (story #104).
+  assert(d.concepts.length === 3 && d.concepts.some((c) => c.tapestryKey === ctx.c.bot) && d.concepts.some((c) => c.tapestryKey === ctx.c.word) && d.provenance.letter !== null, `the rest of its answer is there; got ${show(d.concepts)}`);
   // bot's header with such a reference: the header and Odd One under it are each described.
   const file = await copyOf('describe-node-longref-');
   const st = S.readState(file);

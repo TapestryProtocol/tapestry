@@ -5,6 +5,9 @@
 # bash addSetsOfMetricsCards.sh
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_LOG_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Get log directory
 LOG_DIR="$BRAINSTORM_LOG_DIR"
@@ -37,7 +40,7 @@ echo "$(date): Starting addSetsOfMetricsCards" >> ${LOG_FILE}
 numSets=1
 iterations=1
 while [[ "$numSets" -gt 0 ]] && [[ "$iterations" -lt 20 ]]; do
-    cypherResults=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER1")
+    cypherResults=$(cypher-shell -a "$NEO4J_URI" "$CYPHER1")
     numSets="${cypherResults:8}"
     echo "$(date): numSets = $numSets"
     echo "$(date): numSets = $numSets" >> ${LOG_FILE}

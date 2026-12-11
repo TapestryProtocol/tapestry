@@ -19,16 +19,18 @@
  *        them (integers among fractions all as floats: Amendment 2.6), an empty list and a null as nothing, a mixed
  *        list, a list holding a null or an object as skipped, and a value that doesn't match the schema's type copied as
  *        the JSON holds it
- *   MF6  each refusal of AC3, from field-mark-allowed: unknown-concept, unknown-field, no-property-node (no node, only
- *        create-property's, no primary property), not-plain, unusable-name, property-taken, property-in-use; nothing
- *        changes, and each says in words what was wrong
- *   MF7  with no concept for neo4j properties, or no first set, it is refused not-installed
+ *   MF6  each refusal of AC3 is the operation's own (story graph-operations-first-slice #105): unknown-concept,
+ *        unknown-field, no-property-node (no node, only create-property's, no primary property), not-plain,
+ *        unusable-name, property-taken, property-in-use, each with no rule; nothing changes, and each says in words what
+ *        was wrong
+ *   MF7  with no concept for neo4j properties, or no first set, it is refused not-installed; with no assistant key too,
+ *        its sentence saying what makes one and naming no install (story 97)
  *   MF8  above 10,000 elements it is refused too-many-elements and nothing changes; at 10,000 it marks
  *   MF9  inputs: a concept that isn't a tapestryKey, a field that isn't a plain name, a missing field
  *   MF10 nothing is signed; a visitor gets 401, a stranger 403, a text/plain body 415, and none changes anything; an
  *        admin's mark is recorded as the admin's
  *   MF11 the command marks one too, recorded as the command's, and its refusal matches the route's
- *   MF12 it is listed with its guard, repeatKey and refusals, and has its /docs entry
+ *   MF12 it is listed with no guard, its repeatKey and refusals, and has its /docs entry
  *   MF13 graph history finds the mark's entry by the concept's header, by the property node and by an element
  *   MF14 a Cypher read of dog's elements filters on dog_breed (AC6, over the fake; the live check reads Neo4j)
  *   MF15 the docs: the catalog lists the three operations, and the design records the answer to §5, question 1
@@ -49,7 +51,7 @@ const { test, run } = S.makeSuite('operations: graph mark-field');
 
 const ROUTE = '/api/tapestry/graph/mark-field';
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/mark-field.js');
-const RULE = 'field-mark-allowed';
+const ADVICE = 'Install the firmware first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NOBODY = '00000000-0000-4000-8000-0000000000aa';
 
@@ -60,12 +62,14 @@ const post = (id, caller, body, extra = {}) => ({ id, method: 'POST', url: ROUTE
 const sameSet = (a, b) => show([...a].sort()) === show([...b].sort());
 
 /** One harness run over a fresh seed; { a, file, k, seed }. */
-function runOver(seedOpts, requests, { cli = [], spy = false, lmdb = false } = {}) {
+function runOver(seedOpts, requests, { cli = [], spy = false, lmdb = false, keyless = false } = {}) {
   const dir = tmp('mark-field-');
   const seed = FG.seedFields(seedOpts);
   if (lmdb) FG.seedLmdb(dir, [[seed.lunaKey, FG.LUNA_JSON]]);
   const file = seed.file(dir);
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests: typeof requests === 'function' ? requests(seed.keys) : requests, cli: typeof cli === 'function' ? cli(seed.keys) : cli }] }, { dir });
+  const env = S.childEnv(dir);
+  if (keyless) delete env.TA_PUBKEY; // the instance has no assistant key (story 97)
+  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests: typeof requests === 'function' ? requests(seed.keys) : requests, cli: typeof cli === 'function' ? cli(seed.keys) : cli }] }, { dir, env });
   return { r, a: S.answered(r), file, k: seed.keys, seed };
 }
 
@@ -173,7 +177,7 @@ test('MF2: the same call again changes nothing, records nothing, and answers alr
   assert(forBreed.length === 1, `one entry for marking breed, not two; got ${forBreed.length}`);
 });
 
-test('MF3: on a repeat, with the mark already there, it writes nothing else, even where a copy is stale', () => {
+test('MF3: on a repeat, with the mark already there, it writes nothing else, even where a copy is stale, and counts the elements that carry the property', () => {
   needDecl();
   const stale = runOver({
     marks: [['dog', 'breed']],
@@ -182,6 +186,7 @@ test('MF3: on a repeat, with the mark already there, it writes nothing else, eve
   }, (k) => [post('again', 'owner', { concept: k.dog, field: 'breed' })]);
   const d = ok(stale.a, 'again');
   assert(d.outcome === 'already-marked' && d.change === null, `already-marked, change null; got ${show(d)}`);
+  assert(d.carried === 1, `carried counts the elements that carry dog_breed: rover alone; got ${show(d.carried)}`);
   const g = S.readState(stale.file);
   assert(FG.copiesOn(g, stale.k.rover, 'dog_').dog_breed === 'goldenRetriever', 'rover\'s stale copy is left for map-fields: mark-field wrote nothing else');
   assert(!('dog_breed' in FG.copiesOn(g, stale.k.spot, 'dog_')), 'and no other copy was made');
@@ -246,12 +251,12 @@ const MF6 = [
   ['r-in-use', 409, 'property-in-use', (m, k) => m.includes(k.spot) || m.includes(`39999:${S.TA}:spot`), 'one such node'],
 ];
 
-test('MF6: each refusal of AC3 comes from field-mark-allowed, says in words what was wrong, and changes nothing', () => {
+test('MF6: each refusal of AC3 is the operation\'s own, says in words what was wrong, and changes nothing', () => {
   needDecl();
   const { a, k } = main();
   for (const [id, status, code, says, what] of MF6) {
     const x = a.req(id);
-    assert(x.status === status && x.body.code === code && x.body.rule === RULE, `${id}: ${status} ${code} from ${RULE}; got ${x.status} ${show(x.body)}`);
+    assert(x.status === status && x.body.code === code && !Object.prototype.hasOwnProperty.call(x.body, 'rule'), `${id}: ${status} ${code}, with no rule; got ${x.status} ${show(x.body)}`);
     assert(says(String(x.body.error), k), `${id}: the refusal names ${what}; got ${show(x.body.error)}`);
   }
   const g = graph();
@@ -277,11 +282,21 @@ test('MF7: with no concept for neo4j properties, or no first set, it is refused 
   for (const opts of [{ noConcept: true }, { noFirstSet: true }]) {
     const r = runOver(opts, (k) => [post('x', 'owner', { concept: k.dog, field: 'breed' })]);
     const x = r.a.req('x');
-    assert(x.status === 409 && x.body.code === 'not-installed' && x.body.rule === RULE, `${show(opts)}: 409 not-installed from ${RULE}; got ${x.status} ${show(x.body)}`);
+    assert(x.status === 409 && x.body.code === 'not-installed' && !Object.prototype.hasOwnProperty.call(x.body, 'rule'), `${show(opts)}: 409 not-installed, with no rule; got ${x.status} ${show(x.body)}`);
     assert(/firmware/i.test(x.body.error) && /install/i.test(x.body.error), `${show(opts)}: it says to install the firmware first; got ${show(x.body.error)}`);
+    assert(String(x.body.error).includes(ADVICE) && !String(x.body.error).includes('/api/firmware/install'), `${show(opts)}: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
+    assert(String(x.body.error) === `This graph has no set of neo4j properties that are also fields (39999:${S.TA}:the-set-of-neo4j-properties-that-are-also-fields), which every mark starts from: the firmware's concept of neo4j properties isn't installed. ${ADVICE}`, `${show(opts)}: the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
     const g = S.readState(r.file);
     assert(!('dog_breed' in FG.copiesOn(g, r.k.rover, 'dog_')) && S.entriesOf(g).length === 0, `${show(opts)}: nothing was copied or recorded`);
   }
+  // With no assistant key the first set has no address, so it is missing for want of the key (story 97).
+  const kl = runOver({}, (k) => [post('kl', 'owner', { concept: k.dog, field: 'breed' })], { keyless: true });
+  const kx = kl.a.req('kl');
+  assert(kx.status === 409 && kx.body.code === 'not-installed' && !Object.prototype.hasOwnProperty.call(kx.body, 'rule'), `no assistant key: 409 not-installed, with no rule; got ${kx.status} ${show(kx.body)}`);
+  assert(S.installAdviceIn(kx.body.error).length === 0, `no assistant key: it sends the caller to no install (story 97); got ${show(kx.body.error)}`);
+  assert(String(kx.body.error) === `This instance has no assistant key, so the set of neo4j properties that are also fields, which every mark starts from, has no address here. ${S.MAKES_KEY}`, `no assistant key: the whole sentence, character for character (story 97); got ${show(kx.body.error)}`);
+  const kg = S.readState(kl.file);
+  assert(!('dog_breed' in FG.copiesOn(kg, kl.k.rover, 'dog_')) && S.entriesOf(kg).length === 0, 'no assistant key: nothing was copied or recorded');
 });
 
 test('MF8: above 10,000 elements it is refused too-many-elements and nothing changes; at 10,000 it marks', () => {
@@ -338,16 +353,17 @@ test('MF11: the command marks one too, recorded as the command\'s, and its refus
   assert(refused.code === 1, `a refused command exits 1; got ${refused.code}`);
   const rb = JSON.parse(refused.stdout);
   const route = a.req('r-object').body;
-  assert(rb.code === route.code && rb.error === route.error && rb.rule === route.rule, `the command's refusal is the route's; command ${show(rb)}, route ${show(route)}`);
+  assert(rb.code === route.code && rb.error === route.error, `the command's refusal is the route's, in code and error; command ${show(rb)}, route ${show(route)}`);
+  assert(!Object.prototype.hasOwnProperty.call(rb, 'rule') && !Object.prototype.hasOwnProperty.call(route, 'rule'), `neither has a rule; command ${show(rb)}, route ${show(route)}`);
 });
 
-test('MF12: it is listed for an admin with its guard, repeatKey and refusals, and has its /docs entry', () => {
+test('MF12: it is listed for an admin with no guard, its repeatKey and refusals, and has its /docs entry', () => {
   needDecl();
   const list = main().a.req('list');
   const e = ((list.body.data && list.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'mark-field');
   assert(e, `graph mark-field is listed for an admin; problems: ${show(list.body.data && list.body.data.problems)}`);
   assert(e.kind === 'write' && e.method === 'POST' && e.access === 'owner-and-admins', `a POST write for the owner and admins; got ${show({ kind: e.kind, method: e.method, access: e.access })}`);
-  assert(show(e.guards) === show([RULE]) && show(e.repeatKey) === show(['concept', 'field']), `guards [${RULE}], repeatKey [concept, field]; got ${show({ guards: e.guards, repeatKey: e.repeatKey })}`);
+  assert(show(e.guards) === show([]) && show(e.repeatKey) === show(['concept', 'field']), `guards [], repeatKey [concept, field]; got ${show({ guards: e.guards, repeatKey: e.repeatKey })}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
   const want = ['not-installed:409', 'unknown-concept:404', 'unknown-field:404', 'no-property-node:409', 'not-plain:409', 'unusable-name:409', 'property-taken:409', 'property-in-use:409', 'too-many-elements:409', 'wrong-content-type:415', 'invalid-input:400', 'missing-input:400', 'sign-in-required:401', 'not-allowed:403'];
   for (const c of want) assert(codes.includes(c), `its refusals include ${c}; got ${show(codes)}`);
@@ -427,7 +443,7 @@ test('MF17: a property node or the first set deleted just before the mark is mad
     const x = a.req('gone');
     const after = S.readState(file);
     assert((after.log || []).some((e) => e.call === 'beforeRelMerge'), `the other write ran; got ${show((after.log || []).map((e) => e.call))}`);
-    assert(x.status === 500 && !(x.body && x.body.data), `the ${what} is gone: it fails, as it does when one goes missing after its guard; got ${x.status} ${show(x.body).slice(0, 300)}`);
+    assert(x.status === 500 && !(x.body && x.body.data), `the ${what} is gone: it fails, as it does when one goes missing after it was checked; got ${x.status} ${show(x.body).slice(0, 300)}`);
     assert(S.entriesOf(after).length === S.entriesOf(s).length, 'nothing recorded');
     assert(after.nodes.every((n) => n.props.tapestryKey !== gone), 'and the node the other write deleted is still gone');
   }

@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import {
-  PAGE_SIZE, FILTER_FROM, GO_TO_FROM, arrange, totalLine, heldView, goToPage, openBox, typeInBox, boxFollows,
+  PAGE_SIZE, FILTER_FROM, GO_TO_FROM, arrange, totalLine, heldView, goToPage, openBox, typeInBox, boxFollows, typeCounts,
+  toggleType,
 } from '@tapestry/explorerTable';
 import { Button } from './ds/Button';
 import Parts from './Parts';
@@ -18,13 +19,23 @@ import Parts from './Parts';
  * when it changes size: `measure(node)` says whether the clamped text overflows, by its scrollHeight against its
  * clientHeight unless a caller passes its own.
  *
+ * A Relationships table's spec carries typeOf and opening, and its view `types` (ADR tapestry-explorer-read/0004
+ * Decision 8). A row of type buttons then stands above the table, one a type of the whole table, A to Z, each with its
+ * count, and X114 beside them. A press turns a type on or off and goes to page 1. When the chosen types leave no row,
+ * X115 takes the table's place and the buttons stay. Its spec's matches(row, text) keeps a row by the name at either
+ * end, and a filter that matches nothing reads X81.
+ *
  * Props:
  *   rows         every row, in name order
  *   view, onView the view and how to change it
- *   spec         explorerTable.js's arrange spec: { name(row), choice(row), columns }
- *   columns      the columns in order: { key, term, numeric, oneLine, width, cell(row) }. The first is the name column; its cell
+ *   spec         explorerTable.js's arrange spec: { name(row), choice(row), columns, typeOf?, opening?, matches? }
+ *   columns      the columns in order: { key, term, numeric, oneLine, control(row), width, cell(row) }. control(row) is true
+ *                where the row's cell holds a button, so the cell takes the Table card's control padding and a
+ *                row of one line keeps its 48 px (Table card, rule 4). The first is the name column; its cell
  *                is the row's header, and holds the disclosure triangle and the description
- *   choices      the filter choices: { key, template, count }, count a number, 'pending' or null (not read)
+ *   choices      the filter choices: { key, template, count }, count a number, 'pending' or null (not read). A table
+ *                whose only choice is "all" passes none, or that one, and shows no choice row (ADR
+ *                tapestry-explorer-read/0003 Decision 8)
  *   filterLabel  the filter box's visible label
  *   noun         { one, many, thing, things }: the total line's L20 forms, and X73's and X80's nouns
  *   rowKey(row), rowName(row), describe(row)  a row's key, its name as words, and its description or null
@@ -194,6 +205,9 @@ export default function ExplorerTable({
   const arranged = waits ? arrange(rows, shown, spec) : target;
   const line = totalLine(target, view);
   const anyDescribed = rows.some((row) => describe(row) !== null);
+  const typed = typeof spec.typeOf === 'function';
+  const types = typed ? typeCounts(rows, spec.typeOf) : [];
+  const chosen = typed ? (Array.isArray(view.types) ? view.types : spec.opening(rows)) : [];
 
   // Every change carries the box's text, which the address may not show yet.
   const change = (next) => onView({ ...view, filter: box.text, ...next });
@@ -206,6 +220,7 @@ export default function ExplorerTable({
     type('');
     if (filterInput.current) filterInput.current.focus();
   };
+  const pressType = (t) => onView(toggleType({ ...view, filter: box.text }, t, rows, spec));
 
   // A page past the end shows the last page, and the address says so. Nothing is written back while the sort waits,
   // or while the address has not caught up with the box.
@@ -213,8 +228,8 @@ export default function ExplorerTable({
     if (!waits && !typing && target.page !== view.page) onView({ ...view, page: target.page });
   }, [waits, typing, target.page, view, onView]);
 
-  // Another page, order, filter or choice opens at the top of the box.
-  const place = [shown.filter, shown.choice, shown.sort, shown.dir, arranged.page].join(String.fromCharCode(10));
+  // Another page, order, filter, choice or set of chosen types opens at the top of the box.
+  const place = [shown.filter, shown.choice, String(shown.types), shown.sort, shown.dir, arranged.page].join(String.fromCharCode(10));
   useEffect(() => {
     if (scrollBox.current) scrollBox.current.scrollTop = 0;
   }, [place]);
@@ -224,6 +239,20 @@ export default function ExplorerTable({
 
   return (
     <>
+      {typed && (
+        <div className="explorer-filter-row">
+          <span className="explorer-choices">
+            {types.map(({ type: t, count }) => (
+              <button key={t} type="button" className="explorer-choice body-small" aria-pressed={chosen.includes(t)} onClick={() => pressType(t)}>
+                <code className="mono">{t}</code>
+                {' '}
+                <span className="explorer-choice-count">{countText(count)}</span>
+              </button>
+            ))}
+          </span>
+          <p className="body-small">{WORDS.X114}</p>
+        </div>
+      )}
       <div className="explorer-filter-row">
         {rows.length >= FILTER_FROM && (
           <span className="explorer-filter">
@@ -238,7 +267,7 @@ export default function ExplorerTable({
           </span>
         )}
         <span className="explorer-spacer" />
-        {choices && (
+        {choices && choices.length > 1 && (
           <span className="explorer-choices">
             {choices.map((c) => (
               <ChoiceButton key={c.key} choice={c} pressed={view.choice === c.key} onPress={() => change({ choice: c.key, page: 1 })} />
@@ -247,10 +276,14 @@ export default function ExplorerTable({
         )}
       </div>
       {strip}
-      {arranged.matched === 0 ? (
+      {typed && arranged.total === 0 ? (
+        <div className="explorer-nothing">
+          <p className="body-small">{WORDS.X115}</p>
+        </div>
+      ) : arranged.matched === 0 ? (
         view.filter ? (
           <div className="explorer-nothing">
-            <p className="body-small">{fill(WORDS.X80, { thing: noun.thing, text: view.filter })}</p>
+            <p className="body-small">{spec.matches ? fill(WORDS.X81, { text: view.filter }) : fill(WORDS.X80, { thing: noun.thing, text: view.filter })}</p>
             <span>
               <Button variant="secondary" onClick={clear}>{WORDS.B34}</Button>
             </span>
@@ -272,7 +305,7 @@ export default function ExplorerTable({
                   <tr key={rowKey(row)}>
                     <NameCell row={row} column={columns[0]} name={rowName(row)} description={describe(row)} anyDescribed={anyDescribed} measure={measure} />
                     {columns.slice(1).map((c) => (
-                      <td key={c.key} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line'].filter(Boolean).join(' ')}>{c.cell(row)}</td>
+                      <td key={c.key} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line', c.control && c.control(row) && 'explorer-cell-control'].filter(Boolean).join(' ')}>{c.cell(row)}</td>
                     ))}
                   </tr>
                 ))}

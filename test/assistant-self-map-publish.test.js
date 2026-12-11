@@ -873,7 +873,8 @@ test('C2: the choice holds even when this instance\'s relay refuses the version 
   const r = mustAccept(got, 'local write refused');
   const wrong = [];
   if (r.ok !== false || r.stage !== 'local' || r.published !== false) wrong.push(`want { ok: false, stage: 'local', published: false }, got ${show(r)}`);
-  const want = localFailureMessage(SM.PRESS.subject, 'fixture: strfry import refused');
+  // The reason is from the closed list, never the error's own text (ADR security-auth-exposure/0008).
+  const want = localFailureMessage(SM.PRESS.subject, 'unexpected');
   if (r.message !== want) wrong.push(`message: want ${show(want)}, got ${show(r.message)}`);
   if (got.calls.publishToRelays.length) wrong.push('nothing sent outward');
   if (show(got.calls.writeChoice) !== show([[got.w.A, true, NOW_S]])) wrong.push(`the choice remembered on, got ${show(got.calls.writeChoice)}`);

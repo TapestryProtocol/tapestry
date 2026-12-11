@@ -11,11 +11,19 @@
  *   operation   '<group> <name>'
  *   keys        the distinct tapestryKeys its changes name (node, from, to), for history's filter by node
  *   changes     the changes, as JSON text: Neo4j holds no nested maps
+ *   batchId     for an entry graph batch recorded, the batch's id: a UUID made once for each run of the batch, so every
+ *               entry one run recorded holds the same; absent on an entry a single call recorded
+ *   batchIndex  beside batchId, the index of the step that recorded it in the batch's steps, from 0, an integer
+ *   ruling      for an admin's write that changed a concept the owner protects, the tapestryKey of the owner's ruling
+ *               it cited, which opened it; absent on every other entry (story graph-operations-first-slice #100, ADR
+ *               graph-operations-first-slice/0100 Decision 4)
  * and no tapestryValue, no uuid and no edge: an entry links to nothing, so it never shows among a node's neighbors.
  * No graph write may name one (catalog/graph/_nodes.js leaves them out).
  *
- * Answered, an entry is { id, at, by: { role, pubkey }, operation, changes }: the same shape from the write that
- * recorded it and from graph history.
+ * Answered, an entry is { id, at, by: { role, pubkey }, operation, changes }, with batch: { id, index } when it holds
+ * batchId: the same shape from the write that recorded it and from graph history (story graph-operations-first-slice
+ * #79, ADR graph-operations-first-slice/0079 Decision 8 and the owner's ruling 1); and with ruling, the ruling's key,
+ * when it holds one (ADR graph-operations-first-slice/0100 Decision 4).
  */
 
 const { refusal } = require('./refusal');
@@ -48,11 +56,12 @@ const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-
  * copy went, and membership-added for the link into to, unless it was there, each naming the move's concept; and
  * tag-removed and tag-added for its n tags (story graph-operations-first-slice #23, ADR
  * graph-operations-first-slice/0023 Decision 13).
- * A repair's are relationship-removed, one for each link it took off, adding node (the property), concept, the rule it
- * repaired, and firmwareOverride: true when it changed a firmware concept with the override (story
- * graph-operations-first-slice #45, ADR graph-operations-first-slice/0045 Decision 9); and field-changed, one for each
- * node it gave word types, with field word.wordTypes (or word, for a word block it made), was, now and the rule (story
- * graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 3).
+ * A repair's are field-changed, one for each node it gave word types, with field word.wordTypes (or word, for a word
+ * block it made), was, now and the rule (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054
+ * Decision 3). A repair recorded before story #106 (ADR graph-operations-first-slice/0106 Decision 7) may also hold
+ * relationship-removed, one for each link it took off, adding node (the property), concept, the rule it repaired, and
+ * firmwareOverride: true when it changed a firmware concept with the override (story #45, ADR
+ * graph-operations-first-slice/0045 Decision 9).
  * An export's are letter-sent, one for each letter a relay accepted, or whose read-back didn't answer (unread, recorded
  * on its node only in sentIds), adding address and kind, the letter's; was and now, its { id, created_at } before and
  * after (was null for a node's first letter, and the same as now for a letter re-sent unchanged, or one the node
@@ -90,13 +99,13 @@ const CHANGE = Object.freeze({
     reused: { type: 'boolean', description: 'For an item adopted, true when an external source already naming the item was linked to rather than a new one made' },
     tolerated: { type: 'array', items: { type: 'object' }, description: "For an item adopted by the item path, each misfit graph add-to-concept's tolerate let through, as the answer's tolerated lists it; empty otherwise" },
     catchUp: { type: 'boolean', description: "For a property, true when the change was made while the write brought the concept's property nodes in line with its schema, before its own change; absent otherwise" },
-    rule: { type: 'string', description: 'For a repair, the rule whose violation the change fixed, such as property-has-one-parent; for a misfit tolerated, the rule whose refusal tolerate set aside, element-fits-schema or enumerated-value-allowed' },
+    rule: { type: 'string', description: 'For a repair, the rule whose violation the change fixed, such as word-types-hold-concept-keys; for a misfit tolerated, the rule whose refusal tolerate set aside, element-fits-schema or enumerated-value-allowed' },
     problems: {
       type: 'array',
       description: "For a misfit tolerated, each problem as the answer's tolerated lists it: a field, and what is wrong",
       items: { type: 'object', required: ['path', 'message'], properties: { path: { type: 'string' }, message: { type: 'string' } } },
     },
-    firmwareOverride: { type: 'boolean', description: 'For a repair, true when it changed a firmware concept with firmwareOverride; absent otherwise' },
+    firmwareOverride: { type: 'boolean', description: 'For a repair recorded before rules repair stopped running property-has-one-parent, true when it changed a firmware concept with firmwareOverride; absent otherwise' },
     property: { type: 'string', description: "The node property a mark carries, <concept key>_<field>, such as dog_breed; or, for a section's change kept beside a node, tapestryOwnSections" },
     nodes: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of the nodes the change touched: those whose copy it set or removed, a concept's nodes it made, renamed or deleted, or, for a deleted node, the nodes at the other end of its relationships and its tags'" },
     address: { type: 'string', description: "For a letter sent, the letter's address, kind:pubkey:d-tag, which is its node's" },
@@ -141,6 +150,16 @@ const ENTRY = Object.freeze({
     },
     operation: { type: 'string', description: "The operation that made it, as '<group> <name>'" },
     changes: { type: 'array', items: CHANGE, description: 'What changed' },
+    batch: {
+      type: 'object',
+      required: ['id', 'index'],
+      description: 'For an entry graph batch recorded, which batch and which of its steps; absent on an entry a single call recorded',
+      properties: {
+        id: { type: 'string', description: "The batch's id, a UUID made once for each run of the batch: every entry one batch recorded holds the same" },
+        index: { type: 'integer', minimum: 0, description: "The index of the step that recorded the entry in the batch's steps, from 0" },
+      },
+    },
+    ruling: { type: 'string', description: "For an admin's write that changed a concept the owner protects, the tapestryKey of the owner's ruling it cited, which let it through; absent on every other entry" },
   },
 });
 
@@ -167,35 +186,65 @@ function byOf(caller) {
 
 /**
  * Write the entry for `changes` in transaction `tx`; resolves it as answered.
+ *
+ * `batch`, { id, index }, is given only by graph batch, for each of its steps: it is stored as batchId and batchIndex
+ * and answered as batch. With none, the statement and its parameters are those of every entry before batch existed.
+ * `ruling`, a tapestryKey, is given only by write.js for an admin's write that passed by the ruling it cited (ADR
+ * graph-operations-first-slice/0100 Decision 4): it is stored as ruling and answered as ruling. With none, nothing of it
+ * is in the statement.
  * @param {{ run: Function }} tx
- * @param {{ at: string, caller: object, operation: string, changes: object[] }} what
+ * @param {{ at: string, caller: object, operation: string, changes: object[], batch?: { id: string, index: number }|null, ruling?: string|null }} what
  */
-async function recordChange(tx, { at, caller, operation, changes }) {
+async function recordChange(tx, { at, caller, operation, changes, batch = null, ruling = null }) {
   const by = byOf(caller);
+  const params = { at, role: by.role, pubkey: by.pubkey, operation, keys: keysOf(changes), changes: JSON.stringify(changes) };
+  let more = ''; // the SET's further items: a batch's, then a ruling's
+  if (batch !== null && batch !== undefined) {
+    if (!batch || typeof batch.id !== 'string' || !batch.id || !Number.isSafeInteger(batch.index) || batch.index < 0) {
+      throw new Error(`a change entry's batch is { id, index }, a text and a whole number from 0; got ${JSON.stringify(batch)}`);
+    }
+    more = ', c.batchId = $batchId, c.batchIndex = $batchIndex';
+    // neo4j.int, so the driver sends an integer: a JavaScript number goes as a float.
+    Object.assign(params, { batchId: batch.id, batchIndex: require('neo4j-driver').int(batch.index) });
+  }
+  if (ruling !== null && ruling !== undefined) {
+    if (typeof ruling !== 'string' || !ruling) throw new Error(`a change entry's ruling is a tapestryKey; got ${JSON.stringify(ruling)}`);
+    more += ', c.ruling = $ruling';
+    params.ruling = ruling;
+  }
   const { rows } = await tx.run(
     // keyNode('c') gives the entry the shared label and its random key, as for every node a statement makes (ADR
     // graph-operations-foundation/0003 Decision 8).
     `CREATE (c:GraphChange {at: $at, byRole: $role, operation: $operation, keys: $keys, changes: $changes})
      ${keyNode('c')}
-     SET c.byPubkey = $pubkey
+     SET c.byPubkey = $pubkey${more}
      RETURN c.tapestryKey AS id`,
-    { at, role: by.role, pubkey: by.pubkey, operation, keys: keysOf(changes), changes: JSON.stringify(changes) },
+    params,
   );
   if (!rows.length || typeof rows[0].id !== 'string') throw new Error('the change entry was written, but its id did not come back');
-  return { id: rows[0].id, at, by, operation, changes };
+  const entry = { id: rows[0].id, at, by, operation, changes };
+  if (params.batchId !== undefined) entry.batch = { id: batch.id, index: batch.index };
+  if (params.ruling !== undefined) entry.ruling = ruling;
+  return entry;
 }
 
-/** An entry as answered, from a row of history's read. */
+/** An entry as answered, from a row of history's read; batch only when the row holds a batchId. */
 function entryOf(row) {
   let changes = [];
   try { changes = JSON.parse(row.changes); } catch { changes = []; }
-  return {
+  const entry = {
     id: row.id,
     at: row.at,
     by: { role: row.byRole, pubkey: row.byRole === 'local' ? null : (row.byPubkey || null) },
     operation: row.operation,
     changes: Array.isArray(changes) ? changes : [],
   };
+  // Both, or none: an entry is a batch's only when it holds its id and a whole step index (review round 2, finding 4).
+  if (typeof row.batchId === 'string' && row.batchId && Number.isSafeInteger(row.batchIndex) && row.batchIndex >= 0) {
+    entry.batch = { id: row.batchId, index: row.batchIndex };
+  }
+  if (typeof row.ruling === 'string' && row.ruling) entry.ruling = row.ruling;
+  return entry;
 }
 
 /** A page's cursor: the base64url of [at, id] of the last entry on it. */
@@ -238,7 +287,8 @@ async function readHistory(read, { node = null, by = null, since = null, limit =
        AND ($local = false OR c.byRole = 'local')
        AND ($since IS NULL OR c.at >= $since)
        AND ($cursorAt IS NULL OR c.at < $cursorAt OR (c.at = $cursorAt AND c.tapestryKey < $cursorKey))
-     RETURN c.tapestryKey AS id, c.at AS at, c.byRole AS byRole, c.byPubkey AS byPubkey, c.operation AS operation, c.changes AS changes
+     RETURN c.tapestryKey AS id, c.at AS at, c.byRole AS byRole, c.byPubkey AS byPubkey, c.operation AS operation, c.changes AS changes,
+            c.batchId AS batchId, c.batchIndex AS batchIndex, c.ruling AS ruling
      ORDER BY c.at DESC, c.tapestryKey DESC
      LIMIT ${limit + 1}`,
     params,

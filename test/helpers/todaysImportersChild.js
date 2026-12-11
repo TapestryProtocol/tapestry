@@ -8,9 +8,11 @@
  * Each handler runs as it is, its real code: it shells out and calls the driver as in the container, and finds
  *   - a `strfry` and a `cypher-shell` first on its PATH (test/helpers/todaysImportersStubs.js), which answer from
  *     spec.strfry (the events strfry holds, a JSON list in a file) and run every statement on the graph in spec.state
- *     with test/helpers/cypherEngine.js;
- *   - src/lib/neo4j-driver.js's runCypher and writeCypher running on that same graph with the same engine, and
- *     getDriver refused, since nothing here may reach Neo4j;
+ *     with test/helpers/cypherEngine.js. Event-update and the I/O import no longer reach the cypher-shell stub: their
+ *     reads and writes go through the driver (story security-auth-exposure #22);
+ *   - src/lib/neo4j-driver.js's runCypher, writeCypher and writeStatements running on that same graph with the same
+ *     engine, writeStatements as one transaction (saved only when every statement succeeds and no relationship is left
+ *     without its node), and getDriver refused, since nothing here may reach Neo4j;
  *   - src/operations/graph.js's read and writeTransaction from test/helpers/cypherGraphFake.js, over that same graph.
  * So whichever way a handler reads the graph, it reads the one graph, and every statement it runs is logged.
  *
@@ -71,6 +73,17 @@ const onGraph = (call) => async (cypher, params = {}) => {
 };
 driver.runCypher = onGraph('runCypher');
 driver.writeCypher = onGraph('writeCypher');
+driver.writeStatements = async (statements) => {
+  const state = CG.readState(spec.state);
+  const out = [];
+  for (const { cypher, params } of statements) {
+    log({ at: 'driver', call: 'writeStatements', query: oneLine(cypher) });
+    out.push(E.run(state, cypher, params || {}, { write: true, atomic: false }).rows);
+  }
+  if (E.danglingRels(state).length) throw Object.assign(new Error('Cannot delete a node, because it still has relationships (the importers child)'), { code: 'Neo.ClientError.Schema.ConstraintValidationFailed' });
+  CG.writeState(spec.state, state);
+  return out;
+};
 driver.getDriver = () => { throw new Error('the importers child has no Neo4j: a handler reached for the driver itself'); };
 
 // 3. The operations' graph seam, on the same graph.

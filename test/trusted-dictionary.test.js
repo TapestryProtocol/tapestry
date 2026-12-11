@@ -354,10 +354,10 @@ test('S4 (regression, passes pre AND post): the F1/F2 surfaces stay untouched', 
 test('S5: the handler classifies firmware at the seam, projects the description, and returns metric', () => {
   const mod = safeRead(ADOPTION_API_JS);
   assert(mod, 'src/api/adoption/index.js unreadable');
-  assert(/require\([^)]*normalize\/firmware[^)]*\)/.test(mod) && /getManifest\s*\(/.test(mod),
-    'the firmware marker must come from the active firmware manifest (src/api/normalize/firmware getManifest)');
-  assert(/communityReference/.test(mod) && /headerATag/.test(mod),
-    "the manifest's community-reference headers must count as firmware too");
+  assert(/require\([^)]*routeFirmware[^)]*\)/.test(mod) && /concepts\(/.test(mod),
+    'the firmware marker must come from the installed firmware in the graph (src/lib/routeFirmware, the reader\'s concepts())');
+  assert(/communityReferences/.test(mod),
+    "the installed concepts' community-reference headers must count as firmware too");
   assert(/isFirmware\s*:/.test(mod), 'headers must reach the core with isFirmware classified at the seam');
   assert(/keepTags\(ev,\s*\[[^\]]*['"]description['"][^\]]*\]\)/.test(mod),
     'the dictionary header projection must keep the description tag');

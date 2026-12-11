@@ -284,7 +284,7 @@ test('E6: the definition not found (a same-named tag by another author is not it
 test('E7: a failed local write sends the tagging to no relay and says so (AC-4)', async () => {
   const { results, calls } = await answer({ localFails: [OWNER_ROW.key] });
   const owner = results[0];
-  assert(owner && owner.ok === false && owner.stage === 'local' && owner.outcome === 'not-delivered' && owner.message === X.serverLocalFailedRow(OWNER_ROW, 'strfry import failed (fixture)').message, `the failed local write: ${show(owner)}`);
+  assert(owner && owner.ok === false && owner.stage === 'local' && owner.outcome === 'not-delivered' && owner.message === X.serverLocalFailedRow(OWNER_ROW, 'unexpected').message, `the failed local write: ${show(owner)}`);
   assert(calls.publishToRelays.length === 0, 'nothing reached the relays');
   assert(results.length === 1, `one row; got ${show(results.map((r) => r.key))}`);
 });

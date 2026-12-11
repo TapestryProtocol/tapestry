@@ -38,6 +38,7 @@ const { validateRelayListRequest, buildRelayListTags, parseRelayList, normalizeR
 const { isPublicAddress, hasPrivateHostSuffix } = require('../../utils/ssrfGuard');
 // The DNS guard, its time limit and its budget, in their shared home since assistant-duty-menu ADR 0002 sub-decision 6.
 const { isPublicRelayHostWithin, within, LOOKUP_BUDGET_MS } = require('../../utils/relayHostGuard');
+const { logFailure } = require('../../lib/answer-failure');
 
 const HEX64 = /^[0-9a-f]{64}$/i;
 const RELAY_LIST_KIND = 10002;
@@ -134,7 +135,7 @@ async function publishAssistantRelayListFor({ viewer, relays }, deps = {}) {
   try {
     await d.importEvent(signed);
   } catch (err) {
-    const reason = err && err.message ? err.message : String(err);
+    const reason = logFailure('relay list local write', err);
     return {
       result: {
         ok: false, stage: 'local', outcome: 'not-delivered', localOnly, outbox,

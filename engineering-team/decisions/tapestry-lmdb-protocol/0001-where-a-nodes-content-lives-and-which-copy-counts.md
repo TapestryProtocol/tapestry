@@ -1,7 +1,7 @@
 # ADR 0001: A node's content is its tapestryValue, its state says which copy counts, and the Tapestry LMDB keeps values that exist nowhere else apart from its cache
 
 **Status:** Accepted
-**Date:** 2026-12-01 (accepted by the owner at the architecture gate that day; he accepted the two amendments at the end of this file the same day, after their review)
+**Date:** 2026-12-01 (accepted by the owner at the architecture gate that day; he accepted the two amendments at the end of this file the same day, after their review; Amendment 3, of 2026-12-11, records his answer to Loom A11.29)
 **Story:** `engineering-team/stories/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md`
 **Mode:** Docs mode (Protocol-Spec Workflow, phase 3: Test Design skipped)
 **Loom:** decision task A10.54. This is the first of the three ADRs that answer it.
@@ -539,3 +539,18 @@ The handoff doc counted five readers. Its §5 is corrected in this change to giv
 
 - **The offload is a live risk, and a larger one than was written.** The owner or an admin can move the content of every inline `json` tag into the store with one button, and the install guide told operators to. No instance read has done it. The guard is code, so it is still not this story's. It is filed as OPEN.md row `2026-12-01-offload-can-lose-node-content`, for a task of its own ahead of the builds.
 - **"The cache" for the whole store.** Loom A10.36's text, the catalog's §7 and OPERATIONS.md §16 say it. They are filed as OPEN.md row `2026-12-01-lmdb-called-the-cache-in-docs`.
+
+## Amendment 3 (2026-12-11, Loom A11.29) — Decision 4's set-aside is how the graph operations judge a Word's own JSON
+
+The owner answered the Tapestry Explorer PRD's open question 11 (Loom A11.29; its spec is [docs/loom/A11.29.md](../../../docs/loom/A11.29.md)). The Explorer's marks are stricter than the graph operations', by design (the PRD's D54). This amendment scopes one line of Decision 4. No other decision changes, and no code changes.
+
+- **The line.** "A Word's tapestryValueJson is that document without the sections computed from the graph, and it is judged with those set aside." (**Drafting.**) ADR 0002's Decision 7 cites it in its rows for Packed and Expanded.
+- **Read:** that is how the graph operations judge a Word's own JSON. They are the check on a write (ADR graph-operations-first-slice/0042, Decision 3), `graph list-misfits` (ADR dlist-watchlist/0003, Decision 3) and `graph describe-node`'s `fits` (ADR graph-operations-first-slice/0077). They stay as built.
+- **The Explorer follows the owner's own answers,** the PRD's D30, D33 and D34, which he kept on 2026-12-11:
+  - on a word's page and in a concept's Elements table, where a JSON Schema asks for `graphContext`, the Explorer looks for it in the Tapestry JSON, and a Word with none fails, with the reason that it has not been built. It judges the rest on the Word's JSON in the graph;
+  - in "Advanced", each place that holds a Word's JSON is judged against the whole JSON Schema, with nothing set aside.
+- **His words.** Offered "Make the tools agree", under which `list-misfits` and `describe-node` would also look in the Tapestry JSON, he chose "Differ by design (Recommended)". So for a Word with no Tapestry JSON, the Explorer says "Fails", the check on a write answers `waiting`, `list-misfits` doesn't list it, and `describe-node` answers `fits: true`.
+- **What already reads as the Explorer does.** Decision 4's first point, that a concept's JSON Schema describes a Word's full document. ADR 0002's Decision 7, in its row for either state. Rule 7's check of a node as it stands (ADR 0042, Decision 2), which gives a node with no tapestryJson a finding marked `missing`.
+- **What this leaves open.** Whether each place later gets a JSON Schema of its own stays with the PRD's open question 14 (Loom A11.31). Word's old allowed list of `wordTypes`, which the graph operations set aside (ADR graph-operations-first-slice/0104, Decision 20), stays with the PRD's open question 23, at the owner's word.
+
+**Accepted.** The owner gave the answer on 2026-12-11. His merge of the pull request that adds this amendment accepts its wording.

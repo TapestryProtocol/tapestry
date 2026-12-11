@@ -36,9 +36,9 @@
  *   isElementLink(read, from, to)        whether a HAS_ELEMENT runs from one node to the other (Decision 7)
  *   waysIn(read, { anchor, node })       M1: every HAS_ELEMENT into the node from the anchor or below it (Decision 10)
  *   reaches(read, { concept, anchor })   M2: whether a concept's class thread reaches the anchor (Decision 10)
- *   firmwareMemberships()                the memberships firmware's definition makes, worked out once per process
- *                                        (Decision 11)
- *   firmwareMembership(read, …)          the part of that definition behind a link taken out or a concept left, or null
+ *   firmwareMembership(read, …)          what says firmware made a link taken out or a concept left, or null: the
+ *                                        installed-firmware list (story graph-operations-first-slice #110, ADR
+ *                                        graph-operations-first-slice/0110 Decision 3)
  *   authorClaim({ facts, tags, … })      the tag of another author's letter that claims one, or null (Decision 10)
  *   relationshipEvents(read, …)          the instance's own relationship events naming a pair, of the class thread's
  *                                        termination type or another given (ADR graph-operations-first-slice/0019
@@ -81,7 +81,7 @@ const MADE_ELSEWHERE_REMOVE = Object.freeze({ code: 'made-elsewhere', status: 40
 const MADE_ELSEWHERE_FROM_CONCEPT = Object.freeze({ code: 'made-elsewhere', status: 409, when: `${MADE_ELSEWHERE_MEMBER}. Also a concept header taken out of a concept whose elements another operation makes: the concept-header concept, which a header leaves only with its concept (graph delete-concept), and the core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook); the refusal names concept` });
 const UNREADABLE_JSON = Object.freeze({ code: 'unreadable-json', status: 409, when: "A node whose JSON can't be read: json tags that differ, JSON that doesn't parse, an LMDB entry that is missing, JSON that isn't an object, or sections kept beside another author's letter (tapestryOwnSections) that aren't JSON of an object; nothing could be checked or changed" });
 const NAME_IN_USE = Object.freeze({ code: 'name-in-use', status: 409, when: "A node whose author is one of the instance's own keys, added to a concept where another of the instance's own elements, its assistant's or its owner's, has the node's name, without regard to case, or sits at the address the name gives: the element create-element would answer for the name; the refusal names it" });
-const FIRMWARE_MEMBERSHIP = Object.freeze({ code: 'firmware-membership', status: 409, when: "A membership firmware's definition makes, by an element file or a concept manifest's HAS_ELEMENT, which a firmware reinstall would make again: it changes through lifecycle seed-firmware (A10.37); the refusal names the part of the definition" });
+const FIRMWARE_MEMBERSHIP = Object.freeze({ code: 'firmware-membership', status: 409, when: "A membership firmware made, which the installed-firmware list names, or, while firmware has no list, one firmware may have made; a firmware reinstall would make it again, so it changes through lifecycle seed-firmware; the refusal names the list" });
 const AUTHOR_CLAIM = Object.freeze({ code: 'author-claim', status: 409, when: "A membership another author's letter claims: its z tag names the concept, or its n tag names the set, which the instance records as theirs and the next import would make again; whether it counts is decided per point of view; the refusal names the tag and its author" });
 const OTHER_CONCEPT = Object.freeze({ code: 'other-concept', status: 409, when: "A call that would also take the node out of a concept it didn't name: one whose superset is under the named concept's class thread, or that shares a set with it; the refusal names that concept and the link's start, and says how to go on: take the node out of that concept instead, or unlink the two (graph unlink-set)" });
 // Each operation's own not-installed and no-superset (ADR 0022 Amendment 2, item 7), with create-element's codes and statuses.
@@ -100,7 +100,7 @@ const labelOf = N.labelOf;
 const say = {
   notInstalled({ add = false } = {}) {
     const what = add ? "nor where a node's section for the concept is kept" : 'nor whose claim a membership is';
-    return `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own, ${what}: the firmware isn't installed. Install it first (POST /api/firmware/install), then try again. Nothing changed.`;
+    return `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own, ${what}. ${K.NO_ASSISTANT_KEY} Nothing changed.`;
   },
   unknownNode(key) {
     return `No node of this graph has the tapestryKey ${key}, which node names (a change entry is not a node). Nothing changed.`;
@@ -146,7 +146,9 @@ const say = {
     return `In ${X.conceptLabel(concept)}, whose tapestryKey is ${concept.key}, another of this instance's own elements, ${other.name ? `"${other.name}"` : 'one'} (${other.key}), ${how}: adding ${labelOf(facts)} would leave two of the instance's own elements of one name in one concept, and graph create-element would find that one for the name. Nothing changed. Rename one of them first (graph update-node), or merge the two (graph merge-nodes, A10.25, to come).`;
   },
   firmwareMembership(facts, made) {
-    return `${labelOf(facts)}'s membership is firmware's own: it comes from ${made.what}. Firmware's memberships stay as its definition makes them, and a firmware reinstall would make this one again, so it isn't taken out. Nothing changed. Firmware changes through lifecycle seed-firmware (A10.37).`;
+    const u = require('../../../lib/installedFirmware').unlisted();
+    if (u && made.what === u.message) return `${labelOf(facts)}'s membership may be firmware's own: ${made.what} So it isn't taken out. Nothing changed.`;
+    return `${labelOf(facts)}'s membership is firmware's own: it comes from ${made.what}. Firmware's memberships stay as firmware made them, and a firmware reinstall would make this one again, so it isn't taken out. Nothing changed. Firmware changes through lifecycle seed-firmware.`;
   },
   authorClaim(facts, claim) {
     return `${labelOf(facts)}'s membership is its author's claim: their letter, ${claim.address}, signed by ${claim.author}, names ${claim.value} in its ${claim.tag} tag. The instance records an author's claims as theirs, and a firmware reinstall, or the next import of their letter, would make the membership again; whether it counts is each point of view's call, when the graph is read. Nothing changed.`;
@@ -520,116 +522,59 @@ async function waysIn(read, { anchor, node }) {
   return out;
 }
 
-/** M2: whether the class thread of the concept keyed `concept` reaches the node keyed `anchor`, its superset included. */
+/**
+ * M2: whether the class thread of the concept keyed `concept` reaches the node keyed `anchor`, its superset included.
+ * The anchor is taken once before it is counted, so Neo4j walks each node once and a loop in the thread costs what a
+ * chain does (story graph-operations-first-slice #102, ADR graph-operations-first-slice/0102 Decision 14).
+ */
 async function reaches(read, { concept, anchor }) {
   const { INIT, PROP } = S.aliases();
   const rows = await read(
     `MATCH (h:TapestryNode {tapestryKey: $concept})-[:\`${INIT}\`]->(:Superset)-[:\`${PROP}\`*0..]->(a:TapestryNode {tapestryKey: $anchor})
+     WITH DISTINCT a
      RETURN count(*) AS n`,
     { concept, anchor },
   );
   return rows.length > 0 && Number(rows[0].n) > 0;
 }
 
-// ── firmware's memberships (Decision 11) ──
-let firmwareCache = null;
+// ── firmware's memberships (Decision 11; ADR graph-operations-first-slice/0110 Decision 3) ──
 /**
- * The memberships the active firmware's definition makes, with <TA> this instance's assistant → { elements, edges }:
- *   (a) elements: Map(address → { concept, file, what }): each concepts/<c>/elements/<f>.json makes its address, as
- *       X.firmwareElements gives it, an element of 39998:<TA>:<c>, which pass 1b signs with a z naming that header;
- *   (b) edges: Map('node:<set address> node:<element address>' → { what }): each concept manifest's HAS_ELEMENT
- *       { nodeFrom, nodeTo }, its set named as _sets.js's firmwareLinks part (c) names one, to the set file of that name
- *       in the concept's sets/ (else in any concept's), and its element to the element file of that name in its
- *       elements/. A name that resolves to nothing is left out.
- * Worked out once per process, as _sets.js's firmwareLinks is; empty, and not kept, with no assistant key.
+ * Check 1 of Decision 10: what says firmware made a link taken out, or made the node an element of a concept it would
+ * leave → { what }, or null. `ways` are M1's links; `left`, [{ concept, uuid }], the concepts it would leave. With an
+ * installed list, a HAS_ELEMENT the list names from a way's start to the node, then a concept whose superset the list
+ * makes hold the node; while firmware's own can't be told apart (no list, or nothing read yet), any link firmware may
+ * have made, the reader's words saying why. Reads nothing.
  */
-function firmwareMemberships() {
-  if (firmwareCache) return firmwareCache;
-  const { getOwnerAssistantPubkey } = require('../../../utils/assistantKeys');
-  const ta = getOwnerAssistantPubkey();
-  if (!ta) return { elements: new Map(), edges: new Map() };
-  const fs = require('fs');
-  const path = require('path');
-  const firmware = require('../../../api/normalize/firmware');
-  const root = firmware.firmwareDir();
-  const concepts = (firmware.getManifest().concepts || []).filter((c) => isObject(c) && typeof c.slug === 'string' && typeof c.dir === 'string');
-  const base = (c) => String(c.dir).replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/$/, '');
-  const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
-  const jsonFiles = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort() : []);
-
-  // (a) each element file, at the address install gives it
-  const byFile = new Map();
-  for (const [address, file] of X.firmwareElements()) byFile.set(file, address);
-  const elements = new Map();
-  for (const c of concepts) {
-    const prefix = `${base(c)}/elements/`;
-    const header = `39998:${ta}:${c.slug}`;
-    for (const [file, address] of byFile) {
-      if (!file.startsWith(prefix) || elements.has(address)) continue;
-      elements.set(address, { concept: header, file, what: `the element file ${file}, which makes ${address} an element of ${header}` });
-    }
+async function firmwareMembership(read, { facts, ways, left }) { // eslint-disable-line no-unused-vars
+  const R = require('../../../lib/installedFirmware');
+  const node = facts && facts.uuid;
+  if (!node) return null;
+  const { INIT, TERM } = R.rel();
+  const u = R.unlisted();
+  if (u) {
+    const made = ways.some((w) => R.madeRelationship(TERM, w.uuid, node)) || (left.length > 0 && R.isFirmwareNode(node));
+    return made ? { what: u.message } : null;
   }
-
-  // (b) each concept manifest's HAS_ELEMENT edges
-  const setFiles = new Map();
-  for (const c of concepts) {
-    const mine = new Map();
-    for (const f of jsonFiles(path.join(root, c.dir, 'sets'))) {
-      const name = f.slice(0, -'.json'.length);
-      const data = readJson(path.join(root, c.dir, 'sets', f));
-      mine.set(name, isObject(data) && isObject(data.word) && typeof data.word.slug === 'string' && data.word.slug ? data.word.slug : name);
-    }
-    setFiles.set(c.slug, mine);
-  }
-  const setOf = (c, name) => {
-    for (const owner of [c, ...concepts]) if (setFiles.get(owner.slug).has(name)) return setFiles.get(owner.slug).get(name);
-    return null;
-  };
-  const edges = new Map();
-  for (const c of concepts) {
-    const m = readJson(path.join(root, c.dir, 'manifest.json'));
-    const list = isObject(m) && Array.isArray(m.HAS_ELEMENT) ? m.HAS_ELEMENT : [];
-    for (const e of list) {
-      if (!isObject(e) || typeof e.nodeFrom !== 'string' || typeof e.nodeTo !== 'string') continue;
-      const set = setOf(c, e.nodeFrom);
-      const element = byFile.get(`${base(c)}/elements/${e.nodeTo}.json`);
-      if (!set || !element) continue;
-      const k = `node:39999:${ta}:${set} node:${element}`;
-      if (!edges.has(k)) edges.set(k, { what: `the concept manifest ${base(c)}/manifest.json, whose HAS_ELEMENT lists ${e.nodeFrom} → ${e.nodeTo}` });
-    }
-  }
-  // (c) the firmware manifest's elements: each existing-node whose core-node-type is concept-header, a concept's header
-  // that install's pass 1c makes an element of the category's concept (ADR 0049 Decision 4)
-  const categories = isObject(firmware.getManifest().elements) ? firmware.getManifest().elements : {};
-  for (const [category, data] of Object.entries(categories)) {
-    if (!isObject(data) || !Array.isArray(data['existing-nodes'])) continue;
-    const parent = firmware.categoryToSlug(category);
-    for (const e of data['existing-nodes']) {
-      if (!isObject(e) || e['core-node-type'] !== 'concept-header' || typeof e.concept !== 'string' || !e.concept) continue;
-      const k = `superset-of:39998:${ta}:${parent} node:39998:${ta}:${e.concept}`;
-      if (!edges.has(k)) edges.set(k, { what: `the firmware manifest's elements.${category} entry for ${e.concept}, whose header install's pass 1c makes an element of ${parent}` });
-    }
-  }
-  firmwareCache = Object.freeze({ elements, edges });
-  return firmwareCache;
-}
-
-/**
- * Check 1 of Decision 10: the part of firmware's definition that makes a link taken out (a manifest edge, its start
- * matched by its descriptors, _sets.js's descriptorsOf), or that makes the node an element of a concept it would leave
- * (an element file) → { what }, or null. `ways` are M1's links; `left`, [{ concept, uuid }], the concepts it would leave.
- */
-async function firmwareMembership(read, { facts, ways, left }) {
-  const { elements, edges } = firmwareMemberships();
-  if (!facts.uuid || (!elements.size && !edges.size)) return null;
+  if (R.firmwareState() !== 'listed') return null;
+  const list = `the installed-firmware list (${R.listAddress()})`;
   for (const w of ways) {
-    for (const d of await S.descriptorsOf(read, { key: w.from, uuid: w.uuid, labels: w.labels })) {
-      const made = edges.get(`${d} node:${facts.uuid}`);
-      if (made) return made;
-    }
+    if (w.uuid && R.madeRelationship(TERM, w.uuid, node)) return { what: `${list}, which names the membership of ${node} in ${w.uuid}` };
   }
-  const el = elements.get(facts.uuid);
-  if (el && left.some((c) => c.uuid === el.concept)) return { what: el.what };
+  // From each set the list makes the node an element of, up the list's IS_A_SUPERSET_OF to a superset whose concept
+  // the node is leaving, as firmware's own guard has always read its memberships (review round 1, finding 1).
+  const { PROP } = R.rel();
+  const leaving = new Set(left.map((c) => c.uuid).filter(Boolean));
+  const seen = new Set();
+  const queue = [...R.madeInto(TERM, node)];
+  while (queue.length) {
+    const set = queue.shift();
+    if (seen.has(set)) continue;
+    seen.add(set);
+    const header = R.madeInto(INIT, set).find((h) => leaving.has(h));
+    if (header) return { what: `${list}, which makes ${node} an element of ${header}` };
+    queue.push(...R.madeInto(PROP, set));
+  }
   return null;
 }
 
@@ -653,7 +598,7 @@ function authorClaim({ facts, tags, ways, left }) {
 /**
  * R: the instance's own relationship events naming a pair from one of `from` to `to`, of the relationship type `type`,
  * the class thread's termination type when none is given → [{ address, from }]. They are found as elements of the
- * relationship concept (its header at firmware.conceptUuid('relationship')), through its class thread, by the
+ * relationship concept (its header at the reader's conceptAddress('relationship')), through its class thread, by the
  * instance's own authors, and only then by their nodeFrom, nodeTo and relationshipType tags: no read scans tag nodes by
  * type and value, which no index covers (ADR 0022 Amendment 2, item 4). An event a firmware reinstall's pass 1d hasn't
  * wired into that concept yet is left out. An instance with no relationship concept has none. graph unenumerate looks
@@ -661,8 +606,7 @@ function authorClaim({ facts, tags, ways, left }) {
  * graph-operations-first-slice/0019 Decision 5).
  */
 async function relationshipEvents(read, { from, to, authors, type }) {
-  const firmware = require('../../../api/normalize/firmware');
-  const uuid = firmware.conceptUuid('relationship');
+  const uuid = require('../../../lib/installedFirmware').conceptAddress('relationship');
   if (!uuid || !to || !from.length || !authors.length) return [];
   const [header] = await read('MATCH (h:TapestryNode {uuid: $uuid}) WHERE h:ConceptHeader OR h:ListHeader RETURN h.tapestryKey AS key LIMIT 1', { uuid });
   if (!header || typeof header.key !== 'string') return [];
@@ -711,5 +655,5 @@ module.exports = {
   NOT_INSTALLED_ADD, NOT_INSTALLED_REMOVE, NO_SUPERSET_ADD, NO_SUPERSET_REMOVE,
   NODE, CONCEPT_KEYS, LETTERS,
   say, nodeOf, keysOf, keptIn, theNode, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, readNode, tagsOf, jsonOf, jsonFrom, jsonRead, nodesWithJson,
-  isElementLink, waysIn, reaches, firmwareMemberships, firmwareMembership, authorClaim, relationshipEvents, ownLetters,
+  isElementLink, waysIn, reaches, firmwareMembership, authorClaim, relationshipEvents, ownLetters,
 };

@@ -26,6 +26,7 @@ const { buildAndPublishTL } = require('./index');
 const { resolvePov } = require('../_shared/pov');
 const { curateNotes } = require('../../lib/event-tagging');
 const { resolveMembershipMethod } = require('./membershipMethods');
+const { logFailure } = require('../../lib/answer-failure');
 
 const TA_PUBKEY = profileTags.TA_PUBKEY;
 const TAG_PINNING_Z_TAG = profileTags.TAG_PINNING_Z_TAG;
@@ -127,7 +128,13 @@ function applyDisputesFunction(byTarget, cutoff) {
  * Refresh one pinned-tag's TL.
  * Returns { status, error?, errorReason?, tlEventId?, dTag?, memberCount? }.
  */
-async function runOnePin(pinEvent) {
+async function runOnePin(pinEvent, options = {}) {
+  // Injectable deps ({ lookupTag, aggregateProfilesTagged, publishTL }) for hermetic tests, as runOneNotePin has;
+  // the defaults hit the real stack.
+  const deps = options.deps || options;
+  const lookupTag = deps.lookupTag || lookupTagEvent;
+  const aggregateProfilesTagged = deps.aggregateProfilesTagged || ((args) => profileTags.aggregateProfilesTagged(args));
+  const publishTL = deps.publishTL || buildAndPublishTL;
   const curation = profileTags.parseCurationMethod(pinEvent);
   if (!curation || curation.method !== 'nip85:rank') {
     return { status: 'unsupported', errorReason: 'curation method not supported in v1' };
@@ -141,7 +148,7 @@ async function runOnePin(pinEvent) {
     return { status: 'error', errorReason: 'pin event has no referenced tag event id' };
   }
 
-  const tag = await lookupTagEvent(tagEventId);
+  const tag = await lookupTag(tagEventId);
   if (!tag) {
     return { status: 'error', errorReason: 'referenced tag event missing from local strfry' };
   }
@@ -158,7 +165,7 @@ async function runOnePin(pinEvent) {
   const cutoff = Number.isFinite(curation.cutoff) ? curation.cutoff : 1;
   const minRankForTag = Number.isFinite(minRank) ? minRank : 0;
 
-  const { byTarget, wotFiltering } = await profileTags.aggregateProfilesTagged({
+  const { byTarget, wotFiltering } = await aggregateProfilesTagged({
     tagEventId, povSuffix, minRank,
   });
   // ADR trusted-lists/0001: the pipeline-wide membership method, resolved
@@ -205,7 +212,7 @@ async function runOnePin(pinEvent) {
   });
 
   try {
-    const { event } = await buildAndPublishTL({
+    const { event } = await publishTL({
       kind: 30392,
       dTag,
       title: tag.name,
@@ -245,7 +252,7 @@ async function runOnePin(pinEvent) {
     // dTag so refreshAllPinnedTags keeps it in currentDTags and
     // retractStaleTLs does NOT treat this pin's existing (healthy) TL as
     // stale — a transient publish failure must never wipe a live TL.
-    return { status: 'error', errorReason: `publish failed: ${err.message}`, dTag };
+    return { status: 'error', errorReason: `publish failed (${logFailure('pinned tag publish', err)})`, dTag };
   }
 }
 
@@ -384,7 +391,7 @@ async function runOneNotePin(pinEvent, options = {}) {
     });
     return { status: 'ok', dTag, memberCount: published.length, partial, uuid: uuid || (event && event.id) };
   } catch (err) {
-    return { status: 'error', dTag, errorReason: err.message };
+    return { status: 'error', dTag, errorReason: `publish failed (${logFailure('pinned tag publish', err)})` };
   }
 }
 

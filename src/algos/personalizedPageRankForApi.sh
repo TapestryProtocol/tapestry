@@ -6,6 +6,9 @@
 # To write results to the neo4j database, use calculatePersonalizedPageRank.sh
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_OWNER_PUBKEY, BRAINSTORM_LOG_DIR, BRAINSTORM_MODULE_ALGOS_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 touch ${BRAINSTORM_LOG_DIR}/personalizedPageRankForApi.log
 chown brainstorm:brainstorm ${BRAINSTORM_LOG_DIR}/personalizedPageRankForApi.log
@@ -47,7 +50,7 @@ LIMIT $LIMIT
 RETURN gds.util.asNode(nodeId).pubkey AS pubkey, score
 "
 
-CYPHER0_RESULTS=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER0")
+CYPHER0_RESULTS=$(cypher-shell -a "$NEO4J_URI" "$CYPHER0")
 # echo "$CYPHER0_RESULTS"
 
 # store CYPHER0_RESULTS in a tmp file; name of file includes pubkey
