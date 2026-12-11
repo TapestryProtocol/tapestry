@@ -13,7 +13,10 @@ Stack-free, files only. One new suite, `test/operations/graph/rulebook-entries-2
 | **RB4** [AC4] | Entry 9's Check and Enforced by name `rules check-brain` and ADR graph-operations-first-slice/0063; its Status is proposed. | Both fields promise a `rules check` run. |
 | **RB5** [AC5, AC6] | The preface and entries 2, 7, 8 and 9 hold no "will run" or "will call" promise and no board id (any capital letter, a number, a dot, a number). | The preface and entries 2, 7, 8 and 9 hold both. |
 | **RB6** [AC7] | `node src/firmware/graph-rules.js --check` answers 0, and the elements of entries 2, 7, 8 and 9 hold no board id. | The elements hold the old words. |
-| **RB7** [AC8] | The headers of `element-fits-schema.js` and `node-has-a-concept.js` don't say `rules check` will call the rule. | Both do. |
+| **RB7** [AC8] | The headers of `element-fits-schema.js` and `node-has-a-concept.js` name no board task and say no `rules check` "will". | Both do. |
+| **RB8** [AC8] | The headers of the suites of rules 2 and 7 name no board task and say no `rules check` "will"; `element-fits-schema.js` no longer says the property operations call its node form. Added after review. | Each header promises a run with a board id. |
+
+After review, RB2 to RB4 hold the exact sentences that carry each limit (R2's, R1's codes and what it leaves out, entry 9's three scopes), and RB5's promise pattern also catches "is to judge" and "to come".
 
 ## Run
 
