@@ -24,12 +24,12 @@
  *   FI5 graph list-misfits, with no concept: Rover under firmware with one rule 10 finding, at dog.breed, naming
  *       goldenRetriever, and no other rule 10 finding; with dog: Rover, the same
  *   FI6 graph describe-node of Rover: its dog concept doesn't fit, a problem at dog.breed from rule 10
- *   FI8 graph batch: a relationship type an earlier step makes allows a later step's value; reversed, refused at step 0
- *   FI9 graph update-node leaving a value no longer allowed as it was: refused
  *   FI7 rules check-brain, enumerated-value-allowed alone, every page: one violation, Rover at dog.breed, its way on
  *       naming a firmware release and not-a-source-value's sentence; the 22 set-link nodes counted no-json; and the
  *       items it listed are the elements of graph, property, relationship and dog, none of word's alone (review 1,
  *       finding 6)
+ *   FI8 graph batch: a relationship type an earlier step makes allows a later step's value; reversed, refused at step 0
+ *   FI9 graph update-node leaving a value no longer allowed as it was: refused
  */
 
 const fs = require('fs');

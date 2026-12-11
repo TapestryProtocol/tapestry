@@ -65,9 +65,16 @@
  *   SL23 an element three sets below the superset gives its value (the walk has no depth bound)
  *   SL24 a source element's sections kept beside it are laid over its json tag
  *   SL25 a value a counted and an uncounted element give is allowed; an author with two NostrUser nodes counts
- *   SL26 an empty string at sourcePath gives no value: the slug stands in
+ *   SL26 an empty string at sourcePath gives no value at all, as apply-enumerations drops it
  *   SL27 a link from a superset no header names: source concept and name null, the message names the superset
  *   SL28 two links into one field: one finding per link
+ *
+ * Review round 2 adds: Beside Only (no json tag, its person section kept beside it), Blank Slug (its section's slug
+ * ''), Context First (a graphContext section with a slug before its person section) and Bool Sign (person.callSign
+ * true), all of person; and two links with no sourcePath, from person and project, into bot.both.
+ *
+ *   SL29 two links with no sourcePath into one field: each judged by its own source
+ *   SL30 the stand-ins: sections beside with no json tag, an empty slug skipped, graphContext skipped, a boolean
  */
 
 const fs = require('fs');
@@ -159,6 +166,17 @@ function links() {
     b.element({ ...project, name: 'Twin Two Project', author: TWINS.two });
     // Finding 4: Empty Sign, whose person.callSign is '', gives its slug.
     b.element({ ...person, name: 'Empty Sign', section: { callSign: '' } });
+    // Review round 2, finding 3: the stand-ins' other rules, each on a person element read at person.callSign (L2).
+    // Beside Only: no json tag, its section kept beside it, so its JSON is that section, giving beside-only.
+    const besideOnly = b.add(['ListItem', 'TapestryNode'], { uuid: `39999:${TA}:beside-only`, kind: 39999, pubkey: TA, name: 'Beside Only', tapestryValue: 'Beside Only', created_at: 1763000000, tapestryKey: b.key(), tapestryOwnSections: JSON.stringify({ person: { name: 'Beside Only', slug: 'beside-only' } }) });
+    b.link(b.byKey(sup.person), 'HAS_ELEMENT', besideOnly);
+    // Blank Slug: its section's slug is '', which stands in for nothing, so its name gives its value.
+    b.element({ ...person, name: 'Blank Slug', section: { slug: '' } });
+    // Context First: a graphContext section with a slug before its person section; graphContext is skipped.
+    const contextFirst = b.element({ ...person, name: 'Context First' }).node;
+    b.editJson(contextFirst, (j) => { const p = j.person; delete j.person; j.graphContext = { slug: 'from-context' }; j.person = p; });
+    // Bool Sign: person.callSign true, given as the text true.
+    b.element({ ...person, name: 'Bool Sign', section: { callSign: true } });
     // Edge case 1: a superset no concept header names, holding Orphan Item.
     const orphan = b.add(['ListItem', 'Superset', 'TapestryNode'], { uuid: `39999:${TA}:orphan-superset`, kind: 39999, pubkey: TA, name: 'orphan superset', tapestryValue: 'orphan superset', created_at: 1763000000, tapestryKey: b.key() });
     b.element({ ...project, holder: orphan, name: 'Orphan Item' });
@@ -194,6 +212,9 @@ function links() {
     EG.link(file, orphanKey, schema.bot, { sourcePath: 'project.slug', destinationPath: 'bot.orphan' });
     EG.link(file, sup.person, schema.bot, { sourcePath: 'person.slug', destinationPath: 'bot.twice' });
     EG.link(file, sup.project, schema.bot, { sourcePath: 'project.slug', destinationPath: 'bot.twice' });
+    // Review round 2, finding 2: two links with no sourcePath, from person and project, into bot.both.
+    EG.link(file, sup.person, schema.bot, { destinationPath: 'bot.both' });
+    EG.link(file, sup.project, schema.bot, { destinationPath: 'bot.both' });
     // SL4's graph: LINKS with Brand New, a project element.
     const later = path.join(tmp('sl-later-'), 'graph.json');
     const s3 = S.readState(file);
@@ -278,6 +299,15 @@ async function results() {
       sl28nope: one({ twice: 'nope' }),
       sl28loom: one({ twice: 'loom' }),
       sl28ada: one({ twice: 'ada' }),
+      sl29ada: one({ both: 'ada' }),
+      sl29loom: one({ both: 'loom' }),
+      sl29nope: one({ both: 'nope' }),
+      sl30beside: one({ nickname: 'beside-only' }),
+      sl30blankName: one({ nickname: 'Blank Slug' }),
+      sl30context: one({ nickname: 'context-first' }),
+      sl30fromContext: one({ nickname: 'from-context' }),
+      sl30bool: one({ nickname: 'true' }),
+      sl30boolSlug: one({ nickname: 'bool-sign' }),
     };
     const files = { links: file, later: ctx.later };
     const dir = tmp('rule-sl-');
@@ -530,8 +560,8 @@ test('SL25 [AC3, AC5; review 1, finding 3]: a value a counted and an uncounted e
   for (const id of ['sl25a', 'sl25b', 'sl25twinOne', 'sl25twinTwo']) await none(id);
 });
 
-test('SL26 [AC3; review 1, finding 4]: a string that is empty at sourcePath gives no value: the element gives its slug, and \'\' is refused', async () => {
-  await none('sl26slug');
+test('SL26 [AC3; review 1, finding 4; review 2, finding 1]: an empty string at sourcePath gives no value at all, as apply-enumerations drops it: neither \'\' nor the element\'s slug is allowed', async () => {
+  await oneFinding('sl26slug', 'bot.nickname', ['empty-sign']);
   await oneFinding('sl26empty', 'bot.nickname', ['']);
 });
 
@@ -552,6 +582,23 @@ test('SL28 [test plan, edge case 2]: two links into one field: judged at each, o
     const c = await result(id);
     assert(c.findings.length === 1 && c.findings[0].source.superset === by, `${id}: one finding, from the link whose source doesn't give it; got ${show(c.findings.map((f) => f.source))}`);
   }
+});
+
+// ── review round 2 ──
+test('SL29 [AC4; review 2, finding 2]: two links with no sourcePath into one field, from two sources: each judged by its own source\'s values', async () => {
+  const { ctx } = await results();
+  for (const [id, by] of [['sl29ada', ctx.sup.project], ['sl29loom', ctx.sup.person]]) {
+    const c = await result(id);
+    assert(c.findings.length === 1 && c.findings[0].field === 'bot.both' && c.findings[0].source.superset === by, `${id}: one finding on bot.both, from the link whose source doesn't give it; got ${show(c.findings.map((f) => [f.field, f.source]))}`);
+  }
+  const nope = await result('sl29nope');
+  assert(nope.findings.length === 2, `nope: one finding per link; got ${show(nope.findings.map((f) => f.source))}`);
+});
+
+test('SL30 [AC3; review 2, finding 3]: the stand-ins\' other rules: sections kept beside with no json tag are its JSON; a section\'s empty slug stands in for nothing; graphContext is skipped; a boolean at sourcePath is its text', async () => {
+  for (const id of ['sl30beside', 'sl30blankName', 'sl30context', 'sl30bool']) await none(id);
+  await oneFinding('sl30fromContext', 'bot.nickname', ['from-context']);
+  await oneFinding('sl30boolSlug', 'bot.nickname', ['bool-sign']);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

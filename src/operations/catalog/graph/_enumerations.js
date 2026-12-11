@@ -37,9 +37,9 @@
  * and destinationPath, as firmware install writes its own. Rule 10 reads it beside graph enumerate's form. The field is
  * the value at destinationPath in an item's JSON; a value is allowed when it is a string equal to one an element of the
  * source gives that counts from the owner's point of view: what the element's JSON holds at sourcePath when that is
- * text that isn't empty, a number or a boolean, as text; else the slug of its first section other than word and
- * graphContext; else its name. The JSON is the json tag with the sections kept beside it laid over, as the writes read it, never the derived
- * cache. The link into word.wordTypes isn't read (Decision 3), nor one from a set, nor one with no destinationPath.
+ * text that isn't empty, a number or a boolean, as text (an empty string there gives no value); else the slug of its
+ * first section other than word and graphContext; else its name. The JSON is the json tag with the sections kept
+ * beside it laid over, as the writes read it, never the derived cache. The link into word.wordTypes isn't read (Decision 3), nor one from a set, nor one with no destinationPath.
  * graph enumerate, graph describe-concept and _removal.js read graph enumerate's form alone (enumeratedFieldsOf).
  *
  * Like the other _*.js modules, it opens nothing when it loads: firmware's relationship names, ajv, the config and the
@@ -420,8 +420,9 @@ function viewOf(row) {
 }
 
 /**
- * The value an element gives (Amendment 1, item 3): what its JSON holds at `sourcePath` when that is a string other
- * than '', a finite number or a boolean, as text; else the slug of its first section, other than word and graphContext,
+ * The value an element gives (Amendment 1, item 3): what its JSON holds at `sourcePath` when that is a string that
+ * isn't empty, a finite number or a boolean, as text. An empty string there gives no value at all, as apply-enumerations
+ * drops one (review round 2, finding 1). Otherwise the slug of its first section, other than word and graphContext,
  * whose slug is text that isn't empty; else its name. JSON that can't be read gives its name. Null when there is none.
  */
 function valueOfElement(element, sourcePath) {
@@ -430,7 +431,8 @@ function valueOfElement(element, sourcePath) {
     if (sourcePath) {
       const [first, ...rest] = sourcePath.split('.');
       const v = valueAt(view, first, rest);
-      if ((typeof v === 'string' && v.length > 0) || (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'boolean') return String(v);
+      if (v === '') return null;
+      if (typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'boolean') return String(v);
     }
     for (const [k, section] of Object.entries(view)) {
       if (k === 'word' || k === 'graphContext') continue;
