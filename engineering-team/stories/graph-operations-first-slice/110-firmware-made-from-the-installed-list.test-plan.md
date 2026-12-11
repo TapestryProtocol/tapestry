@@ -20,7 +20,7 @@ Suites under `test/operations/` are found by `test/operations.test.js` through `
 |---|---|---|
 | `test/helpers/firmwareListGraph.js` | new | the states FW, FW-NOLIST and their addresses |
 | `test/helpers/installedFirmwareGraph.js` | changed | `list.kept` |
-| `test/helpers/graphFake.js`, `test/helpers/cypherEngine.js` | changed | both answer F3 |
+| `test/helpers/graphFake.js`, `test/helpers/cypherEngine.js` | changed | both answer F4 |
 | `test/helpers/operationsHarness.js` | changed | `spec.firmwareList` |
 | `test/operations/installed-firmware-made.test.js` | new | IM1 to IM8, FK1 |
 | `test/operations/graph/firmware-from-list.test.js` | new | FH1 to FH7, OP1 to OP11, GT1 to GT7, HD1 to HD7 |
@@ -28,7 +28,7 @@ Suites under `test/operations/` are found by `test/operations.test.js` through `
 | `test/operations/firmware-install-leaves-a-list.test.js` | new | IR1 to IR11 |
 | `test/operations/lifecycle/migrate.test.js`, `migrate-job.test.js` | changed | MG1 to MG11; MG11 to MG14 in `migrate-job.test.js` |
 | `test/operations/lifecycle/seed-firmware.test.js` | changed | SF1 to SF3, SL1, SL2 |
-| `test/operations/firmware-files-readers.test.js` | changed | FL1 at 16, FL4, FL6 |
+| `test/operations/firmware-files-readers.test.js` | changed | FL1 at 13, FL4, FL7 |
 | `test/brains-launcher-repo.test.js` | changed | BT1 to BT6; F1 to F10 count install calls apart from migration calls |
 | the suites under "Re-aimed" | changed | their firmware cases name a list |
 
@@ -38,14 +38,14 @@ Suites under `test/operations/` are found by `test/operations.test.js` through `
 - `LIST`: `39999:<TA>:installed-firmware`.
 - `U_MSG`, exactly: ``This instance's firmware has no installed-firmware list, so its own nodes can't be told from firmware's, and every node under its assistant is taken for firmware's. Run `tapestry lifecycle migrate --migration installed-firmware-list`, which writes the list with lifecycle seed-firmware.``
 - `R_MSG`, exactly: `The installed firmware hasn't been read in this process, so this instance's own nodes can't be told from firmware's, and every node under its assistant is taken for firmware's.`
-- `F3`, exactly: `MATCH (h:NostrEvent|TapestryNode) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid LIMIT 1`, with `uuids` the sixteen addresses `39998:<TA>:<slug>` in `KERNEL.slugs`' order.
+- `F4`, exactly: `MATCH (h:NostrEvent|TapestryNode) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid LIMIT 1`, with `uuids` the seventeen addresses `39998:<TA>:<slug>` in `KERNEL.slugs`' order. The reader's F3 is story 111's read of the rulebook, which every load with an assistant key runs.
 - "No folder": the child runs with `childEnv(dir, { firmwareFolder: 'empty' })`. Every IM, FH, OP, GT and HD case runs with no folder.
 
 ## The states
 
 `test/helpers/firmwareListGraph.js` exports `fw()` and `fwNoList()`, each answering `{ state, keys, at }`: `keys` maps each name below to its tapestryKey, `at` to its address. It builds the nodes in the shapes `test/helpers/elementsGraph.js` gives a header, a superset, a set and an element (labels, `pubkey`, `tapestryKey`, a `json` tag, and for an element a `z` tag naming its concept's header), all signed by `TA`, then calls `seedFirmware`.
 
-**FW.** The sixteen kernel concepts from `seedFirmware`, plus:
+**FW.** The seventeen kernel concepts from `seedFirmware`, plus:
 
 | Name | Address | What | In the list |
 |---|---|---|---|
@@ -106,7 +106,7 @@ The list: `seedFirmware(state, { list: { version: '1.0.0', at: '2026-12-01T00:00
 | AC | Tests |
 |---|---|
 | AC1 | IM1 to IM8, FK1 |
-| AC2 | FH1 to FH7, FL4, FL6 |
+| AC2 | FH1 to FH7, FL4, FL7 |
 | AC3 | OP1 to OP11, SL2 |
 | AC4 | OP1 to OP10 (the codes), GT4, FH7 |
 | AC5 | IM2, IM4, FH5, GT2 |
@@ -114,7 +114,7 @@ The list: `seedFirmware(state, { list: { version: '1.0.0', at: '2026-12-01T00:00
 | AC7 | IR1 to IR8 |
 | AC8 | MG1 to MG11 |
 | AC9 | SF1 to SF3, SL1 |
-| AC10 | FL1, FL4, FL6 |
+| AC10 | FL1, FL4, FL7 |
 | AC11 | story 96's RD1 to RD10 and RG3 to RG5, unchanged and passing |
 | ruling 3 | BT1 to BT4 |
 | ruling 4 | WT1 |
@@ -124,28 +124,28 @@ The list: `seedFirmware(state, { list: { version: '1.0.0', at: '2026-12-01T00:00
 Each case loads the reader in a child over a state through the Cypher fake, as `installed-firmware.test.js` does, with `ensure(read, { now: 0 })`, and logs the statements `read` was given.
 
 - **IM1 (listed).** Over FW:
-  - `firmwareState()` is `'listed'`; the log holds two statements, F1 and F2, and no F3;
+  - `firmwareState()` is `'listed'`; the log holds three statements, F1, F2 and F3, and no F4;
   - `isFirmwareConcept(H_DOG)` true; `isFirmwareConcept('39998:<TA>:word')` true; `isFirmwareConcept(H_TOY)` false; `isFirmwareConcept(ROVER)` false; `isFirmwareConcept(null)` false;
   - `isFirmwareNode(ROVER)` true; `isFirmwareNode(GUARD)` true; `isFirmwareNode(REX)` false; `isFirmwareNode(H_TOY)` false;
   - `madeRelationship('IS_A_SUPERSET_OF', S_DOG, WORKING)` true; `('IS_A_SUPERSET_OF', WORKING, GUARD)` true (kept); `('IS_A_SUPERSET_OF', S_DOG, GUARD)` false; `('IS_A_SUPERSET_OF', S_DOG, MY_DOGS)` false; `('HAS_ELEMENT', S_DOG, WORKING)` false;
   - `madeInto('HAS_ELEMENT', FIDO)` deep-equals `[S_DOG]`; `madeInto('IS_THE_CONCEPT_FOR', S_DOG)` deep-equals `[H_DOG]`; `madeInto('HAS_ELEMENT', REX)` deep-equals `[]`;
   - `listAddress()` is LIST; `unlisted()` is null; no entry of `problems()` has the code `firmware-unlisted`.
 - **IM2 (unlisted).** Over FW-NOLIST:
-  - `firmwareState()` is `'unlisted'`; the log holds three statements, the third F3 with its sixteen `uuids`;
+  - `firmwareState()` is `'unlisted'`; the log holds four statements, the fourth F4 with its seventeen `uuids`;
   - `isFirmwareConcept(H_TOY)` true; `isFirmwareConcept('39998:<PEER>:toy')` false; `isFirmwareConcept('39998:<TA>:')` false;
   - `isFirmwareNode(REX)` true; `isFirmwareNode('30023:<TA>:x')` true; `isFirmwareNode('39999:<PEER>:x')` false; `isFirmwareNode('')` false;
   - `madeRelationship('IS_A_SUPERSET_OF', S_DOG, MY_DOGS)` true; `madeRelationship('IS_A_SUPERSET_OF', S_DOG, '39999:<PEER>:x')` false;
   - `madeInto('HAS_ELEMENT', ROVER)` deep-equals `[]`;
   - `unlisted()` deep-equals `{ code: 'firmware-unlisted', message: U_MSG }`, and `problems()` holds exactly one entry equal to it.
-- **IM3 (none).** Over EMPTY: `firmwareState()` is `'none'`; three statements; `isFirmwareConcept('39998:<TA>:word')` true; `isFirmwareConcept(H_DOG)` false; `isFirmwareNode(ROVER)` false; `madeRelationship('HAS_ELEMENT', S_DOG, ROVER)` false; `unlisted()` null.
+- **IM3 (none).** Over EMPTY: `firmwareState()` is `'none'`; four statements; `isFirmwareConcept('39998:<TA>:word')` true; `isFirmwareConcept(H_DOG)` false; `isFirmwareNode(ROVER)` false; `madeRelationship('HAS_ELEMENT', S_DOG, ROVER)` false; `unlisted()` null.
 - **IM4 (unread).** In a fresh child with no `ensure` call: `firmwareState()` is `'unread'`; `isFirmwareNode(REX)` true; `isFirmwareConcept(H_TOY)` true; `unlisted()` deep-equals `{ code: 'firmware-unlisted', message: R_MSG }`; `problems()` deep-equals `[]`.
 - **IM5 (no assistant key).** Over FW with no key: `ensure` runs no statement; `firmwareState()` is `'none'`; `isFirmwareNode(ROVER)`, `isFirmwareConcept(H_DOG)` and `madeRelationship('HAS_ELEMENT', S_DOG, ROVER)` are false; `listAddress()` is null; `unlisted()` is null.
-- **IM6 (a list that names no header).** Over FW-NOLIST plus `listAlone({ nodes: [ROVER] })`'s node: `basis()` is `'kernel'`, F3 runs, and `firmwareState()` is `'unlisted'`. Over `listAlone({ nodes: [ROVER] })` alone: `'none'`.
-- **IM7 (what stays).** Over FW: `basis()` is `'list'`; `concepts()` holds 17 entries, the sixteen kernel slugs and `dog`; `installed().relationships` holds no entry to GUARD from WORKING and none to FIDO; `installed().version` is `'1.0.0'`.
+- **IM6 (a list that names no header).** Over FW-NOLIST plus `listAlone({ nodes: [ROVER] })`'s node: `basis()` is `'kernel'`, F4 runs, and `firmwareState()` is `'unlisted'`. Over `listAlone({ nodes: [ROVER] })` alone: `'none'`.
+- **IM7 (what stays).** Over FW: `basis()` is `'list'`; `concepts()` holds 18 entries, the seventeen kernel slugs and `dog`; `installed().relationships` holds no entry to GUARD from WORKING and none to FIDO; `installed().version` is `'1.0.0'`.
 - **IM8 (a first load that fails).** With a read that throws: `ensure` rejects; `firmwareState()` is `'unread'`; `problems()` holds one entry, code `load-failed`.
 - **Review round 1, finding 8.** IM1 also runs over FW-NOLIST with a list naming H_DOG, S_DOG, WORKING and ROVER, and two relationships: S_DOG to ROVER listed as `CLASS_THREAD_TERMINATION`, and S_DOG to WORKING as `IS_A_SUPERSET_OF`. The state is `'listed'`. `isFirmwareConcept` and `isFirmwareNode` of `39998:<TA>:word`, a kernel header the list doesn't name, are false, and `isFirmwareConcept(H_DOG)` is true. `madeRelationship` of S_DOG to ROVER is true asked as `HAS_ELEMENT` and as `CLASS_THREAD_TERMINATION`, and `madeInto` of ROVER answers `[S_DOG]` both ways. Turned round, ROVER to S_DOG and WORKING to S_DOG, both are false. IM2 adds `isFirmwareConcept(S_DOG)` and `isFirmwareConcept(REX)`, both false. IM3 adds `isFirmwareNode('39998:<TA>:word')` true, and `isFirmwareNode('39999:<TA>:word-superset')` and `isFirmwareConcept('39999:<TA>:word')` false. IM4 adds `isFirmwareConcept(REX)` false.
 - **Review round 2, R2-2: `madeReference`.** IM1's small list also has H_DOG to S_DOG by `IS_THE_CONCEPT_FOR`, and H_DOG to `39998:<PEER>:cat` and to `39999:<PEER>:mouse` by `REFERENCES`. `madeReference(S_DOG, '39999:<PEER>:cat-superset')` is true. It is false to `mouse-superset`, since that reference isn't a header. It is false from WORKING or from H_DOG, and false to `39999:<PEER>:cat` or `39998:<PEER>:cat-superset`. In IM2 (unlisted) and IM4 (unread), it is true only from the assistant's node to another author's address of kind 39999 ending `-superset`. In IM3 (none) it is false.
-- **FK1 (the fakes).** `graphFake.js` and `cypherEngine.js` answer F3 with the same rows over FW (one row, `uuid` a kernel address), FW-NOLIST (one row) and EMPTY (none).
+- **FK1 (the fakes).** `graphFake.js` and `cypherEngine.js` answer F4 with the same rows over FW (one row, `uuid` a kernel address), FW-NOLIST (one row) and EMPTY (none).
 
 ## The helpers: `test/operations/graph/firmware-from-list.test.js`
 
@@ -250,7 +250,7 @@ Runs `src/api/firmware/installRoute.js` in a child, as `test/helpers/firmwareIns
 - **IR8.** Requiring `installRoute.js` alone leaves `src/operations/index.js` out of `require.cache` (run without that stand-in).
 - **IR7, review round 1.** The stand-in response records `finish` when it emits it, and `fn` runs after it.
 - **IR9.** The route reads `dryRun`, `pass1` and `pass2` as `handleFirmwareInstall` does. Bodies `{ dryRun: 1 }`, `{ dryRun: 'true' }`, `{ dryRun: 'false' }` and `{ dryRun: {} }` answer `not-run` matching `/dry run/`. Bodies `{ pass2: 0 }`, `{ pass1: null }`, `{ pass2: '' }` and `{ pass1: false, pass2: false }` answer `not-run` matching `/pass/`. In each case `callOperation` isn't called. Bodies `{ dryRun: 0 }`, `{ dryRun: null }`, `{ dryRun: '' }`, `{ pass1: 1, pass2: 'yes' }` and `{ pass1: undefined }` write the list.
-- **IR10.** `callOperation` throws `MARKED-SEED-THROW`: the route throws nothing and answers 500 `list-not-written`, its error holding the words and `install` the install's answer; `json` is called once.
+- **IR10.** `callOperation` throws `MARKED-SEED-THROW`: the route throws nothing and answers 500 `list-not-written`, its error a fixed sentence that names `lifecycle seed-firmware` and not the words (ADR security-auth-exposure/0008), and `install` the install's answer; `json` is called once.
 - **IR11.** The real route, the real operations module and the real seed-firmware, over TODAY through the harness, carried, with no list. A preload stands in for `src/firmware/install.js` alone and mounts the route. The install answers 200 with `list.state` `'written'` for 1.0.0, and the graph holds LIST after. A second install answers `list.state` `'unchanged'`.
 
 ## The migration: MG cases
@@ -304,9 +304,9 @@ In `migrate.test.js` (the operation, over the harness and `lifecycleFakes.js`) a
 
 ## The allowed list: `firmware-files-readers.test.js`
 
-- **FL1.** `LISTED` holds 16: the 19 less `src/operations/catalog/graph/_elements.js`, `_memberships.js` and `_sets.js`. The comparison passes both ways.
+- **FL1.** `LISTED` holds 13: story 111's 16 less `src/operations/catalog/graph/_elements.js`, `_memberships.js` and `_sets.js`. The comparison passes both ways.
 - **FL4.** `STAYING` is `{ 'src/operations/catalog/graph/_concepts.js': ['conceptNodes'] }`, and the check passes.
-- **FL6.** No `*.js` under `src/operations/catalog/graph/` matches `/firmware\/target['"]/`.
+- **FL7.** No `*.js` under `src/operations/catalog/graph/` matches `/firmware\/target['"]/`.
 
 ## The migration on boot: BT cases, in `test/brains-launcher-repo.test.js`
 

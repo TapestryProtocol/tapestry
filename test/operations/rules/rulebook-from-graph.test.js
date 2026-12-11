@@ -12,9 +12,9 @@
  * records each statement and its parameters. The operations run through the harness on the Cypher engine.
  *
  *   RB1  before any load: graphRules() and problems() are []
- *   RB2  one load runs three statements, the third F3 over the graph-rule concept; graphRules() answers the twelve
+ *   RB2  one load runs four statements, the third F3 over the graph-rule concept (F4, story 110's); graphRules() answers the twelve
  *   RB3  graphRules()' answer can't change the next one
- *   RB9  no assistant key: no statement and no rule; an empty graph: three statements and no rule
+ *   RB9  no assistant key: no statement and no rule; an empty graph: four statements and no rule
  *   RB4  with no list, the assistant's elements count, under a set too; another author's don't
  *   RB5  with a list, the list decides, whoever signed
  *   RB6  an element under another concept isn't one
@@ -26,7 +26,7 @@
  *   RB13 rules check takes notRun's numbers from the graph; RB14 the graph's numbers and own rules; RB15 no rulebook
  *   RB16 rules list-rules answers the graph's words and makes no read of its own; RB17 with no load
  *   RB18 list-rules and RB19 check answer with the firmware folder empty as with firmware/active; RB20 neither the files
- *        module nor element-sync is loaded; RB21 what still fails with the folder empty
+ *        module nor element-sync is loaded; RB21 a finding of word-types-hold-concept-keys with the folder empty (story 110)
  *   RB22 the harness gives a graph with no rulebook firmware 1.0.0's; RB23 not when the graph holds a rule
  *   RB24 the protected paths are untouched but for relationship-type-allowed.js, whose messages are as they were, and
  *        the address is written in the reader alone
@@ -139,7 +139,7 @@ test('RB1 [AC1]: before any load graphRules() is [] and problems() is []', () =>
   assert(show(a.problems) === '[]', `problems() is []; got ${show(a.problems)}`);
 });
 
-test('RB2 [AC1]: one load runs three statements, the third over the graph-rule concept; graphRules() answers the twelve by name; neither a second ensure nor the getter runs one', () => {
+test('RB2 [AC1]: one load runs four statements, the third over the graph-rule concept; graphRules() answers the twelve by name; neither a second ensure nor the getter runs one', () => {
   const state = G.emptyState();
   H.seedRulebook(state);
   const a = inChild(new Function('ctx', `
@@ -152,7 +152,8 @@ test('RB2 [AC1]: one load runs three statements, the third over the graph-rule c
       ctx.rules();
       return { first, afterSecond, rules, afterGetter: ctx.said.length };
     })();`), { state });
-  assert(a.first.length === 3, `one ensure runs three statements; got ${a.first.length}`);
+  // Story graph-operations-first-slice #110: with no installed list the load runs F4 too, looking for a kernel header.
+  assert(a.first.length === 4, `one ensure runs four statements; got ${a.first.length}`);
   const [f1, , f3] = a.first;
   assert(show(f3.params) === show({ handle: HANDLE }), `the third's parameters are { handle: ${HANDLE} }; got ${show(f3.params)}`);
   const returns = (q) => (String(q).split(/\bRETURN\b/).pop().match(/\bAS\s+(\w+)/g) || []).map((x) => x.replace(/^AS\s+/, ''));
@@ -166,8 +167,8 @@ test('RB2 [AC1]: one load runs three statements, the third over the graph-rule c
     assert(show(got.json) === show(H.ruleJson(r)), `${r.name}: its JSON; got ${show(got.json).slice(0, 200)}`);
     assert(show(Object.keys(got).sort()) === show(['address', 'json', 'name', 'number', 'status']), `${r.name}: { address, name, number, status, json }; got ${show(Object.keys(got))}`);
   }
-  assert(a.afterSecond === 3, `a second ensure at the same now runs no statement; got ${a.afterSecond - 3}`);
-  assert(a.afterGetter === 3, `graphRules() runs no statement; got ${a.afterGetter - 3}`);
+  assert(a.afterSecond === 4, `a second ensure at the same now runs no statement; got ${a.afterSecond - 4}`);
+  assert(a.afterGetter === 4, `graphRules() runs no statement; got ${a.afterGetter - 4}`);
 });
 
 test('RB3 [AC1]: what graphRules() answers can\'t change its next answer', () => {
@@ -186,13 +187,13 @@ test('RB3 [AC1]: what graphRules() answers can\'t change its next answer', () =>
   assert(a.two[0].json.graphRule.says === `${a.two[0].name} says`, `its words are as loaded; got ${show(a.two[0].json.graphRule.says)}`);
 });
 
-test('RB9 [AC1]: with no assistant key no statement runs and no rule is answered; over an empty graph, three statements and no rule', () => {
+test('RB9 [AC1]: with no assistant key no statement runs and no rule is answered; over an empty graph, four statements and no rule', () => {
   const b = inChild(loadRules, { env: { TA_PUBKEY: null } });
   assert(b.statements === 0, `no statement ran; got ${b.statements}`);
   assert(show(b.rules) === '[]', `graphRules() is []; got ${show(b.rules)}`);
   assert(show(b.problems.map((p) => p.code)) === show(['no-assistant']), `problems() holds no-assistant alone; got ${show(b.problems)}`);
   const e = inChild(loadRules);
-  assert(e.statements === 3, `three statements; got ${e.statements}`);
+  assert(e.statements === 4, `four statements, F4 among them (story 110); got ${e.statements}`);
   assert(show(e.rules) === '[]' && ruleProblems(e.problems).length === 0, `no rule, and no problem names one; got ${show([e.rules, e.problems])}`);
 });
 
@@ -467,14 +468,18 @@ test('RB20 [AC7]: _rules.js, list-rules.js and check.js leave the files module a
   assert(loaded.length === 0, `neither the files module nor element-sync was loaded; got ${show(loaded)}`);
 });
 
-test('RB21 [AC7]: what still fails with the firmware folder empty: a finding of word-types-hold-concept-keys answers 500 naming the manifest', async () => {
-  // word-types-hold-concept-keys marks a finding as firmware's through _concepts.js's isFirmware, which still reads the
-  // firmware's manifest. Story 111 moves the rulebook, not that lookup; the story that moves what firmware made turns
-  // this assertion over to 200. Story #106 retires property-has-one-parent, which this test ran before.
+test('RB21 [AC7]: with the firmware folder empty a check that finds violations of word-types-hold-concept-keys answers 200, as with firmware/active', async () => {
+  // word-types-hold-concept-keys marks a finding as firmware's through _concepts.js's isFirmware, which read the
+  // firmware's manifest until story graph-operations-first-slice #110 moved it onto the installed-firmware list; this
+  // assertion, a 500 naming manifest.json before, is turned over to 200 (ADR 0110, Amendment). Story #106 retires
+  // property-has-one-parent, which this test ran before.
   const ctx = await W.seedWordTypes('rulebook-from-graph-words-empty');
   const r = runOver(S.readState(ctx.file), [ruleCheck('check', [WORDS])], { folder: 'empty' });
   const x = r.a.req('check');
-  assert(x.status === 500 && /manifest\.json/.test(String(x.body && x.body.error)), `500, naming manifest.json; got ${x.status} ${show(x.body).slice(0, 300)}`);
+  const d = x.body && x.body.data;
+  assert(x.status === 200 && d && d.found > 0 && d.violations.every((v) => v.rule === WORDS), `200, with its violations; got ${x.status} ${show(x.body).slice(0, 300)}`);
+  const active = runOver(S.readState(ctx.file), [ruleCheck('check', [WORDS])]);
+  assert(show(x.body) === show(active.a.req('check').body), `the same whole answer as with firmware/active; got ${show(x.body).slice(0, 300)}`);
 });
 
 // ── the harness ──
@@ -511,7 +516,9 @@ test('RB24 [AC10]: nothing changes under the protected paths but relationship-ty
     const sha = base.stdout.trim();
     const diff = spawnSync('git', ['diff', '--name-only', sha], { cwd: ROOT, encoding: 'utf8' });
     const kept = /^(src\/firmware\/|firmware\/|src\/operations\/rules\/|docs\/GRAPH_RULES\.md$|src\/operations\/catalog\/lifecycle\/_seed\.js$)/;
-    const touched = diff.stdout.split('\n').filter((f) => kept.test(f) && f !== RULE_FILE);
+    // ADR graph-operations-first-slice/0110 ruling 4 allows story 110 one message in word-types-hold-concept-keys.js.
+    const ruled = [RULE_FILE, 'src/operations/rules/word-types-hold-concept-keys.js'];
+    const touched = diff.stdout.split('\n').filter((f) => kept.test(f) && !ruled.includes(f));
     assert(touched.length === 0, `nothing else changes there; got ${show(touched)}`);
     // The owner's ruling: no message of the rule changes, so another branch's change to one merges cleanly.
     const was = spawnSync('git', ['show', `${sha}:${RULE_FILE}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });

@@ -9,15 +9,15 @@
  * (test/helpers/firmwareListGraph.js's inChild), over a state through test/helpers/cypherEngine.js, and logs the
  * statements its read was given.
  *
- *   IM1  listed: the state, two statements, the lookups from the list, kept relationships counted
- *   IM2  unlisted: three statements, F3 the third; every address under the assistant is firmware's; unlisted()
- *   IM3  none: the kernel's sixteen concepts, nothing else
+ *   IM1  listed: the state, three statements (F1, F2 and F3), the lookups from the list, kept relationships counted
+ *   IM2  unlisted: four statements, F4 the fourth; every address under the assistant is firmware's; unlisted()
+ *   IM3  none: the kernel's concepts, nothing else
  *   IM4  unread: every address under the assistant is firmware's; R_MSG; problems() empty
  *   IM5  no assistant key: no statement, none, nothing is firmware's
  *   IM6  a list that names no header counts as none
  *   IM7  basis(), concepts() and installed() answer as before
  *   IM8  a first load that fails leaves the state unread, with load-failed
- *   FK1  graphFake.js and cypherEngine.js answer F3 alike
+ *   FK1  graphFake.js and cypherEngine.js answer F4 alike
  */
 
 const H = require('../helpers/firmwareListGraph');
@@ -28,7 +28,7 @@ const E = require('../helpers/cypherEngine');
 
 const { assert, show } = S;
 const { test, run } = S.makeSuite('operations: the installed-firmware reader says what firmware made');
-const { TA, PEER, LIST, U_MSG, R_MSG, F3, KERNEL_HEADERS } = H;
+const { TA, PEER, LIST, U_MSG, R_MSG, F4, KERNEL_HEADERS } = H;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** In the child: load once, then answer each probe. args: { probes: [[fn, ...args]], load: true } */
@@ -49,7 +49,7 @@ function probe(ctx, args) {
 const ask = (state, probes, opts = {}) => H.inChild(probe, { state, args: { probes, load: opts.load }, env: opts.env || {} });
 const expect = (got, want, what) => assert(same(got, want), `${what}: want ${show(want)}, got ${show(got)}`);
 
-test('IM1 [AC1; Decision 1]: listed: two statements, the lookups from the list, a kept relationship counted', async () => {
+test('IM1 [AC1; Decision 1]: listed: three statements, the lookups from the list, a kept relationship counted', async () => {
   const { state, at } = await H.fw();
   const p = [
     ['firmwareState'],
@@ -64,7 +64,7 @@ test('IM1 [AC1; Decision 1]: listed: two statements, the lookups from the list, 
   const r = ask(state, p);
   const a = r.answers;
   expect(a[0], 'listed', 'firmwareState()');
-  assert(r.statements.length === 2 && !r.statements.some((s) => s.cypher === F3), `two statements, F1 and F2, and no F3; got ${show(r.statements.map((s) => s.cypher.slice(0, 60)))}`);
+  assert(r.statements.length === 3 && !r.statements.some((s) => s.cypher === F4), `three statements, F1, F2 and F3, and no F4; got ${show(r.statements.map((s) => s.cypher.slice(0, 60)))}`);
   expect(a.slice(1, 6), [true, true, false, false, false], 'isFirmwareConcept of H_DOG, word, H_TOY, ROVER, null');
   expect(a.slice(6, 10), [true, true, false, false], 'isFirmwareNode of ROVER, GUARD, REX, H_TOY');
   expect(a.slice(10, 15), [true, true, false, false, false], 'madeRelationship: S_DOG→WORKING, WORKING→GUARD (kept), S_DOG→GUARD, S_DOG→MY_DOGS, HAS_ELEMENT S_DOG→WORKING');
@@ -97,7 +97,7 @@ test('IM1 [AC1; Decision 1]: listed: two statements, the lookups from the list, 
   expect(q.answers.slice(11, 17), [true, false, false, false, false, false], 'madeReference: dog\'s superset to cat\'s, a header dog references; not to mouse\'s, whose reference isn\'t a header; not from WORKING or the header; not to cat\'s header-kind or bare address');
 });
 
-test('IM2 [AC1, AC5; Decisions 1 and 5]: unlisted: F3 third; every address under the assistant is firmware\'s; unlisted() and problems() say why', async () => {
+test('IM2 [AC1, AC5; Decisions 1 and 5]: unlisted: F4 fourth; every address under the assistant is firmware\'s; unlisted() and problems() say why', async () => {
   const { state, at } = await H.fwNoList();
   const p = [
     ['firmwareState'],
@@ -114,8 +114,8 @@ test('IM2 [AC1, AC5; Decisions 1 and 5]: unlisted: F3 third; every address under
   expect(a[0], 'unlisted', 'firmwareState()');
   expect(a.slice(12, 14), [false, false], 'isFirmwareConcept of a set and an element under the assistant: only a header is a concept (R10)');
   expect(a.slice(14, 19), [true, false, false, false, false], 'madeReference unlisted: from the assistant\'s to another author\'s superset only (review round 2, R2-2)');
-  assert(r.statements.length === 3 && r.statements[2].cypher === F3, `three statements, the third F3; got ${show(r.statements.map((s) => s.cypher.slice(0, 70)))}`);
-  expect(r.statements[2].params.uuids, KERNEL_HEADERS, "F3's uuids, the sixteen in KERNEL.slugs' order");
+  assert(r.statements.length === 4 && r.statements[3].cypher === F4, `four statements, the fourth F4; got ${show(r.statements.map((s) => s.cypher.slice(0, 70)))}`);
+  expect(r.statements[3].params.uuids, KERNEL_HEADERS, "F4's uuids, the seventeen in KERNEL.slugs' order");
   expect(a.slice(1, 4), [true, false, false], 'isFirmwareConcept of H_TOY, a peer\'s, an empty d-tag');
   expect(a.slice(4, 8), [true, true, false, false], 'isFirmwareNode of REX, 30023:<TA>:x, a peer\'s, empty');
   expect(a.slice(8, 10), [true, false], 'madeRelationship under the assistant, and to a peer\'s');
@@ -124,7 +124,7 @@ test('IM2 [AC1, AC5; Decisions 1 and 5]: unlisted: F3 third; every address under
   expect(r.problems, [{ code: 'firmware-unlisted', message: U_MSG }], 'problems()');
 });
 
-test('IM3 [AC1; Decision 1]: none: three statements; the kernel\'s sixteen concepts, nothing else', () => {
+test('IM3 [AC1; Decision 1]: none: four statements; the kernel\'s concepts, nothing else', () => {
   const at = H.A;
   const r = ask(H.empty(), [
     ['firmwareState'], ['isFirmwareConcept', `39998:${TA}:word`], ['isFirmwareConcept', at.H_DOG], ['isFirmwareNode', at.ROVER],
@@ -133,7 +133,7 @@ test('IM3 [AC1; Decision 1]: none: three statements; the kernel\'s sixteen conce
     ['isFirmwareNode', `39998:${TA}:word`], ['isFirmwareNode', `39999:${TA}:word-superset`], ['isFirmwareConcept', `39999:${TA}:word`],
     ['madeReference', at.S_DOG, `39999:${PEER}:x-superset`],
   ]);
-  assert(r.statements.length === 3, `three statements; got ${r.statements.length}`);
+  assert(r.statements.length === 4, `four statements; got ${r.statements.length}`);
   expect(r.answers, ['none', true, false, false, false, null, true, false, false, false], 'the answers');
 });
 
@@ -165,7 +165,7 @@ test('IM6 [AC1; Decision 1]: a list that names no header of the assistant\'s cou
   merged.nextEid = shift + alone.nextEid;
   const r = ask(merged, [['firmwareState']]);
   assert(r.basis === 'kernel', `basis() is kernel; got ${r.basis}`);
-  assert(r.statements.some((s) => s.cypher === F3), 'F3 runs');
+  assert(r.statements.some((s) => s.cypher === F4), 'F4 runs');
   expect(r.answers[0], 'unlisted', 'firmwareState() over FW-NOLIST and the list');
   const r2 = ask(IF.listAlone({ nodes: [at.ROVER] }), [['firmwareState']]);
   expect(r2.answers[0], 'none', 'firmwareState() over the list alone');
@@ -176,7 +176,7 @@ test('IM7 [AC1]: basis(), concepts() and installed() answer as before; kept rela
   const r = ask(state, [['firmwareState']]);
   expect(r.basis, 'list', 'basis()');
   const slugs = r.concepts.map((c) => c.slug);
-  assert(r.concepts.length === 17 && slugs.includes('dog') && IF.SLUGS.every((s) => slugs.includes(s)), `concepts() holds the sixteen and dog; got ${show(slugs)}`);
+  assert(r.concepts.length === IF.SLUGS.length + 1 && slugs.includes('dog') && IF.SLUGS.every((s) => slugs.includes(s)), `concepts() holds the kernel's seventeen and dog; got ${show(slugs)}`);
   assert(!r.installed.relationships.some((x) => x.from === at.WORKING && x.to === at.GUARD), 'installed() holds no relationship WORKING → GUARD');
   assert(!r.installed.relationships.some((x) => x.to === at.FIDO), 'installed() holds no relationship to FIDO');
   expect(r.installed.version, '1.0.0', 'installed().version');
@@ -194,11 +194,11 @@ test('IM8 [AC1]: a first load that fails: ensure rejects, the state is unread, p
   assert(r.problems.length === 1 && r.problems[0].code === 'load-failed', `one problem, load-failed; got ${show(r.problems)}`);
 });
 
-test('FK1 [AC1]: graphFake.js and cypherEngine.js answer F3 alike over FW, FW-NOLIST and EMPTY', async () => {
+test('FK1 [AC1]: graphFake.js and cypherEngine.js answer F4 alike over FW, FW-NOLIST and EMPTY', async () => {
   const uuids = KERNEL_HEADERS;
   for (const [name, state, rows] of [['FW', (await H.fw()).state, 1], ['FW-NOLIST', (await H.fwNoList()).state, 1], ['EMPTY', H.empty(), 0]]) {
-    const g = G.exec(JSON.parse(JSON.stringify(state)), F3, { uuids }, { write: false }).rows;
-    const e = E.run(JSON.parse(JSON.stringify(state)), F3, { uuids }).rows;
+    const g = G.exec(JSON.parse(JSON.stringify(state)), F4, { uuids }, { write: false }).rows;
+    const e = E.run(JSON.parse(JSON.stringify(state)), F4, { uuids }).rows;
     assert(same(g, e) && g.length === rows, `${name}: both answer ${rows} row(s), the same; got ${show(g)} and ${show(e)}`);
     if (rows) assert(uuids.includes(g[0].uuid), `${name}: the row is a kernel header; got ${show(g[0])}`);
   }

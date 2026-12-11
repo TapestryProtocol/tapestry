@@ -224,7 +224,8 @@ function addList(state, { ta = TA, version = '1.0.0', at = null, nodes = [], rel
 /**
  * The list a harness adds to a graph kept in a file, when the spec leaves the list out (story
  * graph-operations-first-slice #110, ADR 0110 Decision 11): with no list in the graph and the kernel's headers there,
- * a list naming those headers, their supersets and the kernel's relationship-type elements, with `given`'s nodes,
+ * a list naming those headers, their supersets, the kernel's relationship-type elements and the rulebook's elements
+ * (the graph's, or with none the twelve the harness answers in its place), with `given`'s nodes,
  * relationships and kept relationships added (given.version and given.at, when set, are the list's). `fake` is
  * graphFake.js or cypherGraphFake.js. Nothing is added when the graph has a list, or has neither headers nor `given`.
  * → null when nothing was added, or a token for takeBackDefaultList.
@@ -268,6 +269,20 @@ function addDefaultList(fake, stateFile, { ta = TA, given = null } = {}) {
     for (const x of out(n, 'IS_A_SUPERSET_OF')) walk(x);
   };
   if (rt) for (const sup of out(rt, 'IS_THE_CONCEPT_FOR')) walk(sup);
+  // The rulebook's elements the reader takes for firmware's with no list (story graph-operations-first-slice #111): the
+  // assistant's, on the graph-rule concept's class thread; with none there, those of the rulebook the harness answers in
+  // the graph's place (rulebookRows), which seed-firmware's list of firmware 1.0.0 names.
+  const rules = [];
+  const ruleSeen = new Set();
+  const ruleWalk = (n) => {
+    if (ruleSeen.has(n.eid)) return;
+    ruleSeen.add(n.eid);
+    for (const e of out(n, 'HAS_ELEMENT')) if (e.props.pubkey === ta && typeof e.props.uuid === 'string') rules.push(e.props.uuid);
+    for (const x of out(n, 'IS_A_SUPERSET_OF')) ruleWalk(x);
+  };
+  const gr = at(`39998:${ta}:${RULE_SLUG}`);
+  if (gr) for (const sup of out(gr, 'IS_THE_CONCEPT_FOR')) ruleWalk(sup);
+  nodes.push(...(rules.length ? rules : rulebookRows(ta).map((r) => r.address)));
   addList(st, {
     ta,
     version: given && given.version !== undefined ? given.version : '1.0.0',

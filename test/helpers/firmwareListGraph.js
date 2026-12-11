@@ -5,7 +5,7 @@
  * engineering-team/stories/graph-operations-first-slice/110-firmware-made-from-the-installed-list.test-plan.md, names
  * each node and relationship.
  *
- *   fw()        → Promise<{ state, keys, at }>: the sixteen kernel concepts (installedFirmwareGraph.seedFirmware), dog,
+ *   fw()        → Promise<{ state, keys, at }>: the seventeen kernel concepts (installedFirmwareGraph.seedFirmware), dog,
  *               toy and pet as today's create-concept makes them (test/helpers/todaysCreateConcept.js), their sets and
  *               elements, and the installed-firmware list naming dog's firmware part, two of its relationships kept.
  *               keys maps each name (H_DOG, S_DOG, WORKING, …) to its tapestryKey, at to its address. Memoized: copy the
@@ -14,7 +14,7 @@
  *   empty()     → a state with no nodes
  *   withList(state, list)  a copy of the state with installedFirmwareGraph.addList's list added
  *
- *   LIST, U_MSG, R_MSG, F3, KERNEL_HEADERS, PEER, TA: the plan's names
+ *   LIST, U_MSG, R_MSG, F4, KERNEL_HEADERS, PEER, TA: the plan's names
  *   inChild(fn, { state, args, env, firmwareFolder })  runs fn(ctx, args) in a child process of its own, with the
  *               child environment of graphOpsSuite (TA set, every endpoint dead) and, unless firmwareFolder says
  *               otherwise, an empty firmware folder. ctx: { R (the reader), req(path under the checkout), read (the
@@ -40,7 +40,7 @@ const PEER = 'ee'.repeat(32);
 const LIST = `39999:${TA}:installed-firmware`;
 const U_MSG = "This instance's firmware has no installed-firmware list, so its own nodes can't be told from firmware's, and every node under its assistant is taken for firmware's. Run `tapestry lifecycle migrate --migration installed-firmware-list`, which writes the list with lifecycle seed-firmware.";
 const R_MSG = "The installed firmware hasn't been read in this process, so this instance's own nodes can't be told from firmware's, and every node under its assistant is taken for firmware's.";
-const F3 = 'MATCH (h:NostrEvent|TapestryNode) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid LIMIT 1';
+const F4 = 'MATCH (h:NostrEvent|TapestryNode) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid LIMIT 1';
 const KERNEL_HEADERS = Object.freeze(IF.SLUGS.map((s) => `39998:${TA}:${s}`));
 const copy = (x) => JSON.parse(JSON.stringify(x));
 
@@ -198,6 +198,6 @@ function opsRun({ state, requests = [], cli = [], firmwareList, keepFirmwareList
 }
 
 module.exports = {
-  TA, PEER, LIST, U_MSG, R_MSG, F3, KERNEL_HEADERS, A, LISTED, LISTED_RELS, KEPT_RELS,
+  TA, PEER, LIST, U_MSG, R_MSG, F4, KERNEL_HEADERS, A, LISTED, LISTED_RELS, KEPT_RELS,
   fw, fwNoList, empty, withList, inChild, opsRun,
 };

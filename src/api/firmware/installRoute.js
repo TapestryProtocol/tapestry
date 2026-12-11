@@ -22,6 +22,7 @@
  */
 
 const { localTrustOn } = require('../../lib/instance-access');
+const { answerFailure } = require('../../lib/answer-failure');
 const { handleFirmwareInstall } = require('../../firmware/install');
 
 const LOCAL_TRUST_OFF = 'Firmware was not installed. This route installs through calls the server makes to itself, which '
@@ -51,6 +52,11 @@ function notRun(body) {
   if (dryRun) return 'A dry run changes nothing, so no installed-firmware list was written.';
   if (!pass1 || !pass2) return `The install didn't run both passes, so no installed-firmware list was written. Run both, or ${MIGRATION}.`;
   return null;
+}
+
+/** The list-not-written answer's words, with why the list wasn't written. */
+function notWritten(why) {
+  return `Firmware was installed, but its installed-firmware list wasn't written: ${String(why).replace(/\.$/, '')}. Until it is, firmware's own nodes can't be told from the instance's. Run ${MIGRATION}.`;
 }
 
 /** Run `after` once the response has finished or closed, as the operations routes do. */
@@ -83,12 +89,13 @@ async function firmwareInstallRoute(req, res) {
     answer = op ? await callOperation(op, {}, { via: 'http', caller: callerOf(req) }, { source: 'body' })
       : { status: 500, body: { success: false, error: 'lifecycle seed-firmware isn\'t among the operations' }, after: [] };
   } catch (err) {
-    answer = { status: 500, body: { success: false, error: String((err && err.message) || err) }, after: [] };
+    // A throw's words stay in the server's log (ADR security-auth-exposure/0008): the answer is a fixed sentence.
+    answerFailure(res, err, { label: 'firmware install list', body: { success: false, code: 'list-not-written', error: notWritten('lifecycle seed-firmware failed'), install } });
+    return undefined;
   }
   const body = answer.body || {};
   if (answer.status !== 200 || body.success !== true) {
-    const error = `Firmware was installed, but its installed-firmware list wasn't written: ${String(body.error || `seed-firmware answered ${answer.status}`).replace(/\.$/, '')}. Until it is, firmware's own nodes can't be told from the instance's. Run ${MIGRATION}.`;
-    res.status(500).json({ success: false, code: 'list-not-written', error, install });
+    res.status(500).json({ success: false, code: 'list-not-written', error: notWritten(body.error || `seed-firmware answered ${answer.status}`), install });
   } else {
     const d = body.data || {};
     res.status(held.statusCode).json({ ...install, list: { state: d.change ? 'written' : 'unchanged', version: d.version, counts: d.counts, change: d.change, note: d.note } });

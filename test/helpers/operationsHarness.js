@@ -66,10 +66,11 @@
  * graph fake is installed, a state that holds a kernel concept's header under the assistant and no installed-firmware
  * graph gains one (test/helpers/installedFirmwareGraph.js's addList), so the reader answers 'listed', as every instance
  * will once seed-firmware has run. Left out, it names the kernel headers the state holds, the supersets they point to,
- * and the relationship-type elements the reader takes for firmware's with no list (the assistant's, of a kernel slug),
- * with each header's IS_THE_CONCEPT_FOR. false leaves the state as it is, for the cases of firmware with no list. An
- * object is that list, added to the default ({ version, at, nodes, relationships, kept }), and is written even over a
- * state with no kernel header. With no assistant key nothing is added. At the end of the run the list added is taken
+ * the relationship-type elements the reader takes for firmware's with no list (the assistant's, of a kernel slug), and
+ * the rulebook's elements (the assistant's under graph-rule; with none, those of the rulebook the harness answers in the
+ * graph's place), with each header's IS_THE_CONCEPT_FOR. false leaves the state as it is, for the cases of firmware
+ * with no list. An object is that list, added to the default ({ version, at, nodes, relationships, kept }), and is
+ * written even over a state with no kernel header. With no assistant key nothing is added. At the end of the run the list added is taken
  * out again when the run left it as it was added, so the state file holds what the operations wrote and nothing more;
  * spec.keepFirmwareList true keeps it, for a suite that reads the list in the state after the run or builds a seed so.
  *

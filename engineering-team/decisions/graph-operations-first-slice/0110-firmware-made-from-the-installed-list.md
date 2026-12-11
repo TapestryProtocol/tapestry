@@ -72,13 +72,13 @@ Two more came on 2026-12-11, in answer to Questions 1 and 2 below, and are recor
 
 `src/lib/installedFirmware.js` gains one read and eight exports. The slug-and-address rule stays in `KERNEL` and `addressOf`. `KERNEL.referenceSuperset`, `{ kind: 39999, suffix: '-superset' }`, holds the one like it for community references: for a firmware concept that references a curator's concept `39998:<curator>:<d>`, today's install links the concept's superset to `39999:<curator>:<d>-superset`.
 
-**F3, firmware with no list.** A load runs it only when F2 found no list that names a header of the assistant's (`basis()` is `'kernel'`) and the instance has an assistant key:
+**F4, firmware with no list.** A load runs it, after F1, F2 and story 111's F3 (the rulebook), only when F2 found no list that names a header of the assistant's (`basis()` is `'kernel'`) and the instance has an assistant key:
 
 ```
 MATCH (h:NostrEvent|TapestryNode) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid LIMIT 1
 ```
 
-with `uuids` the kernel's sixteen header addresses. A row means firmware is in the graph.
+with `uuids` the header addresses of `KERNEL.slugs`, seventeen since story 96. A row means firmware is in the graph.
 
 **The list's kept relationships.** `listOf` also reads `installedFirmware.keptRelationships`, in `graph.relationships`' form. A kept relationship is one firmware's definition makes, so the lookups below count it. `installed()` answers what it answered before.
 
@@ -87,19 +87,19 @@ with `uuids` the kernel's sixteen header addresses. A row means firmware is in t
 | State | When |
 |---|---|
 | `'listed'` | `basis()` is `'list'` |
-| `'unlisted'` | no such list, and F3 found a kernel header |
+| `'unlisted'` | no such list, and F4 found a kernel header |
 | `'none'` | no such list and no kernel header; or the instance has no assistant key |
 | `'unread'` | this process has loaded no snapshot |
 
-**What `none` guards.** In `none` only the kernel's sixteen headers count as firmware's, where the files named all 41 and every node under them. Over a graph that held firmware's other concepts, elements, sets and links with no kernel header, the guards before this story refused writes this reader lets through: the review's probe over today's install with every kernel header taken out found 239 of 330. An instance doesn't reach that graph. Today's install writes the 41 headers in manifest order before any element, set or link, and the second header it writes is `superset`, a kernel concept. So the only graph with firmware and no kernel header is the one between the first and second headers of an interrupted first install, which holds no element, set or link, and where a write to a firmware header answers `not-installed` before and after this story. Seed-firmware writes in one transaction and leaves no half state. With any kernel header there, the state is `unlisted`, and every write is refused.
+**What `none` guards.** In `none` only the kernel's headers count as firmware's, where the files named all 41 and every node under them. Over a graph that held firmware's other concepts, elements, sets and links with no kernel header, the guards before this story refused writes this reader lets through: the review's probe over today's install with every kernel header taken out found 239 of 330. An instance doesn't reach that graph. Today's install writes the 41 headers in manifest order before any element, set or link, and the second header it writes is `superset`, a kernel concept. So the only graph with firmware and no kernel header is the one between the first and second headers of an interrupted first install, which holds no element, set or link, and where a write to a firmware header answers `not-installed` before and after this story. Seed-firmware writes in one transaction and leaves no half state. With any kernel header there, the state is `unlisted`, and every write is refused.
 
 **The lookups.** Each answers from the snapshot and runs no statement.
 
 | Export | Answer |
 |---|---|
 | `firmwareState()` | the state |
-| `isFirmwareConcept(address)` | Only an address of `KERNEL.headerKind` under the assistant, with a d-tag, can be true. `listed`: true when the list names it. The list alone decides, so a kernel concept's header counts only when the list names it; seed-firmware's list names all 41. `none`: true for the kernel's sixteen. `unlisted` and `unread`: true for any such address. False for anything that isn't a string, and with no assistant key |
-| `isFirmwareNode(address)` | `listed`: true when the list names the address. `none`: true for the kernel's sixteen header addresses, as `isFirmwareConcept` answers, and false for any other. `unlisted` and `unread`: true for any address whose author part is the assistant, whatever its kind |
+| `isFirmwareConcept(address)` | Only an address of `KERNEL.headerKind` under the assistant, with a d-tag, can be true. `listed`: true when the list names it. The list alone decides, so a kernel concept's header counts only when the list names it; seed-firmware's list names all 41. `none`: true for the kernel's concepts. `unlisted` and `unread`: true for any such address. False for anything that isn't a string, and with no assistant key |
+| `isFirmwareNode(address)` | `listed`: true when the list names the address. `none`: true for the kernel's header addresses, as `isFirmwareConcept` answers, and false for any other. `unlisted` and `unread`: true for any address whose author part is the assistant, whatever its kind |
 | `madeRelationship(type, from, to)` | `listed`: true when the list names it from `from` to `to`, in `graph.relationships` or kept; the other way round doesn't count. `type` may be the kernel's slug or its Neo4j name: both are compared by name, so a list that wrote `CLASS_THREAD_TERMINATION` meets a caller asking for `HAS_ELEMENT`. `none`: false. `unlisted` and `unread`: true when both ends are addresses under the assistant |
 | `madeReference(from, to)` | `listed`: true when a header the list makes the concept of `from` (through `IS_THE_CONCEPT_FOR`) has a `REFERENCES` relationship in the list to a curator's header `39998:<curator>:<d>`, and `to` is `39999:<curator>:<d>-superset` by `KERNEL.referenceSuperset`. `unlisted` and `unread`: true when `from` is under the assistant and `to` is another author's address of kind 39999 whose d-tag ends `-superset`. `none`: false |
 | `madeInto(type, to)` | `listed`: the `from` addresses of the list's relationships of that type into `to`, kept ones included, sorted. Every other state: `[]` |
@@ -252,7 +252,7 @@ This can't be settled here. It is a proposal for the owner and for the story tha
 
 Until the owner rules, the reader keeps answering `source: 'seed-firmware'` for any record with the mark, as ADR 0080 Decision 7 has it.
 
-### Decision 10. The allowed list goes from 19 to 16
+### Decision 10. The allowed list goes from 16 to 13
 
 Off the list: `src/operations/catalog/graph/_elements.js`, `_memberships.js` and `_sets.js`.
 
@@ -260,13 +260,13 @@ Staying, with why:
 - `_concepts.js`, for `conceptNodes` alone (Decision 2). FL4 pins that one function.
 - `src/operations/catalog/lifecycle/seed-firmware.js`, seed-firmware's source of today's files.
 
-A new check, FL6, pins that no file under `src/operations/catalog/graph/` requires `src/firmware/target.js`.
+A new check, FL7, pins that no file under `src/operations/catalog/graph/` requires `src/firmware/target.js`.
 
 ### Decision 11. The suites
 
 - `test/helpers/installedFirmwareGraph.js`'s `seedFirmware` takes `list.kept`, raw entries for `installedFirmware.keptRelationships`.
 - The harness gives a state a list when the spec doesn't say: `spec.firmwareList` left out means that a state holding a kernel header and no installed-firmware graph gains one naming the kernel headers and supersets it holds. `false` leaves the state as it is, for the cases of the window. An object is `seedFirmware`'s `list`, for a suite that names what its cases treat as firmware's.
-- Both fakes answer F3.
+- Both fakes answer F4.
 - The suites of `update-node`, `delete-node`, `delete-set`, `move-element`, `link-set`, `unlink-set`, `add-to-concept` and `remove-from-concept` run with the empty firmware folder (`childEnv(dir, { firmwareFolder: 'empty' })`) and name their firmware in `spec.firmwareList`. The default folder stays for the other graph suites until `JSON_SCHEMA_WORD_TYPES` moves.
 
 ### Decision 12. The on-boot script runs the migration (ruling 3)
@@ -306,6 +306,10 @@ A new check, FL6, pins that no file under `src/operations/catalog/graph/` requir
 2. **The words in `src/operations/rules/word-types-hold-concept-keys.js`.** It printed `firmwareNodeAddresses().problems` inside two sentences: "Firmware's definition can't be read, so firmware's own nodes can't be told from the instance's: …" and "Mend the firmware folder: …. Then repair again." After this story the only problems are a missing key and a missing list, so both sentences named the wrong cause. Answered by ruling 4: it prints the problem alone, then a sentence of what to do; review round 1 made it a full sentence, "Repair again once the problem is mended."
 3. **The file import's mark (Decision 9).**
 4. **`firmware-prunes` at 41 concepts (Decision 3),** if the owner would sooner drop that refusal for the 11.
+
+## Amendment (rebase over stories 96, 101, 111, 113)
+
+Story 111 merged first, and its read of the rulebook is the reader's F3, so this story's read is F4 and runs last: a load over a graph with no list now runs four statements, and F4 asks for the seventeen headers `KERNEL.slugs` holds since story 96. A rule element counts only when the list names it (ADR 0111 Decision 1), so the list the harness adds names the rulebook's elements, the graph's or the twelve it answers in their place. The allowed list goes from story 111's 16 to 13, and this story's check is FL7, since FL6 is story 111's. With `isFirmware` and `isFirmwareNode` on the list: story 111's RB21 turns from a 500 naming the manifest to 200, as it foresaw; story 103's `firmware-slug` refuses a slug the list names, so its suite names `image` in its list; story 118's set-link nodes are firmware's nodes by the list, so BS1 holds that `isFirmwareNode` marks each and `isFirmwareSetLink` none, and BS5 that R1's way on for a damaged one is firmware's. `unlink-set` still refuses `firmware-link` before story 101's reach check, and RS14 names its link in the list. Story 113's `ownsHeader` sits beside the new exports unchanged. The install route answers a thrown seed-firmware with a fixed sentence through `answerFailure` (ADR security-auth-exposure/0008), where it answered the error's words.
 
 ## Out of scope
 

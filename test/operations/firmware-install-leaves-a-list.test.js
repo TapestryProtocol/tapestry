@@ -17,7 +17,8 @@
  *   IR8      requiring the route alone doesn't load src/operations/index.js
  *   IR9      the route reads dryRun, pass1 and pass2 as the install does: any spelling the install takes for a dry run or
  *            a single pass writes no list (review round 1, finding 4)
- *   IR10     a callOperation that throws: 500 list-not-written, with its words (finding 11)
+ *   IR10     a callOperation that throws: 500 list-not-written, in a fixed sentence without its words (finding 11; ADR
+ *            security-auth-exposure/0008)
  *   IR11     the real route over the real operations module and seed-firmware, the graph faked, only the install stood
  *            in for: the list is written (finding 11)
  */
@@ -116,11 +117,13 @@ test('IR9 [AC7; review finding 4]: the route reads dryRun, pass1 and pass2 as th
   });
 });
 
-test('IR10 [AC7; review finding 11]: a callOperation that throws: 500 list-not-written, with its words and the install\'s answer; nothing thrown', () => {
+test('IR10 [AC7; review finding 11]: a callOperation that throws: 500 list-not-written, a fixed sentence without its words, and the install\'s answer; nothing thrown', () => {
   const r = one({ install: INSTALL_OK, seed: { throw: 'MARKED-SEED-THROW' } });
   const b = r.json || {};
   assert(!r.threw, `the route throws nothing; got ${show(r.threw)}`);
-  assert(r.status === 500 && b.code === 'list-not-written' && String(b.error).includes('MARKED-SEED-THROW') && same(b.install, { success: true, created: 3 }), `500 list-not-written with the words; got ${r.status} ${show(b)}`);
+  assert(r.status === 500 && b.code === 'list-not-written' && same(b.install, { success: true, created: 3 }), `500 list-not-written with the install's answer; got ${r.status} ${show(b)}`);
+  // The throw's words stay in the server's log (ADR security-auth-exposure/0008): the answer is a fixed sentence.
+  assert(!show(b).includes('MARKED-SEED-THROW') && /lifecycle seed-firmware failed/.test(String(b.error)), `the answer holds a fixed sentence, not the words; got ${show(b)}`);
   assert(r.jsonCalls === 1, `the response's json was called once; got ${r.jsonCalls}`);
 });
 
