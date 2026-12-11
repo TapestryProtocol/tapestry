@@ -11,8 +11,8 @@
  *
  * Stack-free. The rule's one definition, violations(items, read), is called directly, in a child process with the TA
  * set, over the graph test/helpers/createElementGraph.js seeds (through graphFake's readerOver), as create-element's
- * guard and the later element writes call it ({ concept, json }) and as rules check (A10.31) will ({ node } or
- * { node, concept }). An item names a seeded node as '@<name>'. The child adds, first:
+ * guard and the later element writes call it ({ concept, json }), and in its other form ({ node } or
+ * { node, concept }), which rules check has no scan for. An item names a seeded node as '@<name>'. The child adds, first:
  *   - walker (in walkers, so of dog and pet, with a dog section only), broken (under beagle's superset, its json tag
  *     unparseable) and lexeme (under word's superset; word has no schema);
  *   - wordy, a concept whose schema is firmware word's own, which requires graphContext, with three elements: wordFull,

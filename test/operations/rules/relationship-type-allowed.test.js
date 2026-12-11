@@ -6,7 +6,7 @@
  *          Amendment 1)
  *
  * Stack-free. The rule's one definition, violations(items, read), is called directly, in a child process with the
- * TA set, over a graph seeded for test/helpers/graphFake.js (its readerOver), as rules check (A10.31) will call it.
+ * TA set, over a graph seeded for test/helpers/graphFake.js (its readerOver). rules check has no scan for this rule.
  *
  *   R1  the rules' loader finds it, with its name, summary, refuses: true and two 409 refusals
  *   R2  a reserved type is refused reserved-type, declared or not, naming what makes it
