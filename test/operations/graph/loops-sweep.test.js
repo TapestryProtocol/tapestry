@@ -16,7 +16,9 @@
  * relays and Neo4j stubbed (SW22), and the derive step with Neo4j stubbed onto the engine (SW23).
  *
  *   SW1–SW20  the calls of Decision 13's table, each answered as the plan says; SW26, graph create-set under a set on a
- *             loop, which SW24 found walks a class thread too
+ *             loop, which SW24 found walks a class thread too; SW27, rules list-rules after the installed firmware's
+ *             reader reads the graph-rule concept's rules through a loop (F3, which story graph-operations-first-slice
+ *             #111 added beside F1)
  *   SW21      export nostr's scope over the loops: each node once; the two sets of Ring go out together, by tapestryKey
  *   SW22      the class-thread pull of a curator's thread holding a loop: each set fetched once, the walk ends
  *   SW23      the derive step: a set on a loop lists itself among its indirect child and parent sets
@@ -32,6 +34,7 @@ const S = require('../../helpers/graphOpsSuite');
 const CT = require('../../helpers/classThreadSeed');
 const CG = require('../../helpers/cypherGraphFake');
 const SG = require('../../helpers/searchGraph');
+const H = require('../../helpers/installedFirmwareGraph');
 
 const { ROOT, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: the sweep of every class-thread reader over loops');
@@ -43,6 +46,7 @@ const TASK_ID = /\b[A-Z]\d+\.\d+/;
 
 // ── the seed, and the loops made over it ──
 let SEED = null;
+const RULE_THROUGH_LOOP = 'word-types-hold-concept-keys';
 function seed() {
   if (SEED) return SEED;
   const g = CT.loopGraph();
@@ -50,6 +54,25 @@ function seed() {
   g.node('Sets schema', ['NostrEvent', 'ListItem', 'JSONSchema'], { uuid: `39999:${CT.TA}:set-schema`, name: 'JSON schema for the concept of sets', pubkey: CT.TA, kind: 39999, id: 'ab'.repeat(32) });
   g.tags('Sets schema', [['d', 'set-schema'], ['json', fs.readFileSync(path.join(CT.FIRMWARE, 'concepts/set/json-schema.json'), 'utf8')]]);
   g.rel('IS_THE_JSON_SCHEMA_FOR', 'Sets schema', 'fw:set');
+  // The graph-rule concept at firmware's address, its twelve rules in two sets on a loop: Graph rules ─▶ Rules ─▶
+  // Rules A ─▶ Rules B ─▶ Rules A, rules 1 to 6 in Rules A and 7 to 12 in Rules B. The installed firmware's reader reads
+  // them with F3 when it loads, before every operation (SW27). The loop is seeded, as an old route could make one: the
+  // reader loads at the run's first call, before the loops below are made.
+  g.concept('graph-rule', { header: 'Graph rule', superset: 'Graph rules', headerName: 'graph rule', supersetName: 'superset for the concept of graph rules' });
+  g.rel('HAS_ELEMENT', 'fw:superset/superset', 'Graph rules');
+  g.rel('HAS_ELEMENT', 'fw:set/superset', 'Graph rules');
+  for (const [name, under] of [['Rules', 'Graph rules'], ['Rules A', 'Rules'], ['Rules B', 'Rules A']]) {
+    g.set(name, { under: [under] });
+    g.rel('HAS_ELEMENT', 'fw:set/superset', name);
+  }
+  g.link('Rules B', 'Rules A');
+  for (const r of H.RULES) {
+    const n = `rule ${r.name}`;
+    const says = r.name === RULE_THROUGH_LOOP ? { says: 'read through the loop' } : {};
+    g.node(n, ['NostrEvent', 'ListItem'], { uuid: `39999:${CT.TA}:rule-${r.name}`, name: r.name, pubkey: CT.TA, kind: 39999, id: 'cd'.repeat(32) });
+    g.tags(n, [['d', `rule-${r.name}`], ['json', JSON.stringify(H.ruleJson(r, says))]]);
+    g.rel('HAS_ELEMENT', r.number <= 6 ? 'Rules A' : 'Rules B', n);
+  }
   const state = JSON.parse(JSON.stringify(g.state));
   // graph search's full-text index, online, as test/helpers/searchGraph.js keeps it (SW8).
   state.fulltextIndexes = [{ ...SG.INDEX, state: 'ONLINE', populationPercent: 100 }];
@@ -102,6 +125,7 @@ const CALLS = () => {
     get('sw7-all', 'list-misfits', ev),
     get('sw8', 'search', { q: 'Rex', concept: k.cat, ...ev }),
     get('sw9', 'list-concepts', { placement: true, ...ev }),
+    { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
     post('sw26', 'create-set', { parent: k['Ring B'], name: 'Litter' }),
@@ -243,6 +267,16 @@ test('SW10, SW11 [AC12]: create-element in Ring B and add-to-concept of Nemo wit
   assert(CT.relsBetween(graph(), keyOf('Ring B'), made.element && made.element.tapestryKey, 'HAS_ELEMENT') === 1, `Kit is in Ring B, by one link; got ${show(made.element)}`);
   const added = ok('sw11');
   assert(added.outcome === 'added', `Nemo is added to cat; got ${show(added)}`);
+});
+
+test('SW27 [AC12]: rules list-rules, after a load whose F3 reads the graph-rule concept\'s class thread through a loop, ends and answers the twelve rules the graph holds', () => {
+  const d = ok('sw27');
+  assert(d.bookRead === true, `the rulebook was read from the graph; got ${show(d.bookRead)}`);
+  const got = d.rules.map((r) => [r.number, r.name]);
+  const want = H.RULES.map((r) => [r.number, r.name]);
+  assert(same(got, want), `the twelve rules, by number; want ${show(want)}; got ${show(got)}`);
+  const says = Object.fromEntries(d.rules.map((r) => [r.name, r.says]));
+  assert(says[RULE_THROUGH_LOOP] === 'read through the loop' && says['set-has-a-parent'] === 'set-has-a-parent says', `each rule's words are the graph's, Rules B's as well as Rules A's; got ${show([says[RULE_THROUGH_LOOP], says['set-has-a-parent']])}`);
 });
 
 test('SW26 [AC12]: create-set under Ring B, a set on a loop: created, and cat\'s class thread reaches it, named once', () => {
@@ -530,12 +564,12 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/search.js': { ops: ['graph search'], paths: 1 },
   'src/operations/catalog/graph/unlink-set.js': { ops: ['graph unlink-set'], paths: 0 },
   'src/operations/catalog/lifecycle/_seed.js': { ops: [], paths: 1, why: 'lifecycle seed-firmware walks firmware\'s own class threads, five levels at most, and is outside what this epic may change; its own suites run it' },
-  'src/lib/installedFirmware.js': { ops: ['graph walk'], paths: 1, why: 'every graph operation loads the installed firmware\'s reader before it runs' },
+  'src/lib/installedFirmware.js': { ops: ['graph walk', 'rules list-rules'], paths: 2, why: 'every graph and rules operation loads the installed firmware\'s reader before it runs: F1 reads the relationship-type concept\'s thread, F3 the graph-rule concept\'s' },
 });
 /** The operation each sweep call runs. */
 const CALLED = () => {
   const out = new Set(['export nostr', 'rules check-brain', 'rules check']);
-  for (const q of [...LOOPS(), ...CALLS()]) out.add(`graph ${q.url.split('/').pop().split('?')[0]}`);
+  for (const q of [...LOOPS(), ...CALLS()]) out.add(q.url.split('/').slice(-2).join(' ').split('?')[0]);
   return out;
 };
 // A relationship type in a path: `${…}` or a word, with or without backticks (escaped, inside a template).
