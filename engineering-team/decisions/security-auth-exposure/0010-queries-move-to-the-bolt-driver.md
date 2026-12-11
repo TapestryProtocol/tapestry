@@ -373,3 +373,31 @@ calls behind the Neo4j parts of the instance status, `GET /api/neo4j-status` and
   `src/pipeline/tagging-edges/graph.js` already runs both in a READ session.
 - **What else changes.** A read past 15 seconds fails with reason `timed out`: the instance status answers that count
   at 0 or that check `error`, and the two routes answer their failure sentences.
+
+## Amendment 2026-12-11: the customer GrapeRank scripts
+
+Story 25 (`engineering-team/stories/security-auth-exposure/25-customer-graperank-on-the-driver.md`) moves the first
+scripts: `initializeScorecards.js` and `updateNeo4jWithApoc.js` under `src/algos/customers/personalizedGrapeRank/`, 4
+calls. Five points the decisions above leave open are settled here.
+
+- **`streamCypher` takes a transaction config.** `streamCypher(cypher, params, onRecord, txConfig)` passes `txConfig`
+  to `session.run`, as `runCypher` does. The two score reads stream up to millions of rows and gave `cypher-shell` 300
+  seconds; Decision 6 keeps that as their timeout, and `streamCypher` took no transaction config. A caller that gives
+  none, `_system.js`'s `cypherEach` today, keeps none. The stand-in records it.
+- **`apoc.periodic.iterate` goes through `writeCypher` on its own**, as Decision 3 sends `CALL … IN TRANSACTIONS`. The
+  procedure commits its own batches, so the call is one auto-commit statement, which the driver never runs again. Its
+  two statements are strings, which the outer query's parameters don't reach, so its values go in the procedure's
+  `params` config, which APOC hands to both. It had no timeout and keeps none (Decision 6).
+- **A script keeps its conf reads as its gate.** The two scripts read `NEO4J_URI`, `NEO4J_USER` and `NEO4J_PASSWORD`
+  through `source`, as `test/config-parse-leak.test.js` allows, and fall back or stop when one is empty, as they did.
+  The driver takes its credentials from the helper's own reader of the same conf (Decision 8); the scripts hand the
+  values to nothing.
+- **The close.** A script ends `main().catch(fail).then(closeDriver).catch(logClose)`. It does what Decision 8's
+  `finally` does, and a failed close is written through `logFailure`, where a `finally` would leave an unhandled
+  rejection whose text is the driver's. A failed close leaves the exit code as the work set it.
+- **The stand-in's preload form** (Decision 10): `node -r test/helpers/neo4jDriverStandIn.js <script>`, with
+  `SDRIVER_SCENARIO` naming a JSON file `{ rules, record, marker }`. The rules are those `install` takes, `match` a
+  pattern's source, and `{ "$int": "<digits>" }` in a row is read as a Neo4j integer. The calls are written to `record`
+  when the process exits, with a Neo4j integer parameter written as `{ "$int": "<digits>" }`. The first call opens a
+  timer that holds the event loop until `closeDriver`, as the driver's open connections hold it, so a script that never
+  closes the driver never ends under the stand-in either.
