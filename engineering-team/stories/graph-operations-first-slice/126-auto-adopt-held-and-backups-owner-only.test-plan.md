@@ -18,3 +18,10 @@ Stack-free. One new suite, `test/operations/graph/auto-adopt-held.test.js`, foun
 | AC6 | AH12 (the descriptions say it), and `help-matches-answers.test.js` |
 
 `isGuarded`'s cases (owner, local, local held, admin) are AH13. Tests that uploaded or downloaded a backup as an admin change to the owner.
+
+## Review round 1
+
+| Finding | Tests |
+|---|---|
+| 1 | AH14 (with the author's person node in beagle, the program's and an admin's adopt of the author's pet item, whose recording would add an AUTHORS from that node, fail `protected-concept` with nothing written; the owner and the command inside the instance adopt it) |
+| 3, 8 | AH15 (the program's and an admin's held detail, word for word, neither asking for a ruling; the skill's owner-only section and its list of the instance's operations each name both backups) |

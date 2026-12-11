@@ -34,6 +34,12 @@
  *        adds nothing to a concept the owner protects, whoever turned it on, and the owner adopts it with graph adopt;
  *        the held item's detail says so too, and asks for no ruling; the backups' descriptions say the owner's only
  *   AH13 isGuarded: the owner and a plain local caller are not held; a local caller with held true and an admin are
+ *   Review round 1:
+ *   AH14 (finding 1) the item's recording is held too: with the author's person node in beagle, the program's and an admin's
+ *        adopt of the author's pet item, whose recording would add an AUTHORS from that node, fail protected-concept, and
+ *        nothing is written; the owner and the command inside the instance adopt it
+ *   AH15 (findings 3 and 8) a held item's detail, word for word: the program's and an admin's, neither asking for a
+ *        ruling; the skill's owner-only section and its list of the instance's operations each name both backups
  * AH8 to AH10 are the backup suites' (test/operations/lifecycle/upload-backup.test.js and download-backup.test.js).
  */
 
@@ -53,7 +59,7 @@ const lifecycle = (id, op, body, caller) => ({ id, method: 'POST', url: `/api/ta
 const program = (id, inputs) => ({ id, argv: ['the-program', JSON.stringify(inputs)] });
 const one = (e) => ({ item: refOf(e) });
 
-/** An item of the lagomorph DList, by the seed's author (rank 7): the Watchlist entry "lagomorphs" takes it into pet, which is free. */
+/** An item of the lagomorph DList, the author's (rank 7): the Watchlist entry "lagomorphs" takes it into pet, which is free. */
 const ANGORA = AG.itemEvent(AG.KEYS.avi, { name: 'Angora', description: 'A woolly breed', z: [HEADERS.alsoWatched], at: AG.T0 + 40 });
 const RELAY = [ITEMS.lionhead, ITEMS.hollandLop, ANGORA];
 
@@ -77,11 +83,11 @@ cli.main = async (argv, io, opts) => {
 }
 
 /** One run over `file` with the program's preload and the switch in the run's own folder. */
-function go(file, { requests = [], cli = [] } = {}) {
+function go(file, { requests = [], cli = [], items = RELAY } = {}) {
   const dir = path.dirname(file);
   const switchDir = path.join(dir, 'auto-adopt');
   fs.mkdirSync(switchDir, { recursive: true, mode: 0o700 });
-  return AG.runAdopt({ file, items: RELAY, requests, cli, preload: [programPreload(dir)], env: { AUTO_ADOPT_STATE_DIR: switchDir } });
+  return AG.runAdopt({ file, items, requests, cli, preload: [programPreload(dir)], env: { AUTO_ADOPT_STATE_DIR: switchDir } });
 }
 
 /** The program's answer `id`: { status, body }, its body graph adopt's. */
@@ -129,7 +135,7 @@ function heldRuns() {
     const adminSwitch = switchOf(file);
     const beforeItem = AG.wholeGraph(setup.state());
     // Each run's state() reads the file when called, so what a test reads of a run is kept as the run leaves it.
-    const item = go(file, { cli: [program('item', one(ITEMS.lionhead))] });
+    const item = go(file, { requests: [AG.adopt('admin-item', one(ITEMS.lionhead), 'admin')], cli: [program('item', one(ITEMS.lionhead))] });
     const itemState = item.state();
     const afterItem = AG.wholeGraph(itemState);
     const sweep = go(file, { cli: [program('watched', { list: WATCHED }), program('lagomorphs', { list: HEADERS.alsoWatched })] });
@@ -293,6 +299,67 @@ test('AH12 [AC6]: the descriptions say the automatic adopt adds nothing to a con
     const near = text.slice(Math.max(0, at - 600), at + 600);
     assert(/\b403\b/.test(near) && /\bStop\b/.test(near) && /ask the owner|tell the owner/i.test(near), `${rel} says what an agent does then: stop, and ask the owner; got ${show(near)}`);
     for (const n of ['upload-backup', 'download-backup']) assert(new RegExp(`${n}[^.]*owner's alone|owner's alone[^.]*${n}`).test(text), `${rel} names lifecycle ${n} among the operations that are the owner's alone`);
+  }
+});
+
+// ── review round 1 ──
+test('AH14 [finding 1]: the item\'s recording is held too: with the author\'s person node in beagle, the program\'s and an admin\'s adopt of the author\'s pet item fail protected-concept, nothing written; the owner and the command inside the instance adopt it', async () => {
+  const { file, k } = await AG.fresh('auto-adopt-recording');
+  // The command inside the instance adopts Mini Rex by the item path, which makes the author's person node.
+  const made = go(file, { requests: [graphPost('protected', 'create-concept', { name: 'protected' })], cli: [{ id: 'rex', argv: ['graph', 'adopt', '--item', refOf(ITEMS.miniRex)] }], items: [...RELAY, ITEMS.miniRex] });
+  assert(made.req('protected').status === 200, `the owner makes protected; got ${made.req('protected').status}`);
+  const rex = JSON.parse(made.cmd('rex').stdout || '{}');
+  assert(rex.data && rex.data.items[0].outcome === 'adopted' && rex.data.items[0].path === 'item', `Mini Rex comes in by the item path; got ${String(made.cmd('rex').stdout).slice(0, 400)}`);
+  const person = made.state().nodes.find((n) => n.labels.includes('NostrUser') && n.props.pubkey === AG.KEYS.avi.pubkey);
+  assert(person && person.props.tapestryKey, 'the author\'s person node is in the graph, with a key');
+  const marks = made.req('protected').body.data.concept.conceptHeader;
+  const setup = go(file, { requests: [
+    graphPost('mark', 'add-to-concept', { node: k.beagle, concept: marks, fields: { description: 'the owner keeps it' } }),
+    graphPost('person', 'add-to-concept', { node: person.props.tapestryKey, concept: k.beagle, tolerate: true }),
+  ] });
+  for (const id of ['mark', 'person']) assert(setup.req(id).status === 200, `the owner's ${id}; got ${setup.req(id).status} ${show(setup.req(id).body).slice(0, 400)}`);
+  const before = AG.wholeGraph(setup.state());
+  // A copy for the command inside the instance, taken before anything adopts Angora.
+  const copyDir = S.tmp('auto-adopt-recording-copy-');
+  const copy = path.join(copyDir, 'graph.json');
+  fs.copyFileSync(file, copy);
+  const held = go(file, { requests: [AG.adopt('admin', one(ANGORA), 'admin')], cli: [program('program', one(ANGORA))] });
+  const after = AG.wholeGraph(held.state());
+  const adminData = held.req('admin');
+  assert(adminData.status === 200 && adminData.body.data, `the admin's call answers 200; got ${adminData.status} ${show(adminData.body).slice(0, 400)}`);
+  heldItem(adminData.body.data.items[0], 'the admin\'s Angora');
+  heldItem(programData(held, 'program').items[0], 'the program\'s Angora');
+  assert(after === before, 'nothing was written, change entries included');
+  const owner = go(file, { requests: [AG.adopt('owner', one(ANGORA), 'owner')] });
+  const o = owner.req('owner').body.data.items[0];
+  assert(o.outcome === 'adopted', `the owner adopts Angora; got ${show(o).slice(0, 500)}`);
+  const local = go(copy, { cli: [{ id: 'command', argv: ['graph', 'adopt', '--item', refOf(ANGORA)] }] });
+  const c = JSON.parse(local.cmd('command').stdout || '{}');
+  assert(c.data && c.data.items[0].outcome === 'adopted', `the command inside the instance adopts Angora; got ${String(local.cmd('command').stdout).slice(0, 400)}`);
+});
+
+test('AH15 [findings 3 and 8]: a held item\'s detail, word for word, the program\'s and an admin\'s, neither asking for a ruling; the skill names both backups in its owner-only section and in its list', async () => {
+  const r = await heldRuns();
+  const what = `graph adopt would change "beagle" (${r.k.beagle}), which the owner protects.`;
+  const program = programData(r.item, 'item').items[0];
+  assert(program.detail === `${what} The automatic adopt adds nothing to a concept the owner protects, whoever turned it on: the owner adopts this item with graph adopt. Nothing changed.`, `the program's detail; got ${show(program.detail)}`);
+  const ax = r.item.req('admin-item');
+  assert(ax.status === 200, `the admin's call answers 200; got ${ax.status}`);
+  const admin = heldItem(ax.body.data.items[0], 'the admin\'s Lionhead');
+  assert(admin.detail === `${what} graph adopt takes no ruling: the owner adopts this item with graph adopt, or the command inside the instance does. Nothing changed.`, `the admin's detail; got ${show(admin.detail)}`);
+  for (const d of [program.detail, admin.detail]) assert(!/ruling set to|send the same|Stop,/.test(d), `no ask for a ruling; got ${show(d)}`);
+  const skill = fs.readFileSync(path.join(ROOT, 'clients/cli/skill/SKILL.md'), 'utf8');
+  const sectionOf = (heading) => {
+    const at = skill.indexOf(heading);
+    assert(at >= 0, `the skill has ${heading}`);
+    const end = skill.indexOf('\n## ', at + heading.length);
+    return skill.slice(at, end < 0 ? undefined : end);
+  };
+  const ownerOnly = sectionOf("## An operation that is the owner's only");
+  const instance = sectionOf('## Share and look after the instance');
+  for (const n of ['upload-backup', 'download-backup']) {
+    assert(ownerOnly.includes(`\`lifecycle ${n}\``), `the owner-only section names lifecycle ${n}`);
+    assert(new RegExp(`lifecycle ${n}\`[^.]*owner's alone`).test(instance), `the list of the instance's operations names lifecycle ${n} among the owner's alone`);
   }
 });
 
