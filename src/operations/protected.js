@@ -23,7 +23,8 @@
  *   changedKeys(changes)       the keys a write's changes say it changed: node, from, concept and every one in nodes.
  *                              A key that is only a change's `to` isn't one, so a relationship into a protected node is free
  *   judge({ ... })             throws the refusal protected-concept when a changed key touches a control concept, or a
- *                              protected concept the ruling doesn't open; answers whether the ruling opened anything
+ *                              protected concept the ruling doesn't open, or when a protected concept whose place under
+ *                              protected concepts the write changed isn't opened; answers whether the ruling opened anything
  *
  * It holds no state between calls and opens nothing when it loads: the graph helpers are required when first called.
  */
@@ -86,6 +87,7 @@ const addTo = (map, key, value) => {
   map.get(key).add(value);
 };
 const unique = (xs) => [...new Set(xs)];
+const sameSet = (a, b) => !!a && !!b && a.size === b.size && [...a].every((x) => b.has(x));
 
 /** The nodes of each concept in `keys`: concept → the keys of its header, core nodes, class thread and property tree, and its elements apart. */
 async function nodesOf(read, keys) {
@@ -276,6 +278,20 @@ async function judge({ read, operation, changed, before, after, cited, ruling })
         if (ruling && [...(s.up.get(c) || [c])].some((o) => ruling.concepts.has(o))) opened = true;
         else closed.add(c);
       }
+    }
+  }
+  // A protected concept whose place under protected concepts changed with the write (its `up` differs between the
+  // two states, or only one state holds it) changed too, though no change names it: a link-set above it moves it under
+  // other protected concepts, or out from under them. The ruling must open it in each state that holds it, by that
+  // state's `up` (review round 2, finding 10). One below another such concept needs nothing more, since whatever opens
+  // the higher one opens it.
+  const moved = unique([...before.up.keys(), ...after.up.keys()]).filter((c) => !sameSet(before.up.get(c), after.up.get(c)));
+  for (const s of [before, after]) {
+    const here = moved.filter((c) => s.up.has(c));
+    for (const c of here) {
+      if (here.some((d) => d !== c && s.up.get(c).has(d))) continue;
+      if (ruling && [...s.up.get(c)].some((o) => ruling.concepts.has(o))) opened = true;
+      else closed.add(c);
     }
   }
   if (controls.size) {

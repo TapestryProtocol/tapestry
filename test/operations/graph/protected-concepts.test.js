@@ -718,9 +718,11 @@ test('PC30: with marked toy under free shelf, a ruling on crate can\'t link shel
   const pine = both.req('pine').body.data.concept;
   const c = go(file, dir, [
     post('shelfUnderPine', 'link-set', { set: k.shelf.nodes.superset, parent: pine.nodes.superset }, 'admin'),
+    post('ballUnderPine', 'link-set', { set: k.ball.nodes.superset, parent: pine.nodes.superset, ruling: k.ballRuling }, 'admin'),
     post('shelfUnderCrateBoth', 'link-set', { set: k.shelf.nodes.superset, parent: crate.nodes.superset, ruling: bothRuling }, 'admin'),
   ]);
   passed(c.req('shelfUnderPine'), 'shelfUnderPine: toy keeps the protected concepts above it');
+  passed(c.req('ballUnderPine'), 'ballUnderPine: ball\'s ruling, and no protected concept above ball changes');
   passed(c.req('shelfUnderCrateBoth'), 'shelfUnderCrateBoth');
 
   // Shelf under crate now: unlinking it changes what toy is under, so it needs a ruling that opens toy in both states.
