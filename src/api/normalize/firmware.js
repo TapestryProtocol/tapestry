@@ -1,13 +1,11 @@
 /**
- * Firmware Loader
+ * The firmware's files (story graph-operations-first-slice #120, ADR graph-operations-first-slice/0120 Decision 3).
  *
- * Reads from firmware/active/ to provide canonical definitions for:
- * - Relationship type aliases (canonical slug → Neo4j relationship name)
- * - Concept definitions (naming forms, descriptions)
- * - Element definitions
- *
- * The server reads from firmware at runtime. Updating firmware = swapping
- * the active symlink. See docs/FIRMWARE.md in tapestry-cli.
+ * Reads the firmware folder, firmware/active/ or TAPESTRY_FIRMWARE_DIR, for today's install (src/firmware/install.js
+ * and src/firmware/element-sync.js), the rules generator (src/firmware/graph-rules.js) and seed-firmware's source
+ * (src/operations/catalog/lifecycle/seed-firmware.js). Every other reader takes the installed firmware from the graph,
+ * through src/lib/installedFirmware.js. test/operations/firmware-files-readers.test.js holds the list of files that may
+ * require this module, and holds each of its six exports to a caller on that list.
  */
 
 const fs = require('fs');
@@ -22,14 +20,8 @@ const FIRMWARE_DIR = process.env.TAPESTRY_FIRMWARE_DIR
   ? path.resolve(process.env.TAPESTRY_FIRMWARE_DIR)
   : path.resolve(__dirname, '../../../firmware/active');
 
-// A JSON schema node's word types, coarse to fine (ADR graph-operations-first-slice/0047 Decision 8). Code's list, kept
-// in src/lib/jsonSchemaWordTypes.js (ADR graph-operations-first-slice/0112 Decision 11); exported here too, the same
-// array, for the readers that have not moved.
-const { JSON_SCHEMA_WORD_TYPES } = require('../../lib/jsonSchemaWordTypes');
-
 let _manifest = null;
 let _relationshipTypes = null;
-let _concepts = null;
 let _aliasToCanonical = null;
 let _canonicalToAlias = null;
 
@@ -89,85 +81,12 @@ function relAlias(canonicalSlug) {
   return alias;
 }
 
-/**
- * Get the canonical slug for a Neo4j alias.
- * e.g., 'IS_THE_CONCEPT_FOR' → 'CLASS_THREAD_INITIATION'
- */
-function relCanonical(alias) {
-  loadRelationshipTypes();
-  return _aliasToCanonical[alias] || null;
-}
-
-/**
- * Get all relationship type data.
- * Returns: { CANONICAL_SLUG: { word: {...}, relationshipType: {...} }, ... }
- */
-function allRelationshipTypes() {
-  return loadRelationshipTypes();
-}
-
-// ── Concepts ─────────────────────────────────────────────────
-
-function loadConcepts() {
-  if (_concepts) return _concepts;
-
-  const manifest = getManifest();
-  _concepts = {};
-
-  for (const entry of manifest.concepts) {
-    // Support both directory format (dir + conceptHeader) and legacy flat format (file)
-    const filePath = entry.dir
-      ? path.join(FIRMWARE_DIR, entry.dir, entry.conceptHeader)
-      : path.join(FIRMWARE_DIR, entry.file);
-    if (!fs.existsSync(filePath)) {
-      console.warn(`[firmware] Missing concept file: ${filePath}`);
-      continue;
-    }
-    const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    _concepts[entry.slug] = data;
-  }
-
-  return _concepts;
-}
-
-/**
- * Get concept definition by slug.
- * Returns the full JSON (word + conceptHeader sections).
- */
-function getConcept(slug) {
-  loadConcepts();
-  return _concepts[slug] || null;
-}
-
-/**
- * Get all concept definitions.
- */
-function allConcepts() {
-  return loadConcepts();
-}
-
-/**
- * Get the firmware JSON Schema template for a concept by slug.
- * Returns the full word wrapper (word + jsonSchema sections), or null if not available.
- * The coreMemberOf UUID will be "<uuid>" — caller must inject the real UUID.
- */
-function getConceptSchema(slug) {
-  const manifest = getManifest();
-  const entry = manifest.concepts.find(c => c.slug === slug);
-  if (!entry || !entry.dir || !entry.jsonSchema) return null;
-
-  const schemaPath = path.join(FIRMWARE_DIR, entry.dir, entry.jsonSchema);
-  if (!fs.existsSync(schemaPath)) return null;
-
-  return JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
-}
-
-// ── Elements ─────────────────────────────────────────────────
+// ── Manifest categories ──────────────────────────────────────
 
 /**
  * Convert a manifest category key (plural) to a firmware concept slug (singular).
- * Handles irregular plurals like "properties" → "property". The install (src/firmware/install.js) and remove-from-concept's
- * firmware check (ADR graph-operations-first-slice/0049 Decision 4) both read the manifest's categories through it.
+ * Handles irregular plurals like "properties" → "property". Today's install (src/firmware/install.js) reads the
+ * manifest's categories through it.
  */
 function categoryToSlug(category) {
   // Exact overrides for irregular plurals
@@ -178,26 +97,6 @@ function categoryToSlug(category) {
   if (overrides[category]) return overrides[category];
   // Default: strip trailing 's'
   return category.replace(/s$/, '');
-}
-
-/**
- * Load elements for a given category (e.g., 'json-data-types', 'node-types').
- */
-function loadElements(category) {
-  const manifest = getManifest();
-  const entries = (manifest.elements || {})[category];
-  if (!entries) return [];
-
-  const results = [];
-  for (const entry of entries) {
-    const filePath = path.join(FIRMWARE_DIR, entry.file);
-    if (!fs.existsSync(filePath)) {
-      console.warn(`[firmware] Missing element file: ${entry.file}`);
-      continue;
-    }
-    results.push(JSON.parse(fs.readFileSync(filePath, 'utf8')));
-  }
-  return results;
 }
 
 // ── TA Pubkey ────────────────────────────────────────────────
@@ -236,56 +135,11 @@ function conceptUuid(slug) {
   return `39998:${pubkey}:${slug}`;
 }
 
-/**
- * Reverse lookup: a-tag UUID → firmware concept slug.
- * e.g., '39998:11f23fe4...:superset' → 'superset'
- */
-function conceptSlugFromUuid(uuid) {
-  if (!uuid) return null;
-
-  // With deterministic d-tags, the slug is the d-tag portion of the UUID
-  // Format: 39998:<pubkey>:<slug>
-  const parts = uuid.split(':');
-  if (parts.length === 3 && (parts[0] === '39998' || parts[0] === '9998')) {
-    const candidateSlug = parts[2];
-    // Verify it's a known firmware concept
-    const manifest = getManifest();
-    if (manifest.concepts.find(c => c.slug === candidateSlug)) {
-      return candidateSlug;
-    }
-  }
-
-  return null;
-}
-
-// ── Cache invalidation ───────────────────────────────────────
-
-/**
- * Clear all cached firmware data. Call after swapping the active symlink.
- */
-function clearCache() {
-  _manifest = null;
-  _relationshipTypes = null;
-  _concepts = null;
-  _aliasToCanonical = null;
-  _canonicalToAlias = null;
-  _taPubkey = null;
-}
-
 module.exports = {
   firmwareDir,
   getManifest,
   getTAPubkey,
   relAlias,
-  relCanonical,
-  allRelationshipTypes,
-  getConcept,
-  allConcepts,
-  getConceptSchema,
   categoryToSlug,
-  loadElements,
   conceptUuid,
-  conceptSlugFromUuid,
-  clearCache,
-  JSON_SCHEMA_WORD_TYPES,
 };

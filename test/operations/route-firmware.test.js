@@ -40,7 +40,6 @@ const READER = path.join(ROOT, 'src/lib/installedFirmware.js');
 const ENGINE = path.join(ROOT, 'test/helpers/cypherEngine.js');
 const DRIVER = path.join(ROOT, 'src/lib/neo4j-driver.js');
 const WORD_TYPES = path.join(ROOT, 'src/lib/jsonSchemaWordTypes.js');
-const FILES_MODULE = path.join(ROOT, 'src/api/normalize/firmware.js');
 const CUR = 'cc'.repeat(32);
 const REF = `39998:${CUR}:dog`;
 const REF2 = `39998:${CUR}:hound`;
@@ -261,16 +260,15 @@ test('RF11 [AC1, AC7; Decision 8; review round 1, finding 7]: communityReference
   assert(show(y.entries) === show([[H1, [REF]]]), `and finds the reference; got ${show(y.entries)}`);
 });
 
-test('RF9 [AC9; Decision 11]: JSON_SCHEMA_WORD_TYPES is the one frozen array, from src/lib/jsonSchemaWordTypes.js, that the files module exports too', () => {
+test('RF9 [AC9; Decision 11; ADR 0120 Decision 3]: JSON_SCHEMA_WORD_TYPES is the one frozen array of src/lib/jsonSchemaWordTypes.js', () => {
   const x = inChild(async (M, ctx) => {
-    const [wordTypes, filesModule] = ctx.extra;
+    const [wordTypes] = ctx.extra;
     if (!require('fs').existsSync(wordTypes)) return { missing: true };
     const own = require(wordTypes).JSON_SCHEMA_WORD_TYPES;
-    const files = require(filesModule).JSON_SCHEMA_WORD_TYPES;
-    return { same: M.JSON_SCHEMA_WORD_TYPES === own, sameFiles: files === own, frozen: Object.isFrozen(own), value: own };
-  }, { extra: [WORD_TYPES, FILES_MODULE] });
+    return { same: M.JSON_SCHEMA_WORD_TYPES === own, frozen: Object.isFrozen(own), value: own };
+  }, { extra: [WORD_TYPES] });
   assert(!x.missing, 'src/lib/jsonSchemaWordTypes.js exists (ADR 0112 Decision 11)');
-  assert(x.same && x.sameFiles, `the module's, the new file's and the files module's are the same array; got ${show(x)}`);
+  assert(x.same, `the module's and the new file's are the same array; got ${show(x)}`);
   assert(x.frozen, 'it is frozen');
   assert(show(x.value) === show(['word', 'validationTool', 'jsonSchema']), `it is [word, validationTool, jsonSchema]; got ${show(x.value)}`);
 });
