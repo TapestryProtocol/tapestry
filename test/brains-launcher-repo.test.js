@@ -81,7 +81,8 @@ esac
 `, { mode: 0o755 });
   const out = spawnSync('bash', [FIRMWARE_SCRIPT], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FIRMWARE_ON_BOOT_WAIT_SECONDS: '0', FIRMWARE_ON_BOOT_TRIES: String(tries), FIRMWARE_ON_BOOT_MIGRATE_TRIES: String(migrateTries), FIRMWARE_ON_BOOT_MARKER: markerFile },
+    // No FIRMWARE_ON_BOOT_ setting of this process's own reaches the script.
+    env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('FIRMWARE_ON_BOOT_'))), PATH: `${dir}:${process.env.PATH}`, FIRMWARE_ON_BOOT_WAIT_SECONDS: '0', FIRMWARE_ON_BOOT_TRIES: String(tries), ...(migrateTries === null ? {} : { FIRMWARE_ON_BOOT_MIGRATE_TRIES: String(migrateTries) }), FIRMWARE_ON_BOOT_MARKER: markerFile },
   });
   const log = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : [];
   const written = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8') : null;
@@ -192,6 +193,14 @@ test('BT5 [review round 1, finding 3]: the route\'s real 500 list-not-written bo
   assert(r.marker === 'v2', `the marker is written only after the second, whole install; got ${r.marker}`);
   const once = runFirmwareScript({ statuses: [MISSING], installResults: [body], tries: 2 });
   assert(once.marker === null, `after the 500 alone, no marker; got ${once.marker}`);
+});
+
+test('BT7 [review round 2, R2-3]: a migration answer that holds "success":true but doesn\'t start with it is a failure; with no FIRMWARE_ON_BOOT_MIGRATE_TRIES, busy is asked 120 times', () => {
+  const late = runFirmwareScript({ statuses: [INSTALLED], marker: 'v2', migrateResult: '{"error":"x","success":true,"data":{"state":"done"}}' });
+  assert(late.status === 0 && /installed-firmware-list migration failed/.test(late.stdout) && !/installed-firmware-list migration: /.test(late.stdout), `logged as failed; got ${late.stdout}`);
+  const busy = runFirmwareScript({ statuses: [INSTALLED], marker: 'v2', migrateResult: '{"success":false,"code":"busy","error":"held"}', migrateTries: null });
+  const list = busy.migrations.filter((l) => parts(l)[1] === MIGRATE_BODY).length;
+  assert(busy.status === 0 && list === 120, `120 tries by default; got ${list}`);
 });
 
 test('BT6 [review round 1, finding 6]: tapestry-keys still running holds the lock: installed-firmware-list, answered busy, is asked again until it runs', () => {

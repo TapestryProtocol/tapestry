@@ -379,19 +379,94 @@ test('MG13 [AC8; review finding 12 (G11)]: apply runs seed-firmware\'s work afte
   assert(JSON.stringify(out) === JSON.stringify(['after', 'answered']), `the after work ran once, before apply answered; got ${show(out)}`);
 });
 
-test('MG14 [AC8; review finding 5; Decision 8]: a migration that fails after its backup takes no second backup on the next run while that backup is kept: one backup for two failed runs', async () => {
+// ── review round 2, finding R2-1: every attempt takes its own backup; the one a failed attempt kept goes first ──
+
+/** MG9's graph: today's install with a node of the owner's at the list's address, so seed-firmware refuses address-held. */
+async function heldAddress() {
   const s = JSON.parse(JSON.stringify(await SF.todayState()));
   const word = { slug: 'graph--installed-firmware', name: 'graph: installed firmware', wordTypes: ['word', 'graph'] };
   const n = SF.addNode(s, ['ListItem'], { uuid: SF.installedGraphAddress(), kind: 39999, pubkey: SF.TA, name: 'installed firmware', created_at: 1700000000 });
   SF.addTagNodes(s, n, [['d', 'installed-firmware'], ['name', 'installed firmware'], ['json', JSON.stringify({ word, graph: { nodes: [], relationships: [], imports: [] } })]]);
-  const k = await rekeyed(s, 'mg14-keys-');
-  const a = H.opsRun({ state: k.state, env: k.env, firmwareList: false, firmwareFolder: SF.copyFirmware(), lifecycle: { graph: KEYED() }, label: 'mg14-', requests: [migrate('mg14-1'), migrate('mg14-2')] });
-  for (const id of ['mg14-1', 'mg14-2']) assert(a.req(id).status >= 400, `${id} fails with seed-firmware's refusal; got ${a.req(id).status} ${show(a.req(id).body).slice(0, 300)}`);
-  assert(dumps(a) === 1, `one backup for the two runs; got ${dumps(a)}`);
-  const runs = fs.readdirSync(path.join(a.env.TAPESTRY_BACKUPS_DIR, '.runs')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(a.env.TAPESTRY_BACKUPS_DIR, '.runs', f), 'utf8'))).filter((r) => r.op === 'migrate');
-  const backups = [...new Set(runs.map((r) => r.backup).filter(Boolean))];
-  assert(runs.length === 2 && backups.length === 1, `both runs name the one backup; got ${show(runs.map((r) => ({ backup: r.backup, outcome: r.outcome })))}`);
-  assert(lockFree(a), 'the lifecycle lock is released');
+  return s;
+}
+/** The backups in the store, by id. */
+const backupIds = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((x) => F.ID_RE.test(x) && fs.existsSync(path.join(dir, x, 'manifest.json'))).sort() : []);
+const migrateRuns = (dir) => fs.readdirSync(path.join(dir, '.runs')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, '.runs', f), 'utf8'))).filter((r) => r.op === 'migrate');
+
+test('MG14 [AC8; review round 2, R2-1; Decision 8]: a failed attempt, a changed graph, a failed attempt again, then one that succeeds: each takes a fresh backup, each first deletes the one the failed attempt before it kept, and the last names only its own', async () => {
+  const k = await rekeyed(await heldAddress(), 'mg14-keys-');
+  const backups = path.join(fs.mkdtempSync(path.join(S.base(), 'mg14-store-')), 'backups');
+  const env = { ...k.env, TAPESTRY_BACKUPS_DIR: backups };
+  const run = (state, id) => H.opsRun({ state, env, firmwareList: false, firmwareFolder: SF.copyFirmware(), lifecycle: { graph: KEYED() }, label: `${id}-`, requests: [migrate(id)] });
+
+  const a = run(k.state, 'mg14-1');
+  assert(a.req('mg14-1').status >= 400 && dumps(a) === 1, `the first attempt fails after its backup; got ${a.req('mg14-1').status}, ${dumps(a)} dump(s)`);
+  const first = backupIds(backups);
+  assert(first.length === 1, `one backup kept after it; got ${show(first)}`);
+
+  // The graph changes: a node of the owner's more.
+  const changed = JSON.parse(JSON.stringify(a.state()));
+  SF.addNode(changed, ['ListItem'], { uuid: `39999:${k.pubkey}:a-new-note`, kind: 39999, pubkey: k.pubkey, name: 'a new note', created_at: 1700000001 });
+  const b = run(changed, 'mg14-2');
+  assert(b.req('mg14-2').status >= 400 && dumps(b) === 1, `the second attempt fails, after a fresh backup; got ${b.req('mg14-2').status}, ${dumps(b)} dump(s)`);
+  const second = backupIds(backups);
+  assert(second.length === 1 && second[0] !== first[0], `the first attempt's backup is gone and the second's kept: one backup; got ${show(second)} after ${show(first)}`);
+
+  // The owner's node at the list's address goes, so seed-firmware can write the list.
+  const fixed = JSON.parse(JSON.stringify(b.state()));
+  const at = fixed.nodes.find((x) => x.props && x.props.uuid === k.swap(SF.installedGraphAddress()) && !x.labels.includes('NostrEventTag'));
+  const tags = new Set(fixed.rels.filter((r) => r.from === at.eid).map((r) => r.to));
+  fixed.nodes = fixed.nodes.filter((x) => x !== at && !tags.has(x.eid));
+  fixed.rels = fixed.rels.filter((r) => r.from !== at.eid && r.to !== at.eid && !tags.has(r.from) && !tags.has(r.to));
+  const c = run(fixed, 'mg14-3');
+  const r = c.req('mg14-3');
+  assert(r.status === 200 && r.body.data.state === 'done' && dumps(c) === 1, `the third attempt is done, after a fresh backup; got ${r.status} ${show(r.body).slice(0, 300)}, ${dumps(c)} dump(s)`);
+  const third = backupIds(backups);
+  assert(third.length === 1 && !second.includes(third[0]) && r.body.data.backup === third[0], `the failed attempt's backup is gone, and the run names the one it took; got ${show(third)}, the answer ${show(r.body.data.backup)}`);
+  const own = migrateRuns(backups).find((x) => x.outcome === 'done');
+  assert(own && own.backup === third[0] && own.result && own.result.backup === third[0], `its run record names its own backup; got ${show(own && { backup: own.backup, result: own.result && own.result.backup })}`);
+  assert(lockFree(c), 'the lifecycle lock is released');
+});
+
+test('MG15 [AC8; review round 2, R2-1]: the backup an attempt deletes first is the one the last finished attempt of this migration took, when that attempt failed and the backup is still there; no other', async () => {
+  const out = H.inChild((ctx) => (async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const dir = process.env.TAPESTRY_BACKUPS_DIR;
+    const M = ctx.req('src/operations/catalog/lifecycle/_migrations.js');
+    const write = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v)); };
+    const backup = (id, note) => write(path.join(dir, id, 'manifest.json'), { id, note });
+    const runFile = (runId, fields) => write(path.join(dir, '.runs', `${runId}.json`), { runId, op: 'migrate', ...fields });
+    const LIST = 'installed-firmware-list';
+    const NOTE = `Before lifecycle migrate ${LIST}`;
+    const ask = () => (typeof M.failedAttemptBackup === 'function' ? M.failedAttemptBackup(LIST) : { missing: true });
+    const answers = {};
+    const reset = () => fs.rmSync(dir, { recursive: true, force: true });
+    // 1. The last finished attempt failed, its backup whole: that one.
+    reset(); backup('20261201T000001Z-aaaaaaaa', NOTE); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
+    answers.failed = ask();
+    // 2. An earlier attempt failed, the last one was done (K1, K4): none.
+    reset(); backup('20261201T000001Z-aaaaaaaa', NOTE); backup('20261202T000001Z-bbbbbbbb', NOTE);
+    runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
+    runFile('r2', { migration: LIST, outcome: 'done', finishedAt: '2026-12-02T00:00:02Z', backup: '20261202T000001Z-bbbbbbbb', result: { backup: '20261202T000001Z-bbbbbbbb' } });
+    answers.done = ask();
+    // 3. Another migration's failed attempt (K3): none.
+    reset(); backup('20261201T000001Z-aaaaaaaa', 'Before lifecycle migrate tapestry-keys'); runFile('r1', { migration: 'tapestry-keys', outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
+    answers.other = ask();
+    // 4. The failed attempt's backup is gone (K2): none.
+    reset(); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
+    answers.gone = ask();
+    // 5. Its backup's note isn't this migration's: none.
+    reset(); backup('20261201T000001Z-aaaaaaaa', 'Before something else'); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
+    answers.note = ask();
+    // 6. A run still going, with no outcome, after the failed one: the failed one's.
+    reset(); backup('20261201T000001Z-aaaaaaaa', NOTE); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
+    runFile('r2', { migration: LIST, startedAt: '2026-12-03T00:00:00Z' });
+    answers.going = ask();
+    return answers;
+  })(), { state: H.empty() });
+  const want = { failed: { runId: 'r1', backup: '20261201T000001Z-aaaaaaaa' }, done: null, other: null, gone: null, note: null, going: { runId: 'r1', backup: '20261201T000001Z-aaaaaaaa' } };
+  assert(JSON.stringify(out) === JSON.stringify(want), `failedAttemptBackup: want ${show(want)}; got ${show(out)}`);
 });
 
 module.exports = { run: () => S.run() };

@@ -122,25 +122,35 @@ async function withLinks() {
   assert(links.length >= 5, `today's install links a curator's superset for each of firmware 1.0.0's community references; got ${links.length}`);
   const gadgetSup = outOf(st, nodeAt(st, `39998:${TA}:gadget`), 'IS_THE_CONCEPT_FOR')[0];
   link(gadgetSup, 'IS_A_SUPERSET_OF', nodeAt(st, links[0].set));
-  WITH_LINKS = { state: st, links, own: { parent: gadgetSup.props.uuid, set: links[0].set } };
+  // Review round 2, R2-2: a set of another author's that isn't a superset, under gadget's superset and a set of the
+  // owner's, so the last-parent guard lets gadget's link go.
+  const PEER_SET = `39999:${H.PEER}:things`;
+  const peerSet = add(['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], { uuid: PEER_SET, kind: 39999, pubkey: H.PEER, name: 'things', created_at: 1763000000, tapestryKey: crypto.randomUUID() });
+  link(gadgetSup, 'IS_A_SUPERSET_OF', peerSet);
+  const second = add(['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], { uuid: `39999:${TA}:my-things`, kind: 39999, pubkey: TA, name: 'my things', created_at: 1763000000, tapestryKey: crypto.randomUUID() });
+  link(gadgetSup, 'IS_A_SUPERSET_OF', second);
+  link(second, 'IS_A_SUPERSET_OF', peerSet);
+  WITH_LINKS = { state: st, links, own: { parent: gadgetSup.props.uuid, set: links[0].set }, peer: { parent: gadgetSup.props.uuid, set: PEER_SET } };
   return WITH_LINKS;
 }
 
 test('FG2 [AC3, AC5; review finding 2]: a link from a firmware concept\'s superset to a curator\'s superset is refused firmware-link, naming the list, and unread too; the owner\'s own link to it goes', async () => {
-  const { state, links, own } = await withLinks();
+  const { state, links, own, peer } = await withLinks();
   const unlink = (id, l) => post(id, 'unlink-set', { set: keyAt(state, l.set), parent: keyAt(state, l.parent) });
   const a = H.opsRun({ state, label: 'fg2-', requests: [...links.map((l, i) => unlink(`fw-${i}`, l)), unlink('own', own)] });
   for (const [i, l] of links.entries()) {
     const r = a.req(`fw-${i}`);
     assert(r.status === 409 && r.body && r.body.code === 'firmware-link', `${l.parent} → ${l.set} is refused 409 firmware-link; got ${r.status} ${show(r.body).slice(0, 400)}`);
-    assert(String(r.body.error).includes(NAMES_LIST), `the refusal names ${NAMES_LIST}; got ${String(r.body.error).slice(0, 400)}`);
+    assert(String(r.body.error).includes(`${NAMES_LIST}, which names the community reference firmware 1.0.0 made this link for`), `the refusal names ${NAMES_LIST} and the community reference; got ${String(r.body.error).slice(0, 400)}`);
     assert(linked(a.state(), l.parent, 'IS_A_SUPERSET_OF', l.set), `${l.parent} → ${l.set} stays`);
   }
   const o = a.req('own');
   assert(o.status === 200 && o.body.data && o.body.data.outcome === 'unlinked', `the owner's link from gadget's superset goes; got ${o.status} ${show(o.body).slice(0, 400)}`);
   assert(!linked(a.state(), own.parent, 'IS_A_SUPERSET_OF', own.set), 'gadget\'s link is gone');
 
-  const u = H.opsRun({ state, label: 'fg2-unread-', ...UNREAD, requests: [unlink('unread', links[1])] });
+  const u = H.opsRun({ state, label: 'fg2-unread-', ...UNREAD, requests: [unlink('unread', links[1]), unlink('unread-peer', peer)] });
+  const p = u.req('unread-peer');
+  assert(p.status === 200 && p.body.data && p.body.data.outcome === 'unlinked', `unread, the owner's link to another author's set that isn't a superset goes (review round 2, R2-2); got ${p.status} ${show(p.body).slice(0, 400)}`);
   const r = u.req('unread');
   assert(r.status === 409 && r.body && r.body.code === 'firmware-link', `unread, the link is refused 409 firmware-link; got ${r.status} ${show(r.body).slice(0, 400)}`);
   assert(String(r.body.error).includes(R_MSG) && /may be firmware's own/.test(r.body.error), `unread, the refusal says it may be firmware's, and why; got ${String(r.body.error).slice(0, 400)}`);
