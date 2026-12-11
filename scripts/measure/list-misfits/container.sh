@@ -38,9 +38,15 @@ case "${1:-}" in
     ;;
   stop)
     # Only a container start made: one with start's label. A name alone could be anyone's container.
-    if ! found="$(docker inspect -f "{{ index .Config.Labels \"${LABEL_KEY}\" }}" "$NAME" 2>/dev/null)"; then
-      echo "no container named $NAME; nothing removed"
-      exit 0
+    # docker container inspect looks at containers only, never an image, network or volume of that name.
+    if ! found="$(docker container inspect -f "{{ index .Config.Labels \"${LABEL_KEY}\" }}" "$NAME" 2>&1)"; then
+      if printf '%s' "$found" | grep -qi 'no such container'; then
+        echo "no container named $NAME; nothing removed"
+        exit 0
+      fi
+      # Anything else, docker unreachable among them, says nothing about whether the container is there.
+      echo "couldn't ask docker about $NAME, so nothing removed: $found" >&2
+      exit 1
     fi
     if [ "$found" != "$LABEL_VALUE" ]; then
       echo "$NAME has no ${LABEL_KEY}=${LABEL_VALUE} label, so start didn't make it; not removed" >&2
