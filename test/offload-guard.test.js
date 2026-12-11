@@ -145,15 +145,32 @@ function changed(a, label) {
   return p.length ? [`${label}: ${p.join('; ')}`] : [];
 }
 
-test('G1 [AC1]: POST /api/tapestry-key/offload refuses the owner, an admin and a direct-local caller alike: 410, a failure saying the offload is closed, why, and BIBLE §29; the tag keeps its value and the store gains nothing', () => {
+// POST /api/tapestry-key/:key is owner-only since ADR graph-operations-first-slice/0125 (Amendment 1, item 2), and it
+// matches both paths, whose own entries stay owner actions: the strictest match wins, so the central check refuses an
+// admin 403 before the closed handler answers.
+function adminRefused(a, label) {
   const p = [];
-  for (const who of ADMITTED) { const a = answer(`g1 ${who}`); p.push(...notRefusal(a, `offload, ${who}`), ...changed(a, `offload, ${who}`)); }
+  if (a.status !== 403) p.push(`answered ${a.status}, not 403 (the central check: owner-only since ADR 0125)`);
+  if (!a.body || a.body.success !== false) p.push(`its body is not a failure: ${textOf(a.body).slice(0, 240)}`);
+  if (a.reads.length) p.push('a handler ran');
+  return p.length ? [`${label}: ${p.join('; ')}`] : [];
+}
+
+test('G1 [AC1]: POST /api/tapestry-key/offload refuses the owner and a direct-local caller alike: 410, a failure saying the offload is closed, why, and BIBLE §29, and an admin 403 at the central check; the tag keeps its value and the store gains nothing', () => {
+  const p = [];
+  for (const who of ADMITTED) {
+    const a = answer(`g1 ${who}`);
+    p.push(...(who === 'admin' ? adminRefused(a, `offload, ${who}`) : notRefusal(a, `offload, ${who}`)), ...changed(a, `offload, ${who}`));
+  }
   none(p);
 });
 
-test('G2 [AC1]: POST /api/tapestry-key/offload-all refuses the owner, an admin and a direct-local caller alike, with inline json tags on the instance, and changes nothing', () => {
+test('G2 [AC1]: POST /api/tapestry-key/offload-all refuses the owner and a direct-local caller alike, and an admin 403 at the central check, with inline json tags on the instance, and changes nothing', () => {
   const p = [];
-  for (const who of ADMITTED) { const a = answer(`g2 ${who}`); p.push(...notRefusal(a, `offload-all, ${who}`), ...changed(a, `offload-all, ${who}`)); }
+  for (const who of ADMITTED) {
+    const a = answer(`g2 ${who}`);
+    p.push(...(who === 'admin' ? adminRefused(a, `offload-all, ${who}`) : notRefusal(a, `offload-all, ${who}`)), ...changed(a, `offload-all, ${who}`));
+  }
   none(p);
 });
 
@@ -172,7 +189,7 @@ test('G3 [AC1]: whatever the body holds (nothing, an elementId, a data object, b
   none(p);
 });
 
-test('G4 [AC1, passes today]: a visitor is refused 401 and a signed-in stranger 403 on both routes, before any handler runs; the route table keeps both as owner actions', () => {
+test('G4 [AC1, passes today]: a visitor is refused 401 and a signed-in stranger 403 on both routes, before any handler runs; the route table keeps both as owner actions, which resolve owner-only since ADR 0125', () => {
   const p = [];
   for (const [label, route] of ROUTES) {
     const v = answer(`g4 ${label} visitor`);
@@ -185,7 +202,7 @@ test('G4 [AC1, passes today]: a visitor is refused 401 and a signed-in stranger 
     const { ROUTE_ACCESS, resolveRouteAccess } = require(path.join(ROOT, 'src/middleware/routeAccess.js'));
     const entry = ROUTE_ACCESS[`POST ${route}`];
     if (!entry || entry.access !== 'owner') p.push(`the route table's entry for POST ${route} is ${show(entry)}, not an owner action`);
-    if (resolveRouteAccess('POST', route) !== 'owner') p.push(`POST ${route} resolves to ${resolveRouteAccess('POST', route)}, not owner`);
+    if (resolveRouteAccess('POST', route) !== 'owner-only') p.push(`POST ${route} resolves to ${resolveRouteAccess('POST', route)}, not owner-only (POST /api/tapestry-key/:key matches it)`);
   }
   none(p);
 });

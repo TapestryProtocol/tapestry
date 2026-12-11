@@ -1,0 +1,1917 @@
+{
+  "source": "src/middleware/routeAccess.js on origin/staging before the 72 entries of ADR graph-operations-first-slice/0125 Decisions 1 and 3 became owner-only: every key, with its access and kind",
+  "entries": {
+    "DELETE /api/search/profiles/meili/wipe": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "DELETE /api/settings/*": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "GET /.well-known/nostr.json": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /.well-known/open-ranking.json": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /.well-known/security.txt": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /:filename.html": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/about-this-instance": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/admin/list": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/adoption-queue": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/adoption-twins": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/algos/config/get": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/algos/config/get/graperank": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/assistant/attention": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/assistant/my-assistants": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/assistant/my-picture": {
+      "access": "signed-in",
+      "kind": "read"
+    },
+    "GET /api/assistant/pubkey": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/assistant/roster": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/assistant/scores": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/assistant/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/audit/bios": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/audit/concept": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/audit/concepts-summary": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/audit/firmware": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/audit/health": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/audit/labels": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/audit/orphans": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/audit/skeletons": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/audit/stats": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/audit/threads": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/audit/wiring": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/auth/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/auth/test": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/auth/user-classification": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/backups": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/backups/download": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/blacklist-count": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/brain/direction/:slug": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/brain/export": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/brain/goals": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/brain/goals/:slug": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/brain/hygiene": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/brain/orient": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/brain/proposals": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/brain/serves-path": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/calculation-history/analyzeFollowsMutesReports": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/calculation-history/hops": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/calculation-history/kind30382Export": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/calculation-history/personalizedGrapeRank": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/calculation-history/personalizedPageRank": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/calculation-history/processAllTrustMetrics": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/calculation-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/concept-graph/concept-headers": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/concept-graph/firmware-concept/:slug": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/concept-graph/node-json": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/concept-graph/node/:handle": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/concept-graph/node/:handle/core-nodes": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/concept-graph/node/:handle/neighbors": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/concept-graph/subgraph/:handle": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/concept-graph/summaries": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/concept/:handle/export-set": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/concept/:handle/sharing-state": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/customer-schedule/history": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/customer-schedule/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/debug": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/deploy-safety/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/dictionaries/concepts": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/dictionaries/concepts/firmware": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/dictionaries/concepts/items": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/dlists/item-counts": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/event": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/event-tags/for-event": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/event-tags/for-tag": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/event-tags/headers-for-tag": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/event-tags/notes-by-author": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/feed": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/firmware/concept/:slug": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/firmware/install-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/firmware/manifest": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/firmware/versions": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-30382-count-externally": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-all-10040-authors-externally": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-all-10040-authors-locally": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-blacklist-config": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-customer": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-customer-relay-keys": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/get-customers": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-follows-hops": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-follows-hops-paths": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-graperank-config": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-graperank-review": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-grapevine-followers": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-grapevine-follows": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-grapevine-interaction": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-grapevine-muters": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-grapevine-reporters": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-kind0": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-kind10040-event": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-kind10040-info": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-kind30382-info": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-network-proximity": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-nip56-profiles": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-nip85-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-npub-from-pubkey": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-profile-scores": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-profiles": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-pubkey-from-npub": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-recently-active-pubkeys": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-strfry-filteredContent": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-user-counts": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-user-data": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-whitelist": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/get-whitelist-config": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/grapevine/preferences": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/hops-count": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/influence-count": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/instance-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/io/exports": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/io/exports/:filename": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/io/imports/:tempId/word/:slug": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/list-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/neo4j-config/overview": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/neo4j-health/alerts": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/neo4j-health/complete": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/neo4j-health/heap-metrics-history": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/neo4j-health/preserved-heap-metrics": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/neo4j-health/task-timeline": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/neo4j-logs/errors": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/neo4j-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/neo4j/event-check": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/neo4j/event-uuids": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/network-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/nip05/verify": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/normalize/node-primitives": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/normalize/relationship-primitives": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/owner-info": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/owner-scores/status": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/owner/pubkey": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/personalized-pagerank": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "GET /api/profile-tags/authored-by": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/profile-tags/available-tags": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/profile-tags/by-id": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/profile-tags/index": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/profile-tags/match": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/profile-tags/pins": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/profile-tags/profiles-tagged": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/profile-tags/tags-for-profile": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/profile-tags/wot-tags": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/profiles": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/publish-policy": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/ranking-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/reactions/external": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/ready": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/relay-config": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/relay/external": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/relay/presence": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/relays": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/restore/sets": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/sba/attention": {
+      "access": "owner-only",
+      "kind": "read"
+    },
+    "GET /api/sba/status": {
+      "access": "owner-only",
+      "kind": "read"
+    },
+    "GET /api/scheduled-tasks/history": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/scheduled-tasks/list": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/scheduled-tasks/registry-tasks": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/scheduled-tasks/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles/keyword": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles/keyword/precompute-whitelist-maps": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "GET /api/search/profiles/keyword/precompute-whitelist-maps/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles/meili": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles/meili/bulk-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles/meili/document/:pubkey": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles/meili/random-scored": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles/meili/scored-missing-profile": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles/meili/settings": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles/meili/stats": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles/meili/tasks": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/search/profiles/stream": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/service-management/logs": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/service-management/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/service-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/settings": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/settings/assistant-duties": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/settings/defaults": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/settings/overrides": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/setup/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/shared-by-me": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/status/neo4j-constraints": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/streaming-etl/logs": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/streaming-etl/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/strfry-stats": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/strfry-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/strfry/negentropy-presets": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/strfry/negentropy-sync/count": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/strfry/negentropy-sync/status": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/strfry/negentropy-sync/stream": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/strfry/router-plugins": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/strfry/router-presets": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/strfry/router-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/strfry/scan": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/strfry/scan/count": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/strfry/scan/stream": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/systemd-services": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "GET /api/tagging-edges/drift-counts": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tagging-edges/held": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/tagging-edges/pass/record": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tagging-edges/realtime/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/tagging-edges/realtime/switch": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tagging-edges/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/tags/applicability": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/tags/index": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/tapestry-key/:key": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/tapestry-key/derive-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/tapestry-key/offload-status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/tapestry-key/resolve/:key": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/tapestry-key/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/tapestry/export/file": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/describe-concept": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/describe-node": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/history": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/list-concept-relationships": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/list-concepts": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/list-core-nodes": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/list-elements": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/list-misfits": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/list-properties": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/list-relationships": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/list-sets": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/list-tapestries": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/resolve": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/search": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/graph/walk": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/lifecycle/auto-adopt-results": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/lifecycle/download-backup": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/lifecycle/list-backups": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/lifecycle/status": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/operations": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/rules/check": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/rules/check-brain": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/tapestry/rules/list-rules": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/task-analytics/analytics": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/task-analytics/performance": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/task-analytics/predictions": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/task-analytics/trends": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/task-dashboard/state": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/task-explorer/data": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/task-explorer/single-task/data": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/task-watchdog/alerts": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/task-watchdog/orphaned-processes": {
+      "access": "owner",
+      "kind": "read"
+    },
+    "GET /api/task-watchdog/status": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/task-watchdog/stuck-tasks": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/trusted-dictionary": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/user-prefs": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/user/:pubkey/content": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/user/:pubkey/notes": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/validate-encoding": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/whitelist-preview-count": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /api/whitelist-stats": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /information-for-agents.md": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /legacy": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /legacy/:filename.html": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /llms.txt": {
+      "access": "public",
+      "kind": "read"
+    },
+    "GET /robots.txt": {
+      "access": "public",
+      "kind": "read"
+    },
+    "POST /api/add-new-customer": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/admin/add": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/admin/remove": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/algos/config/reset": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/algos/config/update": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/algos/config/update/graperank": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/assistant/avatar": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/assistant/duty-menu/publish": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/assistant/identification-tags/publish": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/assistant/outbox-relays/publish": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/assistant/provision-key": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/assistant/publish-profile": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/assistant/scores/recalculate": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/assistant/self-map": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/auth/login": {
+      "access": "public",
+      "kind": "action"
+    },
+    "POST /api/auth/login-user": {
+      "access": "public",
+      "kind": "action"
+    },
+    "POST /api/auth/logout": {
+      "access": "public",
+      "kind": "action"
+    },
+    "POST /api/auth/sign-up-new-customer": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/auth/verify": {
+      "access": "public",
+      "kind": "action"
+    },
+    "POST /api/auth/verify-user": {
+      "access": "public",
+      "kind": "action"
+    },
+    "POST /api/backup-customers": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/batch-transfer": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/brainstorm-control": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/calculate-hops": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/change-customer-status": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/concept/:handle/b-append": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/concept/:handle/b-defer": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/concept/:handle/pull-community-class-thread": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/concept/:handle/self-declare": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/create-all-customer-relays": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/create-and-publish-kind10040": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/create-kind10040": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/create-unsigned-kind10040": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/customer-schedule/trigger": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/customer-schedule/update": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/delete-all-relationships": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/delete-customer": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/dictionaries/concepts/edit": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/dictionaries/concepts/new": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/dictionaries/concepts/resync": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/dlist-curation/header": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/dlist-curation/update": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/export-whitelist": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/firmware/install": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/generate-blacklist": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/generate-graperank": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/generate-nip85": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/generate-pagerank": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/generate-reports": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/generate-verified-followers": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/io/exports": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/io/imports/:tempId/execute": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/io/imports/upload": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/list-headers/me/:handle/b-append/commit": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/list-headers/me/:handle/b-append/prepare": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/list-headers/me/:handle/b-defer/commit": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/list-headers/me/:handle/b-defer/prepare": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/list-headers/me/:handle/self-declare/commit": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/list-headers/me/:handle/self-declare/prepare": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/list-headers/my-assistant/:handle/b-append": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/list-headers/my-assistant/:handle/b-defer": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/list-headers/my-assistant/:handle/self-declare": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/negentropy-sync": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/negentropy-sync-personal": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/negentropy-sync-profiles": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/negentropy-sync-wot": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/neo4j-setup-constraints-and-indexes": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/neo4j/event-update": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/neo4j/query": {
+      "access": "public",
+      "kind": "action"
+    },
+    "POST /api/normalize/add-node-as-element": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/add-relationship": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/add-subset": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/add-to-set": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/adoption-disposition": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/apply-enumerations": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/approve-proposal": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/create-child-goal": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/create-concept": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/create-element": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/create-property": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/create-resource": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/create-set": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/create-work-record": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/delete-relationship": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/enumerate": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/fork-node": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/generate-property-tree": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/json": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/link-concepts": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/make-proposal": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/migrate-primary-property-ztags": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/note-goal-idea": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/prune-superset-edges": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/reconcile-primary-property": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/record-priority-signal": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/record-restore-drill": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/restore-brain": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/save-element-json": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/save-schema": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/set-b-tag": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/set-json-tag": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/set-slug": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/skeleton": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/skip-proposal": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/trusted-dictionary-snapshot": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/update-goal-intent": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/verify-resource": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/normalize/wire-implicit-elements": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/owner-scores/hand-over": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/post-blacklist-config": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/post-graperank-config": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/post-whitelist-config": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/process-all-active-customers": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/property/generate-json-schema": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/publish-kind10040-event": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/publish-kind30382": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/publish-signed-kind10040": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/reconciliation": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/restore/customer": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/restore/upload": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/run-script": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/run-task": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/sba/duty-menu/publish": {
+      "access": "owner-only",
+      "kind": "action"
+    },
+    "POST /api/sba/outbox-relays/publish": {
+      "access": "owner-only",
+      "kind": "action"
+    },
+    "POST /api/sba/publish-profile": {
+      "access": "owner-only",
+      "kind": "action"
+    },
+    "POST /api/sba/self-map": {
+      "access": "owner-only",
+      "kind": "action"
+    },
+    "POST /api/scheduled-tasks/create": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/scheduled-tasks/delete": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/scheduled-tasks/update": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/search/profiles/meili/backfill-profiles": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/search/profiles/meili/load-scores": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/search/profiles/meili/prune-unscored": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/search/profiles/meili/resync": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/service-management/control": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/settings/assistant-duties/reset": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/streaming-etl/control": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/strfry/negentropy-presets": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/strfry/negentropy-presets/delete": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/strfry/negentropy-presets/run": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/strfry/negentropy-presets/toggle": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/strfry/negentropy-sync": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/strfry/publish": {
+      "access": "public",
+      "kind": "action"
+    },
+    "POST /api/strfry/router-config": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/strfry/router-restart": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/strfry/router-restore-defaults": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/strfry/router-toggle": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/strfry/wipe": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tagging-edges/confirm-held-removals": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tagging-edges/pass/run": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tagging-edges/pass/stop": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tagging-edges/realtime/switch": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry-key/:key": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry-key/derive-all/:label": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry-key/derive/:key": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry-key/initialize": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry-key/offload": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry-key/offload-all": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/export/nostr": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/add-property": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/add-relationship": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/add-to-concept": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/adopt": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/batch": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/create-concept": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/create-element": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/create-set": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/declare-shared": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/defer-sharing": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/delete-concept": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/delete-node": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/delete-set": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/enumerate": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/link-set": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/map-fields": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/mark-field": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/move-element": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/remove-from-concept": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/remove-property": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/remove-relationship": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/set-schema": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/unenumerate": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/unlink-set": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/unmark-field": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/update-concept": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/update-node": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/update-property": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/graph/wire-to-shared": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/import/file": {
+      "access": "owner-only",
+      "kind": "action"
+    },
+    "POST /api/tapestry/import/nostr": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/lifecycle/auto-adopt": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/lifecycle/backup": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/lifecycle/migrate": {
+      "access": "owner-only",
+      "kind": "action"
+    },
+    "POST /api/tapestry/lifecycle/restore": {
+      "access": "owner-only",
+      "kind": "action"
+    },
+    "POST /api/tapestry/lifecycle/seed-firmware": {
+      "access": "owner-only",
+      "kind": "action"
+    },
+    "POST /api/tapestry/lifecycle/upload-backup": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/rules/repair": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/toggle-strfry-filteredContent": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/trusted-list/notify-applicability": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/trusted-list/prepare-nip51-export": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/trusted-list/publish": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/trusted-list/refresh-all-pinned-tags": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/trusted-list/refresh-applicability-lists": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/trusted-list/refresh-pinned-tag": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/trusted-list/refresh-pinned-tags-for-viewer": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "POST /api/update-customer-display-name": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "POST /followers": {
+      "access": "public",
+      "kind": "read"
+    },
+    "POST /muters": {
+      "access": "public",
+      "kind": "read"
+    },
+    "POST /rank/pubkeys": {
+      "access": "public",
+      "kind": "read"
+    },
+    "POST /search/pubkeys": {
+      "access": "public",
+      "kind": "read"
+    },
+    "POST /stats/pubkey": {
+      "access": "public",
+      "kind": "read"
+    },
+    "PUT /api/grapevine/preferences": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "PUT /api/publish-policy": {
+      "access": "owner-only",
+      "kind": "action"
+    },
+    "PUT /api/settings": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "PUT /api/settings/assistant-duties": {
+      "access": "owner",
+      "kind": "action"
+    },
+    "PUT /api/user-prefs": {
+      "access": "signed-in",
+      "kind": "action"
+    },
+    "USE /admin/queues": {
+      "access": "owner",
+      "kind": "action"
+    }
+  }
+}

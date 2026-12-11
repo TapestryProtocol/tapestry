@@ -2,6 +2,8 @@
 /**
  * The task-control routes are for the owner, admins and direct-local callers (owner decision, 2026-10-10): starting a
  * registered task, creating, changing or deleting a scheduled entry, and changing or triggering a customer's schedule.
+ * Since ADR graph-operations-first-slice/0125, starting a task and creating or changing a scheduled entry are the owner's
+ * alone: they run code.
  * The central auth middleware (src/middleware/auth.js) lists them as owner-only, which admits the owner and admins
  * (isOwner is the owner-or-admin alias). Stack-free: the real middleware in front of dummy handlers on an ephemeral
  * loopback port. Proxied requests carry X-Forwarded-For, as nginx traffic does; the direct-local case sends none.
@@ -11,7 +13,8 @@
  *   T3 — a direct-local caller (loopback, no forwarding header) still reaches each route.
  *   T4 — the reads beside them stay public: scheduled-tasks status/list/history/registry-tasks, customer-schedule
  *        status/history.
- *   T5 — the six paths are on the middleware's owner-only list.
+ *   T5 — the six paths are the owner's side's in the route table; starting a task and creating or changing a scheduled
+ *        entry are the owner's alone (ADR graph-operations-first-slice/0125 Decision 3).
  */
 
 const fs = require('fs');
@@ -116,13 +119,18 @@ test('T4: the reads beside them stay public', () => withApp(async (app) => {
 
 // Re-aimed for security-auth-exposure #8 (ADR 0005): the hand-kept ownerOnlyEndpoints list is gone; the route table
 // decides access now. The six task-control paths must resolve to 'owner' (owner, admins, direct-local).
-test('T5: the six task-control paths resolve to owner in the route table', () => {
+// Starting a task and creating or changing a scheduled entry run code, so ADR graph-operations-first-slice/0125
+// Decision 3 made them the owner's alone (owner-only); the other three stay the owner's side's.
+const OWNER_ONLY_TASK_ROUTES = ['/api/run-task', '/api/scheduled-tasks/create', '/api/scheduled-tasks/update'];
+
+test('T5: the six task-control paths resolve to the owner\'s side in the route table, three of them owner-only', () => {
   const TABLE = path.join(ROOT, 'src/middleware/routeAccess.js');
   assert(fs.existsSync(TABLE), 'src/middleware/routeAccess.js does not exist yet (ADR 0005 Decision 1)');
   delete require.cache[require.resolve(TABLE)];
   const { resolveRouteAccess } = require(TABLE);
-  const wrong = TASK_ROUTES.map((p) => [p, resolveRouteAccess('POST', p)]).filter(([, a]) => a !== 'owner');
-  assert(wrong.length === 0, `not owner in the table: ${wrong.map(([p, a]) => `${p}→${a}`).join(', ')}`);
+  const want = (p) => (OWNER_ONLY_TASK_ROUTES.includes(p) ? 'owner-only' : 'owner');
+  const wrong = TASK_ROUTES.map((p) => [p, resolveRouteAccess('POST', p)]).filter(([p, a]) => a !== want(p));
+  assert(wrong.length === 0, `not as the table should have it: ${wrong.map(([p, a]) => `${p}→${a} (want ${want(p)})`).join(', ')}`);
 });
 
 async function run() {

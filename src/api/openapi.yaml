@@ -1049,8 +1049,8 @@ paths:
       tags: [Normalize]
       summary: Create a full concept with all 8 core nodes
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1096,7 +1096,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Concept created, or success false if the name is taken and overwrite isn't set
           content:
@@ -1118,8 +1118,8 @@ paths:
       tags: [Normalize]
       summary: Create missing core nodes for an existing concept
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1140,7 +1140,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Skeleton result
           content:
@@ -1166,8 +1166,8 @@ paths:
       tags: [Normalize]
       summary: Regenerate JSON for core nodes
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1184,7 +1184,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: JSON regenerated
           content:
@@ -1204,8 +1204,8 @@ paths:
       tags: [Normalize]
       summary: Create a new element of a concept
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1224,7 +1224,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Element created
           content:
@@ -1242,11 +1242,11 @@ paths:
       tags: [Normalize]
       summary: Save or update a concept's JSON Schema
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person. Given `tapestryKey`, the save reaches that concept header and no other. Given only
-        `concept`, it reaches the one header with that name; when several share the name, the one this instance's
-        Tapestry Assistant wrote, and it refuses (success false, naming the headers) when that isn't exactly one. It
-        refuses a concept with no event behind it, since it signs and publishes the schema it saves
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person. Given `tapestryKey`, the save reaches that concept header and no other.
+        Given only `concept`, it reaches the one header with that name; when several share the name, the one this
+        instance's Tapestry Assistant wrote, and it refuses (success false, naming the headers) when that isn't exactly
+        one. It refuses a concept with no event behind it, since it signs and publishes the schema it saves
         (graph-operations-foundation #10).
       requestBody:
         required: true
@@ -1272,7 +1272,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Schema saved
           content:
@@ -1290,8 +1290,8 @@ paths:
       tags: [Normalize]
       summary: Save or update an element's JSON data
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1310,7 +1310,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Element JSON saved
           content:
@@ -1323,8 +1323,8 @@ paths:
       tags: [Normalize]
       summary: Create a property for a concept
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1356,7 +1356,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Property created
           content:
@@ -1374,8 +1374,8 @@ paths:
       tags: [Normalize]
       summary: Generate property tree from JSON Schema (idempotent)
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1394,7 +1394,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Property tree generated
           content:
@@ -1414,8 +1414,8 @@ paths:
       tags: [Normalize]
       summary: Wire an existing node as element of a concept
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1434,7 +1434,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Node wired as element
           content:
@@ -1447,8 +1447,8 @@ paths:
       tags: [Normalize]
       summary: Create IS_A_SUPERSET_OF between concepts
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1467,7 +1467,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Concepts linked
           content:
@@ -1485,8 +1485,8 @@ paths:
       tags: [Normalize]
       summary: Create ENUMERATES relationship
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1507,7 +1507,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Enumeration created
           content:
@@ -1525,8 +1525,8 @@ paths:
       tags: [Normalize]
       summary: Set or update a node's slug
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1543,7 +1543,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Slug set
           content:
@@ -1556,8 +1556,8 @@ paths:
       tags: [Normalize]
       summary: Create a new Set node under a Superset
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1576,7 +1576,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Set created
           content:
@@ -1594,8 +1594,8 @@ paths:
       tags: [Normalize]
       summary: Add an element to a Set
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1614,7 +1614,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Element added to set
           content:
@@ -1627,8 +1627,8 @@ paths:
       tags: [Normalize]
       summary: Fork another author's node
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1645,7 +1645,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Node forked
           content:
@@ -1663,8 +1663,8 @@ paths:
       tags: [Normalize]
       summary: Set or update any node's json tag
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1681,7 +1681,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: JSON tag set
           content:
@@ -1694,8 +1694,9 @@ paths:
       tags: [Normalize]
       summary: Set or remove a b tag on a node
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person. Each (event, target) pair has at most one b tag: setting it again replaces it.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person. Each (event, target) pair has at most one b tag: setting it again replaces
+        it.
       requestBody:
         required: true
         content:
@@ -1723,7 +1724,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: b tag set or removed
           content:
@@ -1736,8 +1737,8 @@ paths:
       tags: [Normalize]
       summary: Prune redundant direct Superset edges
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1755,7 +1756,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Edges pruned
           content:
@@ -1775,8 +1776,8 @@ paths:
       tags: [Normalize]
       summary: Apply enumeration relationships for a concept
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1791,7 +1792,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Enumerations applied
           content:
@@ -1811,8 +1812,8 @@ paths:
       tags: [Normalize]
       summary: Wire implicit HAS_ELEMENT edges from z-tags
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1827,7 +1828,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Elements wired
           content:
@@ -1847,8 +1848,8 @@ paths:
       tags: [Normalize]
       summary: Migrate z-tags to point to primary property concept
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -1863,7 +1864,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Z-tags migrated
           content:
@@ -1889,7 +1890,7 @@ paths:
         primary-property nodes of firmware-seeded concepts; runtime-created concepts are untouched (the answer's
         `note`). Refusals answer 200 with success false, a `code` and an `error`: `not-found`, `no-schema`,
         `no-primary-property`, `schema-shape` (the schema doesn't have exactly one top-level property object) or
-        `pp-unreadable`. Owner, admin or a direct-local caller only (src/middleware/routeAccess.js, and the
+        `pp-unreadable`. The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js, and the
         handler's own check); 401 when not signed in, 403 for any other signed-in person.
       requestBody:
         required: true
@@ -1944,7 +1945,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -1960,7 +1961,7 @@ paths:
         or its d-tag is taken, so creating it would overwrite another goal). The four intent fields (`prompt`,
         `chanceOfSuccess`, `needsHumanInput`, `needsBreakdown`) are stored exactly as sent, and only when sent. If the
         `tapestry owner goal` concept doesn't exist on this instance yet, as on a fresh one, it answers 200 with success
-        false and only an `error`, no `refusal`. Owner, admin or a direct-local caller only
+        false and only an `error`, no `refusal`. The owner or a direct-local caller only, never an admin
         (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any other
         signed-in person.
       requestBody:
@@ -2035,7 +2036,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2050,8 +2051,8 @@ paths:
         `refusal` and an `error`, and write nothing: `goal-not-found`, `ambiguous-slug`, `parent-not-found`,
         `self-parent`, `already-has-parent`, `cycle` or `empty-value`. If the `tapestry owner goal` concept doesn't
         exist on this instance yet, as on a fresh one, it answers 200 with success false and only an `error`, no
-        `refusal`; so does a goal whose stored record can't be read. Owner, admin or a direct-local caller only
-        (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any other
+        `refusal`; so does a goal whose stored record can't be read. The owner or a direct-local caller only, never an
+        admin (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any other
         signed-in person.
       requestBody:
         required: true
@@ -2119,7 +2120,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2134,8 +2135,8 @@ paths:
         success false, a `refusal` and an `error`, and write nothing: `unknown-kind`, `goal-not-found`, `ambiguous-slug`
         or `resource-exists` (this goal already points at that locator). If the `tapestry owner goal` concept doesn't
         exist on this instance yet, as on a fresh one, it answers 200 with success false and only an `error`, no
-        `refusal`. Owner, admin or a direct-local caller only (src/middleware/routeAccess.js, and the handler's own
-        check); 401 when not signed in, 403 for any other signed-in person.
+        `refusal`. The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js, and the
+        handler's own check); 401 when not signed in, 403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -2197,7 +2198,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2208,8 +2209,8 @@ paths:
       description: >-
         Stamps the resource attached to `goal` at `locator` as checked today, reachable unless `reachable` is false, and
         answers its freshness. Refusal (200, success false): `resource-not-found`. A resource whose stored record can't
-        be read answers 200 with success false and only an `error`. Owner, admin or a direct-local caller only
-        (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any other
+        be read answers 200 with success false and only an `error`. The owner or a direct-local caller only, never an
+        admin (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any other
         signed-in person.
       requestBody:
         required: true
@@ -2261,7 +2262,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2275,9 +2276,9 @@ paths:
         as a resource (as create-resource, an existing one is kept). Stored locally only. Refusals answer 200 with
         success false, a `refusal` and an `error`: `too-many-questions`, `goal-not-found`, `ambiguous-slug`, or a
         create-resource refusal for a produced entry. If the `tapestry owner goal` concept doesn't exist on this
-        instance yet, as on a fresh one, it answers 200 with success false and only an `error`, no `refusal`. Owner,
-        admin or a direct-local caller only (src/middleware/routeAccess.js, and the handler's own check); 401 when not
-        signed in, 403 for any other signed-in person.
+        instance yet, as on a fresh one, it answers 200 with success false and only an `error`, no `refusal`. The owner
+        or a direct-local caller only, never an admin (src/middleware/routeAccess.js, and the handler's own check); 401
+        when not signed in, 403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -2352,7 +2353,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2364,8 +2365,9 @@ paths:
         Captures an idea as a new goal with no parent, and records a `noted` work record attributing it to the session.
         The intent fields are stored exactly as sent. Refusal (200, success false): `name-collides`. If the `tapestry
         owner goal` concept doesn't exist on this instance yet, as on a fresh one, it answers 200 with success false and
-        only an `error`, no `refusal`. Owner, admin or a direct-local caller only (src/middleware/routeAccess.js, and
-        the handler's own check); 401 when not signed in, 403 for any other signed-in person.
+        only an `error`, no `refusal`. The owner or a direct-local caller only, never an admin
+        (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any other
+        signed-in person.
       requestBody:
         required: true
         content:
@@ -2431,7 +2433,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2446,8 +2448,9 @@ paths:
         `runner-up-incomplete`, `goal-not-found`, `ambiguous-slug`, `not-viable`, `runner-up-is-nominee`,
         `runner-up-duplicate`, `runner-up-unknown`, `runner-up-not-viable` or `already-open`. If the `tapestry owner
         goal` concept doesn't exist on this instance yet, as on a fresh one, it answers 200 with success false and only
-        an `error`, no `refusal`. Owner, admin or a direct-local caller only (src/middleware/routeAccess.js, and the
-        handler's own check); 401 when not signed in, 403 for any other signed-in person.
+        an `error`, no `refusal`. The owner or a direct-local caller only, never an admin
+        (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any other
+        signed-in person.
       requestBody:
         required: true
         content:
@@ -2505,7 +2508,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2514,10 +2517,10 @@ paths:
       tags: [Normalize]
       summary: Approve an open proposal
       description: >-
-        Records an `approved` decision for the proposal. A decision is final. Refusals answer 200 with success false,
-        a `refusal` and an `error`: `proposal-not-found` or `already-decided`. Owner, admin or a direct-local caller
-        only (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any other
-        signed-in person.
+        Records an `approved` decision for the proposal. A decision is final. Refusals answer 200 with success false, a
+        `refusal` and an `error`: `proposal-not-found` or `already-decided`. The owner or a direct-local caller only,
+        never an admin (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any
+        other signed-in person.
       requestBody:
         required: true
         content:
@@ -2541,7 +2544,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2550,10 +2553,10 @@ paths:
       tags: [Normalize]
       summary: Skip an open proposal, with a reason
       description: >-
-        Records a `skipped` decision for the proposal, with a one-line reason. A decision is final. Refusals answer
-        200 with success false, a `refusal` and an `error`: `reason-required`, `proposal-not-found` or
-        `already-decided`. Owner, admin or a direct-local caller only (src/middleware/routeAccess.js, and the
-        handler's own check); 401 when not signed in, 403 for any other signed-in person.
+        Records a `skipped` decision for the proposal, with a one-line reason. A decision is final. Refusals answer 200
+        with success false, a `refusal` and an `error`: `reason-required`, `proposal-not-found` or `already-decided`.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js, and the handler's own
+        check); 401 when not signed in, 403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -2580,7 +2583,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2593,8 +2596,8 @@ paths:
         two existing goals can be compared; neither needs to be viable. Refusals answer 200 with success false, a
         `refusal` and an `error`: `same-goal`, `goal-not-found` or `ambiguous-slug`. If the `tapestry owner goal`
         concept doesn't exist on this instance yet, as on a fresh one, it answers 200 with success false and only an
-        `error`, no `refusal`. Owner, admin or a direct-local caller only (src/middleware/routeAccess.js, and the
-        handler's own check); 401 when not signed in, 403 for any other signed-in person.
+        `error`, no `refusal`. The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js,
+        and the handler's own check); 401 when not signed in, 403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -2645,7 +2648,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2659,8 +2662,9 @@ paths:
         survive. Every collision is checked before anything is written; a refusal answers 200 with success false, a
         `refusal` (`goal-collides` or `record-collides`), the `collisions` and an `error`, and restores nothing. An
         artifact with the wrong shape is a 400. If this instance has no Assistant identity, it answers 200 with success
-        false and only an `error`. Owner, admin or a direct-local caller only (src/middleware/routeAccess.js, and the
-        handler's own check); 401 when not signed in, 403 for any other signed-in person.
+        false and only an `error`. The owner or a direct-local caller only, never an admin
+        (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any other
+        signed-in person.
       requestBody:
         required: true
         content:
@@ -2717,7 +2721,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2726,9 +2730,9 @@ paths:
       tags: [Normalize]
       summary: Journal a restore drill
       description: >-
-        Appends a dated record that an export was restored to a target and whether the result matched the export.
-        Both outcomes are journaled. Owner, admin or a direct-local caller only (src/middleware/routeAccess.js, and
-        the handler's own check); 401 when not signed in, 403 for any other signed-in person.
+        Appends a dated record that an export was restored to a target and whether the result matched the export. Both
+        outcomes are journaled. The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js,
+        and the handler's own check); 401 when not signed in, 403 for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -2775,7 +2779,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2784,12 +2788,12 @@ paths:
       tags: [Normalize]
       summary: Record the owner declining or re-queueing a shared concept
       description: >-
-        Records the owner's stance on a foreign shared concept nominated for adoption: `declined` takes it out of
-        the queue, `requeued` brings it back. The record is an element of the `adoption disposition` concept,
-        instance-private and never published outward. An unknown `disposition` answers 200 with success false and
-        an `error`. If writing the record fails, its error status is passed through. Owner, admin or a direct-local
-        caller only (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for
-        any other signed-in person.
+        Records the owner's stance on a foreign shared concept nominated for adoption: `declined` takes it out of the
+        queue, `requeued` brings it back. The record is an element of the `adoption disposition` concept,
+        instance-private and never published outward. An unknown `disposition` answers 200 with success false and an
+        `error`. If writing the record fails, its error status is passed through. The owner or a direct-local caller
+        only, never an admin (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403
+        for any other signed-in person.
       requestBody:
         required: true
         content:
@@ -2831,7 +2835,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2845,7 +2849,7 @@ paths:
         threshold that derived it. The house point of view by default; `wotPov` user with a lower-case 64-hex
         `userPubkey` asks for that person's, and falls back to the house's when this instance holds no scores for that
         pubkey. The answer's `snapshot.pov` says which was used: `house` or `personalized`. If writing the snapshot
-        fails, its error status is passed through. Owner, admin or a direct-local caller only
+        fails, its error status is passed through. The owner or a direct-local caller only, never an admin
         (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any other
         signed-in person.
       requestBody:
@@ -2898,7 +2902,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2912,7 +2916,7 @@ paths:
         in either spelling: `HAS_ELEMENT` (CLASS_THREAD_TERMINATION) or `IS_A_SUPERSET_OF`
         (CLASS_THREAD_PROPAGATION). Idempotent: `created` or `already-existed`. A `created` answer carries a `note`:
         a firmware install can overwrite a manual edit (re-add a deleted edge, prune an added one). A missing node is
-        a 404 naming it. Owner, admin or a direct-local caller only (src/middleware/routeAccess.js, and the
+        a 404 naming it. The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js, and the
         handler's own check); 401 when not signed in, 403 for any other signed-in person.
       requestBody:
         required: true
@@ -2955,7 +2959,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '404':
           $ref: '#/components/responses/NodesNotFound'
         '500':
@@ -2969,7 +2973,7 @@ paths:
         Deletes the single directed relationship (fromUuid)-[relType]->(toUuid), with the same body, the same two
         allowed types (`HAS_ELEMENT`, `IS_A_SUPERSET_OF`) and the same gate as add-relationship. Neo4j only.
         Idempotent: `deleted` or `not-found` (no such edge). A `deleted` answer carries the firmware-install
-        overwrite `note`. A missing node is a 404 naming it. Owner, admin or a direct-local caller only
+        overwrite `note`. A missing node is a 404 naming it. The owner or a direct-local caller only, never an admin
         (src/middleware/routeAccess.js, and the handler's own check); 401 when not signed in, 403 for any other
         signed-in person.
       requestBody:
@@ -3014,7 +3018,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '404':
           $ref: '#/components/responses/NodesNotFound'
         '500':
@@ -3052,12 +3056,12 @@ paths:
       tags: [Normalize]
       summary: Create an event-less Set under a Superset or Set
       description: >-
-        Creates a Set in Neo4j with no nostr event behind it: nothing is signed and nothing is stored in strfry. It
-        gets the address create-set would give the same name and parent, and is registered as an element of the
-        `set` concept. Idempotent by name under the parent, lettered sets included: `created` or `already-existed`.
-        A `created` answer carries a durability `note`: only a Neo4j backup preserves the set. 404 when the parent
-        is missing, 400 when the parent is neither a Superset nor a Set, 409 when the address is already held by
-        another node. Owner, admin or a direct-local caller only (src/middleware/routeAccess.js, and the handler's
+        Creates a Set in Neo4j with no nostr event behind it: nothing is signed and nothing is stored in strfry. It gets
+        the address create-set would give the same name and parent, and is registered as an element of the `set`
+        concept. Idempotent by name under the parent, lettered sets included: `created` or `already-existed`. A
+        `created` answer carries a durability `note`: only a Neo4j backup preserves the set. 404 when the parent is
+        missing, 400 when the parent is neither a Superset nor a Set, 409 when the address is already held by another
+        node. The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js, and the handler's
         own check); 401 when not signed in, 403 for any other signed-in person.
       requestBody:
         required: true
@@ -3123,7 +3127,7 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
-          $ref: '#/components/responses/NotOwnerOrAdmin'
+          $ref: '#/components/responses/NotOwner'
         '404':
           description: The parent node is not in Neo4j (`missing` names it)
           content:
@@ -3466,8 +3470,8 @@ paths:
       summary: Install or reinstall firmware concepts
       description: >-
         Two-pass process that bootstraps all concepts and elements, then enriches JSON Schemas. Long-running (up to 10
-        minutes). Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in,
-        403 for any other signed-in person. With TAPESTRY_LOCAL_TRUST=off the owner and an admin are answered 409 and
+        minutes). The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not
+        signed in, 403 for any other signed-in person. With TAPESTRY_LOCAL_TRUST=off the owner is answered 409 and
         nothing is installed, since the install writes through calls the server makes to itself, which it accepts only
         while local trust is on; lifecycle seed-firmware puts firmware in instead.
       requestBody:
@@ -3482,11 +3486,11 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '409':
           description: >-
             Local trust is off here (TAPESTRY_LOCAL_TRUST=off), so the install can't run; nothing was installed (code
-            local-trust-off). Given to the owner or an admin, for every body, a dry run included. Put firmware in with
+            local-trust-off). Given to the owner, for every body, a dry run included. Put firmware in with
             lifecycle seed-firmware.
           content:
             application/json:
@@ -3617,7 +3621,11 @@ paths:
   /api/neo4j/query:
     post:
       tags: [Neo4j]
-      summary: Run Cypher query. Reads are public; write queries require owner/local-trusted auth (see the auth middleware).
+      summary: Run Cypher query. Reads are public; a write runs only for the owner's session or a direct-local caller, and an admin's write gets 403.
+      description: >-
+        Anyone may read. A read from anyone but the owner's session or a direct-local caller, an admin included, is
+        planned first and must be a plain read of the graph: LOAD CSV, a procedure other than db.labels,
+        db.relationshipTypes and db.propertyKeys, and a SHOW other than constraints and indexes get 403.
       requestBody:
         required: true
         content:
@@ -3629,6 +3637,9 @@ paths:
                 cypher:
                   type: string
                   description: Cypher query string
+                params:
+                  type: object
+                  description: Query parameters
       responses:
         '200':
           description: Query results
@@ -3643,6 +3654,14 @@ paths:
                     type: array
                     items:
                       type: object
+        '400':
+          description: >-
+            No cypher, a cypher that isn't a string, or params that isn't an object (0, false and '' included;
+            absent or null params are read as none)
+        '403':
+          description: >-
+            A write, or a read that isn't a plain read of the graph, from anyone but the owner's session or a
+            direct-local caller
 
   /api/neo4j/event-check:
     get:
@@ -3677,9 +3696,9 @@ paths:
       tags: [Neo4j]
       summary: Import or update a single event in Neo4j
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person. A letter that one of the instance's own nodes already holds, one older than it, or one
-        `export nostr` sent for it is turned away, so it never comes back over the node (ADR
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person. A letter that one of the instance's own nodes already holds, one older than
+        it, or one `export nostr` sent for it is turned away, so it never comes back over the node (ADR
         graph-operations-first-slice/0034 Decision 10): the answer is 200 with `success` and `unchanged` true and the
         `reason` in words, and nothing changes.
       requestBody:
@@ -3697,7 +3716,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Event updated, or turned away unchanged
           content:
@@ -3873,13 +3892,13 @@ paths:
       tags: [Strfry]
       summary: Wipe all strfry events
       description: >-
-        Dangerous! Deletes all events from the local relay. Owner, admin or a direct-local caller only
+        Dangerous! Deletes all events from the local relay. The owner or a direct-local caller only, never an admin
         (src/middleware/routeAccess.js); 401 when not signed in, 403 for any other signed-in person.
       responses:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Wipe result
           content:
@@ -4000,16 +4019,16 @@ paths:
       tags: [Strfry]
       summary: Restart the strfry router
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
-        While this instance publishes to its own relay only (GET /api/publish-policy), the config it writes runs
-        `both` streams as `down` and leaves `up` streams out; the saved directions are kept. The answer then carries
-        `pausedByLocalOnly`, the names of the enabled streams that changed (ADR publish-switch/0002 § 2).
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person. While this instance publishes to its own relay only (GET
+        /api/publish-policy), the config it writes runs `both` streams as `down` and leaves `up` streams out; the saved
+        directions are kept. The answer then carries `pausedByLocalOnly`, the names of the enabled streams that changed
+        (ADR publish-switch/0002 § 2).
       responses:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Router restarted
           content:
@@ -4515,13 +4534,13 @@ paths:
       tags: [Search]
       summary: Delete entire Meilisearch index
       description: >-
-        Requires re-ingest afterwards. Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401
-        when not signed in, 403 for any other signed-in person.
+        Requires re-ingest afterwards. The owner or a direct-local caller only, never an admin
+        (src/middleware/routeAccess.js); 401 when not signed in, 403 for any other signed-in person.
       responses:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Index wiped
           content:
@@ -4558,13 +4577,13 @@ paths:
       tags: [Search]
       summary: Prune unscored profiles from index
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       responses:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Pruned
           content:
@@ -4846,9 +4865,9 @@ paths:
       tags: [Property]
       summary: Generate JSON Schema from property tree
       description: >-
-        Reads a concept's property tree and generates a JSON Schema, saving it to the JSONSchema node. Owner, admin or a
-        direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any other signed-in
-        person.
+        Reads a concept's property tree and generates a JSON Schema, saving it to the JSONSchema node. The owner or a
+        direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
+        other signed-in person.
       requestBody:
         required: true
         content:
@@ -4863,7 +4882,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Schema generated
           content:
@@ -5118,8 +5137,9 @@ paths:
       tags: [Trusted List]
       summary: Publish a trusted list event
       description: >-
-        Signs and publishes kind 30392-30395 Trusted List events to local strfry. Owner, admin or a direct-local caller
-        only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any other signed-in person.
+        Signs and publishes kind 30392-30395 Trusted List events to local strfry. The owner or a direct-local caller
+        only, never an admin (src/middleware/routeAccess.js); 401 when not signed in, 403 for any other signed-in
+        person.
       requestBody:
         required: true
         content:
@@ -5130,7 +5150,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Event published
           content:
@@ -5283,9 +5303,9 @@ paths:
       tags: [IO]
       summary: Execute an import
       description: >-
-        Writes events to strfry, creates Neo4j nodes, wires concepts, and builds graph relationships. Owner, admin or a
-        direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any other signed-in
-        person.
+        Writes events to strfry, creates Neo4j nodes, wires concepts, and builds graph relationships. The owner or a
+        direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
+        other signed-in person.
       parameters:
         - name: tempId
           in: path
@@ -5296,7 +5316,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Import executed
           content:
@@ -5329,13 +5349,13 @@ paths:
       tags: [Tapestry Key]
       summary: Assign tapestryKey to nodes that lack one
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       responses:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Keys initialized
           content:
@@ -5522,8 +5542,8 @@ paths:
       tags: [Tapestry Key]
       summary: Write tapestryJSON to LMDB
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       parameters:
         - name: key
           in: path
@@ -5540,7 +5560,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Value written
           content:
@@ -6138,14 +6158,14 @@ paths:
       tags: [Manage]
       summary: Execute a task by name
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person. For taskName=reconcileTaggingEdges, the tagging gap-filling pass, the route answers as
-        the Tagging pipeline panel's Run does (tagging-edges story 6, ADR tagging-edges/0006 D7): it also refuses a
-        request from another site, and refuses while a pass is waiting or running; a direct local call is admitted and
-        its start recorded as a local call; with TASK_QUEUE_ENABLED off this pass is refused (it takes no legacy direct
-        spawn); no JSON body is needed. Each of this pass's own answers carries `message`, the sentence the Task
-        Explorer shows, beside `error` (and `code` on a failure). A refusal lines up and records nothing. Every other
-        task is unchanged.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person. For taskName=reconcileTaggingEdges, the tagging gap-filling pass, the route
+        answers as the Tagging pipeline panel's Run does (tagging-edges story 6, ADR tagging-edges/0006 D7): it also
+        refuses a request from another site, and refuses while a pass is waiting or running; a direct local call is
+        admitted and its start recorded as a local call; with TASK_QUEUE_ENABLED off this pass is refused (it takes no
+        legacy direct spawn); no JSON body is needed. Each of this pass's own answers carries `message`, the sentence
+        the Task Explorer shows, beside `error` (and `code` on a failure). A refusal lines up and records nothing. Every
+        other task is unchanged.
       requestBody:
         content:
           application/json:
@@ -6154,12 +6174,12 @@ paths:
       responses:
         '401':
           description: >-
-            Not signed in: the route table's `{ success: false, error: 'Sign in as the owner or an admin to do this.' }`,
-            for every task, with no `message` (the Task Explorer shows "Task failed").
+            Not signed in: the route table's `{ success: false, error: 'Sign in as the owner to do this.' }`, for every
+            task, with no `message` (the Task Explorer shows "Task failed").
         '403':
           description: >-
-            Signed in, but not the owner or an admin: the route table's `{ success: false, error: 'Only the owner or an
-            admin can do this.' }`, for every task, with no `message`. For reconcileTaggingEdges also a request from
+            Signed in, but not the owner, an admin included: the route table's `{ success: false, error: 'Only the
+            owner can do this.' }`, for every task, with no `message`. For reconcileTaggingEdges also a request from
             another site, direct local calls included (an `Origin` that does not parse, such as `null`, or whose
             hostname differs from `Host`'s; a request with no `Origin` passes): `{ success: false, error: 'cross-site
             request refused', message: 'A request from another site was refused. Nothing was lined up.' }`. Only where
@@ -6408,8 +6428,8 @@ paths:
       tags: [Manage]
       summary: Add a scheduled task entry
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         content:
           application/json:
@@ -6419,7 +6439,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Entry created
           content:
@@ -6432,8 +6452,8 @@ paths:
       tags: [Manage]
       summary: Update a scheduled task entry by entryId
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         content:
           application/json:
@@ -6443,7 +6463,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Entry updated
           content:
@@ -6540,8 +6560,8 @@ paths:
       tags: [Manage]
       summary: Control a service (start/stop/restart)
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
+        403 for any other signed-in person.
       requestBody:
         content:
           application/json:
@@ -6551,7 +6571,7 @@ paths:
         '401':
           description: Not signed in
         '403':
-          description: Signed in, but not the owner or an admin
+          description: Signed in, but not the owner
         '200':
           description: Control result
           content:
@@ -6931,6 +6951,12 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     NotOwnerOrAdmin:
       description: Signed in, but not the owner or an admin
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotOwner:
+      description: Signed in, but not the owner (an admin included)
       content:
         application/json:
           schema:

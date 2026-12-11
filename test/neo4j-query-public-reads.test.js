@@ -4,7 +4,8 @@
  * Story: engineering-team/stories/security-auth-exposure/12-public-query-plain-reads.md
  *
  * POST /api/neo4j/query stays open for reads, because the browsing UI is built on it. A caller
- * who is neither the owner's side nor direct-local may now run only a plain read: the handler
+ * who is neither the owner's session nor direct-local, an admin included since ADR
+ * graph-operations-first-slice/0125 Amendment 2, may now run only a plain read: the handler
  * asks Neo4j for the query's plan (EXPLAIN, nothing runs) and refuses one that loads from a URL
  * (LOAD CSV), calls a procedure other than the three schema listings the UI uses, or runs a SHOW
  * other than constraints and indexes. As a second layer, Neo4j itself refuses to fetch from
@@ -198,7 +199,7 @@ t('U: a public query that does not parse answers its planner error (success:fals
   assert(!ran, 'a query that failed to plan must not run.');
 });
 
-// ── U-class: the owner's side and direct-local are not limited ──
+// ── U-class: the owner's session and direct-local are not limited ──
 
 t('U: the owner may run apoc.load.json, with no EXPLAIN round trip', async () => {
   fs.writeFileSync(CONF, `BRAINSTORM_OWNER_PUBKEY='${OWNER}'\n`);

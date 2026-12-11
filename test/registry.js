@@ -297,6 +297,10 @@ const suites = [
   { file: 'admin-action-sweep.test.js' },
   { file: 'admin-action-sweep-access.test.js' },
   { file: 'admin-action-sweep-named.test.js' },
+  // graph-operations-first-slice #125: the legacy routes that write the concept graph, run code, control services, sign
+  // or hold keys are the owner's alone, and an admin's write Cypher is refused (ADR graph-operations-first-slice/0125).
+  // Stack-free: the real middleware in front of markers in a child process; queryPost with the driver stubbed.
+  { file: 'legacy-routes-owner-only.test.js' },
   // security-auth-exposure #9 — the config reader logs key names, never values (ngit c549202b).
   { file: 'config-secret-logging.test.js' },
   // security-auth-exposure #18: the two task reads that answer process command lines are the owner's side's.

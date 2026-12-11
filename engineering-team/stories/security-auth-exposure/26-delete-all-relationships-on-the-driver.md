@@ -144,6 +144,7 @@ reaches a child process. This section says how each applies here.
       with the same handler and nothing in front of it, as before. Through the real `authMiddleware`, a visitor gets
       401 and a signed-in stranger 403, in any letter case and with a trailing slash, and the handler never runs; the
       owner, an admin and a direct-local caller reach it.
+      *(Since ADR graph-operations-first-slice/0125 the entry is `OWNER_ONLY_ACTION`: an admin gets 403 too, and the owner and a direct-local caller reach it. The suite's AC-5 cases say so.)*
 - [x] **AC-6 The driver is closed on every exit path.** In every case of the suite, failures, the usage error and the
       fatal path included, the script's last driver call is `closeDriver`, made once, and the script ends while the
       stand-in holds the event loop open until the driver is closed. The exit code is set before the close: the one

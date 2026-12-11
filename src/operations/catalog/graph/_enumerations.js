@@ -787,7 +787,7 @@ const VALUES = Object.freeze({
 const LETTERS_ENUM = Object.freeze({
   type: 'object',
   required: ['addresses', 'searched'],
-  description: "The instance's own letters that still claim a link this call took out: the relationship events today's POST /api/normalize/enumerate signs. Nothing makes a link again from one; export nostr (A10.34) is what takes a letter back",
+  description: "The instance's own letters that still claim a link this call took out: the relationship events that today's POST /api/normalize/enumerate, a route only the owner can call, signs. Nothing makes a link again from one; export nostr (A10.34) is what takes a letter back",
   properties: {
     addresses: { type: 'array', items: { type: 'string' }, description: "Each such letter's address" },
     searched: { type: 'string', description: 'What the search covered, in words' },
@@ -795,7 +795,7 @@ const LETTERS_ENUM = Object.freeze({
 });
 
 /** What the letters' search covers (Decision 5), as _memberships.js's LETTERS says it. */
-const SEARCHED = "The instance's own relationship events among the elements of its relationship concept, through its class thread, that name a removed link's start, the property and ENUMERATES. One signed since the last firmware reinstall, as today's POST /api/normalize/enumerate signs one, can be missing until a reinstall wires it into that concept";
+const SEARCHED = "The instance's own relationship events among the elements of its relationship concept, through its class thread, that name a removed link's start, the property and ENUMERATES. One signed since the last firmware reinstall, as today's POST /api/normalize/enumerate signs one (only the owner can call that route), can be missing until a reinstall wires it into that concept";
 const NOT_SEARCHED = 'Nothing: no link was taken out, so no letter was looked for';
 
 module.exports = {

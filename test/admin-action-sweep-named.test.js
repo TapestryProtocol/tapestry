@@ -13,7 +13,8 @@
  *        (Their /api/auth/* and plain-read paths meant a visitor read them before.)
  *   N3 — a destructive class-A mutation is refused 401/403 under its own method and a capitalised spelling.
  *   N4 — a class-A action that signs or republishes with the instance's own identity is refused 401/403.
- *   N5 — the owner and an admin still reach each of the above (AC-3: the owner's side loses nothing).
+ *   N5 — the owner and an admin still reach each of the above (AC-3: the owner's side loses nothing), but the three
+ *        ADR graph-operations-first-slice/0125 made the owner's alone: an admin is refused 403 on those.
  */
 
 const fs = require('fs');
@@ -38,6 +39,8 @@ const GETS_THAT_ACT = ['/api/systemd-services', '/api/search/profiles/keyword/pr
 const CLOSED_READS = ['/api/auth/test', '/api/io/exports', '/api/io/exports/download.jsonl'];
 const DESTRUCTIVE = { method: 'DELETE', path: '/api/search/profiles/meili/wipe' };
 const IDENTITY_ACTION = { method: 'POST', path: '/api/trusted-list/publish' };
+// Owner-only since ADR graph-operations-first-slice/0125 Decision 3: a service control, a wipe and a signing route.
+const OWNER_ONLY_NOW = new Set(['GET /api/systemd-services', 'DELETE /api/search/profiles/meili/wipe', 'POST /api/trusted-list/publish']);
 
 let RUN = null;
 function run_() {
@@ -146,19 +149,23 @@ test('N4: a class-A action that uses the instance identity is refused 401/403', 
   assert(wrong.length === 0, `${e.method} ${e.path} not refused for: ${wrong.join(', ')}`);
 });
 
-test('N5: the owner and an admin still reach each of these (AC-3: the owner\'s side loses nothing)', () => {
+test('N5: the owner and an admin still reach each of these (AC-3: the owner\'s side loses nothing), but an admin is refused 403 on the three ADR 0125 made owner-only', () => {
   const wrong = [];
+  const admin = (key, r) => {
+    if (!OWNER_ONLY_NOW.has(key)) { if (!r.reached) wrong.push(`admin ${key}`); return; }
+    if (r.reached || r.status !== 403) wrong.push(`admin ${key}: owner-only since ADR 0125, so an admin gets 403; got ${r.status}${r.reached ? ' (reached)' : ''}`);
+  };
   for (const p of GETS_THAT_ACT) {
     if (!get(`get-owner|${p}`).reached) wrong.push(`owner GET ${p}`);
-    if (!get(`get-admin|${p}`).reached) wrong.push(`admin GET ${p}`);
+    admin(`GET ${p}`, get(`get-admin|${p}`));
   }
   for (const p of CLOSED_READS) {
     if (!get(`read-owner|${p}`).reached) wrong.push(`owner GET ${p}`);
-    if (!get(`read-admin|${p}`).reached) wrong.push(`admin GET ${p}`);
+    admin(`GET ${p}`, get(`read-admin|${p}`));
   }
   for (const e of [DESTRUCTIVE, IDENTITY_ACTION]) {
     if (!get(`act-owner|${e.method} ${e.path}`).reached) wrong.push(`owner ${e.method} ${e.path}`);
-    if (!get(`act-admin|${e.method} ${e.path}`).reached) wrong.push(`admin ${e.method} ${e.path}`);
+    admin(`${e.method} ${e.path}`, get(`act-admin|${e.method} ${e.path}`));
   }
   assert(wrong.length === 0, `the owner's side was blocked on:${NL}        ${wrong.join(NL + '        ')}`);
 });
