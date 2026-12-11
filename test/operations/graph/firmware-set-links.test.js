@@ -29,7 +29,7 @@
  *   FL12 with no assistant key, or no firmware to read, the 22 are the top-level list's (guard)
  *   FL13 isFirmwareNode answers as the address list does, for every address (guard)
  *   FL14 the words the declarations give agents
- *   FL15 nothing changes under the paths the story keeps
+ *   FL15 the story's merge changed nothing under the paths it keeps
  *   FL16 a record longer than graph describe-node answers marks nothing (review 95, finding 7)
  *   FL17 over INSTALLED, graph list-misfits gives the fresh install's figures, worked out from the target (review 95,
  *        finding 3)
@@ -586,10 +586,13 @@ test('FL14 [AC9; Decision 6]: graph list-misfits\' words say the nodes for firmw
 });
 
 // ── AC11 ──
-test('FL15 [AC11]: against the branch\'s base, nothing changes under src/operations/rules/, src/operations/brain-rules/, src/firmware/ or firmware/, nor docs/GRAPH_RULES.md or lifecycle/_seed.js', () => {
-  const base = spawnSync('git', ['merge-base', 'HEAD', 'origin/staging'], { cwd: ROOT, encoding: 'utf8' });
-  if (base.status !== 0 || !base.stdout.trim()) return 'skip';
-  const diff = spawnSync('git', ['diff', '--name-only', base.stdout.trim()], { cwd: ROOT, encoding: 'utf8' });
+// The story's own change, its merge into staging, never the branch a later story is on: a later story may change these
+// paths with its own approval (story graph-operations-first-slice #97 changes the rulebook and firmware's copies).
+const MERGED_AS = '13e1a99ae';
+test('FL15 [AC11]: story 95\'s merge changed nothing under src/operations/rules/, src/operations/brain-rules/, src/firmware/ or firmware/, nor docs/GRAPH_RULES.md or lifecycle/_seed.js', () => {
+  const known = spawnSync('git', ['cat-file', '-e', `${MERGED_AS}^1`], { cwd: ROOT, encoding: 'utf8' });
+  if (known.status !== 0) return 'skip'; // a shallow clone without the merge
+  const diff = spawnSync('git', ['diff', '--name-only', `${MERGED_AS}^1`, MERGED_AS], { cwd: ROOT, encoding: 'utf8' });
   if (diff.status !== 0) return 'skip';
   const kept = /^(src\/operations\/rules\/|src\/operations\/brain-rules\/|src\/firmware\/|firmware\/|docs\/GRAPH_RULES\.md$|src\/operations\/catalog\/lifecycle\/_seed\.js$)/;
   const touched = diff.stdout.split('\n').filter((f) => kept.test(f));
