@@ -1,0 +1,72 @@
+# Story 111: The rules group reads the rulebook from the graph
+
+**Status:** In progress
+**Created:** 2026-12-10
+**Type:** Feature
+
+## Background
+
+Story 80 added `src/lib/installedFirmware.js` (the reader below), which answers what code needs to know of the installed firmware from the graph. Story 93 made `callOperation` load it before every operation of the groups `graph`, `rules`, `import` and `export`. Story 96 moved status and the Firmware Explorer onto it.
+
+The rules group still reads the firmware's files, through `src/api/normalize/firmware.js` (the files module), in three places:
+
+- `src/operations/catalog/rules/_rules.js`: `rulebook()` reads the graph-rule element files under the firmware's folder. `rules check` takes each rule's number from it, for its order, its `notRun` and its `complete`.
+- `src/operations/catalog/rules/list-rules.js`: it reads the same files for each rule's words, and asks `src/firmware/element-sync.js` what the next firmware install would find for each one, which it answers as `installed`.
+- `src/operations/rules/relationship-type-allowed.js`: the rule reads the manifest and the relationship-type element files for the types firmware reserves, and takes three relationship names from the files module.
+
+The graph already holds the rulebook. Each rule is an element of the graph-rule concept, at `39998:<assistant>:graph-rule`, with a `graphRule` section that has its name, number, status and words. Today's install and `lifecycle seed-firmware` both write those elements.
+
+The third file is in a protected folder, and another unmerged story changes a message in it. Its owner has not ruled that this story may edit it. This story moves the first two and writes the third's change out as a proposal.
+
+Two other rules in that folder, `property-has-one-parent` and `word-types-hold-concept-keys`, reach the files through `_concepts.js`'s `isFirmware` and `firmwareNodeAddresses` when they mark a finding as firmware's. Those helpers move in the story that reads what firmware made from the installed list.
+
+## User-facing description
+
+As the owner of an instance, I want `rules list-rules` and `rules check` to answer the rulebook my graph holds, so that they work on a firmware that didn't come from `firmware/active` and show a rule the way it is installed.
+
+## Acceptance criteria
+
+- [ ] **AC1: The reader loads the rulebook.** A load of the reader runs a third read, F3, over the elements of the concept at `39998:<assistant>:graph-rule`. `graphRules()` answers them, ordered by name, each `{ address, name, number, status, json }`, as the ADR's Decision 1 has each field. Before the first load, with no assistant key, and over a graph with no rule, it answers `[]`. The getter runs no statement.
+- [ ] **AC2: Which elements count.** With an installed-firmware list, an element whose address the list names. With no list, an element the assistant signed. Another author's element is ignored. An element with no readable `graphRule` section is answered by its node's name alone and reported as `unreadable-rule`. Two with one name answer the one with the lower address and report `duplicate-rule`.
+- [ ] **AC3: `rulebook()` answers from the reader.** `_rules.js`'s `rulebook()` answers the reader's rules as `[{ number, name, status }]`, synchronously, with no copy of its own, and never throws. `bookDir`, `bookItems` and `readBook` are gone. `lifecycle/_seed.js`'s call of `X.rulebook()` still answers, and `leftOutOf` over it answers what it answers today.
+- [ ] **AC4: `rules check` follows the graph's rulebook.** `notRun` carries the graph's numbers, `complete` needs a rulebook in the graph, and the rules run in the order of the graph's numbers. Over a graph whose rulebook gives a rule another number, the answer carries that number. Over a graph with no rulebook, `notRun` holds the rules the code holds with `number` null and `complete` is false.
+- [ ] **AC5: `rules list-rules` answers the graph's words.** Each rule's number, status and words are its element's. `bookRead` says whether any rule could be read from the graph. The operation makes no read of its own and requires neither the files module nor `src/firmware/element-sync.js`. A rule the code holds and the graph doesn't is listed with no number and no words.
+- [ ] **AC6: `installed` leaves `rules list-rules`.** The key is gone from each rule's entry and from the result's schema, and the description no longer speaks of it. This is the ADR's Decision 5, a proposal the owner accepts or turns down before the build.
+- [ ] **AC7: No firmware folder.** With the firmware folder set to an empty one: `rules list-rules` answers what it answers with `firmware/active` over the same graph; `rules check` for `set-has-a-parent` answers its violations and its `notRun` with numbers; and `_rules.js`, `list-rules.js` and `check.js` leave the files module out of `require.cache`. A test holds what still fails there and why: `rules check` over a finding of `property-has-one-parent` answers 500 naming the firmware's manifest, which is `isFirmware`'s read.
+- [ ] **AC8: The fakes and the harness.** `graphFake.js` answers F3 with the rows the Cypher engine answers. The harness gives a scenario firmware 1.0.0's twelve rules when its graph holds no graph-rule element, so the rules suites that seed no rulebook pass with the numbers and the order they have today. A scenario can ask for the graph's rulebook alone.
+- [ ] **AC9: The list holds 17.** `test/operations/firmware-files-readers.test.js` lists 17 files: `rules/_rules.js` and `rules/list-rules.js` are off it. A check holds that nothing under `src/operations/catalog/rules/` requires the files module or `src/firmware/`, and that under `src/operations/rules/` only `relationship-type-allowed.js` names the files module, inside `firmwareTypes` and `declaredTypes`.
+- [ ] **AC10: The protected paths are untouched.** The diff holds no change under `src/firmware/`, `firmware/` or `src/operations/rules/`, and none to `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`. The slug-and-address rule is written in the reader's `KERNEL` and in no file this story edits.
+- [ ] **AC11: The words match.** The descriptions of `rules list-rules` and `rules check`, and `docs/GRAPH_OPERATIONS_CATALOG.md`'s row for `list-rules`, say the rulebook is read from the graph-rule concept's elements in the instance's graph.
+
+Done when the rules group's suites pass, the new suite passes with the firmware folder set to an empty one, and the list test passes at 17.
+
+## The protected rule
+
+The story is done without any edit to `src/operations/rules/relationship-type-allowed.js`. The ADR's Decision 7 writes its change out, three edits with their line numbers and reasons, for the owner to rule on. Until then that rule reads the files, and `graph add-relationship` and `graph remove-relationship` need a firmware folder. If the owner accepts it, the list holds 16.
+
+## Sibling work
+
+- `src/operations/catalog/graph/`: no file is edited. Another unmerged branch rewrites the graph helpers' refusals there.
+- `src/operations/rules/relationship-type-allowed.js`: not edited. Another unmerged story changes its `undeclared-type` message.
+- `src/operations/index.js`: not edited. The rules group is already loaded there.
+
+## Files the build touches
+
+- `src/lib/installedFirmware.js`: F3, `graphRules()`, two problem codes.
+- `src/operations/catalog/rules/_rules.js`: `rulebook()`; `bookDir`, `bookItems` and `readBook` removed.
+- `src/operations/catalog/rules/list-rules.js`: `run`, `listed`, the schema and the description.
+- `src/operations/catalog/rules/check.js`: the description.
+- `docs/GRAPH_OPERATIONS_CATALOG.md`: the row for `list-rules`.
+- `test/helpers/installedFirmwareGraph.js` and `test/helpers/operationsHarness.js`.
+- Tests: the new suite `test/operations/rules/rulebook-from-graph.test.js`, and cases in `list-rules.test.js`, `check-not-run.test.js`, `check-by-rule.test.js`, `help-matches-answers.test.js`, `graph-fake.test.js`, `names-from-reader.test.js` and `firmware-files-readers.test.js`.
+
+## Out of scope
+
+- The edit to `relationship-type-allowed.js`, until its owner rules.
+- `isFirmware`, `firmwareNodeAddresses` and the other helpers for what firmware made, and `graph link-set`'s `pruned`. So `rules check` over a finding of two rules, and `rules check-brain` over a finding, still need a firmware folder after this story.
+- `seed-firmware.js`, `rules repair` and `rules check-brain`'s code.
+- Edits to `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` and `src/operations/catalog/lifecycle/_seed.js`.
+
+## Linked artifacts
+- ADR: `engineering-team/decisions/graph-operations-first-slice/0111-rules-read-the-rulebook-from-the-graph.md`
+- Test plan: `engineering-team/stories/graph-operations-first-slice/111-rules-read-the-rulebook-from-the-graph.test-plan.md`
