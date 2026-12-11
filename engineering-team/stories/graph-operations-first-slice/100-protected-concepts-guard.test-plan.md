@@ -1,0 +1,71 @@
+# Test Plan: Story 100, the owner's protected concepts are held on the write path
+
+**Story:** `engineering-team/stories/graph-operations-first-slice/100-protected-concepts-guard.md`
+**ADR:** `engineering-team/decisions/graph-operations-first-slice/0100-protected-concepts-guard.md`
+**Date:** 2026-12-10
+
+Stack-free. One new suite, `test/operations/graph/protected-concepts.test.js`, found by `test/operations.test.js` and by the gate through the registry's `{ file: 'operations.test.js', expand: 'operations' }` entry, so it needs no line in `test/registry.js`. It exports `{ run }` from `graphOpsSuite.js`'s `makeSuite`. One new helper, `test/helpers/protectedGraph.js`.
+
+## The graphs
+
+Every statement runs on the Cypher engine (`graphFake: { stateFile, engine: 'cypher' }`), which runs the guard's reads as Neo4j would, the relationship-uniqueness rule within one pattern included.
+
+- **WORLD** (`protectedGraph.js`'s `world()`): `conceptGraph.js`'s `seedConcepts()` (firmware's twelve concepts a new concept's nodes join), the relationship type concept with one admin's type, CITES, added by hand, and then, made by the real operations as the owner: the concepts `protected`, `ruling`, `toy`, `ball` and `shelf`; ball's superset linked under toy's with `graph link-set`; toy's header added to `protected` with `graph add-to-concept`; four elements of `ruling` (toyRuling naming toy, ballRuling naming ball, shelfRuling naming shelf, emptyRuling naming nothing); and the elements Teddy (toy), Red (ball) and Oak (shelf). So toy is marked, ball is protected below it, and shelf is free.
+- **PLAIN** (`plain()`): the same seed and CITES, with shelf and Oak, and neither a `protected` nor a `ruling` concept.
+
+Each test runs the harness over a fresh copy of one, and reads the state file afterwards. "Nothing kept" means the node and relationship counts and the number of change entries are as they began.
+
+## Coverage
+
+| Criterion | Tests |
+|---|---|
+| AC1 | PC2, PC9 |
+| AC2 | PC4, PC9 |
+| AC3 | PC5, PC7 |
+| AC4 | PC6, PC15 |
+| AC5 | PC3 |
+| AC6 | PC8 |
+| AC7 | PC10, PC11, PC12 |
+| AC8 | PC13 |
+| AC9 | PC1, PC14 |
+| AC10 | PC18, and the catalog's and help's suites unchanged |
+| AC11 | PC19 |
+| ADR Decision 4, item 7 | PC16 |
+| ADR Decision 4, item 3 | PC17 |
+
+## Tests
+
+- **PC1** Over PLAIN, an admin's `create-element` in shelf and `add-relationship` from Oak to shelf's header answer 200. The entry is the admin's, by role and pubkey, and holds no `ruling` key; no stored entry holds one.
+- **PC2** Over WORLD, an admin's `create-element` in toy answers 403 `protected-concept` with `concepts` `[toy]`. Its words name "toy" and its key, say it cites no ruling, and say to ask the owner for a ruling that names it and send the write again with `ruling` set to that ruling's tapestryKey. No element was made and no entry recorded.
+- **PC3** The same write by the owner and by a local caller answers 200, and so does the owner's citing a random key as `ruling`. None of the three entries holds `ruling`; the local one is recorded as `local`.
+- **PC4** An admin's `create-element` in ball, and an admin's `update-node` of Red's ball section, are refused, each naming ball among `concepts`.
+- **PC5** An admin's `create-element` in toy citing toyRuling answers 200. Its entry, as answered and as stored, holds `ruling` toyRuling. `graph history` with the new element as `node` answers that entry with `ruling`, and the element's other entries have no `ruling` key.
+- **PC6** An admin's `create-element` in toy citing a random key, Teddy's key (an element, no ruling), shelfRuling and emptyRuling: each is refused with `concepts` `[toy]`. The first two say the key is no ruling of the owner's; the last two say the ruling cited doesn't name it. Nothing was recorded.
+- **PC7** toyRuling lets an admin's `create-element` in ball through; ballRuling lets one in ball through and not one in toy (refused, `concepts` `[toy]`). An admin's `update-concept` of ball's description is refused with no ruling and passes with toyRuling, its entry naming it.
+- **PC8** An admin's `add-relationship` from Oak to Teddy, and from Oak to toy's superset, answer 200 with no ruling, and the entry names none. One from Teddy to Oak is refused with `concepts` `[toy]`.
+- **PC9** An admin's `delete-node` of Red is refused naming ball. After the owner deletes Red, an admin's `delete-concept` of ball is refused, and ball's header and superset are still there. (With Red in it, delete-concept's own `not-empty` answers first: ADR Decision 4, item 8.)
+- **PC10** Citing a good ruling each time, an admin's: `add-to-concept` of shelf's header into `protected`; `remove-from-concept` of toy's header from `protected`; `create-element` in `ruling`; `update-node` of shelfRuling's `concepts`; `delete-node` of toyRuling; `update-concept` of `protected`'s description. Each is refused, names its control concept in `concepts`, and says only the owner changes them and no ruling opens them. Nothing was kept.
+- **PC11** Over PLAIN, an admin's `create-concept` named `protected`, and one named `ruling`, are refused with the owner-only words; the owner's `create-concept` named `protected` answers 200, and its entry is the only one added.
+- **PC12** Over WORLD, in order: an admin's write into shelf passes; the owner adds shelf's header to `protected` (200); an admin's write into shelf is then refused with `concepts` `[shelf]` and passes citing shelfRuling, its entry naming it; the owner takes toy's header out of `protected` (200); an admin's writes into toy and into ball then pass with no ruling.
+- **PC13** An admin's `graph batch`:
+  - an outside step then a step into toy, with no ruling: refused with `concepts` `[toy]` and `step` `{ index: 1, op: 'create-element', as: null }`, and the batch answers no data;
+  - the same with toyRuling in the second step's inputs: 200, step 0's entry holds no `ruling`, step 1's holds toyRuling and `batch.index` 1;
+  - a step into ball and one into toy, with toyRuling as the batch's `ruling`: 200, each step's entry holds toyRuling;
+  - one step into toy citing shelfRuling, with toyRuling as the batch's: refused, so a step's own ruling stands over the batch's.
+  Afterwards Pine, the outside step's element, exists once (made by the second batch), and the last batch's element doesn't exist.
+- **PC14** An admin's `create-element` of Teddy in toy again, with no ruling, answers 200 `already-exists` with `change` null.
+- **PC15** An admin's write into toy citing toyRuling passes; the owner deletes toyRuling with `delete-node` (200); the same citation is then refused as no ruling of the owner's.
+- **PC16** A preload replaces `protected.js`'s `stateOf` so its second call in the child throws (the read after `apply`). An admin's write into toy citing toyRuling answers 500 `failed` with the read's words, and nothing was kept.
+- **PC17** In process, `changedKeys` over one change of each kind: relationship-added and relationship-removed give `from` alone; element-created gives `node`, `from` and `concept`; membership-added gives `from` and `concept`, not `to`; set-linked gives `from`; node-deleted gives `node` and its `nodes`; concept-created gives `concept` and its `nodes`; copies-set gives `concept` and its `nodes`; field-changed gives `node`; a change with `node` and `to` gives `node`. Two changes sharing keys give each once; nothing, or entries that aren't changes, give none.
+- **PC18** Over the shipped catalog, loaded clean: each of the 29 operations with `apply` has the input `ruling` (text, optional) and lists `protected-concept` at 403, its declaration names no `ruling`, and its list entry shows `ruling`; every other operation has neither. A fixture write declaration with its own `ruling` input breaks a rule; the same input on an operation with `run` doesn't; a declaration that lists `protected-concept` itself repeats a built-in code.
+- **PC19** The external CLI's skill has one heading "A concept the owner protects", after "Find and call an operation" and before "Answers, refusals and exit codes" (HM18 in `help-matches-answers.test.js` keeps the headings from there to "Never" together). In it come, in order: `protected-concept`, `concepts`, Stop, ask for a ruling, and `--ruling <key>`; and it says no ruling opens the owner's list and rulings. The CLI's README names `protected-concept`, ask the owner and `--ruling <key>`.
+
+## Existing suites
+
+`write-path.test.js`, `change-entry-fields.test.js`, `help-matches-answers.test.js`, `catalog-counts.test.js`, `graph-fake.test.js`, `external-cli.test.js`, and every suite under `test/operations/graph/` and `test/operations/rules/`, run unchanged and pass. Their graphs hold no `protected` or `ruling` concept, so an admin's write there costs the guard's first read and nothing more. `graph/batch.test.js`'s GB10 holds `keyInputsOf` to `concept` and `set` for create-element, which is why `ruling` is left out of it.
+
+## Not covered here
+
+- A live instance. By hand on a throwaway instance after the build: the owner makes `protected` and `ruling`, marks a concept, and an agent signed in with its own key (local trust off) is refused, then passes with a ruling.
+- The guard's cost on a large protected concept.
+- Writes outside the write path (ADR Decision 5).
