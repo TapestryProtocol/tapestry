@@ -1,6 +1,6 @@
 # ADR 0115: An input's value from a file or standard input
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/115-cli-input-from-a-file.md`
 **Amends:** ADR graph-operations-first-slice/0079 Decision 12 ("No change to `clients/cli`"; its two command lines still work, and a third is added). ADR graph-operations-foundation/0006 Decision 1 (the flag rules gain a step after them, in both commands).
