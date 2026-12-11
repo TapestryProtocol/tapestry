@@ -15,7 +15,8 @@
  *                  headers' tapestryKeys. It opens a protected node when it names a protected concept the node belongs
  *                  to, or a protected concept that one is below.
  *
- *   isGuarded(caller)          whether a write by this caller is held: every caller but the owner and a local one
+ *   isGuarded(caller)          whether a write by this caller is held: every caller but the owner and a local one, and
+ *                              a caller with held true (the automatic adopt's program, ADR 0126)
  *   stateOf(read)              the protected state, read through `read` (Decision 4, steps 1 and 4); EMPTY when the
  *                              instance has neither a `protected` nor a `ruling` concept of its own, after one read
  *   rulingOf(read, key, state) the cited ruling: { key, concepts: Set } for an element of `ruling` that the state holds,
@@ -80,8 +81,13 @@ async function ownConcepts(read) {
 
 const EMPTY = Object.freeze({ empty: true, control: new Map(), byNode: new Map(), up: new Map(), rulings: new Set(), rulingKeys: [] });
 
-/** Whether `caller`'s writes are held: every caller but the owner and a local one (Decision 3). */
+/**
+ * Whether `caller`'s writes are held: every caller but the owner and a local one (Decision 3), and any caller with held
+ * true. The automatic adopt's program calls graph adopt as a local caller with held true, so it is held whoever turned
+ * it on (story graph-operations-first-slice #126, ADR graph-operations-first-slice/0126 Decision 1).
+ */
 function isGuarded(caller) {
+  if (caller && caller.held === true) return true;
   return !(caller && (caller.role === 'owner' || caller.role === 'local'));
 }
 

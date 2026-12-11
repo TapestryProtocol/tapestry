@@ -64,3 +64,9 @@ The owner accepted Q1's recommendation (2026-12-11): the program's caller is a l
 - A ruling for the automatic adopt. `graph adopt` takes none (ADR dlist-watchlist/0004).
 - Holding the Watchlist entry itself when it names a protected concept.
 - `restore/upload` and `backup-customers` under `/api` (ADR 0125).
+
+## Amendment 1 (the build, 2026-12-11)
+
+1. **The held item's words.** An item `graph adopt` fails with `protected-concept` answers, as its `detail`, the guard's words, which end by asking for a ruling and sending the same write again with it. `graph adopt` takes no ruling, so the build drops that ask from the item's detail and says who adopts it instead: for the program's held caller, that the automatic adopt adds nothing to a concept the owner protects, whoever turned it on, and the owner adopts the item with `graph adopt`; for an admin, that the owner or the command inside the instance does. `lifecycle auto-adopt-results` shows the program's words as its line's detail. The guard's own words (`src/operations/protected.js`'s `heldWords`) don't change.
+2. **`lifecycle auto-adopt-results`' description** says the same as `lifecycle auto-adopt`'s, since it is where the owner sees such an item.
+3. **The tests' graph.** The story's suite runs over graph adopt's own seed (`test/helpers/adoptGraph.js`), not story 124's WORLD, which holds none of what `graph adopt` needs; beagle stands for the protected concept and pet for the free one.

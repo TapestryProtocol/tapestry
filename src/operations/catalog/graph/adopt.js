@@ -16,6 +16,7 @@ const { CHANGE_ENTRY } = require('../../changes');
 const { TOLERATED_ITEM } = require('./_schemas');
 
 const RANK_CUTOFF = 5;
+const PROTECTED = 'protected-concept';
 const MAX_ITEMS = 200;
 const PAGE = 500;
 const BUDGET_MS = 40000;
@@ -65,7 +66,7 @@ module.exports = {
   description: [
     "Adopts an item of a DList the owner watches into the owner's graph, with no LLM involved: `item`, an item's address (39999:<pubkey>:<d-tag>, or an naddr), or a kind 9999 item's event id (hex, a note or an nevent); or `list`, a DList header's address, as a Watchlist entry's zTag gives it, for every item of it on this instance's own relay, each once, newest first. One of the two. Items are read from this instance's own relay only, which the router's streams fill. With `dryRun: true` (`--dryRun true` on a command line), each item is answered as it would be, and nothing is written. A list call answers up to 200 items within 40 seconds, both checked before each item, every item answered counting. A call that stops answers `next`: `next.until` to carry on from with `until`, and, when it stopped partway through that second, `next.after`, the id of the last item it passed there (answered, or passed over as an older version of one it answered), to pass as `after`, so the next call goes on from the item after it (the lower id first) and no item is answered twice. The time cap waits for the call's first item, so following `next` always makes progress. Across calls, only the newest version of an address is adopted because this instance's own relay, strfry, keeps only the newest version of an addressable item (kind 39999), so an older one isn't there to read; a kind 9999 item has no versions. `after` goes only with `until`, on a list call, as 64 lowercase hex; otherwise the call is refused bad-cursor, before anything is read. A second a full page stops in is read again on its own, then by kind, as import nostr reads one; a second still too full is named in `crowded`, with how many of its items the relay gave the call, by every call that finds it so, a call that stops inside it included, and the call goes on past it.",
     `Each item is checked in this order, the cheap checks first, and gets the first reason that applies, answered as skipped with its reason and a detail that starts with its sub-reason, and nothing changes: \`not-found\`, no such item on this instance's relay, or the event named isn't a list item, kind 9999 or 39999 (not-an-item); \`not-watched\`, none of its z tags is a header on the owner's Watchlist (no-entry), its entry names no concept or one that isn't a concept header (no-concept), or two of the owner's entries watch it, through one header or through two its z tags name, on an item call and a list call alike (watched-twice, naming the headers); \`own\`, its author is the owner or this instance's assistant, with no rank read; \`already-adopted\`, an external source of the owner's names its address (for kind 9999, its id) and something links to it by SOURCED_FROM, with no rank read; then the rank: \`no-rank\`, none could be read (no-owner-map, map-unreadable, no-rank-provider, no-assertion, assertion-unreadable), or \`rank-too-low\`, below the cutoff, ${RANK_CUTOFF}. A rank of exactly ${RANK_CUTOFF} counts.`,
-    "An item that passes is adopted in one transaction of its own, under the lock on the watched concept's header, checked again there for already-adopted. If it fits the watched concept's schema, it takes the own-element path: a new element of the owner's own, holding the item's name and the fields of its section, made as graph create-element makes one. If it doesn't fit, or the owner's own element already has its name (nameTaken), it takes the item path: the author's event is recorded as their node, its letter unchanged, and added to the concept as graph add-to-concept with tolerate adds one, every problem listed in tolerated; graph list-misfits lists what is left to fix, and graph update-node fixes it. Either way, an external source of the owner's is made, named \"<name>, from <first 8 hex of the author>\", with sourceType nostr, bTag the item's address and bTagType pointer (own element) or inherit (item), or one already naming the item with nothing linked to it is reused, and the element or the item's node links to it by SOURCED_FROM. A refusal tolerate can't help, such as a concept with no schema, leaves the item failed, and nothing changes. So does an admin's adoption into a concept the owner protects: the item fails with reason protected-concept, since adopt takes no ruling, and the owner or the command inside the instance adopts it instead. One change entry, graph adopt, records each item adopted, with an item-adopted line; the event's recording is import nostr's own entry.",
+    "An item that passes is adopted in one transaction of its own, under the lock on the watched concept's header, checked again there for already-adopted. If it fits the watched concept's schema, it takes the own-element path: a new element of the owner's own, holding the item's name and the fields of its section, made as graph create-element makes one. If it doesn't fit, or the owner's own element already has its name (nameTaken), it takes the item path: the author's event is recorded as their node, its letter unchanged, and added to the concept as graph add-to-concept with tolerate adds one, every problem listed in tolerated; graph list-misfits lists what is left to fix, and graph update-node fixes it. Either way, an external source of the owner's is made, named \"<name>, from <first 8 hex of the author>\", with sourceType nostr, bTag the item's address and bTagType pointer (own element) or inherit (item), or one already naming the item with nothing linked to it is reused, and the element or the item's node links to it by SOURCED_FROM. A refusal tolerate can't help, such as a concept with no schema, leaves the item failed, and nothing changes. So does an admin's adoption into a concept the owner protects: the item fails with reason protected-concept, since adopt takes no ruling, and the owner or the command inside the instance adopts it instead. The automatic adopt (lifecycle auto-adopt) adds nothing to a concept the owner protects either, whoever turned it on: its item fails the same way, and the owner adopts it with graph adopt. One change entry, graph adopt, records each item adopted, with an item-adopted line; the event's recording is import nostr's own entry.",
     "The Watchlist and the rank are the owner's: only the Watchlist entries of this instance's own count, never another author's, and the rank is the one the provider the owner's Treasure Map names for 30382:rank publishes for the author, read from this instance's relay first, then from the relay the Map names for it, once the relay host guard finds its host public. Nothing is stored: the next call reads again, and another instance watching the same DList reaches its own answer.",
     "An instance without the Watchlist for DLists, external source or source type concept, source type's own element \"nostr\", or the relationship type SOURCED_FROM refuses every call (not-set-up), naming each piece missing, before anything is read. A list whose header no Watchlist entry of the owner's names is refused (not-watched-list), before anything is read. Nothing is signed or published.",
   ].join('\n\n'),
@@ -205,7 +206,8 @@ module.exports = {
         if (err instanceof A().Answer) return { ...err.data, rank: err.data.rank === undefined ? r.rank : err.data.rank };
         if (L().isUnreachable(err)) throw err;
         const code = isRefusal(err) ? err.code : 'failed';
-        return { ...blank(ref, e.pubkey), outcome: 'failed', reason: code, detail: `${(err && err.message) || String(err)}`, rank: r.rank };
+        const words = `${(err && err.message) || String(err)}`;
+        return { ...blank(ref, e.pubkey), outcome: 'failed', reason: code, detail: code === PROTECTED ? heldDetail(words, ctx && ctx.caller) : words, rank: r.rank };
       }
     };
 
@@ -226,6 +228,19 @@ module.exports = {
     return { source, list: header, dryRun, counts, items, next, crowded };
   },
 };
+
+/**
+ * An item the owner's protected concepts held: the guard's words, without their ask for a ruling, since graph adopt
+ * takes none, then who adopts it instead. The automatic adopt's program is held whoever turned it on, so for its caller
+ * (held) the owner does (story graph-operations-first-slice #126, ADR graph-operations-first-slice/0126 Decision 1).
+ */
+function heldDetail(words, caller) {
+  const what = words.replace(/ Stop, [\s\S]*$/, '').replace(/, and it cites no ruling\.$/, '.');
+  const who = caller && caller.held === true
+    ? 'The automatic adopt adds nothing to a concept the owner protects, whoever turned it on: the owner adopts this item with graph adopt.'
+    : 'graph adopt takes no ruling: the owner adopts this item with graph adopt, or the command inside the instance does.';
+  return `${what} ${who} Nothing changed.`;
+}
 
 /** One item asked for: read from the relay, the newest version that verifies judged (Decision 4). */
 async function adoptAsked(conn, asked, judge, skip) {

@@ -128,16 +128,19 @@ function heldRuns() {
     assert(setup.req('admin-on').status === 200, `the admin turns the switch on; got ${setup.req('admin-on').status} ${show(setup.req('admin-on').body).slice(0, 400)}`);
     const adminSwitch = switchOf(file);
     const beforeItem = AG.wholeGraph(setup.state());
+    // Each run's state() reads the file when called, so what a test reads of a run is kept as the run leaves it.
     const item = go(file, { cli: [program('item', one(ITEMS.lionhead))] });
-    const afterItem = AG.wholeGraph(item.state());
+    const itemState = item.state();
+    const afterItem = AG.wholeGraph(itemState);
     const sweep = go(file, { cli: [program('watched', { list: WATCHED }), program('lagomorphs', { list: HEADERS.alsoWatched })] });
+    const sweepState = sweep.state();
     const owner = go(file, { requests: [lifecycle('off', 'auto-adopt', { on: false }, 'admin'), lifecycle('owner-on', 'auto-adopt', { on: true }, 'owner')] });
     const ownerSwitch = switchOf(file);
     const beforeOwner = AG.wholeGraph(owner.state());
     const ownerItem = go(file, { cli: [program('item', one(ITEMS.lionhead))] });
     const afterOwner = AG.wholeGraph(ownerItem.state());
     const command = go(file, { cli: [{ id: 'command', argv: ['graph', 'adopt', '--item', refOf(ITEMS.lionhead)] }] });
-    return { file, k, setup, adminSwitch, beforeItem, item, afterItem, sweep, owner, ownerSwitch, beforeOwner, ownerItem, afterOwner, command };
+    return { file, k, setup, adminSwitch, beforeItem, item, itemState, afterItem, sweep, sweepState, owner, ownerSwitch, beforeOwner, ownerItem, afterOwner, command };
   });
 }
 
@@ -181,7 +184,7 @@ test('AH2 [AC1]: switched on by an admin, the program\'s item into beagle fails 
   const it = heldItem(d.items[0], 'the program\'s Lionhead');
   assert(d.counts.failed === 1 && d.counts.adopted === 0, `counted failed; got ${show(d.counts)}`);
   assert(r.afterItem === r.beforeItem, 'the graph, change entries included, is as it was');
-  assert(itemAdopted(r.item.state(), refOf(ITEMS.lionhead)).length === 0, 'no entry records Lionhead adopted');
+  assert(itemAdopted(r.itemState, refOf(ITEMS.lionhead)).length === 0, 'no entry records Lionhead adopted');
   assert(/automatic adopt/i.test(it.detail) && !/ruling/i.test(it.detail), `its detail says the automatic adopt adds nothing to a protected concept and asks for no ruling; got ${show(it.detail)}`);
 });
 
@@ -198,7 +201,7 @@ test('AH3 [AC1]: a sweep goes on: over WATCHED each item fails protected-concept
   const l = programData(r.sweep, 'lagomorphs');
   const it = l.items.find((x) => x.item === refOf(ANGORA));
   assert(it && it.outcome === 'adopted' && it.reason === null && typeof it.element === 'string', `the pet item is adopted; got ${show(it).slice(0, 700)}`);
-  const s = r.sweep.state();
+  const s = r.sweepState;
   for (const ref of refs) assert(itemAdopted(s, ref).length === 0, `no entry records ${ref} adopted`);
   assert(itemAdopted(s, refOf(ANGORA)).length === 1, 'one entry records the pet item adopted');
 });
@@ -215,7 +218,7 @@ test('AH4 [AC2]: switched on by the owner, the program\'s item into beagle still
 // ── AC3 ──
 test('AH5 [AC3]: the pet item\'s change entry records role local, with no pubkey', async () => {
   const r = await heldRuns();
-  const entries = itemAdopted(r.sweep.state(), refOf(ANGORA));
+  const entries = itemAdopted(r.sweepState, refOf(ANGORA));
   assert(entries.length === 1, `one entry; got ${entries.length}`);
   const e = entries[0];
   assert(e.byRole === 'local' && (e.byPubkey === null || e.byPubkey === undefined), `the entry records role local and no pubkey; got ${show({ byRole: e.byRole, byPubkey: e.byPubkey })}`);

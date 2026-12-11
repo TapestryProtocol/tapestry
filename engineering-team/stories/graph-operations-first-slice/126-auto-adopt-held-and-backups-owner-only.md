@@ -1,6 +1,6 @@
 # Story 126: the automatic adopt runs as a held caller, and a backup's upload and download are owner-only
 
-**Status:** Ready
+**Status:** In progress
 **Created:** 2026-12-11
 **Type:** Feature
 
@@ -14,12 +14,12 @@ As the owner, I want the automatic adopt never to add items to a concept I prote
 
 ## Acceptance criteria
 
-- [ ] **AC1: The program is held.** The automatic adopt's program calls `graph adopt` with a caller the guard holds. An item it would adopt into a protected concept fails with `protected-concept`, nothing changes, and the sweep goes on with the next item.
-- [ ] **AC2: Whoever turned it on.** AC1 holds when the owner turned the switch on as well as an admin.
-- [ ] **AC3: Other items are adopted as today.** An item into a concept nobody protects is adopted, and its change entry records `local`, as today.
-- [ ] **AC4: The command inside the instance is not held.** `tapestry graph adopt` run inside the instance adopts into a protected concept as today.
-- [ ] **AC5: Backups' upload and download are owner-only.** `lifecycle upload-backup` and `lifecycle download-backup` declare `access: 'owner-only'`. Over HTTP an admin gets 403 and nothing runs; the owner and a local caller call each as before. An admin's list leaves them out. `lifecycle backup` and `lifecycle list-backups` stay open to admins.
-- [ ] **AC6: The words.** `graph adopt`'s and `lifecycle auto-adopt`'s descriptions say that the automatic adopt adds nothing to a protected concept. The external CLI's skill and README say what an agent does when an operation is the owner's only.
+- [x] **AC1: The program is held.** The automatic adopt's program calls `graph adopt` with a caller the guard holds. An item it would adopt into a protected concept fails with `protected-concept`, nothing changes, and the sweep goes on with the next item.
+- [x] **AC2: Whoever turned it on.** AC1 holds when the owner turned the switch on as well as an admin.
+- [x] **AC3: Other items are adopted as today.** An item into a concept nobody protects is adopted, and its change entry records `local`, as today.
+- [x] **AC4: The command inside the instance is not held.** `tapestry graph adopt` run inside the instance adopts into a protected concept as today.
+- [x] **AC5: Backups' upload and download are owner-only.** `lifecycle upload-backup` and `lifecycle download-backup` declare `access: 'owner-only'`. Over HTTP an admin gets 403 and nothing runs; the owner and a local caller call each as before. An admin's list leaves them out. `lifecycle backup` and `lifecycle list-backups` stay open to admins.
+- [x] **AC6: The words.** `graph adopt`'s and `lifecycle auto-adopt`'s descriptions say that the automatic adopt adds nothing to a protected concept. The external CLI's skill and README say what an agent does when an operation is the owner's only.
 
 ## Approach
 
@@ -32,3 +32,7 @@ ADR 0126 Out of scope.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0126-auto-adopt-held-and-backups-owner-only.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/126-auto-adopt-held-and-backups-owner-only.test-plan.md`
+- Suite: `test/operations/graph/auto-adopt-held.test.js` (AH1 to AH7, AH11 to AH13); the backup cases (AH8 to AH10) in `test/operations/lifecycle/upload-backup.test.js` (U1, U11, U12) and `download-backup.test.js` (D1, D6, D8)
+- Code: `src/operations/protected.js` (`isGuarded`), `src/pipeline/auto-adopt/index.js` (the program's caller), `src/operations/catalog/graph/adopt.js` (its description and the held item's words), `src/operations/catalog/lifecycle/auto-adopt.js`, `auto-adopt-results.js`, `upload-backup.js` and `download-backup.js`
+- Words: `clients/cli/skill/SKILL.md` and `clients/cli/README.md` (an operation that is the owner's only), `OPERATIONS.md`, `docs/GRAPH_OPERATIONS_CATALOG.md`
+- ADR 0126 Amendment 1 (the build)
