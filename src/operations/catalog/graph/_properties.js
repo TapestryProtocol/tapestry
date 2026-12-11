@@ -596,7 +596,7 @@ const conceptLabel = (h) => `${h.names.singular || 'That concept'} (${h.uuid})`;
 /** The assistant and the property concept's superset → { ta, superset, propertyUuid }, or not-installed. */
 async function requireInstalled(read) {
   const ta = K.assistant();
-  if (!ta) throw refusal(NOT_INSTALLED.code, "This instance has no assistant key, the would-be author of every property node these writes make: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again. Nothing changed.");
+  if (!ta) throw refusal(NOT_INSTALLED.code, `This instance has no assistant key, the would-be author of every property node these writes make. ${K.NO_ASSISTANT_KEY} Nothing changed.`);
   const propertyUuid = K.firmwareUuid('property');
   let supersets;
   try {

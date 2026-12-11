@@ -56,7 +56,8 @@
  *   CS28 the refusal run changed nothing and recorded nothing
  *   CS29 a set concept whose schema asks more refuses JSON that doesn't fit: invalid-fields, by element-fits-schema
  *   CS30 a set concept with no schema, or one that can't be read, is refused no-schema
- *   CS31 with no assistant key, or with no set concept superset, it is refused not-installed
+ *   CS31 with no assistant key, or with no set concept superset, it is refused not-installed; the keyless sentence
+ *        says what makes the key (story 97), the setless one names lifecycle seed-firmware (story 94)
  *   CS32 a write whose entry can't be recorded keeps nothing
  *   CS33 a mark on the set concept's slug reaches the set in the same write, its entry records the copy; another
  *        concept above the set concept's superset joins wordTypes and the report
@@ -690,8 +691,8 @@ test('CS31: with no assistant key, or with no set concept superset, it is refuse
   const keyless = await variant({}, (k) => [post('ni', 'owner', { parent: k.beagleSuperset, name: 'Keyless' })], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = keyless.a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
-  assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `with no assistant: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
-  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no set can be made: the firmware isn't installed. ${ADVICE}`, `with no assistant: the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `with no assistant: it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no set can be made. ${S.MAKES_KEY}`, `with no assistant: the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   assert(unchanged(keyless), 'and nothing is written');
   const setless = await variant({ noSetConcept: true }, (k) => [post('ni2', 'owner', { parent: k.beagleSuperset, name: 'Setless' })]);
   const y = setless.a.req('ni2');

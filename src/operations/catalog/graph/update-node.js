@@ -215,7 +215,7 @@ module.exports = {
       if (inFields) inFields[1] = description;
     }
     const ta = K.assistant();
-    if (!ta) throw refusal(NOT_INSTALLED.code, "This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again. Nothing changed.");
+    if (!ta) throw refusal(NOT_INSTALLED.code, `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own. ${K.NO_ASSISTANT_KEY} Nothing changed.`);
 
     // 2. The lock on the node (Decision 5): two updates of one node go one at a time, and the second reads what the
     // first wrote. A key that names no node locks nothing, and unknown-node follows.
