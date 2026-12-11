@@ -1,6 +1,6 @@
 # Story 120: The list at its end state, and the docs
 
-**Status:** Proposed
+**Status:** Built, awaiting review
 **Created:** 2026-12-11
 **Type:** Cleanup (one reader moves, nine exports go, three docs follow the code)
 
@@ -53,6 +53,17 @@ A developer who reads `docs/STACK.md`, `AGENTS.md` or BIBLE §7 learns that code
 - **The tests that require the files module.** Twenty-four test files do, most to build a target from `firmware/active` or to drive today's install. They follow the files.
 - **`docs/RELATIONSHIP_PRIMITIVES_HANDOFF.md`**, which cites line numbers of the files module. It is a handoff note of its date.
 - The protected paths: `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` and `src/operations/catalog/lifecycle/_seed.js`.
+
+## Departures
+
+From the build:
+
+- The boot-install sentence in BIBLE §7 stays, with a new reason (ADR 0120 Decision 7). `tools/firmware-on-boot.sh` skips the install only when `install-status` reads installed and its marker names the active version, and only a signing install the script ran writes the marker. An instance seed-firmware installed now reads as installed but has no marker, so the boot install still runs today's signing install over it. The bullet's bold lead changed to say so.
+- DR6 checks the bullet, not the sentence, that names `GET /api/firmware/install-status`. In Decision 7's wording, the sentence that names the route and the sentence that names `TapestryNode` are two sentences of one bullet.
+- FL10 counts a destructuring of the module's binding as a call. `install.js` takes `categoryToSlug` by `const { categoryToSlug } = firmware;`, and the comment `firmware.categoryToSlug` is stripped.
+- FH7 in `test/operations/graph/firmware-from-list.test.js` was re-aimed, which the test plan didn't list. It asserted that `_concepts.js` names the files module inside `conceptNodes`. It now asserts that none of the four graph files names it.
+- The docs suite has a ninth case, DR9, for the plan's check that `KERNEL` exists where the docs say.
+- `docs/STACK.md`'s date line is unchanged (ADR 0120 Question 2).
 
 ## Linked artifacts
 

@@ -242,7 +242,8 @@ function exportsIn(text) {
 
 /**
  * The names of the files module a file's code names (comments stripped): each `<binding>.<name>` where `<binding>` is
- * a name the file binds the module's require to, and each name in a destructuring of that require.
+ * a name the file binds the module's require to, each name in a destructuring of that binding, and each name in a
+ * destructuring of the require itself.
  */
 function namedThroughModule(text) {
   const code = S.stripComments(text);
@@ -250,6 +251,9 @@ function namedThroughModule(text) {
   const req = String.raw`require\(\s*['"][^'"]*normalize\/firmware(?:\.js)?['"]\s*\)`;
   for (const m of code.matchAll(new RegExp(String.raw`(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*${req}`, 'g'))) {
     for (const u of code.matchAll(new RegExp(String.raw`\b${m[1]}\.([A-Za-z_$][\w$]*)`, 'g'))) names.add(u[1]);
+    for (const d of code.matchAll(new RegExp(String.raw`(?:const|let|var)\s*\{([^}]*)\}\s*=\s*${m[1]}\s*;`, 'g'))) {
+      for (const part of d[1].split(',')) { const n = part.trim().split(':')[0].trim(); if (n) names.add(n); }
+    }
   }
   for (const m of code.matchAll(new RegExp(String.raw`(?:const|let|var)\s*\{([^}]*)\}\s*=\s*${req}`, 'g'))) {
     for (const part of m[1].split(',')) { const n = part.trim().split(':')[0].trim(); if (n) names.add(n); }

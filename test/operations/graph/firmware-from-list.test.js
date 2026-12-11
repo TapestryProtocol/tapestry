@@ -150,11 +150,13 @@ function addedSrcLines() {
   return diff.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++'));
 }
 
-test('FH7 [AC2, AC4; Decisions 2 and 3]: the four files require no install target, name the files module only in conceptNodes, and keep no file reader', () => {
+test('FH7 [AC2, AC4; Decisions 2 and 3; story 120 AC2]: the four files require no install target, don\'t name the files module, and keep no file reader', () => {
   for (const rel of FOUR) {
     const text = S.stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
     assert(!/firmware\/target/.test(text), `${rel} doesn't require src/firmware/target.js`);
-    const want = rel.endsWith('_concepts.js') ? ['conceptNodes'] : [];
+    // Story graph-operations-first-slice #120 (ADR 0120 Decision 2): conceptNodes takes the word types from their home,
+    // so none of the four names the files module.
+    const want = [];
     expect([...new Set(S.functionsHolding(text, /normalize\/firmware/))], want, `${rel} names the files module only in`);
     assert(!/manifestUuid|firmwareLinks|firmwareMemberships|firmwareElements\b/.test(text), `${rel} holds none of manifestUuid, firmwareLinks, firmwareMemberships, firmwareElements`);
   }
