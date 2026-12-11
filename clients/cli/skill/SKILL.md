@@ -87,6 +87,18 @@ No one operation says whether the graph is sound. Start with the checks in the r
 
 The instance checks every input, so you can't skip a rule from here, and you needn't guess at types: a wrong input comes back as a refusal that names it.
 
+## A concept the owner protects
+
+The owner can protect concepts. A write of yours that would change one is refused `protected-concept` (exit 1), and its `concepts` lists the concepts it would have changed, by their headers' tapestryKeys. That covers the concept's header, its schema and properties, its sets and its elements, and every concept below it. Reads are never held. A relationship from a node of yours to a protected node is free; one out of a protected node is held.
+
+When a write is refused `protected-concept`:
+
+1. Stop. Don't look for another way to make the same change.
+2. Tell the owner what you meant to change and why, name each concept in `concepts`, and ask for a ruling that names them.
+3. The owner gives you a ruling's tapestryKey. Run the same command again with it: `tapestry <group> <operation> --ruling <key>`, with the inputs you gave before. In a batch, one `--ruling` stands for every step, or a step can give `ruling` in its own inputs.
+
+A ruling opens only the concepts it names and the concepts below them, and it lasts until the owner withdraws it. If the refusal says the key is no ruling, or that the ruling doesn't name the concept, go back to the owner; don't try another ruling you know of. The owner's list of protected concepts and the rulings themselves are the owner's alone: a write to them is refused whatever you cite, since no ruling opens them. A write a ruling let through names it in its change entry, as `ruling`.
+
 ## Answers, refusals and exit codes
 
 stdout carries only the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. Everything else goes to stderr.
