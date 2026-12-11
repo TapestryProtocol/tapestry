@@ -529,64 +529,13 @@ async function surveyWord(system) {
 const namesSorted = (list) => list.map((x) => x.name || x.superset).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 const WORD_NOTE = (why) => `The graph has no word concept to put concepts under (${why}), so R10 asks nothing of it. Install the firmware with lifecycle seed-firmware; this migration can run after that.`;
 
-/**
- * Word's allowed list and what the run would do with it (ADR graph-operations-first-slice/0104, open question 1). An
- * install by the old route writes into word's schema a list of the concept keys a word's `word.wordTypes` may hold
- * (`items.enum`); an element brought under word whose wordTypes hold a value off that list reads as a misfit of word.
- * → { allowed: the list's length, or null with no list, misfits: how many elements of the supersets the run would link
- * hold such a value, each counted once, or null with no list }. One read of word's JSON schema node, and with a list
- * and supersets to link, one read of their elements' json tags.
- */
-async function wordTypesList(system, word, supersets) {
-  const K = concepts();
-  const R = K.rel();
-  const q = (cypher, params) => read(system, cypher, params);
-  const { readJson } = require('../graph/_fields');
-  const rows = await q(
-    `MATCH (h:TapestryNode)-[:${R.INIT}]->(w:TapestryNode {tapestryKey: $word})
-     WHERE h.uuid = $uuid
-     MATCH (h)<-[:${R.SCHEMA}]-(js:JSONSchema)
-     OPTIONAL MATCH (js)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
-     RETURN js.tapestryKey AS schema, t.value AS json`,
-    { word, uuid: K.firmwareUuid('word') },
-  );
-  const at = (o, path) => path.reduce((x, p) => (x && typeof x === 'object' ? x[p] : undefined), o);
-  let allowed = null;
-  for (const r of rows) {
-    const { json } = readJson(r.json);
-    const list = at(json, ['jsonSchema', 'properties', 'word', 'properties', 'wordTypes', 'items', 'enum']);
-    if (Array.isArray(list)) { allowed = list; break; }
-  }
-  if (!allowed) return { allowed: null, misfits: null };
-  if (!supersets.length) return { allowed: allowed.length, misfits: 0 };
-  const ok = new Set(allowed);
-  const elements = await q(
-    `UNWIND $keys AS k
-     MATCH (s:TapestryNode {tapestryKey: k})-[:${R.PROP}*0..]->(x:TapestryNode)
-     WITH DISTINCT x
-     MATCH (x)-[:${R.TERM}]->(e:TapestryNode)
-     WITH DISTINCT e
-     OPTIONAL MATCH (e)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
-     RETURN e.tapestryKey AS key, t.value AS json`,
-    { keys: supersets },
-  );
-  const off = new Set();
-  for (const r of elements) {
-    const types = at(readJson(r.json).json, ['word', 'wordTypes']);
-    if (Array.isArray(types) && types.some((t) => !ok.has(t))) off.add(r.key);
-  }
-  return { allowed: allowed.length, misfits: off.size };
-}
-const MISFIT_NOTE = (w) => `Word's schema here holds an allowed list of ${w.allowed} wordTypes, which an install by the old route writes. The run would bring ${w.misfits} element${w.misfits === 1 ? '' : 's'} under word whose wordTypes hold a value off that list, and each would then read as a misfit of word in graph describe-node, graph list-misfits and a write's concepts; no write is refused for it.`;
-
 async function planWord(system) {
   const sv = await surveyWord(system);
-  if (!sv.word) return { applied: true, needsBackup: false, changes: { links: 0 }, details: { word: null, leftOut: null, unreached: [], allowedWordTypes: null, misfitsOfWord: null }, note: WORD_NOTE(sv.why) };
+  if (!sv.word) return { applied: true, needsBackup: false, changes: { links: 0 }, details: { word: null, leftOut: null, unreached: [] }, note: WORD_NOTE(sv.why) };
   const n = sv.unreached.length;
-  const w = await wordTypesList(system, sv.word, sv.unreached.map((x) => x.superset));
-  const plan = { applied: n === 0, needsBackup: n > 0, changes: { links: n }, details: { word: sv.word, leftOut: sv.leftOut, unreached: namesSorted(sv.unreached).slice(0, WORD_SHOWN), allowedWordTypes: w.allowed, misfitsOfWord: w.misfits } };
-  if (w.misfits) plan.note = MISFIT_NOTE(w);
-  return plan;
+  // Word's allowed list of wordTypes, where the old install left one, is set aside by the fit readers (ADR
+  // graph-operations-first-slice/0104 Decision 20), so a link makes no element a misfit of word and the plan reads no list.
+  return { applied: n === 0, needsBackup: n > 0, changes: { links: n }, details: { word: sv.word, leftOut: sv.leftOut, unreached: namesSorted(sv.unreached).slice(0, WORD_SHOWN) } };
 }
 
 /**

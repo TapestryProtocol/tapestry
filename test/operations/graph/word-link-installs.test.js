@@ -143,7 +143,19 @@ function row(name, stateOf) {
       get('by-word', 'list-misfits', { concept: word.header, limit: '200' }),
       get('by-lamp', 'list-misfits', { concept: lamp.conceptHeader, limit: '200' }),
     ] });
-    const narrow = { node: data(n, 'node'), byWord: data(n, 'by-word'), byLamp: data(n, 'by-lamp') };
+    // list-misfits by word, page by page: with slug held to one value, every firmware node of word is a misfit too.
+    const pages = (first, query, label) => {
+      const elements = [...(first.elements || [])];
+      for (let cursor = first.cursor, i = 0; cursor; i++) {
+        assert(i < 20, `list-misfits (${label}) ends within 20 pages`);
+        const m = F.runSeed({ state: edited, firmwareDir: F.sharedFirmware(), label: `word-link-installs-${name}-${label}-p${i}-`, requests: [get('page', 'list-misfits', { ...query, limit: '200', cursor })] });
+        const d = data(m, 'page');
+        elements.push(...(d.elements || []));
+        cursor = d.cursor;
+      }
+      return { ...first, elements, cursor: null };
+    };
+    const narrow = { node: data(n, 'node'), byWord: pages(data(n, 'by-word'), { concept: word.header }, 'narrow-word'), byLamp: pages(data(n, 'by-lamp'), { concept: lamp.conceptHeader }, 'narrow-lamp') };
     return { word, lamp, anglepoise, made, node: data(c, 'node'), all: everyPage('all', {}), byWord: everyPage('by-word', { concept: word.header }), byLamp: everyPage('by-lamp', { concept: lamp.conceptHeader }), plan: planOver(cut), checked, narrow };
   })();
   ROWS.set(name, p);
