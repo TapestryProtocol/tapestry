@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useMemo, useReducer } from 'react';
+import { Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   initialGate, classify, onCheckDone, onTrigger, onSignInStart, onSignInEnd, onReadStatus, opensTable, menuUser,
@@ -6,17 +7,19 @@ import {
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { Button } from './ds/Button';
 import ExplorerFrame from './ExplorerFrame';
-import ConceptsTable from './ConceptsTable';
 import Refusal from './Refusal';
 import FailurePanel from './FailurePanel';
 
 /**
- * /explorer/concepts: the Explorer, the whole graph in Neo4j for the instance's owner and its admins
- * (tapestry-explorer-read #1, ADR tapestry-explorer-read/0001 Decisions 3 and 4).
+ * /explorer and every page under it: the Explorer, the whole graph in Neo4j for the instance's owner and its admins
+ * (tapestry-explorer-read #1, ADR tapestry-explorer-read/0001 Decisions 3 and 4; ADR tapestry-explorer-read/0003
+ * Decision 5).
  *
  * The page decides which state it shows from its own role check, the gate in src/lib/explorerGate.js. The reducer
- * applies each event to the gate. It also counts each time the gate opens the table, and the Concepts table mounts
- * afresh on each count, so its names read starts exactly then and a read of an earlier visit to the table never lands.
+ * applies each event to the gate. It also counts each time the gate opens, and the matched child route (explorerRoutes.jsx)
+ * renders through <Outlet> keyed by that count, so its reads start exactly then and a read of an earlier visit never
+ * lands. The outlet's context passes onReadStatus, so a 401 or a 403 from any read goes to the gate. A move between
+ * Explorer pages keeps this page mounted and starts no role check.
  * The effect that sends the role check keys on the gate's check number alone. The server refuses every Explorer read
  * to anyone else: this check chooses what the page shows and guards nothing.
  */
@@ -84,10 +87,10 @@ export default function ExplorerPage() {
   const signedOut = useCallback(() => dispatch({ type: 'trigger', reason: 'sign-out' }), []);
   const tryAgain = useCallback(() => dispatch({ type: 'trigger', reason: 'try-again' }), []);
   const readStatus = useCallback((status) => dispatch({ type: 'read-status', status }), []);
+  const outletContext = useMemo(() => ({ onReadStatus: readStatus }), [readStatus]);
 
   const host = window.location.host;
   const signInButton = <Button variant="primary" onClick={signIn} disabled={gate.signIn !== 'none'}>{WORDS.X28}</Button>;
-  const [kindWord] = WORDS.K1.kind.split(' ');
 
   let body = null;
   if (state === 'failed') {
@@ -100,18 +103,7 @@ export default function ExplorerPage() {
   } else if (state === 'signed-out-during-visit') {
     body = <Refusal title={WORDS.X29} lines={[]}>{signInButton}</Refusal>;
   } else if (state !== 'checking') {
-    body = (
-      <>
-        <div className="explorer-head">
-          <p className="body-small">
-            <span className="explorer-kind-word">{kindWord}</span>
-            {WORDS.K1.kind.slice(kindWord.length)}
-          </p>
-          <h1 className="h2">{WORDS.K1.title}</h1>
-        </div>
-        <ConceptsTable key={opened} onReadStatus={readStatus} />
-      </>
-    );
+    body = <Outlet key={opened} context={outletContext} />;
   }
 
   // The status region stands in the main area on X212 and while a check runs, since X212 is the one state that moves

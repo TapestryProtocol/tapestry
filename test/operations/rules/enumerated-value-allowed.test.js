@@ -316,7 +316,9 @@ test('EV15 [Decision 13]: the rulebook holds its entry, §10, in its format: enf
   assert(enforced.includes(`src/operations/rules/${NAME}.js`) && ['create-element', 'update-node', 'add-to-concept'].every((w) => enforced.includes(w)), `Enforced by names the rule's file and the three element writes; got ${show(enforced)}`);
   assert(/^- \*\*Status:\*\* enforced\.?\s*$/m.test(entry), 'its status is enforced');
   assert(/^- \*\*Source:\*\*.*graph-operations-first-slice\/0019/m.test(entry), 'its source is ADR graph-operations-first-slice/0019');
-  assert(/rules check/.test(entry) && /A10\.31/.test(entry), 'its Check says rules check (A10.31) will run it over every element');
+  // Its Check field names the checks that run it over the whole graph (story graph-operations-first-slice #97).
+  const check = (entry.match(/^- \*\*Check:\*\*.*$/m) || [''])[0];
+  assert(/`graph list-misfits`/.test(check) && /`rules check-brain` runs firmware's own copy of this rule over the whole graph/.test(check) && /`rules check` doesn't run it/.test(check), `its Check says graph list-misfits and rules check-brain judge it over the whole graph, and rules check doesn't; got ${show(check.slice(-400))}`);
 });
 
 test('EV16 [Decision 13]: the graph rule concept\'s firmware has its element, as node src/firmware/graph-rules.js makes it', () => {

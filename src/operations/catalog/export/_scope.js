@@ -429,5 +429,7 @@ function namesOf(tags) {
 module.exports = {
   READ, START, NAMING_TAGS,
   isGraphElement, scopeOf, entriesOf, factsOf, factsOfRow, canBeLetter, isOwn, storedJson, nodesNamed,
+  // graph list-tapestries reads a tapestry's list as export reads it (ADR tapestry-explorer-read/0003 Decision 4).
+  jsonOf, listed,
   fingerprint, encodeCursor, decodeCursor, isAfter, positionOf, sendOrder, namesOf, rel,
 };

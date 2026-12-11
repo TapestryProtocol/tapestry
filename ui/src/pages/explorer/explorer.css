@@ -283,11 +283,15 @@
   position: absolute;
 }
 
-/* The page head: the kind line, with its kind word semibold, then the title. */
+/* The page head: the kind line, with its kind word semibold, then the title, then a sentence no wider than
+   --container-prose (Title block). */
 .explorer .explorer-head {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+.explorer .explorer-sentence {
+  max-width: var(--container-prose);
 }
 .explorer .explorer-kind-word {
   font-weight: var(--font-weight-semibold);
@@ -370,8 +374,20 @@
   white-space: nowrap;
 }
 
-/* The skeleton: its caption in the card's status region, then five still rows of 49 px. A bar is the muted ground and
-   stands on a card only. */
+/* A cell that holds a button takes the control padding, so a row of one line keeps 48 px and a line (Table card,
+   rule 4). Its names take the button's side padding on every line they wrap to, so the names and the button's words
+   start 16 px from the edge of the cell, as body text does. */
+.explorer .explorer-table td.explorer-cell-control {
+  padding: var(--space-0-5) var(--space-2);
+}
+.explorer .explorer-cell-control .explorer-more-names {
+  padding-left: var(--space-2);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* The skeleton: its caption in the card's status region, then five still rows of 49 px. A bar is the muted ground. It
+   stands on a card, apart from the page's title bar while the page read runs (Page frame). */
 .explorer .explorer-table-card .explorer-status {
   padding: 0 var(--space-4);
 }
@@ -616,4 +632,119 @@
   align-items: flex-start;
   gap: var(--space-4);
   max-width: var(--container-prose);
+}
+
+/* A concept's page (tapestry-explorer-read #3, ADR tapestry-explorer-read/0003; design guide P5, B6, B7 and B31).
+   The tabs: a navigation landmark of links on one row, which wraps with 8 px between lines. Each tab is 44 px high,
+   --space-4 at each side, in body-small. The current tab is --text-body and semibold on the card ground with a
+   hairline edge; every other tab is a link with no ground. */
+.explorer .explorer-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.explorer .explorer-tab {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: var(--line-1) solid transparent;
+  border-radius: var(--radius-lg);
+  color: var(--text-link);
+  text-decoration: none;
+}
+.explorer .explorer-tab-current,
+.explorer .explorer-tab-current:hover {
+  border-color: var(--border-hairline);
+  background: var(--surface-card);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* "Overview": its cards one under another. A mounted card has --space-6 of padding and holds its title in h4, then
+   its lines (Mounted card); the first card holds the rows "Names" and "Description", then the three counts. The
+   description shows six lines, then "Show all". The page's reading state draws the same card. */
+.explorer .explorer-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.explorer .explorer-mounted-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+.explorer .explorer-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+.explorer .explorer-fact dt {
+  color: var(--text-muted);
+}
+.explorer .explorer-fact dd {
+  margin: 0;
+}
+.explorer .explorer-overview .explorer-description-box {
+  padding-left: 0;
+}
+.explorer .explorer-clamp-six {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+.explorer .explorer-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.explorer .explorer-counts .explorer-bar-count {
+  margin-left: 0;
+}
+/* A mounted card's reading state: the caption, then three bars 12 px apart, 320, 240 and 96 px wide (Mounted card;
+   Skeleton with its caption). The page's title bar is the long one. A bar never runs past what holds it: its card, or
+   the main area for the title bar. */
+.explorer .explorer-card-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.explorer .explorer-bar-long {
+  width: 320px;
+  max-width: 100%;
+}
+.explorer .explorer-bar-medium {
+  width: 240px;
+  max-width: 100%;
+}
+.explorer .explorer-bar-short {
+  width: 96px;
+}
+.explorer .explorer-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-mounted-card .explorer-failure {
+  max-width: none;
+}
+
+/* The concept tables' cells: a set's caption "superset" under its name. */
+.explorer .explorer-set-name {
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-under-name {
+  color: var(--text-muted);
 }

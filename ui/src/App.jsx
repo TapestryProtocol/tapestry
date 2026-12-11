@@ -141,9 +141,10 @@ import ScoresPage from './pages/assistant/Scores';
 import { ASSISTANT_ACTIONS } from './pages/assistant/actions';
 import {
   ASSISTANT_MANAGEMENT_PATH, MY_ASSISTANT_PATH, MY_ASSISTANTS_PATH, MANAGE_TREASURE_MAP_PATH, TREASURE_MAP_ADVANCED_PATH,
-  READING_VIEWS_PATH, EXPLORER_PATH,
+  READING_VIEWS_PATH,
 } from './config/avatarMenuLinks';
 import ExplorerPage from './pages/explorer/ExplorerPage';
+import explorerRoutes from './pages/explorer/explorerRoutes';
 import Tag from './pages/Tag';
 import Tags from './pages/Tags';
 import Pins from './pages/Pins';
@@ -353,13 +354,12 @@ const router = createBrowserRouter([
   ...ASSISTANT_ACTIONS.map((action) => ({ path: action.path, element: ACTION_PAGES[action.key] ?? <AssistantActionPage action={action} /> })),
   {
     // The Explorer: the whole graph in Neo4j, for the owner and admins, outside the /tapestry layout
-    // (tapestry-explorer-read #1, ADR 0001 Decision 4). It opens on the Concepts table.
-    path: EXPLORER_PATH,
-    element: <ExplorerPage />,
-  },
-  {
+    // (tapestry-explorer-read #1, ADR 0001 Decision 4). ExplorerPage keeps the gate and the frame, and renders its
+    // child routes, the Concepts table and each concept's page, through <Outlet> (tapestry-explorer-read #3, ADR 0003
+    // Decision 5).
     path: '/explorer',
-    element: <Navigate to={EXPLORER_PATH} replace />,
+    element: <ExplorerPage />,
+    children: explorerRoutes,
   },
   {
     path: '/tapestry',

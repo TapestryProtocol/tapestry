@@ -6,10 +6,11 @@
  *
  *   TYPES    the fourteen relationship types of firmware 1.0.0, { slug, alias, category }, written out here a second time
  *            on purpose: they are what the suites check the reader's kernel table against
- *   SLUGS    the sixteen concept slugs code names, written out again for the same reason
+ *   SLUGS    the seventeen concept slugs code names, written out again for the same reason; tapestry joined them with
+ *            ADR tapestry-explorer-read/0003's Amendment 3, since graph list-tapestries names it
  *   TA       graphOpsSuite.js's TA, the default assistant
  *   seedFirmware(state, opts) → { state, addresses, installedAddress, lmdbEntries? }, changing `state` in place:
- *     - each of the sixteen concepts: a header at 39998:<ta>:<slug> and a superset at 39999:<ta>:<slug>-superset, joined
+ *     - each of the seventeen concepts: a header at 39998:<ta>:<slug> and a superset at 39999:<ta>:<slug>-superset, joined
  *       by IS_THE_CONCEPT_FOR; a node the state already holds at either address is reused, and the link made only when
  *       it is missing;
  *     - the relationship-type concept's elements, each at 39999:<ta>:<d> (d the slug in lower case unless given), with a
@@ -30,7 +31,7 @@
  *                graph.relationships; nodes are more addresses the list names, as firmware's own
  *     offload    with list, the json tag is lmdb:<key>, and the answer's lmdbEntries is [[key, json]] for the caller to
  *                store
- *   addresses is every node the firmware has (the sixteen headers and supersets, the firmware's elements), made or
+ *   addresses is every node the firmware has (the seventeen headers and supersets, the firmware's elements), made or
  *   reused; the list names exactly these.
  *
  * It requires nothing of the server's code and reads none of the firmware's files.
@@ -60,6 +61,7 @@ const TYPES = Object.freeze([
 const SLUGS = Object.freeze([
   'word', 'relationship', 'graph', 'set', 'concept-header', 'property', 'superset', 'primary-property', 'core-nodes-graph',
   'concept-graph', 'validation-tool', 'relationship-type', 'property-tree-graph', 'json-schema', 'properties-set', 'graph-rule',
+  'tapestry',
 ]);
 
 const INSTALLED_D = 'installed-firmware';
@@ -78,7 +80,7 @@ function seedFirmware(state, {
   const addresses = [];
   const relationships = [];
 
-  // The sixteen concepts.
+  // The seventeen concepts.
   const supersets = {};
   for (const slug of SLUGS) {
     const h = node(`39998:${ta}:${slug}`, ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], 39998, nameOf(slug));

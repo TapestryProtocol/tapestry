@@ -5,7 +5,7 @@
 **Book:** `engineering-team/audits/tapestry-explorer-first-version/book.md` (PRD-backed)
 **Source PRD:** `product-team/prd/tapestry-explorer.md`
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review.
-**Queue:** `product-team/stories-queue.md`, "Stories Queue: Tapestry Explorer", Block 1 (queue stories 1 to 6). The queue order is the pickup order.
+**Queue:** `product-team/stories-queue.md`, "Stories Queue: Tapestry Explorer", Block 1 (queue stories 1 to 6, seven stories here). The queue order is the pickup order.
 
 ## What this is
 
@@ -15,12 +15,15 @@ The first block carries a reader from the account menu to the reason a word fail
 
 `stories/tapestry-explorer-read/`, in the queue's order. Each is promoted from its queue brief with `/plan-feature` when it is picked up, and numbered within this epic from 1.
 
-1. **Open the Explorer and see every concept** (queue story 1). Not yet promoted.
-2. **The Concepts table in full, and the rules every table shares** (queue story 2). Not yet promoted.
-3. **One concept: its overview and its tables** (queue story 3). Not yet promoted.
-4. **One word: each validation node's mark and its reason** (queue story 4). Not yet promoted.
-5. **One word: its fields at its tier** (queue story 5). Not yet promoted.
-6. **The failing words of a concept** (queue story 6). Not yet promoted.
+1. **Open the Explorer and see every concept** (queue story 1). Done.
+2. **The Concepts table in full, and the rules every table shares** (queue story 2). Done.
+3. **One concept: its overview, its elements and its sets** (queue story 3, first half). Promoted 2026-12-10.
+4. **One concept: its properties, its core nodes and its relationships** (queue story 3, second half). Promoted 2026-12-10.
+5. **One word: each validation node's mark and its reason** (queue story 4). Not yet promoted.
+6. **One word: its fields at its tier** (queue story 5). Not yet promoted.
+7. **The failing words of a concept** (queue story 6). Not yet promoted.
+
+On 2026-12-10 the owner split queue story 3 in two at planning, so queue stories 4 to 6 are this epic's #5 to #7.
 
 ## ADRs
 

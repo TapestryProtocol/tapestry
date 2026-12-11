@@ -159,3 +159,5 @@ Four graph files stay, and a test holds why. In each, the files module is requir
 - The normalize routes, the rules group's rulebook, status and the routes under `/api/firmware/`.
 - Loading the reader for the lifecycle group.
 - The protected paths.
+
+*Note, 2026-12-11:* the table's concept slugs are seventeen. `tapestry` joined them because `graph list-tapestries` names it (ADR `tapestry-explorer-read/0003`, Amendment 3). Of firmware 1.0.0's 41 concepts, 24 are now outside the table.
