@@ -5,7 +5,7 @@
 **Story:** `engineering-team/stories/graph-operations-first-slice/105-mark-field-checks-its-own-inputs.md`
 **Builds on:** ADR graph-operations-foundation/0005 (Decisions 4, 5 and 7: the property name, the rule, mark-field), graph-operations-foundation/0004 (guards, and a refusal's `rule`), graph-operations-first-slice/0018 (Decision 11 and Amendment 4, item 2: mark-field's lock and the rule's second run), 0057 (the fifteen rules `rules check-brain` runs)
 
-Accepted on 2026-12-10: the owner accepted the epic's decision 8 on 2026-12-10, and Option B is the design's default.
+Accepted on 2026-12-11 under the owner's standing instruction for this work. The checks' order and codes follow his ruling of 2026-12-10 (the epic's decision 8). Option B, one run after the lock, is the design's default and is listed for his review. If he prefers Option A, an amendment brings back the run before the lock.
 
 ## Context
 
@@ -36,7 +36,7 @@ As today, with the operation's own function in place of the rule. A mark the gra
 `apply` takes the lock first and checks next. Nothing is read before the lock.
 
 - One run, and the reads it makes are the reads `apply` goes on to use.
-- A call that will be refused waits for the lock when another write holds the header. ADR 0103 proposes the same for create-concept.
+- A call that will be refused waits for the lock when another write holds the header. The story that lets a concept's slug repeat proposes the same for create-concept.
 - One answer differs from today's. A mark that arrives while another write is adding its field, or making it plain, is refused today by the run before the lock. Here it waits and is made. That is the answer the same call gets a moment later today.
 
 ### Option C. Once, before the lock
@@ -60,7 +60,7 @@ It gives back what story 43 closed: a type change or a removal that commits whil
 
 - A refusal of mark-field has no `rule` field. Its `code`, status and `error` are as before. The CLI prints a refusal's `code` and `error`; nothing in this repository reads `rule` off a mark-field refusal.
 - A refused mark waits for the header's lock, where today it answers at once. It holds that one lock and no other, so it adds no lock cycle to those ADR 0018 Amendment 4, item 3 lists.
-- A mark reads the concept and its elements once, where today it reads them three times.
+- `checkMark` and `apply` read the concept once and its elements once, where today each is read three times. `marksOf` adds reads of its own. It reads the header of every concept that has a mark, once in the checks and once more in the mapping after the MERGE, so a concept marked before the call is read again in the checks and the concept this call marks is read again in the mapping.
 - **A stopgap, named.** The eight messages and five `when` texts now stand in two files. The task that rewrites the rulebook deletes the rule's file and ends the copy. Until then a test holds the two equal (the test plan's MC3), and it goes with the file.
 - **Words that turn false and stay.** `docs/GRAPH_RULES.md` entry 3, the firmware's graph-rule element and the rule file's own comment say the rule is mark-field's guard, so `rules list-rules` says it too. They are under the paths this epic keeps, and wait for the rulebook task.
 - Once this ADR is accepted, ADR graph-operations-foundation/0005 (Decisions 5 and 7) and ADR 0018 (Amendment 4, item 2) each get an Amendment that points here.
