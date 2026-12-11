@@ -14,6 +14,11 @@
  *              (AC1, AC2, AC5, AC7)
  *   P10 to P12 the tapestry concept's address is given to the pages, never built by them (AC13)
  *   S1 to S9   the hooks, the clients, the routes and the pages' words (AC1, AC4, AC5, AC8, AC12 to AC14)
+ *   Review round 1: P13 the mark must be true, the first header at a handle wins, an array is no graph block (finding
+ *   7, U2, U3, U5); P14 addressChunks leaves out an address over 512 characters and keeps each request under the
+ *   length budget (finding 5); P15 fetchNodeJson over 51 imports, an address with & in it and one over 512 characters,
+ *   with a stand-in fetch (findings 5 and 6, V17, V18); S10 with the graph down the directory lists the own Tapestries
+ *   from the relay, at the address the failed answer gave (finding 1)
  */
 
 const fs = require('fs');
@@ -52,6 +57,7 @@ const NOT_INSTALLED_INDEX = 'The tapestry concept is not installed on this insta
 const NOT_INSTALLED_NEW = "The tapestry concept is not installed on this instance, so a Tapestry can't be made here.";
 const CONCEPT_FAILED = 'Could not read the tapestry concept:';
 const GRAPH_FAILED = "The graph couldn't be read, so this page shows what the relay holds.";
+const RELAY_LISTED = "The graph couldn't be read, so this list shows only the Tapestries the relay holds under this instance's tapestry concept.";
 
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return ''; } };
 const code = (p) => S.stripComments(read(p));
@@ -194,6 +200,68 @@ test('P9 [AC5]: addressChunks: distinct strings in order, fifty a chunk by defau
   assert(addressChunks(list, 20).every((x) => x.length <= 20) && addressChunks(list, 20).length === 6, 'size 20 gives chunks of at most 20');
 });
 
+test('P13 [AC1, AC5; review finding 7, U2, U3, U5]: own must be true; the first header at a handle wins; a graph block that is an array is none', async () => {
+  const { conceptOptionsFromHeaders, importGraphsFromNodeJson } = await options();
+  const out = conceptOptionsFromHeaders({
+    graphHeaders: [{ ...own('elk'), own: 'yes' }, { ...own('emu'), own: 1 }, own('owl', 'owl first'), own('owl', 'owl second')],
+  });
+  assert(same(out.map((o) => o.name), ['owl first']), `only the first owl: 'yes' and 1 are not true; got ${show(out.map((o) => o.name))}`);
+  const m = importGraphsFromNodeJson([{ uuid: 'a', json: { graph: [] } }, { uuid: 'b', json: { graph: [{ nodes: [] }] } }]);
+  assert(m.size === 0, `a graph block that is an array is skipped; got ${show([...m.keys()])}`);
+});
+
+test('P14 [AC5; review finding 5]: addressChunks leaves out an address over 512 characters, and cuts each chunk to the request budget', async () => {
+  const m = await options();
+  assert(m.ADDRESS_MAX_LENGTH === 512, `ADDRESS_MAX_LENGTH is 512; got ${show(m.ADDRESS_MAX_LENGTH)}`);
+  assert(Number.isInteger(m.NODE_JSON_QUERY_MAX) && m.NODE_JSON_QUERY_MAX > 0 && m.NODE_JSON_QUERY_MAX <= 7168,
+    `NODE_JSON_QUERY_MAX leaves the request line under nginx's 8 KB; got ${show(m.NODE_JSON_QUERY_MAX)}`);
+  assert(typeof m.overLongAddresses === 'function', 'conceptOptions.mjs exports overLongAddresses');
+  const long = 'x'.repeat(513);
+  const edge = `39999:${TA}:${'e'.repeat(512 - 72)}`;
+  assert(edge.length === 512, 'guard: the edge address is 512 characters');
+  const c = m.addressChunks(['a', long, edge, 'b']);
+  assert(same(c.flat(), ['a', edge, 'b']), `the 513 is left out, the 512 kept; got ${show(c.flat().map((x) => x.length))}`);
+  assert(same(m.overLongAddresses(['a', long, long, edge, 7]), [long]), 'overLongAddresses names the 513 once');
+  const big = Array.from({ length: 50 }, (_, i) => `39999:${TA}:${String(i).padStart(3, '0')}${'&'.repeat(400)}`);
+  const chunks = m.addressChunks(big);
+  const query = (chunk) => chunk.map((a) => `uuid=${encodeURIComponent(a)}`).join('&');
+  assert(chunks.length > 1 && same(chunks.flat(), big), `50 long addresses take several chunks, all kept in order; got ${chunks.length}`);
+  for (const ch of chunks) {
+    assert(ch.length <= 50 && query(ch).length <= m.NODE_JSON_QUERY_MAX, `each chunk's query is within ${m.NODE_JSON_QUERY_MAX}; got ${query(ch).length} for ${ch.length}`);
+  }
+});
+
+test('P15 [AC5, AC8; review findings 5 and 6, V17, V18]: fetchNodeJson asks for every import, an & kept, the 513 left out and warned, no answer lost', async () => {
+  const client = await import(pathToFileURL(NODE_JSON_CLIENT).href);
+  const urls = [];
+  const realFetch = globalThis.fetch;
+  const realWarn = console.warn;
+  const warned = [];
+  globalThis.fetch = async (url) => {
+    urls.push(String(url));
+    const asked = new URL(String(url), 'http://origin').searchParams.getAll('uuid');
+    const nodes = [...new Set(asked)].map((uuid) => ({ uuid, json: { graph: { nodes: [{ slug: uuid }] } } }));
+    return { ok: true, status: 200, json: async () => ({ success: true, count: nodes.length, nodes }) };
+  };
+  console.warn = (...a) => warned.push(a.join(' '));
+  try {
+    const amp = `39999:${OTHER}:cats&dogs-concept-graph`;
+    const long = `39999:${TA}:${'z'.repeat(600)}`;
+    const list = [...Array.from({ length: 51 }, (_, i) => `39999:${TA}:p15-${i}-concept-graph`), amp, long];
+    const nodes = await client.fetchNodeJson(list);
+    const got = nodes.map((n) => n.uuid);
+    assert(same([...got].sort(), [...list.slice(0, 52)].sort()), `every import but the 513 is answered, & intact; got ${got.length}: ${show(got.filter((u) => !list.includes(u)))}`);
+    assert(urls.length >= 2, `more than one request for 52 addresses; got ${urls.length}`);
+    const sent = urls.flatMap((u) => new URL(u, 'http://origin').searchParams.getAll('uuid'));
+    assert(sent.includes(amp) && !sent.includes(long), 'the & address is sent whole; the over-long one is not sent');
+    for (const u of urls) assert(u.startsWith('/api/concept-graph/node-json?') && u.length < 8192, `each request line is under 8 KB; got ${u.length}`);
+    assert(warned.some((w) => w.includes('512')), `the left-out address is reported; got ${show(warned)}`);
+  } finally {
+    globalThis.fetch = realFetch;
+    console.warn = realWarn;
+  }
+});
+
 // ── P-class: the tapestry concept's address is given, never built (AC13) ──
 
 const member = { handle: `39998:${TA}:dog`, shortSlug: 'dog', conceptGraphSlug: 'dog', descriptiveSlug: 'concept-header-for-the-concept-of-dogs', name: 'dog' };
@@ -317,6 +385,17 @@ test('S9 [AC14]: the pages say when the tapestry concept is not installed, and w
   assert(i.includes(NOT_INSTALLED_INDEX), 'Index.jsx holds its not-installed line');
   assert(n.includes(NOT_INSTALLED_NEW), 'NewTapestry.jsx holds its not-installed line');
   assert(i.includes(CONCEPT_FAILED) && n.includes(CONCEPT_FAILED), 'both hold the failed-read line');
+});
+
+test('S10 [AC14; review finding 1]: with the tapestry concept\'s read failed, the directory lists the own Tapestries from the relay at the address the answer gave, and says so', () => {
+  const c = code(CONCEPT_CLIENT);
+  assert(/\berr(or)?\.address\s*=/.test(c), 'the client carries the failed answer\'s address on its error');
+  const h = code(USE_CONCEPT);
+  assert(/relayAddress/.test(h), 'useTapestryConcept exposes relayAddress');
+  const i = read(INDEX);
+  assert(i.includes(RELAY_LISTED), 'Index.jsx holds the relay line');
+  assert(/relayAddress/.test(code(INDEX)), 'Index.jsx scans by the relayAddress the hook gives');
+  for (const f of [CONCEPT_CLIENT, USE_CONCEPT, INDEX]) assert(!/3999[89]:/.test(code(f)), `${path.basename(f)} builds no address`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -20,21 +20,28 @@ const FX = require('./fixtures/tapestries-seeded.json');
  *   B5  — an older concept-graph letter in the relay is never read.                                             [AC3]
  *   B6  — another author's concept graph the graph lacks is read from its letter, and only it.                  [AC6]
  *   B7  — an import with no member node resolves from the graph.                                                [AC5]
- *   B8  — with the graph down, the Tapestry's page says it shows what the relay holds, and the picker says it could
- *         not load concepts.                                                                                    [AC8]
- *   B9  — over an empty graph the create form says no concepts were found; over the kernel's table it offers them.
- *                                                                                                               [AC7]
+ *   B8  — with Neo4j down (every concept-graph read answers as the handlers do then), the Tapestry's page says it shows
+ *         what the relay holds, its add control says it could not load concepts, and the create form says it could
+ *         not read the tapestry concept and draws no form.                                               [AC8, AC14]
+ *   B9  — over an empty graph the create form says the tapestry concept is not installed and draws no form, and the
+ *         add control on a Tapestry's page offers nothing; over the kernel's table the form offers them.        [AC7]
  *   B10 — the directory scans and reads by the tapestry concept's address the server gave.                     [AC13]
  *   B11 — with the tapestry concept not installed, both pages say so; Tapestries under another author's concept are
  *         still listed.                                                                                        [AC14]
- *   B12 — with the tapestry concept's read failing, both pages say so and neither stays loading.               [AC14]
+ *   B12 — with the tapestry concept's read failing before it reaches the server (a gateway's 502), both pages say
+ *         so, neither stays loading, and the create form doesn't also say not installed.                       [AC14]
+ *   B13 — with Neo4j down, View Tapestries lists the own Tapestries from the relay, at the address the failed answer
+ *         gave, and says so; with the graph up it doesn't say so.                       [AC14; review finding 1]
+ *   B14 — a Tapestry made with the owner's own key is tagged with the address the server gave.
+ *                                                                                      [AC13; review finding 3]
  *   Every case ends with no request reaching a route this spec doesn't answer.
  *
  * ── Hermetic by construction ─────────────────────────────────────────────────────────────────────────────────────
  * Every /api route is mocked. The catch-all is registered FIRST (so every later route wins), answers 599 and is
- * counted. The concept-graph reads answer from tests/brainstorm/fixtures/tapestries-seeded.json. The tapestry concept is
- * mocked at MOVED, an address the kernel rule would never build, so a page that builds the address itself scans and tags
- * with another value, and fails. App routes (/tapestry/**) are answered with the served app shell.
+ * counted. The concept-graph reads answer from tests/brainstorm/fixtures/tapestries-seeded.json, its `down` section
+ * (status and body) when Neo4j is down. The tapestry concept is mocked at MOVED, an address the kernel rule would never
+ * build, so a page that builds the address itself scans and tags with another value, and fails; the down answer's
+ * address is moved the same way. App routes (/tapestry/**) are answered with the served app shell.
  *
  * ── Running it ───────────────────────────────────────────────────────────────────────────────────────────────────
  *   cd ui && npx vite build --outDir ../tmp/tapestries-dist --emptyOutDir
@@ -51,6 +58,7 @@ const GRAPH_FAILED = "The graph couldn't be read, so this page shows what the re
 const NOT_INSTALLED_INDEX = 'The tapestry concept is not installed on this instance, so it has no Tapestries of its own.';
 const NOT_INSTALLED_NEW = "The tapestry concept is not installed on this instance, so a Tapestry can't be made here.";
 const CONCEPT_FAILED = 'Could not read the tapestry concept:';
+const RELAY_LISTED = "The graph couldn't be read, so this list shows only the Tapestries the relay holds under this instance's tapestry concept.";
 const URL_NEW = '/tapestry/tapestries/new';
 const URL_INDEX = '/tapestry/tapestries';
 const D_TAG = 'tapestry-seeded-a1b2c3d4';
@@ -131,12 +139,24 @@ function matches(ev, f) {
   return true;
 }
 
+/** The answers of FX.down, as the handlers give them with Neo4j down, the tapestry concept's address moved to MOVED. */
+function downAnswers() {
+  const d = FX.down;
+  if (!d) throw new Error('the fixture has no down section: run test/operations/tapestries-routes-read-graph.test.js with UPDATE_FIXTURES=1');
+  const concept = JSON.parse(JSON.stringify(d.tapestryConcept));
+  if (concept.body && concept.body.address === header('tapestry')) concept.body.address = MOVED;
+  return { conceptHeaders: d.conceptHeaders, tapestryConcept: concept, nodeJson: d.nodeJson };
+}
+
 /**
  * Mock every route the pages and their frame ask. opts: fx (the fixture section the graph answers from), relay (the
- * relay's events), graphDown (the concept-headers, node-json and core-nodes reads answer 500), tapestryConcept (the
- * firmware-concept answer), conceptDown (that read answers 500), heldRows (the directory's graph read). → log.
+ * relay's events), down (Neo4j down: the concept-graph reads answer FX.down's status and body, and the directory's graph
+ * read 500), tapestryConcept (the firmware-concept answer), gateway (that read answers a gateway's 502 page), heldRows
+ * (the directory's graph read). → log.
  */
-async function mock(page, { fx = FX.seeded, relay = [], graphDown = false, tapestryConcept = MOVED_CONCEPT, conceptDown = false, heldRows = [] } = {}) {
+async function mock(page, { fx = FX.seeded, relay = [], down = false, tapestryConcept = MOVED_CONCEPT, gateway = false, heldRows = [] } = {}) {
+  const D = down ? downAnswers() : null;
+  const answer = (x) => json(x.body, x.status);
   const log = { unmocked: [], scans: [], graph: [], published: [], queries: [] };
   await page.route('**/api/**', (r) => {
     log.unmocked.push(`${r.request().method()} ${new URL(r.request().url()).pathname}`);
@@ -159,6 +179,7 @@ async function mock(page, { fx = FX.seeded, relay = [], graphDown = false, tapes
   await page.route('**/api/auth/user-classification', (r) => r.fulfill(json({ success: true, classification: OWNER.classification, pubkey: OWNER.pubkey, assistantPubkey: OWNER.assistantPubkey })));
   await page.route('**/api/assistant/attention**', (r) => r.fulfill(json({ success: true, signedIn: true, hasAssistant: false, actions: {} })));
   await page.route('**/api/setup/status**', (r) => r.fulfill(json({ success: true, signedIn: true, steps: {} })));
+  await page.route('**/api/publish-policy', (r) => r.fulfill(json({ success: true, allowExternalPublish: false })));
   await page.route('**/api/settings', (r) => r.fulfill(json({ success: true, settings: { aRelays: {} }, defaults: { aRelays: {} }, overrides: {}, settingsPath: '/tmp/settings.json' })));
   // The relay.
   await page.route('**/api/strfry/scan**', (r) => {
@@ -177,6 +198,7 @@ async function mock(page, { fx = FX.seeded, relay = [], graphDown = false, tapes
     let body = {};
     try { body = r.request().postDataJSON() || {}; } catch { /* no body */ }
     log.queries.push(body);
+    if (down) return r.fulfill(json({ success: false, error: 'Neo4j is unavailable' }, 500));
     const held = typeof body.cypher === 'string' && body.cypher.includes('$ownConcept');
     return r.fulfill(json({ success: true, data: held ? heldRows : [], records: [] }));
   });
@@ -186,12 +208,14 @@ async function mock(page, { fx = FX.seeded, relay = [], graphDown = false, tapes
     const p = u.pathname;
     if (p.startsWith('/api/concept-graph/firmware-concept/')) {
       log.graph.push({ path: p });
-      if (conceptDown) return r.fulfill(json({ success: false, error: 'graph unavailable' }, 500));
+      if (gateway) return r.fulfill({ status: 502, contentType: 'text/html', body: '<html><body><h1>502 Bad Gateway</h1></body></html>' });
+      if (D) return r.fulfill(answer(D.tapestryConcept));
       return r.fulfill(json(tapestryConcept));
     }
     const uuids = u.searchParams.getAll('uuid');
     log.graph.push({ path: p, uuids });
-    if (graphDown) return r.fulfill(json({ success: false, error: 'graph unavailable' }, 500));
+    if (D && p === '/api/concept-graph/concept-headers') return r.fulfill(answer(D.conceptHeaders));
+    if (D) return r.fulfill(answer(D.nodeJson));
     if (p === '/api/concept-graph/concept-headers') return r.fulfill(json(fx.conceptHeaders));
     if (p === '/api/concept-graph/node-json') {
       const known = (fx.nodeJson && fx.nodeJson.nodes) || [];
@@ -351,25 +375,37 @@ test.describe('The Tapestries pages read the instance\'s concepts from the graph
     await noneUnmocked(page, log);
   });
 
-  test('B8: with the graph down, the Tapestry\'s page says it shows what the relay holds, and the picker says it could not load concepts (AC8)', async ({ page }) => {
+  test('B8: with Neo4j down, the Tapestry\'s page shows what the relay holds, its add control could not load concepts, and the create form could not read the tapestry concept (AC8, AC14)', async ({ page }) => {
+    expect(FX.down && FX.down.conceptHeaders.status, 'the fixture holds the handlers\' answers with Neo4j down').toBe(500);
     const el = element();
-    const log = await mock(page, { relay: [el, OLD_DOG_GRAPH], graphDown: true });
+    const log = await mock(page, { relay: [el, OLD_DOG_GRAPH], down: true });
     await openDetail(page);
     await expect(page.getByText(GRAPH_FAILED)).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(expected([graphOf(el), graphOf(OLD_DOG_GRAPH)]))).toBeVisible({ timeout: 10000 });
-    await openNew(page);
+    await page.getByRole('textbox', { name: /add a concept/i }).fill('cow');
     await expect(page.getByText(/^Could not load concepts:/)).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(/Loading concepts/)).toHaveCount(0);
+    await openNew(page);
+    await expect(page.getByText(new RegExp(`^${CONCEPT_FAILED}`))).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(NOT_INSTALLED_NEW)).toHaveCount(0);
+    await expect(page.getByPlaceholder(/tapestry for dog/i)).toHaveCount(0);
     await noneUnmocked(page, log);
   });
 
-  test('B9: over an empty graph no concepts are found; over the kernel\'s table relationship-type is offered (AC7)', async ({ page }) => {
-    let log = await mock(page, { fx: FX.empty });
+  test('B9: over an empty graph the create form says not installed and the add control offers nothing; over the kernel\'s table relationship-type is offered (AC7)', async ({ page }) => {
+    const el = element();
+    let log = await mock(page, { fx: FX.empty, tapestryConcept: FX.empty.tapestryConcept, relay: [el] });
     await openNew(page);
-    await expect(page.getByText('No concepts found on this instance.')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(NOT_INSTALLED_NEW)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByPlaceholder(/tapestry for dog/i)).toHaveCount(0);
+    await expect(page.getByText('No concepts found on this instance.')).toHaveCount(0);
+    await page.goto(URL_DETAIL);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('textbox', { name: /add a concept/i }).fill('dog');
+    await expect(page.getByText(/No addable concepts match/)).toBeVisible({ timeout: 10000 });
     await noneUnmocked(page, log);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
-    log = await mock(page, { fx: FX.kernel });
+    log = await mock(page, { fx: FX.kernel, tapestryConcept: FX.kernel.tapestryConcept });
     await openNew(page);
     await search(page).fill('relationship-type');
     await expect(option(page, 'relationship-type')).toBeVisible({ timeout: 10000 });
@@ -412,15 +448,62 @@ test.describe('The Tapestries pages read the instance\'s concepts from the graph
     }
   });
 
-  test('B12: with the tapestry concept\'s read failing, both pages say so and neither stays loading (AC14)', async ({ page }) => {
-    const log = await mock(page, { conceptDown: true });
+  test('B12: with the tapestry concept\'s read failing at a gateway, both pages say so and neither stays loading (AC14)', async ({ page }) => {
+    const log = await mock(page, { gateway: true, relay: [element()] });
     await page.goto(URL_INDEX);
     await page.waitForLoadState('networkidle');
     await expect(page.getByText(new RegExp(`^${CONCEPT_FAILED}`))).toBeVisible({ timeout: 10000 });
     await expect(page.locator('.page').getByText(/Loading/)).toHaveCount(0);
+    await expect(page.getByText(RELAY_LISTED)).toHaveCount(0);
+    await expect(page.getByText(NOT_INSTALLED_INDEX)).toHaveCount(0);
+    expect(log.scans.filter((f) => Array.isArray(f['#z']))).toEqual([]);
     await openNew(page);
     await expect(page.getByText(new RegExp(`^${CONCEPT_FAILED}`))).toBeVisible({ timeout: 10000 });
     await expect(page.locator('.page').getByText(/Loading/)).toHaveCount(0);
+    await expect(page.getByText(NOT_INSTALLED_NEW)).toHaveCount(0);
+    await noneUnmocked(page, log);
+  });
+
+  test('B13: with Neo4j down, View Tapestries lists the own Tapestries from the relay at the address the failed answer gave, and says so (AC14)', async ({ page }) => {
+    const log = await mock(page, { down: true, relay: [element()] });
+    await page.goto(URL_INDEX);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByText(RELAY_LISTED)).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('table.data-table tbody tr', { hasText: 'Seeded' })).toHaveCount(1, { timeout: 10000 });
+    await expect(page.getByText(new RegExp(`^${CONCEPT_FAILED}`))).toHaveCount(0);
+    await expect(page.getByText(NOT_INSTALLED_INDEX)).toHaveCount(0);
+    const z = log.scans.filter((f) => Array.isArray(f['#z']));
+    expect(z.length).toBe(1);
+    expect(z[0]['#z']).toEqual([MOVED]);
+    await noneUnmocked(page, log);
+    // With the graph up the line is not there.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    const up = await mock(page, { relay: [element()] });
+    await page.goto(URL_INDEX);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('table.data-table tbody tr', { hasText: 'Seeded' })).toHaveCount(1, { timeout: 10000 });
+    await expect(page.getByText(RELAY_LISTED)).toHaveCount(0);
+    await noneUnmocked(page, up);
+  });
+
+  test('B14: a Tapestry made with the owner\'s own key is tagged with the address the server gave (AC13)', async ({ page }) => {
+    const log = await mock(page, { relay: [] });
+    await page.addInitScript((pk) => {
+      window.nostr = {
+        getPublicKey: async () => pk,
+        getRelays: async () => ({}),
+        signEvent: async (ev) => ({ ...ev, pubkey: pk, id: 'f'.repeat(64), sig: '0'.repeat(128) }),
+      };
+    }, OWNER.pubkey);
+    await openNew(page);
+    await search(page).fill('dog');
+    await option(page, 'dog').click();
+    await page.getByPlaceholder(/tapestry for dog/i).fill('Dogs, my key');
+    await page.getByRole('combobox').selectOption('client');
+    await page.getByRole('button', { name: /create tapestry/i }).click();
+    await expect.poll(() => log.published.length, { timeout: 10000 }).toBe(1);
+    expect(log.published[0].signAs).toBe('client');
+    expect(log.published[0].event.tags.filter((t) => t[0] === 'z')).toEqual([['z', MOVED]]);
     await noneUnmocked(page, log);
   });
 });

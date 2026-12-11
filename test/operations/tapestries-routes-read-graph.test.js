@@ -22,6 +22,11 @@
  *   TR1 to TR5 the headers read (AC1, AC2, AC7); TR6 to TR13 the node-json read (AC4, AC12); TR14 the files of these
  *   reads (AC9, AC10); TR15 the browser check's fixture (AC11); TC1 to TC9 the tapestry concept's address (AC12); NJ1 to
  *   NJ4 src/lib/nodeJson.js with its dependencies injected (AC4, AC9)
+ *   Review round 1: TR16 node-json loads the reader first (finding 4, N8); TR17 concept-headers loads no reader (finding
+ *   4, H1); TR18 the route builds no address (finding 3, F10); TR19 the OpenAPI limits are the route's (finding 7, D2);
+ *   TR20 the edges of the limits (finding 7, N3, N6, N10); TC10 a header with the NostrEvent label alone (finding 7, F6);
+ *   TC11 with the graph down the failure still gives the kernel rule's address (finding 1); NJ5 repeats are asked once
+ *   (finding 7, J7)
  */
 
 const fs = require('fs');
@@ -100,6 +105,7 @@ function routes(state, calls, { noAssistant = false, failReads = false, lmdb = n
   assert(line, `the routes child printed no result (exit ${r.status}): ${String(r.stderr || '').slice(-600)}`);
   const out = JSON.parse(line.slice(7));
   assert(!out.error, `the routes child failed: ${String(out.error).split('\n').slice(0, 6).join(' | ')}`);
+  out.log = CG.readState(stateFile).log || [];
   return out;
 }
 /** One call's body, asserting status 200. */
@@ -248,6 +254,70 @@ test('TR13 [AC4, AC12]: the file registers node-json, firmware-concept/:slug and
   for (const p of want) assert(registered.includes(p), `${p} is registered; got ${show(registered)}`);
 });
 
+test('TR20 [AC4; review finding 7, N3, N6, N10]: exactly 512 characters is taken; 51 values of which 50 are distinct are taken; a value that is not a string is refused', () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => `39999:${TA}:tr20-${i}`);
+  const calls = [
+    nodeJson(['x'.repeat(512)]),
+    nodeJson([...many(50), many(50)[0]]),
+    nodeJson(5),
+    nodeJson({ a: 'b' }),
+    nodeJson([cg('dog'), 7]),
+    nodeJson([['nested']]),
+    nodeJson({ length: '3' }),
+  ];
+  const out = routes(empty(), calls).results;
+  assert(out[0].status === 200 && out[0].body.count === 1, `512 characters answers 200 with count 1; got ${out[0].status} ${show(out[0].body).slice(0, 200)}`);
+  assert(out[1].status === 200 && out[1].body.count === 50, `51 values, 50 distinct, answers 200 with count 50: the limit counts distinct addresses; got ${out[1].status} ${show(pick(out[1].body, ['count', 'error']))}`);
+  out.slice(2).forEach((r, i) => {
+    assert(r.status === 400 && r.body && r.body.success === false, `non-string ${i + 1} answers 400; got ${show(r).slice(0, 300)}`);
+  });
+});
+
+test('TR16 [AC9; review finding 4, N8]: node-json loads the reader first: with HAS_TAG renamed by its element, a node tagged over the new name answers its JSON', () => {
+  const s = H.seedFirmware(F.emptyGraph(), { change: { HAS_TAG: { alias: 'TAGGED_AS' } } }).state;
+  const at = `39999:${TA}:renamed-tag-graph`;
+  const node = F.addNode(s, ['NostrEvent'], { uuid: at, kind: 39999, pubkey: TA, name: 'renamed-tag-graph' });
+  const tag = F.addNode(s, ['NostrEventTag'], { type: 'json', value: JSON.stringify({ graph: { nodes: [{ slug: 'renamed' }] } }) });
+  tag.labels = tag.labels.filter((l) => l !== 'TapestryNode');
+  s.rels.push({ eid: s.nextEid++, type: 'TAGGED_AS', from: node.eid, to: tag.eid, props: {} });
+  const b = body(s, nodeJson([at]));
+  assert(b.count === 1 && b.nodes[0].json && same(b.nodes[0].json.graph, { nodes: [{ slug: 'renamed' }] }),
+    `the node's JSON is read over TAGGED_AS, the name the reader loaded; got ${show(b)}`);
+});
+
+test('TR17 [AC1; review finding 4, H1]: concept-headers loads no installed-firmware snapshot: it runs neither the reader\'s list read nor its elements read', () => {
+  const out = routes(seededOnly(), ['concept-headers']);
+  assert(out.results[0].status === 200, `concept-headers answers 200; got ${show(out.results[0]).slice(0, 200)}`);
+  const reads = out.log.filter((e) => e.call === 'read').map((e) => e.query);
+  assert(reads.length > 0, 'guard: the log holds the headers read');
+  assert(!reads.some((q) => /AS installed\b/.test(q) || /relationshipType/.test(q)), `no read of the reader's; got ${show(reads)}`);
+});
+
+test('TR18 [AC12, AC13; review finding 3, F10]: src/api/concept-graph/index.js builds no address: no 39998, no TA_PUBKEY, no assistant key; firmware-concept asks conceptAddress', () => {
+  const text = S.stripComments(fs.readFileSync(path.join(ROOT, 'src/api/concept-graph/index.js'), 'utf8'));
+  for (const re of [/39998/, /TA_PUBKEY/, /getOwnerAssistantPubkey/, /assistantKeys/]) assert(!re.test(text), `the code matches none of ${re}`);
+  const start = text.indexOf('async function handleFirmwareConcept');
+  assert(start >= 0, 'the file has handleFirmwareConcept');
+  const fn = text.slice(start, text.indexOf('\n}\n', start));
+  assert(/installedFirmware\.conceptAddress\(\s*slug\s*\)/.test(fn), `handleFirmwareConcept calls installedFirmware.conceptAddress(slug); got ${fn.slice(0, 600)}`);
+});
+
+test('TR19 [AC4; review finding 7, D2]: the OpenAPI document gives node-json\'s limits as the route keeps them: maxItems 50, maxLength 512', () => {
+  const yaml = require('js-yaml');
+  const doc = yaml.load(fs.readFileSync(path.join(ROOT, 'src/api/openapi.yaml'), 'utf8'));
+  const op = doc.paths['/api/concept-graph/node-json'] && doc.paths['/api/concept-graph/node-json'].get;
+  assert(op, 'the document has GET /api/concept-graph/node-json');
+  const p = (op.parameters || []).find((x) => x.name === 'uuid');
+  assert(p && p.schema, `a uuid parameter with a schema; got ${show(p)}`);
+  const sch = p.schema.oneOf ? p.schema.oneOf.find((x) => x.type === 'array') : p.schema;
+  assert(sch && sch.maxItems === 50, `maxItems 50; got ${show(p.schema)}`);
+  const item = sch.items || {};
+  assert(item.maxLength === 512 && item.minLength === 1, `items of 1 to 512 characters; got ${show(item)}`);
+  // The route's own limits, read from its code, are the same numbers.
+  const code = fs.readFileSync(path.join(ROOT, 'src/api/concept-graph/index.js'), 'utf8');
+  assert(/NODE_JSON_MAX = 50;/.test(code) && /ADDRESS_MAX_LENGTH = 512;/.test(code), 'the route keeps 50 and 512');
+});
+
 // ── the files of these reads (AC9, AC10; Decisions 9 and 12) ──
 
 test('TR14 [AC9, AC10]: the five files of these reads read none of the firmware\'s files, and none is on the allowed list', () => {
@@ -285,6 +355,9 @@ test('TR15 [AC11]: the answers the browser check serves equal tests/brainstorm/f
   const k = routes(kernelOnly(), ['concept-headers', tapestryConcept()]).results;
   const e = routes(empty(), ['concept-headers', tapestryConcept(), nodeJson(pair)]).results;
   for (const x of [...r, ...k, ...e]) assert(x.status === 200 && x.body && x.body.success === true, `each answers 200 with success; got ${show(x).slice(0, 300)}`);
+  // Neo4j down (review finding 2): what the handlers answer when every read fails, status and body.
+  const d = routes(s, ['concept-headers', tapestryConcept(), nodeJson(pair)], { failReads: true }).results;
+  for (const x of d) assert(x.status === 500 && x.body && x.body.success === false, `with the reads failing each answers 500; got ${show(x).slice(0, 300)}`);
   const list = F.installedGraphJson(s);
   const at = list && list.installedFirmware ? list.installedFirmware.at : null;
   const got = maskAt({
@@ -292,6 +365,7 @@ test('TR15 [AC11]: the answers the browser check serves equal tests/brainstorm/f
     seeded: { conceptHeaders: r[0].body, tapestryConcept: r[1].body, nodeJson: r[2].body, coreNodes: { [header('dog')]: r[3].body } },
     kernel: { conceptHeaders: k[0].body, tapestryConcept: k[1].body },
     empty: { conceptHeaders: e[0].body, tapestryConcept: e[1].body, nodeJson: e[2].body },
+    down: { conceptHeaders: d[0], tapestryConcept: d[1], nodeJson: d[2] },
   }, at);
   if (process.env.UPDATE_FIXTURES === '1') {
     fs.mkdirSync(path.dirname(FIXTURE), { recursive: true });
@@ -358,6 +432,25 @@ test('TC8 [AC12]: with no assistant key, not installed and address null; with ev
   assert(n.success === true && n.installed === false && n.address === null, `not installed with no key; got ${show(n)}`);
   const f = routes(seededOnly(), [tapestryConcept()], { failReads: true }).results[0];
   assert(f.status === 500 && f.body && f.body.success === false, `500 when the reads fail; got ${show(f)}`);
+});
+
+test('TC11 [AC12, AC14; review finding 1]: with every read failing, the 500 still gives the kernel rule\'s address from the reader, and with no assistant key none', () => {
+  for (const state of [seededOnly(), empty()]) {
+    const f = routes(state, [tapestryConcept()], { failReads: true }).results[0];
+    assert(f.status === 500 && f.body && f.body.success === false && typeof f.body.error === 'string', `500 with an error; got ${show(f)}`);
+    assert(f.body.slug === 'tapestry' && f.body.address === header('tapestry'), `the answer gives slug tapestry and the kernel rule's address, so the directory can still ask the relay; got ${show(f.body)}`);
+    assert(!('installed' in f.body) || f.body.installed === null, `whether it is installed is not known; got ${show(f.body.installed)}`);
+  }
+  const n = routes(seededOnly(), [tapestryConcept()], { failReads: true, noAssistant: true }).results[0];
+  assert(n.status === 500 && n.body.address === null, `with no assistant key the 500 gives no address; got ${show(n)}`);
+});
+
+test('TC10 [AC12; review finding 7, F6]: a concept header with the NostrEvent label and no TapestryNode is installed', () => {
+  const s = minusTapestry(kernelOnly());
+  const node = F.addNode(s, ['NostrEvent', 'ConceptHeader'], { uuid: header('tapestry'), kind: 39998, pubkey: TA, name: 'tapestry' });
+  node.labels = node.labels.filter((l) => l !== 'TapestryNode');
+  const b = body(s, tapestryConcept());
+  assert(same(b, installedAt('kernel')), `installed at the kernel rule's address; got ${show(b)}`);
 });
 
 test('TC9 [AC12; Decision 3]: the reader: tapestry is in its table, conceptAddress answers it; ownsHeader', async () => {
@@ -431,6 +524,18 @@ test('NJ3 [AC4]: rows become { uuid, json }: inline JSON parsed, no row null, an
     resolveValue: (v) => (v === 'lmdb:k' ? obj : v),
   });
   assert(same(viaStore, [{ uuid: 'c', json: obj }]), `the store's object; got ${show(viaStore)}`);
+});
+
+test('NJ5 [AC4; review finding 7, J7]: readNodeJson asks once per distinct address, given repeats, and answers each once', async () => {
+  const { readNodeJson } = loadNodeJson();
+  const calls = [];
+  const out = await readNodeJson(['a', 'b', 'a', 'b', 'a'], {
+    relName: () => 'HAS_TAG',
+    runCypher: async (q, p) => { calls.push(p.uuid); return []; },
+    resolveValue: (v) => v,
+  });
+  assert(same(calls, ['a', 'b']), `two statements, a then b; got ${show(calls)}`);
+  assert(same(out.map((x) => x.uuid), ['a', 'b']), `two entries in the order first asked; got ${show(out)}`);
 });
 
 test('NJ4 [AC9]: src/lib/nodeJson.js writes no relationship name and builds no address', () => {

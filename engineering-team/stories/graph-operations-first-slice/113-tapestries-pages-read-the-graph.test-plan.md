@@ -4,6 +4,8 @@
 **ADR:** `engineering-team/decisions/graph-operations-first-slice/0113-tapestries-pages-read-the-graph.md`
 **Amended:** 2026-12-10, before the build, with the ADR's Amendment 1: `KERNEL.slugs` holds `tapestry` (seventeen slugs), and `alsoNamed` and `namedConceptAddress` are dropped. TR3, TC3, TC4, TC9, P6 and B11 changed with it. No case counts the table as a fixed number.
 
+**Amended:** 2026-12-10, after review round 1 (`engineering-team/reviews/graph-operations-first-slice/113-tapestries-pages-read-the-graph.md`). B8, B9 and B12 are re-aimed. B13, B14, TR16 to TR20, TC10, TC11, NJ5, P13 to P15 and S10 are new, and TR15 writes a `down` section. They are listed under "Review round 1" below.
+
 ## How the gate finds the suites
 
 - A suite under `test/operations/` is found by `test/operations.test.js` through `test/helpers/discoverSuites.js`. It exports `{ run }` from `graphOpsSuite.makeSuite`. It needs no registry line.
@@ -17,7 +19,7 @@
 | `test/operations/tapestries-routes-read-graph.test.js` | new | TR1 to TR15, NJ1 to NJ4, TC1 to TC9 |
 | `test/helpers/conceptGraphRoutesChild.js` | new | runs the concept-graph handlers in a child |
 | `test/tapestries-pages-read-graph.test.js` | new, with a line in `test/registry.js` | P1 to P12, S1 to S9 |
-| `tests/brainstorm/tapestries-pages-read-graph.spec.js` | new | B0 to B12 |
+| `tests/brainstorm/tapestries-pages-read-graph.spec.js` | new | B0 to B14 |
 | `tests/brainstorm/fixtures/tapestries-seeded.json` | new | the routes' answers the spec serves |
 | `test/graph-only-concepts-in-tapestries.test.js` | changed | re-aimed (RA1) |
 | `test/add-a-concept-to-a-tapestry.test.js` | changed | re-aimed (RA2) |
@@ -211,6 +213,45 @@ Events the cases use, each signed by `TA` unless named:
 - **B11 [AC14].** `tapestryConcept: FX.empty`. View Tapestries shows `The tapestry concept is not installed on this instance, so it has no Tapestries of its own.`, makes no scan with a `#z`, and sends `params.ownConcept` as `''`. With the graph read answering one held Tapestry under `39998:<OTHER>:tapestry`, its row is listed. The create form shows `The tapestry concept is not installed on this instance, so a Tapestry can't be made here.` and has no title field. (`FX.kernel` answers installed since the table holds `tapestry`, so it is not used here.)
 - **B12 [AC14].** With the `firmware-concept` route answering 500 `{ success: false, error: 'graph unavailable' }`, both pages show text that starts `Could not read the tapestry concept:` and neither stays loading.
 - **Every case** ends by asserting that `log.unmocked` is empty.
+
+## Review round 1
+
+Each case names the finding it answers, and the mutant it kills where the review ran one.
+
+### Node: the routes (`test/operations/tapestries-routes-read-graph.test.js`)
+
+- **TR15, the `down` section (finding 2).** The fixture gains `down: { conceptHeaders, tapestryConcept, nodeJson }`, each `{ status, body }`: what the handlers answer over SEEDED_ONLY with every read failing. Each is a 500 with `success: false`. The browser check answers Neo4j being down from it.
+- **TC11 (finding 1).** With every read failing, over SEEDED_ONLY and over EMPTY, `firmware-concept/tapestry` answers 500 with `success: false`, an error, `slug: 'tapestry'` and `address: 39998:<TA>:tapestry`, the kernel rule's address from the reader. `installed` is absent or null. With no assistant key the 500 gives `address: null`.
+- **TC10 (finding 7, F6).** KERNEL_ONLY without its tapestry header, and a concept header at that address labelled `NostrEvent` and `ConceptHeader` with no `TapestryNode`: installed at the kernel rule's address, basis kernel.
+- **TR16 (finding 4, N8).** A firmware whose `HAS_TAG` element has alias `TAGGED_AS`, and a node whose json tag hangs on `TAGGED_AS`: `node-json` answers its JSON. Without the load the read uses the kernel's name and answers null.
+- **TR17 (finding 4, H1).** Over SEEDED_ONLY, `concept-headers` runs neither of the reader's load reads: no logged read returns `installed` or names `relationshipType`.
+- **TR18 (finding 3, F10).** `src/api/concept-graph/index.js`, comments stripped, holds no `39998`, `TA_PUBKEY`, `getOwnerAssistantPubkey` or `assistantKeys`, and `handleFirmwareConcept` calls `installedFirmware.conceptAddress(slug)`.
+- **TR19 (finding 7, D2).** The OpenAPI document's `uuid` parameter of `node-json` is an array with `maxItems: 50` of strings with `minLength: 1` and `maxLength: 512`, the numbers the route keeps.
+- **TR20 (finding 7, N3, N6, N10).** An address of exactly 512 characters answers 200. 51 values of which 50 are distinct answer 200 with count 50: the limit counts distinct addresses, as the OpenAPI document says. `5`, `{ a: 'b' }`, `[cg('dog'), 7]`, `[['nested']]` and `{ length: '3' }` each answer 400.
+- **NJ5 (finding 7, J7).** `readNodeJson(['a', 'b', 'a', 'b', 'a'])` runs two statements, `a` then `b`, and answers two entries.
+
+### Node: the pages (`test/tapestries-pages-read-graph.test.js`)
+
+- **P13 (finding 7, U2, U3, U5).** A header with `own: 'yes'` or `own: 1` is not offered. Of two headers at one handle, the first is offered. A `graph` block that is an array maps nothing.
+- **P14 (finding 5).** `conceptOptions.mjs` exports `ADDRESS_MAX_LENGTH` (512), `NODE_JSON_QUERY_MAX` (at most 7,168) and `overLongAddresses`. `addressChunks` leaves out an address of 513 characters and keeps one of 512. Fifty addresses of about 1,250 encoded characters each take several chunks, all kept in order, each chunk at most 50 addresses with a query no longer than `NODE_JSON_QUERY_MAX`.
+- **P15 (findings 5 and 6, V17, V18).** `fetchNodeJson`, with a stand-in `fetch` and `console.warn`, over 51 imports, an address with `&` in its d-tag and one of over 600 characters. Every address but the long one is answered, the `&` address arrives whole, the long one is never sent, there is more than one request, each URL is under 8 KB, and a warning names 512.
+- **S10 (finding 1).** The client puts a failed answer's `address` on its error, `useTapestryConcept` exposes `relayAddress`, `Index.jsx` holds the relay line and scans by `relayAddress`, and none of the three builds an address.
+
+### Browser
+
+- The mock's `down` option answers the three concept-graph reads with `FX.down`'s status and body, the `tapestry` concept's address moved to `MOVED`. It answers the directory's graph read with 500. Its `gateway` option answers `firmware-concept` with a 502 HTML page. `graphDown` and `conceptDown` are gone. The frame answers `GET /api/publish-policy`.
+- **B8 [AC8, AC14] (finding 2).** `down`, `relay: [ELEMENT, OLD_DOG_GRAPH]`. The Tapestry's page shows the line of AC8 and the relay's counts. Typing `cow` in its add control shows `Could not load concepts:` and no "Loading concepts…". The create form shows `Could not read the tapestry concept:`, not the not-installed line, and no title field.
+- **B9 [AC7] (finding 2).** `fx: FX.empty` with `tapestryConcept: FX.empty.tapestryConcept`. The create form shows the not-installed line, no title field and no "No concepts found on this instance.". On the Tapestry's page, typing `dog` in the add control shows "No addable concepts match". With `fx: FX.kernel` and `FX.kernel.tapestryConcept`, `relationship-type` is offered.
+- **B12 [AC14] (finding 7, V9).** `gateway`, `relay: [ELEMENT]`. View Tapestries shows `Could not read the tapestry concept:`, neither the relay line nor the not-installed line, no `Loading`, and makes no `#z` scan. The create form shows the failed-read line and not the not-installed line.
+- **B13 [AC14] (finding 1).** `down`, `relay: [ELEMENT]`. View Tapestries shows `The graph couldn't be read, so this list shows only the Tapestries the relay holds under this instance's tapestry concept.`, lists `Seeded`, shows neither the failed-read line nor the not-installed line, and makes one `#z` scan, for `[MOVED]`. With the graph up the same page lists `Seeded` without the relay line.
+- **B14 [AC13] (finding 3, V23).** `relay: []`, a NIP-07 signer for the owner. The create form with `dog` picked and "my own key" chosen publishes one body with `signAs: 'client'` and the `z` tag `MOVED`.
+
+### What fails before the fixes
+
+- TR15 (no `down` section), TC11 (the 500 gives no address), TR17 (the load's reads run).
+- P14, P15, S10.
+- B8 and B13 (no `down` section).
+- The rest pin what the code already does, and each kills the mutant its finding names: TR16 N8, TR18 F10, TR19 D2, TR20 N3, N6 and N10, TC10 F6, NJ5 J7, P13 U2, U3 and U5, P15 V17 and V18, B12 V9, B14 V23.
 
 ## Existing suites re-aimed
 
