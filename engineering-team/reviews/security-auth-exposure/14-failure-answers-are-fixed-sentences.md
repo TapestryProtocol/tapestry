@@ -352,3 +352,293 @@ a reason from the closed list; the test plan's Verification names them.
     code throw. Mutation 76 has a case: the customer kind 10040 check with every failure kind; its returned `error`
     is not answered by the route, which is why no run saw it. Mutations 32, 56 and 67 stay: they change nothing an
     answer or a log line shows.
+
+## Round 2
+
+Verdict: approve with fixes. Round 1's four must-fix findings are fixed, and reverting each fix fails a test. One new must-fix: the relay refusal kept in the list update goes against ADR 0008 Decision 1 and no amendment records it. The other new findings are gaps in the tests and two small bounds in the helper.
+
+Reviewed: commits `7e68a7ee7` (tests) and `7f998c82e` (fixes) against `origin/staging`, on Node 24. The five suites pass in a scratch copy of the tree: `answer-failure` 46, `failure-answers-scan` 27, `failure-answers-walk` 16, `failure-answers-handlers` 24, `host-state-reads` 15. The tests-only commit fails as the test plan records for the three fast suites (41 and 5, 25 and 1, 14 and 1). The findings come from reading the code, from five small probes and from 102 mutations.
+
+### Round 1 findings
+
+1. Fixed. The label is `kind0 local read`. Putting the comma back fails R1 in the scan and both R5 tests in the walk (A1).
+2. Fixed. The whole revert fails R6 (A2). Three half reverts pass every suite (A3, A4, A5); see finding 28.
+3. Fixed. The whole revert fails R6 and case H22 of `curated-dlist-update-publish` (A6). `normalizeError` alone fails H22 (A7). The scan's stderr put back in its message passes (A8). The relay refusal that was kept is finding 23; the timeouts that now read `unexpected` are finding 25.
+4. Fixed. The revert fails four AC-5 tests, the self-Map's included, so that route does reach the key (A9).
+5. Fixed. A handler that never answers fails R5 (A10), as does the walk client without its chunked ending (A11). What the walk still can't see is in findings 30 and 31.
+6. Fixed. The writes-fail run reaches all eight writes, and a stand-in that ignores the filter fails R6 (C33). The run has one failure kind (`exit`) and no DList relays, so the relay sends of the list update are not walked.
+7. Fixed. `reasonOf` without the `REASON` check fails R7 (A12). Loosening `exit` or `killed by` in `REASON` fails R7 (C11, C12, C14). Removing any of three inner checks fails no test, because the outer check covers them (A13, A14, A15).
+8. Partly. Seven mutations of `framesOf` are killed (A16 to A22). The fallback's cut has no test that reaches it (finding 27), and a frame's path and function slot are not bounded (finding 26).
+9. Fixed. A23, A25, C16 and C17 are killed. The limit of 200 and the character set are not pinned (C18, C19). A24 survives: a child failure's `syscall` always holds a space, so `safeWord` refuses it before the guard is asked.
+10. Partly. A new site with a new entry fails R10 (A26). The ceiling does not have to equal the list (finding 32).
+11. Fixed. Each of the three reverts fails its AC-5 test (A27, A28, A29).
+12. Fixed. The shell form fails R12 (A30).
+13. Fixed. The log line and `details: stdout` each fail R13 (A31, A32).
+14. Fixed in the code, with no test. The catch at `neo4jStatus.js:74` can't run today, so the revert passes (A33). The story lists the other six sites.
+15. Fixed. Nineteen routes were added and each reaches a failing child in the walk.
+16. Fixed. Both template labels fail R1 (A34, A35). What the reader accepts in a lookup is finding 29.
+17. Fixed. The `.stderr` control and the spread control each fail without their code (A37, C37). The extra line in `wholeUse` is redundant (A36).
+18. Fixed. The status line reads "In progress (Review)" and the ADR has Amendment 1. Decision 7 is still a placeholder until the production deploy, as the ADR says.
+19. Fixed. The `parse_error` case fails without the wider match (A38).
+20. Fixed. The story has the list. It lacks the relay timeouts of finding 25.
+21. Fixed. Both older copies are on the story 20 list, unedited.
+22. Partly. Sixteen of the old survivors are now killed (B1 to B8, B10 to B12, B14, B16 to B18, B20). Mutation 47 still survives (finding 33). On the three called equivalent: 32 is, 56 and 67 are not (finding 35).
+
+### New findings
+
+#### 23. The relay refusal goes against Decision 1, and its limits are untested (must fix)
+
+`src/api/dlist-curation/update.js:80-90`, used at `:546`
+
+- ADR 0008 Decision 1 says nothing in an answer comes from an error, and names "a remote service's error body". `relayError` answers `err.message` when it reads as a refusal. The story records this under "Where the code differs"; the ADR has no amendment for it.
+- What a relay can send through it: a prefix, then up to 200 characters of anything but a line break. Checked: `error: ` followed by a link and markup comes back whole, and so does an escape character.
+- It is not limited to a relay's words. Any plain Error raised on that path whose message starts with a prefix is kept. Checked: `new Error('error: ENOENT: no such file, open <path>')` comes back whole. An Error with a known code gets its reason.
+- Nothing tests the limits. The pattern replaced by one that takes any text passes `curated-dlist-update-publish` and the walk (C1). So do the pattern without its length limit (C2), with line breaks allowed (C3), the reason check dropped (C4), and the local write sent through `relayError` (C6). The only case is `blocked: not today` (C5 killed).
+- Fix: bring the ADR and the code into agreement. Either the decider adds an amendment to ADR 0008 that names this exception and its bounds, or the answer keeps the prefix alone (`blocked`, `rate-limited` and the rest are a closed list). If the text stays, allow printable characters only. Add cases for 201 characters, a line break, an escape character, an Error with a code, a plain Error with no prefix, and the local write.
+
+#### 24. A string the library rejects with is answered whole (should fix)
+
+`src/api/dlist-curation/update.js:72`, reached from `:177` and `:546`; also `:544`
+
+- `normalizeError` returns a bare string as it is. The comment calls it a relay's own refusal. The relay client rejects a failed connection with `ev.message || "websocket error"`, which is the socket error's text.
+- Checked: on Node 22 and later the string is `websocket error`. With the `ws` package, which `ensureWebSocket` loads when Node has no WebSocket of its own, it is `connect ECONNREFUSED <address>:<port>`. The image installs Node 22; `package.json` allows 18 and up.
+- Line 544 answers a fulfilled `connection failure: …` text whole. The installed library never produces it.
+- Reach is small: the address belongs to a relay the answer already names. It is still an error's text on a route in the site list.
+- Fix: keep the two strings the handler expects (`connection timed out`, `websocket error`) and answer `unreachable` for any other. At `:544` answer `connection failure` alone.
+
+#### 25. On the relay path the handler's own timeouts now read `unexpected` (should fix)
+
+`src/api/dlist-curation/update.js:92-98`, `:285`, `:290`
+
+- `withTimeout` rejects with `new Error('connection timed out')` or `new Error('no answer within <n>ms')`. The library rejects with `new Error('publish timed out')`. Since round 1 every Error answers `reasonOf`, which gives `unexpected` for all three. Checked with each.
+- ADR curated-dlist-update/0006 §4 reports a reason for each place. A relay that did not answer in time is the common case, and the caller can no longer tell it from a fault.
+- Fix: have `withTimeout` reject with an error `reasonOf` reads as `timed out`, or with the handler's fixed string. Add a case. Add the change to the story's "Changes a caller can see".
+
+#### 26. A frame's path and function slot are unbounded, and the path keeps control characters (should fix)
+
+`src/lib/answer-failure.js:130-135`
+
+- Finding 9 bounded `path`. The frames go to the same line with no bound. Checked: an assigned stack that agrees with the head logs an escape character and a bell character in a frame's path, and a path of 5,000 characters gives a line of 5,085.
+- The function slot takes words with spaces at any length.
+- A message line shaped like a frame still gets through in two cases, both checked: the message is cut to its first line after the stack was read, or it is replaced by the tail of one of its lines. What gets through is the slot's words and a path under the checkout.
+- Fix: log a frame only when its relative path matches `PRINTABLE_PATH`. Hold the slot to an identifier, with `new` or `async` before it and `[as name]` after it, up to 80 characters. Say in the comment that a message cut after the stack was read can't be told apart.
+
+#### 27. The fallback's cut in `framesOf` is not tested (should fix)
+
+`test/answer-failure.test.js`, the R8 case `the same with the error renamed after it was made`; `src/lib/answer-failure.js:123-126`
+
+- That case renames the error before anything reads its stack. On this Node the stack then starts with the new name, so the first branch runs and the fallback does not. Checked: the stack starts with the new name when renamed first, and with the old one when the stack was read first.
+- Three mutations of the fallback survive: the first match where the last is meant (C20), the message's first line where its last is meant (C21), the match without its line end (C22). C21 would log the message's frame-shaped line.
+- Fix: read `e.stack` before renaming. Add a message whose last line occurs twice.
+
+#### 28. Nothing pins what the two wrappers reject with, or what the refreshes answer (should fix)
+
+`src/api/trustedList/index.js:82-106`, `src/api/dlist-curation/update.js:245-262`, `src/api/trustedList/refreshPinnedTags.js:249` and `:388`
+
+- The import's error no longer holds the marker, which is the fix. It also means R6 can't see `err.message` put back after it: `runOnePin` and `runOneNotePin` answering `err.message` again both pass (A4, A5).
+- The wrappers can change with no test failing: stderr back in the import's message (A3) or the scan's (A8), stderr attached as a field (C10), `spawnargs` dropped so the reason reads `unexpected` (C7, C8), the timeout not marked (C9). A refresh that logs nothing passes too (C40).
+- Fix: unit cases for `publishToStrfry` and the list update's scan with a child that writes a marker to stderr. Each checks the message, checks that no field of the error holds the marker, and checks that `reasonOf` gives `exit <n>`, `timed out` or `killed by <signal>`. Add a case for each refresh with a publish that throws an Error holding a marker.
+
+#### 29. R1's reader accepts lookups it should refuse (should fix)
+
+`test/failure-answers-scan.test.js:262-322`
+
+- The table's body is refused only for a backtick or a `+`. A double-quoted string that `LABEL` refuses passes the scan (C24; the walk catches it, because the helper throws). A value read from the request passes both suites (C25).
+- The key is not checked for request input. `KIND_LABELS[req.query.kind][0]` passes both suites (D2). An unknown key then throws inside the callback, outside any handler, which is finding 1's failure again.
+- A call through a dot is skipped, so `helpers.logFailure(<template>, e)` is not read (C26). No file calls it that way today.
+- Fix: accept a table only when its body holds keys, single-quoted strings, brackets and commas. Accept a key only when it is one identifier. Read dotted calls and renamed imports.
+
+#### 30. The walk drops what a request logs after it has answered (should fix)
+
+`test/helpers/failureWalkChild.js:333-337`
+
+- A request's `output` is taken when its answer arrives. A later line goes to the request's store, which nothing reads again, and never to `unscoped`.
+- A converted handler that logs `error.message` 300 ms after answering passes the walk and the handler suite (C28). So does a route on the may-time-out list that logs a child's message after the walk gave up on it (D1).
+- This is AC-7's gap. It was there before round 1; R5's list now leans on it.
+- Fix: take every request's output once, after the last request and a short wait. Or keep late lines in their own field and have AC-7 read it.
+
+#### 31. The may-time-out list's reasons are not checked (should fix)
+
+`test/failure-answers-walk.test.js:96-99`, `:187-194`
+
+- Both entries are true today: each request ends at the walk's limit with no child process started.
+- The test does not hold them to that. A listed route that starts a failing child passes (D3). A listed route that answers in time passes (D4). The writes-fail run is not checked for requests that ran out of time.
+- A listed route's answer is never judged. Both files are on `known.json` with one site each, so story 20 owns them; the list's comment should say so.
+- Fix: for a listed route, assert that it started no child process and that it did run out of time in some walk. Apply the check to the writes-fail run.
+
+#### 32. The ceiling may sit above the list (should fix)
+
+`test/failure-answers-scan.test.js:215-230`
+
+- R10 asserts `listed <= CEILING.sites`. Its control adds a new file, so it passes on the file count alone. If a later story fixes sites and keeps every file listed, the site ceiling has slack and new sites fit under it.
+- Raising the ceiling in the same commit passes (C38), which a reviewer has to catch. Moving a site from one listed file to another passes (C39); only a comparison with the merge base's list closes that.
+- Fix: assert that the list equals the ceiling, in sites and in files, so each fix lowers both in its own commit.
+
+#### 33. The case for round 1's mutation 47 does not kill it (should fix)
+
+`test/host-state-reads.test.js`, "given a snapshot it cannot parse"
+
+- The parser's message quotes ten characters of the snapshot, fewer than the marker has. The dashboard logging `error.message` again passes (B15). The fixes section says 47 has a case.
+- Fix: make the read throw an Error that holds the marker, as the cases beside it do.
+
+#### 34. Three loose ends in `REASON` (note)
+
+- `killed by SIG[A-Z0-9]+` has no length limit. A signal of 300 capital letters gives a reason of 313 characters. Bound it, for example `{1,12}`.
+- `REASON` without its `^` passes both suites (C13). So does `exit 0` (C15). One case for each would pin them.
+- The inner checks in `childReason` and the `CypherShellError` name check change no output while the outer check stands (A13, A14, A15, C23). That is sound as a second guard.
+
+#### 35. Mutations 32, 56 and 67 (note)
+
+- 32 is equivalent. `logFailure` runs the same check before it logs or answers anything (B9).
+- 56 is not. With the library's decoder back in the profile publish, the thrown error quotes the stored key. No test fails because the one catch on that path answers through the helper (B13). A source check like the scripts' would kill it.
+- 67 is not. With the thrown message back in the stand-in child's error, the emitted error quotes the refused argument: checked with a null byte in an argument. No test fails because today's listeners drop the error or pass it to the helper (B19). A unit case on `startChild` would kill it.
+
+#### 36. Text that lags the code (note)
+
+- Test plan: the table says two R9 cases; there are three.
+- Review, fixes item 22: mutation 47 has no case that kills it (finding 33).
+- ADR 0008 Decision 3: the table still gives a `CypherShellError` its own reason without the `REASON` check, and the helper's line still adds `path` without the printable test. An amendment could record both.
+- Story: "Changes a caller can see" lacks finding 25.
+- The counts are right. `known.json` holds 287 sites in 137 files, the scan finds the same, and the ceiling matches. Nineteen routes were added to the site list and eight are in the writes-fail run.
+
+#### 37. Paths with no test (note)
+
+- `src/api/neo4j/neo4jStatus.js:74-78`: the catch can't run, so its sentence is untested with or without its reason (A33, C36). Remove the catch or give it a case.
+- `structuredEventsAnalyzer.js:54`: the pid passed without `String()` passes R12 (C35). Node would refuse a number there and every task would read as stopped. R12 could check the analyzer's answer.
+- The walk does not check that a stream reached its last event: a client that ends at the first data passes (C32).
+
+#### 38. Two smaller things (note)
+
+- `test/helpers/failureWalkChild.js:348-353`: the last-chunk test runs over the whole buffer on every data event, and an answer whose data ends with a line holding only `0` would end early. No route answers that way today.
+- `src/api/normalize/helpers.js:54` and `src/api/normalize/index.js:119` each have their own `publishToStrfry`, which wraps the child's message in a plain Error. The signed-in route that uses one answers through the helper, so nothing leaks; its reason reads `unexpected`. This is the shape round 1 fixed in the trusted-list copy. It belongs to stories 20 and 21.
+
+### Mutation pass, round 2
+
+102 mutations, one at a time, in scratch copies of the tree made with `git archive`. The checkout was not edited. Each ran against the suites named and was reverted. A is a revert of a round 1 fix, whole or in part. B is a round 1 survivor run again, with its old number. C and D are new. The suite names are short: af is `answer-failure`, scan is `failure-answers-scan`, walk is `failure-answers-walk`, hand is `failure-answers-handlers`, host is `host-state-reads`, cdu is `curated-dlist-update-publish`, mp is `dlist-curation-merge-preserve`, hdr is `dlist-curation-header-endpoint`, ntl is `note-trusted-list`, duty is `assistant-duty-menu-publish`.
+
+| # | Mutation | File:line | Suites | Result |
+|---|---|---|---|---|
+| A1 | finding 1 reverted: the kind0 label holds a comma again | `src/api/export/profiles/queries/kind0.js:54` | scan, walk | killed (scan, walk) |
+| A2 | finding 2 reverted: the local import rejects with stderr in a plain Error, and both refreshes answer err.message | `src/api/trustedList/index.js:100`, `refreshPinnedTags.js:249,388` | walk | killed (walk) |
+| A3 | finding 2, half: only the import keeps stderr in its message (a plain Error); the refreshes still answer a reason | `src/api/trustedList/index.js:104` | walk, hand, cdu | SURVIVED |
+| A4 | finding 2, half: runOnePin answers err.message again (the import keeps its fixed message) | `src/api/trustedList/refreshPinnedTags.js:249` | walk | SURVIVED |
+| A5 | finding 2, half: runOneNotePin answers err.message again | `src/api/trustedList/refreshPinnedTags.js:388` | walk | SURVIVED |
+| A6 | finding 3 reverted: normalizeError answers the message of an Error it does not recognise, and the import keeps stderr | `src/api/dlist-curation/update.js:74` | walk, cdu | killed (walk, cdu) |
+| A7 | finding 3, half: normalizeError alone reverted (wrappers keep their fixed messages) | `src/api/dlist-curation/update.js:74` | walk, cdu, mp | killed (cdu) |
+| A8 | finding 3, half: the list update scan puts stderr back in its message | `src/api/dlist-curation/update.js:255` | walk, cdu, mp | SURVIVED |
+| A9 | finding 4 reverted: privkeyBytesOf hands a stored nsec to the library bare | `src/api/assistant/identificationTaggings.js:100` | hand | killed (hand) |
+| A10 | finding 5: the recently-active read never answers on failure (round 1 mutation 70) | `src/api/content/queries/recentlyActivePubkeys.js:24` | walk | killed (walk) |
+| A11 | finding 5: the walk client no longer ends a chunked answer at its last chunk | `test/helpers/failureWalkChild.js:352` | walk | killed (walk) |
+| A12 | finding 7 reverted: reasonOf no longer checks its answer against REASON | `src/lib/answer-failure.js:92` | af, hand | killed (af) |
+| A13 | finding 7: childReason takes any non-zero status again (round 1 fix line) | `src/lib/answer-failure.js:72` | af | SURVIVED |
+| A14 | finding 7: childReason takes any string as a signal (round 1 mutation 8) | `src/lib/answer-failure.js:74` | af | SURVIVED |
+| A15 | finding 7: any error with a string reason has it read (round 1 mutation 12) | `src/lib/answer-failure.js:99` | af | SURVIVED |
+| A16 | finding 8 reverted: a stack that holds neither the head nor the last line keeps all its lines | `src/lib/answer-failure.js:125` | af | killed (af) |
+| A17 | finding 8: the head test is startsWith(head) again, without the line end | `src/lib/answer-failure.js:120` | af | killed (af) |
+| A18 | finding 8: framesOf keeps the message part of the stack (round 1 mutation 17) | `src/lib/answer-failure.js:121` | af | killed (af) |
+| A19 | finding 8: frames from outside the checkout are kept (round 1 mutation 19) | `src/lib/answer-failure.js:133` | af | killed (af) |
+| A20 | finding 8: frames under node_modules are kept | `src/lib/answer-failure.js:133` | af | killed (af) |
+| A21 | finding 8: frame limit 8 -> 80 (round 1 mutation 20) | `src/lib/answer-failure.js:41` | af | killed (af) |
+| A22 | finding 8: the function slot is not checked (round 1 mutation 21) | `src/lib/answer-failure.js:134` | af | killed (af) |
+| A23 | finding 9 reverted: the path is logged unless it holds a line break | `src/lib/answer-failure.js:47` | af | killed (af) |
+| A24 | finding 9: syscall and path logged for child failures too (round 1 mutation 23) | `src/lib/answer-failure.js:152` | af | SURVIVED |
+| A25 | finding 9: safeWord takes any text up to 600 characters (round 1 mutation 25) | `src/lib/answer-failure.js:141` | af | killed (af) |
+| A26 | finding 10: a new site with a new list entry of 1 | `src/api/feed/feedReadPath.js:273`, `known.json` | scan | killed (scan) |
+| A27 | finding 11 reverted: owner-scores decodes a stored nsec with the library | `src/api/owner-scores/index.js:35` | hand | killed (hand) |
+| A28 | finding 11 reverted: publish_nip85_30382.js decodes with the library | `src/algos/nip85/publish_nip85_30382.js:43` | hand | killed (hand) |
+| A29 | finding 11 reverted: brainstorm-publish-kind30382.js decodes with the library | `src/algos/nip85/brainstorm-publish-kind30382.js:132` | hand | killed (hand) |
+| A30 | finding 12 reverted: the analyzer runs ps through a shell | `src/api/taskDashboard/structuredEventsAnalyzer.js:54` | host | killed (host) |
+| A31 | finding 13 reverted: the kind 10040 publish logs its script output | `src/api/export/nip85/commands/publish-signed-kind10040.js:138` | hand | killed (hand) |
+| A32 | finding 13: the success branch answers details: stdout (round 1 mutation 62) | `src/api/export/nip85/commands/publish-signed-kind10040.js:145` | hand | killed (hand) |
+| A33 | finding 14 reverted: the Neo4j status answers error.message | `src/api/neo4j/neo4jStatus.js:76` | walk, hand, scan | SURVIVED |
+| A34 | finding 16 reverted: a strfry status label is a template | `src/api/strfry/strfryStatus.js:75` | scan | killed (scan) |
+| A35 | finding 16 reverted: a Neo4j status label is a template | `src/api/neo4j/neo4jStatus.js:187` | scan | killed (scan) |
+| A36 | finding 17 reverted: a spread error is not a use | `test/helpers/failureAnswersScan.js:223` | scan | SURVIVED |
+| A37 | finding 17 reverted: a .stderr or .stdout property read is not flagged | `test/helpers/failureAnswersScan.js:263` | scan | killed (scan) |
+| A38 | finding 19: the scrub replaces message only beside a status of exactly "error" (round 1 mutation 45) | `src/api/taskDashboard/getTaskDashboardState.js:100` | host | killed (host) |
+| B1 | label length limit 61 -> 601 (round 1 mutation 3) | `src/lib/answer-failure.js:39` | af | killed (af) |
+| B2 | ENOBUFS no longer "output too large" (5) | `src/lib/answer-failure.js:69` | af | killed (af) |
+| B3 | child EACCES/EPERM line removed (9) | `src/lib/answer-failure.js:75` | af | killed (af) |
+| B4 | Neo4j CredentialsExpired no longer "sign-in refused" (10) | `src/lib/answer-failure.js:81` | af | killed (af) |
+| B5 | Neo4j SessionExpired no longer "Neo4j unreachable" (11) | `src/lib/answer-failure.js:82` | af | killed (af) |
+| B6 | the cause branch removed (16) | `src/lib/answer-failure.js:105` | af | killed (af) |
+| B7 | answerFailure ignores headersSent (28) | `src/lib/answer-failure.js:169` | af | killed (af) |
+| B8 | answerOutput lets the body overwrite output (31) | `src/lib/answer-failure.js:180` | af | killed (af) |
+| B9 | answerFailure no longer checks the label itself (32; called equivalent) | `src/lib/answer-failure.js:167` | af, scan, host | SURVIVED |
+| B10 | a Brainstorm script no longer needs an absolute path (35) | `src/lib/process-label.js:29` | host | killed (host) |
+| B11 | python3 removed from the interpreters (36) | `src/lib/process-label.js:17` | host | killed (host) |
+| B12 | the stored-key decoder no longer checks the length (55) | `src/lib/stored-key.js:25` | af, hand | killed (af) |
+| B13 | the profile publish decodes the stored key with the library again (56; called equivalent) | `src/api/assistant/index.js:243` | hand, walk | SURVIVED |
+| B14 | the orphaned read outer catch answers error.message (41) | `src/api/task-watchdog/queries/orphaned-processes.js:209` | host | killed (host) |
+| B15 | the dashboard logs the snapshot error message (47) | `src/api/taskDashboard/getTaskDashboardState.js:59` | host | SURVIVED |
+| B16 | the dashboard outer catch answers error.message (48) | `src/api/taskDashboard/getTaskDashboardState.js:80` | host | killed (host) |
+| B17 | the gatherer logs the customer-data error message (51) | `src/manage/taskQueue/systemStateGatherer.js:137` | host | killed (host) |
+| B18 | the profile search stream error event carries err.message (66) | `src/api/search/profiles/index.js:758` | hand, walk | killed (hand) |
+| B19 | the start-child stand-in error carries the thrown message (67; called equivalent) | `src/lib/start-child.js:27` | walk, hand | SURVIVED |
+| B20 | customerManager kind 10040 status returns error.message (76) | `src/utils/customerManager.js:2560` | hand | killed (hand) |
+| C1 | the relay-refusal pattern takes any text | `src/api/dlist-curation/update.js:80` | cdu, walk | SURVIVED |
+| C2 | the relay-refusal pattern has no length limit | `src/api/dlist-curation/update.js:80` | cdu | SURVIVED |
+| C3 | the relay-refusal pattern allows line breaks | `src/api/dlist-curation/update.js:80` | cdu | SURVIVED |
+| C4 | relayError keeps a refusal-shaped message of an Error that has a reason too | `src/api/dlist-curation/update.js:88` | cdu | SURVIVED |
+| C5 | relayError never keeps a refusal | `src/api/dlist-curation/update.js:88` | cdu | killed (cdu) |
+| C6 | the local write goes through relayError too (a refusal-shaped local message is kept) | `src/api/dlist-curation/update.js:533` | cdu, walk | SURVIVED |
+| C7 | the list update scan failure is no longer read as a child failure (no spawnargs) | `src/api/dlist-curation/update.js:247` | cdu, mp, walk | SURVIVED |
+| C8 | the local import failure is no longer read as a child failure (no spawnargs) | `src/api/trustedList/index.js:84` | walk, hand, hdr | SURVIVED |
+| C9 | the local import timeout is not marked killed | `src/api/trustedList/index.js:93` | walk, hand, ntl | SURVIVED |
+| C10 | the local import still collects stderr and attaches it to the error as a field | `src/api/trustedList/index.js:97` | walk, hand | SURVIVED |
+| C11 | REASON takes any text after "exit " | `src/lib/answer-failure.js:45` | af | killed (af) |
+| C12 | REASON takes any text after "killed by " | `src/lib/answer-failure.js:45` | af | killed (af) |
+| C13 | REASON is not anchored at its start | `src/lib/answer-failure.js:45` | af, hand | SURVIVED |
+| C14 | REASON is not anchored at its end | `src/lib/answer-failure.js:45` | af | killed (af) |
+| C15 | REASON allows exit 0 and leading zeros | `src/lib/answer-failure.js:45` | af | SURVIVED |
+| C16 | a path that is not printable is left out without "path (not shown)" | `src/lib/answer-failure.js:154` | af | killed (af) |
+| C17 | the printable path may be 2000 characters | `src/lib/answer-failure.js:47` | af | killed (af) |
+| C18 | the printable path may be 250 characters | `src/lib/answer-failure.js:47` | af | SURVIVED |
+| C19 | the printable path may hold a space | `src/lib/answer-failure.js:47` | af | SURVIVED |
+| C20 | framesOf fallback takes the first match of the last line, not the last | `src/lib/answer-failure.js:124` | af | SURVIVED |
+| C21 | framesOf fallback cuts at the message's first line | `src/lib/answer-failure.js:123` | af | SURVIVED |
+| C22 | framesOf fallback matches the last line without its line end | `src/lib/answer-failure.js:124` | af | SURVIVED |
+| C23 | an integer status below zero gives "exit -n" from childReason | `src/lib/answer-failure.js:72` | af | SURVIVED |
+| C24 | a lookup label table holds a double-quoted string LABEL refuses | `src/api/strfry/strfryStatus.js:58` | scan, walk | killed (walk) |
+| C25 | a lookup label table holds a value read from the request | `src/api/strfry/strfryStatus.js:58` | scan, walk | SURVIVED |
+| C26 | a label is a template, given through a dotted call | `src/api/export/profiles/queries/kind0.js:54` | scan, walk | SURVIVED |
+| C27 | a lookup is keyed by request input (an unknown key gives no label, and the helper throws) | `src/api/strfry/strfryStatus.js:75` | scan, walk | killed (scan) |
+| C28 | a converted handler logs the error's message a moment after it answers | `src/api/strfry/queries/scanCount.js:23` | walk, hand | SURVIVED |
+| C29 | a route on the may-time-out list starts a child and logs its error after the walk gave up on it | `src/api/export/nip85/queries/get-30382-count-externally.js` | walk | killed (walk) |
+| C30 | the curation header answers err.message for a failed local publish | `src/api/dlist-curation/index.js:294` | walk, hdr | killed (hdr) |
+| C31 | the Duty Menu publish answers err.message for a failed local write | `src/api/assistant/dutyMenuPublish.js:132` | walk, duty | killed (walk, duty) |
+| C32 | the walk client ends a chunked answer at the first data it gets | `test/helpers/failureWalkChild.js:352` | walk | SURVIVED |
+| C33 | the stand-in answers every strfry scan with the whole pool (the filter is not read) | `test/helpers/failingChildProcess.js:79` | walk | killed (walk) |
+| C34 | the kind 10040 publish answers the script output when success is unclear | `src/api/export/nip85/commands/publish-signed-kind10040.js:150` | hand, walk | killed (hand) |
+| C35 | the analyzer passes the pid without String() | `src/api/taskDashboard/structuredEventsAnalyzer.js:54` | host | SURVIVED |
+| C36 | the Neo4j status sentence drops its reason | `src/api/neo4j/neo4jStatus.js:76` | walk, hand | SURVIVED |
+| C37 | the scan flags a spread only for the first error binding (uses() no longer sees `...name`) | `test/helpers/failureAnswersScan.js:202` | scan | killed (scan) |
+| C38 | the ceiling is raised by one site (a new site with a new entry then passes) | `test/failure-answers-scan.test.js:215`, `feedReadPath.js`, `known.json` | scan | SURVIVED |
+| C39 | a site is fixed in one listed file and a new one added in another listed file (both entries changed to match; the totals stay at the ceiling) | `known.json`, `admin/index.js:187`, `algos/config/commands/graperank.js` | scan | SURVIVED |
+| C40 | runOnePin answers a fixed sentence without logging the failure | `src/api/trustedList/refreshPinnedTags.js:249` | walk, ntl | SURVIVED |
+| D1 | a route on the may-time-out list starts a failing child and logs its message after the walk gave up on the request | `src/api/export/nip85/queries/get-30382-count-externally.js:36` | walk | SURVIVED |
+| D2 | a lookup is keyed by a request value alone (LABELS[req.query.kind][0]) | `src/api/strfry/strfryStatus.js:75` | scan, walk | SURVIVED |
+| D3 | a route on the may-time-out list starts a failing child and says nothing | `src/api/export/nip85/queries/get-30382-count-externally.js:36` | walk | SURVIVED |
+| D4 | the may-time-out list gains a route that answers in time (a stale entry) | `test/failure-answers-walk.test.js:96` | walk | SURVIVED |
+
+Totals: 102 mutations, 58 killed, 44 survived.
+
+By group: A (reverts) 38, 28 killed. B (round 1's survivors) 20, 16 killed. C and D (new) 44, 14 killed.
+
+C29 was killed by its own throw in the `invalid` walk; D1 is the same mutation without the throw, and it survives. No walk or handler run timed out for load: each kill names a test that matches its mutation.
+
+### Checked and found sound
+
+- Round 1's four must-fix findings: each fix is in the code, and its whole revert fails a test that names it.
+- The writes-fail run: all eight routes read what they need and reach a failing write. Their answers hold a fixed sentence with `exit 1`. The stand-in's filter is read (C33).
+- The stand-in's `events` rule: it matches ids, kinds, authors, tags and limit, and answers a count for `--count`. It is enough for these fixtures.
+- The two wrappers: the import and the list update's scan reject with a fixed message, read stderr only to drain it, and have fields that `reasonOf` reads as `exit <n>`, `timed out` or `killed by <signal>`.
+- `reasonOf`: every answer passes `REASON`. A free-text reason, a status that is not a whole number above 0, a reason with a line break and an exit code of 2^40 each give `unexpected`. `REASON` has no flags, so its `$` is the end of the text.
+- The path pattern: a space, a line break, a line separator, a backslash and 201 characters are each refused; 200 characters pass.
+- The labels: every label in `src/` is a quoted string or one of the two lookups, and every string in both tables matches `LABEL`. Both lookups are keyed by a fixed array.
+- The may-time-out list: both entries are true in every walk checked.
+- The chunked ending: without it the stream route runs out of time and R5 fails (A11).
+- The key decoders: all five Assistant publishes reach the stored key in the AC-5 runs, the self-Map included.
+- The other suites the test plan names pass in the scratch copy with the counts it gives: `one-helper-runs-cypher-shell` 105, `admin-action-sweep` 9, `task-process-reads-owner` 6, `assistant-publish-relays` 39, `assistant-self-map-publish` 96, `negentropy-sync-presets` 95, and the seven suites round 1 adjusted. `harness-lint` needs a git checkout and was not run here.
+- AC-11: the diff touches none of the five protected paths.
+- The machine: `git status --short` is empty after the pass, and `~/.tapestry/lmdb` does not exist.
