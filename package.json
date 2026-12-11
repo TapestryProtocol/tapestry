@@ -12,6 +12,7 @@
   "scripts": {
     "test": "node test/test.js",
     "gate:status": "node test/gate-status.js",
+    "gate:timings": "node test/gate-timings.js",
     "test:playwright": "playwright test",
     "test:playwright:ui": "playwright test --ui",
     "test:playwright:headed": "playwright test --headed",

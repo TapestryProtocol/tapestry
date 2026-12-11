@@ -493,3 +493,21 @@ Review round 1 found the blocking gap, and the owner chose to keep the guarantee
   - P27: an engine failure prints the units still running.
   - P28 (round 2): an exit that a suite's own listener would have stopped still ends the process, and the suite's FAIL.
   - P29 (round 2): a unit with nothing left reports at once, so the wait never becomes a fixed cost.
+
+## Amendment 5 (2026-12-11): six parts, balanced by measured suite time
+
+The gate had grown to 623 suites, and each of its two parts took 16 to 19 minutes on CI. Every merge into `staging` restarts the run of every other open pull request, so the time of the slowest part is how long each of them waits.
+
+- **What was measured.** Four green runs on 2026-12-11: 48860780737, 48863008283, 48868628271 and 48872466786. Their suites' times added up to 93 to 144 minutes a run, depending on the runners GitHub picked. The four longest suites, by median: `operations/graph/list-misfits-whole-graph` 4.9 minutes, `operations/graph/delete-concept` 4.5, `operations/graph/adopt` 4.1 and `operations/lifecycle/seed-firmware` 3.7. A part can't be shorter than its longest suite, so past six or seven parts more runners buy nothing.
+- **The change.**
+  1. **`test/gate-timings.json`** holds each suite's median time over those runs, in ms, by unit name. `npm run gate:timings -- <log>...` rewrites it from `gh run view <id> --log` output. It keeps the registry's units only, and leaves out FAIL lines and the lines of an engine that a suite runs inside itself.
+  2. **Each unit weighs its measured time.** A unit the file doesn't name weighs the median of the file's times, so a new suite runs, in some part, before anyone refreshes the file. Ties go by file size, then unit order. With no times at all, every unit weighs the same, and the order and split are those of Amendments 2 and 3.
+  3. **`GATE_PART`** places the units heaviest first, each into the part whose units weigh the least so far, ties to the lower part. Every part reads the times file from the same commit, so every part computes the same split, and Amendment 4's argument for coverage still holds.
+  4. **Side by side, the heaviest unit starts first,** in place of Amendment 2's largest file. With `GATE_JOBS=1` units keep unit order, as before.
+  5. **`GATE_TIMINGS=<path>`** names another times file. A file that can't be read, isn't JSON, or holds a time that isn't a positive number ends the run FAIL before its first suite, as an invalid `GATE_PART` does. Unset, it is `test/gate-timings.json`. The workflow doesn't set it.
+  6. **The first line** adds `times: <file>, <k> of <N> suites not in it`, so every run's log shows how far the file has fallen behind the registry.
+  7. **Six parts.** The workflow's matrix is `part: [1, 2, 3, 4, 5, 6]`, with `GATE_PART: <part>/6`. Replayed against each of the four runs' own times, this split gives every part 3.8 to 6.2 minutes of suites. A part's runner adds about 15 s of checkout and `npm ci`.
+- **What stays.** Every suite runs in exactly one part. `stack-free` needs every part, runs `if: always()`, and fails unless all of them succeeded. A contributor's `npm test` runs the whole gate. There are no retries, and the 40-minute guard stays on each part.
+- **The cost.** A pull request's run takes six runners instead of two, for about a third of the time each.
+- **The guards.** T1 to T7 in `test/gate-parts-by-time.test.js`. W10 in `test/ci-test-job.test.js` now checks that the matrix counts 1 to n, that `GATE_PART` names the same n, and that the workflow sets no `GATE_TIMINGS`. P20 and P21 still pin the file-size order and split, for suites the times file doesn't name.
+- **Closes** ledger row `2026-11-22-gate-parts-balance-by-bytes`, whose fix shape this is.
