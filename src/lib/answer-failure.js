@@ -19,6 +19,11 @@
  *                                        added to it. Once headers are sent it ends the response instead.
  *   answerOutput(res, stdout, body)      answers body with `output: stdout`: a route that exists to show a program's
  *                                        output, on the owner's side only (Decision 5). Never stderr.
+ *   fixedFailure(label, err)             the error a function rejects with when its callers print or answer its error
+ *                                        (ADR security-auth-exposure/0010 Decision 7): a FixedFailure whose message is
+ *                                        `<label> failed: <reason>`, whose own properties are label, reason and, when
+ *                                        err has a short code of letters, digits, dots and hyphens, code. Nothing of
+ *                                        err's message, stack or cause. It writes nothing to the log.
  *   REASON                               the closed list as one pattern; reasonOf answers `unexpected` for anything
  *                                        that does not match it.
  *
@@ -26,11 +31,12 @@
  * built from request input. Any other label is refused with a TypeError before anything is logged or answered.
  *
  * The closed list of reasons:
- *   the reason a CypherShellError already has, when it is one of those below
+ *   the reason a CypherShellError or a FixedFailure already has, when it is one of those below
  *   not installed, timed out, output too large, exit <n>, killed by <signal>   a child process failed (n a whole
  *                                                                              number above 0, signal a signal name of
  *                                                                              at most 15 characters)
  *   sign-in refused, Neo4j unreachable, database error                         a Neo4j driver error, by its code
+ *   timed out                                a Neo4j driver error whose transaction passed its timeout
  *   file missing, not permitted                                                ENOENT, EACCES or EPERM from a file call
  *   unreachable                              ECONNREFUSED, ENOTFOUND, ETIMEDOUT, ECONNRESET from a network call
  *   unexpected                               anything else
@@ -84,6 +90,7 @@ function neo4jReason(e) {
   const code = typeof e.code === 'string' ? e.code : '';
   if (/Security\.(Unauthorized|AuthenticationRateLimit|CredentialsExpired)/.test(code)) return 'sign-in refused';
   if (code === 'ServiceUnavailable' || code === 'SessionExpired') return 'Neo4j unreachable';
+  if (/^Neo\.ClientError\.Transaction\.TransactionTimedOut/.test(code)) return 'timed out';
   return 'database error';
 }
 
@@ -99,8 +106,9 @@ function reasonOf(err) {
 function reasonFor(err) {
   if (!isObject(err)) return 'unexpected';
   const e = err;
-  // A CypherShellError's reason comes from the closed list (src/lib/cypher-shell.js); reasonOf checks it all the same.
-  if (e.name === 'CypherShellError') return typeof e.reason === 'string' ? e.reason : 'unexpected';
+  // A CypherShellError's reason comes from the closed list (src/lib/cypher-shell.js), and a FixedFailure's from
+  // reasonOf; reasonOf checks it all the same.
+  if (e.name === 'CypherShellError' || e.name === 'FixedFailure') return typeof e.reason === 'string' ? e.reason : 'unexpected';
   if (isNeo4jError(e)) return neo4jReason(e);
   if (isChildFailure(e)) return childReason(e);
   if (e.code === 'ENOENT') return 'file missing';
@@ -184,9 +192,25 @@ function answerFailure(res, err, { label, status = 500, body } = {}) {
   return reason;
 }
 
+class FixedFailure extends Error {}
+// On the prototype, so the error's own properties stay label, reason and code.
+FixedFailure.prototype.name = 'FixedFailure';
+const FIXED_CODE = /^[A-Za-z0-9.-]{1,60}$/;
+
+/** The error to reject with in place of err: a fixed message, its reason, and err's code when short. */
+function fixedFailure(label, err) {
+  checkLabel(label);
+  const reason = reasonOf(err);
+  const failure = new FixedFailure(`${label} failed: ${reason}`);
+  failure.label = label;
+  failure.reason = reason;
+  if (isObject(err) && typeof err.code === 'string' && FIXED_CODE.test(err.code)) failure.code = err.code;
+  return failure;
+}
+
 /** Answer a program's stdout on purpose: the owner's side only (Decision 5). Never stderr. */
 function answerOutput(res, stdout, body = {}) {
   return res.json({ ...body, output: stdout === undefined || stdout === null ? '' : String(stdout) });
 }
 
-module.exports = { reasonOf, logFailure, answerFailure, answerOutput, LABEL, REASON };
+module.exports = { reasonOf, logFailure, answerFailure, answerOutput, fixedFailure, LABEL, REASON };
