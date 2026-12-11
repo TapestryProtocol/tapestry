@@ -175,7 +175,7 @@ async function operation(io, env, home, g, group, rest) {
   // the call, so a problem sends nothing to the operation's route.
   const resolved = await resolveValues(f.inputs, {
     declared: Object.keys(op.inputs || {}),
-    stdin: io.stdin(),
+    get stdin() { return io.stdin(); },
     cwd: process.cwd(),
     fileBody: !!(op.body && op.body.file),
     guarded: { home, keyFile: ctx.identity.keyFile },

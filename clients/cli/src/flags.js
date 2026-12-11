@@ -143,7 +143,8 @@ async function readStdinValue(stream) {
  *           guarded?: { home?: string, keyFile?: string }, words: string, operation: string }} opts
  * @returns {Promise<{ inputs: object, notes: string[] } | { usage: string }>}
  */
-async function resolveValues(inputs, { declared, stdin, cwd, fileBody, guarded, words, operation }) {
+async function resolveValues(inputs, opts) {
+  const { declared, cwd, fileBody, guarded, words, operation } = opts;
   const { suffix, stdin: mark } = FILE_FORM;
   const known = new Set(declared || []);
   const out = {};
@@ -172,6 +173,8 @@ async function resolveValues(inputs, { declared, stdin, cwd, fileBody, guarded, 
   if (twice) return { usage: `${twice.flag} reads standard input (${mark}) twice, and it is read once.` };
   if (fromStdin.length > 1) return { usage: `${fromStdin[0].flag} and ${fromStdin[1].flag} both read standard input (${mark}), which is read once. Give one of them a file.` };
   const reader = fromStdin[0];
+  // opts.stdin is read here and no sooner, so a call that reads no standard input never touches it.
+  const stdin = reader ? opts.stdin : undefined;
   if (reader && fileBody) return { usage: `${operation} takes a file as its body, and standard input is kept for it, so ${reader.flag} can't read ${mark}. Give it a file: ${reader.flag} <path>.` };
   if (reader && (!stdin || stdin.isTTY)) return { usage: `${reader.flag} ${mark} reads standard input, not from a terminal. Send the text in:\n  ${words} < <file>` };
 
