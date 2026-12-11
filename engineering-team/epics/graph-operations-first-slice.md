@@ -163,6 +163,12 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     the slug the concept was made with, and refuses a key another of the instance's concepts holds (`key-in-use`) by its
     own check, read after its lock; update-concept checks a slug's shape and refuses a firmware concept's
     (`firmware-slug`) (ADR 0103).
+104. `stories/graph-operations-first-slice/104-a-concepts-superset-goes-under-words.md`: `graph create-concept` puts the
+    new concept's superset under word's superset, the link the firmware's R10 is kept by, and `graph delete-concept`
+    takes it away with the concept; `graph link-set` leaves that link in place when a concept goes under another and
+    doesn't refuse for it; `graph unlink-set` refuses to take it out (`word-link`) and gives it back to a superset
+    that leaves its only way down from word's; and the lifecycle migration `word-over-concepts` adds it to the
+    instance's own concepts made before, and does nothing on a second run (ADR 0104).
 105. `stories/graph-operations-first-slice/105-mark-field-checks-its-own-inputs.md`: `graph mark-field` stops running the
     rule `field-mark-allowed`, which the firmware's fifteen rules dropped, and keeps its eight refusals as checks of its
     own inputs, with the same codes, statuses and words and no `rule` in the answer; the checks live in `_fields.js` and
