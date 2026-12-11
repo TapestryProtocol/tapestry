@@ -90,17 +90,54 @@ export function importGraphsFromNodeJson(entries) {
   return map;
 }
 
+/** The longest address the node-json read takes; a longer one is answered 400. */
+export const ADDRESS_MAX_LENGTH = 512;
+
 /**
- * The distinct non-empty string addresses, in order, `size` to a chunk: one node-json request per
- * chunk, since the read takes at most fifty.
+ * The longest query string one node-json request may carry: `uuid=<encoded address>` joined by
+ * `&`. It keeps the request line, with its path and method, under nginx's default 8 KB buffer
+ * (ADR graph-operations-first-slice/0113 Amendment 2).
+ */
+export const NODE_JSON_QUERY_MAX = 6144;
+
+const distinctStrings = (addresses) => [...new Set((Array.isArray(addresses) ? addresses : []).filter((a) => typeof a === 'string' && a))];
+
+/**
+ * The distinct addresses longer than ADDRESS_MAX_LENGTH: the node-json read would refuse the
+ * whole request for one of them, so they are left out of it and read from the relay.
+ *
+ * @param {Array<string>} addresses
+ * @returns {Array<string>}
+ */
+export function overLongAddresses(addresses) {
+  return distinctStrings(addresses).filter((a) => a.length > ADDRESS_MAX_LENGTH);
+}
+
+/**
+ * The distinct non-empty string addresses of at most ADDRESS_MAX_LENGTH characters, in order, cut
+ * into chunks of at most `size` (the read takes at most fifty) whose query string stays within
+ * `maxQuery` characters: one node-json request per chunk.
  *
  * @param {Array<string>} addresses
  * @param {number} [size]
+ * @param {number} [maxQuery]
  * @returns {Array<Array<string>>}
  */
-export function addressChunks(addresses, size = 50) {
-  const list = [...new Set((Array.isArray(addresses) ? addresses : []).filter((a) => typeof a === 'string' && a))];
+export function addressChunks(addresses, size = 50, maxQuery = NODE_JSON_QUERY_MAX) {
+  const list = distinctStrings(addresses).filter((a) => a.length <= ADDRESS_MAX_LENGTH);
   const chunks = [];
-  for (let i = 0; i < list.length; i += size) chunks.push(list.slice(i, i + size));
+  let chunk = [];
+  let length = 0;
+  for (const a of list) {
+    const part = `uuid=${encodeURIComponent(a)}`.length; // and one '&' before it after the first
+    if (chunk.length && (chunk.length >= size || length + 1 + part > maxQuery)) {
+      chunks.push(chunk);
+      chunk = [];
+      length = 0;
+    }
+    length += chunk.length ? 1 + part : part;
+    chunk.push(a);
+  }
+  if (chunk.length) chunks.push(chunk);
   return chunks;
 }

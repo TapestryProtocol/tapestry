@@ -217,7 +217,7 @@ test('P14 [AC5; review finding 5]: addressChunks leaves out an address over 512 
     `NODE_JSON_QUERY_MAX leaves the request line under nginx's 8 KB; got ${show(m.NODE_JSON_QUERY_MAX)}`);
   assert(typeof m.overLongAddresses === 'function', 'conceptOptions.mjs exports overLongAddresses');
   const long = 'x'.repeat(513);
-  const edge = `39999:${TA}:${'e'.repeat(512 - 72)}`;
+  const edge = `39999:${TA}:${'e'.repeat(512 - 71)}`;
   assert(edge.length === 512, 'guard: the edge address is 512 characters');
   const c = m.addressChunks(['a', long, edge, 'b']);
   assert(same(c.flat(), ['a', edge, 'b']), `the 513 is left out, the 512 kept; got ${show(c.flat().map((x) => x.length))}`);

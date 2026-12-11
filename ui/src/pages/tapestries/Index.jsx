@@ -19,7 +19,9 @@ import useTapestryConcept from './useTapestryConcept';
 //   - the elements of this instance's own tapestry concept, read from the relay as before
 //     (ADR tapestries/0001), at the address the server answers (ADR
 //     graph-operations-first-slice/0113 Decision 12). When the concept is not installed there
-//     are none, and the page says so;
+//     are none, and the page says so. When the graph can't be read, the server's failed answer
+//     still gives the kernel rule's address (Amendment 2), and the page lists what the relay
+//     holds there, as it did before the graph was asked, and says so;
 //   - the tapestries the graph holds under another author's tapestry concept, such as one
 //     brought in with `import nostr`. The graph says which; the relay supplies each record.
 
@@ -32,13 +34,15 @@ export default function TapestriesIndex() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [graphFailed, setGraphFailed] = useState(false);
+  // The graph couldn't be read, but the failed answer gave an address: list the relay's alone.
+  const relayOnly = !!concept.error && !!concept.relayAddress;
 
   useEffect(() => {
     if (concept.loading) return; // wait for the server's answer on the tapestry concept
-    if (concept.error) { setLoading(false); return; } // said above the table; nothing to list
+    if (concept.error && !concept.relayAddress) { setLoading(false); return; } // said above the table; nothing to list
     let cancelled = false;
     // Not installed: no own concept to scan for, and '' drops no held row as the own.
-    const ownConcept = concept.installed ? concept.address : '';
+    const ownConcept = concept.installed ? concept.address : (concept.relayAddress || '');
 
     async function load() {
       try {
@@ -47,7 +51,8 @@ export default function TapestriesIndex() {
         // The two reads settle on their own: a failed graph read leaves the own tapestries listed.
         const [own, graph] = await Promise.allSettled([
           ownConcept ? queryRelay({ kinds: [TAPESTRY_KIND], '#z': [ownConcept] }) : Promise.resolve([]),
-          cypher(HELD_TAPESTRIES_CYPHER, { ownConcept }),
+          // With the graph unreadable the held Tapestries can't be known; the line above says so.
+          concept.error ? Promise.resolve([]) : cypher(HELD_TAPESTRIES_CYPHER, { ownConcept }),
         ]);
         if (own.status === 'rejected') throw own.reason;
         const held = graph.status === 'fulfilled' ? heldTapestries(graph.value, ownConcept) : [];
@@ -73,7 +78,7 @@ export default function TapestriesIndex() {
 
     load();
     return () => { cancelled = true; };
-  }, [concept.loading, concept.error, concept.installed, concept.address]);
+  }, [concept.loading, concept.error, concept.installed, concept.address, concept.relayAddress]);
 
   const authors = useMemo(() => rows.map((r) => r.author), [rows]);
   // The column's text, on the row so the table's filter and sort see it.
@@ -121,19 +126,24 @@ export default function TapestriesIndex() {
         )}
       </div>
 
-      {concept.error && <p className="error">Could not read the tapestry concept: {concept.error}</p>}
+      {concept.error && !relayOnly && <p className="error">Could not read the tapestry concept: {concept.error}</p>}
+      {relayOnly && (
+        <p className="text-muted">
+          The graph couldn't be read, so this list shows only the Tapestries the relay holds under this instance's tapestry concept.
+        </p>
+      )}
       {!concept.loading && !concept.error && !concept.installed && (
         <p className="text-muted">The tapestry concept is not installed on this instance, so it has no Tapestries of its own.</p>
       )}
-      {loading && !concept.error && <p>Loading tapestries…</p>}
+      {loading && (!concept.error || relayOnly) && <p>Loading tapestries…</p>}
       {error && <p className="error">Error: {error}</p>}
-      {!loading && !error && !concept.error && (
+      {!loading && !error && (!concept.error || relayOnly) && (
         <>
           <p className="subtitle">
             {rows.length} tapestries
             {otherCount > 0 && `, ${otherCount} under another author's tapestry concept`}
           </p>
-          {graphFailed && (
+          {graphFailed && !relayOnly && (
             <p className="text-muted">
               The graph couldn't be read, so tapestries under another author's tapestry concept aren't listed.
             </p>

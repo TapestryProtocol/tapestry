@@ -2798,5 +2798,30 @@
         }
       ]
     }
+  },
+  "down": {
+    "conceptHeaders": {
+      "status": 500,
+      "body": {
+        "success": false,
+        "error": "bolt://localhost secret detail"
+      }
+    },
+    "tapestryConcept": {
+      "status": 500,
+      "body": {
+        "success": false,
+        "slug": "tapestry",
+        "error": "bolt://localhost secret detail",
+        "address": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:tapestry"
+      }
+    },
+    "nodeJson": {
+      "status": 500,
+      "body": {
+        "success": false,
+        "error": "bolt://localhost secret detail"
+      }
+    }
   }
 }

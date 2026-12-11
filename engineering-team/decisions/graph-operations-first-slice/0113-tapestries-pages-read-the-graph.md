@@ -4,7 +4,7 @@
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/113-tapestries-pages-read-the-graph.md`
 **Builds on:** ADR 0080 (the installed-firmware reader), ADR 0093 (graph operations read names from the reader), ADR 0096 (status and the Firmware Explorer read the graph; Decisions 3 and 10), ADR `tapestry-explorer-read/0003` Amendment 3 (`tapestry` joins `KERNEL.slugs`)
-**Amended:** 2026-12-10, before the build. See Amendment 1 at the end.
+**Amended:** 2026-12-10, before the build (Amendment 1), and after review round 1 (Amendment 2). Both are at the end.
 **Supersedes in part:** ADR `tapestries/0008`. Its Decision 1-A merges the relay's header letters into the picker, and its Decision 2-A finds an import's graph through the member concepts' core nodes. Decisions 2 and 5 here replace both. The rest of ADR `tapestries/0008` stands: the option's shape, the `concept-headers` read, and the relay as the source for what the graph lacks.
 
 ## Context
@@ -122,7 +122,7 @@ A header letter in the relay with no node in the graph is no longer offered. ADR
 
 `GET /api/concept-graph/concept-headers` gains one field on each header: `own`, a boolean. It is true when the header's address is a concept header's address under the instance's assistant.
 
-The rule is the reader's. `src/lib/installedFirmware.js` gains one export, `ownsHeader(address)`: true when `address` is a string that starts with the kernel rule's address for the assistant and an empty slug, and is longer than it. It is false with no assistant key. It uses `addressOf`, beside the kernel table, as `listed` does. The handler calls `ensure(read)` first, then `listConceptHeaders()`, then sets `own` on each entry. `src/lib/conceptHeaders.js` does not change.
+The rule is the reader's. `src/lib/installedFirmware.js` gains one export, `ownsHeader(address)`: true when `address` is a string that starts with the kernel rule's address for the assistant and an empty slug, and is longer than it. It is false with no assistant key. It uses `addressOf`, beside the kernel table, as `listed` does. The handler calls `listConceptHeaders()`, then sets `own` on each entry. It loads no snapshot: `ownsHeader` reads the assistant's key and the kernel rule, never the snapshot (Amendment 2). `src/lib/conceptHeaders.js` does not change.
 
 The answer has no `firmware` mark and no `basis`. A firmware concept reaches the picker because its header is a `ConceptHeader` node of the instance's own, as any concept of the instance does. So the picker's answer over a graph is the same with a list and without one (Decision 6).
 
@@ -130,7 +130,8 @@ The answer has no `firmware` mark and no `basis`. A firmware concept reaches the
 
 `GET /api/concept-graph/node-json?uuid=<address>&uuid=<address>…`, a public read, registered beside the other concept-graph reads.
 
-- **Asks.** One to 50 `uuid` values. Each is a string of 1 to 512 characters. With none, with more than 50, or with a value outside those bounds it answers 400 `{ success: false, error }`.
+- **Asks.** One to 50 distinct `uuid` values; a repeat is counted once. Each is a string of 1 to 512 characters. With none, with more than 50 distinct, or with a value outside those bounds it answers 400 `{ success: false, error }`.
+- **The client's share.** `fetchNodeJson` leaves out an address over 512 characters and reports it with `console.warn`, so the import is read from the relay and the others still come from the graph. It cuts the rest into chunks of at most 50 whose query string stays within 6,144 characters, under nginx's default 8 KB request line (Amendment 2).
 - **Answers.** 200 `{ success: true, count, nodes: [{ uuid, json }] }`, one entry per distinct address, in the order first asked. `json` is the node's JSON as an object. It is null when the graph has no node at the address, when the node has no `json` tag, when the tag is an `lmdb:` reference whose entry is missing, and when the value does not parse to an object.
 - **Reads.** A new file, `src/lib/nodeJson.js`, exports `nodeJsonCypher(tag)` and `readNodeJson(uuids, deps)`. The statement is the reader's own list read in form, one run per address:
 
@@ -140,7 +141,7 @@ The answer has no `firmware` mark and no `basis`. A firmware concept reaches the
 - **Loads the reader.** The handler calls `installedFirmware.ensure(read)` first (ADR 0096 Decision 3). A failed load or a failed read answers 500 `{ success: false, error }`, as the file's other handlers do.
 - **Also changes.** `src/middleware/routeAccess.js` (`PUBLIC_READ`), `src/api/openapi.yaml` (a path entry), `BIBLE.md` (the concept-graph route table), and the header comment of `src/api/concept-graph/index.js`.
 
-The read exposes nothing new. A node's JSON is already public through the core-nodes read and the query route.
+The read exposes nothing new. A node's JSON is already public through two reads together: `GET /api/concept-graph/node/:handle` answers any node's tags, an `lmdb:<key>` reference included, and `GET /api/tapestry-key/:key` answers the entry.
 
 It answers the whole JSON, of which the import lookup takes `graph`. A later reader of a Tapestry's element (Decision 8) needs `tapestry` and `graph` from the same node, and then needs no further server change.
 
@@ -166,9 +167,12 @@ The rule is one rule for every import, whoever its author: the graph's node when
 | A firmware with its installed-firmware list (seed-firmware, alone or over today's install) | `list` | Every firmware concept and every concept the owner made, named from the graph's header. A concept with no letter in the relay is offered. A concept with an older letter shows the graph's name. | Every import whose address the graph holds shows the graph's `graph` block. The relay is asked only for the rest. | Installed, at the address the list names. The directory lists the instance's Tapestries, and the create form works. |
 | Today's install and no list | `kernel` | The same as the row above. The headers are in the graph, and the read does not ask for a list. | The same as the row above. | Installed, at the kernel rule's address. The same pages as the row above. |
 | Only the kernel table's concepts, no list | `kernel` | Those concepts, and any concept the owner made. A header with no JSON is named by its d-tag. | The same rule. An import of a concept the graph lacks is read from the relay, or its member shows as a bare node. | Installed, at the kernel rule's address, since the table holds `tapestry`. |
-| No firmware | `kernel` | The owner's own concepts if the graph holds any. With none: "No concepts found on this instance." on the create form, and no match in the add control. | Every import goes to the relay. A member's detail pane says the concept is not in the graph, as today. | Not installed. The pages say so. |
+| No firmware | `kernel` | The owner's own concepts if the graph holds any. With none, the add control on a Tapestry's page shows no match. The create form draws no picker, since the `tapestry` concept is not installed. | Every import goes to the relay. A member's detail pane says the concept is not in the graph, as today. | Not installed. The pages say so, and the create form draws no form. |
+| Neo4j can't be read | none (the load fails) | The add control says `Could not load concepts:`. The create form draws no picker (the next column). | Every import goes to the relay, with the line of Decision 7. | The read answers 500 with the kernel rule's address. The directory lists the instance's own Tapestries from the relay and says why. The create form says it could not read the concept and draws no form. |
 
 With or without a list, the read answers installed exactly when the graph holds a concept header at the kernel rule's address for `tapestry`, as `conceptAddress` answers it for every slug in the table.
+
+The create form's line "No concepts found on this instance." stays for a picker read that answers no own header while the `tapestry` concept answers installed, as when the two reads straddle a change to the graph. No state in the table above shows it.
 
 ### Decision 7. A failed graph read on a Tapestry's page is said
 
@@ -217,19 +221,20 @@ The UI no longer builds a firmware concept's address. It asks a small public rea
 3. With an address, one statement asks whether the graph holds a concept header there: `MATCH (h:NostrEvent|TapestryNode {uuid: $uuid}) WHERE h:ConceptHeader RETURN h.uuid AS uuid LIMIT 1`.
 4. Found: 200 `{ success: true, slug, installed: true, address, basis }`.
 5. No address, or no header there: 200 `{ success: true, slug, installed: false, address: null, basis }`. The address is withheld so that a page cannot use a concept the graph lacks.
-6. A failed load or read: 500 `{ success: false, error }`.
+6. A failed load or read: 500 `{ success: false, slug, error, address }`. `address` is `conceptAddress(slug)`, which for a slug of the kernel table needs no read, or null with no assistant key (Amendment 2). With no assistant key nothing is read, so the answer is step 5's.
 
 It also goes in `src/middleware/routeAccess.js`, `src/api/openapi.yaml` and `BIBLE.md`, as Decision 4's read does.
 
 **The pages.**
 
 - `ui/src/api/firmwareConcept.js` (new) exports `fetchFirmwareConcept(slug)`.
-- `ui/src/pages/tapestries/useTapestryConcept.js` (new) calls it with `'tapestry'` and answers `{ loading, error, installed, address }`.
+- `ui/src/pages/tapestries/useTapestryConcept.js` (new) calls it with `'tapestry'` and answers `{ loading, error, installed, address, relayAddress }`. `relayAddress` is the address a failed answer gave, and null otherwise; the client puts it on its error as `err.address`.
 - `tapestryRows.mjs`: `tapestryConceptOf` is removed. `heldTapestries(graphRows, ownConcept)` takes the address in place of a key. With `ownConcept` null it drops nothing as the instance's own.
 - `Index.jsx` waits for the hook. Installed: it scans the relay with `'#z': [address]` and passes `ownConcept: address` to its graph read, as today. Not installed: it makes no own-concept scan, passes `ownConcept: ''` to the graph read so that held Tapestries are still listed, and shows above the table: `The tapestry concept is not installed on this instance, so it has no Tapestries of its own.`
 - `tapestryDraft.mjs`: `buildTapestryDraft` takes `tapestryConcept`, the address, and writes it as the `z` tag. With none it throws `A tapestry needs the instance's tapestry concept.` It no longer builds the address from `taPubkey`.
 - `useCreateTapestry.js` reads the hook and passes the address. `NewTapestry.jsx`, when the concept is not installed, shows `The tapestry concept is not installed on this instance, so a Tapestry can't be made here.` and draws no form.
-- When the read fails, both pages show `Could not read the tapestry concept: <message>`.
+- When the read fails with an address (Neo4j down), `Index.jsx` scans the relay with `'#z': [relayAddress]`, makes no graph read, lists what the relay holds, and shows above the table: `The graph couldn't be read, so this list shows only the Tapestries the relay holds under this instance's tapestry concept.` This keeps what the page did before this story when the graph was down (Amendment 2).
+- When the read fails with no address (no assistant key, or an answer that isn't the server's), `Index.jsx` shows `Could not read the tapestry concept: <message>` and lists nothing. The create form shows that line on any failed read and draws no form.
 
 ### Decision 13. Every place under `ui/src` that builds a firmware concept's address
 
@@ -280,7 +285,8 @@ Moving one takes its slug in `KERNEL.slugs` and a call to Decision 12's read. Th
 - Existing suites are re-aimed (Context 11). The test plan lists each.
 - No file under `ui/src/pages/tapestries/` builds a firmware concept's address. The directory and the create form make one more request each.
 - An instance with no `tapestry` concept says so on both pages. Before, the create form published a Tapestry tagged to a concept the graph did not hold.
-- `concept-headers` now loads the reader, which costs at most two more reads every five seconds.
+- `concept-headers` loads no snapshot (Amendment 2). `node-json` and `firmware-concept` load it.
+- With Neo4j down, View Tapestries still lists the instance's own Tapestries from the relay, as it did before this story, and says the graph couldn't be read. As before, the Tapestries held under another author's concept are not listed then; the line names only the relay's.
 - The suites of ADR `tapestries/0009` and of the create form are re-aimed for the new arguments and the new read.
 - `CONCEPT_HEADERS_CYPHER` and `CORE_NODES_CYPHER` still write relationship names out. They are among the statements ADR 0080 Decision 2 lists as staying.
 - **Firmware reinstall required?** No. Nothing in the graph changes.
@@ -302,3 +308,14 @@ Staging added `tapestry` to `KERNEL.slugs` (ADR `tapestry-explorer-read/0003` Am
 - Over a graph holding only the kernel table's concepts, the `tapestry` concept is installed (Decision 6).
 - With a list, a `tapestry` header the list does not name still reads as installed, as every slug in the table does.
 - No check counts `KERNEL.slugs` as a fixed number. Where a count is needed, it is `KERNEL.slugs.length` or the helper's `SLUGS.length`.
+
+## Amendment 2 (2026-12-10, after review round 1)
+
+The review (`engineering-team/reviews/graph-operations-first-slice/113-tapestries-pages-read-the-graph.md`) passed the story with fixes. What changed:
+
+- **Neo4j down (finding 1).** As built, the directory waited for the `tapestry` concept's read, which answers 500 when Neo4j is down, and then listed nothing. Before this story it listed the instance's own Tapestries from the relay. Review round 1 asked for that behaviour back. The read's 500 now gives the kernel rule's address, which `conceptAddress` answers for a slug of the kernel table with no read, and the directory lists the own Tapestries the relay holds there, with a line saying the graph couldn't be read. With the graph up, nothing changes: the picker reads the graph alone. Decision 12 and the Consequences say this.
+- **What an empty graph shows (finding 2).** Over an empty graph the `tapestry` concept is not installed, so the create form draws no form and never shows "No concepts found on this instance." Decision 6's "No firmware" row and AC7 now say what the form shows, and the table gains a row for Neo4j down. The browser check takes the down answers from the handlers, through the fixture's `down` section, as it takes the others.
+- **The loads (finding 4).** `concept-headers` no longer calls `ensure`: `ownsHeader` reads the assistant's key and the kernel rule, never the snapshot, so the load bought nothing and cost up to two reads every five seconds on a public route. Decision 3 drops the sentence that asked for it. `node-json` keeps its load, and a test now pins it with a firmware that renames `HAS_TAG`.
+- **Long addresses (finding 5).** An address over 512 characters is left out of the request on the client and read from the relay, so one bad import in a Tapestry's letter doesn't send the whole page to the relay. The batch is cut by the length of its query as well as by count, at 6,144 characters. Chunking was chosen over a POST body because it changes only the client. The route stays a GET, so it stays a public read with no new mutation to gate in `routeAccess.js`, no new OpenAPI shape and no new server test. A Tapestry of the whole firmware sends 4.4 KB today, so a batch takes a second request only when its addresses average more than about 120 encoded characters.
+- **Limits stated once (finding 7).** The 50 counts distinct addresses, as the code and the OpenAPI document already said, and Decision 4 now says so too.
+

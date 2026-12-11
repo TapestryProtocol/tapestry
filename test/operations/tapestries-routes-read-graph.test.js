@@ -441,8 +441,9 @@ test('TC11 [AC12, AC14; review finding 1]: with every read failing, the 500 stil
     assert(f.body.slug === 'tapestry' && f.body.address === header('tapestry'), `the answer gives slug tapestry and the kernel rule's address, so the directory can still ask the relay; got ${show(f.body)}`);
     assert(!('installed' in f.body) || f.body.installed === null, `whether it is installed is not known; got ${show(f.body.installed)}`);
   }
+  // With no assistant key there is nothing to read: not installed, and no address either way.
   const n = routes(seededOnly(), [tapestryConcept()], { failReads: true, noAssistant: true }).results[0];
-  assert(n.status === 500 && n.body.address === null, `with no assistant key the 500 gives no address; got ${show(n)}`);
+  assert(n.body && n.body.address === null, `with no assistant key the answer gives no address; got ${show(n)}`);
 });
 
 test('TC10 [AC12; review finding 7, F6]: a concept header with the NostrEvent label and no TapestryNode is installed', () => {

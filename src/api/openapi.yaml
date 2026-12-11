@@ -6739,7 +6739,24 @@ paths:
         '404':
           description: The kernel table names no such concept
         '500':
-          description: The graph could not be read
+          description: >-
+            The graph could not be read. The answer still gives the kernel rule's address for the
+            slug, which needs no read (null with no assistant key), so the directory can list the
+            instance's own Tapestries from the relay.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  slug:
+                    type: string
+                  error:
+                    type: string
+                  address:
+                    type: string
+                    nullable: true
 
   /api/calculation-history/hops:
     get:

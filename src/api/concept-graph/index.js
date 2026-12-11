@@ -176,10 +176,11 @@ async function handleCoreNodes(req, res) {
 // ─── Concept headers ─────────────────────────────────────────────────────────
 // Every concept header the graph holds, with its JSON (resolved through Tapestry LMDB), whether
 // or not an event stands behind it. Powers the Tapestries concept picker (ADR tapestries/0008).
+// `own` comes from the assistant's key and the kernel rule, not from the reader's snapshot, so this
+// read loads none (ADR graph-operations-first-slice/0113 Decision 3, Amendment 2).
 
 async function handleConceptHeaders(req, res) {
   try {
-    await installedFirmware.ensure(read);
     const headers = (await listConceptHeaders()).map((h) => ({ ...h, own: installedFirmware.ownsHeader(h.handle) }));
     res.json({ success: true, count: headers.length, headers });
   } catch (err) {
@@ -221,7 +222,8 @@ async function handleNodeJson(req, res) {
 // ─── A kernel concept's address ──────────────────────────────────────────────
 // The pages ask here for the tapestry concept's address and build none (ADR graph-operations-first-slice/0113
 // Decision 12). The address is the reader's conceptAddress; it is given only when the graph holds a concept header
-// there.
+// there. When the graph can't be read the answer is a 500 that still gives that address, which for a slug of the kernel
+// table needs no read, so the directory can list the instance's own Tapestries from the relay (Amendment 2).
 
 const HEADER_AT_CYPHER = `MATCH (h:NostrEvent|TapestryNode {uuid: $uuid}) WHERE h:ConceptHeader
 RETURN h.uuid AS uuid LIMIT 1`;
@@ -240,7 +242,9 @@ async function handleFirmwareConcept(req, res) {
     res.json({ success: true, slug, installed, address: installed ? address : null, basis });
   } catch (err) {
     console.error('[concept-graph] firmware-concept error:', err);
-    res.status(500).json({ success: false, error: err.message });
+    let address = null;
+    try { address = installedFirmware.conceptAddress(slug); } catch { /* no address to give */ }
+    res.status(500).json({ success: false, slug, error: err.message, address });
   }
 }
 

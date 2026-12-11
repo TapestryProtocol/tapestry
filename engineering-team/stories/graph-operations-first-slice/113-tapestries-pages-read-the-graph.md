@@ -1,6 +1,6 @@
 # Story 113: The Tapestries pages read the instance's concepts from the graph
 
-**Status:** Built, awaiting review
+**Status:** Built, review round 1 fixed, awaiting re-review
 **Created:** 2026-12-10
 **Type:** Feature (two reads move from the relay's letters to the graph)
 
@@ -33,12 +33,12 @@ On an instance whose graph holds no `tapestry` concept, View Tapestries and the 
 - [x] **AC4: one read answers nodes' JSON by address.** `GET /api/concept-graph/node-json` takes one to 50 `uuid` values and answers `{ success, count, nodes: [{ uuid, json }] }`, one entry per distinct address in the order asked. `json` is the node's JSON with an `lmdb:` reference followed, or null when the graph has no JSON object there. It is a public read, it is in the OpenAPI document, and it runs with no firmware folder.
 - [x] **AC5: an import resolves by its own address, graph first.** The Tapestry's page asks the new read for the addresses of the Tapestry's imports, and uses the `graph` block of each node the graph holds. This covers an import with no member node in the Tapestry. It no longer fetches a member's core nodes to resolve imports.
 - [x] **AC6: the relay is asked only for what the graph lacks.** An import the new read answers with no `graph` block is read from the relay by its address, as today. Another author's concept graph that the graph does not hold still shows from its letter.
-- [x] **AC7: the three states of the graph.** The picker's read answers the same headers for a firmware with its installed-firmware list and for today's install with no list. Over a graph that holds only the kernel table's concepts it answers those. Over an empty graph it answers none, and the create form says "No concepts found on this instance."
+- [x] **AC7: the three states of the graph.** The picker's read answers the same headers for a firmware with its installed-firmware list and for today's install with no list. Over a graph that holds only the kernel table's concepts it answers those. Over an empty graph it answers none: the add control on a Tapestry's page shows no match, and the create form says the `tapestry` concept is not installed and draws no form (AC14).
 - [x] **AC8: a failed graph read is said.** When the picker's read fails, the picker shows "Could not load concepts:" with the message and does not stay loading. When the import read fails on a Tapestry's page, the imports resolve from the relay and the page shows "The graph couldn't be read, so this page shows what the relay holds."
 - [x] **AC9: the reader's names.** `src/lib/nodeJson.js` takes its relationship name from the installed-firmware reader, after the route has loaded it, and builds no address. No server file of these reads requires the files module or reads the firmware's folder.
 - [x] **AC12: the server answers the `tapestry` concept's address.** `GET /api/concept-graph/firmware-concept/tapestry` answers `{ success, slug, installed, address, basis }` from the reader. With or without a list it takes the address from the reader's `conceptAddress`, the kernel rule's address for a slug in the kernel table. It is installed only when the graph holds a concept header there. Otherwise it answers `installed: false` and `address: null`. A slug the kernel table does not name answers 404.
 - [x] **AC13: the UI builds no firmware concept's address.** The directory scans and the create form tags with the address the server gave, whatever it is. No file under `ui/src/pages/tapestries/` builds `39998:<key>:<slug>`. The picker keeps the headers marked `own` and builds no prefix.
-- [x] **AC14: not installed is said.** With `installed: false`, View Tapestries shows "The tapestry concept is not installed on this instance, so it has no Tapestries of its own." and still lists Tapestries held under another author's concept. The create form shows "The tapestry concept is not installed on this instance, so a Tapestry can't be made here." and draws no form. When the read fails, both show "Could not read the tapestry concept:" with the message.
+- [x] **AC14: not installed is said, and Neo4j down keeps the own list.** With `installed: false`, View Tapestries shows "The tapestry concept is not installed on this instance, so it has no Tapestries of its own." and still lists Tapestries held under another author's concept. The create form shows "The tapestry concept is not installed on this instance, so a Tapestry can't be made here." and draws no form. When the graph can't be read, the read answers 500 with the kernel rule's address: View Tapestries lists the instance's own Tapestries the relay holds there, as it did before this story, and shows "The graph couldn't be read, so this list shows only the Tapestries the relay holds under this instance's tapestry concept." When the read fails with no address, View Tapestries shows "Could not read the tapestry concept:" with the message. The create form shows that line on any failed read and draws no form. With the graph up, the picker reads the graph alone.
 - [x] **AC10: the allowed list is unchanged.** The list of files that may read the firmware's files holds 19 before and after. This story does not edit `test/operations/firmware-files-readers.test.js`.
 - [x] **AC11: the pages show a seeded firmware in a browser.** A browser check answers the pages' routes from a fixture that a Node suite pins to the real handlers' answers over a seeded graph. It covers AC2, AC3, AC6, AC7's empty graph, AC8, AC13 and AC14.
 
@@ -52,6 +52,20 @@ On an instance whose graph holds no `tapestry` concept, View Tapestries and the 
 - The addresses ADR 0113 Decision 13 lists as left: a concept graph's address, the match for another author's `tapestry` concept, and three files outside these pages.
 - The graph helpers' firmware checks, the normalize routes, the audit route and the class-thread pull, which other stories of this epic change.
 - The protected paths: `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` and `src/operations/catalog/lifecycle/_seed.js`.
+
+## Departures
+
+From the build:
+
+- The fixture `tests/brainstorm/fixtures/tapestries-seeded.json` arrived with the code, since it holds the real handlers' answers.
+- TR14 reads the `LISTED` array of the readers suite, not the whole file, whose comments name the reader's file.
+- `test/create-tapestry.test.js` R2 was re-aimed. It asserted the text `:tapestry` in `Index.jsx`, which AC13 forbids.
+- `tests/brainstorm/tapestries-nav-and-directory.spec.js` AC-5 fails, and fails the same way at this story's base: it expects the create form's old placeholder.
+
+From review round 1:
+
+- Two of the round's new cases were wrong as first committed and were fixed with the code. TC11 expected a 500 with no assistant key, where nothing is read and the answer is a 200 not installed with no address. P14's guard address was one character short of 512.
+- The batch limit is enforced on the client by chunking, not by a POST body (ADR 0113 Amendment 2).
 
 ## Linked artifacts
 
