@@ -141,3 +141,56 @@ Score: 23 of 27 killed; of the 4 survivors, M2 is equivalent, M11 is finding 3, 
 | M25 | Round 1's M25: the owner-only section drops both backups | `SKILL.md` | killed (AH15) |
 
 Score: 18 of 27 killed; of the 9 survivors, N11 and N23 are equivalent, N14 and N15 are finding 2, N9, N17 and N22 finding 3, N10 and N21 finding 4.
+
+## Round 3
+
+**Diff:** `git diff 45a3eecb8..d392e762b` (the tests `2e7f3e032`, the docs `d392e762b`), on the branch as rebased onto staging at `e44960ec9`.
+**Verdict:** APPROVED. Every round 2 finding is closed; three nits remain, none blocking.
+
+### Quality gates
+
+- [x] Round 2's findings, one by one, against the two commits and the code and tests they name (below).
+- [x] LR11's `MOVED_LATER` (`test/legacy-routes-owner-only.test.js:378`) names exactly `GET /api/tapestry/lifecycle/download-backup` and `POST /api/tapestry/lifecycle/upload-backup`, each `owner-only` by ADR 0126 Decision 2. For those two keys LR11 checks the table entry's access against `MOVED_LATER` and its kind against the fixture, and the resolved access against `MOVED_LATER`. Every other key is still compared with the fixture on access, kind and resolved access. A key in `MOVED_LATER` that the fixture lacks fails. The fixture is unchanged from staging (`git diff origin/staging -- test/fixtures` is empty), and it has both keys at `owner` with kinds `read` and `action`.
+- [x] `auto-adopt-held` 14 passed and `legacy-routes-owner-only` 22 passed in a detached copy at `d392e762b`.
+- [x] Round 2's seven surviving mutations re-run, plus six of the reviewer's own on round 2's test targets, one at a time in the detached copy, each reverted with `git checkout -- <file>`. The copy was clean afterwards and is removed. Table below.
+- [x] Story 126 is `Status: Done`, its acceptance criteria are ticked, and its Linked artifacts name round 2's work under Review. The test plan has a round 2 table that matches the tests (nit 3).
+- [x] No person's name in prose and no task id in the two commits' added lines or messages. `AG.KEYS.avi` is the seed's fixture key. All nine commits on the branch end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- [x] Nothing under `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js` differs from staging.
+- [ ] The full gate was not run by the reviewer. A full run was going in the main worktree at the time.
+
+### Round 2's findings
+
+| # | Closed? | How |
+|---|---|---|
+| 1 | Yes | `MOVED_LATER` in LR11, as above. LR11's header line (`:31`) says so. F1 (another lifecycle key's access moved) and F2 (a moved key's kind changed) are both killed by LR11. |
+| 2 | Yes | AH14 asserts both held details word for word (`protectedWhat` plus `HELD_WHO`). N14 and N15 are killed by AH14 and AH16. |
+| 3 | Yes | AH16 puts the author's person node into the owner's `ruling` and asserts the control words word for word, for the program and an admin, with nothing written. It also unit-checks that `heldRefusal` carries `control` and `them`. N9, N17 and N22 are killed by AH16. |
+| 4 | Yes | AH17: both held items have exactly `ITEM_KEYS`; an admin's protected-concept refusal over HTTP has the body keys `code`, `concepts`, `error` and `success`, nothing more; no change entry holds `them` or `control`. N21 is killed. N10 as round 2 wrote it, with the parts passed in `refusal`'s `extra` argument, is equivalent: `Refusal` keeps only the fields it knows (`refusal.js` `EXTRA_FIELDS` and the named ones), so the parts never reach `extra`. Written straight onto `err.extra` (N10b), it is killed by AH17. |
+| 5 | Yes | ADR 0005 `:11` reads "admins could download". |
+| 6 | Yes | `protected.js` header (`:29`–`:32`) and `hold`'s doc (`:391`–`:393`), and `export/nostr.js:434`, give `{ held, concepts, reason, them, control }`. ADR 0126's "What changes" names `graph/_adopt.js`, `import/_letters.js`, `heldRefusal` and Amendment 1 items 3 and 4. |
+
+### Findings
+
+1. **nit.** `test/legacy-routes-owner-only.test.js:383`: LR11's title still says "every entry outside the 74 has its access and kind". The two moved keys are now held to a later ADR's access, which the header line (`:31`) says and the title doesn't.
+2. **nit.** ADR 0126 `:62`: "Review round 2 adds tests only, among them story 125's LR11, …, and the docs of `hold`'s answer". The sentence says "tests only" and then names docs. "adds tests and the docs of `hold`'s answer" says it.
+3. **nit.** Story 126's Linked artifacts: the Suite line still reads "AH1 to AH7, AH11 to AH13". AH14 to AH17 appear only in the Review line. `src/operations/catalog/import/_letters.js`, `test/legacy-routes-owner-only.test.js` (named only as "story 125's LR11"), `test/helpers/adoptGraph.js` (its `preload` and `env`) and OW2's edit in `protected-outside-write-path.test.js` aren't named in the story. The test plan names the helper and LR11's path.
+
+### Mutations
+
+| # | Mutation | Where | Result |
+|---|---|---|---|
+| N9 | `control` always false in `heldRefusal` | `protected.js` | killed (AH16) |
+| N10 | `them` and `control` passed in `refusal`'s `extra` argument | `protected.js` | survived, equivalent: `Refusal` drops fields it doesn't know |
+| N10b | `them` and `control` assigned onto `err.extra` | `protected.js` | killed (AH17) |
+| N14 | `hold` stops answering `them` and `control` | `protected.js` | killed (AH14, AH16) |
+| N15 | The recording's guard throws a plain refusal | `import/_letters.js` | killed (AH14, AH16) |
+| N17 | `heldWords` marks control concepts as not control | `protected.js` | killed (AH16) |
+| N21 | The held item's answer spread with `err.held` | `adopt.js` | killed (AH17) |
+| N22 | The control words replaced by the plain words | `adopt.js` | killed (AH16) |
+| F1 | `list-backups` made `owner-only` (a key outside `MOVED_LATER`) | `lifecycle/list-backups.js` | killed (LR11) |
+| F2 | `upload-backup`'s kind `write` becomes `read` (a moved key's kind) | `lifecycle/upload-backup.js` | killed (LR11) |
+| F3 | The control words drop ", which only the owner changes" | `adopt.js` | killed (AH16) |
+| F4 | A declared refusal's body spreads `err.held` | `operations/index.js` | killed (AH17) |
+| F5 | `hold` answers `them` as the concepts' keys, not in words | `protected.js` | killed (AH14, AH16) |
+
+Score: 12 of 13 killed. The one survivor, N10, is equivalent.
