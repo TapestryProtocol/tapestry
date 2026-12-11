@@ -25,7 +25,7 @@ As the owner or an agent running an instance from a checkout, I want a publish t
 
 ## Approach
 
-`child.stdin` gets an `error` listener that drops the error, and the event goes in with `child.stdin.end(eventJson + '\n')`. `exec`'s callback runs when the child closes, whatever happened to its standard input, so the promise still settles once, from the exit. No new seam or module.
+`child.stdin` gets an `error` listener that drops the error, before the event is written; the write and `end()` stay as they are. `exec`'s callback runs when the child closes, whatever happened to its standard input, so the promise still settles once, from the exit. No new seam or module.
 
 `execFile` with an `input` option doesn't exist for the async forms; `execFileSync` would block the event loop for up to ten seconds a publish. Rejecting on the stream's `error` would answer the same body but log the reason `unexpected` in place of the exit's (`exit 127` when the shell can't find strfry).
 
