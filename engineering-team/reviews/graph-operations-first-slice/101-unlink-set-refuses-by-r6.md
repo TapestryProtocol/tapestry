@@ -233,3 +233,22 @@ Findings 7 to 12 are tests and sentences. They can follow.
 ## On PASS
 
 - [ ] Story `**Status:**` flipped to `Done`, once findings 1 to 6 are closed as the Verdict lists them.
+
+## Fixes
+
+Made by a Claude agent acting as Developer, on the same branch, after the review. Three commits and the closing one: `e76bd9afe` (the tests: RS1, RS2, RS7, RS22 and the new RS25 failing on the build before it, the rest guards that kill a surviving mutant), `842a0f2cc` (the code), `c57ba6411` (ADR 0101, ADR 0053, the story and the test plan), then the commit that adds this section and closes the story. Each guard was checked against its mutant on the build, each file put back after: S10 now fails RS1 and RS10, S24 fails RS8, L04 fails LS31, R06 fails RT9 and R09 fails RT3.
+
+| Finding | Fix | Commits |
+|---|---|---|
+| 1 | ADR 0101 Context 7 names `import nostr` and what its `n` and `s` tags do; Consequences says it records a letter's claims whatever reaches the node, that R6 in `rules check-brain` finds the result, and that no story takes it up yet. AC9 now promises nothing under an unreached node from the six set writes alone. | `c57ba6411` |
+| 2 | The Neo4j trial is struck from Consequences and the test plan. Consequences names three lock-order pairs (two add-to-concept calls; create-element beside add-to-concept or remove-from-concept; two move-elements), what each needs to meet, and that `executeWrite` runs a transaction ended on a deadlock again, so the caller should see a slower answer, untried on Neo4j. It is named a stopgap, replaced by a trial in the story that lets link-set close a loop. | `c57ba6411` |
+| 3 | RS1 reads Ghost and Hybrid, whose first parent leads nowhere, and expects both reached. | `e76bd9afe` |
+| 4 | `holdsOf` reads `TERM` from `aliases()` in its statement and its filter. RS25 runs it over a firmware that names the element link `HOLDS`: the cypher engine runs it, so the test needed no change to the fake. | `e76bd9afe`, `842a0f2cc` |
+| 5 | Decision 13 and AC13 say `rulesNamed` answers the same rules and codes, with one sentence of its no-scan refusal changed; the story's Notes say so. | `c57ba6411` |
+| 6 | unlink-set's description and its result's `reached` say `false` means empty after `unlinked`, and that on `already-unlinked` it can be a set an old route left unreached with something in it, which `graph link-set` mends. RS15 asks Lost from Cats; RS22 holds the words. Decision 6 follows. | `e76bd9afe`, `842a0f2cc`, `c57ba6411` |
+| 7 | LS31 holds the reads before link-set's lock at the guard's three. Decision 11 says "before anything in `apply` reads" and that the guard reads before `apply`. | `e76bd9afe`, `c57ba6411` |
+| 8 | Nothing read `superset`, so `reachedBySuperset` answers `{ reached }` alone; RS1 holds the shape and Decision 2 says so. | `e76bd9afe`, `842a0f2cc`, `c57ba6411` |
+| 9 | `holdsOf` counts distinct nodes, so a doubled link counts once and the count matches the names. REACH seeds a second copy of Holders' link to Tom; RS2 and RS7 count one element. Decision 3 says so. | `e76bd9afe`, `842a0f2cc`, `c57ba6411` |
+| 10 | RT9 names `word-types-hold-concept-keys` with that list and expects `not-checkable`; RT3 matches "Today a check runs property-has-one-parent, word-types-hold-concept-keys." | `e76bd9afe` |
+| 11 | RS8 looks for "the first 5 by tapestryKey". | `e76bd9afe` |
+| 12 | ADR 0053's Amendment 1 cites Decision 17; the story's Notes name RS16 for the `no-schema` refusal; the criteria are ticked and the story is Done. | `c57ba6411`, and the closing commit |
