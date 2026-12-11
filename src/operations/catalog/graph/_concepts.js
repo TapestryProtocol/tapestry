@@ -846,7 +846,8 @@ async function wordSuperset(read) {
  * The walk goes up from each JSON schema node and takes each superset above it once before it asks whether the JSON
  * schema concept's header points to it, the shape ADR graph-operations-first-slice/0102 Decision 14 measured as pruned:
  * a loop above the node costs what a chain does. Keys and addresses are matched on TapestryNode, where the key's rule
- * and the address index are.
+ * and the address index are, each key found by itself (UNWIND), which the planner seeks on the key's rule where an IN
+ * list was planned once, on Neo4j 5.26, as a scan of that index.
  */
 async function owedWordLink(read, supersets) {
   const ta = assistant();
@@ -855,8 +856,9 @@ async function owedWordLink(read, supersets) {
   if (!ta || !js || !keys.length) return new Set();
   const R = rel();
   const rows = await read(
-    `MATCH (h:TapestryNode)-[:${R.INIT}]->(s:TapestryNode)
-     WHERE s.tapestryKey IN $keys AND s:Superset AND (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta
+    `UNWIND $keys AS key
+     MATCH (s:TapestryNode {tapestryKey: key}) WHERE s:Superset
+     MATCH (h:TapestryNode)-[:${R.INIT}]->(s) WHERE (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta
      MATCH (j:TapestryNode)-[:${R.SCHEMA}]->(h)
      WHERE EXISTS { MATCH (j)<-[:${R.TERM}]-()<-[:${R.PROP}*0..]-(x:Superset) WITH DISTINCT x MATCH (:TapestryNode {uuid: $js})-[:${R.INIT}]->(x) }
      RETURN DISTINCT s.tapestryKey AS superset, h.uuid AS uuid`,
