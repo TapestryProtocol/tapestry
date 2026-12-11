@@ -254,3 +254,54 @@ Each fixes a bug in its test and keeps what the test checked. The owner accepts 
 ### Verdict (round 3)
 
 **CHANGES_REQUESTED.** The code fixes every round 2 finding, and the code reviewer found nothing to change. The gate passes. Three records still state what no record supports: the ledger row's list of tests, the widths of round 1's browser run, and the ADR's rule for row heights. Every ask is a line of prose, two comments, a test title and three firmer test checks.
+
+## Round 4 (2026-12-11)
+
+**Diff:** `git diff 27f6a6f97..4c496b60b`. `452932af3`: firmer checks in CG8, CG9, CG10 and CG15, CG16's title, and the test plan's "Review round 3 additions". `4c496b60b`: corrections to ADR 0003's amendments, the story, the plan and the ledger row, and three comments.
+
+**Against:** round 3's three blocking and five non-blocking findings and its two Notes, which the owner ruled to fix at the round 3 gate.
+
+**Method.** A check of just this fix round. One independent reviewer read the diff against round 3's asks, the code, the logs and the file times, and ran the CG15 guard by hand. I checked each finding against the cited lines.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261211T004259Z-36648-c456`:** `PASS, exit 0, 4539 passed, 0 failed, 163 skipped, 257/257 suites`, on `452932af3` with the seven corrected files uncommitted. The list is round 1's 93 suites.
+- [x] **The page suite** reads 16 passed, 0 failed (`tmp/explorer-3/review/r3-tests.log`). The Explorer's suites read 175 passed, 0 failed, 10 skipped across 11 (`r3-fix-suites.log`).
+- [ ] **Full `npm test`:** not run here, for round 1's reason.
+- [x] **harness-lint:** clean.
+- [x] **House rules.** No 64-hex literal, no name of a person or host, no ticket id, no new tooling.
+
+### Round 3's findings
+
+| Finding | Result |
+|---|---|
+| Blocking 1: the ledger row leaves out LT9 | Fixed. The list is right; Non-blocking 3 below is its defining clause. |
+| Blocking 2: round 1's browser widths | Fixed in the plan. The story's sentence still claims too much (Blocking 1 below). |
+| Blocking 3: the ADR's rule for row heights | Fixed in the ADR. It fits 49, 69 and 89 px. The story still says otherwise (Blocking 2 below). |
+| Non-blocking 1 to 4 | Fixed. |
+| Non-blocking 5: the tests' reach | CG8, CG9 and CG15 fixed. CG10's message claims more than it checks (Non-blocking 2 below). |
+| Notes 1 and 2 | Fixed. |
+
+### Blocking
+
+1. **The story (line 152) says the plan "keeps a log of each test run it cites".** The plan cites runs with no log of their own: the Test Design run (line 267), round 1's first run (line 314 says so), and round 1's suite figures after the fix (line 316). Ask: say the plan keeps a log of each run from review round 2 on, and names the runs before it that kept none.
+2. **The story (line 145) says a row whose names wrap "stands 69 px".** At 1,440 px the open Elements row wraps its names to two lines, puts "Show less" on a third, and stands 89 px (`r2-measures.log`). Ask: give the ADR's rule, a line of 44 px for the button and 20 px for each other line, or the two figures with their line counts.
+
+### Non-blocking
+
+1. **The plan (line 331) says round 2's run "repeats every measure at a named width".** It took no measure at 800 px. Say every measure but that one.
+2. **CG10's check while the page reads (`test/tapestry-explorer-concept.test.js:1215-1216`).** Its message says "the title bar and the card's bars carry the classes". `barsOf` asks only that each class stand somewhere, and the card's bars alone carry all three. A renamed title bar passes it, and then the check after the answer misses that bar. Check that the title bar carries `explorer-bar-long`.
+3. **The ledger row (line 13): "the tests … that read the firmware concept tapestry fail".** LT6 and LT10 to LT12 read it too, and pass. Say "the tests that need the header".
+4. **Counts and claims.** The story (line 154) says the round changed "two comments"; it changed three. The plan (line 386) says "The round changes no code, only comments"; `452932af3` changed test code. It also says "each file last changed before the run started", and the plan itself changed after. Say "each file but this plan".
+
+### Notes
+
+1. The CG15 guard misses a `<Link` whose props hold an arrow function before `to`, since `[^>]*` stops at `=>`. No such copy exists, and CG8 and the table suite render the links. No ask.
+
+### Harness friction
+
+None new.
+
+### Verdict (round 4)
+
+**CHANGES_REQUESTED.** The code has needed no change since round 2, and the gate passes. Two sentences of the story still state what the records contradict: that every cited run has a log, and that a wrapped row stands 69 px. The rest is wording and one firmer check.
