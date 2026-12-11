@@ -14,12 +14,14 @@
  * writes on them.
  *
  *   WR1 graph delete-node of each of the 22 is refused firmware-node, in a firmware element's words with the set's file
- *   WR2 graph update-node of one is refused firmware-node for a rename, a description, fields and the name it has
+ *   WR2 graph update-node of one is refused firmware-node for a rename, a description, fields, the name it has and
+ *       another concept
  *   WR3 nothing changed: the 22 are as they were, no entry is recorded, and seed-firmware finds every node unchanged
  *   WR4 after add-to-concept wrote a json tag on one, both writes still refuse it
  *   WR5 a look-alike is never refused firmware-node, and graph delete-node deletes the one with no record (guard)
  *   WR6 K.firmwareSetLinkOf: the set's file for each of the 22, null for each look-alike, and a read only where needed
  *   WR7 the words the declarations and the catalog give agents
+ *   WR8 the statements each call makes: U1 only on a node with a set link's record (review 119, finding 1)
  */
 
 const fs = require('fs');
@@ -31,6 +33,7 @@ const F = require('../../helpers/seedFirmwareFixtures');
 
 const { ROOT, assert, show, tmp } = S;
 const { TA } = F;
+const { OWNER } = S;
 const { test, run } = S.makeSuite('operations: graph delete-node and update-node refuse a set-link node firmware installed');
 
 const DELETE = '/api/tapestry/graph/delete-node';
@@ -43,6 +46,8 @@ const TASK_ID = /\b[A-Z]\d+\.\d+/g;
 const LETTER = ['nodeFrom', 'nodeTo', 'relationshipType'];
 const OTHER_AUTHOR = 'ef'.repeat(32);
 const SET_LINKS = /installed for (one of )?its sets' links/;
+/** The middle of update-node's refusal of a set-link node for any call but a rename (ADR 0119 Decision 3, review 119 finding 2). */
+const WHOLE = "the whole node is firmware's: its name, its tags and any JSON on it.";
 
 const post = (id, url, body) => ({ id, method: 'POST', url, caller: 'owner', body });
 const err = (body) => String(body && body.error);
@@ -72,7 +77,10 @@ function installedRun() {
     assert(element, 'setup: the install leaves a firmware element');
     const relationship = F.live(s).find((n) => n.props.uuid === `39998:${TA}:relationship`);
     assert(relationship, "setup: the install leaves relationship's header");
-    return { fa, s, links, element, relationship };
+    // A firmware concept the set-link nodes aren't elements of (review 119, finding 3).
+    const otherConcept = F.live(s).find((n) => n.labels.includes('ConceptHeader') && /^39998:/.test(String(n.props.uuid)) && !/:(relationship|word)$/.test(n.props.uuid));
+    assert(otherConcept, 'setup: the install leaves a firmware concept other than relationship and word');
+    return { fa, s, links, element, relationship, otherConcept };
   })();
   return INSTALLED;
 }
@@ -82,7 +90,7 @@ let REFUSE = null;
 function refuseRun() {
   if (REFUSE) return REFUSE;
   REFUSE = (async () => {
-    const { fa, s, links, element } = await installedRun();
+    const { fa, s, links, element, otherConcept } = await installedRun();
     const first = links[0];
     // The updates go first, so that before the build a delete that takes the node leaves them something to refuse.
     const requests = [
@@ -91,6 +99,7 @@ function refuseRun() {
       post('uFields', UPDATE, { node: first.props.tapestryKey, fields: { note: 'mine' } }),
       post('uSame', UPDATE, { node: first.props.tapestryKey, name: first.props.tapestryValue || first.props.name }),
       post('uTolerate', UPDATE, { node: first.props.tapestryKey, description: 'a note of my own', tolerate: true }),
+      post('uConcept', UPDATE, { node: first.props.tapestryKey, description: 'a note of my own', concept: otherConcept.props.tapestryKey }),
       post('feDel', DELETE, { node: element.props.tapestryKey }),
       ...links.map((n, i) => post(`d${i}`, DELETE, { node: n.props.tapestryKey })),
       post('feName', UPDATE, { node: element.props.tapestryKey, name: 'a name of my own' }),
@@ -129,6 +138,8 @@ function addedRun() {
  *   oldSet      labelled Set, with the first's whole record and tags
  *   recordOnly  the first's name and whole record, the assistant's, with none of the three letter tags
  *   twoTags     the same with nodeFrom and relationshipType and no nodeTo
+ *   noInstalled the assistant's, with the three tags and cameFrom alone (review 119, finding 4)
+ *   ownerRec    the whole record and tags, under the owner's key: an author the writes take for the instance's own
  */
 let ALIKE = null;
 function alikeState() {
@@ -156,6 +167,8 @@ function alikeState() {
       make('oldSet', { props: record, labels: [...first.labels, 'Set'] }),
       make('recordOnly', { props: record, without: LETTER }),
       make('twoTags', { props: record, without: ['nodeTo'] }),
+      make('noInstalled', { props: { cameFrom: record.cameFrom } }),
+      make('ownerRec', { author: OWNER, props: record }),
     ]);
     const dir = tmp('wr-alike-');
     const file = path.join(dir, 'graph.json');
@@ -178,6 +191,33 @@ function alikeRun() {
     return { a, ids, keys, after: a.state() };
   })();
   return ALIKE_RUN;
+}
+
+/**
+ * STATEMENTS, over ALIKE (review 119, finding 1): an update with a description and a delete of alike, then of the first
+ * set-link node, one transaction each, read from the state's log → [{ id, end, q: [one-line statements] }].
+ */
+let STATEMENTS = null;
+function statementsRun() {
+  if (STATEMENTS) return STATEMENTS;
+  STATEMENTS = (async () => {
+    const { fa, s, keys, first } = await alikeState();
+    const calls = [
+      post('u-alike', UPDATE, { node: keys.alike, description: 'a note of my own' }),
+      post('d-alike', DELETE, { node: keys.alike }),
+      post('u-link', UPDATE, { node: first.props.tapestryKey, description: 'a note of my own' }),
+      post('d-link', DELETE, { node: first.props.tapestryKey }),
+    ];
+    const a = F.runSeed({ state: { ...s, log: [] }, firmwareDir: fa, label: 'wr-statements-', requests: calls });
+    const txs = [];
+    let cur = null;
+    for (const e of a.state().log || []) {
+      if (e.call === 'begin') cur = [];
+      else if (e.call === 'commit' || e.call === 'rollback') { if (cur) txs.push({ end: e.call, q: cur }); cur = null; } else if (cur) cur.push(String(e.query || ''));
+    }
+    return { a, calls, txs };
+  })();
+  return STATEMENTS;
 }
 
 /** K.firmwareSetLinkOf over ALIKE's graph, each node read with U0 first, the reads after it counted. */
@@ -254,10 +294,12 @@ test('WR2 [AC2; Decision 3]: graph update-node of a set-link node is refused 409
   assert(cut > 0 && close > cut, `setup: the firmware element's words have an opening and a close; got ${want}`);
   const opening = want.slice(0, cut + ', so '.length);
   const ending = want.slice(close);
-  for (const id of ['uDesc', 'uFields', 'uSame', 'uTolerate']) {
+  const desc = firmwareNode(a, 'uDesc');
+  for (const id of ['uDesc', 'uFields', 'uSame', 'uTolerate', 'uConcept']) {
     const got = firmwareNode(a, id);
-    assert(got.startsWith(opening) && got.endsWith(ending), `${id}: opens and closes as the rename refusal does; got ${got}`);
-    assert(got.includes("its name and its JSON, every section in it, are the file's"), `${id}: says its name and its JSON are the file's; got ${got}`);
+    assert(got === `${opening}${WHOLE}${ending}`, `${id}: the rename refusal's opening and close, the whole node firmware's between them; got ${got}`);
+    assert(!/kept beside/.test(got), `${id}: offers no section kept beside, which a set-link node never has (review 119, finding 2); got ${got}`);
+    assert(got === desc, `${id}: the same words as the description alone (review 119, finding 3); got ${got}`);
   }
 });
 
@@ -282,6 +324,8 @@ test('WR4 [AC4]: once graph add-to-concept has written a json tag on a set-link 
   const added = F.data(a, 'add');
   assert(added.kept === 'json-tag', `setup: add-to-concept kept the section in the node's json tag; got ${show(added).slice(0, 300)}`);
   for (const id of ['uDesc', 'uName', 'del']) firmwareNode(a, id);
+  const desc = firmwareNode(a, 'uDesc');
+  assert(desc.includes(WHOLE) && !/JSON[^.]*the file's/.test(desc), `the description's refusal calls the node firmware's, not its JSON the file's, which the file never held (review 119, finding 2); got ${desc}`);
   const now = F.byKey(after, n.props.tapestryKey);
   assert(now && F.jsonTagOf(after, now), `setup: the node has the json tag add-to-concept wrote; got ${show(now && F.tagsOf(after, now))}`);
   assert(now && (now.props.tapestryValue || now.props.name) === (n.props.tapestryValue || n.props.name), `the node is there, its name as it was; got ${show(now && now.props.name)}`);
@@ -289,7 +333,7 @@ test('WR4 [AC4]: once graph add-to-concept has written a json tag on a set-link 
 });
 
 // ── AC5 ──
-test('WR5 [AC5] (guard): no look-alike is refused firmware-node by either write, and graph delete-node deletes the one with no record', async () => {
+test('WR5 [AC5] (guard): no look-alike is refused firmware-node by either write, and graph delete-node deletes the one with no record, the one with cameFrom alone and the owner\'s', async () => {
   const { a, ids, keys, after } = await alikeRun();
   for (const id of ids) {
     for (const call of [`u-${id}`, `d-${id}`]) {
@@ -297,8 +341,10 @@ test('WR5 [AC5] (guard): no look-alike is refused firmware-node by either write,
       assert(r && r.body && r.body.code !== 'firmware-node', `${call}: not refused firmware-node; got ${r && r.status} ${show(r && r.body).slice(0, 300)}`);
     }
   }
-  const d = F.data(a, 'd-alike');
-  assert(d.outcome === 'deleted' && !F.byKey(after, keys.alike), `the look-alike with no record is deleted; got ${show(d).slice(0, 200)}`);
+  for (const id of ['alike', 'noInstalled', 'ownerRec']) {
+    const d = F.data(a, `d-${id}`);
+    assert(d.outcome === 'deleted' && !F.byKey(after, keys[id]), `${id} is deleted; got ${show(d).slice(0, 200)}`);
+  }
 });
 
 // ── AC7 ──
@@ -310,7 +356,7 @@ test('WR6 [AC7; Decision 1]: K.firmwareSetLinkOf answers each set-link node\'s s
     assert(g.file === fileOf(n), `link${i}: answers its set's file ${fileOf(n)}; got ${show(g.file)}`);
     assert(g.reads.length === 1 && /HAS_TAG/.test(g.reads[0]) && /tapestryOwnSections/.test(g.reads[0]), `link${i}: one read, U1; got ${show(g.reads)}`);
   });
-  for (const id of ['alike', 'theirs', 'otherFile', 'oldSet', 'element']) {
+  for (const id of ['alike', 'theirs', 'otherFile', 'oldSet', 'element', 'noInstalled', 'ownerRec']) {
     const g = out.got[id];
     assert(g.file === null && g.reads.length === 0, `${id}: null with no read; got ${show(g)}`);
   }
@@ -338,6 +384,19 @@ test('WR7 [AC8; Decision 4]: both writes\' firmware-node declarations and descri
     assert(sentence, `${what} says a node firmware installed for its sets' links is refused; got ${show(text).slice(0, 600)}`);
     assert(!(sentence.match(TASK_ID) || []).length, `${what}: that sentence names no task id; got ${sentence}`);
   }
+});
+
+// ── AC7 ──
+test('WR8 [AC7; review 119, finding 1]: update-node and delete-node of a look-alike with no record read nothing for the mark, U0 once in the update; of a set-link node, each reads U1 once', async () => {
+  const { calls, txs } = await statementsRun();
+  assert(txs.length === calls.length, `setup: one transaction for each of the ${calls.length} calls; got ${txs.length}`);
+  const U0 = /^MATCH \(n:TapestryNode \{tapestryKey: \$key\}\) WHERE NOT n:GraphChange RETURN n$/;
+  const U1 = /n\.tapestryOwnSections AS own/;
+  const by = Object.fromEntries(calls.map((c, i) => [c.id, txs[i].q]));
+  const count = (q, re) => q.filter((x) => re.test(x.trim())).length;
+  assert(count(by['u-alike'], U0) === 1 && count(by['u-alike'], U1) === 0, `the update of alike reads U0 once and no U1; got ${show(by['u-alike'])}`);
+  assert(count(by['d-alike'], U1) === 0, `the delete of alike reads no U1; got ${show(by['d-alike'])}`);
+  for (const id of ['u-link', 'd-link']) assert(count(by[id], U1) === 1 && txs[calls.findIndex((c) => c.id === id)].end === 'rollback', `${id}: reads U1 once, and is rolled back; got ${show(by[id])}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
