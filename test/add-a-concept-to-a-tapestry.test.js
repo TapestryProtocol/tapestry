@@ -382,18 +382,22 @@ test('S5: useTapestryGraph exposes the raw event and a reload() so the page re-r
     'useTapestryGraph.js does not return the raw fetched event — the transform\'s input (already fetched, currently discarded) must be exposed so the add flow copies the REAL event verbatim.');
 });
 
-test('S6: useConceptOptions.js exists (the extracted kind-39998 loader) and useCreateTapestry consumes it — one picker source, no drift', () => {
+test('S6: useConceptOptions.js exists (the extracted picker loader) and useCreateTapestry consumes it — one picker source, no drift', () => {
   const src = readSafe(USE_OPTIONS);
   assert(src !== null,
     'ui/src/pages/tapestries/useConceptOptions.js missing — move toConcept + the queryRelay({kinds:[39998], authors:[taPubkey]}) effect out of useCreateTapestry.js verbatim (ADR 0005 Decision 4); return { concepts, conceptsLoading, conceptsError }.');
   // Re-aimed by tapestries #8 (ADR tapestries/0008): the option builder, searchText included, moved
   // out of the hook into the pure conceptOptions.mjs so both sources share it. The hook keeps the scan.
   const optionsModule = readSafe(path.join(ROOT, 'ui/src/pages/tapestries/conceptOptions.mjs')) || '';
-  assert(/queryRelay/.test(src) && /39998/.test(src) && /searchText/.test(src + optionsModule),
-    'useConceptOptions.js must carry the kind-39998 strfry scan, and it or conceptOptions.mjs the searchText blob — the same options + typeahead data create uses.');
+  // Re-aimed by graph-operations-first-slice #113 (ADR graph-operations-first-slice/0113 Decision 2): the hook reads
+  // the graph's headers alone, with no kind-39998 scan.
+  assert(/fetchConceptHeaders/.test(src) && /searchText/.test(src + optionsModule),
+    'useConceptOptions.js must read the graph\'s concept headers, and it or conceptOptions.mjs the searchText blob — the same options + typeahead data create uses.');
   const hook = readSafe(USE_CREATE);
   assert(hook !== null && /useConceptOptions/.test(hook),
     'useCreateTapestry.js does not consume useConceptOptions — leaving two copies of the loader to drift defeats the extraction (create must keep working unchanged THROUGH the shared hook).');
+  const control = readSafe(path.join(ROOT, 'ui/src/pages/tapestries/AddConceptToTapestry.jsx'));
+  assert(control !== null && /useConceptOptions/.test(control), 'AddConceptToTapestry.jsx must take its options from useConceptOptions (test plan RA2).');
 });
 
 /* ───────────── Regression guards — PASS pre AND post ───────────── */
@@ -401,7 +405,7 @@ test('S6: useConceptOptions.js exists (the extracted kind-39998 loader) and useC
 test('R1 (regression, passes pre AND post): buildTapestryDraft still emits the create shape — kind/d-tag/z/member node + import', async () => {
   const { buildTapestryDraft } = await loadModule();
   assert(typeof buildTapestryDraft === 'function', 'buildTapestryDraft disappeared from tapestryDraft.mjs — adding the append transform must not break the create builder.');
-  const draft = buildTapestryDraft({ title: 'My Dogs', description: 'good dogs', members: [{ handle: `39998:${TA}:dog`, shortSlug: 'dog', conceptGraphSlug: 'dog', descriptiveSlug: 'concept-header-for-the-concept-of-dogs', name: 'dog' }], taPubkey: TA, dTagSuffix: 'abcd1234' });
+  const draft = buildTapestryDraft({ title: 'My Dogs', description: 'good dogs', members: [{ handle: `39998:${TA}:dog`, shortSlug: 'dog', conceptGraphSlug: 'dog', descriptiveSlug: 'concept-header-for-the-concept-of-dogs', name: 'dog' }], taPubkey: TA, tapestryConcept: `39998:${TA}:tapestry`, dTagSuffix: 'abcd1234' });
   assert(draft.unsignedEvent.kind === 39999 && draft.dTag === 'tapestry-my-dogs-abcd1234', 'create d-tag derivation changed — R1.');
   assert(tagVal(draft.unsignedEvent, 'z') === `39998:${TA}:tapestry`, 'create z-tag changed — R1.');
   const g = jsonOf(draft.unsignedEvent).graph;

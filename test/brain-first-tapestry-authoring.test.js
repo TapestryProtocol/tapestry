@@ -187,7 +187,7 @@ test('U1: buildTapestryDraft authors word + tapestry + graph — word.slug mirro
   const { buildTapestryDraft, slugifyTitle } = await draftMod();
   const draft = buildTapestryDraft({
     title: FIXTURE_TITLE, description: 'fixture', members: [memberFor(FIX_TA, 'tag')],
-    taPubkey: FIX_TA, dTagSuffix: 'u1',
+    taPubkey: FIX_TA, tapestryConcept: fixHandle('tapestry'), dTagSuffix: 'u1',
   });
   const { parsed } = jsonTagOf(draft.unsignedEvent);
   assert(parsed.word && typeof parsed.word === 'object',
@@ -211,7 +211,7 @@ test('U2: buildAddConceptDraft carries an authored word section through the repu
   const { buildTapestryDraft, buildAddConceptDraft } = await draftMod();
   const draft = buildTapestryDraft({
     title: FIXTURE_TITLE, description: 'fixture', members: [memberFor(FIX_TA, 'tag')],
-    taPubkey: FIX_TA, dTagSuffix: 'u2',
+    taPubkey: FIX_TA, tapestryConcept: fixHandle('tapestry'), dTagSuffix: 'u2',
   });
   const baseWord = jsonTagOf(draft.unsignedEvent).parsed.word;
   assert(baseWord, 'precondition: the create draft has no word section (U1\'s contract) — nothing to preserve');
@@ -231,7 +231,7 @@ test('U3: buildRemoveConceptDraft carries an authored word section through the r
   const draft = buildTapestryDraft({
     title: FIXTURE_TITLE, description: 'fixture',
     members: [memberFor(FIX_TA, 'tag'), memberFor(FIX_TA, 'nostr-user-tag')],
-    taPubkey: FIX_TA, dTagSuffix: 'u3',
+    taPubkey: FIX_TA, tapestryConcept: fixHandle('tapestry'), dTagSuffix: 'u3',
   });
   const baseWord = jsonTagOf(draft.unsignedEvent).parsed.word;
   assert(baseWord, 'precondition: the create draft has no word section (U1\'s contract) — nothing to preserve');
@@ -320,7 +320,7 @@ test('I1 (AC1): an assistant-signed create publishes the letter AND reports a su
   const { buildTapestryDraft } = await draftMod();
   const draft = buildTapestryDraft({
     title: FIXTURE_TITLE, description: 'live fixture — stable d-tag, replaced every run',
-    members: [memberFor(st.ta, 'tag')], taPubkey: st.ta, dTagSuffix: FIXTURE_SUFFIX,
+    members: [memberFor(st.ta, 'tag')], taPubkey: st.ta, tapestryConcept: `39998:${st.ta}:tapestry`, dTagSuffix: FIXTURE_SUFFIX,
   });
   // Replaceable-event hygiene: strictly newer than the previous run's fixture so
   // replacement can never tie (NIP-01 resolves equal timestamps by id).
