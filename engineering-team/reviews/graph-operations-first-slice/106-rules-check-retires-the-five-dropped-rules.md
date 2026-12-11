@@ -241,4 +241,22 @@ Findings 7 to 11 are a test, a citation and sentences. They can follow. The thre
 
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done`, once findings 1 to 6 are closed as the Verdict lists them.
+- [x] Story `**Status:**` flipped to `Done`, once findings 1 to 6 are closed as the Verdict lists them.
+
+## Fixes
+
+Made by a Claude agent acting as Developer, on the same branch, after the review. The branch was first rebased onto staging, which by then held story 101 and story 111 (the rules read the rulebook from the graph): `737b5b25b` makes the suites follow story 111 (retired-rules RF5 and RF10; rulebook-from-graph RB13, RB14b, RB19 and RB21, which ran `property-has-one-parent` through `rules check`), and `slug-may-repeat` SR16 counts one rule. Then three commits and the closing one: `b43d959a3` (the tests: RF13, RF14 and RF16 failing on the build before it, the rest guards), `4f1ff6037` (the code and the catalog), `2f274e940` (ADR 0106, the story and the test plan), then the commit that adds this section. Each guard was checked against its mutant, each file put back after: P03 fails RF7, P12 and P14 fail WR17, C01 fails CE8, G03 fails DC24, T13 fails RF16, T14 and X01 fail RF13, and the old check-brain sentence fails RF14. P13 (the locks in no order) still survives: the rule's file answers its findings sorted by node key, so the sort in `repair.js` changes nothing today, and WR17 holds the order for the rule that one day answers otherwise.
+
+| Finding | Fix | Commits |
+|---|---|---|
+| 1 | `check-brain.js` says `rules check` runs the old rulebook, with no "as before", and that it runs `word-types-hold-concept-keys`, the one rule of the old rulebook it still runs. ADR 0106's Out of scope keeps what `rules check-brain` runs or answers; its implementation notes and the story's Out of scope follow. RF14 looks for both old sentences and for the new one. | `b43d959a3`, `4f1ff6037`, `2f274e940` |
+| 2 | WR17 repairs hound's scope, several nodes to fix, and holds that the write's first statements lock each one in tapestryKey order, and that the findings are read again after the last lock and before the first write. | `b43d959a3` |
+| 3 | RF7 names grok bot's project as the scope and holds that no statement in the log names it. | `b43d959a3` |
+| 4 | The comment on `RETIRED` says no write runs the five as a guard, since the story merges after the stories that took each off its write (Decision 14), and that the list takes no guard off a write (Decision 13). The story's Notes say this relies on merging after the story that lets `graph link-set` close a loop. | `4f1ff6037`, `2f274e940` |
+| 5 | `changed-since-check` says the key the node lacks changed; the check's description says the id changes with that key; `primary` says it is false on every violation today; `concepts` says what it holds for `word-types-hold-concept-keys` and `enumerated-value-allowed`. Decision 9 follows. RF13 holds each. | `b43d959a3`, `4f1ff6037`, `2f274e940` |
+| 6 | RF13 holds the repair's refusal sentence, the two sentences of list-rules on `retired`, `graph describe-concept` in the check's help, `rules check-brain` and the fifteen in one sentence of it (which the code now writes as one), and no `property-has-one-parent` in `FINDING`'s descriptions. RF14 holds that list-misfits names none of the five. DC24 holds that a shared part that is no property is refused without the sentence on `graph describe-concept`. | `b43d959a3`, `4f1ff6037` |
+| 7 | CE8 holds `firmwareOverride`, a boolean, in `CHANGE`, and reads an entry seeded as a repair of rule 11 recorded one back whole through `graph history` by the property's key. | `b43d959a3` |
+| 8 | `list-rules.js` and `list-rules.test.js` cite Decision 8. | `4f1ff6037` |
+| 9 | The catalog's `check` row says `rules check-brain` judges the firmware's fifteen rules, which ask nothing of the kind, and that its R6 says what a set must be. | `4f1ff6037` |
+| 10 | list-rules lists the rules "whose `status` is retired too", and says `retired` means the rule was dropped from the firmware's rules and is no longer checked here, apart from the rulebook's `status`; the field's description says the same. RF16 gives `word-types-hold-concept-keys` the status retired in the graph's rulebook: it answers `status: 'retired'` and `retired: false`, and `rules check` runs it. No field was renamed; the name stays with the owner (Open question 3). | `b43d959a3`, `4f1ff6037`, `2f274e940` |
+| 11 | `repair.js`'s two field descriptions and its note name no board task; RF13 holds that no string of the file does. | `b43d959a3`, `4f1ff6037` |
