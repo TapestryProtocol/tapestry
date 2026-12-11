@@ -26,7 +26,9 @@
  *        K.isFirmwareNode about one; each reader whose rule found something asks, from its own file, about one of
  *        its findings' nodes (review 118, finding 2)
  *   BS3  each rule that runs, alone: which list the set-link nodes among their items (R1, tapestry-link-names-a-node,
- *        word-types-hold-concept-keys), what each answers for them (no finding), and that the others list none
+ *        enumerated-value-allowed, word-types-hold-concept-keys), what each answers for them (no finding), and that the
+ *        others list none. enumerated-value-allowed lists them since it reads firmware's enumerations, relationship's
+ *        among them (story graph-operations-first-slice #123), and counts each no-json
  *   BS4  a page of five at a time gives the same findings and the same asks as BS2
  *   BS5  the suite sees a reached node: one set-link node taken out of its set, R1 names it, the wrapped mark is asked
  *        about its address, and its way on is firmware's own node's (guard; story 110)
@@ -46,8 +48,12 @@ const { test, run } = S.makeSuite('operations: rules check-brain on a fresh inst
 const LETTER = ['nodeFrom', 'nodeTo', 'relationshipType'];
 /** The rules that run on a fresh install, in the list's order. */
 const RAN = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'tapestry-link-names-a-node', 'enumerated-value-allowed', 'word-types-hold-concept-keys'];
-/** The rules whose items, on a fresh install, take in every node with a key, set-link nodes among them. */
-const READS_THEM = ['r1', 'tapestry-link-names-a-node', 'word-types-hold-concept-keys'];
+/**
+ * The rules whose items, on a fresh install, take in every set-link node: R1, tapestry-link-names-a-node and
+ * word-types-hold-concept-keys every node with a key; enumerated-value-allowed relationship's elements, which the
+ * set-link nodes are, since relationship.relationshipType is enumerated (story graph-operations-first-slice #123).
+ */
+const READS_THEM = ['r1', 'tapestry-link-names-a-node', 'enumerated-value-allowed', 'word-types-hold-concept-keys'];
 /** The seven readers that choose a way on with K.isFirmwareNode: the file each rule's way on asks from. */
 const READER_OF = Object.freeze({
   r1: 'brain-rules/r1.js',
@@ -210,7 +216,7 @@ test('BS2 [AC2, AC3]: rules check-brain over the whole graph: no finding names a
   assert(!fromReaders.some(([, a]) => addresses.has(a)), 'no reader file asked about a set-link node');
 });
 
-test('BS3 [AC4]: each rule alone: R1, tapestry-link-names-a-node and word-types-hold-concept-keys list the set-link nodes and find nothing on them; the others list none', async () => {
+test('BS3 [AC4; story 123, AC8]: each rule alone: R1, tapestry-link-names-a-node, enumerated-value-allowed and word-types-hold-concept-keys list the set-link nodes and find nothing on them; the others list none', async () => {
   const I = await installedRun();
   const out = childRun(I.file, I.env, `
     const keys = new Set(${JSON.stringify(I.links.map((l) => l.key))});
@@ -238,6 +244,8 @@ test('BS3 [AC4]: each rule alone: R1, tapestry-link-names-a-node and word-types-
   }
   // word-types-hold-concept-keys can't read a node with no JSON: each set-link node is no-json there, and no finding.
   assert(show(out.rules['word-types-hold-concept-keys'].unjudged) === show(I.links.map(() => 'no-json')), `word-types-hold-concept-keys counts each set-link node no-json; got ${show(out.rules['word-types-hold-concept-keys'].unjudged)}`);
+  // Story graph-operations-first-slice #123 (AC8): enumerated-value-allowed can't read a node with no JSON either.
+  assert(show(out.rules['enumerated-value-allowed'].unjudged) === show(I.links.map(() => 'no-json')), `enumerated-value-allowed counts each set-link node no-json; got ${show(out.rules['enumerated-value-allowed'].unjudged)}`);
   assert(out.rules.r1.unjudged.length === 0 && out.rules['tapestry-link-names-a-node'].unjudged.length === 0, `R1 and tapestry-link-names-a-node judge each set-link node, and it holds; got ${show([out.rules.r1.unjudged, out.rules['tapestry-link-names-a-node'].unjudged])}`);
   const addresses = addressesOf(I.links);
   assert(!out.asked.some((a) => addresses.has(a)), `judging the set-link nodes alone asks K.isFirmwareNode about none of them; got ${show(out.asked.filter((a) => addresses.has(a)))}`);

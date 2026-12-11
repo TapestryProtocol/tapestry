@@ -1,6 +1,6 @@
 # ADR 0122: Rule 10 checks firmware's enumerated fields against their source concepts, read through firmware's own ENUMERATES
 
-**Status:** Proposed
+**Status:** Accepted (the owner answered its three questions on 2026-12-11; Amendment 1)
 **Date:** 2026-12-11
 **Amends:** ADR graph-operations-first-slice/0037, Decision 5 (seed-firmware leaves out apply-enumerations): its reason, that rule 10 reads the `ENUMERATES` relationships seed-firmware keeps, becomes true.
 **Builds on:** ADR graph-operations-first-slice/0019 (graph enumerate and rule 10), ADR graph-operations-first-slice/0043 (firmware ships as pinned Tapestry releases)
@@ -71,6 +71,44 @@ Accepting this ADR clears, for the story that builds it, the edits to `src/opera
 
 ## Questions for the owner
 
+Answered on 2026-12-11; the answers are in Amendment 1.
+
 1. **Should rule 10 also refuse a `wordTypes` value that names no concept?** Today's copy refuses one, and word-types-hold-concept-keys only reports. Decision 3 leaves it to that rule.
 2. **Should the copied `enum`s leave the four schemas on instances today's install installed?** Leaving them keeps a snapshot that refuses a newer type. A migration that takes out an `enum` equal to what apply-enumerations wrote would leave rule 10 alone in charge.
 3. **The stand-in values of Decision 2** (the slug, then the name, where an element has nothing at `sourcePath`): keep them, as apply-enumerations does, or count only values at `sourcePath`?
+
+## Amendment 1 (2026-12-11, at story design; the owner's answers, and what the code adds)
+
+### The owner's answers
+
+1. **No.** Rule 10 doesn't read the concept-headers link, and doesn't refuse a `wordTypes` value. Decision 3 stands, and word-types-hold-concept-keys stays in charge of `word.wordTypes`.
+2. **Yes, later, as its own task.** The copied `enum`s leave the four schemas together with the work that makes seed-firmware the install. Story 123 doesn't take them out, and names the gap in its Out of scope.
+3. **Keep them.** An element with nothing at `sourcePath` gives its slug, then its name, as Decision 2 says.
+
+### What the code adds
+
+Story 123's design read the code at `9bd3c5e20`. These points follow from it, and the story's criteria hold them.
+
+**1. An element's JSON is read as the writes read it.** apply-enumerations reads the derived cache (`store.get(tapestryKey).data`). The graph operations never read that cache, and an element `graph create-element` makes has no entry in it, so a value it holds would never be allowed. Rule 10 reads each element's json tag, inline or through its LMDB reference, with the sections this instance keeps beside it laid over (`tapestryOwnSections`), as `_fields.js` reads an element. An element whose JSON can't be read gives its name.
+
+**2. The class thread is walked as rule 10 walks it.** Decision 2's `IS_A_SUPERSET_OF*0..10` becomes rule 10's own walk, `IS_A_SUPERSET_OF*0..` then `HAS_ELEMENT` by the installed firmware's names, each element once. A source deeper than ten sets would otherwise hide an element a user can see, and ADR 0102 already holds the unbounded walk to its loops.
+
+**3. The value an element gives.** What its JSON holds at `sourcePath` when that is a string that isn't empty, a number or a boolean, as text; an empty string there gives no value at all, and the slug doesn't stand in: apply-enumerations turns it into `''` and drops it, so its `enum` holds nothing from that element (story 123, review rounds 1 and 2). Otherwise the `slug` of its first section, other than `word` and `graphContext`, whose `slug` is text that isn't empty; otherwise its name. An object or a list at `sourcePath` falls to the slug: its text would be `[object Object]` or a joined list, which nobody means as a value.
+
+**4. What is allowed.** A value in the item is allowed when it is a string equal to one an element gives that counts from the owner's point of view. A number or boolean in the item is refused, as rule 10's first form refuses anything but a string. Every element of the source is read with whether it counts, so a value only uncounted elements give is refused with the reason `not-counted`, and a value no element gives with a new reason, `not-a-source-value`.
+
+**5. Which links are read.** An `ENUMERATES` from a node labelled `Superset` to a `JSONSchema` node that is `IS_THE_JSON_SCHEMA_FOR` the item's concept header, whose `destinationPath` is text that isn't empty. The concept-headers link is left out by its `destinationPath`, `word.wordTypes` (Decision 3). A link from a set below a superset isn't read, as rule 10's first form reads none. A link with no `sourcePath` is read, and its values are the stand-ins.
+
+**6. The refusal.** The code stays `value-not-allowed`, 400, so tolerate in `graph add-to-concept` and `graph update-node` keeps working unchanged. The message names the field by its `destinationPath`, each value and why, the source concept and its `sourcePath`, and the allowed values, the first 50 sorted and how many more, or that none counts yet. It names `graph list-elements` on the source, and `graph create-element` or `graph add-to-concept` there, and ends "Nothing changed."
+
+**7. Reads.** The firmware-form fields of an item's concept are a second first read, so a concept that neither form reaches costs the guard two reads where it cost one. Each source a call needs is read once for all its items. Over a read `Sch.sharing` made, both are kept in the call's store beside the first form's fields (ADR 0091), so `graph list-misfits` reads each once a call.
+
+**8. The first form's reader is left alone.** `enumeratedFieldsOf` keeps answering the first form alone, for `graph enumerate`, `graph describe-concept` and `_removal.js`. Rule 10 and check-brain's copy read the second form beside it.
+
+**9. check-brain's copy follows.** `src/operations/brain-rules/enumerated-value-allowed.js`, which isn't protected, finds the concepts to scan through either form, judges with the same check, and adds a way on for `not-a-source-value`. Relationship's 22 elements, the set-link nodes, have no JSON, so it lists them and counts each `no-json`.
+
+**10. A fresh install reports one value.** Worked out over firmware v1.0.0: `property.type` holds 41 values, all allowed; no firmware graph holds a `graph.graphType`; relationship's elements hold no JSON. Rover's `dog.breed`, `goldenRetriever`, is reported, because dog breed has no elements in v1.0.0 (ADR 0037 Amendment 1, item 4). The owner ruled on 2026-12-11 that the report is a true finding: rule 10 doesn't skip a source with no elements (story 123, Rulings, item 2). The fix is a later firmware release, which defines dog breed's elements `golden-retriever` and `irish-setter` and gives dog-breeds a `sourcePath` their headers hold, since `dogBreed.oKeys.singular` isn't in a concept header's JSON.
+
+**11. Decision 5's files.** Rule 10's entry in `docs/GRAPH_RULES.md`, with the rule's `summary` and `refusals`, makes firmware's graph-rule element for rule 10 through `node src/firmware/graph-rules.js`, and `--check` fails while they differ. Changing the entry changes `firmware/versions/v1.0.0/concepts/graph-rule/elements/enumerated-value-allowed.json`, which Decision 5 says doesn't change. The owner ruled on 2026-12-11 that this one generated file is cleared for story 123, written only by `node src/firmware/graph-rules.js` and never by hand (story 123, Rulings, item 1). No other file under `firmware/` or `src/firmware/` changes.
+
+**12. A stopgap, named.** Each check reads every element of each source it needs. The five firmware sources hold at most a few dozen elements, and a user's source would read all its elements on every write into a field linked to it. What replaces the read is a stored list of each source's values, kept by the writes that add, change or remove an element; it waits until a source is large enough to need it.

@@ -31,8 +31,10 @@
  *   EV9  Grok Bots' shape: a property found through its chain to the primary property, though it also hangs on the
  *        JSON schema node
  *   EV10 a concept's own elements as its source: person's mentor
- *   EV11 a concept with no enumerated properties gives nothing, after one read
- *   EV12 firmware's edge to a JSON schema node is never read: the field it names isn't judged
+ *   EV11 a concept with no enumerated properties gives nothing, after two reads: one for each form of link (story
+ *        graph-operations-first-slice #123, AC9)
+ *   EV12 firmware's edge to a JSON schema node is read (story graph-operations-first-slice #123, ADR 0122 Decision 1):
+ *        the field it names, bot.spare, allows the slugs of person's elements, and 'anything at all' isn't one
  *   EV13 the finding: { item, concept, code, field, values, source, message }, one for each field of each item that
  *        breaks it, naming the item it is about; reads don't grow with the items
  *   EV14 the message names the field, the value, why, the source concept by name and key, and the way on
@@ -267,13 +269,14 @@ test('EV10 [AC1]: a concept\'s own elements as its source: person\'s mentor', as
   await oneFinding('selfBad', 'mentor', ['Grace']);
 });
 
-test('EV11 [Decision 7]: a concept with no enumerated properties gives nothing, after one read', async () => {
+test('EV11 [Decision 7; story 123, AC9]: a concept with no enumerated properties gives nothing, after two reads', async () => {
   const c = await none('noEnum');
-  assert(c.reads === 1, `tea house, with no enumerated property, costs the first read only; got ${c.reads} reads`);
+  assert(c.reads === 2, `tea house, with no link of either form, costs the two first reads only; got ${c.reads} reads`);
 });
 
-test('EV12 [Decision 1]: firmware\'s edge to a JSON schema node is never read: the field it names isn\'t judged', async () => {
-  await none('firmwareEdge');
+test('EV12 [story 123, AC4; ADR 0122 Decision 1]: firmware\'s edge to a JSON schema node is read: bot.spare allows the slugs of person\'s elements, and \'anything at all\' isn\'t one', async () => {
+  const x = await oneFinding('firmwareEdge', 'spare', ['anything at all']);
+  assert(x.field === 'bot.spare' && /slug/.test(x.message), `the finding is on bot.spare, its message naming the sourcePath; got ${show({ field: x.field, message: x.message })}`);
 });
 
 test('EV13 [Decision 7]: the finding: { item, concept, code, field, values, source, message }, one per field of each item that breaks it; reads don\'t grow with the items', async () => {
