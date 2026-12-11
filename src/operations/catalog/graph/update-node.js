@@ -58,7 +58,7 @@ const MADE_ELSEWHERE = Object.freeze({ code: 'made-elsewhere', status: 409, when
 const NOT_OWN_NODE = Object.freeze({ code: N.NOT_OWN_NODE.code, status: N.NOT_OWN_NODE.status, when: "A node that came from an event another author signed, or that records another author, an admin's included, when the call renames it or changes a section its letter holds: its name, and the sections its letter holds for the memberships it claims, are that author's claim, which stays theirs (design D4). update-node changes only this instance's own section kept beside it; graph copy-node (A10.24) makes a copy of one's own" });
 const PERSON_NODE = Object.freeze({ code: N.PERSON_NODE.code, status: N.PERSON_NODE.status, when: "A person node (NostrUser), when the call renames it or changes a section its JSON holds: it stands for the person whose key it carries, so its name and its JSON stay as the import made them. update-node changes only this instance's own section kept beside it" });
 const PLACEHOLDER_NODE = Object.freeze({ code: N.PLACEHOLDER_NODE.code, status: N.PLACEHOLDER_NODE.status, when: "A placeholder the import made for an event the graph doesn't hold (a NostrEvent with no created_at), when the call renames it or changes a section its JSON holds: it stands for that event, so its name and its JSON stay as the import made them, and importing the event fills them in. update-node changes only this instance's own section kept beside it" });
-const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own elements, when the call renames it or changes a section its file in the firmware holds: a firmware reinstall can make it again as that file says, so its name and those sections change through lifecycle seed-firmware (A10.37). update-node changes only this instance's own section kept beside it; the refusal names the file" });
+const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own elements, when the call renames it or changes a section its file in the firmware holds: a firmware reinstall can make it again as that file says, so its name and those sections change through lifecycle seed-firmware (A10.37). update-node changes only this instance's own section kept beside it; the refusal names the file. A node firmware installed for one of its sets' links, by the install record it carries, is refused whatever the call changes; the refusal names the set's file" });
 const NOT_AN_ELEMENT = Object.freeze({ code: 'not-an-element', status: 409, when: "A node no concept's class thread reaches but word's, so it has no section to change and no schema to check against (design D9); graph add-to-concept (A10.22) makes a node an element" });
 const NOT_ITS_CONCEPT = Object.freeze({ code: 'not-its-concept', status: 409, when: "A concept the node isn't an element of; the refusal lists the concepts it is an element of" });
 const CONCEPT_NEEDED = Object.freeze({ code: 'concept-needed', status: 409, when: 'fields or description with no concept, for a node of more than one concept: which section they go in is never guessed; the refusal lists each concept and its key' });
@@ -106,14 +106,18 @@ function fieldsOf(value) {
 /**
  * The refusal of what stays the author's, for a node kept beside (ADR dlist-watchlist/0002 Decision 2): its name, or,
  * with `section` ({ key, concept }), a section its letter or firmware's file holds. Its code is its kind's, checked in
- * requireOwn's order: person-node, placeholder-node, firmware-node, not-own-node; input node.
+ * requireOwn's order: person-node, placeholder-node, firmware-node, not-own-node; input node. With `setLink`, the file
+ * of the set whose link firmware installed as the node, it is firmware-node for that file; with `whole` too, the words
+ * say its name and its JSON are the file's (story graph-operations-first-slice #119, ADR 0119 Decision 3).
  */
-function theirs(facts, section = null) {
+function theirs(facts, section = null, { setLink = null, whole = false } = {}) {
   const keeps = "update-node changes only this instance's own section kept beside a node, in its tapestryOwnSections property";
   // `holder` is where the section is held, `whose` whose the name is.
-  const what = (holder, whose) => (section
-    ? `its \`${section.key}\` section, the section of ${conceptOf(section.concept)}, is the one ${holder} holds, and this instance keeps none beside it for that concept. ${keeps}.`
-    : `its name is ${whose}. ${keeps}, never its name.`);
+  const what = (holder, whose) => {
+    if (section) return `its \`${section.key}\` section, the section of ${conceptOf(section.concept)}, is the one ${holder} holds, and this instance keeps none beside it for that concept. ${keeps}.`;
+    if (whole) return `its name and its JSON, every section in it, are ${whose}. ${keeps}.`;
+    return `its name is ${whose}. ${keeps}, never its name.`;
+  };
   const label = labelOf(facts);
   if (facts.person) {
     return refusal(PERSON_NODE.code, `${label} is a person node: it stands for the person whose key it carries, ${facts.author}, and the import made it, so ${what('its JSON', "that person's")} Nothing changed.`, { input: 'node' });
@@ -121,7 +125,7 @@ function theirs(facts, section = null) {
   if (facts.placeholder) {
     return refusal(PLACEHOLDER_NODE.code, `${label} is a placeholder: the import made it for an event the graph doesn't hold, ${facts.uuid || facts.key}, so ${what('its JSON', "that event's")} Nothing changed. Importing the event fills it in.`, { input: 'node' });
   }
-  const file = X.firmwareElementOf(facts.uuid);
+  const file = X.firmwareElementOf(facts.uuid) || setLink;
   if (file || facts.own) {
     // A node kept beside that is the instance's own is firmware's (_memberships.js's keptIn): its element file's, or a
     // part of firmware's definition no element file names.
@@ -141,7 +145,7 @@ module.exports = {
   access: 'owner-and-admins',
   summary: "Change an element's name, description or fields: one of this instance's own, or the owner's own section kept beside any other node, each section it changes checked against its concept's schema",
   description: [
-    "Changes the element whose tapestryKey is `node`. One of this instance's own, whose author is the instance's assistant or its owner, with a letter or without, or that records none, is changed in its JSON, its json tag: its name and any of its sections. Any other node is changed only in this instance's own section kept beside it, in the node property `tapestryOwnSections`, which `graph add-to-concept` writes and the field mapping and the derive step read with its JSON: a node that came from another author's event, an admin's included, a person node, a placeholder the import made, or one of firmware's own elements. What is theirs stays theirs, refused by its kind (`not-own-node`, `person-node`, `placeholder-node`, `firmware-node`): its name, and a section its letter, or firmware's file, holds, for a membership the letter claims; `graph copy-node` (A10.24) makes a copy of one's own. The author's letter and firmware's file are never written, and nothing is signed or sent anywhere.",
+    "Changes the element whose tapestryKey is `node`. One of this instance's own, whose author is the instance's assistant or its owner, with a letter or without, or that records none, is changed in its JSON, its json tag: its name and any of its sections. Any other node is changed only in this instance's own section kept beside it, in the node property `tapestryOwnSections`, which `graph add-to-concept` writes and the field mapping and the derive step read with its JSON: a node that came from another author's event, an admin's included, a person node, a placeholder the import made, or one of firmware's own elements. What is theirs stays theirs, refused by its kind (`not-own-node`, `person-node`, `placeholder-node`, `firmware-node`): its name, and a section its letter, or firmware's file, holds, for a membership the letter claims; `graph copy-node` (A10.24) makes a copy of one's own. A node firmware installed for one of its sets' links, which carries its install record, is firmware's whole and refused `firmware-node` whatever the call changes. The author's letter and firmware's file are never written, and nothing is signed or sent anywhere.",
     "`fields` are merged into the node's section for one concept: each field given takes the value given, in its place or at the end, a field given as null is taken out, and an object or a list is replaced whole. `fields` is an object, or its JSON text, as a command line gives it. `description` is the section's description field, trimmed. `concept` names the concept whose section changes; it may be left out when the node is an element of one concept only, word aside. A section the node lacks, in its JSON and beside it, is `graph add-to-concept`'s (A10.22).",
     "`name` renames one of this instance's own nodes: its name and tapestryValue, its name tag, each section's name and slug, and its word block's name, title and slug, wherever they held what the old name gave. Its address and tapestryKey never change, so create-element with the old name still answers it. A name another of the instance's own elements of one of its concepts has, or whose address it sits at, is refused (`name-in-use`).",
     "Before anything is written, the JSON as the call would leave it, for a node kept beside its letter's with this instance's sections laid over it, is checked against the JSON Schema of each concept whose section it changes (BIBLE §10, rule 4: the rule `element-fits-schema`), and its enumerated fields against the values their links allow (the rule `enumerated-value-allowed`): a misfit is refused (`invalid-fields`, `value-not-allowed`), naming every problem. `concepts` says how every concept the node belongs to judges it. The concepts' marked fields follow onto the node. The same call again changes nothing and records nothing (`unchanged`). The node's letter, if it has one, and the derive step's cached copy of its JSON, if there is one, are left as they are: `letterOutOfDate` and `cacheOutOfDate` say when they now differ from it.",
@@ -218,7 +222,10 @@ module.exports = {
     // 3. Whose node it is, and where its sections are kept (ADR dlist-watchlist/0002 Decision 1): unknown-node, as
     // requireOwn refuses it. One of the instance's own nodes is kept in its json tag and takes every later step as it
     // always has; any other node is kept beside, and changes only in the owner's own section.
-    const facts = await N.whoseNode(read, key);
+    // U0 and factsOf, as N.whoseNode reads them, keeping the node read whole for the set-link test below.
+    const [found] = await read(N.U0, { key });
+    const node0 = found && found.n && typeof found.n === 'object' ? found.n : null;
+    const facts = node0 ? N.factsOf(key, node0) : null;
     if (!facts) throw refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${key}, which node names. Nothing changed.`, { input: 'node' });
     const beside = M.keptIn(facts) === 'beside';
 
@@ -230,7 +237,12 @@ module.exports = {
     if (elsewhere) throw refusal(MADE_ELSEWHERE.code, X.say.changedElsewhere(labelOf(facts), elsewhere), { input: 'node' });
     // A node kept beside keeps its author's name, or firmware's: a new name is refused by its kind (ADR
     // dlist-watchlist/0002 Decision 2, item 1). The same name given again is no rename.
-    if (beside && newName !== null && newName !== (facts.name || '')) throw theirs(facts);
+    const renames = newName !== null && newName !== (facts.name || '');
+    if (beside && renames) throw theirs(facts);
+    // The node firmware installed for one of its set links is firmware's whole, its name, tags and JSON, and nothing
+    // keeps a section beside it: every call is refused firmware-node, naming the set's file (ADR 0119 Decision 3).
+    const setLink = beside ? null : await K.firmwareSetLinkOf(read, key, node0);
+    if (setLink) throw theirs(facts, null, { setLink, whole: !renames });
     const judged = conceptKeys.filter((c) => byKey.has(c) && !X.RESERVED_KEYS.includes(byKey.get(c).oKey));
     if (!judged.length) {
       throw refusal(NOT_AN_ELEMENT.code, `${labelOf(facts)} is an element of no concept${conceptKeys.length ? ' but word' : ''}: no other concept's class thread reaches it, so it has no section to change and no schema to check one against (design D9). graph add-to-concept makes a node an element of a concept. Nothing changed.`, { input: 'node' });

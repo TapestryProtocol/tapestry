@@ -109,6 +109,9 @@ function isFirmware(uuid) {
 //                                                    its shape and the install's record
 //   isFirmwareOwn({ address, author, cameFrom, installed, relationshipLetter })  firmware's own node, by any of the
 //                                                    three marks
+//   firmwareSetLinkOf(read, key, node)              the file of the set whose link firmware installed as the node, or
+//                                                    null: graph delete-node's and update-node's test (story #119, ADR
+//                                                    graph-operations-first-slice/0119 Decision 1)
 //   LETTER_TAGS, MAX_RECORD                          the tags that make a relationship letter; the longest record taken
 const firmwareNodesCache = new Map();
 /** The tags the install target gives a set's relationship letter (src/firmware/target.js, 1c½), beside d, name and z. */
@@ -188,6 +191,22 @@ function isFirmwareSetLink(node) {
 function isFirmwareOwn(node) {
   const { address, author, cameFrom, installed, relationshipLetter } = isObject(node) ? node : {};
   return isFirmware(address) || isFirmwareNode(address) || isFirmwareSetLink({ author, cameFrom, installed, relationshipLetter });
+}
+/**
+ * The node keyed `key`, as U0 reads it whole (its properties and _labels), when firmware installed it for one of its set
+ * links (isFirmwareSetLink) → the file of that set, its cameFrom's address; else null. A node labelled Set, or whose
+ * author and record fail the test, is null with no read; only then are its tags read, with _memberships.js's U1, for
+ * the three LETTER_TAGS.
+ */
+async function firmwareSetLinkOf(read, key, node) {
+  if (!isObject(node)) return null;
+  const labels = Array.isArray(node._labels) ? node._labels : [];
+  const props = { author: node.pubkey, cameFrom: node.cameFrom, installed: node.installed };
+  if (labels.includes('Set') || !isFirmwareSetLink({ ...props, relationshipLetter: true })) return null;
+  // Required here: _memberships.js requires this module when it loads.
+  const { tags } = await require('./_memberships').readNode(read, key);
+  if (!LETTER_TAGS.every((t) => tags.some((x) => x.type === t))) return null;
+  return recordPart(node.cameFrom).address;
 }
 
 // ── the refusals ──
@@ -971,7 +990,7 @@ module.exports = {
   ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR, WORD_CANDIDATES, MAX_WORD_CANDIDATES,
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   CONCEPT, SIMILAR, NAMES,
-  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, LETTER_TAGS, MAX_RECORD, cleanInputs, anyBadInput, createItems,
+  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs, anyBadInput, createItems,
   conceptNodes, readJson, headerOf, ownConcepts, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, recheck, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, firmwareHeadersIn,
