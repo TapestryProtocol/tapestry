@@ -1,0 +1,243 @@
+'use strict';
+/**
+ * rules check-brain on a fresh install, and the nodes for firmware's set links — its own suite, run by
+ * test/operations.test.js.
+ *   Story: engineering-team/stories/graph-operations-first-slice/118-brain-rules-and-firmware-set-links.md
+ *   Plan:  engineering-team/stories/graph-operations-first-slice/118-brain-rules-and-firmware-set-links.test-plan.md
+ *   ADR:   engineering-team/decisions/graph-operations-first-slice/0095-firmware-set-links-are-firmwares.md (Consequences,
+ *          open question 2)
+ *
+ * Seven readers under src/operations/brain-rules/ choose a finding's way on with K.isFirmwareNode(address): r1.js,
+ * r3.js, r5.js, r6.js, _sorts.js (R4, R7, R9), enumerated-value-allowed.js and tapestry-link-names-a-node.js. That mark
+ * doesn't see the nodes the install leaves for firmware's set links, which K.isFirmwareOwn does (ADR 0095). This suite
+ * holds that no finding of rules check-brain names one of those nodes on a fresh install, so none of the seven chooses a
+ * way on for one, and BS5 holds that the suite would see it if one did.
+ *
+ * Stack-free. INSTALLED is the graph a first lifecycle seed-firmware run leaves over a copy of firmware/active, in the
+ * suites' harness (seedFirmwareFixtures' runSeed), as firmware-set-links.test.js's FL17 builds it. Each check runs in a
+ * child that holds the install's environment (its assistant key and firmware folder), with src/operations/graph.js's
+ * read replaced by test/helpers/cypherEngine.js over the graph, SHOW CONSTRAINTS answering the key rule lifecycle
+ * migrate makes, and K.isFirmwareNode wrapped so the child records every address a reader asks it about.
+ *
+ *   BS1  INSTALLED holds one set-link node for each of firmware's set files; K.isFirmwareSetLink marks each and
+ *        K.isFirmwareNode none (the gap this story is about)
+ *   BS2  rules check-brain over the whole graph, every page: no finding names a set-link node, and no reader asks
+ *        K.isFirmwareNode about one; the readers do ask about the nodes the findings name
+ *   BS3  each rule that runs, alone: which list the set-link nodes among their items (R1, tapestry-link-names-a-node,
+ *        word-types-hold-concept-keys), what each answers for them (no finding), and that the others list none
+ *   BS4  a page of five at a time gives the same findings and the same asks as BS2
+ *   BS5  the suite sees a reached node: one set-link node taken out of its set, R1 names it, and the wrapped mark is
+ *        asked about its address (guard)
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const S = require('../../helpers/graphOpsSuite');
+const F = require('../../helpers/seedFirmwareFixtures');
+const G = require('../../helpers/graphFake');
+
+const { ROOT, assert, show, tmp } = S;
+const { test, run } = S.makeSuite('operations: rules check-brain on a fresh install, and the nodes for firmware\'s set links');
+
+/** The tags the install target gives a set's relationship letter, beside d, name and z (_concepts.js LETTER_TAGS). */
+const LETTER = ['nodeFrom', 'nodeTo', 'relationshipType'];
+/** The rules that run on a fresh install, in the list's order. */
+const RAN = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'tapestry-link-names-a-node', 'enumerated-value-allowed', 'word-types-hold-concept-keys'];
+/** The rules whose items, on a fresh install, take in every node with a key, set-link nodes among them. */
+const READS_THEM = ['r1', 'tapestry-link-names-a-node', 'word-types-hold-concept-keys'];
+/** The seven readers that choose a way on with K.isFirmwareNode, by rule. */
+const READERS = ['r1', 'r3', 'r4', 'r5', 'r6', 'r7', 'r9', 'enumerated-value-allowed', 'tapestry-link-names-a-node'];
+
+/** INSTALLED: a first lifecycle seed-firmware run over a copy of firmware/active, its graph's file, and its set-link nodes. */
+let INSTALLED = null;
+function installedRun() {
+  if (INSTALLED) return INSTALLED;
+  INSTALLED = (async () => {
+    F.needDecl();
+    const fa = F.copyFirmware({}, { label: 'bs-fa-' });
+    const a = F.runSeed({ firmwareDir: fa, label: 'bs-installed-', requests: [F.seed('a1', 'owner')] });
+    const r = a.req('a1');
+    assert(r.status === 200 && r.body && r.body.success === true, `setup: seed-firmware installs; got ${r.status} ${show(r.body).slice(0, 400)}`);
+    const s = a.state();
+    const links = F.live(s).filter((n) => !n.labels.includes('Set') && LETTER.every((t) => F.tagsOf(s, n).some((x) => x[0] === t)));
+    return { fa, env: a.env, file: a.file, s, sets: F.census(fa).sets, links: links.map((n) => ({ key: n.props.tapestryKey, address: n.props.uuid, author: n.props.pubkey, cameFrom: n.props.cameFrom, installed: n.props.installed, name: n.props.name })) };
+  })();
+  return INSTALLED;
+}
+
+/**
+ * `body` run in a child over the graph in `file`, with the install's environment: graph.read through the cypher engine,
+ * SHOW CONSTRAINTS answering the key rule, and K.isFirmwareNode wrapped, every address it is asked about in `asked`.
+ * → out
+ */
+function childRun(file, env, body) {
+  const dir = tmp('bs-child-');
+  const outFile = path.join(dir, 'out.json');
+  const script = path.join(dir, 'child.js');
+  fs.writeFileSync(script, `'use strict';
+const ROOT = ${JSON.stringify(ROOT)};
+const out = {};
+(async () => {
+  try {
+    const E = require(ROOT + '/test/helpers/cypherEngine.js');
+    const G = require(ROOT + '/test/helpers/graphFake.js');
+    const state = G.readState(${JSON.stringify(file)});
+    const KEY_RULE = { name: 'tapestry_key', type: 'UNIQUENESS', entityType: 'NODE', labelsOrTypes: ['TapestryNode'], properties: ['tapestryKey'] };
+    const read = async (q, p) => (/^\\s*SHOW\\s+CONSTRAINTS\\b/i.test(q) ? [{ ...KEY_RULE }] : E.run(state, q, p || {}, { write: false }).rows);
+    Object.assign(require(ROOT + '/src/operations/graph.js'), { read });
+    const K = require(ROOT + '/src/operations/catalog/graph/_concepts.js');
+    const asked = [];
+    const isFirmwareNode = K.isFirmwareNode;
+    K.isFirmwareNode = (address) => { asked.push(address); return isFirmwareNode(address); };
+    const I = require(ROOT + '/src/operations/index.js');
+    const B = require(ROOT + '/src/operations/brain-rules');
+    const checkBrain = async (limit) => {
+      const op = I.findOperation('rules', 'check-brain');
+      const violations = [];
+      const calls = [];
+      let cursor;
+      let last = null;
+      do {
+        const r = await I.callOperation(op, cursor ? { scope: 'graph', limit, cursor } : { scope: 'graph', limit }, { via: 'cli', caller: { role: 'owner', pubkey: ${JSON.stringify(S.OWNER)} } }, { source: 'body' });
+        if (r.status !== 200) throw new Error('rules check-brain answered ' + r.status + ' ' + JSON.stringify(r.body).slice(0, 400));
+        last = r.body.data;
+        calls.push(last.stopped);
+        violations.push(...last.violations);
+        cursor = last.cursor;
+      } while (cursor && calls.length < 500);
+      return { violations, calls, rules: last.rules, judged: last.judged, found: last.found, notJudged: last.notJudged, notRun: last.notRun, cursor };
+    };
+    await (async () => {
+    ${body}
+    })();
+  } catch (e) { out.error = String(e && e.stack || e); }
+  require('fs').writeFileSync(${JSON.stringify(outFile)}, JSON.stringify(out));
+  process.exit(0);
+})();
+`);
+  const child = spawnSync(process.execPath, [script], { cwd: ROOT, encoding: 'utf8', env, timeout: 600000, maxBuffer: 256 * 1024 * 1024 });
+  let out = null;
+  try { out = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* reported below */ }
+  assert(out, `the child wrote no answer: ${(child.stderr || '').slice(-600)}`);
+  assert(!out.error, `the child failed: ${String(out.error).slice(0, 800)}`);
+  return out;
+}
+
+/** The whole check over INSTALLED at `limit`, run once a limit. */
+const CHECKS = new Map();
+function checkRun(limit) {
+  if (CHECKS.has(limit)) return CHECKS.get(limit);
+  const p = (async () => {
+    const I = await installedRun();
+    return childRun(I.file, I.env, `out.check = await checkBrain(${limit}); out.asked = asked;`);
+  })();
+  CHECKS.set(limit, p);
+  return p;
+}
+
+const keysOf = (links) => new Set(links.map((l) => l.key));
+const addressesOf = (links) => new Set(links.map((l) => l.address));
+/** The findings that name a node, as { rule, code, key, address }. */
+const onNodes = (violations) => violations.filter((v) => v.node).map((v) => ({ rule: v.rule, code: v.code, key: v.node.tapestryKey, address: v.node.address }));
+
+test('BS1 [AC1]: INSTALLED holds one set-link node for each set file; K.isFirmwareSetLink marks each, K.isFirmwareNode none', async () => {
+  const I = await installedRun();
+  assert(I.sets > 0 && I.links.length === I.sets, `one set-link node for each of firmware's ${I.sets} set files; got ${I.links.length}`);
+  assert(I.links.every((l) => typeof l.key === 'string' && l.key && typeof l.address === 'string' && l.address), `each has a key and an address; got ${show(I.links.slice(0, 2))}`);
+  assert(I.links.every((l) => / IS_A_SUPERSET_OF /.test(String(l.name))), `each is named for its link; got ${show(I.links.map((l) => l.name).slice(0, 3))}`);
+  const out = childRun(I.file, I.env, `
+    out.marks = ${JSON.stringify(I.links)}.map((l) => ({
+      setLink: K.isFirmwareSetLink({ author: l.author, cameFrom: l.cameFrom, installed: l.installed, relationshipLetter: true }),
+      own: K.isFirmwareOwn({ address: l.address, author: l.author, cameFrom: l.cameFrom, installed: l.installed, relationshipLetter: true }),
+      node: isFirmwareNode(l.address),
+    }));`);
+  assert(out.marks.length === I.links.length, `a mark for each; got ${show(out.marks.length)}`);
+  assert(out.marks.every((m) => m.setLink === true && m.own === true), `K.isFirmwareSetLink and K.isFirmwareOwn mark each; got ${show(out.marks.filter((m) => !m.setLink || !m.own).length)} unmarked`);
+  assert(out.marks.every((m) => m.node === false), `K.isFirmwareNode, the readers' mark, sees none of them; got ${show(out.marks.filter((m) => m.node).length)} seen`);
+});
+
+test('BS2 [AC2, AC3]: rules check-brain over the whole graph: no finding names a set-link node, and no reader asks K.isFirmwareNode about one', async () => {
+  const I = await installedRun();
+  const { check, asked } = await checkRun(200);
+  assert(show(check.rules) === show(RAN), `the thirteen built rules ran; got ${show(check.rules)}`);
+  assert(check.cursor === null || check.cursor === undefined, `the check came to its last page; got ${show(check.calls)}`);
+  assert(check.found === check.violations.length, `the pages hold every finding; got ${check.violations.length} of ${check.found}`);
+  const keys = keysOf(I.links);
+  const addresses = addressesOf(I.links);
+  const found = onNodes(check.violations);
+  const onLinks = found.filter((f) => keys.has(f.key));
+  assert(onLinks.length === 0, `no finding names a set-link node; got ${show(onLinks)}`);
+  const askedOfLinks = asked.filter((a) => addresses.has(a));
+  assert(askedOfLinks.length === 0, `no reader asked K.isFirmwareNode about a set-link node's address; got ${show(askedOfLinks)}`);
+  // The wrap is live: each finding with a node and a way on was asked about.
+  const byReader = found.filter((f) => READERS.includes(f.rule));
+  assert(byReader.length > 0, `a fresh install has findings a reader gives a way on for, so the wrap is exercised; got ${show(check.violations.map((v) => [v.rule, v.code]))}`);
+  for (const f of byReader) assert(asked.includes(f.address), `${f.rule}'s finding on ${f.key} asked K.isFirmwareNode about its address ${f.address}`);
+});
+
+test('BS3 [AC2, AC4]: each rule alone: R1, tapestry-link-names-a-node and word-types-hold-concept-keys list the set-link nodes and find nothing on them; the others list none', async () => {
+  const I = await installedRun();
+  const out = childRun(I.file, I.env, `
+    const keys = new Set(${JSON.stringify(I.links.map((l) => l.key))});
+    out.rules = {};
+    for (const entry of B.RULES) {
+      if (!entry.rule) continue;
+      const why = await entry.canRun(read, { kind: 'graph' });
+      if (why) { out.rules[entry.name] = { why }; continue; }
+      const items = await entry.rule.scan(read, { kind: 'graph' }, null);
+      const theirs = items.filter((i) => i && typeof i.node === 'string' && keys.has(i.node));
+      const answers = theirs.length ? await entry.rule.violations(theirs, read) : [];
+      out.rules[entry.name] = { items: items.length, theirs: theirs.length, found: answers.filter((a) => !a.unjudged).map((a) => [a.code, a.item && a.item.node]), unjudged: answers.filter((a) => a.unjudged).map((a) => a.code) };
+    }
+    out.asked = asked;`);
+  assert(show(Object.keys(out.rules)) === show(RAN), `each built rule was tried; got ${show(Object.keys(out.rules))}`);
+  for (const name of RAN) {
+    const r = out.rules[name];
+    assert(!r.why, `${name} runs on a fresh install; got ${show(r.why)}`);
+    assert(r.found.length === 0, `${name} finds nothing on a set-link node; got ${show(r.found)}`);
+    if (READS_THEM.includes(name)) {
+      assert(r.theirs === I.links.length, `${name} lists every set-link node among its ${r.items} items; got ${r.theirs} of ${I.links.length}`);
+    } else {
+      assert(r.theirs === 0, `${name} lists no set-link node among its ${r.items} items; got ${r.theirs}`);
+    }
+  }
+  // word-types-hold-concept-keys can't read a node with no JSON: each set-link node is no-json there, and no finding.
+  assert(show(out.rules['word-types-hold-concept-keys'].unjudged) === show(I.links.map(() => 'no-json')), `word-types-hold-concept-keys counts each set-link node no-json; got ${show(out.rules['word-types-hold-concept-keys'].unjudged)}`);
+  assert(out.rules.r1.unjudged.length === 0 && out.rules['tapestry-link-names-a-node'].unjudged.length === 0, `R1 and tapestry-link-names-a-node judge each set-link node, and it holds; got ${show([out.rules.r1.unjudged, out.rules['tapestry-link-names-a-node'].unjudged])}`);
+  const addresses = addressesOf(I.links);
+  assert(!out.asked.some((a) => addresses.has(a)), `judging the set-link nodes alone asks K.isFirmwareNode about none of them; got ${show(out.asked.filter((a) => addresses.has(a)))}`);
+});
+
+test('BS4 [AC2]: a page of five at a time gives the same findings and the same asks', async () => {
+  const whole = await checkRun(200);
+  const paged = await checkRun(5);
+  assert(paged.check.calls.length > 1, `five to a page takes more than one call; got ${show(paged.check.calls)}`);
+  const ids = (c) => c.violations.map((v) => v.id);
+  assert(show(ids(paged.check)) === show(ids(whole.check)), `the same findings in the same order; got ${show(ids(paged.check)).slice(0, 300)} and ${show(ids(whole.check)).slice(0, 300)}`);
+  assert(show([...new Set(paged.asked)].sort()) === show([...new Set(whole.asked)].sort()), 'the same addresses asked about');
+  const I = await installedRun();
+  const addresses = addressesOf(I.links);
+  assert(!paged.asked.some((a) => addresses.has(a)), 'paged, no reader asks about a set-link node');
+});
+
+test('BS5 (guard): one set-link node taken out of its set: R1 names it, and the wrapped mark is asked about its address', async () => {
+  const I = await installedRun();
+  const s = JSON.parse(JSON.stringify(I.s));
+  const victim = I.links[0];
+  const node = s.nodes.find((n) => n.props.tapestryKey === victim.key);
+  const before = s.rels.length;
+  s.rels = s.rels.filter((r) => !(r.type === 'HAS_ELEMENT' && r.to === node.eid));
+  assert(s.rels.length < before, `setup: the set-link node had a HAS_ELEMENT link to take out; got ${before} links before and ${s.rels.length} after`);
+  const file = path.join(tmp('bs-damaged-'), 'graph.json');
+  G.writeState(file, s);
+  const out = childRun(file, I.env, 'out.check = await checkBrain(200); out.asked = asked;');
+  const named = onNodes(out.check.violations).filter((f) => f.key === victim.key);
+  assert(named.length === 1 && named[0].rule === 'r1' && named[0].code === 'no-concept', `R1 names it, no-concept; got ${show(named)}`);
+  assert(out.asked.includes(victim.address), `R1's way on asked K.isFirmwareNode about its address, so BS2 would see a reached node; got ${show(out.asked.length)} asks`);
+  const finding = out.check.violations.find((v) => v.node && v.node.tapestryKey === victim.key);
+  // What the way on says today, on a graph damaged first (ADR 0095 Consequences): the instance's own node's text.
+  assert(/^Add it to a concept \(graph add-to-concept\)/.test(finding.choice.wayOn), `R1 gives it the way on of the instance's own node, as ADR 0095's Consequences read from the code; got ${show(finding.choice.wayOn)}`);
+});
+
+run();
