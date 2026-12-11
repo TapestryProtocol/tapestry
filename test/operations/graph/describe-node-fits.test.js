@@ -377,6 +377,10 @@ test('DF3 [AC2; ADR 0104 Decision 20]: Rex, in pet dog, linked under pet with no
   assert(dog.fits === true && dog.problems.length === 0, `pet dog: fits true; got ${show(dog)}`);
   const a = ok(after.req('rex-after'), 'rex-after');
   assert(entryOf(a, k.pet).fits === true && entryOf(a, petDog).fits === true && entryOf(a, k.word).fits === true, `after add-to-concept gives the pet section, pet, pet dog and word fit; got ${show(a.concepts)}`);
+  // add-to-concept's own answer judges word through the same judge: no problem of the allowed list (review round 2, C06).
+  const give = ok(after.req('give'), 'give');
+  const gw = (give.concepts || []).find((c) => c.concept === k.word);
+  assert(gw && gw.fits !== false && gw.problems.length === 0, `add-to-concept's concepts: word with no problem; got ${show(give.concepts)}`);
 });
 
 // ── AC3 ──

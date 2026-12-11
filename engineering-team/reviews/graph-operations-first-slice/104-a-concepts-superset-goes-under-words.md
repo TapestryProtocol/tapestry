@@ -237,7 +237,7 @@ Findings 6 to 13 are tests and sentences. They can follow, finding 9's suite wit
 
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done`, once question 1 is ruled on and findings 1 to 5 are closed as the Verdict lists them.
+- [x] Story `**Status:**` flipped to `Done`, once question 1 is ruled on and findings 1 to 5 are closed as the Verdict lists them. Done in Round 2.
 
 ## Fixes
 
@@ -258,3 +258,56 @@ Made on 2026-12-11 on the story's branch after it was rebased onto story 102's f
 - **Finding 11.** The plan reads word's schema for an allowed list of `wordTypes` and counts the elements the run would make misfits of word (`allowedWordTypes`, `misfitsOfWord`, and a note): `0b9495d8c`, tests in `143b33fea` (WM18). On the harness's old-install seed, after lamp and Anglepoise with word's link cut, the plan counts a list of 2 and 1 misfit (WI2).
 - **Finding 12.** WL32 and HM24 hold the three sentences, WM19 the report's words, `no-superset`, the first twenty and progress, and the skill's unlink-set sentence follows the description: `fe9421268`, `143b33fea`, `0b9495d8c`.
 - **Finding 13.** The test plan says why there is no WL10 and lists the tests added after the review; ADR 0104's implementation notes say what was checked: `022578d22`.
+
+## Round 2: question 1's ruling
+
+The owner ruled on question 1 on 2026-12-11: on a graph the old install set up, word's JSON schema keeps its allowed list of `wordTypes`, and the readers that judge an element's fit set that list aside, in `src/operations/catalog/graph/_schemas.js`, beside graphContext. ADR 0104 Decision 20 records it, and ADR 0042 has an amendment that points to it. Commits: `e6efdbf93` (the design), `fb075e9e0` (failing tests), `33cd7fcc0` (the code), `977ebb62f` (descriptions, story and test plan), and the tests this round added.
+
+### What was checked
+
+- **One judge.** `_schemas.js`'s `judge(read).check` keeps, with each compiled schema, whether the schema is firmware's word: the concept header's address against `installedFirmware.conceptAddress('word')`, never the name or slug. It drops only the errors with keyword `enum`, schema path `#/properties/word/properties/wordTypes/items/enum` and an instance path of one item of `/word/wordTypes`, on every reading, before graphContext's are set aside for a write.
+- **Every caller.** `fits` (create-element, create-set, add-to-concept, update-node) and the rule `element-fits-schema` (`findingsOf`, `checkElements`, `tolerateFindings`, in both its write form and its node form) call that `check`. The misfit readers (graph describe-node, graph list-misfits by concept and over the whole graph) judge through `findingsOf` with the rule, and the whole walk sorts concepts with `judge`. The derive step's schema verdicts call `judge`. `validatorOf` and `problemsOf` are only called with a concept's own schema, which can't be firmware's word. `src/operations/rules/element-fits-schema.js` judges through `X.judge(read).check` and does not judge on its own; nothing under the protected paths changed.
+- **rules check.** `element-fits-schema` declares no scan, so `rules check` lists it in `notRun` as `no-scan` and refuses it by name `not-checkable`. WI4 holds that on each route.
+- **What isn't covered.** The old Health Audit (`src/api/audit/index.js`) compiles its own validator and still reports the list. It is not a graph operation, and the story leaves it out.
+
+### Mutations
+
+Thirty-four mutants on a scratch copy, each run against the suites that should catch it. The first pass had five survivors; three new assertions killed three of them, and two are equivalent.
+
+| Mutant | Result |
+|---|---|
+| X01 the list never matched | killed (SA1, SA2, SA5) |
+| X02 schema path not checked | survived, then killed by SA2's second list under `allOf` |
+| X03 keyword not checked | survived: equivalent, since that schema path ends in `enum` and no other keyword's error carries it |
+| X04 instance path any under `/word/wordTypes` | survived: equivalent, since `items/enum` errors always sit at one item |
+| X05, X06 any enum under `/word/`, anything under `/word/wordTypes` | killed (SA2) |
+| X07 the wrong schema path | killed (SA1, SA2, SA5) |
+| X08 every schema is word's | killed (SA3 to SA6) |
+| X09 word told by an address ending in `:word` | killed (SA3, SA6) |
+| X10 word told by name | killed (SA3, SA6) |
+| X11 no schema is word's | killed (SA1, SA2, SA5) |
+| X12 another firmware concept's address | killed (SA1, SA2, SA5) |
+| X13 the schema node's address for the header's | killed (SA1, SA2, SA5) |
+| X14, X15 set aside only on a write, only on a read | killed (SA1, SA2, SA5) |
+| X16 no early answer once nothing is left | killed (SA1) |
+| X17, X18 that answer waiting, or fits null | killed (SA1, SA5) |
+| X19 keep only the list's errors | killed (SA1, SA2, SA5) |
+| X20 the set-aside removed | killed (SA1, SA2, SA5) |
+| X21 the set-aside after graphContext's | killed (SA1) |
+| X22 `fits` judging a node as it stands | killed (SA1) |
+| X23 the judge's `word` left in each answer | survived, then killed by SA1's check of the answer's keys |
+| C01 create-element's `concepts` judged by a bare validator | killed (WI2, WI3) |
+| C02 the rule's node form judged by a bare validator | survived, then killed by SA5's node form |
+| C03, C04 the plan's old keys or note back | killed (WM18) |
+| C05 the rule's write form judged by a bare validator | killed (SA5); as C05b, killed by DF3, DF4 |
+| C06 add-to-concept's `concepts` judged by a bare validator | survived, then killed by DF3's check of add-to-concept's answer |
+| D01 to D04 the three descriptions and the catalog row | killed (SA7) |
+
+Of the 34, 32 were killed and 2 survived, both equivalent.
+
+### Verdict
+
+**PASS**
+
+The ruling is in the code as Decision 20 says, through the one judge, with no reader judging on its own. The story is Done.
+
