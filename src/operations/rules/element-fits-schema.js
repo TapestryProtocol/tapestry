@@ -24,8 +24,8 @@
  *                               each concept with no usable schema. A node with no tapestryJson is one invalid-fields
  *                               finding, marked missing, and tapestryJson that isn't an object is one invalid-fields
  *                               finding (ADR 0042 Decision 2). A node no concept reaches has none: that is rule 3's
- *                               business. rules check (A10.31) and the property operations' reports (A10.18) use this
- *                               form.
+ *                               business. The property operations' reports use this form; rules check has no scan for
+ *                               this rule.
  * Within one call, each concept's schema is read and compiled once.
  */
 
