@@ -242,3 +242,15 @@ Tests, for Phase 3 (the Tester's lane):
 - The tier line and the fields card (queue story 5), the switch "Seen from" and X125 (queue story 9), the tabs (queue story 11), the trail and "Copy link" (queue story 7), the kind lines K8 to K18 and each set's name as a link (queue story 12), the marks in the Elements table (queue story 6), the pages of nodes that are not words (queue stories 15 and 16), and the hints (D58).
 - Whether the store is the home of a word's JSON for the whole product, beyond the Explorer's marks: Loom A10.54.
 - Caching a mark. The Explorer works each mark out when the page opens (D57).
+
+## Amendment 1 (2026-12-11, review round 1)
+
+Review round 1 (`engineering-team/reviews/tapestry-explorer-read/5-one-word-each-validation-nodes-mark-and-its-reason.md`) found gaps that this ADR left open or stated loosely. The owner asked for every finding to be fixed before the pull request. This amendment records each decision, and the owner ratifies it at the next gate.
+
+- **What the point of view decides (Decisions 2 to 4).** Nothing, in these three reads. The node is the read's own, and `src/operations/reads.js` C6 says such a node "is never left out, since the caller named it". Concepts, sets and JSON Schema nodes are structure. Each read takes `pov` and answers it, as every graph read does. The point of view does decide `element` on each end of the Relationships read (Decision 6).
+- **A value in mono (Decision 5).** The line "a list or an object as JSON in mono" stands. A reason marks as `mono` each value slot whose value is a list or an object, as well as the path and the name. A string, a number, true, false or null reads in body text.
+- **B34 for "Which concepts it belongs to" (Decision 7).** While its read runs, the card holds a status region under its title, mounted in every state, as Overview's cards do. Its caption reads "Reading the concepts this word belongs to…" (X85's fourth form with `FILLS.wordConcepts`), and it is empty once the read lands or fails. `FILLS.wordConcepts` (Decision 8) so serves X85 as well as X43.
+- **Not found (Decision 7).** `wordOutcome` reads not found as story 3's `pageOutcome` does: a 404 with the code `unknown-node`, or a 400 `invalid-input` that names `node`. Any other failure is a failed read, with X43 and "Try again".
+- **A row's check (Decision 5).** `orderChecks` pairs a row with the check whose JSON Schema node and concept both match it. One JSON Schema node that points to two headers gives two rows (Decision 2), each with its own check.
+- **An entry that can't be decoded (Decision 3, D59's third rule).** A store entry that the store can't decode reads `json: 'unreadable'`, so each check of a usable JSON Schema gives "Could not be checked" with RS10. In `list-node-concepts` it gives `wordTypes: null`. A store that can't open still fails the read.
+- **The build note (Implementation notes).** `@tapestry/explorerWord` goes into `build.commonjsOptions.include` in `ui/vite.config.js`, as every other `@tapestry` lib does. That config has no `optimizeDeps` block.
