@@ -37,6 +37,7 @@ const PG = require('../../helpers/propertyParentsGraph');
 const W = require('../../helpers/wordTypesGraph');
 const G = require('../../helpers/graphFake');
 const rulebook = require('../../helpers/rulebook');
+const H = require('../../helpers/installedFirmwareGraph');
 
 const { ROOT, TA, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: rules check and rules repair retire the five dropped rules');
@@ -172,15 +173,17 @@ test('RF5 [AC7]: RETIRED is the five, in the rulebook\'s order; coverageOf asks 
   assert(Array.isArray(x.RETIRED) && Object.isFrozen(x.RETIRED) && show(x.RETIRED) === show(NAMES), `RETIRED is frozen and the five in order; got ${show(x.RETIRED)}`);
   const { loadRules } = require(path.join(ROOT, 'src/operations/rules'));
   const L = loadRules();
-  const real = Object.fromEntries(x.coverageOf({ ran: [], book: x.rulebook(), loaded: L.rules, problems: [] }).notRun.map((n) => [n.rule, n.why]));
+  // The rulebook the harness gives a graph that holds none (story #111): firmware 1.0.0's twelve.
+  const book = H.RULES.map(({ number, name, status }) => ({ number, name, status }));
+  const real = Object.fromEntries(x.coverageOf({ ran: [], book, loaded: L.rules, problems: [] }).notRun.map((n) => [n.rule, n.why]));
   for (const name of NAMES) assert(real[name] === 'retired', `with the real book and rules and nothing run, ${name} is retired, whatever its scan; got ${show(real)}`);
-  const failed = Object.fromEntries(x.coverageOf({ ran: [], book: x.rulebook(), loaded: L.rules, problems: [{ file: `/x/${PARENT}.js` }] }).notRun.map((n) => [n.rule, n.why]));
+  const failed = Object.fromEntries(x.coverageOf({ ran: [], book, loaded: L.rules, problems: [{ file: `/x/${PARENT}.js` }] }).notRun.map((n) => [n.rule, n.why]));
   assert(failed[PARENT] === 'not-loaded', `a retired rule whose file failed to load is not-loaded; got ${show(failed[PARENT])}`);
-  const noCode = Object.fromEntries(x.coverageOf({ ran: [], book: x.rulebook(), loaded: L.rules.filter((r) => r.name !== 'class-thread-acyclic'), problems: [] }).notRun.map((n) => [n.rule, n.why]));
+  const noCode = Object.fromEntries(x.coverageOf({ ran: [], book, loaded: L.rules.filter((r) => r.name !== 'class-thread-acyclic'), problems: [] }).notRun.map((n) => [n.rule, n.why]));
   assert(noCode['class-thread-acyclic'] === 'no-code', `a retired rule the code lacks is no-code; got ${show(noCode['class-thread-acyclic'])}`);
   assert(show(x.rulesAsked().map((r) => r.name)) === show([WORDS]), `rulesAsked() is the one rule; got ${show(x.rulesAsked().map((r) => r.name))}`);
   const { listed } = DECL('list-rules');
-  const rows = Object.fromEntries(listed({ book: x.bookItems(x.bookDir()), loaded: L.rules, installed: new Map(), retired: [WORDS] }).map((row) => [row.name, row]));
+  const rows = Object.fromEntries(listed({ book: H.RULES.map((r) => ({ ...r, json: H.ruleJson(r) })), loaded: L.rules, retired: [WORDS] }).map((row) => [row.name, row]));
   assert(rows[WORDS].retired === true && rows[WORDS].checked === false && rows[WORDS].repaired === false, `listed with [${WORDS}] as the list: it is retired, not checked, not repaired; got ${show(rows[WORDS])}`);
   for (const name of NAMES) assert(rows[name].retired === false, `and ${name}, not on that list, isn't retired; got ${show(rows[name])}`);
 });
@@ -281,13 +284,13 @@ test('RF10 [AC6]: rules list-rules: retired for the five; checked and repaired f
   assert(show(d.rules.filter((x) => x.checked).map((x) => x.name)) === show([WORDS]), `checked for ${WORDS} alone; got ${show(d.rules.filter((x) => x.checked).map((x) => x.name))}`);
   assert(show(d.rules.filter((x) => x.repaired).map((x) => x.name)) === show([WORDS]), `repaired for ${WORDS} alone; got ${show(d.rules.filter((x) => x.repaired).map((x) => x.name))}`);
   const code = new Map(require(path.join(ROOT, 'src/operations/rules')).loadRules().rules.map((x) => [x.name, x]));
-  const book = Object.fromEntries(rulebook.entries().map((e) => [e.name, e]));
+  // The rulebook is the graph's (story #111); over a graph that holds none, the harness gives firmware 1.0.0's twelve.
+  const book = Object.fromEntries(H.rulebookRows().map((x) => [x.name, JSON.parse(x.json).graphRule]));
   for (const name of NAMES) {
     const row = rows[name];
     const rule = code.get(name);
-    const item = JSON.parse(fs.readFileSync(path.join(ROOT, `firmware/versions/v1.0.0/concepts/graph-rule/elements/${name}.json`), 'utf8')).graphRule;
     assert(row.refuses === rule.refuses && show(row.refusals) === show(rule.refusals.map(({ code: c, status, when }) => ({ code: c, status, when }))), `${name}: refuses and refusals are its file's; got ${show([row.refuses, row.refusals])}`);
-    assert(row.status === String(book[name].fields.status).replace(/\.$/, '') && row.enforcedBy === item.enforcedBy, `${name}: status and enforcedBy are the rulebook's; got ${show([row.status, row.enforcedBy])}`);
+    assert(row.status === book[name].status && row.enforcedBy === book[name].enforcedBy, `${name}: status and enforcedBy are the rulebook's; got ${show([row.status, row.enforcedBy])}`);
   }
   const e = ok(r, 'ops').operations.find((o) => o.group === 'rules' && o.name === 'list-rules');
   const item = e.result.schema.properties.rules.items;
