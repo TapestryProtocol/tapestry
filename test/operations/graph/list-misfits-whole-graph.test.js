@@ -1032,7 +1032,9 @@ test('LW23 [AC10, Decision 5]: a read: the graph unchanged, no change entry, not
   assert(c.code === 0, `tapestry graph list-misfits exits 0; got ${c.code} ${String(c.stderr).slice(-300)}`);
   assert(show(JSON.parse(c.stdout).data) === show(await main('w-owner')), 'the command answers the route\'s answer');
   const cliDir = path.join(ROOT, 'clients/cli');
-  const files = fs.existsSync(cliDir) ? require('../../helpers/discoverSuites').filesUnder(cliDir).filter((f) => /\.(js|mjs|cjs|ts|md|json)$/.test(f)) : [];
+  // The skill is no code of the CLI's, and since ADR graph-operations-first-slice/0092 it names operations, each held to
+  // the catalog by help-matches-answers' HM19, HM20 and HM23.
+  const files = fs.existsSync(cliDir) ? require('../../helpers/discoverSuites').filesUnder(cliDir).filter((f) => /\.(js|mjs|cjs|ts|md|json)$/.test(f) && f !== path.join(cliDir, 'skill', 'SKILL.md')) : [];
   const lines = files.flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').filter((l) => /list-misfits/.test(l)).map((l) => `${path.relative(ROOT, f)}: ${l.trim()}`));
   assert(lines.length === 0, `the external CLI needs no change: nothing in clients/cli names list-misfits; got ${show(lines.slice(0, 3))}`);
 });
@@ -1044,7 +1046,7 @@ test('LW24 [AC12, Implementation notes]: _allMisfits.js calls judgePairs and jud
   assert(/judgePairs\(/.test(src), '_allMisfits.js calls judgePairs');
   assert(!src.includes(RULE7) && !src.includes(RULE10) && !/findingsOf\(/.test(src), '_allMisfits.js names neither rule and calls no findingsOf');
   const m = fs.readFileSync(MISFITS, 'utf8');
-  assert(/async function judgePairs\(read, pairs\)/.test(m) && /async function judgeChunk\(read, concept, rows\)/.test(m), '_misfits.js keeps judgePairs and judgeChunk');
+  assert(/async function judgePairs\(read, pairs\)/.test(m) && /async function judgeChunk\(judge, concept, rows\)/.test(m), '_misfits.js keeps judgePairs and judgeChunk');
   const walk = fs.readFileSync(path.join(ROOT, 'src/operations/catalog/graph/_walk.js'), 'utf8');
   assert(/function reachedPageOf\(/.test(walk) && /function reachedCountOf\(/.test(walk), '_walk.js holds WG0 and WG1, beside the other class-thread statements');
 });

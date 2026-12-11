@@ -50,14 +50,10 @@ const N = require('./_nodes');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
-/** The class thread's relationship types, as firmware names them (as relationship-type-allowed and _fields.js do). */
+/** The class thread's relationship types, as the installed firmware names them (as _fields.js takes them; ADR 0093). */
 function aliases() {
-  const { relAlias } = require('../../../api/normalize/firmware');
-  return {
-    INIT: relAlias('CLASS_THREAD_INITIATION'),
-    PROP: relAlias('CLASS_THREAD_PROPAGATION'),
-    TERM: relAlias('CLASS_THREAD_TERMINATION'),
-  };
+  const { INIT, PROP, TERM } = require('../../../lib/installedFirmware').rel();
+  return { INIT, PROP, TERM };
 }
 
 // ── what the two operations refuse with (Decision 1; Amendment 1, item 2) ──

@@ -11,7 +11,8 @@
  *                             reads earlier than its load, or after invalidate(); now is a number of ms or a function
  *                             answering one (Date.now by default); read(cypher, params) answers rows. Two calls at once
  *                             share one load, and one that waited on a load invalidate() outdated loads again. A load
- *                             that fails throws, and the snapshot it had stays (Decisions 4 and 6)
+ *                             that fails throws, and the snapshot it had stays (Decisions 4 and 6); problems() then
+ *                             says so until a load succeeds (story graph-operations-first-slice #93, review round 1)
  *   invalidate()              the next ensure loads
  *   relName(slug)             the Neo4j name of a relationship type, such as IS_THE_CONCEPT_FOR for
  *                             CLASS_THREAD_INITIATION; a name that is itself an alias is answered as given; an unknown
@@ -24,7 +25,8 @@
  *   installed()               { source, version, at, nodes (a Set of addresses), relationships ([{ from, type, to }]) }:
  *                             seed-firmware's installed-firmware graph, or source null and empty lists (Decision 7)
  *   problems()                what the last load found wrong, each { code, message }: no-assistant, differs-from-kernel,
- *                             duplicate-type, unreadable-type, unreadable-list (Decisions 3, 5 and 8)
+ *                             duplicate-type, unreadable-type, unreadable-list (Decisions 3, 5 and 8); and load-failed,
+ *                             after it, when a later load threw
  *
  * Which relationship-type elements are firmware's (Decision 3): with an installed list, those whose address it names;
  * with none, those the assistant signed whose relationshipType.slug the kernel holds. An element of anyone else's is
@@ -117,6 +119,8 @@ const KERNEL_SNAPSHOT = snapshotOf({ types: kernelTypes() });
 let snapshot = null;
 let loading = null;
 let generation = 0;
+/** The last load's failure, { code: 'load-failed', message }, until a load succeeds. */
+let failure = null;
 
 const current = () => snapshot || KERNEL_SNAPSHOT;
 
@@ -278,6 +282,10 @@ async function ensure(read, { now } = {}) {
   loading = (async () => {
     try {
       snapshot = await load(read, t, gen);
+      failure = null;
+    } catch (err) {
+      failure = { code: 'load-failed', message: `The last load of the installed firmware failed: ${String((err && err.message) || err)}. The answers are the snapshot before it${snapshot ? '' : ", the kernel table's"}.` };
+      throw err;
     } finally {
       loading = null;
     }
@@ -321,7 +329,8 @@ function installed() {
 }
 
 function problems() {
-  return current().problems.map((p) => ({ ...p }));
+  const out = current().problems.map((p) => ({ ...p }));
+  return failure ? [...out, { ...failure }] : out;
 }
 
 module.exports = { KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems };

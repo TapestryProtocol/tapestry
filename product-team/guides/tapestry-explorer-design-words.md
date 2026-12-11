@@ -25,16 +25,16 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | Family | What it holds | Ids | Section |
 |---|---|---|---|
 | T | a term, with its sentence and its example | T1 to T53, T2a to T2d, T-none | 3 |
-| K | a kind line, with the title and the sentence that follow it | K1 to K26 | 4.1 |
+| K | a kind line, with the title and the sentence that follow it | K1 to K27 | 4.1 |
 | RS | a reason sentence for a mark | RS1 to RS11 | 4.2 |
 | RL | a line under a reason | RL1 to RL6 | 4.2 |
 | RA | the wording in Advanced | RA1 to RA15 | 4.3 |
 | TL | a tier line | TL1 to TL9 | 4.4 |
 | RT | a sentence the Explorer builds by rule for a relationship type | RT1 to RT13 | 4.5 |
-| NW | a sentence for a node that is not a word | NW1 to NW7 | 4.6 |
+| NW | a sentence for a node that is not a word | NW1 to NW8 | 4.6 |
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
-| X | every other string | X1 to X241 | 5 |
+| X | every other string | X1 to X242 | 5 |
 | L | twenty-five more strings, numbered on their own: eleven accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L25 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
@@ -61,7 +61,7 @@ The W and B ids, one by one:
 
 The canvas's own table of strings names X213 to X240 a second time, as Y1 to Y28, in the same order: Y1 is X213 and Y28 is X240. Each Y id holds the same words as its X id. No screen cites a Y id, and a builder cites the X id.
 
-This file keeps two retired ids, AN12 and AN13, out of its tables. L24 and L25 hold their two accessible names, because new strings take L ids. No string holds AN12 or AN13, and a builder cites neither.
+Three ids retired on 2026-12-10, when the owner decided that a node no concept reaches is not a word (PRD D53): K7, TL5 and X132. Their rows stay, marked retired, and a builder cites none of them. This file keeps two more retired ids, AN12 and AN13, out of its tables. L24 and L25 hold their two accessible names, because new strings take L ids. No string holds AN12 or AN13, and a builder cites neither.
 
 ### 1.2 How to read a string
 
@@ -280,11 +280,11 @@ Notes on single rows:
 
 **The owner's rule.** The owner's answer, as the domain document records it: "A node is a word if and only if the data represented by that node is expected to be JSON (as opposed to an image file, video file, csv document, markdown file, etc)." The design works from its short form: a node is a word if and only if its data is expected to be JSON. T2 says the same in the panel.
 
-**The Explorer's reading.** The rule speaks of what a node's data is expected to be. The Explorer has to read that from the graph. The product team reads the rule as the four lines below. The owner has not confirmed this reading. It is an assumption, and the owner can overturn it.
+**The Explorer's reading.** The rule speaks of what a node's data is expected to be. The Explorer has to read that from the graph. The product team reads the rule as the four lines below. The owner has not confirmed this reading, save the third line, which the owner decided on 2026-12-10 (PRD D53). The rest is an assumption, and the owner can overturn it.
 
 - An element of a concept is a word when the concept's validation node is a JSON Schema. Today that holds for every concept.
 - An element of a concept whose elements are files is not a word. The owner's instance holds none.
-- A header, a set or an item that no concept reaches is a word with no validation node.
+- A header, a set or an item that no concept reaches is not a word. It is a node outside every concept (K27).
 - A tag node, a change entry, a person node and a placeholder are not words.
 
 Under T2 the panel holds a short block with the title "How the Explorer tells a word" (W1). The block states the reading in plain words, as the Explorer's own.
@@ -292,7 +292,7 @@ Under T2 the panel holds a short block with the title "How the Explorer tells a 
 | Id | Words |
 |---|---|
 | T2a | "An element of a concept is a word when that concept checks its elements with a JSON Schema. Today every concept does." |
-| T2b | "A concept header, a set or an item that is an element of no concept is a word too. Nothing checks it." |
+| T2b | "A concept header, a set or an item that no concept reaches is not a word. Nothing says what its data should be." |
 | T2c | "A tag node, a change entry, a person node and a placeholder are not words." |
 | T2d | "A node that stands for a file, such as an image, is not a word. This graph holds none yet." |
 
@@ -320,7 +320,7 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 | K4 | a concept header with no superset in this graph | "Concept · a concept header with no superset in this graph" | the header's name | X100 |
 | K5 | a word that is an element of one concept | "Word · an element of **{concept}**" | the word's name | T2 |
 | K6 | a word that is an element of several concepts | "Word · an element of {n} concepts" | the word's name | T2 |
-| K7 | a word that is an element of no concept | "Word · an element of no concept" | the word's name | X132 |
+| K7 | retired: a node that no concept reaches is not a word (PRD D53). K27 serves it | none | none | none |
 | K8 | a concept header, opened as a word | "Word · concept header of **{concept}** · the node the concept starts from" | the header's name | T9 |
 | K9 | a superset | "Word · superset of **{concept}** · the set that holds every element of the concept" | the superset's name | T6 |
 | K10 | a set | "Word · set of **{concept}** · a named group of its elements" | the set's name | T5 |
@@ -340,6 +340,7 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 | K24 | a placeholder | "Node · a placeholder, which is not a word" | the worked-out name | NW5 |
 | K25 | the results page | "Search · {graph}" | X52 | none |
 | K26 | Advanced | the node's own kind line | the node's name | X196 |
+| K27 | a node outside every concept: a header, a set or an item that no concept reaches | "Node · a node outside every concept, which is not a word" | the node's name | NW8 |
 
 - {graph} in K25 reads "the whole graph" or "the tapestry {tapestry}" (W5).
 - A refusal, the not-found state and a failure of the whole page have no kind line. Section 5 holds their words.
@@ -439,7 +440,7 @@ The tier line is a quiet row of its own over the fields card. It names the tier 
 | TL2 | the word fails it | "Tier 1, generic · name and description, because this word fails the JSON Schema of the concept **{concept}**" |
 | TL3 | the mark is Could not be checked | "Tier 1, generic · name and description, because the Explorer could not check this word" |
 | TL4 | the concept has no JSON Schema (sample, B33) | "Tier 1, generic · name and description, because the concept **{concept}** has no JSON Schema" |
-| TL5 | the word is an element of no concept | "Tier 1, generic · name and description, because this word is an element of no concept" |
+| TL5 | retired: a node that no concept reaches is not a word (PRD D53) | none |
 | TL6 | the mark has not arrived | "Working out which view to show…" |
 | TL7 | the check did not run | "Tier 1, generic · the check did not run" |
 | TL8 | a Tier 3 view exists and shows | "Tier 3, custom · a page made for the concept **{concept}**" with the button "Show Tier 2" |
@@ -499,6 +500,7 @@ Each page of a node that is not a word opens with one block sentence under the t
 | NW5 | a placeholder | "This node is not a word. It stands for a node this graph does not hold. Nothing checks it." |
 | NW6 | a placeholder, the value of "Why it is here" | "This instance's concept header {name} points at a concept header that this graph does not hold." |
 | NW7 | a person node, under "Public key" | "The Explorer does not show people's names yet." |
+| NW8 | a node outside every concept | "This node is not a word. No concept reaches it, so nothing says what its data should be, and nothing checks it." |
 
 - No block sentence says that the node holds no JSON document. The json tag node of Rover holds Rover's JSON as text.
 - NW6 names no author. An author shows in Advanced only.
@@ -751,6 +753,7 @@ See [R3-Concepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-
 | X99 | overview, a quiet link | "Open the concept header as a word" | none |
 | X100 | the page of a concept header with no superset | "This concept header has no superset in this graph, so it has no sets, properties or elements here." | none |
 | X101 | the same page, under X100 | "This graph holds 1 of its 8 core nodes." | none |
+| X242 | the same page, overview, a quiet link to the header as a node outside every concept (PRD D53) | "Open the concept header as a node" | none |
 
 ### 5.10 Elements table, and a Concepts or Nodes table with no row
 
@@ -809,7 +812,7 @@ See [R3-Rover](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Rov
 | X129 | fields card, the word lacks the section of the concept it is seen from | "This word's JSON holds no section named {concept key}, so no field of the concept **{concept}** shows here." | {concept key} in mono |
 | X130 | card title and its caption | "Validation nodes" · "What the Explorer checks this word against." | none |
 | X131 | that card, tag on the row of the concept seen from | "seen from here" | none |
-| X132 | that card and the sentence under the title, a word that is an element of no concept | "This word is an element of no concept. So it has no validation node, and nothing checks it." | none |
+| X132 | retired: a node that no concept reaches is not a word (PRD D53). NW8 serves it | none | none |
 | X133 | that card, an element of a concept with no JSON Schema and no other concept (sample) | "Nothing checks this word." | none |
 | X134 | card title | "Which concepts it belongs to" | none |
 | X135 | that card, one row for each concept | "An element of the concept **{concept}**. Directly in: {sets}." | {sets}: every set of that concept, each a link. A concept's row names only its own sets |
@@ -880,7 +883,7 @@ See [R3-Nodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Nod
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
 | X168 | Nodes, column headings | "Name" · "Kind" · "Labels" · "Concepts" | none |
-| X169 | Nodes, values of "Kind" | "word" · "tag node" · "change entry" · "person node" · "placeholder" | none |
+| X169 | Nodes, values of "Kind" | "word" · "tag node" · "change entry" · "person node" · "placeholder" · "outside every concept" | "outside every concept": a header, a set or an item that no concept reaches (PRD D53) |
 | X170 | Nodes, a label button: the stored label in mono, its plain meaning, its count | "{label} · {meaning} · {count}" | {meaning}: one of the twelve plain meanings (B27). Section 6.1 lists the twelve |
 | L22 | a tapestry's Nodes table, a label button with no count | "{label} · {meaning}" | {label} in mono; {meaning} as X170. The first version shows no count. The screens could not draw one, because no saved read gives the count for each label inside a tapestry |
 | X171 | Nodes, total line with labels pressed | "{a} to {b} of {n} · nodes with {label} or {label}" | as in "1 to 25 of 25,431 · nodes with NostrEventTag or GraphChange" |
@@ -1023,7 +1026,7 @@ A step of the trail reads one of four things: the graph in view, a table's name,
 | a property | graph › Concepts › {the concept it is a property of} › Properties › {property} |
 | a JSON Schema node, a primary property, a concept header as a word, or another core node | graph › Concepts › {its concept} › Core nodes › {node} |
 | a relationship | the trail of the node it runs from, then › Relationships › {type} |
-| a word that is an element of no concept, a tag node, a change entry, a person node, a placeholder | graph › Nodes › {the thing} |
+| a node outside every concept, a tag node, a change entry, a person node, a placeholder | graph › Nodes › {the thing} |
 | the results page | graph › Search “{words}” |
 
 - "graph" is X8 or the tapestry's name.
@@ -1133,7 +1136,7 @@ This section lists the calls that are about words. A call on looks or behavior c
 |---|---|---|
 | "Seen from" stands where the brief says "Embedded in". | X124, X125, T19 and every string that says "seen from" | "Embedded in". "Seen as" is a third candidate. |
 | The Concepts table says "Under" and "Outside the concept **word**". | X88 to X92. "subset of" stands in the hint T16, as the owner's own word. | "Subset of" in the table. |
-| How the Explorer tells a word. | T2a to T2d, stated as the Explorer's own reading (section 3.3) | Another rule for what a word is. |
+| How the Explorer tells a word. | T2a, T2c and T2d, stated as the Explorer's own reading (section 3.3). T2b is the owner's decision (PRD D53). | Another rule for what a word is. |
 | The marks read "Passes", "Fails" and "Could not be checked". | Every mark. The brief says "marked pass or fail". The owner chose three marks. The forms "Passes" and "Fails" are this design's. | None named. |
 | Every reason is a sentence the Explorer builds by rule. | RS1 to RS11. A finding with no rule shows RS8 and the product's own words under "Show details". | None named. |
 | Two reason sentences have a second form. | RS6 and RS7 | None named. |
@@ -1146,8 +1149,9 @@ This section lists the calls that are about words. A call on looks or behavior c
 | Advanced judges each place alone, and a place that holds nothing reads "Could not be checked" there. | RA1, RA5, RA6. The owner gave the rules for two places, and this design applies them to three. | Judge the places together, or set one place aside. |
 | The author shows as "Author on record". | X199, X201, X202 | None named. |
 | A person node shows no name. | NW7, and the worked-out name "person {8 characters}…" | Show a name the graph holds for that public key. |
-| A node that is not a word has a kind line of the form "Node · a tag node, which is not a word". | K21 to K24 | None named. |
-| A page opens with a kind line, a title and one sentence. | K1 to K26. The product's sibling pages open with a kicker, a bold title and a lede. | None named. |
+| A node that is not a word has a kind line of the form "Node · a tag node, which is not a word". | K21 to K24, K27 | None named. |
+| A node that no concept reaches is called a node outside every concept: "outside every concept" in the Nodes table, its own kind line and sentence, and "Open the concept header as a node" on the page of a concept header with no superset. The owner decided what it is (PRD D53), and these are the product team's words for it. No screen draws them. | X169, K27, NW8, X242 | Other words for any of them. |
+| A page opens with a kind line, a title and one sentence. | K1 to K27. The product's sibling pages open with a kicker, a bold title and a lede. | None named. |
 | The sentence on a concept outside the concept **word** states a consequence and that the Explorer cannot change it. | X97. It leaves the judgment to the reader. The owner's test is that a reader spots this as a problem. | None named. |
 | A word that fails, or that the Explorer could not check, points to Advanced for the rest. | X128. It also sends a reader who does not read JSON to stored JSON. | None named. |
 | A word's Relationships tab leaves out its HAS_TAG rows and its AUTHORS rows. | X139, X140 | List the HAS_TAG rows as a last group that opens closed. |

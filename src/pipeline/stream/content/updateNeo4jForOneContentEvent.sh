@@ -9,6 +9,9 @@
 # Do not create a relationship between the author and the event
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 path_to_queue="/var/lib/brainstorm/pipeline/stream/content/queue/"
 tmp_dir="/var/lib/brainstorm/pipeline/stream/content/queue_tmp"
@@ -32,7 +35,7 @@ CYPHER_UPDATE_META="
 MATCH (u:NostrUser {pubkey:'$pk_author'})
 SET u.latestContentEventCreatedAt=$CREATED_AT
 "
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER_UPDATE_META"
+cypher-shell -a "$NEO4J_URI" "$CYPHER_UPDATE_META"
 
 # Step 7: Clean up
 echo "Cleaning up..."

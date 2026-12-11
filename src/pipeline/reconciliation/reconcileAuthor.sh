@@ -19,6 +19,9 @@ set -o pipefail # Fail if any pipeline command fails
 # this script delivers the engine only.
 
 source /etc/brainstorm.conf
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 source /usr/local/lib/node_modules/brainstorm/src/utils/structuredLogging.sh
 
 BASE_DIR_RECONCILIATION="/usr/local/lib/node_modules/brainstorm/src/pipeline/reconciliation"
@@ -81,7 +84,7 @@ extract_and_dump_author() {
   local extractor="$1" strfry_script="$2" converter="$3" label="$4"
   bash "${strfry_script}" --author "${PUBKEY}"
   node "${converter}"
-  node "${extractor}" --neo4jUri="${NEO4J_URI}" --neo4jUser="${NEO4J_USER}" --neo4jPassword="${NEO4J_PASSWORD}" \
+  node "${extractor}" --neo4jUri="${NEO4J_URI}" --neo4jUser="${NEO4J_USER}" \
        --logFile="${LOG_FILE}" --authorsFromDir="${BASE_DIR}/currentRelationshipsFromStrfry/${label}"
 }
 
@@ -106,11 +109,11 @@ node "${BASE_DIR}/calculateMutesUpdates.js"
 MUTES_ADDED=$(count_lines "${BASE_DIR}/json/mutesToAddToNeo4j.json"); MUTES_DELETED=$(count_lines "${BASE_DIR}/json/mutesToDeleteFromNeo4j.json")
 log "Phase A: applying mutes (added=${MUTES_ADDED}, deleted=${MUTES_DELETED})"
 mv "$BASE_DIR/json/mutesToAddToNeo4j.json" /var/lib/neo4j/import/mutesToAddToNeo4j.json
-cypher-shell -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j" > /dev/null
+cypher-shell -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j" > /dev/null
 mv "$BASE_DIR/json/mutesToDeleteFromNeo4j.json" /var/lib/neo4j/import/mutesToDeleteFromNeo4j.json
-cypher-shell -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j" > /dev/null
+cypher-shell -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j" > /dev/null
 mv "$BASE_DIR/allKind10000EventsStripped.json" /var/lib/neo4j/import/allKind10000EventsStripped.json
-cypher-shell -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand2_mutes" > /dev/null
+cypher-shell -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand2_mutes" > /dev/null
 emit_task_event "PROGRESS" "reconcileAuthor" "system" "{\"phase\":\"A\",\"phase_name\":\"process_mutes\",\"task\":\"${TASK_NAME}\",\"pubkey\":\"${PUBKEY}\",\"operation\":\"drift\",\"added\":${MUTES_ADDED},\"deleted\":${MUTES_DELETED},\"duration\":$(( $(date +%s) - PHASE_START )),\"status\":\"completed\"}"
 
 #############################################
@@ -124,9 +127,9 @@ node "${BASE_DIR}/calculateReportsUpdates.js"
 REPORTS_ADDED=$(count_lines "${BASE_DIR}/json/reportsToAddToNeo4j.json"); REPORTS_DELETED=0
 log "Phase C: applying reports (added=${REPORTS_ADDED})"
 mv "$BASE_DIR/json/reportsToAddToNeo4j.json" /var/lib/neo4j/import/reportsToAddToNeo4j.json
-cypher-shell -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j" > /dev/null
+cypher-shell -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j" > /dev/null
 mv "$BASE_DIR/allKind1984EventsStripped.json" /var/lib/neo4j/import/allKind1984EventsStripped.json
-cypher-shell -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand2_reports" > /dev/null
+cypher-shell -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand2_reports" > /dev/null
 emit_task_event "PROGRESS" "reconcileAuthor" "system" "{\"phase\":\"C\",\"phase_name\":\"process_reports\",\"task\":\"${TASK_NAME}\",\"pubkey\":\"${PUBKEY}\",\"operation\":\"drift\",\"added\":${REPORTS_ADDED},\"deleted\":${REPORTS_DELETED},\"duration\":$(( $(date +%s) - PHASE_START )),\"status\":\"completed\"}"
 
 #############################################
@@ -140,11 +143,11 @@ node "${BASE_DIR}/calculateFollowsUpdates.js"
 FOLLOWS_ADDED=$(count_lines "${BASE_DIR}/json/followsToAddToNeo4j.json"); FOLLOWS_DELETED=$(count_lines "${BASE_DIR}/json/followsToDeleteFromNeo4j.json")
 log "Phase B: applying follows (added=${FOLLOWS_ADDED}, deleted=${FOLLOWS_DELETED})"
 mv "$BASE_DIR/json/followsToAddToNeo4j.json" /var/lib/neo4j/import/followsToAddToNeo4j.json
-cypher-shell -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j" > /dev/null
+cypher-shell -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j" > /dev/null
 mv "$BASE_DIR/json/followsToDeleteFromNeo4j.json" /var/lib/neo4j/import/followsToDeleteFromNeo4j.json
-cypher-shell -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j" > /dev/null
+cypher-shell -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j" > /dev/null
 mv "$BASE_DIR/allKind3EventsStripped.json" /var/lib/neo4j/import/allKind3EventsStripped.json
-cypher-shell -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand2_follows" > /dev/null
+cypher-shell -a "$NEO4J_URI" -f "$BASE_DIR/apocCypherCommands/apocCypherCommand2_follows" > /dev/null
 emit_task_event "PROGRESS" "reconcileAuthor" "system" "{\"phase\":\"B\",\"phase_name\":\"process_follows\",\"task\":\"${TASK_NAME}\",\"pubkey\":\"${PUBKEY}\",\"operation\":\"drift\",\"added\":${FOLLOWS_ADDED},\"deleted\":${FOLLOWS_DELETED},\"duration\":$(( $(date +%s) - PHASE_START )),\"status\":\"completed\"}"
 
 # NOTE: NO projectFollowsGraphIntoMemory (single-author change does not warrant

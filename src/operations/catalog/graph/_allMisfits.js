@@ -17,9 +17,12 @@
  * those the point of view keeps (Decision 2). Which concepts: _walk.js's conceptsOf, as graph search and graph
  * describe-node name a node's concepts (Decision 1). Each concept is sorted once a call, by one judge for the call:
  * one with no JSON schema node is judged against nothing; one whose schema is there and can't be used is named in
- * conceptsNotJudged; the rest are usable. The pairs of usable concepts are judged by _misfits.js's judgePairs, which
- * reads each node's JSON once and runs both rules; this module judges nothing itself. Firmware's own nodes, marked as
- * graph describe-node marks them, go in their own list with their own counts (Decision 3).
+ * conceptsNotJudged; the rest are usable. The pairs of usable concepts are judged by the judgePairs of one _misfits.js
+ * judge for the call (callJudge), which reads each node's JSON once a chunk and runs both rules; this module judges
+ * nothing itself. The sorting keeps its own judge, so a usable concept's schema is read at most twice a call, once to
+ * sort it and once to judge its pairs, and its enumerated fields once (ADR graph-operations-first-slice/0091 Decisions 1
+ * and 2). Firmware's own nodes, marked as graph describe-node marks them, go in their own list with their own counts
+ * (Decision 3).
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
  */
@@ -38,10 +41,10 @@ const COUNTS = Object.freeze(['judged', 'misfits', 'noJson', 'unreadable']);
  * finding 12).
  */
 function conceptsCountOf() {
-  const { relAlias } = require('../../../api/normalize/firmware');
+  const { rel } = require('../../../lib/installedFirmware');
   return `MATCH (h:TapestryNode)
      WHERE (h:ConceptHeader OR h:ListHeader) AND NOT h:GraphChange
-     OPTIONAL MATCH (h)<-[:${relAlias('CORE_NODE_JSON_SCHEMA')}]-(js:JSONSchema)
+     OPTIONAL MATCH (h)<-[:${rel().SCHEMA}]-(js:JSONSchema)
      WITH h, count(DISTINCT js) AS schemas
      RETURN count(h) AS seen, count(CASE WHEN schemas = 1 THEN 1 END) AS withSchema`;
 }
@@ -94,7 +97,7 @@ function nodeSchema() {
  *
  * `pov` is R.resolvePov's answer; `limit` the size of each list; `from` the position the last call answered as `next`,
  * or null to start. It reads up to `bounds.read` nodes at a time after the last one handled (WG1), names their concepts
- * (conceptsOf), sorts each concept this call hasn't met, and judges the pairs of usable concepts with judgePairs. Each
+ * (conceptsOf), sorts each concept this call hasn't met, and judges the pairs of usable concepts with the call's judge. Each
  * node goes to firmware's list when it is firmware's own, else to the other; the call stops page-full when the next
  * node it names has no room in its own list, item-limit when it has handled `bounds.items` nodes, and time-limit after
  * `bounds.ms`, the last two looked at between reads, as _misfits.js's walk does. `counts` and `firmwareCounts`, each
@@ -128,6 +131,9 @@ async function walkAll(read, { pov, limit, from = null }, { bounds = WALK, now =
   // conceptsNotJudged) or 'usable'. A check of an empty JSON in its write form: fits null and not waiting is rule 7's
   // can't-judge, in its own words.
   const judge = Sch.judge(read);
+  // The pairs' judge, one for the call beside the sorting's (ADR graph-operations-first-slice/0091 Decision 2): a schema
+  // changed after the sorting is still seen when the concept's first pair is judged, and unsort below handles it.
+  const judging = W.callJudge(read);
   const sortedConcepts = new Map();
   const notJudged = new Map();
   const sortConcept = async (concept, name) => {
@@ -188,7 +194,7 @@ async function walkAll(read, { pov, limit, from = null }, { bounds = WALK, now =
     const pairs = [];
     for (const row of rows) for (const c of reaching.get(row.tapestryKey) || []) if (sortedConcepts.get(c.tapestryKey) === 'usable') pairs.push({ row, concept: c.tapestryKey });
     const entries = new Map();
-    for (const e of pairs.length ? await W.judgePairs(read, pairs) : []) {
+    for (const e of pairs.length ? await judging.judgePairs(pairs) : []) {
       if (!entries.has(e.row.tapestryKey)) entries.set(e.row.tapestryKey, []);
       entries.get(e.row.tapestryKey).push(e);
     }

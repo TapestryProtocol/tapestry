@@ -22,6 +22,9 @@ BRAINSTORM_MODULE_BASE_DIR="${BRAINSTORM_MODULE_BASE_DIR:-/usr/local/lib/node_mo
 NEO4J_URI="${NEO4J_URI:-bolt://localhost:7687}"
 NEO4J_USER="${NEO4J_USER:-neo4j}"
 NEO4J_PASSWORD="${NEO4J_PASSWORD:-neo4j}"
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME=neo4j
+export NEO4J_PASSWORD
 
 # Set monitoring verbosity (full, alerts, minimal)
 MONITORING_VERBOSITY="${BRAINSTORM_MONITORING_VERBOSITY:-default}"
@@ -112,7 +115,7 @@ check_neo4j_connection() {
     
     if timeout $timeout bash -c "
         start_time=\$(date +%s.%N)
-        cypher-shell -u neo4j -p \"$NEO4J_PASSWORD\" 'RETURN 1 as test;' > /dev/null 2>&1
+        cypher-shell 'RETURN 1 as test;' > /dev/null 2>&1
         end_time=\$(date +%s.%N)
         echo \"scale=3; \$end_time - \$start_time\" | bc > '$response_time_file'
     "; then
@@ -155,7 +158,7 @@ get_database_metrics() {
     # Fallback to legacy JMX query method
     local metrics_file=$(mktemp)
     
-    if cypher-shell -u neo4j -p "$NEO4J_PASSWORD" --format plain "
+    if cypher-shell --format plain "
         CALL dbms.queryJmx('java.lang:type=Memory') YIELD attributes
         WITH attributes.HeapMemoryUsage.value.properties as heap
         RETURN 
@@ -187,7 +190,7 @@ get_database_metrics() {
 get_query_performance() {
     local query_file=$(mktemp)
     
-    if cypher-shell -u neo4j -p "$NEO4J_PASSWORD" --format plain "
+    if cypher-shell --format plain "
         CALL dbms.listQueries() YIELD query, elapsedTimeMillis, status
         WHERE elapsedTimeMillis > 5000
         RETURN count(*) as longRunningQueries, avg(elapsedTimeMillis) as avgElapsedTime;
@@ -213,7 +216,7 @@ get_query_performance() {
 get_transaction_metrics() {
     local tx_file=$(mktemp)
     
-    if cypher-shell -u neo4j -p "$NEO4J_PASSWORD" --format plain "
+    if cypher-shell --format plain "
         CALL dbms.listTransactions() YIELD transactionId, elapsedTimeMillis, status
         RETURN count(*) as activeTransactions, 
                sum(CASE WHEN elapsedTimeMillis > 30000 THEN 1 ELSE 0 END) as longTransactions;

@@ -5,6 +5,9 @@
 # create relationships: :AUTHORS :HAS_TAG, :REFERENCES
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 touch ${BRAINSTORM_LOG_DIR}/conceptGraphBatchTransfer.log
 chown brainstorm:brainstorm ${BRAINSTORM_LOG_DIR}/conceptGraphBatchTransfer.log
@@ -34,8 +37,8 @@ mv $SCRIPT_DIR/conceptGraphEventTagsToAddToNeo4j.json /usr/share/neo4j/conceptGr
 chown neo4j:neo4j /usr/share/neo4j/conceptGraphEventsToAddToNeo4j.json
 chown neo4j:neo4j /usr/share/neo4j/conceptGraphEventTagsToAddToNeo4j.json
 
-cypher-shell -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -a "$NEO4J_URI" -f "$SCRIPT_DIR/apocCypherCommand1_conceptGraph" > /dev/null
-cypher-shell -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -a "$NEO4J_URI" -f "$SCRIPT_DIR/apocCypherCommand2_conceptGraph" > /dev/null
+cypher-shell -a "$NEO4J_URI" -f "$SCRIPT_DIR/apocCypherCommand1_conceptGraph" > /dev/null
+cypher-shell -a "$NEO4J_URI" -f "$SCRIPT_DIR/apocCypherCommand2_conceptGraph" > /dev/null
 
 # Add REFERENCES relationships to NostrEventTag nodes
 
@@ -53,8 +56,8 @@ MERGE (t)-[:REFERENCES]->(e)
 RETURN count(*) as merged
 "
 
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$command3" >> ${BRAINSTORM_LOG_DIR}/conceptGraphBatchTransfer.log 2>&1
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$command4" >> ${BRAINSTORM_LOG_DIR}/conceptGraphBatchTransfer.log 2>&1
+cypher-shell -a "$NEO4J_URI" "$command3" >> ${BRAINSTORM_LOG_DIR}/conceptGraphBatchTransfer.log 2>&1
+cypher-shell -a "$NEO4J_URI" "$command4" >> ${BRAINSTORM_LOG_DIR}/conceptGraphBatchTransfer.log 2>&1
 
 # clean up
 rm /usr/share/neo4j/conceptGraphEventsToAddToNeo4j.json

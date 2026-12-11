@@ -1,6 +1,9 @@
 #!/bin/bash
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_OWNER_PUBKEY
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 source /etc/graperank.conf # GrapeRank configuration values
 
 touch ${BRAINSTORM_LOG_DIR}/calculateImportedGrapeRank.log
@@ -46,10 +49,10 @@ chown -R "$USERNAME:$USERNAME" "$TEMP_DIR"
 # Set permissions
 chmod -R 755 "$TEMP_DIR"
 
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER0" > $TEMP_DIR/ratees.csv
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER1" > $TEMP_DIR/follows.csv
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER2" > $TEMP_DIR/mutes.csv
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER3" > $TEMP_DIR/reports.csv
+cypher-shell -a "$NEO4J_URI" "$CYPHER0" > $TEMP_DIR/ratees.csv
+cypher-shell -a "$NEO4J_URI" "$CYPHER1" > $TEMP_DIR/follows.csv
+cypher-shell -a "$NEO4J_URI" "$CYPHER2" > $TEMP_DIR/mutes.csv
+cypher-shell -a "$NEO4J_URI" "$CYPHER3" > $TEMP_DIR/reports.csv
 
 # calculate GrapeRank from imported GrapeRank engine library
 # bash $THIS_DIR/calculateFromLibrary.sh

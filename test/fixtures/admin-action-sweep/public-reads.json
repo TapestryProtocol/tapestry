@@ -1,5 +1,5 @@
 {
-  "note": "Reads that were public at story security-auth-exposure #8 Test Design (staging @ 9186a8c2): a visitor reached the handler and no route guard stood in front of it. AC-5: each must still answer as before. Four further public reads, and the two reads the owner closed at the Architecture gate, are pinned by the named suite committed with the fix.",
+  "note": "Reads that were public at story security-auth-exposure #8 Test Design (staging @ 9186a8c2): a visitor reached the handler and no route guard stood in front of it. AC-5: each must still answer as before. Four further public reads, and the two reads the owner closed at the Architecture gate, are pinned by the named suite committed with the fix. Story #18 closed two more reads, the task reads that answer process command lines; test/task-process-reads-owner.test.js pins them.",
   "reads": [
     "GET /.well-known/nostr.json",
     "GET /.well-known/open-ranking.json",
@@ -179,11 +179,9 @@
     "GET /api/task-analytics/performance",
     "GET /api/task-analytics/predictions",
     "GET /api/task-analytics/trends",
-    "GET /api/task-dashboard/state",
     "GET /api/task-explorer/data",
     "GET /api/task-explorer/single-task/data",
     "GET /api/task-watchdog/alerts",
-    "GET /api/task-watchdog/orphaned-processes",
     "GET /api/task-watchdog/status",
     "GET /api/task-watchdog/stuck-tasks",
     "GET /api/trusted-dictionary",

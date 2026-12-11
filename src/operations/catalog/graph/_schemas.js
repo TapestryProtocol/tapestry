@@ -28,7 +28,15 @@
  *                                 (waiting); record names the install record's sections the node carries, set aside
  *   judge(read)                   a checker for one call, or one derive pass, which reads and compiles each concept's
  *                                 schema once; its check(concept, json, { writing, record }) sets nothing aside unless
- *                                 writing, and the record sections `record` names, those the node carries
+ *                                 writing, and the record sections `record` names, those the node carries. Over a
+ *                                 function sharing made, the one judge of that function's store; over any other read,
+ *                                 a new one
+ *   sharing(read)                 a new function that reads as `read` does, with a store of its own, { judge, fields }:
+ *                                 judge reads and compiles each concept's schema once, and _enumerations.js's
+ *                                 enumeratedFieldsOf keeps each concept's fields in fields. graph list-misfits' judge for
+ *                                 one call makes one, so the two rules it runs share what they read (ADR
+ *                                 graph-operations-first-slice/0091 Decision 1)
+ *   sharedOf(r)                   the store of a function sharing made, else null
  *   recordCarried(props)          the record sections a node carries, from its properties (ADR 0037 Amendment 3, item 6)
  *   tapestryJsonOf(node)          the node's tapestryJson → { json }, or { problem, missing } (ADR 0042 Decision 1)
  *   validatorOf(schema)           a schema compiled once, as the check compiles one → { check(json) → { fits, problems,
@@ -75,8 +83,8 @@ const TOP = "the element's JSON";
 
 /** The type a schema node points to its concept's header with, as firmware names it (as _fields.js reads it). */
 function schemaType() {
-  const { relAlias } = require('../../../api/normalize/firmware');
-  return relAlias('CORE_NODE_JSON_SCHEMA');
+  const { rel } = require('../../../lib/installedFirmware');
+  return rel().SCHEMA;
 }
 
 /** "<name>" (<address>), or the tapestryKey alone, for messages. */
@@ -282,6 +290,35 @@ function recordCarried(props) {
  * step judge a node's tapestryJson, nothing is set aside.
  */
 function judge(read) {
+  const store = sharedOf(read);
+  return store ? store.judge : judgeOver(read);
+}
+
+/**
+ * Each store sharing made, by the function it answered (ADR graph-operations-first-slice/0091 Decision 1): only that
+ * function reaches its store, so the store goes when the function does, and no other read ever has one.
+ */
+const SHARED = new WeakMap();
+
+/**
+ * A new function that reads exactly as `read` does, with a store of its own: { judge, fields }, judge today's judge over
+ * `read`, and fields a Map from a concept's key to the promise of its enumerated fields (_enumerations.js). graph
+ * list-misfits' callJudge makes one for a call and hands it to both rules as their read; a call of sharing never shares
+ * what another made, even for a `read` sharing made itself (ADR graph-operations-first-slice/0091 Decisions 1 and 5).
+ */
+function sharing(read) {
+  const shared = (cypher, params) => read(cypher, params);
+  SHARED.set(shared, { judge: judgeOver(read), fields: new Map() });
+  return shared;
+}
+
+/** The store of a function sharing made, { judge, fields }, else null. */
+function sharedOf(r) {
+  return (typeof r === 'function' && SHARED.get(r)) || null;
+}
+
+/** A new judge over `read`: judge's work, for one call or one store. */
+function judgeOver(read) {
   const memo = new Map();
   const of = (concept) => {
     if (!memo.has(concept)) {
@@ -439,6 +476,6 @@ async function checkRule(read, name, items, { every = false, wayOn = null } = {}
 }
 
 module.exports = {
-  MAX_LISTED, TOP, schemaOf, problemsOf, problemOf, listProblems, judge, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried,
+  MAX_LISTED, TOP, schemaOf, problemsOf, problemOf, listProblems, judge, sharing, sharedOf, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried,
   TOLERABLE, toleratedOf, tolerateFindings, TOLERATED_ITEM,
 };

@@ -306,13 +306,25 @@ function cli(args, { home, env = {}, timeoutMs = 30000 } = {}) {
 const said = (r) => `exit ${r.code}${r.timedOut ? ' (timed out)' : ''}; stdout ${show(tail(r.stdout, 300))}; stderr ${show(tail(r.stderr, 300))}`;
 const count = (reqs, p, method = 'POST') => reqs.filter((x) => x.path === p && x.method === method).length;
 
-/** The command inside the instance, in-process, over a catalog: what it prints and returns. */
+/**
+ * The command inside the instance, in-process, over a catalog: what it prints and returns. The fixture's graph
+ * operations read no graph, so the installed-firmware reader's load, which callOperation runs before a graph operation
+ * (story graph-operations-first-slice #93, ADR 0093 Decision 1), is left out for the call: the kernel table answers, and
+ * nothing in this process reaches a Neo4j driver.
+ */
 async function internal(argv, dir) {
   const { main } = require(INTERNAL_CLI);
+  const reader = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+  const ensure = reader.ensure;
+  reader.ensure = async () => {};
   let stdout = '';
   let stderr = '';
-  const code = await main(argv, { stdout: { write: (s) => { stdout += s; } }, stderr: { write: (s) => { stderr += s; } } }, { dir });
-  return { code, stdout, stderr };
+  try {
+    const code = await main(argv, { stdout: { write: (s) => { stdout += s; } }, stderr: { write: (s) => { stderr += s; } } }, { dir });
+    return { code, stdout, stderr };
+  } finally {
+    reader.ensure = ensure;
+  }
 }
 
 /** A signer command of the agent's own: it signs what it's given on stdin with a key only it reads. */
@@ -936,7 +948,10 @@ test('SK3: the skill and the CLI agree: every command, global flag, variable and
   for (const c of t.COMMANDS) assert(body.includes(`tapestry ${c.words.join(' ')}`), `the skill must explain \`tapestry ${c.words.join(' ')}\``);
   for (const f of t.GLOBAL_FLAGS) assert(body.includes(f), `the skill must name the global flag ${f}`);
   for (const v of t.ENV) assert(body.includes(v), `the skill must name ${v}`);
-  for (const v of new Set(body.match(/TAPESTRY_[A-Z_]+/g) || [])) assert(t.ENV.includes(v), `the skill names ${v}, which the CLI doesn't read`);
+  // The skill may also name a setting of the instance that the CLI names in its messages and never reads (story 90,
+  // ADR graph-operations-first-slice/0090 Decision 9: the table INSTANCE_SETTINGS).
+  const settings = t.INSTANCE_SETTINGS || [];
+  for (const v of new Set(body.match(/TAPESTRY_[A-Z_]+/g) || [])) assert(t.ENV.includes(v) || settings.includes(v), `the skill names ${v}, which the CLI doesn't read and the instance's settings table doesn't hold`);
   const known = new Set([...t.GLOBAL_FLAGS, ...t.COMMANDS.flatMap((c) => c.flags || []), '--help', '-h', '--version']);
   for (const line of shownCommands(body)) {
     const words = line.split(/\s+/).slice(1);
@@ -984,6 +999,9 @@ test('SK4: the CLI\'s help names every command in its table, and a word that is 
   const h = await cli(['help'], { home: newHome() });
   assert(h.code === 0, `help exits 0; ${said(h)}`);
   for (const c of t.COMMANDS) assert(h.stdout.includes(c.words.join(' ')), `help must name \`tapestry ${c.words.join(' ')}\`; got ${show(tail(h.stdout, 600))}`);
+  // The "Before the command" line names every global flag (story 90, ADR graph-operations-first-slice/0090 Decision 11).
+  const before = h.stdout.split(NL).find((l) => l.startsWith('Before the command:'));
+  for (const f of t.GLOBAL_FLAGS) assert(before && before.includes(`${f} <`), `help's "Before the command" line must name ${f}; got ${show(before)}`);
   const u = await cli(['frobnicate'], A);
   assert(u.code === 2, `an unknown word exits 2; ${said(u)}`);
 });

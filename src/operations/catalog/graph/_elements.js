@@ -133,10 +133,10 @@ const CHANGED_BY_LABEL = Object.freeze([
  * with an address, as _sets.js's kindOf reads a set (Amendment 1, item 2).
  */
 function changedElsewhere({ conceptUuids = [], labels = [], uuid = null } = {}) {
-  const firmware = require('../../../api/normalize/firmware');
+  const { conceptAddress } = require('../../../lib/installedFirmware');
   const have = new Set((Array.isArray(conceptUuids) ? conceptUuids : []).filter((u) => typeof u === 'string' && u));
   for (const [slug, operation, what] of CHANGED_ELSEWHERE) {
-    const at = firmware.conceptUuid(slug);
+    const at = conceptAddress(slug);
     if (at && have.has(at)) return { slug, operation, what, by: 'concept' };
   }
   const ls = Array.isArray(labels) ? labels : [];
@@ -152,9 +152,9 @@ function changedElsewhere({ conceptUuids = [], labels = [], uuid = null } = {}) 
 /** The firmware slug and operation of a concept whose elements another operation makes, by its header's address; or null. */
 function madeElsewhere(uuid) {
   if (typeof uuid !== 'string' || !uuid) return null;
-  const firmware = require('../../../api/normalize/firmware');
+  const { conceptAddress } = require('../../../lib/installedFirmware');
   for (const [slug, operation] of Object.entries(MADE_ELSEWHERE)) {
-    if (firmware.conceptUuid(slug) === uuid) return { slug, operation };
+    if (conceptAddress(slug) === uuid) return { slug, operation };
   }
   return null;
 }
@@ -169,7 +169,7 @@ function conceptLabel(concept) {
 /** What each shared refusal says, in words. */
 const say = {
   notInstalled() {
-    return "This instance has no assistant key, the would-be author of every node a write makes, so no element can be made: the firmware isn't installed. Install it first (POST /api/firmware/install), then try again.";
+    return "This instance has no assistant key, the would-be author of every node a write makes, so no element can be made: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again.";
   },
   madeElsewhere(concept, { slug, operation }) {
     const label = conceptLabel(concept);

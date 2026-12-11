@@ -20,12 +20,16 @@
  *   - the guard's read of the declared relationship types (Decision 6): from the concept header, found by a parameter
  *     that holds its uuid, through IS_THE_CONCEPT_FOR, IS_A_SUPERSET_OF*0.. and HAS_ELEMENT, then each element's json
  *     tag (HAS_TAG to a NostrEventTag of type 'json'). Its RETURN items read `….tapestryKey`, `….value`, `….slug` or
- *     `….name`;
+ *     `….name`, and (story graph-operations-first-slice #93, ADR 0093 Decision 5) `….uuid` and `….pubkey`, so the
+ *     installed-firmware reader's F1 runs. Its F2, the installed-firmware graph's json tag by uuid, is a read over
+ *     paths, below;
  *   - MERGE of a relationship, `MERGE (a)-[r:TYPE]->(b)`, between two nodes the statement finds by tapestryKey;
  *   - a MATCH of a relationship between two such nodes, then DELETE of it;
  *   - CREATE of a GraphChange node with a property map, then SET of its properties (Decision 5), with or without
  *     src/lib/tapestry-key-cypher.js's keyNode(v) fragment after it, which gives the node the shared label and a key
- *     where it lacks either (ADR 0003 Decision 8, the one rule for every node a statement makes).
+ *     where it lacks either (ADR 0003 Decision 8, the one rule for every node a statement makes). A neo4j.int there is
+ *     kept as S8 keeps one, { $int }, and read back as a number (a batch's batchIndex, ADR graph-operations-first-slice/0079
+ *     Decision 8).
  * A node is found by tapestryKey through `(v… {tapestryKey: $p})` or `v.tapestryKey = $p`, must carry every label the
  * pattern names for it, and is left out when the statement says `NOT v:GraphChange` and it is an entry. An aggregate
  * RETURN (count) answers one row even when nothing matched, as Cypher's does.
@@ -309,6 +313,8 @@ function readDeclared(s, q, params) {
       else if (/\.value$/.test(expr)) row[alias] = tag && tag.props.value !== undefined ? tag.props.value : null;
       else if (/\.slug$/.test(expr)) row[alias] = e.props.slug === undefined ? null : e.props.slug;
       else if (/\.name$/.test(expr)) row[alias] = e.props.name === undefined ? null : e.props.name;
+      else if (/\.uuid$/.test(expr)) row[alias] = e.props.uuid === undefined ? null : e.props.uuid;
+      else if (/\.pubkey$/.test(expr)) row[alias] = e.props.pubkey === undefined ? null : e.props.pubkey;
       else throw cantRun(`a RETURN item it can't read in the declared types' read (${expr})`, q);
     }
     return row;
@@ -333,9 +339,11 @@ function createEntry(s, query, params) {
   const labels = m[2].split(':').map((x) => x.trim()).filter(Boolean);
   const props = {};
   let propertiesSet = 0;
+  // A neo4j.int is kept as S8 keeps one, so a test can tell it from a float.
+  const kept = (x) => (isNeoInt(x) ? { $int: x.toString() } : x);
   for (const [k, e] of m[3] ? mapEntries(m[3], q) : []) {
     const val = valueOf(e, params, q);
-    if (val !== null) { props[k] = val; propertiesSet++; }
+    if (val !== null) { props[k] = kept(val); propertiesSet++; }
   }
   const set = q.slice(m.index + m[0].length).match(/\bSET\b([\s\S]*?)(?=\bRETURN\b|\bWITH\b|$)/i);
   if (set) {
@@ -343,7 +351,7 @@ function createEntry(s, query, params) {
       const am = a.match(new RegExp(`^${esc(v)}\\.([A-Za-z_]\\w*)\\s*=\\s*([\\s\\S]+)$`));
       if (!am) throw cantRun(`a SET it can't read (${a})`, q);
       const val = valueOf(am[2], params, q);
-      if (val === null) delete props[am[1]]; else { props[am[1]] = val; propertiesSet++; }
+      if (val === null) delete props[am[1]]; else { props[am[1]] = kept(val); propertiesSet++; }
     }
   }
   let labelsAdded = labels.length;

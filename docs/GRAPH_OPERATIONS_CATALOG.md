@@ -38,15 +38,16 @@
 - **Who may call** is given for each group, with exceptions in the rows.
 - **The Today column** starts with how much of the job today's routes already do: **New** (nothing does it), **Partial** (a route does part of it), **Exists** (a route does it without signing) or **Signs** (a route does it, but signs a nostr event first). It names each route, and "(not in /docs)" marks a route that works but isn't in the instance's API document yet.
 
-## At a glance (76 operations)
+## At a glance (77 operations)
 
 - **Graph reads (14):** orient, list-concepts, search, resolve, describe-concept, describe-node, list-elements, list-sets, list-tapestries, list-misfits, class-thread-path, list-relationships, walk, history.
-- **Graph writes (30):**
+- **Graph writes (31):**
   - concepts: create-concept, update-concept, declare-shared, wire-to-shared, defer-sharing, delete-concept;
   - properties and schema: add-property, update-property, remove-property, set-schema, enumerate, unenumerate, mark-field, unmark-field, map-fields;
   - nodes: create-element, update-node, add-to-concept, adopt, remove-from-concept, move-element, copy-node, merge-nodes, delete-node;
   - sets: create-set, link-set, unlink-set, delete-set;
-  - relationships: add-relationship, remove-relationship.
+  - relationships: add-relationship, remove-relationship;
+  - several at once: batch.
 - **Raw (6, owner only):** create-node, delete-node, set-property, create-edge, delete-edge, cypher.
 - **Rules (4):** list-rules, check, check-brain, repair.
 - **Import (4):** nostr, file, web, refresh.
@@ -140,6 +141,12 @@ A mark is a choice about this database's storage, not part of the schema: an edg
 | `add-relationship` | A typed relationship between two nodes | `from`, `to`, `type` → the relationship | Refuses a type the rules don't allow | Partial: `POST /api/normalize/add-relationship` allows two class-thread types only. |
 | `remove-relationship` | Remove a typed relationship | `from`, `to`, `type` → removed | — | Partial: `POST /api/normalize/delete-relationship`, for the same two types. |
 
+**Several at once**
+
+| Operation | What it does | Takes → returns | Refuses or reports | Today |
+|---|---|---|---|---|
+| `batch` | Run a list of `create-element` and `add-relationship` steps in one transaction, all or nothing: each step goes through its own operation's input check, guards and write, and leaves the change entry its own call would leave, with `batch` (the batch's id and the step's index) beside it. A later step can name a node an earlier step made, by a label (ADR graph-operations-first-slice/0079) | `steps` (a list of `{ op, as?, inputs }`, or its JSON text, at most 500 steps and 5,000,000 characters; `{ "ref": "<label>" }` in an input that takes a tapestryKey names the node the step labelled `as` made) → each step's own answer in order, with its change entry; the key each label names; and how many steps changed the graph; safe to repeat, each step by its own rule | Refuses the whole list when one step is refused, with the step's own refusal and `step` (its index, operation and label), and writes nothing; a step of any other kind (`step-not-allowed`); a list that can't be read (`bad-steps`); a label twice or on a step that makes no node (`bad-label`); a reference to a label no earlier step has (`unknown-label`); and a list over either cap (`too-many-steps`, `steps-too-large`) | Built: `POST /api/tapestry/graph/batch`. |
+
 ## 3. Raw
 
 Who may call: the owner, from the internal CLI only; no API route (proposed). These skip the guards, so each one runs `rules check` on what it touched, and records a change entry.
@@ -217,7 +224,7 @@ Who may call: the owner and admins, as every lifecycle operation built so far is
 | `list-backups` | The backups the instance holds, newest first: each one taken here or uploaded, with what it holds and whether it is this instance's own | `limit?` (1 to 500, 100 by default), `before?` (a backup's id) → `{ backups, next }` | Built: `GET /api/tapestry/lifecycle/list-backups`, for the owner and admins (ADR graph-operations-foundation/0002). |
 | `download-backup` | One backup as a single tar file, to keep off the box or to upload to another instance | `backup` (its id, required) → the tar file | Built: `GET /api/tapestry/lifecycle/download-backup`, for the owner and admins (ADR graph-operations-foundation/0002). |
 | `upload-backup` | Keep a backup uploaded as the tar `download-backup` gives, ready to restore | the tar file, as the body → the backup kept | Built: `POST /api/tapestry/lifecycle/upload-backup`, for the owner and admins (ADR graph-operations-foundation/0002). |
-| `seed-firmware` | Install or update the built-in concepts, by the bootstrap path, without undoing local edits | `version?`, `take?`, `takeAll?` → each node's outcome | Built: `POST /api/tapestry/lifecycle/seed-firmware`, for the owner and admins (ADR graph-operations-first-slice/0037). It writes the firmware's nodes unsigned and keeps what was edited. `POST /api/firmware/install` stays the install, and signs, until export nostr can sign what seed-firmware writes. |
+| `seed-firmware` | Install or update the built-in concepts, by the bootstrap path, without undoing local edits | `version?`, `take?`, `takeAll?` → each node's outcome | Built: `POST /api/tapestry/lifecycle/seed-firmware`, for the owner and admins (ADR graph-operations-first-slice/0037). It writes the firmware's nodes unsigned and keeps what was edited. `POST /api/firmware/install` stays the install, and signs, until export nostr can sign what seed-firmware writes. A change to the code that builds the firmware's nodes can change them with no firmware file changed, and the answer's version and source digest stay the same. Since ADR graph-operations-first-slice/0089 each core nodes graph holds `coreNodesGraph.slug`: on an instance seed-firmware installed before that, the next run answers the 41 core nodes graphs `changed` and writes them, and the run after answers them `unchanged`; on an instance the old install made before it, the first run answers the 41 `kept` with `noRecord`, and `takeAll`, or `take` with their addresses, writes them. |
 | `migrate` | One-time changes to existing data: missing tapestryKeys, relabeling nodes with no event, adding the uniqueness constraint | `migration` → the result | Partial: `POST /api/tapestry-key/initialize` stamps missing tapestryKeys; `POST /api/normalize/migrate-primary-property-ztags` is one specific migration. |
 | `wipe` | Erase the graph, only after a backup | `backup` (required) → erased | Exists: the Database Settings page sends `MATCH (n) DETACH DELETE n` through `POST /api/neo4j/query`, with no backup step. |
 | `status` | The last backup, the firmware version, the migrations applied, and how fresh the cache is | → the status | Built: `GET /api/tapestry/lifecycle/status`. Its firmware part counts a firmware concept as in the graph when a node is at its header's address, labelled `NostrEvent` or not, so either install counts: today's, or seed-firmware's. `installedBy` names which install put the concepts there and `installedVersion` the version it recorded (null for today's install, which records none); `withLetters` counts the headers labelled `NostrEvent`, the label a node gets when an event is imported at its address (today's install imports each header) and all that `GET /api/ready` and `GET /api/firmware/install-status` count. A letter `export nostr` signs doesn't add that label; importing that letter does (ADR graph-operations-first-slice/0069, Amendment 2). |

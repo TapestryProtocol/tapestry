@@ -329,8 +329,9 @@ const record = (name, m) => console.log(`        [${name}] ${JSON.stringify(m)}`
 function cs(statement, maxSeconds = 900) {
   const c = live.assertScratch();
   const pw = live.sh("sed -n 's/^export NEO4J_PASSWORD=//p' /etc/brainstorm.conf | tr -d '\"'").trim();
-  return execFileSync('docker', ['exec', '-i', c, 'cypher-shell', '-a', 'bolt://localhost:7687', '-u', 'neo4j', '-p', pw, '--format', 'plain', statement],
-    { encoding: 'utf8', maxBuffer: 64 << 20, timeout: maxSeconds * 1000 });
+  // The password goes in the docker command's environment and through -e by name, so it is on no command line.
+  return execFileSync('docker', ['exec', '-i', '-e', 'NEO4J_USERNAME=neo4j', '-e', 'NEO4J_PASSWORD', c, 'cypher-shell', '-a', 'bolt://localhost:7687', '--format', 'plain', statement],
+    { encoding: 'utf8', maxBuffer: 64 << 20, timeout: maxSeconds * 1000, env: { ...process.env, NEO4J_PASSWORD: pw } });
 }
 /** The one value a statement returns (its last line, unquoted). */
 const csValue = (statement) => cs(statement).trim().split('\n').pop().replace(/^"|"$/g, '');

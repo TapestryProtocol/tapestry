@@ -58,8 +58,7 @@ function cleanDescription(raw) {
  * header pointing to a superset.
  */
 async function setConceptOf(read) {
-  const { conceptUuid } = require('../../../api/normalize/firmware');
-  const uuid = conceptUuid('set');
+  const uuid = require('../../../lib/installedFirmware').conceptAddress('set');
   if (!uuid) return { uuid: null, concept: null, superset: null };
   const { INIT } = S.aliases();
   const rows = await read(
@@ -74,7 +73,7 @@ async function setConceptOf(read) {
 
 /** What the refusal not-installed says, naming what is missing. */
 function notInstalled(missing) {
-  return `This instance has ${missing}, so no set can be made: the firmware isn't installed. Install it first (POST /api/firmware/install), then try again.`;
+  return `This instance has ${missing}, so no set can be made: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again.`;
 }
 
 /** Every concept whose class thread reaches the node keyed `key`, as { concept, address }, by tapestryKey (E2). */

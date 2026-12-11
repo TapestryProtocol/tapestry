@@ -180,7 +180,7 @@ Before Review, the Implementer measures three reads on the setup of ADR 0002's M
 ## Consequences
 
 - Each count on "Overview" comes from the read and the walks the Concepts table uses, and each table total from the walk its count uses. D7 holds by construction.
-- `graph list-sets` and `graph list-tapestries` join the catalog: "At a glance" reads 76 operations, and "Graph reads" 14. `list-concepts` and `list-elements` change their rows. `docs/STACK.md` states the operations built again. No firmware changes.
+- `graph list-sets` and `graph list-tapestries` join the catalog: "At a glance" reads 76 operations, and "Graph reads" 14. (*Note, 2026-12-11, at the merge of staging before the PR:* staging adds `graph batch`, so "At a glance" reads 77.) `list-concepts` and `list-elements` change their rows. `docs/STACK.md` states the operations built again. No firmware changes.
 - The address module and the route table hold the spelling, so queue story 7 can move it. A link kept from this story still opens after that move only if story 7 redirects the old form.
 - A concept's tables hold every row in the page. The word concept's Elements table takes eight requests before it shows. A concept of 20,000 elements takes 100. The Nodes table of queue story 14 is the first table that pages on the server, and can move Elements to that form if the measure asks.
 - Back to the Concepts table reads it again: names, placement and counts. The view comes back from the address. The page holds no cache, so the counts it shows are read on that visit (principle 3).

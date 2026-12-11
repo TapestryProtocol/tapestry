@@ -14,6 +14,9 @@
 # bash prepareNeo4jForCustomerData.sh 52387c6b99cc42aac51916b08b7b51d2baddfc19f2ba08d82a48432849dbdfb2 2
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_LOG_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Source structured logging utilities
 source "$BRAINSTORM_MODULE_BASE_DIR/src/utils/structuredLogging.sh"
@@ -92,7 +95,7 @@ emit_task_event "PROGRESS" "prepareNeo4jForCustomerData" "$CUSTOMER_PUBKEY" "$oM
 # Ensure the observer (customer) always has a NostrUser node and SetOfNostrUserWotMetricsCards,
 # regardless of hop distance from the owner. Without this, customers who aren't followed by
 # anyone (hops=999) would never get scored because addSetsOfMetricsCards.sh filters on hops<100.
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "
+cypher-shell -a "$NEO4J_URI" "
 MERGE (n:NostrUser {pubkey: '$CUSTOMER_PUBKEY'})
 FOREACH (_ IN CASE WHEN NOT n:TapestryNode OR n.tapestryKey IS NULL OR n.tapestryKey = '{}' THEN [1] ELSE [] END |
   SET n:TapestryNode,

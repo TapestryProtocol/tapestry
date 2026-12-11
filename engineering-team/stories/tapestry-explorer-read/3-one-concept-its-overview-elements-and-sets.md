@@ -127,7 +127,7 @@ These are the build's own small calls, each logged at Implementation.
 - **`list-tapestries` with `lists` reads every tapestry the point of view keeps,** then pages the ones that list the node. So `unread` counts the kept tapestries whose JSON the read could not parse, the same on every page.
 - **`list-elements` keeps its cursor scope without `sets`,** so a cursor written before this story still reads.
 - **`conceptNode` uses `list-elements`' refusal words,** and `list-elements` keeps its own lookup unchanged.
-- **`docs/STACK.md` states the operations built again.** It read 50 built of 68 planned and was already behind. It now reads 56 of 76.
+- **`docs/STACK.md` states the operations built again.** It read 50 built of 68 planned and was already behind. It now reads 56 of 76. *Note, 2026-12-11, at the merge of staging before the PR:* staging adds `graph batch`, so it reads 57 built of 77 planned, and the catalog's "At a glance" counts 77 operations and 31 graph writes.
 - **Three page files beyond the Implementation notes.** `KindLine.jsx` draws the kind line both page heads share. `useTableView.js` keeps a concept table's view in its address. The Concepts table keeps its own, which also opens "All" for a choice whose count is 0. `readAll.js` holds the read hooks `useReadAll` and `useReadOne` beside the functions Decision 6 names.
 - **`conceptPath` writes the key as it is.** A tapestryKey is a UUID, so it needs no encoding, and CT1 reads Decision 5's spelling.
 - **A concept with a superset and no name opens from its Name cell.** The cell's X84 caption is the link.
