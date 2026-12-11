@@ -20,8 +20,9 @@ const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { KEY_PATTERN } = require('./_nodes');
 // The walk and its two statements, shared with graph list-misfits and graph describe-concept (ADR dlist-watchlist/0003
-// Decision 2; ADR graph-operations-first-slice/0065 Decision 4).
-const { types, countElements, pageOf } = require('./_walk');
+// Decision 2; ADR graph-operations-first-slice/0065 Decision 4), and the order of an element's sets, shared with the
+// reads of one word (ADR tapestry-explorer-read/0005 Decision 1).
+const { types, countElements, pageOf, setsByElement } = require('./_walk');
 
 const READ = 'graph list-elements';
 const KEY = new RegExp(KEY_PATTERN);
@@ -47,30 +48,6 @@ function setsOf(T, fromConcept) {
        WITH DISTINCT e, s, top
        RETURN e.tapestryKey AS element, elementId(s) AS id, s.tapestryKey AS tapestryKey, coalesce(s.tapestryValue, s.name) AS name,
               elementId(s) = elementId(top) AS listed`;
-}
-
-/** Each element's sets, by key: the listed superset or set first, then by name A to Z without case, as written, by key. */
-function setsByElement(rows) {
-  const code = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  const byName = (a, b) => {
-    if (a.name === null || b.name === null) return (a.name === null) - (b.name === null);
-    return code(a.name.toLowerCase(), b.name.toLowerCase()) || code(a.name, b.name);
-  };
-  const out = new Map();
-  for (const r of rows) {
-    if (typeof r.element !== 'string') continue;
-    if (!out.has(r.element)) out.set(r.element, new Map());
-    const held = out.get(r.element);
-    if (held.has(r.id)) { if (r.listed === true) held.get(r.id).listed = true; continue; }
-    const key = typeof r.tapestryKey === 'string' && r.tapestryKey !== '' && r.tapestryKey !== '{}' ? r.tapestryKey : null;
-    held.set(r.id, { id: String(r.id), listed: r.listed === true, tapestryKey: key, name: typeof r.name === 'string' && r.name !== '' ? r.name : null });
-  }
-  const sorted = new Map();
-  for (const [element, held] of out) {
-    const list = [...held.values()].sort((a, b) => (b.listed - a.listed) || byName(a, b) || code(a.tapestryKey || '', b.tapestryKey || '') || code(a.id, b.id));
-    sorted.set(element, list.map((x) => ({ tapestryKey: x.tapestryKey, name: x.name })));
-  }
-  return sorted;
 }
 
 const ELEMENT = {

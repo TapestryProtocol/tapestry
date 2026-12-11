@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords } from '@tapestry/explorerConcept';
+import { nodePath } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
@@ -18,6 +19,7 @@ import useTableView from './useTableView';
  * cursor to the end; the table shows once every page is in, and then runs story 2's rules through ExplorerTable, with
  * no filter choice but "all" and no description. While it reads, X85 over still skeleton rows; a failed read shows X43
  * with "Try again", which repeats that read alone; a concept with no elements shows X107 and X108 in the table's place.
+ * Each element's name opens its word page, seen from this concept (ADR tapestry-explorer-read/0005 Decision 6).
  */
 
 const LIST = '/api/tapestry/graph/list-elements';
@@ -48,9 +50,18 @@ export default function ElementsTable() {
     },
   }), []);
   const columns = useMemo(() => [
-    { key: 'name', term: WORDS.X102[0], width: '45%', cell: (row) => nameOf(row) || <span className="caption">{WORDS.X84}</span> },
+    {
+      key: 'name',
+      term: WORDS.X102[0],
+      width: '45%',
+      cell: (row) => (
+        <Link to={nodePath(row.tapestryKey, concept.key)} className="explorer-link">
+          {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
+        </Link>
+      ),
+    },
     { key: 'sets', term: WORDS.X102[1], width: '55%', control: (row) => setNames(row).length > 2, cell: (row) => <MoreList names={setNames(row)} /> },
-  ], []);
+  ], [concept.key]);
 
   let body;
   if (read.state === FAILED) {

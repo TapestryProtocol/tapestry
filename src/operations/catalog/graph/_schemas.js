@@ -25,7 +25,9 @@
  *                                 label, header, name, address, nodes }, where header is false when the key names no
  *                                 concept header, address is the header's (null with none), and nodes are the schema
  *                                 nodes found, [{ tapestryKey, uuid }]
- *   problemsOf(schema, json)      { problems: [{ path, message }] }, or { problem } when the schema doesn't compile
+ *   readSchema(value, label)      one schema node's json tag read as schemaOf reads it → { schema }, or { problem } naming
+ *                                 label (ADR tapestry-explorer-read/0005 Decision 3); schemaOf calls it
+ *   problemsOf(schema, json)    { problems: [{ path, message }] }, or { problem } when the schema doesn't compile
  *   fits(read, concept, json, { record })  a write's check: { fits: true | false | null, problems, problem, waiting };
  *                                 null with no schema to check against, or when the JSON misses only its graphContext
  *                                 (waiting); record names the install record's sections the node carries, set aside
@@ -44,11 +46,13 @@
  *   sharedOf(r)                   the store of a function sharing made, else null
  *   recordCarried(props)          the record sections a node carries, from its properties (ADR 0037 Amendment 3, item 6)
  *   tapestryJsonOf(node)          the node's tapestryJson → { json }, or { problem, missing } (ADR 0042 Decision 1)
- *   validatorOf(schema)           a schema compiled once, as the check compiles one → { check(json) → { fits, problems,
- *                                 errors } }, or { problem } when it doesn't compile: the property operations' reports
- *                                 judge each element twice with it, before and after (ADR graph-operations-first-slice/0018
- *                                 Decision 9); errors, ajv's own { keyword, schemaPath }, name what refuses graph
- *                                 enumerate's sample (ADR graph-operations-first-slice/0019 Amendment 2)
+ *   validatorOf(schema, { detail })  a schema compiled once, as the check compiles one → { check(json) → { fits,
+ *                                 problems, errors } }, or { problem } when it doesn't compile: the property operations'
+ *                                 reports judge each element twice with it, before and after (ADR
+ *                                 graph-operations-first-slice/0018 Decision 9); errors, ajv's own { keyword, schemaPath },
+ *                                 name what refuses graph enumerate's sample (ADR graph-operations-first-slice/0019
+ *                                 Amendment 2); with detail, each adds ajv's instancePath and params (ADR
+ *                                 tapestry-explorer-read/0005 Decision 3)
  *   checkElements(read, items)    run the rule element-fits-schema over the items and throw its first finding, with
  *                                 rule set, as the write path does: the one call each element write makes in apply.
  *                                 With { every: true }, one refusal names every finding: its code the first's (graph
@@ -132,16 +136,28 @@ async function schemaOf(read, concept) {
   if (found.length > 1) return none(`${label} has more than one JSON schema node (${keys.join(', ')}), and which one counts isn't guessed (BIBLE §10, rule 11)`);
   const node = keys[0];
   const row = rows.find((r) => r.schema === node && r.json !== null && r.json !== undefined);
+  const { schema, problem } = readSchema(row ? row.json : null, `${label}'s JSON schema node (${node})`);
+  if (problem) return none(problem);
+  return { schema, node, nodeUuid: found[0].uuid, name, label, address, header: true };
+}
+
+/**
+ * One JSON Schema node's json tag, `value`, read as the derive step reads it: schemaOf's reading of its one schema node,
+ * which graph check-node reads for each schema node of a word's concepts (ADR tapestry-explorer-read/0005 Decision 3)
+ * → { schema }, or { problem } in words that name `label`, the node the tag is of: no json tag, JSON that doesn't
+ * parse, an LMDB entry that is missing, something other than an object, or a jsonSchema section that isn't one.
+ */
+function readSchema(value, label) {
   const { readJson } = require('./_fields');
-  const { json, problem } = readJson(row ? row.json : null);
-  if (problem) return none(`${label}'s JSON schema node (${node}) can't be read: ${problem}`);
-  if (!isObject(json)) return none(`${label}'s JSON schema node (${node}) holds JSON that isn't an object, so it isn't a schema`);
+  const { json, problem } = readJson(value === undefined ? null : value);
+  if (problem) return { problem: `${label} can't be read: ${problem}` };
+  if (!isObject(json)) return { problem: `${label} holds JSON that isn't an object, so it isn't a schema` };
   // As the derive step reads it: the jsonSchema section when there is one, else the object itself, and no $schema.
   const section = json.jsonSchema && typeof json.jsonSchema === 'object' ? json.jsonSchema : json;
-  if (!isObject(section)) return none(`${label}'s JSON schema node (${node}) has a jsonSchema section that isn't an object, so it isn't a schema`);
+  if (!isObject(section)) return { problem: `${label} has a jsonSchema section that isn't an object, so it isn't a schema` };
   const { $schema, ...schema } = section;
   void $schema;
-  return { schema, node, nodeUuid: found[0].uuid, name, label, address, header: true };
+  return { schema };
 }
 
 /**
@@ -227,17 +243,21 @@ function problemsOf(schema, json) {
  * aside (ADR graph-operations-first-slice/0018 Decision 9) → { check(json) → { fits, problems, errors } }, or { problem }
  * when it doesn't compile. Its problems are problemOf's, so its words are the rule's. errors are ajv's own, each {
  * keyword, schemaPath }, for words that name the keyword that refuses (graph enumerate's refuses-references; ADR
- * graph-operations-first-slice/0019 Amendment 2, item 2).
+ * graph-operations-first-slice/0019 Amendment 2, item 2). With `detail`, each error also carries ajv's instancePath and
+ * params, from which graph check-node builds its findings (ADR tapestry-explorer-read/0005 Decision 3).
  */
-function validatorOf(schema) {
+function validatorOf(schema, { detail = false } = {}) {
   if (!isObject(schema)) return { problem: "the JSON schema isn't an object" };
   const c = compile(schema);
   if (c.reason) return { problem: `the JSON schema doesn't compile: ${c.reason}` };
+  const errorOf = detail
+    ? (e) => ({ keyword: e.keyword, schemaPath: e.schemaPath, instancePath: e.instancePath, params: e.params })
+    : (e) => ({ keyword: e.keyword, schemaPath: e.schemaPath });
   return {
     check(json) {
       if (c.validate(json)) return { fits: true, problems: [], errors: [] };
       const errors = c.validate.errors || [];
-      return { fits: false, problems: errors.map(problemOf), errors: errors.map((e) => ({ keyword: e.keyword, schemaPath: e.schemaPath })) };
+      return { fits: false, problems: errors.map(problemOf), errors: errors.map(errorOf) };
     },
   };
 }
@@ -514,6 +534,6 @@ async function checkRule(read, name, items, { every = false, wayOn = null } = {}
 }
 
 module.exports = {
-  MAX_LISTED, TOP, schemaOf, problemsOf, problemOf, listProblems, judge, sharing, sharedOf, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried,
+  MAX_LISTED, TOP, schemaOf, readSchema, problemsOf, problemOf, listProblems, judge, sharing, sharedOf, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried,
   TOLERABLE, toleratedOf, tolerateFindings, TOLERATED_ITEM,
 };
