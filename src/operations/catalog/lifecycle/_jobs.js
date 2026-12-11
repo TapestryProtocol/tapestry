@@ -310,6 +310,9 @@ async function runBackupJob(request, system) {
  */
 async function runMigrateJob(request, system) {
   const { runId, migration: name } = request;
+  // Until apply is called, nothing is written; after, only an error that says so (wroteNothing) means nothing was. The
+  // record's wroteNothing lets the next attempt delete this one's backup (ADR graph-operations-first-slice/0110 Decision 8).
+  let applying = false;
   try {
     const m = require('./_migrations').byName(name);
     if (!m) throw new Error(`there is no migration ${name}`);
@@ -319,11 +322,10 @@ async function runMigrateJob(request, system) {
     let backup = null;
     if (plan.needsBackup) {
       progress({ stage: 'backup' });
-      // A migration that keeps one failed attempt's backup (ADR graph-operations-first-slice/0110 Decision 8): the one the
-      // last, failed attempt took goes before this attempt takes its own.
+      // A migration that prunes its failed attempts' backups (ADR graph-operations-first-slice/0110 Decision 8): before
+      // this attempt takes its own, those go, all but the first from an attempt that may have written.
       if (m.oneFailedBackup) {
-        const earlier = require('./_migrations').failedAttemptBackup(name);
-        if (earlier) {
+        for (const earlier of require('./_migrations').failedAttemptBackups(name).remove) {
           store.removeBackup(earlier.backup);
           updateRun(earlier.runId, { backupDeleted: { by: runId, at: new Date().toISOString() } });
         }
@@ -339,9 +341,13 @@ async function runMigrateJob(request, system) {
     plan = await m.plan(system, { full: true });
     // The run, so a migration that calls another operation can do so inside it (ADR graph-operations-first-slice/0110
     // Decision 8): its id, the lock's, and who started it.
+    applying = true;
     const report = await m.apply(plan, system, progress, { runId: request.runId, by: request.by || null, byRole: request.byRole || null });
     progress({ stage: 'done' });
     return { migration: name, by: request.by || null, backup, report, note: m.describe(report) };
+  } catch (err) {
+    if (!applying || (err && err.wroteNothing === true)) updateRun(runId, { wroteNothing: true });
+    throw err;
   } finally {
     store.releaseLock(runId);
   }

@@ -357,23 +357,42 @@ function carriedVersion() {
 }
 
 /**
- * The backup the last finished attempt of migration `name` took, when that attempt failed and the backup is still in the
- * store with this migration's note: { runId, backup }, or null. The next attempt deletes it before it takes its own (ADR
- * graph-operations-first-slice/0110 Decision 8, review round 2, R2-1), so a migration that keeps failing keeps one
- * backup. A run still going, which has no outcome yet, isn't a finished attempt.
+ * The backups the failed attempts of migration `name` kept, as the next attempt treats them before it takes its own
+ * (ADR graph-operations-first-slice/0110 Decision 8): { keep, remove }. The attempts looked at are those finished
+ * since the last one that was done. An attempt whose record says `wroteNothing` changed nothing, so its backup can go.
+ * Any other may have written (it failed after seed-firmware's transaction committed, or was interrupted), so the
+ * first of those whose backup is still there is kept: the copy of the graph from before any write. Every other backup
+ * of these attempts goes, so with the attempt's own there are at most two. Only backups still in the store, with this
+ * migration's note and not deleted already, count. A run still going, which has no outcome yet, isn't looked at.
  */
-function failedAttemptBackup(name) {
+function failedAttemptBackups(name) {
   const store = require('./_store');
-  let last = null;
-  for (const r of store.runs()) {
-    if (r.op !== 'migrate' || r.migration !== name || !r.outcome || !r.finishedAt) continue;
-    if (!last || String(r.finishedAt) > String(last.finishedAt)) last = r;
-  }
-  if (!last || last.outcome !== 'failed' || last.backupDeleted || !store.isId(last.backup)) return null;
-  const manifest = store.readManifest(last.backup);
-  if (!manifest || manifest.note !== `Before lifecycle migrate ${name}`) return null;
-  return { runId: last.runId, backup: last.backup };
+  const finished = store.runs()
+    .filter((r) => r.op === 'migrate' && r.migration === name && r.outcome && r.finishedAt)
+    .sort((x, y) => String(x.finishedAt).localeCompare(String(y.finishedAt)));
+  let since = 0;
+  finished.forEach((r, i) => { if (r.outcome === 'done') since = i + 1; });
+  const held = finished.slice(since).filter((r) => {
+    if (r.backupDeleted || !store.isId(r.backup)) return false;
+    const manifest = store.readManifest(r.backup);
+    return !!manifest && manifest.note === `Before lifecycle migrate ${name}`;
+  });
+  const kept = held.find((r) => r.wroteNothing !== true) || null;
+  return { keep: kept ? kept.backup : null, remove: held.filter((r) => r !== kept).map((r) => ({ runId: r.runId, backup: r.backup })) };
 }
+
+/**
+ * seed-firmware's refusals that come before its transaction commits, or roll it back: an attempt that ends in one
+ * wrote nothing. Any other answer, `graph-unavailable` among them, may come after the commit.
+ */
+const SEED_REFUSALS_BEFORE_WRITE = new Set(['unknown-version', 'firmware-unreadable', 'no-assistant', 'not-firmware', 'address-held', 'busy']);
+/** An error that says the attempt wrote nothing (Decision 8). */
+function wroteNothing(message) {
+  const err = new Error(message);
+  err.wroteNothing = true;
+  return err;
+}
+
 
 /**
  * Applied when firmware has an installed-firmware list, or there is no firmware: the reader, loaded through the plan's
@@ -402,19 +421,20 @@ async function applyList(plan, system, progress, run = {}) {
     return { already: true, state: d.state || null, version: d.version || null, list: R.listAddress(), counts: null, relationships: null, change: null, note: null };
   }
   if (!plan.details || !plan.details.carried) {
-    throw new Error("this instance carries no firmware files (its firmware folder has no manifest.json), so the installed-firmware list can't be written from them; nothing was changed. Put the firmware back in its folder and run installed-firmware-list again");
+    throw wroteNothing("this instance carries no firmware files (its firmware folder has no manifest.json), so the installed-firmware list can't be written from them; nothing was changed. Put the firmware back in its folder and run installed-firmware-list again");
   }
   progress({ stage: 'seed-firmware', version: plan.details.carried });
   const { findOperation, callOperation, runAfterAnswer } = require('../../index');
   const op = findOperation('lifecycle', 'seed-firmware');
-  if (!op) throw new Error("lifecycle seed-firmware isn't among the operations; nothing was changed");
+  if (!op) throw wroteNothing("lifecycle seed-firmware isn't among the operations; nothing was changed");
   const R = require('../../../lib/installedFirmware');
   const caller = { role: run.byRole || 'local', pubkey: run.by && run.by !== 'local' ? run.by : null };
   const a = await callOperation(op, {}, { via: 'job', caller, heldLock: run.runId }, { source: 'body' });
   await runAfterAnswer(a.after, op);
   if (a.status !== 200 || !a.body || a.body.success !== true) {
     const b = a.body || {};
-    throw new Error(`seed-firmware answered ${a.status}${b.code ? ` ${b.code}` : ''}: ${b.error || 'no words'}`);
+    const words = `seed-firmware answered ${a.status}${b.code ? ` ${b.code}` : ''}: ${b.error || 'no words'}`;
+    throw SEED_REFUSALS_BEFORE_WRITE.has(b.code) ? wroteNothing(words) : new Error(words);
   }
   const d = a.body.data || {};
   return { version: d.version, list: R.listAddress(), counts: d.counts, relationships: countsOf(d.relationships), change: d.change, note: d.note };
@@ -460,7 +480,7 @@ const MIGRATIONS = [
     requires: ['tapestry-keys'],
     plan: planList,
     apply: applyList,
-    // Before its backup, an attempt deletes the one the last attempt kept when that attempt failed (failedAttemptBackup).
+    // Before its backup, an attempt deletes the failed attempts' backups but the first from before a write (failedAttemptBackups).
     oneFailedBackup: true,
     describe: describeList,
   },
@@ -469,4 +489,4 @@ const MIGRATIONS = [
 const names = () => MIGRATIONS.map((m) => m.name);
 const byName = (name) => MIGRATIONS.find((m) => m.name === name) || null;
 
-module.exports = { MIGRATIONS, names, byName, keyCountsOf, readSchema, keyHash, failedAttemptBackup };
+module.exports = { MIGRATIONS, names, byName, keyCountsOf, readSchema, keyHash, failedAttemptBackups };
