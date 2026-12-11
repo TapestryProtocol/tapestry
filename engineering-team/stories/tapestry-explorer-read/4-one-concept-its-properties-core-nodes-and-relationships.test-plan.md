@@ -353,6 +353,14 @@ The ADR leaves these out of the gate on purpose.
 
 - **Decision 11's measure**, before Review, on the owner's yes before any setup: `graph list-concept-relationships` for the concept **word**, every page, cold and warm. Over 2 seconds cold stops Implementation.
 - **Browser run**, every `/api` route answered by a fake, in Light and in Dark, at full width and at 760 px. It covers R3-DogProperties, R3-DogCoreNodes, R3-DogRelationships and R3-GrokBotProperties, with R3-FailurePart and R3-DarkFailurePart for the states.
+  - **Done 2026-12-11**, at review round 1's ask. It used the page build of `13900afa6`; the fix round changes no page code. A fake answered every `/api` route with the drawings' figures. The notes and 13 screenshots are in the main checkout's `tmp/explorer-4/browser/` (`r2-notes.md`, `r2-shots/`).
+  - dog's Properties: the primary property alone, as group (`object`), Yes, under the JSON schema, with "No concept". X120 follows, then X119 for 3 fields: slug, breed, name. The total reads "1 property".
+  - dog's Core nodes: CP6, eight rows in role order, labels in mono, "8 nodes".
+  - dog's Relationships: nine type buttons with HAS_ELEMENT off, 8 rows, the Elements tab note, "8 relationships". `?type=` with no type reads X115 under the buttons.
+  - grok bot's Properties: 7 rows, each with its closed triangle, its type words and Required. project and reportsTo link to the concepts project and grok bot. The total reads "7 properties".
+  - Odd cases: a missing role reads "Not set" with no labels, and the total counts only rows that name a node. A doubled superset gives two rows and "9 nodes". Three parents read "…, owner and 1 more". A node with no name reads "no name of its own". X119 with one field reads its singular form.
+  - Each part's failure keeps its caption and shows X43 with Try again: Core nodes in Light, Properties and Relationships in Dark.
+  - In Dark, a pressed type button reads near-white on slate, and the others read violet on the card. At 760 px a wide table scrolls inside its card (B4), and the page itself never scrolls sideways.
 - **The check figures**, confirmed on the owner's instance at review, read only, on the owner's yes:
   - custom nip's 5 Properties rows;
   - physics glossary entry's 16 rows and four sources;
@@ -434,3 +442,5 @@ Overall: 95 passed, 3 failed, 0 skipped across 5 suites
 PR17 fails with: `PR17 expects place's withNoNode to read ["phone","address.zip","contact","contact.email"]. ... place: withNoNode holds phone.ext, though ext stands for it; place: withNoNode reads ["phone","phone.ext","address.zip","contact","contact.email"]` (the same from the owner). PR8 and PR9 compare place's `schemaFields` with the same hand answer, so they fail with it, for the same reason. `list-properties.js`'s `walkOf` links a node only to parents labelled `Property`. So ext has no path through phone, and `phone.ext` reads as a field with no node. ext's row and its parent phone already read right, and PR2's total holds. The other new tests guard calls the build already made, so they pass now.
 
 A probe in memory, outside the repository, ran a walk with no label on its end through the graph fake over this seed. It reached phone, with no `Property` label, and gave ext's parent as phone. So a fix can meet PR17.
+
+**After the fix.** `walkOf` now walks `propertiesWalk(rels, 'p')`, which asks no label of its end, and links each node to any node it sits under. A node stands for a field only when it is keyed and labelled `Property`. Gate run `20261211T163541Z-49438-2cfa` (log in the main checkout's `tmp/explorer-4/r2-fix.log`): list-properties, list-core-nodes, list-concept-relationships, list-concepts, catalog-counts, tapestry-explorer-concept and tapestry-explorer-concept-lib, 133 passed, 0 failed, with no line from a stub. Review round 1's scoped gate, the same 95 entries, then gave 4,799 passed, 0 failed and 163 skipped across 272 suites (gate run `20261211T163646Z-50160-ae68`, log `tmp/explorer-4/r2-gate.log`). Its only stub lines are the same seven docker probes round 1's run printed.

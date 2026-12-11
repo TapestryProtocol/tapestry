@@ -8,10 +8,12 @@
  *   setsWalk(T)            the walk from a concept header to `s`: its superset, then every node the class thread's
  *                          propagation reaches from it, to any depth, the superset included. T is _walk.js's types().
  *                          Its parameter is $key, the header's tapestryKey
- *   propertiesWalk(rels)   the walk from a concept header to `p`: its primary property, then every node labelled
+ *   propertiesWalk(rels, end)  the walk from a concept header to `p`: its primary property, then every node labelled
  *                          Property that reaches it through property membership, to any depth, the primary property
  *                          included. rels is _concepts.js's rel(). Its parameter is $key. The walk runs toward the
- *                          primary property, so it never passes the JSON schema above it
+ *                          primary property, so it never passes the JSON schema above it. `end` is the walk's last
+ *                          node, `p:Property` unless a caller asks for `p`, every node on the way whatever its labels
+ *                          (graph list-properties' schemaFields; review round 1 of story tapestry-explorer-read #4)
  *   countParts(read, key)  both walks counted → { sets, properties }
  *   placementGraph(read)   the structure "Sits under" reads, in two statements over the class threads alone, never
  *                          over elements (ADR tapestry-explorer-read/0002 Decision 2) → { headers, links, wordKey }:
@@ -74,11 +76,14 @@ function setsWalk(T) {
      MATCH (h)-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->(s)`;
 }
 
+const WALK_ENDS = new Set(['p:Property', 'p']);
+
 /** The walk to `p`, a concept's property nodes, its primary property among them. Nothing comes from input. */
-function propertiesWalk(rels) {
+function propertiesWalk(rels, end = 'p:Property') {
+  if (!WALK_ENDS.has(end)) throw new Error(`propertiesWalk: the end must be p:Property or p; got ${JSON.stringify(end)}`);
   return `MATCH (h:TapestryNode {tapestryKey: $key})
      WHERE h:ConceptHeader OR h:ListHeader
-     MATCH (h)<-[:${rels.PRIMARY}]-(:Property)<-[:${rels.MEMBER}*0..]-(p:Property)`;
+     MATCH (h)<-[:${rels.PRIMARY}]-(:Property)<-[:${rels.MEMBER}*0..]-(${end})`;
 }
 
 /** Each keyed node at the end of `walk`, ending at `v`, once: how many there are. */

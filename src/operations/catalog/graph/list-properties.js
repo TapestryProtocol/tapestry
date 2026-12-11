@@ -79,11 +79,15 @@ const TAGS = `MATCH (p:TapestryNode)
      WHERE t.type IN ['json', 'type', 'description']
      RETURN p.tapestryKey AS key, t.type AS type, t.value AS value`;
 
-/** Every node of the walk, keyed or not, with its field name, whether it is primary, and each property it sits under. */
-const walkOf = (rels) => `${propertiesWalk(rels)}
+/**
+ * Every node under a primary property through property membership, keyed or not and whatever its labels, with its field
+ * name, whether it is a property node, whether it is primary, and each node it sits under. A path runs through any of
+ * them; only a keyed property node stands for a field.
+ */
+const walkOf = (rels) => `${propertiesWalk(rels, 'p')}
      WITH DISTINCT h, p
-     OPTIONAL MATCH (p)-[:${rels.MEMBER}]->(up:Property)
-     RETURN elementId(p) AS id, p.tapestryKey AS tapestryKey, p.name AS field,
+     OPTIONAL MATCH (p)-[:${rels.MEMBER}]->(up)
+     RETURN elementId(p) AS id, p.tapestryKey AS tapestryKey, p.name AS field, p:Property AS property,
             EXISTS { MATCH (p)-[:${rels.PRIMARY}]->(h) } AS primary, elementId(up) AS up`;
 
 /** A node an answer names, { tapestryKey, name }: a key of {} or none, and a name of '' or none, read as null. */
@@ -117,8 +121,8 @@ function parentRequires(json, field) {
 /**
  * The fields of the concept's own section, `properties[oKey]`, that no keyed node of the walk stands for, as paths
  * joined with dots, each parent before what sits under it, in the order the stored schema holds them. A list's item
- * fields stay out. A field has a node when a walk node carries its path: the names from just under a primary property
- * down to it, through property membership.
+ * fields stay out. A field has a node when a keyed property node of the walk carries its path: the names from just
+ * under a primary property down to it, through property membership, with no label asked of the nodes between.
  */
 function fieldsWithNoNode(schema, oKey, walk) {
   const section = isObject(schema) && isObject(schema.properties) && typeof oKey === 'string' && has(schema.properties, oKey) ? schema.properties[oKey] : null;
@@ -126,7 +130,7 @@ function fieldsWithNoNode(schema, oKey, walk) {
   const nodes = new Map();
   for (const r of walk) {
     if (r.id === null || r.id === undefined) continue;
-    if (!nodes.has(r.id)) nodes.set(r.id, { field: typeof r.field === 'string' ? r.field : null, keyed: keyed(r.tapestryKey), primary: r.primary === true, ups: new Set() });
+    if (!nodes.has(r.id)) nodes.set(r.id, { field: typeof r.field === 'string' ? r.field : null, stands: keyed(r.tapestryKey) && r.property === true, primary: r.primary === true, ups: new Set() });
     if (r.up !== null && r.up !== undefined) nodes.get(r.id).ups.add(r.up);
   }
   const kids = new Map();
@@ -144,7 +148,7 @@ function fieldsWithNoNode(schema, oKey, walk) {
       const next = new Set();
       for (const id of at) for (const k of kids.get(id) || []) if (nodes.get(k).field === field) next.add(k);
       const here = [...path, field];
-      if (![...next].some((k) => nodes.get(k).keyed)) out.push(here.join('.'));
+      if (![...next].some((k) => nodes.get(k).stands)) out.push(here.join('.'));
       visit(child, here, next);
     }
   };

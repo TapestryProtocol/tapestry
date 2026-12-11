@@ -107,7 +107,7 @@ These are the build's own small calls, each logged at Implementation. No test ch
 
 - **`required` is yes when any source says yes.** A parent's piece, the parent's JSON `property.required` list, or the node's own flag. This settles the test plan's first "Left to review" item.
 - **`description` follows Decision 1's whole chain.** The piece, then the JSON's `property.description`, then the tag, even when a piece stands. `describe-concept` stops at the piece.
-- **`schemaFields` links the walk's nodes by `elementId`,** where Decision 1 says "parents' keys". A path can pass through a node with no key. Only a keyed node stands for a field.
+- **`schemaFields` links the walk's nodes by `elementId`,** where Decision 1 says "parents' keys". A path can pass through a node with no key or no `Property` label. Only a keyed property node stands for a field. That walk is `propertiesWalk(rels, 'p')`, which asks no label of its end (review round 1, Blocking 2).
 - **Two headers point to one start of values.** `valuesFrom` names the first by name, then by tapestryKey.
 - **`list-properties` runs one statement more than Decision 1 lists:** `headersByKey`, to read the concept's key (`oKey`).
 - **A HAS_ELEMENT the point of view leaves out still stands as a row when a graph lists it,** with `classThread` false. `leftOut` counts only those that make no row.
@@ -121,3 +121,4 @@ These are the build's own small calls, each logged at Implementation. No test ch
 - **Relationship types, labels and stored type words stand in `code` with the existing `mono` class.**
 - **`openingTypes` sorts from A to Z without case.** Chosen types keep code-point order, as the plan sets, and two lists of types compare as sets.
 - **An empty cell has no sort value, so it sorts last** (a row with no type, no `required` or no parents), by story 2's rule.
+- **A node with no name (X84) sorts two ways.** "Field name", "From" and "To" put it last, by story 2's rule for a name. "Parent property" sorts it by the words "no name of its own", as Decision 6 reads the cell.
