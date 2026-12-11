@@ -240,6 +240,27 @@ A script called the read through `callOperation` in its node process, with no HT
 
 **Against Decision 11's bound.** The cold read took 1.65 s in all, under the 2 s bound. So Implementation goes on, and the read keeps building the whole list on each page. Staging runs Neo4j 5.26.10, so the staging deploy gives this read its first run there.
 
+**On staging (2026-12-11, after the story's merge).** The staging instance ran `b3388c237`, which holds this story's merge `8678bd3b9`, on Neo4j 5.26.10, the stack's version. On the owner's yes, one read-only SSH session called the three reads through the container's loopback, with `pov=everyone`, for seven concepts. It followed each table to its last page. It also called `graph list-concept-relationships` once with the owner's point of view for each concept, and twice more in full for **word**. All 40 calls answered 200. `graph list-concepts` with counts answered 57 concepts in 2,539 ms over HTTP inside the container.
+
+| Concept | Properties, counted and listed | Fields with no node | Core nodes | Relationships: rows, then from the class thread and only listed |
+|---|---|---|---|---|
+| word | 1 and 1 | 6 | 8, none missing | 665 in four pages: 658 and 7 |
+| json schema | 1 and 1 | 7 | 8, none missing | 54: 47 and 7 |
+| tapestry | 1 and 1 | 3 | 8, none missing | 12: 5 and 7 |
+| nostr relay | 4 and 4 | 0 | 8, none missing | 39: 32 and 7 |
+| graph rule | 1 and 1 | 17 | 8, none missing | 20: 13 and 7 |
+| cat | 1 and 1 | 3 | 8, none missing | 8: 1 and 7 |
+| bengal cat | 1 and 1 | 3 | 8, none missing | 8: 1 and 7 |
+
+- Each Properties total equals the concept's `counts.properties` from `graph list-concepts` (D7). Each concept has one primary property. nostr relay's other three rows have the type `string`, and one of its four is not required. No row lists a start of values.
+- Each concept holds each of the eight core roles once, and every core node carries its labels.
+- Each relationship row appears once, and each total equals the rows listed. Each concept's own graphs list 8 rows. The class thread runs along one of them, and the other 7 stand only because a graph lists them. `leftOut` read 0, and the owner's point of view gave the same totals as everyone's.
+- word's class thread runs along 52 links from set to set among its 53 sets, and 605 direct memberships of its 507 elements.
+
+**Against Decision 11's bound on 5.26.10.** word's whole Relationships read took 1,013 ms over its four pages on the first call: 640 ms, then 124, 126 and 123. The two calls after it took 404 and 378 ms. The first call was no cold start, since the server had run since the deploy. Of the other 27 timed calls, `graph list-properties` for word took 842 ms on its first call, and none other took more than 263 ms.
+
+So the three reads run on 5.26.10 and give answers of the shape the measured runs gave. The check read the answers alone: it did not rebuild staging's graph to compare each row. The records are in the main checkout's `tmp/explorer-4/staging/` (`reads.js`, `reads.json`).
+
 ## Amendment 1 (2026-12-11, the merge of staging before the PR): the loops sweep
 
 Staging's story `graph-operations-first-slice` #102 lets `graph link-set` make a loop of sets, and its sweep (`test/operations/graph/loops-sweep.test.js`, AC13) calls every operation that walks a class thread over six loops. SW24 finds such a file by its text: a variable-length class-thread path, or a call of a walk by name. Two things met it at the merge:
