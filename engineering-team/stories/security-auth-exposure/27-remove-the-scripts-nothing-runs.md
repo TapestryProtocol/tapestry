@@ -1,6 +1,6 @@
 # Story 27: Remove the scripts nothing runs
 
-**Status:** In progress (Review)
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Refactor
 **Epic:** `security-auth-exposure`
@@ -149,7 +149,11 @@ that reaches Neo4j is one the instance runs, and the last `cypher-shell` helper 
 - [x] **AC-5 The suites that named them pass.** `test/one-helper-runs-cypher-shell.test.js`,
       `test/operations/rules/relationship-type-allowed.test.js`, the failure-answers suites and the
       `*-on-the-driver` suites pass, and `bash scripts/harness-lint.sh` passes.
-- [ ] **AC-6 The test gate is as it was.** Every suite that passed on the base passes after the change.
+- [x] **AC-6 The test gate is as it was.** Every suite that passed on the base passes after the change. Gate run
+      `20261211T200557Z-39996-7865` on 2aa69d6d, 11833 passed, 4 failed, 670 skipped, 622 of 622 suites; three failures
+      are `router-stream-limit-on-connect`, which fails the same way on unchanged staging on macOS (BSD `sed`); the
+      fourth is `operations/help-matches-answers` HM23, which fails the same way on unchanged staging since the merge of
+      #390. The commits after it change tests and docs only.
 - [x] **AC-7 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`, `src/firmware/`,
       `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
 
@@ -169,7 +173,8 @@ that reaches Neo4j is one the instance runs, and the last `cypher-shell` helper 
   `reconciliation-rearchitecture` 15, `stack-free-npm-test` 6, `operations/lifecycle/tapestry-key-paths` 20 passed,
   none failed.
 - `bash scripts/harness-lint.sh`: clean, 0 violations.
-- AC-6 waits for the registry run, which this story's implementer did not start.
+- AC-6 holds on gate run `20261211T200557Z-39996-7865` (above). The base's run on b89cecc7c fails the same two suites
+  with the same 4 failures; the two runs differ only in `one-helper-runs-cypher-shell` (46 to 28) and the new suite.
 - AC-7: `git diff --name-only` against the base names nothing under the protected paths.
 - The review (`engineering-team/reviews/security-auth-exposure/27-remove-the-scripts-nothing-runs.md`): PASS WITH
   FIXES. 54 mutations: 37 killed, 11 equivalent or a known limit, 6 findings (C13, C14, T5, T11 for should-fix 1; C20
