@@ -1,6 +1,6 @@
 # ADR 0072: How a person's words meet firmware's concepts, and what a node in two concepts must fit
 
-**Status:** Proposed
+**Status:** Accepted (the decider, 2026-12-10, every recommendation as written)
 **Date:** 2026-12-09
 **Story:** `engineering-team/stories/graph-operations-first-slice/72-a-persons-words-meet-firmware.md`
 **Reviewed:** 2026-12-09, review round 1 (CHANGES NEEDED), with its findings folded in.
