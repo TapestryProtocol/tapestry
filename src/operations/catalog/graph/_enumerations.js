@@ -37,8 +37,8 @@
  * and destinationPath, as firmware install writes its own. Rule 10 reads it beside graph enumerate's form. The field is
  * the value at destinationPath in an item's JSON; a value is allowed when it is a string equal to one an element of the
  * source gives that counts from the owner's point of view: what the element's JSON holds at sourcePath when that is
- * text, a number or a boolean, as text; else the slug of its first section other than word and graphContext; else its
- * name. The JSON is the json tag with the sections kept beside it laid over, as the writes read it, never the derived
+ * text that isn't empty, a number or a boolean, as text; else the slug of its first section other than word and
+ * graphContext; else its name. The JSON is the json tag with the sections kept beside it laid over, as the writes read it, never the derived
  * cache. The link into word.wordTypes isn't read (Decision 3), nor one from a set, nor one with no destinationPath.
  * graph enumerate, graph describe-concept and _removal.js read graph enumerate's form alone (enumeratedFieldsOf).
  *

@@ -24,8 +24,12 @@
  *   FI5 graph list-misfits, with no concept: Rover under firmware with one rule 10 finding, at dog.breed, naming
  *       goldenRetriever, and no other rule 10 finding; with dog: Rover, the same
  *   FI6 graph describe-node of Rover: its dog concept doesn't fit, a problem at dog.breed from rule 10
+ *   FI8 graph batch: a relationship type an earlier step makes allows a later step's value; reversed, refused at step 0
+ *   FI9 graph update-node leaving a value no longer allowed as it was: refused
  *   FI7 rules check-brain, enumerated-value-allowed alone, every page: one violation, Rover at dog.breed, its way on
- *       naming a firmware release and not-a-source-value's sentence; the 22 set-link nodes counted no-json
+ *       naming a firmware release and not-a-source-value's sentence; the 22 set-link nodes counted no-json; and the
+ *       items it listed are the elements of graph, property, relationship and dog, none of word's alone (review 1,
+ *       finding 6)
  */
 
 const fs = require('fs');
@@ -75,13 +79,29 @@ function fresh() {
     ],
   });
   const s2 = two.state();
-  const made = two.req('tapestryGraph');
-  const node = made.status === 200 && made.body && made.body.data && made.body.data.element ? made.body.data.element.tapestryKey : null;
-  const three = node ? F.runSeed({
+  const madeKey = (id) => { const r = two.req(id); return r.status === 200 && r.body && r.body.data && r.body.data.element ? r.body.data.element.tapestryKey : null; };
+  const node = madeKey('tapestryGraph');
+  const mentorsType = madeKey('mentorsType');
+  const mentorLink = madeKey('mentors2');
+  const three = node && mentorsType && mentorLink ? F.runSeed({
     state: s2, firmwareDir: firmwareDir(), label: 'fi-tolerate-',
-    requests: [post('tolerate', 'add-to-concept', { node, concept: header('relationship'), fields: { slug: 'tapestry-graph', ...linkFields('NOT_A_TYPE') }, tolerate: true })],
+    requests: [
+      post('tolerate', 'add-to-concept', { node, concept: header('relationship'), fields: { slug: 'tapestry-graph', ...linkFields('NOT_A_TYPE') }, tolerate: true }),
+      // The test plan's edge case 4: a batch whose first step makes the relationship type a later step names.
+      post('batch', 'batch', { steps: [
+        { op: 'create-element', inputs: { concept: header('relationship-type'), name: 'coaches', fields: { alias: 'COACHES' } } },
+        { op: 'create-element', inputs: { concept: header('relationship'), name: 'Coach Link', fields: linkFields('COACHES') } },
+      ] }),
+      post('batchReversed', 'batch', { steps: [
+        { op: 'create-element', inputs: { concept: header('relationship'), name: 'Guide Link', fields: linkFields('GUIDES') } },
+        { op: 'create-element', inputs: { concept: header('relationship-type'), name: 'guides', fields: { alias: 'GUIDES' } } },
+      ] }),
+      // Edge case 5: mentors' alias becomes ADVISES, then Mentor Link changes another field.
+      post('unmentor', 'update-node', { node: mentorsType, fields: { alias: 'ADVISES' } }),
+      post('stale', 'update-node', { node: mentorLink, description: 'a mentor and a mentee' }),
+    ],
   }) : null;
-  FRESH = { s1, s2, env: one.env, file: one.file, header, rover, two, three, node };
+  FRESH = { s1, s2, env: one.env, file: one.file, header, rover, two, three, node, mentorLink };
   return FRESH;
 }
 
@@ -93,6 +113,25 @@ function refusedByRule10(run1, id) {
 }
 /** Whether a state holds a live node named `name`. */
 const holdsNamed = (s, name) => F.live(s).some((n) => n.props.name === name || n.props.tapestryValue === name);
+/** The nodes the class thread of the concept keyed by `slug` holds as elements, in state `s`, by eid. */
+function elementsOfConcept(s, slug) {
+  const h = F.nodesAt(s, `39998:${TA}:${slug}`)[0];
+  assert(h, `setup: the state holds ${slug}'s header`);
+  const sups = s.rels.filter((r) => r.from === h.eid && r.type === 'IS_THE_CONCEPT_FOR').map((r) => r.to);
+  const seen = new Set(sups);
+  const todo = [...sups];
+  const out = new Set();
+  while (todo.length) {
+    const at = todo.pop();
+    for (const r of s.rels.filter((x) => x.from === at)) {
+      if (r.type === 'HAS_ELEMENT') out.add(r.to);
+      if (r.type === 'IS_A_SUPERSET_OF' && !seen.has(r.to)) { seen.add(r.to); todo.push(r.to); }
+    }
+  }
+  return out;
+}
+/** The concepts a fresh install's firmware-form links make enumerated, word's link into word.wordTypes aside. */
+const ENUMERATED = ['graph', 'property', 'relationship', 'dog'];
 /** Rule 10's findings in a list-misfits element. */
 const tenOf = (e) => (e.findings || []).filter((f) => f.rule === RULE);
 
@@ -205,7 +244,7 @@ const out = {};
       violations.push(...last.violations);
       cursor = last.cursor;
     } while (cursor && calls < 500);
-    out.check = { violations, rules: last.rules, notJudged: last.notJudged, found: last.found, cursor };
+    out.check = { violations, rules: last.rules, notJudged: last.notJudged, found: last.found, judged: last.judged, cursor };
   } catch (e) { out.error = String(e && e.stack || e); }
   require('fs').writeFileSync(${JSON.stringify(outFile)}, JSON.stringify(out));
   process.exit(0);
@@ -225,6 +264,31 @@ const out = {};
   assert(v.choice && /firmware release/.test(v.choice.wayOn) && /A value no element of the source gives/.test(v.choice.wayOn), `a way on naming a firmware release, and not-a-source-value's sentence; got ${show(v.choice)}`);
   const noJson = (c.notJudged || []).filter((x) => x.rule === RULE && x.why === 'no-json');
   assert(noJson.length === 1 && noJson[0].count === 22, `the 22 set-link nodes counted no-json; got ${show(c.notJudged)}`);
+  // Review 1, finding 6: the scan lists the elements of the four enumerated concepts and no node word alone reaches.
+  const { s1 } = fresh();
+  const scanned = new Set(ENUMERATED.flatMap((slug) => [...elementsOfConcept(s1, slug)]));
+  assert(elementsOfConcept(s1, 'word').size > scanned.size, `setup: word reaches more nodes than the four; got ${elementsOfConcept(s1, 'word').size} and ${scanned.size}`);
+  const unjudged = (c.notJudged || []).filter((x) => x.rule === RULE && x.why !== 'no-key').reduce((n, x) => n + x.count, 0);
+  assert(c.judged + unjudged === scanned.size, `the check listed the ${scanned.size} elements of ${ENUMERATED.join(', ')}, none of word's alone: judged plus not judged; got ${c.judged} and ${unjudged}`);
+});
+
+test('FI8 [test plan, edge case 4]: in a graph batch, an element an earlier step made gives a value to a later step; a step whose value a later step would give is refused, and nothing is written', async () => {
+  const { three } = fresh();
+  assert(three, 'setup: the third run ran');
+  const d = F.data(three, 'batch');
+  assert(Array.isArray(d.steps) && d.steps.length === 2, `both steps ran; got ${show(d).slice(0, 500)}`);
+  const r = refusedByRule10(three, 'batchReversed');
+  assert(r.step && r.step.index === 0 && /"GUIDES"/.test(r.message), `the reversed batch is refused at step 0, naming GUIDES; got ${show({ step: r.step, message: r.message })}`);
+  assert(!holdsNamed(three.state(), 'Guide Link') && !holdsNamed(three.state(), 'guides'), 'nothing of the reversed batch was written');
+});
+
+test('FI9 [test plan, edge case 5]: graph update-node that leaves relationship.relationshipType as it was, holding a value no element gives now, is refused', async () => {
+  const { three } = fresh();
+  assert(three, 'setup: the third run ran');
+  const gone = three.req('unmentor');
+  assert(gone.status === 200, `setup: mentors' alias becomes ADVISES; got ${gone.status} ${show(gone.body).slice(0, 400)}`);
+  const r = refusedByRule10(three, 'stale');
+  assert(/relationship\.relationshipType/.test(r.message) && /"MENTORS"/.test(r.message), `the refusal names the field and MENTORS; got ${show(r.message)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

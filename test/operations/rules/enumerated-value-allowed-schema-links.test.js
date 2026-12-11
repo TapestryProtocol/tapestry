@@ -53,6 +53,21 @@
  *   SL20 ten items read as often as one: each source once
  *   SL21 over a read Sch.sharing made, two calls read the firmware-form fields and each source once
  *   SL22 E.check with codes: true gives not-a-source-value and not-counted
+ *
+ * Review round 1 (engineering-team/reviews/graph-operations-first-slice/123-rule-10-reads-firmware-enumerations.md)
+ * and the test plan's edge cases 1 and 2 add to LINKS: Deepest Project, in a set three below project's superset; Kept
+ * Beside, a person of another author whose section kept beside it gives kept-beside where its json tag gives theirs;
+ * project elements giving shared-a and shared-b, one counted and one not, in both orders; Twin One and Twin Two
+ * Project, each by an author with two NostrUser nodes, one scored above the cutoff; Empty Sign, whose callSign is '';
+ * an orphan superset, which no concept header names, holding Orphan Item, linked into bot.orphan; and two links into
+ * bot.twice, from person (person.slug) and project (project.slug).
+ *
+ *   SL23 an element three sets below the superset gives its value (the walk has no depth bound)
+ *   SL24 a source element's sections kept beside it are laid over its json tag
+ *   SL25 a value a counted and an uncounted element give is allowed; an author with two NostrUser nodes counts
+ *   SL26 an empty string at sourcePath gives no value: the slug stands in
+ *   SL27 a link from a superset no header names: source concept and name null, the message names the superset
+ *   SL28 two links into one field: one finding per link
  */
 
 const fs = require('fs');
@@ -69,7 +84,9 @@ const { test, run } = S.makeSuite('operations: rule enumerated-value-allowed, fi
 const NAME = 'enumerated-value-allowed';
 const RULES_INDEX = path.join(ROOT, 'src/operations/rules/index.js');
 /** project's elements that count from the owner's point of view, by the slug each gives at project.slug. */
-const COUNTED_PROJECTS = ['deep-project', 'from-the-tag', 'infinite-harness', 'loom', 'no-author-project', 'owner-s-plan', 'peer-hi-project'];
+const COUNTED_PROJECTS = ['deep-project', 'deepest-project', 'from-the-tag', 'infinite-harness', 'loom', 'no-author-project', 'owner-s-plan', 'peer-hi-project', 'shared-a', 'shared-b', 'twin-one-project', 'twin-two-project'];
+/** Authors with two NostrUser nodes each, one scored above the cutoff and one below, made in both orders (review 1, finding 3). */
+const TWINS = Object.freeze({ one: '66'.repeat(32), two: '77'.repeat(32) });
 
 /** The JSON schema node of the concept whose header is keyed `header`, from a state. */
 function schemaNodeOf(s, header) {
@@ -119,6 +136,33 @@ function links() {
     el.cacheDiffers = cache.node.props.tapestryKey;
     const [ck, cv] = cache.entry;
     entries.push([ck, { ...cv, project: { ...cv.project, slug: 'from-the-cache' } }]);
+    // Review round 1. Finding 1: Deepest Project, three sets below project's superset (flagship, inner, innermost).
+    const setNode = (d) => b.add(['ListItem', 'Set', 'TapestryNode'], { uuid: `39999:${TA}:${d}`, kind: 39999, pubkey: TA, name: d, tapestryValue: d, created_at: 1763000000, tapestryKey: b.key() });
+    const inner = setNode('inner-projects');
+    const innermost = setNode('innermost-projects');
+    b.link(b.byKey(set.flagship), 'IS_A_SUPERSET_OF', inner);
+    b.link(inner, 'IS_A_SUPERSET_OF', innermost);
+    el.deepest = b.element({ ...project, holder: innermost, name: 'Deepest Project' }).node.props.tapestryKey;
+    // Finding 2: Kept Beside, another author's person, its json tag's slug theirs, its section kept beside kept-beside.
+    const kept = b.element({ ...person, name: 'Kept Beside', author: EG.PEERS.hi, section: { slug: 'theirs' } }).node;
+    kept.props.tapestryOwnSections = JSON.stringify({ person: { name: 'Kept Beside', slug: 'kept-beside', description: 'kept beside its letter' } });
+    // Finding 3: shared-a given by a counted element then an uncounted one, shared-b the other way round; the twins'
+    // projects, each author with two NostrUser nodes, the one above the cutoff first for one and last for the other.
+    b.element({ ...project, name: 'Shared One', section: { slug: 'shared-a' } });
+    b.element({ ...project, name: 'Shared Two', author: EG.PEERS.lo, section: { slug: 'shared-a' } });
+    b.element({ ...project, name: 'Shared Three', author: EG.PEERS.lo, section: { slug: 'shared-b' } });
+    b.element({ ...project, name: 'Shared Four', section: { slug: 'shared-b' } });
+    const user = (pubkey, influence) => b.add(['NostrUser', 'TapestryNode'], { pubkey, influence, tapestryKey: b.key() });
+    user(TWINS.one, 0.2); user(TWINS.one, 0.01);
+    user(TWINS.two, 0.01); user(TWINS.two, 0.2);
+    b.element({ ...project, name: 'Twin One Project', author: TWINS.one });
+    b.element({ ...project, name: 'Twin Two Project', author: TWINS.two });
+    // Finding 4: Empty Sign, whose person.callSign is '', gives its slug.
+    b.element({ ...person, name: 'Empty Sign', section: { callSign: '' } });
+    // Edge case 1: a superset no concept header names, holding Orphan Item.
+    const orphan = b.add(['ListItem', 'Superset', 'TapestryNode'], { uuid: `39999:${TA}:orphan-superset`, kind: 39999, pubkey: TA, name: 'orphan superset', tapestryValue: 'orphan superset', created_at: 1763000000, tapestryKey: b.key() });
+    b.element({ ...project, holder: orphan, name: 'Orphan Item' });
+    const orphanKey = orphan.props.tapestryKey;
     // word's JSON schema node, which the seed doesn't give it, for L6.
     if (!schemaNodeOf(s, c.word)) {
       const js = b.eventless({ uuid: `39999:${TA}:json-schema-for-the-concept-of-words`, labels: ['ListItem', 'JSONSchema'], name: 'JSON schema for the concept of words', tags: [['d', 'json-schema-for-the-concept-of-words'], ['name', 'JSON schema for the concept of words']] });
@@ -146,12 +190,16 @@ function links() {
     EG.link(file, set.flagship, schema.bot, { sourcePath: 'project.slug', destinationPath: 'bot.fromSet' });
     EG.link(file, sup.project, schema.teaHouse, { sourcePath: 'project.slug' });
     EG.link(file, sup.project, f.bot.project);
+    // The test plan's edge cases 1 and 2: a link from the orphan superset, and two links into bot.twice.
+    EG.link(file, orphanKey, schema.bot, { sourcePath: 'project.slug', destinationPath: 'bot.orphan' });
+    EG.link(file, sup.person, schema.bot, { sourcePath: 'person.slug', destinationPath: 'bot.twice' });
+    EG.link(file, sup.project, schema.bot, { sourcePath: 'project.slug', destinationPath: 'bot.twice' });
     // SL4's graph: LINKS with Brand New, a project element.
     const later = path.join(tmp('sl-later-'), 'graph.json');
     const s3 = S.readState(file);
     EG.builder(s3).element({ ...project, holder: EG.builder(s3).byKey(sup.project), name: 'Brand New' });
     G.writeState(later, s3);
-    return { ...ctx, el: { ...ctx.el, ...el }, cabin, lamp: made.lamp.conceptHeader, later };
+    return { ...ctx, el: { ...ctx.el, ...el }, cabin, lamp: made.lamp.conceptHeader, later, orphan: orphanKey };
   })();
   return LINKS;
 }
@@ -216,6 +264,20 @@ async function results() {
       sl21shared: { items: nopes(2), mode: 'shared' },
       sl21plain: { items: nopes(2), mode: 'plain' },
       sl22: { items: [bot({ spare: 'nope' }), bot({ spare: 'peer-lo-project' })], mode: 'check' },
+      sl23deepest: one({ spare: 'deepest-project' }),
+      sl24kept: one({ team: { deputy: 'kept-beside' } }),
+      sl24theirs: one({ team: { deputy: 'theirs' } }),
+      sl25a: one({ spare: 'shared-a' }),
+      sl25b: one({ spare: 'shared-b' }),
+      sl25twinOne: one({ spare: 'twin-one-project' }),
+      sl25twinTwo: one({ spare: 'twin-two-project' }),
+      sl26slug: one({ nickname: 'empty-sign' }),
+      sl26empty: one({ nickname: '' }),
+      sl27bad: one({ orphan: 'nope' }),
+      sl27ok: one({ orphan: 'orphan-item' }),
+      sl28nope: one({ twice: 'nope' }),
+      sl28loom: one({ twice: 'loom' }),
+      sl28ada: one({ twice: 'ada' }),
     };
     const files = { links: file, later: ctx.later };
     const dir = tmp('rule-sl-');
@@ -452,6 +514,44 @@ test('SL22 [AC8]: E.check with codes: true: not-a-source-value for a value no el
   assert(c.findings.length === 2, `two findings; got ${show(c.findings)}`);
   const by = Object.fromEntries(c.findings.map((f) => [f.index, f.reasons]));
   assert(show(by[0]) === show(['not-a-source-value']) && show(by[1]) === show(['not-counted']), `the reasons; got ${show(by)}`);
+});
+
+// ── review round 1 ──
+test('SL23 [AC3; review 1, finding 1]: the walk has no depth bound: an element three sets below the superset gives its value', async () => {
+  await none('sl23deepest');
+});
+
+test('SL24 [AC3; review 1, finding 2]: a source element\'s sections kept beside it are laid over its json tag: kept-beside allowed, theirs refused', async () => {
+  await none('sl24kept');
+  await oneFinding('sl24theirs', 'bot.team.deputy', ['theirs']);
+});
+
+test('SL25 [AC3, AC5; review 1, finding 3]: a value a counted and an uncounted element both give is allowed, in either order; an author with two NostrUser nodes, one above the cutoff, counts, in either order', async () => {
+  for (const id of ['sl25a', 'sl25b', 'sl25twinOne', 'sl25twinTwo']) await none(id);
+});
+
+test('SL26 [AC3; review 1, finding 4]: a string that is empty at sourcePath gives no value: the element gives its slug, and \'\' is refused', async () => {
+  await none('sl26slug');
+  await oneFinding('sl26empty', 'bot.nickname', ['']);
+});
+
+test('SL27 [test plan, edge case 1]: a link from a superset no concept header names: the finding\'s source concept and name are null, and the message names the superset by key', async () => {
+  const { ctx } = await results();
+  const x = await oneFinding('sl27bad', 'bot.orphan', ['nope']);
+  assert(show(x.source) === show({ concept: null, name: null, superset: ctx.orphan }), `its source: no concept, no name, the superset; got ${show(x.source)}`);
+  assert(x.message.includes(ctx.orphan) && /"orphan-item"/.test(x.message), `the message names the superset and the value its element gives; got ${show(x.message)}`);
+  await none('sl27ok');
+});
+
+test('SL28 [test plan, edge case 2]: two links into one field: judged at each, one finding per link', async () => {
+  const { ctx } = await results();
+  const nope = await result('sl28nope');
+  assert(nope.findings.length === 2 && nope.findings.every((f) => f.field === 'bot.twice' && show(f.values) === show(['nope'])), `two findings on bot.twice; got ${show(nope.findings.map((f) => [f.field, f.values]))}`);
+  assert(show(nope.findings.map((f) => f.source.superset).sort()) === show([ctx.sup.project, ctx.sup.person].sort()), `one for each link's source; got ${show(nope.findings.map((f) => f.source))}`);
+  for (const [id, by] of [['sl28loom', ctx.sup.person], ['sl28ada', ctx.sup.project]]) {
+    const c = await result(id);
+    assert(c.findings.length === 1 && c.findings[0].source.superset === by, `${id}: one finding, from the link whose source doesn't give it; got ${show(c.findings.map((f) => f.source))}`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

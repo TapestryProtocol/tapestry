@@ -87,11 +87,11 @@ Run untouched for AC12: `create-element.test.js`, `update-node.test.js`, `update
 
 ## Edge cases
 
-- [ ] A firmware-form link whose source superset has no concept header: the finding's `source.concept` and `name` are null, and the message names the superset by key, as the first form does.
-- [ ] Two links into one field from two sources: judged at each, one finding per link (as the first form's Decision 7).
-- [ ] A loop of `IS_A_SUPERSET_OF` under a source: the read ends and gives each element once (ADR 0102).
-- [ ] An element of the source made in the same write: not counted, since the allowed values are read before the write.
-- [ ] `graph update-node` that leaves a firmware-form field as it was, holding a value no longer allowed: refused, as the first form refuses an old reference (rule 10 judges the JSON a write would store).
+- [x] A firmware-form link whose source superset has no concept header: the finding's `source.concept` and `name` are null, and the message names the superset by key, as the first form does. (SL27)
+- [x] Two links into one field from two sources: judged at each, one finding per link (as the first form's Decision 7). (SL28)
+- [x] A loop of `IS_A_SUPERSET_OF` under a source: the read ends and gives each element once (ADR 0102). (`loops-sweep.test.js` SW10b)
+- [x] An element of the source made by the same step: not counted, since the allowed values are read before the step writes (SL4's first case: `brand-new` is refused while no element gives it). In a `graph batch`, an element an earlier step made gives a value to a later step, and a step whose value only a later step would give is refused, with nothing written. (FI8)
+- [x] `graph update-node` that leaves a firmware-form field as it was, holding a value no longer allowed: refused, as the first form refuses an old reference (rule 10 judges the JSON a write would store). (FI9: Mentor Link's MENTORS, once the mentors type's alias is ADVISES)
 
 ## Test infrastructure
 
