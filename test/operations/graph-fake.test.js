@@ -94,6 +94,13 @@
  * statement, F3, over the graph-rule concept's elements:
  *   GF1 compares the three
  *   GF3 over four states of the rulebook, the fake answers F3 with the rows the Cypher engine answers, as sets of rows
+ * Story graph-operations-first-slice #110 (ADR graph-operations-first-slice/0110 Decision 1): with no list that names a
+ * header of the assistant's the load runs a fourth statement, F4, looking for a kernel header:
+ *   GF1 compares the four over seedGraph, seedConcepts and empty, and the three over listed; F4 finds a kernel header
+ *       over seedGraph and none over empty
+ *   GF2 seedGraph() is a graph today's install leaves, with no list (ADR 0110 Decision 11 has the harness add one), so
+ *       problems() is firmware-unlisted alone over it, and [] over it with the harness's default list
+ *   GF3 F3 third and F4 fourth over an empty graph
  */
 
 const fs = require('fs');
@@ -879,6 +886,8 @@ function readerChild(body, states) {
   if (res.error) throw new Error(`the child failed: ${res.error.split('\n').slice(0, 4).join(' | ')}`);
   return res.ok;
 }
+/** A statement on one line, its runs of white space made one space. */
+const oneLine = (q) => String(q).replace(/\s+/g, ' ').trim();
 let READER_STATES = null;
 /** The four states GF1 and GF2 run over, by name. */
 async function readerStates() {
@@ -907,17 +916,22 @@ test('GF1 [story 93 AC5]: over four states the fake answers the reader\'s F1 and
       out[name] = said.map(([cypher, params]) => {
         let fake; try { fake = canon(G.exec(state, cypher, params).rows); } catch (e) { fake = 'threw: ' + e.message.slice(0, 300); }
         const engine = canon(E.run(state, cypher, params, { write: false, atomic: false }).rows);
-        return { fake, engine };
+        return { fake, engine, cypher };
       });
     }
     return out;`, await readerStates());
+  const F4 = /^MATCH \(h:NostrEvent\|TapestryNode\) WHERE h\.uuid IN \$uuids RETURN h\.uuid AS uuid LIMIT 1$/;
   for (const [name, pairs] of Object.entries(a)) {
-    assert(pairs.length === 3, `${name}: the reader's load ran three statements; got ${pairs.length}`);
+    // Story 110: F4 runs when no list names a header of the assistant's, so over every state but listed.
+    const want = name === 'listed' ? 3 : 4;
+    assert(pairs.length === want, `${name}: the reader's load ran ${want} statements; got ${pairs.length}`);
+    if (want === 4) assert(F4.test(oneLine(pairs[3].cypher)), `${name}: the fourth statement is F4; got ${show(pairs[3].cypher)}`);
     pairs.forEach((p, i) => {
       assert(JSON.stringify(p.fake) === JSON.stringify(p.engine), `${name}: the fake answers F${i + 1} as the Cypher engine does; got ${show(p.fake).slice(0, 400)} and ${show(p.engine).slice(0, 400)}`);
     });
   }
   assert(a.listed[0].engine.length === 14 && a.listed[1].engine.length === 1, `over the listed state F1 finds fourteen elements and F2 the list; got ${a.listed[0].engine.length} and ${a.listed[1].engine.length}`);
+  assert(a.seedGraph[3].engine.length === 1 && a.empty[3].engine.length === 0, `F4 finds a kernel header over seedGraph and none over empty; got ${a.seedGraph[3].engine.length} and ${a.empty[3].engine.length}`);
 });
 
 test('GF3 [story 111 AC8]: over four states of the rulebook the fake answers the reader\'s F3 with the Cypher engine\'s rows, as sets of rows', () => {
@@ -938,13 +952,14 @@ test('GF3 [story 111 AC8]: over four states of the rulebook the fake answers the
     await R.ensure(async (cypher, params) => { said.push([cypher, params]); return []; });
     if (said.length < 3) return { statements: said.length };
     const [cypher, params] = said[2];
-    const out = { statements: said.length, params };
+    const out = { statements: said.length, params, fourth: said[3] ? said[3][0] : null };
     for (const [name, state] of Object.entries(states)) {
       let fake; try { fake = canon(G.exec(state, cypher, params).rows); } catch (e) { fake = 'threw: ' + e.message.slice(0, 300); }
       out[name] = { fake, engine: canon(E.run(state, cypher, params, { write: false, atomic: false }).rows) };
     }
     return out;`, { empty: G.emptyState(), full, mixed, untagged });
-  assert(a.statements === 3, `the reader's load runs F3 third; got ${a.statements} statements`);
+  // Story 110: over an empty graph F4 runs fourth, after F3.
+  assert(a.statements === 4 && /WHERE h\.uuid IN \$uuids RETURN h\.uuid AS uuid LIMIT 1$/.test(oneLine(a.fourth)), `the reader's load runs F3 third and F4 fourth; got ${a.statements} statements, the fourth ${show(a.fourth)}`);
   for (const name of ['empty', 'full', 'mixed', 'untagged']) {
     assert(JSON.stringify(a[name].fake) === JSON.stringify(a[name].engine), `${name}: the fake answers F3 as the Cypher engine does; got ${show(a[name].fake).slice(0, 400)} and ${show(a[name].engine).slice(0, 400)}`);
   }
@@ -953,8 +968,14 @@ test('GF3 [story 111 AC8]: over four states of the rulebook the fake answers the
   assert(noJson.length === 1 && noJson[0].name === 'set-has-a-parent', `the element with no json tag has json null; got ${show(noJson)}`);
 });
 
-test('GF2 [story 93 AC5]: the reader\'s ensure over readerOver(state) resolves, with the fourteen kernel types after it; over seedGraph()\'s state problems() is []', async () => {
+test('GF2 [story 93 AC5; story 110]: the reader\'s ensure over readerOver(state) resolves, with the fourteen kernel types after it; over seedGraph()\'s state problems() is firmware-unlisted alone, and [] with the harness\'s list', async () => {
   const H = require('../helpers/installedFirmwareGraph');
+  // seedGraph() is a graph today's install leaves, with no installed-firmware list; the harness adds its default list
+  // before a run (ADR 0110 Decision 11), so this state, with that list, is what the other suites' operations read.
+  const file = path.join(tmp('graph-fake-seed-list-'), 'graph.json');
+  G.writeState(file, S.seedGraph().state);
+  H.addDefaultList(G, file, { ta: TA });
+  const states = { ...(await readerStates()), seedGraphListed: G.readState(file) };
   const a = readerChild(`
     const out = {};
     for (const [name, state] of Object.entries(states)) {
@@ -962,12 +983,14 @@ test('GF2 [story 93 AC5]: the reader\'s ensure over readerOver(state) resolves, 
       await R.ensure(G.readerOver(state));
       out[name] = { types: Object.keys(R.relationshipTypes()).sort(), problems: R.problems() };
     }
-    return out;`, await readerStates());
+    return out;`, states);
   const want = H.TYPES.map((t) => t.slug).sort();
   for (const [name, x] of Object.entries(a)) {
     assert(want.every((s) => x.types.includes(s)), `${name}: relationshipTypes() has the fourteen kernel slugs; got ${show(x.types)}`);
   }
-  assert(Array.isArray(a.seedGraph.problems) && a.seedGraph.problems.length === 0, `over seedGraph()'s state problems() is []; got ${show(a.seedGraph.problems)}`);
+  const codes = (x) => (Array.isArray(x.problems) ? x.problems.map((p) => p.code) : x.problems);
+  assert(show(codes(a.seedGraph)) === show(['firmware-unlisted']), `over seedGraph()'s state, with no list, problems() is firmware-unlisted alone; got ${show(a.seedGraph.problems)}`);
+  assert(show(codes(a.seedGraphListed)) === '[]', `over seedGraph()'s state with the harness's list problems() is []; got ${show(a.seedGraphListed.problems)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
