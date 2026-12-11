@@ -233,6 +233,10 @@ As first written, before the ruling, the list held 17, with `relationship-type-a
 - **Decision 7 is accepted, all three edits.** `firmwareTypes()` reads the reader's `relationshipTypes()`, `INIT`, `PROP` and `TERM` come from the reader's `rel()`, and `conceptHandle()` answers the reader's `conceptAddress`. No message text in the file changes, since another unmerged branch changes the `undeclared-type` message. Nothing else under `src/operations/rules/` changes.
 - So the allowed list holds 16 (Decision 8), and `graph add-relationship` and `graph remove-relationship` answer with no firmware folder.
 
+## Amendment (rebase over story 101)
+
+Story 101 merged first. It takes set-has-a-parent out of `rules check` and `rules repair` through `RETIRED`, a list held in `_rules.js`, and this story takes each rule's number, order and status from the graph. The two readings fit together, since the graph's rulebook says what the rules are, and the list in code says which loaded rule a check skips. So set-has-a-parent stays in `notRun` with the graph's number and the reason `retired`, and `rulesAsked`, `coverageOf` and `listed` keep their `retired` argument, with `listed` reading it beside the graph's book. AC7's probe ran a check of set-has-a-parent, which a check now refuses. With the firmware folder empty, the two rules a check still runs read the files when they find a violation (RB21), so RB19 runs every rule the check can run over a graph where neither finds one, and holds that `notRun` gives the graph's numbers. AC7's clause that such a check answers its violations waits on the story that moves `isFirmware` off the files. The other tests that named set-has-a-parent in a check now name word-types-hold-concept-keys, and RB14b orders property-has-one-parent before it.
+
 ## Out of scope
 
 - Any edit under `src/firmware/`, `firmware/` or to `src/operations/catalog/lifecycle/_seed.js`, or to `docs/GRAPH_RULES.md`. Under `src/operations/rules/`, any edit but Decision 7's three.

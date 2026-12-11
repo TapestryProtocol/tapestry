@@ -220,7 +220,8 @@ test('RT9 [AC12]: one list: rulesAsked, coverageOf and list-rules\' listed each 
   const cov = Object.fromEntries(x.coverageOf({ ran: [RETIRED, PARENT], book: x.rulebook(), loaded: L.rules, problems: L.problems, retired: other }).notRun.map((n) => [n.rule, n.why]));
   assert(cov[WORDS] === 'retired' && !(RETIRED in cov), `coverageOf with [${WORDS}]: it is retired, and ${RETIRED} ran; got ${show(cov)}`);
   const { listed } = DECL('list-rules');
-  const rows = listed({ book: x.bookItems(x.bookDir()), loaded: L.rules, installed: new Map(), retired: other });
+  // Story graph-operations-first-slice #111: the book is the graph's, so firmware 1.0.0's twelve stand in for it here.
+  const rows = listed({ book: require(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js')).RULES, loaded: L.rules, retired: other });
   const checked = rows.filter((r) => r.checked).map((r) => r.name);
   assert(show(checked) === show([RETIRED, PARENT]), `listed with [${WORDS}]: checked for ${RETIRED} and ${PARENT}; got ${show(checked)}`);
 });
