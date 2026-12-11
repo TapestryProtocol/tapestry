@@ -28,7 +28,8 @@
  *     now), now, and each relay's answer. Its keys are the nodes whose letters were sent, so graph history finds it by
  *     each.
  *
- *   record({ caller, letters }) → the entry as answered, or null when `letters` is empty
+ *   record({ caller, letters, ruling? }) → the entry as answered, or null when `letters` is empty; ruling, the key of
+ *                              the owner's ruling that let an admin's export through (ADR graph-operations-first-slice/0124)
  *     letters: [{ key, address, kind, was, now, relays, sentTo (a new letter's, whole) | add (a re-send's) | unread }]
  *
  * It never signs or sends. It opens nothing when it loads.
@@ -69,7 +70,7 @@ const num = (x) => (x === null || x === undefined || x === '' || !Number.isFinit
 /** Whether letter `a` is newer than `b` by NIP-01's order: the later created_at, or on a tie the lower id. */
 const newer = (a, b) => b.created_at === null || a.created_at > b.created_at || (a.created_at === b.created_at && a.id < b.id);
 
-async function record({ caller, letters }) {
+async function record({ caller, letters, ruling = null }) {
   if (!letters.length) return null;
   const graph = require('../../graph');
   const { recordChange } = require('../../changes');
@@ -118,7 +119,7 @@ async function record({ caller, letters }) {
       change: 'letter-sent', node: l.key, address: l.address, kind: l.kind, was: replaced.get(l.key) || l.was, now: l.now, relays: l.relays,
       ...(raced.has(l.key) ? { raced: true } : {}),
     }));
-    return recordChange(tx, { at: new Date().toISOString(), caller, operation: OPERATION, changes });
+    return recordChange(tx, { at: new Date().toISOString(), caller, operation: OPERATION, changes, ruling });
   });
 }
 
