@@ -7,8 +7,7 @@
  * say the same, and test/firmware-nodes-hold-their-concepts-keys.test.js holds both to the manifest's wiring.
  *
  * It describes what code writes, so it is code's, not the firmware's files' (story graph-operations-first-slice #112,
- * ADR graph-operations-first-slice/0112 Decision 11). src/api/normalize/firmware.js exports this same array for the
- * readers that have not moved. It requires nothing.
+ * ADR graph-operations-first-slice/0112 Decision 11). It requires nothing.
  */
 
 const JSON_SCHEMA_WORD_TYPES = Object.freeze(['word', 'validationTool', 'jsonSchema']);

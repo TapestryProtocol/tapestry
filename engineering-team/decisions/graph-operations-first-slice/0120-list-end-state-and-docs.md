@@ -229,6 +229,7 @@ These were found during the epic and are not this story's. The story's Out of sc
 |---|---|
 | A home in the graph for `enforce-wordType-conditionals` | `apply-enumerations` reads it from the carried manifest through `carriedEnumerations`. It must move before `carried.js` can go. ADR 0112 Decision 5 suggests a property on the `ENUMERATES` relationship. |
 | Three UI files build firmware addresses | `publishProfileTag.js` (`nostr-user-tag`), `publishTagPin.js` (`tag-pinning`) and `useProfileTags.js` (`tag`), each with a fixed key and with the instance's assistant. Moving one takes its slug in `KERNEL.slugs` and the read of ADR 0113 Decision 12. |
+| Ten server files build firmware addresses (Amendment 1) | Each builds `39998:<pubkey>:<slug>` for a firmware slug outside any install. Five of their slugs, `tag`, `nostr-user-tag`, `nostr-event-tag`, `tag-pinning` and `tagging-with-specific-tag`, are not in `KERNEL.slugs`. Moving one takes its slug into the reader. `test/operations/firmware-address-builders.test.js` lists them, with the installs and the three UI files. |
 | `firmwareHeadersIn` | Closed. Story 110 removed it (Context 7). |
 | A Tapestry's page with no relay letter shows "Tapestry not found." | ADR 0113 Decision 8 proposes a story of its own. |
 | ADR 0110's Question 4 | Open: `firmware-prunes` covers all 41 firmware concepts' supersets, 11 more than before story 110. |
@@ -256,11 +257,32 @@ These were found during the epic and are not this story's. The story's Out of sc
    - If it can, is five the end state? The other choice is a list of four, with `carried.js` found by the test and allowed under a separate name such as "the carried-folder file". The code is the same either way. Only the test's wording and the docs' count differ.
 2. **`docs/STACK.md`'s date line.** The file says it describes `staging` at a commit of 7 December 2026. After this story its Firmware section describes later code and the other sections do not. Should the build leave the line, or re-date the file and check its other sections, such as the count of operations, in a story of their own?
 3. **Tests as callers (Decision 4).** The rule counts only files under `src/`. If the owner wants a function kept for tests that build fixtures from `firmware/active`, the rule needs an allowance. None of the nine removed exports has a test caller today.
-4. **Who schedules the follow-ups (Decision 10).** The enumeration switch blocks removing `firmware/`. The three UI files and the Tapestry page do not. ADR 0110's Question 4 is still waiting for an answer.
+4. **Who schedules the follow-ups (Decision 10).** The enumeration switch blocks removing `firmware/`. The three UI files, the ten server files that build firmware addresses (Amendment 1) and the Tapestry page do not. Until the ten and the three move, changing a firmware slug or the address rule means changing them as well as `KERNEL`. ADR 0110's Question 4 is still waiting for an answer.
+
+
+## Amendment 1 (review round 1, finding 1)
+
+The review found Decisions 5 to 7's sentences on `KERNEL` false. They said `KERNEL` is the one place holding the slug-and-address assumption and that no other code builds a firmware address from a slug. A search of `src/` and `ui/src/` for `39998:` finds these files that build a firmware concept's address from a slug themselves:
+
+| Group | Files | Slugs |
+|---|---|---|
+| The installs, which the firmware's files serve | `src/api/normalize/firmware.js` (`conceptUuid`), `src/firmware/install.js`, `src/firmware/target.js`, `src/operations/catalog/lifecycle/_seed.js`, `src/operations/catalog/lifecycle/seed-firmware.js` | the manifest's; `graph`; `concept-header` |
+| Server code outside any install | `src/operations/catalog/graph/update-concept.js` (the slug a caller gives), `src/operations/catalog/graph/_properties.js` (`property`, in a refusal's text), `src/lib/event-tagging/handles.js` (`tag`, `nostr-event-tag`, `tagging-with-specific-tag`), `src/lib/event-tagging/taggings.js` (`nostr-user-tag`, `nostr-event-tag`), `src/lib/tagging-edges/contract.js`, called from `sweep.js` (`nostr-user-tag`, `tag`), `src/api/assistant/identificationTaggings.js` (`nostr-user-tag`), `src/api/trustedList/index.js` (`tag-pinning`), `src/api/strfry/tapestryBrainWrite.js` (`tapestry`), `src/api/profile-tags/index.js` (`tag`, `nostr-user-tag`, `tag-pinning`), `src/api/concept/pullClassThread.js` (`set`, under a curator's key) | as named |
+| The UI (Decision 10) | `ui/src/hooks/useProfileTags.js`, `ui/src/utils/publishProfileTag.js`, `ui/src/utils/publishTagPin.js` | `tag`, `nostr-user-tag`, `tag-pinning` |
+
+Moving the ten server files is outside this story. They join Decision 10 as a follow-up the owner schedules (Question 4).
+
+The docs say what is true instead:
+
+- `docs/STACK.md`: the reader takes the assumption from `KERNEL`, and the graph operations, the rules, status, the Firmware page, the older routes and the Tapestries pages read through it. Other files still build a firmware concept's address from a slug themselves, and `test/operations/firmware-address-builders.test.js` lists them. The open question's cell names the table, the files and the list.
+- `AGENTS.md` §5: in server code the reader holds the rule in `KERNEL`; some older files still build the address, and the same suite lists them; new code asks the reader.
+- BIBLE §7: code that asks the reader takes the address from `conceptAddress(slug)`; the reader holds the kernel's slugs in `KERNEL`; the installs, ten server files and three UI files still build the address, and the suite lists them. The Location paragraph says seed-firmware's source is read through `src/firmware/target.js` (finding 7).
+
+A new suite, `test/operations/firmware-address-builders.test.js`, holds the list. Every file under `src/` and `ui/src/` whose code holds a quoted `39998:` is on its list of builders or on its list of files whose 39998 addresses are not firmware's. A new file fails until it is put on one, so the docs that point to the list stay true. `test/operations/firmware-reading-docs.test.js` gains the old claims "the one place", "No other code builds a firmware address", "Code does not:" and "reads the firmware files", and requires each doc to name the suite.
 
 ## Out of scope
 
-- Every follow-up of Decision 10.
+- Every follow-up of Decision 10, the ten server files and three UI files of Amendment 1 among them.
 - Removing `firmware/`, `carried.js`, today's install or seed-firmware's file source.
 - The 24 test files that require the files module.
 - The test's patterns: `src/firmware/target.js` stays unfound (Decision 1).

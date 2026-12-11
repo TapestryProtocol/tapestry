@@ -88,7 +88,7 @@ Handles are stable Neo4j node UUIDs in the format `kind:pubkey:slug`:
 - `39998:<SBA pubkey>:nostr-relay` — a ConceptHeader (kind 39998)
 - `39999:<SBA pubkey>:nostr-relay-schema` — a core node (kind 39999)
 
-The `pubkey` segment is always this instance's SBA pubkey (see §1). Once you have it, you can construct a handle from a slug to query the graph. Code does not: the rule that a firmware concept sits at `39998:<SBA pubkey>:<slug>` is an assumption about firmware, held in one place, `KERNEL` in `src/lib/installedFirmware.js`. New code asks that module for a firmware address or a relationship name.
+The `pubkey` segment is always this instance's SBA pubkey (see §1). Once you have it, you can construct a handle from a slug to query the graph. In server code, the rule that a firmware concept sits at `39998:<SBA pubkey>:<slug>` is an assumption about firmware: the installed-firmware reader, `src/lib/installedFirmware.js`, holds it in its `KERNEL` table. Some older files still build the address themselves, and `test/operations/firmware-address-builders.test.js` lists them. New code asks the reader for a firmware address or a relationship name.
 
 ---
 

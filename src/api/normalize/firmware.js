@@ -81,12 +81,12 @@ function relAlias(canonicalSlug) {
   return alias;
 }
 
-// ── Elements ─────────────────────────────────────────────────
+// ── Manifest categories ──────────────────────────────────────
 
 /**
  * Convert a manifest category key (plural) to a firmware concept slug (singular).
- * Handles irregular plurals like "properties" → "property". The install (src/firmware/install.js) and remove-from-concept's
- * firmware check (ADR graph-operations-first-slice/0049 Decision 4) both read the manifest's categories through it.
+ * Handles irregular plurals like "properties" → "property". Today's install (src/firmware/install.js) reads the
+ * manifest's categories through it.
  */
 function categoryToSlug(category) {
   // Exact overrides for irregular plurals

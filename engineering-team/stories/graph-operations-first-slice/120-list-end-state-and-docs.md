@@ -1,6 +1,6 @@
 # Story 120: The list at its end state, and the docs
 
-**Status:** Built, awaiting review
+**Status:** Built, review round 1 fixed, awaiting re-review
 **Created:** 2026-12-11
 **Type:** Cleanup (one reader moves, nine exports go, three docs follow the code)
 
@@ -25,7 +25,7 @@ Before the epic closes, this much is left:
 
 Nothing an owner sees changes. No route, operation or page answers differently.
 
-A developer who reads `docs/STACK.md`, `AGENTS.md` or BIBLE §7 learns that code reads the installed firmware from the graph through `src/lib/installedFirmware.js`, and that `KERNEL` in that file is the one place holding the assumption about firmware's slugs and addresses. A developer who adds a file that reads the firmware's files gets a failing test that names the file and the reader to use.
+A developer who reads `docs/STACK.md`, `AGENTS.md` or BIBLE §7 learns that code reads the installed firmware from the graph through `src/lib/installedFirmware.js`, and that the reader takes the assumption about firmware's slugs and addresses from `KERNEL` in that file. The files that still build a firmware address themselves are listed in `test/operations/firmware-address-builders.test.js` (ADR 0120 Amendment 1). A developer who adds a file that reads the firmware's files gets a failing test that names the file and the reader to use.
 
 ## Acceptance criteria
 
@@ -44,6 +44,7 @@ A developer who reads `docs/STACK.md`, `AGENTS.md` or BIBLE §7 learns that code
 ## Out of scope
 
 - **A home in the graph for the enumeration switch.** `apply-enumerations` reads `enforce-wordType-conditionals` from the carried manifest through `carriedEnumerations` (ADR 0112 Decision 5). It needs a home in the graph before the files leave.
+- **Ten server files that build firmware addresses** (ADR 0120 Amendment 1): `update-concept.js`, `_properties.js`, `event-tagging/handles.js`, `event-tagging/taggings.js`, `tagging-edges/contract.js` with its caller `sweep.js`, `assistant/identificationTaggings.js`, `trustedList/index.js`, `strfry/tapestryBrainWrite.js`, `profile-tags/index.js` and `concept/pullClassThread.js`. `test/operations/firmware-address-builders.test.js` lists them.
 - **Three UI files that build firmware addresses.** `ui/src/utils/publishProfileTag.js`, `ui/src/utils/publishTagPin.js` and `ui/src/hooks/useProfileTags.js` build `39998:<assistant>:<slug>` for `nostr-user-tag`, `tag-pinning` and `tag` (ADR 0113 Decision 13).
 - **`firmwareHeadersIn`.** Checked for this story: story 110 removed the function and its export, and nothing under `src/`, `tools/` or `ui/` names it. Three suites assert that it is gone. Nothing is left to do.
 - **A Tapestry's page with no letter in the relay.** It shows "Tapestry not found." when the graph holds the Tapestry and the relay holds no letter (ADR 0113 Decision 8).
@@ -64,6 +65,16 @@ From the build:
 - FH7 in `test/operations/graph/firmware-from-list.test.js` was re-aimed, which the test plan didn't list. It asserted that `_concepts.js` names the files module inside `conceptNodes`. It now asserts that none of the four graph files names it.
 - The docs suite has a ninth case, DR9, for the plan's check that `KERNEL` exists where the docs say.
 - `docs/STACK.md`'s date line is unchanged (ADR 0120 Question 2).
+
+From review round 1 (`engineering-team/reviews/graph-operations-first-slice/120-list-end-state-and-docs.md`):
+
+- Finding 1: AC7 and AC8 asked for Decisions 5 and 6's sentences on `KERNEL` as "the one place". They were false, so the docs follow ADR 0120 Amendment 1 instead, and a new suite, `test/operations/firmware-address-builders.test.js`, lists the files that build a firmware address themselves.
+- Finding 2: the list suite finds a require of the files module with the `.js` suffix and in the `path.join(..., 'normalize', 'firmware')` form, and a read of the folder in the `path.join(..., 'firmware', 'active')` form. A path computed any other way is not found, and the suite's header says so. These widened patterns are test code, so FL2 and FL3 passed in the tests commit.
+- Finding 3: the docs suite pins the six sentences the review turned around. Finding 6's A4 is pinned in DR4 and B9 in DR11.
+- Finding 4: the two stale comments are fixed, and FL8 checks the one in `src/lib/jsonSchemaWordTypes.js`.
+- Finding 5, a new unexported file reader inside the files module, is left: Decision 4 covers exports.
+- Finding 7: BIBLE §7 says seed-firmware's source is read through `src/firmware/target.js`. `docs/STACK.md` says so without the path, since DR7 holds that bullet's paths to the list.
+- Finding 8: the test plan's table and FL9 are corrected. ADR 0120's status stays "Proposed" until the owner accepts it.
 
 ## Linked artifacts
 

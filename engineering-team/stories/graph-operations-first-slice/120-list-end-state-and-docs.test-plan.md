@@ -14,7 +14,9 @@
 | File | New or changed | Holds |
 |---|---|---|
 | `test/operations/firmware-files-readers.test.js` | changed | FL1 at 5; FL4 rewritten; FL8 with `_concepts.js` and its last assertion turned; FL9 and FL10, new; `LISTED` exported |
-| `test/operations/firmware-reading-docs.test.js` | new | DR1 to DR8 |
+| `test/operations/firmware-reading-docs.test.js` | new | DR1 to DR11 (DR9 for `KERNEL`; DR10 and DR11 from review round 1) |
+| `test/operations/firmware-address-builders.test.js` | new, review round 1 | AB1 to AB3: the files that build a firmware address themselves |
+| `test/operations/graph/firmware-from-list.test.js` | changed | FH7: none of the four graph files names the files module |
 | `test/operations/graph/concept-nodes-word-types.test.js` | new | CN1 to CN3 |
 | `test/firmware-nodes-hold-their-concepts-keys.test.js` | changed | FN1 no longer asks the files module for the list |
 | `test/operations/route-firmware.test.js` | changed | RF9 compares the route module's array with `src/lib/jsonSchemaWordTypes.js`'s alone |
@@ -50,7 +52,7 @@ Unchanged and still passing: every suite of today's install (`test/deploy-safety
 - **FL4** (rewritten) For every `*.js` under `src/operations/catalog/graph/`: it is in neither `requirers(ROOT)` nor `folderReaders(ROOT)`. The folder is read, which the case shows by asserting that `_concepts.js` is among the files walked. The failure names each file that reaches the files.
 - **FL5, FL6, FL7** Unchanged.
 - **FL8** Its nine files become ten, with `src/operations/catalog/graph/_concepts.js`. None requires the files module, reads the folder or is listed. Its last assertion turns: the files module's text does not match `jsonSchemaWordTypes`.
-- **FL9** (new, AC3) In a child process with `TAPESTRY_FIRMWARE_DIR` set to an empty throwaway folder, `Object.keys(require(FILES_MODULE)).sort()` equals `['categoryToSlug', 'conceptUuid', 'firmwareDir', 'getManifest', 'getTAPubkey', 'relAlias']`. Requiring the module there throws nothing, since it reads no file when it loads. The module's comment-stripped text names none of `relCanonical`, `allRelationshipTypes`, `getConcept`, `allConcepts`, `getConceptSchema`, `loadElements`, `loadConcepts`, `conceptSlugFromUuid`, `clearCache`, `JSON_SCHEMA_WORD_TYPES`. The four listed files that require the module name none of the nine through their binding of it either.
+- **FL9** (new, AC3) In a child process with `TAPESTRY_FIRMWARE_DIR` set to an empty throwaway folder, `Object.keys(require(FILES_MODULE)).sort()` equals `['categoryToSlug', 'conceptUuid', 'firmwareDir', 'getManifest', 'getTAPubkey', 'relAlias']`. Requiring the module there throws nothing, since it reads no file when it loads. The module's comment-stripped text names none of the nine removed exports, `relCanonical`, `allRelationshipTypes`, `getConcept`, `allConcepts`, `getConceptSchema`, `loadElements`, `conceptSlugFromUuid`, `clearCache` and `JSON_SCHEMA_WORD_TYPES`, nor `loadConcepts`, the internal function only two of them used. The four listed files that require the module name none of the nine through their binding of it either.
 - **FL10** (new, AC4) The module exports the six names and no other. For each of them, at least one of the listed files that require the module names it in comment-stripped text, as `<binding>.<name>` or in a destructuring of the module's `require`. The expected callers are pinned: `firmwareDir` in `install.js`, `graph-rules.js` and `seed-firmware.js`; `getManifest`, `getTAPubkey`, `categoryToSlug` and `conceptUuid` in `install.js`; `relAlias` in `install.js` and `element-sync.js`. Then the rule itself, over a throwaway copy: a copy of the files module with a seventh export, `extra`, fails naming `extra`; a copy of the listed files with every `conceptUuid` taken out of `install.js` fails naming `conceptUuid` and saying to remove the export.
 
 ## `conceptNodes`: `test/operations/graph/concept-nodes-word-types.test.js`
