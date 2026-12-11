@@ -239,3 +239,15 @@ A script called the read through `callOperation` in its node process, with no HT
 - The answer matched the graph the script wrote. It held 1,800 rows, each once: 1,744 HAS_ELEMENT, 48 IS_A_SUPERSET_OF, 1 IS_THE_CONCEPT_FOR and 7 from the other core nodes. 8 rows named a graph in "Listed by", and `leftOut` read 0.
 
 **Against Decision 11's bound.** The cold read took 1.65 s in all, under the 2 s bound. So Implementation goes on, and the read keeps building the whole list on each page. Staging runs Neo4j 5.26.10, so the staging deploy gives this read its first run there.
+
+## Amendment 1 (2026-12-11, the merge of staging before the PR): the loops sweep
+
+Staging's story `graph-operations-first-slice` #102 lets `graph link-set` make a loop of sets, and its sweep (`test/operations/graph/loops-sweep.test.js`, AC13) calls every operation that walks a class thread over six loops. SW24 finds such a file by its text: a variable-length class-thread path, or a call of a walk by name. Two things met it at the merge:
+- `list-properties.js` held a local `parentsOf(rels)`, a one-hop read of a property node's parents. SW24 takes that name for `_sets.js`'s walk of the class thread, so the scoped gate on the merge failed SW24 alone.
+- `list-concept-relationships` walks a concept's class thread through `_conceptParts.js`'s `setsWalk` (Decision 3), which SW24's patterns can't see. The sweep listed `_conceptParts.js` with `list-concepts` and `describe-concept` alone, so no call ran this read over the loops.
+
+The owner ruled at the merge, in two parts:
+- The local read in `list-properties.js` is named `parentsRead`. Nothing it does changes.
+- The sweep lists `list-concept-relationships` under `_conceptParts.js`, and `list-sets` too, which SW4 already calls. SW31 calls `list-concept-relationships` for cat over the loops and holds its 27 rows, each once, inside its time.
+
+Decision 3 stands as written. Over the loops the read takes each set once (`WITH DISTINCT s` after the walk), so a loop adds no row twice.

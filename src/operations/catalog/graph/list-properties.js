@@ -55,8 +55,11 @@ function pageOf(rels, limit) {
      LIMIT ${limit}`;
 }
 
-/** Each row of the page keyed in $keys: each node it points to directly through property membership, with its json tag. */
-const parentsOf = (rels) => `MATCH (p:TapestryNode)
+/**
+ * Each row of the page keyed in $keys: each node it points to directly through property membership, with its json tag.
+ * Not named parentsOf, which the loops sweep reads as _sets.js's class-thread walk (ADR 0004 Amendment 1).
+ */
+const parentsRead = (rels) => `MATCH (p:TapestryNode)
      WHERE p.tapestryKey IN $keys
      MATCH (p)-[:${rels.MEMBER}]->(up)
      OPTIONAL MATCH (up)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
@@ -254,7 +257,7 @@ module.exports = {
     const sources = new Map(keys.map((k) => [k, new Map()]));
     const tags = new Map(keys.map((k) => [k, []]));
     if (keys.length) {
-      for (const r of await read(parentsOf(rels), { keys })) {
+      for (const r of await read(parentsRead(rels), { keys })) {
         const held = parents.get(r.key);
         if (held && !held.has(r.id)) held.set(r.id, { id: String(r.id), ...refOf(r.tapestryKey, r.name), json: K.readJson(r.json) });
       }

@@ -403,6 +403,21 @@ The ADR leaves these out of the gate on purpose.
   - dog's Properties, Core nodes and Relationships figures;
   - the handles of "Concepts touched".
 
+## The merge of staging: the loops sweep
+
+Staging's story `graph-operations-first-slice` #102 added `test/operations/graph/loops-sweep.test.js`. Its SW24 asks that every file that walks a class thread be on the sweep's list, and that the sweep call each listed operation over six loops. The scoped gate on the merge commit `68086b873`, run `20261211T170518Z-88000-274e`, read 5,411 passed, 1 failed: SW24, naming `list-properties.js` (the main checkout's `tmp/explorer-4/merge-gate.log`). That file held a local `parentsOf(rels)`, which SW24 takes for `_sets.js`'s walk. Its real class-thread walk, `list-concept-relationships` through `setsWalk`, SW24 can't see.
+
+The owner ruled to rename the local read and to sweep the relationships read (ADR 0004, Amendment 1). The tests came first:
+
+| Suite | Test | Change |
+|---|---|---|
+| `loops-sweep` | `READERS` | `_conceptParts.js` lists `graph list-sets` and `graph list-concept-relationships` beside its two operations, so SW24 asks a call of each |
+| `loops-sweep` | SW31 (new) | `graph list-concept-relationships` of cat over the loops: the 27 rows of its class thread, each once and each marked the class thread's, total 27 on one page, none left out, inside 5 seconds |
+
+- **Red,** run `20261211T171124Z-67528-b17b`: SW31 passed, since it guards what the read already does, and SW24 failed on `list-properties.js` alone.
+- **SW31 bites,** run `20261211T171139Z-67663-b3f3`: with `setsWalk` held to one level, SW31 failed on the links past the first level, and so did SW4. `_conceptParts.js` was then restored from git.
+- **Green,** run `20261211T171159Z-67957-d1f6`: once the read is `parentsRead`, `loops-sweep` 31 passed and `list-properties` 18 passed, 0 failed.
+
 ## Test infrastructure
 
 - Test framework: Node's built-in runner through the gate engine. A run's result is read per [Running and reading the test gate](../../README.md#running-and-reading-the-test-gate).

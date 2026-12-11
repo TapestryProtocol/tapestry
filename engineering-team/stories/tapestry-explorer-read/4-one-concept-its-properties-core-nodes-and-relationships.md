@@ -122,3 +122,4 @@ These are the build's own small calls, each logged at Implementation. No test ch
 - **`openingTypes` sorts from A to Z without case.** Chosen types keep code-point order, as the plan sets, and two lists of types compare as sets.
 - **An empty cell has no sort value, so it sorts last** (a row with no type, no `required` or no parents), by story 2's rule.
 - **A node with no name (X84) sorts two ways.** "Field name", "From" and "To" put it last, by story 2's rule for a name. "Parent property" sorts it by the words "no name of its own", as Decision 6 reads the cell.
+- **At the merge of staging, the local read of a property node's parents is `parentsRead`,** and the loops sweep calls `list-concept-relationships` (ADR 0004 Amendment 1, ruled by the owner). Staging's sweep took the name `parentsOf` for a class-thread walk, and it could not see this story's walk through `setsWalk`.
