@@ -1,6 +1,6 @@
 # Story 123: Rule 10 reads firmware's enumerations
 
-**Status:** Draft
+**Status:** In progress
 **Created:** 2026-12-11
 **Type:** Feature
 
@@ -29,7 +29,7 @@ What a fresh install of firmware v1.0.0 holds, worked out from `buildTarget` ove
 | `relationship.relationshipType` | relationship type: 14 elements | each one's `relationshipType.alias` | none; relationship's 22 elements are the set-link nodes, which have no JSON |
 | `dog.breed` | dog breed: no elements | none | Rover's `goldenRetriever`, not allowed |
 
-Dog breed has no elements because the manifest's dog-breeds existing nodes name `golden-retriever` and `irish-setter`, which the manifest doesn't define (ADR 0037 Amendment 1, item 4). Today's apply-enumerations skips an enumeration with no elements, so `dog`'s file `enum` stays. Rover's breed is the one value on a fresh install that rule 10 reports: see Stop and ask, item 2.
+Dog breed has no elements because the manifest's dog-breeds existing nodes name `golden-retriever` and `irish-setter`, which the manifest doesn't define (ADR 0037 Amendment 1, item 4). Today's apply-enumerations skips an enumeration with no elements, so `dog`'s file `enum` stays. Rover's breed is the one value on a fresh install that rule 10 reports, which the owner ruled is a true finding (Rulings, item 2).
 
 ## User-facing description
 
@@ -46,7 +46,7 @@ As the owner, or an agent writing through the graph operations, I want a graph t
 - [ ] **AC7: graph list-misfits and graph describe-node report.** They judge existing elements by AC3 and AC4 and list each value not allowed as a rule 10 finding on its field. On a fresh seed-firmware install, `graph list-misfits` with no concept lists Rover under `firmware` as a misfit with one rule 10 finding, on `dog.breed`, and gives no rule 10 finding on any other node.
 - [ ] **AC8: rules check-brain reports.** Its `enumerated-value-allowed` scans the elements of every concept that either form reaches, and reports each value not allowed: code `value-not-allowed`, `key` the `destinationPath`, `reasons` `not-a-source-value` or `not-counted`, and a way on that fits the node and each reason. On a fresh install it reports Rover's `dog.breed` and nothing else, and counts the 22 set-link nodes `no-json` in `notJudged`. Its paragraph in check-brain's description says what it reads.
 - [ ] **AC9: Reads.** A concept that neither form reaches costs the guard two reads. Ten items cost what one costs: each source whose field holds a value is read once a call. Over a read `Sch.sharing` made, a concept's firmware-form fields and a source's values are read once for the call.
-- [ ] **AC10: The words follow the rule.** Rule 10's `summary` and its refusal's `when`, its entry in `docs/GRAPH_RULES.md` (Says, Refuses or reports, Check, Enforced by) and firmware's graph-rule element for it, made from them by `node src/firmware/graph-rules.js`, say that it reads both forms. The Check field keeps the sentences story 97's suite asserts. See Stop and ask, item 1.
+- [ ] **AC10: The words follow the rule.** Rule 10's `summary` and its refusal's `when`, its entry in `docs/GRAPH_RULES.md` (Says, Refuses or reports, Check, Enforced by) and firmware's graph-rule element for it, made from them by `node src/firmware/graph-rules.js`, say that it reads both forms. The Check field keeps the sentences story 97's suite asserts. The owner cleared the one generated file (Rulings, item 1).
 - [ ] **AC11: ADR 0122 is accepted.** Its Status says Accepted, and Amendment 1 holds the owner's three answers and the decisions this story's design adds. (This commit.)
 - [ ] **AC12: What doesn't change.** No file under `src/firmware/`, and `src/operations/catalog/lifecycle/_seed.js`, change. `graph enumerate`'s report and `allowed` list, `graph describe-concept`'s enumerations and `_removal.js` read the first form alone, as before. Today's apply-enumerations and the `enum`s it copied are left as they are. The element writes' existing suites pass untouched.
 
@@ -69,14 +69,18 @@ As the owner, or an agent writing through the graph operations, I want a graph t
 - The property writes, which write `property.type` themselves and run neither rule (Background).
 - `graph describe-concept` listing firmware's enumerations beside `graph enumerate`'s.
 - `graph enumerate` on one of the four fields: it refuses a firmware concept's property, so it can't add a second link to them.
-- Firmware's data: dog breed's missing elements, and dog-breeds' `sourcePath`, `dogBreed.oKeys.singular`, which the breed headers wouldn't hold if they were installed (Stop and ask, item 2).
+- Firmware's data: dog breed's missing elements, and dog-breeds' `sourcePath`, `dogBreed.oKeys.singular`, which the breed headers wouldn't hold if they were installed: a later firmware release (Rulings, Follow-up).
 - A stored index of a source's values. The read takes every element of the source; ADR 0122 Amendment 1 names this as a stopgap.
 - A run on Neo4j: the image isn't built for this story.
 
-## Stop and ask
+## Rulings
 
-1. **Firmware's graph-rule element for rule 10 is under `firmware/`.** ADR 0122 Decision 5 clears rule 10's rule file and its rulebook entry, and says no file under `firmware/` changes. `firmware/versions/v1.0.0/concepts/graph-rule/elements/enumerated-value-allowed.json` is made from that entry and from the rule's `summary` and `refusals` by `node src/firmware/graph-rules.js`, and `--check` fails while it differs (EV16, `rules-7-10-check-fields.test.js` RC4). AC10 changes the entry, so the element changes with it, made by the script and never by hand, as story 97 did with its approval. On an instance seed-firmware installed, the next run answers that graph-rule node `changed` and writes it. **Ask:** clear this one generated file for this story. Without it, the entry and the summary stay as they are, and the entry's Check field goes on saying firmware's enumerations "aren't read", which this story makes false.
-2. **A fresh install reports Rover.** With rule 10 reading firmware's form, `graph list-misfits` and `rules check-brain` on a fresh install of v1.0.0 each report Rover's `dog.breed`, `goldenRetriever`, because dog breed has no elements (Background). The rule is right by ADR 0122 Decision 2: no element of dog breed holds that value. Two ways: (a) report it, and leave the fix to a firmware release that defines the two breed concepts and gives dog-breeds a `sourcePath` their headers hold, such as `conceptHeader.oKeys.singular`; rule 10's way on for a firmware node already says a value its file holds waits for a firmware release. (b) Rule 10 skips a link whose source has no element, as apply-enumerations skips one; then `dog.breed` takes any text until dog breed's first element, and the skip hides a real gap. **Recommended: (a).** The design and test plan assume (a).
+The design raised two points, and the owner ruled on each on 2026-12-11.
+
+1. **Firmware's graph-rule element for rule 10 is under `firmware/`.** ADR 0122 Decision 5 clears rule 10's rule file and its rulebook entry, and says no file under `firmware/` changes. `firmware/versions/v1.0.0/concepts/graph-rule/elements/enumerated-value-allowed.json` is made from that entry and from the rule's `summary` and `refusals` by `node src/firmware/graph-rules.js`, and `--check` fails while it differs (EV16, `rules-7-10-check-fields.test.js` RC4). AC10 changes the entry, so the element changes with it. The owner ruled that this one generated file is cleared for this story, written only by `node src/firmware/graph-rules.js` and never by hand, as story 97 did with its approval. If the script rewrites any other file under `firmware/`, those changes are reverted and the build stops to ask. On an instance seed-firmware installed, the next run answers that graph-rule node `changed` and writes it.
+2. **A fresh install reports Rover.** With rule 10 reading firmware's form, `graph list-misfits` and `rules check-brain` on a fresh install of v1.0.0 each report Rover's `dog.breed`, `goldenRetriever`, because dog breed has no elements (Background). The rule is right by ADR 0122 Decision 2: no element of dog breed holds that value. The owner ruled that rule 10 reports it as a true finding, and doesn't skip a link whose source has no element. Rule 10's way on for a firmware node already says a value its file holds waits for a firmware release.
+
+**Follow-up, a later firmware release.** Dog breed needs elements: the manifest's dog-breeds existing nodes name `golden-retriever` and `irish-setter`, which v1.0.0's concept list doesn't define. And dog-breeds' `sourcePath`, `dogBreed.oKeys.singular`, wouldn't match a concept header's JSON if they were defined: a header holds `conceptHeader.oKeys.singular`. Until that release, a fresh install reports Rover.
 
 ## Linked artifacts
 
