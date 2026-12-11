@@ -181,8 +181,7 @@ const DECLARES = new Set(['export', 'local', 'declare', 'typeset', 'readonly']);
  */
 const ALLOWED = {
   'docker/entrypoint.sh': [
-    { rule: 5, text: /neo4j-admin dbms set-initial-password "\$NEO4J_PASSWORD"/, why: 'sets the first password at container start; its own decision and boot test (story, Out of scope)' },
-    { rule: 4, text: /^\$\{?NEO4J_PASSWORD$/, why: 'node -e text at container start (two commands); fixed with the first-password change (story, Out of scope)' },
+    { rule: 5, text: /neo4j-admin dbms set-initial-password "\$NEO4J_PASSWORD"/, why: 'sets the first password once per start, before Neo4j is up; kept and accepted by story 19, since without it the default sign-in stays open' },
   ],
   'setup/create_nostr_identity.sh': [
     { rule: 4, text: /^\$\{?BRAINSTORM_RELAY_(PRIVKEY|NSEC)$/, why: "the assistant's key in node -e text at first start; a different secret with its own owner (story, Out of scope)" },
