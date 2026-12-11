@@ -109,6 +109,9 @@ function isFirmware(uuid) {
 //   isFirmwareNode(address)                          a node firmware made, as the reader says
 //   isFirmwareSetLink(node)                          false: the list names a set link's node, so its shape marks nothing
 //   isFirmwareOwn({ address })                       firmware's own node: a firmware concept's header, or a node it made
+//   firmwareSetLinkOf(address)                       the list's address when it names the node as one firmware installed
+//                                                    for a set link, else null: graph update-node's test (story #119,
+//                                                    ADR graph-operations-first-slice/0119 Decision 1, as amended)
 //   LETTER_TAGS, MAX_RECORD                          the tags that make a relationship letter; the longest record taken
 /** The tags the install target gives a set's relationship letter (src/firmware/target.js, 1c½), beside d, name and z. */
 const LETTER_TAGS = Object.freeze(['nodeFrom', 'nodeTo', 'relationshipType']);
@@ -142,6 +145,32 @@ function isFirmwareSetLink() {
 function isFirmwareOwn(node) {
   const { address } = isObject(node) ? node : {};
   return isFirmware(address) || isFirmwareNode(address);
+}
+/**
+ * The node at `address`, when the installed-firmware list says firmware installed it for one of its set links → the
+ * list's address; else null. The list names the node, and makes it an element of firmware's relationship concept: a
+ * HAS_ELEMENT the list names runs into it from relationship's superset, or from a set the list's IS_A_SUPERSET_OF puts
+ * below that superset. Firmware's relationship concept has no element files; its elements are the relationship letters
+ * the install makes for its sets. Only the list is read, from the reader's snapshot, so it runs no statement and never
+ * looks at the node's tags or record. In any state but listed (no list, nothing read, no assistant key) it answers
+ * null: callOperation refuses a write with no list, and with nothing read every node of the assistant's is firmware's.
+ */
+function firmwareSetLinkOf(address) {
+  const R = require('../../../lib/installedFirmware');
+  if (typeof address !== 'string' || R.firmwareState() !== 'listed' || !R.isFirmwareNode(address)) return null;
+  const header = R.conceptAddress('relationship');
+  if (!header) return null;
+  const { INIT, PROP, TERM } = R.rel();
+  const seen = new Set();
+  const queue = R.madeInto(TERM, address);
+  while (queue.length) {
+    const set = queue.shift();
+    if (seen.has(set)) continue;
+    seen.add(set);
+    if (R.madeInto(INIT, set).includes(header)) return R.listAddress();
+    queue.push(...R.madeInto(PROP, set));
+  }
+  return null;
 }
 
 // ── the refusals ──
@@ -968,7 +997,7 @@ module.exports = {
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_ASSISTANT_KEY, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,
-  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, LETTER_TAGS, MAX_RECORD, cleanInputs,
+  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,
   conceptNodes, readJson, derivedOf, headerOf, ownConcepts, standingAt, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, headersAt,
