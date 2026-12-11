@@ -18,7 +18,9 @@
  * other node, another author's, a person node, a placeholder or one of firmware's own elements, is changed only in the
  * owner's own section kept beside it, its tapestryOwnSections, which graph add-to-concept writes: its author's letter,
  * or firmware's file, is never written (design D4). What stays theirs, its name and a section its letter or file
- * holds, is refused by its kind. With tolerate, a change that still leaves the JSON not fitting is saved anyway, its
+ * holds, is refused by its kind. The node firmware installed for one of its set links, one of the instance's own by its
+ * author and kept in its json tag, is firmware's whole: every call on it is refused firmware-node (story
+ * graph-operations-first-slice #119, ADR 0119 Decision 3). With tolerate, a change that still leaves the JSON not fitting is saved anyway, its
  * misfits answered in tolerated and recorded as misfit-tolerated changes, with _schemas.js's pieces, which graph
  * add-to-concept shares (Decisions 4–9).
  */
@@ -104,18 +106,20 @@ function fieldsOf(value) {
 }
 
 /**
- * The refusal of what stays the author's, for a node kept beside (ADR dlist-watchlist/0002 Decision 2): its name, or,
+ * The refusal of what stays the author's, for a node kept beside (ADR dlist-watchlist/0002 Decision 2), or for the node
+ * firmware installed for one of its set links, which isn't kept beside: its name, or,
  * with `section` ({ key, concept }), a section its letter or firmware's file holds. Its code is its kind's, checked in
  * requireOwn's order: person-node, placeholder-node, firmware-node, not-own-node; input node. With `setLink`, the file
  * of the set whose link firmware installed as the node, it is firmware-node for that file; with `whole` too, the words
- * say its name and its JSON are the file's (story graph-operations-first-slice #119, ADR 0119 Decision 3).
+ * say the whole node is firmware's and offer no section kept beside, which it never has (story
+ * graph-operations-first-slice #119, ADR 0119 Decision 3).
  */
 function theirs(facts, section = null, { setLink = null, whole = false } = {}) {
   const keeps = "update-node changes only this instance's own section kept beside a node, in its tapestryOwnSections property";
   // `holder` is where the section is held, `whose` whose the name is.
   const what = (holder, whose) => {
     if (section) return `its \`${section.key}\` section, the section of ${conceptOf(section.concept)}, is the one ${holder} holds, and this instance keeps none beside it for that concept. ${keeps}.`;
-    if (whole) return `its name and its JSON, every section in it, are ${whose}. ${keeps}.`;
+    if (whole) return "the whole node is firmware's: its name, its tags and any JSON on it.";
     return `its name is ${whose}. ${keeps}, never its name.`;
   };
   const label = labelOf(facts);
@@ -128,7 +132,8 @@ function theirs(facts, section = null, { setLink = null, whole = false } = {}) {
   const file = X.firmwareElementOf(facts.uuid) || setLink;
   if (file || facts.own) {
     // A node kept beside that is the instance's own is firmware's (_memberships.js's keptIn): its element file's, or a
-    // part of firmware's definition no element file names.
+    // part of firmware's definition no element file names. A set-link node (setLink) is the instance's own and kept in
+    // its json tag; its file is its set's.
     const made = file ? `which its file ${file} defines: a firmware reinstall can make it again as that file says` : "which firmware's definition makes: a firmware reinstall can make it again";
     return refusal(FIRMWARE_NODE.code, `${label} is one of firmware's own elements, ${made}, so ${what(file ? 'its file' : "firmware's definition", file ? "the file's" : "firmware's")} Nothing changed. It changes in firmware's definition, through lifecycle seed-firmware (A10.37).`, { input: 'node' });
   }
