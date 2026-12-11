@@ -105,7 +105,7 @@ On 2026-12-10, with the reads that `tapestry-explorer-read` #3 records, the Prod
 - a concept's Relationships tab showed the sign-in prompt with no console error;
 - the neighboring pages answered 200, and the neighboring reads 401 signed out.
 
-A first run of the smoke script stopped at Tier 2 on a quoting error in the script itself, and a fixed run passed. No one has opened the three tabs there as the owner or an admin yet, and none of the three reads ran on staging's Neo4j. The records are in the main checkout's `tmp/explorer-4/staging/`.
+A first run of the smoke script stopped at Tier 2 on a quoting error in the script itself, and a fixed run passed. No one has opened the three tabs there as the owner or an admin yet. On the owner's yes, one read-only SSH session then called the three reads on staging's Neo4j 5.26.10, for seven concepts. All 40 calls answered 200, and the answers agreed with each other (ADR 0004, Measured, "On staging"). The records are in the main checkout's `tmp/explorer-4/staging/`.
 
 **On production (2026-12-11).** The promotion, TapestryProtocol/tapestry#383, was cut at `8678bd3b9`, staging's head after this story's merge, whose deploy was smoke-tested. Its bundle held 34 merged PRs: this story's #381 and 33 more. CI passed both parts, and it merged at 18:07:06 UTC as `c8abc3d80`, with `--match-head-commit`, after a safe verdict on the first check (18:07:01). Deploy run 48843797733 succeeded in 1 min 59 s. The smoke test was clean on all five tiers, signed out:
 
