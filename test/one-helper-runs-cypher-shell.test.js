@@ -8,7 +8,7 @@
  * Stack-free: no Neo4j, no strfry, no network. child_process is replaced by test/helpers/cypherShellStandIn.js, which
  * records every call and answers it from rules, building a failure the way Node builds it, so the suite sees what the
  * code would get from a real child process. The
- * six scripts left on the helper run in a child with the stand-in as a preload and their /var and /etc paths sent to a temp folder. stdout and stderr are captured at the stream, so every
+ * five scripts left on the helper run in a child with the stand-in as a preload and their /var and /etc paths sent to a temp folder. stdout and stderr are captured at the stream, so every
  * console method and any direct write is caught.
  *
  * The password is random per run and holds a space and a `$` (the conf reader stops at the first quote, so the one in
@@ -24,7 +24,8 @@
  * in story 23, and the instance status reads' eight in story 24, with their recorded answers
  * (test/fixtures/instance-status-reads-on-the-driver/answers-before.json). So AC-4 and AC-6, which were about route
  * answers, hold no test here any more. The customer GrapeRank scripts' four sites moved in story 25, with their texts
- * (test/fixtures/customer-graperank-on-the-driver/before.json).
+ * (test/fixtures/customer-graperank-on-the-driver/before.json), and deleteAllRelationships.js's two in story 26, with
+ * theirs (test/fixtures/delete-all-relationships-on-the-driver/before.json).
  */
 
 const fs = require('fs');
@@ -155,7 +156,8 @@ const has = (re) => (t) => re.test(body(t));
 const SITES = [
   // Route handlers: none. Event sync's two sites moved to the Bolt driver (story 22), the count routes' eight (story 23)
   // and the instance status reads' eight (story 24).
-  // Scripts: 14 sites in 6 files. The customer GrapeRank scripts' four moved to the Bolt driver (story 25).
+  // Scripts: 12 sites in 5 files. The customer GrapeRank scripts' four moved to the Bolt driver (story 25), and
+  // deleteAllRelationships.js's two (story 26).
   { id: 'createReconciliationQueue count', file: 'src/pipeline/reconcile/createReconciliationQueue.js', source: /runCypherShellSync\(\{(?=[^}]*query: countQuery)(?=[^}]*format: 'plain')(?=[^}]*connection: neo4j\(\))/ },
   { id: 'createReconciliationQueue page', file: 'src/pipeline/reconcile/createReconciliationQueue.js', source: /runCypherShellSync\(\{(?=[^}]*label: 'reconcile page of users')(?=[^}]*query[,\s}])(?=[^}]*format: 'plain')(?=[^}]*connection: neo4j\(\))/ },
   { id: 'createReconciliationQueue file', file: 'src/pipeline/reconcile/createReconciliationQueue.js', source: /runCypherShellSync\(\{(?=[^}]*file: queryFile)(?=[^}]*outFile: neo4jIdsFile)(?=[^}]*format: 'plain')(?=[^}]*connection: neo4j\(\))/ },
@@ -166,8 +168,6 @@ const SITES = [
   { id: 'processReconciliationQueue event id update', file: 'src/pipeline/reconcile/processReconciliationQueue.js', runs: ['reconcile'], pick: has(/SET u\.kind3EventId/), and: (t) => body(t).includes(PK_B), shellQuoting: true, failMatch: `${PK_B}[\\s\\S]*SET u\\.kind3EventId` },
   { id: 'logNeo4jMetrics executeCypher', file: 'src/neo4jDbHealth/logNeo4jMetrics.js', runs: ['metrics'], pick: all, failMatch: '' },
   { id: 'neo4jMaintenance executeCypher', file: 'src/neo4jDbHealth/neo4jMaintenance.js', runs: ['maintenance'], pick: all, failMatch: '' },
-  { id: 'deleteAllRelationships count', file: 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.js', runs: ['deleteAll'], pick: has(/count\(r\) as count/), failMatch: 'as count' },
-  { id: 'deleteAllRelationships batch', file: 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.js', runs: ['deleteAll'], pick: has(/DELETE r RETURN/), failMatch: 'as deleted' },
   { id: 'deleteFollows count', file: 'src/manage/deleteRels/deleteFollows/deleteFollows.js', runs: ['deleteFollows'], pick: has(/count\(r\) as count/), failMatch: 'as count' },
   { id: 'deleteFollows batch', file: 'src/manage/deleteRels/deleteFollows/deleteFollows.js', runs: ['deleteFollows'], pick: has(/DELETE r RETURN/), failMatch: 'as deleted' },
 ];
@@ -194,11 +194,6 @@ const SCRIPTS = {
   },
   metrics: { rel: 'src/neo4jDbHealth/logNeo4jMetrics.js', args: [], rules: [{ cypher: true, match: '', stdout: `heapUsed | heapMax${NL}1 | 2${NL}` }] },
   maintenance: { rel: 'src/neo4jDbHealth/neo4jMaintenance.js', args: ['all'], rules: [{ cypher: true, match: '', stdout: `name | type${NL}"i" | "RANGE"${NL}` }] },
-  deleteAll: {
-    rel: 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.js', args: [],
-    // A batch deletes nothing, so the loop stops after one batch even when the count fails (it loops until then).
-    rules: [{ cypher: true, match: 'as count', stdout: `count${NL}5${NL}` }, { cypher: true, match: 'as deleted', stdout: `deleted${NL}0${NL}` }],
-  },
   deleteFollows: {
     rel: 'src/manage/deleteRels/deleteFollows/deleteFollows.js', args: [],
     // A batch deletes nothing, so the loop stops after one batch even when the count fails (it loops until then).
