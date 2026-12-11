@@ -103,6 +103,10 @@ function loaded() {
     const { deriveAllNames } = require(${show(path.join(ROOT, 'src/lib/conceptNames.js'))});
     const X = require(${show(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))});
     const { loadRules } = require(${show(path.join(ROOT, 'src/operations/rules'))});
+    // Story graph-operations-first-slice #111: the rulebook is the graph's; the reader loads firmware 1.0.0's first.
+    const R = require(${show(path.join(ROOT, 'src/lib/installedFirmware.js'))});
+    const H = require(${show(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'))});
+    R.ensure(async (cypher, params) => (params && /:graph-rule$/.test(String(params.handle)) ? H.rulebookRows(process.env.TA_PUBKEY) : [])).then(() => {
     const { operations, problems } = loadOperations();
     const L = loadRules();
     // Story graph-operations-first-slice #101 (ADR 0101 Decisions 13 and 14): the check runs rulesAsked()'s rules, and
@@ -123,6 +127,7 @@ function loaded() {
       shared: Object.fromEntries(Object.entries(X).filter(([, v]) => v && typeof v === 'object')),
     };
     process.stdout.write('\\n@@' + JSON.stringify(out) + '@@\\n');
+    });
   `;
   const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, env: S.childEnv(dir), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 120000 });
   const m = /\n@@(.*)@@\n/s.exec(child.stdout || '');

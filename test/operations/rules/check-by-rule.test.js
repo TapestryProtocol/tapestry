@@ -319,25 +319,29 @@ test('BR10 [AC3]: complete is false on a page with a cursor, and true on the las
     const ROOT = ${JSON.stringify(ROOT)};
     const rules = require(path.join(ROOT, 'src/operations/rules'));
     const X = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
-    // Story graph-operations-first-slice #101 (ADR 0101 Decisions 12 to 14): a rule on RETIRED never runs, so a check
-    // whose book holds one is never complete. The path to true is shown over a book without it.
-    const book = X.rulebook().filter((r) => r.status !== 'retired' && !X.RETIRED.includes(r.name));
-    const keys = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
-    const lowest = [...book].sort((a, b) => a.number - b.number)[0].name;
-    const all = book.map((r) => ({
-      name: r.name,
-      scan: async (read, scope, page) => keys.filter((k) => !page || page.after === null || (page.inclusive ? k >= page.after : k > page.after)).slice(0, page ? page.limit : 2).map((node) => ({ node })),
-      violations: async (items) => (r.name === lowest ? items.map((item) => ({ item, code: 'broken', message: 'x', node: { tapestryKey: item.node } })) : []),
-    }));
-    rules.loadRules = () => ({ rules: all, problems: [] });
-    delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
-    const X2 = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
-    const realBook = X2.rulebook;
-    X2.rulebook = () => realBook().filter((r) => !X2.RETIRED.includes(r.name));
-    const graph = require(path.join(ROOT, 'src/operations/graph'));
-    graph.read = async () => [];
-    const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
+    // Story graph-operations-first-slice #111: the rulebook is the graph's, so the reader loads firmware 1.0.0's first.
+    const R = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+    const H = require(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'));
     (async () => {
+      await R.ensure(async (cypher, params) => (params && /:graph-rule$/.test(String(params.handle)) ? H.rulebookRows(${JSON.stringify(S.TA)}) : []));
+      // Story graph-operations-first-slice #101 (ADR 0101 Decisions 12 to 14): a rule on RETIRED never runs, so a check
+      // whose book holds one is never complete. The path to true is shown over a book without it.
+      const book = X.rulebook().filter((r) => r.status !== 'retired' && !X.RETIRED.includes(r.name));
+      const keys = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
+      const lowest = [...book].sort((a, b) => a.number - b.number)[0].name;
+      const all = book.map((r) => ({
+        name: r.name,
+        scan: async (read, scope, page) => keys.filter((k) => !page || page.after === null || (page.inclusive ? k >= page.after : k > page.after)).slice(0, page ? page.limit : 2).map((node) => ({ node })),
+        violations: async (items) => (r.name === lowest ? items.map((item) => ({ item, code: 'broken', message: 'x', node: { tapestryKey: item.node } })) : []),
+      }));
+      rules.loadRules = () => ({ rules: all, problems: [] });
+      delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
+      const X2 = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+      const realBook = X2.rulebook;
+      X2.rulebook = () => realBook().filter((r) => !X2.RETIRED.includes(r.name));
+      const graph = require(path.join(ROOT, 'src/operations/graph'));
+      graph.read = async () => [];
+      const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
       const pages = [await check.run({ scope: 'graph', limit: 1 })];
       while (pages[pages.length - 1].cursor && pages.length < 10) pages.push(await check.run({ scope: 'graph', limit: 1, cursor: pages[pages.length - 1].cursor }));
       process.stdout.write('RESULT:' + JSON.stringify(pages.map((p) => ({ n: p.violations.length, cursor: !!p.cursor, stopped: p.stopped, complete: p.complete, notRun: p.notRun.length, judged: p.judged, found: p.found }))));

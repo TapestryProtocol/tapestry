@@ -40,6 +40,10 @@
  *        concept-or-set and no-scope (review round 1, finding 3)
  *   GN14 the load goes through the graph for a write (create-set, before its transaction opens), a rules read
  *        (list-rules) and export nostr (review round 1, finding 7)
+ *
+ * Story graph-operations-first-slice #111 (ADR graph-operations-first-slice/0111 Decisions 1 and 9): the load runs a
+ * third statement, F3, over the graph-rule concept's elements, so GN7, GN8 and GN14 count three. F3 is F1 with one more
+ * column, so the fake's log, which cuts a statement at 200 characters, shows the two alike.
  */
 
 const fs = require('fs');
@@ -234,16 +238,17 @@ test('GN6 [AC3]: K.isFirmware with the folder empty throws, naming the manifest:
 const WALK = '/api/tapestry/graph/walk';
 const qs = (params) => { const u = new URLSearchParams(); for (const [k, v] of Object.entries(params)) for (const x of [].concat(v)) u.append(k, String(x)); return u.toString(); };
 
-/** F1 and F2 as the reader writes them, one line and cut as the Cypher fake's log cuts them. */
+/** F1, F2 and F3 as the reader writes them, one line and cut as the Cypher fake's log cuts them, and F3's parameters. */
 let STATEMENTS = null;
 function readerStatements() {
   if (STATEMENTS) return STATEMENTS;
   const said = inChild((ctx) => {
     const out = [];
-    return ctx.R.ensure(async (cypher) => { out.push(cypher); return []; }).then(() => out);
+    return ctx.R.ensure(async (cypher, params) => { out.push([cypher, params]); return []; }).then(() => out);
   });
-  assert(said.length === 2, `the reader's load runs two statements; got ${said.length}`);
-  STATEMENTS = said.map((q) => oneLine(q).slice(0, 200));
+  assert(said.length === 3, `the reader's load runs three statements; got ${said.length}`);
+  assert(show(said[2][1]) === show({ handle: `39998:${TA}:graph-rule` }), `the third's parameters are the graph-rule concept's handle; got ${show(said[2][1])}`);
+  STATEMENTS = said.map(([q]) => oneLine(q).slice(0, 200));
   return STATEMENTS;
 }
 
@@ -295,16 +300,16 @@ let QUIET = null;
 const quiet = () => { if (!QUIET) QUIET = walkRun(); return QUIET; };
 
 test('GN7 [AC4]: with firmwareLoad through-graph, F1 and F2 run through the graph before the walk\'s first statement, once a run; refused walks run nothing', () => {
-  const [F1, F2] = readerStatements();
+  const [F1, F2, F3] = readerStatements();
   const { a, log } = through();
   assert(a.req('missing').status === 400 && a.req('missing').body.code === 'missing-input', `a walk with no from is refused missing-input; got ${a.req('missing').status} ${show(a.req('missing').body)}`);
   assert(a.req('invalid').status === 400 && a.req('invalid').body.code === 'invalid-input', `a walk with depth abc is refused invalid-input; got ${a.req('invalid').status} ${show(a.req('invalid').body)}`);
   assert(a.req('walk').status === 200 && a.req('again').status === 200, `both walks answer 200; got ${a.req('walk').status} and ${a.req('again').status}`);
   const all = reads(log);
-  assert(all.length > 2, `the walks ran statements; got ${show(all)}`);
-  assert(all[0].query === F1 && all[1].query === F2, `the log's first two statements are the reader's F1 and F2 (the refused walks ran none before them); got ${show(all.slice(0, 2).map((e) => e.query))}`);
-  const loads = all.filter((e) => e.query === F1 || e.query === F2);
-  assert(loads.length === 2, `the second walk adds neither; got ${loads.length} of them`);
+  assert(all.length > 3, `the walks ran statements; got ${show(all)}`);
+  assert(all[0].query === F1 && all[1].query === F2 && all[2].query === F3, `the log's first three statements are the reader's F1, F2 and F3 (the refused walks ran none before them); got ${show(all.slice(0, 3).map((e) => e.query))}`);
+  const loads = all.filter((e) => e.query === F1 || e.query === F2 || e.query === F3);
+  assert(loads.length === 3, `the second walk adds none; got ${loads.length} of them`);
 });
 
 test('GN7a [AC4; review round 1, finding 1]: the two refused walks in a run of their own, with firmwareLoad through-graph: no load and no statement', () => {
@@ -321,11 +326,11 @@ test('GN8 [AC4, AC5]: with the harness\'s own load, the log holds neither F1 nor
   const all = reads(q.log);
   assert(all.length > 0 && !all.some((e) => e.query === F1 || e.query === F2), `the log holds the walk's statements and not the load's; got ${show(all.map((e) => e.query.slice(0, 80)))}`);
   assert(JSON.stringify(q.a.req('walk').body) === JSON.stringify(t.a.req('walk').body), `the walk answers the same either way; got ${show(q.a.req('walk').body).slice(0, 300)} and ${show(t.a.req('walk').body).slice(0, 300)}`);
-  assert(q.reader && q.reader.ensureCalls >= 1 && q.reader.quietReads === 2, `the harness's load ran, its two reads kept out of the log; got ${show(q.reader)}`);
+  assert(q.reader && q.reader.ensureCalls >= 1 && q.reader.quietReads === 3, `the harness's load ran, its three reads kept out of the log; got ${show(q.reader)}`);
   const f = walkRun({ failing: true });
   const w = f.a.req('walk');
   assert(w.status === 500 && w.body.code === 'failed' && /graph walk failed/.test(w.body.error) && /unreachable/.test(w.body.error), `the walk fails at its own first read, its own 500; got ${w.status} ${show(w.body)}`);
-  assert(f.reader && f.reader.quietReads === 2, `the load took no failure: its two reads answered; got ${show(f.reader)}`);
+  assert(f.reader && f.reader.quietReads === 3, `the load took no failure: its three reads answered; got ${show(f.reader)}`);
 });
 
 test('GN8a [AC4; review round 1, findings 2 and 3]: with firmwareLoad through-graph and the graph failing, the load fails and is recorded, and the walk fails at its own first read', () => {
@@ -529,7 +534,7 @@ test('GN13 [AC4; review round 1, finding 3]: over a dead graph, list-elements an
 });
 
 test('GN14 [AC4; review round 1, finding 7]: the load goes through the graph for create-set, before its transaction opens, and for rules list-rules and export nostr', async () => {
-  const [F1, F2] = readerStatements();
+  const [F1, F2, F3] = readerStatements();
   const G = require('../../helpers/createSetGraph');
   const seed = await G.seedCreateSet();
   H.seedFirmware(seed.state);
@@ -552,7 +557,7 @@ test('GN14 [AC4; review round 1, finding 7]: the load goes through the graph for
   const rl = S.answered(r).req('rules');
   assert(rl.status === 200, `rules list-rules answers 200; got ${rl.status} ${show(rl.body).slice(0, 300)}`);
   const rlog = reads(readState(w.file).log || []);
-  assert(rlog.length >= 2 && rlog[0].query === F1 && rlog[1].query === F2, `rules list-rules: the log starts with F1 and F2; got ${show(rlog.slice(0, 2).map((e) => e.query.slice(0, 80)))}`);
+  assert(rlog.length >= 3 && rlog[0].query === F1 && rlog[1].query === F2 && rlog[2].query === F3, `rules list-rules: the log starts with F1, F2 and F3; got ${show(rlog.slice(0, 3).map((e) => e.query.slice(0, 80)))}`);
 
   const x = walkState();
   const e = S.runHarness({ firmwareLoad: 'through-graph', scenarios: [{ graphFake: { stateFile: x.file, engine: 'cypher' }, requests: [
@@ -561,7 +566,7 @@ test('GN14 [AC4; review round 1, finding 7]: the load goes through the graph for
   const ex = S.answered(e).req('ex');
   assert(ex.status === 400 && ex.body.code === 'no-scope', `export nostr with no scope answers 400 no-scope; got ${ex.status} ${show(ex.body)}`);
   const elog = reads(readState(x.file).log || []);
-  assert(elog.length === 2 && elog[0].query === F1 && elog[1].query === F2, `export nostr: the load ran F1 and F2 through the graph, and nothing else ran; got ${show(elog.map((q) => q.query.slice(0, 80)))}`);
+  assert(elog.length === 3 && elog[0].query === F1 && elog[1].query === F2 && elog[2].query === F3, `export nostr: the load ran F1, F2 and F3 through the graph, and nothing else ran; got ${show(elog.map((q) => q.query.slice(0, 80)))}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
