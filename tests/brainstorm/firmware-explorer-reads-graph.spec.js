@@ -24,7 +24,8 @@ const SEEDED = require('./fixtures/firmware-explorer-seeded.json');
  *   B4 also: the banner reads "All 41 concepts are installed." and "(v)" is nowhere on the page.
  *   B6 — not installed, with no version recorded: the summary heading says so, and neither "vnull" nor "(v)" is drawn.
  *   B7 — the page says what the concepts are: with a list (the fixture's SEEDED answers) one line names the list; with
- *        none (its TODAY answers, 16 concepts) the line says they are the kernel's 16.
+ *        none (its TODAY answers, the kernel's slugs: 17 since tapestry joined the table) the line says they are the
+ *        kernel's, and gives their count.
  *
  * ── Fixed here (test plan B0) ────────────────────────────────────────────────────────────────────────────────────
  * The page's words in place of a missing version: NO_VERSION below. The words that say what the concepts are: BASIS_LIST
@@ -222,7 +223,7 @@ test.describe('The Firmware page shows the firmware installed in the graph (grap
     expect(body).not.toContain('(v)');
   });
 
-  test('B7: the page says what the concepts are: the installed-firmware list\'s, or with none the kernel\'s 16 (AC9)', async ({ page }) => {
+  test('B7: the page says what the concepts are: the installed-firmware list\'s, or with none the kernel\'s slugs (AC9)', async ({ page }) => {
     await mock(page);
     let main = await open(page);
     await expect(main.locator('.firmware-basis')).toHaveText(BASIS_LIST);
@@ -231,8 +232,9 @@ test.describe('The Firmware page shows the firmware installed in the graph (grap
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await mock(page, today);
     main = await open(page);
-    await expect(main.locator('.firmware-basis')).toHaveText(BASIS_KERNEL(16));
+    const k = SEEDED.today.manifest.concepts.length;
+    await expect(main.locator('.firmware-basis')).toHaveText(BASIS_KERNEL(k));
     const line = squash(await headerLine(page).innerText());
-    expect(line).toContain('16 concepts');
+    expect(line).toContain(`${k} concepts`);
   });
 });

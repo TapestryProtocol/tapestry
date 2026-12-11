@@ -30,8 +30,8 @@
  *   concepts()                the installed firmware's concepts, [{ slug, address }] ordered by slug (story
  *                             graph-operations-first-slice #96, ADR graph-operations-first-slice/0096 Decision 1): with an
  *                             installed list, each header address it names under the assistant, the slug its d-tag; with
- *                             none, or one that names no such header, the kernel's sixteen at their addresses; with no
- *                             assistant key, the sixteen, address null
+ *                             none, or one that names no such header, the kernel's slugs at their addresses; with no
+ *                             assistant key, the kernel's slugs, address null
  *   basis()                   'list' when concepts() comes from an installed list, 'kernel' otherwise (Decision 1)
  *
  * Which relationship-type elements are firmware's (Decision 3): with an installed list, those whose address it names;

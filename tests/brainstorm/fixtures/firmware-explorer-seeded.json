@@ -1485,6 +1485,14 @@
           "description": "The universal set for a concept — the superset of all X."
         },
         {
+          "slug": "tapestry",
+          "categories": [],
+          "name": "tapestry",
+          "plural": "tapestries",
+          "pluralSlug": "tapestries",
+          "description": "A graph of concept graphs that validates against normalization rules."
+        },
+        {
           "slug": "validation-tool",
           "categories": [],
           "name": "validation tool",
@@ -1595,8 +1603,8 @@
       "success": true,
       "installed": true,
       "partial": false,
-      "installedCount": 16,
-      "totalCount": 16,
+      "installedCount": 17,
+      "totalCount": 17,
       "missing": [],
       "installedSlugs": [
         "concept-graph",
@@ -1613,6 +1621,7 @@
         "relationship-type",
         "set",
         "superset",
+        "tapestry",
         "validation-tool",
         "word"
       ],

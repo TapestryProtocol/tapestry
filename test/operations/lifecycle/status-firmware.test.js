@@ -33,12 +33,12 @@
  *
  * Story graph-operations-first-slice #96 (ADR graph-operations-first-slice/0096 Decision 7, which replaces ADR 0069
  * Decision 2): the concepts counted are the installed firmware's, from the installed-firmware reader: those its list
- * names, or the kernel's sixteen with no list (`basis`). FS2, FS3, FS8, FS12 and FS14 are re-aimed to it. The plan's
+ * names, or the kernel's slugs with no list (`basis`). FS2, FS3, FS8, FS12 and FS14 are re-aimed to it. The plan's
  * FS12 to FS17 run as FS17 to FS22, each with no firmware folder unless it says otherwise:
  *   FS17 seeded: version null, installedVersion 1.0.0, all 41, basis list; the first sentence names nothing carried
  *   FS18 seeded minus dog: some, missing dog
- *   FS19 today's install: all of the kernel's 16, basis kernel
- *   FS20 empty: none of the kernel's 16, and the sentence says no files are carried; no assistant key, says so
+ *   FS19 today's install: all of the kernel's slugs, basis kernel
+ *   FS20 empty: none of the kernel's slugs, and the sentence says no files are carried; no assistant key, says so
  *   FS21 every read failing: { known: false, problem } even after a good run in the same process; the other parts answer
  *   FS22 status.js no longer holds firmwareHeadersIn; _concepts.headersAt answers by address
  * Story 96, review round 1: FS1, FS4, FS13 and FS16 are re-aimed to the owner's ruling of 2026-12-10 (with a list,
@@ -61,9 +61,11 @@ const CONCEPTS_FILE = path.join(ROOT, 'src/operations/catalog/graph/_concepts.js
 const MANIFEST = require(path.join(F.ACTIVE, 'manifest.json'));
 const SLUGS = MANIFEST.concepts.map((c) => c.slug);
 // The installed firmware's concepts come in slug order (ADR graph-operations-first-slice/0096 Decision 1); with no
-// installed-firmware list they are the kernel's sixteen.
+// installed-firmware list they are the kernel's slugs.
 const SORTED = [...SLUGS].sort();
 const KERNEL = [...require('../../helpers/installedFirmwareGraph').SLUGS].sort();
+// How many slugs the kernel table holds (17 since tapestry joined it); counted from the helper, never a literal.
+const K = KERNEL.length;
 const GUARDED = ['concept-header', 'superset', 'set', 'word', 'graph'];
 
 const firmwareA = () => F.sharedFirmware();
@@ -106,12 +108,12 @@ test('FS1 [AC2, AC3, AC4]: seeded from files: all, every concept in the graph, n
   assert(p.seeded.at && first.includes(p.seeded.at) && String(p.note).split(p.seeded.at).length === 2, `the first sentence holds seeded.at, and the note gives it once; got ${show(p.note)}`);
 });
 
-test('FS2 [AC3, AC4; story 96 AC6]: today\'s signed install: all of the kernel\'s 16, every header labelled NostrEvent, installedBy install, installedVersion null; the note says it records no version and names the version carried', async () => {
+test('FS2 [AC3, AC4; story 96 AC6]: today\'s signed install: all of the kernel\'s slugs, every header labelled NostrEvent, installedBy install, installedVersion null; the note says it records no version and names the version carried', async () => {
   const { part: p } = await statusOf('todays');
-  // Story 96 (ADR 0096 Decision 7): with no installed-firmware list, the concepts counted are the kernel's sixteen.
-  assert(p.installed === 'all' && p.concepts === 16 && p.basis === 'kernel' && p.conceptsInGraph === p.concepts && p.missing.length === 0, `installed all of the kernel's 16; got ${show({ installed: p.installed, concepts: p.concepts, basis: p.basis, conceptsInGraph: p.conceptsInGraph, missing: p.missing })}`);
+  // Story 96 (ADR 0096 Decision 7): with no installed-firmware list, the concepts counted are the kernel's slugs.
+  assert(p.installed === 'all' && p.concepts === K && p.basis === 'kernel' && p.conceptsInGraph === p.concepts && p.missing.length === 0, `installed all of the kernel's ${K}; got ${show({ installed: p.installed, concepts: p.concepts, basis: p.basis, conceptsInGraph: p.conceptsInGraph, missing: p.missing })}`);
   assert(p.withLetters === p.concepts && p.installedBy === 'install' && p.installedVersion === null && p.seeded === null,
-    `withLetters 16, installedBy install, installedVersion null, seeded null; got ${show({ withLetters: p.withLetters, installedBy: p.installedBy, installedVersion: p.installedVersion, seeded: p.seeded })}`);
+    `withLetters ${K}, installedBy install, installedVersion null, seeded null; got ${show({ withLetters: p.withLetters, installedBy: p.installedBy, installedVersion: p.installedVersion, seeded: p.seeded })}`);
   const first = firstSentence(p.note);
   assert(/\binstalled\b/i.test(first) && !/not installed|partly/i.test(first) && /today's install/.test(first) && /no version/.test(first) && first.includes('1.0.0'),
     `the first sentence says installed, by today's install, which records no version, and names 1.0.0 as carried; got ${show(p.note)}`);
@@ -123,7 +125,7 @@ test('FS2 [AC3, AC4; story 96 AC6]: today\'s signed install: all of the kernel\'
 
 test('FS3 [AC2, AC3, AC4; story 96 AC6]: an empty graph: none, every kernel slug missing, installedBy and installedVersion null; the note says not installed and names lifecycle seed-firmware', async () => {
   const { part: p } = await statusOf('empty');
-  assert(p.installed === 'none' && p.conceptsInGraph === 0 && p.concepts === 16 && p.basis === 'kernel' && show(p.missing) === show(KERNEL), `none, 0, the kernel's sixteen missing in slug order; got ${show({ installed: p.installed, conceptsInGraph: p.conceptsInGraph, concepts: p.concepts, basis: p.basis, missing: p.missing })}`);
+  assert(p.installed === 'none' && p.conceptsInGraph === 0 && p.concepts === K && p.basis === 'kernel' && show(p.missing) === show(KERNEL), `none, 0, the kernel's slugs missing in slug order; got ${show({ installed: p.installed, conceptsInGraph: p.conceptsInGraph, concepts: p.concepts, basis: p.basis, missing: p.missing })}`);
   assert(p.withLetters === 0 && p.installedBy === null && p.installedVersion === null, `withLetters 0, installedBy and installedVersion null; got ${show({ withLetters: p.withLetters, installedBy: p.installedBy, installedVersion: p.installedVersion })}`);
   const first = firstSentence(p.note);
   assert(/not installed/i.test(first) && /lifecycle seed-firmware/.test(first) && first.includes('1.0.0'), `the first sentence says not installed, names the version carried and lifecycle seed-firmware; got ${show(p.note)}`);
@@ -269,15 +271,15 @@ test('FS13 [AC4; finding 4; story 96, the owner\'s ruling]: today\'s install, no
   // is said only with no list, where the NostrEvent label alone counts.
   const s = F.withoutLabel(await F.todayState(), headerOf('word'));
   const p = partOf(s);
-  assert(p.basis === 'kernel' && p.conceptsInGraph === 16 && p.withLetters === 15, `basis kernel, 16 in the graph, withLetters 15; got ${show({ basis: p.basis, conceptsInGraph: p.conceptsInGraph, withLetters: p.withLetters })}`);
+  assert(p.basis === 'kernel' && p.conceptsInGraph === K && p.withLetters === K - 1, `basis kernel, ${K} in the graph, withLetters ${K - 1}; got ${show({ basis: p.basis, conceptsInGraph: p.conceptsInGraph, withLetters: p.withLetters })}`);
   assert(/1 of the concepts in the graph has no NostrEvent label, so GET \/api\/ready, GET \/api\/firmware\/install-status and the Firmware Explorer page count it missing, whether or not export nostr has signed it, until those readers count the node at each address as status does\./.test(p.note),
     `the singular, naming the three readers; got ${show(p.note)}`);
 });
 
 test('FS14 [AC3, AC4; finding 4]: seeded, then its installed-firmware graph removed: installedBy null, and the first sentence says neither install\'s record is in the graph', () => {
   const p = partOf(seededWithout([F.installedGraphAddress()]));
-  // Story 96: with the list gone, the kernel's sixteen are counted.
-  assert(p.installed === 'all' && p.concepts === 16 && p.basis === 'kernel' && p.installedBy === null && p.installedVersion === null && p.seeded === null, `all of the kernel's 16, installedBy null, seeded null; got ${show({ installed: p.installed, concepts: p.concepts, basis: p.basis, installedBy: p.installedBy, seeded: p.seeded })}`);
+  // Story 96: with the list gone, the kernel's slugs are counted.
+  assert(p.installed === 'all' && p.concepts === K && p.basis === 'kernel' && p.installedBy === null && p.installedVersion === null && p.seeded === null, `all of the kernel's ${K}, installedBy null, seeded null; got ${show({ installed: p.installed, concepts: p.concepts, basis: p.basis, installedBy: p.installedBy, seeded: p.seeded })}`);
   assert(/neither install's record/.test(firstSentence(p.note)) && /carries 1\.0\.0/.test(firstSentence(p.note)), `the first sentence says neither record is in the graph and names the version carried; got ${show(p.note)}`);
 });
 
@@ -376,25 +378,25 @@ test('FS18 (plan FS13) [story 96 AC6, AC7]: seeded minus dog, no firmware folder
   assert(p.installed === 'some' && show(p.missing) === show(['dog']) && p.conceptsInGraph === 40, `some, [dog], 40; got ${show({ installed: p.installed, missing: p.missing, conceptsInGraph: p.conceptsInGraph })}`);
 });
 
-test('FS19 (plan FS14) [story 96 AC6, AC7]: today\'s install, no firmware folder: all of the kernel\'s 16, by today\'s install, no version either way', async () => {
+test('FS19 (plan FS14) [story 96 AC6, AC7]: today\'s install, no firmware folder: all of the kernel\'s slugs, by today\'s install, no version either way', async () => {
   const p = noFolder(await F.todayState()).part;
-  const want = { installed: 'all', concepts: 16, basis: 'kernel', installedBy: 'install', installedVersion: null, version: null };
+  const want = { installed: 'all', concepts: K, basis: 'kernel', installedBy: 'install', installedVersion: null, version: null };
   for (const [k, v] of Object.entries(want)) assert(show(p[k]) === show(v), `${k} is ${show(v)}; got ${show(p[k])}`);
-  assert(firstSentence(p.note).includes("16 of the kernel's 16 concepts"), `the first sentence counts the kernel's 16; got ${show(p.note)}`);
+  assert(firstSentence(p.note).includes(`${K} of the kernel's ${K} concepts`), `the first sentence counts the kernel's ${K}; got ${show(p.note)}`);
   // Review round 1, finding 6 (S8): with no files, nothing is said of what the instance carries.
   assert(!/carries/.test(p.note) && !/null/.test(p.note), `the note says nothing of what is carried, and never null; got ${show(p.note)}`);
 });
 
-test('FS20 (plan FS15) [story 96 AC6, AC7]: an empty graph, no firmware folder: none of the kernel\'s 16, and a sentence that says no files are carried; with no assistant key, it says so', () => {
+test('FS20 (plan FS15) [story 96 AC6, AC7]: an empty graph, no firmware folder: none of the kernel\'s slugs, and a sentence that says no files are carried; with no assistant key, it says so', () => {
   const p = noFolder(F.emptyGraph()).part;
-  assert(p.installed === 'none' && p.concepts === 16, `none of 16; got ${show({ installed: p.installed, concepts: p.concepts })}`);
+  assert(p.installed === 'none' && p.concepts === K, `none of ${K}; got ${show({ installed: p.installed, concepts: p.concepts })}`);
   const first = firstSentence(p.note);
-  assert(first === "Firmware is not installed: none of the kernel's 16 concepts are in the graph, and this instance carries no firmware files.", `the first sentence; got ${show(first)}`);
+  assert(first === `Firmware is not installed: none of the kernel's ${K} concepts are in the graph, and this instance carries no firmware files.`, `the first sentence; got ${show(first)}`);
   assert(!/seed-firmware installs it/.test(p.note), `no pointer at seed-firmware, which needs files; got ${show(p.note)}`);
   const n = noFolder(F.emptyGraph(), { noAssistant: true }).part;
   assert(n.installed === 'none' && /no assistant key/.test(firstSentence(n.note)), `no assistant key: none, and the sentence says so; got ${show({ installed: n.installed, note: n.note })}`);
-  // Review round 1, finding 6 (S5): the sixteen are missing, in slug order.
-  assert(show(n.missing) === show(KERNEL) && n.concepts === 16 && n.conceptsInGraph === 0, `no assistant key: missing is the kernel's sixteen; got ${show({ missing: n.missing, concepts: n.concepts })}`);
+  // Review round 1, finding 6 (S5): the kernel's slugs are missing, in slug order.
+  assert(show(n.missing) === show(KERNEL) && n.concepts === K && n.conceptsInGraph === 0, `no assistant key: missing is the kernel's slugs; got ${show({ missing: n.missing, concepts: n.concepts })}`);
 });
 
 test('FS21 (plan FS16) [story 96 AC6; Decision 7]: with every read failing the firmware part is { known: false, problem } and the other parts answer; after a good run in the same process, still unknown', () => {

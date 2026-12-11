@@ -35,8 +35,8 @@ Option B is chosen.
 `src/lib/installedFirmware.js` gains one export, `concepts()`. It answers an array of `{ slug, address }`:
 
 - With an installed-firmware list: every address in the list whose kind is the kernel table's `headerKind` and whose author is the instance's assistant. The slug is the address's d-tag. The order is by slug.
-- With no list, or a list that names no such header: the kernel table's sixteen slugs, each at `conceptAddress(slug)`. seed-firmware never writes a list that names no header, so one that does is damaged or made by hand, and counting it would read an empty graph as ready (review round 1, finding 2).
-- With no assistant key: the sixteen slugs with `address: null`.
+- With no list, or a list that names no such header: the kernel table's slugs (17 since `tapestry` joined), each at `conceptAddress(slug)`. seed-firmware never writes a list that names no header, so one that does is damaged or made by hand, and counting it would read an empty graph as ready (review round 1, finding 2).
+- With no assistant key: the kernel table's slugs with `address: null`.
 
 It also gains `basis()`, which answers `'list'` when `concepts()` comes from the list and `'kernel'` otherwise. Both read the snapshot and make no read of their own. The slug-and-address rule stays in the reader.
 
@@ -61,7 +61,7 @@ The install-status, ready, manifest and concept routes are routes. `callOperatio
 What is counted changes with the basis:
 
 - With a list, every header the list names must be in the graph labelled `NostrEvent` or `TapestryNode`. seed-firmware writes its headers as `ListHeader`, `ConceptHeader` and `TapestryNode`, with no `NostrEvent` label, so a graph it filled alone is counted by the `TapestryNode` label.
-- With no list, the kernel's sixteen headers must be labelled `NostrEvent`, as before. Today's install writes all its headers first, so this is true partway through an install, as it is today for all 41. An instance that installs on boot still waits for the marker.
+- With no list, the headers of the kernel's slugs (17 since `tapestry` joined) must be labelled `NostrEvent`, as before. Every firmware version the repository carries holds all of them, `tapestry` included, so an instance today's install filled counts 17 of 17. Today's install writes all its headers first, so this is true partway through an install, as it is today for all 41. An instance that installs on boot still waits for the marker.
 - With no firmware and no assistant key, the answer is 503 `firmware`.
 
 A test pins each of these and the body's keys (test plan RD1 to RD10).
@@ -100,8 +100,8 @@ This replaces ADR 0069 Decision 2: the list of concepts is the installed firmwar
 The sentences change in three places:
 
 - With no files carried, no sentence says what the instance carries. The installed sentence reads, for example, `Firmware 1.0.0 is installed: all 41 of its concepts are in the graph, put there by lifecycle seed-firmware at <when>.`
-- With nothing installed and no files carried: `Firmware is not installed: none of the kernel's 16 concepts are in the graph, and this instance carries no firmware files.` It does not point at `lifecycle seed-firmware`, which needs files.
-- With `basis: 'kernel'` and headers present, the count is of the kernel's 16 concepts, and the sentence says so: `16 of the kernel's 16 concepts are in the graph`.
+- With nothing installed and no files carried: `Firmware is not installed: none of the kernel's 17 concepts are in the graph, and this instance carries no firmware files.` It does not point at `lifecycle seed-firmware`, which needs files.
+- With `basis: 'kernel'` and headers present, the count is of the kernel's slugs (17 since `tapestry` joined), and the sentence says so: `17 of the kernel's 17 concepts are in the graph`.
 - The sentence that says how many headers have no `NostrEvent` label, and that `/api/ready`, install-status and the Firmware page count them missing, is said only with `basis: 'kernel'`. With a list those readers count a `TapestryNode` too (Decision 4), so the sentence would be false.
 
 ### Decision 8. The manifest route answers from the graph
@@ -131,7 +131,7 @@ The page is `ui/src/pages/settings/FirmwareExplorer.jsx`, reached at the `firmwa
 - The install banner prints `(v{installStatus.activeVersion})`. With null it prints nothing in its place.
 - The category filter is not drawn when `manifest.categories` is empty.
 - The integration tabs, and the Integrations divider above them, are not drawn when `elements`, `enumerations` and `sets` are all empty.
-- One line under the header says what the concepts are: those in the installed-firmware list, or, with `basis: 'kernel'`, the kernel's 16 (review round 1, finding 7). Without it a reader sees 16 where the page listed 41 and nothing says why.
+- One line under the header says what the concepts are: those in the installed-firmware list, or, with `basis: 'kernel'`, the kernel's slugs (17 since `tapestry` joined) (review round 1, finding 7). Without it a reader sees 17 where the page listed 41 and nothing says why.
 
 The fixture also holds the manifest and install-status answers over today's install, so the browser check reads the kernel's line from what the routes answer.
 
@@ -153,7 +153,7 @@ The browser check is one Playwright spec in `tests/brainstorm/`, in the form the
 
 - An instance with no firmware folder answers all five routes and `lifecycle status`, once `registerNormalizeRoutes` stops requiring the install route there (Decision 12).
 - A graph filled only by seed-firmware reads ready, and install-status counts its headers (Decision 4, the owner's ruling).
-- Before the install route runs seed-firmware, an instance installed by today's install is counted against the kernel's sixteen concepts. `installed` and `totalCount` say 16 where they said 41, and `basis: 'kernel'` says why. Once every instance has a list, the count is the installed firmware's.
+- Before the install route runs seed-firmware, an instance installed by today's install is counted against the kernel's slugs (17 since `tapestry` joined). `installed` and `totalCount` say 17 where they said 41, and `basis: 'kernel'` says why. Once every instance has a list, the count is the installed firmware's.
 - The Firmware page loses its category filter and its integration tables. The owner may want the categories recorded in the graph by a later story.
 - ADR 0069 Decision 2 is replaced by Decision 7 here. The status-firmware suite's cases that count against the carried manifest are re-aimed.
 - `/api/ready` reads at most two more statements every five seconds.

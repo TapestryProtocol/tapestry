@@ -61,26 +61,26 @@ These load the reader in the harness over `installedFirmwareGraph.seedFirmware` 
 
 - **IC1** With a list (`seedFirmware(state, { list: true })`), after `ensure`, `concepts()` answers one `{ slug, address }` per header address in the list, each address `39998:<TA>:<slug>`, ordered by slug, and `basis()` is `'list'`.
 - **IC2** A list that also names a header by another author (`extra` with a `39998:<other>:thing` address): `concepts()` leaves it out.
-- **IC3** A list that names a non-kernel header of the assistant's (`39998:<TA>:dog`): `concepts()` includes `dog`, and the length is the kernel's sixteen plus one.
-- **IC4** With no list: `concepts()` is the kernel's sixteen slugs with their addresses, and `basis()` is `'kernel'`. The same holds before the first `ensure`.
-- **IC5** With no assistant key: sixteen entries, each `address: null`; `basis()` is `'kernel'`.
-- **IC6** (review round 1, finding 2) A list that names no header of the assistant's, none at all or only another author's (`installedFirmwareGraph.listAlone`): the kernel's sixteen at their addresses, and `basis()` is `'kernel'`.
+- **IC3** A list that names a non-kernel header of the assistant's (`39998:<TA>:dog`): `concepts()` includes `dog`, and the length is the kernel's slugs plus one. The suites count the kernel's slugs from `installedFirmwareGraph.SLUGS` (17 since `tapestry` joined the table), never from a written number.
+- **IC4** With no list: `concepts()` is the kernel's slugs with their addresses, and `basis()` is `'kernel'`. The same holds before the first `ensure`.
+- **IC5** With no assistant key: one entry per kernel slug, each `address: null`; `basis()` is `'kernel'`.
+- **IC6** (review round 1, finding 2) A list that names no header of the assistant's, none at all or only another author's (`installedFirmwareGraph.listAlone`): the kernel's slugs at their addresses, and `basis()` is `'kernel'`.
 
 ## The routes: `test/operations/firmware-routes-read-graph.test.js`
 
 ### Install state and install-status
 
 - **RG1** SEEDED, call `install-status`. Body: `success: true`, `installed: true`, `partial: false`, `installedCount: 41`, `totalCount: 41`, `missing: []`, `installedSlugs` the 41 slugs, `activeVersion: '1.0.0'`, `installedVersion: '1.0.0'`, `carriedVersion: null`, `basis: 'list'`.
-- **RG2** TODAY. Body: `installed: true`, `installedCount: 16`, `totalCount: 16`, `installedSlugs` the kernel's sixteen, `basis: 'kernel'`, `installedVersion: null`, `activeVersion: null`.
+- **RG2** TODAY. Body: `installed: true`, `installedCount` and `totalCount` the number of the kernel's slugs (17), `installedSlugs` the kernel's slugs, `basis: 'kernel'`, `installedVersion: null`, `activeVersion: null`.
 - **RG3** SEEDED-MINUS(['dog', 'word']). Body: `installed: false`, `partial: true`, `installedCount: 39`, `missing` holds exactly `dog` and `word`.
 - **RG4** SEEDED, carried, with the copy's manifest version made `1.1.0`. Body: `activeVersion: '1.1.0'`, `carriedVersion: '1.1.0'`, `installedVersion: '1.0.0'`, `totalCount: 41`. The carried manifest also names a 42nd concept `zebra`; `missing` is `[]`, because the count is of the installed firmware.
-- **RG5** EMPTY: `installed: false`, `partial: false`, `installedCount: 0`, `totalCount: 16`, `basis: 'kernel'`. EMPTY with `noAssistant`: the same, and `success: true`. `failReads`: `success: false` with an `error` string.
+- **RG5** EMPTY: `installed: false`, `partial: false`, `installedCount: 0`, `totalCount` the kernel's 17, `basis: 'kernel'`. EMPTY with `noAssistant`: the same, and `success: true`. `failReads`: `success: false` with an `error` string.
 
 ### Manifest
 
 - **RG6** SEEDED, call `manifest`. Body: `success: true`, `version: '1.0.0'`, `date` equal to the list's `at`, `basis: 'list'`, `problems: []`, `concepts.length === 41`. The entry for `word` has `name`, `plural`, `pluralSlug` and `description` equal to the values in `firmware/active/concepts/word/concept-header.json` (the test reads that file itself as the oracle; the child has no folder). Every entry has `categories: []`. `categories` is `[]`, and `elements`, `enumerations` and `sets` are `{}`.
 - **RG7** SEEDED. `relationshipTypes` has one entry per relationship-type element in the list. The entry for `CLASS_THREAD_INITIATION` is `{ slug: 'CLASS_THREAD_INITIATION', alias: 'IS_THE_CONCEPT_FOR', name, description }` with `name` and `description` equal to the element file's `relationshipType.name` and `word.description`.
-- **RG8** TODAY: `version: null`, `date: null`, `basis: 'kernel'`, `concepts.length === 16`, and the kernel table's fourteen relationship types. EMPTY: `success: true`, sixteen concepts each with `name` equal to its slug, `plural` the slug plus `s`, and `description: ''`. `failReads`: `success: false`.
+- **RG8** TODAY: `version: null`, `date: null`, `basis: 'kernel'`, `concepts.length` the kernel's 17, and the kernel table's fourteen relationship types. EMPTY: `success: true`, one concept per kernel slug, each with `name` equal to its slug, `plural` the slug plus `s`, and `description: ''`. `failReads`: `success: false`.
 
 ### Concept
 
@@ -119,9 +119,9 @@ Each calls `ready` in the routes child, with the on-boot option off unless said.
 
 Review round 1:
 
-- **RD8** (finding 2) A graph holding only a list that names no header: 503 `firmware`, and install-status counts 0 of the kernel's 16, `basis: 'kernel'`.
+- **RD8** (finding 2) A graph holding only a list that names no header: 503 `firmware`, and install-status counts 0 of the kernel's 17, `basis: 'kernel'`.
 - **RD9** (finding 1, the owner's ruling) SEEDED-ONLY, no folder: 200, and install-status answers `installed: true`, `installedCount: 41`, `totalCount: 41`, `missing: []`, `basis: 'list'`. Status over the same graph answers `installed: 'all'`, `withLetters: 0`, and says nothing of a reader counting them missing.
-- **RD10** (the owner's ruling) TODAY with the `NostrEvent` label taken off every header, so each is a `TapestryNode` only, and no list: 503 `firmware`, and install-status counts 0 of the kernel's 16.
+- **RD10** (the owner's ruling) TODAY with the `NostrEvent` label taken off every header, so each is a `TapestryNode` only, and no list: 503 `firmware`, and install-status counts 0 of the kernel's 17.
 
 A source check in the same file (RD7): `src/api/firmware/ready.js` does not differ from the base branch's copy in what it exports and in its three response bodies (`{ ready: true }`, `unmet: 'neo4j'`, `unmet: 'firmware'` each appear in its text).
 
@@ -132,14 +132,14 @@ A source check in the same file (RD7): `src/api/firmware/ready.js` does not diff
 Re-aimed cases (ADR Decision 7 replaces ADR 0069 Decision 2):
 
 - **FS8** Carried `1.1.0` with a 42nd concept `zebra`, over SEEDED: `version: '1.1.0'`, `installedVersion: '1.0.0'`, `installed: 'all'`, `concepts: 41`, `missing: []`. The first sentence holds `1.0.0` and `1.1.0` and matches `/lifecycle seed-firmware updates it to 1\.1\.0/`.
-- Every other FS case that asserts `concepts` or `missing` for TODAY changes to the kernel's count of 16 and adds `basis: 'kernel'`. Cases over SEEDED keep 41.
+- Every other FS case that asserts `concepts` or `missing` for TODAY changes to the count of the kernel's slugs (17 since `tapestry` joined) and adds `basis: 'kernel'`. Cases over SEEDED keep 41.
 
 New cases, all with no folder. The suite already held FS12 to FS16 (story 69's), so these run as FS17 to FS22:
 
 - **FS17** SEEDED: `known: true`, `version: null`, `installedVersion: '1.0.0'`, `installed: 'all'`, `concepts: 41`, `conceptsInGraph: 41`, `missing: []`, `installedBy: 'seed-firmware'`, `basis: 'list'`. The first sentence starts `Firmware 1.0.0 is installed: all 41 of its concepts are in the graph, put there by lifecycle seed-firmware` and does not hold the word `carries`.
 - **FS18** SEEDED-MINUS(['dog']): `installed: 'some'`, `missing: ['dog']`, `conceptsInGraph: 40`.
-- **FS19** TODAY: `installed: 'all'`, `concepts: 16`, `basis: 'kernel'`, `installedBy: 'install'`, `installedVersion: null`, `version: null`. The first sentence holds `16 of the kernel's 16 concepts`. The note holds neither `carries` nor `null` (review round 1, finding 6).
-- **FS20** EMPTY: `installed: 'none'`, `concepts: 16`, and the first sentence is `Firmware is not installed: none of the kernel's 16 concepts are in the graph, and this instance carries no firmware files.` It does not hold `seed-firmware installs it`. EMPTY with no assistant key: `installed: 'none'`, `missing` the kernel's sixteen (review round 1, finding 6), and the sentence says the instance has no assistant key.
+- **FS19** TODAY: `installed: 'all'`, `concepts: 17`, `basis: 'kernel'`, `installedBy: 'install'`, `installedVersion: null`, `version: null`. The first sentence holds `17 of the kernel's 17 concepts`. The note holds neither `carries` nor `null` (review round 1, finding 6).
+- **FS20** EMPTY: `installed: 'none'`, `concepts: 17`, and the first sentence is `Firmware is not installed: none of the kernel's 17 concepts are in the graph, and this instance carries no firmware files.` It does not hold `seed-firmware installs it`. EMPTY with no assistant key: `installed: 'none'`, `missing` the kernel's slugs (review round 1, finding 6), and the sentence says the instance has no assistant key.
 - **FS21** The graph fake set to fail every read: the firmware part is `{ known: false, problem }` with `problem` a non-empty string, and the `backup`, `migrations` and cache parts are each present in the answer. Run it twice in one child, first over SEEDED with reads working and then with reads failing: the second answer is still `known: false`. This pins that status does not answer from the reader's last snapshot.
 - **FS22** Source check: `src/operations/catalog/lifecycle/status.js` does not hold the text `firmwareHeadersIn`, and `src/operations/catalog/graph/_concepts.js` exports `headersAt`. Over SEEDED-UNLABELLED('dog'), `headersAt(read, [address of dog, address of word])` answers `present` with both addresses and `withLetters` with word's only.
 
@@ -168,7 +168,7 @@ The form is `tests/brainstorm/assistant-duties-settings.spec.js`: a catch-all fo
 - **B4** With the fixture's `manifest.version` and `installStatus.activeVersion` set to null by the spec: the banner reads `All 41 concepts are installed.`, neither `vnull` nor `(v)` is anywhere on the page, and the header line still shows `41 concepts` and the words for no version.
 - **B5** No category filter is drawn (no `select` whose first option starts with `All (`), no Integrations divider, and no integration tab labelled Enumerations. No request went to a route the spec did not mock: the 599 catch-all was never hit.
 - **B6** (review round 1, finding 7) Not installed, with no version: the summary heading reads `Active Firmware Summary (no version recorded)`, and neither `vnull` nor `(v)` is drawn.
-- **B7** (finding 7) With SEEDED's answers, one line names the installed-firmware list. With TODAY's answers from the fixture, the line says the concepts are the kernel's 16, and the header line counts 16.
+- **B7** (finding 7) With SEEDED's answers, one line names the installed-firmware list. With TODAY's answers from the fixture, the line says the concepts are the kernel's slugs (17 since `tapestry` joined), and the header line counts that many.
 
 ## Not covered here
 

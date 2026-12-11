@@ -334,12 +334,12 @@ test('P7: readInstallState and readTapestryKeyCounts are exported, and GET /api/
       put: async () => ({}), remove: async () => {}, stats: () => ({ count: 2 }), listKeys: () => [], close: () => {},
     }`),
     `const manifest = require(${show(path.join(ROOT, 'src/api/normalize/firmware.js'))}).getManifest();`,
-    // Two of the kernel's sixteen, which readInstallState counts while the graph holds no installed-firmware list (story
+    // Two of the kernel's slugs, which readInstallState counts while the graph holds no installed-firmware list (story
     // graph-operations-first-slice #96, ADR 0096 Decision 2).
     `present = new Set(['superset', 'word']);`,
     `const fw = require(${show(path.join(ROOT, 'src/api/firmware/index.js'))});`,
     `const tk = require(${show(path.join(ROOT, 'src/api/tapestry-key/index.js'))});`,
-    `const r = { fwType: typeof fw.readInstallState, tkType: typeof tk.readTapestryKeyCounts, total: 16, version: manifest.version };`,
+    `const r = { fwType: typeof fw.readInstallState, tkType: typeof tk.readTapestryKeyCounts, total: ${require('../../helpers/installedFirmwareGraph').SLUGS.length}, version: manifest.version };`,
     `if (r.fwType === 'function') r.install = await fw.readInstallState();`,
     `if (r.tkType === 'function') r.counts = await tk.readTapestryKeyCounts();`,
     `r.route = await new Promise((resolve) => { tk.handleStatus({}, { status() { return this; }, json: resolve }); });`,

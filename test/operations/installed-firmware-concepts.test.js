@@ -12,10 +12,10 @@
  *   IC1  with a list: concepts() is one { slug, address } per header address in the list, each 39998:<TA>:<slug>,
  *        ordered by slug; basis() is 'list'
  *   IC2  a header by another author that the list names is left out
- *   IC3  a header of the assistant's outside the kernel that the list names (dog) is in: sixteen plus one
- *   IC4  with no list, and before the first load: the kernel's sixteen at their addresses; basis() is 'kernel'
- *   IC5  with no assistant key: sixteen, each address null; basis() is 'kernel'
- *   IC6  a list that names no header of the assistant's (none at all, or only another author's): the kernel's sixteen at
+ *   IC3  a header of the assistant's outside the kernel that the list names (dog) is in: the kernel's slugs plus one
+ *   IC4  with no list, and before the first load: the kernel's slugs at their addresses; basis() is 'kernel'
+ *   IC5  with no assistant key: the kernel's slugs, each address null; basis() is 'kernel'
+ *   IC6  a list that names no header of the assistant's (none at all, or only another author's): the kernel's slugs at
  *        their addresses, and basis() is 'kernel' (review finding 2)
  */
 
@@ -33,6 +33,8 @@ const MODULE = path.join(ROOT, 'src/lib/installedFirmware.js');
 const ENGINE = path.join(ROOT, 'test/helpers/cypherEngine.js');
 const OTHER = 'ee'.repeat(32);
 const SORTED_KERNEL = [...H.SLUGS].sort();
+// How many slugs the kernel table holds (17 since tapestry joined it); the suite counts from the helper, never a literal.
+const K = SORTED_KERNEL.length;
 
 /** Run fn(R, read) in a child: R the reader, freshly required; read the engine over `state`. → what fn returned. */
 function inChild(fn, { state = emptyState(), noAssistant = false } = {}) {
@@ -87,20 +89,20 @@ test('IC2 [AC1; Decision 1]: a header by another author that the list names is l
   H.seedFirmware(state, { list: { version: '1.0.0', nodes: [at('thing', OTHER)] } });
   const x = inChild(LOADED, { state });
   need(x);
-  assert(x.concepts.length === 16 && !x.concepts.some((c) => c.slug === 'thing' || String(c.address).includes(OTHER)), `the other author's header is left out; got ${show(x.concepts)}`);
+  assert(x.concepts.length === K && !x.concepts.some((c) => c.slug === 'thing' || String(c.address).includes(OTHER)), `the other author's header is left out; got ${show(x.concepts)}`);
 });
 
-test('IC3 [AC1; Decision 1]: a header of the assistant\'s outside the kernel that the list names is in: sixteen plus one', () => {
+test('IC3 [AC1; Decision 1]: a header of the assistant\'s outside the kernel that the list names is in: the kernel\'s slugs plus one', () => {
   const state = emptyState();
   H.seedFirmware(state, { list: { version: '1.0.0', nodes: [at('dog')] } });
   const x = inChild(LOADED, { state });
   need(x);
   const dog = x.concepts.find((c) => c.slug === 'dog');
-  assert(dog && dog.address === at('dog') && x.concepts.length === 17, `dog is in, and the length is 17; got ${show(slugsOf(x.concepts))}`);
+  assert(dog && dog.address === at('dog') && x.concepts.length === K + 1, `dog is in, and the length is ${K + 1}; got ${show(slugsOf(x.concepts))}`);
   assert(show(slugsOf(x.concepts)) === show([...SORTED_KERNEL, 'dog'].sort()), `ordered by slug; got ${show(slugsOf(x.concepts))}`);
 });
 
-test('IC4 [AC1; Decision 1]: with no list, and before the first load, concepts() is the kernel\'s sixteen at their addresses, and basis() is kernel', () => {
+test('IC4 [AC1; Decision 1]: with no list, and before the first load, concepts() is the kernel\'s slugs at their addresses, and basis() is kernel', () => {
   const state = emptyState();
   H.seedFirmware(state);
   const x = inChild(async (R, read) => {
@@ -112,23 +114,23 @@ test('IC4 [AC1; Decision 1]: with no list, and before the first load, concepts()
   need(x);
   for (const [when, y] of Object.entries({ before: x.before, after: x.after })) {
     assert(y.basis === 'kernel', `${when} the load: basis() is 'kernel'; got ${show(y.basis)}`);
-    assert(show(slugsOf(y.concepts)) === show(SORTED_KERNEL) && y.concepts.every((c) => c.address === at(c.slug)), `${when} the load: the kernel's sixteen at their addresses; got ${show(y.concepts)}`);
+    assert(show(slugsOf(y.concepts)) === show(SORTED_KERNEL) && y.concepts.every((c) => c.address === at(c.slug)), `${when} the load: the kernel's slugs at their addresses; got ${show(y.concepts)}`);
   }
 });
 
-test('IC5 [AC1, AC7; Decision 1]: with no assistant key, concepts() is the sixteen with no address, and basis() is kernel', () => {
+test('IC5 [AC1, AC7; Decision 1]: with no assistant key, concepts() is the kernel\'s slugs with no address, and basis() is kernel', () => {
   const x = inChild(LOADED, { noAssistant: true });
   need(x);
   assert(x.basis === 'kernel', `basis() is 'kernel'; got ${show(x.basis)}`);
-  assert(show(slugsOf(x.concepts)) === show(SORTED_KERNEL) && x.concepts.every((c) => c.address === null), `the sixteen, each address null; got ${show(x.concepts)}`);
+  assert(show(slugsOf(x.concepts)) === show(SORTED_KERNEL) && x.concepts.every((c) => c.address === null), `the kernel's slugs, each address null; got ${show(x.concepts)}`);
 });
 
-test('IC6 [AC1, AC2; review finding 2]: a list that names no header of the assistant\'s answers the kernel\'s sixteen, and basis() kernel', () => {
+test('IC6 [AC1, AC2; review finding 2]: a list that names no header of the assistant\'s answers the kernel\'s slugs, and basis() kernel', () => {
   for (const [label, state] of [['a list naming nothing', H.listAlone()], ['a list naming only another author\'s header', H.listAlone({ nodes: [at('word', OTHER)] })]]) {
     const x = inChild(LOADED, { state });
     need(x);
     assert(x.basis === 'kernel', `${label}: basis() is 'kernel'; got ${show(x.basis)}`);
-    assert(show(slugsOf(x.concepts)) === show(SORTED_KERNEL) && x.concepts.every((c) => c.address === at(c.slug)), `${label}: the kernel's sixteen at their addresses; got ${show(x.concepts)}`);
+    assert(show(slugsOf(x.concepts)) === show(SORTED_KERNEL) && x.concepts.every((c) => c.address === at(c.slug)), `${label}: the kernel's slugs at their addresses; got ${show(x.concepts)}`);
   }
 });
 

@@ -46,6 +46,8 @@ const ACTIVE = F.ACTIVE;
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(ACTIVE, 'manifest.json'), 'utf8'));
 const SLUGS = MANIFEST.concepts.map((c) => c.slug).sort();
 const KERNEL = [...H.SLUGS].sort();
+// How many slugs the kernel table holds (17 since tapestry joined it); counted from the helper, never a literal.
+const K = KERNEL.length;
 const KERNEL_TYPES = H.TYPES.map((t) => t.slug);
 const OTHER = 'ee'.repeat(32);
 const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -131,11 +133,11 @@ test('RG1 [AC1, AC3, AC7]: SEEDED, no folder: install-status counts the 41 heade
   assert(same([...(b.installedSlugs || [])].sort(), SLUGS), `installedSlugs are the 41 slugs; got ${show(b.installedSlugs)}`);
 });
 
-test('RG2 [AC1, AC3, AC7]: TODAY (no list): the kernel\'s sixteen are counted, basis kernel, no installed version, so activeVersion is null', async () => {
+test('RG2 [AC1, AC3, AC7]: TODAY (no list): the kernel\'s slugs are counted, basis kernel, no installed version, so activeVersion is null', async () => {
   const b = body(await today(), 'install-status');
-  const want = { success: true, installed: true, installedCount: 16, totalCount: 16, basis: 'kernel', installedVersion: null, carriedVersion: null, activeVersion: null };
+  const want = { success: true, installed: true, installedCount: K, totalCount: K, basis: 'kernel', installedVersion: null, carriedVersion: null, activeVersion: null };
   assert(same(pick(b, Object.keys(want)), want), `install-status is ${show(want)}; got ${show(b).slice(0, 600)}`);
-  assert(same([...(b.installedSlugs || [])].sort(), KERNEL), `installedSlugs are the kernel's sixteen; got ${show(b.installedSlugs)}`);
+  assert(same([...(b.installedSlugs || [])].sort(), KERNEL), `installedSlugs are the kernel's slugs; got ${show(b.installedSlugs)}`);
 });
 
 test('RG3 [AC1, AC3]: SEEDED minus dog and word: partial, 39 installed, missing exactly dog and word', async () => {
@@ -150,8 +152,8 @@ test('RG4 [AC3]: SEEDED, carrying 1.1.0 with a 42nd concept: activeVersion and c
   assert(same(pick(b, Object.keys(want)), want), `install-status is ${show(want)}; got ${show(b).slice(0, 600)}`);
 });
 
-test('RG5 [AC1, AC7]: EMPTY: none installed of the kernel\'s sixteen; with no assistant key the same; with every read failing, success false and an error', async () => {
-  const want = { success: true, installed: false, partial: false, installedCount: 0, totalCount: 16, basis: 'kernel' };
+test('RG5 [AC1, AC7]: EMPTY: none installed of the kernel\'s slugs; with no assistant key the same; with every read failing, success false and an error', async () => {
+  const want = { success: true, installed: false, partial: false, installedCount: 0, totalCount: K, basis: 'kernel' };
   const b = body(empty(), 'install-status');
   assert(same(pick(b, Object.keys(want)), want), `EMPTY: ${show(want)}; got ${show(b).slice(0, 600)}`);
   const n = body(empty(), 'install-status', { noAssistant: true });
@@ -197,13 +199,13 @@ test('RG7 [AC4]: SEEDED: one relationship type per relationship-type element in 
   assert(got && same(Object.keys(got).sort(), Object.keys(want).sort()) && same(pick(got, Object.keys(want)), want), `CLASS_THREAD_INITIATION is ${show(want)}; got ${show(got)}`);
 });
 
-test('RG8 [AC4, AC7]: TODAY: no version or date, basis kernel, the kernel\'s sixteen and fourteen; EMPTY: sixteen named by slug; failing reads: success false', async () => {
+test('RG8 [AC4, AC7]: TODAY: no version or date, basis kernel, the kernel\'s slugs and fourteen; EMPTY: the kernel\'s slugs, each named by its slug; failing reads: success false', async () => {
   const t = body(await today(), 'manifest');
-  assert(t.success === true && t.version === null && t.date === null && t.basis === 'kernel' && t.concepts.length === 16,
-    `TODAY: version and date null, basis kernel, 16 concepts; got ${show(pick(t, ['success', 'version', 'date', 'basis']))} and ${t.concepts && t.concepts.length}`);
+  assert(t.success === true && t.version === null && t.date === null && t.basis === 'kernel' && t.concepts.length === K,
+    `TODAY: version and date null, basis kernel, ${K} concepts; got ${show(pick(t, ['success', 'version', 'date', 'basis']))} and ${t.concepts && t.concepts.length}`);
   assert(same(t.relationshipTypes.map((x) => x.slug).sort(), [...KERNEL_TYPES].sort()), `TODAY: the kernel table's fourteen relationship types; got ${show(t.relationshipTypes.map((x) => x.slug))}`);
   const e = body(empty(), 'manifest');
-  assert(e.success === true && e.concepts.length === 16, `EMPTY: success and 16 concepts; got ${show(e).slice(0, 300)}`);
+  assert(e.success === true && e.concepts.length === K, `EMPTY: success and ${K} concepts; got ${show(e).slice(0, 300)}`);
   for (const c of e.concepts) {
     assert(c.name === c.slug && c.plural === `${c.slug}s` && c.description === '', `EMPTY: ${c.slug} is named by its slug, plural slug+s, no description; got ${show(c)}`);
   }
@@ -434,12 +436,12 @@ test('RD6 [AC2, AC3]: on boot, carried at 1.0.0 or with no folder: the marker 1.
   }
 });
 
-test('RD8 [AC2; review finding 2]: a list that names no header, over a graph with nothing else: 503 firmware, and install-status counts the kernel\'s sixteen', () => {
+test('RD8 [AC2; review finding 2]: a list that names no header, over a graph with nothing else: 503 firmware, and install-status counts the kernel\'s slugs', () => {
   const st = H.listAlone();
   const out = routes(st, ['ready', 'install-status']);
   assert(unmet(out.results[0], 'firmware'), `503 firmware; got ${show(out.results[0])}`);
   const b = out.results[1].body;
-  assert(b.installedCount === 0 && b.totalCount === 16 && b.basis === 'kernel' && same(b.missing, KERNEL), `0 of the kernel's 16, basis kernel; got ${show(pick(b, ['installedCount', 'totalCount', 'basis', 'missing']))}`);
+  assert(b.installedCount === 0 && b.totalCount === K && b.basis === 'kernel' && same(b.missing, KERNEL), `0 of the kernel's ${K}, basis kernel; got ${show(pick(b, ['installedCount', 'totalCount', 'basis', 'missing']))}`);
 });
 
 test('RD9 [AC2, AC3, AC7; the owner\'s ruling, 2026-12-10]: seed-firmware alone, no folder: 200, and install-status counts all 41 of the list\'s headers; status agrees', () => {
@@ -453,12 +455,12 @@ test('RD9 [AC2, AC3, AC7; the owner\'s ruling, 2026-12-10]: seed-firmware alone,
   assert(!/count (them|it) missing/.test(p.note), `status says no reader counts them missing; got ${show(p.note)}`);
 });
 
-test('RD10 [AC2; the owner\'s ruling, 2026-12-10]: no list, and every header a TapestryNode without the NostrEvent label: 503 firmware, and install-status counts none of the kernel\'s sixteen', async () => {
+test('RD10 [AC2; the owner\'s ruling, 2026-12-10]: no list, and every header a TapestryNode without the NostrEvent label: 503 firmware, and install-status counts none of the kernel\'s slugs', async () => {
   const st = headersWithout(await today(), 'NostrEvent');
   const out = routes(st, ['ready', 'install-status']);
   assert(unmet(out.results[0], 'firmware'), `503 firmware; got ${show(out.results[0])}`);
   const b = out.results[1].body;
-  assert(b.installedCount === 0 && b.totalCount === 16 && b.basis === 'kernel', `0 of the kernel's 16, basis kernel; got ${show(pick(b, ['installedCount', 'totalCount', 'basis']))}`);
+  assert(b.installedCount === 0 && b.totalCount === K && b.basis === 'kernel', `0 of the kernel's ${K}, basis kernel; got ${show(pick(b, ['installedCount', 'totalCount', 'basis']))}`);
 });
 
 test('RD7 [AC2; Decision 4]: src/api/firmware/ready.js still exports createReadyHandler alone and answers its three bodies', () => {
