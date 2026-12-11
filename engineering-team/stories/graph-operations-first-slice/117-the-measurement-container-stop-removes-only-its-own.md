@@ -1,6 +1,6 @@
 # Story 117: The list-misfits measurement container's stop removes only its own container
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Fix (one measurement script)
 
@@ -14,10 +14,10 @@ As someone running the measurement, or cleaning up after one, I want `stop` to r
 
 ## Acceptance criteria
 
-- [ ] **AC1: start marks its container.** `start` runs the container with the label `tapestry.measure=list-misfits`.
-- [ ] **AC2: stop removes only a marked container.** `stop` reads the named container's label. With the label it removes the container and says so, as today. With no container of that name it removes nothing, says so and exits 0. With a container of that name and no such label it removes nothing, names the container and why on stderr, and exits 1.
-- [ ] **AC3: The README says so.** The measurement's README says `stop` removes only a container `start` made.
-- [ ] **AC4: Held by tests, with no docker.** A new suite, `test/measure-container-stop.test.js`, runs the script with a stand-in `docker` first on `PATH` and holds AC1 and AC2: what the stand-in was asked to run, and what the script printed and exited with.
+- [x] **AC1: start marks its container.** `start` runs the container with the label `tapestry.measure=list-misfits`.
+- [x] **AC2: stop removes only a marked container.** `stop` reads the named container's label. With the label it removes the container and says so, as today. With no container of that name it removes nothing, says so and exits 0. With a container of that name and no such label it removes nothing, names the container and why on stderr, and exits 1. When docker can't answer, as when it can't be reached, it removes nothing, gives docker's error on stderr and exits 1. It asks about containers only (`docker container inspect`), never an image, network or volume of that name. A failed removal exits non-zero without saying the container was removed.
+- [x] **AC3: The README says so.** The measurement's README says `stop` removes only a container `start` made, names the label, and says how to remove by hand a container made before the label.
+- [x] **AC4: Held by tests, with no docker.** A new suite, `test/measure-container-stop.test.js`, runs the script with a stand-in `docker` first on `PATH` and holds AC1 to AC3: what the stand-in was asked to run, the one `inspect` included, and what the script printed and exited with.
 
 ## Decisions
 
