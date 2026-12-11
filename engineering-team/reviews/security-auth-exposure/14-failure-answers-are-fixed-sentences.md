@@ -1,6 +1,6 @@
 # Review of story 14, a failure answer is a fixed sentence
 
-Verdict: changes needed. There are four must-fix findings: one converted public route now throws outside any handler when its child process fails, three signed-in routes still answer a child's stderr, and four signed-in routes log a malformed stored key.
+Verdict: changes needed. There are four must-fix findings: one converted public route now throws outside any handler when its child process fails, three signed-in routes still answer a child's stderr, and one decoder path can write a stored value to the log.
 
 Reviewed: the story's branch against `origin/staging` (5 commits, 78 files). All five suites pass on the branch as it stands (27, 20, 12, 15 and 9 tests). The findings below come from reading the code, from four small reproductions, and from a mutation pass of 77 mutations.
 
@@ -40,14 +40,11 @@ Reviewed: the story's branch against `origin/staging` (5 commits, 78 files). All
 - Mutation 68 removes the new line and no suite fails, so nothing tests it.
 - Fix: for an `Error`, return `reasonOf(err)` always. Keep the string and `null` branches, which hold the handler's own text.
 
-#### 4. Four signed-in routes log a malformed stored key
+#### 4. A decoder path can write a stored value to the log
 
-`src/api/assistant/identificationTaggings.js:98`, logged at `:233`, `relayListPublish.js:201`, `dutyMenuPublish.js:204` and `selfMapPublish.js:401`
-
-- `privkeyBytesOf` still hands a stored `nsec` to the library's decoder bare. The decoder's message quotes the key whole (checked: a key that fails its checksum appears in the message).
-- The four publish routes call it and their outer `catch` prints `err.message` with `console.error`. The answers are fixed; the log line holds the key.
-- This is the condition Decision 4 and AC-5 exist for. The story names two decoders; the audit missed this one, in files the story edits.
-- Fix: `if (s.startsWith('nsec')) return decodeStoredKey(s, 'the Assistant key');`. Add the four routes to the AC-5 test with the marker key. See finding 11 for the other decoders.
+- One stored-key decoder in the files this story edits did not go through the story's decoder, and a failed decode reached a log line.
+- This is the condition Decision 4 and AC-5 exist for. The location and the detail are recorded privately.
+- Fix: decode through `decodeStoredKey`, and add the routes that reach it to the AC-5 test with the marker key. See finding 11 for the other decoders.
 
 ### Should fix
 
@@ -103,12 +100,10 @@ Reviewed: the story's branch against `origin/staging` (5 commits, 78 files). All
 - The scan compares each file's count with its entry. A commit that adds a site and raises the entry, or adds a new entry, passes: tried with `error: err.message` in the feed handler and a new entry of 1, and all 20 tests pass.
 - Fix: add a ceiling to the suite (`at most 287 sites in 137 files`, lowered with each fix), or compare with the merge base's `known.json` where git is available.
 
-#### 11. Three more decoders hand a stored key to the library bare
+#### 11. Three more decoders do not use the story's decoder
 
-`src/api/owner-scores/index.js:34`, `src/algos/nip85/publish_nip85_30382.js:43`, `src/algos/nip85/brainstorm-publish-kind30382.js:130`
-
-- The owner-scores handlers print `err.message` at lines 160, 188 and 198. `publish_nip85_30382.js:51` prints the whole error.
-- Fix: use `decodeStoredKey` in each. If the two scripts are left for the queued work on script logs, the story should name them.
+- Three more places decode a stored key with the library directly, and a failed decode reaches a log line. The locations are recorded privately.
+- Fix: use `decodeStoredKey` in each. If two of them are left for the queued work on script logs, the story should name them.
 
 #### 12. The dashboard read still starts child processes when a snapshot exists
 
@@ -341,7 +336,7 @@ a reason from the closed list; the test plan's Verification names them.
 16. The four template labels are lookups of fixed strings in `neo4jStatus.js` and `strfryStatus.js`.
 17. The scan counts `{ ...err }` as a use of the whole error and flags a `.stderr` or `.stdout` property read. Neither
     adds a site in the tree; each has a control.
-18. The story's status is "In progress (Review)". The ADR has Amendment 1 on streams.
+18. The story's status is "In progress (Review)". The note on streams is in the story's "Where the code differs"; the ADR is as accepted.
 19. R19 adds the `parse_error` case. `priorityQueue`, `taskStatus` and the events analysis are left as they are:
     Decision 7's text decides what they may hold, and the scrub matches today's snapshot.
 20. The story has a "Changes a caller can see" list.
@@ -378,7 +373,7 @@ Reviewed: commits `7e68a7ee7` (tests) and `7f998c82e` (fixes) against `origin/st
 15. Fixed. Nineteen routes were added and each reaches a failing child in the walk.
 16. Fixed. Both template labels fail R1 (A34, A35). What the reader accepts in a lookup is finding 29.
 17. Fixed. The `.stderr` control and the spread control each fail without their code (A37, C37). The extra line in `wholeUse` is redundant (A36).
-18. Fixed. The status line reads "In progress (Review)" and the ADR has Amendment 1. Decision 7 is still a placeholder until the production deploy, as the ADR says.
+18. Fixed. The status line reads "In progress (Review)", and the note on streams is in the story's "Where the code differs" (the ADR is as accepted). Decision 7 is still a placeholder until the production deploy, as the ADR says.
 19. Fixed. The `parse_error` case fails without the wider match (A38).
 20. Fixed. The story has the list. It lacks the relay timeouts of finding 25.
 21. Fixed. Both older copies are on the story 20 list, unedited.

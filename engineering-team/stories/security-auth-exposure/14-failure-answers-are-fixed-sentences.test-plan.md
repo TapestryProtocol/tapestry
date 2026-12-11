@@ -143,7 +143,7 @@ Where each test lives: AC-1 in `test/answer-failure.test.js`; AC-2 and the walk'
 - [x] The walk's own control route answers `err.message` and must fail the walk, so a walk that judges nothing can't
   pass.
 - [x] The sign-in check with a request body field of each type: number, array, object, boolean.
-- [x] A stored key that fails its checksum, and one of the wrong length: the decoder quotes both whole today.
+- [x] A stored key that fails its checksum, and one of the wrong length: the library's decoder quotes both whole.
 - [x] The two host-state reads called as the owner, with the child answering, failing, or (for the dashboard) the
   snapshot missing; a snapshot the old code wrote with markers in its stored processes and stored errors.
 - [x] The scan's binding forms: a `catch` parameter, a `.catch` parameter (arrow and function), the error, stdout and
@@ -246,7 +246,7 @@ Run on 2026-12-10 against the code before the change. Every suite fails, each fo
   `Command failed`, and 243 log lines hold the marker. Every site-list route reached the failing child.
 - `failure-answers-handlers`: 5 passed, 9 failed. Status codes, body keys and the success answers match the fixture;
   the failure answers and logs hold the marker, the sign-in check answers a stack, the two named success answers
-  hold the script's output, and a stored key that fails to decode is quoted.
+  hold the script's output, and the stored-key case fails (detail recorded privately).
 - `host-state-reads`: 0 passed, 9 failed. `src/lib/process-label.js` does not exist yet; the reads answer and log
   the marker, start their child through a shell, and the dashboard read starts the gatherer when the snapshot is
   missing.
@@ -277,9 +277,8 @@ finding's reason; the cases for branches the earlier tests did not reach already
 - `failure-answers-scan`: 25 passed, 1 failed. One label holds a comma and four are templates.
 - `failure-answers-walk`: 13 passed, 3 failed. The kind0 read throws outside its handler and never answers, and the
   writes-fail run finds a write's stderr in the two trusted-list refreshes and the list update.
-- `failure-answers-handlers`: 17 passed, 7 failed. Four Assistant publishes and the owner-scores hand-over log a key
-  that can't be decoded, the two NIP-85 scripts decode a stored key bare, and the kind 10040 publish logs its
-  script's output.
+- `failure-answers-handlers`: 17 passed, 7 failed. The stored-key cases of findings 4 and 11 fail (detail recorded
+  privately), and the kind 10040 publish logs its script's output.
 - `host-state-reads`: 14 passed, 1 failed. The dashboard read, with a snapshot present, starts a child through a
   shell.
 

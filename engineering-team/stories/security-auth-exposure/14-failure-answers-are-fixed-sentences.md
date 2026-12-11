@@ -47,11 +47,8 @@ library's message. This story is that audit and the rule that follows from it.
 
 **Secrets.**
 - No public or signed-in route answers a secret in error text unconditionally.
-- Two conditions make one appear:
-  - A shell script that sources the conf prints a conf line it can't run to stderr, and several owner's-side routes
-    answer the script's stderr.
-  - A key decoder quotes a malformed stored key whole in its error message, and one signed-in route answers that
-    message.
+- Two narrow cases can put a stored value in an answer. Both are recorded privately: one is closed here, and the
+  other is queued in stories 20 and 21.
 - Separately, two reads answer host state by design. Story 18 decides their access; this story decides what
   they may answer (ADR 0008, Decision 7).
 
@@ -202,6 +199,10 @@ the two key decoders, and the two host-state reads. Class B on public and signed
   walk leaves out `GET /api/debug` and `GET /api/status` for the same reason.
 - **The relay statistics' parse message.** When the statistics script succeeds but prints something that is not JSON,
   the answer quotes the parser's message. That is Class B and goes to story 20.
+- **A stream ends without the helper's sentence.** ADR 0008's note on streams says a handler that has sent headers
+  ends the stream with its sentence as the last event. `answerFailure` on a response that has sent its headers ends
+  it and sends nothing; a stream that needs a last event sends its own fixed one before it ends, as the profile
+  search stream does. No error text reaches a stream either way. The note's wording is left for the decider.
 - **The sign-in check drops its `stack` key** instead of keeping it with a fixed value. AC-3's key check allows this.
 - **Decision 5 has a check.** The walk records each answer that goes through `answerOutput` and fails when the route
   is public or signed-in by `resolveRouteAccess`. No route calls `answerOutput` yet.

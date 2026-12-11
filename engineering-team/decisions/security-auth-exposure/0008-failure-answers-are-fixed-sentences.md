@@ -39,10 +39,8 @@ What the text holds falls into two classes.
 - **Class B: other text.** Neo4j driver messages (host and port, the configured URI, server messages that quote the
   query), file paths, and library messages, some of which quote their input.
 
-No public or signed-in route answers a secret in error text unconditionally. Two conditions make one appear. A shell
-script that sources the conf prints a conf line it can't run to stderr, and several owner's-side routes answer the
-script's stderr. A key decoder quotes a malformed stored key whole in its error message, and one signed-in route
-answers that message.
+No public or signed-in route answers a secret in error text unconditionally. Two narrow cases can put a stored value
+in an answer. Both are recorded privately: one is closed by story 14, and the other is queued in stories 20 and 21.
 
 **Host state answered by design.** Two public reads answer host state that no visitor needs. They are named in the
 private inventory and in this ADR's Decision 7, which is filled in by the commit that follows the production deploy
@@ -218,9 +216,6 @@ reach.
 - **Error-first callbacks.** `exec(cmd, (error, stdout, stderr) => …)` sites pass `error` to the helper and never
   read `stderr`.
 - **Streams.** A handler that has sent headers ends the stream with its sentence as the last event.
-  - **Amendment 1 (review round 1, 2026-12-10).** `answerFailure` on a response that has sent its headers ends the
-    response and sends nothing. A stream that needs a last event sends its own fixed one, as the profile search stream
-    does, before it ends. The decision is unchanged: no error text reaches the stream either way.
 - **What the helper must not do.** Read `message` for anything except choosing a reason by a fixed pattern; attach
   the error to the answer; log the error object.
 - **The runtime walk** runs in a child process with the walker's stubs and temp directories. A route whose handler
