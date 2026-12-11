@@ -19,16 +19,17 @@
  * read replaced by test/helpers/cypherEngine.js over the graph, SHOW CONSTRAINTS answering the key rule lifecycle
  * migrate makes, and K.isFirmwareNode wrapped so the child records every address a reader asks it about.
  *
- *   BS1  INSTALLED holds one set-link node for each of firmware's set files; K.isFirmwareSetLink marks each and
- *        K.isFirmwareNode none (the gap this story is about)
+ *   BS1  INSTALLED holds one set-link node for each of firmware's set files; K.isFirmwareNode and K.isFirmwareOwn
+ *        mark each, since seed-firmware's installed-firmware list names it, and K.isFirmwareSetLink none (story
+ *        graph-operations-first-slice #110, ADR 0110 Decision 2 and its Amendment, closes the gap this story is about)
  *   BS2  rules check-brain over the whole graph, every page: no finding names a set-link node, and no reader asks
  *        K.isFirmwareNode about one; each reader whose rule found something asks, from its own file, about one of
  *        its findings' nodes (review 118, finding 2)
  *   BS3  each rule that runs, alone: which list the set-link nodes among their items (R1, tapestry-link-names-a-node,
  *        word-types-hold-concept-keys), what each answers for them (no finding), and that the others list none
  *   BS4  a page of five at a time gives the same findings and the same asks as BS2
- *   BS5  the suite sees a reached node: one set-link node taken out of its set, R1 names it, and the wrapped mark is
- *        asked about its address (guard)
+ *   BS5  the suite sees a reached node: one set-link node taken out of its set, R1 names it, the wrapped mark is asked
+ *        about its address, and its way on is firmware's own node's (guard; story 110)
  */
 
 const fs = require('fs');
@@ -163,7 +164,7 @@ const addressesOf = (links) => new Set(links.map((l) => l.address));
 /** The findings that name a node, as { rule, code, key, address }. */
 const onNodes = (violations) => violations.filter((v) => v.node).map((v) => ({ rule: v.rule, code: v.code, key: v.node.tapestryKey, address: v.node.address }));
 
-test('BS1 [AC3]: INSTALLED holds one set-link node for each set file; K.isFirmwareSetLink marks each, K.isFirmwareNode none', async () => {
+test('BS1 [AC3; story 110]: INSTALLED holds one set-link node for each set file; K.isFirmwareNode and K.isFirmwareOwn mark each, K.isFirmwareSetLink none', async () => {
   const I = await installedRun();
   assert(I.sets > 0 && I.links.length === I.sets, `one set-link node for each of firmware's ${I.sets} set files; got ${I.links.length}`);
   assert(I.links.every((l) => typeof l.key === 'string' && l.key && typeof l.address === 'string' && l.address), `each has a key and an address; got ${show(I.links.slice(0, 2))}`);
@@ -175,8 +176,10 @@ test('BS1 [AC3]: INSTALLED holds one set-link node for each set file; K.isFirmwa
       node: isFirmwareNode(l.address),
     }));`);
   assert(out.marks.length === I.links.length, `a mark for each; got ${show(out.marks.length)}`);
-  assert(out.marks.every((m) => m.setLink === true && m.own === true), `K.isFirmwareSetLink and K.isFirmwareOwn mark each; got ${show(out.marks.filter((m) => !m.setLink || !m.own).length)} unmarked`);
-  assert(out.marks.every((m) => m.node === false), `K.isFirmwareNode, the readers' mark, sees none of them; got ${show(out.marks.filter((m) => m.node).length)} seen`);
+  // Story graph-operations-first-slice #110 (ADR 0110 Decision 2): the installed-firmware list names each set-link
+  // node, so the readers' mark sees it, and the shape mark answers false.
+  assert(out.marks.every((m) => m.node === true && m.own === true), `K.isFirmwareNode, the readers' mark, and K.isFirmwareOwn mark each; got ${show(out.marks.filter((m) => !m.node || !m.own).length)} unmarked`);
+  assert(out.marks.every((m) => m.setLink === false), `K.isFirmwareSetLink marks none; got ${show(out.marks.filter((m) => m.setLink).length)} marked`);
 });
 
 test('BS2 [AC2, AC3]: rules check-brain over the whole graph: no finding names a set-link node, and no reader asks K.isFirmwareNode about one', async () => {
@@ -268,8 +271,10 @@ test('BS5 (guard): one set-link node taken out of its set: R1 names it, and the 
   assert(out.asked.includes(victim.address), `R1's way on asked K.isFirmwareNode about its address, so BS2 would see a reached node; got ${show(out.asked.length)} asks`);
   assert(out.askers.some(([f, a]) => f === READER_OF.r1 && a === victim.address), `the ask came from R1's reader, ${READER_OF.r1}; got ${show(out.askers.filter(([, a]) => a === victim.address))}`);
   const finding = out.check.violations.find((v) => v.node && v.node.tapestryKey === victim.key);
-  // What the way on says today, on a graph damaged first (ADR 0095 Consequences): the instance's own node's text.
-  assert(/^Add it to a concept \(graph add-to-concept\)/.test(finding.choice.wayOn), `R1 gives it the way on of the instance's own node, as ADR 0095's Consequences read from the code; got ${show(finding.choice.wayOn)}`);
+  // On a graph damaged first, the way on is firmware's own node's, which names lifecycle seed-firmware: the
+  // installed-firmware list names the node (story graph-operations-first-slice #110, ADR 0110 Amendment), where ADR
+  // 0095's Consequences read the instance's own node's text from the code before.
+  assert(!/^Add it to a concept \(graph add-to-concept\)/.test(finding.choice.wayOn) && /lifecycle seed-firmware/.test(finding.choice.wayOn), `R1 gives it the way on of firmware's own node; got ${show(finding.choice.wayOn)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

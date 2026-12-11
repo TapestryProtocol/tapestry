@@ -10,7 +10,7 @@
 const { runCypher } = require('../../lib/neo4j-driver');
 const { regenerateJson } = require('../normalize/helpers');
 // A JSON schema's word types (ADR graph-operations-first-slice/0047 Decision 8).
-const { JSON_SCHEMA_WORD_TYPES } = require('../normalize/firmware');
+const { JSON_SCHEMA_WORD_TYPES } = require('../../lib/jsonSchemaWordTypes');
 
 async function handleGenerateJsonSchema(req, res) {
   try {

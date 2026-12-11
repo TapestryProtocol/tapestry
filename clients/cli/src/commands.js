@@ -41,6 +41,13 @@ const ENV = Object.freeze([
  */
 const INSTANCE_SETTINGS = Object.freeze(['TAPESTRY_LOCAL_TRUST']);
 
+/**
+ * The file form of an operation's input (ADR graph-operations-first-slice/0115 Decisions 1 and 15): --<input>-file <path>
+ * gives the input's value as the text of that file, and --<input>-file - as the text on standard input. The help line
+ * is printed from it, and the skill's test (test/external-cli.test.js SK3) holds skill/SKILL.md to it.
+ */
+const FILE_FORM = Object.freeze({ suffix: '-file', stdin: '-' });
+
 /** The internal command's exit codes (src/operations/cli.js), so an agent learns one set. */
 const EXIT_CODES = Object.freeze({ 0: 'answered', 1: 'refused', 2: 'usage', 3: 'failed' });
 const EXIT = Object.freeze({ ANSWERED: 0, REFUSED: 1, USAGE: 2, FAILED: 3 });
@@ -48,4 +55,4 @@ const EXIT = Object.freeze({ ANSWERED: 0, REFUSED: 1, USAGE: 2, FAILED: 3 });
 /** First words the CLI keeps for itself; an operation group of one of these names can't be reached. */
 const RESERVED = Object.freeze(new Set(COMMANDS.map((c) => c.words[0])));
 
-module.exports = { COMMANDS, GLOBAL_FLAGS, FLAG_VALUES, ENV, INSTANCE_SETTINGS, EXIT_CODES, EXIT, RESERVED };
+module.exports = { COMMANDS, GLOBAL_FLAGS, FLAG_VALUES, ENV, INSTANCE_SETTINGS, FILE_FORM, EXIT_CODES, EXIT, RESERVED };

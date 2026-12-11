@@ -66,11 +66,13 @@ async function loadDraft() {
   }
 }
 
+// The tapestry concept's address, as the server answers it (ADR graph-operations-first-slice/0113 Decision 12).
+const TAPESTRY_CONCEPT = `39998:${TA}:tapestry`;
 function tagVal(ev, name) { const t = (ev.tags || []).find((x) => x[0] === name); return t ? t[1] : undefined; }
 function jsonTag(ev) { return JSON.parse(tagVal(ev, 'json')); }
 function buildOK() { // the canonical happy-path draft used by several tests
   return loadDraft().then(({ buildTapestryDraft }) =>
-    buildTapestryDraft({ title: 'My Dogs', description: 'good dogs', members: MEMBERS, taPubkey: TA, dTagSuffix: 'abcd1234' }));
+    buildTapestryDraft({ title: 'My Dogs', description: 'good dogs', members: MEMBERS, taPubkey: TA, tapestryConcept: TAPESTRY_CONCEPT, dTagSuffix: 'abcd1234' }));
 }
 
 // ───────────────────────── Pure builder — wire shape (AC "Publish shape") ─────────────────────────
@@ -131,7 +133,7 @@ test('P6: members-only — relationshipTypes and relationships are empty (AC / O
 test('P7: buildTapestryDraft THROWS on an empty title (AC Validation & failure)', async () => {
   const { buildTapestryDraft } = await loadDraft();
   let threw = false;
-  try { buildTapestryDraft({ title: '   ', description: '', members: MEMBERS, taPubkey: TA, dTagSuffix: 'x1' }); }
+  try { buildTapestryDraft({ title: '   ', description: '', members: MEMBERS, taPubkey: TA, tapestryConcept: TAPESTRY_CONCEPT, dTagSuffix: 'x1' }); }
   catch (_e) { threw = true; }
   assert(threw, 'buildTapestryDraft must throw when the title is empty/whitespace — the wire shape must be guarded independent of the UI (nothing publishable without a title).');
 });
@@ -139,7 +141,7 @@ test('P7: buildTapestryDraft THROWS on an empty title (AC Validation & failure)'
 test('P8: buildTapestryDraft THROWS on zero members (AC Validation & failure)', async () => {
   const { buildTapestryDraft } = await loadDraft();
   let threw = false;
-  try { buildTapestryDraft({ title: 'Empty', description: '', members: [], taPubkey: TA, dTagSuffix: 'x2' }); }
+  try { buildTapestryDraft({ title: 'Empty', description: '', members: [], taPubkey: TA, tapestryConcept: TAPESTRY_CONCEPT, dTagSuffix: 'x2' }); }
   catch (_e) { threw = true; }
   assert(threw, 'buildTapestryDraft must throw when no concepts are selected — a tapestry with no members must never be published.');
 });
@@ -155,7 +157,7 @@ test('P9: slugifyTitle lowercases, collapses non-alphanumerics to single dashes,
 test('P10: the returned uuid is namespaced to the AUTHOR (signer), not always the TA (AC Round-trips — own-key redirect fix)', async () => {
   const { buildTapestryDraft } = await loadDraft();
   const OWNER = '1'.repeat(64);
-  const own = buildTapestryDraft({ title: 'My Dogs', members: MEMBERS, taPubkey: TA, authorPubkey: OWNER, dTagSuffix: 'abcd1234' });
+  const own = buildTapestryDraft({ title: 'My Dogs', members: MEMBERS, taPubkey: TA, tapestryConcept: TAPESTRY_CONCEPT, authorPubkey: OWNER, dTagSuffix: 'abcd1234' });
   assert(own.uuid === `39999:${OWNER}:tapestry-my-dogs-abcd1234`,
     `own-key uuid must be namespaced to the SIGNER — the own-key event is authored by the owner, so a TA-keyed uuid ` +
     `makes the post-create redirect 404 (readByUuid queries authors:[<TA>]). Got ${own.uuid}.`);
@@ -164,7 +166,7 @@ test('P10: the returned uuid is namespaced to the AUTHOR (signer), not always th
   assert(jsonTag(own.unsignedEvent).graph.imports.every((i) => i.uuid.startsWith(`39999:${TA}:`)),
     'concept-graph imports must remain TA-namespaced regardless of signer.');
   // Default author is the TA (assistant path).
-  const ta = buildTapestryDraft({ title: 'My Dogs', members: MEMBERS, taPubkey: TA, dTagSuffix: 'abcd1234' });
+  const ta = buildTapestryDraft({ title: 'My Dogs', members: MEMBERS, taPubkey: TA, tapestryConcept: TAPESTRY_CONCEPT, dTagSuffix: 'abcd1234' });
   assert(ta.uuid === `39999:${TA}:tapestry-my-dogs-abcd1234`, 'default authorPubkey must be the TA (assistant path).');
 });
 
@@ -173,7 +175,7 @@ test('P11: the *-concept-graph import uuid is built from conceptGraphSlug (oSlug
   // A real concept (verified live) whose concept-graph name diverges from its header d-tag:
   // d-tag 'nostr-event-tag' but oSlugs.singular 'nostr-event-tagging'.
   const divergent = { handle: `39998:${TA}:nostr-event-tag`, shortSlug: 'nostr-event-tag', conceptGraphSlug: 'nostr-event-tagging', descriptiveSlug: 'concept-header-for-the-concept-of-nostr-event-taggings', name: 'nostr event tag' };
-  const g = jsonTag(buildTapestryDraft({ title: 'Tags', members: [divergent], taPubkey: TA, dTagSuffix: 'x9' }).unsignedEvent).graph;
+  const g = jsonTag(buildTapestryDraft({ title: 'Tags', members: [divergent], taPubkey: TA, tapestryConcept: TAPESTRY_CONCEPT, dTagSuffix: 'x9' }).unsignedEvent).graph;
   assert(g.imports.length === 1 && g.imports[0].uuid === `39999:${TA}:nostr-event-tagging-concept-graph`,
     `import must be built from conceptGraphSlug (nostr-event-tagging) so it resolves — the d-tag-based ` +
     `'39999:${TA}:nostr-event-tag-concept-graph' does not exist and would render the member isolated. Got ${g.imports[0]?.uuid}.`);
@@ -204,14 +206,16 @@ test('S2: NewTapestry.jsx offers the owner-enforced signing selector (Tapestry A
     'call as signAs "assistant" | "client".');
 });
 
-test('S3: useCreateTapestry.js loads the picker from strfry concept headers and builds via the pure model (AC Compose / Publish shape)', () => {
+test('S3: useCreateTapestry.js loads the picker through the shared hook, the tapestry concept from the server, and builds via the pure model (AC Compose / Publish shape)', () => {
   const src = readSafe(USE_CREATE_HOOK);
   assert(src !== null,
     'ui/src/pages/tapestries/useCreateTapestry.js missing — the Implementer must create the hook (ADR 0003 §Implementation): ' +
     'load concepts via queryRelay({kinds:[39998], authors:[taPubkey]}), and publish via buildTapestryDraft + the two signing paths.');
-  assert(/queryRelay/.test(src) && /39998/.test(src),
-    'useCreateTapestry.js does not scan kind-39998 concept headers via queryRelay (ADR Decision 1-A — strfry is the ' +
-    'canonical picker source, not Neo4j /summaries).');
+  // Re-aimed by graph-operations-first-slice #113 (ADR graph-operations-first-slice/0113 Decisions 2 and 12): the
+  // picker reads the graph through useConceptOptions, and the tapestry concept's address comes from the server.
+  assert(/useConceptOptions/.test(src) && /useTapestryConcept/.test(src) && !/39998/.test(src),
+    'useCreateTapestry.js must take its options from useConceptOptions and the tapestry concept from useTapestryConcept, ' +
+    'and build no 39998 address of its own.');
   assert(/buildTapestryDraft/.test(src),
     'useCreateTapestry.js does not call buildTapestryDraft (ADR 0003) — the wire shape must come from the pure model, not be re-inlined.');
 });
@@ -277,10 +281,11 @@ test('R1: the shipped Exploration read-path model is untouched (composeGraph + i
     'change to the shipped read path — the create page produces data these already render. Do not refactor them here.');
 });
 
-test('R2: the directory query is intact (Index.jsx still reads kind-39999 elements by #z tapestry handle)', () => {
+test('R2: the directory query is intact (Index.jsx still reads kind-39999 elements by #z, at the tapestry concept the server answers)', () => {
   const src = readSafe(INDEX_JSX);
   assert(src !== null, 'Index.jsx missing — re-baseline.');
-  assert(/39999/.test(src) && /#z/.test(src) && /:tapestry/.test(src),
+  // Re-aimed by graph-operations-first-slice #113: the address comes from useTapestryConcept, not ":tapestry" text.
+  assert(/39999|TAPESTRY_KIND/.test(src) && /#z/.test(src) && /useTapestryConcept/.test(src),
     'R2: Index.jsx no longer queries kind-39999 elements z-tagged to the tapestry concept. The owner-gate change to the ' +
     'create button must be ADDITIVE — the directory read (queryRelay kinds:[39999], #z 39998:<TA>:tapestry) must remain.');
 });

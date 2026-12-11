@@ -14,9 +14,10 @@
  *
  *   S1–S7    signing in with the agent's own key; S7 a declared 401 (review round 1)       [AC1; ADR 0006 Decision 5]
  *   O1–O6    the operations come from the instance                                       [AC2]
- *   K1–K12   calling an operation: flags, typing, answers, exit codes, transport; K11 dots; K12 a declared 403 [AC3, AC5; ADR 0006 Decisions 1, 4, 6]
+ *   K1–K13   calling an operation: flags, typing, answers, exit codes, transport; K11 dots; K12 a declared 403;
+ *            K13 a value from a file, the same in both commands (story graph-operations-first-slice #115)   [AC3, AC5; ADR 0006 Decisions 1, 4, 6]
  *   I1–I16   the key, the instance, and who the agent is there; I16 the signer's process group [AC4]
- *   SK1–SK4  the skill                                                                    [AC6]
+ *   SK1–SK5  the skill; SK5 a value from a file (story graph-operations-first-slice #115)    [AC6]
  *   P1–P5    the package, the version banner, the README, and staying out of the image    [ADR 0006 Decisions 1, 2, 9, 10]
  *   A1–A3    only the sign-in and /api/tapestry/, nothing signed but the challenge        [AC5] — last, over every request
  *
@@ -654,6 +655,164 @@ test('K10: the CLI\'s flag rules are the internal command\'s: the same argument 
   }
 });
 
+// Story graph-operations-first-slice #115 (ADR graph-operations-first-slice/0115 Decision 14): the test plan calls this
+// case K11, a number this suite already gives the dots case below, so it is K13 here.
+test('K13: an input\'s value from a file is read by the same rules in both commands: the same argument lists, files and standard input give the same inputs and notes, or the same usage text; the help lines are one text (story 115, AC14)', async () => {
+  mustExist(FLAGS, `${ADR} Decision 1`);
+  const ext = require(FLAGS);
+  const int = require(INTERNAL_CLI);
+  assert(typeof ext.resolveValues === 'function' && typeof int.resolveValues === 'function', 'clients/cli/src/flags.js and src/operations/cli.js must each export resolveValues (ADR 0115 Decision 11)');
+  const { Readable, PassThrough } = require('stream');
+  const dir = fs.realpathSync(tmp('xcli-k13-'));
+  fs.writeFileSync(path.join(dir, 'a.txt'), `a${NL}`);
+  fs.writeFileSync(path.join(dir, 'c.txt'), `c${NL}`);
+  fs.writeFileSync(path.join(dir, 'bad.bin'), Buffer.from([0x61, 0xff]));
+  fs.mkdirSync(path.join(dir, 'folder'));
+  const rows = [
+    ['a file', ['--text-file', 'a.txt']],
+    ['standard input', ['--text-file', '-'], { stdin: `piped${NL}` }],
+    ['a missing file', ['--text-file', 'missing.txt']],
+    ['a folder', ['--text-file', 'folder']],
+    ['bad UTF-8', ['--text-file', 'bad.bin']],
+    ['no path', ['--text-file']],
+    ['an empty path', ['--text-file=']],
+    ['two -', ['--text-file', '-', '--tags-file', '-'], { stdin: 'x' }],
+    ['one input - twice', ['--tags-file', '-', '--tags-file', '-'], { stdin: 'x' }],
+    ['a terminal', ['--text-file', '-'], { tty: true }],
+    ['- with a file body', ['--note-file', '-'], { stdin: 'x', fileBody: true, declared: ['note'] }],
+    ['a file with a file body', ['--note-file', 'a.txt'], { fileBody: true, declared: ['note'] }],
+    ['a repeated file form', ['--tags-file', 'a.txt', '--tags-file', '-', '--tags-file', 'c.txt'], { stdin: `b${NL}` }],
+    ['both ways', ['--tags', 'x', '--tags-file', 'a.txt']],
+    ['an undeclared base name', ['--bogus-file', 'a.txt']],
+    ['typed values that start with @', ['--text', '@a.txt', '--tags', '@-']],
+    ...[`Rover${NL}`, 'Rover\r\n', `Rover${NL}${NL}`, 'Rover', ` Rover ${NL}`, '﻿{"a":1}', '', NL, '\r\n', 'a\r\n\r\n', `é 日本${NL}`]
+      .map((text, i) => [`line endings, row ${i}`, ['--text-file', '-'], { stdin: text }]),
+  ];
+  for (const [why, args, o = {}] of rows) {
+    const opts = () => {
+      let stdin = Readable.from([Buffer.from(o.stdin || '')]);
+      if (o.tty) { stdin = new PassThrough(); stdin.isTTY = true; }
+      return { declared: o.declared || ['text', 'count', 'flag', 'tags'], stdin, cwd: dir, fileBody: !!o.fileBody, operation: 'graph echo-inputs', words: `tapestry graph echo-inputs ${args.join(' ')}` };
+    };
+    const e = await ext.resolveValues(ext.parseFlags(args).inputs, opts());
+    const i = await int.resolveValues(int.parseFlags(args).inputs, opts());
+    assert(same(e, i), `${why} ${show(args)}: inside ${show(i)}, outside ${show(e)}`);
+  }
+
+  // Review round 1 (engineering-team/reviews/graph-operations-first-slice/115-cli-input-from-a-file.md).
+  const both = async (why, args, o = {}) => {
+    // The extra options are copied as properties, so a getter stays a getter.
+    const opts = () => Object.defineProperties({
+      declared: o.declared || ['text', 'count', 'flag', 'tags'], cwd: dir, fileBody: !!o.fileBody, operation: 'graph echo-inputs',
+      words: `tapestry graph echo-inputs ${args.join(' ')}`,
+    }, Object.getOwnPropertyDescriptors(o.opts ? o.opts() : {}));
+    const e = await ext.resolveValues(ext.parseFlags(args).inputs, opts());
+    const i = await int.resolveValues(int.parseFlags(args).inputs, opts());
+    assert(same(e, i), `${why} ${show(args)}: inside ${show(i)}, outside ${show(e)}`);
+    return { e, i };
+  };
+  const piped = (text) => () => ({ stdin: Readable.from([Buffer.from(text)]) });
+  const onTerminal = () => { const s = new PassThrough(); s.isTTY = true; return { stdin: s }; };
+
+  // Finding 7: standard input is touched only when a file form reads it, and not for a usage error found before the read.
+  const untouched = () => ({ get stdin() { throw new Error('standard input was touched'); } });
+  for (const [why, args, o = {}] of [
+    ['no file form', ['--text', 'x']],
+    ['a file form naming a file', ['--text-file', 'a.txt']],
+    ['no path', ['--text-file']],
+    ['both ways', ['--tags', 'x', '--tags-file', '-']],
+    ['two -', ['--text-file', '-', '--tags-file', '-']],
+    ['one input - twice', ['--tags-file', '-', '--tags-file', '-']],
+    ['- with a file body', ['--note-file', '-'], { fileBody: true, declared: ['note'] }],
+  ]) {
+    const { e } = await both(`standard input untouched: ${why}`, args, { ...o, opts: untouched });
+    assert(e.inputs || e.usage, `${why}: answers without touching standard input; got ${show(e)}`);
+  }
+
+  // Finding 8: the cap's boundary, in both copies, for a file and for standard input.
+  const CAP = ext.MAX_VALUE_BYTES;
+  assert(CAP === 16777216 && int.MAX_VALUE_BYTES === CAP, `the cap is 16,777,216 bytes in both; got ${ext.MAX_VALUE_BYTES} and ${int.MAX_VALUE_BYTES}`);
+  fs.writeFileSync(path.join(dir, 'at-cap.txt'), Buffer.alloc(CAP, 0x61));
+  fs.writeFileSync(path.join(dir, 'over-cap.txt'), Buffer.alloc(CAP + 1, 0x61));
+  const atCap = await both('a file at the cap', ['--text-file', 'at-cap.txt']);
+  assert(atCap.e.inputs && atCap.e.inputs.text.length === CAP, `a file of 16,777,216 bytes is read whole; got ${show(atCap.e.usage)}`);
+  const overCap = await both('a file past the cap', ['--text-file', 'over-cap.txt']);
+  assert(overCap.e.usage === `--text-file over-cap.txt: ${path.join(dir, 'over-cap.txt')} holds more than 16,777,216 bytes, the most this command reads for one value.`, `a file one byte past the cap is refused; got ${show(overCap.e.usage)}`);
+  const streamOf = (n) => () => ({ stdin: Readable.from([Buffer.alloc(n - 1024, 0x61), Buffer.alloc(1024, 0x61)]) });
+  const streamAt = await both('a stream at the cap', ['--text-file', '-'], { opts: streamOf(CAP) });
+  assert(streamAt.e.inputs && streamAt.e.inputs.text.length === CAP, `standard input of 16,777,216 bytes is read whole; got ${show(streamAt.e.usage)}`);
+  const streamOver = await both('a stream past the cap', ['--text-file', '-'], { opts: streamOf(CAP + 1) });
+  assert(streamOver.e.usage === '--text-file -: standard input holds more than 16,777,216 bytes, the most this command reads for one value.', `standard input one byte past the cap is refused; got ${show(streamOver.e.usage)}`);
+  fs.rmSync(path.join(dir, 'at-cap.txt'));
+  fs.rmSync(path.join(dir, 'over-cap.txt'));
+
+  // Finding 3: /dev/stdin, /dev/fd/0 and /proc/self/fd/0 are standard input, under the three rules for -.
+  for (const alias of ['/dev/stdin', '/dev/fd/0', '/proc/self/fd/0']) {
+    const once = await both(`${alias} with -`, ['--text-file', '-', '--tags-file', alias], { opts: piped('x') });
+    assert(once.e.usage === '--text-file and --tags-file both read standard input (-), which is read once. Give one of them a file.', `${alias} and - are read once; got ${show(once.e)}`);
+    const twice = await both(`${alias} twice on one input`, ['--tags-file', alias, '--tags-file', '-'], { opts: piped('x') });
+    assert(twice.e.usage === '--tags-file reads standard input (-) twice, and it is read once.', `${alias} and - on one input; got ${show(twice.e)}`);
+    const tty = await both(`${alias} on a terminal`, ['--text-file', alias], { opts: onTerminal });
+    assert(tty.e.usage === `--text-file ${alias} reads standard input, not from a terminal. Send the text in:${NL}  tapestry graph echo-inputs --text-file ${alias} < <file>`, `${alias} on a terminal is refused; got ${show(tty.e)}`);
+    const body = await both(`${alias} with a file body`, ['--note-file', alias], { fileBody: true, declared: ['note'], opts: piped('x') });
+    assert(body.e.usage === `graph echo-inputs takes a file as its body, and standard input is kept for it, so --note-file can't read ${alias}. Give it a file: --note-file <path>.`, `${alias} with a file body is refused; got ${show(body.e)}`);
+    const alone = await both(`${alias} alone`, ['--text-file', alias], { opts: piped(`piped${NL}`) });
+    assert(alone.e.inputs && alone.e.inputs.text === 'piped', `${alias} alone reads standard input; got ${show(alone.e)}`);
+  }
+
+  // Review round 2, R2-3: a relative name for standard input is made absolute before it is matched.
+  const relative = path.relative(dir, '/dev/stdin');
+  assert(!path.isAbsolute(relative) && relative.startsWith('..'), `a relative name for /dev/stdin; got ${show(relative)}`);
+  const relOnce = await both('a relative name for /dev/stdin with -', ['--text-file', '-', '--tags-file', relative], { opts: piped('x') });
+  assert(relOnce.e.usage === '--text-file and --tags-file both read standard input (-), which is read once. Give one of them a file.', `${relative} and - are read once; got ${show(relOnce.e)}`);
+  const relAlone = await both('a relative name for /dev/stdin alone', ['--text-file', relative], { opts: piped(`piped${NL}`) });
+  assert(relAlone.e.inputs && relAlone.e.inputs.text === 'piped', `${relative} alone reads standard input; got ${show(relAlone.e)}`);
+
+  // Review round 2, R2-1: the key files are not asked for by a call with no file form, nor by a usage error found
+  // before a read.
+  const unasked = () => ({ get stdin() { throw new Error('standard input was touched'); }, guarded: { home: dir, get keyFiles() { throw new Error('the key files were asked for'); } } });
+  for (const [why, args, o = {}] of [
+    ['no file form', ['--text', 'x']],
+    ['no path', ['--text-file']],
+    ['both ways', ['--tags', 'x', '--tags-file', 'a.txt']],
+    ['two -', ['--text-file', '-', '--tags-file', '-']],
+    ['- with a file body', ['--note-file', '-'], { fileBody: true, declared: ['note'] }],
+  ]) {
+    const { e } = await both(`key files unasked: ${why}`, args, { ...o, opts: unasked });
+    assert(e.inputs || e.usage, `${why}: answers without asking for the key files; got ${show(e)}`);
+  }
+
+  // Finding 10: each value keeps the place its flag stood in.
+  for (const [args, keys] of [[['--text-file', 'a.txt', '--count', '3'], ['text', 'count']], [['--count', '3', '--text-file', 'a.txt'], ['count', 'text']]]) {
+    const { e, i } = await both('key order', args);
+    assert(same(Object.keys(e.inputs), keys) && same(Object.keys(i.inputs), keys), `${show(args)}: the inputs in the order typed, ${show(keys)}; outside ${show(Object.keys(e.inputs || {}))}, inside ${show(Object.keys(i.inputs || {}))}`);
+  }
+
+  // Finding 11: the two copies are one text, from the cap's comment to the end of resolveValues.
+  const copyOf = (file) => {
+    const src = fs.readFileSync(file, 'utf8');
+    const from = src.indexOf('/** The most one value may hold');
+    const fn = src.indexOf(`${NL}async function resolveValues(`);
+    const to = src.indexOf(`${NL}}${NL}`, fn);
+    assert(from >= 0 && fn > from && to > fn, `${path.relative(ROOT, file)} holds the cap's comment and resolveValues`);
+    return src.slice(from, to + 3);
+  };
+  const extText = copyOf(FLAGS);
+  const intText = copyOf(INTERNAL_CLI);
+  if (extText !== intText) {
+    const a = extText.split(NL);
+    const b = intText.split(NL);
+    const at = a.findIndex((l, n) => l !== b[n]);
+    assert(false, `the two copies of resolveValues differ, first at line ${at + 1} of the copy: outside ${show(a[at])}, inside ${show(b[at])}`);
+  }
+
+  const { FILE_FORM } = require(COMMANDS);
+  assert(FILE_FORM && FILE_FORM.suffix === '-file' && FILE_FORM.stdin === '-' && Object.isFrozen(FILE_FORM), `commands.js holds FILE_FORM, frozen: { suffix: '-file', stdin: '-' }; got ${show(FILE_FORM)}`);
+  const extLine = require(path.join(CLI_DIR, 'src/operations.js')).FILE_FORM_LINE;
+  assert(typeof extLine === 'string' && extLine === int.FILE_FORM_LINE, `the two help lines are one text; outside ${show(extLine)}, inside ${show(int.FILE_FORM_LINE)}`);
+  assert(extLine === "  Any input's value can come from a file: --<input>-file <path>, or --<input>-file - for standard input.", `the line is ADR 0115 Decision 15's; got ${show(extLine)}`);
+});
+
 test('K11: a list entry whose route leaves /api/tapestry/ by dot segments is never called (AC5, review round 1)', async () => {
   mustExist(path.join(CLI_DIR, 'src/operations.js'), `${ADR} Decision 1`);
   const { callOperation } = require(path.join(CLI_DIR, 'src/operations.js'));
@@ -992,6 +1151,9 @@ test('SK3: the skill and the CLI agree: every command, global flag, variable and
   }
   const named = shownCommands(body).flatMap((line) => [...line.matchAll(/^tapestry\s+(?:--\S+\s+\S+\s+)*(graph|raw|rules|import|export|cache|lifecycle)\s+([a-z][a-z0-9-]*)/g)].map((m) => `${m[1]} ${m[2]}`));
   for (const n of named) assert(n === 'lifecycle status', `the skill names no operation by hand but lifecycle status; it names ${n}`);
+  // Story graph-operations-first-slice #115 (ADR 0115 Decision 15): the skill gives the file form from the table.
+  assert(t.FILE_FORM && typeof t.FILE_FORM.suffix === 'string' && typeof t.FILE_FORM.stdin === 'string', `clients/cli/src/commands.js must export FILE_FORM { suffix, stdin }; got ${show(t.FILE_FORM)}`);
+  assert(body.includes(`${t.FILE_FORM.suffix} <path>`) && body.includes(`${t.FILE_FORM.suffix} ${t.FILE_FORM.stdin}`), `the skill must give the file form, ${t.FILE_FORM.suffix} <path> and ${t.FILE_FORM.suffix} ${t.FILE_FORM.stdin}`);
 });
 
 test('SK4: the CLI\'s help names every command in its table, and a word that is neither a command nor a group exits 2 (AC6)', async () => {
@@ -1004,6 +1166,22 @@ test('SK4: the CLI\'s help names every command in its table, and a word that is 
   for (const f of t.GLOBAL_FLAGS) assert(before && before.includes(`${f} <`), `help's "Before the command" line must name ${f}; got ${show(before)}`);
   const u = await cli(['frobnicate'], A);
   assert(u.code === 2, `an unknown word exits 2; ${said(u)}`);
+});
+
+test('SK5: the README and the skill say how to give a value from a file and from standard input, the text rules, the size limit, and that a file in the CLI\'s home isn\'t sent; neither holds an @ form; the skill names graph batch and steps, which the catalog holds (story 115, AC15)', () => {
+  mustExist(README, `${ADR} Decision 1`);
+  const { body } = skill();
+  const section = body.split('## Find and call an operation')[1].split(`${NL}## `)[0];
+  for (const [name, text] of [['the README', fs.readFileSync(README, 'utf8')], ['the skill', body]]) {
+    // \w before the suffix, so key new's own --file <path> doesn't count.
+    for (const re of [/\w-file <path>/, /\w-file -(\s|`|$)/m]) assert(re.test(text), `${name} must give the form ${re}`);
+    for (const re of [/UTF-8/, /byte order mark/i, /line ending/i, /16,777,216 bytes/]) assert(re.test(text), `${name} must give the text rules and the size limit: missing ${re}`);
+    assert(/home/i.test(text) && /key file/i.test(text) && /isn't sent|never sent|sends neither/i.test(text), `${name} must say a file in the CLI's home, or its key file, isn't sent`);
+    assert(!/(^|[\s`=])@[\w.\-]/m.test(text), `${name} must hold no @ form (ADR 0115, the owner's ruling)`);
+  }
+  assert(section.includes('`graph batch`') && section.includes('`steps`') && section.includes('-file'), `the skill's "Find and call an operation" must name \`graph batch\` and \`steps\` with the file form; got ${show(section.slice(-800))}`);
+  const batch = require(path.join(ROOT, 'src/operations/catalog/graph/batch.js'));
+  assert(batch.group === 'graph' && batch.name === 'batch' && batch.inputs && batch.inputs.steps, 'the real catalog has graph batch, and it declares steps');
 });
 
 // ── P: the package, the banner, the README and the image (ADR 0006 Decisions 1, 2, 9, 10) ────────────────────────

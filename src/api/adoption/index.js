@@ -26,7 +26,9 @@ const { resolveOwners, parts: scanParts } = require('./assistantOwners');
 const { classifyBValue, dispositionOf } = require('../../lib/bValueForms');
 const { runCypher } = require('../../lib/neo4j-driver');
 const { getConfigFromFile } = require('../../utils/config');
-const { getManifest } = require('../normalize/firmware');
+const { answerFailure, logFailure } = require('../../lib/answer-failure');
+const routeFirmware = require('../../lib/routeFirmware');
+const installedFirmware = require('../../lib/installedFirmware');
 
 const REGISTRY_SLUG = 'shared-concept';
 const LEDGER_SLUG = 'adoption-disposition';
@@ -115,28 +117,28 @@ async function handleAdoptionQueue(req, res) {
       deferredInUse: publish.deferredInUse,
     });
   } catch (error) {
-    console.error('adoption-queue error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'adoption queue', body: { success: false, error: 'Could not read the adoption queue.' } });
   }
 }
 
 /**
- * Firmware concept headers, for the Dictionary's Firmware marker: this
- * instance's own header for every concept in the active firmware manifest,
- * plus the manifest's community-reference headers. Classified here, at the
- * seam, like isMine and bState. A missing or unreadable manifest marks
- * nothing rather than failing the read.
+ * Firmware concept headers, for the Dictionary's Firmware marker: the header of
+ * each concept of the installed firmware, read from the graph, plus the
+ * addresses those headers' pointer b tags name, their community references
+ * (src/lib/routeFirmware.js; ADR graph-operations-first-slice/0112 Decision 8).
+ * Classified here, at the seam, like isMine and bState. A read that fails
+ * marks nothing rather than failing the Dictionary read.
  */
-function firmwareCoords(taPubkey) {
-  const coords = new Set();
+async function firmwareCoords() {
   try {
-    for (const c of getManifest().concepts || []) {
-      if (c && typeof c.slug === 'string' && c.slug) coords.add(`39998:${taPubkey}:${c.slug}`);
-      const ref = c && c.communityReference && c.communityReference.headerATag;
-      if (typeof ref === 'string' && ref) coords.add(ref);
-    }
-  } catch { /* no manifest → no firmware markers */ }
-  return coords;
+    await routeFirmware.load();
+    const headers = installedFirmware.concepts().map((c) => c.address).filter(Boolean);
+    const coords = new Set(headers);
+    for (const refs of (await routeFirmware.communityReferences(headers)).values()) for (const r of refs) coords.add(r);
+    return coords;
+  } catch {
+    return new Set();
+  }
 }
 
 /** A header tag's value at `idx`, or null (the adoption module's slim-projection idiom). */
@@ -222,7 +224,7 @@ async function assembleTrustedDictionary({ wotPov, userPubkey } = {}) {
     const prev = newest.get(coord);
     if (!prev || (ev.created_at || 0) > (prev.created_at || 0)) newest.set(coord, ev);
   }
-  const firmware = firmwareCoords(taPubkey);
+  const firmware = await firmwareCoords();
   const headers = [];
   for (const [coord, ev] of newest) {
     const isMine = ev.pubkey === taPubkey;
@@ -305,8 +307,7 @@ async function handleTrustedDictionary(req, res) {
     // ("gum1" in version 1), so GUM₂ / GUM₃ can arrive without a new shape.
     return res.json({ success: true, metric: out.metric, entries: out.entries, snapshots, pov: out.pov });
   } catch (error) {
-    console.error('trusted-dictionary error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'trusted dictionary', body: { success: false, error: 'Could not read the trusted dictionary.' } });
   }
 }
 
@@ -345,7 +346,7 @@ async function assembleConceptDictionary({ authors, wotPov, userPubkey } = {}) {
     if (!prev || (ev.created_at || 0) > (prev.created_at || 0)) newest.set(coord, ev);
   }
 
-  const firmware = firmwareCoords(taPubkey);
+  const firmware = await firmwareCoords();
   const rows = [];
   for (const [coord, ev] of newest) {
     const bValues = ev.tags.filter((t) => t[0] === 'b').map((t) => t[1]);
@@ -387,7 +388,7 @@ async function assembleConceptDictionary({ authors, wotPov, userPubkey } = {}) {
   try {
     gum2Inputs = await recognitionInputs({ rows, authors });
   } catch (err) {
-    console.error('concept-dictionary: GUM₂ inputs unavailable:', err && err.message ? err.message : err);
+    logFailure('concept dictionary inputs', err);
   }
 
   // One trust read for both metrics: GUM₁'s filers and GUM₂'s recognizers.
@@ -473,8 +474,7 @@ async function handleConceptDictionary(req, res) {
     const out = await assembleConceptDictionary({ authors, wotPov, userPubkey });
     return res.json({ success: true, metric: out.metric, authors, entries: out.entries, pov: out.pov });
   } catch (error) {
-    console.error('concept-dictionary error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'concept dictionary', body: { success: false, error: 'Could not read the concept dictionary.' } });
   }
 }
 
@@ -518,8 +518,7 @@ async function handleConceptItems(req, res) {
     const out = await assembleConceptItems({ coord, shared, authors, wotPov, userPubkey, match });
     return res.json({ success: true, ...out });
   } catch (error) {
-    console.error('concept-items error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'concept items', body: { success: false, error: 'Could not read the concept items.' } });
   }
 }
 
@@ -563,23 +562,21 @@ async function handleAdoptionTwins(req, res) {
 
     return res.json({ success: true, twins });
   } catch (error) {
-    console.error('adoption-twins error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'adoption twins', body: { success: false, error: 'Could not read the adoption twins.' } });
   }
 }
 
 /**
  * GET /api/dictionaries/concepts/firmware?coord=… — is this header one a firmware reinstall rebuilds?
  * Decided from the address (firmwareCoords), so the edit page can warn for any header, a Dictionary row
- * or not. A public read: the firmware manifest is the instance's own published firmware.
+ * or not. A public read: the installed firmware is the instance's own published firmware.
  */
-function handleConceptFirmware(req, res) {
+async function handleConceptFirmware(req, res) {
   const coord = typeof req.query.coord === 'string' ? req.query.coord : '';
   if (!/^39998:[0-9a-f]{64}:.+$/.test(coord)) {
     return res.status(400).json({ success: false, error: "coord must be a list header's address (39998:pubkey:d-tag)" });
   }
-  const taPubkey = getOwnerAssistantPubkey();
-  return res.json({ success: true, coord, firmware: Boolean(taPubkey) && firmwareCoords(taPubkey).has(coord) });
+  return res.json({ success: true, coord, firmware: (await firmwareCoords()).has(coord) });
 }
 
 function registerAdoptionRoutes(app) {

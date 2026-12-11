@@ -34,6 +34,7 @@
 
 const { readPolarity, polarityBucket } = require('../../lib/identification-tags');
 const { MY_ASSISTANT_TAGS, slugKey, definitionAddress } = require('../../lib/my-assistant-tags');
+const { logFailure } = require('../../lib/answer-failure');
 
 const HEX64 = /^[0-9a-f]{64}$/i;
 const TAG_ADDRESS = /^39999:([0-9a-f]{64}):(.+)$/i;
@@ -212,7 +213,7 @@ async function handleMyAssistants(req, res, deps = {}) {
       definitions: definitionsFrom(definitionEvents),
     });
   } catch (err) {
-    console.error('[assistant/my-assistants] could not load the viewer\'s Assistants:', err && err.message ? err.message : err);
+    logFailure('my assistants', err);
     return res.status(500).json({ success: false, error: 'Could not load your Assistants' });
   }
 }

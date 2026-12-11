@@ -5,7 +5,8 @@
  * ADR graph-operations-first-slice/0023, Option A, Decisions 1–14).
  *
  * A write through the write path (src/operations/write.js), with no guard (Decision 7): every check comes before anything
- * is written, so a refusal changes nothing. It locks the node alone, before any read (Decision 3). It takes out only the
+ * is written, so a refusal changes nothing. It locks the node, then `to` (ADR 0101 Decision 11), before any read
+ * (Decision 3). It takes out only the
  * owner's own link from `from`, every copy, and MERGEs the one into `to`; for one of the instance's own nodes, kept in
  * its json tag, the `n` tags follow the move (Decision 9). No section, `wordTypes`, schema check or mark is touched, and
  * the field mapping isn't run: the node's concepts don't change. It is safe to repeat by node, from and to, records a
@@ -197,8 +198,11 @@ module.exports = {
     if (from === to) throw refusal(SAME_SET.code, say.sameSet(to), { input: 'to' });
     if (!K.assistant()) throw refusal(M.NOT_INSTALLED_REMOVE.code, M.say.notInstalled());
 
-    // 3. The lock: the node, and nothing else, before any read (Decision 3).
+    // 3. The locks, before any read: the node (Decision 3), then to (story graph-operations-first-slice #101, ADR
+    // graph-operations-first-slice/0101 Decision 11), so an unlink-set of to, which locks it too, can't leave it
+    // unreached while the node goes in.
     await S.lockNode(tx, key);
+    await S.lockNode(tx, to);
 
     // 4. The node.
     const facts = await N.whoseNode(read, key);

@@ -32,12 +32,31 @@ tapestry lifecycle status
 tapestry                             # every operation you may call here
 tapestry <group> <operation> --help
 tapestry <group> <operation> --name value
+tapestry <group> <operation> --name-file <path>   # the value from a file; --name-file - for standard input
 ```
 
 The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAPESTRY_SECRET_KEY`, or from a signer command of your own (`TAPESTRY_SIGNER` with `TAPESTRY_PUBKEY`), which gets the unsigned sign-in event on stdin and prints the signed one. The key signs only the instance's sign-in challenge, and the CLI never stores, prints or sends it. If a run picks a profile, with `--profile` or `TAPESTRY_PROFILE`, the profile is its only key source, and `tapestry key new` makes `keys/<name>` for it.
 
 - **Exit codes,** as with the internal command: 0 answered, 1 refused, 2 usage, 3 failed.
+- **A concept the owner protects.** A write refused `protected-concept` would have changed a concept the owner protects. Stop, ask the owner for a ruling that names the concepts in the refusal's `concepts`, then run the same command again with `--ruling <key>`. The skill (`skill/SKILL.md`) says more.
 - **Output:** stdout carries only the instance's JSON answer.
+
+## A value from a file
+
+Any input's value can come from a file: `--<input>-file <path>` sends the text of that file as the value of `<input>`, and `--<input>-file -` sends the text on standard input. It works for any input the operation declares, on a read or a write. One argument holds 131,072 bytes on Linux, so a long value, such as the steps of `graph batch`, goes in a file:
+
+```
+tapestry graph batch --steps-file steps.json
+jq -c '.steps' plan.json | tapestry graph batch --steps-file -
+```
+
+- **The text.** The file is read as UTF-8, and bytes that aren't UTF-8 are a usage error. A byte order mark at the start is dropped, and so is one line ending at the end (`\n` or `\r\n`). Everything else is kept, blank lines at the end included. An empty file sends the empty text. The text is never read again as a flag or a path, so a value that starts with `--` can come from a file.
+- **The size limit.** One value holds at most 16,777,216 bytes. A larger file, or more than that on standard input, is a usage error. A read's inputs travel in its address. When a long value makes the address too long, the instance answers HTTP 414 or 431, and the CLI exits 3 and says so. When a write's body is too large for the instance or a proxy in front of it, the answer is HTTP 413, and the CLI exits 3 and gives the body's size.
+- **One input, one way.** `--steps-file a.json --steps-file b.json` sends a list of two texts, in that order. `--steps` with `--steps-file` is a usage error, since the order of their values can't be kept. Two inputs may each be given either way. Standard input is read once, so only one file form may name `-`, and it can't be a terminal.
+- **What isn't sent.** A file in the CLI's home (`TAPESTRY_HOME`), or any key file the CLI is given (`--key-file`, `TAPESTRY_KEY_FILE`, `config.json`'s `keyFile` and each profile's), isn't sent, whether or not the run signs with it. Naming one is a usage error, by any link to it or through a linked folder, and so is redirecting one to standard input. A file outside the home that a link in the home points to counts as in the home. A relative path is read from the working folder. A file named `-` is given as `./-`, and `/dev/stdin`, or a link to it, reads standard input as `-` does.
+- **Typed values stay text.** A value typed after `--<input>` goes as typed, whatever its first character. Only a flag that ends in `-file`, on an input the operation declares, reads a file. Any other such flag, `--bogus-file` say, is sent as typed, the instance refuses the unknown input, and the CLI says on stderr that no file was read.
+
+The command inside an instance takes the same form, by the same rules.
 
 ## What it keeps
 

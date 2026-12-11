@@ -33,6 +33,11 @@
  * The browser round-trip (AC1–AC4, AC6 from the outside) is
  * tests/brainstorm/tapestry-graph-only-concepts.spec.js.
  *
+ * Re-aimed by graph-operations-first-slice #113 (ADR graph-operations-first-slice/0113, test plan RA1): the picker
+ * reads the graph's headers alone, keeping those the server marks `own`, and an import resolves by its own address
+ * through GET /api/concept-graph/node-json. mergeConceptOptions, optionFromEvent and importGraphsFromCoreNodes are
+ * gone; the cases that called them call conceptOptionsFromHeaders and importGraphsFromNodeJson, with no relay events.
+ *
  * U1–U5, P1–P11 and S1–S7 FAIL until the feature lands. H1 SKIPS until a stack serves it.
  */
 
@@ -128,17 +133,6 @@ function conceptGraphBlock(handle, wordSlug) {
   };
 }
 
-/** What GET /api/concept-graph/node/:handle/core-nodes answers for a found concept. */
-function coreNodesResult(handle, wordSlug, cgUuid) {
-  return {
-    found: true,
-    nodes: {
-      header: { uuid: handle, name: 'x', json: {} },
-      conceptGraph: { uuid: cgUuid, name: 'cg', json: { graph: conceptGraphBlock(handle, wordSlug) } },
-    },
-  };
-}
-
 /* ── Loaders ──────────────────────────────────────────────────────────────── */
 
 function loadHeadersLib() {
@@ -155,12 +149,12 @@ async function loadOptions() {
   if (_options) return _options;
   assert(fs.existsSync(OPTIONS_MJS),
     'ui/src/pages/tapestries/conceptOptions.mjs does not exist yet — the pure option builders ' +
-    '(ADR tapestries/0008: optionFromHeader, optionFromEvent, mergeConceptOptions, importGraphsFromCoreNodes) are not implemented.');
+    '(ADR graph-operations-first-slice/0113: optionFromHeader, conceptOptionsFromHeaders, importGraphsFromNodeJson, addressChunks) are not implemented.');
   try { _options = await import(pathToFileURL(OPTIONS_MJS).href); }
   catch (e) { throw new Error(`conceptOptions.mjs exists but failed to import (it must be React-free and DOM-free): ${e.message}`); }
-  for (const fn of ['optionFromHeader', 'optionFromEvent', 'mergeConceptOptions', 'importGraphsFromCoreNodes']) {
+  for (const fn of ['optionFromHeader', 'conceptOptionsFromHeaders', 'importGraphsFromNodeJson', 'addressChunks']) {
     assert(typeof _options[fn] === 'function',
-      `conceptOptions.mjs does not export ${fn} (ADR tapestries/0008). Exports found: [${Object.keys(_options).join(', ')}]`);
+      `conceptOptions.mjs does not export ${fn} (ADR graph-operations-first-slice/0113). Exports found: [${Object.keys(_options).join(', ')}]`);
   }
   return _options;
 }
@@ -172,6 +166,10 @@ async function loadDraft() {
 }
 
 const OPTION_FIELDS = ['handle', 'shortSlug', 'conceptGraphSlug', 'descriptiveSlug', 'name', 'searchText'];
+// The tapestry concept's address, as the server answers it (ADR graph-operations-first-slice/0113 Decision 12).
+const TAPESTRY_CONCEPT = `39998:${TA}:tapestry`;
+/** A graph header as GET /api/concept-graph/concept-headers answers it, marked the instance's own (ADR 0113 Decision 3). */
+const own = (h) => ({ ...h, own: true });
 
 /* ── U-class: the server read of concept headers ──────────────────────────── */
 
@@ -252,16 +250,8 @@ test('P1 (AC1): a graph-only concept header becomes a complete picker option', a
   assert(opt.conceptGraphSlug === 'tapestry-protocol-rule', `conceptGraphSlug must be oSlugs.singular (got ${opt.conceptGraphSlug}).`);
 });
 
-test('P2 (AC5): the same concept gives the same option whether it is read from the graph or from its relay event', async () => {
-  const { optionFromHeader, optionFromEvent } = await loadOptions();
-  const fromGraph = optionFromHeader({ handle: DOG_HANDLE, json: DOG_JSON });
-  const fromRelay = optionFromEvent(headerEvent(TA, 'dog', DOG_JSON));
-  assert(fromGraph && fromRelay, 'both sources must produce an option for dog.');
-  for (const f of OPTION_FIELDS) {
-    assert(fromGraph[f] === fromRelay[f],
-      `${f} differs by source (graph: ${short(fromGraph[f], 80)} / relay: ${short(fromRelay[f], 80)}) — a concept must be offered under the same name and match the same searches as before.`);
-  }
-});
+// P2 compared optionFromHeader with optionFromEvent. The picker reads no relay event since graph-operations-first-slice
+// #113, and optionFromEvent is gone: test/tapestries-pages-read-graph.test.js P1 and P3 pin that.
 
 test('P3 (AC5): the search text covers every naming form and the description, in lower case', async () => {
   const { optionFromHeader } = await loadOptions();
@@ -281,69 +271,59 @@ test('P3 (AC5): the search text covers every naming form and the description, in
 });
 
 test('P4 (AC1): a concept the graph holds and the relay does not is offered', async () => {
-  const { mergeConceptOptions } = await loadOptions();
-  const out = mergeConceptOptions({
-    graphHeaders: [{ handle: DOG_HANDLE, name: 'dog', json: DOG_JSON }, { handle: RULE_HANDLE, name: 'tapestry protocol rule', json: RULE_JSON }],
-    relayEvents: [headerEvent(TA, 'dog', DOG_JSON)],
-    taPubkey: TA,
+  const { conceptOptionsFromHeaders } = await loadOptions();
+  const out = conceptOptionsFromHeaders({
+    graphHeaders: [own({ handle: DOG_HANDLE, name: 'dog', json: DOG_JSON }), own({ handle: RULE_HANDLE, name: 'tapestry protocol rule', json: RULE_JSON })],
   });
-  assert(Array.isArray(out), `mergeConceptOptions must return an array (got ${short(out)}).`);
+  assert(Array.isArray(out), `conceptOptionsFromHeaders must return an array (got ${short(out)}).`);
   const rule = out.find((o) => o.handle === RULE_HANDLE);
   assert(rule, `the graph-only concept must be among the options (got handles ${short(out.map((o) => o.handle))}).`);
   assert(rule.name === 'tapestry protocol rule' && rule.conceptGraphSlug === 'tapestry-protocol-rule', `and be a complete option (got ${short(rule)}).`);
 });
 
 test('P5 (AC5): a concept in both stores is offered once, and the graph\'s copy is the one used', async () => {
-  const { mergeConceptOptions } = await loadOptions();
+  const { conceptOptionsFromHeaders } = await loadOptions();
   const renamed = headerJson('dog', 'hound', 'hounds'); // the graph's copy, edited since the letter was sent
-  const out = mergeConceptOptions({
-    graphHeaders: [{ handle: DOG_HANDLE, name: 'hound', json: renamed }],
-    relayEvents: [headerEvent(TA, 'dog', DOG_JSON)],
-    taPubkey: TA,
+  const out = conceptOptionsFromHeaders({
+    graphHeaders: [own({ handle: DOG_HANDLE, name: 'hound', json: renamed })],
   });
   const dogs = out.filter((o) => o.handle === DOG_HANDLE);
   assert(dogs.length === 1, `one concept must be one option (got ${dogs.length}) — the picker would show it twice.`);
   assert(dogs[0].name === 'hound', `where the two copies differ the graph's is the definitive one (BIBLE §30; ADR Decision 1-A) — got "${dogs[0].name}".`);
 });
 
-test('P6 (AC5): a header the relay holds and the graph does not is still offered', async () => {
-  const { mergeConceptOptions } = await loadOptions();
-  const out = mergeConceptOptions({
-    graphHeaders: [{ handle: DOG_HANDLE, name: 'dog', json: DOG_JSON }],
+test('P6 (graph-operations-first-slice #113, AC1): a header the relay holds and the graph does not is no longer offered', async () => {
+  const { conceptOptionsFromHeaders } = await loadOptions();
+  const out = conceptOptionsFromHeaders({
+    graphHeaders: [own({ handle: DOG_HANDLE, name: 'dog', json: DOG_JSON })],
     relayEvents: [headerEvent(TA, 'dog', DOG_JSON), headerEvent(TA, 'cow', COW_JSON)],
-    taPubkey: TA,
   });
-  const cow = out.find((o) => o.handle === `39998:${TA}:cow`);
-  assert(cow && cow.name === 'cow', `a relay-only header must survive the merge — no instance may lose a concept it can pick today (got ${short(out.map((o) => o.handle))}).`);
-  assert(out.length === 2, `dog once and cow once (got ${out.length}).`);
+  assert(!out.some((o) => o.handle === `39998:${TA}:cow`), `a header only the relay holds must not be offered: the picker reads the graph alone (got ${short(out.map((o) => o.handle))}).`);
+  assert(out.length === 1 && out[0].handle === DOG_HANDLE, `dog alone (got ${short(out.map((o) => o.handle))}).`);
 });
 
-test('P7 (story, out of scope): a graph concept under another key\'s handle is not offered, and a handle the graph returns twice is one option', async () => {
-  const { mergeConceptOptions } = await loadOptions();
-  const out = mergeConceptOptions({
+test('P7 (story, out of scope): a graph concept the server does not mark own is not offered, and a handle the graph returns twice is one option', async () => {
+  const { conceptOptionsFromHeaders } = await loadOptions();
+  const out = conceptOptionsFromHeaders({
     graphHeaders: [
-      { handle: DOG_HANDLE, name: 'dog', json: DOG_JSON },
-      { handle: DOG_HANDLE, name: 'dog', json: DOG_JSON }, // six handles come back twice on the measured instance
-      { handle: `39998:${OTHER}:nostr-relay`, name: 'nostr relay', json: headerJson('nostr-relay', 'nostr relay', 'nostr relays') },
+      own({ handle: DOG_HANDLE, name: 'dog', json: DOG_JSON }),
+      own({ handle: DOG_HANDLE, name: 'dog', json: DOG_JSON }), // six handles come back twice on the measured instance
+      { handle: `39998:${OTHER}:nostr-relay`, name: 'nostr relay', json: headerJson('nostr-relay', 'nostr relay', 'nostr relays'), own: false },
     ],
-    relayEvents: [],
-    taPubkey: TA,
   });
   assert(out.some((o) => o.handle === DOG_HANDLE), 'guard: the instance\'s own concept must be offered, or this test proves nothing.');
-  assert(!out.some((o) => o.handle.includes(OTHER)), 'the picker offers the instance\'s own concepts only (handle under its Tapestry Assistant) — another key\'s concept must not appear.');
+  assert(!out.some((o) => o.handle.includes(OTHER)), 'the picker offers the headers the server marks own (ADR graph-operations-first-slice/0113 Decision 3) — one marked own: false must not appear.');
   assert(out.filter((o) => o.handle === DOG_HANDLE).length === 1, 'a handle returned twice must still be one option.');
 });
 
 test('P8: options come back sorted by name; a header with no JSON falls back to its d-tag; missing inputs do not throw', async () => {
-  const { mergeConceptOptions, optionFromHeader } = await loadOptions();
-  const out = mergeConceptOptions({
+  const { conceptOptionsFromHeaders, optionFromHeader } = await loadOptions();
+  const out = conceptOptionsFromHeaders({
     graphHeaders: [
-      { handle: RULE_HANDLE, name: 'tapestry protocol rule', json: RULE_JSON },
-      { handle: `39998:${TA}:bare`, name: 'bare', json: null },
-      { handle: DOG_HANDLE, name: 'dog', json: DOG_JSON },
+      own({ handle: RULE_HANDLE, name: 'tapestry protocol rule', json: RULE_JSON }),
+      own({ handle: `39998:${TA}:bare`, name: 'bare', json: null }),
+      own({ handle: DOG_HANDLE, name: 'dog', json: DOG_JSON }),
     ],
-    relayEvents: [headerEvent(TA, 'cow', COW_JSON)],
-    taPubkey: TA,
   });
   const names = out.map((o) => o.name);
   assert(JSON.stringify(names) === JSON.stringify([...names].sort((a, b) => a.localeCompare(b))), `options must be sorted by name (got ${short(names)}).`);
@@ -351,15 +331,15 @@ test('P8: options come back sorted by name; a header with no JSON falls back to 
   assert(bare && bare.name === 'bare' && bare.conceptGraphSlug === 'bare' && bare.descriptiveSlug === 'concept-header-for-bare',
     `a header with no JSON keeps today's fallbacks: name and concept-graph slug from the d-tag, descriptive slug "concept-header-for-<d-tag>" (got ${short(bare)}).`);
   assert(optionFromHeader({ handle: 'not-a-handle', json: DOG_JSON }) === null, 'a handle with no d-tag has no stable identity and must give null, as an event with no d tag does today.');
-  const empty = mergeConceptOptions({ graphHeaders: undefined, relayEvents: undefined, taPubkey: TA });
-  assert(Array.isArray(empty) && empty.length === 0, 'one source failing leaves the other undefined — the merge must take that and return what there is.');
+  const empty = conceptOptionsFromHeaders({ graphHeaders: undefined });
+  assert(Array.isArray(empty) && empty.length === 0, 'no headers must give no options, not a throw.');
 });
 
 test('P9 (AC1, AC7): a graph-only option goes through the existing create builder, and its import is the uuid the graph\'s concept graph has', async () => {
   const { optionFromHeader } = await loadOptions();
   const { buildTapestryDraft } = await loadDraft();
   const rule = optionFromHeader({ handle: RULE_HANDLE, json: RULE_JSON });
-  const draft = buildTapestryDraft({ title: 'Protocol', members: [rule], taPubkey: TA, dTagSuffix: 'abcd1234' });
+  const draft = buildTapestryDraft({ title: 'Protocol', members: [rule], taPubkey: TA, tapestryConcept: TAPESTRY_CONCEPT, dTagSuffix: 'abcd1234' });
   const node = draft.graph.nodes.find((n) => n.uuid === RULE_HANDLE);
   assert(node && node.slug === RULE_JSON.word.slug && node.name === 'tapestry protocol rule', `the member node must carry the header's handle, word.slug and name (got ${short(draft.graph.nodes)}).`);
   assert(draft.graph.imports.some((i) => i.uuid === RULE_CG_UUID),
@@ -368,38 +348,36 @@ test('P9 (AC1, AC7): a graph-only option goes through the existing create builde
   assert(json.word && json.tapestry && json.graph, 'the letter must still carry word + tapestry + graph (story #7).');
 });
 
-test('P10 (AC3): a member\'s core nodes give its import\'s graph, keyed by the concept-graph uuid; unusable results are skipped', async () => {
-  const { importGraphsFromCoreNodes } = await loadOptions();
-  const map = importGraphsFromCoreNodes([
-    coreNodesResult(RULE_HANDLE, RULE_JSON.word.slug, RULE_CG_UUID),
-    null,                                                    // the fetch failed
-    { found: false, nodes: {} },                             // a peer's concept this graph does not hold
-    { found: true, nodes: { conceptGraph: { uuid: `39999:${TA}:dog-concept-graph`, json: { word: {} } } } }, // no graph block
-    { found: true, nodes: { conceptGraph: { uuid: null, json: null } } },
+test('P10 (AC3): the node-json read gives an import\'s graph, keyed by the concept graph\'s address; unusable entries are skipped', async () => {
+  const { importGraphsFromNodeJson } = await loadOptions();
+  const map = importGraphsFromNodeJson([
+    { uuid: RULE_CG_UUID, json: { graph: conceptGraphBlock(RULE_HANDLE, RULE_JSON.word.slug) } },
+    null,                                                      // a malformed entry
+    { uuid: `39999:${OTHER}:cat-concept-graph`, json: null },  // a peer's concept this graph does not hold
+    { uuid: `39999:${TA}:dog-concept-graph`, json: { word: {} } }, // no graph block
+    { uuid: null, json: null },
   ]);
-  assert(map instanceof Map, `importGraphsFromCoreNodes must return a Map (got ${short(map)}).`);
-  assert(map.size === 1, `only the one usable result may be in the map (got ${map.size}: ${short([...map.keys()])}).`);
+  assert(map instanceof Map, `importGraphsFromNodeJson must return a Map (got ${short(map)}).`);
+  assert(map.size === 1, `only the one usable entry may be in the map (got ${map.size}: ${short([...map.keys()])}).`);
   const g = map.get(RULE_CG_UUID);
   assert(g && Array.isArray(g.nodes) && g.nodes.some((n) => n.uuid === RULE_HANDLE && n.slug === RULE_JSON.word.slug),
     `the map's value must be the concept graph's graph block — the nodes the page composes so the member is not a bare node (got ${short(g)}).`);
   assert(g.nodes.some((n) => /superset/.test(n.slug)), 'guard: the block must carry more than the header, or "not a bare node" proves nothing.');
-  const empty = importGraphsFromCoreNodes(undefined);
-  assert(empty instanceof Map && empty.size === 0, 'no members must give an empty Map, not a throw.');
+  const empty = importGraphsFromNodeJson(undefined);
+  assert(empty instanceof Map && empty.size === 0, 'no entries must give an empty Map, not a throw.');
 });
 
 test('P11 (AC2, AC4): a graph-only concept can be added to a tapestry and taken back out through the existing builders', async () => {
-  const { mergeConceptOptions, importGraphsFromCoreNodes } = await loadOptions();
+  const { conceptOptionsFromHeaders, importGraphsFromNodeJson } = await loadOptions();
   const { buildTapestryDraft, buildAddConceptDraft, buildRemoveConceptDraft, authoredConceptMembers } = await loadDraft();
-  const options = mergeConceptOptions({
-    graphHeaders: [{ handle: DOG_HANDLE, name: 'dog', json: DOG_JSON }, { handle: RULE_HANDLE, name: 'tapestry protocol rule', json: RULE_JSON }],
-    relayEvents: [headerEvent(TA, 'dog', DOG_JSON)],
-    taPubkey: TA,
+  const options = conceptOptionsFromHeaders({
+    graphHeaders: [own({ handle: DOG_HANDLE, name: 'dog', json: DOG_JSON }), own({ handle: RULE_HANDLE, name: 'tapestry protocol rule', json: RULE_JSON })],
   });
   const dog = options.find((o) => o.handle === DOG_HANDLE);
   const rule = options.find((o) => o.handle === RULE_HANDLE);
   assert(dog && rule, 'both options must exist to run the round trip.');
 
-  const created = buildTapestryDraft({ title: 'Farm', members: [dog], taPubkey: TA, dTagSuffix: 'abcd1234' });
+  const created = buildTapestryDraft({ title: 'Farm', members: [dog], taPubkey: TA, tapestryConcept: TAPESTRY_CONCEPT, dTagSuffix: 'abcd1234' });
   const base = { ...created.unsignedEvent, pubkey: TA, id: 'f'.repeat(64) };
 
   const added = buildAddConceptDraft({ event: base, member: rule, taPubkey: TA });
@@ -408,7 +386,7 @@ test('P11 (AC2, AC4): a graph-only concept can be added to a tapestry and taken 
   assert(members.some((m) => m.uuid === RULE_HANDLE) && members.length === 2, `after the add the tapestry must have dog and the graph-only concept as members (got ${short(members)}).`);
 
   // The page resolves the graph-only member's import from the graph (P10) — matcher (a)'s evidence.
-  const map = importGraphsFromCoreNodes([coreNodesResult(RULE_HANDLE, RULE_JSON.word.slug, RULE_CG_UUID)]);
+  const map = importGraphsFromNodeJson([{ uuid: RULE_CG_UUID, json: { graph: conceptGraphBlock(RULE_HANDLE, RULE_JSON.word.slug) } }]);
   const resolvedImports = [{ slug: 'concept-graph-for-tapestry-protocol-rule', uuid: RULE_CG_UUID, graph: map.get(RULE_CG_UUID) }];
   const removed = buildRemoveConceptDraft({ event: afterAdd, memberUuid: RULE_HANDLE, resolvedImports, conceptOptions: options });
   assert(removed.removed.node.name === 'tapestry protocol rule', `the removal must name the member it takes out (got ${short(removed.removed.node)}).`);
@@ -417,9 +395,9 @@ test('P11 (AC2, AC4): a graph-only concept can be added to a tapestry and taken 
   assert(left.length === 1 && left[0].uuid === DOG_HANDLE, `only dog may remain (got ${short(left)}).`);
 });
 
-test('P12 (ledger 2026-12-04-concept-picker-hangs-when-merge-throws): a concept whose name is not a string is still an option with a string name, and the merge does not throw', async () => {
-  const { mergeConceptOptions, optionFromHeader } = await loadOptions();
-  const odd = (dTag, singular, word) => ({ handle: `39998:${TA}:${dTag}`, name: dTag, json: { ...(word ? { word } : {}), conceptHeader: { oNames: { singular } } } });
+test('P12 (ledger 2026-12-04-concept-picker-hangs-when-merge-throws): a concept whose name is not a string is still an option with a string name, and building the options does not throw', async () => {
+  const { conceptOptionsFromHeaders, optionFromHeader } = await loadOptions();
+  const odd = (dTag, singular, word) => ({ handle: `39998:${TA}:${dTag}`, name: dTag, json: { ...(word ? { word } : {}), conceptHeader: { oNames: { singular } } }, own: true });
 
   const viaWord = optionFromHeader(odd('odd-number', 7, { name: 'the odd one' }));
   assert(viaWord && viaWord.name === 'the odd one',
@@ -431,20 +409,18 @@ test('P12 (ledger 2026-12-04-concept-picker-hangs-when-merge-throws): a concept 
   // The order that threw "a.name.localeCompare is not a function" before the fix.
   let out;
   try {
-    out = mergeConceptOptions({
+    out = conceptOptionsFromHeaders({
       graphHeaders: [
-        { handle: `39998:${TA}:bare`, name: 'bare', json: null },
+        own({ handle: `39998:${TA}:bare`, name: 'bare', json: null }),
         odd('odd-object', { bad: 1 }),
         odd('odd-number', 7),
-        { handle: DOG_HANDLE, name: 'dog', json: DOG_JSON },
+        own({ handle: DOG_HANDLE, name: 'dog', json: DOG_JSON }),
       ],
-      relayEvents: [headerEvent(TA, 'cow', COW_JSON)],
-      taPubkey: TA,
     });
   } catch (e) {
     throw new Error(`one malformed concept must not stop the picker's options from being built (threw: ${e.message}).`);
   }
-  assert(out.length === 5, `all five concepts must be offered, the malformed ones included (got ${short(out.map((o) => o.shortSlug))}).`);
+  assert(out.length === 4, `all four concepts must be offered, the malformed ones included (got ${short(out.map((o) => o.shortSlug))}).`);
   assert(out.every((o) => typeof o.name === 'string' && o.name), `every option's name must be a non-empty string (got ${short(out.map((o) => o.name))}).`);
   const names = out.map((o) => o.name);
   assert(JSON.stringify(names) === JSON.stringify([...names].sort((a, b) => a.localeCompare(b))), `options must still be sorted by name (got ${short(names)}).`);
@@ -468,14 +444,13 @@ test('S2: ui/src/api/conceptHeaders.js exports fetchConceptHeaders and calls the
   assert(/\/api\/concept-graph\/concept-headers/.test(src), 'it must call GET /api/concept-graph/concept-headers.');
 });
 
-test('S3 (AC1, AC5): the picker hook loads the graph headers AND the relay scan, and builds its options through the shared merge', () => {
+test('S3 (AC1; graph-operations-first-slice #113, S1): the picker hook loads the graph\'s headers alone and builds its options through conceptOptionsFromHeaders', () => {
   const src = safeRead(USE_OPTIONS);
   assert(src, 'useConceptOptions.js missing — re-baseline.');
   assert(/fetchConceptHeaders/.test(src), 'useConceptOptions.js does not load the graph\'s concept headers — a graph-only concept can still not be picked.');
-  assert(/queryRelay/.test(src) && /39998/.test(src), 'useConceptOptions.js no longer scans kind-39998 headers on the relay — a relay-only header would stop being offered (AC5).');
-  assert(/mergeConceptOptions/.test(src) && /conceptOptions\.mjs/.test(src), 'the options must come from mergeConceptOptions in conceptOptions.mjs — the tested merge, not a second copy in the hook.');
-  assert(/allSettled/.test(src), 'the two loads must settle independently (Promise.allSettled): one source failing must leave the other\'s concepts pickable (ADR Consequences).');
-  assert(/taPubkey/.test(src) && !/['"][0-9a-f]{64}['"]/.test(src), 'the TA pubkey must come from useConfig() at runtime — never a literal.');
+  assert(/conceptOptionsFromHeaders/.test(src) && /conceptOptions\.mjs/.test(src), 'the options must come from conceptOptionsFromHeaders in conceptOptions.mjs — the tested builder, not a second copy in the hook.');
+  assert(!/queryRelay/.test(src) && !/39998/.test(src) && !/allSettled/.test(src), 'the picker makes no relay scan for kind 39998 (ADR graph-operations-first-slice/0113 Decision 2).');
+  assert(!/['"][0-9a-f]{64}['"]/.test(src), 'no key literal.');
 });
 
 test('S8 (ledger 2026-12-04-concept-picker-hangs-when-merge-throws): the picker hook reports an error from building its options and always clears its loading state', () => {
@@ -487,11 +462,11 @@ test('S8 (ledger 2026-12-04-concept-picker-hangs-when-merge-throws): the picker 
     'useConceptOptions.js does not clear conceptsLoading in a finally: a throw after the loads settle leaves the picker on "Loading concepts…" forever.');
 });
 
-test('S4 (AC3, AC6): the tapestry page resolves imports from its members\' core nodes first and keeps the relay read for the rest', () => {
+test('S4 (AC3, AC6; graph-operations-first-slice #113, S2): the tapestry page resolves imports by address through node-json and keeps the relay read for the rest', () => {
   const src = safeRead(USE_GRAPH);
   assert(src, 'useTapestryGraph.js missing — re-baseline.');
-  assert(/fetchConceptCoreNodes/.test(src), 'useTapestryGraph.js does not read its members\' core nodes — a graph-only member\'s concept graph has no relay event to find.');
-  assert(/importGraphsFromCoreNodes/.test(src), 'the member-to-import map must come from importGraphsFromCoreNodes in conceptOptions.mjs (the tested helper).');
+  assert(/fetchNodeJson/.test(src) && /importGraphsFromNodeJson/.test(src), 'useTapestryGraph.js must resolve imports by address through fetchNodeJson and importGraphsFromNodeJson (ADR graph-operations-first-slice/0113 Decision 5).');
+  assert(!/fetchConceptCoreNodes/.test(src) && !/importGraphsFromCoreNodes/.test(src), 'useTapestryGraph.js no longer reads its members\' core nodes to resolve imports.');
   // readByUuid appears at its definition, at the element read, and at the import read. Fewer than
   // three means the import's relay read is gone (the browser spec's G4 proves it from the outside).
   assert((src.match(/readByUuid\(/g) || []).length >= 3 && /queryRelay/.test(src),

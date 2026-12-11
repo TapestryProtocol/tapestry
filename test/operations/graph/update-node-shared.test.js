@@ -16,8 +16,8 @@
  *   SN3 requireOwn answers the instance's own node, and refuses unknown-node and not-own-node, naming the input it is
  *       given, the author, the address and graph copy-node
  *   SN4 NOT_OWN_NODE is the refusal's declaration: not-own-node, 409, in words
- *   SN5 firmwareElements gives each firmware element file's address, as install gives it, mapped to its file;
- *       firmwareElementOf answers the file for that address, and null for any other
+ *   SN5 firmwareElementOf answers the installed-firmware list's address for a node the list names, null for any
+ *       other; firmwareElements is gone (story 110)
  *   SN6 checkElements with every throws one refusal naming each finding; without it, the first only, as before
  *   SN7 the fake graph runs U0, U1 and E3 with $authors as the ADR writes them (it passes before the code exists: it
  *       holds the fake to the ADR's new statements)
@@ -155,39 +155,27 @@ test('SN4: NOT_OWN_NODE is the refusal\'s declaration: not-own-node, 409, in wor
   assert(r.decl.code === 'not-own-node' && r.decl.status === 409 && typeof r.decl.when === 'string' && r.decl.when.length > 30, `{ code: not-own-node, status: 409, when } (Decision 3); got ${show(r.decl)}`);
 });
 
-test('SN5: firmwareElements gives each firmware element file\'s address, as install gives it; firmwareElementOf answers its file', () => {
+test('SN5 [story 110]: firmwareElementOf answers the installed-firmware list\'s address for a node the list names, and null for any other; firmwareElements is gone', () => {
+  // Story graph-operations-first-slice #110 (ADR 0110 Decision 3): what firmware made is read from the list, not from
+  // the folder's element files.
   const r = inChild(`
     const X = at('src/operations/catalog/graph/_elements.js');
-    if (typeof X.firmwareElements !== 'function' || typeof X.firmwareElementOf !== 'function') return out({ missing: '_elements.js firmwareElements and firmwareElementOf' });
-    const fs = require('fs');
-    const dtag = at('src/lib/dtag.js');
-    const firmware = at('src/api/normalize/firmware.js');
+    const R = at('src/lib/installedFirmware.js');
+    const IG = at('test/helpers/installedFirmwareGraph.js');
     const ta = process.env.TA_PUBKEY;
-    // Install's naming of an element file (src/firmware/install.js:262–266), and today's create-element's d-tag (fact 8).
-    const expected = [];
-    for (const c of firmware.getManifest().concepts) {
-      const dir = path.join(firmware.firmwareDir(), c.dir, 'elements');
-      if (!fs.existsSync(dir)) continue;
-      for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
-        const data = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
-        const conceptKey = Object.keys(data).filter((key) => key !== 'word')[0];
-        const name = (data.word.name.includes(':') ? data.word.name.split(':').pop().trim() : (data[conceptKey] && data[conceptKey].name) || data.word.slug).trim();
-        expected.push({ address: '39999:' + ta + ':' + dtag.childDTag(name, '39998:' + ta + ':' + c.slug), file: path.posix.join(c.dir.replace(/^\\.\\//, '').replace(/\\/$/, ''), 'elements', file), slug: c.slug });
-      }
-    }
-    const all = X.firmwareElements();
-    const size = all instanceof Map ? all.size : Object.keys(all || {}).length;
-    const got = expected.map((e) => ({ ...e, of: X.firmwareElementOf(e.address) }));
-    out({ size, got, beagleRover: X.firmwareElementOf(seed.uuids.rover), nothing: X.firmwareElementOf(null), roverAddress: at('test/helpers/updateNodeGraph.js').firmwareElementAddress('Rover', 'dog') });
+    // The list names dog's header as well as rover: a list that names none of the assistant's headers reads as no list.
+    const listed = IG.addList(seed.state, { ta, nodes: ['39998:' + ta + ':dog', seed.uuids.rover] });
+    IG.seedFirmware(seed.state, { ta });
+    await R.ensure(readerOver(seed.state), { now: 0 });
+    out({
+      gone: typeof X.firmwareElements, state: R.firmwareState(), listed,
+      rover: X.firmwareElementOf(seed.uuids.rover), lucky: X.firmwareElementOf(seed.uuids.lucky), nothing: X.firmwareElementOf(null),
+    });
   `);
-  assert(r.got.length > 50, `the active firmware has element files; found ${r.got.length}`);
-  assert(r.size === r.got.length, `one address for each firmware element file (Decision 4); got ${r.size} for ${r.got.length} files`);
-  const miss = r.got.filter((e) => typeof e.of !== 'string' || !String(e.of).replace(/\\/g, '/').endsWith(e.file));
-  assert(miss.length === 0, `each file's address answers that file; ${miss.length} don't, the first ${show(miss.slice(0, 3))}`);
-  const rover = r.got.find((e) => e.file.endsWith('dog/elements/rover.json'));
-  assert(rover && rover.address === r.roverAddress, `dog's rover is at the address install gives it, as the seed places it; got ${show(rover)} and ${r.roverAddress}`);
-  assert(r.got.some((e) => e.slug === 'graph-rule'), 'the graph rules\' files are among them');
-  assert(r.beagleRover === null && r.nothing === null, `an address no firmware file gives, and none, answer null; got ${show({ beagleRover: r.beagleRover, nothing: r.nothing })}`);
+  assert(r.gone === 'undefined', `_elements.js no longer exports firmwareElements; got ${show(r.gone)}`);
+  assert(r.state === 'listed', `the reader reads the list; got ${show(r.state)}`);
+  assert(r.rover === r.listed, `rover, which the list names, answers the list's address; got ${show(r.rover)} and ${show(r.listed)}`);
+  assert(r.lucky === null && r.nothing === null, `a node the list doesn't name, and none, answer null; got ${show({ lucky: r.lucky, nothing: r.nothing })}`);
 });
 
 test('SN6: checkElements with every throws one refusal naming each finding; without it, the first finding alone', () => {

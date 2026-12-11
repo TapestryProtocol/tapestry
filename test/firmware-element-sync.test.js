@@ -36,7 +36,8 @@
  *   IS8  a lookup that fails is recorded as an error, the element isn't created blindly, and the install goes on
  *   IS9  every lookup finds the header by its address, and every other concept installs as before
  *   IS10 with another author's element read first, the assistant's that differs is the one re-signed (review round 2)
- *   IS11 install and rules list-rules both look elements up with elementsNamed, and neither holds a lookup of its own
+ *   IS11 install looks elements up with elementsNamed and holds no lookup of its own; rules list-rules, which reads the
+ *        rulebook from the installed-firmware reader since story graph-operations-first-slice #111, requires neither
  */
 
 const fs = require('fs');
@@ -188,13 +189,13 @@ t('IS3: install.js reads the elements with runCypher from src/lib/neo4j-driver, 
   assert(/\bconceptUuid\s*\(/.test(s), "install.js finds the concept's header by its address, firmware.conceptUuid(slug), never by name (Amendment 1)");
 });
 
-t('IS11: install and rules list-rules both look elements up with elementsNamed, and neither holds a statement of its own for it', () => {
-  for (const [file, from] of [[INSTALL, './element-sync'], [path.join(REPO, 'src/operations/catalog/rules/list-rules.js'), '../../../firmware/element-sync']]) {
-    const s = fs.readFileSync(file, 'utf8');
-    const name = path.basename(file);
-    assert(s.includes(`require('${from}')`) && /\belementsNamed\(/.test(s), `${name} takes elementsNamed from ${from}`);
-    assert(!/function elementsNamed\b/.test(s) && !/NostrEventTag \{type: 'json'\}/.test(s), `${name} has no lookup of its own`);
-  }
+t('IS11: install looks elements up with elementsNamed and holds no statement of its own for it; rules list-rules requires neither element-sync nor a lookup', () => {
+  const s = fs.readFileSync(INSTALL, 'utf8');
+  assert(s.includes("require('./element-sync')") && /\belementsNamed\(/.test(s), 'install.js takes elementsNamed from ./element-sync');
+  assert(!/function elementsNamed\b/.test(s) && !/NostrEventTag \{type: 'json'\}/.test(s), 'install.js has no lookup of its own');
+  // Story graph-operations-first-slice #111 (ADR 0111 Decision 4): list-rules answers the reader's rulebook and reads nothing itself.
+  const l = fs.readFileSync(path.join(REPO, 'src/operations/catalog/rules/list-rules.js'), 'utf8');
+  assert(!/firmware\/element-sync/.test(l) && !/\belementsNamed\(/.test(l) && !/NostrEventTag \{type: 'json'\}/.test(l), 'list-rules.js requires no element-sync and holds no lookup');
 });
 
 // ── Pass 1b itself, run in a child process with its dependencies stubbed (ADR 0041 Amendment 2.4) ────────────────

@@ -7,6 +7,7 @@
 const { exec } = require('child_process');
 const fs = require('fs');
 const { dataPath, routerConfigPath } = require('../../lib/instance-paths');
+const { answerFailure, logFailure } = require('../../lib/answer-failure');
 
 // Read when used (ADR graph-operations-first-slice/0068 Decision 5).
 const routerStatePath = () => dataPath('router-state.json');
@@ -31,11 +32,15 @@ function loadState() {
 function getRouterProcessStatus() {
   return new Promise((resolve) => {
     exec('supervisorctl status strfry-router', { timeout: 5000 }, (err, stdout) => {
-      if (err && !stdout) {
-        resolve({ status: 'unknown', detail: err.message });
+      const line = (stdout || '').trim();
+      if (err) {
+        // A failed status read answers the state its output names and the reason, never the output itself
+        // (ADR security-auth-exposure/0008). supervisorctl exits non-zero for a process that is not running.
+        const reason = logFailure('router status read', err);
+        const status = line.includes('RUNNING') ? 'running' : line.includes('STOPPED') ? 'stopped' : line.includes('FATAL') ? 'fatal' : 'unknown';
+        resolve({ status, detail: reason });
         return;
       }
-      const line = (stdout || '').trim();
       if (line.includes('RUNNING')) {
         const uptimeMatch = line.match(/uptime\s+(\S+)/);
         resolve({ status: 'running', uptime: uptimeMatch ? uptimeMatch[1] : null });
@@ -68,8 +73,7 @@ async function handleRouterStatus(req, res) {
       },
     });
   } catch (err) {
-    console.error('handleRouterStatus error:', err);
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'router status', body: { success: false, error: 'Could not read the router status.' } });
   }
 }
 

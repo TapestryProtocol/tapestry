@@ -14,6 +14,7 @@
  */
 
 const { getOwnerAssistantKeys } = require('../../utils/assistantKeys');
+const { answerFailure } = require('../../lib/answer-failure');
 
 let _nt = null;
 function nt() {
@@ -78,28 +79,39 @@ async function publishToStrfry(event) {
   // above ~600–700 members) always failed to publish — which in turn
   // triggered the empty-membership retraction (B4a). stdin has no such cap.
   const { spawn } = require('child_process');
+  // A failure is a fixed message with the exit code or the signal, never stderr or Node's own message (ADR
+  // security-auth-exposure/0008): reasonOf reads it as a child process's failure.
+  const failed = (message, fields) => Object.assign(new Error(message), { spawnargs: ['import', '--no-verify'] }, fields);
+  const codeOf = (err) => ({ code: err && typeof err.code === 'string' ? err.code : undefined });
   return new Promise((resolve, reject) => {
-    const child = spawn('/usr/local/bin/strfry', ['import', '--no-verify']);
+    let child;
+    try {
+      child = spawn('/usr/local/bin/strfry', ['import', '--no-verify']);
+    } catch (err) {
+      reject(failed('strfry import could not start', codeOf(err)));
+      return;
+    }
     let stdout = '';
-    let stderr = '';
     let settled = false;
     const finish = (fn, arg) => { if (!settled) { settled = true; fn(arg); } };
 
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
-      finish(reject, new Error('strfry import timed out after 5000ms'));
+      finish(reject, failed('strfry import timed out after 5000ms', { killed: true, signal: 'SIGKILL' }));
     }, 5000);
 
     child.stdout.on('data', (d) => { stdout += d; });
-    child.stderr.on('data', (d) => { stderr += d; });
-    child.on('error', (err) => { clearTimeout(timer); finish(reject, err); });
-    child.on('close', (code) => {
+    // Read so the pipe never fills; never answered or logged.
+    child.stderr.on('data', () => {});
+    child.on('error', (err) => { clearTimeout(timer); finish(reject, failed('strfry import could not start', codeOf(err))); });
+    child.on('close', (code, signal) => {
       clearTimeout(timer);
       if (code === 0) finish(resolve, stdout);
-      else finish(reject, new Error(`strfry import exited ${code}: ${stderr.trim()}`));
+      else if (Number.isInteger(code)) finish(reject, failed(`strfry import exited ${code}`, { status: code }));
+      else finish(reject, failed('strfry import was stopped by a signal', { status: null, signal: typeof signal === 'string' ? signal : null }));
     });
 
-    child.stdin.on('error', (err) => { clearTimeout(timer); finish(reject, err); });
+    child.stdin.on('error', (err) => { clearTimeout(timer); finish(reject, failed('strfry import could not be written to', codeOf(err))); });
     child.stdin.write(JSON.stringify(event) + '\n');
     child.stdin.end();
   });
@@ -247,8 +259,7 @@ async function handleRefreshOnePinnedTag(req, res) {
     }
     return res.json({ success: true, status: result.status, tlEventId: result.tlEventId || null, error: result.errorReason || null });
   } catch (err) {
-    console.error('trusted-list/refresh-pinned-tag error:', err);
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'refresh pinned tag', body: { success: false, error: 'The pinned tag could not be refreshed.' } });
   }
 }
 
@@ -301,8 +312,7 @@ async function handleRefreshForViewer(req, res) {
     const result = await refreshPinnedTagsForViewer(viewerPubkey);
     return res.json({ success: true, pins: result.pins });
   } catch (err) {
-    console.error('trusted-list/refresh-pinned-tags-for-viewer error:', err);
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'refresh pinned tags', body: { success: false, error: 'The pinned tags could not be refreshed.' } });
   }
 }
 
@@ -465,8 +475,7 @@ async function handlePrepareNip51Export(req, res) {
       memberCount: memberPubkeys.length,
     });
   } catch (err) {
-    console.error('trusted-list/prepare-nip51-export error:', err);
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'prepare nip51 export', body: { success: false, error: 'The list could not be prepared for export.' } });
   }
 }
 

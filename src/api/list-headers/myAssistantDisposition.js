@@ -23,6 +23,7 @@
 'use strict';
 
 const { composeSelfDeclare, composeKeepPrivate, composeWire, nextCreatedAt, OWN_ADDRESS_REFUSAL } = require('../../lib/headerDispositionCompose');
+const { answerFailure } = require('../../lib/answer-failure');
 
 const HEADER_KIND = 39998;
 const HANDLE_RE = /^(\d+):([0-9a-f]{64}):(.+)$/;
@@ -186,8 +187,7 @@ function createMyAssistantDispositionHandler(action, deps = {}) {
       await d.importToGraph(signed, selfCoord);
       return res.json({ success: true, result: spec.done, event: signed });
     } catch (error) {
-      console.error(`list-headers/my-assistant/${action} error:`, error.message);
-      return res.status(500).json({ success: false, error: error.message });
+      return answerFailure(res, error, { label: 'assistant list header disposition', body: { success: false, error: 'The list header could not be updated.' } });
     }
   };
 }

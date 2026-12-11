@@ -6,6 +6,7 @@
  * with no buffering in Node memory. Works with millions of events.
  */
 const { spawn } = require('child_process');
+const { answerFailure } = require('../../../lib/answer-failure');
 
 function handleStrfryScanStream(req, res) {
   const filterParam = req.query.filter || '{}';
@@ -28,12 +29,8 @@ function handleStrfryScanStream(req, res) {
   proc.stdout.pipe(res);
 
   proc.on('error', (err) => {
-    console.error('[scan-stream] spawn error:', err.message);
-    if (!res.headersSent) {
-      res.status(500).json({ success: false, error: err.message });
-    } else {
-      res.end();
-    }
+    // Once the stream has started, answerFailure ends it instead.
+    answerFailure(res, err, { label: 'scan stream', body: { success: false, error: 'Could not read the events.' } });
   });
 
   proc.on('close', (code) => {

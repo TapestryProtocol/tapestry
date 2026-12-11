@@ -123,6 +123,81 @@ function installName(data) {
   return String(raw).trim();
 }
 
+/**
+ * Story graph-operations-first-slice #110: what firmware made, as the installed-firmware list names it, for the seeds
+ * built on this one (move-element's and header-as-element's too): { nodes, relationships }, the firmwareList a
+ * S.runHarness spec takes. The list is read from firmware's definition, not from the graph, and names only nodes the
+ * state holds:
+ *   - each firmware concept's header (39998:<TA>:<its folder>) and the superset it IS_THE_CONCEPT_FOR;
+ *   - each element file's node, at the address install gives it, and its membership under its concept's superset,
+ *     whether or not the state holds that edge (fwString's isn't held);
+ *   - each set file's node under its concept's superset, and the HAS_ELEMENT edges the concept's manifest names;
+ *   - the header memberships the firmware manifest's elements entries make (core-node-type concept-header), from the
+ *     parent concept's superset to the header.
+ * The harness lists the kernel's headers itself; naming them again here changes nothing.
+ */
+function firmwareListOf(state) {
+  const live = (n) => n.props && typeof n.props.uuid === 'string' && !n.labels.includes('NostrEventTag');
+  const byUuid = new Map(state.nodes.filter(live).map((n) => [n.props.uuid, n]));
+  const byEid = new Map(state.nodes.map((n) => [n.eid, n]));
+  const nodes = [];
+  const relationships = [];
+  const node = (uuid) => { if (byUuid.has(uuid) && !nodes.includes(uuid)) nodes.push(uuid); };
+  const rel = (from, type, to) => {
+    if (!byUuid.has(from) || !byUuid.has(to)) return;
+    node(from); node(to);
+    relationships.push({ nodeFrom: { slug: from }, relationshipType: { slug: type }, nodeTo: { slug: to } });
+  };
+  const supersetOf = (header) => {
+    const h = byUuid.get(header);
+    const r = h && state.rels.find((x) => x.from === h.eid && x.type === 'IS_THE_CONCEPT_FOR');
+    const sup = r && byEid.get(r.to);
+    return sup && typeof sup.props.uuid === 'string' ? sup.props.uuid : null;
+  };
+  const read = (...parts) => JSON.parse(fs.readFileSync(path.join(FIRMWARE, ...parts), 'utf8'));
+  const files = (...parts) => { const dir = path.join(FIRMWARE, ...parts); return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort() : []; };
+  for (const slug of fs.readdirSync(FIRMWARE).sort()) {
+    const header = `39998:${TA}:${slug}`;
+    if (!byUuid.has(header)) continue;
+    node(header);
+    const sup = supersetOf(header);
+    if (!sup) continue;
+    rel(header, 'IS_THE_CONCEPT_FOR', sup);
+    const named = {};
+    for (const f of files(slug, 'elements')) {
+      const uuid = U.firmwareElementAddress(installName(read(slug, 'elements', f)), slug);
+      named[f.replace(/\.json$/, '')] = uuid;
+      rel(sup, 'HAS_ELEMENT', uuid);
+    }
+    for (const f of files(slug, 'sets')) {
+      const uuid = `39999:${TA}:${read(slug, 'sets', f).word.slug}`;
+      named[f.replace(/\.json$/, '')] = uuid;
+      rel(sup, 'IS_A_SUPERSET_OF', uuid);
+    }
+    const manifest = fs.existsSync(path.join(FIRMWARE, slug, 'manifest.json')) ? read(slug, 'manifest.json') : {};
+    for (const e of manifest.HAS_ELEMENT || []) if (named[e.nodeFrom] && named[e.nodeTo]) rel(named[e.nodeFrom], 'HAS_ELEMENT', named[e.nodeTo]);
+  }
+  const top = JSON.parse(fs.readFileSync(path.join(FIRMWARE, '..', 'manifest.json'), 'utf8'));
+  const categoryToSlug = (category) => ({ properties: 'property', sets: 'set' })[category] || category.replace(/s$/, '');
+  for (const [category, data] of Object.entries(top.elements || {})) {
+    if (!data || Array.isArray(data)) continue;
+    const sup = supersetOf(`39998:${TA}:${categoryToSlug(category)}`);
+    for (const e of data['existing-nodes'] || []) if (sup && e['core-node-type'] === 'concept-header') rel(sup, 'HAS_ELEMENT', `39998:${TA}:${e.concept}`);
+  }
+  return { nodes, relationships };
+}
+
+/**
+ * A state without the installed-firmware list (39999:<TA>:installed-firmware), its tags and its links: the harness
+ * adds the list before a run when the state has none (story graph-operations-first-slice #110), so a test comparing a
+ * state before a run with the one after compares what the run wrote through this.
+ */
+function withoutList(state) {
+  const gone = new Set(state.nodes.filter((n) => n.props && n.props.uuid === `39999:${TA}:installed-firmware`).map((n) => n.eid));
+  for (const r of state.rels) if (gone.has(r.from) && r.type === 'HAS_TAG') gone.add(r.to);
+  return { ...state, nodes: state.nodes.filter((n) => !gone.has(n.eid)), rels: state.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to)) };
+}
+
 async function seedMemberships() {
   const seed = await U.seedUpdateNode();
   const s = seed.state;
@@ -363,4 +438,4 @@ async function seedMemberships() {
   };
 }
 
-module.exports = { TA, OTHER, OWNER, ADMIN, STRANGER, PERSON, PERSON_IN_PET, FIRST_SET, MARKED, FIRMWARE_FILES, installName, seedMemberships };
+module.exports = { TA, OTHER, OWNER, ADMIN, STRANGER, PERSON, PERSON_IN_PET, FIRST_SET, MARKED, FIRMWARE_FILES, installName, firmwareListOf, withoutList, seedMemberships };

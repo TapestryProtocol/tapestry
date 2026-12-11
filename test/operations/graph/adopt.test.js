@@ -108,6 +108,9 @@
  *   AD66 Amendment 4.3: BUDGET_MS spent on a resumed call (until, after): it still answers an item; next ends
  *   AD67 Amendment 4.4: the catalog's adopt row names after, next.after, crowded and bad-cursor
  *   AD68 Amendment 4.5: after names the last item passed, never "the last item answered"
+ *   AD69 (story graph-operations-first-slice #100, ADR graph-operations-first-slice/0100 Decision 5) beagle protected
+ *        by the owner: an admin's adoption into it fails, reason protected-concept, writing nothing; a local caller's
+ *        adopts it
  */
 
 const fs = require('fs');
@@ -1311,5 +1314,25 @@ test('AD68 [Amendment 4.5, R2-4]: the description, the after input and next.afte
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+test('AD69: an item into a concept the owner protects fails for an admin, reason protected-concept, and is adopted for a local caller', async () => {
+  needDecl();
+  const { file, k } = await AG.fresh('adopt-protected');
+  const graphPost = (id, op, body, caller = 'owner') => ({ id, method: 'POST', url: `/api/tapestry/graph/${op}`, caller, body });
+  const made = AG.runAdopt({ file, requests: [graphPost('protected', 'create-concept', { name: 'protected' })] });
+  assert(made.req('protected').status === 200, `the owner makes protected; got ${made.req('protected').status} ${show(made.req('protected').body).slice(0, 400)}`);
+  const marks = made.req('protected').body.data.concept.conceptHeader;
+  const a = AG.runAdopt({ file, requests: [
+    graphPost('mark', 'add-to-concept', { node: k.beagle, concept: marks, fields: { description: 'the owner keeps it' } }),
+    AG.adopt('admin', one(ITEMS.lionhead), 'admin'),
+  ] });
+  assert(a.req('mark').status === 200, `the owner marks beagle; got ${a.req('mark').status} ${show(a.req('mark').body).slice(0, 400)}`);
+  const it = itemOf(a, 'admin');
+  assert(it.outcome === 'failed' && it.reason === 'protected-concept' && it.change === null, `the admin's item fails, reason protected-concept, with no change; got ${show(it).slice(0, 600)}`);
+  assert(itemAdopted(a.state(), refOf(ITEMS.lionhead)).length === 0, 'nothing of the admin\'s adoption was recorded');
+  const b = AG.runAdopt({ file, requests: [AG.adopt('local', one(ITEMS.lionhead), 'local')] });
+  adopted(b, 'local');
+  assert(itemAdopted(b.state(), refOf(ITEMS.lionhead)).length === 1, 'the local caller\'s adoption was recorded');
+});
 
 module.exports = { run };

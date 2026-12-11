@@ -57,11 +57,31 @@
  * the load. spec.firmwareLoad 'through-graph' leaves the read given to ensure as it is, so the load goes through the
  * graph seam. Either way the result's `reader` is { ensureCalls, quietReads, problems }: how many times ensure was
  * called, how many reads the harness's own read answered, and the reader's problems() at the end.
+ * (Story graph-operations-first-slice #111, ADR graph-operations-first-slice/0111 Decision 9.) The harness's own read
+ * answers the reader's read of the rulebook with firmware 1.0.0's twelve rules when the graph fake holds none, so a
+ * suite that seeds no rulebook keeps today's numbers and order; spec.rulebook or a scenario's rulebook 'graph' answers
+ * the graph's rows alone, as 'through-graph' does.
+ *
+ * spec.firmwareList (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 11): when the
+ * graph fake is installed, a state that holds a kernel concept's header under the assistant and no installed-firmware
+ * graph gains one (test/helpers/installedFirmwareGraph.js's addList), so the reader answers 'listed', as every instance
+ * will once seed-firmware has run. Left out, it names the kernel headers the state holds, the supersets they point to,
+ * the relationship-type elements the reader takes for firmware's with no list (the assistant's, of a kernel slug), and
+ * the rulebook's elements (the assistant's under graph-rule; with none, those of the rulebook the harness answers in the
+ * graph's place), with each header's IS_THE_CONCEPT_FOR. false leaves the state as it is, for the cases of firmware
+ * with no list. An object is that list, added to the default ({ version, at, nodes, relationships, kept }), and is
+ * written even over a state with no kernel header. With no assistant key nothing is added. At the end of the run the list added is taken
+ * out again when the run left it as it was added, so the state file holds what the operations wrote and nothing more;
+ * spec.keepFirmwareList true keeps it, for a suite that reads the list in the state after the run or builds a seed so.
  *
  * spec.preload (story graph-operations-first-slice #79, its test plan), when the spec has it: a list of absolute paths of
  * modules the suite wrote, each required once, in order, before any scenario runs and before the catalog loads. A
  * suite uses one to change what a test needs changed in the child alone: a cap shrunk, a function wrapped, the clock
  * held still.
+ *
+ * spec.progressFile (story graph-operations-first-slice #102, its test plan's sweep), when the spec has it: the path of a
+ * file that gets each request's id on a line of its own just before the request is sent, so a suite that kills a run
+ * which never ends can name the call in flight.
  *
  * spec.spy (ADR 0004 Decision 10) records, in the result's `spy`, every call of what signs or reads a key: nostr-tools'
  * finalizeEvent (from 'nostr-tools' or 'nostr-tools/pure'), src/api/normalize/helpers.js's loadTAKey and
@@ -94,6 +114,7 @@ const OUT = process.argv[3] ? path.resolve(process.argv[3]) : null;
 const result = { error: null, scenarios: [], runs: {} };
 
 function finish(code) {
+  takeBackFirmwareList();
   result.runs = globalThis.__opsRuns || {};
   result.reader = readerInfo();
   result.spy = globalThis.__signingSpy || null;
@@ -333,6 +354,8 @@ function installLifecycleFake(cfg) {
  * installed once, before the scenarios; it reads the graph fake installed at the time of each load.
  */
 const firmwareLoad = { ensureCalls: 0, quietReads: 0, reader: null };
+/** The scenario running now, for its `rulebook` option. */
+let currentScenario = null;
 function installFirmwareLoad() {
   if (!fs.existsSync(path.join(ROOT, 'src/lib/installedFirmware.js'))) return;
   const reader = need('src/lib/installedFirmware.js');
@@ -344,11 +367,24 @@ function installFirmwareLoad() {
   }
   const quiet = async (cypher, params) => {
     firmwareLoad.quietReads += 1;
-    if (!graphFakeInstalled) return [];
-    const fake = require(path.join(__dirname, graphFakeEngine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js'));
-    return fake.exec(fake.readState(graphFakeInstalled), cypher, params || {}, { write: false }).rows;
+    let rows = [];
+    if (graphFakeInstalled) {
+      const fake = require(path.join(__dirname, graphFakeEngine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js'));
+      rows = fake.exec(fake.readState(graphFakeInstalled), cypher, params || {}, { write: false }).rows;
+    }
+    return withDefaultRulebook(rows, params, spec.rulebook === 'graph' || (currentScenario && currentScenario.rulebook === 'graph'));
   };
   reader.ensure = (read, opts) => { firmwareLoad.ensureCalls += 1; return real(quiet, opts); };
+}
+/**
+ * Story graph-operations-first-slice #111 (ADR graph-operations-first-slice/0111 Decision 9): the reader's read of the
+ * rulebook, the statement whose handle is 39998:<assistant>:graph-rule, answers firmware 1.0.0's twelve rules
+ * (test/helpers/installedFirmwareGraph.js's rulebookRows) when the graph holds none, unless `graphOnly`.
+ */
+function withDefaultRulebook(rows, params, graphOnly) {
+  const handle = params && typeof params.handle === 'string' ? params.handle : '';
+  if (graphOnly || rows.length || !/^39998:[^:]+:graph-rule$/.test(handle)) return rows;
+  return require(path.join(__dirname, 'installedFirmwareGraph.js')).rulebookRows(handle.split(':')[1]);
 }
 function readerInfo() {
   let problems = null;
@@ -368,10 +404,28 @@ function installGraphFake(cfg) {
   if (!fs.existsSync(path.join(ROOT, 'src/operations/graph.js'))) throw new Error('src/operations/graph.js does not exist yet (ADR graph-operations-foundation/0004 Decision 9)');
   const seam = need('src/operations/graph.js');
   const fakeFile = cfg.engine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js';
+  addFirmwareList(require(path.join(__dirname, fakeFile)), cfg.stateFile);
   const fake = require(path.join(__dirname, fakeFile)).fakeGraph(cfg.stateFile);
   for (const k of ['writeTransaction', 'read']) seam[k] = fake[k];
   graphFakeInstalled = cfg.stateFile;
   graphFakeEngine = cfg.engine === 'cypher' ? 'cypher' : null;
+}
+
+/** Story graph-operations-first-slice #110 (ADR 0110 Decision 11): spec.firmwareList, as the header says. */
+function addFirmwareList(fake, stateFile) {
+  if (spec.firmwareList === false) return;
+  const { getOwnerAssistantPubkey } = need('src/utils/assistantKeys.js');
+  const ta = getOwnerAssistantPubkey() || null;
+  if (!ta) return;
+  defaultList = { fake, stateFile, token: require(path.join(__dirname, 'installedFirmwareGraph.js')).addDefaultList(fake, stateFile, { ta, given: spec.firmwareList }) };
+}
+/** The list addFirmwareList added, taken out at the end of the run when the run left it as it was (finish). */
+let defaultList = null;
+function takeBackFirmwareList() {
+  if (!defaultList || !defaultList.token || spec.keepFirmwareList === true) return;
+  try {
+    require(path.join(__dirname, 'installedFirmwareGraph.js')).takeBackDefaultList(defaultList.fake, defaultList.stateFile, defaultList.token);
+  } catch (e) { process.stderr.write(`operationsHarness: the installed-firmware list it added wasn't taken out: ${e.message}\n`); }
 }
 
 /** Story graph-operations-first-slice #32 (ADR 0032): the fake relays and DNS in, once a run, before the catalog loads. */
@@ -436,6 +490,7 @@ for (const k of QUIETED) ORIGINAL_CONSOLE[k] = console[k];
     if (preloadError) throw new Error(preloadError);
     installFirmwareLoad();
     for (const scenario of spec.scenarios || []) {
+      currentScenario = scenario;
       applyStubs(scenario.statusStubs);
       installLifecycleFake(scenario.lifecycleFake);
       installGraphFake(scenario.graphFake);
@@ -449,6 +504,7 @@ for (const k of QUIETED) ORIGINAL_CONSOLE[k] = console[k];
           const which = x.app || 'real';
           if (!apps[which]) apps[which] = await startApp(which === 'fixture' ? spec.fixtureDir : null);
         }
+        if (spec.progressFile) fs.appendFileSync(spec.progressFile, `${group.map((x) => x.id).join(' ')}\n`);
         if (Array.isArray(r.together)) out.requests.push(...(await Promise.all(group.map((x) => send(apps[x.app || 'real'].port, x)))));
         else out.requests.push(await send(apps[r.app || 'real'].port, r));
         if (scenario.pauseMs) await sleep(scenario.pauseMs);

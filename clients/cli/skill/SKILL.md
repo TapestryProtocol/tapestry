@@ -79,10 +79,25 @@ An instance on your own machine is at `http://localhost:<port>`. To the CLI, `ht
 - `tapestry <group>` lists one group's operations.
 - `tapestry <group> <operation> --help` shows what it takes (each input, its type, whether it's required, its default), what it returns, its refusals, who may call it, and its route. Read it before your first call to any operation.
 - `tapestry <group> <operation> --name value` calls it. Give inputs by their names: `--name=value` works too, a flag with no value is true, and a repeated flag makes a list (`--tag a --tag b`).
+- `tapestry <group> <operation> --name-file <path>` gives the input `name` the text of a file as its value, and `--name-file -` the text on standard input. It works for any input the operation declares. Use it for a value too long for one argument, which holds 131,072 bytes on Linux: for `graph batch`, write its `steps` to a file and give `--steps-file steps.json`, or pipe them in with `--steps-file -`.
+
+A file is read as UTF-8, and other bytes are a usage error. A byte order mark at the start and one line ending at the end are dropped, and the rest is sent as written. One value holds at most 16,777,216 bytes. Give each input one way: `--steps` with `--steps-file` is refused, and only one file form may read standard input. A file in the CLI's home, or any key file the CLI is given, isn't sent, even on standard input. A value you type is always sent as typed, so text you were given, put in a typed value, can't make the CLI read a file.
 
 No one operation says whether the graph is sound. Start with the checks in the rules group: each one's help says what it covers, what it leaves out, and which other check covers that.
 
 The instance checks every input, so you can't skip a rule from here, and you needn't guess at types: a wrong input comes back as a refusal that names it.
+
+## A concept the owner protects
+
+The owner can protect concepts. A write of yours that would change one is refused `protected-concept` (exit 1), and its `concepts` lists the concepts it would have changed, by their headers' tapestryKeys. That covers the concept's header, its schema and properties, its sets and its elements, and every concept below it. Reads are never held. A relationship from a node of yours to a protected node is free; one out of a protected node is held.
+
+When a write is refused `protected-concept`:
+
+1. Stop. Don't look for another way to make the same change.
+2. Tell the owner what you meant to change and why, name each concept in `concepts`, and ask for a ruling that names them.
+3. The owner gives you a ruling's tapestryKey. Run the same command again with it: `tapestry <group> <operation> --ruling <key>`, with the inputs you gave before. In a batch, one `--ruling` stands for every step, or a step can give `ruling` in its own inputs.
+
+A ruling opens only the concepts it names and the concepts below them, and it lasts until the owner withdraws it. A node in two protected concepts, neither below the other, needs a ruling that names both. If the refusal says the key is no ruling, or that the ruling doesn't name the concept, go back to the owner; don't try another ruling you know of. The owner's list of protected concepts and the rulings themselves are the owner's alone: a write to them is refused whatever you cite, since no ruling opens them. A write a ruling let through names it in its change entry, as `ruling`.
 
 ## Answers, refusals and exit codes
 
@@ -123,13 +138,15 @@ On firmware 1.0.0, `dog` and `dog-breed` are examples that ship with the firmwar
 
 A node is an instance of every concept whose class thread reaches it. Its JSON keeps one section for each of those concepts, under the concept's key, and each section must fit its own concept's schema.
 
-To put one concept under a broader one, link its superset under the broader concept's superset; `graph describe-concept` gives each as `superset`. `graph link-set` puts a set, or a concept's superset, under another parent, and checks no schema. Its answer's `concepts` names each concept the link brought the elements into, and `note` says so in words. When it names any:
+To put one concept under a broader one, link its superset under the broader concept's superset; `graph describe-concept` gives each as `superset`. `graph link-set` puts a set, or a concept's superset, under another parent, and checks no schema. A link may close a loop, putting a set under itself or under one of its own subsets, and each set on the loop then holds the others' elements. The answer's `loop` names the chain of sets, and `graph unlink-set` with the same set and parent takes the link out again. Its answer's `concepts` names each concept the link brought the elements into, and `note` says so in words. When it names any:
 
 1. For each concept named, run `graph list-misfits` with it as `concept`. It lists the elements that don't fit, each with what is wrong. A concept whose schema is missing or can't be used is refused `no-schema`, and the refusal says why.
 2. Give each misfit its section with `graph add-to-concept`: the element as `node`, the concept as `concept`, and the section's values as `fields`. The section must fit the concept's schema, which `graph describe-concept` gives; a concept made by `graph create-concept` asks for a description. It adds no second link.
 3. Run `graph list-misfits` again, and follow `cursor` to the last page. You are done when `misfits` is 0.
 
 So with `pet dog` and `pet cat` both under `pet`, each dog and each cat needs a `pet` section beside its own.
+
+`graph create-concept` also puts the new concept's superset under word's superset, so each of its elements is an instance of word, as the firmware's rule R10 asks. Leave word's link in place. A concept's superset may go under another concept's and keep word's link to it, and `graph unlink-set` refuses to take that link out (`word-link`). When `graph unlink-set` takes such a superset (one of the instance's own concepts whose intension is a JSON schema) from under a parent and leaves no link to it from word's superset, it links it under word's again, and its `wordLink` says `restored`; when the superset is above word's superset, that link would close a loop, so none is made and its `note` says so. Concepts made before this, or moved by older routes, may sit outside word's superset: `tapestry lifecycle status` then lists the migration word-over-concepts as not applied, and lifecycle migrate with that migration puts them back under word's, once installed-firmware-list is applied.
 
 The link goes on working. An element made later with `graph create-element` under the narrower concept gets that concept's section only, so it needs the same `graph add-to-concept` call for each concept above that it doesn't fit. The answer's `concepts` says which those are: each whose `fits` is false.
 

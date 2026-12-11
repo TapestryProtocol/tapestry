@@ -1,0 +1,91 @@
+{
+  "recorded": "Copied from test/fixtures/one-helper-runs-cypher-shell/before.json (responses eventCheck, eventUuids and eventUpdate), which story security-auth-exposure #13 recorded from the code before that story. The rows are what cypher-shell printed for those answers, written as the driver gives them: created_at a number, strings without their quotes.",
+  "request": {
+    "uuid": "39998:abababababababababababababababababababababababababababababababab:csi-slug"
+  },
+  "strfry": [
+    {
+      "id": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "pubkey": "abababababababababababababababababababababababababababababababab",
+      "kind": 39998,
+      "created_at": 1700000100,
+      "tags": [
+        [
+          "d",
+          "csi-slug"
+        ],
+        [
+          "names",
+          "csi thing",
+          "csi things"
+        ]
+      ],
+      "content": "",
+      "sig": "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    }
+  ],
+  "rows": {
+    "eventCheck": [
+      {
+        "id": "9999999999999999999999999999999999999999999999999999999999999999",
+        "created_at": 1700000000,
+        "uuid": "39998:abababababababababababababababababababababababababababababababab:csi-slug",
+        "name": "csi thing"
+      }
+    ],
+    "eventUpdate": [
+      {
+        "id": "9999999999999999999999999999999999999999999999999999999999999999",
+        "created_at": 1700000000
+      }
+    ],
+    "eventUuids": [
+      {
+        "uuid": "u-one"
+      },
+      {
+        "uuid": "u-two"
+      }
+    ]
+  },
+  "answers": {
+    "eventCheck": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "uuid": "39998:abababababababababababababababababababababababababababababababab:csi-slug",
+        "status": "neo4j_outdated",
+        "needsUpdate": true,
+        "neo4j": {
+          "id": "9999999999999999999999999999999999999999999999999999999999999999",
+          "created_at": 1700000000,
+          "name": "csi thing"
+        },
+        "strfry": {
+          "id": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+          "created_at": 1700000100,
+          "name": "csi thing"
+        }
+      }
+    },
+    "eventUuids": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "uuids": [
+          "u-one",
+          "u-two"
+        ]
+      }
+    },
+    "eventUpdate": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "action": "updated",
+        "uuid": "39998:abababababababababababababababababababababababababababababababab:csi-slug",
+        "eventId": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      }
+    }
+  }
+}

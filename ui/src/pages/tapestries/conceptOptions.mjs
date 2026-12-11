@@ -1,11 +1,12 @@
 /**
  * Pure, React-free builders for the Tapestries concept-picker options and for resolving a
- * tapestry's imports from the graph (ADR tapestries/0008). No React/DOM imports, so every
- * function is unit-testable in the stack-free Node runner via dynamic import().
+ * tapestry's imports from the graph (ADR tapestries/0008, ADR graph-operations-first-slice/0113).
+ * No React/DOM imports, so every function is unit-testable in the stack-free Node runner via
+ * dynamic import().
  *
- * A concept reaches the picker from two sources — the graph's concept headers (the definitive
- * copy, BIBLE §30) and the relay's kind-39998 header events — and both carry the same header
- * JSON, so one builder makes the option from either.
+ * The picker reads the graph's concept headers alone (ADR graph-operations-first-slice/0113
+ * Decision 2): the graph is the definitive copy (BIBLE §30), and the server marks which headers
+ * are the instance's own (`own`, Decision 3), so nothing here builds or matches an address prefix.
  */
 
 /** The d-tag of a "kind:pubkey:d-tag" handle — split on the first two colons only, since a
@@ -54,55 +55,89 @@ export function optionFromHeader({ handle, json } = {}) {
   };
 }
 
-/** Build a picker option from a kind-39998 concept-header event (or null to skip). */
-export function optionFromEvent(ev) {
-  const dTag = ev?.tags?.find((t) => t[0] === 'd')?.[1];
-  if (!dTag || !ev.pubkey) return null; // an addressable event with no d-tag has no stable identity
-  let json = null;
-  try {
-    const raw = ev.tags.find((t) => t[0] === 'json')?.[1];
-    if (raw) json = JSON.parse(raw);
-  } catch { /* malformed json → the d-tag fallbacks in optionFromHeader */ }
-  return optionFromHeader({ handle: `39998:${ev.pubkey}:${dTag}`, json });
-}
-
 /**
- * Merge the two sources into the picker's options: one option per concept, sorted by name.
- * The graph's headers come first and win; a header only the relay holds is still offered.
- * Only the instance's own concepts are taken from the graph (handle under its Tapestry
- * Assistant) — the relay scan is already `authors: [taPubkey]`. Either source may be
- * undefined when its load failed.
+ * The picker's options: one per header the server marks `own`, sorted by name. The first header
+ * at a handle wins. Anything else in the arguments, such as relay events, is ignored.
  *
- * @param {{graphHeaders?: Array, relayEvents?: Array, taPubkey: string}} args
+ * @param {{graphHeaders?: Array<{handle: string, name: string, json: object|null, own: boolean}>}} args
  */
-export function mergeConceptOptions({ graphHeaders, relayEvents, taPubkey } = {}) {
+export function conceptOptionsFromHeaders({ graphHeaders } = {}) {
   const byHandle = new Map();
-  const add = (option) => {
-    if (option && !byHandle.has(option.handle)) byHandle.set(option.handle, option);
-  };
-  const ownPrefix = `39998:${taPubkey}:`;
   for (const h of (Array.isArray(graphHeaders) ? graphHeaders : [])) {
-    if (h && typeof h.handle === 'string' && h.handle.startsWith(ownPrefix)) add(optionFromHeader(h));
+    if (!h || h.own !== true || typeof h.handle !== 'string' || byHandle.has(h.handle)) continue;
+    const option = optionFromHeader(h);
+    if (option) byHandle.set(option.handle, option);
   }
-  for (const ev of (Array.isArray(relayEvents) ? relayEvents : [])) add(optionFromEvent(ev));
   return [...byHandle.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**
- * From the core-nodes results of a tapestry's members, map each concept graph's uuid to its
- * `graph` block — what a `graph.imports` entry with that uuid resolves to. A result that is
- * null (the fetch failed), not found (this graph does not hold the concept), or without a
- * graph block is skipped; the caller reads those imports from the relay.
+ * From the node-json read's entries, map each address to its `graph` block: what a
+ * `graph.imports` entry with that uuid resolves to. An entry with no string uuid, no JSON, or no
+ * graph object is skipped; the caller reads those imports from the relay.
  *
- * @param {Array<{found: boolean, nodes: object}|null>} coreNodeResults
+ * @param {Array<{uuid: string, json: object|null}>} entries
  * @returns {Map<string, object>}
  */
-export function importGraphsFromCoreNodes(coreNodeResults) {
+export function importGraphsFromNodeJson(entries) {
   const map = new Map();
-  for (const result of (Array.isArray(coreNodeResults) ? coreNodeResults : [])) {
-    const cg = result && result.found ? result.nodes?.conceptGraph : null;
-    const graph = cg?.json?.graph;
-    if (cg?.uuid && graph && typeof graph === 'object') map.set(cg.uuid, graph);
+  for (const entry of (Array.isArray(entries) ? entries : [])) {
+    const graph = entry && entry.json && typeof entry.json === 'object' ? entry.json.graph : null;
+    if (typeof entry?.uuid === 'string' && entry.uuid && graph && typeof graph === 'object' && !Array.isArray(graph)) {
+      map.set(entry.uuid, graph);
+    }
   }
   return map;
+}
+
+/** The longest address the node-json read takes; a longer one is answered 400. */
+export const ADDRESS_MAX_LENGTH = 512;
+
+/**
+ * The longest query string one node-json request may carry: `uuid=<encoded address>` joined by
+ * `&`. It keeps the request line, with its path and method, under nginx's default 8 KB buffer
+ * (ADR graph-operations-first-slice/0113 Amendment 2).
+ */
+export const NODE_JSON_QUERY_MAX = 6144;
+
+const distinctStrings = (addresses) => [...new Set((Array.isArray(addresses) ? addresses : []).filter((a) => typeof a === 'string' && a))];
+
+/**
+ * The distinct addresses longer than ADDRESS_MAX_LENGTH: the node-json read would refuse the
+ * whole request for one of them, so they are left out of it and read from the relay.
+ *
+ * @param {Array<string>} addresses
+ * @returns {Array<string>}
+ */
+export function overLongAddresses(addresses) {
+  return distinctStrings(addresses).filter((a) => a.length > ADDRESS_MAX_LENGTH);
+}
+
+/**
+ * The distinct non-empty string addresses of at most ADDRESS_MAX_LENGTH characters, in order, cut
+ * into chunks of at most `size` (the read takes at most fifty) whose query string stays within
+ * `maxQuery` characters: one node-json request per chunk.
+ *
+ * @param {Array<string>} addresses
+ * @param {number} [size]
+ * @param {number} [maxQuery]
+ * @returns {Array<Array<string>>}
+ */
+export function addressChunks(addresses, size = 50, maxQuery = NODE_JSON_QUERY_MAX) {
+  const list = distinctStrings(addresses).filter((a) => a.length <= ADDRESS_MAX_LENGTH);
+  const chunks = [];
+  let chunk = [];
+  let length = 0;
+  for (const a of list) {
+    const part = `uuid=${encodeURIComponent(a)}`.length; // and one '&' before it after the first
+    if (chunk.length && (chunk.length >= size || length + 1 + part > maxQuery)) {
+      chunks.push(chunk);
+      chunk = [];
+      length = 0;
+    }
+    length += chunk.length ? 1 + part : part;
+    chunk.push(a);
+  }
+  if (chunk.length) chunks.push(chunk);
+  return chunks;
 }

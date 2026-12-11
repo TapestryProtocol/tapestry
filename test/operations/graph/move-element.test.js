@@ -32,10 +32,12 @@
  *   ME17 every move made: JSON, node properties, other memberships and tags change only as a move says
  *   ME18 nothing is signed; an admin's move is the admin's; the command moves too, recorded as the command's
  *   ME19 listed with no guard, repeatKey [node, from, to], its three inputs and every refusal in order; /docs
- *   ME20 the lock: the node's, before any read, and no other; one write holds the delete, the MERGE and the entry
+ *   ME20 the locks: the node's, then to's (story graph-operations-first-slice #101, ADR 0101 Decision 11), before any
+ *        read, and no other; one write holds the delete, the MERGE and the entry
  *   ME21–ME24 two moves of one node at once, a move beside remove-from-concept, another write before the delete
  *   ME25–ME27 an entry that can't be recorded, a node deleted meanwhile, a tag with no tapestryKey
- *   ME30–ME44 the refusals (REF and the keyless run), in Decision 14's order
+ *   ME30–ME44 the refusals (REF and the keyless run), in Decision 14's order; the keyless one's sentence says what
+ *             makes the key (story 97)
  */
 
 const fs = require('fs');
@@ -44,7 +46,9 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const C = require('../../helpers/conceptGraph');
 const ME = require('../../helpers/moveElementGraph');
+const MG = require('../../helpers/membershipGraph');
 const G = require('../../helpers/graphFake');
+const PG = require('../../helpers/protectedGraph');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { OTHER } = ME;
@@ -70,7 +74,7 @@ const listSet = (id, key) => get(id, `/api/tapestry/graph/list-elements?set=${ke
 /** One harness run over a state file; { r, a }. */
 function runOn(file, requests, { cli = [], spy = false, env = null } = {}) {
   const dir = path.dirname(file);
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
+  const r = S.runHarness({ spy, firmwareList: MG.firmwareListOf(S.readState(file)), scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
   return { r, a: S.answered(r) };
 }
 /** A fresh seed in a directory of its own; { file, dir, k, u, seed }. `mutate(state, keys)` changes it first. */
@@ -99,7 +103,8 @@ const nodeByKey = (g, key) => g.nodes.find((n) => n.props.tapestryKey === key) |
 const entriesIn = (g) => g.nodes.filter((n) => n.labels.includes('GraphChange'));
 const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, key) => { o[key] = v[key]; return o; }, {}) : v));
 const same = (a, b) => canon(a) === canon(b);
-const graphOf = (s) => ({ nodes: s.nodes, rels: s.rels });
+/** What a run wrote: the state's nodes and links but the installed-firmware list the harness adds (story 110). */
+const graphOf = (s) => { const g = MG.withoutList(s); return { nodes: g.nodes, rels: g.rels }; };
 const into = (g, key) => C.into(g, key, HAS_ELEMENT).sort();
 const tagSet = (g, key) => C.tags(g, key).map((t) => `${t.type}:${t.value}`).sort();
 const jsonValues = (g, key) => C.tags(g, key).filter((t) => t.type === 'json').map((t) => t.value);
@@ -530,7 +535,8 @@ test('ME19 [AC7, Decisions 1 and 14]: listed as a write for the owner and admins
   assert(e, `graph move-element is listed; problems: ${show((a.req('list').body.data || {}).problems)}`);
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([]) && show(e.repeatKey) === show(['node', 'from', 'to']),
     `a write for the owner and admins, no guard (Decision 7), repeatKey [node, from, to]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
-  const ins = e.inputs || {};
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  const ins = PG.ownInputs(e.inputs);
   assert(show(Object.keys(ins).sort()) === show(['from', 'node', 'to']) && ['node', 'from', 'to'].every((n) => ins[n].required === true), `node, from and to, each required, and nothing else; got ${show(ins)}`);
   const listed = (e.refusals || []).map((x) => [x.code, x.status]);
   const mine = listed.filter(([code]) => REFUSALS.some(([c]) => c === code));
@@ -547,7 +553,7 @@ test('ME19 [AC7, Decisions 1 and 14]: listed as a write for the owner and admins
 });
 
 // ── Decision 3: the lock, and one write ──
-test('ME20 [AC1, AC2, Decision 3]: the node\'s lock comes before any read, and no other is taken; one write holds the delete, the MERGE and the entry; a repeat writes only its lock', async () => {
+test('ME20 [AC1, AC2, Decision 3]: the node\'s lock, then to\'s, come before any read, and no other is taken; one write holds the delete, the MERGE and the entry; a repeat writes only its locks', async () => {
   needDecl();
   const { file, k } = await fresh();
   const from = S.readState(file).log.length;
@@ -559,12 +565,14 @@ test('ME20 [AC1, AC2, Decision 3]: the node\'s lock comes before any read, and n
   for (const [t, id] of [[txns[0], 'first'], [txns[1], 'again']]) {
     const two = t.steps.slice(0, 2);
     assert(two.length === 2 && two.every((x) => x.call === 'tx.run' && x.kind === 'copies' && show(x.keys) === show([k.filer])), `${id}: its first two statements set and clear the lock on the node, before any read (Decision 3); got ${show(t.steps.slice(0, 3))}`);
+    const next = t.steps.slice(2, 4);
+    assert(next.length === 2 && next.every((x) => x.call === 'tx.run' && x.kind === 'copies' && show(x.keys) === show([k.showBeagles])), `${id}: then it sets and clears the lock on to, before any read (story #101, ADR 0101 Decision 11); got ${show(t.steps.slice(2, 5))}`);
     const locks = t.steps.filter((x) => x.call === 'tx.run' && x.kind === 'copies');
-    assert(locks.length === 2, `${id}: no other lock: not the concept's header, not from, not to (Decision 3); got ${show(locks)}`);
+    assert(locks.length === 4, `${id}: no other lock: not the concept's header, not from (Decision 3); got ${show(locks)}`);
   }
   const kinds = txns[0].steps.filter((x) => x.call === 'tx.run').map((x) => x.kind);
   assert(kinds.includes('delete') && kinds.includes('merge') && kinds.includes('create'), `the delete of from's link, the MERGE of to's and the entry are one transaction: no reader sees the node in both or in neither (AC1); got ${show(kinds)}`);
-  assert(txns[1].steps.filter((x) => x.call === 'tx.run').length === 2, `the repeat writes nothing but its lock; got ${show(txns[1].steps.filter((x) => x.call === 'tx.run'))}`);
+  assert(txns[1].steps.filter((x) => x.call === 'tx.run').length === 4, `the repeat writes nothing but its locks; got ${show(txns[1].steps.filter((x) => x.call === 'tx.run'))}`);
 });
 
 // ── AC2: two at once, and another write meanwhile ──
@@ -803,11 +811,13 @@ test('ME37 [AC5, open question 2]: a node from doesn\'t hold directly, when to d
   assert(/add-to-concept/.test(none) && has(none, k.whiskers, k.beagle, k.showBeagles), `Whiskers is no element of beagle: the refusal names graph add-to-concept with the node, beagle and set show beagles; got ${none}`);
 });
 
-test('ME38 [AC5, open question 3]: a link from from that firmware\'s definition makes is refused firmware-membership: a manifest\'s edge, and an element file\'s concept a move would leave, before leaves-concept', async () => {
+test('ME38 [AC5, open question 3; story 110 AC3]: a link from from that firmware made is refused firmware-membership: one the installed-firmware list names, and a concept the list makes the node an element of, which the move would leave, before leaves-concept', async () => {
+  const { k, before } = await ref();
+  const list = `the installed-firmware list (39999:${ME.TA}:installed-firmware)`;
   const edge = err(await refused('fw-manifest', 409, 'firmware-membership', 'node'));
-  assert(/manifest/.test(edge) && /json-data-type/.test(edge), `fwInteger is in the numeric set by json-data-type's manifest edge: named; got ${edge}`);
+  assert(has(edge, list, `which names the membership of ${uuidOf(before, k.fwInteger)} in ${uuidOf(before, k.numericTypes)}`), `the list names fwInteger in the numeric set, the edge json-data-type's manifest makes: named, with the words of OP7; got ${edge}`);
   const file = err(await refused('fw-file', 409, 'firmware-membership', 'node'));
-  assert(file.includes('string.json'), `fwString would leave json-data-type, the concept its element file ${ME.FW_STRING_FILE} puts it in: the claim is refused first (Decision 7, the order); got ${file}`);
+  assert(has(file, list, `which makes ${uuidOf(before, k.fwString)} an element of ${uuidOf(before, k.jsonDataType)}`), `fwString would leave json-data-type, whose superset the list names it in (its element file's concept): the claim is refused first (Decision 7, the order), with the words of OP8; got ${file}`);
 });
 
 test('ME39 [AC5, open question 3, Decision 6]: a link another author\'s letter claims is refused author-claim, naming their key and the tag, what makes it again, and that each point of view decides', async () => {
@@ -858,6 +868,8 @@ test('ME44 [AC5, Decision 2]: with no assistant key a move is refused not-instal
   const { a } = runOn(file, [mv('ni', k.filer, k.beagleSuperset, k.showBeagles), mv('ni-same', k.filer, k.beagleSuperset, k.beagleSuperset)], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own, nor whose claim a membership is. ${S.MAKES_KEY} Nothing changed.`, `the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   const y = a.req('ni-same');
   assert(y.status === 400 && y.body.code === 'same-set', `same-set needs no graph, so it answers before not-installed; got ${y.status} ${show(y.body)}`);
   assert(same(graphOf(S.readState(file)), graphOf(before)), 'and nothing changes');

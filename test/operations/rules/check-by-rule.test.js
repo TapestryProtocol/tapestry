@@ -8,6 +8,10 @@
  * Stack-free. BR1 to BR8 call the walk and the ids in this process, over rules made here. BR9 to BR11 run the real
  * catalog in a child process, over test/helpers/propertyParentsGraph.js's seed and test/helpers/wordTypesGraph.js's.
  *
+ * Story graph-operations-first-slice #106 (ADR graph-operations-first-slice/0106) retires property-has-one-parent from
+ * rules check, so BR5 works rule 11's findings out from its file, and BR9 and BR13 page and count over the rule the
+ * check still runs, or over rule 11's scan in this process.
+ *
  *   BR1  the rules go in the rulebook's order; a read asks for 500 items at most; the three stops
  *   BR2  a walk stopped by a limit and carried on gives what one that wasn't stopped gives, for every size tried
  *   BR3  a page can be empty and carry a cursor; stopped says why
@@ -104,9 +108,14 @@ const last = (xs) => xs[xs.length - 1];
 test('BR1 [AC1, Decision 4]: the rules go in the rulebook\'s order, then by name; a read asks for 500 items at most; the stops', async () => {
   const { WALK } = X();
   assert(WALK && WALK.read === 500 && WALK.items === 20000 && WALK.ms === 20000, `500 items a read, 20,000 items and 20 seconds a call; got ${show(WALK)}`);
-  // In the rulebook: set-has-a-parent is 6, property-has-one-parent 11, word-types-hold-concept-keys 12.
+  // In the rulebook: set-has-a-parent is 6, property-has-one-parent 11, word-types-hold-concept-keys 12. Story
+  // graph-operations-first-slice #111: the rulebook is the reader's, so its graphRules() answers firmware 1.0.0's here.
+  const reader = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+  const graphRules = reader.graphRules;
+  reader.graphRules = () => require('../../helpers/installedFirmwareGraph').RULES.map((r) => ({ ...r }));
   const rules = [made('zz-not-in-the-book', [[k(1), 1]]), made(WORDS, [[k(2), 1]]), made('aa-not-in-the-book', [[k(3), 1]]), made(SETS, [[k(4), 1]]), made(PARENT, [[k(5), 1]])];
-  const one = await X().walk(null, GRAPH, rules.map((r) => r.rule), { limit: 50, from: null, bounds: BIG });
+  let one;
+  try { one = await X().walk(null, GRAPH, rules.map((r) => r.rule), { limit: 50, from: null, bounds: BIG }); } finally { reader.graphRules = graphRules; }
   assert(show(one.page.map((f) => f.rule.name)) === show([SETS, PARENT, WORDS, 'aa-not-in-the-book', 'zz-not-in-the-book']), `by number, those with none last, by name; got ${show(one.page.map((f) => f.rule.name))}`);
   assert(one.next === null && one.stopped === null && one.judged === 5 && one.found === 5, `one call, to the end; got ${show({ next: one.next, stopped: one.stopped, judged: one.judged, found: one.found })}`);
 
@@ -181,8 +190,10 @@ async function seedRuns() {
   const ppx = await PG.preparePropertyParents('check-by-rule');
   const pp = copyOf(ppx, 'check-by-rule-pp-');
   const wt = copyOf(await W.seedWordTypes('check-by-rule'), 'check-by-rule-wt-');
-  const first = [get('all', { scope: 'graph', limit: 200 }), get('one', { scope: 'graph', rules: [PARENT], limit: 200 }), get('page', { scope: 'graph', limit: 4 }), { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' }];
-  seeds = { get, pp, ppx, wt, r: P.runOn(pp, first), w: P.runOn(wt, [get('all', { scope: 'graph', limit: 200 })]) };
+  const first = [get('all', { scope: 'graph', limit: 200 }), { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' }];
+  // Story #106: the pages run over the word-types seed, where the one rule the check runs finds nine.
+  const w = [get('all', { scope: 'graph', limit: 200 }), get('one', { scope: 'graph', rules: [WORDS], limit: 200 }), get('page', { scope: 'graph', limit: 4 })];
+  seeds = { get, pp, ppx, wt, r: P.runOn(pp, first), w: P.runOn(wt, w) };
   return seeds;
 }
 const ok = (r, id) => { const x = r.req(id); assert(x.status === 200 && x.body && x.body.data, `${id} must answer 200; got ${x.status} ${show(x.body).slice(0, 400)}`); return x.body.data; };
@@ -202,8 +213,12 @@ test('BR5 [AC5, Decision 2]: the ids of rules 11 and 12 are what they were', asy
     const about = typeof v.key === 'string' ? { key: v.key, concepts: (v.concepts || []).map((c) => c.tapestryKey).sort(byKey) } : {};
     return `${v.rule}:${v.node.tapestryKey}:${crypto.createHash('sha256').update(JSON.stringify({ code: v.code, node: v.node.tapestryKey, parents, ...about })).digest('hex').slice(0, 12)}`;
   };
-  const { r, w } = await seedRuns();
-  const eleven = ok(r, 'all').violations.filter((v) => v.rule === PARENT);
+  const { ppx, w } = await seedRuns();
+  // Story #106: rules check no longer runs rule 11, so its findings over the seed come from its file, as the check
+  // made them (a finding, with its rule's name and its id).
+  const rule = RI().findRule(PARENT);
+  const reader = G.readerOver(S.readState(ppx.file));
+  const eleven = (await rule.violations(await rule.scan(reader, GRAPH), reader)).map((f) => ({ ...f, rule: PARENT, id: X().idOf(rule, f) }));
   const twelve = ok(w, 'all').violations.filter((v) => v.rule === WORDS);
   assert(eleven.length === 11 && twelve.length === 9, `the seeds' findings: eleven of rule 11, nine of rule 12; got ${eleven.length} and ${twelve.length}`);
   for (const v of [...eleven, ...twelve]) assert(v.id === old(v), `${v.id} is what the old formula gives, ${old(v)}`);
@@ -273,7 +288,7 @@ test('BR8 [AC6, Decision 3]: a whole rule is given no page and judged once for a
 });
 
 test('BR9 [AC2, AC3, AC7]: through the catalog, pages equal one call\'s answer; a cursor from before the change is refused', async () => {
-  const { get, pp, r } = await seedRuns();
+  const { get, wt: pp, w: r } = await seedRuns();
   const all = ok(r, 'all');
   assert(all.cursor === null && all.stopped === null && all.found === all.violations.length, `one call holds them all; got ${show({ cursor: all.cursor, stopped: all.stopped, found: all.found })}`);
   const order = all.violations.map((v) => [rulebook.entries().find((e) => e.name === v.rule).number, v.subject.key, v.id]);
@@ -294,22 +309,19 @@ test('BR9 [AC2, AC3, AC7]: through the catalog, pages equal one call\'s answer; 
   const one = ok(r, 'one');
   const v = one.violations[0];
   // As check.js made a cursor before this story: the fingerprint of [scope, names], and the position [node, rule, id].
-  const before = R.encodeCursor('rules check', R.scopeOf(['graph', [PARENT]]), [v.node.tapestryKey, v.rule, v.id]);
-  const now = ok(P.runOn(pp, [get('p', { scope: 'graph', rules: [PARENT], limit: 1 })]), 'p').cursor;
+  const before = R.encodeCursor('rules check', R.scopeOf(['graph', [WORDS]]), [v.node.tapestryKey, v.rule, v.id]);
+  const now = ok(P.runOn(pp, [get('p', { scope: 'graph', rules: [WORDS], limit: 1 })]), 'p').cursor;
   const [read, scope, position] = JSON.parse(Buffer.from(now, 'base64url').toString('utf8'));
-  const elsewhere = Buffer.from(JSON.stringify([read, scope, { ...position, at: [WORDS, null, null] }])).toString('base64url');
+  const elsewhere = Buffer.from(JSON.stringify([read, scope, { ...position, at: ['no-such-rule', null, null] }])).toString('base64url');
   const oldShape = Buffer.from(JSON.stringify([read, scope, [v.node.tapestryKey, v.rule, v.id]])).toString('base64url');
-  const bad = P.runOn(pp, [get('before', { scope: 'graph', rules: [PARENT], cursor: before }), get('elsewhere', { scope: 'graph', rules: [PARENT], cursor: elsewhere }), get('old-shape', { scope: 'graph', rules: [PARENT], cursor: oldShape }), get('good', { scope: 'graph', rules: [PARENT], limit: 1, cursor: now })]);
+  const bad = P.runOn(pp, [get('before', { scope: 'graph', rules: [WORDS], cursor: before }), get('elsewhere', { scope: 'graph', rules: [WORDS], cursor: elsewhere }), get('old-shape', { scope: 'graph', rules: [WORDS], cursor: oldShape }), get('good', { scope: 'graph', rules: [WORDS], limit: 1, cursor: now })]);
   for (const id of ['before', 'elsewhere', 'old-shape']) {
     const x = bad.req(id);
     assert(x.status === 400 && x.body.code === 'invalid-cursor', `${id} is refused invalid-cursor; got ${x.status} ${show(x.body).slice(0, 300)}`);
   }
   assert(ok(bad, 'good').violations.length === 1, 'and the cursor the check gave carries on');
-  // The fingerprint sorts the names, so the same rules named in another order carry on with the same cursor.
-  const two = ok(P.runOn(pp, [get('two', { scope: 'graph', rules: [PARENT, WORDS], limit: 1 })]), 'two');
-  const other = ok(P.runOn(pp, [get('other', { scope: 'graph', rules: [WORDS, PARENT], limit: 1, cursor: two.cursor })]), 'other');
-  const same = ok(P.runOn(pp, [get('same', { scope: 'graph', rules: [PARENT, WORDS], limit: 1, cursor: two.cursor })]), 'same');
-  assert(two.cursor && other.violations.length === 1 && show(other.violations.map((v) => v.id)) === show(same.violations.map((v) => v.id)) && other.found === 2, `a cursor carries on when the same rules are named in another order; got ${show([other.violations.map((v) => v.id), same.violations.map((v) => v.id)])}`);
+  // Story #106: with one rule the check runs, no two rules can be named through the catalog, so the hold that the same
+  // rules named in another order carry on with one cursor went with it.
 });
 
 test('BR10 [AC3]: complete is false on a page with a cursor, and true on the last page of a check that ran every rule', () => {
@@ -319,20 +331,29 @@ test('BR10 [AC3]: complete is false on a page with a cursor, and true on the las
     const ROOT = ${JSON.stringify(ROOT)};
     const rules = require(path.join(ROOT, 'src/operations/rules'));
     const X = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
-    const book = X.rulebook().filter((r) => r.status !== 'retired');
-    const keys = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
-    const lowest = [...book].sort((a, b) => a.number - b.number)[0].name;
-    const all = book.map((r) => ({
-      name: r.name,
-      scan: async (read, scope, page) => keys.filter((k) => !page || page.after === null || (page.inclusive ? k >= page.after : k > page.after)).slice(0, page ? page.limit : 2).map((node) => ({ node })),
-      violations: async (items) => (r.name === lowest ? items.map((item) => ({ item, code: 'broken', message: 'x', node: { tapestryKey: item.node } })) : []),
-    }));
-    rules.loadRules = () => ({ rules: all, problems: [] });
-    delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
-    const graph = require(path.join(ROOT, 'src/operations/graph'));
-    graph.read = async () => [];
-    const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
+    // Story graph-operations-first-slice #111: the rulebook is the graph's, so the reader loads firmware 1.0.0's first.
+    const R = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+    const H = require(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'));
     (async () => {
+      await R.ensure(async (cypher, params) => (params && /:graph-rule$/.test(String(params.handle)) ? H.rulebookRows(${JSON.stringify(S.TA)}) : []));
+      // Story graph-operations-first-slice #101 (ADR 0101 Decisions 12 to 14): a rule on RETIRED never runs, so a check
+      // whose book holds one is never complete. The path to true is shown over a book without it.
+      const book = X.rulebook().filter((r) => r.status !== 'retired' && !X.RETIRED.includes(r.name));
+      const keys = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
+      const lowest = [...book].sort((a, b) => a.number - b.number)[0].name;
+      const all = book.map((r) => ({
+        name: r.name,
+        scan: async (read, scope, page) => keys.filter((k) => !page || page.after === null || (page.inclusive ? k >= page.after : k > page.after)).slice(0, page ? page.limit : 2).map((node) => ({ node })),
+        violations: async (items) => (r.name === lowest ? items.map((item) => ({ item, code: 'broken', message: 'x', node: { tapestryKey: item.node } })) : []),
+      }));
+      rules.loadRules = () => ({ rules: all, problems: [] });
+      delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
+      const X2 = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+      const realBook = X2.rulebook;
+      X2.rulebook = () => realBook().filter((r) => !X2.RETIRED.includes(r.name));
+      const graph = require(path.join(ROOT, 'src/operations/graph'));
+      graph.read = async () => [];
+      const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
       const pages = [await check.run({ scope: 'graph', limit: 1 })];
       while (pages[pages.length - 1].cursor && pages.length < 10) pages.push(await check.run({ scope: 'graph', limit: 1, cursor: pages[pages.length - 1].cursor }));
       process.stdout.write('RESULT:' + JSON.stringify(pages.map((p) => ({ n: p.violations.length, cursor: !!p.cursor, stopped: p.stopped, complete: p.complete, notRun: p.notRun.length, judged: p.judged, found: p.found }))));
@@ -340,7 +361,8 @@ test('BR10 [AC3]: complete is false on a page with a cursor, and true on the las
   const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir) });
   const out = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
   assert(out, `the child answered; got ${String(child.stderr).slice(-600)}`);
-  const n = rulebook.entries().filter((e) => !/^retired/.test(String(e.fields.status))).length;
+  // Stories #101 and #106: the book the child runs leaves out every rule on RETIRED.
+  const n = rulebook.entries().filter((e) => !/^retired/.test(String(e.fields.status)) && !X().RETIRED.includes(e.name)).length;
   assert(out.length === 2 && show(out[0]) === show({ n: 1, cursor: true, stopped: 'page-full', complete: false, notRun: 0, judged: 1, found: 1 }), `the first page: every rule is to run, and it isn't complete yet; got ${show(out)}`);
   assert(show(out[1]) === show({ n: 1, cursor: false, stopped: null, complete: true, notRun: 0, judged: 2 * n, found: 2 }), `the last page: complete, with the totals; got ${show(out[1])}`);
 });
@@ -353,9 +375,11 @@ test('BR11 [AC10]: the schema, the description and the catalog\'s row', async ()
   const f = s.properties.violations.items;
   assert(f.required.includes('subject') && f.properties.subject && f.properties.subject.required.includes('kind') && f.properties.node.nullable === true, `a finding declares its subject, and that node may be null; got ${show([f.required, f.properties.subject, f.properties.node])}`);
   for (const w of ['`stopped`', 'so far', '20,000', '20 seconds', '`subject`', SETS]) assert(e.description.includes(w), `the description says ${w}; got ${show(e.description).slice(0, 200)}`);
+  // Story graph-operations-first-slice #101 (ADR 0101 Decision 19): each names set-has-a-parent as retired.
+  assert(e.description.split(/(?<=[.!?])\s+/).some((x) => x.includes(SETS) && x.includes('`retired`')), `the description names ${SETS} as retired; got ${show(e.description)}`);
   for (const field of ['judged', 'found', 'notJudged']) assert(/so far/.test(s.properties[field].description), `${field} says it counts so far; got ${show(s.properties[field].description)}`);
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `check` |')) || '';
-  for (const w of ['`stopped`', '0053', SETS]) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 200)}`);
+  for (const w of ['`stopped`', '0053', SETS, '`retired`']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 200)}`);
   const repair = ok(r, 'list').operations.find((o) => o.group === 'rules' && o.name === 'repair');
   assert(/<kind>=/.test(repair.inputs.violation.description), `rules repair says an id has two forms; got ${show(repair.inputs.violation.description)}`);
 });
@@ -371,7 +395,7 @@ test('BR12 [Decision 8]: a rule finds a node by its key through TapestryNode, th
 });
 
 test('BR13 [Decision 8]: a property that has a key and lacks the label TapestryNode is neither listed nor counted', async () => {
-  const { get, pp, ppx: ctx } = await seedRuns();
+  const { pp, ppx: ctx } = await seedRuns();
   const door = ctx.x.hutDoor;
   const file = path.join(tmp('check-by-rule-nolabel-'), 'graph.json');
   const state = S.readState(pp);
@@ -379,12 +403,18 @@ test('BR13 [Decision 8]: a property that has a key and lacks the label TapestryN
   assert(node && node.labels.includes('Property') && node.labels.includes('TapestryNode'), `the seed's door is a keyed property; got ${show(node)}`);
   node.labels = node.labels.filter((l) => l !== 'TapestryNode');
   G.writeState(file, state);
-  const asks = (id) => [get(`${id}-graph`, { scope: 'graph', rules: [PARENT], limit: 200 }), get(`${id}-hut`, { scope: ctx.c.hut, rules: [PARENT], limit: 200 })];
-  const before = P.runOn(pp, asks('b'));
-  const after = P.runOn(file, asks('a'));
+  // Story #106: rules check no longer runs rule 11, so its findings and counts come from the walk over its file, as
+  // rules check made them before (X().walk, the walk check.js runs).
+  const rule11 = RI().findRule(PARENT);
+  const counted = async (f, scope) => {
+    const reader = G.readerOver(S.readState(f));
+    const out = await X().walk(async (c, q) => reader(c, q), scope, [rule11], { limit: 500, from: null, bounds: BIG });
+    return { found: out.found, judged: out.judged, violations: out.page.map((x) => ({ subject: x.subject })) };
+  };
+  const scopes = { graph: GRAPH, hut: { kind: 'concept', key: ctx.c.hut, name: 'hut' } };
   for (const scope of ['graph', 'hut']) {
-    const b = ok(before, `b-${scope}`);
-    const a = ok(after, `a-${scope}`);
+    const b = await counted(pp, scopes[scope]);
+    const a = await counted(file, scopes[scope]);
     assert(b.violations.some((v) => v.subject.key === door), `${scope}: with the label, the door is found`);
     assert(!a.violations.some((v) => v.subject.key === door) && a.found === b.found - 1, `${scope}: without it, it isn't found; got ${show([a.found, b.found])}`);
     assert(a.judged === b.judged - 1, `${scope}: and it isn't counted as judged; got ${show([a.judged, b.judged])}`);

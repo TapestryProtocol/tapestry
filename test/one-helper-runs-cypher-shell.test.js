@@ -46,11 +46,6 @@ const PK_A = 'a1'.repeat(32);
 const PK_B = 'b2'.repeat(32);
 const OWNER_PK = 'c3'.repeat(32);
 const CUSTOMER_PK = 'd4'.repeat(32);
-const UUID = `39998:${'ab'.repeat(32)}:csi-slug`;
-const EVENT = {
-  id: 'cd'.repeat(32), pubkey: 'ab'.repeat(32), kind: 39998, created_at: 1700000100,
-  tags: [['d', 'csi-slug'], ['names', 'csi thing', 'csi things']], content: '', sig: 'ef'.repeat(64),
-};
 
 const NL = '\n';
 const tests = [];
@@ -113,22 +108,17 @@ async function captured(fn) {
 
 /* ─────────────── rules ─────────────── */
 
-const EVENT_ROWS = `id,created_at,uuid,name${NL}"${'99'.repeat(32)}",1700000000,"${UUID}","csi thing"${NL}`;
 const SERVICE_RULES = [
   { cypher: false, match: 'supervisorctl', stdout: `neo4j                            RUNNING   pid 7, uptime 1:00:00${NL}` },
   { cypher: false, match: 'systemctl is-active', stdout: `active${NL}` },
-  { cypher: false, match: 'strfry scan', stdout: `${JSON.stringify(EVENT)}${NL}` },
 ];
 const HANDLER_CYPHER = [
   { cypher: true, match: 'SHOW CONSTRAINTS YIELD', stdout: `name${NL}"nostrEvent_id"${NL}"csi_constraint"${NL}` },
   { cypher: true, match: 'SHOW INDEXES YIELD', stdout: `name${NL}"csi_index"${NL}` },
   { cypher: true, match: 'SHOW CONSTRAINTS', stdout: `id, name, type, entityType, labelsOrTypes, properties${NL}1, "c", "UNIQUENESS", "NODE", ["NostrUser"], ["pubkey"]${NL}` },
   { cypher: true, match: 'SHOW INDEXES', stdout: `id, name, state, type${NL}1, "i", "ONLINE", "RANGE INDEX"${NL}` },
-  { cypher: true, match: 'RETURN n\\.uuid AS uuid', stdout: `uuid${NL}"u-one"${NL}"u-two"${NL}` },
-  { cypher: true, match: 'RETURN e\\.id AS id', stdout: EVENT_ROWS },
   { cypher: true, match: 'n\\.hops = 2 ', stdout: `count${NL}22${NL}` },
   { cypher: true, match: 'influence >= 0\\.05', stdout: `verifiedCount${NL}17${NL}` },
-  { cypher: true, match: 'MERGE|DETACH DELETE|SET x:NostrEvent', stdout: '' },
   { cypher: true, match: '', stdout: `count${NL}5${NL}` },
 ];
 const handlerRules = (failure, only) => [
@@ -177,7 +167,6 @@ async function instanceStatus() {
   return { status: 200, body: { success: true, timestamp: Math.floor(Date.now() / 1000), neo4j, whitelist: list.whitelist, blacklist: list.blacklist, grapeRank: ranking.grapeRank, pageRank: ranking.pageRank, followsNetwork: network } };
 }
 
-const EVENT_SYNC = 'src/api/neo4j/eventSync.js';
 const HANDLERS = {
   constraints: () => callHandler(mod('src/api/status/queries/neo4j-constraints.js').handleGetNeo4jConstraintsStatus, {}),
   neo4jStatusQuery: () => callHandler(mod('src/api/status/queries/neo4j.js').handleNeo4jStatus, {}),
@@ -185,20 +174,11 @@ const HANDLERS = {
   hops: () => callHandler(mod('src/api/algos/hops/queries/hops-count.js').handleGetHopsCount, { query: { threshold: '2' } }),
   blacklist: () => callHandler(mod('src/api/lists/queries/blacklist-count.js').handleGetBlacklistCount, {}),
   whitelist: () => callHandler(mod('src/api/lists/queries/whitelist-preview-count.js').handleGetWhitelistPreviewCount, { query: { influence: '0.3', hops: '2', logic: 'AND', blacklist: 'true' } }),
-  eventCheck: () => callHandler(mod(EVENT_SYNC).handleEventCheck, { query: { uuid: UUID } }),
-  eventUuids: () => callHandler(mod(EVENT_SYNC).handleEventUuids, {}),
-  eventUpdate: () => callHandler(mod(EVENT_SYNC).handleEventUpdate, { method: 'POST', body: { uuid: UUID } }),
   listStatus: () => callHandler(mod('src/api/lists/listStatus.js').getListStatus, {}),
   rankingStatus: () => callHandler(mod('src/api/ranking/rankingStatus.js').getRankingStatus, {}),
   networkStatus: () => callHandler(mod('src/api/network/networkStatus.js').getNetworkStatus, {}),
   neo4jStatusApi: () => callHandler(mod('src/api/neo4j/neo4jStatus.js').getNeo4jStatus, {}),
   instanceStatus: () => instanceStatus(),
-  // The three other importers of executeCypher (io.js, normalize, pullClassThread) need more of the stack than this
-  // suite stands in for; their case calls executeCypher as they do, and they get the error it throws (story's
-  // "where the code differs").
-  executeCypher: async () => {
-    try { return { status: 200, body: { stdout: await mod(EVENT_SYNC).executeCypher(['MATCH (n) RETURN count(n) AS c', 'RETURN 1;']) } }; } catch (err) { return { status: 500, body: { success: false, error: err.message } }; }
-  },
 };
 
 // What the four status handlers with no error field answer when every cypher-shell call fails: their success answer with each count
@@ -208,7 +188,7 @@ const failedRanking = (x) => ({ ...x, verifiedUsers: 0 });
 const failedNetwork = (x) => ({ ...x, byHops: Object.fromEntries(Object.keys(x.byHops).map((k) => [k, 0])), total: 0 });
 const failedNeo4j = (x) => ({ ...x, constraints: { status: 'error' }, indexes: { status: 'error' }, users: { total: 0 }, relationships: { total: 0, recent: 0, follows: 0, reports: 0, mutes: 0 } });
 
-/** Each of the 16 handler cases, how it is driven, and its fixed answer for a failed cypher-shell call. */
+/** Each of the 11 handler cases, how it is driven, and its fixed answer for a failed cypher-shell call. */
 const ERR_KEYS = ['error', 'success'];
 const ROUTES = [
   { route: 'status/queries/neo4j-constraints.js', run: 'constraints', status: 200, keys: ['constraintsTimestamp', 'error', 'setupTime', 'status', 'success'], error: 'Could not read constraints and indexes from Neo4j.' },
@@ -217,11 +197,6 @@ const ROUTES = [
   { route: 'hops/queries/hops-count.js', run: 'hops', status: 200, keys: ERR_KEYS, error: 'Could not count users within the hops threshold.' },
   { route: 'lists/queries/blacklist-count.js', run: 'blacklist', status: 200, keys: ERR_KEYS, error: 'Could not count blacklisted users.' },
   { route: 'lists/queries/whitelist-preview-count.js', run: 'whitelist', status: 200, keys: ERR_KEYS, error: 'Could not count users for the whitelist preview.' },
-  { route: 'eventSync.js handleEventCheck', run: 'eventCheck', status: 500, keys: ERR_KEYS, error: 'Could not read the event from Neo4j.' },
-  { route: 'eventSync.js handleEventUuids', run: 'eventUuids', status: 500, keys: ERR_KEYS, error: 'Could not read event uuids from Neo4j.' },
-  { route: 'eventSync.js handleEventUpdate (the read fails)', run: 'eventUpdate', status: 500, keys: ERR_KEYS, error: 'Could not update the event in Neo4j.', only: 'RETURN e\\.id' },
-  { route: 'eventSync.js handleEventUpdate (the import fails)', run: 'eventUpdate', status: 500, keys: ERR_KEYS, error: 'Could not update the event in Neo4j.', only: 'MERGE|DETACH DELETE|SET x:NostrEvent' },
-  { route: 'eventSync.js executeCypher, as io.js, normalize and pullClassThread.js call it', run: 'executeCypher', status: 500, keys: ERR_KEYS, error: /^cypher-shell failed \(event import\): / },
   { route: 'lists/listStatus.js', run: 'listStatus', status: 200, sameShape: true, failed: (b) => ({ ...b, blacklist: failedList(b.blacklist) }) },
   { route: 'ranking/rankingStatus.js', run: 'rankingStatus', status: 200, sameShape: true, failed: (b) => ({ ...b, grapeRank: failedRanking(b.grapeRank) }) },
   { route: 'network/networkStatus.js', run: 'networkStatus', status: 200, sameShape: true, failed: failedNetwork },
@@ -278,15 +253,13 @@ const body = (t) => t.query || t.input || t.file || '';
 const all = () => true;
 const has = (re) => (t) => re.test(body(t));
 const SITES = [
-  // Route handlers: 18 sites in 11 files.
+  // Route handlers: 16 sites in 10 files. Event sync's two moved to the Bolt driver (story 22).
   { id: 'neo4j-constraints runCypher', file: 'src/api/status/queries/neo4j-constraints.js', runs: ['constraints'], pick: all },
   { id: 'neo4j status executeCypher', file: 'src/api/status/queries/neo4j.js', runs: ['neo4jStatusQuery'], pick: all },
   { id: 'influence count', file: 'src/api/algos/graperank/queries/influence-count.js', runs: ['influence'], pick: all },
   { id: 'hops count', file: 'src/api/algos/hops/queries/hops-count.js', runs: ['hops'], pick: all },
   { id: 'blacklist count', file: 'src/api/lists/queries/blacklist-count.js', runs: ['blacklist'], pick: all },
   { id: 'whitelist preview count', file: 'src/api/lists/queries/whitelist-preview-count.js', runs: ['whitelist'], pick: all },
-  { id: 'eventSync runCypher', file: EVENT_SYNC, runs: ['eventCheck', 'eventUuids', 'eventUpdate'], pick: (t) => t.format === 'plain' },
-  { id: 'eventSync executeCypher', file: EVENT_SYNC, runs: ['eventUpdate', 'executeCypher'], pick: (t) => t.format !== 'plain' },
   { id: 'list status blacklist count', file: 'src/api/lists/listStatus.js', runs: ['listStatus'], pick: all },
   { id: 'ranking status verified count', file: 'src/api/ranking/rankingStatus.js', runs: ['rankingStatus'], pick: all },
   { id: 'network status count by hops', file: 'src/api/network/networkStatus.js', runs: ['networkStatus'], pick: has(/n\.hops = /) },
@@ -465,10 +438,6 @@ function setUp() {
   fs.writeFileSync(path.join(FAKEBIN, 'cypher-shell'), `#!/bin/sh\nexec "${process.execPath}" "${recorder}" "$@"\n`, { mode: 0o755 });
   Date.now = () => NOW;
   standIn = require(STANDIN_FILE).install(handlerRules(null));
-  // event-update asks the graph whether it holds the letter already; neither module is under test here.
-  const stub = (rel, exports) => { const id = require.resolve(path.join(ROOT, rel)); require.cache[id] = { id, filename: id, loaded: true, exports }; };
-  stub('src/operations/catalog/export/_own.js', { holdsLetterOrNewer: async () => false, TURNED_AWAY: 'turned away' });
-  stub('src/operations/graph.js', { read: async () => [], write: async () => [] });
 }
 
 function tearDown() {
@@ -576,27 +545,6 @@ test('AC-2 the helper never sets shell, in the promise form or the sync form', a
   }
 });
 
-test('AC-2 statements for executeCypher arrive on stdin, one per line, each ending in a semicolon', async () => {
-  standIn.setRules([{ cypher: true, match: '', stdout: 'done\n' }]);
-  standIn.takeCalls();
-  const { result } = await captured(() => mod(EVENT_SYNC).executeCypher(['MATCH (n) RETURN n', '  RETURN 1;;  ', 'RETURN 2']));
-  const calls = standIn.takeCalls().filter((c) => c.cypher);
-  assert(result === 'done\n', `executeCypher resolved ${show(result)}`);
-  assert(calls.length === 1 && calls[0].file === 'cypher-shell', `executeCypher made ${show(calls.map((c) => c.fn))}`);
-  assert(calls[0].input === 'MATCH (n) RETURN n;\nRETURN 1;\nRETURN 2;\n', `stdin was ${show(calls[0].input)}`);
-});
-
-test("AC-2 the event read sends its query to stdin on one line, with esc()'s backslashes as written", async () => {
-  standIn.setRules(handlerRules(null));
-  standIn.takeCalls();
-  await captured(() => callHandler(mod(EVENT_SYNC).handleEventCheck, { query: { uuid: 'csi\nline\\two' } }));
-  const calls = standIn.takeCalls().filter((c) => c.cypher);
-  assert(calls.length === 1, `event-check made ${calls.length} cypher-shell calls`);
-  const input = calls[0].input;
-  assert(input.endsWith('\n') && input.indexOf('\n') === input.length - 1, `stdin is not one line: ${show(input)}`);
-  assert(input.includes("{uuid: 'csi line\\\\two'}"), `the uuid did not arrive flattened and with its backslash doubled once: ${show(input)}`);
-});
-
 for (const f of FAILURES) {
   test(`AC-3 ${f.name} gives "${f.reason}", in both forms, and the error carries nothing of the command`, async () => {
     for (const [form, fn] of FORMS) {
@@ -680,8 +628,6 @@ const MB = 1024 * 1024;
 // The timeout and maxBuffer each site gave exec or execSync before the change (none where a site gave none). Read from
 // the code before the change; the helper passes them to execFile as given.
 const SITE_LIMITS = {
-  'eventSync runCypher': { timeout: 15000 },
-  'eventSync executeCypher': { timeout: 30000 },
   'initializeScorecards owner reachable': { timeout: 30000, maxBuffer: 1 * MB },
   'initializeScorecards own scores': { timeout: 300000, maxBuffer: 500 * MB },
   "initializeScorecards owner's scores": { timeout: 300000, maxBuffer: 500 * MB },
@@ -970,12 +916,12 @@ for (const name of Object.keys(HANDLERS)) {
 /* ─────────────── AC-7: the pattern can't come back ─────────────── */
 
 const ALLOWED_TO_NAME = new Set(['src/lib/cypher-shell.js']);
-// orphaned-processes.js looks for the name in `ps` output and starts nothing: its two lines are allowed by content, and
-// any other line there that names the program is read like any other file's.
+// process-label.js gives a running process a label, the program's name among them, and starts nothing: its two lines
+// are allowed by content, and any other line there that names the program is read like any other file's.
 const ALLOWED_LINES = {
-  'src/api/task-watchdog/queries/orphaned-processes.js': [
-    /^const \{ stdout \} = await execAsync\('ps aux \| grep -E "\(brainstorm\|neo4j\|cypher-shell\|strfry\)" \| grep -v grep'\);$/,
-    /^proc\.command\.includes\('cypher-shell'\) \|\|$/,
+  'src/lib/process-label.js': [
+    /^const LABELS = Object\.freeze\(\['cypher-shell', 'neo4j', 'strfry', 'brainstorm script', 'other'\]\);$/,
+    /^if \(program === 'cypher-shell'\) return 'cypher-shell';$/,
   ],
 };
 // Lines the wider rule allows, by content, each with its reason.
@@ -1181,7 +1127,7 @@ test('AC-7 the scan reads every line of code in src/api/index.js, to its end', (
 });
 
 test('AC-7 the scan catches -p joined to its value, --password, a secret variable, and a cypher-shell start in the file allowed to name it', () => {
-  const ORPHANS = 'src/api/task-watchdog/queries/orphaned-processes.js';
+  const ORPHANS = 'src/lib/process-label.js';
   const flagged = (name, rel, src, which) => {
     const r = sweep([{ rel, src }]);
     assert(r[which].length === 1, `${name}: ${which} ${show(r[which])}`);
@@ -1192,7 +1138,7 @@ test('AC-7 the scan catches -p joined to its value, --password, a secret variabl
   flagged('a variable named for a secret', 'src/x.js', "execFileSync('cypher-shell', ['-u', user, nsecValue]);", 'passes');
   flagged('-p joined, in the file allowed to name the program', ORPHANS, "function zz(s, q) { return require('child_process').execFileSync('cypher-shell', ['-u', 'neo4j', `-p${s}`, q]); }", 'passes');
   flagged('a start, in the file allowed to name the program', ORPHANS, "function zz(q) { return require('child_process').execFileSync('cypher-shell', [q]); }", 'starts');
-  // The file's own two lines, which look for the name in ps output, pass.
+  // The file's own two lines, which compare a program's name with it, pass.
   const own = fs.readFileSync(path.join(ROOT, ORPHANS), 'utf8');
   const r = sweep([{ rel: ORPHANS, src: own }]);
   assert(r.starts.length === 0 && r.passes.length === 0, `${ORPHANS} as it is: ${show(r)}`);

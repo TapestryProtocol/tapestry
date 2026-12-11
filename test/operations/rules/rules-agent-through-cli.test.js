@@ -1,25 +1,27 @@
 'use strict';
 /**
- * An admin agent finds a property hung under two parents and repairs it, through the external CLI — run by
- * test/operations.test.js.
- *   Story: engineering-team/stories/graph-operations-first-slice/45-property-has-one-parent.md (AC8: "On a scratch
- *          stack, an admin agent with its own key, through the external CLI and with no change to it, checks a concept
- *          whose property hangs under both its primary property and its JSON schema node and is told so, repairs it,
- *          checks again and is told nothing is wrong, changes the concept's property with graph update-property, and
- *          repeats the repair and is told there was nothing to repair")
- *   ADR:   engineering-team/decisions/graph-operations-first-slice/0045-property-has-one-parent.md (Decisions 5 to 9)
- *   Plan:  engineering-team/stories/graph-operations-first-slice/45-property-has-one-parent.test-plan.md
+ * An admin agent meets a property hung under two parents, and is told the rule is retired and where the property is
+ * reported, through the external CLI — run by test/operations.test.js.
+ *   Story: engineering-team/stories/graph-operations-first-slice/45-property-has-one-parent.md (AC8), as story
+ *          engineering-team/stories/graph-operations-first-slice/106-rules-check-retires-the-five-dropped-rules.md
+ *          changes it: rules check and rules repair no longer run property-has-one-parent (ADR
+ *          graph-operations-first-slice/0106 Decisions 2, 6 and 12)
+ *   ADR:   engineering-team/decisions/graph-operations-first-slice/0045-property-has-one-parent.md (Decisions 5 to 9),
+ *          engineering-team/decisions/graph-operations-first-slice/0106-rules-check-retires-the-five-dropped-rules.md
+ *   Plan:  engineering-team/stories/graph-operations-first-slice/106-rules-check-retires-the-five-dropped-rules.test-plan.md
  *   Model: test/operations/graph/enumerate-agent-through-cli.test.js
  *
  * Stack-free. test/helpers/externalCliServer.js serves the REAL catalog, with the real sign-in, over a graph seeded by
  * test/helpers/propertyGraph.js; the agent is clients/cli/bin/tapestry.js, holding an admin's own key. No operation
  * makes the tangle, so the test hangs the agent's new property on its concept's schema node by hand, in the graph's
- * file, as today's enumerate route would. The plan's live check runs the same steps on a scratch stack.
+ * file, as an old enumerate route would.
  *
  *   XR1 the agent makes robot and its field venture; with venture hung on robot's schema too, update-property is
- *       refused tangled-tree; rules check on robot names venture, with a fix; rules repair by its id repairs it, as the
- *       agent's own; check again finds nothing; update-property changes venture; the repair again finds nothing to
- *       repair; and venture's history is the change, the repair and the add, each the agent's own
+ *       refused tangled-tree; rules check on robot finds nothing and names property-has-one-parent retired; rules repair
+ *       of that rule is refused not-checkable, naming rules check-brain; rules list-rules says the rule is retired;
+ *       graph describe-concept of robot reports the tangled tree, naming venture; and venture's history is its add
+ *   XR2 the agent pages a check of robot to the end with --cursor, over three elements made to lack robot's key, and
+ *       the pages are one call's findings
  */
 
 const fs = require('fs');
@@ -31,7 +33,7 @@ const G = require('../../helpers/graphFake');
 const { RULES } = require('../../helpers/rulebook');
 
 const { ROOT, NL, assert, show, tmp } = S;
-const { test, run } = S.makeSuite('operations: an admin agent repairs a property hung under two parents through the external CLI');
+const { test, run } = S.makeSuite('operations: an admin agent meets a property hung under two parents through the external CLI');
 
 const BIN = path.join(ROOT, 'clients/cli/bin/tapestry.js');
 const SERVER = path.join(ROOT, 'test/helpers/externalCliServer.js');
@@ -92,7 +94,7 @@ function needDecl(r, file, name, decision) {
   if (!fs.existsSync(file)) throw new Error(`src/operations/catalog/rules/${name}.js does not exist yet (ADR graph-operations-first-slice/0045 ${decision}): the external CLI exited ${r.code}: ${String(r.stderr || r.stdout).trim().split(NL)[0]}`);
 }
 
-test('XR1 [AC8]: the agent finds venture hung on robot\'s schema too, repairs it, finds nothing wrong, changes it, and is told a repeat has nothing to repair', async () => {
+test('XR1 [AC8; story 106]: the agent meets venture hung on robot\'s schema too, is told the rule is retired, and finds where the property is reported', async () => {
   const owner = makeKey();
   const admin = makeKey();
   const seed = await P.seedProperties();
@@ -102,7 +104,6 @@ test('XR1 [AC8]: the agent finds venture hung on robot\'s schema too, repairs it
   fs.writeFileSync(keyFile, `${admin.nsec}${NL}`);
   fs.chmodSync(keyFile, 0o600);
   const env = { TAPESTRY_INSTANCE: inst.url, TAPESTRY_KEY_FILE: keyFile };
-  const mine = (body) => body && body.success && body.data.change && body.data.change.by.role === 'admin' && body.data.change.by.pubkey === admin.pubkey;
   const step = async (what, args) => {
     const r = await cli(args, env);
     assert(r.code === 0, `the agent's ${what} must succeed; ${said(r)}`);
@@ -113,12 +114,11 @@ test('XR1 [AC8]: the agent finds venture hung on robot\'s schema too, repairs it
   const robot = made.conceptHeader;
   const field = (await step('add-property', ['graph', 'add-property', '--concept', robot, '--name', 'venture', '--type', 'string'])).property.property;
 
-  // As today's enumerate route would leave it: venture hung on robot's JSON schema node too.
+  // As an old enumerate route would leave it: venture hung on robot's JSON schema node too.
   const s = S.readState(file);
   const byKey = (k) => s.nodes.find((n) => n.props.tapestryKey === k);
   const schemaRel = s.rels.find((r) => r.type === 'IS_THE_JSON_SCHEMA_FOR' && r.to === byKey(robot).eid);
   assert(schemaRel, "robot has a JSON schema node, as create-concept makes one");
-  const schemaKey = s.nodes.find((n) => n.eid === schemaRel.from).props.tapestryKey;
   s.rels.push({ eid: s.nextEid++, type: 'IS_A_PROPERTY_OF', from: byKey(field).eid, to: schemaRel.from, props: {} });
   G.writeState(file, s);
 
@@ -126,50 +126,41 @@ test('XR1 [AC8]: the agent finds venture hung on robot\'s schema too, repairs it
   const t = json(tangled.stdout);
   assert(tangled.code === 1 && t && t.code === 'tangled-tree', `with venture under two parents, update-property is refused tangled-tree; ${said(tangled)}`);
 
-  const checked = await cli(['rules', 'check', '--scope', robot, '--rules', 'property-has-one-parent'], env);
+  const checked = await cli(['rules', 'check', '--scope', robot], env);
   needDecl(checked, CHECK_DECL, 'check', 'Decision 5');
   const c = json(checked.stdout);
-  assert(checked.code === 0 && c && c.data.found === 1 && c.data.violations[0].node.tapestryKey === field && c.data.violations[0].fix, `rules check on robot names venture, with a fix; ${said(checked)}`);
-  const id = c.data.violations[0].id;
+  assert(checked.code === 0 && c && c.data.found === 0 && show(c.data.rules) === show(['word-types-hold-concept-keys']), `rules check on robot runs the one rule and finds nothing; ${said(checked)}`);
+  const retired = c.data.notRun.find((x) => x.rule === 'property-has-one-parent');
+  assert(retired && retired.why === 'retired' && c.data.notRun.length === RULES - 1 && c.data.complete === false, `the agent is told property-has-one-parent is retired, and that the check isn't complete; got ${show(c.data.notRun)}`);
   const sent = fs.readFileSync(inst.recordFile, 'utf8').split(NL).filter(Boolean).map(json).find((r) => r && r.path === '/api/tapestry/rules/check');
   assert(sent && new URL(sent.url, 'http://x').searchParams.get('scope') === robot, `the CLI sent the scope as it was given: no change to the CLI; got ${show(sent && sent.url)}`);
 
-  const repaired = await cli(['rules', 'repair', '--violation', id], env);
-  needDecl(repaired, REPAIR_DECL, 'repair', 'Decision 6');
-  const rp = json(repaired.stdout);
-  assert(repaired.code === 0 && mine(rp) && rp.data.outcome === 'repaired' && show(rp.data.fixed[0].removed.map((x) => [x.from, x.to])) === show([[field, schemaKey]]),
-    `rules repair takes off venture's link to robot's schema, recorded as the agent's own; ${said(repaired)}`);
-
-  const again = await cli(['rules', 'check', '--scope', robot, '--rules', 'property-has-one-parent'], env);
-  // Story graph-operations-first-slice #50 (ADR 0050), CR8: a check that finds nothing says what it didn't run.
-  const cleanCheck = json(again.stdout).data;
-  assert(cleanCheck.found === 0 && cleanCheck.complete === false && cleanCheck.notRun.length === RULES - 1 && cleanCheck.notRun.some((x) => x.rule === 'word-types-hold-concept-keys' && x.why === 'not-asked'), `the agent is told the rules it didn't run, and that it isn't complete; got ${show(cleanCheck).slice(0, 400)}`);
-  const a = json(again.stdout);
-  assert(again.code === 0 && a && a.data.found === 0, `check again: nothing wrong; ${said(again)}`);
+  const repair = await cli(['rules', 'repair', '--rule', 'property-has-one-parent', '--scope', robot], env);
+  needDecl(repair, REPAIR_DECL, 'repair', 'Decision 6');
+  const rp = json(repair.stdout);
+  assert(repair.code === 1 && rp && rp.code === 'not-checkable' && /rules check-brain/.test(rp.error), `rules repair of the rule is refused not-checkable, naming rules check-brain; ${said(repair)}`);
 
   // Story graph-operations-first-slice #51 (ADR 0051), LR9: the agent reads what a rule it was told of asks for.
   const listed = await cli(['rules', 'list-rules'], env);
   needDecl(listed, path.join(ROOT, 'src/operations/catalog/rules/list-rules.js'), 'list-rules', 'Decision 1 of ADR 0051');
   const rulesHeld = json(listed.stdout).data.rules;
-  const named = rulesHeld.find((x) => x.name === cleanCheck.notRun[0].rule);
-  assert(listed.code === 0 && rulesHeld.length === RULES && named && named.number === cleanCheck.notRun[0].number && named.says && named.checked === false, `rules list-rules says what the first rule the check didn't run asks for; ${said(listed)}`);
+  const named = rulesHeld.find((x) => x.name === retired.rule);
+  assert(listed.code === 0 && rulesHeld.length === RULES && named && named.number === retired.number && named.says && named.retired === true && named.checked === false && named.repaired === false,
+    `rules list-rules says what the retired rule asks for, and that it is retired; ${said(listed)}`);
 
-  const changed = await cli(['graph', 'update-property', '--property', field, '--description', 'The venture the robot works on'], env);
-  assert(changed.code === 0 && mine(json(changed.stdout)), `update-property now changes venture, as the agent's own; ${said(changed)}`);
-
-  const repeat = await cli(['rules', 'repair', '--violation', id], env);
-  const re = json(repeat.stdout);
-  assert(repeat.code === 0 && re && re.data.outcome === 'nothing-to-repair' && re.data.change === null, `the repair again: nothing to repair, nothing recorded; ${said(repeat)}`);
+  const described = await step('describe-concept of robot', ['graph', 'describe-concept', '--concept', robot]);
+  const problem = (described.problems || []).find((p) => p.code === 'tangled-tree');
+  assert(problem && /venture/.test(problem.message), `graph describe-concept reports robot's tangled tree, naming venture; got ${show(described.problems)}`);
 
   const hist = await cli(['graph', 'history', '--node', field], env);
   const h = json(hist.stdout);
   const ops = h && h.success ? h.data.entries.map((e) => e.operation) : null;
-  assert(show(ops) === show(['graph update-property', 'rules repair', 'graph add-property']), `venture's history, newest first: the change, the repair and the add; nothing for the refusal, the checks or the repeat; got ${show(h).slice(0, 500)}`);
+  assert(show(ops) === show(['graph add-property']), `venture's history is its add: nothing for the refusals, the check or the reads; got ${show(h).slice(0, 500)}`);
   assert(h.data.entries.every((e) => e.by.role === 'admin' && e.by.pubkey === admin.pubkey), "each entry is the agent's own");
 });
 
 // Story graph-operations-first-slice #53 (ADR graph-operations-first-slice/0053): an agent pages a check to the end.
-test('XR2 [story 53, AC10]: the agent pages a check of the whole graph to the end with --cursor, and the pages are one call\'s findings', async () => {
+test('XR2 [story 53, AC10]: the agent pages a check of robot to the end with --cursor, and the pages are one call\'s findings', async () => {
   const owner = makeKey();
   const admin = makeKey();
   const seed = await P.seedProperties();
@@ -184,22 +175,24 @@ test('XR2 [story 53, AC10]: the agent pages a check of the whole graph to the en
     assert(r.code === 0, `the agent's ${what} must succeed; ${said(r)}`);
     return json(r.stdout).data;
   };
+  const RULE = 'word-types-hold-concept-keys';
   const robot = (await step('create-concept of robot', ['graph', 'create-concept', '--name', 'robot'])).concept.conceptHeader;
-  const fields = [];
-  for (const name of ['venture', 'maker', 'colour']) fields.push((await step(`add-property ${name}`, ['graph', 'add-property', '--concept', robot, '--name', name, '--type', 'string'])).property.property);
-  // As today's enumerate route would leave them: each hung on robot's JSON schema node too.
+  const made = [];
+  // graph create-concept's starter schema requires a description.
+  for (const name of ['Tin Man', 'Clank', 'Rusty']) made.push((await step(`create-element ${name}`, ['graph', 'create-element', '--concept', robot, '--name', name, '--fields', '{"description":"A robot."}'])).element.tapestryKey);
+  // Story graph-operations-first-slice #106 retires property-has-one-parent, so the pages are word-types-hold-concept-keys'
+  // findings: as raw Cypher might leave them, robot's key taken out of each element's wordTypes.
   const s = S.readState(file);
-  const byKey = (k) => s.nodes.find((n) => n.props.tapestryKey === k);
-  const schemaRel = s.rels.find((r) => r.type === 'IS_THE_JSON_SCHEMA_FOR' && r.to === byKey(robot).eid);
-  for (const f of fields) s.rels.push({ eid: s.nextEid++, type: 'IS_A_PROPERTY_OF', from: byKey(f).eid, to: schemaRel.from, props: {} });
+  const b = P.over(s);
+  for (const key of made) b.editJson(b.byKey(key), (j) => { j.word.wordTypes = j.word.wordTypes.filter((x) => x !== 'robot'); });
   G.writeState(file, s);
 
-  const whole = await step('check of the whole graph', ['rules', 'check', '--scope', 'graph', '--rules', 'property-has-one-parent', '--limit', '200']);
+  const whole = await step('check of robot', ['rules', 'check', '--scope', robot, '--rules', RULE, '--limit', '200']);
   assert(whole.found === 3 && whole.cursor === null && whole.stopped === null, `one call finds the three, and has no cursor; got ${show({ found: whole.found, cursor: whole.cursor, stopped: whole.stopped })}`);
   const pages = [];
   let cursor = null;
   do {
-    const page = await step(`page ${pages.length + 1}`, ['rules', 'check', '--scope', 'graph', '--rules', 'property-has-one-parent', '--limit', '1', ...(cursor ? ['--cursor', cursor] : [])]);
+    const page = await step(`page ${pages.length + 1}`, ['rules', 'check', '--scope', robot, '--rules', RULE, '--limit', '1', ...(cursor ? ['--cursor', cursor] : [])]);
     pages.push(page);
     cursor = page.cursor;
   } while (cursor && pages.length < 10);

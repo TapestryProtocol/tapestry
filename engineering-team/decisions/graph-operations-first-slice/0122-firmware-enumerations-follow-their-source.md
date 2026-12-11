@@ -1,0 +1,76 @@
+# ADR 0122: Rule 10 checks firmware's enumerated fields against their source concepts, read through firmware's own ENUMERATES
+
+**Status:** Proposed
+**Date:** 2026-12-11
+**Amends:** ADR graph-operations-first-slice/0037, Decision 5 (seed-firmware leaves out apply-enumerations): its reason, that rule 10 reads the `ENUMERATES` relationships seed-firmware keeps, becomes true.
+**Builds on:** ADR graph-operations-first-slice/0019 (graph enumerate and rule 10), ADR graph-operations-first-slice/0043 (firmware ships as pinned Tapestry releases)
+
+## Context
+
+1. **Today's install copies allowed values into schemas.** `src/firmware/install.js` ends by calling `POST /api/normalize/apply-enumerations` (`handleApplyEnumerations`, `src/api/normalize/index.js`). For each `ENUMERATES` from a superset to a JSON schema node, it reads each element of the superset's class thread, takes the value at the relationship's `sourcePath` (else the element's concept-scoped slug, else its name), and writes the sorted values as the `enum` of the field at `destinationPath`. Rule 4 (element-fits-schema) then refuses any other value. Firmware v1.0.0 has five such relationships:
+
+   | Enumeration | Field | Source concept | `sourcePath` |
+   |---|---|---|---|
+   | concept-headers | `word.wordTypes` | concept-header | `conceptHeader.oKeys.singular` |
+   | graph-types | `graph.graphType` | graph-type | `conceptHeader.oKeys.singular` |
+   | json-data-types | `property.type` | json-data-type | `jsonDataType.slug` |
+   | relationship-types | `relationship.relationshipType` | relationship-type | `relationshipType.alias` |
+   | dog-breeds | `dog.breed` | dog-breed | `dogBreed.oKeys.singular` |
+
+   The copy is a snapshot. A concept, graph type or relationship type added later is not among the values until apply-enumerations runs again, and until then rule 4 refuses its own elements' values.
+
+2. **Seed-firmware leaves the copy out.** ADR 0037 Decision 5 installs each schema as its file says, keeps the `ENUMERATES` relationships (step 1d¾ in `src/firmware/target.js`), and gives as its reason that rule 10, enumerated-value-allowed, reads them. The firmware schema files hold no `enum` for these fields: `graph.graphType`, for one, is a plain string in `firmware/active/concepts/graph/json-schema.json`.
+
+3. **Rule 10 reads another form.** Rule 10 (`src/operations/rules/enumerated-value-allowed.js`, its reads in `src/operations/catalog/graph/_enumerations.js`) finds a concept's enumerated fields by an `ENUMERATES` from a superset into a property node, as `graph enumerate` makes it, and requires each value to be `tapestry:<tapestryKey>`, naming an element of the source that counts from the owner's point of view. Firmware's relationships run into a JSON schema node, carry `sourcePath` and `destinationPath`, and their fields hold slugs. Rule 10 finds none of them.
+
+4. **So the five fields go unchecked once seed-firmware is the install** (A10.53 on the board). On an instance today's install installed, the snapshot copies stay in the schemas.
+
+5. **`word.wordTypes` has its own rule.** word-types-hold-concept-keys says a node's `wordTypes` hold the key of each concept whose class thread reaches it, and `rules repair` adds the keys a node lacks. It reports and does not refuse.
+
+## Options considered
+
+- **A. Firmware's enumerations take rule 10's form.** Each becomes an `ENUMERATES` into a property node, and every value becomes `tapestry:<tapestryKey>`. Rejected: it changes firmware's data and every existing value in the five fields, and the code that reads those fields would have to read references where it reads slugs today. How much code that is was not counted.
+- **B. Seed-firmware copies firmware's allowed values into the schemas.** Rejected: it brings back the snapshot of Context 1, which refuses a new concept's or type's own elements until something copies again, and three of the five sources grow as people use the graph.
+- **C. The five fields go unchecked.** Rejected: a graph's type, a property's JSON type and a relationship element's type then take any text.
+- **D. Rule 10 also reads firmware's form.** Chosen. The values follow the source as it changes, with no copy and no change to firmware's data.
+
+## Decision
+
+### Decision 1. Rule 10 reads a second form of the link
+
+Besides an `ENUMERATES` into a property node, rule 10 reads an `ENUMERATES` from a superset into a concept's JSON schema node that carries `destinationPath`. For an item `{ concept, json }`, each such relationship into the concept's schema names a field: the value at `destinationPath` in the item's JSON, judged item by item when it is a list. A null and a field left out are not judged, as in rule 10 today.
+
+### Decision 2. The allowed values are read as apply-enumerations reads them, at write time
+
+A value is allowed when it equals the value that an element of the source superset's class thread holds at `sourcePath`. The elements are found as apply-enumerations finds them (`IS_A_SUPERSET_OF*0..10` then `HAS_ELEMENT`), and each counts only when it counts from the owner's point of view, as rule 10's trust test has it. With no `sourcePath`, or nothing there, the element's concept-scoped slug stands in, then its name, as apply-enumerations does. So the allowed values are the values today's copy writes, minus elements the owner's point of view does not count, read at each write.
+
+### Decision 3. `word.wordTypes` is left to word-types-hold-concept-keys
+
+The concept-headers relationship is not read by rule 10. word-types-hold-concept-keys already says what `wordTypes` must hold, more strictly than "any concept's key", and the wordType conditionals P-156 found unmeetable never return.
+
+### Decision 4. ADR 0037 Decision 5 stands
+
+Seed-firmware installs each schema as its file says and copies nothing. Its reason now holds.
+
+### Decision 5. The protected files this changes
+
+Accepting this ADR clears, for the story that builds it, the edits to `src/operations/rules/enumerated-value-allowed.js` and to rule 10's entry in `docs/GRAPH_RULES.md` that Decisions 1 to 3 need. No file under `src/firmware/` or `firmware/` changes.
+
+## Consequences
+
+- An instance seed-firmware installs refuses a graph type, JSON type, relationship type or breed that names no element of its source, from the first write, and accepts a new one as soon as the element exists.
+- `graph list-misfits` and `rules check-brain` report existing values that break the rule, through rule 10's check.
+- A value an element of another author's concept supplies, which the owner's point of view does not count, is refused under rule 10 where today's copy allowed it.
+- On an instance today's install installed, the copied `enum` stays in the four schemas until something takes it out (Question 2), so both checks run there, and the copy's snapshot still refuses a newer type's values.
+- Until A10.53, today's install still runs apply-enumerations, so its copies keep being written.
+
+## Out of scope
+
+- Moving firmware's enumerations to rule 10's first form (Option A).
+- What `graph enumerate` writes: it keeps making the first form.
+
+## Questions for the owner
+
+1. **Should rule 10 also refuse a `wordTypes` value that names no concept?** Today's copy refuses one, and word-types-hold-concept-keys only reports. Decision 3 leaves it to that rule.
+2. **Should the copied `enum`s leave the four schemas on instances today's install installed?** Leaving them keeps a snapshot that refuses a newer type. A migration that takes out an `enum` equal to what apply-enumerations wrote would leave rule 10 alone in charge.
+3. **The stand-in values of Decision 2** (the slug, then the name, where an element has nothing at `sourcePath`): keep them, as apply-enumerations does, or count only values at `sourcePath`?

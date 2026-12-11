@@ -139,7 +139,8 @@ test('NX1 [AC6]: the agent takes Odd One\'s address from graph list-elements, de
   const d = json(r.stdout);
   assert(d && d.success && d.data.node.tapestryKey === ctx.el.oddOne && d.data.node.address === odd.address, `Odd One, by its address, is described; got ${show(d).slice(0, 400)}`);
   assert(d.data.fields.keptIn === 'json-tag' && d.data.fields.json.bot.project === 'Somewhere' && d.data.fields.problem === null, `its fields; got ${show(d.data.fields)}`);
-  assert(show(d.data.concepts.map((c) => c.name)) === show(['agent', 'bot']), `its concepts by name; got ${show(d.data.concepts)}`);
+  // Word's too: create-concept puts each concept's superset under word's (story graph-operations-first-slice #104).
+  assert(show(d.data.concepts.map((c) => c.name)) === show(['agent', 'bot', 'word']), `its concepts by name; got ${show(d.data.concepts)}`);
   assert(d.data.relationships.in.some((x) => x.type === 'HAS_ELEMENT' && x.from === ctx.sup.bot) && d.data.relationships.byType.some((x) => x.type === 'HAS_TAG'), `its first relationships, and its tags counted; got ${show(d.data.relationships)}`);
   const p = d.data.provenance;
   assert(p.letter && p.letter.address === odd.address && p.letter.kind === 39999 && typeof p.letter.id === 'string', `its letter; got ${show(p.letter)}`);

@@ -245,9 +245,9 @@ function sandbox(ta, manifestSlugs) {
   const firmware = {
     conceptUuid: (slug) => (manifestSlugs.has(slug) ? `39998:${ta}:${slug}` : null),
     getTAPubkey: () => ta,
-    // A JSON schema's word types (story graph-operations-first-slice #47, ADR 0047 Decision 8), as
-    // src/api/normalize/firmware.js exports them: the routes write a copy into every JSON schema's word block.
-    JSON_SCHEMA_WORD_TYPES: require(path.join(ROOT, 'src/api/normalize/firmware.js')).JSON_SCHEMA_WORD_TYPES,
+    // A JSON schema's word types (story graph-operations-first-slice #47, ADR 0047 Decision 8), from their home,
+    // src/lib/jsonSchemaWordTypes.js (ADR 0120 Decision 3): the routes write a copy into every JSON schema's word block.
+    JSON_SCHEMA_WORD_TYPES: require(path.join(ROOT, 'src/lib/jsonSchemaWordTypes.js')).JSON_SCHEMA_WORD_TYPES,
   };
   const ctx = {
     console: { log() {}, warn() {}, error() {}, info() {} },

@@ -74,6 +74,8 @@
  *        declare-shared, which the first paragraph named before; no other test reads the rest for operations [AC5]
  *   HM21 create-concept's fourth paragraph and link-set's second point to the sections by their titles     [AC7, AC8]
  *   HM22 neither section names a board id or something still to come; its examples are pet, pet dog, pet cat [AC10]
+ *   HM24 word's link (story graph-operations-first-slice #104, review finding 12): link-set's firmware-prunes, migrate's
+ *        run-tapestry-keys-first and delete-concept's description each say what R10's link does there
  */
 
 const fs = require('fs');
@@ -103,9 +105,15 @@ function loaded() {
     const { deriveAllNames } = require(${show(path.join(ROOT, 'src/lib/conceptNames.js'))});
     const X = require(${show(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))});
     const { loadRules } = require(${show(path.join(ROOT, 'src/operations/rules'))});
+    // Story graph-operations-first-slice #111: the rulebook is the graph's; the reader loads firmware 1.0.0's first.
+    const R = require(${show(path.join(ROOT, 'src/lib/installedFirmware.js'))});
+    const H = require(${show(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'))});
+    R.ensure(async (cypher, params) => (params && /:graph-rule$/.test(String(params.handle)) ? H.rulebookRows(process.env.TA_PUBKEY) : [])).then(() => {
     const { operations, problems } = loadOperations();
     const L = loadRules();
-    const ran = L.rules.filter((r) => typeof r.scan === 'function').map((r) => r.name);
+    // Story graph-operations-first-slice #101 (ADR 0101 Decisions 13 and 14): the check runs rulesAsked()'s rules, and
+    // coverageOf names the retired ones with RETIRED.
+    const ran = X.rulesAsked().map((r) => r.name);
     const names = deriveAllNames(${show(NAME)}, ${show(PLURAL)});
     const built = K.conceptNodes({ names, d: 'coffee-house', ta: process.env.TA_PUBKEY });
     const tag = built.nodes.jsonSchema.tags.find((t) => t[0] === 'json');
@@ -117,10 +125,11 @@ function loaded() {
       rules: B.RULES.map((r) => ({ id: r.id, name: r.name, built: !!r.rule })),
       book: X.rulebook().map((r) => r.name),
       ran,
-      coverage: X.coverageOf({ ran, book: X.rulebook(), loaded: L.rules, problems: L.problems }),
+      coverage: X.coverageOf({ ran, book: X.rulebook(), loaded: L.rules, problems: L.problems, retired: X.RETIRED }),
       shared: Object.fromEntries(Object.entries(X).filter(([, v]) => v && typeof v === 'object')),
     };
     process.stdout.write('\\n@@' + JSON.stringify(out) + '@@\\n');
+    });
   `;
   const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, env: S.childEnv(dir), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 120000 });
   const m = /\n@@(.*)@@\n/s.exec(child.stdout || '');
@@ -626,10 +635,12 @@ const CITED_FIRST = Object.freeze([
 ]);
 /** "A node in more than one concept": each span, and what it must be. */
 const CITED_SECOND = Object.freeze([
-  ...['link-set', 'describe-concept', 'list-misfits', 'add-to-concept', 'create-concept', 'create-element', 'describe-node'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
+  ...['link-set', 'describe-concept', 'list-misfits', 'add-to-concept', 'create-concept', 'create-element', 'describe-node', 'unlink-set'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
   { span: 'superset', kind: 'result', ops: [['graph', 'describe-concept']], path: 'superset' },
   { span: 'concepts', kind: 'result', ops: [['graph', 'link-set'], ['graph', 'create-element'], ['graph', 'describe-node']], path: 'concepts' },
   { span: 'note', kind: 'result', ops: [['graph', 'link-set']], path: 'note' },
+  // Story graph-operations-first-slice #102: a link may close a loop, which the answer names.
+  { span: 'loop', kind: 'result', ops: [['graph', 'link-set']], path: 'loop' },
   { span: 'concept', kind: 'input', ops: [LM, ATC] },
   { span: 'no-schema', kind: 'refusal', ops: [LM] },
   { span: 'node', kind: 'input', ops: [ATC] },
@@ -639,6 +650,11 @@ const CITED_SECOND = Object.freeze([
   { span: 'firmware', kind: 'result', ops: [LM], path: 'firmware' },
   { span: 'fits', kind: 'result', ops: [['graph', 'create-element'], ['graph', 'describe-node']], path: 'concepts[].fits' },
   { span: 'no-json', kind: 'enum', ops: [LM], path: 'elements[].outcome' },
+  // Story graph-operations-first-slice #104: word's link stays, unlink-set refuses it and gives it back.
+  { span: 'word-link', kind: 'refusal', ops: [['graph', 'unlink-set']] },
+  { span: 'wordLink', kind: 'result', ops: [['graph', 'unlink-set']], path: 'wordLink' },
+  { span: 'restored', kind: 'enum', ops: [['graph', 'unlink-set']], path: 'wordLink' },
+  { span: 'tapestry lifecycle status', kind: 'cli' },
   ...['pet', 'pet dog', 'pet cat'].map((s) => ({ span: s, kind: 'example' })),
 ]);
 const SECTIONS = Object.freeze([[FIRST, CITED_FIRST], [SECOND, CITED_SECOND]]);
@@ -822,8 +838,10 @@ test('HM19: every backticked span of the two sections has a row, every row\'s sp
   }
 });
 
-test('HM23: outside the two sections, the skill names no operation but the three it named before', () => {
-  const OLDER = Object.freeze(['import nostr', 'export nostr', 'graph declare-shared']);
+test('HM23: outside the two sections, the skill names no operation but the three it named before, and graph batch', () => {
+  // graph batch: story graph-operations-first-slice #115 (ADR 0115 Decision 15) names it, with its input steps, in
+  // "Find and call an operation"; test/external-cli.test.js SK5 holds both names to the catalog.
+  const OLDER = Object.freeze(['import nostr', 'export nostr', 'graph declare-shared', 'graph batch']);
   const groups = [...new Set(loaded().ops.map((o) => o.group))];
   let rest = skillText();
   for (const title of [FIRST, SECOND]) rest = rest.replace(`## ${title}\n`, '').replace(sectionOf(title), '');
@@ -864,6 +882,16 @@ test('HM22: neither section names a board id or something still to come, and its
     const others = rows.filter((r) => r.kind === 'example' && !EXAMPLES.includes(r.span)).map((r) => r.span);
     assert(others.length === 0, `${title}: each example is one of ${show(EXAMPLES)}; got ${show(others)}`);
   }
+});
+
+test('HM24: link-set\'s firmware-prunes says word\'s link for R10 never counts; migrate\'s run-tapestry-keys-first names word-over-concepts; delete-concept says word\'s link goes with the concept', () => {
+  const when = (o, code) => ((o.refusals || []).find((r) => r.code === code) || {}).when || '';
+  const prunes = when(opOf('graph', 'link-set'), 'firmware-prunes');
+  assert(/link from word's superset/.test(prunes) && /R10/.test(prunes) && /never counts/.test(prunes), `firmware-prunes' when; got ${prunes}`);
+  const first = when(opOf('lifecycle', 'migrate'), 'run-tapestry-keys-first');
+  assert(holdsWord(first, 'word-over-concepts'), `run-tapestry-keys-first's when; got ${first}`);
+  const dc = helpOf(opOf('graph', 'delete-concept'));
+  assert(/the link from word's superset to its superset among them/.test(dc), 'delete-concept\'s description says the link from word\'s superset goes with it');
 });
 
 module.exports = { run };

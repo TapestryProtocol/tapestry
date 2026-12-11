@@ -62,6 +62,9 @@ function importToLocalRelay(event) {
       if (error) reject(error);
       else resolve();
     });
+    // A child that exits before it reads (strfry not installed) fails the write with EPIPE; its exit says
+    // why, through exec's callback, so the stream's error is dropped rather than left to stop the process.
+    child.stdin.on('error', () => {});
     child.stdin.write(JSON.stringify(event) + '\n');
     child.stdin.end();
   });

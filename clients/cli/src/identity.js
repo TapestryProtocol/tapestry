@@ -249,6 +249,27 @@ function firstSource({ keyFile, env, home, io }) {
   throw new Setup(noKeyHelp(home));
 }
 
+/**
+ * Every key file this run is given, whether it signs with it or not (ADR graph-operations-first-slice/0115 Amendment
+ * 6): --key-file's, TAPESTRY_KEY_FILE's, config.json's keyFile, each profile's keyFile, and <home>/key. A file form
+ * never sends one. TAPESTRY_SECRET_KEY and a signer name no file. A config.json that can't be read names none here: a
+ * run that needs it has already stopped on it, and it lies in the home, which is guarded whole.
+ */
+function keyFilesOf({ keyFile, env, home }) {
+  const files = [];
+  if (keyFile) files.push(path.resolve(keyFile));
+  if (env.TAPESTRY_KEY_FILE) files.push(path.resolve(env.TAPESTRY_KEY_FILE));
+  let config = {};
+  try { config = readConfig(home); } catch { config = {}; }
+  const isPath = (v) => typeof v === 'string' && v !== '' && !looksSecret(v);
+  if (isPath(config.keyFile)) files.push(path.resolve(home, config.keyFile));
+  if (isObject(config.profiles)) {
+    for (const entry of Object.values(config.profiles)) if (isObject(entry) && isPath(entry.keyFile)) files.push(path.resolve(home, entry.keyFile));
+  }
+  files.push(path.join(home, 'key'));
+  return [...new Set(files)];
+}
+
 /** The first line of `text` that parses as a JSON object, or null. */
 function firstJsonObject(text) {
   for (const line of String(text).split('\n')) {
@@ -429,5 +450,5 @@ function listProfiles(home) {
 
 module.exports = {
   homeDir, ensureHome, writePrivate, readConfig, writeConfig, resolveIdentity, pickProfile, picksProfile, newKey,
-  newProfileKey, listProfiles, pubkeyFrom,
+  newProfileKey, listProfiles, pubkeyFrom, keyFilesOf,
 };

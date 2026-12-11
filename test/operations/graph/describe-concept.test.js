@@ -368,7 +368,9 @@ test('DC7 [AC1, Decision 1]: superset, sets (each with its kind, its concept and
   assert(crew && crew.kind === 'set' && crew.concept === null && crew.links === 1, `crew is a set, of no concept of its own, with one element linked; got ${show(crew)}`);
   const android = bot.sets.listed.find((x) => x.tapestryKey === ctx.sup.android);
   assert(android && android.kind === 'superset' && android.concept && android.concept.tapestryKey === ctx.c.android && android.concept.name === 'android' && android.links === 1, `android's superset is a superset, of android, with one element; got ${show(android)}`);
-  assert(bot.under.count === 2 && bot.under.more === false && bot.under.listed.length === 2, `bot's superset is directly under two nodes; got ${show(bot.under).slice(0, 400)}`);
+  // Three since story graph-operations-first-slice #104: create-concept puts bot's superset under word's too.
+  assert(bot.under.count === 3 && bot.under.more === false && bot.under.listed.length === 3, `bot's superset is directly under three nodes; got ${show(bot.under).slice(0, 400)}`);
+  assert(bot.under.listed.some((x) => x.kind === 'superset' && x.concepts.some((c) => c.name === 'word')), `one is word's superset; got ${show(bot.under).slice(0, 400)}`);
   const agent = bot.under.listed.find((x) => x.tapestryKey === ctx.sup.agent);
   assert(agent && agent.kind === 'superset' && show(agent.concepts) === show([{ tapestryKey: ctx.c.agent, name: 'agent' }]) && agent.conceptsMore === false, `one is agent's superset, agent's class thread reaching it; got ${show(agent)}`);
   const shelf = bot.under.listed.find((x) => x.tapestryKey === ctx.shelf);
@@ -475,7 +477,7 @@ test('DC11 [AC4, Decision 3]: each capped list says so: properties-cut, schema-t
   assert(d.sets.count === 2 && d.sets.listed.length === 1 && d.sets.more === true && show(d.sets.listed[0]) === show(full.sets.listed[0]), `with MAX_SETS 1, one listed, both counted, more; got ${show(d.sets).slice(0, 300)}`);
   assert(d.elements.first.length === 2 && d.elements.more === true && d.elements.kept === full.elements.kept && show(d.elements.first) === show(full.elements.first.slice(0, 2)), `with MAX_FIRST 2, the first two, every one counted; got ${show(d.elements).slice(0, 300)}`);
   assert(d.fieldsUsed.sampled === 3 && d.fieldsUsed.complete === false, `with SAMPLE 3, three sampled, not complete; got ${show({ sampled: d.fieldsUsed.sampled, complete: d.fieldsUsed.complete })}`);
-  assert(d.under.count === 2 && d.under.listed.length === 1 && d.under.more === true && show(d.under.listed[0]) === show(full.under.listed[0]), `with MAX_UNDER 1, one listed, both counted, more; got ${show(d.under).slice(0, 300)}`);
+  assert(d.under.count === 3 && d.under.listed.length === 1 && d.under.more === true && show(d.under.listed[0]) === show(full.under.listed[0]), `with MAX_UNDER 1, one listed, all three counted, more; got ${show(d.under).slice(0, 300)}`);
   assert(show(full) !== show(d) && !codesOf(full).includes('properties-cut') && !codesOf(full).includes('schema-too-large'), 'with the caps as they ship, nothing of bot\'s is cut');
 });
 
@@ -491,10 +493,10 @@ test('DC21 [AC4, Decision 3]: fields, sections, the concepts named for a node an
   assert(show(cut.sections) === show([{ section: 'word', count: full.sections.find((x) => x.section === 'word').count }]) && cut.sectionsMore === true, `with MAX_SECTIONS 1, word, the most carried; sectionsMore; got ${show(cut.sections)} ${show(cut.sectionsMore)}`);
   const android = capped(out, 'android').under.listed[0];
   const cutAndroid = capped(out, 'cutAndroid').under.listed[0];
-  assert(android.tapestryKey === ctx.sup.bot && android.concepts.length === 2 && android.conceptsMore === false, `android's superset is under bot's, which bot's and agent's class threads reach; got ${show(android)}`);
+  assert(android.tapestryKey === ctx.sup.bot && android.concepts.length === 3 && android.concepts.some((c) => c.name === 'word') && android.conceptsMore === false, `android's superset is under bot's, which bot's, agent's and word's class threads reach; got ${show(android)}`);
   assert(show(cutAndroid.concepts) === show(android.concepts.slice(0, 1)) && cutAndroid.conceptsMore === true, `with MAX_CONCEPTS 1, the first by key, conceptsMore; got ${show(cutAndroid)}`);
   const crew = out.cutCrew;
-  assert(crew.threw && crew.code === 'not-a-concept' && crew.extra.concepts.length === 1 && /and 1 more \(graph walk/.test(crew.message), `the refusal for crew names one concept and counts the other, naming the read that finds them; got ${show(crew)}`);
+  assert(crew.threw && crew.code === 'not-a-concept' && crew.extra.concepts.length === 1 && /and 2 more \(graph walk/.test(crew.message), `the refusal for crew names one concept and counts the other two, naming the read that finds them; got ${show(crew)}`);
   const hut = capped(out, 'cutHut');
   const tangled = hut.problems.filter((x) => x.code === 'tangled-tree');
   assert(tangled.length === 1 && /1 more tangled propert/.test(tangled[0].message) && !/door/.test(tangled[0].message), `with MAX_TANGLED 0, door isn't named and one report counts it; got ${show(hut.problems)}`);
@@ -518,7 +520,7 @@ test('DC13 [AC5, Decision 5]: a key that names no node, a change entry or a tag 
     assert(/no node/i.test(b.error), `${id}: the refusal says no node of the graph has the key; got ${b.error}`);
   }
   const set = refused(a.req('r-set'), 'r-set', 409, 'not-a-concept', 'concept');
-  assert(/is a set/.test(set.error) && show(set.concepts) === show(sorted([ctx.c.bot, ctx.c.agent])), `crew is a set: the refusal names bot and agent, whose class threads reach it; got ${set.error} ${show(set.concepts)}`);
+  assert(/is a set/.test(set.error) && set.concepts.length === 3 && set.concepts.includes(ctx.c.bot) && set.concepts.includes(ctx.c.agent) && show(set.concepts) === show(sorted(set.concepts)), `crew is a set: the refusal names bot, agent and word, whose class threads reach it; got ${set.error} ${show(set.concepts)}`);
   const sup = refused(a.req('r-superset'), 'r-superset', 409, 'not-a-concept', 'concept');
   assert(/is a superset/.test(sup.error) && sup.concepts.includes(ctx.c.android) && sup.error.includes(ctx.c.android), `android's superset: the refusal names android; got ${sup.error}`);
   const element = refused(a.req('r-element'), 'r-element', 409, 'not-a-concept', 'concept');

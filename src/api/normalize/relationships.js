@@ -12,8 +12,8 @@
  *
  * These are scalpel-grade operator tools: no strfry read or write, no event
  * signing or publication, no json-tag regeneration, no derivation. The
- * import surface of this module — the Neo4j driver, the firmware alias
- * layer, and the auth middleware, nothing else — is deliberately minimal
+ * import surface of this module — the Neo4j driver, the installed firmware
+ * (src/lib/routeFirmware.js), and the auth middleware, nothing else — is deliberately minimal
  * and is enforced by an automated structural test.
  *
  * ── FIRMWARE-INSTALL OVERWRITE HAZARD ────────────────────────────────────
@@ -29,8 +29,8 @@
  *
  * Whitelist: only the two class-thread membership types are admitted —
  * HAS_ELEMENT (canonical CLASS_THREAD_TERMINATION) and IS_A_SUPERSET_OF
- * (canonical CLASS_THREAD_PROPAGATION) — resolved at module load through
- * the firmware alias layer, never hardcoded as Neo4j alias literals, so an
+ * (canonical CLASS_THREAD_PROPAGATION) — resolved on each request through
+ * the installed firmware, never hardcoded as Neo4j alias literals, so an
  * alias change cannot silently orphan the whitelist. relType accepts either
  * spelling: the canonical slug or its Neo4j alias.
  *
@@ -58,14 +58,15 @@
  */
 
 const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
-const firmware = require('./firmware');
+const firmware = require('../../lib/routeFirmware');
 const { isOwner } = require('../../middleware/auth');
 
 // Whitelisted canonical slugs (ADR decision 2: the two class-thread
-// membership types only). ALLOWED maps resolved Neo4j alias -> canonical
-// slug, built once at module load via the firmware alias layer.
+// membership types only). allowed() maps resolved Neo4j alias -> canonical
+// slug, built when a request asks, through the installed firmware the request
+// loaded (ADR graph-operations-first-slice/0112 Decision 3).
 const WHITELISTED_CANONICALS = ['CLASS_THREAD_TERMINATION', 'CLASS_THREAD_PROPAGATION'];
-const ALLOWED = new Map(WHITELISTED_CANONICALS.map(c => [firmware.relAlias(c), c]));
+const allowed = () => new Map(WHITELISTED_CANONICALS.map(c => [firmware.relAlias(c), c]));
 
 // One-line hazard note carried on every graph-changing success — the full
 // explanation is in this module's header.
@@ -76,19 +77,20 @@ const HAZARD_NOTE =
 
 /**
  * Resolve a caller-supplied relType (canonical slug or alias) through the
- * firmware alias layer, then check the whitelist. Returns { alias } on
- * success or { error } on failure. Only the returned alias — a value from
- * ALLOWED, never the caller's string — may be interpolated into Cypher.
+ * installed firmware, then check the whitelist. Returns { alias } on
+ * success or { error, allowed } on failure. Only the returned alias — a value
+ * from allowed(), never the caller's string — may be interpolated into Cypher.
  */
 function resolveRelType(input) {
+  const ALLOWED = allowed();
   let alias;
   try {
     alias = firmware.relAlias(input);
   } catch (e) {
-    return { error: `relType ${input} is not a known relationship type` };
+    return { error: `relType ${input} is not a known relationship type`, allowed: [...ALLOWED.keys()] };
   }
   if (!ALLOWED.has(alias)) {
-    return { error: `relType ${input} is not allowed` };
+    return { error: `relType ${input} is not allowed`, allowed: [...ALLOWED.keys()] };
   }
   return { alias };
 }
@@ -118,7 +120,7 @@ function gateAndValidate(req) {
   if (resolved.error) {
     return {
       status: 400,
-      body: { success: false, error: resolved.error, allowed: [...ALLOWED.keys()] },
+      body: { success: false, error: resolved.error, allowed: resolved.allowed },
     };
   }
   return { alias: resolved.alias, fromUuid: body.fromUuid, toUuid: body.toUuid };

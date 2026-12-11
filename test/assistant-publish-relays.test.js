@@ -650,7 +650,9 @@ test('E1: when the local write fails, nothing is sent to any relay, no NIP-05 re
   assert(calls.publishToRelays.length === 0, `AC4: if the local write fails, nothing is sent outward — publishToRelays was called ${calls.publishToRelays.length}×`);
   assert(calls.nip05.length === 0, 'the NIP-05 record must not point at a profile that was never saved');
   const err = String(res.body.error || '');
-  assert(/could not be saved on this instance's relay/.test(err) && /not sent to any other relay/.test(err) && /strfry import failed/.test(err),
+  // The why is a reason from the closed list, never the error's own text (ADR security-auth-exposure/0008): the
+  // fixture's plain Error gives "unexpected".
+  assert(/could not be saved on this instance's relay \(unexpected\)/.test(err) && /not sent to any other relay/.test(err) && !/strfry import failed/.test(err),
     `AC4: the user is told the local save failed, why, and that nothing was sent — error: ${j(err)}`);
   assert(err.startsWith("Your Tapestry Assistant's profile"), `AC4: …and about which assistant — error: ${j(err)}`);
 });

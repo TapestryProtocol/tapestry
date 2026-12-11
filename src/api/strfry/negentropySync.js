@@ -16,7 +16,8 @@
 
 const { spawn, execFile } = require('child_process');
 const WebSocket = require('ws');
-const { requireSyncManager, requireSyncManagerOrPovSync } = require('./negentropyAccess');
+const { requireSyncManager, requireSyncManagerOrPovSync, isSyncManager } = require('./negentropyAccess');
+const { answerFailure } = require('../../lib/answer-failure');
 
 // Track active sync so we can report status
 let activeSync = null;
@@ -136,18 +137,23 @@ function handleNegentropySync(req, res) {
     proc.kill('SIGTERM');
   }, 10 * 60 * 1000);
 
-  proc.on('close', (code) => {
+  proc.on('close', (code, signal) => {
     clearTimeout(timeout);
     activeSync = null;
 
     if (res.headersSent) return;
 
+    // The output of a sync that succeeded is answered to the owner's side only (ADR security-auth-exposure/0008
+    // Decision 6). strfry prints its progress to stderr, so the owner's answer keeps both streams until the owner's
+    // side moves to answerOutput. A signed-in person's point-of-view sync gets the outcome without it, and a failed
+    // sync answers its reason, not what it printed.
+    const reason = typeof code === 'number' ? `exit ${code}` : (signal ? `killed by ${signal}` : 'unexpected');
     res.json({
       success: code === 0,
       command: preview,
-      output: (stdout + stderr).trim(),
+      output: code === 0 && isSyncManager(req) ? (stdout + stderr).trim() : '',
       exitCode: code,
-      error: code !== 0 ? `Process exited with code ${code}` : null,
+      error: code !== 0 ? `The sync failed (${reason}).` : null,
       ...downloadOnly,
     });
   });
@@ -155,9 +161,7 @@ function handleNegentropySync(req, res) {
   proc.on('error', (err) => {
     clearTimeout(timeout);
     activeSync = null;
-    if (!res.headersSent) {
-      res.json({ success: false, error: err.message });
-    }
+    answerFailure(res, err, { label: 'negentropy sync', status: 200, body: (reason) => ({ success: false, error: `The sync failed (${reason}).` }) });
   });
 }
 

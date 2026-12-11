@@ -110,6 +110,8 @@ const out = {};
     };
     let st = G.readState(FILE);
     let read = logging(G.readerOver(st));
+    // The operations route loads the installed-firmware reader before a call (story 110); a direct call loads it here.
+    await require(ROOT + '/src/lib/installedFirmware').ensure(G.readerOver(st)).catch(() => {});
     const realJudge = Sch.judge;
     let judges = new Set();
     Sch.judge = (r) => { const j = realJudge(r); judges.add(j); return j; };

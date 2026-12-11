@@ -73,6 +73,7 @@ const S = require('../../helpers/graphOpsSuite');
 const H = require('../../helpers/sharingGraph');
 const CG = require('../../helpers/cypherGraphFake');
 const E = require('../../helpers/cypherEngine');
+const PG = require('../../helpers/protectedGraph');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph wire-to-shared');
@@ -398,7 +399,8 @@ test('WS16 [AC5, Decision 7, Amendment 1 item 5]: declared once: listed with its
   assert(mine.length === 1 && (data.problems || []).length === 0, `one declaration, and the catalog loads with no problems; got ${mine.length}, problems ${show(data.problems)}`);
   const e = mine[0];
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && e.method === 'POST' && e.route === ROUTE && e.command === 'tapestry graph wire-to-shared', `a write for the owner and admins at ${ROUTE}; got ${show({ kind: e.kind, access: e.access, route: e.route, command: e.command })}`);
-  assert(show(Object.keys(e.inputs || {}).sort()) === show(['concept', 'target']) && e.inputs.concept.required === true && e.inputs.target.required === true, `two inputs, concept and target, both required; got ${show(e.inputs)}`);
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  assert(show(Object.keys(PG.ownInputs(e.inputs)).sort()) === show(['concept', 'target']) && e.inputs.concept.required === true && e.inputs.target.required === true, `two inputs, concept and target, both required; got ${show(e.inputs)}`);
   const ts = e.inputs.target.schema || {};
   assert(ts.type === 'string' && ts.maxLength === 2048 && !('pattern' in ts), `target's schema is a string with maxLength 2048 and no pattern: its form is targetOf's to check (Amendment 1 item 5); got ${show(ts)}`);
   assert(show(e.repeatKey) === show(['concept', 'target']), `repeatKey ['concept', 'target'] (Decision 7); got ${show(e.repeatKey)}`);

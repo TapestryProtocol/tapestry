@@ -200,7 +200,11 @@ test('P2: migrations counts keys across the whole graph and lists each migration
   assert(m && m.known === true && m.keys && m.keys.nodes === 3 && m.keys.withLabel === 2 && m.keys.withoutKey === 2 && m.keys.rule === false && m.keys.index === false,
     `keys is { nodes: 3, withLabel: 2, withoutKey: 2 ('{}' counts as none), rule: false, index: false }; got ${show(m)}`);
   const names = (m.migrations || []).map((x) => x.name);
-  assert(same(names, ['tapestry-keys', 'event-less-nodes']), `migrations lists tapestry-keys, then event-less-nodes; got ${show(names)}`);
+  // Story graph-operations-first-slice #110 adds installed-firmware-list; with no firmware in this graph it's applied.
+  // Story graph-operations-first-slice #104 adds word-over-concepts after it.
+  assert(same(names, ['tapestry-keys', 'event-less-nodes', 'installed-firmware-list', 'word-over-concepts']), `migrations lists tapestry-keys, event-less-nodes, installed-firmware-list, then word-over-concepts; got ${show(names)}`);
+  assert(m.migrations[2].applied === true && same(m.migrations[2].requires, ['tapestry-keys']), `installed-firmware-list: applied (no firmware here), requires tapestry-keys; got ${show(m.migrations[2])}`);
+  assert(m.migrations[3].applied === true && same(m.migrations[3].requires, ['tapestry-keys', 'installed-firmware-list']), `word-over-concepts: applied on a graph with no word concept, requires tapestry-keys and installed-firmware-list; got ${show(m.migrations[3])}`);
   const k = m.migrations[0];
   assert(k.applied === false && same(k.requires, []) && k.lastRun && k.lastRun.runId === runs[0].runId && k.lastRun.outcome === 'failed' && k.lastRun.by === runs[0].by && /no space/.test(k.lastRun.error),
     `tapestry-keys: not applied, and its last run from the run file, failed, with its error; got ${show(k)}`);
@@ -224,7 +228,10 @@ test('P3: firmware reports the version the instance carries; whether all, some o
   // graph seam answers the header query (h.uuid IN $uuids) from `present` (slug → labelled NostrEvent).
   const out = child(wrap([
     `const slugs = ['superset', 'set', 'dog'];`,
-    stub('src/api/firmware/index.js', `{ readInstallState: async () => ({ installedCount: 3, totalCount: 3, missing: [], installed: slugs, activeVersion: '9.9.9' }) }`),
+    // Story graph-operations-first-slice #96 (ADR 0096 Decision 7): readInstallState names the installed firmware's
+    // concepts, each with its address, and status counts the node at each.
+    `const concepts = slugs.map((slug) => ({ slug, address: '39998:' + 'dd'.repeat(32) + ':' + slug }));`,
+    stub('src/api/firmware/index.js', `{ readInstallState: async () => ({ installedCount: 3, totalCount: 3, missing: [], installed: slugs, activeVersion: '9.9.9', concepts, installedVersion: null, carriedVersion: '9.9.9', basis: 'list' }) }`),
     `let present = {};`,
     `const asked = [];`,
     stub('src/operations/graph.js', `{ read: async (cypher, params) => { asked.push(String(cypher)); if (/IN \\$uuids/.test(cypher) && params && Array.isArray(params.uuids)) return params.uuids.filter((u) => String(u).split(':').pop() in present).map((u) => ({ uuid: u, letter: present[String(u).split(':').pop()] })); return []; }, writeTransaction: async () => { throw new Error('lifecycle status writes nothing'); } }`),
@@ -237,9 +244,9 @@ test('P3: firmware reports the version the instance carries; whether all, some o
     `process.stdout.write('RESULT:' + JSON.stringify(r) + '\\n');`,
   ].join(NL)));
   const want = {
-    all: { known: true, version: '9.9.9', installed: 'all', conceptsInGraph: 3, concepts: 3, missing: [], withLetters: 1, installedBy: 'install', installedVersion: null, seeded: null },
-    some: { known: true, version: '9.9.9', installed: 'some', conceptsInGraph: 2, concepts: 3, missing: ['dog'], withLetters: 0, installedBy: null, installedVersion: null, seeded: null },
-    none: { known: true, version: '9.9.9', installed: 'none', conceptsInGraph: 0, concepts: 3, missing: ['superset', 'set', 'dog'], withLetters: 0, installedBy: null, installedVersion: null, seeded: null },
+    all: { known: true, version: '9.9.9', installed: 'all', conceptsInGraph: 3, concepts: 3, missing: [], withLetters: 1, installedBy: 'install', installedVersion: null, seeded: null, basis: 'list' },
+    some: { known: true, version: '9.9.9', installed: 'some', conceptsInGraph: 2, concepts: 3, missing: ['dog'], withLetters: 0, installedBy: null, installedVersion: null, seeded: null, basis: 'list' },
+    none: { known: true, version: '9.9.9', installed: 'none', conceptsInGraph: 0, concepts: 3, missing: ['superset', 'set', 'dog'], withLetters: 0, installedBy: null, installedVersion: null, seeded: null, basis: 'list' },
   };
   for (const k of Object.keys(want)) {
     const { note, ...rest } = out[k] || {};
@@ -254,7 +261,8 @@ test('P3b: a read that throws inside the firmware part (the header read, or read
   status();
   const out = child(wrap([
     `let failInstall = false;`,
-    stub('src/api/firmware/index.js', `{ readInstallState: async () => { if (failInstall) throw new Error('install state unreadable (test)'); return { installedCount: 0, totalCount: 2, missing: ['superset', 'dog'], installed: [], activeVersion: '9.9.9' }; } }`),
+    `const concepts = ['superset', 'dog'].map((slug) => ({ slug, address: '39998:' + 'dd'.repeat(32) + ':' + slug }));`,
+    stub('src/api/firmware/index.js', `{ readInstallState: async () => { if (failInstall) throw new Error('install state unreadable (test)'); return { installedCount: 0, totalCount: 2, missing: ['superset', 'dog'], installed: [], activeVersion: '9.9.9', concepts, installedVersion: null, carriedVersion: '9.9.9', basis: 'list' }; } }`),
     stub('src/operations/graph.js', `{ read: async (cypher) => { if (/IN \\$uuids/.test(cypher)) throw new Error('header read failed (test)'); return []; }, writeTransaction: async () => { throw new Error('lifecycle status writes nothing'); } }`),
     `const s = require(${show(STATUS_FILE)});`,
     `for (const p of ['backup', 'migrations', 'cache']) s.parts[p] = async () => ({ known: true });`,
@@ -316,6 +324,9 @@ test('P7: readInstallState and readTapestryKeyCounts are exported, and GET /api/
     stub('src/lib/neo4j-driver.js', `{
       runCypher: async (cypher, params) => {
         if (/h:NostrEvent \\{uuid: \\$uuid\\}/.test(cypher)) return present.has(String(params.uuid).split(':').pop()) ? [{ uuid: params.uuid }] : [];
+        // The installed-firmware reader's two reads (story graph-operations-first-slice #96): no relationship-type
+        // elements and no installed-firmware list, so it answers the kernel table's.
+        if (/WHERE h:ConceptHeader|n\.installed AS installed/.test(cypher)) return [];
         return graphDb.runCypher(cypher, params);
       },
       streamCypher: graphDb.streamCypher,
@@ -327,10 +338,12 @@ test('P7: readInstallState and readTapestryKeyCounts are exported, and GET /api/
       put: async () => ({}), remove: async () => {}, stats: () => ({ count: 2 }), listKeys: () => [], close: () => {},
     }`),
     `const manifest = require(${show(path.join(ROOT, 'src/api/normalize/firmware.js'))}).getManifest();`,
-    `present = new Set(manifest.concepts.slice(0, 2).map((c) => c.slug));`,
+    // Two of the kernel's slugs, which readInstallState counts while the graph holds no installed-firmware list (story
+    // graph-operations-first-slice #96, ADR 0096 Decision 2).
+    `present = new Set(['superset', 'word']);`,
     `const fw = require(${show(path.join(ROOT, 'src/api/firmware/index.js'))});`,
     `const tk = require(${show(path.join(ROOT, 'src/api/tapestry-key/index.js'))});`,
-    `const r = { fwType: typeof fw.readInstallState, tkType: typeof tk.readTapestryKeyCounts, total: manifest.concepts.length, version: manifest.version };`,
+    `const r = { fwType: typeof fw.readInstallState, tkType: typeof tk.readTapestryKeyCounts, total: ${require('../../helpers/installedFirmwareGraph').SLUGS.length}, version: manifest.version };`,
     `if (r.fwType === 'function') r.install = await fw.readInstallState();`,
     `if (r.tkType === 'function') r.counts = await tk.readTapestryKeyCounts();`,
     `r.route = await new Promise((resolve) => { tk.handleStatus({}, { status() { return this; }, json: resolve }); });`,
