@@ -11,7 +11,9 @@ module.exports = {
   group: 'lifecycle',
   name: 'restore',
   kind: 'write',
-  access: 'owner-and-admins',
+  // The owner and a local caller only: what it writes passes no check of the owner's protected concepts, so an admin
+  // may not run it (story graph-operations-first-slice #124, ADR graph-operations-first-slice/0124 Decision 1).
+  access: 'owner-only',
   summary: "Restore a backup: the graph, the Tapestry LMDB, the assistant's key and the admins, after a safety backup of what is there",
   description: [
     'Checks the backup first — its files, its dump, its key and its version — and changes nothing if it refuses. Then, in one offline window, it dumps the graph as it is into a **safety backup**, loads the backup, and checks the loaded store is the one that was dumped, then puts the backup\'s Tapestry LMDB in place of the live one, every entry or none; if the load or the LMDB fails, it rolls back from the safety backup. A backup taken before backups carried the LMDB leaves it as it is, and the report says so. It then puts the backup\'s assistant key in place (under this instance\'s own master key) and its admins.',

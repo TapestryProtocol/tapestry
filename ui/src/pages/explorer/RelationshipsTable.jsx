@@ -1,0 +1,112 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
+import { listedByWords, openingTypes } from '@tapestry/explorerConcept';
+import { settleTypes } from '@tapestry/explorerTable';
+import { Card } from './ds/Card';
+import ExplorerTable from './ExplorerTable';
+import FailurePanel from './FailurePanel';
+import Parts from './Parts';
+import Skeleton from './Skeleton';
+import { FAILED, IN, useReadAll } from './readAll';
+import useTableView from './useTableView';
+
+/**
+ * A concept's "Relationships" tab (tapestry-explorer-read #4; ADR tapestry-explorer-read/0004 Decisions 5, 8 and 10;
+ * design guide B8): one row for each relationship the concept's own graphs list and each one along its class thread,
+ * under the caption CP7. The read follows its cursor to the end; the table shows once every page is in, and then runs
+ * story 2's rules through ExplorerTable, with no filter choice but "all".
+ *
+ * "From" and "To" read each end's name, and "Relationship type" the type as the graph holds it, in mono, each as plain
+ * text until the stories that build their pages. "Listed by" reads X113's words, a further graph's own name, or "the
+ * class thread". The table opens sorted by "From", and each column sorts by the words its cells read. The filter box
+ * keeps a row by the name at either end. The type buttons stand above the table and open with every type on but
+ * HAS_ELEMENT; the chosen types live in the address, and once the rows show, a type the table does not hold leaves it.
+ * While it reads, X85 over still skeleton rows and no type buttons; a failed read shows X43 with "Try again", which
+ * repeats that read alone.
+ */
+
+const LIST = '/api/tapestry/graph/list-concept-relationships';
+const typeOf = (row) => row.type;
+const VIEW = { choices: ['all'], sorts: ['from', 'type', 'to', 'listed'], typeOf, opening: openingTypes };
+const NOUN = { one: WORDS.L20[5], many: WORDS.L20[4], thing: FILLS.relationshipThing, things: FILLS.relationshipThings };
+
+const endName = (end) => (end && typeof end.name === 'string' && end.name !== '' ? end.name : null);
+const endCell = (end) => endName(end) || <span className="caption">{WORDS.X84}</span>;
+const listed = (row) => listedByWords(row.listedBy, WORDS);
+// The filter box keeps a row when the name in "From" or in "To" holds the text, which arrange gives lowercased.
+const eitherEnd = (row, text) => [row.from, row.to].some((end) => {
+  const name = endName(end);
+  return name !== null && name.toLowerCase().includes(text);
+});
+const noDescription = () => null;
+const rowKey = (row) => `${row.type} ${row.from && row.from.tapestryKey} ${row.to && row.to.tapestryKey}`;
+
+export default function RelationshipsTable() {
+  const { concept, onReadStatus } = useOutletContext();
+  const name = concept.name || WORDS.X84;
+  const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'relationships', onReadStatus);
+  const rows = read.rows;
+  const shows = read.state === IN && rows.length > 0;
+  const settle = useCallback((view) => settleTypes(view, rows, VIEW), [rows]);
+  const { view, onView, address } = useTableView(VIEW, shows, shows ? settle : null);
+  // The status region stands in the card from its first render and takes X85 a render later, so a screen reader hears it.
+  const [captionOn, setCaptionOn] = useState(false);
+  useEffect(() => { setCaptionOn(true); }, []);
+  const relationshipsOf = within(WORDS.X85[3], 'name', FILLS.relationshipsOf);
+
+  const spec = useMemo(() => ({
+    name: (row) => endName(row.from),
+    choice: () => 'all',
+    typeOf,
+    opening: openingTypes,
+    matches: eitherEnd,
+    columns: {
+      from: { kind: 'text', value: (row) => endName(row.from) },
+      type: { kind: 'text', value: typeOf },
+      to: { kind: 'text', value: (row) => endName(row.to) },
+      listed: { kind: 'text', value: listed },
+    },
+  }), []);
+  const columns = useMemo(() => [
+    { key: 'from', term: WORDS.X112[0], width: '28%', cell: (row) => endCell(row.from) },
+    { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => <code className="mono">{row.type}</code> },
+    { key: 'to', term: WORDS.X112[2], width: '28%', cell: (row) => endCell(row.to) },
+    { key: 'listed', term: WORDS.X112[3], width: '20%', cell: listed },
+  ], []);
+
+  let body;
+  if (read.state === FAILED) {
+    body = <FailurePanel title={parts(within(WORDS.X43, 'name', FILLS.relationshipsOf), { concept: name })} onTryAgain={read.retry} />;
+  } else if (read.state !== IN) {
+    body = <Skeleton />;
+  } else if (!rows.length) {
+    body = <div className="explorer-nothing"><p className="body-small">{WORDS.X115}</p></div>;
+  } else {
+    body = (
+      <ExplorerTable
+        rows={rows}
+        view={view}
+        onView={onView}
+        spec={spec}
+        columns={columns}
+        filterLabel={WORDS.X79[5]}
+        noun={NOUN}
+        rowKey={rowKey}
+        rowName={(row) => endName(row.from) || WORDS.X84}
+        describe={noDescription}
+        address={address}
+      />
+    );
+  }
+
+  return (
+    <Card className="explorer-table-card">
+      <p className="explorer-table-head body-small"><Parts of={parts(WORDS.CP7, { concept: name })} /></p>
+      <p role="status" className="explorer-status body-small">
+        {captionOn && read.state !== IN && read.state !== FAILED ? <Parts of={parts(relationshipsOf, { concept: name })} /> : null}
+      </p>
+      {body}
+    </Card>
+  );
+}

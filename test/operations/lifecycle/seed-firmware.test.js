@@ -18,7 +18,7 @@
  * TAKE, after UPDATE: take by key, by address, takeAll, and again; FIRST, today's install's graph met for the first
  * time, again, then takeAll; and one run each for busy, graph-unavailable, no-assistant and firmware-unreadable.
  *
- *   SF1  the declaration: a write for the owner and admins, with run; version, take (≤500) and takeAll; its refusals,
+ *   SF1  the declaration: a write for the owner only (story graph-operations-first-slice #124), with run; version, take (≤500) and takeAll; its refusals,
  *        address-held among them (Amendment 3)
  *   SF2  listed for agents with every refusal; /docs has POST /api/tapestry/lifecycle/seed-firmware
  *   SF3  AC1 nodes: each at today's address, once, with today's tags (a set), role labels, JSON, name and slug, and
@@ -58,7 +58,8 @@
  *   SF25 AC7 firmware-unreadable, naming each file and problem; the graph keeps the firmware it had
  *   SF26 AC7 busy while another lifecycle job runs; graph-unavailable, in words that say what couldn't be installed
  *   SF27 AC7 no-assistant
- *   SF28 AC7 who may call: the owner and an admin, each the entry's; a visitor 401, a stranger 403; 415; unknown input
+ *   SF28 AC7 who may call: the owner, the entry's; an admin and a stranger 403, a visitor 401 (story
+ *        graph-operations-first-slice #124); 415; unknown input
  *   SF29 AC7 the internal command, with no sign-in: the route's answers, the entry local's; its refusal the route's
  *   SF30 AC7 what stays as it was: today's install, its route and its module
  *   SF31 AC7 the docs: catalog §8, BIBLE §7 and §11 say what it does
@@ -93,7 +94,7 @@ const F = require('../../helpers/seedFirmwareFixtures');
 const S = require('../../helpers/graphOpsSuite');
 
 const { assert, show, TA, ROUTE } = F;
-const { OWNER, ADMIN } = S;
+const { OWNER } = S;
 const { test, run } = S.makeSuite('operations: lifecycle seed-firmware — install and update the firmware as the instance\'s own nodes, keeping local edits');
 
 const OTHER = 'ee'.repeat(32);
@@ -198,7 +199,7 @@ async function update() {
   const s1 = b1.state();
   const b2 = F.runSeed({
     state: s1, firmwareDir: fb, label: 'seed-firmware-take-',
-    requests: [F.seed('take-key', 'owner', { take: [keys.rover] }), F.seed('take-address', 'owner', { take: [o.headerOf('dog')] }), F.seed('take-all', 'admin', { takeAll: true }), F.seed('after', 'owner')],
+    requests: [F.seed('take-key', 'owner', { take: [keys.rover] }), F.seed('take-address', 'owner', { take: [o.headerOf('dog')] }), F.seed('take-all', 'owner', { takeAll: true }), F.seed('after', 'owner')],
   });
   UPDATE = { o, ob: await F.oracle(fb), fb, before, base, b1, s1, b2, s2: b2.state(), keys, biscuit: biscuit.props.uuid, schemaOf, ppOf };
   return UPDATE;
@@ -228,10 +229,10 @@ const seedEntries = (s) => F.entries(s).filter((e) => e.operation === 'lifecycle
 const firmwareNodes = (s, o) => [...o.letters.keys()].map((a) => F.nodesAt(s, a));
 
 // ── the declaration and its listing ──
-test('SF1 [Decision 1, Amendment 3 item 3]: the declaration: a write for the owner and admins, with run; version, take (up to 500) and takeAll, each optional; its seven refusals, address-held among them', () => {
+test('SF1 [Decision 1, Amendment 3 item 3]: the declaration: a write for the owner only, with run; version, take (up to 500) and takeAll, each optional; its seven refusals, address-held among them', () => {
   F.needDecl();
   const d = require(F.DECL);
-  assert(d.group === 'lifecycle' && d.name === 'seed-firmware' && d.kind === 'write' && d.access === 'owner-and-admins', `lifecycle seed-firmware, a write for the owner and admins; got ${show({ group: d.group, name: d.name, kind: d.kind, access: d.access })}`);
+  assert(d.group === 'lifecycle' && d.name === 'seed-firmware' && d.kind === 'write' && d.access === 'owner-only', `lifecycle seed-firmware, a write for the owner only; got ${show({ group: d.group, name: d.name, kind: d.kind, access: d.access })}`);
   assert(typeof d.run === 'function' && d.apply === undefined && d.guards === undefined, 'it has run, as lifecycle\'s writes do; no apply, no guards (the bootstrap path)');
   const ins = d.inputs || {};
   assert(show(Object.keys(ins).sort()) === show(['take', 'takeAll', 'version']), `inputs version, take and takeAll; got ${show(Object.keys(ins))}`);
@@ -244,7 +245,7 @@ test('SF1 [Decision 1, Amendment 3 item 3]: the declaration: a write for the own
 test('SF2 [AC7]: listed for agents with its inputs and every refusal, and its /docs entry is POST /api/tapestry/lifecycle/seed-firmware', () => {
   const { a } = fresh();
   const e = ((a.req('list').body.data || {}).operations || []).find((x) => x.group === 'lifecycle' && x.name === 'seed-firmware');
-  assert(e && e.route === ROUTE && e.method === 'POST' && e.access === 'owner-and-admins', `listed at its route; got ${show(e).slice(0, 300)}`);
+  assert(e && e.route === ROUTE && e.method === 'POST' && e.access === 'owner-only', `listed at its route; got ${show(e).slice(0, 300)}`);
   const codes = (e.refusals || []).map((x) => x.code);
   for (const code of [...Object.keys(CODES), 'unknown-input', 'invalid-input', 'sign-in-required', 'not-allowed']) assert(codes.includes(code), `its refusals include ${code}; got ${show(codes)}`);
   const child = spawnSync(process.execPath, ['-e', `
@@ -405,7 +406,7 @@ test('SF9 [AC2, Decision 12; story 69]: status\'s firmware part: seeded, read fr
 test('SF10 [AC3]: run again with the same source: every node unchanged, nothing written, no change entry; with version 1.0.0 and v1.0.0 too', async () => {
   const { a, s, installedId } = fresh();
   assert(installedId, 'the first install ran');
-  for (const id of ['again', 'admin', 'v-plain', 'v-dir']) {
+  for (const id of ['again', 'v-plain', 'v-dir']) {
     const d = F.data(a, id);
     assert(F.countOf(d, 'unchanged') === F.census().total && !F.countOf(d, 'added') && !F.countOf(d, 'changed') && !F.countOf(d, 'kept'), `${id}: every one of the ${F.census().total} nodes unchanged; got ${show(d.counts)}`);
     assert(d.change === null && (d.nodes || []).filter((x) => x.outcome !== 'unchanged').length === 0, `${id}: no change entry, and no node listed but unchanged ones; got ${show({ change: d.change, nodes: (d.nodes || []).length })}`);
@@ -562,7 +563,7 @@ test('SF20 [AC6]: rules check reports what it finds over the firmware\'s nodes, 
   assert(F.relsOf(s1, { type: 'IS_A_PROPERTY_OF', from: ppOf('dog'), to: schemaOf('nostr-relay') }).length === 1, 'and it is left as it was');
 });
 
-test('SF21 [AC4 open question 3]: take by tapestryKey and by address: that node changed, its record moved; takeAll (by an admin): every kept node and relationship, the b claim replaced with its tag; then nothing left', async () => {
+test('SF21 [AC4 open question 3]: take by tapestryKey and by address: that node changed, its record moved; takeAll (by the owner): every kept node and relationship, the b claim replaced with its tag; then nothing left', async () => {
   const { b2, s1, s2, o, ob, schemaOf } = await update();
   const tk = F.data(b2, 'take-key');
   assert(F.entriesByAddress(tk).get(o.elementOf(ROVER)).outcome === 'changed' && F.countOf(tk, 'kept') === 2, `take by key: rover changed, two still kept; got ${show(tk.counts)}`);
@@ -584,7 +585,8 @@ test('SF21 [AC4 open question 3]: take by tapestryKey and by address: that node 
   assert(F.relsOf(s2, { type: 'ENUMERATES', from: o.supersetOf('dog-breed'), to: schemaOf('dog') })[0].props.sourcePath === 'dogBreed.oKeys.singular', 'the ENUMERATES is the firmware\'s again');
   const done = F.data(b2, 'after');
   assert(F.countOf(done, 'unchanged') === F.census().total && done.change === null, `then nothing is left to change; got ${show(done.counts)}`);
-  assert(F.entries(s2).filter((e) => e.operation === 'lifecycle seed-firmware' && e.byRole === 'admin' && e.byPubkey === ADMIN).length === 1, 'takeAll\'s entry is the admin\'s');
+  const mine = F.entries(s2).filter((e) => e.operation === 'lifecycle seed-firmware' && e.tapestryKey === all.change.id);
+  assert(mine.length === 1 && mine[0].byRole === 'owner' && mine[0].byPubkey === OWNER, `takeAll's entry is the owner's; got ${show(mine.map((e) => [e.byRole, e.byPubkey]))}`);
 });
 
 // ── AC4: first contact with today's install ──
@@ -666,13 +668,16 @@ test('SF27 [AC7, Decision 1]: no-assistant, when the instance has no assistant k
   assert(r.state().nodes.length === 0, 'nothing was written');
 });
 
-test('SF28 [AC7]: who may call: the owner and an admin (each the entry\'s); a visitor 401 and a stranger 403; a body that isn\'t JSON 415; an unknown input 400', () => {
+test('SF28 [AC7]: who may call: the owner (the entry\'s); an admin and a stranger 403, a visitor 401; a body that isn\'t JSON 415; an unknown input 400', () => {
   const { a } = fresh();
   assert(a.req('visitor').status === 401 && a.req('stranger').status === 403, `visitor 401, stranger 403; got ${a.req('visitor').status}, ${a.req('stranger').status}`);
   assert(a.req('text').status === 415, `text/plain is refused 415; got ${a.req('text').status}`);
   const u = a.req('unknown-input');
   assert(u.status === 400 && u.body.code === 'unknown-input', `an unknown input is refused 400; got ${u.status} ${show(u.body)}`);
-  assert(F.data(a, 'admin') && fresh().installed.change.by.role === 'owner', 'the admin may call it, and the owner\'s install is the owner\'s');
+  // Owner-only since story graph-operations-first-slice #124 (ADR graph-operations-first-slice/0124 Decision 1).
+  const ad = a.req('admin');
+  assert(ad.status === 403 && /only the owner/i.test(String(ad.body.error)), `an admin is refused 403; got ${ad.status} ${show(ad.body)}`);
+  assert(fresh().installed.change.by.role === 'owner', 'the owner\'s install is the owner\'s');
 });
 
 test('SF29 [AC7]: the internal command, with no sign-in, answers as the route does; its refusal is the route\'s', () => {

@@ -26,8 +26,9 @@
  *   PC15 a ruling the owner deleted no longer passes
  *   PC16 a read of the protected state that fails is a failure, and nothing is kept
  *   PC17 changedKeys: the keys each kind of change names; a change's `to` is not among them
- *   PC18 the catalog: every write through the path takes ruling and lists protected-concept; no other operation does;
- *        a declaration of its own ruling input is left out
+ *   PC18 the catalog: every write through the path takes ruling and lists protected-concept; no other operation does,
+ *        but import nostr and export nostr, which take ruling and list no refusal (story graph-operations-first-slice
+ *        #124, ADR graph-operations-first-slice/0124 Decisions 2 and 3); a declaration of its own ruling input is left out
  *   PC19 the external CLI's skill and README say what an agent does when refused: stop, ask the owner, --ruling <key>
  *   Review round 1 (engineering-team/reviews/graph-operations-first-slice/100-protected-concepts-guard.md):
  *   PC20 (finding 1) link-set and unlink-set: the set that moves counts as changed, both ways; a ruling on one protected
@@ -414,7 +415,9 @@ test('PC18: every write through the path takes ruling and lists protected-concep
       assert(!op.declaration.inputs || !op.declaration.inputs.ruling, `${op.command}: its declaration names no ruling of its own`);
       assert(I.listEntry(op).inputs.ruling, `${op.command}: the list shows ruling`);
     } else {
-      assert(!op.inputs.ruling, `${op.command}: takes no ruling`);
+      // import nostr and export nostr hold an item, not the call: they take ruling and answer protected (ADR 0124).
+      const holdsItems = ['import nostr', 'export nostr'].includes(`${op.group} ${op.name}`);
+      assert(holdsItems ? op.inputs.ruling && !op.inputs.ruling.required : !op.inputs.ruling, `${op.command}: ${holdsItems ? 'takes ruling, optional' : 'takes no ruling'}`);
       assert(!refusal, `${op.command}: lists no ${CODE}`);
     }
   }

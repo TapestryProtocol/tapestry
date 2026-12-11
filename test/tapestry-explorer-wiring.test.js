@@ -53,6 +53,10 @@
  * its page sends to S4's addresses. S1 and S2 fail until App.jsx and ui/vite.config.js change.
  * Inside S3, three checks hold today and must keep holding: /explorerx and /tapestry/explorer get no family, and
  * ui/src/styles.css paints the design family's ground in Light and in Dark. S3 still fails now, on /explorer.
+ * Story tapestry-explorer-read #4 (ADR tapestry-explorer-read/0004 Decision 5) adds the three reads its tables send,
+ * list-properties, list-core-nodes and list-concept-relationships, to S4's addresses. S4's address test also asks that
+ * an Explorer file name each address, so a list entry with no file behind it fails. EXPECTED NOW (story 4,
+ * pre-implementation): that test fails and names the three addresses no file names yet; the other ten pass.
  */
 
 const fs = require('fs');
@@ -79,8 +83,13 @@ const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
 // Story tapestry-explorer-read #3 adds explorerAddress and explorerConcept (ADR tapestry-explorer-read/0003 Implementation notes).
 const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
-// Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7).
-const ADDRESSES = ['/api/auth/user-classification', '/api/tapestry/graph/list-concepts', '/api/tapestry/graph/list-elements', '/api/tapestry/graph/list-sets', '/api/tapestry/graph/list-tapestries', '/api/tapestry/graph/resolve'];
+// Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7). Story #4 reads
+// three more, one for each new table (ADR tapestry-explorer-read/0004 Decision 5).
+const ADDRESSES = [
+  '/api/auth/user-classification', '/api/tapestry/graph/list-concepts', '/api/tapestry/graph/list-elements', '/api/tapestry/graph/list-sets',
+  '/api/tapestry/graph/list-tapestries', '/api/tapestry/graph/resolve',
+  '/api/tapestry/graph/list-properties', '/api/tapestry/graph/list-core-nodes', '/api/tapestry/graph/list-concept-relationships',
+];
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
 const CODE_FILE = /\.(jsx?|mjs|cjs|tsx?)$/;
 const NL = String.fromCharCode(10);
@@ -424,10 +433,27 @@ function requestFindings(file) {
   return out;
 }
 
-test('S4: the Explorer sends GET alone, and only to /api/auth/user-classification and the graph reads its pages read (list-concepts; story 3 adds list-elements, list-sets, list-tapestries and resolve)', () => {
+/** Every '/api/' address an Explorer file writes in a string or a template's text. */
+function addressesNamed(file) {
+  const sf = parse(file);
+  const out = new Set();
+  walk(sf, (n) => {
+    if (isStringy(n) || ts().isTemplateHead(n) || ts().isTemplateMiddle(n) || ts().isTemplateTail(n)) {
+      for (const m of n.text.matchAll(/\/api\/[^\s'"`?#]*/g)) out.add(m[0]);
+    }
+  });
+  return out;
+}
+
+test('S4: the Explorer sends GET alone, and only to /api/auth/user-classification and the graph reads its pages read (list-concepts; story 3 adds list-elements, list-sets, list-tapestries and resolve; story 4 adds list-properties, list-core-nodes and list-concept-relationships), and an Explorer file names each of them', () => {
   const hits = [];
-  for (const f of explorerCodeFiles()) hits.push(...requestFindings(f));
-  assert(hits.length === 0, `${ADR} Decisions 2 and 3, and D3 (the Explorer reads and changes nothing: one role check, GET ${ADDRESSES[0]}, and the pages' reads, GET ${ADDRESSES.slice(1).join(', ')}; ADR tapestry-explorer-read/0003 Decisions 6 and 7 add four); plan S4: ${unique(hits).join('; ')}`);
+  const files = explorerCodeFiles();
+  for (const f of files) hits.push(...requestFindings(f));
+  assert(hits.length === 0, `${ADR} Decisions 2 and 3, and D3 (the Explorer reads and changes nothing: one role check, GET ${ADDRESSES[0]}, and the pages' reads, GET ${ADDRESSES.slice(1).join(', ')}; ADR tapestry-explorer-read/0003 Decisions 6 and 7 add four, and ADR tapestry-explorer-read/0004 Decision 5 adds three); plan S4: ${unique(hits).join('; ')}`);
+  // An address no file names is a list entry with nothing behind it (story 4's plan, "The earlier stories' suites").
+  const named = new Set(files.flatMap((f) => [...addressesNamed(f)]));
+  const unread = ADDRESSES.filter((a) => !named.has(a));
+  assert(unread.length === 0, `no Explorer file names ${unread.join(', ')}; each table sends its own read (ADR tapestry-explorer-read/0004 Decision 5: PropertiesTable.jsx, CoreNodesTable.jsx and RelationshipsTable.jsx read list-properties, list-core-nodes and list-concept-relationships)`);
 });
 
 /**
