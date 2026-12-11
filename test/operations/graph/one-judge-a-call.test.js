@@ -39,6 +39,9 @@
  *   OJ17 a concept's enumerated fields changed in the middle of a call: the call keeps the fields it read, the next
  *        call reads the new ones
  *   OJ18 a named concept's walk is refused no-schema when its chunk's first row has no JSON and the rest are judged
+ *   OJ19 with no concept, over SPARE (ENUM with values at bot.spare, which firmware's form of link enumerates from
+ *        person's superset), bot's firmware-form fields are read once a call and person, the source, once a call
+ *        (story graph-operations-first-slice #123, AC9)
  */
 
 const fs = require('fs');
@@ -679,6 +682,51 @@ test('OJ18 [AC5]: gadget\'s walk whose chunk starts at a node with no JSON, its 
   const first = x.plain.page[0];
   assert(first && first.tapestryKey === k.fwNoJson && first.outcome === 'no-json' && x.plain.judged > 0, `setup: the chunk's first row is Firmware No Json, and nodes after it are judged; got ${show(first).slice(0, 300)}, judged ${x.plain.judged}`);
   assert(x.broken && x.broken.threw && x.broken.code === 'no-schema', `the walk is refused no-schema; got ${show(x.broken).slice(0, 400)}`);
+});
+
+// ── SPARE (story graph-operations-first-slice #123) ──
+let SPARE_CHILD = null;
+/** ENUM with values at bot.spare on five of bot's elements, walked with no concept, two nodes a read. */
+function spareChild() {
+  if (SPARE_CHILD) return SPARE_CHILD;
+  SPARE_CHILD = (async () => {
+    const ctx = await EG.prepareLinked('oj-spare');
+    const s = S.readState(ctx.file);
+    const b = EG.builder(s);
+    const spare = { grokOne: 'nope', grokTwo: 'ada', grokThree: 'nope', grokFour: 'grace', grokFive: 'nope' };
+    for (const [id, value] of Object.entries(spare)) b.editJson(b.byKey(ctx.el[id]), (j) => { j.bot.spare = value; });
+    require('../../helpers/graphFake').writeState(ctx.file, s);
+    const out = childRun('oj-spare-run-', ctx.file, `
+    const seen = [];
+    // A firmware-form fields read names destinationPath and a concept; a source read names a superset.
+    const counting = async (c, p) => {
+      const q = String(c);
+      if (/destinationPath/.test(q) && p && typeof p.concept === 'string') seen.push(['schemaFields', p.concept]);
+      else if (p && typeof p.superset === 'string') seen.push(['source', p.superset]);
+      return read(c, p);
+    };
+    await part('spare', async () => {
+      seen.length = 0;
+      const calls = await passAll(counting, pov, { bounds: ${JSON.stringify(TWO)} });
+      return { calls, seen: seen.slice() };
+    });`);
+    return { out, ctx };
+  })();
+  return SPARE_CHILD;
+}
+
+test('OJ19 [story 123, AC9]: with no concept, two nodes a read over SPARE: bot\'s firmware-form fields are read once in the call, and person, the source of bot.spare, once', async () => {
+  const { out, ctx } = await spareChild();
+  const { calls, seen } = got(out, 'spare');
+  assert(calls.length === 1 && calls[0].answer.stopped === null, `setup: one call walks the whole graph; got ${calls.length}`);
+  assert(jsonReads(calls[0].log) >= 3, `setup: the call reads in many chunks; got ${jsonReads(calls[0].log)}`);
+  const spareFindings = [...calls[0].answer.page, ...calls[0].answer.firmwarePage].flatMap((e) => e.findings || []).filter((f) => f.rule === 'enumerated-value-allowed' && f.problems.some((p) => p.path === 'bot.spare'));
+  assert(spareFindings.length === 3, `setup: rule 10 finds the three elements holding 'nope' at bot.spare; got ${spareFindings.length}`);
+  const count = (kind, key) => seen.filter(([k, v]) => k === kind && v === key).length;
+  assert(count('schemaFields', ctx.c.bot) === 1, `bot's firmware-form fields are read once; got ${count('schemaFields', ctx.c.bot)}`);
+  assert(count('source', ctx.sup.person) === 1, `person, the source, is read once; got ${count('source', ctx.sup.person)}`);
+  const over = [...new Set(seen.map((x) => x.join(' ')))].filter((id) => seen.filter((x) => x.join(' ') === id).length !== 1);
+  assert(over.length === 0, `every concept's firmware-form fields and every source are read once; got ${show(over)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

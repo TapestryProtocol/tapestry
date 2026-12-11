@@ -1,0 +1,2108 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-08T04:20:00Z"
+  },
+  "title": "Tapestry Explorer v2",
+  "launch": {
+    "view": "canvas",
+    "page": "round2"
+  },
+  "pages": [
+    {
+      "id": "round1",
+      "name": "Round 1 · navigation"
+    },
+    {
+      "id": "round2",
+      "name": "Round 2 · all screens, layout B with A's panels"
+    },
+    {
+      "id": "round3",
+      "name": "Round 3 · first version, all screens"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 940,
+      "title": "A · Index, tabs, preview · Concepts table",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "B1-Concepts.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 940,
+      "title": "B · Drill-down pages · Concepts table",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "C1-Concepts.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 940,
+      "title": "C · Columns · Concepts table",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "A2-Element.dc.html": {
+      "x": 0,
+      "y": 1060,
+      "w": 1440,
+      "h": 940,
+      "title": "A · Index, tabs, preview · Rover, opened from dog",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "B2-Element.dc.html": {
+      "x": 1520,
+      "y": 1060,
+      "w": 1440,
+      "h": 940,
+      "title": "B · Drill-down pages · Rover, opened from dog",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "C2-Element.dc.html": {
+      "x": 3040,
+      "y": 1060,
+      "w": 1440,
+      "h": 940,
+      "title": "C · Columns · Rover, opened from dog",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Shell.dc.html": {
+      "x": 0,
+      "y": 2420,
+      "w": 1440,
+      "h": 720,
+      "title": "Shell · the Explorer beside its sibling pages",
+      "expand": "fill"
+    },
+    "TopBar.dc.html": {
+      "x": 1520,
+      "y": 2420,
+      "w": 1440,
+      "h": 64,
+      "title": "Shared · top bar"
+    },
+    "TopBarMenu.dc.html": {
+      "x": 1520,
+      "y": 2604,
+      "w": 1440,
+      "h": 520,
+      "title": "Shared · top bar, account menu open",
+      "expand": "fill"
+    },
+    "AIndex.dc.html": {
+      "x": 3040,
+      "y": 2420,
+      "w": 256,
+      "h": 754,
+      "title": "Shared · layout A index panel"
+    },
+    "APreview.dc.html": {
+      "x": 3376,
+      "y": 2420,
+      "w": 320,
+      "h": 480,
+      "title": "Shared · layout A preview panel"
+    },
+    "Concepts.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Whole graph · Concepts  (journey 1)",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "ConceptsPreview.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Whole graph · Concepts, preview open on dog",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "Nodes.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1180,
+      "title": "Whole graph · Nodes",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "GraphPicture.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Whole graph · Picture",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "PickerOpen.dc.html": {
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Whole graph · graph picker open",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "SearchOpen.dc.html": {
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Whole graph · search results",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "Tapestry.dc.html": {
+      "x": 0,
+      "y": 1600,
+      "w": 1440,
+      "h": 940,
+      "title": "bot team · Concepts",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "TapestryPicture.dc.html": {
+      "x": 1520,
+      "y": 1600,
+      "w": 1440,
+      "h": 940,
+      "title": "bot team · Picture",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "GrokBot.dc.html": {
+      "x": 3040,
+      "y": 1600,
+      "w": 1440,
+      "h": 940,
+      "title": "bot team › grok bot · Overview",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "GrokBotProperties.dc.html": {
+      "x": 4560,
+      "y": 1600,
+      "w": 1440,
+      "h": 1000,
+      "title": "bot team › grok bot · Properties",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "GrokBotPropertyTree.dc.html": {
+      "x": 6080,
+      "y": 1600,
+      "w": 1440,
+      "h": 1280,
+      "title": "bot team › grok bot · Pictures · Property tree, a relationship selected",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "PropertyReportsTo.dc.html": {
+      "x": 7600,
+      "y": 1600,
+      "w": 1440,
+      "h": 1040,
+      "title": "bot team › grok bot › reportsTo · a property whose values come from a set",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "Relationship.dc.html": {
+      "x": 9120,
+      "y": 1600,
+      "w": 1440,
+      "h": 940,
+      "title": "bot team › one relationship · Tier 1",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "Dog.dc.html": {
+      "x": 0,
+      "y": 3300,
+      "w": 1440,
+      "h": 940,
+      "title": "dog · Overview  (journey 2)",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "DogList.dc.html": {
+      "x": 1520,
+      "y": 3300,
+      "w": 1440,
+      "h": 940,
+      "title": "dog · Overview, the list of concepts open",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "DogElements.dc.html": {
+      "x": 3040,
+      "y": 3300,
+      "w": 1440,
+      "h": 940,
+      "title": "dog · Elements  (journey 3)",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "DogSets.dc.html": {
+      "x": 4560,
+      "y": 3300,
+      "w": 1440,
+      "h": 940,
+      "title": "dog · Sets",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "DogProperties.dc.html": {
+      "x": 6080,
+      "y": 3300,
+      "w": 1440,
+      "h": 940,
+      "title": "dog · Properties",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "DogCoreNodes.dc.html": {
+      "x": 7600,
+      "y": 3300,
+      "w": 1440,
+      "h": 960,
+      "title": "dog · Core nodes",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "DogRelationships.dc.html": {
+      "x": 9120,
+      "y": 3300,
+      "w": 1440,
+      "h": 1420,
+      "title": "dog · Relationships",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "DogPictureMain.dc.html": {
+      "x": 10640,
+      "y": 3300,
+      "w": 1440,
+      "h": 1000,
+      "title": "dog · Pictures · Main, a node selected",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "CustomNip.dc.html": {
+      "x": 0,
+      "y": 5140,
+      "w": 1440,
+      "h": 940,
+      "title": "custom nip · Overview",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "CustomNipElements.dc.html": {
+      "x": 1520,
+      "y": 5140,
+      "w": 1440,
+      "h": 1040,
+      "title": "custom nip · Elements",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "CustomNipSets.dc.html": {
+      "x": 3040,
+      "y": 5140,
+      "w": 1440,
+      "h": 940,
+      "title": "custom nip · Sets",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "CustomNipSetTree.dc.html": {
+      "x": 4560,
+      "y": 5140,
+      "w": 1440,
+      "h": 1100,
+      "title": "custom nip · Pictures · Set tree",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "SetDraftNips.dc.html": {
+      "x": 6080,
+      "y": 5140,
+      "w": 1440,
+      "h": 1460,
+      "title": "custom nip › one set opened",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "DecentralizedLists.dc.html": {
+      "x": 7600,
+      "y": 5140,
+      "w": 1440,
+      "h": 1100,
+      "title": "custom nip › Decentralized Lists · passes some, fails others · list open",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "DecentralizedListsWritten.dc.html": {
+      "x": 9120,
+      "y": 5140,
+      "w": 1440,
+      "h": 1100,
+      "title": "custom nip › Decentralized Lists · after switching to written content",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "Rover.dc.html": {
+      "x": 0,
+      "y": 7020,
+      "w": 1440,
+      "h": 940,
+      "title": "dog › Rover, embedded in dog · Tier 2  (journey 4)",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "RoverWord.dc.html": {
+      "x": 1520,
+      "y": 7020,
+      "w": 1440,
+      "h": 940,
+      "title": "dog › Rover, embedded in word · Tier 1, fails its schema  (journey 5)",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "RoverNoSchema.dc.html": {
+      "x": 3040,
+      "y": 7020,
+      "w": 1440,
+      "h": 940,
+      "title": "dog › Rover, embedded in goldenRetriever · Tier 1, no schema",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "RoverFromNodes.dc.html": {
+      "x": 4560,
+      "y": 7020,
+      "w": 1440,
+      "h": 940,
+      "title": "Nodes › Rover · opened from the Nodes table",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "Schema.dc.html": {
+      "x": 6080,
+      "y": 7020,
+      "w": 1440,
+      "h": 1300,
+      "title": "dog › Rover › dog's JSON Schema · Overview  (journey 6)",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "SchemaRelationships.dc.html": {
+      "x": 7600,
+      "y": 7020,
+      "w": 1440,
+      "h": 940,
+      "title": "dog's JSON Schema · Relationships",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "SchemaAdvanced.dc.html": {
+      "x": 0,
+      "y": 8740,
+      "w": 1440,
+      "h": 1120,
+      "title": "Advanced · Neo4j properties  (journey 7)",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "StoredMatch.dc.html": {
+      "x": 1520,
+      "y": 8740,
+      "w": 1440,
+      "h": 1320,
+      "title": "Advanced · Stored JSON, copies match  (journey 8)",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "StoredDiffer.dc.html": {
+      "x": 3040,
+      "y": 8740,
+      "w": 1440,
+      "h": 1320,
+      "title": "Advanced · Stored JSON, copies differ",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "StoredMissing.dc.html": {
+      "x": 4560,
+      "y": 8740,
+      "w": 1440,
+      "h": 1320,
+      "title": "Advanced · Stored JSON, one copy missing",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "StoredInvalid.dc.html": {
+      "x": 6080,
+      "y": 8740,
+      "w": 1440,
+      "h": 1320,
+      "title": "Advanced · Stored JSON, invalid JSON",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "StoredEditing.dc.html": {
+      "x": 7600,
+      "y": 8740,
+      "w": 1440,
+      "h": 1320,
+      "title": "Advanced · Stored JSON, editing a copy",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "PropertyDog.dc.html": {
+      "x": 0,
+      "y": 10480,
+      "w": 1440,
+      "h": 1080,
+      "title": "dog › its primary property · no set behind it",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "RelationshipWord.dc.html": {
+      "x": 1520,
+      "y": 10480,
+      "w": 1440,
+      "h": 1040,
+      "title": "One relationship that is also a word · Tier 2",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "EmptyConcept.dc.html": {
+      "x": 3040,
+      "y": 10480,
+      "w": 1440,
+      "h": 940,
+      "title": "class thread · Elements · a concept with no elements",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "LongDescription.dc.html": {
+      "x": 4560,
+      "y": 10480,
+      "w": 1440,
+      "h": 940,
+      "title": "class thread · Overview · a very long description",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "Images.dc.html": {
+      "x": 6080,
+      "y": 10480,
+      "w": 1440,
+      "h": 940,
+      "title": "image · Elements · four sample images",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "ImageNode.dc.html": {
+      "x": 7600,
+      "y": 10480,
+      "w": 1440,
+      "h": 1040,
+      "title": "image › one image · a node that is not a word",
+      "page": "round2",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "NarrowRover.dc.html": {
+      "x": 9120,
+      "y": 10480,
+      "w": 760,
+      "h": 1080,
+      "title": "Rover in a narrow window, 760 wide",
+      "page": "round2",
+      "is_interactive": true
+    },
+    "ContextList.dc.html": {
+      "x": 0,
+      "y": 11980,
+      "w": 256,
+      "h": 520,
+      "title": "Shared · list panel (left, starts closed)",
+      "page": "round2"
+    },
+    "Preview.dc.html": {
+      "x": 336,
+      "y": 11980,
+      "w": 320,
+      "h": 500,
+      "title": "Shared · preview panel (right, starts closed)",
+      "page": "round2"
+    },
+    "GraphPicker.dc.html": {
+      "x": 736,
+      "y": 11980,
+      "w": 560,
+      "h": 380,
+      "title": "Shared · graph picker, kind Tapestry",
+      "page": "round2"
+    },
+    "GraphPickerBrain.dc.html": {
+      "x": 1376,
+      "y": 11980,
+      "w": 560,
+      "h": 460,
+      "title": "Graph picker · no brains yet",
+      "page": "round2"
+    },
+    "GraphPickerConcept.dc.html": {
+      "x": 2016,
+      "y": 11980,
+      "w": 560,
+      "h": 460,
+      "title": "Graph picker · one concept's own graph, a long list",
+      "page": "round2"
+    },
+    "R3-TopBarMenu.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 2200,
+      "title": "Account menu · open, for the instance's owner",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-TopBarAdmin.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 2200,
+      "title": "Top bar · an admin on another person's instance",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Refused.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Refusal · signed in, neither owner nor admin",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-RefusedSignedOut.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Refusal · signed out",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Terms.dc.html": {
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 4260,
+      "title": "What the terms mean · the panel open",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Hint.dc.html": {
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 1140,
+      "title": "A hint · open on “Seen from”",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Concepts.dc.html": {
+      "x": 0,
+      "y": 4680,
+      "w": 1440,
+      "h": 2200,
+      "title": "Whole graph · Concepts  (journeys 1, 2, 3, 4, 5)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-ConceptsPage2.dc.html": {
+      "x": 1520,
+      "y": 4680,
+      "w": 1440,
+      "h": 2140,
+      "title": "Whole graph · Concepts, rows 26 to 50",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-ConceptsPreview.dc.html": {
+      "x": 3040,
+      "y": 4680,
+      "w": 1440,
+      "h": 2220,
+      "title": "Whole graph · Concepts, the preview of dog",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-ConceptsOutside.dc.html": {
+      "x": 4560,
+      "y": 4680,
+      "w": 1440,
+      "h": 2320,
+      "title": "Whole graph · Concepts, outside the concept word  (journey 4)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Nodes.dc.html": {
+      "x": 6080,
+      "y": 4680,
+      "w": 1440,
+      "h": 2160,
+      "title": "Whole graph · Nodes",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-NodesLabels.dc.html": {
+      "x": 7600,
+      "y": 4680,
+      "w": 1440,
+      "h": 2860,
+      "title": "Whole graph · Nodes, two labels pressed",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-GraphPicture.dc.html": {
+      "x": 9120,
+      "y": 4680,
+      "w": 1440,
+      "h": 1420,
+      "title": "Whole graph · Picture, reading size",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-GraphPictureAll.dc.html": {
+      "x": 10640,
+      "y": 4680,
+      "w": 1440,
+      "h": 1220,
+      "title": "Whole graph · Picture, fit all",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-PickerOpen.dc.html": {
+      "x": 0,
+      "y": 7960,
+      "w": 1440,
+      "h": 2200,
+      "title": "Graph picker · seven tapestries  (journey 3)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-PickerBrain.dc.html": {
+      "x": 1520,
+      "y": 7960,
+      "w": 1440,
+      "h": 2200,
+      "title": "Graph picker · no brains yet",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-PickerOther.dc.html": {
+      "x": 3040,
+      "y": 7960,
+      "w": 1440,
+      "h": 2200,
+      "title": "Graph picker · one concept's own graph",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-SearchOpen.dc.html": {
+      "x": 4560,
+      "y": 7960,
+      "w": 1440,
+      "h": 2200,
+      "title": "Search · typing “phys” in the whole graph",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-SearchResults.dc.html": {
+      "x": 6080,
+      "y": 7960,
+      "w": 1440,
+      "h": 3420,
+      "title": "Search · the results page",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-SearchKey.dc.html": {
+      "x": 7600,
+      "y": 7960,
+      "w": 1440,
+      "h": 2200,
+      "title": "Search · a pasted tapestryKey  (journey 6)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-SearchNothing.dc.html": {
+      "x": 9120,
+      "y": 7960,
+      "w": 1440,
+      "h": 2200,
+      "title": "Search · nothing found",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Physics.dc.html": {
+      "x": 0,
+      "y": 11800,
+      "w": 1440,
+      "h": 900,
+      "title": "Tapestry physics · Concepts  (journey 3)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-PhysicsNodes.dc.html": {
+      "x": 1520,
+      "y": 11800,
+      "w": 1440,
+      "h": 1960,
+      "title": "Tapestry physics · Nodes",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-PhysicsPicture.dc.html": {
+      "x": 3040,
+      "y": 11800,
+      "w": 1440,
+      "h": 1080,
+      "title": "Tapestry physics · Picture",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-PhysicsSearch.dc.html": {
+      "x": 4560,
+      "y": 11800,
+      "w": 1440,
+      "h": 900,
+      "title": "Tapestry physics · search for “random walk”  (journey 3)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-PhysicsOutside.dc.html": {
+      "x": 6080,
+      "y": 11800,
+      "w": 1440,
+      "h": 900,
+      "title": "Leaving a tapestry · a set that physics does not hold",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-BotTeamPicture.dc.html": {
+      "x": 7600,
+      "y": 11800,
+      "w": 1440,
+      "h": 1760,
+      "title": "Tapestry bot team · Picture, one join selected",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-TapestryMissing.dc.html": {
+      "x": 9120,
+      "y": 11800,
+      "w": 1440,
+      "h": 1140,
+      "title": "Tapestry physics · a listed node the graph does not hold",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Dog.dc.html": {
+      "x": 0,
+      "y": 14180,
+      "w": 1440,
+      "h": 900,
+      "title": "Concept dog · Overview  (journeys 2, 4)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DogElements.dc.html": {
+      "x": 1520,
+      "y": 14180,
+      "w": 1440,
+      "h": 900,
+      "title": "Concept dog · Elements  (journey 2)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DogSets.dc.html": {
+      "x": 3040,
+      "y": 14180,
+      "w": 1440,
+      "h": 900,
+      "title": "Concept dog · Sets",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DogProperties.dc.html": {
+      "x": 4560,
+      "y": 14180,
+      "w": 1440,
+      "h": 900,
+      "title": "Concept dog · Properties",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DogCoreNodes.dc.html": {
+      "x": 6080,
+      "y": 14180,
+      "w": 1440,
+      "h": 1000,
+      "title": "Concept dog · Core nodes",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DogRelationships.dc.html": {
+      "x": 7600,
+      "y": 14180,
+      "w": 1440,
+      "h": 1320,
+      "title": "Concept dog · Relationships",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DogPictureMain.dc.html": {
+      "x": 9120,
+      "y": 14180,
+      "w": 1440,
+      "h": 1000,
+      "title": "Concept dog · Pictures, Main, one node selected",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-JsonSchemaConcept.dc.html": {
+      "x": 0,
+      "y": 15920,
+      "w": 1440,
+      "h": 960,
+      "title": "Concept json schema · Overview",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-CustomNip.dc.html": {
+      "x": 1520,
+      "y": 15920,
+      "w": 1440,
+      "h": 960,
+      "title": "Concept custom nip · Overview  (journey 1)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-CustomNipElements.dc.html": {
+      "x": 3040,
+      "y": 15920,
+      "w": 1440,
+      "h": 1220,
+      "title": "Concept custom nip · Elements  (journey 1)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-CustomNipSetTree.dc.html": {
+      "x": 4560,
+      "y": 15920,
+      "w": 1440,
+      "h": 1180,
+      "title": "Concept custom nip · Pictures, Set tree",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-GrokBotProperties.dc.html": {
+      "x": 6080,
+      "y": 15920,
+      "w": 1440,
+      "h": 960,
+      "title": "Concept grok bot · Properties",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-GrokBotPropertyTree.dc.html": {
+      "x": 7600,
+      "y": 15920,
+      "w": 1440,
+      "h": 1680,
+      "title": "Concept grok bot · Pictures, Property tree, one relationship selected",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-GraphElementsFailing.dc.html": {
+      "x": 0,
+      "y": 18020,
+      "w": 1440,
+      "h": 1040,
+      "title": "Concept graph · Elements that fail  (journey 5)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-ElementsChecking.dc.html": {
+      "x": 1520,
+      "y": 18020,
+      "w": 1440,
+      "h": 4120,
+      "title": "Concept physics glossary entry · Elements while the marks arrive",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-RelationshipElements.dc.html": {
+      "x": 3040,
+      "y": 18020,
+      "w": 1440,
+      "h": 3240,
+      "title": "Concept relationship · Elements that could not be checked",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-HeaderNoSuperset.dc.html": {
+      "x": 4560,
+      "y": 18020,
+      "w": 1440,
+      "h": 900,
+      "title": "A concept header with no superset",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-EmptyConcept.dc.html": {
+      "x": 6080,
+      "y": 18020,
+      "w": 1440,
+      "h": 900,
+      "title": "Concept image · no elements yet",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-LongDescription.dc.html": {
+      "x": 7600,
+      "y": 18020,
+      "w": 1440,
+      "h": 1040,
+      "title": "Concept class thread · a long description",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Superset.dc.html": {
+      "x": 0,
+      "y": 22560,
+      "w": 1440,
+      "h": 1980,
+      "title": "A superset · the superset of dog",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Set.dc.html": {
+      "x": 1520,
+      "y": 22560,
+      "w": 1440,
+      "h": 5220,
+      "title": "A set · established physics glossary entries",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-PropertyReportsTo.dc.html": {
+      "x": 3040,
+      "y": 22560,
+      "w": 1440,
+      "h": 2000,
+      "title": "A property · reportsTo of grok bot",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-PropertyDog.dc.html": {
+      "x": 4560,
+      "y": 22560,
+      "w": 1440,
+      "h": 1680,
+      "title": "A property · the primary property of dog",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-SchemaEnumerated.dc.html": {
+      "x": 6080,
+      "y": 22560,
+      "w": 1440,
+      "h": 2480,
+      "title": "A JSON Schema node · a fixed list beside a concept's elements",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Relationship.dc.html": {
+      "x": 7600,
+      "y": 22560,
+      "w": 1440,
+      "h": 900,
+      "title": "A relationship · HAS_ELEMENT from the superset of dog to Rover",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-RelationshipRecorded.dc.html": {
+      "x": 9120,
+      "y": 22560,
+      "w": 1440,
+      "h": 900,
+      "title": "A relationship · one that a word records",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-RelationshipRecord.dc.html": {
+      "x": 10640,
+      "y": 22560,
+      "w": 1440,
+      "h": 1380,
+      "title": "The record of a relationship · as a word",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Rover.dc.html": {
+      "x": 0,
+      "y": 28200,
+      "w": 1440,
+      "h": 1140,
+      "title": "Word Rover · seen from dog  (journey 2)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-RoverRelationships.dc.html": {
+      "x": 1520,
+      "y": 28200,
+      "w": 1440,
+      "h": 920,
+      "title": "Word Rover · Relationships",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DecentralizedLists.dc.html": {
+      "x": 3040,
+      "y": 28200,
+      "w": 1440,
+      "h": 1480,
+      "title": "Word Decentralized Lists · seen from custom nip, the list open  (journey 1)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DecentralizedListsWritten.dc.html": {
+      "x": 4560,
+      "y": 28200,
+      "w": 1440,
+      "h": 1360,
+      "title": "Word Decentralized Lists · seen from written content  (journey 1)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-SchemaWrittenContent.dc.html": {
+      "x": 6080,
+      "y": 28200,
+      "w": 1440,
+      "h": 2220,
+      "title": "A JSON Schema node · of written content, as a word  (journey 1)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Schema.dc.html": {
+      "x": 7600,
+      "y": 28200,
+      "w": 1440,
+      "h": 2240,
+      "title": "A JSON Schema node · of dog, as a word  (journey 2)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-NarrowRover.dc.html": {
+      "x": 9120,
+      "y": 28200,
+      "w": 760,
+      "h": 1300,
+      "title": "Word Rover · at 760",
+      "page": "round3",
+      "is_interactive": true
+    },
+    "R3-WordFails.dc.html": {
+      "x": 0,
+      "y": 30860,
+      "w": 1440,
+      "h": 1540,
+      "title": "A word that fails · a concept header seen from word",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-WordMixed.dc.html": {
+      "x": 1520,
+      "y": 30860,
+      "w": 1440,
+      "h": 1640,
+      "title": "A word with mixed marks · tapestry protocol  (journey 5)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-WordLinksText.dc.html": {
+      "x": 3040,
+      "y": 30860,
+      "w": 1440,
+      "h": 1640,
+      "title": "Links by key · inside a text",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-WordLinkValues.dc.html": {
+      "x": 4560,
+      "y": 30860,
+      "w": 1440,
+      "h": 2160,
+      "title": "Links by key · as field values",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-PhysicsIdea.dc.html": {
+      "x": 6080,
+      "y": 30860,
+      "w": 1440,
+      "h": 1500,
+      "title": "Word MERW · opened from search inside physics  (journey 3)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-WordNoRoute.dc.html": {
+      "x": 7600,
+      "y": 30860,
+      "w": 1440,
+      "h": 1140,
+      "title": "Word Rover · opened by its tapestryKey  (journey 6)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-WordNoConcept.dc.html": {
+      "x": 9120,
+      "y": 30860,
+      "w": 1440,
+      "h": 1080,
+      "title": "A word that no concept reaches",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-WordNoSchema.dc.html": {
+      "x": 10640,
+      "y": 30860,
+      "w": 1440,
+      "h": 1080,
+      "title": "A word whose concept has no JSON Schema · a sample",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-TagNode.dc.html": {
+      "x": 0,
+      "y": 33440,
+      "w": 1440,
+      "h": 900,
+      "title": "A tag node · the json tag node of Rover",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-ChangeEntry.dc.html": {
+      "x": 1520,
+      "y": 33440,
+      "w": 1440,
+      "h": 900,
+      "title": "A change entry · two nodes touched",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-PersonNode.dc.html": {
+      "x": 3040,
+      "y": 33440,
+      "w": 1440,
+      "h": 900,
+      "title": "A person node · a public key, cut",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-Placeholder.dc.html": {
+      "x": 4560,
+      "y": 33440,
+      "w": 1440,
+      "h": 900,
+      "title": "A placeholder · and the header that points at it",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-AdvancedNeo4j.dc.html": {
+      "x": 0,
+      "y": 34760,
+      "w": 1440,
+      "h": 1860,
+      "title": "Advanced · Neo4j properties of a JSON Schema node  (journey 1)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-AdvancedTagNode.dc.html": {
+      "x": 1520,
+      "y": 34760,
+      "w": 1440,
+      "h": 960,
+      "title": "Advanced · a tag node, properties only",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-StoredToday.dc.html": {
+      "x": 3040,
+      "y": 34760,
+      "w": 1440,
+      "h": 1320,
+      "title": "Advanced · Stored JSON, as it stands today  (journey 1)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-StoredBuiltGone.dc.html": {
+      "x": 4560,
+      "y": 34760,
+      "w": 1440,
+      "h": 1280,
+      "title": "Advanced · Stored JSON, built and no Tapestry JSON  (journey 2)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-StoredBuilt.dc.html": {
+      "x": 6080,
+      "y": 34760,
+      "w": 1440,
+      "h": 1120,
+      "title": "Advanced · Stored JSON, two places differ (a sample)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-StoredThree.dc.html": {
+      "x": 7600,
+      "y": 34760,
+      "w": 1440,
+      "h": 1400,
+      "title": "Advanced · Stored JSON, all three places hold JSON (a sample)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-StoredInvalid.dc.html": {
+      "x": 9120,
+      "y": 34760,
+      "w": 1440,
+      "h": 940,
+      "title": "Advanced · Stored JSON, a place that holds text that is not JSON (a sample)",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-StoredTwoTags.dc.html": {
+      "x": 10640,
+      "y": 34760,
+      "w": 1440,
+      "h": 1400,
+      "title": "Advanced · Stored JSON, two json tag nodes",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-StoredView.dc.html": {
+      "x": 12160,
+      "y": 34760,
+      "w": 1440,
+      "h": 1260,
+      "title": "Advanced · Stored JSON, one place open in the viewer",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-LoadingConcepts.dc.html": {
+      "x": 0,
+      "y": 37040,
+      "w": 1440,
+      "h": 900,
+      "title": "Loading · the Concepts table",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-LoadingWord.dc.html": {
+      "x": 1520,
+      "y": 37040,
+      "w": 1440,
+      "h": 900,
+      "title": "Loading · a word's page",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-LoadingPicture.dc.html": {
+      "x": 3040,
+      "y": 37040,
+      "w": 1440,
+      "h": 900,
+      "title": "Loading · the picture of the whole graph",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-FailureGraph.dc.html": {
+      "x": 4560,
+      "y": 37040,
+      "w": 1440,
+      "h": 900,
+      "title": "Failure · the Explorer cannot read the graph",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-FailurePart.dc.html": {
+      "x": 6080,
+      "y": 37040,
+      "w": 1440,
+      "h": 1300,
+      "title": "Failure · the marks of one table",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-NotFound.dc.html": {
+      "x": 7600,
+      "y": 37040,
+      "w": 1440,
+      "h": 900,
+      "title": "Not found · no node has this tapestryKey",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-FilterNothing.dc.html": {
+      "x": 9120,
+      "y": 37040,
+      "w": 1440,
+      "h": 900,
+      "title": "Nothing to show · a filter that matches no concept",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-TrailRules.dc.html": {
+      "x": 10640,
+      "y": 37040,
+      "w": 1440,
+      "h": 1860,
+      "title": "The trail · nine actions, before and after",
+      "page": "round3"
+    },
+    "R3-NarrowConcepts.dc.html": {
+      "x": 12160,
+      "y": 37040,
+      "w": 760,
+      "h": 2320,
+      "title": "Whole graph · Concepts at 760",
+      "page": "round3",
+      "is_interactive": true
+    },
+    "R3-DarkConcepts.dc.html": {
+      "x": 0,
+      "y": 39780,
+      "w": 1440,
+      "h": 2200,
+      "title": "Dark · Whole graph · Concepts",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DarkDog.dc.html": {
+      "x": 1520,
+      "y": 39780,
+      "w": 1440,
+      "h": 900,
+      "title": "Dark · Concept dog · Overview",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DarkRover.dc.html": {
+      "x": 3040,
+      "y": 39780,
+      "w": 1440,
+      "h": 1140,
+      "title": "Dark · Word Rover · seen from dog",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DarkWordFails.dc.html": {
+      "x": 4560,
+      "y": 39780,
+      "w": 1440,
+      "h": 1540,
+      "title": "Dark · A word that fails · a concept header seen from word",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DarkStoredToday.dc.html": {
+      "x": 6080,
+      "y": 39780,
+      "w": 1440,
+      "h": 1320,
+      "title": "Dark · Advanced · Stored JSON, as it stands today",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DarkPhysicsPicture.dc.html": {
+      "x": 7600,
+      "y": 39780,
+      "w": 1440,
+      "h": 1080,
+      "title": "Dark · Tapestry physics · Picture",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DarkPickerOpen.dc.html": {
+      "x": 9120,
+      "y": 39780,
+      "w": 1440,
+      "h": 2200,
+      "title": "Dark · Graph picker · seven tapestries",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DarkLoading.dc.html": {
+      "x": 10640,
+      "y": 39780,
+      "w": 1440,
+      "h": 900,
+      "title": "Dark · Loading · the Concepts table",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DarkFailurePart.dc.html": {
+      "x": 12160,
+      "y": 39780,
+      "w": 1440,
+      "h": 1300,
+      "title": "Dark · Failure · the marks of one table",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DarkEmptyConcept.dc.html": {
+      "x": 13680,
+      "y": 39780,
+      "w": 1440,
+      "h": 900,
+      "title": "Dark · Concept image · no elements yet",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DarkRefused.dc.html": {
+      "x": 15200,
+      "y": 39780,
+      "w": 1440,
+      "h": 900,
+      "title": "Dark · Refusal · signed in, neither owner nor admin",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-DarkTopBarMenu.dc.html": {
+      "x": 16720,
+      "y": 39780,
+      "w": 1440,
+      "h": 2200,
+      "title": "Dark · Account menu · open, for the instance's owner",
+      "page": "round3",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "R3-TopBar.dc.html": {
+      "x": 0,
+      "y": 42400,
+      "w": 1440,
+      "h": 64,
+      "title": "Part · the top bar",
+      "page": "round3",
+      "is_interactive": true
+    },
+    "R3-ContextList.dc.html": {
+      "x": 1520,
+      "y": 42400,
+      "w": 256,
+      "h": 718,
+      "title": "Part · the list panel",
+      "page": "round3"
+    },
+    "R3-Preview.dc.html": {
+      "x": 1856,
+      "y": 42400,
+      "w": 320,
+      "h": 458,
+      "title": "Part · the preview panel",
+      "page": "round3",
+      "is_interactive": true
+    },
+    "R3-GraphPicker.dc.html": {
+      "x": 2256,
+      "y": 42400,
+      "w": 560,
+      "h": 370,
+      "title": "Part · the graph picker",
+      "page": "round3",
+      "is_interactive": true
+    },
+    "R3-Marks.dc.html": {
+      "x": 2896,
+      "y": 42400,
+      "w": 960,
+      "h": 1500,
+      "title": "Sheet · the three marks, the label tag, the tier lines",
+      "page": "round3"
+    },
+    "R3-States.dc.html": {
+      "x": 3936,
+      "y": 42400,
+      "w": 1280,
+      "h": 3200,
+      "title": "Sheet · a control's looks, and reading, failed and nothing to show",
+      "page": "round3"
+    },
+    "R3-Addresses.dc.html": {
+      "x": 5296,
+      "y": 42400,
+      "w": 960,
+      "h": 820,
+      "title": "Sheet · the forms of an address",
+      "page": "round3"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "B1-Concepts.dc.html",
+    "C1-Concepts.dc.html",
+    "A2-Element.dc.html",
+    "B2-Element.dc.html",
+    "C2-Element.dc.html",
+    "Shell.dc.html",
+    "TopBar.dc.html",
+    "TopBarMenu.dc.html",
+    "AIndex.dc.html",
+    "APreview.dc.html",
+    "Concepts.dc.html",
+    "ConceptsPreview.dc.html",
+    "Nodes.dc.html",
+    "GraphPicture.dc.html",
+    "PickerOpen.dc.html",
+    "SearchOpen.dc.html",
+    "Tapestry.dc.html",
+    "TapestryPicture.dc.html",
+    "GrokBot.dc.html",
+    "GrokBotProperties.dc.html",
+    "GrokBotPropertyTree.dc.html",
+    "PropertyReportsTo.dc.html",
+    "Relationship.dc.html",
+    "Dog.dc.html",
+    "DogList.dc.html",
+    "DogElements.dc.html",
+    "DogSets.dc.html",
+    "DogProperties.dc.html",
+    "DogCoreNodes.dc.html",
+    "DogRelationships.dc.html",
+    "DogPictureMain.dc.html",
+    "CustomNip.dc.html",
+    "CustomNipElements.dc.html",
+    "CustomNipSets.dc.html",
+    "CustomNipSetTree.dc.html",
+    "SetDraftNips.dc.html",
+    "DecentralizedLists.dc.html",
+    "DecentralizedListsWritten.dc.html",
+    "Rover.dc.html",
+    "RoverWord.dc.html",
+    "RoverNoSchema.dc.html",
+    "RoverFromNodes.dc.html",
+    "Schema.dc.html",
+    "SchemaRelationships.dc.html",
+    "SchemaAdvanced.dc.html",
+    "StoredMatch.dc.html",
+    "StoredDiffer.dc.html",
+    "StoredMissing.dc.html",
+    "StoredInvalid.dc.html",
+    "StoredEditing.dc.html",
+    "PropertyDog.dc.html",
+    "RelationshipWord.dc.html",
+    "EmptyConcept.dc.html",
+    "LongDescription.dc.html",
+    "Images.dc.html",
+    "ImageNode.dc.html",
+    "NarrowRover.dc.html",
+    "ContextList.dc.html",
+    "Preview.dc.html",
+    "GraphPicker.dc.html",
+    "GraphPickerBrain.dc.html",
+    "GraphPickerConcept.dc.html",
+    "R3-TopBarMenu.dc.html",
+    "R3-TopBarAdmin.dc.html",
+    "R3-Refused.dc.html",
+    "R3-RefusedSignedOut.dc.html",
+    "R3-Terms.dc.html",
+    "R3-Hint.dc.html",
+    "R3-Concepts.dc.html",
+    "R3-ConceptsPage2.dc.html",
+    "R3-ConceptsPreview.dc.html",
+    "R3-ConceptsOutside.dc.html",
+    "R3-Nodes.dc.html",
+    "R3-NodesLabels.dc.html",
+    "R3-GraphPicture.dc.html",
+    "R3-GraphPictureAll.dc.html",
+    "R3-PickerOpen.dc.html",
+    "R3-PickerBrain.dc.html",
+    "R3-PickerOther.dc.html",
+    "R3-SearchOpen.dc.html",
+    "R3-SearchResults.dc.html",
+    "R3-SearchKey.dc.html",
+    "R3-SearchNothing.dc.html",
+    "R3-Physics.dc.html",
+    "R3-PhysicsNodes.dc.html",
+    "R3-PhysicsPicture.dc.html",
+    "R3-PhysicsSearch.dc.html",
+    "R3-PhysicsOutside.dc.html",
+    "R3-BotTeamPicture.dc.html",
+    "R3-TapestryMissing.dc.html",
+    "R3-Dog.dc.html",
+    "R3-DogElements.dc.html",
+    "R3-DogSets.dc.html",
+    "R3-DogProperties.dc.html",
+    "R3-DogCoreNodes.dc.html",
+    "R3-DogRelationships.dc.html",
+    "R3-DogPictureMain.dc.html",
+    "R3-JsonSchemaConcept.dc.html",
+    "R3-CustomNip.dc.html",
+    "R3-CustomNipElements.dc.html",
+    "R3-CustomNipSetTree.dc.html",
+    "R3-GrokBotProperties.dc.html",
+    "R3-GrokBotPropertyTree.dc.html",
+    "R3-GraphElementsFailing.dc.html",
+    "R3-ElementsChecking.dc.html",
+    "R3-RelationshipElements.dc.html",
+    "R3-HeaderNoSuperset.dc.html",
+    "R3-EmptyConcept.dc.html",
+    "R3-LongDescription.dc.html",
+    "R3-Superset.dc.html",
+    "R3-Set.dc.html",
+    "R3-PropertyReportsTo.dc.html",
+    "R3-PropertyDog.dc.html",
+    "R3-SchemaEnumerated.dc.html",
+    "R3-Relationship.dc.html",
+    "R3-RelationshipRecorded.dc.html",
+    "R3-RelationshipRecord.dc.html",
+    "R3-Rover.dc.html",
+    "R3-RoverRelationships.dc.html",
+    "R3-DecentralizedLists.dc.html",
+    "R3-DecentralizedListsWritten.dc.html",
+    "R3-SchemaWrittenContent.dc.html",
+    "R3-Schema.dc.html",
+    "R3-NarrowRover.dc.html",
+    "R3-WordFails.dc.html",
+    "R3-WordMixed.dc.html",
+    "R3-WordLinksText.dc.html",
+    "R3-WordLinkValues.dc.html",
+    "R3-PhysicsIdea.dc.html",
+    "R3-WordNoRoute.dc.html",
+    "R3-WordNoConcept.dc.html",
+    "R3-WordNoSchema.dc.html",
+    "R3-TagNode.dc.html",
+    "R3-ChangeEntry.dc.html",
+    "R3-PersonNode.dc.html",
+    "R3-Placeholder.dc.html",
+    "R3-AdvancedNeo4j.dc.html",
+    "R3-AdvancedTagNode.dc.html",
+    "R3-StoredToday.dc.html",
+    "R3-StoredBuiltGone.dc.html",
+    "R3-StoredBuilt.dc.html",
+    "R3-StoredThree.dc.html",
+    "R3-StoredInvalid.dc.html",
+    "R3-StoredTwoTags.dc.html",
+    "R3-StoredView.dc.html",
+    "R3-LoadingConcepts.dc.html",
+    "R3-LoadingWord.dc.html",
+    "R3-LoadingPicture.dc.html",
+    "R3-FailureGraph.dc.html",
+    "R3-FailurePart.dc.html",
+    "R3-NotFound.dc.html",
+    "R3-FilterNothing.dc.html",
+    "R3-TrailRules.dc.html",
+    "R3-NarrowConcepts.dc.html",
+    "R3-DarkConcepts.dc.html",
+    "R3-DarkDog.dc.html",
+    "R3-DarkRover.dc.html",
+    "R3-DarkWordFails.dc.html",
+    "R3-DarkStoredToday.dc.html",
+    "R3-DarkPhysicsPicture.dc.html",
+    "R3-DarkPickerOpen.dc.html",
+    "R3-DarkLoading.dc.html",
+    "R3-DarkFailurePart.dc.html",
+    "R3-DarkEmptyConcept.dc.html",
+    "R3-DarkRefused.dc.html",
+    "R3-DarkTopBarMenu.dc.html",
+    "R3-TopBar.dc.html",
+    "R3-ContextList.dc.html",
+    "R3-Preview.dc.html",
+    "R3-GraphPicker.dc.html",
+    "R3-Marks.dc.html",
+    "R3-States.dc.html",
+    "R3-Addresses.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": 0,
+      "y": -300,
+      "text": "Round 1 · the same two screens in three layouts",
+      "kind": "title1",
+      "maxW": 4480
+    },
+    "t2": {
+      "x": 0,
+      "y": 2120,
+      "text": "The shell, and the parts every screen shares",
+      "kind": "title1",
+      "maxW": 4480
+    },
+    "r2-0": {
+      "x": 0,
+      "y": -300,
+      "text": "Browse · the whole graph",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "round2"
+    },
+    "r2-1": {
+      "x": 0,
+      "y": 1300,
+      "text": "One graph · the tapestry bot team, and its concept grok bot",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "round2"
+    },
+    "r2-2": {
+      "x": 0,
+      "y": 3000,
+      "text": "One concept · dog",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "round2"
+    },
+    "r2-3": {
+      "x": 0,
+      "y": 4840,
+      "text": "Sets that nest · custom nip, and a word that belongs to several concepts",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "round2"
+    },
+    "r2-4": {
+      "x": 0,
+      "y": 6720,
+      "text": "One word · Rover, and the validation node that checks it",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "round2"
+    },
+    "r2-5": {
+      "x": 0,
+      "y": 8440,
+      "text": "Advanced · on dog's JSON Schema node",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "round2"
+    },
+    "r2-6": {
+      "x": 0,
+      "y": 10180,
+      "text": "Other states",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "round2"
+    },
+    "r2-7": {
+      "x": 0,
+      "y": 11680,
+      "text": "Parts built once and reused · the top bar is on the Round 1 page",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "round2"
+    },
+    "r3-a": {
+      "x": 0,
+      "y": -300,
+      "text": "Frame · account menu, refusal, terms",
+      "kind": "title1",
+      "maxW": 9040,
+      "page": "round3"
+    },
+    "r3-b1": {
+      "x": 0,
+      "y": 4380,
+      "text": "Browse · the whole graph",
+      "kind": "title1",
+      "maxW": 12080,
+      "page": "round3"
+    },
+    "r3-b2": {
+      "x": 0,
+      "y": 7660,
+      "text": "Graph picker and search",
+      "kind": "title1",
+      "maxW": 10560,
+      "page": "round3"
+    },
+    "r3-c": {
+      "x": 0,
+      "y": 11500,
+      "text": "One tapestry · physics, and bot team",
+      "kind": "title1",
+      "maxW": 10560,
+      "page": "round3"
+    },
+    "r3-d1": {
+      "x": 0,
+      "y": 13880,
+      "text": "One concept · dog",
+      "kind": "title1",
+      "maxW": 10560,
+      "page": "round3"
+    },
+    "r3-d2": {
+      "x": 0,
+      "y": 15620,
+      "text": "Other concepts",
+      "kind": "title1",
+      "maxW": 9040,
+      "page": "round3"
+    },
+    "r3-d3": {
+      "x": 0,
+      "y": 17720,
+      "text": "Marks in a list, and the states a concept can be in",
+      "kind": "title1",
+      "maxW": 9040,
+      "page": "round3"
+    },
+    "r3-e": {
+      "x": 0,
+      "y": 22260,
+      "text": "A set, a property, a relationship",
+      "kind": "title1",
+      "maxW": 12080,
+      "page": "round3"
+    },
+    "r3-f1": {
+      "x": 0,
+      "y": 27900,
+      "text": "One word · the two journeys",
+      "kind": "title1",
+      "maxW": 9880,
+      "page": "round3"
+    },
+    "r3-f2": {
+      "x": 0,
+      "y": 30560,
+      "text": "One word · fails, links, no route, no concept",
+      "kind": "title1",
+      "maxW": 12080,
+      "page": "round3"
+    },
+    "r3-g": {
+      "x": 0,
+      "y": 33140,
+      "text": "Nodes that are not words",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "round3"
+    },
+    "r3-h": {
+      "x": 0,
+      "y": 34460,
+      "text": "Advanced",
+      "kind": "title1",
+      "maxW": 13600,
+      "page": "round3"
+    },
+    "r3-i": {
+      "x": 0,
+      "y": 36740,
+      "text": "Loading, failure, nothing to show, a narrow window",
+      "kind": "title1",
+      "maxW": 12920,
+      "page": "round3"
+    },
+    "r3-j": {
+      "x": 0,
+      "y": 39480,
+      "text": "Dark",
+      "kind": "title1",
+      "maxW": 18160,
+      "page": "round3"
+    },
+    "r3-k": {
+      "x": 0,
+      "y": 42100,
+      "text": "Parts built once and reused, and the sheets",
+      "kind": "title1",
+      "maxW": 6256,
+      "page": "round3"
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Brainstorm Design System",
+      "namespace": "brainstormdesignsystem_fe7976",
+      "artifact": "https://claude.ai/artifact/EHssFtSdYqcVtsg59iH5CM",
+      "version": "1796697087-dc56",
+      "copiedAt": "2026-12-08T03:58:45Z"
+    }
+  ]
+}

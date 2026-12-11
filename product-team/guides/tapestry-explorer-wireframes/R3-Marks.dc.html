@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sheet · the three marks, the label tag, the tier lines</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/tokens.css">
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/components/bundle.css">
+<script src="ds/brainstormdesignsystem_fe7976/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div id="top" style="color-scheme: light; box-sizing: border-box; width: 960px; min-height: 1500px; padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-6); background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: var(--font-weight-body); letter-spacing: var(--tracking-normal);">
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<h1 class="h2" style="margin: 0;">Marks</h1>
+<p class="body-small" style="margin: 0; max-width: var(--container-prose);">The three marks, each with a reason. Then the label tag and three tier lines.</p>
+</div>
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Card" padding="var(--space-6)">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">The three marks</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);"><br></p>
+<div style="flex: none; width: 334px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li style="padding: var(--space-3) 0; display: flex; flex-direction: column; gap: var(--space-1); border-top: 1px solid hsl(var(--border));">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<span class="caption" style="display: inline-flex; align-items: center; gap: var(--space-1); box-sizing: border-box; min-height: 24px; padding: 0 var(--space-2); border: 1px solid var(--tone-emerald-border); border-radius: var(--radius-full); background: var(--tone-emerald-bg); color: var(--tone-emerald-text); font-weight: var(--font-weight-semibold); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="flex: none;"><circle cx="5" cy="5" r="5" style="fill: currentColor;"></circle></svg>Passes</span>
+</div>
+<p class="body-small" style="margin: 0;">It holds everything this JSON Schema requires, in the form the JSON Schema asks.</p>
+</li>
+</ul></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;">Rover against the JSON Schema of the concept <span style="font-weight: var(--font-weight-semibold);">dog</span>.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);"><br></p>
+<div style="flex: none; width: 334px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li style="padding: var(--space-3) 0; display: flex; flex-direction: column; gap: var(--space-1); border-top: 1px solid hsl(var(--border));">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<span class="caption" style="display: inline-flex; align-items: center; gap: var(--space-1); box-sizing: border-box; min-height: 24px; padding: 0 var(--space-2); border: 1px solid var(--tone-red-text); border-radius: var(--radius-full); background: var(--tone-red-text); color: hsl(var(--card)); font-weight: var(--font-weight-semibold); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="flex: none;"><path d="M5 0 L10 5 L5 10 L0 5 Z" style="fill: currentColor;"></path></svg>Fails</span>
+</div>
+<p class="body-small" style="margin: 0;">graphContext is missing. Building a word writes its Tapestry JSON and adds graphContext. No build has run on this word.</p>
+<p class="body-small" style="margin: 0;">The Explorer only reads. An instance&#x27;s owner builds words from the Dashboard.</p>
+<p class="body-small" style="margin: 0;">word.wordTypes must be the one value “conceptHeader”. It holds a list: “word” and “conceptHeader”.</p>
+<p class="body-small" style="margin: 0;">Every word seen from the concept <span style="font-weight: var(--font-weight-semibold);">word</span> fails this way on this instance. Nothing on this word needs changing.</p>
+</li>
+</ul></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;">The concept header physics glossary entry against the JSON Schema of the concept <span style="font-weight: var(--font-weight-semibold);">word</span>.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);"><br></p>
+<div style="flex: none; width: 334px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li style="padding: var(--space-3) 0; display: flex; flex-direction: column; gap: var(--space-1); border-top: 1px solid hsl(var(--border));">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<span class="caption" style="display: inline-flex; align-items: center; gap: var(--space-1); box-sizing: border-box; min-height: 24px; padding: 0 var(--space-2); border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-full); background: transparent; color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="flex: none;"><circle cx="5" cy="5" r="4" style="fill: none; stroke: currentColor; stroke-width: 2;"></circle></svg>Could not be checked</span>
+</div>
+<p class="body-small" style="margin: 0;">This word holds no JSON document.</p>
+<p class="body-small" style="margin: 0;">This is not a fault in the word. The Explorer had nothing it could check.</p>
+</li>
+</ul></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;">The record of a relationship. It holds no JSON document.</p>
+</div>
+</div>
+</x-import>
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Card" padding="var(--space-6)">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">The label tag</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">A stored label</p>
+<div style="flex: none; width: 68px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><span class="mono" style="display: inline-block; box-sizing: border-box; padding: 0 var(--space-1); border: 1px solid hsl(var(--border)); border-radius: var(--radius-sm); color: hsl(var(--foreground));">ListItem</span></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+</div>
+</x-import>
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">Tier lines</h2>
+<p class="caption" style="margin: 0;">Tier 2, schema-driven · the fields that the JSON Schema of the concept <span style="font-weight: var(--font-weight-semibold);">dog</span> names</p>
+<p class="caption" style="margin: 0;">Tier 1, generic · name and description, because this word fails the JSON Schema of the concept <span style="font-weight: var(--font-weight-semibold);">word</span></p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">A Tier 3 line, as a specimen</p>
+<div style="flex: none; width: 640px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><p class="caption" style="margin: 0;">Tier 3, custom · a page made for the concept <span style="font-weight: var(--font-weight-semibold);">dog</span> <button type="button" class="body-small" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; color: rgb(var(--brand-link)); cursor: pointer;">Show Tier 2</button></p></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+</div>
+<div class="dark" style="color-scheme: dark; --surface-page: hsl(var(--background)); --surface-card: hsl(var(--card)); --surface-muted: hsl(var(--muted)); --text-body: hsl(var(--foreground)); --text-muted: hsl(var(--muted-foreground)); --text-link: rgb(var(--brand-link)); --border-hairline: hsl(var(--border)); padding: var(--space-4); border-radius: var(--radius-lg); background: hsl(var(--card)); color: hsl(var(--foreground));">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">In Dark</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);"><br></p>
+<div style="flex: none; width: 77px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><span class="caption" style="display: inline-flex; align-items: center; gap: var(--space-1); box-sizing: border-box; min-height: 24px; padding: 0 var(--space-2); border: 1px solid var(--tone-emerald-border); border-radius: var(--radius-full); background: var(--tone-emerald-bg); color: var(--tone-emerald-text); font-weight: var(--font-weight-semibold); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="flex: none;"><circle cx="5" cy="5" r="5" style="fill: currentColor;"></circle></svg>Passes</span></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);"><br></p>
+<div style="flex: none; width: 70px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><span class="caption" style="display: inline-flex; align-items: center; gap: var(--space-1); box-sizing: border-box; min-height: 24px; padding: 0 var(--space-2); border: 1px solid var(--tone-red-text); border-radius: var(--radius-full); background: var(--tone-red-text); color: hsl(var(--card)); font-weight: var(--font-weight-semibold); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="flex: none;"><path d="M5 0 L10 5 L5 10 L0 5 Z" style="fill: currentColor;"></path></svg>Fails</span></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);"><br></p>
+<div style="flex: none; width: 182px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><span class="caption" style="display: inline-flex; align-items: center; gap: var(--space-1); box-sizing: border-box; min-height: 24px; padding: 0 var(--space-2); border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-full); background: transparent; color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="flex: none;"><circle cx="5" cy="5" r="4" style="fill: none; stroke: currentColor; stroke-width: 2;"></circle></svg>Could not be checked</span></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">A stored label</p>
+<div style="flex: none; width: 68px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><span class="mono" style="display: inline-block; box-sizing: border-box; padding: 0 var(--space-1); border: 1px solid hsl(var(--border)); border-radius: var(--radius-sm); color: hsl(var(--foreground));">ListItem</span></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
