@@ -52,6 +52,21 @@ test.describe('Create a Tapestry (tapestries #3)', () => {
       'A contextual Web of Trust scoring algorithm for Nostr.'),
   ];
 
+  // graph-operations-first-slice #113 (test plan RA5, RA6): the picker reads the graph's headers alone, so concept-headers
+  // answers one header per header event this spec serves, marked own; the tapestry concept is installed at the kernel
+  // rule's address; anything else, node-json included, answers { found: false, nodes: {} }, whose nodes is no array,
+  // so the imports still resolve from the relay.
+  function conceptGraphAnswer(url) {
+    if (url.includes('/firmware-concept/')) return { success: true, slug: 'tapestry', installed: true, address: `39998:${TA}:tapestry`, basis: 'kernel' };
+    if (!url.includes('concept-headers')) return { success: true, found: false, nodes: {} };
+    const headers = CONCEPTS.map((ev) => {
+      const d = (ev.tags.find((t) => t[0] === 'd') || [])[1];
+      const j = (ev.tags.find((t) => t[0] === 'json') || [])[1];
+      return { handle: `39998:${ev.pubkey}:${d}`, name: d, json: j ? JSON.parse(j) : null, own: true };
+    });
+    return { success: true, count: headers.length, headers };
+  }
+
   /**
    * Install the common route mocks. `classification` drives the owner gate;
    * captured publish bodies are pushed into `published`.
@@ -76,7 +91,7 @@ test.describe('Create a Tapestry (tapestries #3)', () => {
     // and imports come from its relay mocks alone, whatever graph the server under test holds.
     await page.route('**/api/concept-graph/**', (g) => g.fulfill({
       status: 200, contentType: 'application/json',
-      body: JSON.stringify(g.request().url().includes('concept-headers') ? { success: true, count: 0, headers: [] } : { success: true, found: false, nodes: {} }),
+      body: JSON.stringify(conceptGraphAnswer(g.request().url())),
     }));
     await page.route('**/api/strfry/scan**', (r) => {
       const raw = r.request().url();

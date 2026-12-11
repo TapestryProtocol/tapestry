@@ -402,6 +402,7 @@ test('WR11 [AC5]: the owner\'s case: a tapestry made as the app makes one; updat
     description: 'The firmware for the Tapestry protocol.',
     members: [{ handle: `39998:${TA}:hound`, shortSlug: 'hound', conceptGraphSlug: 'hound', descriptiveSlug: 'concept-header-for-the-concept-of-hounds', name: 'hound' }],
     taPubkey: TA,
+    tapestryConcept: `39998:${TA}:tapestry`,
     dTagSuffix: 'wr000054',
   });
   const json = JSON.parse(draft.unsignedEvent.tags.find((t) => t[0] === 'json')[1]);

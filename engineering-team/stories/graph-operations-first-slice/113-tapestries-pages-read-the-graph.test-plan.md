@@ -2,6 +2,7 @@
 
 **Story:** `engineering-team/stories/graph-operations-first-slice/113-tapestries-pages-read-the-graph.md`
 **ADR:** `engineering-team/decisions/graph-operations-first-slice/0113-tapestries-pages-read-the-graph.md`
+**Amended:** 2026-12-10, before the build, with the ADR's Amendment 1: `KERNEL.slugs` holds `tapestry` (seventeen slugs), and `alsoNamed` and `namedConceptAddress` are dropped. TR3, TC3, TC4, TC9, P6 and B11 changed with it. No case counts the table as a fixed number.
 
 ## How the gate finds the suites
 
@@ -34,7 +35,7 @@ The Node route cases run over graph states in the shape `test/helpers/cypherEngi
 - **SEEDED-ONLY**: `F.seededState()`. One seed-firmware run on an empty graph. It holds 41 concept headers labelled `ListHeader`, `ConceptHeader` and `TapestryNode`, none labelled `NostrEvent`, each concept's core nodes, and the installed-firmware list. This is a firmware with no letters.
 - **SEEDED**: `F.seededOverTodayState()`. Today's install, then seed-firmware over it.
 - **TODAY**: `F.todayState()`. Today's install alone: the 41 headers and no list.
-- **KERNEL-ONLY**: `H.seedFirmware(F.emptyGraph())` with no `list`. The kernel's sixteen headers and supersets and the relationship-type elements. Its headers have no `json` tag.
+- **KERNEL-ONLY**: `H.seedFirmware(F.emptyGraph())` with no `list`. The headers and supersets of the kernel table's slugs (`H.SLUGS`, `tapestry` among them) and the relationship-type elements. Its headers have no `json` tag.
 - **EMPTY**: `F.emptyGraph()`.
 
 "No folder" means the child's `TAPESTRY_FIRMWARE_DIR` is an empty throwaway folder (`S.childEnv(dir, { firmwareFolder: 'empty' })`). The files module throws there, so a read of the firmware's files fails the case. Every TR case runs with no folder.
@@ -64,7 +65,7 @@ Names used below:
 
 - **TR1 [AC2].** SEEDED-ONLY, no folder: `concept-headers` answers 200, `success: true`, and `count` equal to `headers.length`. For every slug of `MANIFEST_SLUGS` there is one entry whose `handle` is `header(slug)`, whose `name` is a non-empty string and whose `json.conceptHeader.oSlugs.singular` is a non-empty string. The entry for `dog` has `json.word.slug` equal to `concept-header-for-the-concept-of-dogs` and `json.conceptHeader.oNames.singular` equal to `dog`.
 - **TR2 [AC7].** TODAY and SEEDED: the sorted handles that start `39998:<TA>:` are the same in both answers, and equal the sorted `header(slug)` of `MANIFEST_SLUGS`. A list makes no difference to this read.
-- **TR3 [AC7].** KERNEL-ONLY: `count` is 16, the handles are exactly `header(slug)` for `H.SLUGS`, and every `json` is null.
+- **TR3 [AC7].** KERNEL-ONLY: `count` is `H.SLUGS.length`, the handles are exactly `header(slug)` for `H.SLUGS`, and every `json` is null.
 - **TR4 [AC7].** EMPTY: the body is `{ success: true, count: 0, headers: [] }`.
 - **TR5 [AC1; ADR Decision 3].** SEEDED-ONLY: no entry of the answer has a `firmware` key, and the body has no `basis` key. Every entry has `own: true`. With a header added to the state at `39998:<OTHER>:dog`, labelled `ConceptHeader`, that entry has `own: false` and the 41 others `own: true`. With `noAssistant`, every entry has `own: false`.
 
@@ -85,17 +86,17 @@ Names used below:
 
 ### The `tapestry` concept's address (AC12; ADR Decision 12)
 
-`LISTED-16` is `H.seedFirmware(F.emptyGraph(), { list: { version: '1.0.0' } })`: the kernel's sixteen with a list that names them and no `tapestry` header. `LISTED-16+T` is that state with a node added at `header('tapestry')`, labelled `ListHeader`, `ConceptHeader` and `TapestryNode`, which the list does not name.
+`LISTED` is `H.seedFirmware(F.emptyGraph(), { list: { version: '1.0.0' } })`: the kernel table's headers with a list that names them. `minusTapestry(state)` is a state with its `header('tapestry')` node and that node's relationships removed.
 
 - **TC1 [AC12].** SEEDED-ONLY: `firmware-concept` with slug `tapestry` answers 200 `{ success: true, slug: 'tapestry', installed: true, address: header('tapestry'), basis: 'list' }`.
 - **TC2 [AC12].** TODAY: the same, with `basis: 'kernel'`.
-- **TC3 [AC12].** KERNEL-ONLY: `{ success: true, slug: 'tapestry', installed: false, address: null, basis: 'kernel' }`. EMPTY answers the same.
-- **TC4 [AC12].** LISTED-16: `installed: false`, `address: null`, `basis: 'list'`. LISTED-16+T answers the same: with a list, a header the list does not name is not the installed firmware's.
-- **TC5 [AC12].** KERNEL-ONLY with a node added at `header('tapestry')` that has the labels `ListItem` and `TapestryNode` and no `ConceptHeader`: `installed: false`.
+- **TC3 [AC12].** KERNEL-ONLY: `{ success: true, slug: 'tapestry', installed: true, address: header('tapestry'), basis: 'kernel' }`. `minusTapestry(KERNEL-ONLY)` and EMPTY: `{ success: true, slug: 'tapestry', installed: false, address: null, basis: 'kernel' }`.
+- **TC4 [AC12].** LISTED: `installed: true`, `address: header('tapestry')`, `basis: 'list'`. `minusTapestry(LISTED)`: `installed: false`, `address: null`, `basis: 'list'`.
+- **TC5 [AC12].** `minusTapestry(KERNEL-ONLY)` with a node added at `header('tapestry')` that has the labels `ListItem` and `TapestryNode` and no `ConceptHeader`: `installed: false`.
 - **TC6 [AC12].** A kernel slug works: `word` over SEEDED-ONLY answers `installed: true` and `address: header('word')`.
 - **TC7 [AC12].** `dog` answers 404 with `success: false` and a string `error`, over SEEDED-ONLY and over EMPTY. `dog` is firmware's, and no page may ask for it until the kernel table names it.
 - **TC8 [AC12].** With `noAssistant` over SEEDED-ONLY: 200, `installed: false`, `address: null`. With `failReads`: 500 with `success: false`.
-- **TC9 [AC12].** The reader, required directly in a child with no folder, after `ensure` over each state: `KERNEL.slugs` has 16 entries and does not include `tapestry`; `KERNEL.alsoNamed` equals `['tapestry']`; `concepts()` over TODAY has 16 entries and over SEEDED-ONLY 41, as before this story; `conceptAddress('tapestry')` over TODAY is still null; `namedConceptAddress('tapestry')` is `header('tapestry')` over TODAY and SEEDED-ONLY and null over LISTED-16; `namedConceptAddress('dog')` is null over every state; `ownsHeader(header('dog'))` is true, and `ownsHeader('39998:<OTHER>:dog')`, `ownsHeader('39999:<TA>:dog')`, `ownsHeader('39998:<TA>:')` and `ownsHeader(7)` are false. The case runs through a small child of its own, or through `conceptGraphRoutesChild.js` with a `reader` call that answers these values.
+- **TC9 [AC12].** The reader, required directly in a child with no folder, after `ensure` over TODAY, SEEDED-ONLY and EMPTY: `KERNEL.slugs` includes `tapestry` and equals the helper's `SLUGS` as a set; `conceptAddress('tapestry')` is `header('tapestry')`; `conceptAddress('dog')` over TODAY is null; `concepts()` over TODAY has `KERNEL.slugs.length` entries and over SEEDED-ONLY 41; `ownsHeader(header('dog'))` is true, and `ownsHeader('39998:<OTHER>:dog')`, `ownsHeader('39999:<TA>:dog')`, `ownsHeader('39998:<TA>:')` and `ownsHeader(7)` are false, and with no assistant key all five are false. The case runs through a small child of its own, or through `conceptGraphRoutesChild.js` with a `reader` call that answers these values.
 
 ### The lib, with injected dependencies (AC9; ADR Decision 4)
 
@@ -144,7 +145,7 @@ Names used below:
 - **P3 [AC1].** A relay source is ignored. `conceptOptionsFromHeaders({ graphHeaders: [dog's header, own], relayEvents: [a kind 39998 event for cow signed by TA] })` answers one option, `dog`.
 - **P4 [AC1].** `conceptOptionsFromHeaders` answers `[]` for no argument, for `graphHeaders` undefined, and for `graphHeaders` holding `null`, a number and an entry with no `handle`. A header whose `json` is null is offered under its d-tag. A header whose `json.conceptHeader.oNames.singular` is a number is offered with a string `name` (the rule P12 of the older suite pins).
 - **P5 [AC2].** `conceptOptionsFromHeaders({ graphHeaders: FX.seeded.conceptHeaders.headers })` has an option whose `handle` is `39998:<TA>:dog`, `name` is `dog`, `conceptGraphSlug` is `dog` and `descriptiveSlug` is `concept-header-for-the-concept-of-dogs`, and one for `word`. Passing those two options as `members` to `buildTapestryDraft` (with `title`, `taPubkey: TA`, `tapestryConcept: FX.seeded.tapestryConcept.address` and a `dTagSuffix`) gives a `graph.imports` whose `uuid` values are exactly the two `uuid` values of `FX.seeded.nodeJson.nodes`, and each of those entries has a non-null `json.graph`. The address the draft writes is an address the graph answers.
-- **P6 [AC7].** Over `FX.kernel.conceptHeaders.headers` the answer has sixteen options, each `name` equal to its `shortSlug`. Over `FX.empty.conceptHeaders.headers` it is `[]`.
+- **P6 [AC7].** Over `FX.kernel.conceptHeaders.headers` the answer has one option per header, each `name` equal to its `shortSlug`. Over `FX.empty.conceptHeaders.headers` it is `[]`.
 - **P7 [AC5].** `importGraphsFromNodeJson(entries)` answers a `Map`. Given `[{ uuid: 'a', json: { graph: { nodes: [] } } }, { uuid: 'b', json: null }, { uuid: 'c', json: { word: {} } }, { uuid: 'd', json: { graph: 'text' } }, { uuid: 7, json: { graph: {} } }, null]` the map has one key, `'a'`, whose value is that `graph` object. Given `undefined`, an object or a string it is an empty `Map`.
 - **P8 [AC5].** `importGraphsFromNodeJson(FX.seeded.nodeJson.nodes)` has both addresses. `importGraphsFromNodeJson(FX.empty.nodeJson.nodes)` is empty.
 - **P9 [AC5].** `addressChunks(list)` with 120 distinct strings answers three arrays of 50, 50 and 20, in order. Duplicates are dropped, and a non-string or empty entry is dropped. `addressChunks([], 50)` and `addressChunks(undefined)` answer `[]`. `addressChunks(list, 20)` answers arrays of at most 20.
@@ -207,7 +208,7 @@ Events the cases use, each signed by `TA` unless named:
 - **B8 [AC8].** `graphDown`, `relay: [ELEMENT, OLD_DOG_GRAPH]`. The Tapestry's page shows `The graph couldn't be read, so this page shows what the relay holds.` The counts are `expected([ELEMENT's graph, OLD_DOG_GRAPH's block])`. On the create form with `graphDown`, the page shows text that starts `Could not load concepts:` and no "Loading concepts…" remains.
 - **B9 [AC7].** `fx: FX.empty`, `relay: []`. The create form shows `No concepts found on this instance.` With `fx: FX.kernel`, typing `relationship-type` shows an option of that name.
 - **B10 [AC13].** `relay: [ELEMENT]`. On `/tapestry/tapestries`, the table has a row titled `Seeded`. `log.scans` holds a filter with `kinds: [39999]` and `'#z': [MOVED]`, and no filter whose `#z` holds `39998:<TA>:tapestry`. The body of the `POST /api/neo4j/query` request has `params.ownConcept` equal to `MOVED`. In B1, the published event's `z` tag is `MOVED`.
-- **B11 [AC14].** `tapestryConcept: FX.empty`. View Tapestries shows `The tapestry concept is not installed on this instance, so it has no Tapestries of its own.`, makes no scan with a `#z`, and sends `params.ownConcept` as `''`. With the graph read answering one held Tapestry under `39998:<OTHER>:tapestry`, its row is listed. The create form shows `The tapestry concept is not installed on this instance, so a Tapestry can't be made here.` and has no title field. `tapestryConcept: FX.kernel` shows the same two lines.
+- **B11 [AC14].** `tapestryConcept: FX.empty`. View Tapestries shows `The tapestry concept is not installed on this instance, so it has no Tapestries of its own.`, makes no scan with a `#z`, and sends `params.ownConcept` as `''`. With the graph read answering one held Tapestry under `39998:<OTHER>:tapestry`, its row is listed. The create form shows `The tapestry concept is not installed on this instance, so a Tapestry can't be made here.` and has no title field. (`FX.kernel` answers installed since the table holds `tapestry`, so it is not used here.)
 - **B12 [AC14].** With the `firmware-concept` route answering 500 `{ success: false, error: 'graph unavailable' }`, both pages show text that starts `Could not read the tapestry concept:` and neither stays loading.
 - **Every case** ends by asserting that `log.unmocked` is empty.
 

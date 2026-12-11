@@ -3,7 +3,8 @@
 **Status:** Proposed
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/113-tapestries-pages-read-the-graph.md`
-**Builds on:** ADR 0080 (the installed-firmware reader), ADR 0093 (graph operations read names from the reader), ADR 0096 (status and the Firmware Explorer read the graph; Decisions 3 and 10)
+**Builds on:** ADR 0080 (the installed-firmware reader), ADR 0093 (graph operations read names from the reader), ADR 0096 (status and the Firmware Explorer read the graph; Decisions 3 and 10), ADR `tapestry-explorer-read/0003` Amendment 3 (`tapestry` joins `KERNEL.slugs`)
+**Amended:** 2026-12-10, before the build. See Amendment 1 at the end.
 **Supersedes in part:** ADR `tapestries/0008`. Its Decision 1-A merges the relay's header letters into the picker, and its Decision 2-A finds an import's graph through the member concepts' core nodes. Decisions 2 and 5 here replace both. The rest of ADR `tapestries/0008` stands: the option's shape, the `concept-headers` read, and the relay as the source for what the graph lacks.
 
 ## Context
@@ -37,7 +38,7 @@
 
 5. **Firmware without letters.** `lifecycle seed-firmware` writes its headers with the labels `ListHeader`, `ConceptHeader` and `TapestryNode`, and publishes nothing. A firmware installed from a file arrives the same way. An instance updated from an older firmware may hold that firmware's letters in its relay.
 
-6. **The reader.** `src/lib/installedFirmware.js` answers `concepts()` (the installed firmware's headers, or the kernel table's sixteen with no list), `basis()` (`'list'` or `'kernel'`) and `relName(slug)`. A route loads it with `ensure(read)` before it reads a getter (ADR 0096 Decision 3).
+6. **The reader.** `src/lib/installedFirmware.js` answers `concepts()` (the installed firmware's headers, or the kernel table's slugs with no list), `basis()` (`'list'` or `'kernel'`) and `relName(slug)`. A route loads it with `ensure(read)` before it reads a getter (ADR 0096 Decision 3).
 
 7. **The headers read is keyed on a label.** `CONCEPT_HEADERS_CYPHER` matches `(h:ConceptHeader)`. It returns a header whichever install wrote it, with or without a list, and with or without the `NostrEvent` label.
 
@@ -48,7 +49,7 @@
    - `tapestryDraft.mjs` builds the same address for a new Tapestry's `z` tag.
    - `conceptOptions.mjs` builds the prefix `39998:<assistant>:`, the start of every firmware concept's address, to keep the instance's own headers.
 
-   `tapestry` is a firmware concept that the kernel table's sixteen slugs do not include, so `conceptAddress('tapestry')` answers null with no list. Decision 13 lists every other place under `ui/src` that a search finds.
+   `tapestry` is in the kernel table's slugs since ADR `tapestry-explorer-read/0003` Amendment 3, so `conceptAddress('tapestry')` answers the kernel rule's address with or without a list. Decision 13 lists every other place under `ui/src` that a search finds.
 
 10. **Stories running beside this one.** One changes the graph helpers' firmware checks under `src/operations/catalog/graph/`. Another changes the normalize routes (`src/api/normalize/index.js`, `nodes.js`, `relationships.js`), the audit route and the class-thread pull.
 
@@ -63,7 +64,7 @@
 
 ### Whether the picker asks the reader which concepts are firmware's
 
-- **Mark each header `firmware` from `concepts()`, and answer `basis`.** With no list the mark would sit on the kernel's sixteen and miss the other 25 that today's install wrote. Nothing on the pages uses the mark: a firmware concept is picked, shown and taken out like any concept of the instance. Rejected.
+- **Mark each header `firmware` from `concepts()`, and answer `basis`.** With no list the mark would sit on the kernel table's slugs and miss the other 25 that today's install wrote. Nothing on the pages uses the mark: a firmware concept is picked, shown and taken out like any concept of the instance. Rejected.
 - **Offer every header of the instance's, with no firmware mark.** Chosen (Decision 3).
 
 ### How an import finds its node in the graph
@@ -164,10 +165,10 @@ The rule is one rule for every import, whoever its author: the graph's node when
 |---|---|---|---|---|
 | A firmware with its installed-firmware list (seed-firmware, alone or over today's install) | `list` | Every firmware concept and every concept the owner made, named from the graph's header. A concept with no letter in the relay is offered. A concept with an older letter shows the graph's name. | Every import whose address the graph holds shows the graph's `graph` block. The relay is asked only for the rest. | Installed, at the address the list names. The directory lists the instance's Tapestries, and the create form works. |
 | Today's install and no list | `kernel` | The same as the row above. The headers are in the graph, and the read does not ask for a list. | The same as the row above. | Installed, at the kernel rule's address. The same pages as the row above. |
-| Only the kernel's sixteen concepts, no list | `kernel` | The sixteen, and any concept the owner made. A header with no JSON is named by its d-tag. | The same rule. An import of a concept the graph lacks is read from the relay, or its member shows as a bare node. | Not installed. The pages say so (Decision 12). |
+| Only the kernel table's concepts, no list | `kernel` | Those concepts, and any concept the owner made. A header with no JSON is named by its d-tag. | The same rule. An import of a concept the graph lacks is read from the relay, or its member shows as a bare node. | Installed, at the kernel rule's address, since the table holds `tapestry`. |
 | No firmware | `kernel` | The owner's own concepts if the graph holds any. With none: "No concepts found on this instance." on the create form, and no match in the add control. | Every import goes to the relay. A member's detail pane says the concept is not in the graph, as today. | Not installed. The pages say so. |
 
-A list that does not name the `tapestry` header also reads as not installed.
+With or without a list, the read answers installed exactly when the graph holds a concept header at the kernel rule's address for `tapestry`, as `conceptAddress` answers it for every slug in the table.
 
 ### Decision 7. A failed graph read on a Tapestry's page is said
 
@@ -207,20 +208,12 @@ The mocked `tapestry` concept sits at an address the kernel rule would never bui
 
 The UI no longer builds a firmware concept's address. It asks a small public read, which answers from the reader. A read was chosen over a field because the directory fetches no concept answer to put a field in (Options considered).
 
-**The kernel table.** `KERNEL` gains a second list, `alsoNamed: ['tapestry']`: slugs that code names and that the kernel's sixteen leave out. `KERNEL.slugs` stays at sixteen, so `concepts()`, `conceptAddress()` and what readiness counts (ADR 0096 Decision 4) do not change.
-
-**The reader.** One more export, `namedConceptAddress(slug)`, for a slug in `KERNEL.slugs` or `KERNEL.alsoNamed`:
-
-- with `basis()` `'list'`: the kernel rule's address for the slug when the list names it, else null;
-- with `basis()` `'kernel'`: the kernel rule's address for the slug;
-- null for any other slug, and with no assistant key.
-
-It reads the snapshot and makes no read of its own. Both new exports are additions. Another story of this epic may add exports to the same file at the same time, and the two merge by hand.
+**The reader.** No change for this read. `KERNEL.slugs` holds `tapestry` (ADR `tapestry-explorer-read/0003` Amendment 3), so the existing `conceptAddress(slug)` answers it: the kernel rule's address for a slug in the table, null with no assistant key. This story's one addition to the reader is Decision 3's `ownsHeader`. Another story of this epic may add exports to the same file at the same time, and the two merge by hand.
 
 **The read.** `GET /api/concept-graph/firmware-concept/:slug`, a public read in `src/api/concept-graph/index.js`:
 
-1. A slug in neither kernel list answers 404 `{ success: false, error }`.
-2. `await installedFirmware.ensure(read)`, then `address = namedConceptAddress(slug)`.
+1. A slug not in `KERNEL.slugs` answers 404 `{ success: false, error }`.
+2. `await installedFirmware.ensure(read)`, then `address = conceptAddress(slug)`.
 3. With an address, one statement asks whether the graph holds a concept header there: `MATCH (h:NostrEvent|TapestryNode {uuid: $uuid}) WHERE h:ConceptHeader RETURN h.uuid AS uuid LIMIT 1`.
 4. Found: 200 `{ success: true, slug, installed: true, address, basis }`.
 5. No address, or no header there: 200 `{ success: true, slug, installed: false, address: null, basis }`. The address is withheld so that a page cannot use a concept the graph lacks.
@@ -266,7 +259,7 @@ Found with `grep -rnE '3999[89]:' ui/src`, comments set aside.
 - `utils/publishTagPin.js`: `tag-pinning`, the same two ways.
 - `hooks/useProfileTags.js`: `tag`, the same two ways.
 
-Moving one takes its slug in `KERNEL.alsoNamed` and a call to Decision 12's read. They are for the owner to schedule.
+Moving one takes its slug in `KERNEL.slugs` and a call to Decision 12's read. They are for the owner to schedule.
 
 **Not firmware concept addresses.** These build or parse an address of another kind:
 
@@ -301,3 +294,11 @@ Moving one takes its slug in `KERNEL.alsoNamed` and a call to Decision 12's read
 - Marking firmware concepts in the picker.
 - `test/operations/firmware-files-readers.test.js`.
 - The protected paths: `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` and `src/operations/catalog/lifecycle/_seed.js`. This story edits none of them.
+
+## Amendment 1 (2026-12-10, before the build)
+
+Staging added `tapestry` to `KERNEL.slugs` (ADR `tapestry-explorer-read/0003` Amendment 3), so the table holds seventeen slugs. Decision 12 as first written added a second list, `KERNEL.alsoNamed`, and a reader export, `namedConceptAddress`, to reach the same slug. Both are dropped: the read resolves `tapestry` through the existing `conceptAddress`, and this story makes no other edit to `KERNEL`. What follows from it:
+
+- Over a graph holding only the kernel table's concepts, the `tapestry` concept is installed (Decision 6).
+- With a list, a `tapestry` header the list does not name still reads as installed, as every slug in the table does.
+- No check counts `KERNEL.slugs` as a fixed number. Where a count is needed, it is `KERNEL.slugs.length` or the helper's `SLUGS.length`.
