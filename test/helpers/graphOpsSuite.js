@@ -39,8 +39,12 @@ function cleanup() { while (temps.length) { try { fs.rmSync(temps.pop(), { recur
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
 const show = (x) => JSON.stringify(x);
 
-/** An environment with the owner and the admin configured, the TA set, and every service endpoint dead. */
-function childEnv(dir) {
+/**
+ * An environment with the owner and the admin configured, the TA set, and every service endpoint dead. firmwareFolder
+ * (story graph-operations-first-slice #93, ADR graph-operations-first-slice/0093 Decision 6) sets TAPESTRY_FIRMWARE_DIR:
+ * 'empty' makes <dir>/no-firmware, an empty folder, and a path is that path; left out, the variable is as it was.
+ */
+function childEnv(dir, { firmwareFolder } = {}) {
   const conf = path.join(dir, 'brainstorm.conf');
   const settings = path.join(dir, 'settings.json');
   fs.writeFileSync(conf, [
@@ -68,6 +72,13 @@ function childEnv(dir) {
     HOME: dir,
   };
   delete env.TASK_QUEUE_ENABLED;
+  if (firmwareFolder === 'empty') {
+    const none = path.join(dir, 'no-firmware');
+    fs.mkdirSync(none, { recursive: true });
+    env.TAPESTRY_FIRMWARE_DIR = none;
+  } else if (typeof firmwareFolder === 'string' && firmwareFolder) {
+    env.TAPESTRY_FIRMWARE_DIR = firmwareFolder;
+  }
   return env;
 }
 
@@ -191,6 +202,81 @@ function entriesOf(s) {
   });
 }
 
+// ── reading source (story graph-operations-first-slice #93's source checks) ──
+const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'in', 'of', 'instanceof', 'new', 'delete', 'void', 'throw', 'else', 'do', 'yield', 'await']);
+/**
+ * JavaScript source with its comments taken out and every line kept, so a line number still names the same line: a
+ * block comment leaves its line breaks. Strings, template literals (with what their ${…} hold read as code) and regular
+ * expression literals are kept as they are, so a // or a quote inside one isn't taken for a comment or a string.
+ */
+function stripComments(src) {
+  let i = 0;
+  let out = '';
+  const n = src.length;
+  const regexAllowed = () => {
+    const t = out.replace(/\s+$/, '');
+    if (!t) return true;
+    const ch = t[t.length - 1];
+    if (/[\w$]/.test(ch)) { const m = t.match(/[A-Za-z_$][\w$]*$/); return !!m && REGEX_AFTER_WORD.has(m[0]); }
+    return ch !== ')' && ch !== ']';
+  };
+  function template() {
+    while (i < n) {
+      const c = src[i];
+      if (c === '\\') { out += src.slice(i, i + 2); i += 2; continue; }
+      if (c === '`') { out += c; i++; return; }
+      if (c === '$' && src[i + 1] === '{') { out += '${'; i += 2; code(true); if (i < n) { out += '}'; i++; } continue; }
+      out += c; i++;
+    }
+  }
+  function code(inBraces) {
+    let depth = 0;
+    while (i < n) {
+      const c = src[i];
+      const d = src[i + 1];
+      if (c === '/' && d === '/') { while (i < n && src[i] !== '\n') i++; continue; }
+      if (c === '/' && d === '*') { const e = src.indexOf('*/', i + 2); const end = e < 0 ? n : e + 2; out += src.slice(i, end).replace(/[^\n]/g, ''); i = end; continue; }
+      if (c === "'" || c === '"') { let j = i + 1; while (j < n && src[j] !== c && src[j] !== '\n') { if (src[j] === '\\') j++; j++; } out += src.slice(i, j + 1); i = j + 1; continue; }
+      if (c === '`') { out += c; i++; template(); continue; }
+      if (c === '/' && regexAllowed()) {
+        let j = i + 1;
+        let inClass = false;
+        while (j < n && src[j] !== '\n') {
+          if (src[j] === '\\') { j += 2; continue; }
+          if (src[j] === '[') inClass = true;
+          else if (src[j] === ']') inClass = false;
+          else if (src[j] === '/' && !inClass) break;
+          j++;
+        }
+        j++;
+        while (j < n && /[a-z]/i.test(src[j])) j++;
+        out += src.slice(i, j); i = j; continue;
+      }
+      if (inBraces) { if (c === '{') depth++; else if (c === '}') { if (depth === 0) return; depth--; } }
+      out += c; i++;
+    }
+  }
+  code(false);
+  return out;
+}
+/**
+ * For each match of `pattern` in `text` (comments stripped first by the caller), the name of the function it is inside,
+ * or null: inside is between the line `function <name>(` (or `async function <name>(`) and the next line that starts
+ * with `function ` or `async function `. → the names, one per match, in order.
+ */
+function functionsHolding(text, pattern) {
+  const re = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
+  const out = [];
+  let current = null;
+  for (const line of text.split('\n')) {
+    const m = line.match(/^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/);
+    if (m) current = m[1];
+    else if (/^(?:async\s+)?function\b/.test(line)) current = null;
+    for (const _ of line.matchAll(re)) out.push(current); // eslint-disable-line no-unused-vars
+  }
+  return out;
+}
+
 /** The suite runner every suite under test/operations/ exports (ADR graph-operations-foundation/0001 Decision 12). */
 function makeSuite(title) {
   const tests = [];
@@ -218,5 +304,5 @@ function makeSuite(title) {
 
 module.exports = {
   ROOT, NL, OWNER, ADMIN, STRANGER, TA, HANDLE, DEAD,
-  tmp, assert, show, childEnv, strayStores, runHarness, answered, seedGraph, relsOf, entriesOf, readState, makeSuite,
+  tmp, assert, show, childEnv, strayStores, stripComments, functionsHolding, runHarness, answered, seedGraph, relsOf, entriesOf, readState, makeSuite,
 };

@@ -33,10 +33,10 @@
 
 const R = require('../../reads');
 
-/** The class thread's relationship types, as firmware names them (as _fields.js takes them). */
+/** The class thread's relationship types, as the installed firmware names them (as _fields.js takes them; ADR 0093). */
 function types() {
-  const { relAlias } = require('../../../api/normalize/firmware');
-  return { INIT: relAlias('CLASS_THREAD_INITIATION'), PROP: relAlias('CLASS_THREAD_PROPAGATION'), TERM: relAlias('CLASS_THREAD_TERMINATION') };
+  const { INIT, PROP, TERM } = require('../../../lib/installedFirmware').rel();
+  return { INIT, PROP, TERM };
 }
 
 /** The walk to `e`, from one of four fixed texts: a concept's or a set's, all or direct. Nothing comes from input. */

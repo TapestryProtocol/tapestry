@@ -65,40 +65,39 @@ const WORD_CANDIDATES = 200;
 const MAX_WORD_CANDIDATES = 1000;
 const LMDB_PREFIX = 'lmdb:';
 
-/** The relationship types, as firmware names them (src/api/normalize/firmware.js), required when first called. */
+/**
+ * The relationship types, as the installed firmware names them: src/lib/installedFirmware.js's rel(), from the graph
+ * once callOperation has loaded it, from its kernel table before (story graph-operations-first-slice #93, ADR
+ * graph-operations-first-slice/0093 Decision 2). ENUM is a source concept's superset to a property (story #19, ADR
+ * graph-operations-first-slice/0019 Decision 1).
+ */
 function rel() {
-  const { relAlias } = require('../../../api/normalize/firmware');
-  return {
-    INIT: relAlias('CLASS_THREAD_INITIATION'),
-    PROP: relAlias('CLASS_THREAD_PROPAGATION'),
-    TERM: relAlias('CLASS_THREAD_TERMINATION'),
-    SCHEMA: relAlias('CORE_NODE_JSON_SCHEMA'),
-    PRIMARY: relAlias('CORE_NODE_PRIMARY_PROPERTY'),
-    PROPERTIES: relAlias('CORE_NODE_PROPERTIES'),
-    TREE: relAlias('CORE_NODE_PROPERTY_TREE_GRAPH'),
-    CORE: relAlias('CORE_NODE_CORE_GRAPH'),
-    GRAPH: relAlias('CORE_NODE_CONCEPT_GRAPH'),
-    MEMBER: relAlias('PROPERTY_MEMBERSHIP'),
-    // A source concept's superset to a property (story graph-operations-first-slice #19, ADR
-    // graph-operations-first-slice/0019 Decision 1).
-    ENUM: relAlias('PROPERTY_ENUMERATION'),
-  };
+  return require('../../../lib/installedFirmware').rel();
 }
 /** The assistant's pubkey, the would-be author of every node a concept write makes; null when there is none. */
 function assistant() {
   const { getOwnerAssistantPubkey } = require('../../../utils/assistantKeys');
   return getOwnerAssistantPubkey() || null;
 }
-/** A firmware concept's address on this instance, or null. */
+/**
+ * A firmware concept's address on this instance, or null: the reader's conceptAddress, which answers every slug of its
+ * kernel table with no read (ADR graph-operations-first-slice/0093 Decision 2). Code names only kernel slugs here.
+ */
 function firmwareUuid(slug) {
-  const firmware = require('../../../api/normalize/firmware');
-  return firmware.conceptUuid(slug) || null;
+  return require('../../../lib/installedFirmware').conceptAddress(slug);
 }
-/** Is this header a firmware concept: its address the assistant's for a slug of the active firmware? */
+/**
+ * A concept's address on this instance when the active firmware's manifest names its slug, or null: the files' answer,
+ * kept for what firmware made until an instance with no installed list is settled (ADR 0093 Decision 3). Not exported.
+ */
+function manifestUuid(slug) {
+  return require('../../../api/normalize/firmware').conceptUuid(slug) || null;
+}
+/** Is this header a firmware concept: its address the assistant's for a slug of the active firmware's manifest? */
 function isFirmware(uuid) {
   if (typeof uuid !== 'string') return false;
   const d = uuid.split(':').slice(2).join(':');
-  return !!d && firmwareUuid(d) === uuid;
+  return !!d && manifestUuid(d) === uuid;
 }
 
 // ── firmware's own nodes (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5) ──
@@ -192,7 +191,9 @@ function createItems(inputs) {
  * its tags and word-wrapper JSON in the route's order, and the final versions of the core nodes graph and the concept
  * graph. The core nodes' d-tags are the header's `d` with their suffix, and each core node gets the spec's `o` tag after
  * its z tags (tapestry-concepts.md, "Core nodes of a concept"). `names` is deriveAllNames' shape; an update passes the
- * concept's own oSlugs, oKeys and oLabels with its names and titles, old or new (the rename rule).
+ * concept's own oSlugs, oKeys and oLabels with its names and titles, old or new (the rename rule). The core nodes graph's
+ * coreNodesGraph section holds its own word.slug as `slug`, which firmware's core nodes graph schema requires (story
+ * graph-operations-first-slice #89, ADR graph-operations-first-slice/0089 Decisions 1 and 2); a rename keeps it.
  * → { nodes: { role → { uuid, kind, labels, name, tags, json } }, wiring: [{ from, type, to }] (roles),
  *     memberships: { role → [firmware slug] } (Amendment 2), membershipType }
  *
@@ -390,6 +391,7 @@ function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null,
       imports: [],
     },
     coreNodesGraph: {
+      slug: slugOf.coreNodesGraph,
       description: `the set of core nodes for the concept of ${names.oNames.plural}`,
       constituents: {
         conceptHeader: uuid.conceptHeader,
@@ -704,7 +706,7 @@ const FIRMWARE_HEADER_LABELS = 'NostrEvent|TapestryNode';
  */
 async function firmwareHeadersIn(read, slugs) {
   const uuids = new Map();
-  for (const s of slugs) { const u = firmwareUuid(s); if (u) uuids.set(s, u); }
+  for (const s of slugs) { const u = manifestUuid(s); if (u) uuids.set(s, u); }
   const rows = uuids.size ? await read(
     `MATCH (h:${FIRMWARE_HEADER_LABELS}) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid, h:NostrEvent AS letter`,
     { uuids: [...new Set(uuids.values())] },
