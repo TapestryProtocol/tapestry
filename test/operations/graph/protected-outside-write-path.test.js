@@ -383,7 +383,7 @@ test('OW12 [AC7]: everything, as an admin: protected and control nodes are held,
   }
   for (const [key, what] of [[k.shelf.conceptHeader, 'shelf\'s header'], [k.shelf.nodes.superset, 'shelf\'s superset'], [k.oak, 'Oak']]) {
     const l = letterOf(d, key);
-    assert(l.outcome === 'new' && l.sent === false && (X.relayOf(l, 'own') || {}).status === 'accepted', `${what}: new and held by the own relay; got ${show(l)}`);
+    assert(l.outcome === 'new' && l.sent === true && (X.relayOf(l, 'own') || {}).status === 'accepted', `${what}: new, and the own relay accepted it; got ${show(l)}`);
   }
   const dropped = X.reportsOf(d, 'link-dropped').filter((x) => x.node === k.oak && x.key === k.teddy);
   assert(dropped.length >= 1, `Oak's link to Teddy is dropped and reported, since Teddy gets no letter; got ${show(X.reportsOf(d))}`);

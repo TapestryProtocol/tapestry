@@ -16,7 +16,7 @@
  *   link-set          ball's superset under toy's: ball is toy's subconcept
  *   add-to-concept    toy's header into protected: toy is marked, so toy and ball are protected
  *   create-element    the rulings: toyRuling (concepts [toy]), ballRuling ([ball]), shelfRuling ([shelf]); the
- *                     elements teddy (toy), red (ball) and oak (shelf), Oak's description a tapestry: link to Teddy
+ *                     elements teddy (toy), red (ball) and oak (shelf), Oak's description a markdown link to Teddy, [Teddy](tapestry:<key>)
  * k names each concept as create-concept answered it (k.toy.conceptHeader, k.toy.nodes.superset …) and each ruling's
  * and element's tapestryKey (k.toyRuling, k.teddy …); addr the address (uuid) of each header and element by the same
  * names (addr.toy, addr.teddy …).
@@ -71,7 +71,7 @@ async function build(withControls) {
   const made = withControls ? ['toyRuling', 'ballRuling', 'shelfRuling', 'teddy', 'red', 'oak'] : ['oak'];
   for (const n of made) k[n] = setup(a, n, 'graph create-element').element.tapestryKey;
   if (withControls) {
-    a = X.runOps(file, [op('oakLink', 'update-node', { node: k.oak, fields: { description: `beside tapestry:${k.teddy}` } })]);
+    a = X.runOps(file, [op('oakLink', 'update-node', { node: k.oak, fields: { description: `beside [Teddy](tapestry:${k.teddy})` } })]);
     setup(a, 'oakLink', 'graph update-node');
   }
   const s = CG.readState(file);
