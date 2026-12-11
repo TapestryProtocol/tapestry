@@ -328,7 +328,7 @@ test('MC7 [AC4; Option B]: a mark of a field add-property adds while the mark wa
   const relIds = new Set(o.rels.map((r) => r.eid));
   const keptRels = new Map(after.rels.map((r) => [r.eid, r]));
   for (const r of o.rels) assert(P.same(keptRels.get(r.eid), r), `relationship ${r.eid} is as added-alone left it`);
-  const set1 = P.node(after, P.SET1);
+  const set1 = after.nodes.find((n) => n.props.uuid === P.SET1);
   const shade = P.node(after, L.shadeKey);
   const newRels = after.rels.filter((r) => !relIds.has(r.eid));
   const markRels = newRels.filter((r) => r.type === 'HAS_ELEMENT' && set1 && shade && r.from === set1.eid && r.to === shade.eid);

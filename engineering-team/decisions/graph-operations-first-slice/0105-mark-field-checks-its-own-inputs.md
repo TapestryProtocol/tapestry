@@ -1,9 +1,11 @@
 # ADR 0105: mark-field checks its own inputs, once, after its lock
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/105-mark-field-checks-its-own-inputs.md`
 **Builds on:** ADR graph-operations-foundation/0005 (Decisions 4, 5 and 7: the property name, the rule, mark-field), graph-operations-foundation/0004 (guards, and a refusal's `rule`), graph-operations-first-slice/0018 (Decision 11 and Amendment 4, item 2: mark-field's lock and the rule's second run), 0057 (the fifteen rules `rules check-brain` runs)
+
+Accepted on 2026-12-10: the owner accepted the epic's decision 8 on 2026-12-10, and Option B is the design's default.
 
 ## Context
 

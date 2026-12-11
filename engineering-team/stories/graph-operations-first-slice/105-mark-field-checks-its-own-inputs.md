@@ -29,7 +29,7 @@ As an agent or a person building a concept graph through the operations, I want 
 - [ ] **AC7: The words reach agents.** The operations list shows mark-field with no guard, and its `/docs` entry has no line that names a guard. The row for mark-field in `docs/GRAPH_OPERATIONS_CATALOG.md` lists what it refuses without "by the rule `field-mark-allowed`". mark-field's description is unchanged. The header comments of `mark-field.js` and `_fields.js` say the checks are the operation's own. No task id and no person is named (Decision 7).
 - [ ] **AC8: unmark-field and map-fields are untouched.** Neither file changes, and their suites pass untouched (Decision 8).
 - [ ] **AC9: What doesn't change.** Nothing changes under `src/operations/rules/`, `src/operations/brain-rules/`, `src/firmware/` or `firmware/`, nor `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`. `test/operations/rules/field-mark-allowed.test.js`, which tests the rule's file, passes untouched. `rules check`, `rules repair`, `rules list-rules` and `rules check-brain` answer as today. The reviewer holds the paths on the story's diff; no suite does, since a test of a branch's diff fails the later story that may change them.
-- [ ] **AC10: Earlier ADRs are amended.** Once ADR 0105 is accepted, ADR graph-operations-foundation/0005 and ADR 0018 each have an Amendment section that points to it and says what it replaces: the guard of 0005's Decisions 5 and 7, and the two runs of 0018's Amendment 4, item 2. Their text above the amendment is unchanged.
+- [x] **AC10: Earlier ADRs are amended.** Once ADR 0105 is accepted, ADR graph-operations-foundation/0005 and ADR 0018 each have an Amendment section that points to it and says what it replaces: the guard of 0005's Decisions 5 and 7, and the two runs of 0018's Amendment 4, item 2. Their text above the amendment is unchanged.
 
 ## Out of scope
 
@@ -37,6 +37,10 @@ As an agent or a person building a concept graph through the operations, I want 
 - What `rules check` says of the rule in `notRun`, and the sentence of its description that counts the rules with no scan.
 - The files other stories of this epic change: `rules check` and `rules repair`, the set operations and `_sets.js`, the concept operations and `_concepts.js`. mark-field goes on calling `S.lockNode` as it is.
 - Any change to what a mark copies, to unmark-field or to map-fields.
+
+## Deviations
+
+- **MC8 counts the concept's reads up to the MERGE.** The test plan has MC8 count, in the whole transaction of a first mark, one read of the concept (S1) and one of its elements (S4). After the MERGE, the mapping (`mapConcept`) reads the concept's marks, and `marksOf` reads the header of each marked concept it finds, so the new mark's concept is read once more there. That read is the mapping's, which map-fields and unmark-field share and this story doesn't change (Out of scope). So MC8 holds one read of the concept before the MERGE, where today there are three, and one read of the elements in the whole transaction, where today there are three.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0105-mark-field-checks-its-own-inputs.md`
