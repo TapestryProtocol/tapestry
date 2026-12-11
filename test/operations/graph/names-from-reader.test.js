@@ -15,7 +15,7 @@
  *   GN1  with no load, K.rel() is the reader's rel(), the kernel's eleven; _fields.js's, _sets.js's and _walk.js's
  *        maps and _schemas.js's name are the kernel's
  *   GN2  after those calls, the files module was never required
- *   GN3  K.firmwareUuid answers the sixteen kernel slugs with no load and an empty folder; dog only once a loaded list
+ *   GN3  K.firmwareUuid answers the seventeen kernel slugs with no load and an empty folder; dog only once a loaded list
  *        names it; nothing with no assistant key
  *   GN4  _elements.js's changedElsewhere and madeElsewhere answer by the reader's addresses, the folder empty
  *   GN5  K.isFirmware answers for every concept of firmware/active's manifest, as before; firmwareHeadersIn too
@@ -166,7 +166,7 @@ test('GN2 [AC1]: after those calls the files module was never required', () => {
 
 // ── addresses from the reader ──
 
-test('GN3 [AC2]: K.firmwareUuid answers the sixteen kernel slugs with no load and no folder; dog once a loaded list names it; nothing with no assistant', () => {
+test('GN3 [AC2]: K.firmwareUuid answers the seventeen kernel slugs with no load and no folder; dog once a loaded list names it; nothing with no assistant', () => {
   const state = emptyState();
   H.seedFirmware(state, { list: { version: '1.0.0', nodes: [`39998:${TA}:dog`] } });
   state.nodes.push({ eid: state.nextEid++, labels: ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], props: { uuid: `39998:${TA}:dog`, name: 'dog', kind: 39998, pubkey: TA, tapestryKey: 'dog-header-key' } });
@@ -201,11 +201,11 @@ test('GN4 [AC2]: _elements.js\'s changedElsewhere and madeElsewhere answer by th
 
 // ── what firmware made is unchanged ──
 
-test('GN5 [AC3]: K.isFirmware answers for every concept of firmware/active\'s manifest, the 25 outside the kernel among them; firmwareHeadersIn finds dog and set', () => {
+test('GN5 [AC3]: K.isFirmware answers for every concept of firmware/active\'s manifest, the 24 outside the kernel among them; firmwareHeadersIn finds dog and set', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ACTIVE, 'manifest.json'), 'utf8'));
   const slugs = manifest.concepts.map((c) => c.slug);
   const outside = slugs.filter((s) => !H.SLUGS.includes(s));
-  assert(slugs.length === 41 && outside.length === 25, `firmware 1.0.0 has 41 concepts, 25 outside the kernel; got ${slugs.length} and ${outside.length}`);
+  assert(slugs.length === 41 && outside.length === 24, `firmware 1.0.0 has 41 concepts, 24 outside the kernel; got ${slugs.length} and ${outside.length}`);
   const state = emptyState();
   const header = (slug) => state.nodes.push({ eid: state.nextEid++, labels: ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], props: { uuid: `39998:${TA}:${slug}`, name: slug, kind: 39998, pubkey: TA, tapestryKey: `${slug}-key` } });
   header('dog');

@@ -46,6 +46,11 @@
  * read answers none of today; LP3 and LP7 on the missing description; LP4, LP5, LP8, LP10 and LP11 on the input
  * placement, which the read refuses (unknown-input); LP9, LP12 and LP13 because _conceptParts.js exports no
  * placementGraph and no placementOf; LP14 on the declaration's words.
+ *
+ * Story tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003 Decision 1) adds steps beside chain and word on the
+ * answer with placement. LP4, LP6 and LP12 compare reading and chain alone (LP6 corrected at Implementation, story
+ * #3's Deviations); LP7 asks for steps and word. test/operations/graph/list-concepts-one.test.js tests the steps and
+ * word themselves.
  */
 
 const fs = require('fs');
@@ -64,7 +69,11 @@ const DECL = path.join(ROOT, 'src/operations/catalog/graph/list-concepts.js');
 const PARTS = path.join(ROOT, 'src/operations/catalog/graph/_conceptParts.js');
 const READINGS = ['is-word', 'reaches-word', 'outside', 'under-none', 'no-superset'];
 const ANSWER_KEYS = ['concepts', 'counted', 'cursor', 'kept', 'leftOut', 'pov'];
-const ROW_KEYS = ['address', 'author', 'description', 'name', 'own', 'tapestryKey'];
+// Story #3: every row carries names and hasSuperset; with placement the answer carries word, and placement steps
+// (ADR tapestry-explorer-read/0003 Decision 1). test/operations/graph/list-concepts-one.test.js tests each.
+const ROW_KEYS = ['address', 'author', 'description', 'hasSuperset', 'name', 'names', 'own', 'tapestryKey'];
+/** A placement's reading and chain, the parts story #2 pins; story #3's steps are list-concepts-one.test.js's. */
+const readChain = (p) => (p ? { reading: p.reading, chain: p.chain } : p);
 
 const q = (params) => {
   const u = new URLSearchParams();
@@ -229,7 +238,7 @@ test('LP4: placement from everyone: every row of the placement seed reads its ha
   for (const r of seed.rows) {
     const row = d.concepts.find((c) => c.tapestryKey === r.tapestryKey);
     if (!row) { wrong.push(`${r.id}: no row`); continue; }
-    if (!same(row.placement, r.placement)) wrong.push(`${r.id}: want ${said(r.placement)}, got ${said(row.placement)}`);
+    if (!same(readChain(row.placement), r.placement)) wrong.push(`${r.id}: want ${said(r.placement)}, got ${said(row.placement)}`);
   }
   assert(wrong.length === 0, `each row's placement follows ${ADR} Decision 2's readings and chain rule (a chain that reaches the concept word wins, then the fewest steps, then the names A to Z without case, then as written; a set or an unkeyed header's superset between two supersets is passed through; a concept with two supersets takes the parents of both; a loop ends the chain; the word reads is-word though it sits under language; another author's header named word is no stand-in): ${wrong.join('; ')}`);
   const log = after.log.slice(before.log.length);
@@ -261,7 +270,7 @@ test('LP6: with no concept word in the graph no row reads is-word or reaches-wor
     const want = r.id === 'dog'
       ? { reading: 'outside', chain: [{ tapestryKey: seed.keys.mammal, name: 'mammal' }] }
       : { reading: CL.NO_SUPERSET.includes(r.id) ? 'no-superset' : 'under-none', chain: [] };
-    if (!row || !same(row.placement, want)) wrong.push(`${r.id}: want ${said(want)}, got ${said(row && row.placement)}`);
+    if (!row || !same(readChain(row.placement), want)) wrong.push(`${r.id}: want ${said(want)}, got ${said(row && row.placement)}`);
   }
   assert(wrong.length === 0, `story #1's seed holds no concept word (no header at the address firmware gives word), so nothing reads is-word or reaches-word (${ADR} Decision 2, "The concept word"): ${wrong.join('; ')}`);
   const p = place();
@@ -269,7 +278,7 @@ test('LP6: with no concept word in the graph no row reads is-word or reaches-wor
   assert(other && other.placement && other.placement.reading === 'outside', `other child sits under a header named word by the high peer, which is no stand-in for the concept word, so it reads outside (story Open questions: "Another author's header named word is no stand-in for it"); got ${said(other && other.placement)}`);
 });
 
-test('LP7: placement rides on the rows alone: none without the input; with it exactly { reading, chain }, each step exactly { tapestryKey, name }; with counts, both; the answer keeps its six keys; the command answers what the route answers', () => {
+test('LP7: placement rides on the rows: none without the input; with it exactly { reading, chain, steps } (story 3 adds steps), each chain step exactly { tapestryKey, name }; with counts, both; the answer keeps its six keys and gains word with placement (story 3); the command answers what the route answers', () => {
   const { a } = place();
   for (const id of ['names', 'counts']) {
     const d = ok(a, id);
@@ -277,12 +286,12 @@ test('LP7: placement rides on the rows alone: none without the input; with it ex
   }
   for (const id of ['place', 'both']) {
     const d = ok(a, id);
-    assert(same(Object.keys(d).sort(), ANSWER_KEYS), `${id}: the answer keeps { pov, kept, leftOut, counted, concepts, cursor }; placement rides on the rows; got ${show(Object.keys(d))}`);
+    assert(same(Object.keys(d).sort(), [...ANSWER_KEYS, 'word'].sort()), `${id}: the answer keeps { pov, kept, leftOut, counted, concepts, cursor } and gains word (ADR tapestry-explorer-read/0003 Decision 1); placement rides on the rows; got ${show(Object.keys(d))}`);
     const want = id === 'both' ? [...ROW_KEYS, 'counts', 'placement'].sort() : [...ROW_KEYS, 'placement'].sort();
     for (const c of d.concepts) {
       assert(same(Object.keys(c).sort(), want), `${id}: a row is ${show(want)}; got ${show(Object.keys(c))}`);
       const p = c.placement;
-      assert(p && same(Object.keys(p).sort(), ['chain', 'reading']) && READINGS.includes(p.reading) && Array.isArray(p.chain), `${id}: ${c.name}'s placement is { reading, chain }, reading one of ${READINGS.join(', ')}; got ${show(p)}`);
+      assert(p && same(Object.keys(p).sort(), ['chain', 'reading', 'steps']) && READINGS.includes(p.reading) && Array.isArray(p.chain), `${id}: ${c.name}'s placement is { reading, chain, steps } (story #3 adds steps), reading one of ${READINGS.join(', ')}; got ${show(p)}`);
       for (const step of p.chain) assert(step && same(Object.keys(step).sort(), ['name', 'tapestryKey']) && typeof step.tapestryKey === 'string' && (step.name === null || typeof step.name === 'string'), `${id}: each step of ${c.name}'s chain is { tapestryKey, name }; got ${show(step)}`);
       const empty = ['is-word', 'under-none', 'no-superset'].includes(p.reading);
       assert(empty ? p.chain.length === 0 : p.chain.length > 0, `${id}: ${c.name} reads ${p.reading}, whose chain is ${empty ? 'empty' : 'one step or more'} (${ADR} Decision 2's table); got ${show(p.chain)}`);
@@ -421,7 +430,7 @@ test('LP12: placementOf over hand-built graphs: the chain rule\'s corners', () =
   `);
   assert(!x.missing, `_conceptParts.js exports placementOf(key, graph), a pure function (${ADR} Implementation notes, Server)`);
   const wrong = [];
-  cases.forEach(([what, , , want], i) => { if (!same(x.got[i], want)) wrong.push(`${what}: want ${said(want)}, got ${show(x.got[i])}`); });
+  cases.forEach(([what, , , want], i) => { if (!same(readChain(x.got[i]), want)) wrong.push(`${what}: want ${said(want)}, got ${show(x.got[i])}`); });
   assert(wrong.length === 0, `placementOf follows ${ADR} Decision 2's chain rule (plan LP12): ${wrong.join('; ')}`);
 });
 

@@ -161,7 +161,7 @@ function expectedWords() {
     X76: words('X76')[0],
     X77: words('X77')[0],
     X78: words('X78'),
-    X79: words('X79')[0],
+    X79: words('X79'),
     X80: words('X80')[0],
     X86: words('X86'),
     X87: words('X87'),
