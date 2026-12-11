@@ -155,6 +155,14 @@ The second round of review found the moved set's concepts closed, and the same g
 1. **A protected concept whose place changes is judged.** With marked toy under free shelf, a ruling on marked crate let an admin link shelf's superset under crate's: shelf was free before and opened by crate's ruling after, so both changed keys passed, and toy was then below crate, so crate's ruling opened toy's writes, and the unlink. Now, after a write, every protected concept whose `up` differs between the two states, or that only one state holds, must be opened in each state that holds it, by that state's `up`. One below another such concept needs nothing more, since whatever opens the higher one opens it. So the link is refused naming toy, and so is the unlink from crate without a ruling that opens toy. A link that changes no protected concept's `up` (shelf under a free concept, or ball's superset under a free concept's with ball's ruling) is judged as before.
 2. **A node in two concepts the owner put it in.** Decision 2 says why a ruling on a subconcept opens a write that names only a node the owner put in both the subconcept and its parent.
 
+## Amendment 3 (after the rebase onto staging, 2026-12-11)
+
+Story 102 lets `graph link-set` close a loop in a class thread, and its sweep requires every class-thread reader to hold on one.
+
+1. **Concepts on one loop are judged as one.** When two protected concepts' supersets are each under the other, each concept is below the other. Amendments 1 and 2 left out a concept another of the node's concepts is below, or one below another moved concept, so on such a loop they left out both, and an admin's write to a node of both passed with no ruling. A concept is now left out only when the other is strictly below it (or, for a moved concept, strictly above it): below it, and not above it as well. Concepts on one loop are each needed, and a ruling that names any of them opens them all, since each one's `up` holds the others.
+2. **Each walk takes each node once.** Each variable-length step of the guard's class-thread reads is followed by `WITH DISTINCT`, so Neo4j keeps each node it reaches once and the routes of one step don't multiply the next's (ADR 0102, Context 6).
+3. **The sweep holds it.** `src/operations/protected.js` is on the sweep's list with its four paths. A run of its own over the loops, with cat and bird protected, makes an admin's writes; each answers inside the time bound, and each is refused or passes as the guard says.
+
 ## Out of scope
 
 - A guard on `import nostr`, `export nostr` and the `lifecycle` writes, and making any of them owner-only.

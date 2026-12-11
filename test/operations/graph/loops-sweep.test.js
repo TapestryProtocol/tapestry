@@ -25,6 +25,9 @@
  *   SW24      every file that walks a class thread is on the sweep's list with its count of paths, and each listed
  *             operation has a call; SW24b, the shapes of a reader its patterns see (what they can't see is at READERS)
  *   SW25      the four rewritten statements take each node once (DISTINCT) before their test or count
+ *   SW28      the guard on the write path (the owner's protected concepts) over the loops: an admin's writes answer in
+ *             time, and each is refused or passes as the guard says, on a loop of two protected concepts too
+ *   SW29      the guard's class-thread walks each take each node once (WITH DISTINCT) in the clause after the walk
  */
 
 const fs = require('fs');
@@ -87,17 +90,17 @@ const nameOf = (key) => seed().g.names[key] || key;
 const qs = (params) => { const u = new URLSearchParams(); for (const [k, v] of Object.entries(params)) for (const x of [].concat(v)) u.append(k, String(x)); return u.toString(); };
 const get = (id, op, params) => ({ id, method: 'GET', url: `${GRAPH}/${op}?${qs(params)}`, caller: 'owner' });
 const post = (id, op, body) => ({ id, method: 'POST', url: `${GRAPH}/${op}`, caller: 'owner', body });
-const link = (id, set, parent) => post(id, 'link-set', { set: keyOf(set), parent: keyOf(parent) });
+const link = (id, set, parent, k = seed().k) => post(id, 'link-set', { set: k[set], parent: k[parent] });
 
-/** The six loops of the plan's table, each one link-set call. */
-const LOOPS = () => [
-  link('loop-ring', 'Ring A', 'Ring B'),
-  link('loop-self', 'Self', 'Self'),
-  link('loop-tri', 'Tri A', 'Tri C'),
-  link('loop-knot', 'Knot A', 'Knot B'),
-  link('loop-toys', 'Toys', 'Box'),
-  link('loop-waters-fish', 'Fish', 'Birds'),
-  link('loop-waters-birds', 'Birds', 'Fish'),
+/** The six loops of the plan's table, each one link-set call; over the keys `k` of a graph, the sweep's by default. */
+const LOOPS = (k) => [
+  link('loop-ring', 'Ring A', 'Ring B', k),
+  link('loop-self', 'Self', 'Self', k),
+  link('loop-tri', 'Tri A', 'Tri C', k),
+  link('loop-knot', 'Knot A', 'Knot B', k),
+  link('loop-toys', 'Toys', 'Box', k),
+  link('loop-waters-fish', 'Fish', 'Birds', k),
+  link('loop-waters-birds', 'Birds', 'Fish', k),
 ];
 
 /** The sweep's calls, in order: the reads first, then the writes, each on sets of its own. */
@@ -338,6 +341,74 @@ test('SW18 [AC12]: unlink-set of Tri A from Tri C: unlinked, reached, no lock af
   const locks = log.slice(del + 1, end).filter((l) => l.call === 'tx.run' && Array.isArray(l.keys));
   assert(del >= 0 && end > del && log[end].call === 'commit', `(the call's DELETE is logged, and it commits; got ${show(log.slice(-12).map((l) => l.call))})`);
   assert(locks.length === 0, `Tri A is directly under Cats: no lock after the DELETE; got ${show(locks)}`);
+});
+
+// ── the guard on the write path, over the loops ──
+// The owner's protected concepts (story graph-operations-first-slice #100, ADR graph-operations-first-slice/0100): an
+// admin's write reads which concepts are protected and what each is under, walking each protected concept's class
+// thread, before and after the write. Its graph is loopGraph() of its own, with the owner's concepts protected and
+// ruling seeded by hand (graph create-concept needs firmware's json schema concept, which loopGraph() leaves out). The
+// owner marks cat, whose thread holds Ring, Self, Tri and Knot once the loops are made, and bird, whose superset and
+// fish's are under each other (Waters): each of bird and fish is then below the other, so a node of either is in both.
+// One ruling names fish. The run makes the loops with link-set as the owner, then the admin's writes, killed at KILL_MS
+// as the sweep is, each answered inside CALL_MS.
+const admin = (q) => ({ ...q, caller: 'admin' });
+const GUARD_CALLS = (k) => [
+  admin(post('gd-cat', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] })),
+  admin(post('gd-nemo', 'move-element', { node: k.Nemo, from: k.Fish, to: k.Reef })),
+  admin(post('gd-box', 'link-set', { set: k.Box, parent: k.Fish })),
+  admin(post('gd-nemo-ruled', 'move-element', { node: k.Nemo, from: k.Fish, to: k.Reef, ruling: k['Fish ruling'] })),
+  admin(post('gd-rope', 'link-set', { set: k['Strand 01'], parent: k['Strand 14'] })),
+];
+let GUARD = null;
+function guardSweep() {
+  if (GUARD) return GUARD;
+  const g = CT.loopGraph();
+  g.concept('protected', { superset: 'Protected' });
+  g.concept('ruling', { superset: 'Rulings' });
+  g.rel('HAS_ELEMENT', 'Protected', 'cat');
+  g.rel('HAS_ELEMENT', 'Protected', 'bird');
+  g.element('Fish ruling', { under: ['Rulings'] });
+  g.tags('Fish ruling', [['d', 'fish-ruling'], ['json', JSON.stringify({ word: { name: 'fish ruling', slug: 'fish-ruling' }, ruling: { concepts: [g.keys.fish] } })]]);
+  const k = g.keys;
+  const dir = tmp('loops-sweep-guard-');
+  const file = path.join(dir, 'graph.json');
+  CG.writeState(file, JSON.parse(JSON.stringify(g.state)));
+  const progress = path.join(dir, 'progress.txt');
+  const r = S.runHarness({ progressFile: progress, timeoutMs: KILL_MS, scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests: [...LOOPS(k), ...GUARD_CALLS(k)] }] }, { dir, timeout: KILL_MS });
+  const sent = fs.existsSync(progress) ? fs.readFileSync(progress, 'utf8').trim().split('\n').filter(Boolean) : [];
+  const killed = !r.data || (r.child && (r.child.signal || r.child.error));
+  assert(!killed, `the guard's run didn't end inside ${KILL_MS / 1000} seconds; the call in flight: ${sent[sent.length - 1] || '(none sent)'}; ${(r.child.stderr || '').split('\n').slice(-4).join(' | ')}`);
+  const a = S.answered(r);
+  for (const q of LOOPS(k)) {
+    const x = a.req(q.id);
+    assert(x.status === 200 && x.body && x.body.data && x.body.data.outcome === 'linked', `the loop ${q.id} must be made by graph link-set first; got ${x.status} ${show(x.body).slice(0, 400)}`);
+  }
+  const slow = Object.values(a.requests).filter((x) => x.ms > CALL_MS).map((x) => `${x.id} ${x.ms} ms`);
+  assert(!slow.length, `each call answers inside ${CALL_MS / 1000} seconds; slower: ${slow.join(', ')}`);
+  GUARD = { a, names: g.names };
+  return GUARD;
+}
+function guarded(id, want) {
+  const { a, names } = guardSweep();
+  const x = a.req(id);
+  const got = x.body && x.body.concepts;
+  const named = Array.isArray(got) ? sorted(got.map((key) => names[key] || key)) : got;
+  assert(x.status === 403 && x.body && x.body.code === 'protected-concept' && same(named, sorted(want)), `${id}: 403 protected-concept naming ${show(want)}; got ${x.status} ${show(x.body).slice(0, 600)}`);
+}
+
+test('SW28 [AC12]: an admin\'s writes over the loops, the owner\'s cat and bird protected: each answers in time; a write in cat or in Waters is refused naming the concepts it changes, bird and fish both, and toy when it moves toy under them; a fish ruling opens Waters; a link-set that closes a loop in rope, which no one protects, passes', () => {
+  guarded('gd-cat', ['cat']);
+  guarded('gd-nemo', ['bird', 'fish']);
+  // Box under Fish puts toy's superset, which is under Box (Toys), below Fish: toy comes under bird and fish, so the
+  // write moves toy too.
+  guarded('gd-box', ['bird', 'fish', 'toy']);
+  const { a } = guardSweep();
+  for (const id of ['gd-nemo-ruled', 'gd-rope']) {
+    const x = a.req(id);
+    assert(x.status === 200 && x.body && x.body.success === true, `${id} must answer 200; got ${x.status} ${show(x.body).slice(0, 600)}`);
+  }
+  assert(a.req('gd-rope').body.data.loop && a.req('gd-rope').body.data.loop.length === 14, `gd-rope closes the loop of the fourteen strands; got ${show(a.req('gd-rope').body.data.loop)}`);
 });
 
 // ── the rules, in a child over the engine ──
@@ -584,12 +655,13 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/search.js': { ops: ['graph search'], paths: 1 },
   'src/operations/catalog/graph/unlink-set.js': { ops: ['graph unlink-set'], paths: 0 },
   'src/operations/catalog/lifecycle/_seed.js': { ops: [], paths: 1, why: 'lifecycle seed-firmware walks firmware\'s own class threads, five levels at most, and is outside what this epic may change; its own suites run it' },
+  'src/operations/protected.js': { ops: ['graph create-element', 'graph move-element', 'graph link-set'], paths: 4, why: 'the guard on the write path reads the owner\'s protected concepts\' class threads before and after an admin\'s write, so the sweep runs it in a run of its own, as an admin (SW28)' },
   'src/lib/installedFirmware.js': { ops: ['graph walk', 'rules list-rules'], paths: 2, why: 'every graph and rules operation loads the installed firmware\'s reader before it runs: F1 reads the relationship-type concept\'s thread, F3 the graph-rule concept\'s' },
 });
 /** The operation each sweep call runs. */
 const CALLED = () => {
   const out = new Set(['export nostr', 'rules check-brain', 'rules check']);
-  for (const q of [...LOOPS(), ...CALLS()]) out.add(q.url.split('/').slice(-2).join(' ').split('?')[0]);
+  for (const q of [...LOOPS(), ...CALLS(), ...GUARD_CALLS(seed().k)]) out.add(q.url.split('/').slice(-2).join(' ').split('?')[0]);
   return out;
 };
 // A relationship type in a path: `${…}` or a word, with or without backticks (escaped, inside a template).
@@ -661,6 +733,16 @@ test('SW24b [AC13]: the patterns SW24 reads by see each shape of a new reader th
 });
 
 // ── AC14: four statements take each node once ──
+test('SW29 [AC14]: the guard\'s four class-thread walks each take each node once (WITH DISTINCT) in the clause after the walk', () => {
+  const rel = 'src/operations/protected.js';
+  const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const at = [...text.matchAll(VAR_PATH)].map((m) => m.index);
+  assert(at.length === READERS[rel].paths, `${rel} holds ${READERS[rel].paths} class-thread walks; got ${at.length}`);
+  const next = (i) => { const rest = text.slice(i); return rest.slice(rest.indexOf('\n') + 1).trimStart().split('\n')[0]; };
+  const bare = at.map(next).filter((l) => !/^WITH DISTINCT\b/.test(l));
+  assert(!bare.length, `each walk's next clause is WITH DISTINCT; the clauses after the others: ${show(bare)}`);
+});
+
 test('SW25 [AC14]: M.reaches, reachedBy, graph search\'s concept test and the enumeration reads\' test each take each node once before their test or count', () => {
   const src = (f) => fs.readFileSync(path.join(ROOT, 'src/operations/catalog/graph', f), 'utf8');
   const between = (text, start, end) => { const i = text.indexOf(start); if (i < 0) return ''; const j = text.indexOf(end, i + start.length); return text.slice(i, j < 0 ? undefined : j); };

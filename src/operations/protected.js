@@ -105,10 +105,12 @@ async function nodesOf(read, keys) {
     { keys },
   );
   for (const r of core) addTo(nodes, r.concept, r.node);
+  // A class thread may hold a loop: WITH DISTINCT takes each node of it once, however many routes reach it.
   const thread = await read(
     `MATCH (h:TapestryNode)-[:${R.INIT}]->(s:Superset)
      WHERE h.tapestryKey IN $keys
      MATCH (s)-[:${R.PROP}*0..]->(x:TapestryNode)
+     WITH DISTINCT h, x
      OPTIONAL MATCH (x)-[:${R.TERM}]->(e:TapestryNode)
      RETURN DISTINCT h.tapestryKey AS concept, x.tapestryKey AS node, e.tapestryKey AS element`,
     { keys },
@@ -148,17 +150,26 @@ async function stateOf(read) {
   // marked concepts, and every concept whose superset a marked concept's superset reaches. A marked header with no
   // superset is protected all the same, so the steps from the superset are OPTIONAL (review round 1, finding 3). Each
   // step is a clause of its own, so a zero-length step may come back along the relationship it went out by (one pattern
-  // never uses a relationship twice).
+  // never uses a relationship twice). A class thread may hold a loop (ADR graph-operations-first-slice/0102), so each
+  // variable-length step is followed by WITH DISTINCT: Neo4j then takes each node it reaches once, and the routes of
+  // one step don't multiply the next's (that ADR's Context 6).
   const up = new Map();
   if (marks.length) {
     const pairs = await read(
-      `MATCH (p:TapestryNode)-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..]->(:TapestryNode)-[:${R.TERM}]->(m:TapestryNode)
-       WHERE p.tapestryKey IN $marks AND (m:ConceptHeader OR m:ListHeader)
+      `MATCH (p:TapestryNode)-[:${R.INIT}]->(ps:Superset)
+       WHERE p.tapestryKey IN $marks
+       MATCH (ps)-[:${R.PROP}*0..]->(x:TapestryNode)
+       WITH DISTINCT x
+       MATCH (x)-[:${R.TERM}]->(m:TapestryNode)
+       WHERE m:ConceptHeader OR m:ListHeader
+       WITH DISTINCT m
        OPTIONAL MATCH (m)-[:${R.INIT}]->(ms:Superset)
        OPTIONAL MATCH (ms)-[:${R.PROP}*0..]->(sa:Superset)
+       WITH DISTINCT m, sa
        OPTIONAL MATCH (sa)<-[:${R.INIT}]-(a:TapestryNode)
        WHERE a:ConceptHeader OR a:ListHeader
        OPTIONAL MATCH (sa)-[:${R.PROP}*0..]->(sb:Superset)
+       WITH DISTINCT m, a, sb
        OPTIONAL MATCH (sb)<-[:${R.INIT}]-(b:TapestryNode)
        WHERE b:ConceptHeader OR b:ListHeader
        RETURN DISTINCT m.tapestryKey AS marked, a.tapestryKey AS above, b.tapestryKey AS below`,
@@ -251,10 +262,17 @@ const inWords = (keys, names) => {
   return each.length <= 1 ? each.join('') : `${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}`;
 };
 
-/** The protected concepts a ruling must open for `key` in state `s`: each of its concepts that none of the others is below. */
+const upOf = (s, c) => s.up.get(c) || new Set([c]);
+/** Whether, in state `s`, protected concept `d` is below `c` and `c` isn't below `d`: on a loop each is below the other. */
+const strictlyBelow = (s, d, c) => upOf(s, d).has(c) && !upOf(s, c).has(d);
+
+/**
+ * The protected concepts a ruling must open for `key` in state `s`: each of its concepts that none of the others is
+ * strictly below. Concepts on one loop are each below the other, so each is needed, and whatever opens one opens all.
+ */
 function needed(s, key) {
   const concepts = [...(s.byNode.get(key) || [])];
-  return concepts.filter((c) => !concepts.some((d) => d !== c && (s.up.get(d) || new Set()).has(c)));
+  return concepts.filter((c) => !concepts.some((d) => d !== c && strictlyBelow(s, d, c)));
 }
 
 /**
@@ -283,13 +301,13 @@ async function judge({ read, operation, changed, before, after, cited, ruling })
   // A protected concept whose place under protected concepts changed with the write (its `up` differs between the
   // two states, or only one state holds it) changed too, though no change names it: a link-set above it moves it under
   // other protected concepts, or out from under them. The ruling must open it in each state that holds it, by that
-  // state's `up` (review round 2, finding 10). One below another such concept needs nothing more, since whatever opens
-  // the higher one opens it.
+  // state's `up` (review round 2, finding 10). One strictly below another such concept needs nothing more, since
+  // whatever opens the higher one opens it; concepts on one loop are each needed, as in `needed`.
   const moved = unique([...before.up.keys(), ...after.up.keys()]).filter((c) => !sameSet(before.up.get(c), after.up.get(c)));
   for (const s of [before, after]) {
     const here = moved.filter((c) => s.up.has(c));
     for (const c of here) {
-      if (here.some((d) => d !== c && s.up.get(c).has(d))) continue;
+      if (here.some((d) => d !== c && strictlyBelow(s, c, d))) continue;
       if (ruling && [...s.up.get(c)].some((o) => ruling.concepts.has(o))) opened = true;
       else closed.add(c);
     }
