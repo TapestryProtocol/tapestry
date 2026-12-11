@@ -1,6 +1,6 @@
 # Story 123: Rule 10 reads firmware's enumerations
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Feature
 
