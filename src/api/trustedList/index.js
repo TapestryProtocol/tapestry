@@ -14,6 +14,7 @@
  */
 
 const { getOwnerAssistantKeys } = require('../../utils/assistantKeys');
+const { answerFailure } = require('../../lib/answer-failure');
 
 let _nt = null;
 function nt() {
@@ -247,8 +248,7 @@ async function handleRefreshOnePinnedTag(req, res) {
     }
     return res.json({ success: true, status: result.status, tlEventId: result.tlEventId || null, error: result.errorReason || null });
   } catch (err) {
-    console.error('trusted-list/refresh-pinned-tag error:', err);
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'refresh pinned tag', body: { success: false, error: 'The pinned tag could not be refreshed.' } });
   }
 }
 
@@ -301,8 +301,7 @@ async function handleRefreshForViewer(req, res) {
     const result = await refreshPinnedTagsForViewer(viewerPubkey);
     return res.json({ success: true, pins: result.pins });
   } catch (err) {
-    console.error('trusted-list/refresh-pinned-tags-for-viewer error:', err);
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'refresh pinned tags', body: { success: false, error: 'The pinned tags could not be refreshed.' } });
   }
 }
 
@@ -465,8 +464,7 @@ async function handlePrepareNip51Export(req, res) {
       memberCount: memberPubkeys.length,
     });
   } catch (err) {
-    console.error('trusted-list/prepare-nip51-export error:', err);
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'prepare nip51 export', body: { success: false, error: 'The list could not be prepared for export.' } });
   }
 }
 

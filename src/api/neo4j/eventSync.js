@@ -11,6 +11,7 @@ const { exec } = require('child_process');
 const { classifyBValue } = require('../../lib/bValueForms');
 const { keyNode } = require('../../lib/tapestry-key-cypher');
 const { runCypherShell, CypherShellError } = require('../../lib/cypher-shell');
+const { answerFailure } = require('../../lib/answer-failure');
 
 // What a route answers when cypher-shell fails: one fixed sentence (story security-auth-exposure #13). The
 // helper reads NEO4J_USER and NEO4J_PASSWORD from the conf for each call and gives them to cypher-shell in its
@@ -143,8 +144,7 @@ async function handleEventCheck(req, res) {
       } : null,
     });
   } catch (error) {
-    console.error('Event check error:', error);
-    res.status(500).json({ success: false, error: answerFor(error, CHECK_FAILED) });
+    answerFailure(res, error, { label: 'event check', body: { success: false, error: CHECK_FAILED } });
   }
 }
 

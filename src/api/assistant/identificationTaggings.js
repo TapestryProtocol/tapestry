@@ -30,6 +30,7 @@ const {
   OFFERED_TAGGINGS, taggingDTag,
 } = require('../../lib/identification-tags');
 const { lookupByAddresses, tagRelays } = require('./attention');
+const { logFailure } = require('../../lib/answer-failure');
 
 const HEX64 = /^[0-9a-f]{64}$/i;
 
@@ -182,7 +183,7 @@ async function publishAssistantTaggingsFor({ viewer, keys }, deps) {
     try {
       await d.importEvent(signed);
     } catch (err) {
-      const reason = err && err.message ? err.message : String(err);
+      const reason = logFailure('assistant tagging local write', err);
       results.push({
         key: entry.key, name: entry.name, ok: false, stage: 'local', outcome: 'not-delivered', localOnly,
         message: localFailureMessage(subject, reason),

@@ -7,6 +7,7 @@
 const { execFile } = require('child_process');
 const { getConfigFromFile } = require('../../../../utils/config');
 const neo4j = require('neo4j-driver');
+const { answerFailure, logFailure } = require('../../../../lib/answer-failure');
 
 // Check if NDK is available or needs to be imported
 let NDK;
@@ -48,9 +49,9 @@ function handleGetKind0Event(req, res) {
     
     // First try to get the event from our local strfry relay
     // An argument list, never a shell string: request values must not reach a shell.
-    execFile('strfry', ['scan', JSON.stringify({ kinds: [0], authors: [pubkey], limit: 1 })], (error, stdout, stderr) => {
+    execFile('strfry', ['scan', JSON.stringify({ kinds: [0], authors: [pubkey], limit: 1 })], (error, stdout) => {
       if (error) {
-        console.log(`Local strfry query failed, trying external relays: ${stderr || error.message}`);
+        logFailure('kind0 local read, trying external relays', error);
         // If local strfry fails, continue to external relays
         fetchFromExternalRelays();
         return;
@@ -224,10 +225,9 @@ function handleGetKind0Event(req, res) {
           }
         })
         .catch(neo4jError => {
-          console.error('Error querying Neo4j:', neo4jError);
-          return res.status(500).json({
-            success: false,
-            message: `Error querying Neo4j: ${neo4jError.message}`
+          return answerFailure(res, neo4jError, {
+            label: 'kind0 neo4j read',
+            body: (reason) => ({ success: false, message: `Error querying Neo4j (${reason})` })
           });
         })
         .finally(() => {
@@ -236,10 +236,9 @@ function handleGetKind0Event(req, res) {
         });
     }
   } catch (error) {
-    console.error('Error in handleGetKind0Event:', error);
-    res.status(500).json({
-      success: false,
-      message: `Server error: ${error.message}`
+    answerFailure(res, error, {
+      label: 'kind0 read',
+      body: (reason) => ({ success: false, message: `Server error (${reason})` })
     });
   }
 }

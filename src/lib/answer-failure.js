@@ -1,0 +1,163 @@
+'use strict';
+/**
+ * A failure answer is a fixed sentence (story security-auth-exposure #14, ADR security-auth-exposure/0008).
+ *
+ * In an answer, nothing comes from an error or from a failed operation's output: not an error's message, stack, cmd,
+ * spawnargs, stdout or stderr, not the error object or its string form. A handler answers its own fixed sentence,
+ * with the status code and body shape it has always had, and may add a reason from the closed list below.
+ *
+ *   reasonOf(err)                        a reason from the closed list
+ *   logFailure(label, err)               writes one line to stderr and returns the reason. The line holds the label,
+ *                                        the reason, the error's name and code, and up to eight stack frames from this
+ *                                        checkout's own files; for a system error that is not a child process's, its
+ *                                        syscall and path. Never its message, cmd, spawnargs, stdout or stderr.
+ *   answerFailure(res, err, { label, status, body })
+ *                                        logFailure, then answers `body` with `status` (500 when not given). body is
+ *                                        the handler's object, or a function of the reason that returns it; nothing is
+ *                                        added to it. Once headers are sent it ends the response instead.
+ *   answerOutput(res, stdout, body)      answers body with `output: stdout`: a route that exists to show a program's
+ *                                        output, on the owner's side only (Decision 5). Never stderr.
+ *
+ * The label follows ADR 0007: a fixed string at the call site, lower-case letters, digits, spaces and hyphens, never
+ * built from request input. Any other label is refused with a TypeError before anything is logged or answered.
+ *
+ * The closed list of reasons:
+ *   the reason a CypherShellError already has
+ *   not installed, timed out, output too large, exit <n>, killed by <signal>   a child process failed
+ *   sign-in refused, Neo4j unreachable, database error                         a Neo4j driver error, by its code
+ *   file missing, not permitted                                                ENOENT, EACCES or EPERM from a file call
+ *   unreachable                              ECONNREFUSED, ENOTFOUND, ETIMEDOUT, ECONNRESET from a network call
+ *   unexpected                               anything else
+ */
+
+const path = require('path');
+
+const LABEL = /^[a-z0-9][a-z0-9 -]{0,60}$/;
+const ROOT = path.resolve(__dirname, '..', '..');
+const MAX_FRAMES = 8;
+const NETWORK = new Set(['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET']);
+const SIGNAL = /^SIG[A-Z0-9]+$/;
+
+function checkLabel(label) {
+  if (typeof label !== 'string' || !LABEL.test(label)) {
+    throw new TypeError('answer-failure: the label must be a fixed string of lower-case letters, digits, spaces and hyphens');
+  }
+}
+
+const isObject = (e) => e !== null && typeof e === 'object';
+
+/** A child process's failure: Node's exec/execFile/spawn errors and the sync forms' thrown errors. */
+function isChildFailure(e) {
+  return e.cmd !== undefined
+    || Array.isArray(e.spawnargs)
+    || (typeof e.syscall === 'string' && /^spawn/.test(e.syscall))
+    || e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+    || (Array.isArray(e.output) && 'status' in e);
+}
+
+function childReason(e) {
+  const code = e.code;
+  if (code === 'ENOENT') return 'not installed';
+  if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' || code === 'ENOBUFS') return 'output too large';
+  if (code === 'ETIMEDOUT' || (e.killed === true && e.signal)) return 'timed out';
+  const status = typeof e.status === 'number' ? e.status : (typeof code === 'number' ? code : null);
+  if (status !== null && status !== 0) return `exit ${status}`;
+  if (typeof e.signal === 'string' && SIGNAL.test(e.signal)) return `killed by ${e.signal}`;
+  if (code === 'EACCES' || code === 'EPERM') return 'not installed';
+  return 'unexpected';
+}
+
+function neo4jReason(e) {
+  const code = typeof e.code === 'string' ? e.code : '';
+  if (/Security\.(Unauthorized|AuthenticationRateLimit|CredentialsExpired)/.test(code)) return 'sign-in refused';
+  if (code === 'ServiceUnavailable' || code === 'SessionExpired') return 'Neo4j unreachable';
+  return 'database error';
+}
+
+const isNeo4jError = (e) => e.name === 'Neo4jError' || (typeof e.code === 'string' && /^Neo\./.test(e.code))
+  || (e.constructor && e.constructor.name === 'Neo4jError');
+
+/** A reason from the closed list. */
+function reasonOf(err) {
+  if (!isObject(err)) return 'unexpected';
+  const e = err;
+  if (e.name === 'CypherShellError' && typeof e.reason === 'string') return e.reason;
+  if (isNeo4jError(e)) return neo4jReason(e);
+  if (isChildFailure(e)) return childReason(e);
+  if (e.code === 'ENOENT') return 'file missing';
+  if (e.code === 'EACCES' || e.code === 'EPERM') return 'not permitted';
+  if (NETWORK.has(e.code)) return 'unreachable';
+  if (e.cause && isObject(e.cause) && NETWORK.has(e.cause.code)) return 'unreachable';
+  return 'unexpected';
+}
+
+/** The stack's frames from this checkout's own files, without the message, at most eight: ['fn (src/x.js:1:2)']. */
+function framesOf(e) {
+  const stack = typeof e.stack === 'string' ? e.stack : '';
+  if (!stack) return [];
+  const message = typeof e.message === 'string' ? e.message : '';
+  const name = typeof e.name === 'string' ? e.name : 'Error';
+  const head = message ? `${name}: ${message}` : name;
+  // The message can hold newlines and lines that look like frames, so cut it by its own text where the stack starts
+  // with it; otherwise keep only what follows the message's last line.
+  let rest = stack.startsWith(head) ? stack.slice(head.length) : stack;
+  if (!stack.startsWith(head) && message) {
+    const at = stack.lastIndexOf(message.split('\n').pop());
+    if (at >= 0) rest = stack.slice(at + message.split('\n').pop().length);
+  }
+  const frames = [];
+  for (const line of rest.split('\n')) {
+    const m = /^\s+at (?:(.+?) \()?(\/[^()\s]+?):(\d+):(\d+)\)?\s*$/.exec(line);
+    if (!m) continue;
+    const file = m[2];
+    if (!file.startsWith(`${ROOT}${path.sep}`) || file.includes(`${path.sep}node_modules${path.sep}`)) continue;
+    const fn = m[1] && /^[\w$.<> [\]]+$/.test(m[1]) ? m[1] : '<anonymous>';
+    frames.push(`${fn} (${path.relative(ROOT, file)}:${m[3]}:${m[4]})`);
+    if (frames.length === MAX_FRAMES) break;
+  }
+  return frames;
+}
+
+const safeWord = (v) => (typeof v === 'string' && /^[\w.-]{1,60}$/.test(v) ? v : (typeof v === 'number' ? String(v) : null));
+
+/** One stderr line for a failure; returns the reason. */
+function logFailure(label, err) {
+  checkLabel(label);
+  const reason = reasonOf(err);
+  const parts = [`[failure] ${label}: ${reason}`];
+  if (isObject(err)) {
+    const name = safeWord(err.name) || (err.constructor && safeWord(err.constructor.name)) || 'Error';
+    const code = safeWord(err.code);
+    parts.push(code ? `(${name} ${code})` : `(${name})`);
+    if (!isChildFailure(err) && typeof err.syscall === 'string' && safeWord(err.syscall)) {
+      parts.push(`syscall ${err.syscall}`);
+      if (typeof err.path === 'string' && !/[\n\r]/.test(err.path)) parts.push(`path ${err.path}`);
+    }
+    const frames = framesOf(err);
+    if (frames.length) parts.push(`at ${frames.join(' | ')}`);
+  } else {
+    parts.push(`(${err === null ? 'null' : typeof err})`);
+  }
+  process.stderr.write(`${parts.join(' ')}\n`);
+  return reason;
+}
+
+/** Log the failure and answer the handler's own body. */
+function answerFailure(res, err, { label, status = 500, body } = {}) {
+  checkLabel(label);
+  const reason = logFailure(label, err);
+  if (res.headersSent) {
+    if (typeof res.end === 'function') res.end();
+    return reason;
+  }
+  const answer = typeof body === 'function' ? body(reason) : (body === undefined ? { success: false } : body);
+  res.status(status).json(answer);
+  return reason;
+}
+
+/** Answer a program's stdout on purpose: the owner's side only (Decision 5). Never stderr. */
+function answerOutput(res, stdout, body = {}) {
+  return res.json({ ...body, output: stdout === undefined || stdout === null ? '' : String(stdout) });
+}
+
+module.exports = { reasonOf, logFailure, answerFailure, answerOutput, LABEL };

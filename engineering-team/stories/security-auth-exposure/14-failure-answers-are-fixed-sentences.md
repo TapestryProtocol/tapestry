@@ -96,8 +96,8 @@ ADR 0008 has the decisions; this is their outline.
 - **The test.** A static scan in the normal gate, held to a list of today's sites that may only shrink. Also a
   runtime walk of every public and signed-in route with every child process made to fail with marker text.
 
-**This story converts Class A on public and signed-in routes:** about 65 sites in about 38 files, the two key
-decoders, and the two host-state reads. Class B on public and signed-in routes, and the owner's side, are stories
+**This story converts Class A on public and signed-in routes:** 76 sites in 42 files (see Where the code differs),
+the two key decoders, and the two host-state reads. Class B on public and signed-in routes, and the owner's side, are stories
 20 and 21; the shrink-only list tracks them by file until they reach zero.
 
 ## Acceptance criteria
@@ -172,6 +172,34 @@ decoders, and the two host-state reads. Class B on public and signed-in routes, 
   the owner's decision.
 - **What scripts print to their own logs, and the shell scripts' credentials.** Queued by stories 10, 11 and 13.
 - **Unhandled promise rejections.** The audit saw two requests that reject outside any handler. Queued.
+
+## Where the code differs
+
+- **More sites than the audit counted.** The runtime walk found 15 public and signed-in routes that answer
+  child-process text and were not in the Architecture's list. Most do it when Node refuses a command or a program is
+  missing. They are converted here, so the walk holds every public and signed-in route. The story converts 76 sites
+  in 42 files. `known.json` goes from 363 sites in 170 files to 287 sites in 137 files.
+- **Decision 6 is applied to failure answers.** Two routes answer a program's output when it succeeds: the router
+  status's `process.detail` and the service logs' `logs`. These success answers are reads that answer host state by
+  design, queued with the other host-state reads for the owner's decision. Their failure answers are converted. The
+  walk leaves out `GET /api/debug` and `GET /api/status` for the same reason.
+- **The relay statistics' parse message.** When the statistics script succeeds but prints something that is not JSON,
+  the answer quotes the parser's message. That is Class B and goes to story 20.
+- **The sign-in check drops its `stack` key** instead of keeping it with a fixed value. AC-3's key check allows this.
+- **Decision 5 has a check.** The walk records each answer that goes through `answerOutput` and fails when the route
+  is public or signed-in by `resolveRouteAccess`. No route calls `answerOutput` yet.
+- **The sync's owner's-side answer keeps stderr.** strfry prints a sync's progress to stderr, so an owner's-side
+  sync that succeeds still answers both streams, as it did. A signed-in point-of-view sync answers no output, and a
+  sync that fails answers its reason to everyone. The site stays on `known.json` for story 21, which moves the
+  owner's side to `answerOutput`.
+- **A spawn that throws.** Node's `spawn` throws, instead of emitting `error`, when it refuses its arguments. In the
+  profile searches that was an unhandled rejection whose message held the command line, written to the log.
+  `src/lib/start-child.js` turns the throw into an `error` event. The other unhandled rejections stay queued.
+- **AC-3's text check compares answers of one status.** Some routes already answer a missing program and a non-zero
+  exit with different statuses (a search whose grep found nothing answers 200 with no matches). The code already tells
+  those cases apart, and AC-3's status check holds each one to the status it had.
+- **Story 13's allowance moved.** Its scan allowed two lines that name `cypher-shell` in the orphaned-processes query.
+  Those names now live in `src/lib/process-label.js`, and the allowance moved with them.
 
 ## Answered at the Architecture gate (owner, 2026-12-10)
 

@@ -24,6 +24,7 @@ const path = require('path');
 
 const nostr = require(path.join(ROOT, 'node_modules/nostr-tools'));
 const KINDS = require('./helpers/failingChildProcess').KINDS;
+const { resolveRouteAccess } = require(path.join(ROOT, 'src/middleware/routeAccess'));
 
 const NL = '\n';
 const tests = [];
@@ -79,7 +80,7 @@ const HANDLER_LEVEL = {
   'POST /api/auth/verify': 'its failure is a TypeError from a request body field, not a child process: handler case "the sign-in check"',
 };
 
-/** Routes that answer a program's output by design: outside this story (story 14, Out of scope), so not judged. */
+/** Reads that answer host state by design; queued for the owner's decision (story 14, Out of scope). Not judged. */
 const BY_DESIGN = new Set([
   'GET /api/debug',
   'GET /api/status',
@@ -127,6 +128,7 @@ async function walks() {
 /** What in one answer gives a failure away: [] when nothing. */
 const leaksOf = (r) => traces(`${r.body}`, MARK.core);
 const CONTROL = 'GET /api/__failure_walk_control__';
+const OUTPUT_CONTROL = 'GET /api/__failure_walk_output_control__';
 
 /** The answers that fail the walk: [{ kind, key, found }]. */
 function offending(runs, { includeControl = false } = {}) {
@@ -134,7 +136,7 @@ function offending(runs, { includeControl = false } = {}) {
   for (const run of runs) {
     for (const r of run.data.results) {
       if (BY_DESIGN.has(r.route)) continue;
-      if (r.route === CONTROL && !includeControl) continue;
+      if ((r.route === CONTROL || r.route === OUTPUT_CONTROL) && !includeControl) continue;
       const found = leaksOf(r);
       if (found.length) out.push({ kind: run.kind, key: r.key, status: r.status, found });
     }
@@ -191,12 +193,24 @@ test("AC-2 every route in the story's site list reached the failing child in the
   for (const route of Object.keys(HANDLER_LEVEL)) assert(!SITE_ROUTES.includes(route), `${route} is both walked and handler-level`);
 });
 
+test('Decision 5: no public or signed-in request is answered through answerOutput, and the control that is fails', async () => {
+  const runs = await walks();
+  for (const run of runs) {
+    const control = run.data.results.find((r) => r.route === OUTPUT_CONTROL);
+    assert(control && control.answeredOutput, `${run.kind}: the answerOutput control was not seen`);
+    // Only a route the table gives to the owner's side may answer a program's output; asked of the table at run time.
+    const bad = run.data.results.filter((r) => r.answeredOutput && r.route !== OUTPUT_CONTROL
+      && (['public', 'signed-in'].includes(resolveRouteAccess(r.method, r.path)) || r.as !== 'owner'));
+    assert(bad.length === 0, `${run.kind}: answered through answerOutput: ${bad.map((r) => `${r.key} (${r.access})`).join(', ')}`);
+  }
+});
+
 test('AC-7 nothing written to stdout or stderr during the walk holds the marker', async () => {
   const runs = await walks();
   const bad = [];
   for (const run of runs) {
     for (const r of run.data.results) {
-      if (BY_DESIGN.has(r.route) || r.route === CONTROL) continue;
+      if (BY_DESIGN.has(r.route) || r.route === CONTROL || r.route === OUTPUT_CONTROL) continue;
       if (r.output.includes(MARK.core)) {
         const line = r.output.split(NL).find((l) => l.includes(MARK.core)) || '';
         bad.push(`${run.kind} ${r.key}: ${line.replace(MARK.text, '<marker>').slice(0, 160)}`);

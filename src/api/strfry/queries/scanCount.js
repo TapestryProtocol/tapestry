@@ -4,6 +4,7 @@
  * No memory issues regardless of dataset size.
  */
 const { exec } = require('child_process');
+const { answerFailure } = require('../../../lib/answer-failure');
 
 function handleStrfryScanCount(req, res) {
   const filterParam = req.query.filter || '{}';
@@ -19,8 +20,7 @@ function handleStrfryScanCount(req, res) {
 
   exec(cmd, { maxBuffer: 10 * 1024 * 1024 }, (error, stdout) => {
     if (error) {
-      console.error('[scan-count] error:', error.message);
-      return res.json({ success: false, error: error.message });
+      return answerFailure(res, error, { label: 'scan count', status: 200, body: { success: false, error: 'Could not count the events.' } });
     }
 
     const count = parseInt(stdout.trim(), 10);

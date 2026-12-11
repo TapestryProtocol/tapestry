@@ -4,6 +4,7 @@
  */
 
 const { exec } = require('child_process');
+const { logFailure } = require('../../lib/answer-failure');
 
 // strfry scan outputs verbose logs to stderr; with millions of events
 // the default 1MB maxBuffer is easily exceeded.
@@ -59,7 +60,7 @@ function getStrfryStatus(req, res) {
             const cmd = `strfry scan --count '{"kinds":[${kind}]}' 2>/dev/null`;
             exec(cmd, EXEC_OPTS, (error, stdout, stderr) => {
                 if (error) {
-                    console.error(`Error getting count for kind ${kind}:`, error);
+                    logFailure(`strfry count for kind ${kind}`, error);
                     resolve();
                     return;
                 }
@@ -69,7 +70,7 @@ function getStrfryStatus(req, res) {
                     const count = parseInt(stdout.trim(), 10);
                     result.events.byKind[kind] = isNaN(count) ? 0 : count;
                 } catch (e) {
-                    console.error(`Error parsing count for kind ${kind}:`, e);
+                    logFailure(`parsing count for kind ${kind}`, e);
                 }
                 resolve();
             });
@@ -87,7 +88,7 @@ function getStrfryStatus(req, res) {
             const cmd = `strfry scan --count '{}' 2>/dev/null`;
             exec(cmd, EXEC_OPTS, (error, stdout, stderr) => {
                 if (error) {
-                    console.error('Error getting total event count:', error);
+                    logFailure('getting total event count', error);
                     resolve();
                     return;
                 }
@@ -97,7 +98,7 @@ function getStrfryStatus(req, res) {
                     const count = parseInt(stdout.trim(), 10);
                     result.events.total = isNaN(count) ? 0 : count;
                 } catch (e) {
-                    console.error('Error parsing total event count:', e);
+                    logFailure('parsing total event count', e);
                 }
                 resolve();
             });
@@ -111,7 +112,7 @@ function getStrfryStatus(req, res) {
             const cmd = `strfry scan --count '{"since":${oneHourAgo}}' 2>/dev/null`;
             exec(cmd, EXEC_OPTS, (error, stdout, stderr) => {
                 if (error) {
-                    console.error('Error getting recent event count:', error);
+                    logFailure('getting recent event count', error);
                     resolve();
                     return;
                 }
@@ -121,7 +122,7 @@ function getStrfryStatus(req, res) {
                     const count = parseInt(stdout.trim(), 10);
                     result.events.recent = isNaN(count) ? 0 : count;
                 } catch (e) {
-                    console.error('Error parsing recent event count:', e);
+                    logFailure('parsing recent event count', e);
                 }
                 resolve();
             });
@@ -135,9 +136,8 @@ function getStrfryStatus(req, res) {
             res.json(result);
         })
         .catch(error => {
-            console.error('Error collecting strfry status data:', error);
             result.success = false;
-            result.error = error.message;
+            result.error = `Could not read the relay's status (${logFailure('strfry status', error)}).`;
             res.json(result);
         });
 }

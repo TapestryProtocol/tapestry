@@ -19,6 +19,7 @@ function localOnlyFields() {
     return isPublishLocalOnly() ? { localOnly: true, note: LOCAL_ONLY_10040_NOTE } : { localOnly: false };
 }
 const nostrTools = require('nostr-tools');
+const { answerFailure, logFailure } = require('../../../../lib/answer-failure');
 
 /**
  * Publish signed Kind 10040 event
@@ -119,22 +120,18 @@ async function handlePublishSignedKind10040(req, res) {
         const where = localOnlyFields();
 
         // Execute the publishing script
-        exec(command, { timeout: 30000 }, (error, stdout, stderr) => {
+        exec(command, { timeout: 30000 }, (error, stdout) => {
             if (error) {
-                console.error('Error executing publishing script:', error);
-                console.error('stderr:', stderr);
-                
                 // Clean up the temporary file
                 try {
                     fs.unlinkSync(signedEventFile);
                 } catch (cleanupError) {
-                    console.warn('Could not clean up temporary file:', cleanupError.message);
+                    logFailure('kind 10040 temp file cleanup', cleanupError);
                 }
                 
-                return res.status(500).json({
-                    success: false,
-                    message: `Publishing failed: ${error.message}`,
-                    details: stderr
+                return answerFailure(res, error, {
+                    label: 'kind 10040 publish',
+                    body: (reason) => ({ success: false, message: 'Publishing failed.', details: reason })
                 });
             }
 
@@ -146,23 +143,22 @@ async function handlePublishSignedKind10040(req, res) {
                     success: true,
                     message: 'Kind 10040 event published successfully',
                     eventId: signedEvent.id,
-                    details: stdout,
                     ...where
                 });
             } else {
                 res.status(500).json({
                     success: false,
-                    message: 'Publishing script completed but success unclear',
-                    details: stdout
+                    message: 'Publishing script completed but success unclear'
                 });
             }
         });
 
     } catch (error) {
-        console.error('Error publishing signed Kind 10040 event:', error);
+        // Also where exec lands when it refuses the command, so it answers the same sentence as a failed script.
+        logFailure('kind 10040 publish', error);
         res.status(500).json({
             success: false,
-            message: 'Internal server error while publishing signed event'
+            message: 'Publishing failed.'
         });
     }
 }

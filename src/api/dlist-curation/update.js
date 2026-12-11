@@ -26,6 +26,7 @@
 
 const { SENTINEL, classifyBValue } = require('../../lib/bValueForms');
 const { copyD, composeCopy, composeDeletion, composeUpgrade, validateUpdateBody, itemRef, tagValue } = require('./updateEvents');
+const { answerFailure, reasonOf } = require('../../lib/answer-failure');
 
 const ROUTE = '/api/dlist-curation/update';
 const ITEM_KINDS = [9999, 39999];
@@ -69,6 +70,9 @@ function ensureWebSocket() {
 /** The nostr library sometimes throws a bare string, not an Error. */
 function normalizeError(err) {
   if (typeof err === 'string') return err;
+  // A child process's, a file call's or a network call's failure, or Node's own refusal, answers its reason only: its
+  // message quotes the command (ADR security-auth-exposure/0008).
+  if (err instanceof Error && (reasonOf(err) !== 'unexpected' || /^ERR_/.test(String(err.code)))) return reasonOf(err);
   if (err instanceof Error) return err.message || String(err);
   if (err == null) return 'unknown error';
   try { return JSON.stringify(err); } catch { return String(err); }
@@ -550,7 +554,7 @@ function createUpdateHandler(deps = {}) {
     try {
       return await update(req, res, d);
     } catch (err) {
-      return res.status(500).json({ success: false, error: normalizeError(err) });
+      return answerFailure(res, err, { label: 'dlist update', body: { success: false, error: 'The list could not be updated.' } });
     } finally {
       if (sessions) sessions.close();
     }

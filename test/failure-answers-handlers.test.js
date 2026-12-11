@@ -62,6 +62,21 @@ const NO_LONGER_ANSWERS_STDOUT = new Set([
   'POST /api/strfry/negentropy-sync as signed-in',
 ]);
 
+/**
+ * Success answers left as they are (story 14, Where the code differs). Their failure answers are converted; what they
+ * answer when the program succeeds is not judged here.
+ *   HOST_STATE_SUCCESS  reads that answer host state by design; queued for the owner's decision
+ *   CLASS_B_SUCCESS     a parser's message about the program's output, Class B: story 20
+ * Each maps a route to the field that holds the program's output.
+ */
+const HOST_STATE_SUCCESS = {
+  'GET /api/strfry/router-status': ['router', 'process', 'detail'],
+  'GET /api/service-management/logs': ['logs'],
+};
+const CLASS_B_SUCCESS = {
+  'GET /api/strfry-stats': ['error'],
+};
+
 /* ─────────────── what an answer looks like, for the fixture ─────────────── */
 
 function parsed(text) {
@@ -203,6 +218,9 @@ test('AC-3 no failure answer holds the marker, "Command failed" or a stack frame
   assert(bad.length === 0, `${bad.length}:${NL}        - ${bad.join(`${NL}        - `)}`);
 });
 
+// Compared among the answers of one status: where a route already answers a missing program and a program that exited
+// non-zero with different statuses (a search whose grep found nothing, a header that was not found), those are
+// different outcomes, and AC-3's first check holds each status to the one it had.
 test('AC-3 each answer\'s text is the same whatever failed: a fixed sentence, any reason from the closed list', async () => {
   const r = await runs();
   const seen = {};
@@ -214,7 +232,7 @@ test('AC-3 each answer\'s text is the same whatever failed: a fixed sentence, an
       for (const [at, s] of Object.entries(strings(json))) {
         if (/(^|\.)reason$/.test(at) && !REASON.test(s)) bad.push(`${x.key} (${run.name}): ${at} is "${s.slice(0, 80)}", not a reason from the closed list`);
         const fixed = normal(s).replace(REASON_IN_TEXT, '<reason>');
-        const k = `${x.key} ${at}`;
+        const k = `${x.key} (${x.status}) ${at}`;
         seen[k] = seen[k] || new Map();
         seen[k].set(fixed, run.name);
       }
@@ -285,6 +303,22 @@ test('AC-8 exception: the point-of-view sync answers output to the owner\'s side
   assert(!signedIn.body.includes(OUT), `the signed-in answer holds the sync's output: ${normal(signedIn.body).slice(0, 200)}`);
   const old = before().success[owner.key];
   assert(old && old.body === normal(owner.body), `the owner's answer changed: ${normal(owner.body).slice(0, 200)}`);
+});
+
+test('the success answers left as they are still answer the program\'s output, unchanged, and are site-list routes', async () => {
+  const r = await runs();
+  const was = before().success;
+  for (const [route, at] of Object.entries({ ...HOST_STATE_SUCCESS, ...CLASS_B_SUCCESS })) {
+    assert(SITE_ROUTES.includes(route), `${route} is not in the story's site list`);
+    const got = r.success.data.results.filter((x) => x.route === route);
+    assert(got.length > 0, `${route}: not called`);
+    for (const x of got) {
+      const { json } = parsed(x.body);
+      const value = at.reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), json);
+      assert(typeof value === 'string' && normal(value).includes('<OUT>'), `${x.key}: ${at.join('.')} no longer holds the program's output; move the route out of this list`);
+      assert(was[x.key] && was[x.key].body === normal(x.body), `${x.key}: the answer changed: ${normal(x.body).slice(0, 160)}`);
+    }
+  }
 });
 
 /* ─────────────── AC-5: a stored key that can't be decoded ─────────────── */

@@ -4,8 +4,8 @@
 **ADR:** `engineering-team/decisions/security-auth-exposure/0008-failure-answers-are-fixed-sentences.md`
 **Book:** none yet
 **Date:** 2026-12-10
-**State:** written. The suites and their fixtures are in the tree; the run against the code before the change is
-recorded under Verification.
+**State:** implemented. The suites and their fixtures are in the tree; the run against the code before the change,
+and the run after it, are recorded under Verification.
 
 ## Coverage map
 
@@ -43,6 +43,7 @@ Five suites, all stack-free. Shared pieces:
 | AC-2 | `AC-2 the control route, which answers err.message of a failed exec, fails the walk` | walk |
 | AC-2 | `AC-2 no public or signed-in answer holds child-process text when every child process fails (<kind>)` (6 cases) | walk |
 | AC-2 | `AC-2 every route in the story's site list reached the failing child in the walk` | walk |
+| Decision 5 | `Decision 5: no public or signed-in request is answered through answerOutput, and the control that is fails` | walk |
 | AC-7 | `AC-7 nothing written to stdout or stderr during the walk holds the marker` | walk |
 | AC-3 | `AC-3 each failure answer keeps the status code it has today` | handler |
 | AC-3 | `AC-3 each failure answer keeps the body keys it has today (a stack key may go)` | handler |
@@ -67,6 +68,7 @@ Five suites, all stack-free. Shared pieces:
 | AC-8 | `AC-8 with every child answering sample output, each answer equals the unchanged code's` | handler |
 | AC-8 | `AC-8 exception: the signed-in kind 10040 publish no longer answers the script's stdout` | handler |
 | AC-8 | `AC-8 exception: the point-of-view sync answers output to the owner's side only` | handler |
+| AC-8 | `the success answers left as they are still answer the program's output, unchanged, and are site-list routes` | handler |
 | AC-9 | `AC-9 known.json matches the scan, file by file, in both directions` | static |
 | AC-9 | `AC-9 known.json holds only scanned files, each with a count above zero` | static |
 | AC-9 | `AC-9 adding \`error: err.message\` to a clean handler fails the scan, naming the file` | static |
@@ -126,24 +128,41 @@ Where each test lives: AC-1 in `test/answer-failure.test.js`; AC-2 and the walk'
   variant, the status code and body keys; and for the success run, each answer with the run's own keys, times and
   sample output replaced by placeholders.
 - **The shrink-only list.** `test/fixtures/failure-answers/known.json` holds each scanned file's count of flagged
-  sites, as the scan finds them today less the sites this story fixes: 298 sites in 142 files. The scan finds 363 in
-  170 files today, so 65 sites must go in Implementation, and 28 files leave the list.
+  sites. Before the change the scan found 363 sites in 170 files. Test Design set the list to 298 sites in 142 files,
+  the Architecture's site list taken out. Implementation also fixed the fifteen routes below, so the list now holds
+  287 sites in 137 files: 76 sites went, in 42 files, and 33 files left the list. The sync handler keeps one site, its
+  owner's-side answer of the sync's stderr, for story 21.
 - **Registration.** The five suites are in `test/registry.js` after story 13's.
 
 ## How the written suite differs from the plan
 
 - **The walk judges every public and signed-in route, not only the site list's.** That is what AC-2 asks. Run on the
   unchanged code, it also flags fifteen routes outside the site list whose answers hold child-process text. Decision 8
-  holds the walk at full compliance, so Implementation fixes those too, or the story's list grows to take them in.
-- **Two reads are left out of the walk's judgement** (`BY_DESIGN` in the walk suite). They answer host state by
-  design, which the story puts out of scope.
+  holds the walk at full compliance, so Implementation fixed those too; the story's count says so.
+- **Two reads are left out of the walk's judgement** (`BY_DESIGN` in the walk suite). They are reads that answer host
+  state by design, queued for the owner's decision.
+- **Two success answers and one success-time message are left as they are.** The router status's `process.detail`
+  and the service logs' `logs` answer host state by design and are queued with those reads; the relay statistics'
+  parse message is Class B, for story 20. Their failure answers are judged like the rest. The handler suite lists them
+  (`HOST_STATE_SUCCESS`, `CLASS_B_SUCCESS`) and fails when one stops answering the program's output, so the list
+  can't go stale.
+- **Decision 5 has its own check.** The walk records each answer that goes through `answerOutput`, asks
+  `resolveRouteAccess` for the route's access, and fails on a public or signed-in one. A control route that answers
+  through `answerOutput` must fail it.
+- **AC-3's text check compares answers of one status.** A route may already answer a missing program and a non-zero
+  exit with different statuses: a profile search whose grep found nothing answers 200 with no matches, and a missing
+  program answers 400. The first AC-3 check holds each variant to the status it had, so the text check compares
+  within a status.
 - **The sign-in check is a handler case, not a walk case.** The walk sends a hex key in every body, so it never
   reaches the failure; the handler suite sends a body field of each type.
 - **Status codes and body keys stay, with one allowance.** A key that held a stack today (the sign-in check) may go.
-- **The customer copy of the NIP-85 publish script is read, not run.** It starts its main work when required, so the
-  test checks that the stored key no longer reaches the decoder directly. The other copy is run.
-- **Story 13's allowance.** Story 13's scan allows two lines of the orphaned-process read by their text. This suite
-  leaves that test passing; the allowance moves with the code in Implementation.
+- **The customer copy of the NIP-85 publish script is read, not run.** Requiring it calls `main()`, which reads the
+  customer's stored keys and goes on to Neo4j and the relays; the file exports nothing a test could call. A run would
+  need the stack this suite does without. So the test reads the source and checks that the stored key is no longer
+  handed to the library's decoder bare. The other copy exports `createEvent`, which decodes the key, and is run.
+- **Story 13's allowance.** Story 13's scan allowed two lines of the orphaned-process read by their text. Those lines
+  now live in `src/lib/process-label.js`, and the allowance moved with them; story 13's suite still passes, 105 of
+  105.
 
 ## How to run
 
@@ -176,3 +195,17 @@ Run on 2026-12-10 against the code before the change. Every suite fails, each fo
 Unchanged and passing: `node test/one-helper-runs-cypher-shell.test.js` (105 passed),
 `node test/admin-action-sweep.test.js` (9 passed), `bash scripts/harness-lint.sh` (clean). `~/.tapestry/lmdb` does
 not exist after the runs.
+
+Run on 2026-12-10 after Implementation. Every suite passes:
+
+- `answer-failure`: 27 passed.
+- `failure-answers-scan`: 20 passed. `known.json` holds 287 sites in 137 files.
+- `failure-answers-walk`: 12 passed.
+- `failure-answers-handlers`: 15 passed.
+- `host-state-reads`: 9 passed.
+
+Also passing: `node test/one-helper-runs-cypher-shell.test.js` (105 passed), `node test/admin-action-sweep.test.js`
+(9 passed), `node test/task-process-reads-owner.test.js` (6 passed), the suites that name a changed file (151 of
+them), and `bash scripts/harness-lint.sh` (clean). Two of those suites expected the old text in a failure answer and
+now expect a reason from the closed list: `assistant-publish-relays` (E1) and `assistant-self-map-publish` (C2).
+`~/.tapestry/lmdb` does not exist after the runs.

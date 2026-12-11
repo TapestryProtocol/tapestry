@@ -4,6 +4,7 @@
  */
 
 const { execSync } = require('child_process');
+const { answerFailure } = require('../../../../lib/answer-failure');
 
 async function handleGetAll10040AuthorsLocally(req, res) {
     try {
@@ -22,11 +23,9 @@ async function handleGetAll10040AuthorsLocally(req, res) {
                 timeout: 60000 // 60 second timeout
             });
         } catch (execError) {
-            console.error('[get-all-10040-authors-locally] Error executing strfry command:', execError);
-            return res.status(500).json({
-                success: false,
-                message: 'Failed to execute strfry scan command',
-                error: execError.message
+            return answerFailure(res, execError, {
+                label: 'kind 10040 authors',
+                body: (reason) => ({ success: false, message: 'Failed to execute strfry scan command', error: reason })
             });
         }
         

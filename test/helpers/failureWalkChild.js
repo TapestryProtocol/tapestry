@@ -24,14 +24,16 @@
  *   inputs      { 'METHOD /route/path': { path, query, body } }: a route's own parameters, over the common ones
  *   only        [route]: walk only these routes ("METHOD /path" as registered)
  *   control     true: also register GET /api/__failure_walk_control__, which answers err.message of a failed
- *               exec, and send it one request as a public route (the walk's own control)
+ *               exec, and GET /api/__failure_walk_output_control__, which answers through answerOutput, and send each
+ *               one request as a public route (the walk's own controls)
  *   requests    [{ key, method, path, query, body, as }]: requests to send as well; `as` is 'public', 'signed-in'
  *               or 'owner'
  *   timeoutMs   how long a request may take before what it sent so far is recorded as its answer
  * }
  *
  * The result: { registerError, ms, routes, results: [{ key, route, method, path, access, as, status, contentType, body,
- * timedOut, output, calls, otherCalls }], unscoped } where `output` is everything written to stdout and stderr while the request was being
+ * timedOut, output, answeredOutput, calls, otherCalls }], unscoped }, answeredOutput being true when the answer went
+ * through answerOutput where `output` is everything written to stdout and stderr while the request was being
  * handled (followed through callbacks and promises by an AsyncLocalStorage), `calls` the child processes the request
  * started (failingChildProcess.js records), and `unscoped` what was written outside any request.
  *
@@ -245,6 +247,9 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true }));
   if (SCENARIO.control) {
+    app.get('/api/__failure_walk_output_control__', (req, res) => {
+      require(path.join(ROOT, 'src/lib/answer-failure')).answerOutput(res, 'wf-output', { success: true });
+    });
     app.get('/api/__failure_walk_control__', (req, res) => {
       require('child_process').exec('wf-control', (err) => {
         if (err) return res.status(500).json({ success: false, error: err.message });
@@ -263,6 +268,15 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
     if (store) { store.reachedHandler = true; }
     next();
   });
+  // Every call to answerOutput, by the request it answered: only the owner's side may get a program's output
+  // (ADR security-auth-exposure/0008 Decision 5). Patched before the handlers load, since they take it when they do.
+  const answerFailureModule = require(path.join(ROOT, 'src/lib/answer-failure'));
+  const realAnswerOutput = answerFailureModule.answerOutput;
+  answerFailureModule.answerOutput = function answerOutput(...args) {
+    const store = context.getStore();
+    if (store) store.answeredOutput = true;
+    return realAnswerOutput.apply(this, args);
+  };
   try {
     await require(path.join(ROOT, 'src/api')).register(app);
   } catch (e) {
@@ -324,6 +338,7 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
       out.body = split < 0 ? '' : raw.slice(split + 4);
       const store = stores.get(req.key);
       out.output = store ? store.output.join('') : '';
+      out.answeredOutput = Boolean(store && store.answeredOutput);
       resolve(out);
     };
     const sock = net.connect({ host: '127.0.0.1', port: SERVER_PORT });
@@ -359,6 +374,7 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
   }
   if (SCENARIO.control) {
     requests.push({ key: 'GET /api/__failure_walk_control__ as public', route: 'GET /api/__failure_walk_control__', method: 'GET', path: '/api/__failure_walk_control__', access: 'public', as: 'public' });
+    requests.push({ key: 'GET /api/__failure_walk_output_control__ as public', route: 'GET /api/__failure_walk_output_control__', method: 'GET', path: '/api/__failure_walk_output_control__', access: 'public', as: 'public' });
   }
   for (const r of SCENARIO.requests || []) requests.push({ route: r.key, ...r, access: r.as || 'public' });
 

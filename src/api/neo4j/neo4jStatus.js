@@ -5,6 +5,7 @@
 
 const { exec } = require('child_process');
 const { runCypherShell } = require('../../lib/cypher-shell');
+const { logFailure } = require('../../lib/answer-failure');
 
 // Each query's error is logged as the helper's fixed message (story security-auth-exposure #13).
 const connectionFor = (user, password) => ({ user, password });
@@ -71,7 +72,7 @@ function getNeo4jStatus(req, res) {
                 res.json(result);
             })
             .catch(error => {
-                console.error('Error checking Neo4j service:', error);
+                logFailure('checking neo4j service', error);
                 result.success = false;
                 result.error = error.message;
                 res.json(result);
@@ -129,11 +130,11 @@ function getNeo4jStatus(req, res) {
                         result.users.total = parseInt(match[1], 10);
                     }
                 } catch (e) {
-                    console.error('Error parsing NostrUser count:', e);
+                    logFailure('parsing nostruser count', e);
                 }
                 resolve();
             }, (error) => {
-                console.error('Error counting NostrUser nodes:', error);
+                logFailure('counting nostruser nodes', error);
                 resolve();
             });
         })
@@ -151,11 +152,11 @@ function getNeo4jStatus(req, res) {
                         result.relationships.total = parseInt(match[1], 10);
                     }
                 } catch (e) {
-                    console.error('Error parsing relationship count:', e);
+                    logFailure('parsing relationship count', e);
                 }
                 resolve();
             }, (error) => {
-                console.error('Error counting relationships:', error);
+                logFailure('counting relationships', error);
                 resolve();
             });
         })
@@ -174,11 +175,11 @@ function getNeo4jStatus(req, res) {
                             result.relationships[relType.toLowerCase()] = parseInt(match[1], 10);
                         }
                     } catch (e) {
-                        console.error(`Error parsing ${relType} count:`, e);
+                        logFailure(`parsing ${relType.toLowerCase()} count`, e);
                     }
                     resolve();
                 }, (error) => {
-                    console.error(`Error counting ${relType} relationships:`, error);
+                    logFailure(`counting ${relType.toLowerCase()} relationships`, error);
                     resolve();
                 });
             })
@@ -198,11 +199,11 @@ function getNeo4jStatus(req, res) {
                         result.relationships.recent = parseInt(match[1], 10);
                     }
                 } catch (e) {
-                    console.error('Error parsing recent relationship count:', e);
+                    logFailure('parsing recent relationship count', e);
                 }
                 resolve();
             }, (error) => {
-                console.error('Error counting recent relationships:', error);
+                logFailure('counting recent relationships', error);
                 resolve();
             });
         })
@@ -215,9 +216,8 @@ function getNeo4jStatus(req, res) {
             res.json(result);
         })
         .catch(error => {
-            console.error('Error collecting Neo4j status data:', error);
             result.success = false;
-            result.error = error.message;
+            result.error = `Could not read the Neo4j status (${logFailure('neo4j status', error)}).`;
             res.json(result);
         });
 }
