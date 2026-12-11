@@ -35,7 +35,7 @@
  *     -H 'Content-Type: application/json' \
  *     -d '{"parentUuid":"<superset or set uuid>","name":"<set name>","description":"<optional>"}'
  *
- * The import surface — crypto, the Neo4j driver, the firmware alias layer, the
+ * The import surface — crypto, the Neo4j driver, the installed firmware (src/lib/routeFirmware.js), the
  * auth middleware and the d-tag helper, nothing else — is the structural
  * guarantee that this module cannot sign or store an event; it is enforced by
  * test/event-less-create-set.test.js.
@@ -44,18 +44,20 @@
 const crypto = require('crypto');
 const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
 const { keyNode } = require('../../lib/tapestry-key-cypher');
-const firmware = require('./firmware');
+const firmware = require('../../lib/routeFirmware');
 const { isOwner } = require('../../middleware/auth');
 const { childDTag } = require('../../lib/dtag');
 
-// Class-thread relationship types, resolved through the firmware alias layer
+// Class-thread relationship types, resolved through the installed firmware
 // (as relationships.js does), so an alias change cannot silently orphan these
-// writes. Only these firmware-derived values are interpolated into Cypher.
-const REL = {
-  INITIATION: firmware.relAlias('CLASS_THREAD_INITIATION'),
-  PROPAGATION: firmware.relAlias('CLASS_THREAD_PROPAGATION'),
-  TERMINATION: firmware.relAlias('CLASS_THREAD_TERMINATION'),
-};
+// writes. Only these firmware-derived values are interpolated into Cypher. Each
+// key is read when a request reads it, from the snapshot the request loaded
+// (ADR graph-operations-first-slice/0112 Decision 3).
+const REL = firmware.relNames({
+  INITIATION: 'CLASS_THREAD_INITIATION',
+  PROPAGATION: 'CLASS_THREAD_PROPAGATION',
+  TERMINATION: 'CLASS_THREAD_TERMINATION',
+});
 
 const SET_KIND = 39999;
 

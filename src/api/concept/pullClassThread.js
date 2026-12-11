@@ -47,7 +47,12 @@
 
 const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
 const { buildImportCypher, executeCypher } = require('../neo4j/eventSync');
-const firmware = require('../normalize/firmware');
+const routeFirmware = require('../../lib/routeFirmware');
+const installedFirmware = require('../../lib/installedFirmware');
+
+// The community relay the class thread is walked on: a property of this route, not of a concept (story
+// graph-operations-first-slice #112, ADR graph-operations-first-slice/0112 Decision 9).
+const COMMUNITY_RELAY = 'wss://dcosl.brainstorm.world';
 
 const API_BASE = process.env.TAPESTRY_API_BASE || 'http://localhost:80';
 
@@ -92,37 +97,39 @@ async function handlePullCommunityClassThread(req, res) {
       if (parts.length >= 3) slug = parts.slice(2).join(':');
     }
 
-    // ── Lookup communityReference from firmware manifest ────────────
-    const manifest = firmware.getManifest();
-    const entry = (manifest.concepts || []).find(c => c.slug === slug);
-    if (!entry || !entry.communityReference) {
+    // ── Lookup communityReference from the installed firmware ───────
+    // The concept is one the installed firmware names, by slug or by its header's address; its community references
+    // are the addresses its header's pointer b tags name, read from the graph (ADR graph-operations-first-slice/0112
+    // Decision 9). With several, the first, in address order, whose community superset is in the graph.
+    await routeFirmware.load();
+    const entry = installedFirmware.concepts().find(c => c.address && (c.slug === slug || c.address === handle));
+    const refs = entry
+      ? ((await routeFirmware.communityReferences([entry.address])).get(entry.address) || []).filter(r => r.startsWith('39998:'))
+      : [];
+    if (!refs.length) {
       return res.status(400).json({
         success: false,
-        error: `no communityReference for handle "${handle}" — Phase B pull is only available for concepts carrying communityReference in the firmware manifest`,
+        error: `no communityReference for handle "${handle}" — Phase B pull is only available for concepts of the installed firmware whose header points at a community concept`,
       });
+    }
+    const supersetOf = (ref) => { const p = ref.split(':'); return `39999:${p[1]}:${p.slice(2).join(':')}-superset`; };
+    let headerATag = refs[0];
+    if (refs.length > 1) {
+      const wired = await runCypher(
+        `MATCH (s:Superset) WHERE s.uuid IN $u RETURN s.uuid AS uuid`,
+        { u: refs.map(supersetOf) }
+      );
+      const present = new Set(wired.map(r => r.uuid));
+      headerATag = refs.find(r => present.has(supersetOf(r))) || refs[0];
     }
 
-    const cr = entry.communityReference;
-    const parts = String(cr.headerATag || '').split(':');
-    if (parts.length < 3 || parts[0] !== '39998') {
-      return res.status(400).json({
-        success: false,
-        error: `malformed communityReference.headerATag "${cr.headerATag}"`,
-      });
-    }
+    const parts = headerATag.split(':');
     const curatorPk = parts[1];
     const conceptDTag = parts.slice(2).join(':');
     const curatorHeaderUuid = `39998:${curatorPk}:${conceptDTag}`;
     const communitySupersetUuid = `39999:${curatorPk}:${conceptDTag}-superset`;
     const curatorSetConceptUuid = `39998:${curatorPk}:set`;
-    const relays = (cr.relayHints || []).join(',');
-
-    if (!relays) {
-      return res.status(400).json({
-        success: false,
-        error: `no relayHints in communityReference for "${handle}"`,
-      });
-    }
+    const relays = COMMUNITY_RELAY;
 
     // ── Verify #11 anchor exists locally ────────────────────────────
     const anchorRows = await runCypher(

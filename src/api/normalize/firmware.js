@@ -22,14 +22,10 @@ const FIRMWARE_DIR = process.env.TAPESTRY_FIRMWARE_DIR
   ? path.resolve(process.env.TAPESTRY_FIRMWARE_DIR)
   : path.resolve(__dirname, '../../../firmware/active');
 
-/**
- * A JSON schema node's word types, coarse to fine: every JSON schema is a validation tool, since firmware's manifest
- * makes json schema's superset a set of validation tool's (sets.validation-tools). Every writer of a JSON schema's
- * word block writes a copy of this, so validation tool's class thread and the node's wordTypes agree (story
- * graph-operations-first-slice #47, ADR graph-operations-first-slice/0047 Decision 8). firmware's json-schema.json files
- * say the same, and test/firmware-nodes-hold-their-concepts-keys.test.js holds both to the manifest's wiring.
- */
-const JSON_SCHEMA_WORD_TYPES = Object.freeze(['word', 'validationTool', 'jsonSchema']);
+// A JSON schema node's word types, coarse to fine (ADR graph-operations-first-slice/0047 Decision 8). Code's list, kept
+// in src/lib/jsonSchemaWordTypes.js (ADR graph-operations-first-slice/0112 Decision 11); exported here too, the same
+// array, for the readers that have not moved.
+const { JSON_SCHEMA_WORD_TYPES } = require('../../lib/jsonSchemaWordTypes');
 
 let _manifest = null;
 let _relationshipTypes = null;
