@@ -41,6 +41,9 @@
  *   LE29 an element keyed '{}', the placeholder the codebase reads as no key, is neither listed nor counted, and paging
  *        reaches the last page (review round 1, Finding 1)
  *   LE30 an author scored exactly at the cutoff isn't above it, so their element is left out (review round 1, ask 5)
+ *
+ * Story tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003 Decision 2) adds the input sets: LE26 names it, and
+ * fails until the read changes. test/operations/graph/list-elements-sets.test.js tests it.
  */
 
 const fs = require('fs');
@@ -489,7 +492,7 @@ test('LE26: it is listed for an admin with its inputs and refusals, and has its 
   const e = ((list.body.data && list.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'list-elements');
   assert(e, `graph list-elements is listed for an admin; problems: ${show(list.body.data && list.body.data.problems)}`);
   assert(e.kind === 'read' && e.method === 'GET' && e.access === 'owner-and-admins' && e.route === ROUTE && e.command === 'tapestry graph list-elements', `a GET read for the owner and admins; got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route, command: e.command })}`);
-  assert(show(Object.keys(e.inputs).sort()) === show(['concept', 'cursor', 'direct', 'limit', 'pov', 'set']), `its inputs: concept, set, direct, pov, limit and cursor; got ${show(Object.keys(e.inputs))}`);
+  assert(show(Object.keys(e.inputs).sort()) === show(['concept', 'cursor', 'direct', 'limit', 'pov', 'set', 'sets']), `its inputs: concept, set, direct, sets (story tapestry-explorer-read #3), pov, limit and cursor; got ${show(Object.keys(e.inputs))}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
   for (const c of ['concept-or-set:400', 'unknown-node:404', 'not-a-concept:409', 'not-a-set:409', 'unknown-pov:400', 'invalid-cursor:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
     assert(codes.includes(c), `its refusals include ${c}; got ${show(codes)}`);
@@ -503,7 +506,7 @@ test('LE26: it is listed for an admin with its inputs and refusals, and has its 
   const line = (child.stdout || '').split('RESULT:')[1];
   const docs = line ? JSON.parse(line) : null;
   assert(docs && show(docs.methods) === show(['get']), `/docs has GET ${ROUTE}; got ${line} ${(child.stderr || '').slice(-300)}`);
-  assert(show(docs.names) === show(['concept', 'cursor', 'direct', 'limit', 'pov', 'set']), `/docs gives its six query parameters; got ${show(docs.names)}`);
+  assert(show(docs.names) === show(['concept', 'cursor', 'direct', 'limit', 'pov', 'set', 'sets']), `/docs gives its seven query parameters, sets among them (story tapestry-explorer-read #3); got ${show(docs.names)}`);
 });
 
 test('LE27: its paging, point of view and node shape are reads.js\'s, and the catalog\'s Conventions say so', () => {
@@ -533,7 +536,12 @@ test('LE27: its paging, point of view and node shape are reads.js\'s, and the ca
   assert(x.limit[1].type === 'integer' && x.limit[1].minimum === 1 && x.limit[1].maximum === 200 && x.limit[1].default === 50, `the limit is 1 to 200, 50 by default; got ${show(x.limit[1])}`);
   assert(x.pov[1].default === 'owner', `pov is the owner's by default; got ${show(x.pov[1])}`);
   for (const r of [x.invalidCursor, x.unknownPov]) assert(r && x.refusals.some((y) => y.code === r.code && y.status === r.status), `it declares reads.js's ${show(r)}; got ${show(x.refusals)}`);
-  assert(x.node[1] && show(x.node[0]) === show(x.node[1]), `its elements are reads.js's NODE; got ${show(x.node)}`);
+  // Story tapestry-explorer-read #3 adds sets to an element (ADR tapestry-explorer-read/0003 Decision 2), so an element
+  // is reads.js's NODE, its required facts and each of its properties as NODE gives them, and sets beside them
+  // (corrected at Implementation, story #3's Deviations).
+  const [item, node] = x.node;
+  const nodeFacts = item && node && show(item.required) === show(node.required) && Object.keys(node.properties).every((p) => show(item.properties[p]) === show(node.properties[p]));
+  assert(nodeFacts && Object.keys(item.properties).every((p) => p in node.properties || p === 'sets'), `its elements are reads.js's NODE, with sets beside its facts; got ${show(x.node)}`);
   assert(x.povSchema[1] && show(x.povSchema[0]) === show(x.povSchema[1]), `its pov is reads.js's POV; got ${show(x.povSchema)}`);
   const text = fs.readFileSync(CATALOG, 'utf8');
   const conventions = (text.split(/\n## Conventions\n/)[1] || '').split(/\n## /)[0];

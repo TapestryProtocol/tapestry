@@ -1,0 +1,46 @@
+import { Navigate, useParams } from 'react-router-dom';
+import { CONCEPTS_PATH, conceptPath } from '@tapestry/explorerAddress';
+import ConceptsPage from './ConceptsPage';
+import ConceptPage from './ConceptPage';
+import ConceptOverview from './ConceptOverview';
+import ElementsTable from './ElementsTable';
+import SetsTable from './SetsTable';
+
+/**
+ * The Explorer's child routes (ADR tapestry-explorer-read/0003 Decision 5). App.jsx mounts them under one route,
+ * { path: '/explorer', element: <ExplorerPage />, children: explorerRoutes }, whose page keeps the gate and the frame
+ * and renders the matched child through <Outlet>.
+ *
+ *   /explorer                          the Concepts table, with replace
+ *   /explorer/concepts                 the Concepts page: K1's head and the Concepts table
+ *   /explorer/concept/{key}            one concept on "Overview"; /elements and /sets open its tables
+ *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
+ *   /explorer/...                      any other path: the Concepts table, with replace
+ *
+ * Every address comes from src/lib/explorerAddress.js; a redirect inside a splat route gives an absolute one.
+ */
+
+// Any other path under a concept opens that concept's "Overview".
+function ToOverview() {
+  const { key } = useParams();
+  return <Navigate to={conceptPath(key)} replace />;
+}
+
+const explorerRoutes = [
+  { index: true, element: <Navigate to={CONCEPTS_PATH} replace /> },
+  { path: 'concepts', element: <ConceptsPage /> },
+  {
+    path: 'concept/:key',
+    element: <ConceptPage />,
+    children: [
+      { index: true, element: <ConceptOverview /> },
+      { path: 'elements', element: <ElementsTable /> },
+      { path: 'sets', element: <SetsTable /> },
+      { path: '*', element: <ToOverview /> },
+    ],
+  },
+  { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },
+];
+
+export default explorerRoutes;
+export { explorerRoutes };

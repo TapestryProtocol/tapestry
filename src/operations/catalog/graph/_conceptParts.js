@@ -16,9 +16,14 @@
  *   placementGraph(read)   the structure "Sits under" reads, in two statements over the class threads alone, never
  *                          over elements (ADR tapestry-explorer-read/0002 Decision 2) → { headers, links, wordKey }:
  *                          each keyed concept header with its supersets, each class thread propagation at a superset or
- *                          above one as { from, to } (opaque ids, from the node that holds to the node held), and the
- *                          concept word's tapestryKey
- *   placementOf(key, graph)  pure: where the concept keyed `key` sits, as { reading, chain } (Decision 2's rule)
+ *                          above one as { from, to, holder, held } (from and to opaque ids, from the node that holds to
+ *                          the node held; holder and held each that node's { tapestryKey, name }, ADR
+ *                          tapestry-explorer-read/0003 Decision 1), and the concept word's tapestryKey
+ *   placementOf(key, graph)  pure: where the concept keyed `key` sits, as { reading, chain, steps } (ADR 0002 Decision
+ *                          2's rule for the chain; ADR 0003 Decision 1's for the steps)
+ *   conceptNode(read, key)  the node a `concept` input names, refused as graph list-elements refuses it: unknown-node
+ *                          for a key no node has (a change entry aside), not-a-concept for a node that is no concept
+ *                          header, each in list-elements' words (ADR tapestry-explorer-read/0003 Decisions 1 and 3)
  *
  * A walk goes through every superset or primary property a concept has, and the count takes each node once. Sets and
  * properties are structure: they count whoever wrote them. A node with no tapestryKey or the placeholder '{}' counts for
@@ -28,6 +33,31 @@
 
 const { types, asCount } = require('./_walk');
 const { rel, firmwareUuid } = require('./_concepts');
+const { refusal } = require('../../refusal');
+
+// graph list-elements' two refusals of a concept, which graph list-concepts and graph list-sets give in its words.
+const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A concept that names no node of the graph (a change entry is not one)' });
+const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: "A concept that isn't a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in)" });
+
+/** The node keyed `key`, as a concept: refused unknown-node or not-a-concept, in graph list-elements' words. */
+async function conceptNode(read, key) {
+  const found = await read(
+    `MATCH (n:TapestryNode {tapestryKey: $key})
+     WHERE NOT n:GraphChange
+     RETURN n.tapestryKey AS key, n:ConceptHeader OR n:ListHeader AS isHeader, n:Superset AS isSuperset, n:Set AS isSet,
+            n.uuid IS NOT NULL AS hasAddress`,
+    { key },
+  );
+  if (!found.length) throw refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${key}, which concept names.`, { input: 'concept' });
+  const node = found[0];
+  if (!node.isHeader) {
+    const setKind = node.hasAddress ? (node.isSuperset ? 'a superset' : node.isSet ? 'a set' : null) : null;
+    throw refusal(NOT_A_CONCEPT.code, setKind
+      ? `${key} is ${setKind}, not a concept header: pass it as set to list its elements.`
+      : `${key} is not a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in), so it has no elements to list.`, { input: 'concept' });
+  }
+  return node;
+}
 
 /** The walk to `s`, a concept's sets, its superset among them. Nothing comes from input. */
 function setsWalk(T) {
@@ -74,9 +104,20 @@ const headersStatement = (T) => `MATCH (h:TapestryNode)
 const linksStatement = (T) => `MATCH (:Superset)<-[:${T.PROP}*0..]-(x)
      WITH DISTINCT x
      MATCH (a)-[:${T.PROP}]->(x)
-     RETURN DISTINCT elementId(a) AS from, elementId(x) AS to`;
+     RETURN DISTINCT elementId(a) AS from, elementId(x) AS to,
+            a.tapestryKey AS fromKey, coalesce(a.tapestryValue, a.name) AS fromName,
+            x.tapestryKey AS toKey, coalesce(x.tapestryValue, x.name) AS toName`;
 
-/** The structure placementOf reads: { headers: [{ tapestryKey, name, supersets }], links: [{ from, to }], wordKey }. */
+/** A node of a step, { tapestryKey, name }: a key of {} or none, and a name of '' or none, read as null. */
+const refOf = (key, name) => ({
+  tapestryKey: typeof key === 'string' && key !== '' && key !== '{}' ? key : null,
+  name: typeof name === 'string' && name !== '' ? name : null,
+});
+
+/**
+ * The structure placementOf reads: { headers: [{ tapestryKey, name, supersets }], links: [{ from, to, holder, held }],
+ * wordKey }. Each link names its two nodes' keys and names, which the steps of ADR 0003 Decision 1 answer.
+ */
 async function placementGraph(read) {
   const T = types();
   const rows = await read(headersStatement(T), {});
@@ -88,7 +129,11 @@ async function placementGraph(read) {
     if (wordKey === null && word && r.uuid === word) wordKey = r.tapestryKey;
     return { tapestryKey: r.tapestryKey, name, supersets: (r.supersets || []).filter((x) => x !== null && x !== undefined) };
   });
-  return { headers, links: links.map((l) => ({ from: l.from, to: l.to })), wordKey };
+  return {
+    headers,
+    links: links.map((l) => ({ from: l.from, to: l.to, holder: refOf(l.fromKey, l.fromName), held: refOf(l.toKey, l.toName) })),
+    wordKey,
+  };
 }
 
 /** Names from A to Z without case, then as written, then by tapestryKey; a header with no name last. */
@@ -109,7 +154,15 @@ function indexesOf(graph) {
     byKey.set(h.tapestryKey, h);
     for (const s of h.supersets || []) { if (!owners.has(s)) owners.set(s, []); owners.get(s).push(h); }
   }
-  for (const l of graph.links || []) { if (!holders.has(l.to)) holders.set(l.to, []); holders.get(l.to).push(l.from); }
+  const refs = new Map();
+  for (const l of graph.links || []) {
+    if (!holders.has(l.to)) holders.set(l.to, []);
+    holders.get(l.to).push(l.from);
+    if (l.holder && !refs.has(l.from)) refs.set(l.from, l.holder);
+    if (l.held && !refs.has(l.to)) refs.set(l.to, l.held);
+  }
+  /** A node of a step by its id: its { tapestryKey, name }, or nulls where the graph names neither. */
+  const refAt = (id) => refs.get(id) || { tapestryKey: null, name: null };
   const parents = new Map();
   /**
    * The concepts a header sits under, in name order: from each of its supersets up the class threads, the headers of
@@ -133,7 +186,37 @@ function indexesOf(graph) {
     parents.set(h.tapestryKey, list);
     return list;
   }
-  const ix = { byKey, parentsOf };
+  /**
+   * Whether a way up the class threads from `x` reaches a superset of `to` and passes no other concept's superset: the
+   * parent relation parentsOf walks, from one node.
+   */
+  function reaches(x, to) {
+    const seen = new Set();
+    const stack = [x];
+    while (stack.length) {
+      const y = stack.pop();
+      if (seen.has(y)) continue;
+      seen.add(y);
+      if (owners.has(y)) { if (owners.get(y).some((p) => p.tapestryKey === to.tapestryKey)) return true; continue; }
+      for (const z of holders.get(y) || []) stack.push(z);
+    }
+    return false;
+  }
+  /**
+   * The step from concept `from` to its parent `to` (ADR 0003 Decision 1): a superset of `from` and the node that holds
+   * it directly on a way up to a superset of `to` that passes no other concept's superset. With several, the superset
+   * first, then the holder, each by name from A to Z without case, then as written, then by tapestryKey.
+   */
+  function stepOf(from, to) {
+    const order = (a, b) => nameOrder({ name: a.name, tapestryKey: a.tapestryKey || '' }, { name: b.name, tapestryKey: b.tapestryKey || '' });
+    const found = [];
+    for (const s of from.supersets || []) {
+      for (const x of holders.get(s) || []) if (reaches(x, to)) found.push({ superset: refAt(s), set: refAt(x), ids: `${s} ${x}` });
+    }
+    found.sort((a, b) => order(a.superset, b.superset) || order(a.set, b.set) || byCode(a.ids, b.ids));
+    return found.length ? { superset: found[0].superset, set: found[0].set } : { superset: { tapestryKey: null, name: null }, set: { tapestryKey: null, name: null } };
+  }
+  const ix = { byKey, parentsOf, stepOf };
   INDEXES.set(graph, ix);
   return ix;
 }
@@ -144,19 +227,21 @@ function indexesOf(graph) {
  * concept twice. The first time it reaches the word, the chain to the word wins: reaches-word. If it never does, the
  * chain goes to the first concept reached that sits under no concept, or, where every concept reached sits under
  * another (only loops), to the last concept reached: outside. A concept under no concept at all reads under-none.
- * Each step of the chain is { tapestryKey, name }, nearest first.
+ * Each step of the chain is { tapestryKey, name }, nearest first. `steps` has a step for each, in the same order: the
+ * superset and the set it passes through, { superset, set } (ADR tapestry-explorer-read/0003 Decision 1).
  */
 function placementOf(key, graph) {
-  const { byKey, parentsOf } = indexesOf(graph);
+  const { byKey, parentsOf, stepOf } = indexesOf(graph);
   const start = byKey.get(key);
-  if (!start || !start.supersets || !start.supersets.length) return { reading: 'no-superset', chain: [] };
-  if (graph.wordKey && key === graph.wordKey) return { reading: 'is-word', chain: [] };
-  if (!parentsOf(start).length) return { reading: 'under-none', chain: [] };
+  if (!start || !start.supersets || !start.supersets.length) return { reading: 'no-superset', chain: [], steps: [] };
+  if (graph.wordKey && key === graph.wordKey) return { reading: 'is-word', chain: [], steps: [] };
+  if (!parentsOf(start).length) return { reading: 'under-none', chain: [], steps: [] };
   const before = new Map([[key, null]]);
   const chainTo = (k) => {
-    const out = [];
-    for (let x = k; x !== key; x = before.get(x)) { const h = byKey.get(x); out.unshift({ tapestryKey: h.tapestryKey, name: h.name }); }
-    return out;
+    const path = [];
+    for (let x = k; x !== key; x = before.get(x)) path.unshift(byKey.get(x));
+    const steps = path.map((h, i) => stepOf(i === 0 ? start : path[i - 1], h));
+    return { chain: path.map((h) => ({ tapestryKey: h.tapestryKey, name: h.name })), steps };
   };
   let level = [start];
   let top = null;
@@ -168,14 +253,14 @@ function placementOf(key, graph) {
         if (before.has(p.tapestryKey)) continue;
         before.set(p.tapestryKey, c.tapestryKey);
         last = p.tapestryKey;
-        if (graph.wordKey && p.tapestryKey === graph.wordKey) return { reading: 'reaches-word', chain: chainTo(p.tapestryKey) };
+        if (graph.wordKey && p.tapestryKey === graph.wordKey) return { reading: 'reaches-word', ...chainTo(p.tapestryKey) };
         if (top === null && !parentsOf(p).length) top = p.tapestryKey;
         next.push(p);
       }
     }
     level = next;
   }
-  return { reading: 'outside', chain: chainTo(top !== null ? top : last) };
+  return { reading: 'outside', ...chainTo(top !== null ? top : last) };
 }
 
-module.exports = { setsWalk, propertiesWalk, countParts, placementGraph, placementOf };
+module.exports = { setsWalk, propertiesWalk, countParts, placementGraph, placementOf, conceptNode, UNKNOWN_NODE, NOT_A_CONCEPT };
