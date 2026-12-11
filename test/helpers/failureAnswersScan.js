@@ -198,7 +198,8 @@ function afterSecondArgument(args) {
 /** Each occurrence of `name` as a word in `args` that is not a property (`x.name`) or an object key (`{ name: …`). */
 function uses(args, name) {
   const out = [];
-  const re = new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'g');
+  // A spread (`...err`) is a use; any other `.` before the name makes it a property.
+  const re = new RegExp(`(?:(?<=\\.\\.\\.)|(?<![\\w$.]))${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'g');
   for (const m of args.matchAll(re)) {
     const before = args.slice(0, m.index).replace(/\s+$/, '');
     const after = args.slice(m.index + m[0].length);
@@ -219,6 +220,7 @@ const STRING_FORM = /(?:^|[^\w$.])(?:String|JSON\s*\.\s*stringify|util\s*\.\s*in
  */
 function wholeUse(args, use) {
   const after = use.after;
+  if (/\.\.\.\s*$/.test(args.slice(0, use.index))) return true; // { ...err } copies the error's own properties
   if (/^\s*(\?\.|\.(?!\s*toString\s*\()|\[|instanceof\b|&&|\?(?![.?])|[=!]==?)/.test(after)) return false;
   const before = args.slice(0, use.index);
   if (/(!|\btypeof\s+|\binstanceof\s+|[=!]==?\s*)$/.test(before.replace(/\s+$/, ''))) return false;
@@ -255,7 +257,11 @@ function scanSource(rel, src) {
         if (wholeUse(args, u)) whole = true;
       }
     }
-    for (const word of ['stderr', 'stdout']) if (uses(args, word).length) names.add(word);
+    for (const word of ['stderr', 'stdout']) {
+      if (uses(args, word).length) names.add(word);
+      // a child's output read as a property: result.stderr, r.stdout
+      if (new RegExp(`\\.\\s*${word}\\b`).test(args)) names.add(word);
+    }
     const stack = /\.\s*stack\b/.test(args);
     if (names.size || stack) sites.push({ line: lineAt(at), call, names: [...names].sort(), stack, whole });
   };
@@ -300,4 +306,4 @@ function sourceFiles() {
   return out.sort((a, b) => (a.rel < b.rel ? -1 : 1));
 }
 
-module.exports = { codeOnly, scanSource, scanFiles, sourceFiles, bindings, SCANNED_DIRS, SCANNED_FILES };
+module.exports = { codeOnly, closing, scanSource, scanFiles, sourceFiles, bindings, SCANNED_DIRS, SCANNED_FILES };

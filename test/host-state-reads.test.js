@@ -42,6 +42,7 @@ const CONF = [
   `BRAINSTORM_LOG_DIR=${LOG_DIR}`,
   `BRAINSTORM_MODULE_MANAGE_DIR=${path.join(ROOT, 'src/manage')}`,
   `BRAINSTORM_BASE_DIR=${DIR}`,
+  `BRAINSTORM_MODULE_BASE_DIR=${ROOT}`,
   '',
 ].join(NL);
 fs.writeFileSync(path.join(DIR, 'brainstorm.conf'), CONF);
@@ -149,6 +150,10 @@ test('AC-6 processLabel gives each process a label from the closed list', () => 
     [['/bin/bash', '/usr/local/lib/node_modules/brainstorm/src/algos/processCustomer.sh', MARK], 'brainstorm script'],
     [['/usr/sbin/sshd', '-D', MARK], 'other'],
     [[], 'other'],
+    // A Brainstorm file named by a relative path is not one: only an absolute path names the install.
+    [['node', 'usr/local/lib/node_modules/brainstorm/src/manage/x.js'], 'other'],
+    [['node', './brainstorm/src/manage/x.js'], 'other'],
+    [['/usr/bin/python3', '/usr/local/lib/node_modules/brainstorm/src/algos/x.py'], 'brainstorm script'],
   ];
   for (const [args, want] of cases) {
     const got = processLabel(args);
@@ -200,6 +205,20 @@ test('AC-6/AC-7 the orphaned-process read, when its child fails, answers and log
   assert(!got.logged.includes(MARK), `a log line holds the marker: ${(got.logged.split(NL).find((l) => l.includes(MARK)) || '').split(MARK_TEXT).join('<marker>').slice(0, 200)}`);
 });
 
+test('R22 the orphaned-process read, when reading the events fails, answers a fixed sentence and logs no marker', async () => {
+  writeEvents();
+  const before = fs.readFileSync;
+  fs.readFileSync = function readFileSync(p, ...rest) {
+    if (p === EVENTS_FILE) { const e = new Error(`fa read failed ${MARK_TEXT}`); e.stack = `Error: ${e.message}\n    at reader (/srv/${MARK}/x.js:1:1)`; throw e; }
+    return before.call(fs, p, ...rest);
+  };
+  let got;
+  try { got = await called([{ match: READ_PROCESSES, stdout: processRows }, UPTIME], (req, res) => orphaned()(req, res)); } finally { fs.readFileSync = before; }
+  assert(got.res.statusCode === 500 && got.res.body && got.res.body.error === 'Failed to get orphaned processes', `the answer: ${got.res.statusCode} ${got.text.slice(0, 200)}`);
+  assert(!got.text.includes(MARK), `the answer holds the marker: ${got.text.split(MARK).join('<marker>').slice(0, 300)}`);
+  assert(!got.logged.includes(MARK), 'a log line holds the marker');
+});
+
 /* ─────────────── the dashboard read ─────────────── */
 
 function writeOldSnapshot() {
@@ -242,6 +261,59 @@ test('AC-6 the dashboard read, with the snapshot missing, answers "State file no
   assert(keys === 'customers,error,failedTasks,priorityQueue,systemHealth,taskHistory,taskStatus,timestamp', `the body keys changed: ${keys}`);
 });
 
+/** Events that say a task is running in process 4104, so the events analysis checks whether that process is alive. */
+function writeRunningEvents() {
+  const now = new Date().toISOString();
+  const registry = JSON.parse(realRead.call(fs, path.join(ROOT, 'src/manage/taskQueue/taskRegistry.json'), 'utf8'));
+  const taskName = Object.keys(registry.tasks || {})[0];
+  fs.writeFileSync(EVENTS_FILE, `${JSON.stringify({ timestamp: now, taskName, pid: 4104, target: 'owner', eventType: 'TASK_START', metadata: { pid: 4104 } })}${NL}`);
+}
+
+test('R12 the dashboard read, with a snapshot present, starts no gatherer and nothing through a shell', async () => {
+  writeOldSnapshot();
+  writeRunningEvents();
+  const got = await called([{ match: '\\bps\\b', stdout: '4104\n' }, UPTIME], (req, res) => dashboard()(req, res));
+  assert(got.res.statusCode === 200, `status ${got.res.statusCode}: ${got.text.slice(0, 200)}`);
+  const text = (c) => (c.file ? [c.file, ...(c.args || [])].join(' ') : String(c.command));
+  assert(got.calls.some((c) => /\bps\b/.test(text(c))), `the events analysis checked no running process: ${got.calls.map((c) => text(c).slice(0, 60)).join(', ')}`);
+  const shelled = got.calls.filter((c) => c.shell);
+  assert(shelled.length === 0, `started through a shell: ${shelled.map((c) => `${c.fn}(${text(c).slice(0, 80)})`).join(', ')}`);
+  const gatherers = got.calls.filter((c) => /systemStateGatherer|gatherFullState/.test(text(c)));
+  assert(gatherers.length === 0, `started the gatherer: ${gatherers.map((c) => text(c).slice(0, 80)).join(', ')}`);
+});
+
+test('R19 the dashboard read answers no stored message beside any error status, parse_error included', async () => {
+  writeOldSnapshot();
+  const state = JSON.parse(realRead.call(fs, STATE_FILE, 'utf8'));
+  state.systemHealth.neo4j = { status: 'parse_error', message: `fa could not parse ${MARK}` };
+  fs.writeFileSync(STATE_FILE, JSON.stringify(state));
+  const got = await called([UPTIME], (req, res) => dashboard()(req, res));
+  assert(!got.text.includes(MARK), `the answer holds the marker: ${got.text.split(MARK).join('<marker>').slice(0, 300)}`);
+  assert(got.res.body.systemHealth.neo4j.message === 'unavailable', `neo4j: ${JSON.stringify(got.res.body.systemHealth.neo4j)}`);
+});
+
+test('R22 the dashboard read, given a snapshot it cannot parse, answers the fallback and logs no marker', async () => {
+  fs.writeFileSync(STATE_FILE, `{"customers": ${MARK} not json`);
+  const got = await called([UPTIME], (req, res) => dashboard()(req, res));
+  assert(got.res.body && got.res.body.error === 'State file not available', `the answer: ${got.text.slice(0, 200)}`);
+  assert(!got.text.includes(MARK), 'the answer holds the marker');
+  assert(!got.logged.includes(MARK), `a log line holds the marker: ${(got.logged.split(NL).find((l) => l.includes(MARK)) || '').split(MARK).join('<marker>').slice(0, 200)}`);
+});
+
+test('R22 the dashboard read, when reading its configuration fails, answers a fixed sentence and logs no marker', async () => {
+  writeOldSnapshot();
+  const before = fs.readFileSync;
+  fs.readFileSync = function readFileSync(p, ...rest) {
+    if (p === '/etc/brainstorm.conf') throw new Error(`fa conf unreadable ${MARK_TEXT}`);
+    return before.call(fs, p, ...rest);
+  };
+  let got;
+  try { got = await called([UPTIME], (req, res) => dashboard()(req, res)); } finally { fs.readFileSync = before; }
+  assert(got.res.statusCode === 500 && got.res.body && got.res.body.error === 'Internal server error', `the answer: ${got.res.statusCode} ${got.text.slice(0, 200)}`);
+  assert(!got.text.includes(MARK), `the answer holds the marker: ${got.text.split(MARK).join('<marker>').slice(0, 300)}`);
+  assert(!got.logged.includes(MARK), 'a log line holds the marker');
+});
+
 /* ─────────────── the gatherer ─────────────── */
 
 function gatherer() {
@@ -269,6 +341,25 @@ test('AC-6 the gatherer writes `unavailable` where a read failed, and logs no ma
   for (const part of ['diskSpace', 'memory', 'processes']) {
     assert(JSON.stringify(health[part] || null).includes('unavailable'), `systemHealth.${part} does not say unavailable: ${JSON.stringify(health[part] || null).slice(0, 160)}`);
   }
+});
+
+test('R22 the gatherer, when reading a customer\'s state fails, writes `unavailable` and logs no marker', async () => {
+  const CUSTOMERS = '/var/lib/brainstorm/customers/customers.json';
+  const beforeRead = fs.readFileSync;
+  const beforeExists = fs.existsSync;
+  fs.existsSync = function existsSync(p) { return p === CUSTOMERS ? true : beforeExists.call(fs, p); };
+  fs.readFileSync = function readFileSync(p, ...rest) { return p === CUSTOMERS ? JSON.stringify([{ pubkey: 'ab'.repeat(32), name: 'fa' }]) : beforeRead.call(fs, p, ...rest); };
+  let out;
+  let got;
+  try {
+    got = await called([], async () => {
+      const g = gatherer();
+      g.getCustomerLastProcessed = async () => { throw new Error(`fa customer read failed ${MARK_TEXT}`); };
+      out = await g.gatherCustomerData();
+    });
+  } finally { fs.readFileSync = beforeRead; fs.existsSync = beforeExists; }
+  assert(out && out.error === 'unavailable', `the customer data: ${JSON.stringify(out).slice(0, 200)}`);
+  assert(!got.logged.includes(MARK), `a log line holds the marker: ${(got.logged.split(NL).find((l) => l.includes(MARK)) || '').split(MARK).join('<marker>').slice(0, 200)}`);
 });
 
 /* ─────────────── Run ─────────────── */

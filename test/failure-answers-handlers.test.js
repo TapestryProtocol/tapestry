@@ -40,7 +40,8 @@ function test(name, fn) { tests.push([name, fn]); }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
 
 const WHO = WALK.WHO;
-const SITE_ROUTES = WALK.SITE_ROUTES;
+// The Architecture's list: the fixture holds these routes' answers from the unchanged code.
+const SITE_ROUTES = WALK.ARCHITECTURE_ROUTES;
 const MARK = marker();
 const OUT = `So${crypto.randomBytes(8).toString('hex')}`;
 
@@ -295,6 +296,29 @@ test('AC-8 exception: the signed-in kind 10040 publish no longer answers the scr
   assert(old && old.status === x.status, `status ${x.status}, was ${old && old.status}`);
 });
 
+let PUBLISHED = null;
+/** The kind 10040 publish with its script saying it published, so the success branch runs. */
+async function publishedRun() {
+  if (PUBLISHED) return PUBLISHED;
+  const route = 'POST /api/publish-signed-kind10040';
+  PUBLISHED = await runWalk({ people: WHO, marker: MARK.text, walk: true, only: [route], inputs: WALK.INPUTS, timeoutMs: 4000, kind: 'exit', stderr: true,
+    rules: [CONF_READ, { match: 'brainstorm-create-and-publish-kind10040', stdout: `${OUT} line one\nEvent published successfully\n${OUT} line two\n` }, { match: '.', stdout: '' }] });
+  cleanUp(PUBLISHED.dir);
+  return PUBLISHED;
+}
+
+test('R13 the kind 10040 publish, when its script says it published, answers success without the script\'s output, and logs none of it', async () => {
+  const r = await publishedRun();
+  assert(r.data, `the run wrote no result (exit ${r.status}): ${r.stderr.slice(0, 300)}`);
+  const x = r.data.results.find((y) => y.key === 'POST /api/publish-signed-kind10040 as signed-in');
+  assert(x, 'not called');
+  let body = null;
+  try { body = JSON.parse(x.body); } catch { /* reported below */ }
+  assert(x.status === 200 && body && body.success === true, `the success branch did not run: ${x.status} ${normal(x.body).slice(0, 200)}`);
+  assert(!x.body.includes(OUT), `the answer holds the script's output: ${normal(x.body).slice(0, 200)}`);
+  assert(!x.output.includes(OUT), `a log line holds the script's output: ${normal(x.output.split(NL).find((l) => l.includes(OUT)) || '').slice(0, 200)}`);
+});
+
 test('AC-8 exception: the point-of-view sync answers output to the owner\'s side only', async () => {
   const r = await runs();
   const signedIn = r.success.data.results.find((y) => y.key === 'POST /api/strfry/negentropy-sync as signed-in');
@@ -333,6 +357,12 @@ function badKeys() {
 }
 const inner = (nsec) => nsec.slice(8, 40);
 
+/** The signed-in routes that read the caller's stored Assistant key and sign with it. */
+const KEY_ROUTES = [
+  'POST /api/assistant/publish-profile', 'POST /api/assistant/identification-tags/publish',
+  'POST /api/assistant/outbox-relays/publish', 'POST /api/assistant/duty-menu/publish', 'POST /api/assistant/self-map',
+];
+
 let KEY_RUNS = null;
 async function keyRuns() {
   if (KEY_RUNS) return KEY_RUNS;
@@ -340,7 +370,8 @@ async function keyRuns() {
   KEY_RUNS = await Promise.all(Object.entries(keys).map(async ([how, nsec]) => {
     const people = JSON.parse(JSON.stringify(WHO));
     people.SIGNED_IN.assistant.privkey = nsec;
-    const r = await runWalk({ people, marker: MARK.text, kind: 'exit', stderr: true, rules: [CONF_READ], walk: true, only: ['POST /api/assistant/publish-profile'], inputs: WALK.INPUTS, timeoutMs: 4000 });
+    // The writes-fail scenario, so each route reads what it needs before it reads the key.
+    const r = await runWalk({ ...WALK.writesScenario(people, MARK.text), only: KEY_ROUTES });
     cleanUp(r.dir);
     return { how, nsec, ...r };
   }));
@@ -355,19 +386,60 @@ test('AC-5 the setup: each stored key fails to decode, quoting itself', () => {
   }
 });
 
-test('AC-5 the profile publish answers a fixed sentence, and neither the answer nor any log line quotes the key', async () => {
-  const runsByHow = await keyRuns();
-  const bodies = new Set();
-  for (const r of runsByHow) {
-    assert(r.data && !r.data.registerError, `the run wrote no result: ${r.stderr.slice(0, 300)}`);
-    const x = r.data.results.find((y) => y.route === 'POST /api/assistant/publish-profile');
-    assert(x, 'the profile publish was not called');
-    assert(!x.body.includes(inner(r.nsec)), `a key that ${r.how}: the answer quotes it: ${x.body.slice(0, 200)}`);
-    assert(!x.output.includes(inner(r.nsec)) && !r.data.unscoped.includes(inner(r.nsec)), `a key that ${r.how}: a log line quotes it`);
-    assert(traces(x.body).length === 0, `a key that ${r.how}: ${traces(x.body).join(', ')}`);
-    bodies.add(x.body);
+for (const route of KEY_ROUTES) {
+  test(`AC-5 ${route} answers a fixed sentence, and neither the answer nor any log line quotes the key`, async () => {
+    const runsByHow = await keyRuns();
+    const bodies = new Set();
+    for (const r of runsByHow) {
+      assert(r.data && !r.data.registerError, `the run wrote no result: ${r.stderr.slice(0, 300)}`);
+      const x = r.data.results.find((y) => y.route === route);
+      assert(x, 'the route was not called');
+      assert(!x.body.includes(inner(r.nsec)), `a key that ${r.how}: the answer quotes it: ${x.body.slice(0, 200)}`);
+      const line = x.output.split(NL).find((l) => l.includes(inner(r.nsec)));
+      assert(!line && !r.data.unscoped.includes(inner(r.nsec)), `a key that ${r.how}: a log line quotes it: ${String(line).split(r.nsec).join('<key>').slice(0, 160)}`);
+      assert(traces(x.body).length === 0, `a key that ${r.how}: ${traces(x.body).join(', ')}`);
+      bodies.add(x.body);
+    }
+    assert(bodies.size === 1, `the answers differ: ${[...bodies].join(' / ')}`);
+  });
+}
+
+test('AC-5 the owner-scores hand-over logs no stored key it cannot decode', async () => {
+  const { createOwnerScoresHandlers } = require(path.join(ROOT, 'src/api/owner-scores'));
+  const owner = 'a1'.repeat(32);
+  const sba = 'b2'.repeat(32);
+  const own = 'c3'.repeat(32);
+  for (const [how, nsec] of Object.entries(badKeys())) {
+    const h = createOwnerScoresHandlers({
+      getConfigFromFile: () => owner, getOwnerAssistantPubkey: async () => sba, hasAskedForOwnAssistant: async () => true,
+      getOwnAssistantPubkeyFor: async () => own, getOwnAssistantKeys: async () => ({ privkey: nsec, pubkey: own }),
+      getOwnerAssistantKeys: async () => ({ privkey: nsec, pubkey: sba }),
+      // The owner's Treasure Map is held here, so the state reads as finished and the hand-over reaches the key.
+      scanLocal: async (f) => (f.kinds[0] === 10040 ? [{ kind: 10040, pubkey: owner, created_at: 1, tags: [] }] : []),
+      readRelay: async () => ({ status: 'ok', events: [] }), mapDefaultRelays: () => [],
+      syncScoreClaims: async () => ({ ok: true, claimsScores: false }),
+    });
+    let logged = '';
+    const saved = { error: console.error, log: console.log, warn: console.warn };
+    console.error = (...a) => { logged += `${a.join(' ')}${NL}`; };
+    console.log = console.error;
+    console.warn = console.error;
+    let body = null;
+    try {
+      await h.handleHandOver({ localTrusted: true }, { status() { return this; }, json(b) { body = b; return this; } });
+    } finally { Object.assign(console, saved); }
+    assert(body && body.own && body.own.reason === 'failed', `a key that ${how}: the hand-over did not reach the key: ${JSON.stringify(body)}`);
+    assert(!logged.includes(inner(nsec)) && !JSON.stringify(body).includes(inner(nsec)), `a key that ${how}: the log quotes it: ${logged.split(nsec).join('<key>').slice(0, 200)}`);
   }
-  assert(bodies.size === 1, `the answers differ: ${[...bodies].join(' / ')}`);
+});
+
+test('AC-5 the two NIP-85 publish scripts that read a stored key no longer hand it to the decoder bare', () => {
+  // They run when required, so they are read, not run (the customer copy below is read the same way).
+  for (const rel of ['src/algos/nip85/publish_nip85_30382.js', 'src/algos/nip85/brainstorm-publish-kind30382.js']) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert(!/nip19\.decode\(/.test(src), `${rel} still calls nip19.decode`);
+    assert(/decodeStoredKey\(/.test(src), `${rel} does not decode the key with decodeStoredKey`);
+  }
 });
 
 test('AC-5 the NIP-85 publish script\'s key decoder throws a fixed error that does not quote the key', async () => {
@@ -389,6 +461,64 @@ test('AC-5 the customer copy of the NIP-85 publish script no longer hands the st
   // throws its own fixed error (ADR 0008 Decision 4), the decoder the test above exercises.
   const src = fs.readFileSync(path.join(ROOT, 'src/algos/customers/nip85/publish_kind30382.js'), 'utf8');
   assert(!/nip19\.decode\(\s*relayPrivateKey\s*\)/.test(src), 'src/algos/customers/nip85/publish_kind30382.js still calls nip19.decode(relayPrivateKey)');
+});
+
+/* ─────────────── paths the runs do not reach ─────────────── */
+
+/** Run fn with stdout and stderr captured; what was written. */
+async function quietly(fn) {
+  let logged = '';
+  const out = process.stdout.write;
+  const err = process.stderr.write;
+  process.stdout.write = (c, ...r) => { logged += String(c); const cb = r.find((x) => typeof x === 'function'); if (cb) cb(); return true; };
+  process.stderr.write = process.stdout.write;
+  try { await fn(); } finally { process.stdout.write = out; process.stderr.write = err; }
+  return logged;
+}
+
+test('R22 the profile search stream, when its own code throws, sends a reason from the closed list as its error event', async () => {
+  // A repeated query key reaches the handler as a list, which the stream's own code can't escape: it throws in the try.
+  const { EventEmitter } = require('events');
+  const { handleOldSearchProfilesStream } = require(path.join(ROOT, 'src/api/search/profiles/index.js'));
+  const req = new EventEmitter();
+  req.query = { searchType: 'kind0', searchString: ['fa', MARK.text] };
+  req.setTimeout = () => {};
+  let body = '';
+  let ended = false;
+  const res = { setTimeout() {}, writeHead() {}, write(s) { body += s; return true; }, end() { ended = true; } };
+  const logged = await quietly(async () => {
+    handleOldSearchProfilesStream(req, res);
+    for (let i = 0; i < 50 && !ended; i++) await new Promise((r) => setTimeout(r, 10));
+  });
+  assert(ended, `the stream did not end: ${body.slice(0, 200)}`);
+  const error = body.split('\n\n').map((b) => /^event: error\ndata: (.*)$/s.exec(b)).find(Boolean);
+  assert(error, `no error event: ${body.slice(0, 300)}`);
+  const data = JSON.parse(error[1]);
+  assert(REASON.test(data.error), `the error event's reason is not from the closed list: ${JSON.stringify(data)}`);
+  assert(!logged.includes(MARK.core), 'a log line holds the marker');
+});
+
+test('R22 the customer kind 10040 check, when its scan fails, gives a reason from the closed list and logs no marker', async () => {
+  const standIn = require('./helpers/failingChildProcess');
+  const CustomerManager = require(path.join(ROOT, 'src/utils/customerManager.js'));
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'failure-answers-cm-'));
+  const results = [];
+  try {
+    for (const kind of KINDS) {
+      standIn.install({ marker: MARK.text, kind, stderr: true, rules: [] });
+      let out;
+      const logged = await quietly(async () => { out = await new CustomerManager({ customersDir: dir }).checkKind10040Status(WHO.SIGNED_IN.pubkey); });
+      standIn.uninstall();
+      results.push({ kind, out, logged });
+    }
+  } finally {
+    standIn.uninstall();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  for (const { kind, out, logged } of results) {
+    assert(out && out.exists === false && REASON.test(out.error), `${kind}: ${JSON.stringify(out).split(MARK.text).join('<marker>').slice(0, 200)}`);
+    assert(!logged.includes(MARK.core), `${kind}: a log line holds the marker`);
+  }
 });
 
 /* ─────────────── Run ─────────────── */

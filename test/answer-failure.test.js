@@ -280,6 +280,206 @@ test('AC-1 answerOutput answers stdout with the body and never stderr', async ()
   assert(text.includes(`fa output ${MARK}`) && text.includes('"success":true'), `the answer: ${text}`);
 });
 
+/* ─────────────── Review round 1: the closed list is one pattern (finding 7) ─────────────── */
+
+test('R7 the closed list is one exported pattern, and every reason the helper gives matches it', async () => {
+  const h = helper();
+  assert(h.REASON instanceof RegExp, 'answer-failure.js does not export REASON, the closed list as one pattern');
+  const good = ['not installed', 'timed out', 'output too large', 'exit 1', 'exit 255', 'killed by SIGTERM', 'sign-in refused', 'Neo4j unreachable', 'database error', 'file missing', 'not permitted', 'unreachable', 'unexpected'];
+  for (const r of good) assert(h.REASON.test(r), `REASON refuses ${JSON.stringify(r)}`);
+  for (const r of [`exit ${MARK}`, 'exit 1.5', 'exit -2', `killed by ${MARK}`, 'killed by SIG TERM', `unexpected ${MARK}`, '', 'Timed out']) {
+    assert(!h.REASON.test(r), `REASON accepts ${JSON.stringify(r)}`);
+  }
+  for (const [kind, make] of Object.entries(FAILURES)) {
+    const got = h.reasonOf(await make());
+    assert(h.REASON.test(got), `${kind}: ${JSON.stringify(got)} does not match REASON`);
+  }
+});
+
+test('R7 an error with a free-text reason gets "unexpected", a CypherShellError too', () => {
+  const { reasonOf } = helper();
+  const { CypherShellError } = require(path.join(ROOT, 'src/lib/cypher-shell.js'));
+  const plain = Object.assign(new Error('fa'), { reason: `fa ${MARK}` });
+  assert(reasonOf(plain) === 'unexpected', `a plain error's reason: ${JSON.stringify(reasonOf(plain))}`);
+  const named = Object.assign(new Error('fa'), { name: 'CypherShellError', reason: `fa ${MARK}` });
+  assert(reasonOf(named) === 'unexpected', `an error named CypherShellError: ${JSON.stringify(reasonOf(named))}`);
+  const real = new CypherShellError('fa read', `fa ${MARK}`);
+  assert(reasonOf(real) === 'unexpected', `a CypherShellError with a free-text reason: ${JSON.stringify(reasonOf(real))}`);
+});
+
+test('R7 a child error whose signal is not a signal name, or whose status is not a whole number, gets "unexpected"', () => {
+  const { reasonOf } = helper();
+  const child = (extra) => Object.assign(new Error(`Command failed: fa ${MARK}`), { cmd: `fa ${MARK}`, killed: false }, extra);
+  for (const signal of [`SIG ${MARK}`, MARK, 'sigterm']) {
+    const got = reasonOf(child({ code: null, signal }));
+    assert(got === 'unexpected', `signal ${JSON.stringify(signal)}: ${JSON.stringify(got)}`);
+  }
+  for (const code of [1.5, -2]) {
+    const got = reasonOf(child({ code }));
+    assert(got === 'unexpected', `status ${code}: ${JSON.stringify(got)}`);
+  }
+});
+
+/* ─────────────── Review round 1: the frames (finding 8) ─────────────── */
+
+const LINE_AT = (fn, file) => `    at ${fn} (${path.join(ROOT, file)}:1:2)`;
+
+test('R8 a message line shaped like a frame under the checkout is not logged', async () => {
+  const { logFailure } = helper();
+  const e = new Error(`fa\n${LINE_AT(MARK, `src/${MARK}.js`)}`);
+  const got = await capture(() => logFailure('fa frames', e));
+  assert(!got.err.includes(MARK), `the log holds the message's line: ${JSON.stringify(got.err.slice(0, 400))}`);
+});
+
+test('R8 the same with the error renamed after it was made', async () => {
+  const { logFailure } = helper();
+  const e = new Error(`fa\n${LINE_AT(MARK, `src/${MARK}.js`)}`);
+  e.name = 'FaRenamed';
+  const got = await capture(() => logFailure('fa frames', e));
+  assert(!got.err.includes(MARK), `the log holds the message's line: ${JSON.stringify(got.err.slice(0, 400))}`);
+});
+
+test('R8 the same with the message replaced after the stack was read, or the stack assigned', async () => {
+  const { logFailure } = helper();
+  const e = new Error(`fa\n${LINE_AT(MARK, `src/${MARK}.js`)}`);
+  void e.stack;
+  e.message = 'fa other';
+  const a = await capture(() => logFailure('fa frames', e));
+  assert(!a.err.includes(MARK), `message replaced: ${JSON.stringify(a.err.slice(0, 400))}`);
+  const f = new Error('fa');
+  f.stack = `Error: fa old\n${LINE_AT(MARK, `src/${MARK}.js`)}\n${LINE_AT('faInside', 'src/lib/answer-failure.js')}`;
+  const b = await capture(() => logFailure('fa frames', f));
+  assert(!b.err.includes(MARK), `stack assigned: ${JSON.stringify(b.err.slice(0, 400))}`);
+});
+
+test('R8 a stack of 20 frames logs exactly 8', async () => {
+  const { logFailure } = helper();
+  const deep = (n) => (n === 0 ? (() => { throw new Error('fa deep'); })() : deep(n - 1));
+  const err = await failureOf(() => deep(20));
+  const got = await capture(() => logFailure('fa deep', err));
+  const at = got.err.indexOf(' at ');
+  assert(at >= 0, `no frames: ${JSON.stringify(got.err.slice(0, 300))}`);
+  const frames = got.err.slice(at + 4).trim().split(' | ');
+  assert(frames.length === 8, `${frames.length} frame(s): ${JSON.stringify(got.err.slice(0, 600))}`);
+});
+
+test('R8 a frame from outside the checkout, or with an odd function slot, is not logged as it is', async () => {
+  const { logFailure } = helper();
+  const e = new Error('fa');
+  e.stack = [
+    'Error: fa',
+    `    at faOutside (/srv/${MARK}/x.js:1:2)`,
+    `    at faNodeModule (${path.join(ROOT, 'node_modules', MARK, 'x.js')}:1:2)`,
+    LINE_AT(`fa{${MARK}}`, 'src/lib/answer-failure.js'),
+    LINE_AT('faInside', 'src/lib/answer-failure.js'),
+  ].join('\n');
+  const got = await capture(() => logFailure('fa frames', e));
+  assert(!got.err.includes(MARK), `the log holds an outside frame or a function slot: ${JSON.stringify(got.err.slice(0, 400))}`);
+  assert(got.err.includes('faInside (src/lib/answer-failure.js:1:2)') && got.err.includes('<anonymous> (src/lib/answer-failure.js:1:2)'), `the inside frames: ${JSON.stringify(got.err.slice(0, 400))}`);
+});
+
+/* ─────────────── Review round 1: the path, the name and the code (finding 9) ─────────────── */
+
+test('R9 a path with a newline, an escape character or 300 characters is not logged', async () => {
+  const { logFailure } = helper();
+  for (const p of [`/srv/fa\n${MARK}`, `/srv/fa\u001b[31m${MARK}`, `/srv/fa ${MARK}`, `/srv/${MARK}${'a'.repeat(300)}`]) {
+    const e = Object.assign(new Error(`ENOENT ${MARK}`), { code: 'ENOENT', errno: -2, syscall: 'open', path: p });
+    const got = await capture(() => logFailure('fa path', e));
+    assert(!got.err.includes(MARK), `path ${JSON.stringify(p.slice(0, 40))} logged: ${JSON.stringify(got.err.slice(0, 400))}`);
+    assert(got.err.includes('path (not shown)'), `no "path (not shown)": ${JSON.stringify(got.err.slice(0, 300))}`);
+    assert(got.err.split('\n').filter(Boolean).length === 1, 'more than one line');
+  }
+});
+
+test('R9 a child failure\'s line holds no path and no syscall', async () => {
+  const { logFailure } = helper();
+  const err = await FAILURES['not installed']();
+  const got = await capture(() => logFailure('fa run', err));
+  assert(!/ path /.test(got.err) && !/syscall/.test(got.err), `the line: ${JSON.stringify(got.err.slice(0, 300))}`);
+});
+
+test('R9 a name or code that is not a short word is not logged', async () => {
+  const { logFailure } = helper();
+  const e = Object.assign(new Error('fa'), { name: `Fa ${MARK}`, code: `E${MARK}${'X'.repeat(80)}` });
+  const got = await capture(() => logFailure('fa odd', e));
+  assert(!got.err.includes(MARK), `the line: ${JSON.stringify(got.err.slice(0, 300))}`);
+});
+
+/* ─────────────── Review round 1: branches no test reached (finding 22) ─────────────── */
+
+test('R22 a label of 61 characters is taken, one of 62 refused', async () => {
+  const { logFailure } = helper();
+  const ok = await capture(() => logFailure('a'.repeat(61), new Error('fa')));
+  assert(ok.value === 'unexpected', 'a 61-character label was refused');
+  const bad = await capture(() => failureOf(() => logFailure('a'.repeat(62), new Error('fa'))));
+  assert(bad.value instanceof TypeError, 'a 62-character label was taken');
+});
+
+test('R22 a sync child whose output is over the limit (ENOBUFS) gets "output too large"', async () => {
+  const { reasonOf } = helper();
+  const err = await failureOf(() => cp.execFileSync(NODE, ['-e', 'process.stdout.write("x".repeat(5000))', MARK], { maxBuffer: 100, stdio: 'pipe' }));
+  assert(err.code === 'ENOBUFS', `the setup gave ${err.code}`);
+  assert(reasonOf(err) === 'output too large', `reasonOf gave ${JSON.stringify(reasonOf(err))}`);
+});
+
+test('R22 a program that is not executable (EACCES) gets "not installed"', async () => {
+  const { reasonOf } = helper();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'answer-failure-'));
+  try {
+    const file = path.join(dir, `fa-${MARK}`);
+    fs.writeFileSync(file, '#!/bin/sh\nexit 0\n', { mode: 0o644 });
+    const err = await failureOf(() => execFile(file, [MARK]));
+    assert(err.code === 'EACCES', `the setup gave ${err.code}`);
+    assert(reasonOf(err) === 'not installed', `reasonOf gave ${JSON.stringify(reasonOf(err))}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('R22 Neo4j CredentialsExpired gets "sign-in refused", SessionExpired "Neo4j unreachable"', () => {
+  const neo4j = require(path.join(ROOT, 'node_modules/neo4j-driver'));
+  const { reasonOf } = helper();
+  const a = new neo4j.Neo4jError(MARK, 'Neo.ClientError.Security.CredentialsExpired');
+  assert(reasonOf(a) === 'sign-in refused', `CredentialsExpired: ${JSON.stringify(reasonOf(a))}`);
+  const b = new neo4j.Neo4jError(MARK, neo4j.error.SESSION_EXPIRED);
+  assert(reasonOf(b) === 'Neo4j unreachable', `SessionExpired: ${JSON.stringify(reasonOf(b))}`);
+});
+
+test('R22 an error whose cause is a network error gets "unreachable"', () => {
+  const { reasonOf } = helper();
+  const e = new TypeError(`fetch failed ${MARK}`, { cause: sysError('ECONNREFUSED') });
+  assert(reasonOf(e) === 'unreachable', `reasonOf gave ${JSON.stringify(reasonOf(e))}`);
+});
+
+test('R22 answerFailure after headers were sent ends the response and sends nothing more', async () => {
+  const { answerFailure } = helper();
+  const res = fakeRes();
+  res.headersSent = true;
+  let ended = 0;
+  res.end = () => { ended++; };
+  const got = await capture(() => answerFailure(res, new Error(MARK), { label: 'fa stream', body: { success: false } }));
+  assert(res.sent.length === 0, `it answered: ${JSON.stringify(res.sent)}`);
+  assert(ended === 1, `end was called ${ended} time(s)`);
+  assert(got.value === 'unexpected', `it returned ${JSON.stringify(got.value)}`);
+});
+
+test('R22 answerOutput answers the output even when the body holds an output key', async () => {
+  const { answerOutput } = helper();
+  const res = fakeRes();
+  await capture(() => answerOutput(res, 'fa stdout', { success: true, output: `fa ${MARK}` }));
+  assert(res.sent[0].body.output === 'fa stdout', `output: ${JSON.stringify(res.sent[0].body.output)}`);
+});
+
+test('R22 the stored-key decoder refuses a key of the wrong length that the library decodes', () => {
+  const nostr = require(path.join(ROOT, 'node_modules/nostr-tools'));
+  const { bech32 } = require(path.join(ROOT, 'node_modules/@scure/base'));
+  const { decodeStoredKey } = require(path.join(ROOT, 'src/lib/stored-key.js'));
+  const short = bech32.encode('nsec', bech32.toWords(new Uint8Array(31).fill(7)), 1000);
+  assert(nostr.nip19.decode(short).data.length === 31, 'the setup: the library does not decode a 31-byte key');
+  const err = (() => { try { decodeStoredKey(short, 'the fa key'); return null; } catch (e) { return e; } })();
+  assert(err && err.message === 'the fa key could not be decoded', `the decoder gave ${err ? JSON.stringify(err.message) : 'no error'}`);
+});
+
 /* ─────────────── Run ─────────────── */
 
 async function run() {

@@ -21,9 +21,11 @@
  *           'invalid' (Node refuses the arguments and throws before anything starts, as it does for a NUL byte); or
  *           null, for a call no rule answers to succeed with empty output.
  *   stderr  true: the child wrote the marker to stderr. false: it wrote nothing there.
- *   rules   [{ match, stdout } | { match, fail }]: the first rule whose `match` (a RegExp source) matches the call's
- *           text (its command line, then a newline and its stdin) answers it: with stdout, or failing with that kind.
- *           In the same process, stdout may be a function of the call (its `file` and `args`, or its `command`).
+ *   rules   [{ match, stdout } | { match, fail } | { match, events }]: the first rule whose `match` (a RegExp source)
+ *           matches the call's text (its command line, then a newline and its stdin) answers it: with stdout, failing
+ *           with that kind, or, for a `strfry scan`, with the events that match the call's filter (ids, kinds, authors,
+ *           #<tag>, limit), one per line, or their number for `--count`. In the same process, stdout may be a
+ *           function of the call (its `file` and `args`, or its `command`).
  *
  * A failure is built as Node builds it, with the fields Node sets for that kind, and then carries the marker in each
  * of them: the command line and spawnargs end with the marker as one more argument, stdout holds it, stderr holds it
@@ -45,8 +47,38 @@ const state = { scenario: { marker: 'no-marker', kind: null, stderr: true, rules
 const commandLine = (call) => (call.file ? [call.file, ...(call.args || [])].join(' ') : call.command);
 const textOf = (call) => `${commandLine(call)}\n${call.input || ''}`;
 
+/** The filter a `strfry scan` call was given: the first JSON object in its command line. */
+function filterOf(call) {
+  const text = commandLine(call);
+  const start = text.indexOf('{');
+  for (let end = text.lastIndexOf('}'); start >= 0 && end > start; end = text.lastIndexOf('}', end - 1)) {
+    try { return JSON.parse(text.slice(start, end + 1).replace(/'\\''/g, "'")); } catch { /* a shorter span */ }
+  }
+  return {};
+}
+
+/** The events of a pool that match a nostr filter. */
+function matching(events, filter) {
+  const out = events.filter((e) => {
+    if (Array.isArray(filter.ids) && !filter.ids.includes(e.id)) return false;
+    if (Array.isArray(filter.kinds) && !filter.kinds.includes(e.kind)) return false;
+    if (Array.isArray(filter.authors) && !filter.authors.includes(e.pubkey)) return false;
+    for (const [k, want] of Object.entries(filter)) {
+      if (!/^#.$/.test(k) || !Array.isArray(want)) continue;
+      if (!(e.tags || []).some((t) => t[0] === k[1] && want.includes(t[1]))) return false;
+    }
+    return true;
+  });
+  return Number.isInteger(filter.limit) ? out.slice(0, filter.limit) : out;
+}
+
 function answerFor(call) {
   for (const rule of state.scenario.rules || []) {
+    if (!new RegExp(rule.match || '').test(textOf(call))) continue;
+    if (Array.isArray(rule.events)) {
+      const found = matching(rule.events, filterOf(call));
+      return { stdout: /--count\b/.test(commandLine(call)) ? `${found.length}\n` : found.map((e) => `${JSON.stringify(e)}\n`).join('') };
+    }
     if (new RegExp(rule.match || '').test(textOf(call))) return typeof rule.stdout === 'function' ? { ...rule, stdout: rule.stdout(call) } : rule;
   }
   return state.scenario.kind ? { fail: state.scenario.kind } : { stdout: '' };

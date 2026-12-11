@@ -19,7 +19,8 @@
  * a stand-in that answers no rows.
  */
 
-const { people, marker, runWalk, traces, cleanUp, CONF_READ, EVENT_ID, ROOT } = require('./helpers/failureAnswers');
+const { people, marker, instance, runWalk, traces, cleanUp, CONF_READ, EVENT_ID, ROOT } = require('./helpers/failureAnswers');
+const fs = require('fs');
 const path = require('path');
 
 const nostr = require(path.join(ROOT, 'node_modules/nostr-tools'));
@@ -36,10 +37,10 @@ const SI = WHO.SIGNED_IN;
 const signed = (kind, tags = [], content = '') => nostr.finalizeEvent({ kind, created_at: 1765360800, tags, content }, Buffer.from(SI.secret, 'hex'));
 
 /**
- * The story's site list, as routes: each route that answers Class A text today on a public or signed-in route
- * (story, "This story converts"). The walk must reach the failing child from each, in at least one failure kind.
+ * The Architecture's site list, as routes: each route that answers Class A text today on a public or signed-in route
+ * (story, "This story converts"). The handler suite records and checks these.
  */
-const SITE_ROUTES = [
+const ARCHITECTURE_ROUTES = [
   // public
   'GET /api/event-tags/for-event', 'GET /api/event-tags/headers-for-tag', 'GET /api/event-tags/for-tag',
   'GET /api/tags/applicability', 'GET /api/tags/index', 'GET /api/event-tags/notes-by-author',
@@ -71,6 +72,31 @@ const SITE_ROUTES = [
   'POST /api/publish-signed-kind10040',
   'POST /api/strfry/negentropy-sync',
 ];
+
+/**
+ * The routes the story converts beyond the Architecture's list (story, Where the code differs): the fifteen the walk
+ * found, and the other public and signed-in routes whose handlers it changed. With the list above, the routes the
+ * walk must see reach the failing child (AC-2's third line).
+ */
+const ADDED_ROUTES = [
+  'POST /api/create-unsigned-kind10040', 'GET /api/dlists/item-counts',
+  'POST /api/list-headers/me/:handle/self-declare/commit', 'POST /api/list-headers/me/:handle/b-defer/prepare',
+  'POST /api/list-headers/me/:handle/b-defer/commit',
+  'GET /api/adoption-queue', 'GET /api/trusted-dictionary', 'GET /api/dictionaries/concepts',
+  'GET /api/dictionaries/concepts/items', 'GET /api/adoption-twins',
+  'GET /api/strfry-status', 'GET /api/instance-status', 'GET /api/get-kind0', 'GET /api/get-recently-active-pubkeys',
+  'GET /api/assistant/status', 'GET /api/get-kind10040-info',
+  'GET /api/get-nip85-status', 'GET /api/assistant/my-assistants',
+];
+const SITE_ROUTES = [...ARCHITECTURE_ROUTES, ...ADDED_ROUTES];
+
+/**
+ * Requests that may run out of time in the walk, each with its reason. Any other request that times out fails W1.
+ */
+const MAY_TIME_OUT = {
+  'GET /api/get-30382-count-externally': 'reads outside relays only, through a client that waits out its own timeout when the walk refuses the connection; it starts no child process',
+  'GET /api/get-all-10040-authors-externally': 'reads outside relays only, through a client that waits out its own timeout when the walk refuses the connection; it starts no child process',
+};
 
 /**
  * Site-list routes a plain request can't take to the failing child, each with the handler-level case that covers it
@@ -158,6 +184,26 @@ test('W1 the walks register every route and send a request to each public and si
   }
 });
 
+test('R5 no request runs out of time, but the ones listed with a reason', async () => {
+  const runs = await walks();
+  const bad = [];
+  for (const run of runs) {
+    for (const r of run.data.results) if (r.timedOut && !(r.route in MAY_TIME_OUT)) bad.push(`${run.kind} ${r.key}`);
+  }
+  assert(bad.length === 0, `${bad.length} request(s) ran out of time:${NL}        - ${bad.join(`${NL}        - `)}`);
+});
+
+test('R5 nothing is thrown or rejected outside a handler during the walk', async () => {
+  const runs = await walks();
+  const bad = [];
+  for (const run of runs) {
+    for (const line of run.data.unscoped.split(NL)) {
+      if (/^(uncaught|unhandled rejection):/.test(line)) bad.push(`${run.kind}: ${line.replace(MARK.text, '<marker>').slice(0, 200)}`);
+    }
+  }
+  assert(bad.length === 0, `${bad.length} line(s):${NL}        - ${bad.join(`${NL}        - `)}`);
+});
+
 test('AC-2 the control route, which answers err.message of a failed exec, fails the walk', async () => {
   const runs = await walks();
   for (const run of runs) {
@@ -221,9 +267,93 @@ test('AC-7 nothing written to stdout or stderr during the walk holds the marker'
   assert(bad.length === 0, `${bad.length} line(s):${NL}        - ${bad.join(`${NL}        - `)}`);
 });
 
+/* ─────────────── writes fail: the reads succeed, the writes fail ─────────────── */
+
+/**
+ * The routes that publish, each with the events its reads must find to reach its write. In this run `strfry scan`
+ * answers from POOL by the call's filter, the publish policy is local-only, the instance names no DList relays, and
+ * every other child fails: so each route reads what it needs and its write to this instance's relay fails.
+ * The self-Map publish is not here: its read waits on relays the walk refuses, and it answers 503 before any write.
+ */
+const WRITE_ROUTES = [
+  'POST /api/trusted-list/refresh-pinned-tag', 'POST /api/trusted-list/refresh-pinned-tags-for-viewer',
+  'POST /api/dlist-curation/update', 'POST /api/dlist-curation/header',
+  'POST /api/assistant/identification-tags/publish', 'POST /api/assistant/outbox-relays/publish',
+  'POST /api/assistant/duty-menu/publish', 'POST /api/assistant/publish-profile',
+];
+const TAG_PINNING_Z = '39998:82b75e474dda005e912bcbb910391c60c2b89cc7faf5d3c30b7c59a324973833:tag-pinning';
+const OWNER_TAG_AUTHOR = 'a73a298068496ba25d9d7f35839e5688cb60eab89d5aba095520d7835a9f9528';
+function writesPool() {
+  const by = (secretHex, ev) => nostr.finalizeEvent({ created_at: 1765360800, content: '', tags: [], ...ev }, Buffer.from(secretHex, 'hex'));
+  const tag = by(SI.secret, { kind: 39999, tags: [['d', 'fa-tag']], content: JSON.stringify({ tag: { slug: 'fa-tag', name: 'fa tag' } }) });
+  const pin = by(SI.secret, { kind: 39999, tags: [['d', 'fa-pin'], ['z', TAG_PINNING_Z], ['e', tag.id],
+    ['curation-method', JSON.stringify({ method: 'nip85:rank', observer: SI.pubkey, cutoff: 1 })]] });
+  // The identification tag's definition, as the tag-federation relays would hold it (its author's signature is not checked).
+  const ownerTag = { id: 'ab'.repeat(32), pubkey: OWNER_TAG_AUTHOR, kind: 39999, created_at: 1765360800, tags: [['d', 'my-tapestry-owner']],
+    content: JSON.stringify({ tag: { slug: 'my-tapestry-owner', name: 'My Tapestry Owner' } }), sig: 'cd'.repeat(64) };
+  const shared = coordOf(WHO.OWNER.pubkey);
+  const community = by(WHO.OWNER.secret, { kind: 39998, tags: [['d', 'fa-slug'], ['names', 'fa thing', 'fa things'], ['b', shared]] });
+  const mine = by(SI.assistant.privkey, { kind: 39998, tags: [['d', 'fa-mine'], ['names', 'fa thing', 'fa things'], ['b', shared]] });
+  const item = by(WHO.OWNER.secret, { kind: 9999, tags: [['z', shared], ['name', 'fa item']] });
+  return {
+    pool: [tag, pin, ownerTag, community, mine, item],
+    inputs: {
+      'POST /api/trusted-list/refresh-pinned-tag': { body: { pinEventId: pin.id }, replace: true },
+      'POST /api/dlist-curation/update': { body: { list: coordOf(SI.assistant.pubkey, 'fa-mine'), copy: [{ original: item.id, version: item.id }], refresh: [], delete: [] }, replace: true },
+    },
+  };
+}
+
+/** The writes-fail scenario for runWalk, for `people` (WHO, or a copy of it with another stored key). */
+function writesScenario(people = WHO, markerText = MARK.text) {
+  const { pool, inputs } = writesPool();
+  const inst = instance(people);
+  fs.writeFileSync(path.join(inst.dir, 'settings.json'), JSON.stringify({ aRelays: { aDListRelays: [] } }));
+  return {
+    instance: inst, people, marker: markerText, kind: 'exit', stderr: true, walk: true, only: WRITE_ROUTES,
+    inputs: { ...INPUTS, ...inputs }, timeoutMs: 6000,
+    rules: [{ match: 'BRAINSTORM_PUBLISH_LOCAL_ONLY', stdout: 'true\n' }, CONF_READ, { match: '(^|[\\s/])strfry scan', events: pool }],
+  };
+}
+
+let WRITES = null;
+async function writesRun() {
+  if (WRITES) return WRITES;
+  const r = await runWalk(writesScenario());
+  assert(r.data, `the writes-fail run wrote no result (exit ${r.status}): ${r.stderr.slice(0, 400)}`);
+  WRITES = r;
+  return WRITES;
+}
+
+test('R6 in the writes-fail run, each publishing route reads what it needs and reaches its failing write', async () => {
+  const r = await writesRun();
+  const missing = [];
+  for (const route of WRITE_ROUTES) {
+    const x = r.data.results.find((y) => y.route === route);
+    if (!x) { missing.push(`${route}: not walked`); continue; }
+    const wrote = x.calls.some((c) => /strfry import/.test(c.command || [c.file, ...(c.args || [])].join(' ')) && /^fail/.test(c.outcome || ''));
+    if (!wrote) missing.push(`${route} (${x.status}): never reached its write`);
+  }
+  assert(missing.length === 0, `${NL}        - ${missing.join(`${NL}        - `)}`);
+});
+
+test('R6 in the writes-fail run, no answer and no line written holds child-process text', async () => {
+  const r = await writesRun();
+  const bad = [];
+  for (const x of r.data.results) {
+    const found = leaksOf(x);
+    if (found.length) bad.push(`${x.key} (${x.status}): ${found.join(', ')}: ${x.body.split(MARK.text).join('<marker>').slice(0, 160)}`);
+    if (x.output.includes(MARK.core)) bad.push(`${x.key}: a line written holds the marker`);
+  }
+  if (r.data.unscoped.includes(MARK.core)) bad.push('output outside any request holds the marker');
+  for (const line of r.data.unscoped.split(NL)) if (/^(uncaught|unhandled rejection):/.test(line)) bad.push(line.slice(0, 160));
+  assert(bad.length === 0, `${bad.length}:${NL}        - ${bad.join(`${NL}        - `)}`);
+});
+
 test('the walk keeps the machine clean: no ~/.tapestry/lmdb, and its folders are removed', async () => {
   const runs = await walks();
   for (const run of runs) cleanUp(run.dir);
+  if (WRITES) cleanUp(WRITES.dir);
   const home = require('os').homedir();
   assert(!require('fs').existsSync(path.join(home, '.tapestry', 'lmdb')), `${home}/.tapestry/lmdb exists after the walk`);
 });
@@ -255,4 +385,4 @@ if (require.main === module) {
   run().then(({ fail }) => { process.exitCode = fail === 0 ? 0 : 1; }).catch((e) => { console.error(e); process.exitCode = 1; });
 }
 
-module.exports = { run, SITE_ROUTES, INPUTS, BY_DESIGN, HANDLER_LEVEL, WHO };
+module.exports = { run, SITE_ROUTES, ARCHITECTURE_ROUTES, ADDED_ROUTES, INPUTS, BY_DESIGN, HANDLER_LEVEL, WHO, WRITE_ROUTES, writesScenario };

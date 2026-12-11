@@ -16,7 +16,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { scanSource, scanFiles, sourceFiles, codeOnly } = require('./helpers/failureAnswersScan');
+const { scanSource, scanFiles, sourceFiles, codeOnly, closing } = require('./helpers/failureAnswersScan');
 
 const ROOT = path.resolve(__dirname, '..');
 const KNOWN_FILE = path.join(ROOT, 'test/fixtures/failure-answers/known.json');
@@ -206,6 +206,120 @@ test('control: the scanned files are the ones Decision 8 names, and only those',
   const stray = rels.filter((r) => !/^src\/(api|middleware|operations)\//.test(r) && r !== 'src/firmware/install.js');
   assert(stray.length === 0, `outside the scanned paths: ${stray.join(', ')}`);
   assert(rels.every((r) => /\.(js|mjs|cjs)$/.test(r) && !/node_modules|\/\./.test(r)), 'a file that is not .js, .mjs or .cjs, or under node_modules or a dot folder');
+});
+
+/* ─────────────── Review round 1: the list only shrinks (finding 10) ─────────────── */
+
+// The most the list may hold. Lower these with each fix that takes sites off the list; never raise them. A commit
+// that adds a site and raises its file's entry still fails here.
+const CEILING = { sites: 287, files: 137 };
+
+test('R10 known.json holds at most the ceiling, and the scan finds no more', () => {
+  const list = known();
+  const listed = Object.values(list).reduce((a, b) => a + b, 0);
+  const files = Object.keys(list).length;
+  assert(listed <= CEILING.sites && files <= CEILING.files, `known.json holds ${listed} sites in ${files} files; the ceiling is ${CEILING.sites} in ${CEILING.files}`);
+  const found = scan().sites.length;
+  assert(found <= CEILING.sites, `the scan finds ${found} sites; the ceiling is ${CEILING.sites}`);
+});
+
+test('R10 adding a site and raising its entry to match fails the ceiling', () => {
+  const list = { ...known(), 'src/api/fa-new.js': 1 };
+  const listed = Object.values(list).reduce((a, b) => a + b, 0);
+  assert(listed > CEILING.sites || Object.keys(list).length > CEILING.files, 'a raised list stays under the ceiling: the ceiling is not tight');
+});
+
+/* ─────────────── Review round 1: more forms the scan flags (finding 17) ─────────────── */
+
+test('control: a spread of the error is flagged as whole', () => {
+  const s = sites(`try { x(); } catch (err) { res.status(500).json({ success: false, ...err }); }`);
+  assert(s.length === 1 && s[0].whole && s[0].names.includes('err'), JSON.stringify(s));
+});
+
+test('control: a child\'s stderr or stdout read as a property is flagged', () => {
+  const a = sites(`const result = run();\nres.json({ error: result.stderr });`);
+  const b = sites(`exec('x', (e, r) => { res.json({ out: r.stdout }); });`);
+  assert(a.length === 1 && a[0].names.includes('stderr'), `result.stderr: ${JSON.stringify(a)}`);
+  assert(b.length === 1 && b[0].names.includes('stdout'), `r.stdout: ${JSON.stringify(b)}`);
+});
+
+/* ─────────────── Review round 1: every label is a fixed string (findings 1 and 16) ─────────────── */
+
+/** Every .js file under src/, outside node_modules. */
+function allSourceFiles() {
+  const out = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(js|mjs|cjs)$/.test(e.name)) out.push({ rel: path.relative(ROOT, p), src: fs.readFileSync(p, 'utf8') });
+    }
+  };
+  walk(path.join(ROOT, 'src'));
+  return out;
+}
+
+/** The top-level arguments of a call, as text from the original source: ['a', ' { b }']. */
+function argumentsOf(src, code, open) {
+  const end = closing(code, open) - 1;
+  const out = [];
+  let depth = 0;
+  let from = open + 1;
+  for (let i = open + 1; i < end; i++) {
+    const c = code[i];
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    else if (c === ',' && depth === 0) { out.push(src.slice(from, i)); from = i + 1; }
+  }
+  out.push(src.slice(from, end));
+  return out;
+}
+
+/** Each label given to logFailure, answerFailure or startChild: [{ rel, line, text }]. */
+function labelsGiven() {
+  const out = [];
+  // the helpers pass their own parameter through; their callers are the ones read
+  const definitions = new Set(['src/lib/answer-failure.js', 'src/lib/start-child.js']);
+  for (const f of allSourceFiles()) {
+    if (definitions.has(f.rel) || !/\b(?:logFailure|answerFailure|startChild)\s*\(/.test(f.src)) continue;
+    const code = codeOnly(f.src);
+    const lineAt = (i) => code.slice(0, i).split(NL).length;
+    for (const m of code.matchAll(/\b(logFailure|answerFailure|startChild)\s*\(/g)) {
+      if (/function\s*$/.test(code.slice(0, m.index)) || code[m.index - 1] === '.') continue;
+      const open = m.index + m[0].length - 1;
+      const args = argumentsOf(f.src, code, open);
+      let text = null;
+      if (m[1] === 'logFailure') text = args[0];
+      else if (m[1] === 'startChild') text = args[3];
+      else {
+        const opts = args[2] || '';
+        const lm = /(?:^|[{,\s])label\s*:\s*/.exec(opts);
+        text = lm ? opts.slice(lm.index + lm[0].length).split(/,\s*(?:status|body)\s*:|\s*}\s*$/)[0] : '';
+      }
+      out.push({ rel: f.rel, line: lineAt(m.index), fn: m[1], text: (text || '').trim() });
+    }
+  }
+  return out;
+}
+
+test('R1 every label given to logFailure, answerFailure or startChild is a quoted string that LABEL accepts', () => {
+  const { LABEL } = require(path.join(ROOT, 'src/lib/answer-failure.js'));
+  const given = labelsGiven();
+  assert(given.length > 100, `only ${given.length} labels found: the reader is broken`);
+  const bad = given.filter((g) => {
+    const lit = /^'([^'\\]*)'$/.exec(g.text);
+    return !lit || !LABEL.test(lit[1]);
+  }).map((g) => `${g.rel}:${g.line} ${g.fn}: ${g.text.slice(0, 60) || '(none)'}`);
+  assert(bad.length === 0, `${bad.length} label(s):${NL}        - ${bad.join(`${NL}        - `)}`);
+});
+
+test('control: the label reader finds a template label and a label with a comma', () => {
+  const src = "logFailure(`fa ${kind}`, e);\nanswerFailure(res, e, { label: 'fa, x', body: {} });\nstartChild('x', [], undefined, 'fa ok');";
+  const code = codeOnly(src);
+  const found = [];
+  for (const m of code.matchAll(/\b(logFailure|answerFailure|startChild)\s*\(/g)) found.push(argumentsOf(src, code, m.index + m[0].length - 1));
+  assert(found[0][0].trim() === '`fa ${kind}`' && /'fa, x'/.test(found[1][2]) && found[2][3].trim() === "'fa ok'", JSON.stringify(found));
 });
 
 /* ─────────────── Run ─────────────── */

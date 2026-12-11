@@ -343,7 +343,14 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
     };
     const sock = net.connect({ host: '127.0.0.1', port: SERVER_PORT });
     const t = setTimeout(() => { out.timedOut = true; sock.destroy(); end(); }, SCENARIO.timeoutMs || 4000);
-    sock.on('data', (d) => chunks.push(d));
+    // The answer is whole when the socket closes, or, for a chunked answer, at its last chunk: a handler that sets its
+    // own `Connection: keep-alive` (a stream) keeps the socket open after it ends the answer.
+    sock.on('data', (d) => {
+      chunks.push(d);
+      const raw = Buffer.concat(chunks).toString('latin1');
+      const split = raw.indexOf('\r\n\r\n');
+      if (split >= 0 && /\r\ntransfer-encoding:\s*chunked/i.test(raw.slice(0, split)) && raw.endsWith('\r\n0\r\n\r\n')) { end(); sock.destroy(); }
+    });
     sock.on('end', end);
     sock.on('close', end);
     sock.on('error', end);
