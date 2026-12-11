@@ -101,8 +101,6 @@ A ruling opens only the concepts it names and the concepts below them, and it la
 
 `import nostr` and `export nostr` are held item by item. An event your import would record into a protected concept, or a node of a protected concept your export would sign or send, answers outcome `protected`, with `concepts` and `reason`. Nothing of that item was recorded, signed or sent, and the rest of the call went on, so read every item's outcome, not only `success`. Treat the `protected` items as one refusal: Stop, tell the owner which items they are and name each concept in their `concepts`, ask for a ruling that names them, and send the same call again with `--ruling <key>`. What the first call already recorded or sent answers `unchanged` the second time. An `e`, `a` or `b` tag pointing into a protected node is free, so the import records it.
 
-`lifecycle restore`, `lifecycle migrate` and `lifecycle seed-firmware` are the owner's alone, since what they write isn't checked against the protected concepts. They aren't in your list of operations; if one needs running, ask the owner.
-
 ## Answers, refusals and exit codes
 
 stdout carries only the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. Everything else goes to stderr.
