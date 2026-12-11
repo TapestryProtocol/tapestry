@@ -30,6 +30,17 @@
  *        NostrEvent label): all, withLetters 0, and the note says the headers have no NostrEvent label, never that
  *        they have no letter or wait to be signed; withLetters', installed's, installedBy's and the operation's
  *        descriptions say the NostrEvent label where they once said a letter
+ *
+ * Story graph-operations-first-slice #96 (ADR graph-operations-first-slice/0096 Decision 7, which replaces ADR 0069
+ * Decision 2): the concepts counted are the installed firmware's, from the installed-firmware reader: those its list
+ * names, or the kernel's sixteen with no list (`basis`). FS2, FS3, FS8, FS12 and FS14 are re-aimed to it. The plan's
+ * FS12 to FS17 run as FS17 to FS22, each with no firmware folder unless it says otherwise:
+ *   FS17 seeded: version null, installedVersion 1.0.0, all 41, basis list; the first sentence names nothing carried
+ *   FS18 seeded minus dog: some, missing dog
+ *   FS19 today's install: all of the kernel's 16, basis kernel
+ *   FS20 empty: none of the kernel's 16, and the sentence says no files are carried; no assistant key, says so
+ *   FS21 every read failing: { known: false, problem } even after a good run in the same process; the other parts answer
+ *   FS22 status.js no longer holds firmwareHeadersIn; _concepts.headersAt answers by address
  */
 
 const F = require('../../helpers/seedFirmwareFixtures');
@@ -43,21 +54,16 @@ const STATUS_FILE = path.join(ROOT, 'src/operations/catalog/lifecycle/status.js'
 const CONCEPTS_FILE = path.join(ROOT, 'src/operations/catalog/graph/_concepts.js');
 const MANIFEST = require(path.join(F.ACTIVE, 'manifest.json'));
 const SLUGS = MANIFEST.concepts.map((c) => c.slug);
+// The installed firmware's concepts come in slug order (ADR graph-operations-first-slice/0096 Decision 1); with no
+// installed-firmware list they are the kernel's sixteen.
+const SORTED = [...SLUGS].sort();
+const KERNEL = [...require('../../helpers/installedFirmwareGraph').SLUGS].sort();
 const GUARDED = ['concept-header', 'superset', 'set', 'word', 'graph'];
 
-let FA = null;
-const firmwareA = () => { if (!FA) FA = F.copyFirmware({}, { label: 'status-firmware-fa-' }); return FA; };
-
-let SEEDED = null;
-function seeded() {
-  if (SEEDED) return SEEDED;
-  F.needDecl();
-  const a = F.runSeed({ firmwareDir: firmwareA(), label: 'status-firmware-seed-', requests: [F.seed('seed', 'owner')] });
-  const d = F.data(a, 'seed');
-  assert(F.countOf(d, 'added') > 0, `the seed run installed the firmware; got ${show(d.counts)}`);
-  SEEDED = a.state();
-  return SEEDED;
-}
+const firmwareA = () => F.sharedFirmware();
+// The graph after one seed-firmware run on an empty graph, shared with the firmware routes' suite (story
+// graph-operations-first-slice #96).
+const seeded = () => F.seededState();
 function without(slug) {
   const s = JSON.parse(JSON.stringify(seeded()));
   const h = s.nodes.find((n) => n.props && n.props.uuid === `39998:${TA}:${slug}`);
@@ -70,7 +76,7 @@ const withoutDog = () => without('dog');
 const OUTS = {};
 function statusOf(name) {
   if (OUTS[name]) return OUTS[name];
-  const make = { seeded, todays: async () => F.todaysGraph(await F.oracle(firmwareA())), empty: F.emptyGraph, noDog: withoutDog, noWord: () => without('word') }[name];
+  const make = { seeded, todays: () => F.todayState(), empty: F.emptyGraph, noDog: withoutDog, noWord: () => without('word') }[name];
   OUTS[name] = Promise.resolve(make()).then((st) => F.statusFirmware(st, { firmwareDir: firmwareA(), supersets: GUARDED }));
   return OUTS[name];
 }
@@ -78,7 +84,7 @@ const firstSentence = (note) => String(note || '').split(/(?<=\.)\s+/)[0];
 
 test('FS1 [AC2, AC3, AC4]: seeded from files: all, every concept in the graph, none missing, none labelled NostrEvent, installedBy seed-firmware, installedVersion 1.0.0, and a note that says so', async () => {
   const { part: p } = await statusOf('seeded');
-  assert(p.known === true && p.version === '1.0.0' && p.concepts === SLUGS.length, `the version carried and the concepts counted; got ${show({ version: p.version, concepts: p.concepts })}`);
+  assert(p.known === true && p.version === '1.0.0' && p.concepts === SLUGS.length && p.basis === 'list', `the version carried, and the concepts counted from the installed list; got ${show({ version: p.version, concepts: p.concepts, basis: p.basis })}`);
   assert(p.installed === 'all' && p.conceptsInGraph === p.concepts && Array.isArray(p.missing) && p.missing.length === 0,
     `installed all, ${SLUGS.length} of ${SLUGS.length} in the graph, none missing; got ${show({ installed: p.installed, conceptsInGraph: p.conceptsInGraph, missing: p.missing })}`);
   assert(p.withLetters === 0 && p.installedBy === 'seed-firmware' && p.installedVersion === '1.0.0',
@@ -97,11 +103,12 @@ test('FS1 [AC2, AC3, AC4]: seeded from files: all, every concept in the graph, n
   assert(p.seeded.at && first.includes(p.seeded.at) && String(p.note).split(p.seeded.at).length === 2, `the first sentence holds seeded.at, and the note gives it once; got ${show(p.note)}`);
 });
 
-test('FS2 [AC3, AC4]: today\'s signed install: all, every header labelled NostrEvent, installedBy install, installedVersion null; the note says it records no version and names the version carried', async () => {
+test('FS2 [AC3, AC4; story 96 AC6]: today\'s signed install: all of the kernel\'s 16, every header labelled NostrEvent, installedBy install, installedVersion null; the note says it records no version and names the version carried', async () => {
   const { part: p } = await statusOf('todays');
-  assert(p.installed === 'all' && p.conceptsInGraph === p.concepts && p.missing.length === 0, `installed all; got ${show({ installed: p.installed, conceptsInGraph: p.conceptsInGraph, missing: p.missing })}`);
+  // Story 96 (ADR 0096 Decision 7): with no installed-firmware list, the concepts counted are the kernel's sixteen.
+  assert(p.installed === 'all' && p.concepts === 16 && p.basis === 'kernel' && p.conceptsInGraph === p.concepts && p.missing.length === 0, `installed all of the kernel's 16; got ${show({ installed: p.installed, concepts: p.concepts, basis: p.basis, conceptsInGraph: p.conceptsInGraph, missing: p.missing })}`);
   assert(p.withLetters === p.concepts && p.installedBy === 'install' && p.installedVersion === null && p.seeded === null,
-    `withLetters ${SLUGS.length}, installedBy install, installedVersion null, seeded null; got ${show({ withLetters: p.withLetters, installedBy: p.installedBy, installedVersion: p.installedVersion, seeded: p.seeded })}`);
+    `withLetters 16, installedBy install, installedVersion null, seeded null; got ${show({ withLetters: p.withLetters, installedBy: p.installedBy, installedVersion: p.installedVersion, seeded: p.seeded })}`);
   const first = firstSentence(p.note);
   assert(/\binstalled\b/i.test(first) && !/not installed|partly/i.test(first) && /today's install/.test(first) && /no version/.test(first) && first.includes('1.0.0'),
     `the first sentence says installed, by today's install, which records no version, and names 1.0.0 as carried; got ${show(p.note)}`);
@@ -111,9 +118,9 @@ test('FS2 [AC3, AC4]: today\'s signed install: all, every header labelled NostrE
   assert(/^Firmware is installed: /.test(first), `the first sentence names no version as installed; got ${show(p.note)}`);
 });
 
-test('FS3 [AC2, AC3, AC4]: an empty graph: none, every slug missing, installedBy and installedVersion null; the note says not installed and names lifecycle seed-firmware', async () => {
+test('FS3 [AC2, AC3, AC4; story 96 AC6]: an empty graph: none, every kernel slug missing, installedBy and installedVersion null; the note says not installed and names lifecycle seed-firmware', async () => {
   const { part: p } = await statusOf('empty');
-  assert(p.installed === 'none' && p.conceptsInGraph === 0 && show(p.missing) === show(SLUGS), `none, 0, every slug missing in the manifest's order; got ${show({ installed: p.installed, conceptsInGraph: p.conceptsInGraph, missing: p.missing })}`);
+  assert(p.installed === 'none' && p.conceptsInGraph === 0 && p.concepts === 16 && p.basis === 'kernel' && show(p.missing) === show(KERNEL), `none, 0, the kernel's sixteen missing in slug order; got ${show({ installed: p.installed, conceptsInGraph: p.conceptsInGraph, concepts: p.concepts, basis: p.basis, missing: p.missing })}`);
   assert(p.withLetters === 0 && p.installedBy === null && p.installedVersion === null, `withLetters 0, installedBy and installedVersion null; got ${show({ withLetters: p.withLetters, installedBy: p.installedBy, installedVersion: p.installedVersion })}`);
   const first = firstSentence(p.note);
   assert(/not installed/i.test(first) && /lifecycle seed-firmware/.test(first) && first.includes('1.0.0'), `the first sentence says not installed, names the version carried and lifecycle seed-firmware; got ${show(p.note)}`);
@@ -147,11 +154,12 @@ test('FS5 [AC5]: status and the writes\' guard agree: each slug status lists as 
   }
 });
 
-test('FS6 [AC1]: one label match: _concepts exports FIRMWARE_HEADER_LABELS and firmwareHeadersIn, and supersetsOf and lock build their queries from the constant', () => {
+test('FS6 [AC1; story 96 Decision 7]: one label match: _concepts exports FIRMWARE_HEADER_LABELS, firmwareHeadersIn and headersAt, and supersetsOf, lock and headersAt build their queries from the constant; firmwareHeadersIn calls headersAt', () => {
   const C = require(CONCEPTS_FILE);
   assert(C.FIRMWARE_HEADER_LABELS === 'NostrEvent|TapestryNode', `FIRMWARE_HEADER_LABELS is 'NostrEvent|TapestryNode'; got ${show(C.FIRMWARE_HEADER_LABELS)}`);
-  assert(typeof C.firmwareHeadersIn === 'function', '_concepts exports firmwareHeadersIn');
-  for (const [name, fn] of [['supersetsOf', C.supersetsOf], ['lock', C.lock], ['firmwareHeadersIn', C.firmwareHeadersIn]]) {
+  assert(typeof C.firmwareHeadersIn === 'function' && typeof C.headersAt === 'function', '_concepts exports firmwareHeadersIn and headersAt');
+  assert(/\bheadersAt\(/.test(String(C.firmwareHeadersIn)), 'firmwareHeadersIn calls headersAt');
+  for (const [name, fn] of [['supersetsOf', C.supersetsOf], ['lock', C.lock], ['headersAt', C.headersAt]]) {
     const src = String(fn);
     assert(src.includes('FIRMWARE_HEADER_LABELS') && !src.includes('NostrEvent|TapestryNode'), `${name} builds its query from FIRMWARE_HEADER_LABELS, with no label union of its own`);
   }
@@ -161,7 +169,10 @@ test('FS7 [AC2, AC3]: the schema declares withLetters, installedBy and installed
   const status = require(STATUS_FILE);
   const fw = status.result.schema.properties.firmware;
   const props = fw.properties;
-  for (const k of ['version', 'installed', 'conceptsInGraph', 'concepts', 'missing', 'withLetters', 'installedBy', 'installedVersion', 'seeded', 'note']) assert(props[k], `the firmware part declares ${k}`);
+  for (const k of ['version', 'installed', 'conceptsInGraph', 'concepts', 'missing', 'withLetters', 'installedBy', 'installedVersion', 'seeded', 'basis', 'note']) assert(props[k], `the firmware part declares ${k}`);
+  // Story 96 (ADR 0096 Decision 6): version is the carried version, null with no files; basis says what was counted.
+  assert(props.version.type === 'string' && props.version.nullable === true, `version: a nullable string; got ${show(props.version)}`);
+  assert(show(props.basis.enum) === show(['list', 'kernel']), `basis: 'list' | 'kernel'; got ${show(props.basis)}`);
   assert(show(props.installedBy.enum) === show(['seed-firmware', 'install', null]) && props.installedBy.nullable === true, `installedBy: 'seed-firmware' | 'install' | null; got ${show(props.installedBy)}`);
   assert(props.installedVersion.type === 'string' && props.installedVersion.nullable === true, `installedVersion: a nullable string; got ${show(props.installedVersion)}`);
   assert(props.withLetters.type === 'integer', `withLetters: an integer; got ${show(props.withLetters)}`);
@@ -198,13 +209,15 @@ let FA11 = null;
 /** firmware/active with its manifest's version made 1.1.0, and with `extra` a 42nd concept in the manifest. */
 const firmware11 = () => { if (!FA11) FA11 = F.copyFirmware({ 'manifest.json': (m) => ({ ...m, version: '1.1.0', concepts: [...m.concepts, { ...m.concepts.find((c) => c.slug === 'dog'), slug: 'zebra' }] }) }, { label: 'status-firmware-11-' }); return FA11; };
 
-test('FS8 [AC3, AC4; finding 1]: the instance carries a newer firmware than seed-firmware installed: version and installedVersion differ, and the first sentence names both and says lifecycle seed-firmware updates it', () => {
+test('FS8 [AC3, AC4; finding 1; story 96 Decision 7]: the instance carries a newer firmware than seed-firmware installed: version and installedVersion differ, the count is of the installed firmware, and the first sentence names both versions and says lifecycle seed-firmware updates it', () => {
   const p = F.statusFirmware(seeded(), { firmwareDir: firmware11() }).part;
   assert(p.version === '1.1.0' && p.installedVersion === '1.0.0' && p.installedBy === 'seed-firmware', `version 1.1.0 carried, 1.0.0 installed by seed-firmware; got ${show({ version: p.version, installedVersion: p.installedVersion, installedBy: p.installedBy })}`);
-  assert(p.installed === 'some' && p.concepts === SLUGS.length + 1 && show(p.missing) === show(['zebra']), `counted against the carried firmware: some, ${SLUGS.length + 1} concepts, zebra missing; got ${show({ installed: p.installed, concepts: p.concepts, missing: p.missing })}`);
+  // ADR 0096 Decision 7 replaces ADR 0069 Decision 2: the concepts counted are the installed firmware's, so the carried
+  // manifest's 42nd concept, zebra, is not missing.
+  assert(p.installed === 'all' && p.concepts === SLUGS.length && show(p.missing) === show([]), `counted against the installed firmware: all, ${SLUGS.length} concepts, none missing; got ${show({ installed: p.installed, concepts: p.concepts, missing: p.missing })}`);
   const first = firstSentence(p.note);
-  assert(first.includes('1.0.0') && first.includes('1.1.0') && /lifecycle seed-firmware updates it to 1\.1\.0/.test(first) && first.includes(`${SLUGS.length} of 1.1.0's ${SLUGS.length + 1} concepts`),
-    `the first sentence names 1.0.0 installed and 1.1.0 carried, counts 1.1.0's concepts, and says lifecycle seed-firmware updates it; got ${show(p.note)}`);
+  assert(first.includes('1.0.0') && first.includes('1.1.0') && /lifecycle seed-firmware updates it to 1\.1\.0/.test(first),
+    `the first sentence names 1.0.0 installed and 1.1.0 carried, and says lifecycle seed-firmware updates it; got ${show(p.note)}`);
   // Every concept of the newer firmware in the graph still isn't nothing to do: 'all' with the versions differing.
   const all = F.statusFirmware(seeded(), { firmwareDir: F.copyFirmware({ 'manifest.json': (m) => ({ ...m, version: '1.1.0' }) }, { label: 'status-firmware-11b-' }) }).part;
   const f2 = firstSentence(all.note);
@@ -237,12 +250,12 @@ test('FS11 [AC3; finding 4]: today\'s install, then seed-firmware: installedBy s
 });
 
 test('FS12 [AC4; finding 4]: twelve headers removed: ten named, then "and 2 more"; ten removed: ten named and no more', () => {
-  const twelve = SLUGS.slice(-12);
+  const twelve = SORTED.slice(-12);
   const p = partOf(seededWithout(twelve.map(headerOf)));
   const first = firstSentence(p.note);
   assert(show(p.missing) === show(twelve) && first.includes(`missing: ${twelve.slice(0, 10).join(', ')}, and 2 more.`) && !first.includes(twelve[10]),
     `missing lists all twelve; the first sentence names the first ten, then "and 2 more"; got ${show(p.note)}`);
-  const ten = SLUGS.slice(-10);
+  const ten = SORTED.slice(-10);
   const q = partOf(seededWithout(ten.map(headerOf)));
   assert(firstSentence(q.note).includes(`missing: ${ten.join(', ')}.`) && !/more/.test(firstSentence(q.note)), `ten removed: ten named, no "more"; got ${show(q.note)}`);
 });
@@ -258,7 +271,8 @@ test('FS13 [AC4; finding 4]: every header but dog\'s given the NostrEvent label:
 
 test('FS14 [AC3, AC4; finding 4]: seeded, then its installed-firmware graph removed: installedBy null, and the first sentence says neither install\'s record is in the graph', () => {
   const p = partOf(seededWithout([F.installedGraphAddress()]));
-  assert(p.installed === 'all' && p.installedBy === null && p.installedVersion === null && p.seeded === null, `all, installedBy null, seeded null; got ${show({ installed: p.installed, installedBy: p.installedBy, seeded: p.seeded })}`);
+  // Story 96: with the list gone, the kernel's sixteen are counted.
+  assert(p.installed === 'all' && p.concepts === 16 && p.basis === 'kernel' && p.installedBy === null && p.installedVersion === null && p.seeded === null, `all of the kernel's 16, installedBy null, seeded null; got ${show({ installed: p.installed, concepts: p.concepts, basis: p.basis, installedBy: p.installedBy, seeded: p.seeded })}`);
   assert(/neither install's record/.test(firstSentence(p.note)) && /carries 1\.0\.0/.test(firstSentence(p.note)), `the first sentence says neither record is in the graph and names the version carried; got ${show(p.note)}`);
 });
 
@@ -336,6 +350,82 @@ test('FS16 [AC3, AC4; Amendment 2]: seeded, then each header signed as export no
   for (const [name, d] of [['installed', props.installed.description], ['installedBy', props.installedBy.description], ['the operation', require(STATUS_FILE).description]]) {
     assert(/NostrEvent/.test(d) && !OLD.test(d), `${name}'s description names the NostrEvent label and none of the old letter wording; got ${show(d)}`);
   }
+});
+
+// ── story 96: status reads the installed-firmware reader (ADR graph-operations-first-slice/0096 Decision 7) ──
+// The test plan numbers these FS12 to FS17; the suite already held FS12 to FS16, so they run here as FS17 to FS22.
+const noFolder = (st, opts = {}) => F.statusFirmware(st, { firmwareDir: null, ...opts });
+
+test('FS17 (plan FS12) [story 96 AC6, AC7]: seeded, no firmware folder: version null, installedVersion 1.0.0, all 41 of the list\'s concepts, basis list; the first sentence names no carried firmware', () => {
+  const p = noFolder(seeded()).part;
+  const want = { known: true, version: null, installedVersion: '1.0.0', installed: 'all', concepts: 41, conceptsInGraph: 41, missing: [], installedBy: 'seed-firmware', basis: 'list' };
+  for (const [k, v] of Object.entries(want)) assert(show(p[k]) === show(v), `${k} is ${show(v)}; got ${show(p[k])} (part ${show(p).slice(0, 400)})`);
+  const first = firstSentence(p.note);
+  assert(first.startsWith('Firmware 1.0.0 is installed: all 41 of its concepts are in the graph, put there by lifecycle seed-firmware') && !/carries/.test(first),
+    `the first sentence says 1.0.0 is installed by seed-firmware and nothing of what the instance carries; got ${show(p.note)}`);
+});
+
+test('FS18 (plan FS13) [story 96 AC6, AC7]: seeded minus dog, no firmware folder: some, missing dog, 40 in the graph', () => {
+  const p = noFolder(withoutDog()).part;
+  assert(p.installed === 'some' && show(p.missing) === show(['dog']) && p.conceptsInGraph === 40, `some, [dog], 40; got ${show({ installed: p.installed, missing: p.missing, conceptsInGraph: p.conceptsInGraph })}`);
+});
+
+test('FS19 (plan FS14) [story 96 AC6, AC7]: today\'s install, no firmware folder: all of the kernel\'s 16, by today\'s install, no version either way', async () => {
+  const p = noFolder(await F.todayState()).part;
+  const want = { installed: 'all', concepts: 16, basis: 'kernel', installedBy: 'install', installedVersion: null, version: null };
+  for (const [k, v] of Object.entries(want)) assert(show(p[k]) === show(v), `${k} is ${show(v)}; got ${show(p[k])}`);
+  assert(firstSentence(p.note).includes("16 of the kernel's 16 concepts"), `the first sentence counts the kernel's 16; got ${show(p.note)}`);
+});
+
+test('FS20 (plan FS15) [story 96 AC6, AC7]: an empty graph, no firmware folder: none of the kernel\'s 16, and a sentence that says no files are carried; with no assistant key, it says so', () => {
+  const p = noFolder(F.emptyGraph()).part;
+  assert(p.installed === 'none' && p.concepts === 16, `none of 16; got ${show({ installed: p.installed, concepts: p.concepts })}`);
+  const first = firstSentence(p.note);
+  assert(first === "Firmware is not installed: none of the kernel's 16 concepts are in the graph, and this instance carries no firmware files.", `the first sentence; got ${show(first)}`);
+  assert(!/seed-firmware installs it/.test(p.note), `no pointer at seed-firmware, which needs files; got ${show(p.note)}`);
+  const n = noFolder(F.emptyGraph(), { noAssistant: true }).part;
+  assert(n.installed === 'none' && /no assistant key/.test(firstSentence(n.note)), `no assistant key: none, and the sentence says so; got ${show({ installed: n.installed, note: n.note })}`);
+});
+
+test('FS21 (plan FS16) [story 96 AC6; Decision 7]: with every read failing the firmware part is { known: false, problem } and the other parts answer; after a good run in the same process, still unknown', () => {
+  const out = noFolder(seeded(), { runs: [{ failReads: false }, { failReads: true }] });
+  assert(Array.isArray(out.runs) && out.runs.length === 2, `two runs; got ${show(out).slice(0, 300)}`);
+  const [good, bad] = out.runs;
+  assert(good.firmware && good.firmware.known === true && good.firmware.installed === 'all', `the first run, reads working: the firmware part is known, all; got ${show(good.firmware).slice(0, 300)}`);
+  assert(bad.firmware && bad.firmware.known === false && typeof bad.firmware.problem === 'string' && bad.firmware.problem.length > 0,
+    `the second run, reads failing: { known: false, problem }, not the reader's last snapshot; got ${show(bad.firmware).slice(0, 300)}`);
+  for (const part of ['backup', 'migrations', 'cache']) {
+    assert(good[part] && typeof good[part].known === 'boolean' && bad[part] && typeof bad[part].known === 'boolean', `the ${part} part answers in both runs; got ${show([good[part], bad[part]]).slice(0, 300)}`);
+  }
+});
+
+test('FS22 (plan FS17) [story 96 AC6; Decision 7]: status calls headersAt, not firmwareHeadersIn; headersAt answers addresses present, and those labelled NostrEvent', async () => {
+  const text = require('fs').readFileSync(STATUS_FILE, 'utf8');
+  assert(!text.includes('firmwareHeadersIn'), 'status.js no longer holds firmwareHeadersIn');
+  const C = require(CONCEPTS_FILE);
+  assert(typeof C.headersAt === 'function', '_concepts exports headersAt');
+  const state = F.withoutLabel(await F.seededOverTodayState(), headerOf('dog'));
+  const dir = F.tmp('status-firmware-headers-at-');
+  const stateFile = path.join(dir, 'state.json');
+  require('fs').writeFileSync(stateFile, JSON.stringify(state));
+  const script = [
+    "'use strict';",
+    "for (const k of ['log', 'info', 'debug', 'warn']) console[k] = () => {};",
+    `const E = require(${show(path.join(ROOT, 'test/helpers/cypherEngine.js'))});`,
+    `const C = require(${show(CONCEPTS_FILE)});`,
+    `const state = JSON.parse(require('fs').readFileSync(${show(stateFile)}, 'utf8'));`,
+    'const read = async (q, p) => E.run(state, q, p || {}).rows;',
+    `C.headersAt(read, [${show(headerOf('dog'))}, ${show(headerOf('word'))}]).then((r) => process.stdout.write('RESULT:' + JSON.stringify(r) + '\\n'), (e) => process.stdout.write('RESULT:' + JSON.stringify({ error: String(e && e.stack || e) }) + '\\n'));`,
+  ].join('\n');
+  const file = path.join(dir, 'headers-at.js');
+  require('fs').writeFileSync(file, script);
+  const r = require('child_process').spawnSync(process.execPath, [file], { cwd: ROOT, env: F.envFor(dir, {}), encoding: 'utf8', timeout: 60000, maxBuffer: 64 * 1024 * 1024 });
+  const line = (r.stdout || '').split('\n').find((l) => l.startsWith('RESULT:'));
+  assert(line, `the child printed no result: ${(r.stderr || '').slice(-400)}`);
+  const got = JSON.parse(line.slice(7));
+  assert(!got.error, `the child failed: ${got.error}`);
+  assert(show([...got.present].sort()) === show([headerOf('dog'), headerOf('word')].sort()) && show(got.withLetters) === show([headerOf('word')]),
+    `present: both addresses; withLetters: word's only; got ${show(got)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

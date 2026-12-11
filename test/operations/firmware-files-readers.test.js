@@ -20,6 +20,13 @@
  * the list, which then holds 19, and keeps four for what firmware made:
  *   FL1  as above, at 19
  *   FL4  in the four graph files that stay, the files module is named only inside the functions Decision 4 lists
+ *
+ * Story graph-operations-first-slice #96 (ADR graph-operations-first-slice/0096 Decision 11) takes src/api/firmware/index.js
+ * off the list and puts src/api/firmware/carried.js on it, the one file that reads the carried folder for the firmware
+ * routes; it reads the folder itself and doesn't require the files module, so a listed file passes FL1 when it does
+ * either. The list still holds 19:
+ *   FL1  as above, at 19, a listed file either requiring the files module or reading the folder
+ *   FL5  carried.js doesn't require the files module; index.js neither requires it nor reads the folder
  */
 
 const fs = require('fs');
@@ -34,7 +41,7 @@ const LISTED = Object.freeze([
   'src/api/adoption/index.js',
   'src/api/audit/index.js',
   'src/api/concept/pullClassThread.js',
-  'src/api/firmware/index.js',
+  'src/api/firmware/carried.js',
   'src/api/normalize/index.js',
   'src/api/normalize/nodes.js',
   'src/api/normalize/relationships.js',
@@ -85,17 +92,20 @@ function compareFolderReaders(root, listed = LISTED) {
   return folderReaders(root).filter((f) => !ok.has(f)).map((f) => `${f} reads the firmware's folder itself and isn't on the list: read the installed firmware through src/lib/installedFirmware.js`);
 }
 
-/** The comparison: → the problems, each naming a file. */
+/**
+ * The comparison: → the problems, each naming a file. A file is found when it requires the files module, or when it
+ * reads the firmware's folder itself (story graph-operations-first-slice #96: carried.js does that alone).
+ */
 function compare(root, listed = LISTED) {
-  const found = new Set(requirers(root));
+  const found = new Set([...requirers(root), ...folderReaders(root).filter((f) => f !== FILES_MODULE)]);
   const want = new Set(listed);
   const problems = [];
-  for (const f of [...found].sort()) if (!want.has(f)) problems.push(`${f} requires the files module and isn't on the list: read the installed firmware through src/lib/installedFirmware.js`);
-  for (const f of [...want].sort()) if (!found.has(f)) problems.push(`${f} is on the list and no longer requires the files module: take it off the list`);
+  for (const f of [...found].sort()) if (!want.has(f)) problems.push(`${f} requires the files module or reads the firmware's folder, and isn't on the list: read the installed firmware through src/lib/installedFirmware.js`);
+  for (const f of [...want].sort()) if (!found.has(f)) problems.push(`${f} is on the list and no longer requires the files module or reads the firmware's folder: take it off the list`);
   return problems;
 }
 
-test('FL1 [AC7; Decision 10; story 93 AC8]: the files under src/ that require the files module are exactly the 19 listed', () => {
+test('FL1 [AC7; Decision 10; story 93 AC8; story 96 AC10]: the files under src/ that require the files module or read its folder are exactly the 19 listed', () => {
   assert(LISTED.length === 19, `the list holds 19 files; got ${LISTED.length}`);
   const problems = compare(ROOT);
   assert(problems.length === 0, `the requirers match the list:\n        ${problems.join('\n        ')}`);
@@ -151,6 +161,16 @@ test('FL4 [story 93 AC8; ADR 0093 Decision 4]: in the four graph files that stay
     const got = S.functionsHolding(text, /normalize\/firmware/);
     assert(JSON.stringify(got.slice().sort()) === JSON.stringify(want.slice().sort()), `${rel} names the files module only inside ${want.join(', ')}, once each; got ${show(got)}`);
   }
+});
+
+test('FL5 [story 96 AC10; ADR 0096 Decision 11]: carried.js reads the folder without the files module; the firmware routes\' index.js neither requires it nor reads the folder', () => {
+  const CARRIED = 'src/api/firmware/carried.js';
+  const INDEX = 'src/api/firmware/index.js';
+  assert(fs.existsSync(path.join(ROOT, CARRIED)), `${CARRIED} exists (ADR 0096 Decision 5)`);
+  assert(!requirers(ROOT).includes(CARRIED), `${CARRIED} doesn't require the files module`);
+  assert(folderReaders(ROOT).includes(CARRIED), `${CARRIED} reads the carried folder itself`);
+  assert(!requirers(ROOT).includes(INDEX) && !folderReaders(ROOT).includes(INDEX), `${INDEX} neither requires the files module nor reads the firmware's folder`);
+  assert(!LISTED.includes(INDEX) && LISTED.includes(CARRIED), `the list holds ${CARRIED} and not ${INDEX}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
