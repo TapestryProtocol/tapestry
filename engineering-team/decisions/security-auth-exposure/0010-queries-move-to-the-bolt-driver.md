@@ -358,3 +358,18 @@ the value the event reads keep.
   failure sentence, and a status route answers with that count at 0.
 - **For later stories.** Decision 6 stands. A story that moves a read behind a public route with no timeout says in its
   ADR, or an amendment here, whether it keeps none.
+
+## Amendment 2026-12-11: the instance status reads take 15 seconds
+
+Story 24 (`engineering-team/stories/security-auth-exposure/24-instance-status-reads-on-the-driver.md`) moves the 8
+calls behind the Neo4j parts of the instance status, `GET /api/neo4j-status` and `GET /api/status/neo4j-constraints`:
+16 reads, none of which gave `cypher-shell` a timeout. As story 23's amendment asks, this says whether they keep none.
+
+- **They take `{ timeout: 15000 }`**, for the reason that amendment gives. The three routes are public GET routes, and
+  the instance status runs 8 of these reads at once next to the 15 count reads. With no timeout, a few requests to a
+  slow Neo4j would hold the pool's 20 connections (Option 5C).
+- **`SHOW CONSTRAINTS` and `SHOW INDEXES` go through `runCypher`.** They only read. Decision 3's "schema command",
+  which goes through `writeCypher` on its own, is one that creates or drops a constraint or index.
+  `src/pipeline/tagging-edges/graph.js` already runs both in a READ session.
+- **What else changes.** A read past 15 seconds fails with reason `timed out`: the instance status answers that count
+  at 0 or that check `error`, and the two routes answer their failure sentences.

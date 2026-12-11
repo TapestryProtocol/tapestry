@@ -1,0 +1,168 @@
+{
+  "recorded": "Copied from test/fixtures/one-helper-runs-cypher-shell/before.json (the sites and the three answers named here), which story security-auth-exposure #13 recorded from the code before that story. `printed` is what that suite's cypher-shell stand-in printed for each query; `rows` holds the same values as the driver would give them. `neo4j5` is what SHOW INDEXES prints in plain format on Neo4j 5.26 (the columns and values Neo4j 5 gives), and what db.indexes() described on Neo4j 3.5 and 4.0.",
+  "now": 1765360800000,
+  "sites": {
+    "neo4j-constraints runCypher": [
+      "SHOW CONSTRAINTS YIELD name;",
+      "SHOW INDEXES YIELD name, state WHERE state = 'ONLINE' RETURN name;"
+    ],
+    "neo4j status executeCypher": [
+      "MATCH ()-[r:FOLLOWS]->() RETURN count(r) as count;",
+      "MATCH ()-[r:MUTES]->() RETURN count(r) as count;",
+      "MATCH ()-[r:REPORTS]->() RETURN count(r) as count;",
+      "MATCH (u:NostrUser) RETURN count(u) as count;",
+      "SHOW CONSTRAINTS;",
+      "SHOW INDEXES;"
+    ],
+    "neo4jStatus constraints": [
+      "SHOW CONSTRAINTS"
+    ],
+    "neo4jStatus indexes": [
+      "SHOW INDEXES"
+    ],
+    "neo4jStatus users": [
+      "MATCH (n:NostrUser) RETURN count(n) as userCount"
+    ],
+    "neo4jStatus relationships": [
+      "MATCH ()-[r]->() RETURN count(r) as relationshipCount"
+    ],
+    "neo4jStatus relationship types": [
+      "MATCH ()-[r:FOLLOWS]->() RETURN count(r) as count",
+      "MATCH ()-[r:MUTES]->() RETURN count(r) as count",
+      "MATCH ()-[r:REPORTS]->() RETURN count(r) as count"
+    ],
+    "neo4jStatus recent relationships": [
+      "MATCH ()-[r]->() WHERE r.timestamp >= 1765357200 RETURN count(r) as recentCount"
+    ]
+  },
+  "answers": {
+    "constraints": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "constraintsTimestamp": 0,
+        "status": "not set up",
+        "setupTime": null,
+        "missingConstraints": [
+          "nostrEvent_uuid",
+          "nostrEventTag_uuid",
+          "nostrUser_pubkey",
+          "SetOfNostrUserWotMetricsCards_observee_pubkey",
+          "nostrUserWotMetricsCard_unique_combination_1",
+          "nostrUserWotMetricsCard_unique_combination_2",
+          "tags_address"
+        ],
+        "missingIndexes": [
+          "nostrEvent_kind",
+          "nostrUser_hops",
+          "nostrUser_personalizedPageRank",
+          "nostrUser_influence",
+          "nostrUser_verifiedFollowerCount",
+          "nostrUser_verifiedMuterCount",
+          "nostrUser_verifiedReporterCount",
+          "nostrUser_followerInput",
+          "nostrUserWotMetricsCard_customer_id",
+          "nostrUserWotMetricsCard_observer_pubkey",
+          "nostrUserWotMetricsCard_observee_pubkey",
+          "nostrUserWotMetricsCard_hops",
+          "nostrUserWotMetricsCard_personalizedPageRank",
+          "nostrUserWotMetricsCard_influence",
+          "nostrUserWotMetricsCard_verifiedFollowerCount",
+          "nostrUserWotMetricsCard_verifiedMuterCount",
+          "nostrUserWotMetricsCard_verifiedReporterCount",
+          "nostrUserWotMetricsCard_followerInput"
+        ]
+      }
+    },
+    "neo4jStatusQuery": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "status": {
+          "running": true,
+          "userCount": 5,
+          "relationships": {
+            "follow": 5,
+            "mute": 5,
+            "report": 5
+          },
+          "constraints": "id, name, type, entityType, labelsOrTypes, properties\n1, \"c\", \"UNIQUENESS\", \"NODE\", [\"NostrUser\"], [\"pubkey\"]\n",
+          "indexes": "id, name, state, type\n1, \"i\", \"ONLINE\", \"RANGE INDEX\"\n",
+          "error": null
+        },
+        "error": null
+      }
+    },
+    "neo4jStatusApi": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "timestamp": 1765360800,
+        "service": {
+          "status": "running"
+        },
+        "constraints": {
+          "status": "ok"
+        },
+        "indexes": {
+          "status": "ok"
+        },
+        "users": {
+          "total": 5
+        },
+        "relationships": {
+          "total": 5,
+          "recent": 5,
+          "follows": 5,
+          "reports": 5,
+          "mutes": 5
+        }
+      }
+    }
+  },
+  "printed": {
+    "SHOW CONSTRAINTS YIELD": "name\n\"nostrEvent_id\"\n\"csi_constraint\"\n",
+    "SHOW INDEXES YIELD": "name\n\"csi_index\"\n",
+    "SHOW CONSTRAINTS": "id, name, type, entityType, labelsOrTypes, properties\n1, \"c\", \"UNIQUENESS\", \"NODE\", [\"NostrUser\"], [\"pubkey\"]\n",
+    "SHOW INDEXES": "id, name, state, type\n1, \"i\", \"ONLINE\", \"RANGE INDEX\"\n",
+    "count": "count\n5\n"
+  },
+  "rows": {
+    "count": 5,
+    "constraintNames": [
+      {
+        "name": "nostrEvent_id"
+      },
+      {
+        "name": "csi_constraint"
+      }
+    ],
+    "onlineIndexNames": [
+      {
+        "name": "csi_index"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "c",
+        "type": "UNIQUENESS",
+        "labelsOrTypes": [
+          "NostrUser"
+        ],
+        "properties": [
+          "pubkey"
+        ]
+      }
+    ],
+    "indexes": [
+      {
+        "name": "i",
+        "state": "ONLINE"
+      }
+    ]
+  },
+  "neo4j5": {
+    "showIndexesPlain": "id, name, state, populationPercent, type, entityType, labelsOrTypes, properties, indexProvider, owningConstraint, lastRead, readCount\n1, \"index_343aff4e\", \"ONLINE\", 100.0, \"LOOKUP\", \"NODE\", NULL, NULL, \"token-lookup-1.0\", NULL, 2026-12-10T09:12:44.118000000Z, 1520\n2, \"index_f7700477\", \"ONLINE\", 100.0, \"LOOKUP\", \"RELATIONSHIP\", NULL, NULL, \"token-lookup-1.0\", NULL, NULL, 0\n5, \"nostrEvent_kind\", \"ONLINE\", 100.0, \"RANGE\", \"NODE\", [\"NostrEvent\"], [\"kind\"], \"range-1.0\", NULL, 2026-12-10T09:10:02.511000000Z, 88\n7, \"nostrUser_hops\", \"ONLINE\", 100.0, \"RANGE\", \"NODE\", [\"NostrUser\"], [\"hops\"], \"range-1.0\", NULL, 2026-12-10T09:11:40.002000000Z, 4211\n9, \"nostrUser_pubkey\", \"ONLINE\", 100.0, \"RANGE\", \"NODE\", [\"NostrUser\"], [\"pubkey\"], \"range-1.0\", \"nostrUser_pubkey\", 2026-12-10T09:12:01.730000000Z, 90311\n",
+    "dbIndexesDescription": "description, state, type\n\"INDEX ON :NostrUser(pubkey)\", \"ONLINE\", \"node_unique_property\"\n"
+  }
+}

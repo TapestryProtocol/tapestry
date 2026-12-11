@@ -1,38 +1,6 @@
 {
   "recorded": "against the code before story security-auth-exposure #13, by collectBefore() in test/one-helper-runs-cypher-shell.test.js",
   "sites": {
-    "neo4j-constraints runCypher": [
-      "{\"query\":\"SHOW CONSTRAINTS YIELD name;\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}",
-      "{\"query\":\"SHOW INDEXES YIELD name, state WHERE state = 'ONLINE' RETURN name;\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}"
-    ],
-    "neo4j status executeCypher": [
-      "{\"query\":\"MATCH ()-[r:FOLLOWS]->() RETURN count(r) as count;\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}",
-      "{\"query\":\"MATCH ()-[r:MUTES]->() RETURN count(r) as count;\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}",
-      "{\"query\":\"MATCH ()-[r:REPORTS]->() RETURN count(r) as count;\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}",
-      "{\"query\":\"MATCH (u:NostrUser) RETURN count(u) as count;\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}",
-      "{\"query\":\"SHOW CONSTRAINTS;\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}",
-      "{\"query\":\"SHOW INDEXES;\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}"
-    ],
-    "neo4jStatus constraints": [
-      "{\"query\":\"SHOW CONSTRAINTS\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}"
-    ],
-    "neo4jStatus indexes": [
-      "{\"query\":\"SHOW INDEXES\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}"
-    ],
-    "neo4jStatus users": [
-      "{\"query\":\"MATCH (n:NostrUser) RETURN count(n) as userCount\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}"
-    ],
-    "neo4jStatus relationships": [
-      "{\"query\":\"MATCH ()-[r]->() RETURN count(r) as relationshipCount\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}"
-    ],
-    "neo4jStatus relationship types": [
-      "{\"query\":\"MATCH ()-[r:FOLLOWS]->() RETURN count(r) as count\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}",
-      "{\"query\":\"MATCH ()-[r:MUTES]->() RETURN count(r) as count\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}",
-      "{\"query\":\"MATCH ()-[r:REPORTS]->() RETURN count(r) as count\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}"
-    ],
-    "neo4jStatus recent relationships": [
-      "{\"query\":\"MATCH ()-[r]->() WHERE r.timestamp >= 1765357200 RETURN count(r) as recentCount\",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}"
-    ],
     "processReconciliationQueue no-target update": [
       "{\"query\":\"\\n        MATCH (u:NostrUser {pubkey: a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1})\\n        SET u.kind3EventId = e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1, u.kind3CreatedAt = 1700000001\\n      \",\"input\":\"\",\"file\":null,\"format\":null,\"params\":[]}"
     ],
@@ -94,90 +62,5 @@
     "deleteFollows batch": [
       "{\"query\":\"MATCH ()-[r:FOLLOWS]->() WITH r LIMIT 400000 DELETE r RETURN count(r) as deleted\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
     ]
-  },
-  "responses": {
-    "constraints": {
-      "status": 200,
-      "body": {
-        "success": true,
-        "constraintsTimestamp": 0,
-        "status": "not set up",
-        "setupTime": null,
-        "missingConstraints": [
-          "nostrEvent_uuid",
-          "nostrEventTag_uuid",
-          "nostrUser_pubkey",
-          "SetOfNostrUserWotMetricsCards_observee_pubkey",
-          "nostrUserWotMetricsCard_unique_combination_1",
-          "nostrUserWotMetricsCard_unique_combination_2",
-          "tags_address"
-        ],
-        "missingIndexes": [
-          "nostrEvent_kind",
-          "nostrUser_hops",
-          "nostrUser_personalizedPageRank",
-          "nostrUser_influence",
-          "nostrUser_verifiedFollowerCount",
-          "nostrUser_verifiedMuterCount",
-          "nostrUser_verifiedReporterCount",
-          "nostrUser_followerInput",
-          "nostrUserWotMetricsCard_customer_id",
-          "nostrUserWotMetricsCard_observer_pubkey",
-          "nostrUserWotMetricsCard_observee_pubkey",
-          "nostrUserWotMetricsCard_hops",
-          "nostrUserWotMetricsCard_personalizedPageRank",
-          "nostrUserWotMetricsCard_influence",
-          "nostrUserWotMetricsCard_verifiedFollowerCount",
-          "nostrUserWotMetricsCard_verifiedMuterCount",
-          "nostrUserWotMetricsCard_verifiedReporterCount",
-          "nostrUserWotMetricsCard_followerInput"
-        ]
-      }
-    },
-    "neo4jStatusQuery": {
-      "status": 200,
-      "body": {
-        "success": true,
-        "status": {
-          "running": true,
-          "userCount": 5,
-          "relationships": {
-            "follow": 5,
-            "mute": 5,
-            "report": 5
-          },
-          "constraints": "id, name, type, entityType, labelsOrTypes, properties\n1, \"c\", \"UNIQUENESS\", \"NODE\", [\"NostrUser\"], [\"pubkey\"]\n",
-          "indexes": "id, name, state, type\n1, \"i\", \"ONLINE\", \"RANGE INDEX\"\n",
-          "error": null
-        },
-        "error": null
-      }
-    },
-    "neo4jStatusApi": {
-      "status": 200,
-      "body": {
-        "success": true,
-        "timestamp": 1765360800,
-        "service": {
-          "status": "running"
-        },
-        "constraints": {
-          "status": "ok"
-        },
-        "indexes": {
-          "status": "ok"
-        },
-        "users": {
-          "total": 5
-        },
-        "relationships": {
-          "total": 5,
-          "recent": 5,
-          "follows": 5,
-          "reports": 5,
-          "mutes": 5
-        }
-      }
-    }
   }
 }

@@ -4,46 +4,53 @@
  * Reports whether all Brainstorm-required constraints and (online) indexes
  * exist in the running Neo4j instance. The Firmware settings page uses this
  * to gate the Install Firmware button — see ui/src/pages/settings/FirmwareExplorer.jsx.
+ *
+ * Neo4j is reached through the Bolt driver (src/lib/neo4j-driver.js; ADR security-auth-exposure/0010).
  */
 
 const { getNeo4jConnection } = require('../../../utils/config');
-const { runCypherShell, CypherShellError } = require('../../../lib/cypher-shell');
+const { answerFailure } = require('../../../lib/answer-failure');
 const { EXPECTED_CONSTRAINTS, EXPECTED_INDEXES } = require('./expectedNeo4jSchema');
 
-// What a failed query answers: one fixed sentence (story security-auth-exposure #13).
+// The driver helper, required when called and never when this file loads (ADR 0010 Decision 9).
+const driver = () => require('../../../lib/neo4j-driver');
+
+// What a failed query answers: one fixed sentence (story security-auth-exposure #13), for every error (story 24).
 const QUERY_FAILED = 'Could not read constraints and indexes from Neo4j.';
+const NO_PASSWORD = 'Neo4j password not configured (NEO4J_PASSWORD)';
 
-async function runCypher(query) {
-    const { user, password } = getNeo4jConnection();
-    if (!password) {
-        throw new Error('Neo4j password not configured (NEO4J_PASSWORD)');
-    }
-    return runCypherShell({ label: 'read schema names', query, connection: { user, password } });
-}
+// Each read's text, a constant (ADR 0010 Decision 4). SHOW only reads, so it runs in a read session.
+const CONSTRAINT_NAMES = 'SHOW CONSTRAINTS YIELD name';
+const ONLINE_INDEX_NAMES = "SHOW INDEXES YIELD name, state WHERE state = 'ONLINE' RETURN name";
+const READ_TIMEOUT = { timeout: 15000 };
 
-// cypher-shell prints YIELD'd string columns as quoted tokens (e.g. `"nostrEvent_id"`).
-// Pull every quoted token out of the output and put it in a Set.
-function parseQuotedNames(output) {
-    const names = new Set();
-    const re = /"([^"]+)"/g;
-    let m;
-    while ((m = re.exec(output)) !== null) {
-        names.add(m[1]);
-    }
-    return names;
+/** The names a read's rows hold, as a Set; a name that is not a string is left out. */
+async function readNames(query) {
+    const rows = await driver().runCypher(query, {}, READ_TIMEOUT);
+    return new Set(rows.map((row) => row.name).filter((name) => typeof name === 'string'));
 }
 
 async function handleGetNeo4jConstraintsStatus(req, res) {
     console.log('Getting Neo4j constraints setup status...');
 
-    try {
-        const [constraintsOut, indexesOut] = await Promise.all([
-            runCypher('SHOW CONSTRAINTS YIELD name;'),
-            runCypher("SHOW INDEXES YIELD name, state WHERE state = 'ONLINE' RETURN name;"),
-        ]);
+    const notSetUp = (error) => ({
+        success: false,
+        error,
+        constraintsTimestamp: 0,
+        status: 'not set up',
+        setupTime: null,
+    });
 
-        const constraintNames = parseQuotedNames(constraintsOut);
-        const indexNames = parseQuotedNames(indexesOut);
+    try {
+        const { password } = getNeo4jConnection();
+        if (!password) {
+            return res.json(notSetUp(NO_PASSWORD));
+        }
+
+        const [constraintNames, indexNames] = await Promise.all([
+            readNames(CONSTRAINT_NAMES),
+            readNames(ONLINE_INDEX_NAMES),
+        ]);
 
         const missingConstraints = EXPECTED_CONSTRAINTS.filter(n => !constraintNames.has(n));
         const missingIndexes = EXPECTED_INDEXES.filter(n => !indexNames.has(n));
@@ -59,14 +66,7 @@ async function handleGetNeo4jConstraintsStatus(req, res) {
             missingIndexes,
         });
     } catch (error) {
-        console.error('Error getting Neo4j constraints status:', error);
-        return res.json({
-            success: false,
-            error: error instanceof CypherShellError ? QUERY_FAILED : error.message,
-            constraintsTimestamp: 0,
-            status: 'not set up',
-            setupTime: null,
-        });
+        return answerFailure(res, error, { label: 'read schema names', status: 200, body: notSetUp(QUERY_FAILED) });
     }
 }
 
