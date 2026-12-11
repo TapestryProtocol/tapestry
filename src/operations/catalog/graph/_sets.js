@@ -25,13 +25,13 @@
  *   isLinked(read, parent, set)                    whether a link runs from parent to set
  *   ancestors(read, from, { skip, nodes })         the class thread above `from`, Map(child → [parent]) (Decision 8)
  *   isAbove(up, key), chain(up, from, to)          whether a walk reached `key`, and the path up from `from` to `to`
- *   childrenOf(read, key, { plain })               R4: a node's direct sets; with plain, those that aren't supersets
+ *   childrenOf(read, key)                          R4: a node's direct sets
  *   requireEnds(tx, { set, parent })               link-set's and unlink-set's first two steps (Decision 1)
  *   firmwareSetOf(uuid)                            the installed-firmware list's address, when firmware made the set
  *   isFirmwareLink(read, parentNode, setNode)      { part, what } when firmware made the link, or null; reads nothing
  *   firmwarePrunes(read, { parent, set, before })  the links firmware's prune would take out (Decision 6); under word's
- *                                                  superset, only its plain sets (ADR graph-operations-first-slice/0104
- *                                                  Decision 7)
+ *                                                  superset, all but the supersets of concepts owed word's link (ADR
+ *                                                  graph-operations-first-slice/0104 Decision 7)
  *   firmwareLoops(read, { parent, set, before })   the supersets the prune covers that are below themselves (ADR 0102
  *                                                  Decision 6)
  *   (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 3: the four firmware
@@ -201,9 +201,9 @@ async function isLinked(read, parent, set) {
 }
 
 /** R4: the tapestryKeys of a node's direct sets, each once. */
-async function childrenOf(read, key, { plain = false } = {}) {
+async function childrenOf(read, key) {
   const { PROP } = aliases();
-  const rows = await read(`MATCH (p:TapestryNode {tapestryKey: $key})-[:${PROP}]->(c:TapestryNode) WHERE NOT c:GraphChange${plain ? ' AND NOT c:Superset' : ''} RETURN c.tapestryKey AS key`, { key });
+  const rows = await read(`MATCH (p:TapestryNode {tapestryKey: $key})-[:${PROP}]->(c:TapestryNode) WHERE NOT c:GraphChange RETURN c.tapestryKey AS key`, { key });
   return [...new Set(rows.map((r) => r.key).filter((k) => typeof k === 'string'))];
 }
 
@@ -351,19 +351,25 @@ async function firmwarePrunes(read, { parent, set, before = null }) {
   const self = await nodeOf(read, parent);
   if (self) nodes.set(parent, self);
   const up = await ancestors(read, parent, { nodes });
-  // Word's superset (story graph-operations-first-slice #104, ADR 0104 Decision 7): a link from it to a superset is R10's,
-  // never a reason to refuse, so only the plain sets directly under it are read and judged.
+  // Word's superset (story graph-operations-first-slice #104, ADR 0104 Decision 7): its link to the superset of a concept
+  // owed one is R10's, never a reason to refuse, so those children are left out, read in one statement. Every other node
+  // directly under it, a plain set or firmware's own superset, is judged as under any covered superset.
   const word = wordDescriptor();
   const covered = [];
   for (const key of new Set([parent, ...up.keys()])) {
     const n = nodes.get(key);
     if (!n || kindOf(n) !== 'superset') continue;
     const ds = await descriptorsOf(read, n);
-    if (ds.some(firmwareSuperset)) covered.push({ top: key, plain: !!word && ds.includes(word) });
+    if (ds.some(firmwareSuperset)) covered.push({ top: key, isWord: !!word && ds.includes(word) });
   }
   const out = [];
-  for (const { top, plain } of covered) {
-    for (const child of await childrenOf(read, top, { plain })) {
+  for (const { top, isWord } of covered) {
+    let children = await childrenOf(read, top);
+    if (isWord) {
+      const owed = await require('./_concepts').owedWordLink(read, children);
+      children = children.filter((c) => !owed.has(c));
+    }
+    for (const child of children) {
       if (isAbove(await ancestors(read, child, { skip: [top, child] }), top)) out.push({ parent: top, set: child, isNew: top === parent && child === set });
     }
   }

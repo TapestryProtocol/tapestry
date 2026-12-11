@@ -40,7 +40,8 @@
  *     theirs/theirs, another author's (OTHER), its JSON schema node an element of json-schema's, with one element; dog,
  *     a firmware concept (39998:<TA>:dog) outside word's superset, its JSON schema an element of json-schema's, with
  *     one element, Rex; and a plain set Loose directly under word's superset. opts.many adds that many more own
- *     concepts under word's superset, each a header and a superset only. Their keys: keys.words (each header by name,
+ *     concepts under word's superset, each a header, a superset and a JSON schema node in json-schema's superset, so
+ *     each is owed word's link by R10. Their keys: keys.words (each header by name,
  *     and many), keys.wordSupersets (each superset by name, and many), keys.wordElements (each element by its
  *     concept's name), keys.shelf, keys.loose.
  * keys names each header's tapestryKey (beagle, cat, bird, mouse, goal, relay, recipe, word, conceptHeader, …; with
@@ -319,7 +320,10 @@ async function wordGraph(b, keys, { many }) {
     const d = `many-${i}`;
     const h = lettered(b, { uuid: `39998:${TA}:${d}`, kind: 39998, tags: [['d', d], ['names', `many ${i}`, `many ${i}s`]], roleLabels: ['ConceptHeader'], author: TA });
     const s = lettered(b, { uuid: `39999:${TA}:${d}-superset`, kind: 39999, tags: [['d', `${d}-superset`], ['name', `superset for the concept of many ${i}s`]], roleLabels: ['Superset'], author: TA });
+    const j = lettered(b, { uuid: `39999:${TA}:${d}-schema`, kind: 39999, tags: [['d', `${d}-schema`], ['name', `JSON schema for the concept of many ${i}s`]], roleLabels: ['JSONSchema'], author: TA });
     b.link(h, 'IS_THE_CONCEPT_FOR', s);
+    b.link(j, 'IS_THE_JSON_SCHEMA_FOR', h);
+    b.link(jsSup, 'HAS_ELEMENT', j);
     b.link(word, 'IS_A_SUPERSET_OF', s);
     keys.words.many.push(h.props.tapestryKey);
     keys.wordSupersets.many.push(s.props.tapestryKey);

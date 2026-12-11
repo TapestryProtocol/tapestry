@@ -56,7 +56,7 @@ module.exports = {
     "It judges the graph the call would leave by the firmware's rule R6: every element link and every class-thread link starts at a set, and a set is a superset or a node a superset reaches through class-thread links. So a set may leave its last parent once it holds nothing. When no superset would reach `set` without this link and `set` holds an element or a set, whoever wrote it, the call is refused `not-empty`, naming what it holds: link the set under another parent first (graph link-set), or empty it. A concept's superset is reached at itself, so it leaves its last parent whatever it holds. On a loop, where each set is below every other, the link to take out is one whose removal leaves each set that holds something reached: the link that closed the loop is, while the link from a superset down into the loop is refused `not-empty` when the loop would hang from nothing.",
     "`reached` says whether a superset still reaches `set`, on both outcomes. `false` after `unlinked` means none does and the set holds nothing: no class thread reaches it, and no write puts anything under it until `graph link-set` puts it under a parent again; `graph delete-set` deletes it. A repeat of the call that left it so answers `already-unlinked` with `reached: false`. On `already-unlinked`, `false` can also be a set an old route left under no superset with elements or sets in it, which `graph link-set` mends by putting it under a parent a superset reaches.",
     "It leaves alone a link firmware's definition makes, and a link another author's event claims, which the instance records as theirs. When the set's own letter, an event this instance signed, still names `parent` in its `s` tag, `letters` says so. Nothing is signed.",
-    "It refuses (`word-link`) to take out the link from word's superset to the superset of one of this instance's own concepts whose intension is a JSON schema: the firmware's rule R10 asks for that link, so that the concept's elements are instances of word, and graph delete-concept takes it with the concept. When `set` is such a superset and the call leaves no link to it from word's superset, as when it sat under word's only through `parent`, the call merges one and records it beside the removal; `wordLink` is then `restored`, and null otherwise.",
+    "It refuses (`word-link`) to take out the link from word's superset to the superset of one of this instance's own concepts whose intension is a JSON schema: the firmware's rule R10 asks for that link, so that the concept's elements are instances of word, and graph delete-concept takes it with the concept. When `set` is such a superset and the call leaves no link to it from word's superset, as when it sat under word's only through `parent`, the call merges one and records it beside the removal; `wordLink` is then `restored`, and null otherwise. It merges none when `set` is above word's superset, since the link would close a loop through word's superset, which graph link-set refuses: `wordLink` is null, and `note` says so and that the concept's elements are then no instances of word until word's superset is taken out from under `set`. `note` is null otherwise.",
   ].join('\n\n'),
   inputs: {
     set: N.keyInput("The tapestryKey of the set to take out: a set, or a concept's superset"),
@@ -66,12 +66,13 @@ module.exports = {
     description: "The link, whether this call took it out or it wasn't there, whether a superset still reaches the set, the instance's own letters that still name the parent, and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
-      required: ['link', 'outcome', 'reached', 'wordLink', 'letters', 'change'],
+      required: ['link', 'outcome', 'reached', 'wordLink', 'note', 'letters', 'change'],
       properties: {
         link: S.LINK,
         outcome: { type: 'string', enum: ['unlinked', 'already-unlinked'], description: "unlinked, or already-unlinked when the set wasn't directly under the parent" },
         reached: { type: 'boolean', description: "Whether a superset reaches the set now: an IS_THE_CONCEPT_FOR link ends at it or at a node above it. false after unlinked: it holds nothing, and graph link-set puts it under a parent again or graph delete-set deletes it. false on already-unlinked can also be a set an old route left unreached that holds elements or sets, which graph link-set mends" },
         wordLink: { type: 'string', nullable: true, enum: ['restored'], description: "restored when the call merged a link from word's superset to `set`, the superset of a concept owed it that the call would otherwise have left outside word's; null otherwise, and on already-unlinked" },
+        note: { type: 'string', nullable: true, description: "Set when `set` is owed word's link, the call left it with none, and the link wasn't merged because `set` is above word's superset, where it would close a loop through word's: says so and what that leaves. null otherwise" },
         letters: LETTERS,
         change: CHANGE_ENTRY,
       },
@@ -90,7 +91,7 @@ module.exports = {
     const read = (cypher, params) => ctx.tx.read(cypher, params);
     const { setNode, parentNode } = await S.requireEnds(ctx.tx, { set, parent });
     const link = { set, parent };
-    const already = async () => ({ data: { link, outcome: 'already-unlinked', reached: (await S.reachedBySuperset(read, set)).reached, wordLink: null, letters: [] }, changes: [] });
+    const already = async () => ({ data: { link, outcome: 'already-unlinked', reached: (await S.reachedBySuperset(read, set)).reached, wordLink: null, note: null, letters: [] }, changes: [] });
     if (!(await S.isLinked(read, parent, set))) return already();
     const made = await S.isFirmwareLink(read, parentNode, setNode);
     if (made) {
@@ -140,18 +141,25 @@ module.exports = {
         throw refusal(NOT_EMPTY.code, `${S.describe(setNode)} stays under ${S.describe(parentNode)}: without that link no superset would reach it, and it holds ${S.heldWords(held)}. By the firmware's rules a node that holds an element or a set must be a set, which a superset reaches. Nothing changed. Link it under another parent first (graph link-set), or empty it.`, { input: 'set' });
       }
     }
-    // Decision 10: a superset owed word's link that the call leaves with none gets one, under the set's lock alone.
+    // Decision 10: a superset owed word's link that the call leaves with none gets one, under the set's lock alone. Not
+    // when `set` is above word's superset: the link would close a loop through word's, which link-set refuses
+    // (Decision 8). The walk is up from word's superset, which nothing is above on a graph the operations made.
     let wordLink = null;
+    let note = null;
     const changes = [];
     if (owed && !(await S.isLinked(read, word, set))) {
-      await S.linkUnder(ctx.tx, word, set);
-      wordLink = 'restored';
+      if (S.isAbove(await S.ancestors(read, word), set)) {
+        note = `${S.describe(setNode)} is owed a link from word's superset (${word}), which the firmware's rule R10 asks for, and the call left it with none. None was merged: ${S.describe(setNode)} is above word's superset, so the link would close a loop through word's superset, which graph link-set refuses. Until word's superset is taken out from under it (graph unlink-set), the concept's elements are no instances of word; lifecycle migrate word-over-concepts counts it as would-loop.`;
+      } else {
+        await S.linkUnder(ctx.tx, word, set);
+        wordLink = 'restored';
+      }
     }
     const letters = await S.ownLetters(read, parentNode, setNode);
     const change = { change: 'set-unlinked', type: PROP, from: parent, to: set };
     if (removed > 1) change.count = removed;
     changes.push(change);
     if (wordLink) changes.push({ change: 'set-linked', type: PROP, from: word, to: set });
-    return { data: { link, outcome: 'unlinked', reached, wordLink, letters }, changes };
+    return { data: { link, outcome: 'unlinked', reached, wordLink, note, letters }, changes };
   },
 };
