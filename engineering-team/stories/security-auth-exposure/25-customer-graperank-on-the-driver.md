@@ -1,6 +1,6 @@
 # Story 25: The customer GrapeRank scripts run on the Bolt driver
 
-**Status:** Implemented, waiting for review
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Refactor
 **Epic:** `security-auth-exposure`
@@ -184,8 +184,10 @@ the close and the stand-in's preload form; this section says how each applies he
       a customer, with a warm start, and writes the same scorecards as before. No instance image is built on the
       development machine, so this runs in the epic's measurement record (the last story of the breakdown in
       `docs/loom/`).
-- [ ] **AC-13 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
-      `npm run gate:status`.
+- [x] **AC-13 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
+      `npm run gate:status`. Gate run `20261211T181942Z-86370-025c` on 30aaa56d, 11732 passed, 3 failed, 670 skipped,
+      614 of 614 suites; the three failures are `router-stream-limit-on-connect`, which fails the same way on unchanged
+      staging on macOS (BSD `sed`).
 - [x] **AC-14 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
 
@@ -204,8 +206,32 @@ the close and the stand-in's preload form; this section says how each applies he
   35, `test/failure-answers-walk.test.js` 21; `test/event-sync-on-the-driver.test.js` 31,
   `test/count-routes-on-the-driver.test.js` 28, `test/instance-status-reads-on-the-driver.test.js` 26 and
   `test/operations/lifecycle/migrate-job.test.js` 16, each with none failed. `scripts/harness-lint.sh` is clean.
-- AC-12 is owed to the epic's measurement record. AC-13 waits for a gate run.
+- AC-12 is owed to the epic's measurement record. AC-13 holds on gate run `20261211T181942Z-86370-025c` (above).
 - AC-14: `git diff --name-only` against the base names nothing under the protected paths.
+- The review (`engineering-team/reviews/security-auth-exposure/25-customer-graperank-on-the-driver.md`): PASS WITH
+  FIXES. 81 mutations on the two scripts and `streamCypher`: 58 killed, 9 equivalent, 14 findings, all of them gaps in
+  the tests and none in the code. Each finding now has a case in the new suite (the test plan names them), and each
+  case fails with its mutation applied on a copy and passes on the code:
+  - Should-fix 1 (A1, the `params` entry taken out): AC-7 now requires the entry once in the procedure's config, every
+    `$name` of its two statements as a key of it, and each of its values a parameter the driver was sent.
+  - Should-fix 2 (I29, A19, A32): two AC-8 cases, `initializeScorecards.js` with no customer folder and
+    `updateNeo4jWithApoc.js` with its log folder failing to be made. Each checks exit 1, the failure line, and that
+    `closeDriver` runs with the exit code already set; the stand-in's `closeDriver` record now holds the exit code at
+    the close.
+  - Should-fix 3 (I32, I33, A23, A33): an AC-8 case with the stand-in's new `closeFails` scenario field, for each
+    script and for a failed update: the exit code the work set, one `[failure] close the driver:` line, no unhandled
+    rejection and no marker anywhere.
+  - Should-fix 4 (D3, a default timeout): an AC-5 case calling `streamCypher` with three arguments, which gives
+    `session.run` an `undefined` config.
+  - Nits 1 and 4 (I13, I15): an edge case with an empty-string pubkey and a score given as a string. Nit 2 (I21): an
+    edge case where the customer is the owner and a conf value is empty. Nit 3 (A20, A21): an AC-4 case comparing the
+    log folder's set-up commands with the old code's.
+- After the review's fixes, `test/customer-graperank-on-the-driver.test.js` 36 passed, 0 failed (29 before them);
+  `test/one-helper-runs-cypher-shell.test.js` 49, `test/config-parse-leak.test.js` 11,
+  `test/config-source-stderr.test.js` 4, `test/event-sync-on-the-driver.test.js` 31,
+  `test/count-routes-on-the-driver.test.js` 28, `test/instance-status-reads-on-the-driver.test.js` 26,
+  `test/failure-answers-scan.test.js` 31 and `test/operations/lifecycle/migrate-job.test.js` 16, each with none failed.
+  `scripts/harness-lint.sh` is clean.
 
 ## Decisions beyond ADR 0010
 
@@ -241,6 +267,9 @@ None. No concept, event kind, tag or firmware file is read or written differentl
   set; `[ -n "$NEO4J_PASSWORD" ]` would answer the same without the value.
 - **One conf reader.** The scripts read the conf through `source` and the driver through `getConfigFromFile`, which can
   differ on a line bash reads and the pattern doesn't. The helper could expose whether it has credentials.
+- **The update exits 0 when every batch fails.** With `errorHandler: 'IGNORE_AND_LOG'`, `apoc.periodic.iterate`
+  reports failed batches in its row, which the `Result:` line logs, and the script exits 0, as it did before this
+  story. It could exit 1 when `failedBatches` is more than 0 (the review's note 2 for the product owner).
 
 ## Open questions
 

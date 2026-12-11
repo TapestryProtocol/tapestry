@@ -34,7 +34,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | NW | a sentence for a node that is not a word | NW1 to NW8 | 4.6 |
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
-| X | every other string | X1 to X242 | 5 |
+| X | every other string | X1 to X243 | 5 |
 | L | twenty-five more strings, numbered on their own: eleven accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L25 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
@@ -561,7 +561,7 @@ A control whose visible word repeats on a page has an accessible name with its o
 
 One row for each string, or for each small group of labels that sit together. "Where it stands" says where the string shows. A string with no fill slot has "none".
 
-The rows keep the order of the screens, in twenty groups. Three X ids stand out of number order: X212 is in 5.2, X213 in 5.5 and X241 in 5.13. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other eleven L ids are accessible names, in section 4.8.
+The rows keep the order of the screens, in twenty groups. Five X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10 and X241 in 5.13. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other eleven L ids are accessible names, in section 4.8.
 
 | Group | Ids |
 |---|---|
@@ -573,8 +573,8 @@ The rows keep the order of the screens, in twenty groups. Three X ids stand out 
 | 5.6 Graph picker | L12, X60 to X66 |
 | 5.7 Leaving a tapestry | X67, X68 |
 | 5.8 Tables, shared | X69 to X75, L20, X76 to X85 |
-| 5.9 Concepts table and a concept's overview | X86 to X101 |
-| 5.10 Elements table, and a Concepts or Nodes table with no row | X102 to X108, L16, L17, X109 to X111 |
+| 5.9 Concepts table and a concept's overview | X86 to X101, X242 |
+| 5.10 Elements table, and a Concepts or Nodes table with no row | X102 to X105, X243, X106 to X108, L16, L17, X109 to X111 |
 | 5.11 A concept's other tables | X112 to X123 |
 | 5.12 A word's page | X124 to X126, L1, X127 to X135, L19, X136 to X141, L21 |
 | 5.13 Field values and links by key | X142 to X145, X241 |
@@ -666,6 +666,8 @@ See [R3-NotFound](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-
 | X50 | the same, second line | "The key {tapestryKey} names nothing here. A tapestryKey names a node on one instance only." | {tapestryKey}: the key the address names. On the canvas: the declared sample key |
 | X51 | the same, what to do, with two links | "Check the key, or search by name." · "Search the whole graph" · "Go to Concepts" | none |
 
+- "Search the whole graph" puts the cursor in the search box above the card, whose label X10 holds the same words, with nothing typed (PRD D56). It adds no words of its own.
+
 ### 5.5 Search
 
 See [R3-SearchOpen](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-SearchOpen), [R3-SearchResults](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-SearchResults) and [R3-SearchNothing](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-SearchNothing).
@@ -722,7 +724,7 @@ See [R3-Concepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-
 | L20 | total line of a table of one page: the count with its noun, more nouns beside W6 and X94 | "{n} concepts" · "1 concept" · "{n} nodes" · "1 node" · "{n} relationships" · "1 relationship" · "{n} fields" · "1 field" | real: "3 concepts" on the Concepts table of the tapestry physics, "8 nodes" on Core nodes of dog |
 | X76 | pager of a table of more than 40 pages, a labeled box | "Go to page" | none |
 | X77 | total line while the Explorer reads the next rows | "Reading rows {a} to {b}…" | none |
-| X78 | the sort button of a heading | "Sort" · "A to Z" · "Z to A" · "Low to high" · "High to low" | accessible name: AN3 |
+| X78 | the sort button of a heading | "Sort" · "A to Z" · "Z to A" · "Low to high" · "High to low" | accessible name: AN3. On the marks column of an Elements table the sorted column reads X243 |
 | X79 | label of a table's filter box | "Filter these concepts by name" · "Filter these nodes by name" · "Filter these elements by name" · "Filter these sets by name" · "Filter these properties by field name" · "Filter these relationships by the name at either end" | none |
 | X80 | a filter that matches nothing, with the button "Clear the filter" | "No {thing} here has “{text}” in its name." | {thing}: concept, node, element, set or property |
 | X81 | the same on a Relationships table | "No relationship here has “{text}” in the name at either end." | {text} |
@@ -765,6 +767,7 @@ See [R3-DogElements](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-
 | X103 | filter choices | "All {n}" · "Passes {n}" · "Fails {n}" · "Could not be checked {n}" | none |
 | X104 | a cell whose mark has not arrived; the filter meanwhile | "Checking…" · "Checked {m} of {n}" | as in "Checked 12 of 55" |
 | X105 | hint on a mark choice the reader cannot use yet | "You can use this when the Explorer has checked every element." | none |
+| X243 | the sort button of the marks column on the sorted column: after the first press, then after the next (PRD D56) | "Fails first" · "Passes first" | accessible name: AN3, as in "Sort by Checked against the JSON Schema of dog, Fails first" |
 | X106 | under the first reason of a Fails | "and 1 more reason" · "and {n} more reasons" | none |
 | X107 | a concept with no elements, title | "No elements yet." | none |
 | X108 | the same, body | "The words that belong to the concept **{concept}** will show here. You add elements on the Dashboard, outside the Explorer, or an agent adds them." | real: image |
@@ -774,6 +777,7 @@ See [R3-DogElements](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-
 | X110 | a concept with no JSON Schema (sample), in place of the marks column | "The concept **{concept}** has no JSON Schema, so nothing checks its elements from here." | none |
 | X111 | caption while the Explorer works out the marks of one page | "Checking {n} words…" | none |
 
+- X243 names the mark on top. "Fails first" orders the rows Fails, then Could not be checked, then Passes. "Passes first" is the reverse. Within each mark the rows keep name order, and a row that reads "No mark" (X39) comes last either way (design guide B7). On a column that is not sorted the button reads "Sort" (X78). No screen draws the column sorted.
 - L16 serves a graph in view that holds no concept: a tapestry that lists none, or the whole graph of a new instance before Tapestry's own concepts are installed. The picture of such a tapestry reads X190.
 - L17 serves a graph in view that holds no node, as with a tapestry that lists none.
 - No screen draws either state. Each follows the form of X107 and X108: the title says that nothing is there yet, and the body says what will show and where a person adds it.

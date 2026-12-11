@@ -5,7 +5,8 @@
 for this story
 **Book:** none yet
 **Date:** 2026-12-11
-**State:** written. `test/customer-graperank-on-the-driver.test.js`, registered after story 24's suite.
+**State:** written. `test/customer-graperank-on-the-driver.test.js`, registered after story 24's suite. Cases added
+for the review's findings, marked "(review)" below.
 
 ## Coverage map
 
@@ -48,14 +49,21 @@ into `cypher-shell`'s plain text and the suite hands the same rows to the driver
 | AC-3 | `AC-3 on the Cypher engine, each score query with its parameters finds what the old text found` | engine |
 | AC-3 | `AC-3 the reachability query with its values written in is the text story 13 recorded` | fixture |
 | AC-4 | `AC-4 <case> gives what the old code gave`, one per recorded case | child, fixture |
+| AC-4 | `AC-4 the update sets up its log folder with the commands the old code ran, after the usage check and before the conf is read` (review) | child |
 | AC-5 | `AC-5 the score reads reach the script only through streamCypher's callback` | child |
 | AC-5 | `AC-5 streamCypher opens a read session, passes its txConfig to run, hands each record on before the result completes, and closes the session` | helper, fake `driver()` |
+| AC-5 | `AC-5 streamCypher called with three arguments gives session.run no transaction config, as _system.js's cypherEach calls it` (review) | helper, fake `driver()` |
 | AC-6 | `AC-6 the pubkeys, the customer id and the file name reach the driver as parameters, the id as a Neo4j integer, and no query text holds them` | child |
 | AC-6 | `AC-6 a customer id that isn't 1 to 15 digits sends no read and no write` | child |
 | edge | `edge: a score row with no pubkey is skipped, and hops read as an integer, a number, null or absent` | child |
+| edge | `edge: a score row whose pubkey is an empty string is skipped, and a score given as a string is read as its number` (review) | child |
+| edge | `edge: the customer is the owner and a conf value is empty, so the owner's scores are not read` (review) | child |
 | AC-7 | `AC-7 the update is one writeCypher call with no transaction config, and its text with the values written in is the statement the old code wrote, without its semicolon` | child, fixture |
 | AC-8 | `AC-8 in every case the last driver call is closeDriver, and the script ends` | child |
 | AC-8 | `AC-8 neither file calls process.exit` | source |
+| AC-8 | `AC-8 initializeScorecards: when main's catch runs (no customer folder), the script exits 1 with its line and closes the driver after setting the exit code` (review) | child |
+| AC-8 | `AC-8 updateNeo4jWithApoc: when main rejects (its log folder cannot be made), the script exits 1 with one fixed line and closes the driver after it` (review) | child |
+| AC-8 | `AC-8 a failed close is logged as one fixed line, leaves the exit code, and shows nothing of the close's error` (review) | child |
 | AC-9 | `AC-9 initializeScorecards: each failure kind at each read falls back to a cold start with a fixed line, exit 0, and nothing of the driver's error` | child |
 | AC-9 | `AC-9 updateNeo4jWithApoc: each failure kind exits 1 with fixed lines, and nothing of the driver's error in any output or file` | child |
 | AC-10 | the three config and GrapeRank suites, unchanged | `test/config-parse-leak.test.js`, `test/config-source-stderr.test.js`, `test/graperank-shared-csv-race.test.js` |
@@ -90,7 +98,7 @@ Each change goes in the tests commit, so the code commit edits nothing under `te
 
 | File | Change | Why |
 |---|---|---|
-| `test/helpers/neo4jDriverStandIn.js` | `streamCypher` records the `txConfig` it is given; the preload form (above), with `{ "$int": "<digits>" }` read as a Neo4j integer in rows and written for one in recorded parameters. | The amendment; Decision 10 left the preload form to the first story that moves a script. |
+| `test/helpers/neo4jDriverStandIn.js` | `streamCypher` records the `txConfig` it is given; the preload form (above), with `{ "$int": "<digits>" }` read as a Neo4j integer in rows and written for one in recorded parameters. After the review: in the preload form, `closeDriver`'s record holds `exitCode`, and a scenario's `closeFails: true` makes `closeDriver` reject with the marker. | The amendment; Decision 10 left the preload form to the first story that moves a script. |
 | `test/one-helper-runs-cypher-shell.test.js` | Remove the 4 sites from `SITES`, the `scorecards` and `apoc` entries of `SCRIPTS`, their rows of `SITE_LIMITS`, and what only they used (`CONF_RULES`, `SOURCE_CONF`, `OWNER_PK`, `CUSTOMER_PK`). Update its comments and counts (14 script sites in 6 files). | The sites no longer start `cypher-shell`, so the suite would fail on "no call recorded". |
 | `test/fixtures/one-helper-runs-cypher-shell/before.json` | Remove the 4 `sites`, after they are copied to the new fixture. | As above. |
 | `test/registry.js` | Register `customer-graperank-on-the-driver.test.js` after story 24's suite, with a comment naming the story and ADR 0010. | Every suite runs from the registry. |
@@ -113,9 +121,15 @@ Checked against the code, and run before and after the code commit.
 ## Edge cases
 
 - [x] **Rows as the driver gives them.** `hops` as a Neo4j integer, as a number, as `null` and absent; a score as a
-      float, a whole number, `null` and a string; a pubkey that is `null`.
+      float, a whole number, `null` and a string; a pubkey that is `null` or an empty string.
 - [x] **The customer is the owner**, so no reachability read is made.
-- [x] **A conf value empty**, so no read is made and no driver call but `closeDriver`.
+- [x] **A conf value empty**, so no read is made and no driver call but `closeDriver`, the customer being the owner
+      or not.
+- [x] **`main`'s catch and its rejection.** `initializeScorecards.js` with no customer folder, and
+      `updateNeo4jWithApoc.js` with its log folder failing to be made, each exit 1 and close the driver after setting
+      the exit code.
+- [x] **A failed close**, in each script and after a failed update: the exit code is the work's, and the close's
+      error shows nowhere.
 - [x] **A customer id of `7x`, `-1`, an empty string and 16 digits**, none of which reaches the driver.
 - [x] **A failure at the customer's read, at the reachability read and at the owner's read**, each on its own, so each
       fallback line is seen.

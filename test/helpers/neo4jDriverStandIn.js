@@ -42,7 +42,10 @@
  *   value { "$int": "<digits>" } in a row is read as a Neo4j integer. The calls are written to `record` when the process
  *   exits, a Neo4j integer parameter written as { "$int": "<digits>" }. The first call opens a timer that holds the
  *   event loop until closeDriver, as the driver's open connections hold it, so a script that never closes the driver
- *   never ends here either.
+ *   never ends here either. closeDriver's record holds `exitCode`, process.exitCode when it was called (null when
+ *   unset), so a case can tell whether the script set its exit code before closing. With `closeFails: true` in the
+ *   scenario, closeDriver lets the loop go and then rejects with an Error whose message holds the marker and the host,
+ *   as a failed close of the real driver could (the review of story #25, should-fix 3).
  *   With a `graph` in the scenario (story #26), a statement no rule answers runs on the Cypher engine over it, as with
  *   install's engine, and the graph the run leaves is written to `graphRecord` when the process exits.
  */
@@ -238,9 +241,13 @@ if (process.env.SDRIVER_SCENARIO && require.main !== module) {
     };
   }
   const realClose = api.module.closeDriver;
+  const marker = scenario.marker || 'no-marker';
   api.module.closeDriver = async () => {
     await realClose();
+    all.push(...api.takeCalls());
+    all[all.length - 1].exitCode = process.exitCode === undefined ? null : process.exitCode;
     if (held) { clearInterval(held); held = null; }
+    if (scenario.closeFails) throw new Error(`close failed at bolt://${HOST} (${marker})`);
   };
   process.on('exit', () => {
     all.push(...api.takeCalls());

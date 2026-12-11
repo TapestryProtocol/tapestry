@@ -124,7 +124,7 @@ const SCRIPTS = {
     rel: SCORECARDS_REL,
     prepare(root, c) {
       const t = path.join(root, 'var/lib/brainstorm/algos/personalizedGrapeRank/tmp');
-      fs.mkdirSync(path.join(t, NAME), { recursive: true });
+      fs.mkdirSync(c.noFolder ? t : path.join(t, NAME), { recursive: true });
       if (!c.noRatees) fs.writeFileSync(path.join(t, 'ratees.csv'), RATEES);
     },
   },
@@ -154,10 +154,10 @@ function plainValue(v) {
 const plain = (columns, rows) => [columns.join(', '), ...rows.map((r) => columns.map((k) => plainValue(r[k])).join(', '))].join(NL) + NL;
 const COLUMNS = { customer: SCORE_COLUMNS, reachable: ['hops'], owner: SCORE_COLUMNS, apoc: APOC_COLUMNS };
 
-/** The cypher-shell stand-in's rules: the conf values, and for the old code each read's rows as plain text. */
-function csiRules(c, old) {
+/** The cypher-shell stand-in's rules: any extra rules first, the conf values, and for the old code each read's rows as plain text. */
+function csiRules(c, old, extra = []) {
   const conf = { ...CONF, ...(c.conf || {}) };
-  const rules = Object.entries(conf).map(([k, v]) => ({ cypher: false, match: `echo \\$${k}\\b`, stdout: `${v}${NL}` }));
+  const rules = [...extra, ...Object.entries(conf).map(([k, v]) => ({ cypher: false, match: `echo \\$${k}\\b`, stdout: `${v}${NL}` }))];
   // The old update ran its statement from a file, so cypher-shell's command line names the file.
   const oldPick = { ...PICK, apoc: 'updateNeo4j\\.cypher' };
   if (old) for (const [read, rows] of Object.entries(c.reads || {})) rules.push({ cypher: true, match: oldPick[read], stdout: plain(COLUMNS[read], rows) });
@@ -170,9 +170,10 @@ let TMP;
 let runs = 0;
 /**
  * Run a case's script in a child. old: the code before the change, with cypher-shell answering; otherwise the driver
- * stand-in answers. Returns { status, signal, stdout, stderr, csiCalls, driverCalls, files, root }.
+ * stand-in answers. csiExtra: cypher-shell stand-in rules put before the conf's. closeFails: the driver stand-in's
+ * closeDriver rejects with the marker. Returns { status, signal, stdout, stderr, csiCalls, driverCalls, files, root }.
  */
-function runCase(c, { old = false, extraRules = [], args, timeout = 30000 } = {}) {
+function runCase(c, { old = false, extraRules = [], csiExtra = [], closeFails = false, args, timeout = 30000 } = {}) {
   const s = SCRIPTS[c.script];
   const dir = path.join(TMP, `run-${++runs}`);
   const root = path.join(dir, 'root');
@@ -180,10 +181,10 @@ function runCase(c, { old = false, extraRules = [], args, timeout = 30000 } = {}
   s.prepare(root, c);
   const csiScenario = path.join(dir, 'csi.json');
   const csiRecord = path.join(dir, 'csi-calls.json');
-  fs.writeFileSync(csiScenario, JSON.stringify({ rules: csiRules(c, old), record: csiRecord, fakeRoot: root, now: NOW }));
+  fs.writeFileSync(csiScenario, JSON.stringify({ rules: csiRules(c, old, csiExtra), record: csiRecord, fakeRoot: root, now: NOW }));
   const sdScenario = path.join(dir, 'sd.json');
   const sdRecord = path.join(dir, 'sd-calls.json');
-  fs.writeFileSync(sdScenario, JSON.stringify({ rules: driverRules(c, extraRules), record: sdRecord, marker: MARK }));
+  fs.writeFileSync(sdScenario, JSON.stringify({ rules: driverRules(c, extraRules), record: sdRecord, marker: MARK, closeFails }));
   const env = { ...process.env, CSI_SCENARIO: csiScenario, BRAINSTORM_LOG_DIR: path.join(root, 'log'), BRAINSTORM_CONF_PATH: path.join(root, 'etc/brainstorm.conf'), BRAINSTORM_TASK_PID: '4242', HOME: dir };
   for (const k of ['NEO4J_URI', 'NEO4J_USER', 'NEO4J_PASSWORD', 'NEO4J_USERNAME', 'NEO4J_ADDRESS', 'SDRIVER_SCENARIO']) delete env[k];
   const preload = ['-r', CSI_FILE];
@@ -388,6 +389,20 @@ for (const c of CASES) {
   });
 }
 
+test('AC-4 the update sets up its log folder with the commands the old code ran, after the usage check and before the conf is read', () => {
+  const logDir = `/var/log/brainstorm/customers/${NAME}`;
+  const logFile = `${logDir}/updateNeo4jWithApoc.log`;
+  const want = [`mkdir -p ${logDir}`, `chown brainstorm:brainstorm ${logDir}`, `touch ${logFile}`, `chown brainstorm:brainstorm ${logFile}`];
+  const commands = (r) => r.csiCalls.filter((k) => !k.cypher).map((k) => k.command || [k.file, ...(k.args || [])].join(' '));
+  const problems = [];
+  const update = commands(newRun('update'));
+  if (show(update.slice(0, 4)) !== show(want)) problems.push(`update: the first commands are ${show(update.slice(0, 5))}`);
+  const usage = commands(newRun('update, usage'));
+  const setUp = usage.filter((k) => /^(mkdir|chown|touch) /.test(k));
+  if (setUp.length) problems.push(`usage: the log folder was set up: ${show(setUp)}`);
+  assert(problems.length === 0, list(problems));
+});
+
 /* ─────────────── AC-5 ─────────────── */
 
 test("AC-5 the score reads reach the script only through streamCypher's callback", () => {
@@ -472,6 +487,17 @@ test('AC-5 streamCypher opens a read session, passes its txConfig to run, hands 
   });
 });
 
+test("AC-5 streamCypher called with three arguments gives session.run no transaction config, as _system.js's cypherEach calls it", async () => {
+  await withStreamingFake([{ pubkey: R1 }], async (helper, seen) => {
+    const got = [];
+    await helper.streamCypher('MATCH (u) RETURN u.pubkey AS pubkey', {}, (row) => { got.push(row); });
+    const s = seen.sessions[0];
+    assert(s && s.runs.length === 1, `run was called ${s ? s.runs.length : 0} times`);
+    assert(s.runs[0].txConfig === undefined, `run was given ${show(s.runs[0].txConfig)} as its transaction config, expected undefined`);
+    assert(show(got) === show([{ pubkey: R1 }]), `the rows: ${show(got)}`);
+  });
+});
+
 /* ─────────────── AC-6 ─────────────── */
 
 test('AC-6 the pubkeys, the customer id and the file name reach the driver as parameters, the id as a Neo4j integer, and no query text holds them', () => {
@@ -519,8 +545,21 @@ test('AC-7 the update is one writeCypher call with no transaction config, and it
   assert(show(fnsOf(calls)) === show(['writeCypher', 'closeDriver']), `the calls: ${show(fnsOf(calls))}`);
   const c = calls[0];
   assert(c.txConfig === undefined, `the transaction config: ${show(c.txConfig)}`);
+  // The procedure's config hands APOC a `params` map, once; every $name in its two statements, which are strings the
+  // outer query's parameters don't reach, is a key of that map, and every value of the map a parameter the driver sent.
+  const PARAMS_ENTRY = /,\s*params:\s*\{file: \$file, customerId: \$customerId\}/g;
+  const paramsEntries = c.cypher.match(PARAMS_ENTRY) || [];
+  assert(paramsEntries.length === 1, `the procedure's config holds ${paramsEntries.length} params entries, expected 1: ${show(c.cypher)}`);
+  const strings = [...c.cypher.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
+  assert(strings.length === 2, `the procedure is given ${strings.length} statement strings, expected 2`);
+  const keys = [...paramsEntries[0].matchAll(/(\w+):\s*\$(\w+)/g)];
+  const mapKeys = new Set(keys.map((k) => k[1]));
+  const inStrings = [...new Set(strings.flatMap((t) => [...t.matchAll(/\$(\w+)/g)].map((m) => m[1])))];
+  assert(show(inStrings) === show(['file', 'customerId']), `the statements name ${show(inStrings)}`);
+  for (const name of inStrings) assert(mapKeys.has(name), `$${name} in a statement is not a key of params ${show([...mapKeys])}`);
+  for (const [, , value] of keys) assert(Object.prototype.hasOwnProperty.call(c.params || {}, value), `params' $${value} is not a parameter the driver sent: ${show(c.params)}`);
   const written = c.cypher
-    .replace(/,\s*params:\s*\{file: \$file, customerId: \$customerId\}/, '')
+    .replace(PARAMS_ENTRY, '')
     .replace('apoc.load.json($file)', `apoc.load.json('${UPDATE_FILE}')`)
     .replace('{customer_id: $customerId}', `{customer_id: ${ID}}`);
   const oldFile = `var/lib/brainstorm/algos/personalizedGrapeRank/tmp/${NAME}/updateNeo4j.cypher`;
@@ -581,6 +620,56 @@ test('AC-8 neither file calls process.exit', () => {
   assert(found.length === 0, `process.exit in ${found.join(', ')}`);
 });
 
+/** The lines of a run's stderr that start with a prefix. */
+const linesStarting = (text, prefix) => text.split(NL).filter((l) => l.startsWith(prefix));
+
+test("AC-8 initializeScorecards: when main's catch runs (no customer folder), the script exits 1 with its line and closes the driver after setting the exit code", () => {
+  const r = runCase({ ...caseById('warm start, own scores'), noFolder: true });
+  const problems = [];
+  if (r.status !== 1) problems.push(`exit ${r.status}, expected 1`);
+  const lines = linesStarting(r.stderr, 'Error initializing scorecards: ');
+  if (lines.length !== 1) problems.push(`${lines.length} "Error initializing scorecards:" lines on stderr: ${show(r.stderr.slice(-400))}`);
+  if (linesStarting(r.stderr, '[failure] ').length) problems.push(`a [failure] line: ${show(r.stderr.slice(-400))}`);
+  const calls = r.driverCalls || [];
+  if (show(fnsOf(calls)) !== show(['streamCypher', 'closeDriver'])) problems.push(`the driver calls: ${show(fnsOf(calls))}`);
+  else if (calls[1].exitCode !== 1) problems.push(`the exit code when the driver was closed: ${show(calls[1].exitCode)}, expected 1`);
+  if (Object.keys(r.files).some((rel) => rel.endsWith('scorecards_init.json'))) problems.push('scorecards_init.json was written');
+  assert(problems.length === 0, list(problems));
+});
+
+test('AC-8 updateNeo4jWithApoc: when main rejects (its log folder cannot be made), the script exits 1 with one fixed line and closes the driver after it', () => {
+  const r = runCase(caseById('update'), { csiExtra: [{ cypher: false, match: '^mkdir -p ', fail: 'exit', stderr: 'mkdir: cannot create directory\n' }] });
+  const problems = [];
+  if (r.status !== 1) problems.push(`exit ${r.status}, expected 1`);
+  const lines = linesStarting(r.stderr, '[failure] apoc score update: ');
+  if (lines.length !== 1) problems.push(`${lines.length} "[failure] apoc score update:" lines on stderr: ${show(r.stderr.slice(-400))}`);
+  else if (/mkdir|Command failed|var\/log/.test(lines[0])) problems.push(`the line holds the command: ${show(lines[0])}`);
+  if (/Command failed/.test(`${r.stdout}${r.stderr}`)) problems.push(`the output holds the command's error: ${show(r.stderr.slice(-400))}`);
+  const calls = r.driverCalls || [];
+  if (show(fnsOf(calls)) !== show(['closeDriver'])) problems.push(`the driver calls: ${show(fnsOf(calls))}`);
+  else if (calls[0].exitCode !== 1) problems.push(`the exit code when the driver was closed: ${show(calls[0].exitCode)}, expected 1 (fail runs before the close)`);
+  assert(problems.length === 0, list(problems));
+});
+
+test("AC-8 a failed close is logged as one fixed line, leaves the exit code, and shows nothing of the close's error", () => {
+  const problems = [];
+  const runs = [
+    ['initializeScorecards', runCase(caseById('warm start, own scores'), { closeFails: true }), 0],
+    ['updateNeo4jWithApoc', runCase(caseById('update'), { closeFails: true }), 0],
+    ['updateNeo4jWithApoc, the update failing', runCase(caseById('update'), { closeFails: true, extraRules: [{ match: PICK.apoc, fail: 'database error' }] }), 1],
+  ];
+  for (const [id, r, status] of runs) {
+    if (r.status !== status) problems.push(`${id}: exit ${r.status}, expected ${status}`);
+    const lines = linesStarting(r.stderr, '[failure] close the driver: ');
+    if (lines.length !== 1) problems.push(`${id}: ${lines.length} "[failure] close the driver:" lines: ${show(r.stderr.slice(-400))}`);
+    if (/Unhandled|unhandled|Node\.js v\d/.test(`${r.stdout}${r.stderr}`)) problems.push(`${id}: an unhandled rejection: ${show(r.stderr.slice(-400))}`);
+    const calls = r.driverCalls || [];
+    if (!calls.length || calls[calls.length - 1].fn !== 'closeDriver') problems.push(`${id}: the last driver call is not closeDriver: ${show(fnsOf(calls))}`);
+    for (const l of leaks(r)) problems.push(`${id}: ${l}`);
+  }
+  assert(problems.length === 0, list(problems));
+});
+
 /* ─────────────── AC-9 ─────────────── */
 
 test("AC-9 initializeScorecards: each failure kind at each read falls back to a cold start with a fixed line, exit 0, and nothing of the driver's error", () => {
@@ -639,6 +728,28 @@ test('edge: a score row with no pubkey is skipped, and hops read as an integer, 
     const r = runCase(caseById('warm start, owner within reach'), { extraRules: [{ match: PICK.reachable, rows: [row] }] });
     if (!r.stdout.includes(line)) problems.push(`hops ${show(h)}: no line holding ${show(line)}: ${show(r.stdout.slice(0, 400))}`);
   }
+  assert(problems.length === 0, list(problems));
+});
+
+test('edge: a score row whose pubkey is an empty string is skipped, and a score given as a string is read as its number', () => {
+  const problems = [];
+  const rows = [{ pubkey: '', influence: 1, average: 1, confidence: 1, input: 1 }, { pubkey: R1, influence: '0.5', average: 0.4, confidence: '0.3', input: 2 }];
+  const r = runCase(caseById('warm start, own scores'), { extraRules: [{ match: PICK.customer, rows }] });
+  if (!r.stdout.includes('Warm start: loaded 1 existing scores from Neo4j (source=self)')) problems.push(`an empty pubkey counted: ${show(r.stdout.slice(0, 400))}`);
+  const init = r.files[`var/lib/brainstorm/algos/personalizedGrapeRank/tmp/${NAME}/scorecards_init.json`];
+  const card = init ? JSON.parse(init)[R1] : null;
+  if (show(card) !== show([0.5, 0.4, 0.3, 2])) problems.push(`the ratee's card is ${show(card)}, expected [0.5,0.4,0.3,2]`);
+  assert(problems.length === 0, list(problems));
+});
+
+test("edge: the customer is the owner and a conf value is empty, so the owner's scores are not read", () => {
+  const c = caseById('warm start, the customer is the owner');
+  const r = runCase({ ...c, conf: { ...c.conf, NEO4J_PASSWORD: '' } });
+  const problems = [];
+  if (r.status !== 0) problems.push(`exit ${r.status}`);
+  if (show(fnsOf(r.driverCalls || [])) !== show(['closeDriver'])) problems.push(`the driver calls: ${show(fnsOf(r.driverCalls || []))}`);
+  if (!r.stdout.includes('Warm start: customer is the owner; loaded 0 scores from NostrUser (source=owner)')) problems.push(`no line for the owner's scores: ${show(r.stdout.slice(0, 400))}`);
+  if (!r.stdout.includes('Successfully created scorecards_init.json')) problems.push('the script did not run to its end');
   assert(problems.length === 0, list(problems));
 });
 
