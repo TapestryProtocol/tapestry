@@ -9,7 +9,7 @@ ADR graph-operations-first-slice/0098 is Accepted. This review checks the build 
 ## Quality gates
 
 - [ ] `npm test`: not run here. The pull request's CI runs it.
-- [ ] `node test/operations.test.js`, the whole of it: not finished by this review. One run on a copy of `HEAD` was stopped by the reviewer part way, on a machine busy with other runs: 1090 cases had passed and none had failed, and the new suite (22 passed) and the rewritten IR2's suite (2 passed) were among them, found by the runner with no line in `test/registry.js`. A whole run is still owed, as the plan's "Runs" asks.
+- [x] `node test/operations.test.js`, the whole of it: see Fixes, "The whole run". Not finished by this review itself. One run on a copy of `HEAD` was stopped by the reviewer part way, on a machine busy with other runs: 1090 cases had passed and none had failed, and the new suite (22 passed) and the rewritten IR2's suite (2 passed) were among them, found by the runner with no line in `test/registry.js`. A whole run is still owed, as the plan's "Runs" asks.
 - [x] The suites the test plan names, each alone on a copy of `HEAD`: `class-thread-pull-anchor` 22 passed, `install-refusals-name-seed-firmware` 2 passed, `test/community-class-thread-pull.test.js` 10 passed (through its exported `run()`, since the file has no runner of its own), `one-helper-runs-cypher-shell` 105 passed, `firmware-files-readers` 4 passed. None failed or skipped.
 - [x] Failing first: on a copy of `d13bb71bd`, PA1 to PA20 and PA22 fail, PA21 passes, and IR2 fails. The plan says so, except that it lists PA1 apart.
 - [x] `scripts/harness-lint.sh`: clean, 0 violations.
@@ -17,7 +17,7 @@ ADR graph-operations-first-slice/0098 is Accepted. This review checks the build 
 - [x] The reviewer read the whole diff, the ADR, the story, its test plan, `buildImportCypher`, `buildPruneCypher` and `executeCypher` in `src/api/neo4j/eventSync.js`, the strict read in `src/api/relay/fetchEvents.js`, `verifyEvent` and `validateEvent` in the installed nostr-tools (2.10.4), `publishEvent.js` lines 80 to 100, `firmwareLinks` part (d), and `install.js` lines 1190 to 1245 and 1395 to 1420.
 - [x] 121 mutation runs of `src/api/concept/pullClassThread.js`, one at a time, on a copy of `HEAD` in a scratch folder (`git archive`). The file was put back after each run and its hash compared with `HEAD`'s. Section Mutations lists them.
 - [x] Five runs of the handler outside the suites, with the suite's child: a letter with no `content`, a letter whose `created_at` is a string, a letter whose second `d` tag is the Superset's, a `null` beside a letter with no `tags`, and an answer from the relay route with no `success` key. The first four answer `anchor-not-found` with each letter counted in `setAside`, the fifth `anchor-unread`. None wrote anything.
-- [ ] The check on an instance that the test plan leaves to the Reviewer (seed-firmware with local trust off, one pull of `nostr-relay`, then the audit query of ADR community-reference/0011's second constraint): not done. No instance was started for this review, so no statement of the anchor step has run on a real Neo4j. Finding 9.
+- [x] The check on an instance that the test plan leaves to the Reviewer: see Fixes, "Instance check". At the time of this review it was (seed-firmware with local trust off, one pull of `nostr-relay`, then the audit query of ADR community-reference/0011's second constraint) not done. No instance was started for this review, so no statement of the anchor step has run on a real Neo4j. Finding 9.
 
 ## Security and trust
 
@@ -165,7 +165,7 @@ Nothing blocks the merge. The code does what ADR 0098 decides: a letter becomes 
 
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done` and its criteria ticked, with the fixes.
+- [x] Story `**Status:**` flipped to `Done` and its criteria ticked, with the fixes.
 
 ## Fixes
 
@@ -206,3 +206,19 @@ The four that behave as the code does (L08, R11, R01, K01) were not run again. N
 - `test/community-class-thread-pull.test.js`, through its exported `run()`: 10 passed, 0 failed.
 - `scripts/harness-lint.sh`: 1 violation, L1, because the story's status is `Draft` while this review is PASS-final. `HEAD` without these changes gives the same violation, and finding 10 covers it.
 - `~/.tapestry/lmdb` doesn't exist after the runs.
+
+### Instance check
+
+Finding 9. An instance was started from this branch with `node scripts/run-from-checkout.js up`, local trust off, its own Neo4j and Redis in containers, and a test key made for the run as its admin and owner. `lifecycle seed-firmware` installed the firmware (460 nodes added). Before the pull, no node stood at the community Superset's address for `nostr-relay` and no `IS_A_SUPERSET_OF` reached the curator's part of the graph.
+
+- The first pull of `nostr-relay` answered 200. Its `anchor` was `source: relay`, the letter's id, `published: false` (the run has no strfry) and `link: made`. The relay hint answered. The walk fetched 12 letters and wrote none, each with the `cypher-shell` error that PA20 pins and the story leaves out of scope.
+- The audit query of ADR community-reference/0011's second constraint counts 0.
+- Exactly one node stands at the address. It carries the `Superset` label (with `NostrEvent`, `TapestryNode` and `ListItem`) and the curator's letter's id, pubkey and kind 39999.
+- Exactly one `IS_A_SUPERSET_OF` runs from the local superset to it. It is the only relationship from a local 39999 node to one of the curator's.
+- The second pull didn't answer. The server process died on an unhandled `EPIPE` in `src/api/strfry/commands/publishEvent.js`, which writes to `strfry import`'s stdin with no error handler. With no strfry, the shell can exit before the write. The first pull's 13 publishes and the second pull's first 11 failed cleanly; the 12th killed the process. This branch doesn't change that file, and a container has strfry, so this is a fault of runs from a checkout, named in the story's Follow-up. The second pull published nothing for the anchor, and after it the graph still held one anchor node, one link and an audit count of 0. AC8's answer is held by PA19, not by this instance.
+
+The instance was taken down with `run-from-checkout.js down`, which removed its containers, their volumes and its folder.
+
+### The whole run
+
+`node test/operations.test.js` on `e4b98338a`: 2483 passed, 15 failed, 20 skipped. All 15 are `describe-node`, each "the harness timed out after 100000 ms", while the instance check above loaded the machine. `describe-node` alone then gives 18 passed, 0 failed. No other suite failed.
