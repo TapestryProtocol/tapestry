@@ -258,3 +258,47 @@ Findings 2 and 3 are closed, and finding 1 is closed for the moved set itself. F
 12. **Finding 12.** Decision 2 says that when the owner has put a node directly in a concept and in its subconcept, a ruling on the subconcept opens a write that names only that node, and why that is accepted. One correction to the review's reason: an admin can make that state, but only with a ruling that opens the parent, since `add-to-concept` of toy's own element into ball needs one (PC21's Teddy into ball passes with toy's ruling and is refused with ball's). So the state comes from the owner or from a ruling the owner gave on the parent, and a write that names the parent's header stays held. Amendment 2 records findings 10 and 12.
 
 **Mutations, rerun.** R10, and three on the new check (R11 no moved concepts, R12 the state before only, R13 the state after only), each on its own copy of `f14872a0a` against `protected-concepts.test.js`: 4 killed (R10 by PC31, R11 to R13 by PC30).
+
+## Round 3
+
+**Diff:** `b93b94dde..42a914982` (failing tests `a0f4cf85e`, fix `f14872a0a`, documents `42a914982`). Checked on a copy of `42a914982` outside the worktree, over the suite's WORLD graph on the Cypher engine.
+
+**Gates.** `protected-concepts.test.js` 31 passed. `graph/link-set` 32, `graph/unlink-set` 21, `write-path` 13, `graph/batch` 51, `graph/create-element` 41, `graph/create-set` 35, `graph/adopt` 69, all passed. `npm test` and a real Neo4j were not run here.
+
+### The round 2 findings
+
+10. **Finding 10, a protected concept moved at one remove: closed.** Round 2's probe, citing the ruling on crate alone: `link-set` of shelf's superset under crate's is 403 naming toy, and `create-element` in toy, `update-concept` of toy and `delete-node` of Teddy stay 403. Every other answer of the round 2 probes is as it was.
+11. **Finding 11: closed.** PC31 holds the Oak probe, and R10 is killed by it.
+12. **Finding 12: closed by Decision 2's words.** The correction is right: an admin can put toy's own element in ball, but only with a ruling that opens toy (Teddy into ball is 200 with toy's ruling and 403 with ball's). `create-element` of a Teddy in ball with ball's ruling makes a new node and doesn't touch toy's Teddy. So the state comes from the owner or from a ruling the owner gave on the parent, as Decision 2 now says, and a write that names toy's header is still 403.
+
+### Variants
+
+- **A deeper chain.** The owner has free attic above free shelf above marked toy; crate is marked. Attic's superset under crate's is 403 naming toy with crate's ruling, 403 naming attic and crate with toy's, 403 with none, and 200 with a ruling on toy and crate. Shelf's under crate's with crate's ruling is 403 naming toy. After the ruled link, toy is below crate and crate's ruling opens it, as a ruling on a marked concept opens what is below.
+- **Moving out from under.** After that link, with crate's ruling: attic from crate, shelf from attic and toy from shelf are each 403 naming toy; attic from crate is 403 with toy's ruling and 200 with the ruling on both. With toy under marked shelf by the owner, toy from shelf is 403 with shelf's ruling, with toy's and with none, and 200 with a ruling on both.
+- **An admin marking.** `add-to-concept` of free shelf's header into `protected` is 403 naming `protected` with no ruling, with toy's and with shelf's. `remove-from-concept` of toy's header and `create-element` in `protected` are 403 the same way, the last as a batch step too.
+- **As batch steps.** No allowed step makes these moves. `add-relationship` with `IS_A_SUPERSET_OF`, `HAS_ELEMENT` or `IS_THE_CONCEPT_FOR` answers `reserved-type`, called by itself or as a step.
+
+**Nothing refused that the design leaves free.** With marked toy below them, an admin with no ruling links attic's superset under a free concept's and unlinks it, unlinks shelf's from attic's and links it back, and makes an element in attic: 200 each. Round 2's free writes answer as they did.
+
+### Mutations
+
+8 on the new check in `judge`, each on a copy, against `protected-concepts.test.js`: 6 killed, 2 survived. Both survivors change no answer.
+
+| Id | Mutation | Result | First test to fail |
+|---|---|---|---|
+| S1 | `sameSet`: a set that only grew counts as the same | killed | PC30 |
+| S2 | `sameSet`: a concept only one state holds counts as not moved | survived | |
+| S3 | a concept below another moved one is judged too | killed | PC20 |
+| S4 | every moved concept is skipped | killed | PC30 |
+| S5 | a ruling on a concept above doesn't open a moved one | killed | PC20 |
+| S6 | the new check closes nothing | killed | PC30 |
+| S7 | opening a moved concept doesn't record the ruling | survived | |
+| S8 | the ruling must name every concept above | killed | PC20 |
+
+S2 and S7 were run against every probe of rounds 2 and 3: the answers are the same but for the order of `concepts`. A concept only one state holds gets there by a link, an unlink, a delete or a mark, and the set, the concept or the control concept is a changed key already; a write that moves a concept always names a set the same ruling must open. "Or that only one state holds" in Amendment 2 is true and decides nothing today.
+
+### Verdict, round 3
+
+**APPROVED**
+
+Findings 1 to 3 and 10 to 12 are closed. No new finding. Not run here: `npm test` and a real Neo4j.
