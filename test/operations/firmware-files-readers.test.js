@@ -41,6 +41,15 @@
  *   FL1  as above, at 13, over story 111's 16
  *   FL4  _concepts.js names the files module only in conceptNodes
  *   FL7  no file under the graph catalog requires src/firmware/target.js
+ *
+ * Story graph-operations-first-slice #112 (ADR graph-operations-first-slice/0112 Decision 13) takes the seven older
+ * route files off the list, which then holds 6 over story 110's 13, and adds two files that give routes the installed
+ * firmware:
+ *   FL1  as above, at 6
+ *   FL2  takes src/operations/catalog/lifecycle/seed-firmware.js as its example of a listed file, since
+ *        src/api/property/index.js leaves the list
+ *   FL8  the seven files, src/lib/routeFirmware.js and src/lib/jsonSchemaWordTypes.js neither require the files module
+ *        nor read the folder, and none is listed; the files module requires src/lib/jsonSchemaWordTypes.js
  */
 
 const fs = require('fs');
@@ -52,14 +61,7 @@ const { test, run } = S.makeSuite('operations: the files that may read the firmw
 
 const G = 'src/operations/catalog/graph';
 const LISTED = Object.freeze([
-  'src/api/adoption/index.js',
-  'src/api/audit/index.js',
-  'src/api/concept/pullClassThread.js',
   'src/api/firmware/carried.js',
-  'src/api/normalize/index.js',
-  'src/api/normalize/nodes.js',
-  'src/api/normalize/relationships.js',
-  'src/api/property/index.js',
   'src/firmware/element-sync.js',
   'src/firmware/graph-rules.js',
   'src/firmware/install.js',
@@ -113,8 +115,8 @@ function compare(root, listed = LISTED) {
   return problems;
 }
 
-test('FL1 [AC7; Decision 10; story 93 AC8; story 96 AC10; story 111 AC9; story 110]: the files under src/ that require the files module or read its folder are exactly the 13 listed', () => {
-  assert(LISTED.length === 13, `the list holds 13 files; got ${LISTED.length}`);
+test('FL1 [AC7; Decision 10; story 93 AC8; story 96 AC10; story 111 AC9; story 110; story 112 AC11]: the files under src/ that require the files module or read its folder are exactly the 6 listed', () => {
+  assert(LISTED.length === 6, `the list holds 6 files; got ${LISTED.length}`);
   const problems = compare(ROOT);
   assert(problems.length === 0, `the requirers match the list:\n        ${problems.join('\n        ')}`);
 });
@@ -128,7 +130,7 @@ test('FL2 [AC7; Decision 10]: the rule names a listed file that stopped requirin
   };
   for (const rel of LISTED) copyFile(rel);
   assert(compare(root).length === 0, `the copy matches the list; got ${show(compare(root))}`);
-  const target = 'src/api/property/index.js';
+  const target = 'src/operations/catalog/lifecycle/seed-firmware.js';
   const text = fs.readFileSync(path.join(ROOT, target), 'utf8');
   copyFile(target, text.split('\n').filter((l) => !/normalize\/firmware['"]/.test(l)).join('\n'));
   const p1 = compare(root);
@@ -193,6 +195,21 @@ test('FL7 [story 110 AC2; ADR 0110 Decision 2]: no file under the graph catalog 
   const dir = path.join(ROOT, G);
   const found = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).filter((f) => /firmware\/target['"]/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
   assert(found.length === 0, `no graph file requires src/firmware/target.js; got ${show(found)}`);
+});
+
+test('FL8 [story 112 AC9, AC11; ADR 0112 Decisions 11 and 13]: the seven older route files and the two new ones neither require the files module nor read the folder; the files module requires jsonSchemaWordTypes.js', () => {
+  const NINE = [
+    'src/api/adoption/index.js', 'src/api/audit/index.js', 'src/api/concept/pullClassThread.js', 'src/api/normalize/index.js',
+    'src/api/normalize/nodes.js', 'src/api/normalize/relationships.js', 'src/api/property/index.js',
+    'src/lib/routeFirmware.js', 'src/lib/jsonSchemaWordTypes.js',
+  ];
+  for (const f of NINE) assert(fs.existsSync(path.join(ROOT, f)), `${f} exists`);
+  const req = requirers(ROOT);
+  const reads = folderReaders(ROOT);
+  const wrong = NINE.filter((f) => req.includes(f) || reads.includes(f) || LISTED.includes(f));
+  assert(wrong.length === 0, `none requires the files module, reads the folder or is listed; these do: ${show(wrong)}`);
+  const text = fs.readFileSync(path.join(ROOT, FILES_MODULE), 'utf8');
+  assert(/require\(\s*['"](\.\.\/\.\.\/lib\/jsonSchemaWordTypes)(\.js)?['"]\s*\)/.test(text), `${FILES_MODULE} requires src/lib/jsonSchemaWordTypes.js`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

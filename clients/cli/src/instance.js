@@ -60,8 +60,8 @@ function sessionCookie(setCookies) {
 }
 
 /**
- * One call: { status, json, cookies }. A redirect, no answer, a timeout, or an answer that isn't a JSON object is a
- * Failed, saying which.
+ * One call: { status, json, cookies }. A redirect, no answer, a timeout, a body too large (413), a read's address too
+ * long (414 or 431), or an answer that isn't a JSON object is a Failed, saying which.
  */
 async function send(origin, method, route, { cookie, body, timeout, version }) {
   const headers = { 'User-Agent': `tapestry-operations-cli/${version}`, Accept: 'application/json' };
@@ -84,6 +84,16 @@ async function send(origin, method, route, { cookie, body, timeout, version }) {
     let to = loc;
     try { to = new URL(loc, origin).href; } catch { /* as given */ }
     throw new Failed(`${origin} answered ${what} with a redirect (HTTP ${res.status}) to ${to || 'nowhere'}. Redirects aren't followed, so nothing was sent there; if that is the instance, use its address.`);
+  }
+  // A read's inputs travel in its address, which the instance or a proxy may find too long (ADR
+  // graph-operations-first-slice/0115 Decision 13).
+  if (method === 'GET' && (res.status === 414 || res.status === 431)) {
+    throw new Failed(`${origin} answered ${what} with HTTP ${res.status}: its inputs are too long for a read's address, where a read's inputs travel.`);
+  }
+  // A body larger than the instance, or a proxy in front of it, takes (ADR graph-operations-first-slice/0115 Amendment 9).
+  if (res.status === 413) {
+    const size = payload === undefined ? '' : ` (${String(Buffer.byteLength(payload)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} bytes)`;
+    throw new Failed(`${origin} answered ${what} with HTTP 413: the instance, or a proxy in front of it, refused the request's body${size} as too large.`);
   }
   let json;
   try { json = JSON.parse(text); } catch { json = undefined; }

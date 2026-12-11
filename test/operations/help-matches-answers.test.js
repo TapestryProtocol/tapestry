@@ -831,8 +831,10 @@ test('HM19: every backticked span of the two sections has a row, every row\'s sp
   }
 });
 
-test('HM23: outside the two sections, the skill names no operation but the three it named before', () => {
-  const OLDER = Object.freeze(['import nostr', 'export nostr', 'graph declare-shared']);
+test('HM23: outside the two sections, the skill names no operation but the three it named before, and graph batch', () => {
+  // graph batch: story graph-operations-first-slice #115 (ADR 0115 Decision 15) names it, with its input steps, in
+  // "Find and call an operation"; test/external-cli.test.js SK5 holds both names to the catalog.
+  const OLDER = Object.freeze(['import nostr', 'export nostr', 'graph declare-shared', 'graph batch']);
   const groups = [...new Set(loaded().ops.map((o) => o.group))];
   let rest = skillText();
   for (const title of [FIRST, SECOND]) rest = rest.replace(`## ${title}\n`, '').replace(sectionOf(title), '');
