@@ -157,6 +157,11 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     rule `field-mark-allowed`, which the firmware's fifteen rules dropped, and keeps its eight refusals as checks of its
     own inputs, with the same codes, statuses and words and no `rule` in the answer; the checks live in `_fields.js` and
     run once, after the lock on the concept's header, so a mark reads its concept and its elements once (ADR 0105).
+101. `stories/graph-operations-first-slice/101-unlink-set-refuses-by-r6.md`: `graph unlink-set` stops running the old
+    rule `set-has-a-parent` and refuses, `not-empty`, only a removal that would leave elements or sets under a node no
+    superset reaches (R6), so an empty set can leave its last parent; `graph create-set` and `graph link-set` refuse a
+    parent no superset reaches; and `rules check` names `set-has-a-parent` in `notRun` as `retired` (the first of six
+    stories, 101 to 106, that bring the write guards into line with the firmware's fifteen rules).
 
 ## Key facts / guardrails
 
