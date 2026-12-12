@@ -27,6 +27,9 @@
  *        variable-length paths, ORDER BY and LIMIT
  *   CE12 (review round 1) failWrite's after lets that many transactions through, then fails the next, once each; slow
  *        makes every transaction take at least its ms
+ *   CE13 (story tapestry-explorer-nodes #1, ADR tapestry-explorer-nodes/0001 Decisions 4 and 6) CALL db.labels() gives
+ *        each label some node carries, once, with AS and WHERE; reduce folds a list; two equal lists tie in ORDER BY and
+ *        in max, so a later key decides
  */
 
 const path = require('path');
@@ -170,7 +173,9 @@ test('CE9: a read must end with RETURN and write nothing; what is outside the su
   assert(e1 && /cannot conclude/.test(e1.message), `a read with no RETURN fails; got ${e1 && e1.message}`);
   const e2 = throws(() => E.run(s, 'CREATE (n:A)', {}, { write: false }));
   assert(e2 && /must write nothing/.test(e2.message), `a read that writes is refused; got ${e2 && e2.message}`);
-  for (const q of ['CALL db.labels() YIELD label RETURN label', 'MATCH (n) RETURN n UNION MATCH (m) RETURN m', 'MATCH p = (a)-->(b) RETURN p', 'RETURN apoc.text.join(["a"], ",") AS x']) {
+  // A procedure the engine doesn't run: db.propertyKeys(). Story tapestry-explorer-nodes #1 taught it db.labels(), which
+  // stood here before (ADR tapestry-explorer-nodes/0001 Decisions 4 and 6).
+  for (const q of ['CALL db.propertyKeys() YIELD propertyKey RETURN propertyKey', 'MATCH (n) RETURN n UNION MATCH (m) RETURN m', 'MATCH p = (a)-->(b) RETURN p', 'RETURN apoc.text.join(["a"], ",") AS x']) {
     const e = throws(() => E.run(s, q, {}));
     assert(e && E.isCantRun(e) && e.message.startsWith(E.PREFIX), `${q}: the fake says it can't run it; got ${e && e.message}`);
   }
@@ -249,6 +254,20 @@ test('CE12 [review round 1]: failWrite\'s after lets that many transactions thro
   const n = CG.readState(file).nodes.find((x) => x.props.id === 'evt-9');
   assert(n && n.props.seen === 2, `two transactions committed; got ${show(n && n.props)}`);
   assert(took >= 3 * 120, `slow held each of the three transactions 120 ms; they took ${took} ms`);
+});
+
+test('CE13 [tapestry-explorer-nodes #1]: CALL db.labels() gives each label some node carries, once, with AS and WHERE; reduce folds a list; two equal lists tie in ORDER BY and in max', () => {
+  const s = fresh();
+  E.run(s, "CREATE (:A:B {k: 'x'}), (:B {k: 'y'}), (:C {k: 'z'})", {});
+  const labels = rows(s, 'CALL db.labels() YIELD label RETURN label', {}).map((r) => r.label).sort();
+  assert(show(labels) === show(['A', 'B', 'C']), `db.labels() lists each label some node carries, once; got ${show(labels)}`);
+  const kept = rows(s, "CALL db.labels() YIELD label AS l WHERE l <> 'B' RETURN l ORDER BY l", {}).map((r) => r.l);
+  assert(show(kept) === show(['A', 'C']), `db.labels() with AS and WHERE; got ${show(kept)}`);
+  const folded = rows(s, "UNWIND [1] AS one RETURN reduce(acc = '', x IN ['a', 'b', 'c'] | acc + x) AS joined", {});
+  assert(show(folded) === show([{ joined: 'abc' }]), `reduce folds a list from its first value; got ${show(folded)}`);
+  // ['A', 'B'] sorts before ['B'] by its first value; the two ['B'] lists tie, so k decides between them.
+  const tied = rows(s, "UNWIND [{l: ['B'], k: 'y'}, {l: ['A', 'B'], k: 'x'}, {l: ['B'], k: 'a'}] AS r WITH r ORDER BY r.l, r.k RETURN collect(r.k) AS ks, max(r.l) AS top", {});
+  assert(show(tied) === show([{ ks: ['x', 'a', 'y'], top: ['B'] }]), `two equal lists tie in ORDER BY, so the next key decides, and max gives the greatest list; got ${show(tied)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

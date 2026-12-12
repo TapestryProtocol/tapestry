@@ -15,7 +15,7 @@ The third block reaches every node the graph holds: the Nodes table by label, th
 
 `stories/tapestry-explorer-nodes/`, in the queue's order. Each is promoted from its queue brief with `/plan-feature` when it is picked up, and numbered within this epic from 1.
 
-1. **The Nodes table** (queue story 14). Not yet promoted.
+1. **The Nodes table** (queue story 14; Loom A11.14). Promoted 2026-12-11.
 2. **A node that is not a word** (queue story 15). Not yet promoted.
 3. **Nodes outside every concept** (queue story 16). Not yet promoted.
 4. **Advanced: "Neo4j properties"** (queue story 17). Not yet promoted.

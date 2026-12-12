@@ -562,7 +562,7 @@ A control whose visible word repeats on a page has an accessible name with its o
 
 One row for each string, or for each small group of labels that sit together. "Where it stands" says where the string shows. A string with no fill slot has "none".
 
-The rows keep the order of the screens, in twenty groups. Five X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10 and X241 in 5.13. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other eleven L ids are accessible names, in section 4.8.
+The rows keep the order of the screens, in twenty groups. Eight X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10, X241 in 5.13, and X244 to X246 in 5.16. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other eleven L ids are accessible names, in section 4.8.
 
 | Group | Ids |
 |---|---|
@@ -581,7 +581,7 @@ The rows keep the order of the screens, in twenty groups. Five X ids stand out o
 | 5.13 Field values and links by key | X142 to X145, X241 |
 | 5.14 Set, property, JSON Schema and graph nodes | X146 to X158 |
 | 5.15 A relationship's page, and nodes that are not words | X159 to X167 |
-| 5.16 Nodes table and a tapestry's page | X168 to X170, L22, X171 to X176 |
+| 5.16 Nodes table and a tapestry's page | X168 to X170, L22, X171, X172, X244 to X246, X173 to X176 |
 | 5.17 A concept's tabs and the pictures | X177 to X186, L9, X187 to X190 |
 | 5.18 Panels | X191 to X195 |
 | 5.19 Advanced | X196 to X203, L23, X204 to X207, L18, X208 to X210, L15, X211 |
@@ -893,6 +893,9 @@ See [R3-Nodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Nod
 | L22 | a tapestry's Nodes table, a label button with no count | "{label} · {meaning}" | {label} in mono; {meaning} as X170. The first version shows no count. The screens could not draw one, because no saved read gives the count for each label inside a tapestry |
 | X171 | Nodes, total line with labels pressed | "{a} to {b} of {n} · nodes with {label} or {label}" | as in "1 to 25 of 25,431 · nodes with NostrEventTag or GraphChange" |
 | X172 | tabs of the whole graph and of a tapestry | "Concepts" · "Nodes" · "Picture" | none |
+| X244 | Nodes, in the place of the table when the graph holds more than 50,000 nodes and no label is pressed: the title, then the body (PRD D60) | "Too many nodes to list at once." · "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that." | {n}: the count of TapestryNode, every node; {bound}: 50,000 |
+| X245 | Nodes, in the place of the table when the labels pressed hold more than 50,000 nodes together: the title, then the body (PRD D60) | "Too many nodes to list at once." · "The labels pressed hold up to {n} nodes. The table lists up to {bound} at a time, so press fewer labels, or labels that hold fewer nodes." | {n}: the sum of their counts, so a node with two of them counts twice; {bound} as X244 |
+| X246 | Nodes, a caption under the label buttons when the graph holds more than 50,000 nodes (PRD D60) | "On a graph this large, each count is every node that carries the label, so a count can include nodes the table does not list." | none |
 | X173 | a tapestry's Nodes table, one more heading and its values | "In by" · "the tapestry's list" · "a concept's graph" · "a class thread" | none |
 | X174 | hint on "In by" | "A tapestry holds the nodes its own list names, the nodes each concept's graphs list, and each concept's class thread to any depth." | none |
 | X175 | a row the tapestry lists and the graph does not hold | "Not in this graph · {slug}" | {slug}: as the list stores it |
