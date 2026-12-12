@@ -90,7 +90,8 @@ const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
 // Implementation notes; its test plan, "Story 1's suites"). Only S2 names it, so no other test here waits on it.
 // Story tapestry-explorer-read #3 adds explorerAddress and explorerConcept (ADR tapestry-explorer-read/0003 Implementation notes).
 // Story tapestry-explorer-nodes #1 adds explorerNodes (ADR tapestry-explorer-nodes/0001 Implementation notes).
-const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes'];
+// Story tapestry-explorer-search-tapestries #3 adds explorerPicture (ADR tapestry-explorer-search-tapestries/0001 Implementation notes).
+const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerPicture'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
 // Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7). Story #4 reads
 // three more, one for each new table (ADR tapestry-explorer-read/0004 Decision 5).
@@ -102,6 +103,8 @@ const ADDRESSES = [
   '/api/tapestry/graph/list-validation-nodes', '/api/tapestry/graph/check-node', '/api/tapestry/graph/list-node-concepts',
   // Story tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001 Decision 7): the Nodes table's two reads.
   '/api/tapestry/graph/list-nodes', '/api/tapestry/graph/list-labels',
+  // Story tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001 Decision 1): the graph picture read.
+  '/api/tapestry/graph/picture',
 ];
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
 const CODE_FILE = /\.(jsx?|mjs|cjs|tsx?)$/;

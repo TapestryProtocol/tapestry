@@ -68,5 +68,5 @@ The Explorer reads these firmware concepts and writes none of them (PRD §7.5). 
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-search-tapestries/0001-the-picture-of-a-graph.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-search-tapestries/3-the-picture-of-a-graph.test-plan.md`
 - Review: (filled in after Review phase)
