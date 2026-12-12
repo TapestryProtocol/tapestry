@@ -397,6 +397,115 @@ Review round 1 found two places where the paged mode reads the address's view, w
 
 Every other part of Decision 7 is unchanged. NL8 checks `filter`, NP24 the total line under X35, and NP25 the pause, a read in flight, the filter typed back and the failed read.
 
+## Amendment 3 (2026-12-12, after staging, approved by the owner at the architecture gate): one read works through at most 50,000 nodes
+
+**Why.** TapestryProtocol/tapestry#409 put the table on staging on 2026-12-12. Signed in, the first read did not answer, and #411 took the table off on the owner's yes. Decision 8 had measured the read at the owner's size, 29,320 nodes, and at 100,000. Its page statement sorts every node the labels let through, so its cost grows with the graph. The deploy targets hold more than a hundred times that. Read-only counts on 2026-12-12, on the owner's yes, from Neo4j's count store (the main checkout's `tmp/a11-14-rework/label-counts.log`):
+
+| Label | Staging | Production |
+|---|---|---|
+| every node | 3,883,481 | 4,658,015 |
+| TapestryNode | 3,883,481 | 175,326 |
+| NostrUser | 3,138,805 | 3,140,158 |
+| NostrUserWotMetricsCard | 370,377 | 1,123,776 |
+| Set | 370,405 | 390,482 |
+| SetOfNostrUserWotMetricsCards | 370,377 | 390,460 |
+| NostrEventTag | 3,354 | 3,105 |
+| NostrEvent | 551 | 516 |
+| ListItem | 491 | 466 |
+| ListHeader, Superset, JSONSchema, Property, ConceptHeader | 57, 54, 50, 49, 46 | 50, 48, 45, 45, 45 |
+| GraphChange | 17 | none |
+
+Almost all of it is web-of-trust data: person nodes, their score cards and the sets that hold the cards. Production has not run the tapestry-keys migration (no `tapestry_key` index), so most of its nodes carry no `TapestryNode` label yet.
+
+The owner chose on 2026-12-12 (PRD D60): on a graph of more than a bound, the table lists the nodes of a label, or a few labels, that hold no more than the bound together. The owner turned down two other options. Leaving out the web-of-trust data needs a rule that tells such a person node from one the knowledge graph uses, and that rule costs as much again at 3.1 million. A sort key stored on every node touches every statement that makes a node and needs a backfill on each instance.
+
+### The bound and Neo4j's own counts
+
+- **The bound.** 50,000 nodes: the most that one read of `graph list-nodes` works through, and that one read of `graph list-labels` counts node by node. Decision 8's figures put a read of 50,000 nodes near 1.7 s cold, under the 2 s bound. The amended measure below confirms it at staging's size.
+- **A new helper**, `src/operations/catalog/graph/_storedCounts.js`, holds the bound as `BOUND` and two functions:
+  - `quoteLabel(label)`: the label between backticks, each backtick in it written twice, as Neo4j and the test engine read a quoted name;
+  - `storedCounts(read, labels)`: for each label, `MATCH (n:<quoted label>) RETURN count(n) AS count`, one statement each. Neo4j answers that statement from its count store (NodeCountFromCountStore) without reading a node, so it costs the same at 30,000 nodes and at 4 million. A label goes into a statement's text only after `CALL db.labels()` has listed it. Any other label counts 0, with no statement.
+- **A stored count** is every node that carries the label: with a key or none, by any author, the same from every point of view. It can be more than the rows of `graph list-nodes`, never fewer.
+- **A large graph** is one whose stored count of `TapestryNode` is above `BOUND`. On 2026-12-12 staging and production were large, and the owner's instance was not.
+
+### `graph list-nodes` (Decisions 1 and 5)
+
+- **On a graph that is not large, nothing changes.** The statements, the rows and the order are Decision 5's, with one more statement first, the stored count of `TapestryNode`.
+- **The answer gains three keys**, in every answer:
+  - `bound`: `BOUND`;
+  - `held`: the most nodes the read would work through, from stored counts. That is the stored count of `TapestryNode` when no `labels` are asked or the graph is not large. Otherwise it is the sum of the stored counts of the asked labels. A node that carries two asked labels counts twice, so `held` can be more than the rows;
+  - `listed`: `held` is at most `bound`.
+- **When `listed` is false,** `total` and `matched` are null, `offset` is 0 and `nodes` is empty. `wordKey` is answered as always. No total, page, concepts or descriptions statement runs. So the read costs `CALL db.labels()`, the word header and stored counts, and reads no other node. The result schema lets `total` and `matched` be null. Its descriptions, and the read's summary and description, name the bound and say when it applies.
+- **On a large graph with `labels`, when `listed` is true,** the total and page statements start from the asked labels: `MATCH (n:<A>|<B>|…) WHERE n:TapestryNode AND <keyed> …`. The labels are those `CALL db.labels()` lists, each written by `quoteLabel`. Neo4j reads that pattern through its label index (NodeByLabelScan for one label, UnionNodeByLabelsScan for more), so the statement works through `held` nodes at most. Every later step is Decision 5's: the trust test, the shown name, the filter, the order, the slice, the concepts and the descriptions. When no asked label is listed, `held` is 0. The answer then has `total` and `matched` 0 and no rows, with no statement for them.
+- **One statement shape for each case.** The anchor is the one part that differs: `MATCH (n:TapestryNode) WHERE any(l IN $labels WHERE l IN labels(n))` as before, or the label pattern. A function in `list-nodes.js` builds it, and the total and page statements share it, so the two always count the same rows.
+- **No new refusal.** A request over the bound is answered, not refused, so the answer can say by how much. `refusal.js` carries no numbers, and the gate is a fact about the graph, not a fault in the request.
+
+### `graph list-labels` (Decision 6)
+
+- **On a graph that is not large, the counts are Decision 6's:** the rows of `graph list-nodes` from the point of view asked for.
+- **On a large graph,** each label `CALL db.labels()` lists comes with its stored count. A label whose stored count is 0 is left out, as the schema's minimum of 1 asks. This costs one statement for the size and one for each label, and none of them reads a node: 15 statements on staging.
+- **The answer gains `bound` and `stored`.** `stored` is true when the counts are stored counts, that is, on a large graph. The read's description says what a stored count is, and that it is the same from every point of view.
+
+### The page (Decision 7)
+
+- **The label buttons.** On a large graph (`stored` true), a button whose count is above `bound` cannot be pressed, unless it is pressed. A pressed one can always be released. Under the row of buttons stands X246, which says that each count is every node that carries the label. Every other rule of the buttons is unchanged.
+- **When the answer on screen has `listed` false,** the card holds CP2, the label buttons and X246. Then comes X244 when no label is pressed, or X245 when one or more are. Each is a title and a body, drawn as X80 is drawn, with `{n}` from `held` and `{bound}` from `bound`, each written as the page writes a count. They stand where the filter box, the total line, the table and the pager would. There is no total line and no pager.
+- **A read from that state.** While a read runs and the answer on screen has `listed` false, the card shows the skeleton under X85, as on a first read. A read that fails then shows X43's panel with "Try again". A read that fails over rows keeps Decision 7's strip X35, as before.
+- **The address is unchanged.** A label over the bound that the address presses stays pressed, and the card reads X245, so the reader sees why and can release it.
+- **`explorerNodes.js` gains** `overOf(answer, view, WORDS)`: null when `listed` is true, else `{ title, body }` filled from X244 or X245. It also gains `labelOff(...)`, the button's disabled rule, from its count, whether it is pressed, the counts' state, `stored` and `bound`.
+- **The words.** X244, X245 and X246 are new words in the words file's 5.16, with D60. Each is taken verbatim by id, as every other string is. The owner approved them as drafted at this gate:
+  - X244: "Too many nodes to list at once." · "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."
+  - X245: "Too many nodes to list at once." · "The labels pressed hold up to {n} nodes. The table lists up to {bound} at a time, so press fewer labels, or labels that hold fewer nodes."
+  - X246: "On a graph this large, each count is every node that carries the label, so a count can include nodes the table does not list."
+
+### Decision 8, again: the measure at staging's size
+
+Before Review, the Implementer measures again, with the owner's yes before any setup.
+
+**The server.** The Homebrew Neo4j 2026.01.4 of the first measure, with its own data folder in the worktree's `tmp/`. Bolt listens on 127.0.0.1 only, with HTTP and auth off, and the setup's constraints and indexes and the tapestry-keys rule. The heap and page cache are as large as the machine allows beside the live stack. Afterwards the server is stopped and its data deleted.
+
+**The graph** has staging's shape, every node a keyed `TapestryNode`:
+
+- the first measure's 29,320 nodes, with tag nodes added to make exactly 50,000 `NostrEventTag`s, the bound;
+- 3,138,796 `NostrUser`s;
+- 370,377 nodes labelled `Set` and `SetOfNostrUserWotMetricsCards`;
+- 370,377 `NostrUserWotMetricsCard`s.
+
+That is about 3.9 million nodes.
+
+**The calls.** Each is timed through the operation's own `run`, from everyone's point of view and 25 rows, cold and three times warm:
+
+- `graph list-labels`;
+- `graph list-nodes` with no labels, and with `NostrUser`, each answering `listed` false;
+- `graph list-nodes` with `NostrEventTag`, 50,000 nodes: the first page by name, the last page, by labels Z to A, and the filter "rover";
+- `graph list-nodes` with `ListHeader` and `Superset`.
+
+**The bound.** Every call answers within 2 s cold. If one with `NostrEventTag` does not, Implementation stops and brings the figures back to the owner, with the largest label size the figures support.
+
+**On staging, read only, on the owner's yes.** `EXPLAIN` of the stored count of `TapestryNode`, and of the large-graph page statement for `NostrEventTag` and for `ListHeader` with `Superset`, through `cypher-shell --access-mode read`. `EXPLAIN` plans and runs nothing. The plans must show NodeCountFromCountStore for the count, and a label-index scan of the asked labels for the page, not a scan of `TapestryNode`. Neo4j 5.26 is the version the measure's server is not.
+
+**The first measure stands** for a graph that is not large, whose statements gain only the stored count of `TapestryNode`.
+
+### Consequences, amended
+
+- **What a large graph lists.** On 2026-12-12 staging and production list `NostrEventTag`, `NostrEvent`, `ListItem`, `ListHeader`, `ConceptHeader`, `Superset`, `JSONSchema`, `Property` and, on staging, `GraphChange`. They do not list every node at once, the person nodes, or the sets: `Set` there holds the 370,000 or so sets of score cards beside about 28 sets of the knowledge graph. The owner accepted this when choosing.
+- **The owner's instance** lists every node, as before, until it holds more than 50,000. From then on it reads by label too.
+- **A large graph's counts can include nodes the table does not list,** such as production's person nodes with no `TapestryNode` label. X246 says so.
+- **The estimate in Consequences** ("a graph past about 300,000 nodes will likely need a sort key") is replaced: a large graph reads by label instead. A stored sort key stays out of scope.
+- **Both reads cost the same on every graph,** whatever it holds: at most 50,000 nodes read, plus statements Neo4j answers from its counts.
+- **Firmware reinstall required?** No.
+
+### Implementation notes, amended
+
+- `src/operations/catalog/graph/_storedCounts.js` (new): `BOUND`, `quoteLabel` and `storedCounts`.
+- `src/operations/catalog/graph/list-nodes.js`: the size, `held`, `listed` and `bound`; the anchor function; `total` and `matched` nullable in the result schema; the summary and description.
+- `src/operations/catalog/graph/list-labels.js`: stored counts on a large graph; `bound` and `stored`; the description.
+- `docs/GRAPH_OPERATIONS_CATALOG.md`: both rows name the bound.
+- `src/lib/explorerNodes.js`: `overOf` and `labelOff`.
+- `src/lib/explorerWords.js`: X244, X245 and X246, verbatim by id.
+- `ui/src/pages/explorer/NodesTable.jsx`: the states above.
+- **Testing seams.** The bound is a constant with no test hook. A suite makes its graph large by adding plain keyed person nodes past 50,000. The test engine holds that many, and only the asked labels' rows reach a page statement. The engine already reads `(n:A|B)` as "A or B" (`fitsLabels`) and a doubled backtick in a quoted name. The page suites answer `listed` false and `stored` true from their fake. The staging smoke test, signed in, reads both reads and `/explorer/nodes`, where #409's failed.
+
 ## Out of scope
 
 - "Preview" (X69) and the preview panel: queue story 25.
@@ -406,3 +515,4 @@ Every other part of Decision 7 is unchanged. NL8 checks `filter`, NP24 the total
 - A sort by date, and a list of what changed lately (D24).
 - A stored sort key or a cache of worked-out names (principle 3; Decision 8 decides whether one is ever needed).
 - Moving the Concepts table, or any other table, to the paged mode.
+- On a large graph (Amendment 3): listing every node at once, the person nodes or the sets of score cards; leaving the web-of-trust data out by rule; a bound that an instance sets for itself; a filter through the full-text index. Each waits for a measure and an owner's call.
