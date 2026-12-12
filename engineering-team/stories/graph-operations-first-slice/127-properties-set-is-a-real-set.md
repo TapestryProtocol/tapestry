@@ -56,7 +56,7 @@ These three are P-213's, for the Architect to answer in the ADR, with David ruli
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0127-properties-set-is-a-real-set.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/127-properties-set-is-a-real-set.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/graph-operations-first-slice/127-properties-set-is-a-real-set.md`
 
 ## Deviations
 
