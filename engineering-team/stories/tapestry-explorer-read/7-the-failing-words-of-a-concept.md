@@ -117,6 +117,7 @@ Server:
 - **"Six statements at most" holds for `pov=everyone`.** With `pov=owner`, `resolvePov` adds its usual read, as in `check-node`, so a call on RS7's path sends seven. The file's header and the catalog row say so.
 - **The compile cache keeps a compile that failed too** (`{ problem }`), so a broken schema is not compiled again for each element. Decision 1's "the same text never compiles twice" is read as governing "holds compiled validators only".
 - **`_walk.js`'s `conceptsOf` opens with `UNWIND $keys`** so each key is an index seek (ADR Amendment 2). `_walk.js` was not in the Implementation notes.
+- **At the merge with staging, the checks' order is `_word.js`'s `schemaOrder`.** Story 6 (Loom A11.5) merged first and moved `check-node`'s `checkOrder` to `_word.js` as `schemaOrder` (ADR 0006 Decision 3, pinned by its LF10), while this story had moved it to `_check.js`. One copy stays: `_check.js` no longer holds an order, `check-elements` sorts by `schemaOrder`, and CE13 asks `_check.js` for the three functions and two schemas left. The order itself is unchanged. The merge also counts both new reads in the catalog (24 graph reads, 88 operations) and STACK (69 built).
 
 Page:
 

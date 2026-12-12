@@ -194,7 +194,7 @@ Before Review, the Implementer measures, with the owner's yes before any setup, 
 
 Server:
 
-- `src/operations/catalog/graph/_check.js`: new. `checkOf`, `findingOf`, `builtAtOf`, `checkOrder`, `FINDING`, `CHECK`, moved from `check-node.js` unchanged, and the compile cache (Decision 1).
+- `src/operations/catalog/graph/_check.js`: new. `checkOf`, `findingOf`, `builtAtOf`, `checkOrder`, `FINDING`, `CHECK`, moved from `check-node.js` unchanged, and the compile cache (Decision 1). At the merge with staging, `checkOrder` gave way to `_word.js`'s `schemaOrder`, the same order, which ADR 0006 Decision 3 moved there first (the story's Deviations).
 - `src/operations/catalog/graph/check-node.js`: requires them from `_check.js`. No other change.
 - `src/operations/catalog/graph/_word.js`: `schemaNodesOf(read, headerKeys)`, exported; `wordOf` uses it.
 - `src/operations/catalog/graph/check-elements.js`: new, one declaration, `kind: 'read'`, `access: 'owner-and-admins'`, with `R.POV_INPUT`, `conceptNode`'s refusals and `R.UNKNOWN_POV` (Decision 2).

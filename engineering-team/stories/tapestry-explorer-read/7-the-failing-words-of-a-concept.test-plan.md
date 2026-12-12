@@ -25,7 +25,7 @@ The ADR names the modules and sketches their functions. A test needs exact names
 
 ### The shared server parts (ADR Decision 1)
 
-- `src/operations/catalog/graph/_check.js` exports `checkOf(s, concept, stored)`, `findingOf`, `builtAtOf`, `checkOrder`, `FINDING` and `CHECK`, moved from `check-node.js`. `check-node.js` defines none of them and takes them from `_check.js`. `check-node`'s answer does not change: its suite (CK1 to CK21) is the guard.
+- `src/operations/catalog/graph/_check.js` exports `checkOf(s, concept, stored)`, `findingOf`, `builtAtOf`, `FINDING` and `CHECK`, moved from `check-node.js`; the checks' order is `_word.js`'s `schemaOrder` since the merge with staging (story 6's ADR 0006 Decision 3 moved `checkOrder` there first). `check-node.js` defines none of them and takes them from `_check.js`. `check-node`'s answer does not change: its suite (CK1 to CK21) is the guard.
 - `checkOf` compiles a schema once for each JSON text it is given, whatever node holds it, and keeps at most 32, dropping the one least recently used. A compile is a call of `_schemas.js`'s `validatorOf`, which `_check.js` takes from `_schemas.js`'s exports (CE14 counts them). A schema whose text changes gives a check by the new text on the next call, and a schema dropped from the cache gives the same check when it comes back.
 - `_word.js` exports `schemaNodesOf(read, headerKeys)` → a list of `{ tapestryKey, name, concept, json }`, `concept` the header's tapestryKey: each keyed `JSONSchema` node pointing to one of `headerKeys` through `IS_THE_JSON_SCHEMA_FOR`, each pair once. `wordOf` gives the same JSON Schema nodes as before (story 5's VN and CK suites are the guard).
 
@@ -119,7 +119,7 @@ Still CommonJS with no requires, behind `@tapestry/explorerConcept`.
 - CE1: listed for an admin as a GET read for the owner and admins, with `concept`, `nodes` and `pov`; `/docs` lists it.
 - CE2: dog with Rover: one entry, `element` true, one check, Rover's from `check-node`; `schemas` holds dog's one JSON Schema node.
 - CE3: animal with Spot and Rover: Spot an element, Rover not (`element` false, empty fields), in the order asked.
-- CE4: pair with Twin: two checks, A's passing and B's failing, in `checkOrder`; `schemas` lists both by name.
+- CE4: pair with Twin: two checks, A's passing and B's failing, in check-node's order (`schemaOrder`); `schemas` lists both by name.
 - CE5: keys that are no element of the concept, a change entry's key, and a key asked twice: one entry each, the second asking dropped, in the order first asked.
 - CE6: ontology with lattice, scaffold and stray: lattice's entry holds its check of ontology and its check of frame; scaffold's the same, frame's failing; stray's holds its check of ontology alone.
 - CE7: the answer's shape: the key set, each entry's key set, each check as `CHECK`, and every answer validates against the declared result.
@@ -128,7 +128,7 @@ Still CommonJS with no requires, behind `@tapestry/explorerConcept`.
 - CE10: one call sends at most six statements, the same number for 3 keys as for 100, all of them read statements; the store's entries and the graph are the same after every call.
 - CE11: the command prints the route's body, with `--nodes` twice; its refusal exits 1 and prints the route's; no 64-character hex; the catalog row.
 - CE12 (it also pins each entry's whole list of checks, worked out from `check-node`'s answer): the word page's facts: for every concept of the seed with a JSON Schema and every element of it (from `graph list-elements`), the entry's `built`, `builtAt` and `json` equal `check-node`'s for that node, and the entry's checks of the concept equal `check-node`'s checks of that concept; and for each such check, `explorerWord.js`'s `reasonsOf(check, entry, WORDS)` equals `reasonsOf(check, checkNodeAnswer, WORDS)`. Lattice's first reason is RS7's second form.
-- CE13: `_check.js` exports the six names; `check-node.js` defines none of `checkOf`, `findingOf`, `builtAtOf` and `checkOrder`, and requires `_check.js`.
+- CE13: `_check.js` exports the five names; `check-node.js` defines none of `checkOf`, `findingOf` and `builtAtOf`, and requires `_check.js`. Until the merge with staging it named six, `checkOrder` among them; story 6's LF10 now pins the order in `_word.js`.
 - CE14 (changed at review round 1, Non-blocking 4): in a child, `_schemas.js`'s `validatorOf` wrapped with a counter before `_check.js` loads, then a walk of 100 checks: one text checked twice, and on a second node, compiles once; the same node's changed json tag compiles its new text and is checked by it; the first text after 31 other texts is still held, and still held after 31 more since it was last checked (so the least recently used goes, not the first put in); after 32 more it compiles again and gives its first check. Every check is by its own text. Before the change CE14 counted nothing, so a build with no cache passed it, and one that never dropped.
 - CE15: in a child over the seed, `schemaNodesOf` for pair's header gives A and B; for box's, its one keyed `JSONSchema` node (not the unlabelled one, not the one keyed `{}`); for crate's, none; for pair and box together, each pair once.
 
