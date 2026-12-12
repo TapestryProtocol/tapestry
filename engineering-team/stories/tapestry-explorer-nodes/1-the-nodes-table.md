@@ -130,6 +130,20 @@ The run's notes are in the worktree's `tmp/a11-14-measure/browser/notes.md`, cop
 
 **On staging (2026-12-12), and reverted.** The story merged into staging as `b50459559` (TapestryProtocol/tapestry#409), and the smoke test passed signed out. Signed in, the page sat on "Reading the nodes of this graph…" for over 15 seconds. Staging holds 3,883,472 TapestryNodes, 3,138,796 of them web-of-trust users: 132 times the owner's 29,320. `graph list-nodes` collects and sorts every matching node for each page. On the owner's yes it was reverted on staging (TapestryProtocol/tapestry#411), and the story is back with the Architect. The review's "After staging" entry gives the detail.
 
+**On staging again, bounded (2026-12-12).** Amendment 3's bound merged into staging as `bc8615325` (TapestryProtocol/tapestry#413) at 14:45:32 UTC, three seconds after the safe-to-merge check answered safe on its first attempt. All seven checks had passed, and deploy run 48987284969 succeeded in 1 min 47 s.
+- **Signed out, the smoke test passed.**
+  - The served docs went from 265 paths to 267, gaining exactly `list-nodes` and `list-labels`.
+  - The bundle changed from `index-DfaXjNLc.js` to `index-D2xuWA_q.js`, and it holds X244, X245 and X246.
+  - Both reads answer 401 signed out.
+- **Signed in, read only, `/explorer/nodes` showed the bounded table.**
+  - The twelve buttons carry stored counts, and X246 stands under them.
+  - X244 reads "This graph holds 3,883,982 nodes". Exactly TapestryNode, NostrUser and Set are disabled.
+  - Pressing NostrEventTag listed "1 to 25 of 3,358 · nodes with NostrEventTag".
+  - `list-labels` answered in 177 ms, the read with no labels in 138 ms, and NostrEventTag's first page in 1,467 ms. The console showed no errors.
+- **Records:** the worktree's `tmp/a11-14-staging-bounded/`, copied to the main checkout's `tmp/` before the worktree goes.
+
+The check figures on the owner's instance still wait, read only, on the owner's yes.
+
 ## Deviations
 
 These are the build's own small calls. ADR 0001's Amendment 1 holds the one place where the build departs from its Decisions.
