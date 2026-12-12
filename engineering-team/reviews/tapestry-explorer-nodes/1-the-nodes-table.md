@@ -184,3 +184,27 @@ The story's book, `engineering-team/audits/tapestry-explorer-first-version/book.
 ### Verdict (round 2)
 
 **PASS.** Round 1's three asked findings are fixed, each with a test that fails on the old code. The one finding new in this round came from the fix, and it is fixed with its own failing case. Nothing blocks the pull request. The story stays Done.
+
+## After staging (2026-12-12)
+
+**What happened.** The story merged into staging as `b50459559` (TapestryProtocol/tapestry#409) at 02:18:59 UTC, with `--match-head-commit` on the PR's head, `323d497ff`. All seven checks had passed, and the safe-to-merge check answered safe on its first attempt. Deploy run 48918410331 succeeded.
+- Signed out, the smoke test passed. The served docs gained exactly `list-nodes` and `list-labels`. The bundle changed to `index-DwB2NJRb.js` and holds the page's words. Both reads answer 401 signed out.
+- A Chrome session signed in on staging then opened `/explorer/nodes`, read-only. The page sat on "Reading the nodes of this graph…" for over 15 seconds.
+- A reload's two reads answered 502, and at 02:23:18 every endpoint did. That was #410's deploy (docs only, 02:21:47 to 02:23:20), which recreated the container at 02:23:21. The Nodes reads did not cause it, and they never ran to the end on staging.
+
+**What staging holds.** A read-only check on the server, on the owner's yes, counted 3,883,472 nodes, every one a TapestryNode. 3,138,796 of them are `NostrUser`: the web-of-trust users that every node-making statement keys (`src/lib/tapestry-key-cypher.js`). That is 132 times the owner's 29,320 and 39 times Decision 8's largest run. Neo4j there has an 8 GB heap and a 4 GB limit on transaction memory. The records are in the main checkout's `tmp/a11-14-staging/`.
+
+### Blocking
+
+1. **`graph list-nodes` costs more with every node, on every page** (`src/operations/catalog/graph/list-nodes.js`, `pageOf`). For each page of 25, the statement works out every matching row's kind, names and labels. It then sorts them all and collects them into one list before it cuts the page. On staging that is about 3.9 million rows held in one transaction for each page, filter and sort. It cannot answer in the time the page allows, and it may not fit in the 4 GB limit at all. `list-labels`' rows test also reads every node, though it holds none. Decision 8 measured only the owner's instance and a 100,000-node graph. Its Consequences called a larger graph something for later. Neither review round asked what the deploy targets hold: staging and production carry Brainstorm's web-of-trust graph.
+   - **Asked:** back to the Architect for a read whose cost per page stays bounded on a graph of staging's size. That needs a new ADR decision, or an amendment to Decisions 1, 4, 5 and 8, and a measure at millions of nodes, either seeded or on staging with the owner's yes. The owner's own instance stays the check figures' source.
+
+**Staging.** On the owner's yes, #409 is reverted on staging by TapestryProtocol/tapestry#411. Loom had closed A11.14 on the staging merge ("verified, weakly"), and only a person can reopen it. A memo on the task says so.
+
+### Harness friction
+
+1. **The measure's target.** Decision 8, the test plan and both review rounds sized the read to "the owner's instance", the PRD's term. Nothing in the architecture or review workflow asks for the size of the graphs the change deploys to. Staging is 132 times larger. A change whose cost grows with the graph should be measured at the deploy targets' size before review passes.
+
+### Verdict (after staging)
+
+**CHANGES_REQUESTED.** The read is unbounded in the graph's size. It is back to the Architect, and the story returns to Approved.

@@ -1,6 +1,6 @@
 # Story 1: The Nodes table
 
-**Status:** Done
+**Status:** Approved
 **Created:** 2026-12-11
 **Type:** Feature
 
@@ -122,6 +122,8 @@ The browser run took place on 2026-12-11. A production build of the UI ran behin
 - The Concepts page drew the same tabs under its title, with its table and counts.
 
 The run's notes are in the worktree's `tmp/a11-14-measure/browser/notes.md`, copied to the main checkout's `tmp/` before the worktree goes. The check figures on the owner's instance wait for review, on the owner's yes.
+
+**On staging (2026-12-12), and reverted.** The story merged into staging as `b50459559` (TapestryProtocol/tapestry#409), and the smoke test passed signed out. Signed in, the page sat on "Reading the nodes of this graph…" for over 15 seconds. Staging holds 3,883,472 TapestryNodes, 3,138,796 of them web-of-trust users: 132 times the owner's 29,320. `graph list-nodes` collects and sorts every matching node for each page. On the owner's yes it was reverted on staging (TapestryProtocol/tapestry#411), and the story is back with the Architect. The review's "After staging" entry gives the detail.
 
 ## Deviations
 
