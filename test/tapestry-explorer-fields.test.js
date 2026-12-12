@@ -59,10 +59,10 @@
  *   WF10 TL4 at once, while the check of another concept is held; grocery list: TL4, X133, no check read
  *   WF11 TL6 while the mark reads: Name and Description over three still skeleton rows, no TL3, no X128, the tier line's
  *        node kept from TL6 to TL1; TL7 when the check fails: X128 stays, X36 with "Try again", which repeats the check
- *        alone, then the tier line and the rows follow the marks
+ *        alone, then the tier line and the rows follow the marks; the record at TL6 shows no X129 until its mark arrives
  *   WF12 the fields read: X85 "Reading this word's fields…" a render after its region stood empty, over three skeleton
  *        rows, while the tier line follows the mark; the region stays mounted; X43 with "Try again", which repeats that
- *        read alone; a 401 or a 403 goes to the gate
+ *        read alone; a 401 or a 403 goes to the gate; at Tier 1, X128 waits for the read, and a failed read shows none
  *   WF13 no page shows TL8, TL9, "Show Tier 2" or "Show Tier 3"
  *   WF14 the tier name carries no hint: no button, link or title in the tier line, the tier name plain, its concept
  *        semibold, a row of its own on every kind of word's page
@@ -1201,6 +1201,16 @@ test('WF11: while the mark of the concept seen from has not arrived, the tier li
     const after = pageWrong(p.env.tree, { tier: 'TL1', concept: 'dog', x128: false, rows: three });
     assert(after.length === 0, `WF11: when the marks arrive, the tier line and the card follow them (story, Designed states): ${after.join('; ')}`);
   });
+  // Added at Review round 1 (non-blocking 1): the story's Deviation "X129 waits for the tier".
+  const heldRecord = hold();
+  await onWord({ at: nodePath(key('superset-record'), CPT.relationship.tapestryKey), answers: { check: heldRecord } }, 'WF11 (TL6, no section)', async (p) => {
+    const wrong = pageWrong(p.env.tree, { tier: 'TL6', concept: null, x128: false, rows: tier1(T(RECORD), NS), skeletons: 3 });
+    assert(wrong.length === 0, `WF11: while the mark reads on the record, which holds no section relationship, ${wrong.join('; ')} (story, Deviations: "X129 waits for the tier")`);
+    heldRecord.release(null);
+    await calm(p);
+    const after = pageWrong(p.env.tree, { tier: 'TL2', concept: 'relationship', x128: true, rows: tier1(T(RECORD), NS), x129: ['relationship', 'relationship'] });
+    assert(after.length === 0, `WF11: once the mark arrives, X129 shows under the rows: ${after.join('; ')} (story, A missing section)`);
+  });
 });
 
 test('WF12: while the fields read runs, the card holds its title, then its status region reading "Reading this word\'s fields…" (X85) a render after it stood empty, over three still skeleton rows, while the tier line already follows the mark; the region stays mounted, empty, once the read lands and when it fails; a failed read shows "The Explorer could not read this word\'s fields." (X43) with "Try again", which repeats that read alone, and the tier line still follows the mark; a 401 or a 403 from it goes to the gate', async () => {
@@ -1241,6 +1251,21 @@ test('WF12: while the fields read runs, the card holds its title, then its statu
     assert(now.fields === before.fields + 1 && now.page === before.page && now.check === before.check && now.concepts === before.concepts, `WF12: "Try again" repeats the fields read alone; reads before ${show(before)}, after ${show(now)}`);
     const after = pageWrong(p.env.tree, { tier: 'TL1', concept: 'dog', x128: false, rows: three });
     assert(after.length === 0, `WF12: then the rows show: ${after.join('; ')}`);
+  });
+  // Added at Review round 1 (non-blocking 1): the story's Deviation "X128 waits for the fields read", at Tier 1.
+  const roverWord = nodePath(key('rover'), CPT.word.tapestryKey);
+  const heldT1 = hold();
+  await onWord({ at: roverWord, answers: { fields: heldT1 } }, 'WF12 (Tier 1, reading)', async (p) => {
+    const wrong = [...tierWrong(p.env.tree, 'TL2', 'word'), ...cardWrong(p.env.tree, [], { region: caption, skeletons: 3 }), ...x128Wrong(p.env.tree, false)];
+    assert(wrong.length === 0, `WF12: at Tier 1, while the fields read runs, ${wrong.join('; ')} (story, Deviations: "X128 waits for the fields read")`);
+    heldT1.release(null);
+    await calm(p);
+    const after = pageWrong(p.env.tree, { tier: 'TL2', concept: 'word', x128: true, rows: tier1(T('dog: Rover'), NS) });
+    assert(after.length === 0, `WF12: at Tier 1, once the read lands, X128 stands under the card: ${after.join('; ')}`);
+  });
+  await onWord({ at: roverWord, answers: { fields: R500 } }, 'WF12 (Tier 1, failed)', async (p) => {
+    const wrong = [...tierWrong(p.env.tree, 'TL2', 'word'), ...x128Wrong(p.env.tree, false)];
+    assert(wrong.length === 0, `WF12: at Tier 1, when the fields read fails, ${wrong.join('; ')} (story, Deviations: "X128 waits for the fields read")`);
   });
   for (const [answer, status] of [[R401, 401], [R403, 403]]) {
     await onWord({ at: rover, answers: { fields: answer } }, `WF12 (${status})`, async (p) => {

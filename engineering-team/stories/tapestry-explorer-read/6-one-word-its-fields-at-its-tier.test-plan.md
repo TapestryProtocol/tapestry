@@ -141,6 +141,13 @@ Each suite was also checked against a throwaway implementation outside the repos
 
 **Amendment at Implementation (2026-12-12).** `test/tapestry-explorer-wiring.test.js`'s S4 keeps the list of addresses an Explorer file may name (`ADDRESSES`), and story 5's Test Design added its three reads there. This plan missed the fourth: the built `WordFields.jsx`, which WF16 requires to name `/api/tapestry/graph/list-node-fields`, failed S4 on that address alone. The Tester added it to `ADDRESSES`, with a comment naming story 6. S4 passed 11 of 11 before only because `WordFields.jsx` did not exist.
 
+**Amendment at Review round 1 (2026-12-12).** The review found that two of the Implementer's logged calls (the story's Deviations) had no test. A mutant showing X129 at TL6 passed all 16 tests, and so did one showing X128 while the fields read runs. The Tester added two checks:
+
+- **WF11** opens the record seen from relationship with its check held. At TL6 the card shows Name and Description over the skeleton rows, with no X129. Once the mark arrives, it reads TL2 with X129 under the rows.
+- **WF12** opens Rover seen from word, which is Tier 1. While the fields read is held, there is no X128. Once the read lands, X128 stands under the card. When the read fails, there is no X128.
+
+With the built code the suite passes 16 of 16. Each of the two mutants now fails one test: the first fails WF11 and the second fails WF12 (`tmp/explorer-6/review/mutants-r2.log`).
+
 Notes for the Implementer:
 
 - `explorerWord.js` exports its own `valueOf(v)`, which shadows `Object.prototype.valueOf` on the exports object; the suite counts only the module's own properties.
