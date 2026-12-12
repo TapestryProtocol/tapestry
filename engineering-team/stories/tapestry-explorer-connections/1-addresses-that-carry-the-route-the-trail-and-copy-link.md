@@ -124,4 +124,4 @@ Each trail starts "Whole graph › Concepts ›".
 
 - ADR: [0001-the-route-in-the-address-the-trail-in-the-frame-and-where-a-node-sits.md](../../decisions/tapestry-explorer-connections/0001-the-route-in-the-address-the-trail-in-the-frame-and-where-a-node-sits.md)
 - Test plan: [1-addresses-that-carry-the-route-the-trail-and-copy-link.test-plan.md](1-addresses-that-carry-the-route-the-trail-and-copy-link.test-plan.md)
-- Review: [1-addresses-that-carry-the-route-the-trail-and-copy-link.md](../../reviews/tapestry-explorer-connections/1-addresses-that-carry-the-route-the-trail-and-copy-link.md) (round 1: CHANGES_REQUESTED)
+- Review: [1-addresses-that-carry-the-route-the-trail-and-copy-link.md](../../reviews/tapestry-explorer-connections/1-addresses-that-carry-the-route-the-trail-and-copy-link.md)
