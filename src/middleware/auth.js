@@ -279,6 +279,19 @@ function isOwnerOrAdmin(req) {
 }
 
 /**
+ * Whether the request carries the owner's own session: signed in, with the pubkey BRAINSTORM_OWNER_PUBKEY names. Never
+ * an admin, and never a direct-local caller with no session (req.localTrusted is the caller's own test). The central
+ * check's 'owner-only' branch and queryPost's write test both use it (ADR graph-operations-first-slice/0125 Decision 2).
+ * @param {Object} req - Express request object
+ * @returns {boolean}
+ */
+function isOwnerSession(req) {
+    if (!req.session || !req.session.authenticated || !req.session.pubkey) return false;
+    const ownerPubkey = getConfigFromFile('BRAINSTORM_OWNER_PUBKEY', '');
+    return !!ownerPubkey && req.session.pubkey === ownerPubkey;
+}
+
+/**
  * Backward-compat alias for isOwnerOrAdmin
  * @param {Object} req - Express request object
  * @returns {boolean}
@@ -387,8 +400,7 @@ async function authMiddleware(req, res, next) {
         return signedIn ? next() : refuse(res, 401, 'Sign in to do this.');
     }
     if (access === 'owner-only') {
-        const ownerPubkey = getConfigFromFile('BRAINSTORM_OWNER_PUBKEY', '');
-        if (signedIn && ownerPubkey && req.session.pubkey === ownerPubkey) return next();
+        if (isOwnerSession(req)) return next();
         return signedIn
             ? refuse(res, 403, 'Only the owner can do this.')
             : refuse(res, 401, 'Sign in as the owner to do this.');
@@ -511,5 +523,6 @@ module.exports = {
     handleAuthLoginUser,
     authMiddleware,
     isOwner,
-    isOwnerOrAdmin
+    isOwnerOrAdmin,
+    isOwnerSession
 };

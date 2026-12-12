@@ -31,7 +31,7 @@
  * built from request input. Any other label is refused with a TypeError before anything is logged or answered.
  *
  * The closed list of reasons:
- *   the reason a CypherShellError or a FixedFailure already has, when it is one of those below
+ *   the reason a FixedFailure already has, when it is one of those below
  *   not installed, timed out, output too large, exit <n>, killed by <signal>   a child process failed (n a whole
  *                                                                              number above 0, signal a signal name of
  *                                                                              at most 15 characters)
@@ -106,9 +106,8 @@ function reasonOf(err) {
 function reasonFor(err) {
   if (!isObject(err)) return 'unexpected';
   const e = err;
-  // A CypherShellError's reason comes from the closed list (src/lib/cypher-shell.js), and a FixedFailure's from
-  // reasonOf; reasonOf checks it all the same.
-  if (e.name === 'CypherShellError' || e.name === 'FixedFailure') return typeof e.reason === 'string' ? e.reason : 'unexpected';
+  // A FixedFailure's reason comes from reasonOf; reasonOf checks it all the same.
+  if (e.name === 'FixedFailure') return typeof e.reason === 'string' ? e.reason : 'unexpected';
   if (isNeo4jError(e)) return neo4jReason(e);
   if (isChildFailure(e)) return childReason(e);
   if (e.code === 'ENOENT') return 'file missing';

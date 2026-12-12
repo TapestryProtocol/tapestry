@@ -27,7 +27,7 @@
  *        stands and leftOut is 0
  *   RL11 an element with no key is no row
  *   RL12 the answer is { concept, pov, total, leftOut, relationships, cursor }; a row is { type, from, to, listedBy,
- *        classThread }; total counts every row
+ *        classThread }, each end { tapestryKey, name, element }; total counts every row
  *   RL13 pages of 2, followed to the end, give every row once; total and leftOut stand on every page
  *   RL14 a cursor belongs to its concept and its point of view
  *   RL15 refusals: missing-input, unknown-node, not-a-concept, unknown-pov, invalid-cursor, malformed inputs, 401 and 403
@@ -38,8 +38,17 @@
  *        false from the owner, and leftOut does not count it; from everyone classThread is true (the story's
  *        Deviations; review round 1, Non-blocking 2)
  *   RL20 a further graph named in both graph.nodes and graph.imports reads once (review round 1, Non-blocking 4)
+ *   RL21 each end carries element: true for each element the class thread reaches and the point of view keeps, false
+ *        for the header, its superset, its sets and every listed end that is no element (story tapestry-explorer-read
+ *        #5, ADR tapestry-explorer-read/0005 Decision 6)
  *
  * Review round 1 added RL19 and RL20. Each guards a call the build made, so each passes now.
+ *
+ * Story tapestry-explorer-read #5 added RL21 and element to RL12's shape (plan:
+ * engineering-team/stories/tapestry-explorer-read/5-one-word-each-validation-nodes-mark-and-its-reason.test-plan.md).
+ * The hand rows name each end by { tapestryKey, name }, so compare() reads those two alone and RL21 checks element.
+ * EXPECTED NOW for that story: RL12 and RL21 fail, since no end carries element yet (ADR tapestry-explorer-read/0005
+ * Decision 6); every other test passes, as the read is built.
  *
  * EXPECTED NOW: every test fails. src/operations/catalog/graph/list-concept-relationships.js does not exist yet, and the
  * catalog's §1 has no list-concept-relationships row (ADR tapestry-explorer-read/0004 Decision 3).
@@ -63,7 +72,7 @@ const READS = path.join(ROOT, 'src/operations/reads.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const ADR = 'ADR tapestry-explorer-read/0004';
 const ROW_KEYS = ['classThread', 'from', 'listedBy', 'to', 'type'];
-const END_KEYS = ['name', 'tapestryKey'];
+const END_KEYS = ['element', 'name', 'tapestryKey'];
 const LISTED_KEYS = ['name', 'role', 'tapestryKey'];
 const ANSWER_KEYS = ['concept', 'cursor', 'leftOut', 'pov', 'relationships', 'total'];
 const INPUTS = ['concept', 'cursor', 'limit', 'pov'];
@@ -105,12 +114,18 @@ function refused(a, id, status, code, input) {
   return x.body;
 }
 
-/** The rows of answer `d` against hand rows `want`: the same rows, in Decision 3's order, with the same listedBy and classThread. */
+/** An end as the hand rows name it, { tapestryKey, name }: RL21 checks element apart (ADR tapestry-explorer-read/0005 Decision 6). */
+const handEnd = (e) => (e && typeof e === 'object' ? { tapestryKey: e.tapestryKey, name: e.name } : e);
+/**
+ * The rows of answer `d` against hand rows `want`: the same rows, in Decision 3's order, with the same listedBy and
+ * classThread, each end compared on its tapestryKey and name.
+ */
 function compare(label, d, want) {
   const sorted = [...want].sort(order);
-  if (same(d.relationships, sorted)) return;
+  const rowsGot = d.relationships.map((r) => ({ ...r, from: handEnd(r.from), to: handEnd(r.to) }));
+  if (same(rowsGot, sorted)) return;
   const wrong = [];
-  const got = new Map(d.relationships.map((r) => [idOfRow(r), r]));
+  const got = new Map(rowsGot.map((r) => [idOfRow(r), r]));
   const wanted = new Map(sorted.map((r) => [idOfRow(r), r]));
   for (const [id, w] of wanted) {
     const g = got.get(id);
@@ -333,7 +348,7 @@ test('RL11: an element with no key is no row: set A\'s rows are its element A an
   assert(same(fromA, [k['thread-element-a'], k['thread-set-b']].sort()), `set A's rows run to element A and set B alone (${ADR} Decision 3, Class thread rows: each keyed element); got ${show(d.relationships.filter((r) => r.from.tapestryKey === k['thread-set-a']).map(said))}`);
 });
 
-test('RL12: the answer is { concept, pov, total, leftOut, relationships, cursor }; a row is { type, from, to, listedBy, classThread }, each end { tapestryKey, name }, each listedBy { role, tapestryKey, name }; total counts every row; a header alone has its rows none and total 0', () => {
+test('RL12: the answer is { concept, pov, total, leftOut, relationships, cursor }; a row is { type, from, to, listedBy, classThread }, each end { tapestryKey, name, element }, each listedBy { role, tapestryKey, name }; total counts every row; a header alone has its rows none and total 0', () => {
   const { a, k } = main();
   const d = ok(a, 'graphs');
   assert(same(Object.keys(d).sort(), ANSWER_KEYS), `the answer is ${show(ANSWER_KEYS)}; got ${show(Object.keys(d))}`);
@@ -341,9 +356,10 @@ test('RL12: the answer is { concept, pov, total, leftOut, relationships, cursor 
   assert(d.pov && same(Object.keys(d.pov).sort(), ['cutoff', 'name', 'observer', 'scored']) && d.pov.name === 'everyone', `pov is { name, observer, cutoff, scored }; got ${show(d.pov)}`);
   assert(d.total === d.relationships.length && d.cursor === null, `one page of 200 holds every row, total counts them and the cursor is null; got ${show({ total: d.total, rows: d.relationships.length, cursor: d.cursor })}`);
   const bad = ['dog', 'graphs', 'torn', 'thread', 'thread-owner'].flatMap((id) => ok(a, id).relationships).filter((r) => !same(Object.keys(r).sort(), ROW_KEYS)
-    || !same(Object.keys(r.from).sort(), END_KEYS) || !same(Object.keys(r.to).sort(), END_KEYS) || typeof r.classThread !== 'boolean' || typeof r.type !== 'string'
+    || !same(Object.keys(r.from).sort(), END_KEYS) || !same(Object.keys(r.to).sort(), END_KEYS) || typeof r.from.element !== 'boolean' || typeof r.to.element !== 'boolean'
+    || typeof r.classThread !== 'boolean' || typeof r.type !== 'string'
     || !Array.isArray(r.listedBy) || r.listedBy.some((g) => !same(Object.keys(g).sort(), LISTED_KEYS) || !(g.role === null || ROLES.includes(g.role))));
-  assert(bad.length === 0, `each row has that shape and no other key; got ${show(bad.slice(0, 2))}`);
+  assert(bad.length === 0, `each row has that shape and no other key, each end's element a boolean (ADR tapestry-explorer-read/0005 Decision 6); got ${show(bad.slice(0, 2))}`);
   const bare = ok(a, 'bare');
   assert(bare.relationships.length === 0 && bare.total === 0 && bare.leftOut === 0 && bare.cursor === null, `a header with no superset and no graph has no rows; got ${show(bare)}`);
 });
@@ -469,6 +485,38 @@ test('RL20: two roles\' one node is its concept graph and its core nodes graph, 
   const delta = row ? row.listedBy.filter((g) => g.tapestryKey === k['delta-graph']) : [];
   assert(row && delta.length === 1 && same(row.listedBy, [{ role: null, tapestryKey: k['delta-graph'], name: 'delta graph' }]), `RL20: a further graph named in both graph.nodes and graph.imports is one further graph, so listedBy names it once (${ADR} Decision 3, The concept's own graphs; review round 1, Non-blocking 4); got ${show(row)}`);
   compare('two roles\' rows', d, seed.expected.relationships['two-roles']);
+});
+
+test('RL21: each end carries element: true for each element the class thread reaches and the point of view keeps (Rover in dog; thread\'s six elements), false for the header, its superset, its sets and every listed end that is no element (graph node one and two); the low peer\'s element, listed by listed thread\'s concept graph, is false from the owner, who leaves it out, and true from everyone', () => {
+  const { a, k } = main();
+  const why = 'whether the class thread\'s rows reach that node as an element the point of view keeps (ADR tapestry-explorer-read/0005 Decision 6)';
+  const threadElements = ['thread-top-element', 'thread-element-a', 'thread-element-b', 'thread-element-c', 'thread-low-element', 'thread-element-d'];
+  const cases = [
+    ['dog', ['rover']],
+    ['graphs', []],
+    ['thread', threadElements],
+    ['thread-owner', threadElements.filter((id) => id !== 'thread-low-element')],
+    ['listed-thread', ['thread-element-c', 'thread-low-element']],
+    ['listed-thread-owner', ['thread-element-c']],
+  ];
+  const idOf = new Map(Object.entries(k).map(([id, key]) => [key, id]));
+  for (const [id, elements] of cases) {
+    const d = ok(a, id);
+    const keys = new Set(elements.map((e) => k[e]));
+    const wrong = [];
+    for (const r of d.relationships) {
+      for (const end of [r.from, r.to]) {
+        const want = keys.has(end.tapestryKey);
+        if (end.element !== want) wrong.push(`${idOf.get(end.tapestryKey) || end.tapestryKey} (${said(r)}): ${show(end.element)}, want ${want}`);
+      }
+    }
+    assert(!wrong.length, `${id}: each end's element is ${why}: ${wrong.slice(0, 6).join('; ')}${wrong.length > 6 ? `; and ${wrong.length - 6} more` : ''}`);
+    const reached = new Set(d.relationships.flatMap((r) => [r.from, r.to]).filter((e) => e.element === true).map((e) => e.tapestryKey));
+    const unseen = elements.filter((e) => !reached.has(k[e]));
+    assert(!unseen.length, `${id}: each element stands as an end with element true; ${show(unseen)} never does`);
+  }
+  const low = (id) => ok(a, id).relationships.filter((r) => r.to.tapestryKey === k['thread-low-element']).map((r) => r.to.element);
+  assert(same(low('listed-thread-owner'), [false]) && same(low('listed-thread'), [true]), `the low peer's element, on a listed row, is no element from the owner, who leaves it out, and an element from everyone: ${why}; got ${show({ owner: low('listed-thread-owner'), everyone: low('listed-thread') })}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -297,6 +297,10 @@ const suites = [
   { file: 'admin-action-sweep.test.js' },
   { file: 'admin-action-sweep-access.test.js' },
   { file: 'admin-action-sweep-named.test.js' },
+  // graph-operations-first-slice #125: the legacy routes that write the concept graph, run code, control services, sign
+  // or hold keys are the owner's alone, and an admin's write Cypher is refused (ADR graph-operations-first-slice/0125).
+  // Stack-free: the real middleware in front of markers in a child process; queryPost with the driver stubbed.
+  { file: 'legacy-routes-owner-only.test.js' },
   // security-auth-exposure #9 — the config reader logs key names, never values (ngit c549202b).
   { file: 'config-secret-logging.test.js' },
   // security-auth-exposure #18: the two task reads that answer process command lines are the owner's side's.
@@ -344,6 +348,9 @@ const suites = [
   // security-auth-exposure #27: the scripts nothing runs are gone, and no caller or living doc names them. Stack-free:
   // it reads the tree with git ls-files.
   { file: 'scripts-nothing-runs-are-gone.test.js' },
+  // security-auth-exposure #28: the cypher-shell helper is retired; story 13's scan stays with no exception. Stack-free:
+  // it reads the tree with git ls-files and loads three modules.
+  { file: 'cypher-shell-helper-retired.test.js' },
   // graph-operations-first-slice #117: the list-misfits measurement container's stop removes only a container its start
   // labelled. Docker-free: a stand-in docker first on PATH.
   { file: 'measure-container-stop.test.js' },
@@ -537,6 +544,12 @@ const suites = [
   // list-concepts and list-elements, have their own suites under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-concept-lib.test.js' },
   { file: 'tapestry-explorer-concept.test.js' },
+  // tapestry-explorer-read #5 (ADR tapestry-explorer-read/0005): one word's page. Its pure module (the marks, the
+  // reasons and their fills), its words and its address; and the page through its route table, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router. The reads list-validation-nodes, check-node and list-node-concepts
+  // have their own suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-word-lib.test.js' },
+  { file: 'tapestry-explorer-word.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.

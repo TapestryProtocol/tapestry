@@ -1,4 +1,7 @@
 /**
+ * ADR graph-operations-first-slice/0125 Decision 3 made the BullBoard mount the owner's alone again (requireOwnerOnly);
+ * T4, T6 and T8 pin that now. What follows is story #18's account, kept for its other sentinels.
+ *
  * Story #18 / ADR 0016 — Widen the BullBoard auth gate at /admin/queues from
  * owner-only to "owner or admin." Adds a sibling middleware
  * `requireOwnerOrAdmin` in src/api/admin/index.js; switches the BullBoard
@@ -99,17 +102,17 @@ test('T3: requireOwnerOrAdmin is exported from src/api/admin/index.js (story #18
   );
 });
 
-test('T4: src/api/index.js wires the BullBoard mount with requireOwnerOrAdmin (story #18 / ADR 0016 §Implementation §2)', () => {
+test('T4: src/api/index.js wires the BullBoard mount with requireOwnerOnly (ADR graph-operations-first-slice/0125 Decision 3, which reverses story #18 / ADR 0016 for this mount)', () => {
   const src = readSafe(API_INDEX);
   assert(src !== null, 'src/api/index.js missing.');
-  // Look for mountBullBoard call, followed within a reasonable distance by requireOwnerOrAdmin reference.
-  // The ADR pins: `mountBullBoard(app, { queues: ..., authMiddleware: adminApi.requireOwnerOrAdmin })`.
+  // ADR 0125 Decision 3 made the queue dashboard the owner's alone: the central check passes paths outside /api/ on,
+  // so the guard the mount is given is what holds it.
+  const m = /mountBullBoard\s*\(\s*app\s*,\s*\{[\s\S]{0,300}?authMiddleware\s*:\s*adminApi\.(\w+)/.exec(src);
   assert(
-    /mountBullBoard\s*\([^)]*[\s\S]{0,400}requireOwnerOrAdmin/.test(src),
-    'src/api/index.js does not wire the BullBoard mount with requireOwnerOrAdmin (story #18 / ADR 0016 ' +
-      '§Implementation §2). The widened-gate is the entire point of story #18; the mount must consume ' +
-      'the new middleware, not requireOwnerOnly. Update the mountBullBoard call to ' +
-      '`mountBullBoard(app, { queues: taskQueue.getAllQueues(), authMiddleware: adminApi.requireOwnerOrAdmin })`.'
+    m && m[1] === 'requireOwnerOnly',
+    'src/api/index.js does not wire the BullBoard mount with adminApi.requireOwnerOnly (ADR graph-operations-first-slice/0125 ' +
+      `Decision 3); it passes ${m ? m[1] : 'no adminApi guard'}. The mount must be ` +
+      '`mountBullBoard(app, { queues: taskQueue.getAllQueues(), authMiddleware: adminApi.requireOwnerOnly })`.'
   );
 });
 
@@ -129,19 +132,14 @@ test('T5: src/manage/taskQueue/queue/bullBoardMount.js destructures authMiddlewa
   );
 });
 
-test('T6: bullBoardMount.js boot log announces (owner+admin) posture (story #18 / ADR 0016 §Implementation §3)', () => {
+test('T6: bullBoardMount.js boot log announces the owner-only posture (ADR graph-operations-first-slice/0125 Decision 3)', () => {
   const src = readSafe(BULLBOARD_MOUNT);
   assert(src !== null, 'bullBoardMount.js missing.');
-  // The boot-log line should signal the new posture so operators reading brainstorm.log can confirm
-  // the new gate is in effect. ADR pins the form "(owner+admin)" but we accept the spaced variant too.
+  // The boot-log line signals the posture, so operators reading brainstorm.log can confirm the gate in effect.
   assert(
-    /owner\s*\+\s*admin/i.test(src),
-    'src/manage/taskQueue/queue/bullBoardMount.js does not announce the owner+admin posture in its ' +
-      'boot-log line (story #18 / ADR 0016 §Implementation §3). The Reviewer + operator look for this ' +
-      'literal in brainstorm.log to confirm the new gate is active. Update the console.log line from ' +
-      '"[bull-board] Mounted at /admin/queues (owner-only)" to "[bull-board] Mounted at /admin/queues ' +
-      '(owner+admin)". Also update the BullBoard `boardTitle` UI field from "Tapestry Task Queue — ' +
-      'Owner Only" to "Tapestry Task Queue — Owner + Admin".'
+    /console\.log\('\[bull-board\] Mounted at \/admin\/queues \(owner only\)'\)/.test(src) && !/boardTitle:[^\n]*admin/i.test(src),
+    'src/manage/taskQueue/queue/bullBoardMount.js must log "[bull-board] Mounted at /admin/queues (owner only)", and its ' +
+      'board title must no longer name admins (ADR graph-operations-first-slice/0125 Decision 3).'
   );
 });
 
@@ -168,13 +166,9 @@ test('T7: PRIVILEGE-ESCALATION GUARDRAIL — /api/admin/list|add|remove still wi
   }
 });
 
-test('T8: OPERATIONS.md documents the new owner+admin BullBoard gate (story #18 / ADR 0016 §Implementation §4)', () => {
+test('T8: OPERATIONS.md documents the owner-only BullBoard gate (ADR graph-operations-first-slice/0125 Decision 3)', () => {
   const src = readSafe(OPERATIONS_MD);
   assert(src !== null, 'OPERATIONS.md missing.');
-  // The BullBoard section in §10 must mention admin access alongside owner. We don't pin exact
-  // wording (Implementer's call) but we require that the BullBoard documentation acknowledges admin
-  // access — either by referencing BRAINSTORM_ADMIN_PUBKEYS, "owner+admin", or "admin" near a
-  // BullBoard mention.
   const bullBoardSection = src.match(/###\s*10\.2[\s\S]{0,2000}/);
   assert(
     bullBoardSection !== null,
@@ -183,12 +177,10 @@ test('T8: OPERATIONS.md documents the new owner+admin BullBoard gate (story #18 
   );
   const section = bullBoardSection[0];
   assert(
-    /BRAINSTORM_ADMIN_PUBKEYS|owner\s*\+\s*admin|owner or admin|owner and admin/i.test(section),
-    'OPERATIONS.md §10.2 does not document the new BullBoard auth posture (story #18 / ADR 0016 ' +
-      '§Implementation §4). The section currently describes the gate as owner-only; update it to ' +
-      'note that as of story #18 / ADR 0016, the gate also admits any pubkey in ' +
-      'BRAINSTORM_ADMIN_PUBKEYS. A short paragraph or bullet is sufficient — the Implementer picks ' +
-      'minimal wording. Operators reading OPERATIONS.md to triage "who can use BullBoard" land here.'
+    /owner-only auth/i.test(section) && /requireOwnerOnly/.test(section) && /0125/.test(section) && /admin gets 403/i.test(section),
+    'OPERATIONS.md §10.2 does not document the owner-only BullBoard gate (ADR graph-operations-first-slice/0125 Decision 3): ' +
+      'it must say the gate is owner-only auth (requireOwnerOnly), name ADR 0125, and say an admin gets 403. Operators ' +
+      'reading OPERATIONS.md to triage "who can use BullBoard" land here.'
   );
 });
 

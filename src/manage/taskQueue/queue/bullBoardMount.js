@@ -1,12 +1,14 @@
 /**
  * BullBoard mount — operator-facing UI at /admin/queues.
  * Story #13 / ADR 0010 introduced the mount; story #18 / ADR 0016 widened
- * the gate from owner-only to owner+admin.
+ * the gate from owner-only to owner+admin; ADR graph-operations-first-slice/0125
+ * made it the owner's alone again.
  *
  * The auth middleware is passed in by api/index.js (as `authMiddleware`) to
  * avoid a brittle relative-path import of `./admin` from down here. The
  * caller is responsible for picking which middleware to pass: today it's
- * requireOwnerOrAdmin (story #18); before story #18 it was requireOwnerOnly.
+ * requireOwnerOnly (ADR 0125); from story #18 until then it was
+ * requireOwnerOrAdmin.
  * retry / remove / pause controls can affect running calculations; the
  * caller-supplied gate is what protects them.
  *
@@ -44,7 +46,7 @@ function mountBullBoard(app, { queues, authMiddleware }) {
     serverAdapter,
     options: {
       uiConfig: {
-        boardTitle: 'Tapestry Task Queue — Owner + Admin',
+        boardTitle: 'Tapestry Task Queue (owner only)',
         boardLogo: { path: '' },
         // Story #19 / ADR 0017 — back-link from BullBoard's header to the
         // Tapestry dashboard so operators close the navigation loop.
@@ -56,7 +58,7 @@ function mountBullBoard(app, { queues, authMiddleware }) {
   });
 
   app.use('/admin/queues', authMiddleware, serverAdapter.getRouter());
-  console.log('[bull-board] Mounted at /admin/queues (owner+admin)');
+  console.log('[bull-board] Mounted at /admin/queues (owner only)');
 }
 
 module.exports = { mountBullBoard };

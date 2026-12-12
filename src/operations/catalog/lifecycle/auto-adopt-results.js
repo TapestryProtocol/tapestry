@@ -62,6 +62,7 @@ module.exports = {
     'This shows whether it is on and running, when it last acted on an arrival, when the last sweep ran and finished and when the next is due, what it watches (`watching`, the headers), and any problem that stops it, in words. `problems` lists the problems of the last 30 days, the latest first.',
     'Then `items`: each item it acted on, newest first, with its outcome, reason and detail as graph adopt gave them, and whether an arrival or a sweep acted on it.',
     'An item skipped again for the same reason shows once, on one line, with when it was last tried and how often.',
+    'The automatic adopt adds nothing to a concept the owner protects, whoever turned it on: such an item shows as failed, reason protected-concept, is tried again at each sweep, and the owner adopts it with graph adopt.',
     'At least the last 30 days are kept. It reads only the program\'s own files, never the graph or a relay.',
     'Turn the automatic adopt on and off with lifecycle auto-adopt.',
   ].join(' '),

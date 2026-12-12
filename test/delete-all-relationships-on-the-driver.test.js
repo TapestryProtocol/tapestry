@@ -8,16 +8,17 @@
  *
  * Stack-free: no Neo4j, no network, no root. The script runs in a child Node process with two preloads, as story 25's
  * suite runs its scripts:
- *   - test/helpers/cypherShellStandIn.js: child_process is replaced and recorded, and every path under /var/lib/,
- *     /var/log/ and /etc/ goes to a temp folder. For the code before the change it answers cypher-shell in plain format.
+ *   - test/helpers/childProcessStandIn.js: child_process is replaced and recorded, and every path under /var/lib/,
+ *     /var/log/ and /etc/ goes to a temp folder.
  *   - test/helpers/neo4jDriverStandIn.js in its preload form: it stands in for src/lib/neo4j-driver.js, answers from the
  *     case's rules or runs on the Cypher engine over the case's graph, writes every call (and the graph) to files when
  *     the process exits, and holds the event loop from its first call until closeDriver.
  * The child's exit code, stdout, stderr, both stand-ins' calls, the graph and every file it left are read after it ends.
  *
  * test/fixtures/delete-all-relationships-on-the-driver/before.json holds what the code before this story gave for each
- * case of AC-4 and what the route answered, recorded by
- * `node test/delete-all-relationships-on-the-driver.test.js --record-before`, and the 2 texts story 13 recorded.
+ * case of AC-4 and what the route answered, recorded on 2026-12-11 with the cypher-shell stand-in answering in plain
+ * format, and the 2 texts story 13 recorded. The code that recorded it ran the script as it was before this story;
+ * story 28 took it out with the cypher-shell helper, and the fixture stays as the record.
  */
 
 const fs = require('fs');
@@ -31,12 +32,11 @@ const { spawnSync } = require('child_process');
 const SD = require('./helpers/neo4jDriverStandIn');
 
 const ROOT = path.resolve(__dirname, '..');
-const CSI_FILE = path.join(ROOT, 'test/helpers/cypherShellStandIn.js');
+const CPS_FILE = path.join(ROOT, 'test/helpers/childProcessStandIn.js');
 const SD_FILE = path.join(ROOT, 'test/helpers/neo4jDriverStandIn.js');
 const HARNESS = path.join(ROOT, 'test/helpers/accessHarness.js');
 const DRIVER_HELPER = require.resolve(path.join(ROOT, 'src/lib/neo4j-driver.js'));
 const FIXTURE = path.join(ROOT, 'test/fixtures/delete-all-relationships-on-the-driver/before.json');
-const STORY13_FIXTURE = path.join(ROOT, 'test/fixtures/one-helper-runs-cypher-shell/before.json');
 
 const REL = 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.js';
 const SH_REL = 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.sh';
@@ -93,15 +93,6 @@ function smallGraph() {
 
 /* ─────────────── running a case ─────────────── */
 
-/** The cypher-shell stand-in's rules for the old code: each answer in plain format, or a failure. */
-function csiRules(c) {
-  const rules = [];
-  for (const [what, a] of Object.entries(c.answers || {})) {
-    if (a === FAIL) rules.push({ cypher: true, match: PICK[what], fail: 'exit', stderr: `Neo.ClientError.Statement.SyntaxError: ${MARK}${NL}` });
-    else rules.push({ cypher: true, match: PICK[what], stdout: `${what === 'count' ? 'count' : 'deleted'}${NL}${a}${NL}` });
-  }
-  return rules;
-}
 /** The driver stand-in's rules: any extra rules first, then each answer as a row, or a failure. */
 function driverRules(c, extra = []) {
   const rules = [...extra];
@@ -115,11 +106,10 @@ function driverRules(c, extra = []) {
 let TMP;
 let runs = 0;
 /**
- * Run the script in a child. old: the code before the change, with cypher-shell answering; otherwise the driver stand-in
- * answers, from rules or, with graph, on the engine. Returns { status, signal, stdout, stderr, csiCalls, driverCalls,
- * graph, files, root }.
+ * Run the script in a child, the driver stand-in answering from rules or, with graph, on the engine. Returns { status,
+ * signal, stdout, stderr, cpsCalls, driverCalls, graph, files, root }.
  */
-function runCase(c, { old = false, extraRules = [], args = [], graph = null, preloads = [], logDir, timeout = 30000 } = {}) {
+function runCase(c, { extraRules = [], args = [], graph = null, preloads = [], logDir, timeout = 30000 } = {}) {
   const dir = path.join(TMP, `run-${++runs}`);
   const root = path.join(dir, 'root');
   fs.mkdirSync(root, { recursive: true });
@@ -133,16 +123,16 @@ function runCase(c, { old = false, extraRules = [], args = [], graph = null, pre
     fs.mkdirSync(path.join(root, 'log'), { recursive: true });
   }
   if (logDir && logDir.blocked) fs.writeFileSync(path.join(root, 'blocked'), 'a file where the log folder goes\n');
-  const csiScenario = path.join(dir, 'csi.json');
-  const csiRecord = path.join(dir, 'csi-calls.json');
-  fs.writeFileSync(csiScenario, JSON.stringify({ rules: old ? csiRules(c) : [], record: csiRecord, fakeRoot: root, now: 1765360800000 }));
+  const cpsScenario = path.join(dir, 'cps.json');
+  const cpsRecord = path.join(dir, 'cps-calls.json');
+  fs.writeFileSync(cpsScenario, JSON.stringify({ rules: [], record: cpsRecord, fakeRoot: root, now: 1765360800000 }));
   const sdScenario = path.join(dir, 'sd.json');
   const sdRecord = path.join(dir, 'sd-calls.json');
   const graphRecord = path.join(dir, 'graph.json');
   fs.writeFileSync(sdScenario, JSON.stringify({ rules: graph ? extraRules : driverRules(c, extraRules), record: sdRecord, marker: MARK, ...(graph ? { graph, graphRecord } : {}) }));
   const env = {
     ...process.env,
-    CSI_SCENARIO: csiScenario,
+    CHILD_PROCESS_SCENARIO: cpsScenario,
     BRAINSTORM_LOG_DIR: logDir && logDir.blocked ? path.join(root, 'blocked/log') : path.join(root, 'log'),
     BRAINSTORM_CONF_PATH: path.join(root, 'etc/brainstorm.conf'),
     HOME: dir,
@@ -150,15 +140,15 @@ function runCase(c, { old = false, extraRules = [], args = [], graph = null, pre
     LANG: 'en_US.UTF-8',
   };
   for (const k of ['NEO4J_URI', 'NEO4J_USER', 'NEO4J_PASSWORD', 'NEO4J_USERNAME', 'NEO4J_ADDRESS', 'SDRIVER_SCENARIO', 'NODE_OPTIONS']) delete env[k];
-  const preload = ['-r', CSI_FILE];
-  if (!old) { env.SDRIVER_SCENARIO = sdScenario; preload.push('-r', SD_FILE); }
+  env.SDRIVER_SCENARIO = sdScenario;
+  const preload = ['-r', CPS_FILE, '-r', SD_FILE];
   for (const p of preloads) preload.push('-r', p);
   const r = spawnSync(process.execPath, [...preload, path.join(ROOT, REL), ...args], { cwd: root, env, encoding: 'utf8', timeout });
   const read = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
   const files = {};
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else files[path.relative(root, p)] = fs.readFileSync(p, 'utf8'); } };
   walk(root);
-  return { status: r.status, signal: r.signal, stdout: r.stdout || '', stderr: r.stderr || '', csiCalls: read(csiRecord) || [], driverCalls: read(sdRecord), graph: read(graphRecord), files, root };
+  return { status: r.status, signal: r.signal, stdout: r.stdout || '', stderr: r.stderr || '', cpsCalls: read(cpsRecord) || [], driverCalls: read(sdRecord), graph: read(graphRecord), files, root };
 }
 
 const TIME = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
@@ -190,14 +180,6 @@ function comparable(n) {
   const files = {};
   for (const [rel, v] of Object.entries(n.files)) files[rel] = Array.isArray(v) ? fix(v) : v;
   return { status: n.status, stdout: fix(n.stdout), stderr: fix(n.stderr), files };
-}
-
-/** Which call each cypher-shell call of an old run was: 'count' or 'batch'. */
-function cypherShellCalls(run) {
-  return run.csiCalls.filter((k) => k.cypher).map((k) => {
-    const text = `${(k.args || []).join(' ')} ${k.command || ''} ${k.input || ''}`;
-    return new RegExp(PICK.count).test(text) ? 'count' : new RegExp(PICK.batch).test(text) ? 'batch' : 'other';
-  });
 }
 
 /* ─────────────── the route ─────────────── */
@@ -381,7 +363,7 @@ test('AC-1 in every case, no child process runs cypher-shell', () => {
   const problems = [];
   const all = [...CASES.map((c) => [c.id, newRun(c.id)]), ['engine', engineRun()]];
   for (const [id, r] of all) {
-    const shells = r.csiCalls.filter((k) => k.cypher || /cypher-shell/.test(`${k.command || ''} ${k.file || ''} ${(k.args || []).join(' ')}`));
+    const shells = r.cpsCalls.filter((k) => /cypher-shell/.test(`${k.command || ''} ${k.file || ''} ${(k.args || []).join(' ')}`));
     if (shells.length) problems.push(`${id}: ${shells.length} cypher-shell call(s)`);
     if (r.status === null) problems.push(`${id}: the script did not end`);
   }
@@ -610,7 +592,7 @@ test('AC-4 the shell script runs the script with no argument and reads its exit 
 test('AC-5 the route table and the registration are as they were', () => {
   const table = require(path.join(ROOT, 'src/middleware/routeAccess.js'));
   const entry = table.ROUTE_ACCESS[`POST ${ROUTE}`];
-  assert(show(entry) === show({ access: 'owner', kind: 'action' }), `the table's entry is ${show(entry)}`);
+  assert(show(entry) === show({ access: 'owner-only', kind: 'action' }), `the table's entry is ${show(entry)}`); // owner-only since ADR graph-operations-first-slice/0125
   const others = Object.keys(table.ROUTE_ACCESS).filter((k) => k.toLowerCase().includes('delete-all-relationships') && k !== `POST ${ROUTE}`);
   assert(others.length === 0, `other entries name the route: ${show(others)}`);
   const index = fs.readFileSync(path.join(ROOT, 'src/api/index.js'), 'utf8');
@@ -620,7 +602,7 @@ test('AC-5 the route table and the registration are as they were', () => {
   assert(/handleDeleteAllRelationships\s*}\s*=\s*require\('\.\/commands\/deleteAllRelationships'\)/.test(batch), 'the pipeline does not take the handler from its command file');
 });
 
-test('AC-5 through the real authMiddleware, a visitor gets 401 and a stranger 403, in any case and with a trailing slash; the owner, an admin and a local caller reach the handler', () => {
+test('AC-5 through the real authMiddleware, a visitor gets 401 and a stranger 403, in any case and with a trailing slash; an admin gets 403 (owner-only since ADR graph-operations-first-slice/0125); the owner and a local caller reach the handler', () => {
   const OWNER = 'a'.repeat(64);
   const ADMIN = 'c'.repeat(64);
   const STRANGER = 'b'.repeat(64);
@@ -641,13 +623,13 @@ test('AC-5 through the real authMiddleware, a visitor gets 401 and a stranger 40
   const requests = [];
   const want = {};
   for (const url of urls) {
-    for (const [caller, status] of [['visitor', 401], ['stranger', 403]]) {
+    for (const [caller, status] of [['visitor', 401], ['stranger', 403], ['admin', 403]]) {
       const id = `${caller} ${url}`;
       requests.push({ id, method: 'POST', url, caller });
       want[id] = { status, reached: false };
     }
   }
-  for (const caller of ['owner', 'admin', 'local']) {
+  for (const caller of ['owner', 'local']) {
     const id = `${caller} ${ROUTE}`;
     requests.push({ id, method: 'POST', url: ROUTE, caller });
     want[id] = { status: 200, reached: true };
@@ -788,38 +770,6 @@ test("edge: a log file that can't be written ends with one failure line and exit
   assert(!/^\s+at /m.test(r.stderr), `stderr holds a stack: ${show(r.stderr.slice(-400))}`);
 });
 
-/* ─────────────── recording what the old code gave ─────────────── */
-
-/** Run every case on the code before the change and write the fixture. Refuses once the script left cypher-shell. */
-async function recordBefore() {
-  if (!/lib\/cypher-shell/.test(fs.readFileSync(path.join(ROOT, REL), 'utf8'))) throw new Error(`${REL} no longer runs cypher-shell: the fixture records the code before story 26`);
-  setUp();
-  try {
-    const story13 = JSON.parse(fs.readFileSync(STORY13_FIXTURE, 'utf8')).sites;
-    const ids = ['deleteAllRelationships count', 'deleteAllRelationships batch'];
-    const sites = Object.fromEntries(ids.map((id) => [id, story13[id]]));
-    const recorded = {};
-    let empty = null;
-    for (const c of CASES) {
-      const r = runCase(c, { old: true });
-      if (c.id === 'an empty graph') empty = r;
-      recorded[c.id] = { ...normalized(r), cypherShellCalls: cypherShellCalls(r) };
-    }
-    const routed = await routeAnswer({ stdout: empty.stdout, stderr: empty.stderr });
-    const answer = { commands: routed.commands, headers: routed.headers, answer: answerShape(routed.answers[0], empty.root) };
-    fs.mkdirSync(path.dirname(FIXTURE), { recursive: true });
-    fs.writeFileSync(FIXTURE, `${JSON.stringify({
-      recorded: 'against the code before story security-auth-exposure #26, by recordBefore() in test/delete-all-relationships-on-the-driver.test.js; sites copied from test/fixtures/one-helper-runs-cypher-shell/before.json',
-      sites,
-      runs: recorded,
-      answer,
-    }, null, 2)}\n`);
-    console.log(`recorded ${CASES.length} runs and the route's answer to ${path.relative(ROOT, FIXTURE)}`);
-  } finally {
-    tearDown();
-  }
-}
-
 /* ─────────────── Run ─────────────── */
 
 async function run() {
@@ -848,12 +798,8 @@ async function run() {
 }
 
 if (require.main === module) {
-  if (process.argv.includes('--record-before')) {
-    recordBefore().catch((e) => { console.error(e); process.exitCode = 1; });
-  } else {
-    process.exitCode = 1;
-    run().then(({ fail }) => { process.exitCode = fail === 0 ? 0 : 1; }).catch((e) => { console.error(e); process.exitCode = 1; });
-  }
+  process.exitCode = 1; // cleared only by a summary with no failures
+  run().then(({ fail }) => { process.exitCode = fail === 0 ? 0 : 1; }).catch((e) => { console.error(e); process.exitCode = 1; });
 }
 
 module.exports = { run };

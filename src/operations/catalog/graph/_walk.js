@@ -27,6 +27,8 @@
  *                                    of them, a checked whole number written into the text. Its parameters are
  *                                    reachedCountOf's and $after, '' for the first chunk: graph list-misfits with no
  *                                    concept walks them
+ *   setsByElement(rows)              each element's sets, ordered: graph list-elements' order of an element's sets,
+ *                                    which the reads of one word share (ADR tapestry-explorer-read/0005 Decision 1)
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
  */
@@ -132,6 +134,34 @@ function reachedPageOf(T, limit) {
        LIMIT ${limit}`;
 }
 
+/**
+ * Each element's sets, by key: the listed superset or set first, then by name A to Z without case, as written, by key.
+ * Moved here from list-elements.js, unchanged (ADR tapestry-explorer-read/0005 Decision 1): graph list-elements orders
+ * an element's sets with it, and the reads of one word (_word.js) a concept's sets that hold the word.
+ */
+function setsByElement(rows) {
+  const code = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const byName = (a, b) => {
+    if (a.name === null || b.name === null) return (a.name === null) - (b.name === null);
+    return code(a.name.toLowerCase(), b.name.toLowerCase()) || code(a.name, b.name);
+  };
+  const out = new Map();
+  for (const r of rows) {
+    if (typeof r.element !== 'string') continue;
+    if (!out.has(r.element)) out.set(r.element, new Map());
+    const held = out.get(r.element);
+    if (held.has(r.id)) { if (r.listed === true) held.get(r.id).listed = true; continue; }
+    const key = typeof r.tapestryKey === 'string' && r.tapestryKey !== '' && r.tapestryKey !== '{}' ? r.tapestryKey : null;
+    held.set(r.id, { id: String(r.id), listed: r.listed === true, tapestryKey: key, name: typeof r.name === 'string' && r.name !== '' ? r.name : null });
+  }
+  const sorted = new Map();
+  for (const [element, held] of out) {
+    const list = [...held.values()].sort((a, b) => (b.listed - a.listed) || byName(a, b) || code(a.tapestryKey || '', b.tapestryKey || '') || code(a.id, b.id));
+    sorted.set(element, list.map((x) => ({ tapestryKey: x.tapestryKey, name: x.name })));
+  }
+  return sorted;
+}
+
 // asCount: a count as Neo4j answers one (an integer object, or a number from the fake), for any reader of these statements.
 const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
 
@@ -168,4 +198,4 @@ async function conceptsOf(read, keys, T = types()) {
   return out;
 }
 
-module.exports = { types, walkOf, countOf, pageOf, countElements, asCount, conceptsOf, reachedCountOf, reachedPageOf };
+module.exports = { types, walkOf, countOf, pageOf, countElements, asCount, conceptsOf, reachedCountOf, reachedPageOf, setsByElement };

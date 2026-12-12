@@ -9,9 +9,9 @@
  * The archives are made by the test's own ustar writer (test/helpers/lifecycleFakes.js), from backup folders of
  * another instance, so nothing here depends on the implementation's _tar.js.
  *
- *   U1  the declaration: a write for the owner and admins, no inputs, a file body (application/x-tar or
- *       application/octet-stream, at least 8 GiB), refusals not-a-backup, backup-exists, busy; built-in
- *       wrong-content-type and too-large, and no invalid-body
+ *   U1  the declaration: a write for the owner only (story graph-operations-first-slice #126, AH8), no inputs, a file
+ *       body (application/x-tar or application/octet-stream, at least 8 GiB), refusals not-a-backup, backup-exists,
+ *       busy; built-in wrong-content-type and too-large, and no invalid-body
  *   U2  a backup from another instance is kept as it came: its five files, byte for byte, with received.json (AC4)
  *   U3  it is listed as uploaded, from another instance (AC4)
  *   U4  the same archive again is already held; a different backup under the same id is refused backup-exists
@@ -21,6 +21,10 @@
  *   U8  while a backup or restore runs, an upload is refused busy (AC5)
  *   U9  who may call (AC6)
  *   U10 the command reads the archive from stdin, and won't read a terminal (AC6)
+ *   Story graph-operations-first-slice #126 (ADR graph-operations-first-slice/0126 Decision 2):
+ *   U11 AH9: an admin is refused 403 by the central check, and nothing is written to the store; the operation's own
+ *       gate refuses an admin not-allowed
+ *   U12 AH10: the owner and a direct-local caller upload as before
  */
 
 const fs = require('fs');
@@ -60,6 +64,7 @@ function uploads() {
       const gnu = make(); A.gnu = tarOf(gnu, { gnu: true });
       const octet = make(); A.octet = tarOf(octet);
       const cli = make(); A.cli = tarOf(cli);
+      const local = make(); A.local = tarOf(local);
       const bad = {};
       { const b = make(); bad.sha = F.tarWrite(F.backupMembers(b.folder).map((m) => (m.name === 'neo4j.dump' ? { ...m, data: F.fakeDumpBytes({ ...F.defaultGraph(), tx: 77 }) } : m))); }
       { const b = make(); bad.missing = F.tarWrite(F.backupMembers(b.folder).filter((m) => m.name !== 'admins.json')); }
@@ -74,11 +79,14 @@ function uploads() {
       { const b = make(); const m = F.backupMembers(b.folder); bad.twice = F.tarWrite([...m.slice(0, 2), m[1], ...m.slice(2)]); }
       bad.garbage = crypto.randomBytes(5000);
       bad.empty = Buffer.alloc(0);
-      return { A, bad, ids: { good: good.id, dot: dot.id, gnu: gnu.id, octet: octet.id, cli: cli.id }, goodFolder: good.folder, dotFolder: dot.folder };
+      return { A, bad, ids: { good: good.id, dot: dot.id, gnu: gnu.id, octet: octet.id, cli: cli.id, local: local.id }, goodFolder: good.folder, dotFolder: dot.folder };
     },
     scenario: (inst, e) => ({
       requests: [
-        up('good', 'admin', e.A.good),
+        up('admin', 'admin', e.A.good),
+        { id: 'admin-left', method: 'GET', url: '/api/tapestry/lifecycle/list-backups', caller: 'owner' },
+        up('good', 'owner', e.A.good),
+        up('local', 'local', e.A.local),
         { id: 'list', method: 'GET', url: '/api/tapestry/lifecycle/list-backups', caller: 'owner' },
         up('again', 'owner', e.A.good),
         up('clash', 'owner', e.A.clash),
@@ -99,13 +107,13 @@ function uploads() {
   });
 }
 
-test('U1: the declaration is a write for the owner and admins with no inputs and a file body, and its refusals', () => {
+test('U1: the declaration is a write for the owner only with no inputs and a file body, and its refusals', () => {
   for (const [abs, why] of NEED) if (!fs.existsSync(abs)) throw new Error(`${path.relative(F.ROOT, abs)} does not exist yet (${why})`);
   const { loadOperations } = require(path.join(F.ROOT, 'src/operations/index.js'));
   const op = loadOperations().operations.find((o) => o.group === 'lifecycle' && o.name === 'upload-backup');
   assert(op, 'lifecycle upload-backup is not among the loaded operations');
-  assert(op.kind === 'write' && op.method === 'POST' && op.access === 'owner-and-admins' && Object.keys(op.inputs).length === 0,
-    `a POST write for the owner and admins, with no inputs; got ${op.kind} ${op.method} ${op.access} ${show(op.inputs)}`);
+  assert(op.kind === 'write' && op.method === 'POST' && op.access === 'owner-only' && Object.keys(op.inputs).length === 0,
+    `a POST write for the owner only (story graph-operations-first-slice #126, AH8), with no inputs; got ${op.kind} ${op.method} ${op.access} ${show(op.inputs)}`);
   const body = op.declaration.body;
   assert(body && body.file && show([...body.file.contentTypes].sort()) === show(['application/octet-stream', 'application/x-tar'])
     && body.file.maxBytes >= 8 * 1024 ** 3 && body.file.maxBytes <= 9 * 1024 ** 3,
@@ -127,7 +135,7 @@ test('U2: a backup from another instance is kept as it came — its five files b
   const files = F.folderFiles(kept);
   for (const name of F.MEMBER_ORDER) assert(files[name] && files[name].equals(fs.readFileSync(path.join(extra.goodFolder, name))), `${name} is kept byte for byte`);
   const rec = files['received.json'] && JSON.parse(files['received.json']);
-  assert(rec && !Number.isNaN(Date.parse(rec.receivedAt)) && rec.by === ADMIN, `received.json is { receivedAt, by: the caller's pubkey }; got ${show(rec)}`);
+  assert(rec && !Number.isNaN(Date.parse(rec.receivedAt)) && rec.by === OWNER, `received.json is { receivedAt, by: the caller's pubkey }; got ${show(rec)}`);
   assert(show(Object.keys(files).sort()) === show([...F.MEMBER_ORDER, 'received.json'].sort()), `nothing else is kept; got ${show(Object.keys(files))}`);
   assert(F.modeOf(kept) === 0o700 && Object.keys(files).every((n) => F.modeOf(path.join(kept, n)) === 0o600), 'the folder is 0700 and its files 0600');
   assert(!fs.readdirSync(inst.backupsDir).some((n) => n.startsWith('.incoming')) && !fs.existsSync(path.join(inst.backupsDir, '.lock')), 'no upload folder or lock is left');
@@ -169,7 +177,7 @@ test('U6: every damaged or hostile archive is refused 422 not-a-backup, and noth
       `${k}: refused 422 not-a-backup, saying why; got ${r.status} ${show(r.body).slice(0, 300)}`);
   }
   const kept = F.backupIds(inst.backupsDir).sort();
-  const expected = [extra.ids.good, extra.ids.dot, extra.ids.gnu, extra.ids.octet, extra.ids.cli].sort();
+  const expected = [extra.ids.good, extra.ids.dot, extra.ids.gnu, extra.ids.octet, extra.ids.cli, extra.ids.local].sort();
   assert(show(kept) === show(expected), `only the good uploads are kept; got ${show(kept)}`);
   assert(F.leftovers(inst.backupsDir).length === 0, `no incoming folder, incomplete folder or lock is left; got ${show(F.leftovers(inst.backupsDir))}`);
   assert(!fs.existsSync(path.join(inst.backupsDir, '..', 'admins.json')) && !fs.existsSync(path.join(path.dirname(inst.backupsDir), 'evil.sh')), 'nothing was written outside the backups folder');
@@ -217,6 +225,28 @@ test('U10: `tapestry lifecycle upload-backup < backup.tar` reads the archive fro
   assert(rec.by === 'local', `received.json says it came from a local caller; got ${show(rec)}`);
   const t = F.pick(run, 'cli-tty');
   assert(t.code === 2 && /upload-backup\s*</.test(t.stderr), `from a terminal: exit 2, with a hint to send the file on stdin; got ${show(t.code)} ${show(t.stderr)}`);
+});
+
+test('U11 [story graph-operations-first-slice #126, AH9]: an admin is refused 403 by the central check, and nothing is written to the store; the operation\'s own gate refuses an admin not-allowed', async () => {
+  const { inst, run, extra } = await uploads();
+  const a = F.pick(run, 'admin');
+  assert(a.status === 403 && a.body && a.body.success === false && a.body.error === 'Only the owner can do this.', `403, only the owner; got ${a.status} ${show(a.body)}`);
+  const left = S.okData(run, 'admin-left');
+  assert(!(left.backups || []).some((b) => b.id === extra.ids.good), `the admin's upload kept nothing; got ${show((left.backups || []).map((b) => b.id))}`);
+  assert(S.okData(run, 'good').alreadyHeld === false, 'the owner\'s upload of the same backup afterwards is the first');
+  assert(!fs.readdirSync(inst.backupsDir).some((n) => n.startsWith('.incoming')), 'no upload folder is left');
+  const { gate } = require(path.join(F.ROOT, 'src/operations/http.js'));
+  const g = gate('owner-only', { role: 'admin', pubkey: ADMIN });
+  assert(g && g.status === 403 && g.body.code === 'not-allowed', `the operation's own gate refuses an admin 403 not-allowed; got ${show(g)}`);
+});
+
+test('U12 [story graph-operations-first-slice #126, AH10]: the owner and a direct-local caller upload as before', async () => {
+  const { inst, run, extra } = await uploads();
+  assert(S.okData(run, 'good').backup.id === extra.ids.good, 'the owner uploads');
+  const l = S.okData(run, 'local');
+  assert(l.backup && l.backup.id === extra.ids.local && l.alreadyHeld === false, `a direct-local caller uploads; got ${show(l).slice(0, 300)}`);
+  const rec = JSON.parse(fs.readFileSync(path.join(inst.backupsDir, extra.ids.local, 'received.json'), 'utf8'));
+  assert(rec.by === 'local', `received.json says a local caller; got ${show(rec)}`);
 });
 
 module.exports = { run: () => S.run() };

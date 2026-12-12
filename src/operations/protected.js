@@ -15,7 +15,8 @@
  *                  headers' tapestryKeys. It opens a protected node when it names a protected concept the node belongs
  *                  to, or a protected concept that one is below.
  *
- *   isGuarded(caller)          whether a write by this caller is held: every caller but the owner and a local one
+ *   isGuarded(caller)          whether a write by this caller is held: every caller but the owner and a local one, and
+ *                              a caller with held true (the automatic adopt's program, ADR 0126)
  *   stateOf(read)              the protected state, read through `read` (Decision 4, steps 1 and 4); EMPTY when the
  *                              instance has neither a `protected` nor a `ruling` concept of its own, after one read
  *   rulingOf(read, key, state) the cited ruling: { key, concepts: Set } for an element of `ruling` that the state holds,
@@ -27,8 +28,10 @@
  *                              protected concepts the write changed isn't opened; answers whether the ruling opened anything
  *   hold({ ..., again })       judge without the throw, for import nostr's events and export nostr's nodes (story
  *                              graph-operations-first-slice #124, ADR graph-operations-first-slice/0124): { held, concepts,
- *                              reason } or { held: false, opened }; its words say "the same <again>" for "the same write"
+ *                              reason, them, control } or { held: false, opened }; its words say "the same <again>" for
+ *                              "the same write"; them names the concepts in words, control is true for a control concept
  *   assess, heldWords          judge's two halves: what a write touched (no read), and the refusal's concepts and words
+ *   heldRefusal(held)          the refusal protected-concept for heldWords' or hold's answer, its parts on `held`
  *
  * It holds no state between calls and opens nothing when it loads: the graph helpers are required when first called.
  */
@@ -80,8 +83,13 @@ async function ownConcepts(read) {
 
 const EMPTY = Object.freeze({ empty: true, control: new Map(), byNode: new Map(), up: new Map(), rulings: new Set(), rulingKeys: [] });
 
-/** Whether `caller`'s writes are held: every caller but the owner and a local one (Decision 3). */
+/**
+ * Whether `caller`'s writes are held: every caller but the owner and a local one (Decision 3), and any caller with held
+ * true. The automatic adopt's program calls graph adopt as a local caller with held true, so it is held whoever turned
+ * it on (story graph-operations-first-slice #126, ADR graph-operations-first-slice/0126 Decision 1).
+ */
 function isGuarded(caller) {
+  if (caller && caller.held === true) return true;
   return !(caller && (caller.role === 'owner' || caller.role === 'local'));
 }
 
@@ -327,7 +335,9 @@ function assess({ changed, before, after, ruling }) {
 
 /**
  * The refusal's concepts and words for what assess found, or null when it found nothing held: the control concepts
- * first, which no ruling opens, then the protected concepts the ruling doesn't open. `again` names what to send again,
+ * first, which no ruling opens, then the protected concepts the ruling doesn't open. Beside the words, their parts:
+ * `them`, the concepts in words, and `control`, whether they are the control concepts, so an operation that takes no
+ * ruling can say it its own way (graph adopt, story graph-operations-first-slice #126, review round 1). `again` names what to send again,
  * "the same write" by default; import nostr says "the same import" and export nostr "the same export" (story
  * graph-operations-first-slice #124, ADR graph-operations-first-slice/0124 Decisions 2 and 3).
  */
@@ -335,7 +345,8 @@ async function heldWords({ read, operation, controls, closed, cited, ruling, aga
   if (controls.size) {
     const keys = [...controls].sort();
     const names = await namesOf(read, keys);
-    return { concepts: keys, reason: `${operation} would change ${inWords(keys, names)}, the owner's own list of protected concepts and rulings. Only the owner changes them, and no ruling opens them. Stop, and ask the owner to make this change.` };
+    const them = inWords(keys, names);
+    return { concepts: keys, them, control: true, reason: `${operation} would change ${them}, the owner's own list of protected concepts and rulings. Only the owner changes them, and no ruling opens them. Stop, and ask the owner to make this change.` };
   }
   if (closed.size) {
     const keys = [...closed].sort();
@@ -346,7 +357,7 @@ async function heldWords({ read, operation, controls, closed, cited, ruling, aga
     if (cited === undefined || cited === null) why = 'and it cites no ruling.';
     else if (!ruling) why = `and ${cited}, the ruling it cites, is no ruling of the owner's: no element of the owner's concept ruling has that key.`;
     else why = `and the ruling it cites, ${cited}, doesn't name ${keys.length > 1 ? 'them' : 'it'}.`;
-    return { concepts: keys, reason: `${operation} would change ${them}, which the owner protects, ${why} ${ask}` };
+    return { concepts: keys, them, control: false, reason: `${operation} would change ${them}, which the owner protects, ${why} ${ask}` };
   }
   return null;
 }
@@ -360,20 +371,31 @@ async function heldWords({ read, operation, controls, closed, cited, ruling, aga
 async function judge({ read, operation, changed, before, after, cited, ruling }) {
   const { controls, closed, opened } = assess({ changed, before, after, ruling });
   const held = await heldWords({ read, operation, controls, closed, cited, ruling });
-  if (held) throw refusal(CODE, held.reason, { concepts: held.concepts });
+  if (held) throw heldRefusal(held);
   return opened;
+}
+
+/**
+ * The refusal protected-concept for what heldWords or hold answered: its words and concepts, as every caller has them,
+ * and its parts on `held` ({ them, control }), which isn't enumerable, so no answer carries it.
+ */
+function heldRefusal(held) {
+  const err = refusal(CODE, held.reason, { concepts: held.concepts });
+  Object.defineProperty(err, 'held', { value: Object.freeze({ them: held.them, control: held.control === true }) });
+  return err;
 }
 
 /**
  * judge, without the throw, for the writes outside the write path that hold one item and go on with the rest (story
  * graph-operations-first-slice #124, ADR graph-operations-first-slice/0124 Decisions 2 and 3): import nostr's events and
- * export nostr's nodes. → { held: true, concepts, reason } where judge would refuse, its words with "the same <again>"
- * in place of "the same write"; else { held: false, opened }, opened as judge answers it.
+ * export nostr's nodes. → { held: true, concepts, reason, them, control } where judge would refuse, its words with "the
+ * same <again>" in place of "the same write", them the concepts named in words and control true when one is a control
+ * concept (heldRefusal's parts); else { held: false, opened }, opened as judge answers it.
  */
 async function hold({ read, operation, changed, before, after, cited, ruling, again = 'write' }) {
   const { controls, closed, opened } = assess({ changed, before, after, ruling });
   const held = await heldWords({ read, operation, controls, closed, cited, ruling, again });
-  return held ? { held: true, concepts: held.concepts, reason: held.reason } : { held: false, opened };
+  return held ? { held: true, concepts: held.concepts, reason: held.reason, them: held.them, control: held.control } : { held: false, opened };
 }
 
-module.exports = { PROTECTED, RULING, CODE, PROTECTED_CONCEPT, RULING_INPUT, OWN_READ, EMPTY, isGuarded, stateOf, rulingOf, changedKeys, assess, heldWords, judge, hold };
+module.exports = { PROTECTED, RULING, CODE, PROTECTED_CONCEPT, RULING_INPUT, OWN_READ, EMPTY, isGuarded, stateOf, rulingOf, changedKeys, assess, heldWords, judge, heldRefusal, hold };

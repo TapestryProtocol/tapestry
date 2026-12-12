@@ -45,6 +45,8 @@ const explorerTableCore = fileURLToPath(new URL('../src/lib/explorerTable.js', i
 // The concept page's addresses and rules (ADR tapestry-explorer-read/0003 Decisions 5 and 10). Same CJS treatment.
 const explorerAddressCore = fileURLToPath(new URL('../src/lib/explorerAddress.js', import.meta.url))
 const explorerConceptCore = fileURLToPath(new URL('../src/lib/explorerConcept.js', import.meta.url))
+// One word's page: its marks, reasons and lines (ADR tapestry-explorer-read/0005 Decision 5). Same CJS treatment.
+const explorerWordCore = fileURLToPath(new URL('../src/lib/explorerWord.js', import.meta.url))
 
 export default defineConfig({
   plugins: [react()],
@@ -65,13 +67,14 @@ export default defineConfig({
       '@tapestry/explorerTable': explorerTableCore,
       '@tapestry/explorerAddress': explorerAddressCore,
       '@tapestry/explorerConcept': explorerConceptCore,
+      '@tapestry/explorerWord': explorerWordCore,
     },
   },
   build: {
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /node_modules/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /node_modules/],
     },
   },
   server: {

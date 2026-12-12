@@ -24,6 +24,14 @@
  *   CC13 the heading's form, assert calls, a destructured total; pins tied to the parser   [AC1, Amendment 2.1-2.3]
  *   CC14 tables as GFM reads them                                                          [AC2, Amendment 2.4]
  *   CC15 a pipe line outside a table, or in a code fence, is reported, never counted       [AC2, Amendment 3.1]
+ *
+ * Story tapestry-explorer-read #5 (ADR tapestry-explorer-read/0005 Decision 2; plan
+ * engineering-team/stories/tapestry-explorer-read/5-one-word-each-validation-nodes-mark-and-its-reason.test-plan.md)
+ * adds three graph reads, which VN9, CK17 and NC9 guard with countedProblems: GUARDED gains them, so CC7 checks their
+ * rows and their names in "At a glance" as it checks the six suites'. No count is pinned (CC4); CC1 and CC2 count the
+ * catalog's rows and the loader's operations whatever their number.
+ * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for list-validation-nodes, check-node or
+ * list-node-concepts; every other test passes.
  */
 
 const fs = require('fs');
@@ -46,6 +54,7 @@ const GUARDED = [
   ['LM23', 'Graph reads', ['list-misfits']],
   ['CB15', 'Rules', ['list-rules', 'check', 'check-brain', 'repair']],
   ['AD40', 'Graph writes', ['adopt']],
+  ['VN9/CK17/NC9', 'Graph reads', ['list-validation-nodes', 'check-node', 'list-node-concepts']],
 ];
 
 // ── changed copies of the catalog's text; each throws when its anchor is gone, so a reworded catalog fails loudly ──

@@ -354,12 +354,11 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 
 **Names.** The marks read "Passes", "Fails" and "Could not be checked" (W3). The owner chose three marks: pass, fail and could not be checked. The forms "Passes" and "Fails" are this design's. Each mark is a pill with a shape and its word. Nothing else on a screen is a pill. The sheet [R3-Marks](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Marks) shows all three.
 
-**The rule that turns a finding into a reason sentence.** The check returns findings. The Explorer shows one sentence for each finding, in the order the check returns them, the graphContext reason first. The findings on the word types that go with a "must contain" finding fold into one sentence, wherever they stand in that order.
+**The rule that turns a finding into a reason sentence.** The check returns findings. A mark judges the word's Tapestry JSON in the Tapestry LMDB alone, whole (PRD D59). Where the Tapestry LMDB holds no Tapestry JSON for the word, the mark is "Fails" with RS4 or RS5 alone, chosen by the node's build date. Otherwise the Explorer shows one sentence for each finding, in the order the check returns them. The findings on the word types that go with a "must contain" finding fold into one sentence, wherever they stand in that order.
 
 | The finding says | The Explorer shows |
 |---|---|
-| "is required", for graphContext | RS4 or RS5, chosen by the node's build date |
-| "is required", for another name at the top of the word's JSON | RS3 |
+| "is required", for a name at the top of the word's JSON, graphContext included | RS3 |
 | "is required", for a name inside a section | RS2 |
 | "must be equal to constant" or "must be one of", apart from the findings that the next row folds in | RS6 |
 | "must contain at least 1 valid item" on the word types, with the findings on single items before or after it | one sentence, RS7 |
@@ -373,12 +372,12 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 | RS1 | Passes | "It holds everything this JSON Schema requires, in the form the JSON Schema asks." | none |
 | RS2 | Fails | "The field {path} is missing." | {path}: the field path in mono. Real: "The field graph.graphType is missing." for concept graph for the concept of dogs against the JSON Schema of the concept **graph**. |
 | RS3 | Fails | "The section {name} is missing." | {name}: the section's name in mono |
-| RS4 | Fails | "graphContext is missing. Building a word writes its Tapestry JSON and adds graphContext. No build has run on this word." | shown when the node carries no build date |
-| RS5 | Fails | "graphContext is missing. Building a word writes its Tapestry JSON and adds graphContext. A build ran on this word on {date}, and the Tapestry LMDB holds no Tapestry JSON for it now." | {date}: the build date, as "16 Nov 2026" |
+| RS4 | Fails | "The Tapestry LMDB holds no Tapestry JSON for this word. Building a word writes its Tapestry JSON, and no build has run on this word." | shown when the Tapestry LMDB holds no Tapestry JSON for the word and the node carries no build date (PRD D59) |
+| RS5 | Fails | "The Tapestry LMDB holds no Tapestry JSON for this word now. A build ran on this word on {date}." | {date}: the build date, as "16 Nov 2026". Shown when the Tapestry LMDB holds no Tapestry JSON for the word and the node carries a build date (PRD D59) |
 | RS6 | Fails | "{path} must be {value}. It holds {what it holds}." · for a field that holds a list: "{path} must be the one value {value}. It holds a list: {items}." | The second form serves a JSON Schema that asks for one value where the word holds a list. Real, both of the second form: "word.wordTypes must be the one value “conceptHeader”. It holds a list: “word” and “conceptHeader”." for the concept header of **physics glossary entry**, against the JSON Schema of the concept **word**. "word.wordTypes must be the one value “word”. It holds a list: “word”." for tapestry protocol, against the same JSON Schema |
 | RS7 | Fails | "Its word types do not say it is a {kind}." · when the word passes the JSON Schema of the concept that the constant names: "The JSON Schema of the concept **{concept}** asks for “{constant}” among this word's word types. They hold {what they hold}." | {kind}: the constant in plain lower-case words. {concept}: the concept of the check. Real, first form: JSON schema for the concept of dogs against the JSON Schema of the concept **validation tool**: "Its word types do not say it is a validation tool." Real, second form: tapestry protocol passes the JSON Schema of the concept **tapestry**. Against the JSON Schema of the concept **graph** it reads "The JSON Schema of the concept **graph** asks for “tapestry” among this word's word types. They hold “word”." Each sentence is an inference (sample). |
 | RS8 | Fails | "The JSON Schema reports a finding that the Explorer has no sentence for." | followed by the button "Show details" |
-| RS9 | Could not be checked | "This word holds no JSON document." | none |
+| RS9 | Could not be checked | "This word holds no JSON document." | none. Since PRD D59 no word page shows it: a word with no Tapestry JSON fails with RS4 or RS5 |
 | RS10 | Could not be checked | "The Explorer cannot read its JSON." | none |
 | RS11 | Could not be checked | "The Explorer cannot use this JSON Schema." | none |
 

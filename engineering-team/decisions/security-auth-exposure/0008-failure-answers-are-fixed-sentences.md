@@ -229,3 +229,11 @@ reach.
 - What scripts print to their own logs, and the shell scripts that source the conf (queued by stories 10, 11 and 13).
 - What an owner's-side action may run. The audit noted one such route; it is queued separately.
 - Unhandled promise rejections. The audit noted two requests that reject outside any handler; queued.
+
+## Amendment 2026-12-11: the helper is gone
+
+Story 28 (`engineering-team/stories/security-auth-exposure/28-retire-the-cypher-shell-helper.md`) deleted the
+`cypher-shell` helper and its `CypherShellError` (ADR 0007, amendment of the same date). The first row of the reason
+table no longer applies: `answer-failure.js` reads the reason an error already has only from a `FixedFailure`, and an
+error named `CypherShellError` is read like any other, so its reason is `unexpected` unless its code says otherwise.
+The rows ADR 0010 Decision 7 added for driver errors are unchanged.

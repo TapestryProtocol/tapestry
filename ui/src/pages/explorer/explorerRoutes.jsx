@@ -8,9 +8,11 @@ import SetsTable from './SetsTable';
 import PropertiesTable from './PropertiesTable';
 import CoreNodesTable from './CoreNodesTable';
 import RelationshipsTable from './RelationshipsTable';
+import WordPage from './WordPage';
 
 /**
- * The Explorer's child routes (ADR tapestry-explorer-read/0003 Decision 5; ADR tapestry-explorer-read/0004 Decision 4). App.jsx mounts them under one route,
+ * The Explorer's child routes (ADR tapestry-explorer-read/0003 Decision 5; ADR tapestry-explorer-read/0004 Decision 4;
+ * ADR tapestry-explorer-read/0005 Decision 6). App.jsx mounts them under one route,
  * { path: '/explorer', element: <ExplorerPage />, children: explorerRoutes }, whose page keeps the gate and the frame
  * and renders the matched child through <Outlet>.
  *
@@ -19,6 +21,7 @@ import RelationshipsTable from './RelationshipsTable';
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and
  *                                      /relationships open its tables
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
+ *   /explorer/node/{key}               one word's page; ?from={concept key} names the concept it is seen from
  *   /explorer/...                      any other path: the Concepts table, with replace
  *
  * Every address comes from src/lib/explorerAddress.js; a redirect inside a splat route gives an absolute one.
@@ -46,6 +49,7 @@ const explorerRoutes = [
       { path: '*', element: <ToOverview /> },
     ],
   },
+  { path: 'node/:key', element: <WordPage /> },
   { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },
 ];
 

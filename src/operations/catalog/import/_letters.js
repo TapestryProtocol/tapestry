@@ -30,7 +30,6 @@
 const { keyNode } = require('../../../lib/tapestry-key-cypher');
 const { classifyBValue } = require('../../../lib/bValueForms');
 const { recordChange } = require('../../changes');
-const { refusal } = require('../../refusal');
 const PC = require('../../protected');
 
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -505,7 +504,7 @@ async function guardOf(tx, ctx) {
     async verdict() {
       const after = await PC.stateOf(read);
       const v = await PC.hold({ read, operation: OPERATION, changed: [...touched], before, after, cited, ruling, again: 'import' });
-      if (v.held) throw refusal(PC.CODE, v.reason, { concepts: v.concepts });
+      if (v.held) throw PC.heldRefusal(v);
       return v.opened ? ruling.key : null;
     },
   };

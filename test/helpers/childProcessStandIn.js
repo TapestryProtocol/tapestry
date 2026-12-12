@@ -1,15 +1,17 @@
 'use strict';
 /**
- * A stand-in for child_process, for story security-auth-exposure #13 (one helper runs cypher-shell).
- * Test-only; test/one-helper-runs-cypher-shell.test.js uses it in its own process, and as a preload
- * (`node -r <this file> <script>`) for the scripts it runs in a child.
+ * A stand-in for child_process. Story security-auth-exposure #13 wrote it for the cypher-shell helper; story 28 retired
+ * the helper and kept this file, under this name, for the suites that run a script in a child with it as a preload
+ * (`node -r <this file> <script>`): test/customer-graperank-on-the-driver.test.js and
+ * test/delete-all-relationships-on-the-driver.test.js. Test-only.
  *
  * install(rules)  replaces exec, execSync, execFile, execFileSync and spawn on the child_process module with recorders
  *                 and returns the stand-in. Each call is recorded ({ fn, command | file + args, options, input }) and
  *                 answered from the rules: the first rule whose `match` (a RegExp source) matches the call's text
- *                 answers it. A call no rule matches answers '' (a cypher-shell call answers 'count\n0\n').
+ *                 answers it. A call no rule matches answers ''.
  *                 A rule answers { stdout } or fails with { fail: <kind>, stderr? }. The kinds:
- *                   missing      the program isn't there (through a shell: exit 127; without one: ENOENT)
+ *                   missing      the program isn't there (through a shell: exit 127, naming the command's first
+ *                                word; without one: ENOENT)
  *                   exit         exit 1 with the rule's stderr
  *                   silent       exit 1 with nothing on stderr
  *                   timeout      the call's timeout killed it (SIGTERM)
@@ -17,11 +19,9 @@
  *                   maxbuffer    stdout passed the buffer limit
  *                 A failure is built the way Node builds it, with message, cmd, spawnargs, stdout and stderr on the
  *                 error where Node puts them.
- *                 A cypher-shell call started without a shell whose environment holds both NEO4J_ADDRESS and
- *                 NEO4J_URI exits 1 before any rule is read, as cypher-shell 5 does.
  * uninstall()     puts the real functions back.
  *
- * As a preload it reads CSI_SCENARIO (a JSON file: { rules, record, fakeRoot, now }): it installs itself with those
+ * As a preload it reads CHILD_PROCESS_SCENARIO (a JSON file: { rules, record, fakeRoot, now }): it installs itself with those
  * rules, writes the calls to the `record` file when the process exits, pins Date.now to `now`, and sends every fs path
  * under /var/lib/, /var/log/ or /etc/ to the same path under `fakeRoot`, so a script written for the server runs in a temp folder.
  */
@@ -37,24 +37,14 @@ for (const k of ['exec', 'execSync', 'execFile', 'execFileSync', 'spawn']) REAL[
 
 const state = { rules: [], calls: [] };
 
-const isCypher = (call) => (call.file ? path.basename(call.file) === 'cypher-shell' : /\bcypher-shell\b/.test(call.command));
 const commandLine = (call) => (call.file ? [call.file, ...(call.args || [])].join(' ') : call.command);
 const textOf = (call) => `${commandLine(call)}\n${call.input || ''}`;
 
-// cypher-shell 5 refuses to start when its environment holds both NEO4J_ADDRESS and NEO4J_URI (and no -a is given).
-const BOTH_ADDRESSES = 'Specify one or none of environment variables NEO4J_ADDRESS and NEO4J_URI\n';
-
 function answerFor(call) {
-  const env = call.options && call.options.env;
-  if (call.cypher && call.file && env && env.NEO4J_ADDRESS !== undefined && env.NEO4J_URI !== undefined) {
-    return { fail: 'exit', stderr: BOTH_ADDRESSES };
-  }
   for (const rule of state.rules) {
-    if (rule.cypher === true && !call.cypher) continue;
-    if (rule.cypher === false && call.cypher) continue;
     if (new RegExp(rule.match || '').test(textOf(call))) return rule;
   }
-  return { stdout: call.cypher ? 'count\n0\n' : '' };
+  return { stdout: '' };
 }
 
 /** The error Node gives for this failure, for an async (callback) call or a sync one. */
@@ -82,7 +72,7 @@ function nodeFailure(call, rule, sync) {
   };
   switch (kind) {
     case 'missing':
-      return viaShell ? failed(127, null, `/bin/sh: 1: cypher-shell: not found\n${stderr}`) : errno('ENOENT', -2);
+      return viaShell ? failed(127, null, `/bin/sh: 1: ${call.command.trim().split(/\s+/)[0]}: not found\n${stderr}`) : errno('ENOENT', -2);
     case 'exit':
     case 'silent':
       return failed(1, null, stderr);
@@ -101,13 +91,12 @@ function nodeFailure(call, rule, sync) {
       return { err, stderr: '' };
     }
     default:
-      throw new Error(`cypherShellStandIn: no failure kind ${kind}`);
+      throw new Error(`childProcessStandIn: no failure kind ${kind}`);
   }
 }
 
 function record(fn, fields) {
   const call = { fn, ...fields, input: fields.input || '' };
-  call.cypher = isCypher(call);
   const o = fields.options || {};
   call.options = {
     shell: o.shell, timeout: o.timeout, maxBuffer: o.maxBuffer, encoding: o.encoding,
@@ -245,8 +234,8 @@ const api = { install, uninstall, setRules, takeCalls, rerootFs, commandLine, RE
 module.exports = api;
 
 // As a preload: install from the scenario file the parent names.
-if (process.env.CSI_SCENARIO && require.main !== module) {
-  const scenario = JSON.parse(fs.readFileSync(process.env.CSI_SCENARIO, 'utf8'));
+if (process.env.CHILD_PROCESS_SCENARIO && require.main !== module) {
+  const scenario = JSON.parse(fs.readFileSync(process.env.CHILD_PROCESS_SCENARIO, 'utf8'));
   if (scenario.fakeRoot) rerootFs(scenario.fakeRoot);
   if (scenario.now) Date.now = () => scenario.now;
   install(scenario.rules || []);
