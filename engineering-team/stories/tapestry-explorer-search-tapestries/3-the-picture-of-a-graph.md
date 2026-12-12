@@ -1,6 +1,6 @@
 # Story 3: The picture of a graph
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-12
 **Type:** Feature
 
@@ -69,4 +69,4 @@ The Explorer reads these firmware concepts and writes none of them (PRD §7.5). 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-search-tapestries/0001-the-picture-of-a-graph.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-search-tapestries/3-the-picture-of-a-graph.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-search-tapestries/3-the-picture-of-a-graph.md`
