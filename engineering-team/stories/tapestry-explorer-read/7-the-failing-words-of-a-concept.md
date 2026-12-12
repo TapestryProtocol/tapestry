@@ -102,7 +102,7 @@ On 2026-12-12 the Product Owner read the owner's instance with read-only calls, 
 
 - ADR: [0007-the-marks-of-a-concepts-elements-checked-in-batches.md](../../decisions/tapestry-explorer-read/0007-the-marks-of-a-concepts-elements-checked-in-batches.md)
 - Test plan: [7-the-failing-words-of-a-concept.test-plan.md](7-the-failing-words-of-a-concept.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [7-the-failing-words-of-a-concept.md](../../reviews/tapestry-explorer-read/7-the-failing-words-of-a-concept.md)
 
 ## Deviations
 
