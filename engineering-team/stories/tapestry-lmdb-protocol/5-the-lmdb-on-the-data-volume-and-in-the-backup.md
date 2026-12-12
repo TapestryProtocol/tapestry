@@ -82,7 +82,7 @@ None. The owner answered three at planning, 2026-12-08: a backup carries the who
     - the served API docs carry `storeEntries`;
     - `/api/tapestry-key/status` gives 3,621 keyed nodes and an empty store, as expected after this last recreate.
 - **Not yet:**
-  - Production's store was not seen on the volume from the server: that needs the owner's word to sign in there.
+  - Production's store was not seen on the volume from the server: that needs the owner's word to sign in there. *Seen 2026-12-12:* it is at `/var/lib/brainstorm/tapestry-lmdb` (mode 0700), its `data.mdb` made on 2026-12-09 at 05:39 UTC and kept through every deploy since. It stayed empty until a derive-all built it that day, on the owner's yes (OPEN.md row `2026-12-12-production-lmdb-holds-no-tapestry-json`).
   - david.tapestry.ninja and the other hosted Tapestries get this with their next build. Until then, their stores are still emptied on every rebuild.
   - The agent-memory instance on the owner's Mac loses its store at its next rebuild unless `data.mdb` is copied into the volume first (OPERATIONS §16). It holds only rebuildable copies.
 - **The run records** are in the main checkout's `tmp/lmdb-live-check/`, which git ignores.
