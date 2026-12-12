@@ -192,3 +192,16 @@ Each new statement starts from the node's tapestryKey, so the graph's size does 
 - Rules (c), (d) and (h), the graph in view in the address, the results page, a relationship's page, the short address and the not-found page of story 8, the narrow trail of PRD §5.20: their stories.
 - A batch read of names, which story 10 may want for its links by key.
 - Rewriting an address to drop a step that is gone, or to write rule (f)'s route into it.
+
+## Amendment 1 (2026-12-12, at Implementation): the property walk starts from the index
+
+Decision 8's plans check missed for one statement. The owner chose the fix at Implementation, and ratifies this amendment at the Review gate.
+
+The only `tapestryKey` index on the owner's instance is `tapestry_key`, on `TapestryNode` (with its uniqueness constraint): `SHOW INDEXES` and `SHOW CONSTRAINTS` through its read-only query endpoint, 2026-12-12. Local `EXPLAIN` was the owner's choice for the plans, but this Mac's container refuses every transaction (its disk has been full since 2026-12-10), so the indexes stand in for the plans. The wiring statement and `conceptsReaching` start from `(x:TapestryNode {tapestryKey: $key})`, so they seek. `_properties.js`'s `conceptsOfProperty` starts from `(p:Property {tapestryKey: $key})`. With no index on `Property`, Neo4j scans every Property node: 470 on the owner's instance, the slowest of Decision 8's figures (93.6 ms median round trip, 49.6 ms over the baseline).
+
+1. **`conceptsOfProperty(read, key, { seek: true })`** starts from `(p:TapestryNode {tapestryKey: $key}) WHERE p:Property`, and walks on as before. `placeOf` alone passes `seek`. `wordOf` has already found the node as a `TapestryNode`, so no answer changes. All 470 Property nodes on the owner's instance carry `TapestryNode`.
+2. **The other callers keep the scan:** the four property writes (`enumerate`, `unenumerate`, `update-property`, `remove-property`) and `describe-node`. On staging or production, a Property node without `TapestryNode` (the ledger row from story `tapestry-explorer-read` #6) would read as having no concept from the index, and the writes would act on that.
+3. **Decision 3's row 4** reads: Property, via `conceptsOfProperty` with `seek`.
+4. **VN14** pins it: every statement the read sends from the node's key starts `MATCH (x:TapestryNode {tapestryKey: $key})`.
+
+Re-timed on the owner's instance (reportsTo, three runs, 2026-12-12): the walk's median round trip is 37.8 ms, level with the wiring statement's 34.2 ms, and `place` is unchanged (property of grok bot).

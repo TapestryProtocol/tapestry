@@ -42,7 +42,8 @@
  *                         2. it points to a header through a wiring type (_conceptParts.js's wiringRoles): that role
  *                         3. it is labelled Superset or Set: superset or set, the concepts _elements.js's
  *                            conceptsReaching gives
- *                         4. it is labelled Property: property, the concepts _properties.js's conceptsOfProperty gives
+ *                         4. it is labelled Property: property, the concepts _properties.js's conceptsOfProperty gives,
+ *                            starting from the TapestryNode index (seek; Amendment 1)
  *                         5. W1 reaches it: element, the first of `concepts`
  *                       Of several concepts, the first in B11's order (conceptOrder over the graph); of several roles
  *                       of that concept, the first in wiringRoles' order. The name is the header's, from the graph
@@ -176,7 +177,8 @@ async function placeOf(read, key, { node, concepts, graph }) {
   }
   if (labels.includes('Property')) {
     const { conceptsOfProperty } = require('./_properties');
-    const keys = await conceptsOfProperty(read, key);
+    // wordOf found the node as a TapestryNode, so the walk starts from that label's index (Amendment 1).
+    const keys = await conceptsOfProperty(read, key, { seek: true });
     if (keys.length) return first('property', keys);
   }
   if (concepts.length) return { as: 'element', concept: { tapestryKey: concepts[0].tapestryKey, name: concepts[0].name } };

@@ -156,7 +156,7 @@ Unchanged and still passing: tapestry-explorer-page (37 of 37), tapestry-explore
 Every suite below passes through the safe gate wrapper with the implementation:
 
 ```
-tapestry-explorer-trail-lib 17/17   tapestry-explorer-trail 15/15   list-validation-nodes 13/13   tapestry-explorer-wiring 11/11
+tapestry-explorer-trail-lib 17/17   tapestry-explorer-trail 15/15   list-validation-nodes 14/14   tapestry-explorer-wiring 11/11
 tapestry-explorer-page 37/37        tapestry-explorer-lib 8/8       tapestry-explorer-concept 29/29   tapestry-explorer-word 18/18
 tapestry-explorer-nodes 30/30       tapestry-explorer-marks 21/21   tapestry-explorer-fields 16/16    tapestry-explorer-table 20/20
 tapestry-explorer-menu 13/13        tapestry-explorer-tokens 9/9    the four -lib suites of word, fields, nodes, concept (27, 14, 20, 30)
@@ -198,4 +198,4 @@ operations/catalog-counts 15/15     external-cli 55/55
 
 The three concept headers return before any new statement. The slowest single run was reportsTo's conceptsOfProperty at 123.1 ms, 79 ms over the baseline. Every figure is within the 100 ms limit. Each `place` matched the story's table: element of dog, superset of dog, property of grok bot, jsonSchema and primaryProperty of dog, conceptHeader for both `tag` headers and irish setter, element of nostrhub nip, superset of physics manuscript.
 
-**Plans: not taken yet.** The owner chose `EXPLAIN` on this Mac's local container. Its Neo4j refuses every transaction ("The database has encountered a critical error, and needs to be restarted"): the container's disk has been full since 2026-12-10.
+**Plans.** The owner chose `EXPLAIN` on this Mac's local container. Its Neo4j refuses every transaction ("The database has encountered a critical error, and needs to be restarted"): the container's disk has been full since 2026-12-10. On the owner's next choice, `SHOW INDEXES` and `SHOW CONSTRAINTS` on the owner's instance stand in for the plans. The one `tapestryKey` index is on `TapestryNode`. The wiring statement and `conceptsReaching` start from it. `conceptsOfProperty` started from `Property` and scanned its 470 nodes. The owner chose the fix: ADR Amendment 1, pinned by VN14 (list-validation-nodes 14/14). Re-timed for reportsTo, the walk's median round trip is 37.8 ms, down from 93.6 ms. Every suite that uses the helper still passes: describe-node 18, enumerate 31, unenumerate 17, update-property 11, remove-property 8, list-properties 18.

@@ -44,6 +44,9 @@
  *        Schema node; two wired, a property wired as two concepts' core nodes graph, under its wiring and the first of
  *        bot and person by name; tangled, a property of bot's and person's trees, under bot; wired only under its
  *        wiring; an element of android under android, Word Only under word; plain, with no concept, null
+ *   VN14 every statement the read sends from the node's key starts from the tapestryKey index, (x:TapestryNode
+ *        {tapestryKey: $key}): the property walk too, which _properties.js's conceptsOfProperty starts from
+ *        (p:Property {tapestryKey: $key}) for its other callers (ADR tapestry-explorer-connections/0001 Amendment 1)
  *
  * EXPECTED NOW (story tapestry-explorer-connections #1, pre-implementation): VN6, VN7, VN12 and VN13 fail. VN6 and VN7
  * because the answer has no key place and the declared result no property place; VN12 and VN13 because no answer has
@@ -426,7 +429,8 @@ async function describeRun() {
     const wired = S2.nodes.find((n) => n.props.uuid && /:wired-only$/.test(n.props.uuid));
     if (wired) named['wired-only'] = wired.props.tapestryKey;
     const a = runOver(file, Object.entries(named).map(([id, key]) => get(id, { node: key, pov: 'everyone' })));
-    return { a, ctx, named };
+    const reads = S.readState(file).log.slice(S2.log.length).filter((e) => e.call === 'read').map((e) => e.query);
+    return { a, ctx, named, reads };
   })();
   return NODES_SEED;
 }
@@ -449,6 +453,18 @@ test('VN13: place over describe-node\'s seed: bot\'s header, superset, crew, a p
   expectPlace(a, 'r2', ['element', ctx.c.android, 'android'], 'r2, an element of android, which sits under bot: android, the most specific');
   expectPlace(a, 'word-only', ['element', ctx.c.word, 'word'], 'an element of word alone');
   expectPlace(a, 'plain', null, 'a node with no concept');
+});
+
+test('VN14: every statement the read sends from the node\'s key starts from the tapestryKey index, (x:TapestryNode {tapestryKey: $key}), the property walk of project and tangled included (Decision 8; Amendment 1)', async () => {
+  needDecl();
+  const { a, reads } = await describeRun();
+  ok(a, 'project');
+  ok(a, 'tangled');
+  const keyed = reads.filter((q) => q.includes('{tapestryKey: $key}'));
+  const walk = keyed.filter((q) => /IS_A_PROPERTY_OF\*/.test(q));
+  assert(walk.length > 0, `test bug: the read of project or tangled sends the property walk (IS_A_PROPERTY_OF*); the keyed statements: ${show(keyed.slice(0, 6))}`);
+  const off = keyed.filter((q) => !/^MATCH \(\w+:TapestryNode \{tapestryKey: \$key\}\)/.test(q));
+  assert(off.length === 0, `each statement from the node's key starts MATCH (x:TapestryNode {tapestryKey: $key}), the one label with a tapestryKey index (${ADR_PLACE} Decision 8, Amendment 1); these do not: ${show(off.slice(0, 4))}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
