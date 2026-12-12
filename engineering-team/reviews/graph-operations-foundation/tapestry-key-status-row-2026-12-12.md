@@ -100,3 +100,9 @@ The rest holds against the code and fresh timings:
 **One slip, non-blocking.** :13 says the second query has "the same filter". It has the same *address* filter, plus `n.tapestryKey IS NOT NULL AND n.tapestryKey <> '{}'` (`index.js:63`). That doesn't change the point, since it still names no label and so still reads every node. Optional: "the same address filter".
 
 **Verdict:** **PASS.** No blocking finding is open.
+
+## Fix check (bdb82fc10)
+
+`git show bdb82fc10`: one line of the ledger row (:13). A word diff shows the change adds only "address" and "plus a key condition". The sentence now reads "a second query, with the same address filter plus a key condition and also no label". That matches `src/api/tapestry-key/index.js:61–64`: the address filter at `:62`, and `n.tapestryKey IS NOT NULL AND n.tapestryKey <> '{}'` at `:63`, with no label. `git diff --check` is clean, and harness-lint gives `clean (0 violations)` with this section in place.
+
+**Verdict:** **PASS.** No finding is open.
