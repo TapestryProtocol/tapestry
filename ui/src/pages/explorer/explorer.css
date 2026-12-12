@@ -283,6 +283,20 @@
   position: absolute;
 }
 
+/* Text kept for screen readers and not shown: the description of a control that cannot be used yet (X105; story
+   tapestry-explorer-read/7, settled at planning, Q2). */
+.explorer .explorer-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* The page head: the kind line, with its kind word semibold, then the title, then a sentence no wider than
    --container-prose (Title block). */
 .explorer .explorer-head {
@@ -456,6 +470,10 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
 }
+/* The marks' strip holds two lines, X36 and then X37 or X38, before "Try again" (B7). */
+.explorer .explorer-strip-line {
+  display: block;
+}
 
 /* The filter row: the filter box at the left, then a spacer, then the choice buttons. It wraps, so its height is
    that of its lines (ADR tapestry-explorer-read/0002, Amendment 1, item 2). */
@@ -489,7 +507,8 @@
 }
 
 /* A choice button: 44 px high. Unpressed, a 1 px edge and words in the link color, no ground. Pressed, a muted edge
-   and ground and semibold words in the body color. A choice a reader cannot use now takes the muted color. */
+   and ground and semibold words in the body color. A choice a reader cannot use now takes the muted color, whether it
+   is disabled or, as a mark choice while the marks arrive, aria-disabled and still reachable. */
 .explorer .explorer-choices {
   display: inline-flex;
   flex-wrap: wrap;
@@ -519,7 +538,8 @@
   color: var(--text-body);
   font-weight: var(--font-weight-semibold);
 }
-.explorer .explorer-choice:disabled {
+.explorer .explorer-choice:disabled,
+.explorer .explorer-choice[aria-disabled="true"] {
   border-color: var(--text-muted);
   color: var(--text-muted);
   cursor: default;
@@ -821,6 +841,21 @@
   color: var(--text-body);
 }
 
+/* A cell of the Elements table's marks column (B7): the mark, then each reason shown with its line, then X106 or
+   "Show less", one under another. A reason's JSON can hold a run with no space, which wraps anywhere. */
+.explorer .explorer-mark-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+/* A text control in the cell, X106 or "Show less" and RS8's "Show details", reaches back over its own side padding,
+   so its words start 16 px from the edge of the cell with the mark and the reason above it (Table card rule 4). */
+.explorer .explorer-mark-cell .explorer-text-control {
+  margin-left: calc(-1 * var(--space-2));
+}
+
 /* The card "Validation nodes" (design guide, Mark row): a list with a hairline between rows. A row: the JSON Schema
    node's name as a link 44 px high, the mark and "seen from here" on one line that wraps, then the concept's name at
    semibold weight, then each reason with its line. "Show details" stands under RS8, and the details under it. */
@@ -905,6 +940,92 @@
   border: var(--line-1) solid var(--border-hairline);
   border-radius: var(--radius-sm);
   overflow-wrap: anywhere;
+}
+
+/* A word's tier line and its card "Fields" (tapestry-explorer-read #6; ADR tapestry-explorer-read/0006 Decision 6;
+   design guide, Tier line and Field list). The tier line is one caption in the body color on the page ground, a row of
+   its own. The card is the design system's Card, no wider than --container-prose: its title, its status region, then a
+   table with no heading row, each row a label and a value 12 px by 16 px in, with a hairline between rows and none
+   above the first. A label stands at semibold weight, a field name in mono, as R3-Rover draws them; a value wraps
+   anywhere and keeps its line breaks, a list stands one item under another, and "Not set" is muted. Under 1024 px each
+   row stacks: the label, then its value (R3-NarrowRover). The skeleton rows are R3-PhysicsOutside's: 48 px and a line,
+   a 200 px bar and a 32 px bar 16 px high. */
+.explorer .explorer-tier-line {
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-fields {
+  max-width: var(--container-prose);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-fields > h2 {
+  padding: var(--space-4);
+}
+.explorer .explorer-fields .explorer-status {
+  padding: 0 var(--space-4);
+}
+.explorer .explorer-field-note {
+  padding: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-fields .explorer-failure {
+  max-width: none;
+  margin: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-field-list {
+  width: 100%;
+  border-collapse: collapse;
+}
+.explorer .explorer-field-list tr + tr {
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-field-list th,
+.explorer .explorer-field-list td {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  vertical-align: top;
+}
+.explorer .explorer-field-list th {
+  width: 30%;
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-field-list td {
+  white-space: pre-wrap;
+}
+.explorer .explorer-field-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  list-style: none;
+}
+.explorer .explorer-not-set {
+  color: var(--text-muted);
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-field-list,
+  .explorer .explorer-field-list tbody,
+  .explorer .explorer-field-list tr,
+  .explorer .explorer-field-list th,
+  .explorer .explorer-field-list td {
+    display: block;
+  }
+  .explorer .explorer-field-list th {
+    width: auto;
+    padding-bottom: 0;
+  }
+  .explorer .explorer-field-list td {
+    padding-top: var(--space-1);
+  }
+}
+.explorer .explorer-fields .explorer-skeleton-row {
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+}
+.explorer .explorer-bar-field {
+  width: 200px;
+}
+.explorer .explorer-bar-field-end {
+  width: 32px;
+  margin-left: auto;
 }
 
 /* The Nodes table (tapestry-explorer-nodes #1; ADR tapestry-explorer-nodes/0001 Decision 7). Its label buttons stand in

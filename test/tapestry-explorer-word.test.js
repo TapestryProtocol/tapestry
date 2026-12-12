@@ -19,7 +19,8 @@
  *   - 'check'     GET /api/tapestry/graph/check-node              { node, pov, built, builtAt, json, checks }, the checks
  *                                                                 by concept name, then schema name
  *   - 'concepts'  GET /api/tapestry/graph/list-node-concepts      { node, pov, concepts, wordTypes }, by name
- * A key outside the fake's form (tk-…) is refused 400 invalid-input; a key no word holds, a change entry's among them,
+ * Story 6 adds a fourth, 'fields' (GET /api/tapestry/graph/list-node-fields), which this fake answers plainly so the page
+ * that sends it still opens; test/tapestry-explorer-fields.test.js tests it. A key outside the fake's form (tk-…) is refused 400 invalid-input; a key no word holds, a change entry's among them,
  * 404 unknown-node. The words copy the shapes of the story's check figures: Rover, seen from dog; the concept header of
  * dog with two concepts, passing concept header's JSON Schema and failing word's twice with RS6's second form; tapestry
  * protocol, built and gone, failing graph, tapestry and word each with RS5 and RL1; Spot with four concepts, failing irish
@@ -327,6 +328,15 @@ function conceptsData(wd) {
     .sort((a, b) => byLower(a.name, b.name) || byCodePoint(a.tapestryKey, b.tapestryKey));
   return { node: wd.key, pov: POV, concepts, wordTypes: wd.wordTypes };
 }
+/** Story 6's fourth read, graph list-node-fields (ADR tapestry-explorer-read/0006 Decision 1), so the word page that
+ *  sends it still opens here: a plain answer in its shape, with no Tapestry JSON. Story 6's own suite,
+ *  test/tapestry-explorer-fields.test.js, tests what the page makes of it. */
+function fieldsData(wd) {
+  const concepts = wd.concepts.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name, key: c.key }))
+    .sort((a, b) => byLower(a.name, b.name) || byCodePoint(a.tapestryKey, b.tapestryKey));
+  const schemas = checkData(wd).checks.map((c) => ({ schema: c.schema, concept: c.concept, fields: [] }));
+  return { node: wd.key, pov: POV, header: false, json: 'missing', concepts, sections: {}, schemas };
+}
 function defaultAnswer(G, call) {
   const k = call.query.get('node');
   // A key outside the fake's form is no tapestryKey at all: the read refuses it before any lookup, as KEY_PATTERN does.
@@ -337,9 +347,10 @@ function defaultAnswer(G, call) {
   if (call.kind === 'page') return ok(pageData(wd));
   if (call.kind === 'check') return ok(checkData(wd));
   if (call.kind === 'concepts') return ok(conceptsData(wd));
+  if (call.kind === 'fields') return ok(fieldsData(wd));
   return R500;
 }
-const KINDS = { 'list-validation-nodes': 'page', 'check-node': 'check', 'list-node-concepts': 'concepts' };
+const KINDS = { 'list-validation-nodes': 'page', 'check-node': 'check', 'list-node-concepts': 'concepts', 'list-node-fields': 'fields' };
 
 /** An answer the test holds until it calls release(answer). */
 function hold() {

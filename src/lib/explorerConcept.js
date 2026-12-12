@@ -1,7 +1,7 @@
 /**
  * The concept page's rules, as pure functions a node suite can drive (ADR tapestry-explorer-read/0003 Decisions 7, 8
- * and 10; ADR tapestry-explorer-read/0004 Decisions 6 to 10). Each function that shows words takes `WORDS`,
- * explorerWords.js's, as its last argument, since this module requires nothing.
+ * and 10; ADR tapestry-explorer-read/0004 Decisions 6 to 10; ADR tapestry-explorer-read/0007 Decision 5). Each function
+ * that shows words takes `WORDS`, explorerWords.js's, as its last argument, since this module requires nothing.
  *
  *   countWords(which, n, WORDS)       a count's words on "Overview": X94, or W6 for one; thousands with a comma
  *   namesLine(names, WORDS)           the "Names" row: X93's second string, or the half of it the header holds; null
@@ -41,6 +41,24 @@
  *                                     concept's section names fields with no property node
  *   openingTypes(rows)                the types the Relationships table opens with: each type the rows hold but
  *                                     HAS_ELEMENT, once, A to Z without case, then as written
+ *
+ * Story 7's marks in the Elements table (ADR tapestry-explorer-read/0007 Decisions 3 to 6). A check is graph
+ * check-elements' (check-node's CHECK), a mark 'passes', 'fails' or 'unchecked':
+ *
+ *   cellCheck(checks, conceptKey)     the check a cell shows: among the checks of this concept, in the order given, the
+ *                                     first that fails, else the first that could not be checked, else the first that
+ *                                     passes; null with none. With two JSON Schema nodes it is the worst mark, from the
+ *                                     first row of the word page that carries it (Decision 6)
+ *   markRank(mark)                    the marks sort's value: 0 for fails, 1 for unchecked, 2 for passes, null otherwise
+ *   markCounts(rows, marks)           { all, passes, fails, unchecked } over every row; `marks` maps a row's tapestryKey
+ *                                     to its mark (a Map, or an object keyed the same way), and a row with no mark
+ *                                     counts under all alone
+ *   nextBatch(keys, shown, asked, size)
+ *                                     the next check-elements request's keys: up to `size` keys not in the Set `asked`,
+ *                                     first those of `shown` (the rows on screen) in their order, then the rest of
+ *                                     `keys` (every row, in name order), each once
+ *   stripLine(total, missing)         the strip's second line: { id: 'X37' } when no mark arrived, else
+ *                                     { id: 'X38', fills: { m, n } }, `m` the rows with no mark and `n` every row
  *
  * Pure CJS, zero requires. Imported by the browser through the `@tapestry/explorerConcept` alias in ui/vite.config.js.
  */
@@ -228,7 +246,47 @@ function openingTypes(rows) {
   return [...types].sort(byWords);
 }
 
+// The marks sort's order (PRD D56): Fails, then Could not be checked, then Passes.
+const MARK_RANK = { fails: 0, unchecked: 1, passes: 2 };
+
+function cellCheck(checks, conceptKey) {
+  const own = (Array.isArray(checks) ? checks : []).filter((c) => c && c.concept && c.concept.tapestryKey === conceptKey);
+  return own.find((c) => c.outcome === 'fails') || own.find((c) => c.outcome === 'unchecked') || own.find((c) => c.outcome === 'passes') || null;
+}
+
+function markRank(mark) {
+  return typeof mark === 'string' && Object.prototype.hasOwnProperty.call(MARK_RANK, mark) ? MARK_RANK[mark] : null;
+}
+
+function markCounts(rows, marks) {
+  const markOf = (k) => (marks instanceof Map ? marks.get(k) : marks ? marks[k] : undefined);
+  const out = { all: 0, passes: 0, fails: 0, unchecked: 0 };
+  for (const row of rows || []) {
+    out.all += 1;
+    const mark = markOf(row.tapestryKey);
+    if (markRank(mark) !== null) out[mark] += 1;
+  }
+  return out;
+}
+
+function nextBatch(keys, shown, asked, size) {
+  const out = [];
+  const taken = new Set();
+  for (const k of [...(shown || []), ...(keys || [])]) {
+    if (out.length >= size) break;
+    if (asked.has(k) || taken.has(k)) continue;
+    taken.add(k);
+    out.push(k);
+  }
+  return out;
+}
+
+function stripLine(total, missing) {
+  return missing === total ? { id: 'X37' } : { id: 'X38', fills: { m: missing, n: total } };
+}
+
 module.exports = {
   countWords, namesLine, underLines, moreWords, pageOutcome, byName,
   typeCell, requiredWords, valuesFromParts, listedByWords, ROLE_WORDS, NOT_SET, coreRows, propertyNotes, openingTypes,
+  cellCheck, markRank, markCounts, nextBatch, stripLine,
 };
