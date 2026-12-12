@@ -133,3 +133,33 @@ Page:
 - **`.explorer-sr-only` uses literal `1px` values** rather than tokens: the standard pattern, as the app's own `.bs-sr-only` has it.
 
 Seen at the browser run, for the book's close (story 5's words, unchanged here): RS7's first form with a constant that starts with a vowel reads "Its word types do not say it is a image."
+
+## Evidence
+
+**On staging (2026-12-12).** The story merged into staging at 20:28:55 UTC as `d8f9de289` (TapestryProtocol/tapestry#419), with `--match-head-commit` on the PR's head, `4dd38f655`. Story 6 (#418) had merged first; the branch took it in, as the Deviations record.
+- **Before the merge:** CI passed on that head, every part and `stack-free`. The safe-to-merge check answered safe on its first attempt, at 20:28:42.
+- **The deploy:** run 49022487427 succeeded, its deploy job taking 1 minute 28 seconds.
+
+The smoke test passed signed out:
+- **Readiness:** staging was stable after three polls, and Neo4j answered after three more.
+- **Pages and public APIs:** all answered 200, `/explorer` among them. Search returned hits. Odell's `get-user-data` answered 504, the expected outcome.
+- **A new bundle:** staging now serves `index-HyIfBtak.js`, where it served `index-BdJx0dgt.js` before. The new bundle holds CP3, X105, X243's "Fails first" and the read's address.
+- **The API document:** it lists 51 graph paths, where it listed 50. The one added is `/api/tapestry/graph/check-elements`. Signed out, the read answers 401.
+
+A Chrome session already signed in on staging then opened word's Elements table, read-only. Its reads answered, so the session is the owner's or an admin's. Word holds 521 elements: "All 521", "Passes 474", "Fails 47", "Could not be checked 0". Each visit sent six `check-elements` requests. The times below are the browser's, from the page's start:
+
+| Visit | The rows (three list-elements pages) | Every mark (six requests, three at a time) | One request |
+|---|---|---|---|
+| 1, the first after the deploy restarted Neo4j | 726–1,768 ms | 1,795–2,645 ms: 850 ms | 97–583 ms, median 565 ms |
+| 2 | 294–730 ms | 750–1,236 ms: 486 ms | 81–303 ms |
+| 3 | 251–647 ms | 670–1,169 ms: 499 ms | 187–309 ms |
+
+So Decision 8's 2 s bound for every mark held on each visit, and its 500 ms bound for one request held from the second visit on. The first visit after a start went over it, as Amendment 2 records: that is Neo4j planning each statement once.
+
+The page then behaved as the story asks, and the console showed no error:
+- **"Fails 47"** showed 47 rows and wrote `?choice=fails`. The first, Rover, fails on its third word type ("It holds “goldenRetriever”."). Rover's own page gives the same mark and reason under its title, against the JSON Schema of word, "seen from here".
+- **`?sort=marks`** put Fails first: the first 25 rows all fail, under the button "Fails first".
+- **`?choice=unchecked`**, a choice whose count is 0, opened "All 521" with 25 rows, and the address dropped the choice (review round 1, Blocking 1).
+- Word's Overview still loads.
+
+Loom answered A11.6 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-7/`.

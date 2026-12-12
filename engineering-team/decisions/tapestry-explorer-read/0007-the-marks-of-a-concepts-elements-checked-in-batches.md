@@ -252,7 +252,7 @@ Every element failed word's JSON Schema in the seed, so each check found errors 
 
 **`conceptsOf` starts from the keys.** Run 5 found statement 2, `_walk.js`'s `conceptsOf`, written as `WHERE e.tapestryKey IN $keys`, planned from a scan of every Superset: it walked every class thread down to every element before it kept the keys asked. It now opens with `UNWIND $keys AS k MATCH (e:TapestryNode {tapestryKey: k})`, so each key is an index seek and the walk goes up from it. Its rows are unchanged, and so is every operation that reads it (`describe-node`, `update-node`, `delete-node`, `remove-from-concept` and the rest; the 223 operation suites pass). Before the change, every mark of the 20,000 took 3,460 ms on the first visit and 2,204 ms after; every mark of word took 1,915 ms and 880 ms; statement 2 for 100 keys of word took 345–374 ms on the first call and 29–42 ms on later ones (now 338–343 ms and 8–18 ms). `_walk.js` joins the Implementation notes' server files.
 
-**Staging.** The smoke test after the merge times the marks of staging's word, signed in, as Decision 8 says.
+**Staging.** The smoke test after the merge times the marks of staging's word, signed in, as Decision 8 says. It did on 2026-12-12: every mark of word's 521 elements arrived within 850 ms on the first visit after the deploy, and within 500 ms on later visits, with no request over 309 ms (the story's Evidence).
 
 ## Amendment 3 (2026-12-12, at review round 1, ratified by the owner at the round 2 gate): two corrections, and a choice whose count is 0
 
