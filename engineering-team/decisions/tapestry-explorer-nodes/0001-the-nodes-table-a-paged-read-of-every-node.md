@@ -388,7 +388,7 @@ Each call ran through the operation's own `run`, from everyone's point of view a
 
 The scripts and every run's output are in the worktree's `tmp/a11-14-measure/`, copied to the main checkout's `tmp/` before the worktree goes.
 
-## Amendment 2 (2026-12-12, at Review): the foot names what is on screen
+## Amendment 2 (2026-12-12, at Review, ratified by the owner at round 2's gate): the foot names what is on screen
 
 Review round 1 found two places where the paged mode reads the address's view, while the rows on screen come from an older answer. The owner chose to fix them before the pull request.
 
