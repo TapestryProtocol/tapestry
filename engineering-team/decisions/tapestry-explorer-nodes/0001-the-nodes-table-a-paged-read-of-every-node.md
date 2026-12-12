@@ -506,6 +506,44 @@ That is about 3.9 million nodes.
 - `ui/src/pages/explorer/NodesTable.jsx`: the states above.
 - **Testing seams.** The bound is a constant with no test hook. A suite makes its graph large by adding plain keyed person nodes past 50,000. The test engine holds that many, and only the asked labels' rows reach a page statement. The engine already reads `(n:A|B)` as "A or B" (`fitsLabels`) and a doubled backtick in a quoted name. The page suites answer `listed` false and `stored` true from their fake. The staging smoke test, signed in, reads both reads and `/explorer/nodes`, where #409's failed.
 
+## Measured again (2026-12-12, at Implementation, Amendment 3)
+
+Amendment 3's measure ran on 2026-12-12 on the implementer's machine, on the owner's yes given that day before any setup. The server was the Homebrew Neo4j 2026.01.4 of the first measure, with its own data folder in the worktree's `tmp/`. It listened for bolt on 127.0.0.1:17687 only, with HTTP and auth off, a heap of 4 GB and a page cache of 4 GB, and carried the setup's constraints and indexes and the tapestry-keys rule and index. Afterwards it was stopped and its 3.0 GB of data deleted.
+
+The graph was the first measure's 29,320 nodes, then:
+
+- 30,759 more tag nodes on the same 3,031 owners, which made 50,000 `NostrEventTag`s;
+- 3,137,941 more person nodes, which made 3,138,796 `NostrUser`s;
+- 370,377 nodes labelled `Set` and `SetOfNostrUserWotMetricsCards`, and 370,377 `NostrUserWotMetricsCard`s. Each is keyed, with no relationships, since no read here walks them.
+
+That made 3,938,774 `TapestryNode`s, about 1.01 times staging's 3,883,481, and took 58 s to write.
+
+Each call ran through the operation's own `run`, from everyone's point of view and 25 rows. The server restarted before each call, so the first of its four runs was cold. "Page" is the page statement's share of a cold call.
+
+| Call | Statements | Cold | Warm (3 runs) | Answer |
+|---|---|---|---|---|
+| `graph list-labels` | 19 | 330 ms | 39–43 ms | `stored` true, 15 labels |
+| `graph list-nodes`, no labels | 3 | 270 ms | 11 ms | `listed` false, `held` 3,938,774 |
+| `graph list-nodes`, `NostrUser` | 5 | 287 ms | 12–17 ms | `listed` false, `held` 3,138,796 |
+| `NostrEventTag`, first page by name | 9 | 1,491 ms (page 985) | 320–403 ms | `total` 50,000, 25 rows |
+| `NostrEventTag`, last page | 9 | 1,437 ms (page 956) | 321–366 ms | `offset` 49,975 |
+| `NostrEventTag`, by labels Z to A | 9 | 1,444 ms (page 963) | 343–370 ms | `total` 50,000 |
+| `NostrEventTag`, the filter "rover" | 9 | 1,281 ms (page 821) | 218–247 ms | `matched` 17 |
+| `ListHeader` and `Superset` | 11 | 1,111 ms (page 506) | 36–49 ms | `total` 190 |
+
+- **The bound holds at staging's size.** Every call answered within 2 s cold. The slowest took 1.49 s: the first page of `NostrEventTag`, the bound itself.
+- **A read past the bound reads no node.** It sends 3 to 5 statements: `CALL db.labels()`, stored counts and the word header. It took 0.27 to 0.29 s cold, most of that the first statement after the restart, and 11 to 17 ms warm.
+- **The label anchor keeps the work to the asked labels.** `NostrEventTag`'s 50,000 nodes cost about what the first measure's 29,320 cost with no label, 1.49 s against 1.55 s cold, on a graph 134 times larger. `ListHeader` and `Superset`'s 190 nodes took 36 to 49 ms warm.
+- **`graph list-labels` sent 3 label lists and 16 stored counts,** 0.33 s cold. Its answer counted the measure's own marker node (`MeasureMarker` 1), which carries no `TapestryNode`: a stored count is every node that carries a label, as this amendment says.
+- **On staging, read only, on the owner's yes** (one `cypher-shell --access-mode read` call, Neo4j 5.26):
+  - the stored count of `TapestryNode` planned as NodeCountFromCountStore;
+  - the `NostrEventTag` page statement as NodeByLabelScan of `n:NostrEventTag`, an estimated 3,358 rows;
+  - the `ListHeader` and `Superset` page statement as UnionNodeByLabelsScan of `n:ListHeader|Superset`, an estimated 111.
+
+  No plan scans `TapestryNode` or every node.
+
+The scripts, every run's output and staging's plans are in the worktree's `tmp/a11-14-measure-large/`. They are copied to the main checkout's `tmp/` before the worktree goes.
+
 ## Out of scope
 
 - "Preview" (X69) and the preview panel: queue story 25.

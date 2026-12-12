@@ -109,6 +109,8 @@ The review confirms them on the owner's instance, read only, on the owner's yes.
 
 Decision 8's measure is in ADR 0001's Measured section. On a made-up graph of the owner's size every call answered within 2 s cold, the slowest in 1.55 s, and in 0.15 to 0.26 s warm.
 
+Amendment 3's measure is in ADR 0001's "Measured again" section. On a made-up graph of staging's shape, 3,938,774 nodes, every call answered within 2 s cold. The slowest, the first page of NostrEventTag's 50,000 nodes, took 1.49 s; a read past the bound took 0.27 to 0.29 s, reading no node. Staging's own plans, read only, use the count store and a scan of the asked labels.
+
 The browser run took place on 2026-12-11. A production build of the UI ran behind a small server that answered list-nodes, list-labels and list-concepts through the operations' own `run`, against the measure's throwaway Neo4j seeded at 29,320 nodes. So every row on screen was a real answer of the statement. The server reached no instance. The browser pane of the desktop app read it at 1440 px and 760 px, in Light and in Dark.
 
 - `/explorer/nodes` showed the title, the tabs Concepts and Nodes (the nav "Tabs of Whole graph", Nodes current), CP2, the twelve label buttons with their counts, and "1 to 25 of 29,320". Kind and Concepts had no sort control.
