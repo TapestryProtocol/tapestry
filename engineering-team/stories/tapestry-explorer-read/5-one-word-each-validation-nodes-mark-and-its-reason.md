@@ -133,7 +133,22 @@ A Chrome session already signed in on staging then opened the word page, read-on
   - Graph's fails with four RS7 reasons and RS2, its line once under the last.
   - Word's passes.
 
-The record was not looked at on staging. The three reads have not been measured there; that waits on the owner's yes, as story 4's did. Loom answered A11.4 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-5/staging/`.
+Loom answered A11.4 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-5/staging/`.
+
+**The record, on staging (2026-12-12).** On the owner's yes, the same Chrome session opened the record "superset for the concept of nostr relays IS_A_SUPERSET_OF paid nostr relays", read-only, with no `?from=`. It is an element of relationship and of word, for each directly in superset for the concept of relationships. Under its title: the Fails mark and "The section relationship is missing." Relationship's JSON Schema fails, seen from there, with that reason; word's passes. Its word types are `word`. The console showed no error. On the owner's instance it fails word's too (Planning evidence): staging's JSON Schema of the concept word is firmware's, as for dog's concept header.
+
+**The three reads, measured on staging (2026-12-12).** On the owner's yes, one read-only SSH session called the three reads through the staging container's loopback, GET only, with `pov=everyone`, from 02:06:37 to 02:06:55 UTC. Staging ran `703a3150a`. Each node got all three reads, in the page's order.
+
+- **The nodes:** the five figures (dog's concept header, Rover, Tapestry for Cat, the record and the concept word's header), one key that names no node, and 240 elements of dog, tapestry, relationship, json schema, graph, nostr relay and concept header, each node once.
+- **The key that names no node:** `unknown-node` (404) from all three reads.
+- **Every other call answered 200, and for each node the three answers agreed.** `graph list-validation-nodes` and `graph list-node-concepts` named the same concepts. `graph check-node` gave one check for each validation node, matched by JSON Schema and concept. Each mark followed D59's order. Every node held a Tapestry JSON and a build date, so no check read unchecked; each check that passed had no finding, and each that failed had at least one.
+- **The marks.** The 240 elements gave 669 checks: 449 pass and 220 fail. All 240 pass word's JSON Schema. The fails are 141 checks against graph's, most for `graph.graphType`; 46 against core nodes graph's, each for `coreNodesGraph.slug`; 23 against relationship's, each for the section relationship; 5 against validation tool's, on word types; 2 against json schema's, for `jsonSchema.definitions`; 2 against graph type's; and 1 against tapestry's, Tapestry for Cat's.
+- **The 46 core nodes graphs.** Story 89 of graph-operations-first-slice gives a core nodes graph that slug. The figures' Tapestry JSONs were built on 9 December, before it, so these fails most likely read stored JSONs older than that fix. This story's reads report what is stored, as D59 asks.
+- **Time,** over HTTP inside the container: `graph list-validation-nodes` took 17 ms at the median and 43 ms at most, `graph check-node` 42 and 84, and `graph list-node-concepts` 11 and 75. `graph check-node` for the concept word's header took 49 ms, then 34 and 37.
+
+The check read the answers alone: it did not work out each mark again by hand. The records are in the main checkout's `tmp/explorer-5/staging/` (`reads.js`, `reads.json`, `reasons.js`, `reasons.json` and `record-page.jpg`).
+
+**On production (2026-12-12).** The story reached main in TapestryProtocol/tapestry#405, another person's promotion of staging, merged at 00:25:10 UTC with this story's merge, `4c6e609b4`, as its head. Deploy run 48905595857 succeeded in under 2 minutes. Signed out, production served staging's bundle, `index-DfaXjNLc.js`; its API document listed the three reads, which answered 401; and the word page's address answered 200. This story's staging record (#407) followed in #408, merged at 01:46:28 UTC as `e2c669312` after CI passed and the safe-to-merge check answered safe on its first attempt. Deploy run 48914995631 succeeded, and the smoke test passed signed out, with the bundle and the API document unchanged. No Chrome session is the owner's on production, so the page was not opened there signed in. The records are in the main checkout's `tmp/explorer-5/production/`.
 
 ## Linked artifacts
 
