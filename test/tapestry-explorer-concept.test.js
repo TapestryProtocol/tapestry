@@ -8,12 +8,15 @@
  * Story: engineering-team/stories/tapestry-explorer-read/3-one-concept-its-overview-elements-and-sets.md
  *        engineering-team/stories/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md
  *        engineering-team/stories/tapestry-explorer-read/5-one-word-each-validation-nodes-mark-and-its-reason.md
+ *        engineering-team/stories/tapestry-explorer-read/7-the-failing-words-of-a-concept.md
  * ADR:   engineering-team/decisions/tapestry-explorer-read/0003-the-concept-page-its-reads-and-its-addresses.md
  *        engineering-team/decisions/tapestry-explorer-read/0004-properties-core-nodes-and-relationships-three-reads-and-three-tables.md
  *        engineering-team/decisions/tapestry-explorer-read/0005-one-word-validation-nodes-marks-and-reasons.md
+ *        engineering-team/decisions/tapestry-explorer-read/0007-the-marks-of-a-concepts-elements-checked-in-batches.md
  * Plan:  engineering-team/stories/tapestry-explorer-read/3-one-concept-its-overview-elements-and-sets.test-plan.md
  *        engineering-team/stories/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.test-plan.md
  *        engineering-team/stories/tapestry-explorer-read/5-one-word-each-validation-nodes-mark-and-its-reason.test-plan.md
+ *        engineering-team/stories/tapestry-explorer-read/7-the-failing-words-of-a-concept.test-plan.md
  *
  * Stack-free. The suite loads ui/src/pages/explorer/explorerRoutes.jsx through test/helpers/jsxRender.js and mounts its
  * routes under one route '/explorer', as App.jsx does, with a stand-in for ExplorerPage: a component that renders
@@ -94,6 +97,8 @@
  *   CG27 Relationships: an end with element: true links to nodePath(key, concept), the concept header's end to
  *        nodePath(header), and every other end and every type stays plain text (story 5)
  *   CG28 "Overview" ends with X99, a quiet link to nodePath(header), after every card (story 5)
+ *   CG29 with the fake's default check-elements answer (no JSON Schema), the Elements table shows X110 in the caption's
+ *        place, two headings, no choice row and no strip, after one check-elements request (story 7)
  *
  * Review round 1 added the malformed key to CG3, the links and the reading state to CG8, the reading state to CG9 and
  * CG10, and CG16. p.statuses records each render's status regions, so a test can see a caption arrive a render after
@@ -120,6 +125,17 @@
  * in a table stays plain text: CG12 now asks it of the set names, CG19 of every role but the concept header, and CG20 of
  * the types; CG25 to CG27 say which names are links.
  *
+ * Story 7 (ADR tapestry-explorer-read/0007 Decisions 3 and 4) gives the Elements table a column of marks, which the page
+ * works out with graph check-elements, the fake's ninth read (kind 'marks'). Its default answer says the concept has no
+ * JSON Schema: `schemas: []`, and each key an element with built false, json 'missing' and no check. So each Elements
+ * test of story 3 reads its table as before, two columns and no choice row, with X110 over it, and the marks themselves
+ * are tested in test/tapestry-explorer-marks.test.js. Story 7 changed CG11, whose list of every read the page sends
+ * gains check-elements for dog's one element, and added CG29.
+ *
+ * EXPECTED NOW (story 7, pre-implementation): CG1 to CG10 and CG12 to CG28 pass. CG11 fails on its list of reads:
+ * the page sends no check-elements request (ADR tapestry-explorer-read/0007 Decision 3). CG29 fails on its first check,
+ * the one check-elements request the page does not send.
+ *
  * EXPECTED NOW (story 5, pre-implementation): CG1 to CG24 pass. CG25 to CG28 fail, each on its first link check after
  * a check of the fake, naming the missing link: an element's name, the concept header's name in Core nodes and in
  * Relationships, and X99 are plain text or absent today (ADR tapestry-explorer-read/0005 Decision 6).
@@ -142,6 +158,7 @@ const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-w
 const GUIDE_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-guide.md');
 const ADR = 'ADR tapestry-explorer-read/0003';
 const ADR4 = 'ADR tapestry-explorer-read/0004';
+const ADR7 = 'ADR tapestry-explorer-read/0007';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -625,6 +642,14 @@ function defaultAnswer(G, call, caps) {
       const pg = page(c.relationships, q, caps.relationships);
       return ok({ concept: c.key, pov: POV, total: c.relationships.length, leftOut: 0, relationships: pg.rows, cursor: pg.cursor });
     }
+    // Story 7's read graph check-elements (ADR tapestry-explorer-read/0007 Decision 2), answered by default as for a
+    // concept with no JSON Schema: no schema, and each key asked, once, an element with no check. So the Elements
+    // table reads as story 3 built it, with X110 over it.
+    case 'marks': {
+      if (!c) return refused(404, 'unknown-node', 'No node.', 'concept');
+      const keys = [...new Set(q.getAll('nodes'))];
+      return ok({ concept: c.key, pov: POV, schemas: [], elements: keys.map((k) => ({ node: k, element: true, built: false, builtAt: null, json: 'missing', checks: [] })) });
+    }
     default: return R500;
   }
 }
@@ -638,6 +663,7 @@ function kindOf(op, q) {
   return {
     'list-elements': 'elements', 'list-sets': 'sets', 'list-tapestries': 'tapestries', resolve: 'resolve',
     'list-properties': 'properties', 'list-core-nodes': 'core', 'list-concept-relationships': 'relationships',
+    'check-elements': 'marks',
   }[op] || null;
 }
 
@@ -1647,10 +1673,12 @@ test('CG11: each read sends the query its ADR fixes, with pov=everyone, by GET, 
       properties: { concept: dog, pov: 'everyone', limit: '200' },
       core: { concept: dog, pov: 'everyone', limit: '200' },
       relationships: { concept: dog, pov: 'everyone', limit: '200' },
+      // Story 7: the marks of the Elements table, one nodes value for each element (ADR 0007 Decision 3).
+      marks: { concept: dog, nodes: key('rover'), pov: 'everyone' },
     };
     const wrong = Object.entries(want).filter(([k, q]) => reads(p, k).length !== 1 || !sameQuery(reads(p, k)[0], q)).map(([k, q]) => `${k}: want ${show(q)}, got ${show(reads(p, k).map(queryOf))}`);
     const notGet = p.f.calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.url}`);
-    assert(wrong.length === 0 && notGet.length === 0, `CG11: ${[...wrong, ...notGet.map((x) => `not a GET: ${x}`)].join('; ')} (${ADR} Decision 6; ${ADR4} Decision 5; D3)`);
+    assert(wrong.length === 0 && notGet.length === 0, `CG11: ${[...wrong, ...notGet.map((x) => `not a GET: ${x}`)].join('; ')} (${ADR} Decision 6; ${ADR4} Decision 5; ${ADR7} Decision 3 and the plan's "The requests" for marks; D3)`);
   });
   for (const [kind, at, answer, status] of [['page', 'overview', R401, 401], ['counts', 'overview', R403, 403], ['tapestries', 'overview', R401, 401], ['elements', 'elements', R403, 403], ['sets', 'sets', R401, 401], ['properties', 'properties', R403, 403], ['core', 'core', R401, 401], ['relationships', 'relationships', R403, 403]]) {
     await withPage({ at: conceptPath(dog, at), answers: { [kind]: answer } }, async (p) => {
@@ -2405,6 +2433,31 @@ test('CG28: "Overview" ends with X99, "Open the concept header as a word", a qui
       assert(links[links.length - 1] === a, `CG28 (${slug}): X99 is the last link of the page; the last reads ${show(flat(vtext(links[links.length - 1])))}`);
     });
   }
+});
+
+// ── CG29: the marks with the fake's default answer (story 7) ─────────────────────────────────────────────────────
+
+test('CG29: with the fake\'s default check-elements answer, a concept with no JSON Schema, the Elements table sends one check-elements request for every element, then shows X110 in the caption\'s place, two headings, no choice row and no strip', async () => {
+  const w = W();
+  const x110 = words('X110')[0];
+  await withPage({ at: conceptPath(key('custom-nip'), 'elements') }, async (p) => {
+    const c = C(p, 'custom-nip');
+    const rows = bodyRows(p.env.tree);
+    assert(rows.length === 11, `CG29: the table shows custom nip's 11 rows (story 3); got ${rows.length}`);
+    const rs = reads(p, 'marks');
+    const keys = c.elements.slice().sort((a, b) => byWords(a.name, b.name)).map((e) => e.tapestryKey);
+    const q = rs.length ? rs[0].query : null;
+    const named = q ? [...new Set([...q.keys()])].sort() : [];
+    assert(rs.length === 1 && show(named) === show(['concept', 'nodes', 'pov']) && q.get('concept') === key('custom-nip') && q.get('pov') === 'everyone' && show([...q.getAll('nodes')].sort()) === show([...keys].sort()), `CG29: the page sends one check-elements request, for the concept and its 11 elements, with pov=everyone (${ADR7} Decision 3; story 7's plan, "The earlier stories' suites"); got ${rs.length} request(s)${q ? `, ${show([...q.entries()].slice(0, 3))}…` : ''}`);
+    const want = fill(x110, { concept: 'custom nip' });
+    const at = visibleAll(p.env.tree, (x) => flat(vtext(x)) === plain(want));
+    assert(at.length && show(bolds(at[at.length - 1])) === show(['custom nip']), `CG29: "${plain(want)}" (X110), custom nip in bold, stands over the table (${ADR7} Decision 4, "The caption"; B33)`);
+    const terms = headings(p.env.tree).map((x) => x.term);
+    assert(show(terms) === show(w.X102.slice(0, 2)), `CG29: two headings, ${show(w.X102.slice(0, 2))}, and no marks column (${ADR7} Decision 4); got ${show(terms)}`);
+    const choices = buttonsIn(p.env.tree).filter((b) => b.props['aria-pressed'] !== undefined);
+    const strips = visibleAll(p.env.tree, (x) => x.props.role === 'alert');
+    assert(choices.length === 0 && strips.length === 0, `CG29: no choice row and no strip (criterion 6 of story 7); ${choices.length} choice(s), ${strips.length} alert(s)`);
+  });
 });
 
 async function run() {

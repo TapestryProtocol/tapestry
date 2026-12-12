@@ -1,9 +1,10 @@
 /**
- * Every string the Explorer shows in stories tapestry-explorer-read/1 to /6 and tapestry-explorer-nodes/1, keyed by its id in
+ * Every string the Explorer shows in stories tapestry-explorer-read/1 to /7 and tapestry-explorer-nodes/1, keyed by its id in
  * product-team/guides/tapestry-explorer-design-words.md (ADR tapestry-explorer-read/0001 Decision 8, ADR
  * tapestry-explorer-read/0002 Decision 7, ADR tapestry-explorer-read/0003 Decision 10, ADR tapestry-explorer-read/0004
  * Decision 9, ADR tapestry-explorer-read/0005 Decision 8, ADR tapestry-explorer-read/0006 Decision 8, ADR
- * tapestry-explorer-nodes/0001 Implementation notes). A row with several strings is a list, in the words file's
+ * tapestry-explorer-read/0007 Decision 7, ADR tapestry-explorer-nodes/0001 Implementation notes). A row with several
+ * strings is a list, in the words file's
  * order. One string has no row of its own: X119one, the form of X119 for one field, which the words file lacks (ADR
  * tapestry-explorer-read/0004 Decision 10, case 5). WORDS.X33 holds X33's first string alone, "Try again", as story 1
  * set it, so its second string, "Show details", stands beside WORDS as SHOW_DETAILS (story 5, under RS8).
@@ -154,6 +155,17 @@ const WORDS = {
   X128: "Everything else this word holds is in Advanced.",
   X129: "This word's JSON holds no section named {concept key}, so no field of the concept **{concept}** shows here.",
   X247: "The Explorer finds no field that the JSON Schema of the concept **{concept}** names.",
+  // Story tapestry-explorer-read/7 (ADR tapestry-explorer-read/0007 Decision 7): the marks of a concept's Elements
+  // table. X36, X39, X70, X102 and X104 stand above.
+  CP3: "The words that belong to the concept **{concept}**, each with the result of its check.",
+  X37: "The rows are complete. Only the marks are missing.",
+  X38: "The checks did not finish. {m} of {n} elements have no mark.",
+  X103: ["All {n}", "Passes {n}", "Fails {n}", "Could not be checked {n}"],
+  X105: "You can use this when the Explorer has checked every element.",
+  X106: ["and 1 more reason", "and {n} more reasons"],
+  X110: "The concept **{concept}** has no JSON Schema, so nothing checks its elements from here.",
+  X111: "Checking {n} words…",
+  X243: ["Fails first", "Passes first"],
   // Story tapestry-explorer-nodes/1 (ADR tapestry-explorer-nodes/0001 Implementation notes): the Nodes table. W7 holds
   // the five worked-out names, which graph list-nodes fills in its statement (Decision 3). B27 holds the twelve plain
   // meanings of the stored labels, in the order of the words file's section 6.1.
