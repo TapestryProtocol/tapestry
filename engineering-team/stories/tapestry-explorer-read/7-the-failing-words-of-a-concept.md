@@ -1,6 +1,6 @@
 # Story 7: The failing words of a concept
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-12
 **Type:** Feature
 

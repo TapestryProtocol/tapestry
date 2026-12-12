@@ -1,4 +1,4 @@
-# Review: Story 7, The failing words of a concept (round 1)
+# Review: Story 7, The failing words of a concept (rounds 1 and 2)
 
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-12
@@ -105,3 +105,56 @@ The owner fixes findings before the pull request, so each one below is asked too
 **CHANGES_REQUESTED**
 
 One finding blocks: a mark choice whose count is 0, named by the address, leaves the table blank, against ADR 0002's rule that ADR 0007 keeps. It is small, and the rest of the diff meets the story, the ADR with its two amendments, and the plan. The eight non-blocking asks go into the same round, because the owner fixes findings before the pull request.
+
+## Round 2 (2026-12-12)
+
+**Diff:** `git diff a96ec8a0b..d462d8717`, on top of round 1's review commit. Three commits:
+- `a10c081c7`: ADR 0007's Amendment 3, the new ledger row `2026-12-12-concepts-of-nodes-superset-scan`, and the Pointer of row `2026-12-11-async-schema-always-passes`.
+- `ba955ee75`: the tests for round 1's findings, MK17 to MK21 in `test/tapestry-explorer-marks.test.js` and CE14 rewritten in `test/operations/graph/check-elements.test.js`; the test plan's "Review round 1" part; the story's pager Deviation reworded.
+- `d462d8717`: the fixes, in `ElementsTable.jsx`, `explorer.css` and a comment in `_walk.js`.
+
+**Against:** round 1's one blocking and eight non-blocking findings, the story, ADR 0007 with Amendments 1 to 3, ADR 0002's Decision 5, and the test plan.
+
+**Method.** As in round 1, an independent reviewer read the three commits with none of the Implementer's reasoning, read files only, and ran nothing. It checked each finding of round 1 as a fresh claim against the code. I checked its findings against the cited lines and ran the gate myself.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261212T194717Z-17773-8a81`** on `d462d871`: `FAIL, exit 1, 5974 passed, 1 failed, 179 skipped, 329/329 suites; failed: failure-answers-walk`.
+  - **The list** is derived again from `git diff 38be08abb...HEAD` by round 1's script, without the bare `SKILL.md` token (round 1's Harness friction): 107 entries. `safe-to-merge-check` is no longer in it.
+  - **`failure-answers-walk`** failed its one check that `~/.tapestry/lmdb` does not exist, as in round 1. Run alone with `HOME` set to a new empty folder, it passed 21 of 21 and left the folder empty (`20261212T195051Z-42987-39fe`).
+  - **The story's own suites** (passed, failed, skipped): `tapestry-explorer-marks` 21/0/0, `operations/graph/check-elements` 15/0/0, `check-node` 21/0/0, `list-validation-nodes` 11/0/0, `list-elements` 30/0/0, `loops-sweep` 34/0/0, `catalog-counts` 15/0/0, `help-matches-answers` 24/0/0, `tapestry-explorer-concept-lib` 30/0/0, `-concept` 29/0/0, `-wiring` 11/0/0; every caller of `conceptsOf` (`describe-node` 18/0/0, `search` 34/0/0, `list-nodes` 28/0/0, `list-misfits` 25/0/0, `list-misfits-whole-graph` 33/0/0); `external-cli` 55/0/0, `openapi-coverage` 13/0/0, `openapi-document` 10/0/0, and the 14 `tapestry-explorer-*` suites.
+  - **The stubs** refused `docker` seven times, each from a live case that then skips, and `curl` never.
+- [x] **The new tests fail on the old code.** The Tester's red run (`20261212T193200Z-61233-6b61`, `tmp/explorer-7/gate/r2-red.log`) reads MK17 to MK20 failing, each for its finding's reason: MK17 and MK18 because "Could not be checked 0" stays pressed over no row with `choice=` in the address; MK19 because no element carries the class; MK20 because the X105 element has no `hidden`. MK21 and CE14 pass on the old code, as the plan says they must, and the throwaway builds the plan lists fail them: six wrong caches fail CE14 alone, and three broken "Try again"s fail MK21 alone. A fix that judges the count before every mark is in fails MK18, MK5 and MK7.
+- [ ] **Full `npm test`:** not run here, for round 1's reason.
+- [x] **harness-lint:** clean on `d462d8717`.
+- [x] **Browser run** (Implementation, `tmp/explorer-7/browser/notes.md`, gitignored), on a fresh build served by the fake that reaches no instance:
+  - "custom nip" opened at `?choice=fails&sort=marks` (Fails 0): "All 31" pressed, 25 rows on page 1, the address rewritten to `?sort=marks` with replace (history length 2).
+  - word, Light, 1280 px: in the first three cells holding a button, the mark, the reason and the words of "Show details" and "and 3 more reasons" each start 16 px from the cell's edge.
+  - The second request failing, Light, 1280 px: X36 computed `rgb(185, 28, 28)` at weight 600, the second line plain; the X105 element is hidden, and Passes, Fails and Could not be checked each name it by `aria-describedby`. Dark, 760 px: X36 in the dark red tone at semibold.
+
+### Round 1's findings
+
+- **Blocking 1, fixed.** `ElementsTable.jsx:69-80`: the counts are memoised on `rows` and `markOfKey`, the only inputs `markCounts` reads, and `settle` sends a mark choice to "all" on `none || failed || (allIn && counts[v.choice] === 0)`. `allIn` holds only when `useMarks` says IN, which needs `total > 0 && arrived >= total` (`useMarks.js:117-120`), so a choice held while the marks arrive stays held (Decision 4). The "all" choice and the sorts are untouched. `useTableView.js:21-27` calls `settle` inline and its effect depends only on the two address strings, so a new `settle` on each render writes the address once, with replace, as NodesTable already does.
+- **Non-blocking 1, fixed.** `ElementsTable.jsx:147` puts `explorer-failure-title` on X36's span alone; X37 or X38 keeps its plain span.
+- **Non-blocking 2, fixed.** `ElementsTable.jsx:189` adds `hidden` and keeps the id and the class MK6, MK8 and MK16 match on. `explorer-sr-only` sets no `display`, so `hidden` takes the element out of the reading order, and `aria-describedby` still reads it.
+- **Non-blocking 3, fixed.** `explorer.css:853-857` gives the cell's text controls `margin-left: calc(-1 * var(--space-2))`: the marks column keeps the cell's 16 px side padding, and a text control's 8 px is taken back. `explorer-mark-cell` is used only by MarkCell, which only ElementsTable uses, so the word page's "Show details" (`ValidationNodes.jsx:43`) is untouched. RS8's "Show details" in a cell is aligned too, as the comment says. No test pins it, as the plan says on purpose; the browser run measures it.
+- **Non-blocking 4, fixed.** `check-elements.test.js:597-658` wraps `validatorOf` before `_check.js` loads, and guards that loading it compiles nothing. Traced by hand against `validatorFor` (`_check.js:79-95`): it pins one compile per text, 32 held, and least recently used first, since step 8 is a hit only when the cache drops the least recently used.
+- **Non-blocking 5, fixed, with one slip (Non-blocking 1 below).** Amendment 3's callers of `conceptsOf` match `git grep`: `check-elements.js:115`, `describe-node.js:446`, `search.js:178`, `list-nodes.js:310` and `_allMisfits.js:191`, used only by `list-misfits`. `_fields.js:521-530` still opens with `WHERE e.tapestryKey IN $keys`. `_walk.js:182` points to Amendment 2.
+- **Non-blocking 6, fixed.** `resolvePov` (`reads.js:162-169`) sends one statement for `owner`, for no pov, or for the owner's own key, and none for `everyone`; `check-elements.js:111` calls it first, so RS7's path sends seven, as `check-node.js:61` does.
+- **Non-blocking 7, fixed.** MK21 (`marks.test.js:1815-1852`), traced against `useMarks.js:70-110`: "Try again" sends one batch, the failed request's 100 keys, while two are open; the second request's answer then counts; the fake's own `maxOpen` stays at 3 or under, and every key but the failed 100 is asked once.
+- **Non-blocking 8, fixed.** The row's Pointer (`ledger/2026-12-11-async-schema-always-passes.md:21`) names `_check.js`'s `checkOf`, shared by both checks.
+
+### Non-blocking
+
+1. **The new ledger row names the wrong callers of `conceptsOfNodes`.** `ledger/2026-12-12-concepts-of-nodes-superset-scan.md:11` says that `mapNodes` reads it inside each element write, "so `update-node`, `delete-node` and `remove-from-concept` (and every other write through `mapNodes`) pay that cost too". `delete-node.js:174` calls `F.conceptsOfNodes` directly and has no `mapNodes`, and the row leaves out the other callers `git grep` finds: `add-to-concept`, `move-element`, `_properties`, `_memberships`, `_removal`, three rules (`element-fits-schema`, `node-has-a-concept`, `word-types-hold-concept-keys`), the brain rule `tapestry-link-names-a-node`, and the deriver `schema-verdicts`. **Ask:** say that every element write reads it, directly or through `mapNodes`, and so do those rules and the deriver.
+
+### Noted, no change asked
+
+1. The test plan (`7-the-failing-words-of-a-concept.test-plan.md:284`) says round 1 asked for "one blocking change and seven others"; it listed eight. One word.
+2. ElementsTable's header comment (`ElementsTable.jsx:26-36`) lists every way the choice settles but the new one, which only the inline comment at `:72-73` names. One clause: "then a mark choice whose count is 0 opens "All"".
+3. The plan still calls Non-blocking 3 "left to the browser run" (`:208`). That run is done, and this round quotes it above, so the record is here.
+4. ADR 0007's Decisions 2 and 4 carry no pointer to Amendment 3, as Decision 2 carries one to Amendment 1. Optional.
+
+### Verdict (round 2)
+
+**PASS.** Every finding of round 1 is fixed, and the blocking one is tested by two cases that fail on the old code for its reason. The story's acceptance criteria hold as round 1 found them, and nothing in the three commits breaks them. The gate's one failure is this machine's `~/.tapestry/lmdb`, and the suite passes with an empty `HOME`. Amendment 3 waits for the owner's ratification at this gate. The one non-blocking finding and the first two notes change words in a ledger row, the plan and a comment; they are recommended before the pull request, as one commit with a check of just it.
