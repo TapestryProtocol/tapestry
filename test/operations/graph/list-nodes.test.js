@@ -705,7 +705,6 @@ const once = (k, f) => { if (!runs[k]) runs[k] = f(); return runs[k]; };
 /** Requests that a large graph answers with listed false, and one that holds nothing: none reads a node (LN23). */
 const unlisted = () => once('unlisted', () => sizedRun(LARGE, [
   get('none', { pov: 'everyone' }),
-  get('persons', { pov: 'everyone', labels: ['NostrUser'] }),
   get('every', { pov: 'everyone', labels: ['TapestryNode'] }),
   get('tags-every', { pov: 'everyone', labels: ['NostrEventTag', 'TapestryNode'] }),
   get('nothing', { pov: 'everyone', labels: ['NoSuchLabel'] }),
@@ -760,11 +759,12 @@ test('LN22: _storedCounts.js: BOUND is 50,000; quoteLabel writes a label between
   assert(sent.length === 3 && sent[0].startsWith(want[0]) && sent[1] === want[1] && sent[2] === want[2], `storedCounts sends CALL db.labels() once, then ${show(want.slice(1))}: no statement for NoSuchLabel, and none twice; sent ${show(sent)}`);
 });
 
-test('LN23: on a graph of 50,001 TapestryNodes, no labels, NostrUser, TapestryNode and NostrEventTag with TapestryNode each answer listed false with held their stored counts (a sum for two), bound 50,000, total and matched null, offset 0 and no rows; NoSuchLabel answers listed true, held 0, total 0; none sends a statement but CALL db.labels(), the word header and stored counts', () => {
+test('LN23: on a graph of 50,001 TapestryNodes, no labels, TapestryNode and NostrEventTag with TapestryNode each answer listed false with held their stored counts (a sum for two), bound 50,000, total and matched null, offset 0 and no rows; NoSuchLabel answers listed true, held 0, total 0; none sends a statement but CALL db.labels(), the word header and stored counts', () => {
   const { a, queries, stored: st } = unlisted();
   const valid = validator();
   const wordKey = ok(main().a, 'all').wordKey;
-  const cases = [['none', st('TapestryNode')], ['persons', st('NostrUser')], ['every', st('TapestryNode')], ['tags-every', st('NostrEventTag') + st('TapestryNode')]];
+  // NostrUser is not among them: the padded graph holds 49,968 person nodes, within the bound (kick-back, 2026-12-12).
+  const cases = [['none', st('TapestryNode')], ['every', st('TapestryNode')], ['tags-every', st('NostrEventTag') + st('TapestryNode')]];
   for (const [id, held] of cases) {
     const d = ok(a, id);
     assert(same(Object.keys(d).sort(), ANSWER_KEYS), `${id}: the answer has ${show(ANSWER_KEYS)} (${A3}); got ${show(Object.keys(d))}`);
@@ -778,7 +778,7 @@ test('LN23: on a graph of 50,001 TapestryNodes, no labels, NostrUser, TapestryNo
   const allowed = (x) => x.startsWith('CALL db.labels()') || x.startsWith(WORD_START) || /^MATCH \(n:`(?:[^`]|``)+`\) RETURN count\(n\) AS count$/.test(x);
   const other = queries.filter((x) => !allowed(x));
   assert(queries.length > 0 && other.length === 0, `a read past the bound, and one that holds nothing, send only CALL db.labels(), the word header and stored counts, and read no node (${A3}); ${other.length} other statement(s): ${show(other.slice(0, 4))}`);
-  for (const l of ['TapestryNode', 'NostrUser', 'NostrEventTag']) assert(queries.includes(countText(l)), `the stored count of ${l} is read as ${show(countText(l))}; the statements: ${show([...new Set(queries)].slice(0, 12))}`);
+  for (const l of ['TapestryNode', 'NostrEventTag']) assert(queries.includes(countText(l)), `the stored count of ${l} is read as ${show(countText(l))}; the statements: ${show([...new Set(queries)].slice(0, 12))}`);
   assert(!queries.some((x) => x.includes('NoSuchLabel')), `NoSuchLabel, which db.labels() does not list, goes into no statement's text (${A3}); got ${show(queries.filter((x) => x.includes('NoSuchLabel')))}`);
 });
 
@@ -808,10 +808,11 @@ test('LN25: on a large graph, the total and page statements start from the asked
   const wide = queries.filter((x) => x.startsWith(ROWS_ANCHOR));
   assert(wide.length === 0, `a large graph's read never starts from every TapestryNode, ${show(ROWS_ANCHOR)} (${A3}); got ${show(wide.slice(0, 2).map((x) => x.slice(0, 160)))}`);
   const missing = [];
-  for (const labels of [['NostrEventTag'], ['NostrEventTag', 'GraphChange'], ['ListItem'], ['LegacyNode']]) {
+  // LegacyNode only keyless nodes carry: its total is 0, so no page statement follows it (Decision 5; kick-back, 2026-12-12).
+  for (const [labels, want] of [[['NostrEventTag'], 2], [['NostrEventTag', 'GraphChange'], 2], [['ListItem'], 2], [['LegacyNode'], 1]]) {
     const start = labelAnchor(labels);
     const n = queries.filter((x) => x.startsWith(start)).length;
-    if (n < 2) missing.push(`${show(start)}: ${n} statement(s), want the total's and the page's`);
+    if (n < want) missing.push(`${show(start)}: ${n} statement(s), want ${want === 2 ? "the total's and the page's" : "the total's"}`);
   }
   assert(missing.length === 0, `each listed read's total and page statements start from its labels (${A3}, "graph list-nodes"); ${missing.join('; ')}; the statements that start with MATCH (n:\`: ${show([...new Set(queries.filter((x) => x.startsWith('MATCH (n:`')).map((x) => x.slice(0, 90)))])}`);
   assert(!queries.some((x) => x.includes('NoSuchLabel')), `a label db.labels() does not list goes into no statement (${A3}); got ${show(queries.filter((x) => x.includes('NoSuchLabel')).map((x) => x.slice(0, 120)))}`);

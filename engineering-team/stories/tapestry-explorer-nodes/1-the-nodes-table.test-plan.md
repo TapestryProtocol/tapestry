@@ -500,19 +500,19 @@ The suites read the statements sent from the fake's log, as LN18 does. The bound
   - `BOUND` is 50,000.
   - `quoteLabel` gives `` `NostrUser` ``, `` `Odd``Label` `` and `` `a b` ``.
   - Given a recording read, `storedCounts(read, ['TapestryNode', 'NoSuchLabel', 'Odd`Label', 'TapestryNode'])` gives the Map `TapestryNode → 3883481, NoSuchLabel → 0, Odd`Label → 2`. It sends `CALL db.labels()`, then the two count statements, in that order and nothing more.
-- **LN23.** On the 50,001 graph, four reads each answer `listed: false`: no labels, NostrUser, TapestryNode, and NostrEventTag with TapestryNode.
+- **LN23.** On the 50,001 graph, three reads each answer `listed: false`: no labels, TapestryNode, and NostrEventTag with TapestryNode.
   - Each has `held` equal to its stored counts summed, and `bound` 50,000.
   - `total` and `matched` are `null`, `offset` is 0, there are no rows, and `wordKey` is the small graph's.
   - Each validates against the declared result.
   - NoSuchLabel answers `listed: true`, `held` 0, `total` 0, `matched` 0.
-  - The run's log holds only `CALL db.labels()`, the word header (`MATCH (h:TapestryNode {uuid: $word})`) and stored-count statements. That includes the counts of TapestryNode, NostrUser and NostrEventTag. No statement names NoSuchLabel.
+  - The run's log holds only `CALL db.labels()`, the word header (`MATCH (h:TapestryNode {uuid: $word})`) and stored-count statements. That includes the counts of TapestryNode and NostrEventTag. No statement names NoSuchLabel.
 - **LN24.** On the 50,001 graph, seven reads equal the small graph's answers in every key but the three new ones: `first-0`, `in-7`, `past-100`, `tags-rover`, `two-node`, `owner-listitem` and `keyless-label` (LegacyNode).
   - Each has `held` as the asked labels' stored counts summed, `listed: true` and `bound` 50,000, and validates.
   - NostrEventTag and GraphChange sorted by labels, Z to A, give the hand answer's 13 rows in its order.
   - NostrEventTag with NoSuchLabel holds NostrEventTag's count and lists its 8 rows.
 - **LN25.** In that run's log:
   - No statement starts ``MATCH (n:TapestryNode) WHERE n.tapestryKey``.
-  - The total and page statements of each listed read start ``MATCH (n:`A`|`B`) WHERE n:TapestryNode``, with the labels in the order asked. That covers NostrEventTag; NostrEventTag and GraphChange; ListItem; and LegacyNode, at least two statements each.
+  - The total and page statements of each listed read start ``MATCH (n:`A`|`B`) WHERE n:TapestryNode``, with the labels in the order asked. That covers NostrEventTag; NostrEventTag and GraphChange; and ListItem, at least two statements each. LegacyNode gets at least one: its total is 0, so no page statement follows.
   - No statement names NoSuchLabel.
 - **LN26.** On the 50,000 graph, `first-0` and `two-node` answer `listed: true` and `held` 50,000, with the small graph's rows.
   - The log holds the stored count of TapestryNode and Decision 5's anchor, and no label anchor.
@@ -619,4 +619,8 @@ Each run's full output is in the session's scratchpad, and is copied to the main
 | `tapestry-explorer-nodes-lib` | 17 passed, 3 failed | NL17: WORDS has no X244, X245 or X246; NL18 and NL19: `explorerNodes.js` exports no `overOf` or `labelOff` |
 | `tapestry-explorer-nodes` | 25 passed, 5 failed | NP26, NP29 and NP30: the page never shows X244 or X245; NP27: no button is disabled above the bound; NP28: X246 does not show |
 | `tapestry-explorer-lib`, `-page`, `-wiring`, `-table`, `-table-lib`, `-concept`, `-concept-lib` | 8, 37, 11, 20, 25, 28 and 24 passed, 0 failed | none |
+
+**Kick-back during Implementation (2026-12-12).** Two tests were wrong, not the code, and went back to the Tester:
+- **LN23** asked for NostrUser to be past the bound. The padded graph holds 49,968 person nodes, which is within it, so the read rightly lists them. The case is dropped; TapestryNode alone still covers one label past the bound.
+- **LN25** asked for two LegacyNode statements. LegacyNode holds only keyless nodes, so its total is 0 and Decision 5 sends no page statement. The test now asks for the total's alone.
 
