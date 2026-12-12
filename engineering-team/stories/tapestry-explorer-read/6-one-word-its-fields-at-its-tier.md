@@ -158,6 +158,7 @@ The smoke test passed signed out:
 A Chrome session already signed in on production then opened the word page, read-only. Its reads answered, so the session is the owner's or an admin's.
 - **The concept header of dog**, seen from concept header: TL2, with Names and Description "Not set", no X129, and X128. Its fields read answered 200, and the console showed no error. The Tapestry LMDB holds no Tapestry JSON for it, and the reason RS5 says a build ran on 22 Nov 2026. So no word with a held Tapestry JSON was found to show Tier 2 on production.
 - **Rover**, from dog's Elements tab: the word page reads "No node in this graph has this tapestryKey." That is story 5's page read, and it fails before this story's read is sent. On production, Rover carries the labels NostrEvent and ListItem but not TapestryNode, which the word page's reads match. 148 of production's 466 list items lack that label; staging has none. OPEN.md row `2026-12-12-production-items-lack-tapestrynode-label` holds the finding.
+- **Later the same day:** production ran `lifecycle migrate --migration tapestry-keys`, which it had never run, and every node now carries the label. Rover's word page opens at Tier 1, marked Fails, because production's Tapestry LMDB holds no Tapestry JSON (RS5; OPEN.md row `2026-12-12-production-lmdb-holds-no-tapestry-json`). OPEN.md row `2026-12-12-production-items-lack-tapestrynode-label` records the run and is closed.
 
 The records are in the main checkout's `tmp/explorer-6/production/`.
 
