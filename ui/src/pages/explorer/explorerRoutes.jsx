@@ -9,17 +9,15 @@ import PropertiesTable from './PropertiesTable';
 import CoreNodesTable from './CoreNodesTable';
 import RelationshipsTable from './RelationshipsTable';
 import WordPage from './WordPage';
-import NodesPage from './NodesPage';
 
 /**
  * The Explorer's child routes (ADR tapestry-explorer-read/0003 Decision 5; ADR tapestry-explorer-read/0004 Decision 4;
- * ADR tapestry-explorer-read/0005 Decision 6; ADR tapestry-explorer-nodes/0001 Decision 7). App.jsx mounts them under
- * one route, { path: '/explorer', element: <ExplorerPage />, children: explorerRoutes }, whose page keeps the gate and
- * the frame and renders the matched child through <Outlet>.
+ * ADR tapestry-explorer-read/0005 Decision 6). App.jsx mounts them under one route,
+ * { path: '/explorer', element: <ExplorerPage />, children: explorerRoutes }, whose page keeps the gate and the frame
+ * and renders the matched child through <Outlet>.
  *
  *   /explorer                          the Concepts table, with replace
  *   /explorer/concepts                 the Concepts page: K1's head and the Concepts table
- *   /explorer/nodes                    the Nodes page: K1's head and the Nodes table
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and
  *                                      /relationships open its tables
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
@@ -52,7 +50,6 @@ const explorerRoutes = [
     ],
   },
   { path: 'node/:key', element: <WordPage /> },
-  { path: 'nodes', element: <NodesPage /> },
   { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },
 ];
 

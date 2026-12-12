@@ -900,13 +900,3 @@
   border-radius: var(--radius-sm);
   overflow-wrap: anywhere;
 }
-
-/* The Nodes table (tapestry-explorer-nodes #1; ADR tapestry-explorer-nodes/0001 Decision 7). Its label buttons stand in
-   their own filter row over the filter box, as a Relationships table's type buttons do, each a Choice button above
-   with its label in the type class .mono. Its Labels cell holds the square tags above, 20 px high from --tag-h, and a
-   column with no sort button takes .explorer-heading-plain above, so the heading row keeps its height. A worked-out
-   name stands over its caption X84, as a set's caption stands under its name. */
-.explorer .explorer-worked-name {
-  display: flex;
-  flex-direction: column;
-}

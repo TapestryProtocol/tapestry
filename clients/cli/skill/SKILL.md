@@ -130,7 +130,7 @@ Two habits save the most calls:
 
 | Job | Operations |
 |---|---|
-| Find | `graph resolve`, `graph search`, `graph list-concepts`, `graph list-nodes`, `graph list-labels`, `graph list-tapestries`, `graph history` |
+| Find | `graph resolve`, `graph search`, `graph list-concepts`, `graph list-tapestries`, `graph history` |
 | Read | `graph describe-concept`, `graph describe-node`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts` |
 | Make | `graph create-concept`, `graph create-element`, `graph create-set`, `graph link-set`, `graph add-to-concept`, `graph add-property`, `graph enumerate`, `graph mark-field`, `graph add-relationship`, `graph batch` |
 | Change | `graph update-node`, `graph update-concept`, `graph update-property`, `graph set-schema`, `graph move-element`, `graph map-fields` |
@@ -147,7 +147,6 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 - You have a name, a slug, an address or a key: `graph resolve`. It answers every node the reference names. A name can name more than one node, so read each answer's concepts before you pick one.
 - You have some words, not a name: `graph search`. It finds concepts and elements whose names and fields hold the words, best first.
 - You want the concepts there are: `graph list-concepts`, every concept header with its names, its description and its tapestryKey. Look here before you make a concept, to see whether one like it is already there.
-- You want every node there is, of any kind: `graph list-nodes`, a page at a time, each with its kind, its labels, its concepts and, for a node with no name of its own, the name the Explorer works out for it. Narrow it by label and by name. `graph list-labels` counts the nodes that carry each label.
 - You want the tapestries: `graph list-tapestries`.
 - You want what changed, who changed it or since when: `graph history`.
 
