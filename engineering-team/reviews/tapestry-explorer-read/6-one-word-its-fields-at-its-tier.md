@@ -150,3 +150,67 @@ The diff meets every criterion, the ADR and the plan. Each criterion has tests t
 
 - [ ] Story `**Status:**` flipped to `Done` in place. Not done by this Reviewer: the brief for this review allowed no edit but this file and no commit, so the flip goes with the commit of this review.
 - [ ] Completion detection: reported in the chat, not in this file.
+
+## Review round 2 (2026-12-12)
+
+**Diff:** `git diff 294a5c5fd..2072f7908`, on top of round 1's diff. One commit, test-only:
+- `2072f7908`: two checks added to `test/tapestry-explorer-fields.test.js` (WF11 at `:1204-1213`, WF12 at `:1255-1269`, with the suite's header lines for both), and the test plan's "Amendment at Review round 1" (`6-one-word-its-fields-at-its-tier.test-plan.md:144-149`).
+
+Non-blocking 2's browser run left records and no commit: `tmp/explorer-6/browser/notes.md`, `fake-api.js`, `build.log` and `dist/`. `git diff ea5b4bbe2 2072f7908 -- src ui` is empty, so no production code changed in this round.
+
+**Against:** round 1's two non-blocking findings, the story's Deviations, the test plan, and the drawings R3-Rover, R3-NarrowRover, R3-WordFails and R3-PhysicsOutside.
+
+**Method.** As in round 1, every run went through `tmp/explorer-6/safe/safe-run.sh`, and nothing reached the local stack. I re-ran every one of round 1's page mutants against the new suite myself, not just the two named. The mutant tooling (`tmp/explorer-6/review/mutate-hook.js`, `mutants.js`, `page-mutants.json`) is byte-identical to round 1's copies. `r2-mutants.json`'s two entries are round 1's P4 and P14, unchanged. I read the browser notes and the fake, and checked the build against the code. I have no browser in this session, so the screens themselves rest on the notes.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **The fields suite alone:** 16 passed, 0 failed (`tmp/explorer-6/review/fields-r2.log`). `grep -c safebin:` gives 0.
+- [x] **Mutants, all 19 page mutants of round 1** (`tmp/explorer-6/review/mutants-page-r2-review.log`). The suite now catches all 19:
+  - P4 (X129 at TL6) fails WF11.
+  - P14 (X128 while the fields read runs or after it fails) fails WF12.
+  - The other 17 are still caught. P6, P11 and P18 now also fail one of the new checks.
+  - This matches the coordinator's `tmp/explorer-6/review/mutants-r2.log`.
+- [ ] **Scoped gate, run `20261212T194947Z-81153-7901`.** `gate:status` reads: `20261212T194947Z-81153-7901 [explorer-6-review-r2] started 2026-12-12T19:49:47.921Z on 2072f790 — FAIL, exit 1, 215 passed, 2 failed, 1 skipped, 9/9 suites; failed: harness-lint`.
+  - **The list:** the changed suite and its neighbours, and the suites that scan every test file or harness document. That is `tapestry-explorer-fields` 16/0, `-fields-lib` 14/0, `-word` 18/0, `-word-lib` 27/0, `-wiring` 11/0, `gate-result-record` 34/0, `stack-free-npm-test` 6/0/1, `ledger-row-ids` 6/0 and `harness-lint` 83/2. Round 1's full list ran on `ea5b4bbe2`. Since then only one test file and the plan changed, so the operations entries were not run again.
+  - **The two failures** are `harness-lint`'s two real-repo checks, in a full clone and in a shallow one. Both report one violation, and `scripts/harness-lint.sh` names it: `L1 … review … is PASS-final but story status is 'Approved'`. Round 1's commit `294a5c5fd` recorded the PASS but, under that round's brief, not the story's flip. The flip below clears it (see the next item). The `safebin:` count is 0.
+- [x] **harness-lint after the flip:**
+  - `scripts/harness-lint.sh` reads `harness-lint: clean (0 violations)` in the working tree.
+  - The suite (`tmp/explorer-6/review/harness-lint-r2-after-flip.log`) passes 84 and fails 1. The one is the shallow-clone check, which clones the committed tree and so still sees round 1's commit. It clears when the commit carrying this section and the flip lands.
+
+### Round 1's findings
+
+| Finding | Result |
+|---|---|
+| Non-blocking 1: the page's two Deviations unpinned (`WordFields.jsx:87`, `:117`) | **Resolved.** WF11 now opens the record seen from relationship with its check held. At TL6 it reads Name and Description over three skeleton rows with no X129 (`pageWrong` without `x129` asserts its absence). It releases the check and asserts TL2 with X129 under the rows and X128 after the card. WF12 now opens Rover seen from word, Tier 1. With the fields read held, it asserts TL2, the reading caption over three skeletons and no X128. Then it asserts the Tier 1 rows with X128 under the card. With the read failing (500), it asserts no X128. Each mutant now fails exactly the test that names its Deviation, and the plan's Amendment says so accurately. |
+| Non-blocking 2: no browser run (`explorer.css:909-995`) | **Resolved, on the notes' evidence.** The run covered every case I asked for, plus blank word (X247), Biscuit, grocery list (TL4), the unusable-schema word (TL3) and tapestry protocol with no Tapestry JSON. It covered the four states: slow marks on the record matching R3-PhysicsOutside, failed marks (TL7, X36), a slow fields read, and a failed fields read whose Try again repeats that read alone. It ran in Dark at 1440 px and in Light at 760 px. At 760 px each label stands over its value, and nothing runs past the 760 px page, a 104-character value and a 76-character field name included. "Not set" is `rgb(102,112,127)` on white, which works out to about 5.0:1. The notes report nothing that differs from the drawings. I checked the evidence I could check: the build (`build.log`, exit 0) holds story 6's code, its stylesheet holds the `max-width: 1023px` rule for `explorer-field-list`, and no production file changed after `ea5b4bbe2`, so the build is the reviewed code. `fake-api.js` is story 5's server plus the `list-node-fields` route and story 6's cases. It only listens on 127.0.0.1 and opens no outbound request, and its answer has the read's shape. The temporary `launch.json` entry is gone. |
+| Noted: the narrow layout's `display: block` cells | Partly checked. In Chromium's accessibility tree the table keeps its table role at 760 px, every label is `th scope="row"`, and there is one status region after the card's title and one on the tier line. The tool shows no row or cell roles at either width, so how VoiceOver in Safari reads the stacked rows is still unchecked. It stays noted, with no change asked, since R3-NarrowRover's own markup has the same weakness. |
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+None.
+
+### Noted, no change asked
+
+- **The fake's grocery list and odd word show X129**, because the fake's Tapestry JSON for each lacks the section of its concept: `note` and `sampler`. That is the story's rule, X129 at either tier whenever a held Tapestry JSON lacks the section. The suite's fixtures hold those sections, which is why WF10 sees no X129.
+- **Round 1's PASS left the tree failing harness-lint L1** until this round's flip, because round 1's brief withheld the Status flip that workflow 5 puts in the PASS commit. The flip and this round's section belong in one commit.
+
+### Harness friction
+
+1. None new. The L1 failure is the harness working as meant: it caught a PASS committed without its story flip.
+
+### Verdict (round 2)
+
+**PASS.** Both of round 1's non-blocking findings are resolved, and nothing new blocks.
+- The two Deviations now each have a test, and that test fails on its mutant. All 19 page mutants are caught.
+- The browser run covers the asked cases and states, in both themes and at both widths, on a build of the reviewed code served by a fake that reaches no instance, and it found nothing to change.
+- No production code changed in this round.
+- The only red check, harness-lint L1, is cleared by flipping the story to Done in the same commit as this section.
+
+### On PASS (round 2)
+
+- [x] Story `**Status:**` flipped to `Done` in place (`engineering-team/stories/tapestry-explorer-read/6-one-word-its-fields-at-its-tier.md:3`). Nothing else edited, and no commit: the coordinator commits this section and the flip together.
+- [ ] Completion detection: reported in the chat, not in this file.

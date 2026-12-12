@@ -1,6 +1,6 @@
 # Story 6: One word: its fields at its tier
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-12
 **Type:** Feature
 
