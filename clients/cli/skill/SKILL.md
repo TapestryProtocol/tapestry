@@ -131,7 +131,7 @@ Two habits save the most calls:
 | Job | Operations |
 |---|---|
 | Find | `graph resolve`, `graph search`, `graph list-concepts`, `graph list-nodes`, `graph list-labels`, `graph list-tapestries`, `graph history` |
-| Read | `graph describe-concept`, `graph describe-node`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts` |
+| Read | `graph describe-concept`, `graph describe-node`, `graph picture`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts` |
 | Make | `graph create-concept`, `graph create-element`, `graph create-set`, `graph link-set`, `graph add-to-concept`, `graph add-property`, `graph enumerate`, `graph mark-field`, `graph add-relationship`, `graph batch` |
 | Change | `graph update-node`, `graph update-concept`, `graph update-property`, `graph set-schema`, `graph move-element`, `graph map-fields` |
 | Remove | `graph delete-node`, `graph delete-set`, `graph delete-concept`, `graph remove-from-concept`, `graph unlink-set`, `graph remove-relationship`, `graph remove-property`, `graph unenumerate`, `graph unmark-field` |
@@ -155,6 +155,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 
 - A concept, whole: `graph describe-concept` gives its schema, its properties, its sets, its elements and its `superset`, the key that sets and links hang from. Read it before you make elements of a concept, so you know which fields its schema asks for.
 - One node, whole: `graph describe-node` gives its fields, its tags, its relationships and its concepts, each with whether it fits.
+- The whole graph's concept-level picture: `graph picture` gives every concept header paired with its superset, its own-concept enumerated properties, the solid class-thread relationships between pairs, and cross-concept joins through properties, schemas or nested sets, in one unpaged read.
 - The members of a concept or a set: `graph list-elements`. Give it a set to list only that set's elements.
 - A concept's parts, one kind at a time: `graph list-sets`, `graph list-properties` and `graph list-core-nodes`.
 - Relationships: `graph list-relationships` for one node's, in and out. `graph list-concept-relationships` for the ones a concept's graphs list. `graph walk` follows chosen types out from a node, step by step.
