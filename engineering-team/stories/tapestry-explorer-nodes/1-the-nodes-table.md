@@ -139,7 +139,7 @@ These are the build's own small calls. ADR 0001's Amendment 1 holds the one plac
   - If two NostrUser nodes share a public key, `R.trust` counts a row twice. Other reads share this.
 - **`clients/cli/skill/SKILL.md`** names both reads in the Find job's row and section, as help-matches-answers' HM23 requires of every catalog operation.
 - **The page.**
-  - The 300 ms filter pause counts as reading: X77 shows and Prev and Next are off. Any other change in that window goes with the filter's read. Over an answer that matched nothing, the foot with X77 stands in X80's place while a read waits (ADR Amendment 2, from review round 1).
+  - The 300 ms filter pause counts as reading: X77 shows and Prev and Next are off. Any other change in that window goes with the filter's read. Over an answer that matched nothing, the foot with X77 stands in X80's place while a read waits, unless the filter is again the one that matched nothing (ADR Amendment 2, from review rounds 1 and 2).
   - The label buttons and the filter box appear once the first page is in. During the first read the card shows CP2 and the skeleton, as the Concepts table hides its choices.
   - L17 keeps CP2 above it, as the Concepts table keeps CP1 over L16.
   - A word with no name of its own still links, with X84 as its caption, as the Elements table does.

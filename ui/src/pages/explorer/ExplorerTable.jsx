@@ -222,7 +222,9 @@ export default function ExplorerTable({
   const arranged = waits ? arrange(rows, shown, spec) : target;
   const reading = !!(paged && paged.reading);
   // A paged table's line and its "nothing matched" name the filter of the answer on screen, which a read still to
-  // come, or one that failed, has not replaced (ADR tapestry-explorer-nodes/0001 Amendment 2).
+  // come, or one that failed, has not replaced. Over nothing matched, a read on its way shows X77, unless the rows it
+  // asks for run backwards: the filter is again the one that matched nothing (ADR tapestry-explorer-nodes/0001
+  // Amendment 2).
   const shownFilter = paged ? paged.filter || '' : view.filter;
   const line = reading ? { id: 'X77', values: paged.asked } : totalLine(target, paged ? { ...view, filter: shownFilter } : view);
   const whole = paged ? paged.total : rows.length;
@@ -303,7 +305,7 @@ export default function ExplorerTable({
           <p className="body-small">{WORDS.X115}</p>
         </div>
       ) : arranged.matched === 0 ? (
-        reading ? (
+        reading && paged.asked.b >= paged.asked.a ? (
           <div className="explorer-foot">
             <p className="body-small explorer-total">{totalText(line, noun)}</p>
           </div>
