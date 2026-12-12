@@ -109,6 +109,19 @@ On 2026-12-12, from 16:45 to 16:48 UTC, the Product Owner read the owner's insta
 - **tapestry protocol** is an element of tapestry, graph and word. A build ran on it on 5 Dec 2026, and the Tapestry LMDB holds no Tapestry JSON for it, so it fails all three with RS5.
 - **The concept header of physics glossary entry** is an element of concept header and word. It carries no build date, and the Tapestry LMDB holds no Tapestry JSON for it, so it fails both with RS4.
 
+## Deviations
+
+Logged at Implementation (2026-12-12), each a judgment call too small for an ADR amendment.
+
+- **X129 waits for the tier.** While the tier line reads TL6, the card shows Name and Description over the skeleton rows and no X129; X129 shows once the mark arrives. The waiting state then matches R3-PhysicsOutside. `fieldsOf` still gives `noSection` at TL6 (test plan, Notes for the Implementer).
+- **X128 waits for the fields read.** X128 shows once the card's own read has answered. It does not show while that read runs or after it fails, since "Everything else this word holds" refers to fields the card shows. When the check fails (TL7) and the fields read answered, X128 shows, as criterion 6 asks.
+- **A field name is mono at semibold weight.** R3-Rover, R3-NarrowRover and R3-PhysicsOutside draw every label cell semibold. The ADR's "a field name is mono" holds, and the weight follows the drawings.
+- **`list-node-fields` copies two one-line formulas from `check-node`:** the label it gives `readSchema` and the ternary that decides `json`. Exporting them would change `check-node` beyond Decision 3. The label only shapes a problem text the read throws away.
+- **`fieldsNamed`** returns null for an undefined key as well as a null one, and reads `schema.properties[key]` without an own-property check, as `describe-concept` does. A concept with no key still has its JSON Schema compiled before `fieldsNamed` returns null.
+- **`sections`** keeps the stored Tapestry JSON's key order.
+- **The CLI skill lists the new read** (`clients/cli/skill/SKILL.md`, the Read row and the bullet on a node's concepts). `help-matches-answers.test.js` HM23 requires every catalog operation there, as story 5's implementation did for its three reads. The ADR's Consequences did not name the file.
+- **Test amendment.** `tapestry-explorer-wiring.test.js` S4's address list gained `/api/tapestry/graph/list-node-fields`, which the test plan missed (its Amendment at Implementation). The Tester made the change; no test was weakened.
+
 ## Linked artifacts
 
 - ADR: [0006-one-word-its-fields-at-its-tier-a-fields-read-and-the-tier-in-the-page.md](../../decisions/tapestry-explorer-read/0006-one-word-its-fields-at-its-tier-a-fields-read-and-the-tier-in-the-page.md)

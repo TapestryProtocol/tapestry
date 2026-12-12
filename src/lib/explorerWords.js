@@ -1,9 +1,9 @@
 /**
- * Every string the Explorer shows in stories tapestry-explorer-read/1 to /5 and tapestry-explorer-nodes/1, keyed by its id in
+ * Every string the Explorer shows in stories tapestry-explorer-read/1 to /6 and tapestry-explorer-nodes/1, keyed by its id in
  * product-team/guides/tapestry-explorer-design-words.md (ADR tapestry-explorer-read/0001 Decision 8, ADR
  * tapestry-explorer-read/0002 Decision 7, ADR tapestry-explorer-read/0003 Decision 10, ADR tapestry-explorer-read/0004
- * Decision 9, ADR tapestry-explorer-read/0005 Decision 8, ADR tapestry-explorer-nodes/0001 Implementation notes). A row
- * with several strings is a list, in the words file's
+ * Decision 9, ADR tapestry-explorer-read/0005 Decision 8, ADR tapestry-explorer-read/0006 Decision 8, ADR
+ * tapestry-explorer-nodes/0001 Implementation notes). A row with several strings is a list, in the words file's
  * order. One string has no row of its own: X119one, the form of X119 for one field, which the words file lacks (ADR
  * tapestry-explorer-read/0004 Decision 10, case 5). WORDS.X33 holds X33's first string alone, "Try again", as story 1
  * set it, so its second string, "Show details", stands beside WORDS as SHOW_DETAILS (story 5, under RS8).
@@ -141,6 +141,19 @@ const WORDS = {
   X137: ["Its word types also name {names}. The graph joins this word to none of them.", "Its word types also name {name}. The graph does not join this word to it."],
   RS6: ["{path} must be {value}. It holds {what it holds}.", "{path} must be the one value {value}. It holds a list: {items}."],
   RS7: ["Its word types do not say it is a {kind}.", "The JSON Schema of the concept **{concept}** asks for “{constant}” among this word's word types. They hold {what they hold}."],
+  // Story tapestry-explorer-read/6 (ADR tapestry-explorer-read/0006 Decision 8): a word's tier line and its fields card.
+  // The first version shows TL1 to TL7 and no Tier 3, so TL8 and TL9 are not here; TL5 is retired (PRD D53).
+  TL1: "Tier 2, schema-driven · the fields that the JSON Schema of the concept **{concept}** names",
+  TL2: "Tier 1, generic · name and description, because this word fails the JSON Schema of the concept **{concept}**",
+  TL3: "Tier 1, generic · name and description, because the Explorer could not check this word",
+  TL4: "Tier 1, generic · name and description, because the concept **{concept}** has no JSON Schema",
+  TL6: "Working out which view to show…",
+  TL7: "Tier 1, generic · the check did not run",
+  L1: "Fields",
+  X127: ["Name", "Description"],
+  X128: "Everything else this word holds is in Advanced.",
+  X129: "This word's JSON holds no section named {concept key}, so no field of the concept **{concept}** shows here.",
+  X247: "The Explorer finds no field that the JSON Schema of the concept **{concept}** names.",
   // Story tapestry-explorer-nodes/1 (ADR tapestry-explorer-nodes/0001 Implementation notes): the Nodes table. W7 holds
   // the five worked-out names, which graph list-nodes fills in its statement (Decision 3). B27 holds the twelve plain
   // meanings of the stored labels, in the order of the words file's section 6.1.
@@ -171,7 +184,7 @@ const SHOW_DETAILS = 'Show details';
 // Story 4 adds the same for its three tables, and the nouns of the Properties and Relationships tables. Story 5 adds
 // {name} for the word page's read, in X43 and X85's fourth form, and for its card "Which concepts it belongs to", in X43.
 // Story nodes/1 adds {name} for the Nodes table's read, in X43, and the nouns of X80 and X73; L17 fills {graph} from
-// `graph`.
+// `graph`. Story 6 adds {name} for the word page's card "Fields", in X43 and X85's fourth form.
 const FILLS = {
   concepts: 'the concepts of this graph',
   counts: 'the counts',
@@ -199,6 +212,7 @@ const FILLS = {
   theNodes: 'the nodes of this graph',
   nodeThing: 'node',
   nodeThings: 'nodes',
+  wordFields: "this word's fields",
 };
 
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the

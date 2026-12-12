@@ -139,6 +139,8 @@ test/stack-free-npm-test.test.js (run())         6 passed, 0 failed, 1 skipped  
 
 Each suite was also checked against a throwaway implementation outside the repository, then removed: the pure-module suite passed 14 of 14 on a reference of the contract and caught all 20 deliberate mistakes; the page suite passed 16 of 16 on a stand-in page (story 5's suite 18 of 18 on it) and caught 39 of 40 broken copies; the one it missed, Tier 2 from one passing row of a concept with two JSON Schema nodes, is FL3's and FL7's to catch. The read's hand answers were checked against the seed and against the built `check-node` and `list-node-concepts` over it: all 14 nodes and all 18 `fieldsNamed` cases agree.
 
+**Amendment at Implementation (2026-12-12).** `test/tapestry-explorer-wiring.test.js`'s S4 keeps the list of addresses an Explorer file may name (`ADDRESSES`), and story 5's Test Design added its three reads there. This plan missed the fourth: the built `WordFields.jsx`, which WF16 requires to name `/api/tapestry/graph/list-node-fields`, failed S4 on that address alone. The Tester added it to `ADDRESSES`, with a comment naming story 6. S4 passed 11 of 11 before only because `WordFields.jsx` did not exist.
+
 Notes for the Implementer:
 
 - `explorerWord.js` exports its own `valueOf(v)`, which shadows `Object.prototype.valueOf` on the exports object; the suite counts only the module's own properties.
