@@ -158,3 +158,14 @@ One finding blocks: a mark choice whose count is 0, named by the address, leaves
 ### Verdict (round 2)
 
 **PASS.** Every finding of round 1 is fixed, and the blocking one is tested by two cases that fail on the old code for its reason. The story's acceptance criteria hold as round 1 found them, and nothing in the three commits breaks them. The gate's one failure is this machine's `~/.tapestry/lmdb`, and the suite passes with an empty `HOME`. Amendment 3 waits for the owner's ratification at this gate. The one non-blocking finding and the first two notes change words in a ledger row, the plan and a comment; they are recommended before the pull request, as one commit with a check of just it.
+
+### Check of round 2's fixes (2026-12-12)
+
+The owner ratified Amendment 3 at the round 2 gate. `1e1bcef5c` changes words in the ADR, the ledger row and the test plan, and the header comment of `ElementsTable.jsx`. It changes no line of code.
+
+1. Non-blocking 1: the ledger row says the element writes read `conceptsOfNodes` directly or through `mapNodes`, names `delete-node`, `add-to-concept` and `move-element` among them, and names the three rules, the brain rule and the deriver, as `git grep` finds them.
+2. Note 1: the test plan counts eight non-blocking findings.
+3. Note 2: the header comment says a mark choice whose count is 0 opens "All" once every mark is in.
+4. Note 4: Amendment 3's heading says it is ratified, and Decisions 2 and 4 point to it.
+
+The marks, concept and wiring suites, harness-lint and ledger-row-ids pass 152 of 152 (run `20261212T200108Z-8669-72f6`), and harness-lint is clean. The verdict stays **PASS**.
