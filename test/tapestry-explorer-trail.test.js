@@ -56,6 +56,19 @@
  *        name shown before its page reads; "Whole graph" alone on X49; no context row during the role check or on a
  *        refusal (criterion 8)
  *   TR14 every link of ADR Decision 6 goes through useTrailLinks; none spells an address with conceptPath or nodePath
+ *   TR15 the context row's looks: each step's name 44 px high, the row's items 8 px apart, the list's steps 4 px apart,
+ *        every font weight in explorer.css a token (ADR Amendment 2, item 1; R3-WordNoRoute)
+ *
+ * Review round 1 (ADR Amendment 2) adds checks to four tests. TR4: every step carries the name class TR15 reads. TR5:
+ * Back to the pressed trail finds it folded, and the press moves focus to the first step it shows, once. TR9: "Copy
+ * link" is a text control, and X15 stays gone on Back to the address it was refused at. TR13: the key of a step whose
+ * name has not arrived is set in mono. TR15 is new. Refs inside the trail get a node whose focus() the test records;
+ * no other ref is attached, as before.
+ *
+ * EXPECTED NOW (review round 1, before its fixes): TR4, TR5, TR9, TR13 and TR15 FAIL, each at a round-1 check. No step
+ * carries explorer-trail-name. Back opens the pressed trail, and the press moves no focus. "Copy link" is the design
+ * system's secondary Button, and X15 comes back on Back. A key is in the body font. explorer.css's gaps are 16 and
+ * 8 px, it has no explorer-trail-name rule, and the current step's weight is 600. Every other test passes.
  *
  * EXPECTED NOW (pre-implementation): TR0 PASSES, and must keep passing: it shows the fake graph's answers draw the
  * links the other tests press. TR1 to TR13 FAIL at their first check of the trail: no element nav named "Where you are"
@@ -572,7 +585,8 @@ async function open(o = {}) {
   try {
     const ref = { router: p.router, unmatched: [] };
     p.ref = ref;
-    p.env = jsxEnv({ stubs: (h) => stubMap(h, ref) });
+    p.focused = [];
+    p.env = jsxEnv({ stubs: (h) => stubMap(h, ref), onCommit: (tree) => attachTrailRefs(tree, p) });
     ref.React = p.env.React;
     const page = p.env.load(PAGE);
     const routesMod = p.env.load(ROUTES);
@@ -586,6 +600,16 @@ async function open(o = {}) {
   } catch (err) {
     p.restore();
     throw err;
+  }
+}
+/** Refs inside the trail get a node whose focus() records the element; no other ref is attached (review round 1). */
+function attachTrailRefs(tree, p) {
+  for (const nav of navsNamed(tree, X.where())) {
+    for (const x of all(nav, (y) => isNode(y) && y.props.ref)) {
+      const node = { focus() { p.focused.push(x); }, blur() {}, scrollIntoView() {} };
+      if (typeof x.props.ref === 'function') x.props.ref(node);
+      else if (x.props.ref && typeof x.props.ref === 'object') x.props.ref.current = node;
+    }
   }
 }
 async function calm(p) {
@@ -611,6 +635,7 @@ async function withExplorer(o, body) {
 const isNode = (x) => !!x && typeof x === 'object' && !!x.props;
 const isHidden = (x) => isNode(x) && (x.props['aria-hidden'] === true || x.props['aria-hidden'] === 'true');
 const flat = (s) => String(s).replace(/\s+/g, ' ').trim();
+const classes = (x) => String((x && x.props && x.props.className) || '').split(/\s+/).filter(Boolean);
 function vtext(x) {
   if (x === null || x === undefined) return '';
   if (typeof x === 'string') return x;
@@ -751,6 +776,8 @@ test('TR4 [AC2]: the trail is one nav named X12 outside main; its separators are
     const current = all(nav, (x) => isNode(x) && x.props['aria-current'] === 'page');
     assert(current.length === 1 && current[0].type !== 'a' && !all(current[0], (x) => isNode(x) && x.type === 'a').length, `the last step is plain text with aria-current="page" (criterion 2); got ${show(current.map((x) => [x.type, nameOf(x)]))}`);
     assert(flat(vtext(current[0])) === `JSON schema ${ELLIPSIS} concept of dogs`, `the current step reads the page's name cut; got ${show(flat(vtext(current[0])))}`);
+    const short = [...links, ...current].filter((x) => !classes(x).includes('explorer-trail-name'));
+    assert(!short.length, `each step's name stands 44 px high: it carries explorer-trail-name, whose rule TR15 reads (${ADR} Amendment 2, item 1; R3-WordNoRoute); these do not: ${show(short.map(nameOf))}`);
   });
 });
 
@@ -764,6 +791,12 @@ test('TR5 [AC2]: rule (e): seven steps fold to the first two, "… 2 more" and t
     assert(more.length === 1, `"… 2 more" (X17) is a button inside the trail (${ADR} Decision 5); got ${more.length}`);
     await press(p, more[0], '"… 2 more"');
     expectTrail(p, trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rover', `JSON schema ${ELLIPSIS} concept of dogs`, `primary ${ELLIPSIS} concept of dogs`), 'pressed: every step shows');
+    await press(p, stepLink(p, 'Rover', 'the pressed trail'), 'the step Rover');
+    expectTrail(p, trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rover'), 'Rover: five steps');
+    p.router.back();
+    await calm(p);
+    assert(here(p) === at(nodePath(K.primary), { route }), `test bug: Back returns to the primary property; at ${here(p)}`);
+    expectTrail(p, folded, `Back to the pressed trail finds it folded: a press holds until the route or the page changes (${ADR} Decision 2; Amendment 2, item 2)`);
   });
   const long = routeParam('concepts', c(K.dog), 'elements', K.rover, K.schema, K.primary);
   await withExplorer({ at: at(conceptPath(K.word), { route: long }) }, async (p) => {
@@ -771,11 +804,13 @@ test('TR5 [AC2]: rule (e): seven steps fold to the first two, "… 2 more" and t
     const more = all(nav, (x) => isNode(x) && x.type === 'button');
     assert(more.length === 1 && flat(vtext(more[0])) === X.more(3), `eight steps hide three; got ${show(more.map((x) => flat(vtext(x))))}`);
     await press(p, more[0], '"… 3 more"');
+    assert(p.focused.length === 1 && nameOf(p.focused[0]) === 'dog', `the press moves focus to the first step it shows, dog, once (${ADR} Amendment 2, item 3); focused ${show(p.focused.map(nameOf))}`);
     const whole = trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rover', `JSON schema ${ELLIPSIS} concept of dogs`, `primary ${ELLIPSIS} concept of dogs`, 'word');
     expectTrail(p, whole, 'pressed');
     await press(p, mainLink(p, X.elements(), 'word\'s tabs'), 'the tab Elements');
     assert(p.router.location().pathname === conceptPath(K.word, 'elements') && paramsOf(p).route === long, `the tab keeps the route (rule g); at ${here(p)}`);
     expectTrail(p, whole, 'the trail stays whole through a change of tab (the story\'s call)');
+    assert(p.focused.length === 1, `a change of tab moves focus no more (${ADR} Amendment 2, item 3); focused ${show(p.focused.map(nameOf))}`);
     await press(p, stepLink(p, 'Rover', 'the whole trail'), 'the step Rover');
     expectTrail(p, trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rover'), 'Rover: five steps, nothing to fold');
     await press(p, mainLink(p, 'JSON schema for the concept of dogs', 'Rover\'s card'), 'the validation node');
@@ -877,7 +912,7 @@ test('TR9 [AC6]: "Copy link" puts the whole address on the clipboard and reads X
   let copied = null;
   await withExplorer({ at: start }, async (p) => {
     const b = copyButton(p, 'word\'s Elements');
-    assert(b.props['data-ds'] === 'Button' && b.props['data-variant'] === 'secondary', `"Copy link" is the design system's secondary Button (${ADR} Decision 5); got ${show({ ds: b.props['data-ds'], variant: b.props['data-variant'] })}`);
+    assert(b.type === 'button' && b.props['data-ds'] === undefined && classes(b).includes('explorer-text-control') && classes(b).includes('body-small'), `"Copy link" is a text control, 44 px high with no ground and no edge: a button with explorer-text-control and body-small, not the design system's Button (B1, item 5; ${ADR} Amendment 2, item 1); got ${show({ type: b.type, ds: b.props['data-ds'], className: b.props.className })}`);
     assert(nameOf(b) === X.copy(), `it reads X13 "${X.copy()}"; got ${show(nameOf(b))}`);
     await press(p, b, '"Copy link"');
     copied = p.clipboard.writes[0];
@@ -893,7 +928,11 @@ test('TR9 [AC6]: "Copy link" puts the whole address on the clipboard and reads X
     assert(refusedText(), `when the browser refuses, X15 "${X.refused()}" stands beside the button (criterion 6)`);
     await press(p, mainLink(p, X.sets(), 'word\'s tabs'), 'the tab Sets');
     assert(!refusedText(), `X15 goes when the address changes (${ADR} Decision 5; the story's call)`);
-    await press(p, copyButton(p, 'on Sets'), '"Copy link"');
+    p.router.back();
+    await calm(p);
+    assert(here(p) === start, `test bug: Back returns to word's Elements; at ${here(p)}`);
+    assert(!refusedText(), `X15 stays gone on Back to the address it was refused at: it stands "until the next press or until the address changes" (${ADR} Decision 5; Amendment 2, item 4)`);
+    await press(p, copyButton(p, 'back on Elements'), '"Copy link"');
     assert(refusedText(), 'refused again');
     p.clipboard.mode = 'ok';
     await press(p, copyButton(p, 'after a refusal'), '"Copy link"');
@@ -969,10 +1008,13 @@ test('TR13 [AC8]: the context row while the page reads; the page\'s key cut to 8
   const held = hold();
   await withExplorer({ at: nodePath(K.rover), answers: { 'list-validation-nodes': () => held } }, async (p) => {
     expectTrail(p, trailOfNames(X.graph(), key8(K.rover)), 'while the word page reads: "Whole graph" and its key cut to 8 (B34; the story\'s call)');
+    const currentOf = () => all(trailNav(p, 'the word page'), (x) => isNode(x) && x.props['aria-current'] === 'page')[0];
+    assert(classes(currentOf()).includes('mono'), `the page's key cut to 8 is set in mono (B1, "Empty / loading / error"; ${ADR} Amendment 2, item 5); got ${show(currentOf() && currentOf().props.className)}`);
     copyButton(p, 'while the page reads');
     held.release(defaultAnswer(p.G, { op: 'list-validation-nodes', query: new URLSearchParams({ node: K.rover }) }));
     await calm(p);
     expectTrail(p, trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rover'), 'once it answers, rule (f)');
+    assert(!classes(currentOf()).includes('mono'), `once its name arrives, the step is in the body font; got ${show(currentOf().props.className)}`);
   });
   await withExplorer({ at: nodePath(K.rover), answers: { 'list-validation-nodes': R500 } }, async (p) => {
     expectTrail(p, trailOfNames(X.graph(), key8(K.rover)), 'its read fails: the key stays (B34)');
@@ -982,6 +1024,8 @@ test('TR13 [AC8]: the context row while the page reads; the page\'s key cut to 8
   await withExplorer({ at: at(nodePath(K.schema), { route }), answers: { resolve: () => names } }, async (p) => {
     const steps = stepsOf(trailNav(p, 'while the names read'));
     assert(steps.includes(key8(K.dog)) && steps.includes(key8(K.rover)), `a step whose name has not arrived shows its key cut to 8 (criterion 8); got ${show(steps)}`);
+    const keyed = all(trailNav(p, 'while the names read'), (x) => isNode(x) && x.type === 'a' && [key8(K.dog), key8(K.rover)].includes(flat(vtext(x))));
+    assert(keyed.length === 2 && keyed.every((x) => classes(x).includes('mono')), `each such key is set in mono (B1, "Empty / loading / error"; ${ADR} Amendment 2, item 5); got ${show(keyed.map((x) => [flat(vtext(x)), x.props.className]))}`);
     names.release(R500);
     await calm(p);
     const after = stepsOf(trailNav(p, 'the names read failed'));
@@ -1023,6 +1067,31 @@ test('TR14: every link of Decision 6 goes through useTrailLinks, and none spells
   }
   assert(fs.existsSync(path.join(EXPLORER, 'useTrail.js')), `ui/src/pages/explorer/useTrail.js does not exist (${ADR} Decision 5, Implementation notes)`);
   assert(!bad.length, `every link to a concept or a node goes through the trail, useTrailLinks the one way (${ADR} Decision 6; Consequences): ${bad.join('; ')}`);
+});
+
+// ── TR15: the context row's looks ──────────────────────────────────────────────────────────────────────────────────
+
+test('TR15: the context row\'s looks: each step\'s name 44 px high, the row\'s items 8 px apart, the list\'s steps 4 px apart, and every font weight in explorer.css a token (Amendment 2, item 1; R3-WordNoRoute)', () => {
+  const css = fs.readFileSync(path.join(EXPLORER, 'explorer.css'), 'utf8');
+  const own = fs.readFileSync(path.join(EXPLORER, 'explorer-own-tokens.css'), 'utf8');
+  assert(/--control-h:\s*44px;/.test(own), 'test bug: explorer-own-tokens.css sets --control-h to 44px');
+  const ruleOf = (cls) => {
+    const m = css.match(new RegExp(`(^|\\n)\\.explorer \\.${cls}\\s*\\{([^}]*)\\}`));
+    return m ? Object.fromEntries(m[2].split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.slice(0, d.indexOf(':')).trim(), flat(d.slice(d.indexOf(':') + 1))])) : null;
+  };
+  const want = [
+    ['explorer-trail-name', 'min-height', 'var(--control-h)', 'each step\'s name stands 44 px high, as each step of R3-WordNoRoute does (rule 18)'],
+    ['explorer-context-row', 'gap', 'var(--space-2)', 'the context row\'s items stand 8 px apart (B1)'],
+    ['explorer-trail-list', 'gap', '0 var(--space-1)', 'the list\'s steps stand 4 px apart across, as R3-WordNoRoute\'s list does'],
+    ['explorer-trail-step', 'gap', 'var(--space-1)', 'a separator stands 4 px from its name, as in R3-WordNoRoute'],
+  ];
+  const wrong = want.map(([cls, prop, value, why]) => {
+    const rule = ruleOf(cls);
+    return rule && rule[prop] === value ? null : `.explorer .${cls} { ${prop}: ${value} }: ${why}; got ${rule ? show(rule[prop]) : 'no such rule'}`;
+  }).filter(Boolean);
+  assert(!wrong.length, `the context row is drawn as B1 and R3-WordNoRoute draw it (${ADR} Amendment 2, item 1): ${wrong.join('; ')}`);
+  const raw = [...css.matchAll(/font-weight:\s*([^;]+);/g)].map((m) => flat(m[1])).filter((v) => !/^var\(--font-weight-[a-z]+\)$/.test(v));
+  assert(!raw.length, `every font weight in explorer.css is a token, var(--font-weight-…); got ${show(raw)}`);
 });
 
 // ── runner ─────────────────────────────────────────────────────────────────────────────────────────────────────────

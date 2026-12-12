@@ -199,3 +199,33 @@ operations/catalog-counts 15/15     external-cli 55/55
 The three concept headers return before any new statement. The slowest single run was reportsTo's conceptsOfProperty at 123.1 ms, 79 ms over the baseline. Every figure is within the 100 ms limit. Each `place` matched the story's table: element of dog, superset of dog, property of grok bot, jsonSchema and primaryProperty of dog, conceptHeader for both `tag` headers and irish setter, element of nostrhub nip, superset of physics manuscript.
 
 **Plans.** The owner chose `EXPLAIN` on this Mac's local container. Its Neo4j refuses every transaction ("The database has encountered a critical error, and needs to be restarted"): the container's disk has been full since 2026-12-10. On the owner's next choice, `SHOW INDEXES` and `SHOW CONSTRAINTS` on the owner's instance stand in for the plans. The one `tapestryKey` index is on `TapestryNode`. The wiring statement and `conceptsReaching` start from it. `conceptsOfProperty` started from `Property` and scanned its 470 nodes. The owner chose the fix: ADR Amendment 1, pinned by VN14 (list-validation-nodes 14/14). Re-timed for reportsTo, the walk's median round trip is 37.8 ms, down from 93.6 ms. Every suite that uses the helper still passes: describe-node 18, enumerate 31, unenumerate 17, update-property 11, remove-property 8, list-properties 18.
+
+## Review round 1 (2026-12-12)
+
+Review round 1 asked for changes, and the owner ruled at its gate: fix every finding. ADR Amendment 2 settles how. These tests come first, from the Tester, before the fixes.
+
+| Finding | Test | What it checks | Fails now because |
+|---|---|---|---|
+| Blocking 1 | TR4 | every step's name, link or current, carries `explorer-trail-name` | no step carries it |
+| Blocking 1 | TR9 | "Copy link" is a `button` with `explorer-text-control` and `body-small`, not the design system's Button | it is the secondary Button |
+| Blocking 1 | TR15 (new) | in `explorer.css`: `.explorer-trail-name` sets `min-height: var(--control-h)` (44 px); the row's gap is `var(--space-2)`; the list's `0 var(--space-1)`; a step's `var(--space-1)` | no name rule; gaps of `--space-4` and `--space-2` |
+| Blocking 2 | TR5 | press "… 2 more", open Rover from the trail, Back: the pressed trail reads folded | Back shows every step |
+| Non-blocking 1 | TR5 | the press moves focus to the first step it shows (dog), once; a change of tab moves it no more | focus does not move |
+| Non-blocking 2 | VN15 (new) | `placeOf` over a hand read in a child: a key that is empty or `{}` is no concept in rows 3 and 4 | place names `{}` and `''` as concepts |
+| Non-blocking 3 | VN15 | B11's tie decides rows 2, 3 and 4 when the losing concept is read first and sorts first by key | passes: it pins the code as built |
+| Non-blocking 3 | VN16 (new) | `conceptsOfProperty` starts from `Property` with no option and from the index with `seek`; only `_word.js` passes `seek` | passes: it pins Amendment 1, item 2 |
+| Non-blocking 3 | VN13 | every answer over describe-node's seed validates against the declared result | passes |
+| Non-blocking 3 | suite header | VN6's answer names `place`; the EXPECTED NOW blocks name VN14, VN15 and VN16 | (documentation) |
+| Non-blocking 4 | TR9 | after a refusal, a change of tab, then Back: X15 stays gone | X15 comes back |
+| Non-blocking 5 | TR13 | the page's key and each route key, while their names read, carry `mono`; a name that has arrived does not | keys are in the body font |
+| Non-blocking 6 | TR15 | every `font-weight` in `explorer.css` is `var(--font-weight-…)` | the current step's is `600` |
+| Non-blocking 7 | none | a press whose `writeText` settles after "Copy link" has gone sets nothing | React shows no difference, so no render can tell; it is checked by reading |
+| Non-blocking 8 | none | Amendment 1, item 2's wording | a document change |
+
+**How the focus is read.** The suite now attaches a ref node to each ref inside the trail, and only there. Its `focus()` records the element. Refs elsewhere stay unattached, as before, so no other page changes behaviour.
+
+**Proof that the tie cases bite.** With `first` in `_word.js` changed to take `keys[0]`, VN15 fails all four tie cases (each gives beta). The file was restored with `git checkout`.
+
+**Runs before the fixes** (safe wrapper):
+- `tapestry-explorer-trail`: 11 passed, 5 failed. TR4, TR5, TR9, TR13 and TR15 each fail at a round-1 check.
+- `operations/graph/list-validation-nodes`: 15 passed, 1 failed. VN15 fails on the four keyed cases alone.

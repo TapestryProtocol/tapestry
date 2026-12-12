@@ -19,9 +19,10 @@
  *   VN4  two schemas: two rows under the one concept, by name, though the second by name has the lower tapestryKey
  *   VN5  a node pointing to the header through IS_THE_JSON_SCHEMA_FOR with no JSONSchema label is no row, nor a
  *        JSONSchema node keyed {}; a concept with no JSON Schema node is a concept with no row
- *   VN6  the answer is { node, pov, concepts, validationNodes }: node R.NODE, a concept { tapestryKey, name } (the
- *        header's tapestryValue before its name), a row { tapestryKey, name, concept }
+ *   VN6  the answer is { node, pov, concepts, validationNodes, place }: node R.NODE, a concept { tapestryKey, name }
+ *        (the header's tapestryValue before its name), a row { tapestryKey, name, concept }, place as VN12 reads it
  *   VN7  refusals (a change entry's key is unknown-node), and every answer validates against the declared result
+ *        (VN13 checks describe-node's seed the same way)
  *   VN8  a node no concept reaches (a set outside every thread, a tag node) answers no concept and no row
  *   VN9  it only reads; the command prints the route's body; no 64-character hex; the catalog row
  *   VN10 conceptOrder over hand graphs: one chain most specific first; two chains by the names of their heads, a shared
@@ -47,10 +48,21 @@
  *   VN14 every statement the read sends from the node's key starts from the tapestryKey index, (x:TapestryNode
  *        {tapestryKey: $key}): the property walk too, which _properties.js's conceptsOfProperty starts from
  *        (p:Property {tapestryKey: $key}) for its other callers (ADR tapestry-explorer-connections/0001 Amendment 1)
+ *   VN15 placeOf over a hand read, in a child: two concepts, neither under the other, the losing one read first, so
+ *        B11's tie (by name) decides rows 2, 3 and 4, conceptsOfProperty's sort by key included; a key that is empty
+ *        or {} is no concept in rows 3 and 4, as in row 2 (ADR tapestry-explorer-connections/0001 Amendment 2, item 6)
+ *   VN16 conceptsOfProperty starts from (p:Property {tapestryKey: $key}) unless asked to seek, and only _word.js asks:
+ *        describe-node and _properties.js's conceptOfProperty, which the property writes call, keep the scan
+ *        (Amendment 1, item 2)
  *
  * EXPECTED NOW (story tapestry-explorer-connections #1, pre-implementation): VN6, VN7, VN12 and VN13 fail. VN6 and VN7
  * because the answer has no key place and the declared result no property place; VN12 and VN13 because no answer has
- * place (ADR tapestry-explorer-connections/0001 Decision 3). Every other test passes.
+ * place (ADR tapestry-explorer-connections/0001 Decision 3). Every other test passes. VN14 came with Amendment 1, at
+ * Implementation: it failed while the property walk started from (p:Property {tapestryKey: $key}).
+ *
+ * EXPECTED NOW (review round 1, before its fixes): VN15 fails on rows 3 and 4's keys that are empty or {}, which
+ * place names as a concept. Its ties pass, as do VN16 and VN13's check against the declared result: they pin what
+ * the implementation already does (review round 1, Non-blocking 3). Every other test passes.
  *
  * EXPECTED NOW: every test fails. src/operations/catalog/graph/list-validation-nodes.js does not exist yet,
  * _conceptParts.js exports no conceptOrder, and the catalog's §1 has no list-validation-nodes row (ADR
@@ -270,6 +282,18 @@ test('VN6: the answer is { node, pov, concepts, validationNodes, place }: node i
   assert(crate && crate.name === 'crate', `a concept's name is its header's tapestryValue, else its name (test plan): crate's header holds tapestryValue "crate" and name "crate (its old name)"; got ${show(crate)}`);
 });
 
+let DECLARED = null;
+/** The declared result's schema, read in a child as the route reads it, compiled with Ajv. → { schema, valid } */
+function declared() {
+  if (DECLARED) return DECLARED;
+  const child = spawnSync(process.execPath, ['-e', `process.stdout.write('RESULT:' + JSON.stringify(require(${JSON.stringify(DECL)}).result))`], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp(`${NAME}-result-`)) });
+  const result = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
+  const schema = result && result.schema;
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  DECLARED = { schema, valid: schema ? new Ajv({ allErrors: true, strict: false }).compile(schema) : () => false };
+  return DECLARED;
+}
+
 test('VN7: refusals: no node is missing-input; a key no node has, or a change entry\'s, is unknown-node; a malformed key, an unknown input and a malformed pov are refused; a pov it can\'t read is unknown-pov; a visitor gets 401 and a stranger 403; an admin reads what the owner reads; every answer validates against the declared result', () => {
   const { a } = main();
   refused(a, 'missing', 400, 'missing-input', 'node');
@@ -281,12 +305,8 @@ test('VN7: refusals: no node is missing-input; a key no node has, or a change en
   refused(a, 'pov-admin', 400, 'unknown-pov', 'pov');
   assert(a.req('visitor').status === 401 && a.req('stranger').status === 403, `a visitor gets 401 and a stranger 403; got ${a.req('visitor').status} and ${a.req('stranger').status}`);
   assert(same(ok(a, 'admin'), ok(a, 'spot')), 'an admin reads what the owner reads');
-  const child = spawnSync(process.execPath, ['-e', `process.stdout.write('RESULT:' + JSON.stringify(require(${JSON.stringify(DECL)}).result))`], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp(`${NAME}-result-`)) });
-  const result = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
-  const schema = result && result.schema;
+  const { schema, valid } = declared();
   assert(schema && schema.properties && ANSWER_KEYS.every((key) => schema.properties[key]), `the declared result describes ${ANSWER_KEYS.join(', ')}; got ${show(schema && Object.keys(schema.properties || {}))}`);
-  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
-  const valid = new Ajv({ allErrors: true, strict: false }).compile(schema);
   for (const id of [...WORDS, 'rover-owner', 'spot-owner']) {
     assert(valid(ok(a, id)), `${id}'s answer validates against the declared result; got ${show(valid.errors).slice(0, 600)}`);
   }
@@ -453,6 +473,10 @@ test('VN13: place over describe-node\'s seed: bot\'s header, superset, crew, a p
   expectPlace(a, 'r2', ['element', ctx.c.android, 'android'], 'r2, an element of android, which sits under bot: android, the most specific');
   expectPlace(a, 'word-only', ['element', ctx.c.word, 'word'], 'an element of word alone');
   expectPlace(a, 'plain', null, 'a node with no concept');
+  const { valid } = declared();
+  for (const id of Object.keys(named)) {
+    assert(valid(ok(a, id)), `${id}'s answer validates against the declared result, place included (VN7's check, over describe-node's seed; review round 1); got ${show(valid.errors).slice(0, 600)}`);
+  }
 });
 
 test('VN14: every statement the read sends from the node\'s key starts from the tapestryKey index, (x:TapestryNode {tapestryKey: $key}), the property walk of project and tangled included (Decision 8; Amendment 1)', async () => {
@@ -465,6 +489,101 @@ test('VN14: every statement the read sends from the node\'s key starts from the 
   assert(walk.length > 0, `test bug: the read of project or tangled sends the property walk (IS_A_PROPERTY_OF*); the keyed statements: ${show(keyed.slice(0, 6))}`);
   const off = keyed.filter((q) => !/^MATCH \(\w+:TapestryNode \{tapestryKey: \$key\}\)/.test(q));
   assert(off.length === 0, `each statement from the node's key starts MATCH (x:TapestryNode {tapestryKey: $key}), the one label with a tapestryKey index (${ADR_PLACE} Decision 8, Amendment 1); these do not: ${show(off.slice(0, 4))}`);
+});
+
+const WORD = path.join(ROOT, 'src/operations/catalog/graph/_word.js');
+const PROPS = path.join(ROOT, 'src/operations/catalog/graph/_properties.js');
+/** Run placeOf over each case in a child, its read a hand one: the wiring, the reaching walk and the property walk answer the case's keys in the order given. → [{ place, sent } or { threw, sent }] */
+function placeOver(cases) {
+  const child = spawnSync(process.execPath, ['-e', `
+    const W = require(${JSON.stringify(WORD)});
+    (async () => {
+      const out = [];
+      for (const c of ${JSON.stringify(cases)}) {
+        const sent = [];
+        const read = async (q) => {
+          if (q.includes('AS type')) {
+            sent.push('wired');
+            const type = q.slice(q.indexOf('[r:') + 3, q.indexOf(']->')).split('|')[0];
+            return (c.wired || []).map((k) => ({ type, concept: k }));
+          }
+          if (q.includes('(s:Superset)')) { sent.push('reaching'); return (c.reaching || []).map((k) => ({ concept: k, uuid: null, name: null })); }
+          if (q.includes('AS concept') && q.includes('Property')) { sent.push('property'); return (c.property || []).map((k) => ({ concept: k })); }
+          sent.push('other');
+          return [];
+        };
+        try {
+          const place = await W.placeOf(read, c.key, { node: { labels: c.labels, header: false, name: 'n' }, concepts: [], graph: async () => c.graph });
+          out.push({ place, sent });
+        } catch (e) { out.push({ threw: String((e && e.message) || e), sent }); }
+      }
+      process.stdout.write('RESULT:' + JSON.stringify(out));
+    })();
+  `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp(`${NAME}-place-unit-`)), timeout: 20000 });
+  const line = (child.stdout || '').split('RESULT:')[1];
+  assert(line, `placeOf answered inside 20 seconds in a child: ${(child.stderr || '').slice(-600)}`);
+  return JSON.parse(line);
+}
+
+test('VN15: placeOf over a hand read: B11\'s tie (by name) decides rows 2, 3 and 4 though the losing concept is read first, and conceptsOfProperty sorts it first by key; a key that is empty or {} is no concept in rows 3 and 4, as in row 2 (Amendment 2, item 6)', () => {
+  needDecl();
+  // alpha and beta: two concepts, neither under the other, so B11's tie puts alpha first by name. beta's key sorts
+  // before alpha's, so a first key, by code or as read, is beta's.
+  const A = 'f0000000-0000-4000-8000-00000000000a';
+  const B = '10000000-0000-4000-8000-00000000000b';
+  const graph = { headers: [{ tapestryKey: A, name: 'alpha', supersets: [] }, { tapestryKey: B, name: 'beta', supersets: [] }], links: [], wordKey: null };
+  const key = '20000000-0000-4000-8000-000000000001';
+  const alpha = { tapestryKey: A, name: 'alpha' };
+  const cases = [
+    ['row 2, wired to beta then alpha', { labels: [], wired: [B, A] }, (p) => p && same(p.concept, alpha) && typeof p.as === 'string'],
+    ['row 3, a set reached by beta then alpha', { labels: ['Set'], reaching: [B, A] }, (p) => same(p, { as: 'set', concept: alpha })],
+    ['row 3, a superset reached by beta then alpha', { labels: ['Superset'], reaching: [B, A] }, (p) => same(p, { as: 'superset', concept: alpha })],
+    ['row 4, a property in beta\'s tree and alpha\'s', { labels: ['Property'], property: [A, B] }, (p) => same(p, { as: 'property', concept: alpha })],
+    ['row 3, a set reached only by a header keyed {}', { labels: ['Set'], reaching: ['{}'] }, (p) => p === null],
+    ['row 3, a set reached only by a header with an empty key', { labels: ['Set'], reaching: [''] }, (p) => p === null],
+    ['row 4, a property only in the tree of a header keyed {}', { labels: ['Property'], property: ['{}'] }, (p) => p === null],
+    ['row 4, a property only in the tree of a header with an empty key', { labels: ['Property'], property: [''] }, (p) => p === null],
+  ];
+  const got = placeOver(cases.map(([, c]) => ({ ...c, key, graph })));
+  const wrong = cases.map(([label, , want], i) => {
+    const r = got[i];
+    if (r.threw) return `${label}: threw ${r.threw}`;
+    return want(r.place) ? null : `${label}: got ${show(r.place)} (reads ${r.sent.join(', ')})`;
+  }).filter(Boolean);
+  assert(!wrong.length, `place takes the first concept in B11's order, and a header with no key or the key {} is no concept here (${ADR_PLACE} Decision 3; Amendment 2, item 6; _word.js's W1 notes): ${wrong.join('; ')}`);
+});
+
+test('VN16: conceptsOfProperty starts from (p:Property {tapestryKey: $key}) unless asked to seek, and only _word.js asks: describe-node and conceptOfProperty, which the property writes call, keep the scan (Amendment 1, item 2)', () => {
+  const child = spawnSync(process.execPath, ['-e', `
+    const P = require(${JSON.stringify(PROPS)});
+    (async () => {
+      const sent = [];
+      const read = async (q) => { sent.push(q); return []; };
+      await P.conceptsOfProperty(read, 'k');
+      await P.conceptsOfProperty(read, 'k', { seek: true });
+      process.stdout.write('RESULT:' + JSON.stringify(sent));
+    })();
+  `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp(`${NAME}-props-`)), timeout: 20000 });
+  const sent = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
+  assert(Array.isArray(sent) && sent.length === 2, `test bug: conceptsOfProperty sends one statement a call; got ${show(sent)} ${(child.stderr || '').slice(-400)}`);
+  assert(sent[0].startsWith('MATCH (p:Property {tapestryKey: $key})'), `with no option the walk starts from (p:Property {tapestryKey: $key}), as before (${ADR_PLACE} Amendment 1, item 2); got ${show(sent[0].slice(0, 80))}`);
+  assert(sent[1].startsWith('MATCH (p:TapestryNode {tapestryKey: $key}) WHERE p:Property'), `with seek it starts from the tapestryKey index (Amendment 1, item 1); got ${show(sent[1].slice(0, 80))}`);
+  const calls = [];
+  (function walk(dir) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) walk(f);
+      else if (e.name.endsWith('.js')) {
+        for (const line of fs.readFileSync(f, 'utf8').split('\n')) {
+          if (/conceptsOfProperty\(read\b/.test(line) && !/function conceptsOfProperty/.test(line)) calls.push({ file: path.relative(ROOT, f), seek: /\bseek\b/.test(line) });
+        }
+      }
+    }
+  }(path.join(ROOT, 'src/operations')));
+  const seeking = calls.filter((c) => c.seek).map((c) => c.file);
+  const scanning = calls.filter((c) => !c.seek).map((c) => c.file);
+  assert(same(seeking, ['src/operations/catalog/graph/_word.js']), `only placeOf asks to seek (Amendment 1, item 2); the calls with seek: ${show(seeking)}`);
+  assert(['src/operations/catalog/graph/describe-node.js', 'src/operations/catalog/graph/_properties.js'].every((f) => scanning.includes(f)), `describe-node and conceptOfProperty keep the scan; the calls without seek: ${show(scanning)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
