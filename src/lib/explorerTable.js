@@ -13,10 +13,6 @@
  * and arrange keeps the rows of the chosen types before the filter box. `matches(row, text)` lets its filter box keep a
  * row by the name at either end. A spec with neither reads, writes and arranges its view as before.
  *
- * The Nodes table (ADR tapestry-explorer-nodes/0001 Decision 7) adds `labels` to its spec, the labels it may press: its
- * view gains `labels`, the address's `label` values in that list, once each, in its order. A spec without `labels`
- * reads and writes its view as before.
- *
  * Pure CJS, zero requires. Imported by the browser through the `@tapestry/explorerTable` alias in ui/vite.config.js.
  */
 
@@ -43,8 +39,7 @@ function readTypes(params) {
 }
 
 // The view an address names. A part it cannot read opens at its default: no filter, the first choice, the first sort,
-// A to Z, page 1, the opening types, and no label. `params` is a URLSearchParams; `spec` is
-// { choices, sorts, typeOf?, labels? }.
+// A to Z, page 1, and the opening types. `params` is a URLSearchParams; `spec` is { choices, sorts, typeOf? }.
 function readView(params, spec) {
   const get = (k) => {
     const v = params.get(k);
@@ -61,16 +56,11 @@ function readView(params, spec) {
     page: PAGE.test(page) ? Number(page) : 1,
   };
   if (spec.typeOf) view.types = readTypes(params);
-  if (Array.isArray(spec.labels)) {
-    const asked = params.getAll('label');
-    view.labels = spec.labels.filter((l) => asked.includes(l));
-  }
   return view;
 }
 
-// The address of a view: each part away from its default, in the order filter, choice, type, label, sort, dir, page.
-// The chosen types stand as one type parameter each, or one empty type for none chosen, and not at all for the opening
-// set. The pressed labels stand as one label parameter each.
+// The address of a view: each part away from its default, in the order filter, choice, type, sort, dir, page. The
+// chosen types stand as one type parameter each, or one empty type for none chosen, and not at all for the opening set.
 function viewParams(view, spec) {
   const out = new URLSearchParams();
   if (view.filter) out.set('filter', view.filter);
@@ -79,7 +69,6 @@ function viewParams(view, spec) {
     if (view.types.length) for (const t of view.types) out.append('type', t);
     else out.append('type', '');
   }
-  if (Array.isArray(spec.labels) && Array.isArray(view.labels)) for (const l of view.labels) out.append('label', l);
   if (view.sort !== spec.sorts[0]) out.set('sort', view.sort);
   if (view.dir === 'desc') out.set('dir', 'desc');
   if (view.page > 1) out.set('page', String(view.page));
@@ -92,7 +81,6 @@ function withView(params, view, spec) {
   const out = new URLSearchParams(params);
   for (const k of VIEW_KEYS) out.delete(k);
   if (spec.typeOf) out.delete('type');
-  if (Array.isArray(spec.labels)) out.delete('label');
   for (const [k, v] of viewParams(view, spec)) out.append(k, v);
   return out;
 }

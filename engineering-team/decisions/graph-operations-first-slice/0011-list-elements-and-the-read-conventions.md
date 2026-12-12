@@ -397,18 +397,6 @@ Adding or removing a concept moves no other row, and every concept whose name do
 - C1's rule holds for every other read. Walk (Amendment 4), search (Amendment 5) and this concept list are its three exceptions, and ADR tapestry-explorer-read/0001 (Decision 1) names the list's.
 - When list-concepts is built, C1's paragraph in `src/operations/reads.js` and the catalog's Paging bullet say so.
 
-## Amendment 7 (2026-12-11, by ADR tapestry-explorer-nodes/0001): a node list paged by offset
-
-C1 says a read pages with a `cursor`, and answers its items in an order that never changes for an item. `graph list-nodes` (Loom A11.14, story tapestry-explorer-nodes #1) does neither:
-- **Inputs.** It takes `limit` (`LIMIT_INPUT`) and `offset`, a whole number from 0, and no `cursor`. It answers `total`, `matched` and `offset` beside its rows, and no `cursor`. The Explorer's Nodes table opens any page, as its "Go to page" box asks, and a cursor reaches a page only through the pages before it. An offset past the last row answers the last page.
-- **Order.** It answers nodes in the order its owner chose at the story's gate: by the name the table shows, or by labels, either way up, with tapestryKey last. A name or a label can change, and a node can be added or removed. So a change between two reads shifts the rows after it by one, and a row can:
-  - show on two pages;
-  - or on none.
-
-Every row that sorts before the change keeps its place.
-- C1's rule holds for every other read. Walk (Amendment 4), search (Amendment 5), the concept list (Amendment 6) and this node list are its four exceptions, and ADR tapestry-explorer-nodes/0001 (Decision 5) names the node list's. It is the only one paged by offset.
-- When list-nodes is built, C1's paragraph in `src/operations/reads.js` and the catalog's Paging bullet say so.
-
 ## Out of scope
 
 - Everything the story leaves out: implicit members, other points of view, more about each element, naming by name or slug, an order the owner chooses, counts without a list, visitors' reads, today's subgraph route, and `graph history`.

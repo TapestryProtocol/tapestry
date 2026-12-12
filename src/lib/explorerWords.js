@@ -1,9 +1,8 @@
 /**
- * Every string the Explorer shows in stories tapestry-explorer-read/1 to /5 and tapestry-explorer-nodes/1, keyed by its id in
+ * Every string the Explorer shows in stories tapestry-explorer-read/1 to /5, keyed by its id in
  * product-team/guides/tapestry-explorer-design-words.md (ADR tapestry-explorer-read/0001 Decision 8, ADR
  * tapestry-explorer-read/0002 Decision 7, ADR tapestry-explorer-read/0003 Decision 10, ADR tapestry-explorer-read/0004
- * Decision 9, ADR tapestry-explorer-read/0005 Decision 8, ADR tapestry-explorer-nodes/0001 Implementation notes). A row
- * with several strings is a list, in the words file's
+ * Decision 9, ADR tapestry-explorer-read/0005 Decision 8). A row with several strings is a list, in the words file's
  * order. One string has no row of its own: X119one, the form of X119 for one field, which the words file lacks (ADR
  * tapestry-explorer-read/0004 Decision 10, case 5). WORDS.X33 holds X33's first string alone, "Try again", as story 1
  * set it, so its second string, "Show details", stands beside WORDS as SHOW_DETAILS (story 5, under RS8).
@@ -141,20 +140,6 @@ const WORDS = {
   X137: ["Its word types also name {names}. The graph joins this word to none of them.", "Its word types also name {name}. The graph does not join this word to it."],
   RS6: ["{path} must be {value}. It holds {what it holds}.", "{path} must be the one value {value}. It holds a list: {items}."],
   RS7: ["Its word types do not say it is a {kind}.", "The JSON Schema of the concept **{concept}** asks for “{constant}” among this word's word types. They hold {what they hold}."],
-  // Story tapestry-explorer-nodes/1 (ADR tapestry-explorer-nodes/0001 Implementation notes): the Nodes table. W7 holds
-  // the five worked-out names, which graph list-nodes fills in its statement (Decision 3). B27 holds the twelve plain
-  // meanings of the stored labels, in the order of the words file's section 6.1.
-  X168: ["Name", "Kind", "Labels", "Concepts"],
-  X169: ["word", "tag node", "change entry", "person node", "placeholder", "outside every concept"],
-  X170: "{label} · {meaning} · {count}",
-  X171: "{a} to {b} of {n} · nodes with {label} or {label}",
-  X172: ["Concepts", "Nodes", "Picture"],
-  // The strip over a table that keeps its rows after a failed read (B34): the Nodes table is the first that reads by page.
-  X35: "The Explorer could not read the next rows. The rows below are the last ones it read.",
-  CP2: "Every node this graph holds. Most are tag nodes, and each tag node holds one piece of another node's record.",
-  L17: ["No nodes yet.", "The nodes of {graph} will show here. You add nodes on the Dashboard, outside the Explorer, or an agent adds them."],
-  W7: ["json tag node of {name}", "{type} tag node of {name}", "{operation} · {date}", "person {8 characters}…", "placeholder for {name}"],
-  B27: ["every node", "tag nodes", "change entries", "items and elements", "person nodes", "nodes made from a signed record", "property nodes", "sets", "headers", "supersets", "this instance's concept headers", "JSON Schema nodes"],
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
@@ -165,8 +150,6 @@ const SHOW_DETAILS = 'Show details';
 // fourth form, and the nouns of its two tables. elementsOf and setsOf hold a {concept} slot of their own, for `within`.
 // Story 4 adds the same for its three tables, and the nouns of the Properties and Relationships tables. Story 5 adds
 // {name} for the word page's read, in X43 and X85's fourth form, and for its card "Which concepts it belongs to", in X43.
-// Story nodes/1 adds {name} for the Nodes table's read, in X43, and the nouns of X80 and X73; L17 fills {graph} from
-// `graph`.
 const FILLS = {
   concepts: 'the concepts of this graph',
   counts: 'the counts',
@@ -191,15 +174,7 @@ const FILLS = {
   relationshipThings: 'relationships',
   thisWord: 'this word',
   wordConcepts: 'the concepts this word belongs to',
-  theNodes: 'the nodes of this graph',
-  nodeThing: 'node',
-  nodeThings: 'nodes',
 };
-
-// The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the
-// month's first three letters, the year, then the hour and minute in UTC (W7's change entry; RS5's {date}). graph
-// list-nodes reads the parts of a change entry's `at` by position and takes the month's name from here.
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 // Puts each value in its {slot}. Throws when a slot has no value, so a page never shows a bare brace.
 function fill(template, values = {}) {
@@ -222,4 +197,4 @@ function within(template, slot, inner) {
   return String(template).split(`{${slot}}`).join(String(inner));
 }
 
-module.exports = { WORDS, FILLS, SHOW_DETAILS, MONTHS, fill, parts, within };
+module.exports = { WORDS, FILLS, SHOW_DETAILS, fill, parts, within };
