@@ -67,6 +67,6 @@ The Explorer reads these firmware concepts and writes none of them (PRD §7.5). 
 2. **Q2, pair selection on the whole-graph Picture before Story 25's preview panel lands:** Pressing either card of a pair (header or superset) toggles selection of that concept pair as a unit (outlining both cards with `aria-pressed="true"`, drawing that concept's lines to other pairs at reading size, and outlining and naming its mark in "Fit all"), and pressing `X184` on a pair selects that concept pair while setting `aria-pressed="true"` on `X184`, leaving the right-hand preview panel (`B14`) to queue story 25.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-search-tapestries/0001-the-picture-of-a-graph.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
