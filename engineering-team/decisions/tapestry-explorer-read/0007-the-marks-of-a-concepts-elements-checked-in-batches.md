@@ -88,7 +88,7 @@ A new module `src/operations/catalog/graph/_check.js` holds what `graph check-no
   - `elements` holds one entry for each key of `nodes`, in the order asked, each key once: `{ node, element, built, builtAt, json, checks }`.
   - `element` says whether the concept's class thread reaches the node, as W1 reaches a concept. An entry with `element: false` (a key that names no node, a change entry, or a node outside this concept) has `built: false`, `builtAt: null`, `json: null` and `checks: []`.
   - For an element, `built`, `builtAt` and `json` are `check-node`'s, and `checks` holds one check for each JSON Schema node of the concept, then the checks that RS7's second form reads (below), each as `check-node`'s `CHECK`, in `checkOrder`.
-- **What it reads.** Six statements at most, each starting from keyed nodes (items 4 and 6 as Amendment 1 corrects them):
+- **What it reads.** Six statements at most, each starting from keyed nodes (items 4 and 6 as Amendment 1 corrects them; a call with `pov=owner` sends one more, Amendment 3):
   1. `conceptNode` for the concept: refused `unknown-node` or `not-a-concept`.
   2. `_walk.js`'s `conceptsOf(read, nodes)`: each key's concepts. A key is an element when the concept is among them.
   3. Each element's `tapestryJsonUpdatedAt`, in one statement over the elements' keys.
@@ -126,7 +126,7 @@ A new hook, `ui/src/pages/explorer/useMarks.js`, works the marks out once the El
   - The mark is `Mark.jsx`'s pill. The reasons render through `Sentence`.
 - **The choices.** X103's four: `all`, `passes`, `fails`, `unchecked`, so `explorerTable.js`'s view reads and writes them in the address unchanged. A row's choice is its mark. Once every mark is in, each count covers every row, written with a comma past a thousand. While the marks arrive, and after a failure, the three mark choices show no count and cannot be used: each is `aria-disabled`, so a reader can still reach it, and its accessible description is X105, from one visually hidden element in the card (Q2). While the marks arrive, "Checked {m} of {n}" (X104) follows the choices.
 - **The sort.** The marks column sorts by `markRank`: Fails 0, Could not be checked 1, Passes 2, and no mark null. Up is "Fails first" and down "Passes first" (X243). `arrange`'s order is stable over the rows' name order, and a null comes last either way, which is D56. While the marks arrive the sort button cannot be used, with X105 as its description, and the column is `waiting`. So an address that carries the marks sort keeps the rows under X77 until every mark is in. After a failure the sort is usable.
-- **A mark choice in the address while the marks arrive** is held as the sort is: the table shows the rows with the choice set aside, under X77, and the choice button shows pressed. Once every mark is in, the table lists the choice's rows. After a failure, or for a concept with no JSON Schema, the view settles to `all` (and away from the marks sort), and the address follows (`useTableView`'s `settle`, as the Relationships table drops a type it does not hold).
+- **A mark choice in the address while the marks arrive** is held as the sort is: the table shows the rows with the choice set aside, under X77, and the choice button shows pressed. Once every mark is in, the table lists the choice's rows, or opens `all` if the choice's count is 0 (Amendment 3). After a failure, or for a concept with no JSON Schema, the view settles to `all` (and away from the marks sort), and the address follows (`useTableView`'s `settle`, as the Relationships table drops a type it does not hold).
 - **The caption over the table.** While the marks arrive, the card's status region reads X111, `{n}` the rows on screen whose marks have not arrived. It is empty once the rows on screen have every mark. The status region stands from the first render, as now.
 - **The strip.** After a failure, `FailurePanel`'s strip form stands between the filter row and the scroll box (`ExplorerTable`'s `strip`), with X36, then X37 when no mark arrived or X38 when some did, `{m}` the rows with no mark and `{n}` every row, and "Try again".
 
@@ -254,7 +254,7 @@ Every element failed word's JSON Schema in the seed, so each check found errors 
 
 **Staging.** The smoke test after the merge times the marks of staging's word, signed in, as Decision 8 says.
 
-## Amendment 3 (2026-12-12, at review round 1, for the owner's ratification at the round 2 gate): two corrections, and a choice whose count is 0
+## Amendment 3 (2026-12-12, at review round 1, ratified by the owner at the round 2 gate): two corrections, and a choice whose count is 0
 
 **`conceptsOf`'s callers.** Amendment 2 says the operations that read `conceptsOf` include `update-node`, `delete-node` and `remove-from-concept`. They don't. Its callers are `check-elements`, `describe-node`, `search`, `list-nodes` and `list-misfits` (through `_allMisfits.js`), and their suites pass with the change. `update-node`, `delete-node` and `remove-from-concept` read `_fields.js`'s `conceptsOfNodes`, which still opens with `WHERE e.tapestryKey IN $keys` before the same walk up the class thread, inside each element write. This story leaves it as it is. Ledger row `2026-12-12-concepts-of-nodes-superset-scan` records it.
 

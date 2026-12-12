@@ -29,10 +29,11 @@ import useTableView from './useTableView';
  * button reading X243. While the marks arrive, the cells read "Checking…", the status region X111 for the rows on
  * screen whose marks have not arrived, "Checked {m} of {n}" follows the choices, and the three mark choices and the
  * marks sort cannot be used yet, each described by X105 in one visually hidden element. A mark choice or the marks sort
- * in the address is held until every mark is in: the rows keep name order under X77. If the marks fail, the rows stay,
- * the strip (X36, then X37 or X38, and "Try again") stands over the table, the mark choices cannot be used, the marks
- * sort can, and a mark choice in the address settles to "all". A concept with no JSON Schema shows X110 in CP3's place,
- * with no marks column, no choice row and no strip, and the address settles away from a mark choice and the marks sort.
+ * in the address is held until every mark is in: the rows keep name order under X77; then a mark choice whose count
+ * is 0 opens "All". If the marks fail, the rows stay, the strip (X36, then X37 or X38, and "Try again") stands over
+ * the table, the mark choices cannot be used, the marks sort can, and a mark choice in the address settles to "all".
+ * A concept with no JSON Schema shows X110 in CP3's place, with no marks column, no choice row and no strip, and the
+ * address settles away from a mark choice and the marks sort.
  */
 
 const LIST = '/api/tapestry/graph/list-elements';

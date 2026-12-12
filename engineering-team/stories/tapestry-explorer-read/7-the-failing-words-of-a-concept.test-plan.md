@@ -281,7 +281,7 @@ Gate run `20261212T182120Z-31808-05e7`; the log is the worktree's `tmp/explorer-
 
 ### Review round 1 (2026-12-12)
 
-The review asked for one blocking change and seven others (`engineering-team/reviews/tapestry-explorer-read/7-the-failing-words-of-a-concept.md`). The owner fixes every finding before the pull request, tests first. This round adds MK17 to MK21 and changes CE14. No other test changed. Run on branch `A11.6-failing-words-of-a-concept` at `a10c081c7` with these test changes on top, through the same wrapper, with no output line from a stub (`grep -c safebin:` reads 0):
+The review asked for one blocking change and eight others (`engineering-team/reviews/tapestry-explorer-read/7-the-failing-words-of-a-concept.md`). The owner fixes every finding before the pull request, tests first. This round adds MK17 to MK21 and changes CE14. No other test changed. Run on branch `A11.6-failing-words-of-a-concept` at `a10c081c7` with these test changes on top, through the same wrapper, with no output line from a stub (`grep -c safebin:` reads 0):
 
 ```
 tapestry-explorer-marks      17 passed, 4 failed  MK1 to MK16 pass, unchanged.
