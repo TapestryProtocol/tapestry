@@ -29,6 +29,26 @@
  *   VN11 conceptOrder over loops: each concept once, by name, and it returns; the seed's chicken, on a loop of hen and
  *        egg, reads egg then hen
  *
+ * Story tapestry-explorer-connections #1 (ADR tapestry-explorer-connections/0001 Decision 3) adds `place` to the answer:
+ * where the node sits, for the Explorer's trail with no route (rule f), as { as, concept: { tapestryKey, name } } or
+ * null. VN6 counts it among the answer's keys and checks its shape; VN12 reads it over this suite's seed, and VN13 over
+ * describe-node's (test/helpers/describeNodeGraph.js), whose bot holds a property tree, a primary property and wired
+ * core nodes, which this seed has none of.
+ *   VN12 place over the word seed: an element under the first of its concepts in B11's order (Rover, Spot, tapestry
+ *        protocol, the record); a concept header under the concept it heads, not one it is an element of (dog's header);
+ *        a JSON Schema node under its concept; a superset or a set under the first of the concepts reaching it (dog's
+ *        second superset: dog, not animal or word; word kinds: word); null for a set no concept reaches and for a tag
+ *        node; the catalog row names `place`
+ *   VN13 place over describe-node's seed: bot's header; bot's superset and crew, reached by bot, agent and word, under
+ *        bot; a property and the primary property, each under bot, the primary property as primaryProperty; bot's JSON
+ *        Schema node; two wired, a property wired as two concepts' core nodes graph, under its wiring and the first of
+ *        bot and person by name; tangled, a property of bot's and person's trees, under bot; wired only under its
+ *        wiring; an element of android under android, Word Only under word; plain, with no concept, null
+ *
+ * EXPECTED NOW (story tapestry-explorer-connections #1, pre-implementation): VN6, VN7, VN12 and VN13 fail. VN6 and VN7
+ * because the answer has no key place and the declared result no property place; VN12 and VN13 because no answer has
+ * place (ADR tapestry-explorer-connections/0001 Decision 3). Every other test passes.
+ *
  * EXPECTED NOW: every test fails. src/operations/catalog/graph/list-validation-nodes.js does not exist yet,
  * _conceptParts.js exports no conceptOrder, and the catalog's §1 has no list-validation-nodes row (ADR
  * tapestry-explorer-read/0005 Decisions 1 and 2).
@@ -54,7 +74,9 @@ const NODES = path.join(ROOT, 'src/operations/catalog/graph/_nodes.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const ADR = 'ADR tapestry-explorer-read/0005';
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
-const ANSWER_KEYS = ['concepts', 'node', 'pov', 'validationNodes'];
+const ANSWER_KEYS = ['concepts', 'node', 'place', 'pov', 'validationNodes'];
+const ADR_PLACE = 'ADR tapestry-explorer-connections/0001';
+const AS = ['conceptHeader', 'coreNodesGraph', 'conceptGraph', 'element', 'jsonSchema', 'primaryProperty', 'properties', 'property', 'propertyTreeGraph', 'set', 'superset'];
 const CONCEPT_KEYS = ['name', 'tapestryKey'];
 const ROW_KEYS = ['concept', 'name', 'tapestryKey'];
 const INPUTS = ['node', 'pov'];
@@ -224,7 +246,7 @@ test('VN5: plain reads box, then crate: box\'s one row is its JSON Schema node; 
   compare('plain', d, seed, 'plain');
 });
 
-test('VN6: the answer is { node, pov, concepts, validationNodes }: node is R.NODE of the node asked, pov reads.js\'s, a concept { tapestryKey, name } with the header\'s tapestryValue before its name, a row { tapestryKey, name, concept }', () => {
+test('VN6: the answer is { node, pov, concepts, validationNodes, place }: node is R.NODE of the node asked, pov reads.js\'s, a concept { tapestryKey, name } with the header\'s tapestryValue before its name, a row { tapestryKey, name, concept }', () => {
   const { a, seed, k } = main();
   const d = ok(a, 'rover');
   assert(same(Object.keys(d).sort(), ANSWER_KEYS), `the answer is ${show(ANSWER_KEYS)}, in that key set (test plan, "graph list-validation-nodes"); got ${show(Object.keys(d))}`);
@@ -239,6 +261,8 @@ test('VN6: the answer is { node, pov, concepts, validationNodes }: node is R.NOD
   assert(!badRows.length, `each row is ${show(ROW_KEYS)} and no other key; got ${show(badRows.slice(0, 2))}`);
   const strays = all.filter((x) => x.validationNodes.some((r) => !x.concepts.some((c) => c.tapestryKey === r.concept)));
   assert(!strays.length, `each row's concept is one of the answer's concepts; got ${show(strays.slice(0, 1))}`);
+  const badPlaces = all.map((x) => x.place).filter((pl) => pl !== null && !(pl && same(Object.keys(pl).sort(), ['as', 'concept']) && AS.includes(pl.as) && pl.concept && same(Object.keys(pl.concept).sort(), CONCEPT_KEYS)));
+  assert(!badPlaces.length, `place is null or { as, concept: { tapestryKey, name } }, as one of ${show(AS)} (${ADR_PLACE} Decision 3); got ${show(badPlaces.slice(0, 2))}`);
   const crate = ok(a, 'plain').concepts.find((c) => c.tapestryKey === k.crate);
   assert(crate && crate.name === 'crate', `a concept's name is its header's tapestryValue, else its name (test plan): crate's header holds tapestryValue "crate" and name "crate (its old name)"; got ${show(crate)}`);
 });
@@ -337,6 +361,94 @@ test('VN11: conceptOrder over loops returns, each concept once, by name: hen and
   assert(!wrong.length, `a loop ends the walk up, and a concept no chain places comes last, the same way (${ADR} Decision 1): ${wrong.join('; ')}`);
   const { a, seed } = main();
   compare('chicken, on the loop of hen and egg', ok(a, 'chicken'), seed, 'chicken');
+});
+
+// ── place (story tapestry-explorer-connections #1) ──
+
+/** One answer's place as [as, concept key, concept name], or null; refuses an answer with no key place at all. */
+function placeOf(a, id) {
+  const d = ok(a, id);
+  assert(Object.prototype.hasOwnProperty.call(d, 'place'), `${id}: the answer has place, where the node sits, or null (${ADR_PLACE} Decision 3); got the keys ${show(Object.keys(d))}`);
+  return d.place === null ? null : [d.place.as, d.place.concept && d.place.concept.tapestryKey, d.place.concept && d.place.concept.name];
+}
+function expectPlace(a, id, want, why) {
+  const got = placeOf(a, id);
+  assert(same(got, want), `${id}: place ${show(want)}, ${why} (${ADR_PLACE} Decision 3); got ${show(got)}`);
+}
+
+let PLACE = null;
+function placeRun() {
+  if (PLACE) return PLACE;
+  const seed = seedWord();
+  const file = seed.file(tmp(`${NAME}-place-`));
+  const k = seed.keys;
+  const ids = ['rover', 'spot', 'built-gone', 'record', 'dog-header', 'dog-schema', 'dog-superset-breeds', 'word-kinds', 'orphan-set', 'tag-node'];
+  const a = runOver(file, ids.map((id) => get(id, { node: k[id], pov: 'everyone' })));
+  PLACE = { a, seed, k };
+  return PLACE;
+}
+
+test('VN12: place over the word seed: an element under its first concept in B11\'s order; a header under the concept it heads; a JSON Schema node under its concept; a superset or set under the first concept reaching it; null for a set no concept reaches and a tag node; the catalog row names place', () => {
+  needDecl();
+  const { a, seed, k } = placeRun();
+  const c = (id) => [k[id], seed.names[id]];
+  expectPlace(a, 'rover', ['element', ...c('dog')], 'an element of dog alone');
+  expectPlace(a, 'spot', ['element', ...c('irish-setter')], 'an element of irish setter, dog, animal and word: the first in B11\'s order');
+  expectPlace(a, 'built-gone', ['element', ...c('graph')], 'an element of graph, tapestry and word: graph');
+  expectPlace(a, 'record', ['element', ...c('relationship')], 'an element of relationship and word: relationship');
+  expectPlace(a, 'dog-header', ['conceptHeader', ...c('dog')], 'dog\'s header heads dog, though it is an element of concept header and word: row 1 comes before row 5');
+  expectPlace(a, 'dog-schema', ['jsonSchema', ...c('dog')], 'the JSON Schema node of dog, through IS_THE_JSON_SCHEMA_FOR');
+  expectPlace(a, 'dog-superset-breeds', ['superset', ...c('dog')], 'dog\'s second superset sits in a set of animal, so dog, animal and word reach it: dog, the most specific');
+  expectPlace(a, 'word-kinds', ['set', ...c('word')], 'a set of word\'s superset, which only word reaches');
+  expectPlace(a, 'orphan-set', null, 'a set no concept reaches: no row holds, so no place');
+  expectPlace(a, 'tag-node', null, 'a tag node sits in no concept');
+  const catalog = fs.readFileSync(CATALOG, 'utf8');
+  const s1 = catalog.slice(catalog.indexOf('## 1.'), catalog.indexOf('## 2.'));
+  const row = s1.split('\n').find((l) => l.startsWith(`| \`${NAME}\` |`)) || '';
+  for (const w of ['`place`', 'tapestry-explorer-connections/0001']) assert(row.includes(w), `the catalog's §1 ${NAME} row names ${w} (${ADR_PLACE} Decision 3, "The catalog row"); got ${show(row.slice(0, 300))}`);
+});
+
+let NODES_SEED = null;
+async function describeRun() {
+  if (NODES_SEED) return NODES_SEED;
+  NODES_SEED = (async () => {
+    const NG = require('../../helpers/describeNodeGraph');
+    const ctx = await NG.prepareNodes(`${NAME}-place`);
+    const dir = tmp(`${NAME}-describe-`);
+    fs.cpSync(path.dirname(ctx.file), dir, { recursive: true });
+    const file = path.join(dir, path.basename(ctx.file));
+    const { c, el, set, sup, nodes, schema, f } = ctx;
+    const named = {
+      bot: c.bot, superset: sup.bot, crew: set.crew, project: f.bot.project, primary: nodes.botPrimary, schema: schema.bot,
+      'two-wired': nodes.twoWired, tangled: nodes.tangled, odd: el.oddOne, r2: el.r2, 'word-only': nodes.wordOnly, plain: nodes.plain,
+    };
+    const S2 = S.readState(file);
+    const wired = S2.nodes.find((n) => n.props.uuid && /:wired-only$/.test(n.props.uuid));
+    if (wired) named['wired-only'] = wired.props.tapestryKey;
+    const a = runOver(file, Object.entries(named).map(([id, key]) => get(id, { node: key, pov: 'everyone' })));
+    return { a, ctx, named };
+  })();
+  return NODES_SEED;
+}
+
+test('VN13: place over describe-node\'s seed: bot\'s header, superset, crew, a property, the primary property and the JSON Schema node, each under bot; a wiring before a property; ties of concepts by name; elements under their first concept; plain null', async () => {
+  needDecl();
+  const { a, ctx, named } = await describeRun();
+  const bot = [ctx.c.bot, 'bot'];
+  expectPlace(a, 'bot', ['conceptHeader', ...bot], 'bot\'s header heads bot');
+  expectPlace(a, 'superset', ['superset', ...bot], 'bot\'s superset, reached by bot, agent and word: bot, the most specific');
+  expectPlace(a, 'crew', ['set', ...bot], 'crew, a set under bot\'s superset, reached by bot, agent and word');
+  expectPlace(a, 'project', ['property', ...bot], 'project, a property in bot\'s tree');
+  expectPlace(a, 'primary', ['primaryProperty', ...bot], 'bot\'s primary property is wired to its header, which row 2 reads before row 4\'s property');
+  expectPlace(a, 'schema', ['jsonSchema', ...bot], 'bot\'s JSON Schema node');
+  expectPlace(a, 'two-wired', ['coreNodesGraph', ...bot], 'a property in bot\'s tree, wired to bot\'s header and person\'s as their core nodes graph: the wiring first, and of bot and person, neither under the other, bot by name');
+  expectPlace(a, 'tangled', ['property', ...bot], 'a property in bot\'s tree and person\'s: bot by name');
+  assert(named['wired-only'], 'test bug: describe-node\'s seed holds wired only');
+  expectPlace(a, 'wired-only', ['conceptGraph', ...bot], 'wired to bot\'s header and person\'s as their concept graph, and nothing else');
+  expectPlace(a, 'odd', ['element', ...bot], 'oddOne, an element of bot, agent and word: bot');
+  expectPlace(a, 'r2', ['element', ctx.c.android, 'android'], 'r2, an element of android, which sits under bot: android, the most specific');
+  expectPlace(a, 'word-only', ['element', ctx.c.word, 'word'], 'an element of word alone');
+  expectPlace(a, 'plain', null, 'a node with no concept');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

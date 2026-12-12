@@ -567,6 +567,13 @@ const suites = [
   // test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-nodes-lib.test.js' },
   { file: 'tapestry-explorer-nodes.test.js' },
+  // tapestry-explorer-connections #1 (ADR tapestry-explorer-connections/0001): the route in every address, the trail
+  // "Where you are" and "Copy link". Its pure modules (the route's spelling in explorerAddress.js, the trail's rules in
+  // explorerTrail.js, the new words), and the Explorer through ExplorerPage and its routes, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router that keeps a history. The read's new field `place` is tested in
+  // test/operations/graph/list-validation-nodes.test.js. Stack-free.
+  { file: 'tapestry-explorer-trail-lib.test.js' },
+  { file: 'tapestry-explorer-trail.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.
