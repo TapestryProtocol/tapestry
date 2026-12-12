@@ -34,6 +34,23 @@
  *   typesNote(wordTypes, keys)        X137 for the word types that equal no concept's key, each once, in stored order
  *   wordOutcome(status, body)         what the page read's answer means: word, not-word, not-found, refused or failed
  *
+ * Story 6 adds a word's tier and its fields card's rows (ADR tapestry-explorer-read/0006 Decisions 4 and 5):
+ *
+ *   tierOf(nodes, seen, check)        { id, concept }: the tier line's id for the concept seen from, from the page read's
+ *                                     rows and `check`, { answer, failed } or null. TL4 when no row names `seen`; else
+ *                                     TL7 when the check failed, TL6 while it has not answered, TL7 for a row of `seen`
+ *                                     with no mark; then TL1 when every check of `seen` passes, TL2 when any fails, else
+ *                                     TL3
+ *   valueOf(v)                        a field's value as the card shows it: null for absent or the empty string ("Not
+ *                                     set"); { text } for text as stored, and for a number, true, false or null as JSON;
+ *                                     { json } for an object or the empty list; { items } for a list, one item each
+ *   fieldsOf(answer, seen, tier, nodes)
+ *                                     the card's rows from graph list-node-fields' answer: at TL1 one { field, value }
+ *                                     for each field the seen concept's JSON Schemas name, in the rows' order; at every
+ *                                     other id Name and Description (X127), or Names and Description (X93) for a
+ *                                     concept header. With noSection (the section the JSON lacks), none (no field
+ *                                     named, X247), advanced (X128 under the card) and pending (TL6)
+ *
  * Pure CJS, zero requires. Imported by the browser through the `@tapestry/explorerWord` alias in ui/vite.config.js.
  */
 
@@ -234,8 +251,79 @@ function wordOutcome(status, body) {
   return concepts.length ? 'word' : 'not-word';
 }
 
+function tierOf(nodes, seen, check) {
+  const tier = (id) => ({ id, concept: seen });
+  const rows = (nodes || []).filter((r) => r && r.concept === seen);
+  if (rows.length === 0) return tier('TL4');
+  const answer = check && check.answer ? check.answer : null;
+  if (check && check.failed) return tier('TL7');
+  if (!answer) return tier('TL6');
+  const marks = orderChecks(rows, answer.checks).map(markOf);
+  if (marks.includes(null)) return tier('TL7');
+  if (marks.every((m) => m === 'passes')) return tier('TL1');
+  return tier(marks.includes('fails') ? 'TL2' : 'TL3');
+}
+
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+function valueOf(v) {
+  if (v === undefined || v === '') return null;
+  if (typeof v === 'string') return { text: v };
+  if (Array.isArray(v)) {
+    if (v.length === 0) return { json: '[]' };
+    return { items: v.map((item) => (typeof item === 'string' ? { text: item } : item !== null && typeof item === 'object' ? { json: JSON.stringify(item) } : { text: JSON.stringify(item) })) };
+  }
+  if (isObject(v)) return { json: JSON.stringify(v) };
+  return { text: JSON.stringify(v) };
+}
+
+function fieldsOf(answer, seen, tier, nodes) {
+  const a = answer || {};
+  const S = isObject(a.sections) ? a.sections : {};
+  const concept = (Array.isArray(a.concepts) ? a.concepts : []).find((c) => c && c.tapestryKey === seen);
+  const k = concept && typeof concept.key === 'string' && concept.key !== '' ? concept.key : null;
+  const section = (name) => (name !== null && own(S, name) && isObject(S[name]) ? S[name] : null);
+  // The first section of `names` whose `field` gives a value: neither absent, null nor the empty string.
+  const first = (field, names) => {
+    for (const name of names) {
+      const s = section(name);
+      if (s && own(s, field) && s[field] !== null && s[field] !== '') return valueOf(s[field]);
+    }
+    return null;
+  };
+  const noSection = a.json === 'held' && k !== null && !own(S, k) ? k : null;
+  let rows;
+  let none = false;
+  if (tier === 'TL1') {
+    const fields = [];
+    const schemas = Array.isArray(a.schemas) ? a.schemas : [];
+    for (const row of nodes || []) {
+      if (!row || row.concept !== seen) continue;
+      const s = schemas.find((x) => x && x.schema && x.concept && x.schema.tapestryKey === row.tapestryKey && x.concept.tapestryKey === seen);
+      for (const f of s && Array.isArray(s.fields) ? s.fields : []) if (!fields.includes(f)) fields.push(f);
+    }
+    const values = section(k);
+    rows = noSection ? [] : fields.map((field) => ({ field, value: values && own(values, field) ? valueOf(values[field]) : null }));
+    none = noSection === null && fields.length === 0;
+  } else if (a.header) {
+    const header = section('conceptHeader');
+    rows = [
+      { words: 'X93', form: 0, names: header && isObject(header.oNames) ? header.oNames : null },
+      { words: 'X93', form: 2, value: first('description', [k, 'conceptHeader', 'word']) },
+    ];
+  } else {
+    rows = [
+      { words: 'X127', form: 0, value: first('name', [k, 'word']) },
+      { words: 'X127', form: 1, value: first('description', [k, 'word']) },
+    ];
+  }
+  return { rows, noSection, none, advanced: tier !== 'TL1' && tier !== 'TL6', pending: tier === 'TL6' };
+}
+
 module.exports = {
   markOf, reasonsOf, lineOf, linesOf, sentenceOf,
   valueText, listText, joinNames, oneOfText, kindText, dateText,
   kindLine, seenFrom, orderChecks, titleFail, typesNote, wordOutcome,
+  tierOf, valueOf, fieldsOf,
 };

@@ -100,6 +100,8 @@ const ADDRESSES = [
   '/api/tapestry/graph/list-properties', '/api/tapestry/graph/list-core-nodes', '/api/tapestry/graph/list-concept-relationships',
   // Story 5 (ADR tapestry-explorer-read/0005 Decisions 2 to 4): the word page's three reads.
   '/api/tapestry/graph/list-validation-nodes', '/api/tapestry/graph/check-node', '/api/tapestry/graph/list-node-concepts',
+  // Story 6 (ADR tapestry-explorer-read/0006 Decisions 1 and 6): the word page's fourth read, its fields card's.
+  '/api/tapestry/graph/list-node-fields',
   // Story tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001 Decision 7): the Nodes table's two reads.
   '/api/tapestry/graph/list-nodes', '/api/tapestry/graph/list-labels',
 ];
