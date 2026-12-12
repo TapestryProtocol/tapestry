@@ -143,3 +143,101 @@ The rest of the record holds:
 - 3,105 is production's tag count by its own earlier record, and the 516 entries follow from the overlap arithmetic.
 
 This doc lane has no story of its own to mark Done. Stories tapestry-explorer-read #6 and tapestry-lmdb-protocol #5 are already Done.
+
+---
+
+## Round 2 (2026-12-12)
+
+**Diff:** `git diff f85851b50..HEAD`, two commits. They touch the same three files, +15 −8, and not this review:
+- `b0e801181` answers round 1;
+- `848c564bf` records a second pass, which the owner approved ("Yes, run it again") after Non-blocking 8 was checked.
+
+**New evidence,** in `tmp/production-lmdb-build/`, each file identical by `cmp` to the main checkout's copy:
+- the null-slug reads: `null-slugs.mjs`, `null-targets.mjs`, `null-slugs-prod.txt`, `null-targets-prod.txt`, `null-targets-staging.txt`;
+- the second pass: `run2.sh`, `peek2.sh`, `run2.log`, `build2.log`, `after2.log`, `null-slugs-prod-pass2.txt`.
+
+### Quality gates (round 2)
+- [x] `git diff --check f85851b50..HEAD`: no output, exit 0.
+- [x] `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`, with this section in place.
+- [ ] `npm test`: not run, for the same reason as round 1. The diff is still three `.md` files.
+- [x] I re-derived each changed sentence as a new claim, my own round-1 wording included (reviewer.md, "How to act" 10).
+- [x] **Live, read-only, public reads only,** at 22:34 UTC: production's `GET /api/tapestry-key/<key>` for Rover and for "the set of properties for the concept of node types", the first entry in `null-slugs-prod.txt`'s samples. No POST, no SSH, no Chrome.
+- [x] **GitHub and git:** `gh run list --workflow deploy-tapestry.yml`, `gh pr list --base main --state all`, `gh pr list --head docs/production-lmdb-build-2026-12-12`, and `git log origin/main --first-parent` after `git fetch origin main`.
+
+### Each round-1 finding, checked again
+
+| Finding | The fix | Checked against | Result |
+|---|---|---|---|
+| **B1** (ledger :48) | "Each call answered `errors: 0`." The control panel's error log, `brainstorm-error.log`, kept since the container last started, held no `[tapestry-derive] Error` line, and "`peek.sh` … its own "0" proves nothing" | Every answer in `build.log` reads `errors: 0`. `peek2.sh:5` greps `/var/log/supervisor/brainstorm-error.log`, and `build2.log:26–27` gives `0` at 22:29:27. "Kept since the container last started": `/var/log/supervisor` isn't on a volume (`docker-compose.yml:35–39` mounts only `/var/log/brainstorm`), and the container came up about 21:23 ("Up 41 minutes" at 22:04:16, `run.log:6`), before the first pass. The brainstorm program sets no `stderr_logfile_maxbytes` (`docker/supervisord.conf:60–70`), so its log rotates only at supervisord's default size. So the 22:29:27 read covers both passes. `run2.log:1–2` reads `0` before the second pass | **Resolved.** One records point: R2-5 |
+| **B2** (ledger :51) | "Staging reads 549 cached of 3,910" | Live and attested; no cause is claimed now | **Resolved** |
+| **N1** (ledger :27) | `rebuiltFrom` names the deriver, the node's most specific label with a deriver; Rover's reads `derive:ListItem` | `tapestry-derive.js:65–78`, `:130–132`; live: Rover's entry reads `derive:ListItem` | **Resolved** |
+| **N2** (ledger :27) | "The latest backup … was taken at 21:09:58 UTC, before the `tapestry-keys` run, so restoring it would undo that run too" | `status-after.txt:6–8`: `backup.last` is that id, `takenAt` 21:09:58.634Z, and no later backup is in any record. But the run that took it started at 21:09:48.145Z (`:50`), so the backup came *inside* that run, before it changed anything. That is my round-1 wording, and it was loose | **Resolved;** wording point R2-4 |
+| **N3** (ledger :23) | By default Passes 1 and 2 run first (the install can switch them off); the community references always run; Pass 3 also applies enumerations and wires implicit elements | `install.js:1271`, `:1288–1300`, `:1329`, `:1338`; `installRoute.js:51` | **Resolved** |
+| **N4** (story 6 :162) | "from 22:04:20 to 22:05:05 UTC. At about 22:06, Rover's word page showed …" | `build.log:3`, `:25`; the screenshot's name and mtime | **Resolved** |
+| **N5** (ledger :7) | Deferred until the PR opens | `gh pr list --head docs/production-lmdb-build-2026-12-12`: none, and the branch isn't on origin | **Still open, by design** |
+| **N6** (ledger :61) | Both logs stay on the data volume; each script stops if its log is there | `run.sh:8`, `:15`; `run2.sh:8`, `:15` | **Resolved** |
+| **N7** (story 5) | The Not-yet item is restored to its original words; a new "Later (2026-12-12)" bullet (:88) holds what was seen | The facts are as round 1's row for :85: `run.log:9–11`; 11 deploys; `after.log:104` | **Resolved** |
+
+### New claims, checked
+
+**Ledger :54, the null-slug paragraph:**
+- **The mechanism.** A word names its sets as `{ tapestryKey, slug }`, and each slug comes from that set's entry as it stands at that moment. That is `word.js:30–45` and `:110–122`, `:142–143`, and `set.js` the same. Seen.
+- **The figures.** 138 of 516 entries, 252 nulls among 2,945 references, read by 22:23 UTC: `null-slugs-prod.txt:1–6`, with a file mtime of 17:23 EST. Seen. On how they were read: R2-2.
+- **"27 distinct parents".** From `null-targets-prod.txt:5`. That script collects the targets of every null reference, children included, so "parents" holds only if every null is a parent reference. The code says it is:
+  - the word deriver writes only `elementOf` references (`word.js:141–144`);
+  - the Set and Superset nodes' last derives ran in the last two passes, after every ListItem and ListHeader had an entry;
+  - every sample path in `null-slugs-prod.txt` is `graphContext.elementOf.*`.
+
+  Seen.
+- **"Each of those 27 had an entry with a slug by then".** `null-targets-prod.txt:6–8`: `targetNoEntry 0`, `targetResolvesNow 27`, `targetNoSlug 0`. Seen.
+- **"Each derive rebuilds `graphContext`".** `word.js:136`, `set.js:196`. Seen.
+- **Staging: 12 entries with nulls, filled the same way on 2026-12-09.** `null-targets-staging.txt:3–8`: 549 entries, 12 with nulls, 11 targets, all of which resolve now. As for "the same way", the main checkout's `tmp/lmdb-live-check/staging-store-judged-2026-12-09.json` reads 548 entries at 07:13:58Z that day, with `rebuiltFrom` spread across all seven deriver labels. Consistent.
+- **"Rover's entry had none: it names its set's slug, "dogs"".** Live, Rover's `elementOf.direct` names the superset `17ae4edf-…` with the slug "dogs". But that entry is the second pass's (`updatedAt` 1797114558, 22:29:18 UTC). No record shows Rover's entry after the first pass: Rover isn't among the 8 samples. R2-3.
+
+**Ledger :56–59, the second pass:**
+- **The owner's yes; deploy-safety safe at 22:28:55; no PR into main; the hold from about 22:29 to 22:30.** Attested. They fit `gh run list` (no run after #424's at 21:21:08), `gh pr list --state all` (the latest PR into main is #424, merged 21:21:05) and `git log origin/main --first-parent` (no merge after 21:21:04).
+- **"The same checks".** `run2.sh:9–16` repeats `run.sh`'s read-only checks, and `run2.log:4–19` holds their output: commit `2f8655749`, the store folder, no lock, and derive-status. Seen.
+- **22:29:15 to 22:29:24 (9 s); a log of its own; the same counts, 0 skipped and 0 errors.** `build2.log:3–25` (466, 50, 45, 45, 45, 22, 48); `run2.sh:8`, `:19`. Seen.
+- **"The error log still held no `[tapestry-derive] Error` line".** `peek2.sh:5` → `build2.log:26–27`, read at 22:29:27, after BUILD DONE. Seen.
+- **Cache part 516 / 0 / 3,105; `data.mdb` 1.3 MB.** `after2.log:7`, `:9`, `:104–106`: 1,261,568 bytes, `du` 1.3M. Seen.
+- **No null among the 2,945 references at 22:31.** `null-slugs-prod-pass2.txt`, with a file mtime of 17:31 EST. My spot check agrees: the sampled entry's three nulls now read "properties-sets", "sets" and "words", rebuilt at 22:29:15. Seen.
+- **Rover's page at about 22:31, the same fields and verdict.** Attested, no screenshot. It fits the live entry, which has the same `dog` section (slug rover, breed goldenRetriever, name Rover) and the dog schema verdict `valid: true`.
+
+**Ledger :7, the Done field:**
+- The second pass's times and its purpose are seen (as above).
+- "None with a null slug": R2-1.
+
+**Ledger :61, the Pointer.** Every file it names exists.
+
+### Findings (round 2)
+
+#### Blocking
+None.
+
+#### Non-blocking
+1. **R2-1. Ledger :7: "none with a null slug".** The check skips each entry's `word` section (`null-slugs.mjs:35`), so `word.slug` was never counted. Optional: "none with a null parent slug".
+2. **R2-2. Ledger :54: "Read through the public `GET /api/tapestry-key/:key`".** The 516 keys came from the public `POST /api/neo4j/query` (`null-slugs.mjs:5–9`, `null-targets.mjs:5–9`). The GET read each entry. Optional: name both.
+3. **R2-3. Ledger :54: "Rover's entry had none".** This is a session read with no record. Rover isn't in the 8 samples, and the second pass has rewritten the entry since. The slug "dogs" holds now. Optional: mark it as seen in the session, or drop it.
+4. **R2-4. Ledger :27: "taken at 21:09:58 UTC, before the `tapestry-keys` run".** This came from my round-1 Non-blocking 2, and it was loose. The `tapestry-keys` run took this backup 10 s after it started (`status-after.txt:8`, `:50`), before changing anything. Optional: "taken by the `tapestry-keys` run at 21:09:58 UTC, before it changed anything".
+5. **R2-5. The second pass's records.**
+   - `run2.log:1–3` comes from a command that no script holds, and its third line, `15`, carries no label.
+   - The usage comments at `run2.sh:4` and `peek2.sh:2` name `run.sh` and `peek.sh`.
+   - The claim doesn't rest on either: `peek2.sh:5` → `build2.log:26–27` reads the right file after both passes.
+   - Optional: note the command and what `15` counts, and fix the two usage lines. They are in `tmp/`, so nothing is committed.
+6. **R2-6. Ledger :54: staging's 12 entries with null slugs are left as they are.** The record doesn't say so, and no row owns them. Optional: say they're left for staging's next derive-all, or give them an OPEN.md row.
+
+#### Harness friction
+1. None.
+
+### Verdict (round 2)
+**PASS**
+
+Both blocking findings are resolved, and so are round 1's Non-blocking 1–4, 6 and 7. Non-blocking 5 waits, as planned, for the PR to open.
+
+The new claims hold against the records and today's public reads:
+- the null-slug mechanism and its counts;
+- the 27 targets that all resolve;
+- the second pass's times, counts and empty error log;
+- the 2,945 references with no null.
+
+The six points above are wording and records, and none changes what the record concludes. This doc lane has no story of its own to mark Done. Stories tapestry-explorer-read #6 and tapestry-lmdb-protocol #5 are already Done.
