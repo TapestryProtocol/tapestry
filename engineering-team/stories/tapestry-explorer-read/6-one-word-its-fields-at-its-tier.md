@@ -145,6 +145,22 @@ The Concepts table (57 concepts) and the Nodes table still load.
 
 Loom answered A11.5 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-6/`.
 
+**On production (2026-12-12).** The story reached main through TapestryProtocol/tapestry#421, a promotion pinned at staging's `7a133e750` on the branch `promote/a11-5-word-fields-2026-12-12`. Besides this story's #418 and #420, it carried A11.14's two docs-only records PRs, #416 and #417.
+- **The merge:** at 20:37:08 UTC as `2a5645bb3`, with `--match-head-commit`. The owner said yes, CI passed on that head, and the safe-to-merge check answered safe on its first attempt, at 20:37:05.
+- **The deploy:** run 49023328378 succeeded, its deploy job taking 1 minute 34 seconds.
+
+The smoke test passed signed out:
+- **Readiness:** production was stable after three polls, and Neo4j answered after three more.
+- **Pages and public APIs:** all answered 200, `/explorer` among them. Search returned hits. Odell's `get-user-data` answered 504, the expected outcome.
+- **The bundle:** production now serves staging's `index-BdJx0dgt.js`, where it served `index-D2xuWA_q.js` before.
+- **The API document:** it lists 50 graph paths, where it listed 49. The one added is `list-node-fields`, and signed out it answers 401.
+
+A Chrome session already signed in on production then opened the word page, read-only. Its reads answered, so the session is the owner's or an admin's.
+- **The concept header of dog**, seen from concept header: TL2, with Names and Description "Not set", no X129, and X128. Its fields read answered 200, and the console showed no error. The Tapestry LMDB holds no Tapestry JSON for it, and the reason RS5 says a build ran on 22 Nov 2026. So no word with a held Tapestry JSON was found to show Tier 2 on production.
+- **Rover**, from dog's Elements tab: the word page reads "No node in this graph has this tapestryKey." That is story 5's page read, and it fails before this story's read is sent. On production, Rover carries the labels NostrEvent and ListItem but not TapestryNode, which the word page's reads match. 148 of production's 466 list items lack that label; staging has none. OPEN.md row `2026-12-12-production-items-lack-tapestrynode-label` holds the finding.
+
+The records are in the main checkout's `tmp/explorer-6/production/`.
+
 ## Linked artifacts
 
 - ADR: [0006-one-word-its-fields-at-its-tier-a-fields-read-and-the-tier-in-the-page.md](../../decisions/tapestry-explorer-read/0006-one-word-its-fields-at-its-tier-a-fields-read-and-the-tier-in-the-page.md)
