@@ -85,3 +85,18 @@ The rest holds against the code and fresh timings:
 - the card's empty render on a 504, with its error line hidden;
 - the indexes named;
 - the public route.
+
+## Fix check (b1e920a43)
+
+**Scope:** `git show b1e920a43` only, +8 −6 on the ledger row. `git diff --check` is clean, and harness-lint gives `clean (0 violations)` with this section in place. I re-derived each changed sentence as a new claim, my own wording included. There were no new live reads: the code, the repo and this review's earlier timings settled each one.
+
+| Finding | The fix | Checked against | Result |
+|---|---|---|---|
+| **B1** | A new paragraph (:19): derive-status counts nodes stamped `tapestryJsonUpdatedAt`, never looks in the store, and read every label as fully derived while production's store was empty. The options (:22–24) no longer use it: the second counts store entries for the seven labels, and the third shows an error when the count fails | `index.js:341–356` (`:353`). The production row on `origin/staging`, "*Before the run,*" (:29), line 34. 0.9 s and 0.4 s are attested; I re-timed 0.54 s and 0.41 s | **Resolved** |
+| **N1** | :13: "a second query, with the same filter and also no label, reads every node again"; "A fix has to change both queries"; :17 "runs both full scans"; :22 "start both queries" | `index.js:40–41`, `:61–64` | **Resolved,** with one slip, below |
+| **N2** | :17: "For the owner or an admin … (`isOwner && lmdb.missing > 0`)" | `Dashboard.jsx:519` (owner or admin), `:628` | **Resolved** |
+| **N3** | :17 cites story 7's Out of scope (tag nodes shouldn't be counted) beside its definition; :23 "as story #7's Out of scope already intends"; :26 makes leaving tags out the owner's call, since it changes what `lifecycle status` reports | Story 7 :13, :42. Tags are 3,105 of 3,621 (main checkout `tmp/production-tapestry-keys/before-counts-and-plan.md:22`). `lifecycle status` reads the same function (`status.js:311–320`) | **Resolved** |
+
+**One slip, non-blocking.** :13 says the second query has "the same filter". It has the same *address* filter, plus `n.tapestryKey IS NOT NULL AND n.tapestryKey <> '{}'` (`index.js:63`). That doesn't change the point, since it still names no label and so still reads every node. Optional: "the same address filter".
+
+**Verdict:** **PASS.** No blocking finding is open.
