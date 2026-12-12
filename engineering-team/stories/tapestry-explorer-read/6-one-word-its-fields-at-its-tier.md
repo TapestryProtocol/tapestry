@@ -126,4 +126,4 @@ Logged at Implementation (2026-12-12), each a judgment call too small for an ADR
 
 - ADR: [0006-one-word-its-fields-at-its-tier-a-fields-read-and-the-tier-in-the-page.md](../../decisions/tapestry-explorer-read/0006-one-word-its-fields-at-its-tier-a-fields-read-and-the-tier-in-the-page.md)
 - Test plan: [6-one-word-its-fields-at-its-tier.test-plan.md](6-one-word-its-fields-at-its-tier.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [6-one-word-its-fields-at-its-tier.md](../../reviews/tapestry-explorer-read/6-one-word-its-fields-at-its-tier.md)
