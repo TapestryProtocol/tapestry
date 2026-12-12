@@ -9,6 +9,7 @@ import { Bars } from './Reading';
 import { Card } from './ds/Card';
 import Tabs from './Tabs';
 import { readAnswer, readPage } from './readAll';
+import { useTrailLinks } from './useTrail';
 
 /**
  * /explorer/concept/{key}: one concept's page (tapestry-explorer-read #3; ADR tapestry-explorer-read/0003 Decisions 5, 6
@@ -22,6 +23,9 @@ import { readAnswer, readPage } from './readAll';
  * with no superset shows its name and X100; a node of another kind shows its name, which the resolve read gives. Each
  * of the last three offers "Go to Concepts" and nothing else. A failed read shows X43 for "this concept" with "Try
  * again", which repeats that read alone. A 401 or a 403 goes to the gate.
+ *
+ * Once its read answers, the page reports its node to the trail (ADR tapestry-explorer-connections/0001 Decision 4):
+ * its name, the resolve read's for a node of another kind, or that the graph holds none for X49.
  */
 
 const LIST = '/api/tapestry/graph/list-concepts';
@@ -36,6 +40,7 @@ export default function ConceptPage() {
 
 function OneConcept({ conceptKey }) {
   const { onReadStatus } = useOutletContext();
+  const { here } = useTrailLinks();
   // { outcome, row }: outcome 'reading', 'refused', 'failed' or one of pageOutcome's.
   const [page, setPage] = useState({ outcome: 'reading', row: null });
   const [pageRun, setPageRun] = useState(1);
@@ -85,6 +90,11 @@ function OneConcept({ conceptKey }) {
 
   const row = page.row;
   const title = named(row && row.name);
+  useEffect(() => {
+    if (page.outcome === 'not-found') here({ key: conceptKey, gone: true });
+    else if (page.outcome === 'concept' || page.outcome === 'no-superset') here({ key: conceptKey, name: row && row.name });
+    else if (page.outcome === 'other-kind' && other.state === 'in') here({ key: conceptKey, name: other.name });
+  }, [here, conceptKey, page.outcome, row, other.state, other.name]);
   const context = useMemo(() => ({
     onReadStatus,
     concept: row ? { key: conceptKey, name: typeof row.name === 'string' && row.name !== '' ? row.name : null, names: row.names, description: row.description } : null,

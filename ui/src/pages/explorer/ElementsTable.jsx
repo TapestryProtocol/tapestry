@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords, cellCheck, markRank, markCounts, stripLine } from '@tapestry/explorerConcept';
-import { nodePath } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
@@ -10,6 +9,7 @@ import MarkCell from './MarkCell';
 import MoreList from './MoreList';
 import NothingToShow from './NothingToShow';
 import Parts from './Parts';
+import { useTrailLinks } from './useTrail';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
 import useMarks, { CHECKING, NONE } from './useMarks';
@@ -49,6 +49,7 @@ const plainText = (list) => list.map((p) => p.text).join('');
 
 export default function ElementsTable() {
   const { concept, onReadStatus } = useOutletContext();
+  const { link } = useTrailLinks();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, sets: 'true', pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
@@ -114,7 +115,7 @@ export default function ElementsTable() {
         term: WORDS.X102[0],
         width: none ? '45%' : '35%',
         cell: (row) => (
-          <Link to={nodePath(row.tapestryKey, concept.key)} className="explorer-link">
+          <Link {...link({ node: row.tapestryKey, from: concept.key }, { table: 'elements', name: nameOf(row) })} className="explorer-link">
             {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
           </Link>
         ),
@@ -133,7 +134,7 @@ export default function ElementsTable() {
         ),
       }]),
     ];
-  }, [concept.key, name, none, checking, describedBy, marks.marks]);
+  }, [concept.key, name, none, checking, describedBy, marks.marks, link]);
 
   const off = checking || failed;
   const choices = none ? null : [

@@ -277,6 +277,51 @@
   padding: var(--space-6);
 }
 
+/* The context row under the top bar, while the gate is open: the trail "Where you are", then "Copy link"
+   (tapestry-explorer-connections #1; ADR tapestry-explorer-connections/0001 Decision 5). It wraps at a narrow width;
+   the narrow trail of PRD §5.20 waits for its story. */
+.explorer .explorer-context-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  max-width: var(--container-app);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-6) 0;
+}
+.explorer .explorer-trail {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.explorer .explorer-trail-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-trail-step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-trail-current {
+  font-weight: 600;
+}
+.explorer .explorer-copy-link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* X15's status region stays in the page while empty, as .explorer-status does, so a screen reader hears it. */
+.explorer .explorer-copy-refused:empty {
+  position: absolute;
+}
+
 /* A status region: it stays in the page while it holds nothing, so a screen reader hears the words it takes later.
    While it holds nothing it leaves the flow, and the blocks around it keep their spacing. */
 .explorer .explorer-status:empty {

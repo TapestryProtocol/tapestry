@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { coreRows, NOT_SET } from '@tapestry/explorerConcept';
-import { nodePath } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
+import { useTrailLinks } from './useTrail';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
 
@@ -32,9 +32,10 @@ const nameOf = (node) => (typeof node.name === 'string' && node.name !== '' ? no
 // The concept header's name opens its word page, with no concept to be seen from (ADR tapestry-explorer-read/0005
 // Decision 6); every other role's name stays plain text.
 function NodeName({ node, role }) {
+  const { link } = useTrailLinks();
   const words = nameOf(node) || <span className="caption">{WORDS.X84}</span>;
   if (role !== 'conceptHeader') return words;
-  return <Link to={nodePath(node.tapestryKey)} className="explorer-link">{words}</Link>;
+  return <Link {...link({ node: node.tapestryKey }, { table: 'core', name: nameOf(node) })} className="explorer-link">{words}</Link>;
 }
 const labelsOf = (node) => (Array.isArray(node.labels) ? node.labels : []);
 

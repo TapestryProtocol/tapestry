@@ -144,8 +144,13 @@ test('TA1: readRoute reads the four forms joined by "." (a table word, c- and a 
   assert(writeRoute(steps) === text, `writeRoute gives ${text}; got ${show(writeRoute(steps))}`);
   for (const t of TABLE_STEPS) assert(same(readRoute(t), [T(t)]), `readRoute(${t}) is one table step; got ${show(readRoute(t))}`);
   assert(writeRoute([]) === '', `writeRoute([]) is the empty text; got ${show(writeRoute([]))}`);
-  const enc = new URLSearchParams({ route: text }).toString();
-  assert(enc === `route=${text}`, `a route written into an address stays as it is, no character percent-encoded (${ADR} Context, Constraints); got ${enc}`);
+  // URLSearchParams percent-encodes every character but letters, digits and *-._ (ADR Context, Constraints): a route of
+  // table, concept and node steps stands as it is, and the marker ~, past twelve steps only, is written %7E and read back.
+  const plain = `concepts.c-${K.dog}.elements.${K.rover}`;
+  const enc = new URLSearchParams({ route: plain }).toString();
+  assert(enc === `route=${plain}`, `a route of table, concept and node steps stands in an address as it is, no character percent-encoded (${ADR} Decision 1, Context, Constraints); got ${enc}`);
+  const back = new URLSearchParams(new URLSearchParams({ route: text }).toString()).get('route');
+  assert(same(readRoute(back), steps), `a route with the marker reads back from its written form; got ${show(back)}`);
 });
 
 test('TA2: readRoute gives no route (null) for an absent or empty text, or one with a part of none of the four forms', () => {

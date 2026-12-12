@@ -150,3 +150,52 @@ tapestry-explorer-wiring — 10 passed, 1 failed
 
 Unchanged and still passing: tapestry-explorer-page (37 of 37), tapestry-explorer-lib (8 of 8).
 ```
+
+## Implementation (2026-12-12)
+
+Every suite below passes through the safe gate wrapper with the implementation:
+
+```
+tapestry-explorer-trail-lib 17/17   tapestry-explorer-trail 15/15   list-validation-nodes 13/13   tapestry-explorer-wiring 11/11
+tapestry-explorer-page 37/37        tapestry-explorer-lib 8/8       tapestry-explorer-concept 29/29   tapestry-explorer-word 18/18
+tapestry-explorer-nodes 30/30       tapestry-explorer-marks 21/21   tapestry-explorer-fields 16/16    tapestry-explorer-table 20/20
+tapestry-explorer-menu 13/13        tapestry-explorer-tokens 9/9    the four -lib suites of word, fields, nodes, concept (27, 14, 20, 30)
+graph reads sharing _word.js or _conceptParts.js: check-elements, check-node, list-concepts (and -one, -placement),
+  list-core-nodes, list-concept-relationships, list-node-concepts, list-node-fields, list-properties, list-nodes,
+  list-sets, describe-node, describe-concept: all pass
+operations/catalog-counts 15/15     external-cli 55/55
+```
+
+`vite build` succeeds. ESLint reports no error in the three new files; the changed files report the same errors they reported at HEAD, at moved lines.
+
+### Changes to the tests
+
+- **TA1** asserted that `URLSearchParams` leaves `~` unencoded. It writes `%7E`, as the ADR's Constraints say, and reads it back as `~`. TA1 now checks that a route without a cut encodes unchanged and that a route with one reads back the same after encoding.
+- **CG15** (tapestry-explorer-concept) required every Explorer table to import `@tapestry/explorerAddress`. Decision 6 moves their links to `useTrailLinks` from `./useTrail`, so either import now passes.
+
+### Choices the ADR left open
+
+- A page whose key is not a tapestryKey (the older suites' `tk-…` keys) gets the trail "Whole graph" alone, and its links carry no route: the trail is spelled through `writeRoute` and `readRoute`, which take only tapestryKeys.
+- A route step's name is read with `graph resolve`, and only a candidate whose key is that step's key counts. Otherwise the step is gone, as Decision 2 says; a failed read leaves the key in place.
+- "Copy link" is the design system's secondary Button at size `sm`.
+
+### Decision 8's measure
+
+**The owner's instance, on the owner's yes (2026-12-12 22:44 UTC).** `tmp/explorer-connections-1/measure/measure.js` ran this branch's `list-validation-nodes` three times for each of the story's cases (ten keys: `tag` has two headers), with every read posted signed out to david.tapestry.ninja's read-only `/api/neo4j/query`. The endpoint gives no server time, so each figure is a statement's round trip less the median of seven `RETURN 1` round trips (44 ms; they ranged 31–140 ms).
+
+| Case | Statement | Median round trip | Over the baseline |
+|---|---|---|---|
+| Rover (element) | wiring | 35.8 ms | below it |
+| superset for the concept of dogs | wiring | 45.5 ms | 1.5 ms |
+| | conceptsReaching | 43.0 ms | below it |
+| reportsTo (property) | wiring | 41.8 ms | below it |
+| | conceptsOfProperty | 93.6 ms | 49.6 ms |
+| JSON schema for the concept of dogs | wiring | 37.0 ms | below it |
+| primary property for the concept of dogs | wiring | 57.9 ms | 13.9 ms |
+| Decentralized Lists (element) | wiring | 38.5 ms | below it |
+| superset for the concept of physics manuscripts | wiring | 32.9 ms | below it |
+| | conceptsReaching | 35.4 ms | below it |
+
+The three concept headers return before any new statement. The slowest single run was reportsTo's conceptsOfProperty at 123.1 ms, 79 ms over the baseline. Every figure is within the 100 ms limit. Each `place` matched the story's table: element of dog, superset of dog, property of grok bot, jsonSchema and primaryProperty of dog, conceptHeader for both `tag` headers and irish setter, element of nostrhub nip, superset of physics manuscript.
+
+**Plans: not taken yet.** The owner chose `EXPLAIN` on this Mac's local container. Its Neo4j refuses every transaction ("The database has encountered a critical error, and needs to be restarted"): the container's disk has been full since 2026-12-10.

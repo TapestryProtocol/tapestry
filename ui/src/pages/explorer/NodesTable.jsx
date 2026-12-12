@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { nodePath } from '@tapestry/explorerAddress';
 import {
   PAGE, FILTER_PAUSE, LABELS, SPEC, requestOf, pagedOf, labelsTail, kindWords, shownName, nameCaption, labelTags,
   conceptsCell, settleLabels, overOf, labelOff,
@@ -15,6 +14,7 @@ import Skeleton from './Skeleton';
 import SquareTag from './SquareTag';
 import { IN, READING, readPage, useReadOne } from './readAll';
 import useTableView from './useTableView';
+import { useTrailLinks } from './useTrail';
 
 /**
  * The Nodes table: every node of the whole graph, seen from everyone's point of view, one page at a time (story
@@ -86,6 +86,7 @@ function nameWords(row) {
 }
 
 export default function NodesTable({ onReadStatus }) {
+  const { link } = useTrailLinks();
   const labelsRead = useReadOne(COUNTS, { pov: 'everyone' }, (data) => (Array.isArray(data.labels)
     ? { labels: data.labels, bound: data.bound, stored: data.stored === true }
     : null), onReadStatus);
@@ -177,7 +178,7 @@ export default function NodesTable({ onReadStatus }) {
         term: WORDS.X168[0],
         width: '34%',
         cell: (row) => (row.kind === 'word'
-          ? <Link to={nodePath(row.tapestryKey)} className="explorer-link">{nameWords(row)}</Link>
+          ? <Link {...link({ node: row.tapestryKey }, { route: false, name: row.name })} className="explorer-link">{nameWords(row)}</Link>
           : nameWords(row)),
       },
       { key: 'kind', term: WORDS.X168[1], width: '16%', sortable: false, cell: (row) => kindWords(row.kind, WORDS) },
@@ -196,7 +197,7 @@ export default function NodesTable({ onReadStatus }) {
         cell: (row) => (row.kind === 'word' ? <MoreList names={conceptNames(row)} /> : null),
       },
     ];
-  }, [wordKey]);
+  }, [wordKey, link]);
 
   const buttons = (
     <>

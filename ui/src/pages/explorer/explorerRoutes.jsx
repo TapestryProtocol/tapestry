@@ -1,4 +1,4 @@
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { CONCEPTS_PATH, conceptPath } from '@tapestry/explorerAddress';
 import ConceptsPage from './ConceptsPage';
 import ConceptPage from './ConceptPage';
@@ -29,10 +29,12 @@ import NodesPage from './NodesPage';
  * Every address comes from src/lib/explorerAddress.js; a redirect inside a splat route gives an absolute one.
  */
 
-// Any other path under a concept opens that concept's "Overview".
+// Any other path under a concept opens that concept's "Overview", the address's query kept, its route among it (ADR
+// tapestry-explorer-connections/0001 Decision 6).
 function ToOverview() {
   const { key } = useParams();
-  return <Navigate to={conceptPath(key)} replace />;
+  const { search } = useLocation();
+  return <Navigate to={`${conceptPath(key)}${search}`} replace />;
 }
 
 const explorerRoutes = [

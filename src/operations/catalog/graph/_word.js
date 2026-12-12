@@ -9,7 +9,7 @@
  *   wordOf(read, key, { keys, schemas, json })  the node keyed `key`, its concepts and their JSON Schema nodes →
  *                       { node, concepts, schemaNodes }, or the refusal unknown-node:
  *                         node         the node's facts (R.nodeColumns), `builtAt`, its tapestryJsonUpdatedAt as stored,
- *                                      and `header`, whether it is labelled ConceptHeader or ListHeader
+ *                                      `header`, whether it is labelled ConceptHeader or ListHeader, and `labels`
  *                         concepts     each concept W1 reaches, { tapestryKey, name, key, sets }, by name (nameOrder):
  *                                      name its header's tapestryValue, else its name; key its header's oKey with
  *                                      `keys` (_concepts.js's headersByKey), else null; sets the sets of its class thread
@@ -33,6 +33,19 @@
  *                       schema.properties[key].properties in the JSON Schema's order, when each of the three is an
  *                       object, else []; null for a null key. It follows no $ref and no allOf, as describe-concept's
  *                       "declared" doesn't (ADR 0006 Decision 2)
+ *   placeOf(read, key, { node, concepts, graph })  where the node keyed `key` sits, for the trail's rule (f) (story
+ *                       tapestry-explorer-connections #1; ADR tapestry-explorer-connections/0001 Decision 3) →
+ *                       { as, concept: { tapestryKey, name } }, or null. `node` is wordOf's, `concepts` the read's
+ *                       concepts in B11's order, `graph` a function that gives _conceptParts.js's placementGraph, called
+ *                       only when a row gives a concept. The first row that gives a concept holds:
+ *                         1. the node is a header: conceptHeader, the node itself
+ *                         2. it points to a header through a wiring type (_conceptParts.js's wiringRoles): that role
+ *                         3. it is labelled Superset or Set: superset or set, the concepts _elements.js's
+ *                            conceptsReaching gives
+ *                         4. it is labelled Property: property, the concepts _properties.js's conceptsOfProperty gives
+ *                         5. W1 reaches it: element, the first of `concepts`
+ *                       Of several concepts, the first in B11's order (conceptOrder over the graph); of several roles
+ *                       of that concept, the first in wiringRoles' order. The name is the header's, from the graph
  *   storedJsonOf(key)   _schemas.js's tapestryJsonOf of the node, save that an entry the store can't decode reads as
  *                       one whose data isn't an object, { problem }, so its word alone reads unreadable; a store that
  *                       can't open, or whose raw read of the entry fails too (an LMDB fault), still fails the read
@@ -52,7 +65,7 @@ const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { types, setsByElement } = require('./_walk');
 const { rel, headersByKey } = require('./_concepts');
-const { nameOrder } = require('./_conceptParts');
+const { nameOrder, conceptOrder, wiringRoles } = require('./_conceptParts');
 const { tapestryJsonOf } = require('./_schemas');
 
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node that names no node of the graph (a change entry is not one)' });
@@ -64,7 +77,8 @@ const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 /** The node keyed $key, no change entry: its facts, its build date as stored, and whether it is a header. */
 const nodeStatement = () => `MATCH (n:TapestryNode {tapestryKey: $key})
      WHERE NOT n:GraphChange
-     RETURN ${R.nodeColumns('n')}, n.tapestryJsonUpdatedAt AS builtAt, (n:ConceptHeader OR n:ListHeader) AS header`;
+     RETURN ${R.nodeColumns('n')}, n.tapestryJsonUpdatedAt AS builtAt, (n:ConceptHeader OR n:ListHeader) AS header,
+            labels(n) AS labels`;
 
 /** W1: each concept that reaches the node keyed $key, with each set that holds it directly on that concept's thread. */
 const walkStatement = (T) => `MATCH (e:TapestryNode {tapestryKey: $key})
@@ -128,6 +142,47 @@ async function wordOf(read, key, { keys = false, schemas = false, json = false }
   return { node, concepts, schemaNodes };
 }
 
+/** Each header the node keyed $key points to through a wiring type, with that type: partOfPart's statement in graph describe-node. */
+const wiredStatement = (types) => `MATCH (n:TapestryNode {tapestryKey: $key})-[r:${types.join('|')}]->(h)
+     WHERE h:ConceptHeader OR h:ListHeader
+     RETURN DISTINCT type(r) AS type, h.tapestryKey AS concept`;
+
+/** Where the node keyed `key` sits (see above). */
+async function placeOf(read, key, { node, concepts, graph }) {
+  const labels = Array.isArray(node && node.labels) ? node.labels : [];
+  if (node && node.header) return { as: 'conceptHeader', concept: { tapestryKey: key, name: text(node.name) } };
+  let placement = null;
+  const ofGraph = async () => placement || (placement = await graph());
+  const first = async (as, keys) => {
+    const g = await ofGraph();
+    const k = keys.length > 1 ? conceptOrder(keys, g)[0] : keys[0];
+    const h = g.headers.find((x) => x.tapestryKey === k);
+    return { as, concept: { tapestryKey: k, name: h ? text(h.name) : null } };
+  };
+
+  const byType = wiringRoles(rel());
+  const order = Object.values(byType);
+  const wired = (await read(wiredStatement(Object.keys(byType)), { key })).filter((r) => keyed(r.concept) && byType[r.type]);
+  if (wired.length) {
+    const p = await first(null, [...new Set(wired.map((r) => r.concept))]);
+    const roles = wired.filter((r) => r.concept === p.concept.tapestryKey).map((r) => byType[r.type]);
+    return { ...p, as: order.find((role) => roles.includes(role)) };
+  }
+  const kind = labels.includes('Superset') ? 'superset' : labels.includes('Set') ? 'set' : null;
+  if (kind) {
+    const { conceptsReaching } = require('./_elements');
+    const keys = [...new Set((await conceptsReaching(read, key)).map((c) => c.concept))];
+    if (keys.length) return first(kind, keys);
+  }
+  if (labels.includes('Property')) {
+    const { conceptsOfProperty } = require('./_properties');
+    const keys = await conceptsOfProperty(read, key);
+    if (keys.length) return first('property', keys);
+  }
+  if (concepts.length) return { as: 'element', concept: { tapestryKey: concepts[0].tapestryKey, name: concepts[0].name } };
+  return null;
+}
+
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /** Checks by concept name, then schema name, then schema tapestryKey, then concept tapestryKey. */
 const schemaOrder = (a, b) => nameOrder({ name: a.concept.name, tapestryKey: '' }, { name: b.concept.name, tapestryKey: '' })
@@ -155,4 +210,4 @@ function storedJsonOf(key) {
   }
 }
 
-module.exports = { UNKNOWN_NODE, wordOf, schemaNodesOf, nameOrder, schemaOrder, fieldsNamed, storedJsonOf };
+module.exports = { UNKNOWN_NODE, wordOf, schemaNodesOf, placeOf, nameOrder, schemaOrder, fieldsNamed, storedJsonOf };
