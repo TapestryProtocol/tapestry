@@ -292,3 +292,29 @@ The story's book, `engineering-team/audits/tapestry-explorer-first-version/book.
 ### Verdict (round 3)
 
 **PASS.** After staging's blocking finding is fixed by Amendment 3. The amendment is measured at staging's size and checked against staging's own plans, and every new test fails on the old code and passes on this one. Nothing blocks the pull request. Non-blocking 1 to 3 are a misplaced comment, two sentences of the ADR, and two tests that could be tighter. The story returns to Done.
+
+## Round 4 (2026-12-12): round 3's findings, fixed before the pull request
+
+**The owner's ruling at round 3's gate:** fix the findings first.
+
+**Diff:** `git diff 09565b7cc..` at this commit:
+- `4e8e24130`, the tests for Non-blocking 3.
+- `415b20bac`, the fixes for Non-blocking 1 and 2.
+
+| Finding | Result |
+|---|---|
+| Non-blocking 1: `settleLabels`' comment | Fixed. The two lines stand above `settleLabels` again (`src/lib/explorerNodes.js`). |
+| Non-blocking 2: the ADR's statement counts | Fixed. Amendment 3's two sentences name the statements sent. On a graph that is not large, that is `CALL db.labels()` and the stored count of `TapestryNode`, with the further label lists on a large graph. For `graph list-labels` on a large graph, it is three label lists, one count for the size and one for each label, 19 on the measure's graph. Each sentence says what it first said. |
+| Non-blocking 3: tests that could be tighter | Fixed for two of the three. LN24 asks for NostrEventTag twice: it is held once, the answer is the same as for it asked once, and no statement holds the label twice. NP27 checks that no disabled button holds an `onClick`, in place of the press that ran only when the button was enabled. Each failed on a deliberate break of the code: held summed twice gave 16, not 8, and `onClick` left on the three disabled buttons. The code was restored from git. The label `CALL db.labels()` lists with a stored count of 0 stays untested, as round 3 said, since it needs an engine change. |
+
+**Gates.** Run alone through the wrapper at the fix commit, passed/failed:
+- `list-nodes` 28/0;
+- `tapestry-explorer-nodes` 30/0;
+- `tapestry-explorer-nodes-lib` 20/0;
+- `tapestry-explorer-wiring` 11/0.
+
+The fixes touch one comment and two ADR sentences, and the tests touch two suites, so round 3's scoped gate stands for the rest. harness-lint is clean.
+
+### Verdict (round 4)
+
+**PASS.** Round 3's findings are fixed, and the tightened tests fail on the code they guard against. The story stays Done.
