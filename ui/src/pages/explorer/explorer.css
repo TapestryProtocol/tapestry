@@ -1037,3 +1037,280 @@
   display: flex;
   flex-direction: column;
 }
+
+/* The picture of a graph (story tapestry-explorer-search-tapestries/3; ADR tapestry-explorer-search-tapestries/0001
+   Decisions 3 and 4; design guide Pictures). Every rule sits under .explorer, uses tokens only, defines :hover on
+   links, and sets zero motion. SVG strokes and arrowheads inherit currentColor from --text-muted or --text-link. */
+.explorer .explorer-picture-card {
+  overflow: hidden;
+}
+.explorer .explorer-picture-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+}
+.explorer .explorer-picture-head h2,
+.explorer .explorer-picture-head p {
+  margin: 0;
+}
+.explorer .explorer-picture-status-holder {
+  padding: 0;
+}
+.explorer .explorer-picture-reading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-picture-reading .explorer-status {
+  margin: 0;
+}
+.explorer .explorer-picture-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.explorer .explorer-picture-bar {
+  width: 312px;
+  max-width: 100%;
+}
+.explorer .explorer-picture-state {
+  padding: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-picture-state .explorer-failure {
+  max-width: none;
+}
+.explorer .explorer-picture-failure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.explorer .explorer-picture-empty {
+  padding-bottom: var(--space-4);
+}
+.explorer .explorer-picture-empty-link {
+  margin: 0;
+  padding: 0 var(--space-4);
+}
+.explorer .explorer-picture-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-picture-scroll {
+  overflow: auto;
+  padding: var(--space-4);
+  border-top: var(--line-1) solid var(--border-hairline);
+  border-bottom: var(--line-1) solid var(--border-hairline);
+  cursor: grab;
+}
+.explorer .explorer-picture-scroll:active {
+  cursor: grabbing;
+}
+.explorer .explorer-picture-scroll-whole {
+  max-height: var(--picture-max-h);
+}
+@media (max-width: 760px) {
+  .explorer .explorer-picture-scroll {
+    padding: var(--space-10);
+  }
+}
+.explorer .explorer-picture-zoom-box {
+  position: relative;
+}
+.explorer .explorer-picture-host,
+.explorer .explorer-picture-fit-host {
+  position: relative;
+  transform-origin: top left;
+}
+.explorer .explorer-picture-line {
+  position: absolute;
+  overflow: visible;
+  color: var(--text-muted);
+  stroke: currentColor;
+  stroke-width: var(--line-2);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+.explorer .explorer-picture-line-dashed {
+  stroke-dasharray: 6 6;
+}
+.explorer .explorer-picture-line-selected {
+  color: var(--text-link);
+  stroke-width: var(--line-3);
+}
+.explorer .explorer-picture-arrow {
+  fill: currentColor;
+  stroke: none;
+}
+.explorer .explorer-picture-node {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--surface-card);
+  color: var(--text-body);
+}
+.explorer .explorer-picture-node-selected {
+  outline: var(--line-2) solid var(--text-link);
+  outline-offset: var(--line-2);
+}
+.explorer .explorer-picture-node-inner {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.explorer .explorer-picture-node-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-picture-node-selected .explorer-picture-node-btn {
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-picture-node-muted .explorer-picture-node-btn {
+  color: var(--text-muted);
+}
+.explorer .explorer-picture-node-role {
+  color: var(--text-muted);
+}
+.explorer .explorer-picture-line-label {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: var(--line-label-size);
+  line-height: var(--line-label-leading);
+  color: var(--text-body);
+  text-align: center;
+  pointer-events: none;
+}
+.explorer .explorer-picture-own-btn {
+  position: absolute;
+  box-sizing: border-box;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  text-align: left;
+  cursor: pointer;
+}
+.explorer .explorer-picture-own-btn[aria-pressed="true"] {
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-picture-line-target {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.explorer .explorer-picture-fit-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.explorer .explorer-picture-fit-default {
+  fill: var(--surface-card);
+  stroke: var(--text-muted);
+  stroke-width: var(--line-1);
+}
+.explorer .explorer-picture-fit-matched {
+  fill: var(--text-link);
+  stroke: none;
+}
+.explorer .explorer-picture-fit-selected {
+  fill: var(--text-link);
+  stroke: var(--text-body);
+  stroke-width: var(--line-2);
+}
+.explorer .explorer-picture-fit-name {
+  position: absolute;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+.explorer .explorer-picture-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.explorer .explorer-picture-foot p {
+  margin: 0;
+}
+.explorer .explorer-picture-legend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-picture-legend-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-picture-legend-sample {
+  flex: none;
+  color: var(--text-muted);
+  stroke: currentColor;
+  stroke-width: var(--line-2);
+  stroke-linecap: round;
+  fill: none;
+}
+.explorer .explorer-picture-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-picture-mode-current {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-picture-types {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-picture-types-head {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-picture-table-link {
+  color: var(--text-link);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+.explorer .explorer-picture-table-link:hover {
+  color: var(--text-link);
+}

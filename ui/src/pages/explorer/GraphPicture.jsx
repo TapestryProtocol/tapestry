@@ -1,0 +1,167 @@
+import { useCallback, useMemo, useState } from 'react';
+import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
+import { CONCEPTS_PATH } from '@tapestry/explorerAddress';
+import {
+  DEFAULT_ZOOM_INDEX,
+  OPENING_TYPES,
+  WHOLE_GRAPH_COLS,
+  ZOOM_STEPS,
+  layoutFitAll,
+  layoutGraphPicture,
+  stepZoom,
+} from '@tapestry/explorerPicture';
+import FitAllPlot from './FitAllPlot';
+import PictureCanvas from './PictureCanvas';
+import PictureCard from './PictureCard';
+import PictureFoot from './PictureFoot';
+import { FAILED, IN, READING, useReadOne } from './readAll';
+
+/**
+ * The picture of a graph (story tapestry-explorer-search-tapestries/3; ADR tapestry-explorer-search-tapestries/0001
+ * Decision 4). Reads GET /api/tapestry/graph/picture?pov=everyone, manages name filter, concept/line/X184 selection,
+ * X186 relationship-type toggles, zoom steps, and Reading size vs Fit all mode.
+ */
+const PICTURE_API = '/api/tapestry/graph/picture';
+const EMPTY_DATA = { pairs: [], relationships: [], joins: [] };
+
+function pickPicture(data) {
+  if (!data || !Array.isArray(data.pairs) || !Array.isArray(data.relationships) || !Array.isArray(data.joins)) {
+    return null;
+  }
+  return data;
+}
+
+export default function GraphPicture({
+  scope = 'whole',
+  graphName = FILLS.theWholeGraph,
+  cols = WHOLE_GRAPH_COLS,
+  tablePath = CONCEPTS_PATH,
+  onReadStatus,
+}) {
+  const read = useReadOne(PICTURE_API, { pov: 'everyone' }, pickPicture, onReadStatus);
+  const [filterText, setFilterText] = useState('');
+  const [mode, setMode] = useState('reading');
+  const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
+  const [pressedTypes, setPressedTypes] = useState(OPENING_TYPES);
+  const [selectedConcept, setSelectedConcept] = useState(null);
+  const [selectedOwnConcept, setSelectedOwnConcept] = useState(null);
+  const [selectedLineId, setSelectedLineId] = useState(null);
+
+  const picture = read.state === IN && read.value ? read.value : EMPTY_DATA;
+  const zoom = ZOOM_STEPS[zoomIndex];
+
+  const handleSelectConcept = useCallback((conceptKey) => {
+    setSelectedConcept((prev) => (prev === conceptKey ? null : conceptKey));
+    setSelectedOwnConcept(null);
+    setSelectedLineId(null);
+  }, []);
+
+  const handleSelectOwnConcept = useCallback((conceptKey) => {
+    setSelectedConcept(conceptKey);
+    setSelectedOwnConcept((prev) => (prev === conceptKey ? null : conceptKey));
+    setSelectedLineId(null);
+  }, []);
+
+  const handleSelectLine = useCallback((lineId) => {
+    setSelectedLineId((prev) => (prev === lineId ? null : lineId));
+    setSelectedOwnConcept(null);
+  }, []);
+
+  const handleToggleType = useCallback((type) => {
+    setPressedTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
+  }, []);
+
+  const handleModeChange = useCallback((nextMode) => {
+    setMode(nextMode);
+    setZoomIndex(DEFAULT_ZOOM_INDEX);
+  }, []);
+
+  const handleZoomStep = useCallback((delta) => {
+    setZoomIndex((idx) => stepZoom(idx, delta));
+  }, []);
+
+  const layout = useMemo(() => layoutGraphPicture({
+    pairs: picture.pairs,
+    relationships: picture.relationships,
+    joins: picture.joins,
+    pressedTypes,
+    selectedConcept,
+    filterText,
+    cols,
+    scope,
+    WORDS,
+    fill,
+  }), [picture, pressedTypes, selectedConcept, filterText, cols, scope]);
+
+  const fit = useMemo(() => layoutFitAll({
+    pairs: picture.pairs,
+    selectedConcept,
+    filterText,
+  }), [picture.pairs, selectedConcept, filterText]);
+
+  let cardState = 'ready';
+  if (read.state === READING) cardState = 'reading';
+  else if (read.state === FAILED) cardState = 'failed';
+  else if (picture.pairs.length === 0) cardState = 'empty';
+
+  const tableName = WORDS.X172[0];
+  const regionLabel = fill(WORDS.L8, { name: graphName });
+  const plotLabel = fill(WORDS.L11, { n: picture.pairs.length.toLocaleString('en-US'), name: graphName });
+
+  return (
+    <PictureCard
+      title={WORDS.X172[2]}
+      subtitle={scope === 'whole' ? WORDS.X185 : null}
+      state={cardState}
+      readingCaption={fill(WORDS.X189, { name: graphName })}
+      failedText={fill(WORDS.X45[0], { table: tableName })}
+      openTableLabel={fill(WORDS.X45[1], { table: tableName })}
+      tablePath={tablePath}
+      onTryAgain={read.retry}
+      emptyTitle={WORDS.L16.title}
+      emptyBody={fill(WORDS.L16.body, { graph: FILLS.graph })}
+      filterLabel={WORDS.X79[0]}
+      filterValue={filterText}
+      onFilterChange={setFilterText}
+      foot={(
+        <PictureFoot
+          mode={mode}
+          canZoomIn={zoomIndex < ZOOM_STEPS.length - 1}
+          canZoomOut={zoomIndex > 0}
+          onZoomIn={() => handleZoomStep(1)}
+          onZoomOut={() => handleZoomStep(-1)}
+          onModeChange={handleModeChange}
+          showModeControls={scope === 'whole'}
+          showTypes
+          pressedTypes={pressedTypes}
+          onToggleType={handleToggleType}
+          tableName={tableName}
+          tablePath={tablePath}
+        />
+      )}
+    >
+      {mode === 'reading' ? (
+        <PictureCanvas
+          regionLabel={regionLabel}
+          layout={layout}
+          zoom={zoom}
+          boundedHeight={scope === 'whole'}
+          selectedLineId={selectedLineId}
+          selectedOwnConcept={selectedOwnConcept}
+          onSelectConcept={handleSelectConcept}
+          onSelectOwnConcept={handleSelectOwnConcept}
+          onSelectLine={handleSelectLine}
+          onZoomStep={handleZoomStep}
+        />
+      ) : (
+        <FitAllPlot
+          regionLabel={regionLabel}
+          plotLabel={plotLabel}
+          fit={fit}
+          zoom={zoom}
+          onZoomStep={handleZoomStep}
+        />
+      )}
+    </PictureCard>
+  );
+}
