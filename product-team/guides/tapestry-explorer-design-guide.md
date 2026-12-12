@@ -1754,6 +1754,7 @@ Top to bottom: the same head and tabs as P1. Then one card: the caption CP2, "Ev
 - A row opens with no route (B25).
 - The whole graph holds 29,320 nodes. No saved read lists every node, so the product team assembled the first page on the screen from real names that hold no person's name.
 - A graph with no node has an empty Nodes table, as a tapestry that lists none has. The table then reads L17: the title "No nodes yet." and the body "The nodes of {graph} will show here. You add nodes on the Dashboard, outside the Explorer, or an agent adds them." {graph} reads as in L16. No screen draws this state.
+- A graph of more than 50,000 nodes lists the nodes of the labels pressed when together they hold no more than 50,000 (PRD D60). With no label pressed, the table's place reads X244. Pressed labels that hold more read X245. A label button whose count is above 50,000 cannot be pressed unless it is pressed, and X246 stands under the buttons. No screen draws these states.
 
 | Stored label | Plain meaning | Count on the owner's instance |
 |---|---|---|

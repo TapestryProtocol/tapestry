@@ -8,6 +8,10 @@
  * ADR:   engineering-team/decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md
  * Plan:  engineering-team/stories/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.test-plan.md
  *
+ * Story tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001 Decision 7) draws the whole graph's tabs, X172's
+ * "Concepts" and "Nodes", under the title. P12 reads them between the title and CP1, and P16 allows them while the
+ * names read. P12 fails until ConceptsPage draws GraphTabs; P16 passes before and after.
+ *
  * Story tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003 Decision 5) moves the Concepts table and K1's head into
  * ConceptsPage.jsx, which ExplorerPage renders through <Outlet>. The react-router-dom stand-in's Outlet renders
  * ConceptsPage with the outlet's context, and useOutletContext answers it, so every test here reads the same page.
@@ -151,6 +155,9 @@ function W() {
     X33: words('X33')[0], SHOW_DETAILS: words('X33')[1],
     X40: words('X40')[0], X43: words('X43')[0], X84: words('X84')[0], X85,
     X86: words('X86'),
+    // Story tapestry-explorer-nodes #1: the whole graph's tabs, under the title (ADR tapestry-explorer-nodes/0001
+    // Decision 7). The page draws the first two: "Concepts" and "Nodes".
+    X172: words('X172'),
     // Story #2: the fifth cell of a row the fake places under no other concept, its bold marks taken out.
     X91: words('X91')[0].split('**').join(''),
     L16: { title: words('L16')[0], body: words('L16')[1] },
@@ -1350,10 +1357,14 @@ test('P12: the owner\'s page opens on the Concepts table at /explorer/concepts; 
     // (the kind word set semibold, design guide: "Kind line ... with the kind word at 600") does not move or hide it.
     const order = visibleStrings(main);
     // Story #2: a heading's term stands beside its sort button, so its place is the first visible string that reads it.
-    const pos = [w.K1.kind, w.K1.title, w.CP1, ...w.X86, ROWS[0].name].map((s) => (w.X86.includes(s) ? order.findIndex((l) => l.text === s) : placeOf(main, order, s).first));
-    assert(pos.every((v, i) => v >= 0 && (i === 0 || v > pos[i - 1])), `P12: the main area reads, in order, ${show([w.K1.kind, w.K1.title, w.CP1, ...w.X86, 'the rows'])} (story, The Concepts table; P1 and B5); positions ${show(pos)} in ${show(t)}`);
+    // Story tapestry-explorer-nodes #1: the tabs "Concepts" and "Nodes" (X172) stand between the title and CP1.
+    const [tabConcepts, tabNodes] = w.X172;
+    const pos = [w.K1.kind, w.K1.title, tabConcepts, tabNodes, w.CP1, ...w.X86, ROWS[0].name].map((s) => (w.X86.includes(s) ? order.findIndex((l) => l.text === s) : placeOf(main, order, s).first));
+    assert(pos.every((v, i) => v >= 0 && (i === 0 || v > pos[i - 1])), `P12: the main area reads, in order, ${show([w.K1.kind, w.K1.title, tabConcepts, tabNodes, w.CP1, ...w.X86, 'the rows'])} (story, The Concepts table; P1 and B5; story tapestry-explorer-nodes #1, the tabs under the title); positions ${show(pos)} in ${show(t)}`);
     const afterTitle = order[placeOf(main, order, w.K1.title).last + 1];
-    assert(placeOf(main, order, w.CP1).first === placeOf(main, order, w.K1.title).last + 1, `P12: no sentence stands under "${w.K1.title}" (K1: none); after it comes ${show(afterTitle && afterTitle.text)}`);
+    assert(placeOf(main, order, tabConcepts).first === placeOf(main, order, w.K1.title).last + 1, `P12: no sentence stands under "${w.K1.title}" (K1: none): the tabs come next (ADR tapestry-explorer-nodes/0001 Decision 7); after it comes ${show(afterTitle && afterTitle.text)}`);
+    const afterTabs = order[placeOf(main, order, tabNodes).last + 1];
+    assert(placeOf(main, order, w.CP1).first === placeOf(main, order, tabNodes).last + 1, `P12: CP1 comes right after the tabs; after "${tabNodes}" comes ${show(afterTabs && afterTabs.text)}`);
     assert(show(columnHeaders(main)) === show(w.X86), `P12: the table's column headers are ${show(w.X86)} (X86, all five since story #2); got ${show(columnHeaders(main))}`);
     const card = tableCard(tree);
     assert(card, `P12: the table stands in one card under the page head: an element inside the main region, holding the table, and holding neither the h1 "${w.K1.title}" nor the kind line (story, "then one card"); the main region holds ${all(main, (n) => n.type === 'table' || n.props.role === 'table').length} table(s)`);
@@ -1508,7 +1519,8 @@ test('P16: while the names read is held, a role="status" element holds X85 and n
     assert(shownBars.length === 0, `P16: every bar is hidden from assistive technology: no empty element stands outside an aria-hidden element; got ${show(shownBars.map((n) => `<${n.type} class=${show(n.props.className || '')}>`))}`);
     // A string counts as one of these texts when it stands inside an element whose whole visible text is that text, so
     // inline markup inside a text (the kind word set semibold) is no extra text.
-    const allowed = [w.K1.kind, w.K1.title, w.CP1, w.X85, ...w.X86];
+    // Story tapestry-explorer-nodes #1: the tabs "Concepts" and "Nodes" (X172) stand under the title.
+    const allowed = [w.K1.kind, w.K1.title, w.X172[0], w.X172[1], w.CP1, w.X85, ...w.X86];
     const allowedEls = new Set(visibleAll(main, (n) => allowed.includes(vtext(n).trim())));
     const heard = visibleStrings(main).filter((l) => !l.within.some((el) => allowedEls.has(el))).map((l) => l.text);
     assert(heard.length === 0, `P16: the skeleton rows hold no text a screen reader reads: while the names read, the main area reads only the page head, CP1, X85 and the column headings; it also reads ${show(heard)}`);
