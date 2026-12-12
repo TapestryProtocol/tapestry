@@ -22,9 +22,9 @@ The ones sampled on production are firmware and older words, such as "JSON Schem
 **Fix shape, the owner's call.** One option is a graph write on production that labels these items TapestryNode, as staging's are. That is a write on production, so it needs the owner's yes and a backup first. The other is a code change that lets the Explorer's word page open a node with a key but no TapestryNode label. That would be a product question for the Explorer's epic, since TapestryNode is what every Explorer read matches. Until either lands, an element without the label opens to X49 from the Elements tab. This is not a regression from story 6, whose read is never sent once the page read answers 404.
 
 **Cause, traced (2026-12-12).** Production had never run `lifecycle migrate --migration tapestry-keys` (story graph-operations-foundation #3, ADR graph-operations-foundation/0003; OPERATIONS.md §17). That migration gives every node made before story 3 a key and the label.
-- **Staging** ran it on 2026-11-13 (ledger row `2026-11-15-tapestry-keys-exceeds-transaction-memory`).
+- **Staging** ran it on 2026-11-13 (OPEN.md row `2026-11-15-tapestry-keys-exceeds-transaction-memory`).
 - **Production** was left for the owner to run after the promotion (story graph-operations-foundation #9, "Production hasn't run `tapestry-keys`"), and the run never happened.
-- **Since story 3**, every path that makes or touches a node gives it the label (`keyNode`). So on production only nodes untouched since then lacked it.
+- **Since story 3**, every statement that makes or merges a node gives it the label (`keyNode`). A statement that only updates a node, such as the trust pipeline's score writes, doesn't. So on production a node lacked the label unless an import or loader had made or merged it since then.
 - **The 148 items** are all kind 39999, signed by production's own assistant, and made between 2026-04-11 and 2026-10-02. They are older firmware words and words made on the instance, such as Rover, that no install since then has imported again.
 
 It was wider than list items. Public reads on 2026-12-12 at about 21:00 UTC found 4,482,484 of production's 4,658,780 nodes without the label:
@@ -34,7 +34,7 @@ It was wider than list items. Public reads on 2026-12-12 at about 21:00 UTC foun
 - 152 events: the 148 items and 4 list headers;
 - 754 tags.
 
-Those parts add up to the total. The four headers' concepts accounted for the 4 ConceptHeader, Superset, Property and JSONSchema nodes without it. Staging's 3,884,229 nodes all carried it. `lifecycle status` agreed before the run: 176,297 labelled, 4,481,578 without a key, no rule, `tapestry-keys` not applied.
+Those parts add up to the total. So the 4 ConceptHeader, 4 Superset, 4 Property and 4 JSONSchema nodes without the label fall within those groups. Staging's 3,884,229 nodes all carried it. `lifecycle status` agreed before the run: 176,297 labelled, 4,481,578 without a key, no rule, `tapestry-keys` not applied.
 
 **Resolved (2026-12-12).** The migration was chosen over a code change: every Explorer read, graph search and walk matches `TapestryNode` by design (BIBLE §29), and a lookup by key without the label reads every node.
 
@@ -42,10 +42,10 @@ Those parts add up to the total. The four headers' concepts accounted for the 4 
 - the deployed commit was `2a5645bb3` (#421);
 - 135 GB of disk was free, beside a 7.3 GB Neo4j store and 516 MB of transaction logs;
 - `dbms.memory.transaction.total.max` was 3072m, and no backup had been taken before;
-- the safe-to-merge check answered safe, and no production deploy was running;
-- merges into main were held for the run, since that check doesn't see a migration.
+- production's deploy-safety status answered safe at 21:07:03 and again at 21:09:41, and no production deploy was running or queued;
+- merges into main were held for the run, since deploy-safety counts firmware installs but not a migrate job.
 
-*The run:* `docker exec -d tapestry … tapestry lifecycle migrate --migration tapestry-keys`, from 21:09:44 to 21:13:48 UTC.
+*The run:* `docker exec -d tapestry … tapestry lifecycle migrate --migration tapestry-keys`, from 21:09:48 to 21:13:48 UTC (the run file's `startedAt` and `finishedAt`; the lock was taken at 21:09:44).
 - **The backup,** 1.6 GB, held the graph offline from about 21:10 to 21:11:46, with `stream-consumer` and `tagging-edges-realtime` paused.
 - **The report:** `keysGiven` 4,481,578 and `labelsGiven` 4,482,484 in 1 pass, with 0 failed batches and 0 retries.
 - **The schema:** the rule `tapestry_key` was added, and the index `tapestry_node_uuid` was already there. Both are online, and no key is shared.
@@ -54,7 +54,8 @@ Those parts add up to the total. The four headers' concepts accounted for the 4 
 - `lifecycle status` reads `tapestry-keys` applied: 4,658,783 nodes, all labelled, none without a key.
 - The public reads find 0 of 466 list items without the label, and Rover as `NostrEvent, ListItem, TapestryNode`.
 - Every supervisor program is running.
-- In Chrome, signed in on production, Rover's word page now opens, where it answered X49, and so does "JSON Schema"'s (`4547f03d-…`), another of the 148. Both show Tier 1, marked Fails, because production's Tapestry LMDB holds no Tapestry JSON for them (RS5). That is a separate gap: OPEN.md row `2026-12-12-production-lmdb-holds-no-tapestry-json`.
+- In Chrome, signed in on production, before 21:16:19 UTC, Rover's word page opened, where it answered X49, and so does "JSON Schema"'s (`4547f03d-…`), another of the 148. Both showed Tier 1, marked Fails, because production's Tapestry LMDB holds no Tapestry JSON for them (RS5). That is a separate gap: OPEN.md row `2026-12-12-production-lmdb-holds-no-tapestry-json`.
+- **After #424's deploy** recreated production's container (21:21 to 21:22 UTC), the public reads at 21:30:33 found 4,658,788 nodes, all labelled, and still 0 of 466 list items without the label. Rover's page still opened in Chrome.
 - `installed-firmware-list` can now run on production. It was not run.
 
-**Pointer:** the run's records are in the main checkout's `tmp/production-tapestry-keys/`: the counts before, the pre-checks, the report, the status after and the public reads after. Earlier: the main checkout's `tmp/explorer-6/production/untagged-items.txt` (the two counts and a sample); story `engineering-team/stories/tapestry-explorer-read/6-one-word-its-fields-at-its-tier.md`, Evidence, "On production".
+**Pointer:** the run's records are in the main checkout's `tmp/production-tapestry-keys/`: the counts before (`before-counts-and-plan.md`); the session's own reads, the monitor's stages and the Chrome checks (`session-reads-before.txt`); the pre-checks (`precheck.log`); the report (`after.log`); the status after (`status-after.txt`); and the public reads after (`verify-after.log`, and `verify-after-424.log` after #424's deploy). Earlier: the main checkout's `tmp/explorer-6/production/untagged-items.txt` (the two counts and a sample); story `engineering-team/stories/tapestry-explorer-read/6-one-word-its-fields-at-its-tier.md`, Evidence, "On production".
