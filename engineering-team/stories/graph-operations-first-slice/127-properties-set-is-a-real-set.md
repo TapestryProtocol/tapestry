@@ -54,6 +54,6 @@ These three are P-213's, for the Architect to answer in the ADR, with David ruli
 3. What else changes once these nodes carry `Set`: the Explorer, export, `delete-set`, `delete-concept`, brain rules R5 and R6, and anything else that treats a `Set` node specially?
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/graph-operations-first-slice/0127-properties-set-is-a-real-set.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
