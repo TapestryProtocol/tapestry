@@ -355,6 +355,39 @@ The story says "A person node's row shows no person's name." Decision 3 built a 
 
 On the owner's instance each person node holds only its public key and its tapestryKey, so no row changes there. The test plan's seed holds a person node with a name of its own, and its row shows the worked-out name.
 
+## Measured (2026-12-11, at Implementation)
+
+Decision 8's measure ran on 2026-12-11 on the implementer's machine, an Apple silicon desktop, on the owner's yes given that day before any setup. The stack's Neo4j 5.26 cannot run there, as story 2 found, so the server was the Homebrew Neo4j 2026.01.4 of the earlier measures. It had its own data folder in the worktree's `tmp/`, listened for bolt on 127.0.0.1:17687 only, with HTTP and auth off, a heap of 768 MB and a page cache of 384 MB. It carried the setup's constraints and indexes and the tapestry-keys rule and index. Afterwards it was stopped and its data deleted. The staging deploy gives the statements their first run on 5.26.
+
+A script wrote the graph, every node a keyed `TapestryNode`:
+
+- ADR tapestry-explorer-read/0002's concept structure: 98 headers, 92 supersets with their 39 links, and 158 sets;
+- 19,241 tag nodes on 3,031 owners, each owner with a json tag and a name tag first, then other types;
+- 6,190 change entries over a year of `at`, across eight operations;
+- 855 person nodes and 3 placeholders, each placeholder referenced by one header;
+- 470 property nodes, 92 JSON Schema nodes and 2,121 other items, each held by a superset or a set, one of them named Rover.
+
+That made 29,320 `TapestryNode`s with the label counts of §6.1. The second graph scaled every made-up part to 100,000.
+
+Each call ran through the operation's own `run`, from everyone's point of view and 25 rows, as the page asks. The server restarted before each call, so the first of its four runs was cold. "Wall" is the whole call, and "page" its page statement.
+
+| Call | Statements | 29,320 cold | 29,320 warm (3 runs) | 100,000 cold | 100,000 warm (3 runs) |
+|---|---|---|---|---|---|
+| First page by name | 8 | 1,546 ms (page 837) | 214–244 ms | 2,127 ms (page 1,341) | 707–752 ms |
+| Last page by name | 5 | 1,295 ms | 196–255 ms | 1,797 ms | 632–688 ms |
+| By labels, Z to A | 5 | 1,279 ms | 204–246 ms | 1,792 ms | 641–683 ms |
+| The filter "rover" (8 rows) | 8 | 1,495 ms | 152–190 ms | 1,859 ms | 510–537 ms |
+| NostrEventTag and GraphChange | 5 | 1,259 ms | 176–237 ms | 1,695 ms | 581–614 ms |
+| Page 600 | 5 | 1,281 ms | 193–244 ms | 1,789 ms | 696–703 ms |
+| `graph list-labels` | 1 | 210 ms | 16–28 ms | 254 ms | 32–38 ms |
+
+- **The bound holds.** Every call on the graph of the owner's size answered within 2 s cold, the slowest in 1.55 s.
+- **The page statement is the cost.** It takes about 840 ms of a cold call and 180 to 220 ms of a warm one. The rest is the total, the label list and, when a page holds words, the concepts walk. That walk adds three statements, as on the first page and with "rover".
+- **The time grows with the graph.** 3.4 times the nodes gave about 3.5 times the warm page statement and 1.4 times the cold call. At 100,000 nodes the first page by name took 2.13 s cold and 0.7 s warm. Consequences' estimate stands: a graph several times larger will want a sort key kept up to date, which waits for a measure of such a graph.
+- A first pass at 50 rows gave the same picture: 1.31 to 1.82 s cold and 0.16 to 0.25 s warm. Page 600 there lay past the end, so it read the last page.
+
+The scripts and every run's output are in the worktree's `tmp/a11-14-measure/`, copied to the main checkout's `tmp/` before the worktree goes.
+
 ## Out of scope
 
 - "Preview" (X69) and the preview panel: queue story 25.

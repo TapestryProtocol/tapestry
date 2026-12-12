@@ -102,6 +102,55 @@ No read was made at planning. No operation answers nodes by label (open question
 
 The review confirms them on the owner's instance, read only, on the owner's yes. The figures will have moved since 2026-12-08, since the owner's graph grows.
 
+## Evidence
+
+Decision 8's measure is in ADR 0001's Measured section. On a made-up graph of the owner's size every call answered within 2 s cold, the slowest in 1.55 s, and in 0.15 to 0.26 s warm.
+
+The browser run took place on 2026-12-11. A production build of the UI ran behind a small server that answered list-nodes, list-labels and list-concepts through the operations' own `run`, against the measure's throwaway Neo4j seeded at 29,320 nodes. So every row on screen was a real answer of the statement. The server reached no instance. The browser pane of the desktop app read it at 1440 px and 760 px, in Light and in Dark.
+
+- `/explorer/nodes` showed the title, the tabs Concepts and Nodes (the nav "Tabs of Whole graph", Nodes current), CP2, the twelve label buttons with their counts, and "1 to 25 of 29,320". Kind and Concepts had no sort control.
+- NostrEventTag and GraphChange pressed wrote both labels to the address and read "1 to 25 of 25,431 · nodes with NostrEventTag or GraphChange". A tag node read "d tag node of class thread" with X84 under it, and its Labels cell left out TapestryNode.
+- The filter "rover" read X77 during the pause, then 8 rows and "8 of 29,320 nodes". Rover linked to `/explorer/node/{key}`, and the link opened the word page.
+- Labels Z to A on page 600 read "14,976 to 15,000 of 29,320". The address `?page=9999` took page 1,173, "29,301 to 29,320 of 29,320". "Go to page" opened 700, ignored 2.5, and opened 1,173 with Next off.
+- A change entry read "graph add-relationship · 11 Dec 2025, 01:24 UTC", and a placeholder "placeholder for concept graph".
+- States:
+  - A failed later read kept page 1's rows under X35, with "Try again".
+  - "Try again" under a slow read showed "Reading rows 26 to 50…" over the kept rows, with Previous and Next off.
+  - A failed first read showed X43 and "Try again". An empty graph showed CP2, then L17.
+  - With the label counts held, each button showed a still 24 by 12 px bar and could not be pressed, while the table read. With the counts failed, a pressed label stayed usable.
+- At 760 px in Dark the label buttons wrapped, and the table kept its 1,230 px and scrolled sideways inside its 710 px card. The page itself did not scroll sideways.
+- The Concepts page drew the same tabs under its title, with its table and counts.
+
+The run's notes are in the worktree's `tmp/a11-14-measure/browser/notes.md`, copied to the main checkout's `tmp/` before the worktree goes. The check figures on the owner's instance wait for review, on the owner's yes.
+
+## Deviations
+
+These are the build's own small calls. ADR 0001's Amendment 1 holds the one place where the build departs from its Decisions.
+
+- **One word the ADR's list left out.** Decision 7 asks for the strip X35 over rows kept after a failed read, but the Implementation notes' list of words to add has no X35. `explorerWords.js` now holds it, from the design-words row, so NP18 can draw it. S7 forbids typing the string in the page.
+- **The read.**
+  - `wordKey` comes from one small extra statement: the header at `firmwareUuid('word')`, by placementGraph's test. With no such address it is null and the statement is skipped.
+  - When `total` is 0, the label list and the page statement are skipped. The answer is `matched` 0, `offset` 0 and no rows.
+  - The filter is lowercased on both sides inside the statement, rather than sent lowercased as `$text`. The rows that match are the same.
+  - When a node holds several description tags with text, the first by code point wins. `headersByKey` runs only for a header row that still has no description.
+  - A change entry whose `at` has a month outside 01 to 12 gets no date, so its worked-out name is null.
+  - Each slot of a W7 form is filled once, so a stored value holding a slot's name stays as written. A W7 form with a slot the read cannot fill throws when the file loads.
+  - list-labels repeats list-nodes' rows test in its own statement, because a declaration file exports one declaration.
+  - If two NostrUser nodes share a public key, `R.trust` counts a row twice. Other reads share this.
+- **`clients/cli/skill/SKILL.md`** names both reads in the Find job's row and section, as help-matches-answers' HM23 requires of every catalog operation.
+- **The page.**
+  - The 300 ms filter pause counts as reading: X77 shows and Prev and Next are off. Any other change in that window goes with the filter's read.
+  - The label buttons and the filter box appear once the first page is in. During the first read the card shows CP2 and the skeleton, as the Concepts table hides its choices.
+  - L17 keeps CP2 above it, as the Concepts table keeps CP1 over L16.
+  - A word with no name of its own still links, with X84 as its caption, as the Elements table does.
+  - An answer for a page past the end is filed under the page it holds, so the address takes that page without a second read.
+  - The total line follows the address's view, with the figures of the answer on screen. Its label tail names the labels of the answer on screen.
+  - A label press carries the address's filter, not unsent text in the box. Typing writes the address at once, so the two differ only while the router catches up.
+  - An answer with no `nodes` list or no numeric `offset` counts as a failed read.
+  - The label buttons sit in their own row above the table's filter row, as the Relationships table's type buttons do.
+  - Column shares: Name 34%, Kind 16%, Labels 26%, Concepts 24%. The ADR names none.
+  - The page reuses the existing square tag, caption, choice button and bar classes, and adds one rule, `.explorer-worked-name`.
+
 ## Linked artifacts
 
 - ADR: [tapestry-explorer-nodes/0001, the Nodes table: a paged read of every node](../../decisions/tapestry-explorer-nodes/0001-the-nodes-table-a-paged-read-of-every-node.md), with Amendment 7 to [graph-operations-first-slice/0011](../../decisions/graph-operations-first-slice/0011-list-elements-and-the-read-conventions.md)
