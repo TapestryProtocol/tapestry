@@ -56,6 +56,16 @@
  *       derives; and loading src/lib/derivers/schema-verdicts.js opens nothing heavy
  *   SC14 (review round 1, non-blocking 1) a judge doesn't keep a schema read that failed: after one transient failure,
  *       the next check of that concept reads its schema again, so one hiccup doesn't fail the rest of a derive pass
+ *
+ * Story graph-operations-first-slice #127 (ADR graph-operations-first-slice/0127 Decision 7, and AC4; its test plan).
+ * The real derive step (src/lib/tapestry-derive.js, deriveByKey) in a child, over a small graph run by
+ * test/helpers/cypherEngine.js, the store in memory:
+ *   SC15 the set deriver keeps a set's own word types: a Properties Set's entry keeps propertiesSet; a superset's own
+ *        extra type is kept in its order, word first, superset and set added where missing; a set with no list, or a
+ *        list that isn't all text, gets today's
+ *   SC16 a Properties Set in line derives an entry that passes firmware 1.0.0's word schema: graphContext.elements names
+ *        its primary property and its other property, parentSets property's superset (and word's above it), childSets
+ *        none
  */
 
 const fs = require('fs');
@@ -560,6 +570,120 @@ test('SC13: a derive pass over a label reads each concept\'s schema once, howeve
   assert(fs.existsSync(file), 'src/lib/derivers/schema-verdicts.js exists (ADR 0042 Decision 5)');
   const probe = spawnSync(process.execPath, ['-e', `const before = new Set(Object.keys(require.cache)); require(${JSON.stringify(file)}); process.stdout.write(JSON.stringify(Object.keys(require.cache).filter((f) => !before.has(f) && /[\\\\/]ajv[\\\\/]|_schemas\\.js|_fields\\.js|[\\\\/]lmdb[\\\\/]/.test(f))));`], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp('schema-verdicts-load-')), timeout: 60000 });
   assert(probe.status === 0 && probe.stdout === '[]', `requiring it loads no ajv, _schemas.js, _fields.js or LMDB: they are required when first called (ADR 0042 Implementation notes); got ${probe.status} ${probe.stdout} ${(probe.stderr || '').slice(-300)}`);
+});
+
+// ── Story graph-operations-first-slice #127 (ADR 0127 Decision 7, AC4) ──
+let DERIVED_127 = null;
+/** The small graph, each node derived by deriveByKey in a child. → { keys, entries: { [name]: data } } */
+function derived127() {
+  if (DERIVED_127) return DERIVED_127;
+  const TA = S.TA;
+  const st = { nodes: [], rels: [], nextEid: 1 };
+  const keys = {};
+  const add = (name, labels, props, json) => {
+    const n = { eid: st.nextEid++, labels: [...labels, 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), pubkey: TA, kind: 39999, ...props } };
+    st.nodes.push(n);
+    keys[name] = n.props.tapestryKey;
+    if (json !== undefined) {
+      const t = { eid: st.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { uuid: crypto.randomUUID(), type: 'json', value: typeof json === 'string' ? json : JSON.stringify(json), tapestryKey: crypto.randomUUID() } };
+      st.nodes.push(t);
+      st.rels.push({ eid: st.nextEid++, type: 'HAS_TAG', from: n.eid, to: t.eid, props: {} });
+    }
+    return n;
+  };
+  const rel = (a, type, b) => st.rels.push({ eid: st.nextEid++, type, from: a.eid, to: b.eid, props: {} });
+  const wordH = add('wordHeader', ['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${TA}:word`, name: 'word', kind: 39998 });
+  const wordSup = add('wordSuperset', ['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${TA}:word-superset`, name: 'superset for the concept of words' }, { word: { slug: 'superset-for-the-concept-of-words', wordTypes: ['word', 'set', 'superset'] } });
+  const propH = add('propertyHeader', ['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${TA}:property`, name: 'property', kind: 39998 });
+  const propSup = add('propertySuperset', ['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${TA}:property-superset`, name: 'superset for the concept of properties' }, { word: { slug: 'superset-for-the-concept-of-properties', wordTypes: ['word', 'set', 'superset'] } });
+  rel(wordH, 'IS_THE_CONCEPT_FOR', wordSup);
+  rel(propH, 'IS_THE_CONCEPT_FOR', propSup);
+  rel(wordSup, 'IS_A_SUPERSET_OF', propSup);
+  const h = add('header', ['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${TA}:gizmo`, name: 'gizmo', kind: 39998 });
+  const ps = add('ps', ['NostrEvent', 'ListItem', 'Set'], { uuid: `39999:${TA}:gizmo-properties`, name: 'the set of properties for the concept of gizmos' }, {
+    word: { slug: 'the-set-of-properties-for-the-concept-of-gizmos', name: 'the set of properties for the concept of gizmos', title: 'The Set of Properties for the Concept of Gizmos', wordTypes: ['word', 'set', 'propertiesSet'], coreMemberOf: [{ slug: 'concept-header-for-the-concept-of-gizmos', uuid: `39998:${TA}:gizmo` }] },
+    set: { slug: 'properties-for-the-concept-of-gizmos', name: 'properties for the concept of gizmos' },
+    propertiesSet: { description: 'the set of properties for the concept of gizmos' },
+  });
+  const pp = add('pp', ['NostrEvent', 'ListItem', 'Property'], { uuid: `39999:${TA}:gizmo-primary-property`, name: 'primary property for the concept of gizmos' }, { word: { slug: 'primary-property-for-the-concept-of-gizmos', wordTypes: ['word', 'property', 'primaryProperty'] }, property: { key: 'gizmo', type: 'object' } });
+  const size = add('size', ['ListItem', 'Property'], { uuid: `39999:${TA}:size-0000aaaa`, name: 'size' }, { word: { slug: 'size', wordTypes: ['word', 'property'] }, property: { key: 'size', type: 'string' } });
+  rel(ps, 'IS_THE_PROPERTIES_SET_FOR', h);
+  rel(pp, 'IS_THE_PRIMARY_PROPERTY_FOR', h);
+  rel(size, 'IS_A_PROPERTY_OF', pp);
+  rel(propSup, 'IS_A_SUPERSET_OF', ps);
+  rel(ps, 'HAS_ELEMENT', pp);
+  rel(ps, 'HAS_ELEMENT', size);
+  const extra = add('extraSuperset', ['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${TA}:extra-superset`, name: 'extras' }, { word: { slug: 'extras', wordTypes: ['word', 'extraKind', 'set'] } });
+  rel(wordSup, 'IS_A_SUPERSET_OF', extra);
+  const bare = add('bareSet', ['ListItem', 'Set'], { uuid: `39999:${TA}:bare-set`, name: 'bare' });
+  rel(wordSup, 'IS_A_SUPERSET_OF', bare);
+  const odd = add('oddSet', ['NostrEvent', 'ListItem', 'Set'], { uuid: `39999:${TA}:odd-set`, name: 'odd' }, { word: { slug: 'odd', wordTypes: ['word', 5, 'set'] } });
+  rel(wordSup, 'IS_A_SUPERSET_OF', odd);
+  const dir = tmp('element-schemas-127-');
+  const stateFile = path.join(dir, 'state.json');
+  fs.writeFileSync(stateFile, JSON.stringify(st));
+  const outFile = path.join(dir, 'out.json');
+  const script = path.join(dir, 'child.js');
+  const names = ['ps', 'extraSuperset', 'bareSet', 'oddSet'];
+  fs.writeFileSync(script, `'use strict';
+for (const k of ['log', 'info', 'debug', 'warn']) console[k] = () => {};
+const path = require('path');
+const fs = require('fs');
+const ROOT = ${JSON.stringify(ROOT)};
+const E = require(ROOT + '/test/helpers/cypherEngine.js');
+const state = JSON.parse(fs.readFileSync(${JSON.stringify(stateFile)}, 'utf8'));
+const stub = (rel, exports) => { const f = require.resolve(path.join(ROOT, rel)); require.cache[f] = { id: f, filename: f, loaded: true, children: [], paths: [], exports }; };
+const read = async (q, p) => E.run(state, q, p || {}, { write: false }).rows;
+stub('src/lib/neo4j-driver.js', { runCypher: read, streamCypher: async (q, p, on) => { for (const r of await read(q, p)) on(r); }, writeCypher: async (q, p) => E.run(state, q, p || {}).rows, toJS: (x) => x, closeDriver: async () => {}, getDriver: () => { throw new Error('no driver'); } });
+const cache = new Map();
+stub('src/lib/tapestry-store.js', { get: (k) => cache.get(k) || null, put: async (k, data, meta = {}) => { const e = { updatedAt: 1, ...meta, data }; cache.set(k, e); return e; }, remove: async (k) => { cache.delete(k); }, stats: () => ({}), listKeys: () => [...cache.keys()], close: async () => {}, getDb: () => null });
+const out = { entries: {} };
+(async () => {
+  try {
+    require(ROOT + '/src/lib/derivers').registerAll();
+    const D = require(ROOT + '/src/lib/tapestry-derive');
+    const keys = ${JSON.stringify(keys)};
+    for (const n of ${JSON.stringify(names)}) { await D.deriveByKey(keys[n]); out.entries[n] = (cache.get(keys[n]) || {}).data || null; }
+  } catch (e) { out.error = String(e && e.stack || e); }
+  fs.writeFileSync(${JSON.stringify(outFile)}, JSON.stringify(out));
+  process.exit(0);
+})();
+`);
+  const child = spawnSync(process.execPath, [script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), timeout: 120000 });
+  let out = null;
+  try { out = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* reported below */ }
+  assert(out, `the derive child wrote no answer: ${(child.stderr || '').slice(-600)}`);
+  assert(!out.error, `the derive child failed: ${String(out.error).slice(0, 600)}`);
+  DERIVED_127 = { keys, entries: out.entries };
+  return DERIVED_127;
+}
+
+test('SC15 [127; ADR 0127 Decision 7]: the set deriver keeps a set\'s own word types: a Properties Set keeps propertiesSet; a superset\'s own extra type stays in its order, word first, superset and set present; a set with no list, or one not all text, gets today\'s', () => {
+  const { entries } = derived127();
+  const types = (n) => entries[n] && entries[n].word && entries[n].word.wordTypes;
+  assert(show(types('ps')) === show(['word', 'set', 'propertiesSet']), `the Properties Set's entry keeps its own list, ['word', 'set', 'propertiesSet']; got ${show(types('ps'))}`);
+  const x = types('extraSuperset') || [];
+  assert(x[0] === 'word' && x.includes('superset') && x.includes('set') && x.includes('extraKind') && new Set(x).size === x.length, `the superset's: word first, superset and set, its extraKind kept, none twice; got ${show(x)}`);
+  assert(x.indexOf('extraKind') < x.indexOf('set'), `its own entries keep their order (extraKind before set); got ${show(x)}`);
+  assert(show(types('bareSet')) === show(['word', 'set']), `a set with no list gets today's ['word', 'set']; got ${show(types('bareSet'))}`);
+  assert(show(types('oddSet')) === show(['word', 'set']), `a list that isn't all text gets today's; got ${show(types('oddSet'))}`);
+});
+
+test('SC16 [127 AC4; ADR 0127 Decisions 1, 7]: a Properties Set in line derives an entry that passes firmware 1.0.0\'s word schema, its elements, parent sets and child sets its real neighbours', () => {
+  const { keys, entries } = derived127();
+  const e = entries.ps;
+  assert(e && e.graphContext, `an entry with graphContext; got ${show(e).slice(0, 300)}`);
+  const ks = (list) => (list || []).map((r) => r.tapestryKey).sort();
+  assert(show(ks(e.graphContext.elements.direct)) === show([keys.pp, keys.size].sort()), `elements.direct are the primary property and size; got ${show(e.graphContext.elements)}`);
+  assert(show(ks(e.graphContext.parentSets.direct)) === show([keys.propertySuperset]) && show(ks(e.graphContext.parentSets.indirect)) === show([keys.wordSuperset]), `parentSets: property's superset, and word's above it; got ${show(e.graphContext.parentSets)}`);
+  assert(e.graphContext.childSets.direct.length === 0 && e.graphContext.childSets.indirect.length === 0, `no child sets; got ${show(e.graphContext.childSets)}`);
+  const doc = JSON.parse(fs.readFileSync(path.join(ROOT, 'firmware/versions/v1.0.0/concepts/word/json-schema.json'), 'utf8').split('<uuid>').join(`39998:${S.TA}:word`));
+  const { $schema, ...section } = doc.jsonSchema;
+  void $schema;
+  const X = require(SCHEMAS);
+  const p = X.problemsOf(section, e);
+  assert(!p.problem && p.problems.length === 0, `it passes word's schema, its set conditional among it; got ${show(p).slice(0, 600)}`);
+  assert(e.word.wordTypes.includes('propertiesSet'), `and keeps propertiesSet (Decision 7); got ${show(e.word.wordTypes)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

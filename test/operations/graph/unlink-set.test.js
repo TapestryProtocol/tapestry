@@ -44,6 +44,9 @@
  *        apply, not by the guard, and its rolled-back transaction shows it took the lock before it refused
  *   UL19 a trust-pipeline card set, labelled Set but with no address, is refused not-a-set, named as a node with no
  *        address (Amendment 3), even one a link puts under a set; nothing changes
+ *   UL22 (story graph-operations-first-slice #127, ADR 0127 Decision 4) a Properties Set as `set` (taken from under its
+ *        parent) or as `parent` (a set an older link-set put under it): refused properties-set, 409, naming graph
+ *        add-property and graph remove-property; both links stay; the declaration lists the refusal
  *   UL20 a card set as the parent is refused not-a-parent, named the same way; nothing changes
  *   UL21 a card set reaches no superset: a set whose only other incoming link is from one, and that holds an element, is
  *        refused not-empty when unlinked from its one real parent, which it stays under
@@ -56,6 +59,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const CT = require('../../helpers/classThreadSeed');
 const PG = require('../../helpers/protectedGraph');
+const PSG = require('../../helpers/propertiesSetGraph');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph unlink-set');
@@ -505,6 +509,43 @@ test('UL21: a card set reaches no superset: a set whose only other incoming link
   assert(names(b.error, k.Felines) && names(b.error, k.Mittens), `it names the parent, Felines, and Mittens, the element House cats holds; got ${show(b.error)}`);
   assert(links(k.Felines, k['House cats']) === 1 && entriesFor(k.Felines, k['House cats']).length === 0, 'House cats is still under Felines, and nothing was recorded');
   assert(CT.elementsOf(graph(), k.feline).includes(k.Mittens), 'feline\'s class thread still reaches Mittens, the element of House cats');
+});
+
+/** ADR 0127 Decision 4's words: the set holds its concept's properties; graph add-property and graph remove-property change what it holds. */
+const psWords = (text) => /propert/i.test(String(text)) && String(text).includes('graph add-property') && String(text).includes('graph remove-property');
+
+test('UL22 [127 AC5; ADR 0127 Decision 4]: a Properties Set as set, or as parent: refused properties-set, 409, naming graph add-property and graph remove-property; both links stay; the declaration lists it', () => {
+  const dir = tmp('unlink-set-ps-');
+  // Two graphs: in one the Properties Set has a second parent and holds nothing, so taking it from Felines is refused
+  // only for what it is; in the other a set an older link-set put under it is the one taken out.
+  const asSet = CT.unlinkSetGraph();
+  const ka = asSet.keys;
+  const psA = PSG.inLinePropertiesSet(asSet.state, { header: ka.feline, parent: ka.Felines, ta: CT.TA, d: 'feline-properties' });
+  asSet.state.rels.push({ eid: asSet.state.nextEid++, type: PROP, from: asSet.state.nodes.find((n) => n.props.tapestryKey === ka.Canines).eid, to: asSet.state.nodes.find((n) => n.props.tapestryKey === psA).eid, props: {} });
+  const asParent = CT.unlinkSetGraph();
+  const kb = asParent.keys;
+  const psB = PSG.inLinePropertiesSet(asParent.state, { header: kb.feline, parent: kb.Felines, ta: CT.TA, d: 'feline-properties' });
+  const under = PSG.setUnder(asParent.state, { parent: psB, ta: CT.TA, name: 'Fields kept aside' });
+  fs.mkdirSync(path.join(dir, 'a'));
+  fs.mkdirSync(path.join(dir, 'b'));
+  const fileA = asSet.file(path.join(dir, 'a'));
+  const fileB = asParent.file(path.join(dir, 'b'));
+  const post = (id, set, parent) => ({ id, method: 'POST', url: ROUTE, caller: 'owner', body: { set, parent } });
+  const a = S.answered(S.runHarness({ scenarios: [
+    { graphFake: { stateFile: fileA }, requests: [post('ps-as-set', psA, ka.Felines)] },
+    { graphFake: { stateFile: fileB }, requests: [post('ps-as-parent', under, psB)] },
+  ] }, { dir, env: S.childEnv(dir, { firmwareFolder: 'empty' }) }));
+  for (const id of ['ps-as-set', 'ps-as-parent']) {
+    const x = a.req(id);
+    needDecl(`${id} answered ${x.status} ${said(x)}`);
+    assert(x.status === 409 && x.body && x.body.code === 'properties-set', `${id}: 409 properties-set; got ${x.status} ${x.body && x.body.code}: ${String(show(x.body)).slice(0, 300)}`);
+    assert(psWords(x.body.error), `${id}: the words name graph add-property and graph remove-property; got ${show(x.body.error)}`);
+  }
+  assert(CT.relsBetween(S.readState(fileA), ka.Felines, psA) === 1, 'the Properties Set stays under Felines');
+  assert(CT.relsBetween(S.readState(fileB), psB, under) === 1, 'the set stays under the Properties Set');
+  delete require.cache[require.resolve(DECL)];
+  const r = (require(DECL).refusals || []).find((y) => y.code === 'properties-set');
+  assert(r && r.status === 409, `unlink-set's refusals list properties-set, 409; got ${show(r)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

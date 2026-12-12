@@ -56,6 +56,14 @@
  *   ST34 a header file whose word.wordTypes isn't all concept keys' form ([a-z][A-Za-z0-9]*): a key with a space, and a
  *        number: a problem naming the file, as today's create-concept refuses that list (ADR 0047 Decision 9; review
  *        round 4, R4-N1; the refusal is da47c43c's). Passes now
+ *
+ * Story graph-operations-first-slice #127 (ADR graph-operations-first-slice/0127 Decision 5; its test plan): firmware's
+ * target is unchanged by the story.
+ *   ST35 each firmware concept's Properties Set in the target is as today: labelled ListItem alone (no Set), its only
+ *        relationships IS_THE_PROPERTIES_SET_FOR to its header and HAS_ELEMENT from properties-set's superset, and their
+ *        digest is the one pinned here. Passes now (a guard: the story leaves firmware's target as it is)
+ *   ST36 conceptNodes answers propertiesSet { label: 'Set', under: 'property' }, which create-concept applies; its nodes
+ *        keep the Properties Set's labels (ListItem alone), CORE.properties.label stays null, and its wiring as before
  */
 
 const fs = require('fs');
@@ -518,6 +526,48 @@ test('ST34 [AC7, Decision 3, ADR 0047 Decision 9; review round 4, R4-N1]: a head
   }
   const fine = await problemsOf(F.copyFirmware({ 'concepts/word/concept-header.json': (j) => ({ ...j, word: { ...j.word, wordTypes: ['word', 'conceptHeader', 'nodeType', 'graphType'] } }) }, { label: 'seed-firmware-wordtypes-ok-' }));
   assert(fine.list.length === 0, `a list of concept keys is no problem; got ${fine.text.slice(0, 300)}`);
+});
+
+// ── Story graph-operations-first-slice #127 (ADR 0127 Decision 5) ──
+/** The target's Properties Sets and every relationship touching one, as text, sorted: what ST35 pins. */
+async function propertiesSetsOfTarget() {
+  const t = await active();
+  const nodes = F.nodesOf(t).filter((n) => n.role === 'properties');
+  const at = new Set(nodes.map((n) => n.address));
+  const rels = (t.relationships || []).filter((r) => at.has(r.from) || at.has(r.to)).map((r) => `${r.type} ${r.from} ${r.to} ${JSON.stringify(r.properties || {})}`).sort();
+  return { nodes, rels, text: JSON.stringify({ nodes: nodes.map((n) => ({ address: n.address, kind: n.kind, labels: n.labels, name: n.name, tags: n.tags, json: n.json })).sort((a, b) => (a.address < b.address ? -1 : 1)), rels }) };
+}
+/** sha256 of propertiesSetsOfTarget().text for firmware/active at the story's start (staging, 2026-12-12). */
+const PROPERTIES_SETS_DIGEST = '38960ab1461d76f449a064dd9b12bdf9ef7261550c2bf3b1058570df6b072c45';
+
+test('ST35 [127; ADR 0127 Decision 5, guard]: each firmware concept\'s Properties Set in the target is as today: ListItem alone, no Set; only IS_THE_PROPERTIES_SET_FOR to its header and HAS_ELEMENT from properties-set\'s superset; the digest pinned (passes now)', async () => {
+  const { nodes, rels, text } = await propertiesSetsOfTarget();
+  assert(nodes.length > 0, 'the target has Properties Sets');
+  const bad = nodes.filter((n) => show(n.labels) !== show(['ListItem']));
+  assert(bad.length === 0, `each is labelled ListItem alone; got ${firstFew(bad.map((n) => [n.address, n.labels]))}`);
+  const psSup = `39999:${TA}:properties-set-superset`;
+  const wrong = [];
+  for (const n of nodes) {
+    const mine = rels.filter((r) => r.split(' ')[1] === n.address || r.split(' ')[2] === n.address).map((r) => r.split(' ').slice(0, 3).join(' '));
+    const header = `39998:${TA}:${n.concept}`;
+    const want = [`HAS_ELEMENT ${psSup} ${n.address}`, `IS_THE_PROPERTIES_SET_FOR ${n.address} ${header}`].sort();
+    if (show(mine.sort()) !== show(want)) wrong.push({ address: n.address, mine });
+  }
+  assert(wrong.length === 0, `each has exactly its link to its header and its membership of properties-set; got ${firstFew(wrong)}`);
+  const digest = require('crypto').createHash('sha256').update(text).digest('hex');
+  assert(digest === PROPERTIES_SETS_DIGEST, `the Properties Sets' nodes and links are byte for byte as at the story's start; digest ${digest}`);
+});
+
+test('ST36 [127; ADR 0127 Decisions 2, 5]: conceptNodes answers propertiesSet { label: Set, under: property }; its Properties Set node keeps ListItem alone; CORE.properties.label stays null; its wiring as before', async () => {
+  const K = require(path.join(F.ROOT, 'src/operations/catalog/graph/_concepts.js'));
+  const CN = require(path.join(F.ROOT, 'src/lib/conceptNames'));
+  const saved = { log: console.log, warn: console.warn };
+  let built;
+  try { console.log = () => {}; console.warn = () => {}; built = K.conceptNodes({ names: CN.deriveAllNames('gizmo', 'gizmos'), d: 'gizmo', ta: TA, description: 'a gizmo' }); } finally { Object.assign(console, saved); }
+  assert(show(built.nodes.properties.labels) === show(['ListItem']), `the Properties Set node's labels stay ListItem alone, so firmware's target doesn't change; got ${show(built.nodes.properties.labels)}`);
+  assert(K.CORE && K.CORE.properties && K.CORE.properties.label === null, `CORE.properties.label stays null; got ${show(K.CORE && K.CORE.properties)}`);
+  assert(show(built.wiring.map((w) => w.type).sort()) === show(['IS_A_PROPERTY_OF', 'IS_THE_CONCEPT_FOR', 'IS_THE_CONCEPT_GRAPH_FOR', 'IS_THE_CORE_GRAPH_FOR', 'IS_THE_JSON_SCHEMA_FOR', 'IS_THE_PRIMARY_PROPERTY_FOR', 'IS_THE_PROPERTIES_SET_FOR', 'IS_THE_PROPERTY_TREE_GRAPH_FOR']), `the eight wiring edges as before; got ${show(built.wiring.map((w) => w.type))}`);
+  assert(show(built.propertiesSet) === show({ label: 'Set', under: 'property' }), `conceptNodes answers propertiesSet { label: 'Set', under: 'property' }; got ${show(built.propertiesSet)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

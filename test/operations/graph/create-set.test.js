@@ -63,6 +63,11 @@
  *        concept above the set concept's superset joins wordTypes and the report
  *   CS34 create-set reads a parent as link-set does: the same nodes accepted, the same refused, in the same words
  *   CS35 the new module requires nothing that signs, publishes or reads a key
+ *
+ * Story graph-operations-first-slice #127 (ADR graph-operations-first-slice/0127 Decision 4; its test plan), over the
+ * seed with beagle's Properties Set made a set, as the migration leaves it (test/helpers/propertiesSetGraph.js):
+ *   CS36 a Properties Set as the parent is refused properties-set, 409, saying graph add-property and graph
+ *        remove-property change what it holds; nothing is written; the declaration lists the refusal
  */
 
 const fs = require('fs');
@@ -72,6 +77,7 @@ const S = require('../../helpers/graphOpsSuite');
 const C = require('../../helpers/conceptGraph');
 const G = require('../../helpers/createSetGraph');
 const PG = require('../../helpers/protectedGraph');
+const PSG = require('../../helpers/propertiesSetGraph');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph create-set');
@@ -770,6 +776,29 @@ test('CS35: the new module requires nothing that signs, publishes or reads a key
     assert(bad.length === 0, `${f} must require nothing that signs (ADR 0004 Decision 10); it requires ${show(bad)}`);
   }
   needDecl();
+});
+
+/** ADR 0127 Decision 4's words: the set holds its concept's properties; graph add-property and graph remove-property change what it holds. */
+const psWords = (text) => /propert/i.test(String(text)) && String(text).includes('graph add-property') && String(text).includes('graph remove-property');
+
+test('CS36 [127 AC5; ADR 0127 Decision 4]: beagle\'s Properties Set, a set as the migration leaves it, as the parent: refused properties-set, 409, in words that send to graph add-property and graph remove-property; nothing is written; the declaration lists it', async () => {
+  needDecl();
+  let ps = null;
+  const { file } = await fresh({}, (s) => {
+    const beagle = C.byUuid(s, `39998:${TA}:beagle`).props.tapestryKey;
+    PSG.align(s, beagle, PSG.propertySupersetOf(s, TA));
+    ps = PSG.propertiesSetsOf(s, beagle)[0];
+  });
+  const before = S.readState(file);
+  const { a } = runOn(file, [post('ps-parent', 'owner', { parent: ps, name: 'Odd Fields' })]);
+  const x = a.req('ps-parent');
+  assert(x.status === 409 && x.body && x.body.code === 'properties-set', `409 properties-set; got ${x.status} ${show(x.body).slice(0, 400)}`);
+  assert(psWords(x.body.error), `the words say it holds its concept's properties, changed by graph add-property and graph remove-property; got ${show(x.body.error)}`);
+  const after = S.readState(file);
+  assert(after.nodes.length === before.nodes.length && after.rels.length === before.rels.length, `nothing is written; got ${after.nodes.length - before.nodes.length} nodes and ${after.rels.length - before.rels.length} relationships more`);
+  delete require.cache[require.resolve(DECL)];
+  const r = (require(DECL).refusals || []).find((y) => y.code === 'properties-set');
+  assert(r && r.status === 409, `create-set's refusals list properties-set, 409; got ${show(r)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

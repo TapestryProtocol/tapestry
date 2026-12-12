@@ -69,6 +69,9 @@
  *        pointing only up, and reads nothing below set: no element link, no tag, no schema, no walk down from set; the
  *        transaction runs a fixed number of statements, and the lock on parent is its first (no guard reads before it,
  *        story #102)
+ *   LS33 (story graph-operations-first-slice #127, ADR 0127 Decision 4) a Properties Set, a set under property's superset
+ *        as the migration leaves one, as `set` or as `parent`: refused properties-set, 409, naming graph add-property and
+ *        graph remove-property; nothing is written; the declaration lists the refusal
  *   LS32 a concept's name is its header's tapestryValue, else its name, else null for an empty one; two concepts of one
  *        name are both answered, by key; names sort as conceptsOf sorts them, a capital before a lower-case letter
  */
@@ -81,6 +84,7 @@ const S = require('../../helpers/graphOpsSuite');
 const CT = require('../../helpers/classThreadSeed');
 const G = require('../../helpers/graphFake');
 const PG = require('../../helpers/protectedGraph');
+const PSG = require('../../helpers/propertiesSetGraph');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph link-set');
@@ -717,4 +721,31 @@ test('LS32: a concept\'s name is its header\'s tapestryValue, else its name, els
 });
 
 module.exports = { run };
+/** ADR 0127 Decision 4's words: the set holds its concept's properties; graph add-property and graph remove-property change what it holds. */
+const psWords = (text) => /propert/i.test(String(text)) && String(text).includes('graph add-property') && String(text).includes('graph remove-property');
+
+test('LS33 [127 AC5; ADR 0127 Decision 4]: a Properties Set as set, or as parent: refused properties-set, 409, naming graph add-property and graph remove-property; nothing is written; the declaration lists it', () => {
+  const dir = tmp('link-set-ps-');
+  const g = CT.linkSetGraph();
+  const k = g.keys;
+  const ps = PSG.inLinePropertiesSet(g.state, { header: k.feline, parent: k['fw:property/superset'], ta: CT.TA, d: 'feline-properties' });
+  const file = g.file(dir);
+  const before = S.readState(file);
+  const post = (id, set, parent) => ({ id, method: 'POST', url: ROUTE, caller: 'owner', body: { set, parent } });
+  const a = S.answered(S.runHarness({ firmwareList: firmwareListOf(g), scenarios: [{ graphFake: { stateFile: file }, requests: [post('ps-as-set', ps, k.Pets), post('ps-as-parent', k.Tabbies, ps)] }] }, { dir, env: S.childEnv(dir, { firmwareFolder: 'empty' }) }));
+  for (const id of ['ps-as-set', 'ps-as-parent']) {
+    const x = a.req(id);
+    needDecl(`${id} answered ${x.status} ${said(x)}`);
+    assert(x.status === 409 && x.body && x.body.code === 'properties-set', `${id}: 409 properties-set; got ${x.status} ${said(x)}`);
+    assert(psWords(x.body.error), `${id}: the words name graph add-property and graph remove-property; got ${show(x.body.error)}`);
+  }
+  const after = S.readState(file);
+  const thread = (st) => st.rels.filter((r) => r.type === PROP || r.type === 'HAS_ELEMENT').map((r) => `${r.type}:${r.from}>${r.to}`).sort();
+  assert(show(thread(after)) === show(thread(before)), 'no class-thread link is written');
+  assert(S.entriesOf(after).length === S.entriesOf(before).length, 'no change entry is recorded');
+  delete require.cache[require.resolve(DECL)];
+  const r = (require(DECL).refusals || []).find((y) => y.code === 'properties-set');
+  assert(r && r.status === 409, `link-set's refusals list properties-set, 409; got ${show(r)}`);
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
