@@ -388,6 +388,15 @@ Each call ran through the operation's own `run`, from everyone's point of view a
 
 The scripts and every run's output are in the worktree's `tmp/a11-14-measure/`, copied to the main checkout's `tmp/` before the worktree goes.
 
+## Amendment 2 (2026-12-12, at Review): the foot names what is on screen
+
+Review round 1 found two places where the paged mode reads the address's view, while the rows on screen come from an older answer. The owner chose to fix them before the pull request.
+
+- **The total line.** Decision 7 builds it with `totalLine(paged, view)`. After a failed read of a new filter, the strip X35 stands over the rows of the last answer, and that line then counts those rows as rows that match the new filter: "1 to 25 of 29,320 that match, of 29,320". So `paged` gains `filter`, the filter of the answer on screen, and the line is `totalLine(paged, { ...view, filter: paged.filter })`. With no answer before it, `filter` is the view's.
+- **Nothing matched.** The read of a filter waits `FILTER_PAUSE` after its last keystroke. Over an answer that matched nothing, X80 named the box's text before any read had used it, and "Clear the filter" left the card empty until the read answered. So while `paged.reading` and the answer on screen matched nothing, the card shows the foot with X77 for `asked` in X80's place. X80 names `paged.filter`, so a failed read leaves it naming the answer on screen's filter.
+
+Every other part of Decision 7 is unchanged. NL8 checks `filter`, NP24 the total line under X35, and NP25 the pause and the failed read.
+
 ## Out of scope
 
 - "Preview" (X69) and the preview panel: queue story 25.

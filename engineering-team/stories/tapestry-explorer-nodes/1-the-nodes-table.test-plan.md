@@ -198,7 +198,7 @@ Story 1 changes what the earlier suites expect in these places only:
 | 5. Labels and the label buttons: the cell without TapestryNode, twelve buttons in X170 form, counts over the whole graph, a 0 count disabled, "any of", X171's tail | LN9, LN10; LB2, LB3; NL3, NL11, NL12, NL14; NP8, NP9, NP10, NP12 | list-nodes; list-labels; nodes lib; nodes page | operation; unit; page |
 | 6. Sorting, filter and opening: Name and Labels sortable, the three name groups, change entries by time, the filter on worked-out names, B4's rules, a word's link, plain text otherwise | LN7, LN8, LN9, LN11, LN12; NL5 to NL7; NP5, NP7, NP11, NP14, NP15 | list-nodes; nodes lib; nodes page | operation; unit; page |
 | 7. Concepts: B11's order, word left out unless alone, X82 and MoreList | LN13; NL13; NP6 | list-nodes; nodes lib; nodes page | operation; unit; page |
-| 8. Designed states: X85, X43, L17, the label-count bars, X77, X35, X80 | NL8; NP9, NP13, NP16 to NP20 | nodes lib; nodes page | unit; page |
+| 8. Designed states: X85, X43, L17, the label-count bars, X77, X35, X80 | NL8; NP9, NP13, NP16 to NP20, NP24, NP25 | nodes lib; nodes page | unit; page |
 | States in Light and in Dark | the browser run | Manual checks | by hand |
 | The check figures on the owner's instance | the review's read | Manual checks | by hand |
 
@@ -330,6 +330,7 @@ Story 1 changes what the earlier suites expect in these places only:
   - `asked` while reading page 3 is 51 to 75.
   - `b` is cut to `matched` when the filter and the labels have not changed, and not cut when they have.
   - `reading` is passed through.
+  - `filter` is the filter of the answer on screen, `last`'s, and the view's when there is no `last` (review round 1; ADR Amendment 2).
 - **NL9:** `kindWords` for each kind, and `''` for an unknown one.
 - **NL10:** `shownName` and `nameCaption` for: an own name; a worked-out name; neither; and a name of `''` with a worked-out name.
 - **NL11:** `labelTags` drops only `TapestryNode`.
@@ -391,6 +392,13 @@ The page renders through its route table at `/explorer/nodes`, with story 3's st
 - **NP21:** one answer at a time. When two reads are out, and the older one answers last, its rows never show.
 - **NP22:** a 401 or a 403 from either read goes to the gate.
 - **NP23:** a pressed label whose count is 0 is dropped once the counts are in, and the address is written with `replace`.
+- **NP24** (review round 1, Non-blocking 1; ADR Amendment 2): a failed read of a new filter keeps the total line of the answer on screen.
+  - "rov" typed over every row, and its read fails: the line stays "1 to 25 of 29,320" (X72), not X74.
+  - The filter cleared over three matches, and its read fails: the line stays "3 of 29,320 nodes" (X73), not "1 to 3 of 29,320".
+- **NP25** (review round 1, Non-blocking 2; ADR Amendment 2): over an answer that matched nothing, a read on its way shows the foot with X77, "Reading rows 1 to 25…".
+  - During the pause after a keystroke from "zzz" to "zz", the card does not read X80 for "zz". Once "zz" is read and matches nothing, X80 names it and the foot leaves.
+  - After "Clear the filter", within the pause, the foot reads X77, not nothing.
+  - When the read of "zz" fails, X80 under the strip names "zzz", the answer on screen's filter.
 
 ## Edge cases
 
@@ -458,5 +466,7 @@ The new tests fail with the current code, each because the feature is missing. C
 | `check-brain`, `list-concepts` | 66 and 20 passed, 0 failed | none |
 
 The Tester also ran 19 more suites that use the engine after the engine change, with 0 failed, among them `graph-fake`, `adopt`, `delete-concept`, `seed-firmware` and `installed-firmware`. Every `test/*.test.js` file is registered, and the registry names no missing file.
+
+**Review round 1 (2026-12-12).** NL8's `filter` cases, NP24 and NP25 were added after review round 1, on top of `385fc6717`. Against that code `tapestry-explorer-nodes-lib` gave 16 passed and 1 failed (NL8: `pagedOf` gives no `filter`), and `tapestry-explorer-nodes` 23 passed and 2 failed (NP24: the line under X35 reads "1 to 25 of 29,320 that match, of 29,320"; NP25: the card reads X80 for "zz" during the pause).
 
 Each run's full output is in the session's scratchpad, and is copied to the main checkout's `tmp/tapestry-explorer-nodes/test-design/` before the worktree goes.

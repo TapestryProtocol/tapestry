@@ -456,11 +456,11 @@ test('NL7: a view read, written and read again is the same view, for several vie
 
 // ── NL: explorerNodes.js, its functions ───────────────────────────────────────────────────────────────────────────
 
-test('NL8: pagedOf. It gives null with no answer. Page 1 of 29,320 gives "1 to 25" and 1,173 pages. The last page holds 20 rows, from 29,301 to 29,320. matched 0 gives start and end 0, and 1 page. asked while reading page 3 is 51 to 75. b is cut to matched when the filter and the labels have not changed, and not cut when they have. reading is passed through', () => {
+test('NL8: pagedOf. It gives null with no answer. Page 1 of 29,320 gives "1 to 25" and 1,173 pages. The last page holds 20 rows, from 29,301 to 29,320. matched 0 gives start and end 0, and 1 page. asked while reading page 3 is 51 to 75. b is cut to matched when the filter and the labels have not changed, and not cut when they have. reading is passed through. filter is the filter of the answer on screen (last), or the view\'s with no last (review round 1; ADR Amendment 2)', () => {
   const { pagedOf } = nodesModule('NL8', 'pagedOf()');
   const N = 29320;
   const answer = (matched, offset, total = N) => ({ pov: 'everyone', wordKey: tkey(1), total, matched, offset, nodes: [] });
-  const paged = (total, matched, page, pages, start, end, reading, a, b) => ({ total, matched, page, pages, start, end, reading, asked: { a, b } });
+  const paged = (total, matched, page, pages, start, end, reading, a, b, filter = '') => ({ total, matched, page, pages, start, end, reading, asked: { a, b }, filter });
   const rover = { filter: 'rover' };
   const two = ['NostrEventTag', 'GraphChange'];
   const wrong = [];
@@ -468,10 +468,12 @@ test('NL8: pagedOf. It gives null with no answer. Page 1 of 29,320 gives "1 to 2
     ['page 1 of 29,320: 1 to 25 of 1,173 pages', [answer(N, 0), view(1), false, view(1)], paged(N, N, 1, 1173, 1, 25, false, 1, 25)],
     ['the last page: 29,301 to 29,320', [answer(N, 29300), view(1173), false, view(1173)], paged(N, N, 1173, 1173, 29301, 29320, false, 29301, 29320)],
     ['page 3 asked while page 1 shows', [answer(N, 0), view(3), true, view(1)], paged(N, N, 1, 1173, 1, 25, true, 51, 75)],
-    ['page 3 asked, the filter unchanged: b cut to matched', [answer(60, 25), view(3, rover), true, view(2, rover)], paged(N, 60, 2, 3, 26, 50, true, 51, 60)],
+    ['page 3 asked, the filter unchanged: b cut to matched', [answer(60, 25), view(3, rover), true, view(2, rover)], paged(N, 60, 2, 3, 26, 50, true, 51, 60, 'rover')],
     ['page 3 asked, the labels unchanged in a new list: b cut', [answer(60, 25, 25431), view(3, { labels: [...two] }), true, view(2, { labels: two })], paged(25431, 60, 2, 3, 26, 50, true, 51, 60)],
-    ['page 3 asked, the sort and dir changed but not the filter: b cut', [answer(60, 25), view(3, { ...rover, sort: 'labels', dir: 'desc' }), true, view(2, rover)], paged(N, 60, 2, 3, 26, 50, true, 51, 60)],
-    ['page 3 asked, the filter changed: b not cut', [answer(60, 25), view(3, { filter: 'rove' }), true, view(2, rover)], paged(N, 60, 2, 3, 26, 50, true, 51, 75)],
+    ['page 3 asked, the sort and dir changed but not the filter: b cut', [answer(60, 25), view(3, { ...rover, sort: 'labels', dir: 'desc' }), true, view(2, rover)], paged(N, 60, 2, 3, 26, 50, true, 51, 60, 'rover')],
+    ['page 3 asked, the filter changed: b not cut', [answer(60, 25), view(3, { filter: 'rove' }), true, view(2, rover)], paged(N, 60, 2, 3, 26, 50, true, 51, 75, 'rover')],
+    ['the filter cleared over the answer for rover: filter stays rover', [answer(60, 0), view(1), false, view(1, rover)], paged(N, 60, 1, 3, 1, 25, false, 1, 25, 'rover')],
+    ['no last: filter is the view\'s', [answer(60, 0), view(1, rover), false, undefined], paged(N, 60, 1, 3, 1, 25, false, 1, 25, 'rover')],
     ['page 3 asked, a label added: b not cut', [answer(60, 25, 19241), view(3, { labels: two }), true, view(2, { labels: ['NostrEventTag'] })], paged(19241, 60, 2, 3, 26, 50, true, 51, 75)],
     ['page 3 asked, the labels turned off: b not cut', [answer(60, 25, 19241), view(3), true, view(2, { labels: ['NostrEventTag'] })], paged(19241, 60, 2, 3, 26, 50, true, 51, 75)],
     ['reading true passed through', [answer(N, 50), view(3), true, view(3)], paged(N, N, 3, 1173, 51, 75, true, 51, 75)],
@@ -489,10 +491,10 @@ test('NL8: pagedOf. It gives null with no answer. Page 1 of 29,320 gives "1 to 2
   const last = pagedOf(answer(N, 29300), view(1173), false, view(1173));
   if (last && last.end - last.start + 1 !== 20) wrong.push(`the last page should hold 20 rows; it holds ${last.end - last.start + 1}`);
   const empty = pagedOf(answer(0, 0), view(1, { filter: 'zzz' }), false, view(1, { filter: 'zzz' }));
-  for (const [k, v] of Object.entries({ total: N, matched: 0, page: 1, pages: 1, start: 0, end: 0, reading: false })) {
+  for (const [k, v] of Object.entries({ total: N, matched: 0, page: 1, pages: 1, start: 0, end: 0, reading: false, filter: 'zzz' })) {
     if (!empty || empty[k] !== v) wrong.push(`with matched 0: want ${k} ${show(v)}, got ${show(empty && empty[k])}`);
   }
-  assert(wrong.length === 0, `NL8: ${wrong.join('; ')} (${ADR} Decision 7: ExplorerTable's paged, { total, matched, page, pages, start, end, reading, asked: { a, b } }, and "While a read runs"; ${PLAN}, pagedOf(answer, view, reading, last))`);
+  assert(wrong.length === 0, `NL8: ${wrong.join('; ')} (${ADR} Decision 7: ExplorerTable's paged, { total, matched, page, pages, start, end, reading, asked: { a, b } }, and "While a read runs"; Amendment 2's filter; ${PLAN}, pagedOf(answer, view, reading, last))`);
 });
 
 const KINDS = ['word', 'tag-node', 'change-entry', 'person-node', 'placeholder', 'outside'];

@@ -7,7 +7,8 @@
  *
  * Story: engineering-team/stories/tapestry-explorer-nodes/1-the-nodes-table.md
  * ADR:   engineering-team/decisions/tapestry-explorer-nodes/0001-the-nodes-table-a-paged-read-of-every-node.md
- * Plan:  engineering-team/stories/tapestry-explorer-nodes/1-the-nodes-table.test-plan.md (NP1 to NP23)
+ * Plan:  engineering-team/stories/tapestry-explorer-nodes/1-the-nodes-table.test-plan.md (NP1 to NP23; NP24 and NP25 from
+ *        review round 1)
  *
  * Stack-free. The suite loads ui/src/pages/explorer/explorerRoutes.jsx through test/helpers/jsxRender.js and mounts its
  * routes under one route '/explorer', as App.jsx does, with a stand-in for ExplorerPage that renders
@@ -62,12 +63,17 @@
  *   NP21 one answer at a time: an older answer that comes last never shows
  *   NP22 a 401 or a 403 from either read goes to the gate
  *   NP23 a pressed label whose count is 0 is dropped once the counts are in, and the address is written with replace
+ *   NP24 a failed read of a new filter keeps the total line of the answer on screen (review round 1, Non-blocking 1)
+ *   NP25 over "nothing matched", a read on its way shows X77, not X80 for unread text nor nothing (Non-blocking 2)
  *
  * EXPECTED NOW (pre-implementation): every test FAILS. NP1 and NP3 to NP23 fail first on what the Nodes page needs and
  * does not have: ui/src/pages/explorer/NodesPage.jsx, NodesTable.jsx and GraphTabs.jsx, and src/lib/explorerNodes.js
  * (ADR Decision 7; Implementation notes). Once those exist, each fails on the route `nodes` until explorerRoutes.jsx
  * holds it: today /explorer/nodes opens the Concepts table with replace. NP2 fails on GraphTabs.jsx, which does not
  * exist, and then on the Concepts page's missing tab row. No test is a guard that passes now.
+ *
+ * Review round 1 (2026-12-12) added NP24 and NP25. Against the round 1 code, NP24 fails on its total lines and NP25 on
+ * its X80 and its foot; ADR Amendment 2 gives the rule each checks.
  */
 
 const fs = require('fs');
@@ -1360,6 +1366,64 @@ test('NP23: a pressed label whose count is 0 is dropped once the counts are in, 
   });
   await onNodes({ at: `${NODES}?label=JSONSchema`, answers: { labels: R500 } }, 'NP23 (no counts)', async (p) => {
     assert(new URLSearchParams(p.router.location().search).getAll('label').includes('JSONSchema') && sameQuery(lastRead(p, 'nodes'), { labels: ['JSONSchema'] }), `NP23: with no counts the pressed label stays; at ${p.router.here()}`);
+  });
+});
+
+// ── NP24 and NP25: review round 1's Non-blocking 1 and 2 (ADR Amendment 2) ──────────────────────────────────────────
+
+test('NP24: a failed read of a new filter keeps the total line of the answer on screen: typed "rov" over every row reads "1 to 25 of 29,320", not X74; the filter cleared over 3 matches reads X73 "3 of 29,320 nodes", not "1 to 3 of 29,320"', async () => {
+  const w = W();
+  const all12 = ALL();
+  const pause = filterPause();
+  await onNodes({ answers: { nodes: [null, R500] } }, 'NP24 (a new filter fails)', async (p) => {
+    const before = shownNames(p.env.tree);
+    await type(p, inputLabelled(p.env.tree, w.X79[1]), 'rov');
+    await sleep(pause + 150);
+    await calm(p);
+    assert(failure(p.env.tree, w.X35).alert, `NP24: the read of "rov" fails and the strip "${w.X35}" (X35) shows`);
+    assert(show(shownNames(p.env.tree)) === show(before), 'NP24: the rows of every node stay under the strip');
+    const want = pageLine(1, 25, all12);
+    assert(hasText(p.env.tree, want) && !hasText(p.env.tree, matchLine(1, 25, all12, all12)), `NP24: the total line is the answer on screen's, "${want}" (X72), not a count of rows that match "rov" (review round 1, Non-blocking 1; ${ADR} Amendment 2); got ${show(totalLines(p.env.tree))}`);
+  });
+  await onNodes({ at: `${NODES}?filter=spot`, answers: { nodes: [null, R500] } }, 'NP24 (the filter cleared fails)', async (p) => {
+    const want = fewLine(3, all12);
+    assert(hasText(p.env.tree, want), `NP24: three matches read "${want}" first`);
+    await type(p, inputLabelled(p.env.tree, w.X79[1]), '');
+    await sleep(pause + 150);
+    await calm(p);
+    assert(failure(p.env.tree, w.X35).alert, `NP24: the read with no filter fails and the strip "${w.X35}" (X35) shows`);
+    assert(hasText(p.env.tree, want) && !hasText(p.env.tree, pageLine(1, 3, all12)), `NP24: the total line stays "${want}" (X73), not "${pageLine(1, 3, all12)}" (review round 1, Non-blocking 1; ${ADR} Amendment 2); got ${show(totalLines(p.env.tree))}`);
+  });
+});
+
+test('NP25: over "nothing matched", a read on its way shows the foot with X77, "Reading rows 1 to 25…", and not X80 for text no read has used, nor nothing: during the pause after a keystroke, and after "Clear the filter"; a failed read leaves X80 naming the answer on screen\'s filter', async () => {
+  const w = W();
+  const pause = filterPause();
+  const reading = readingLine(1, 25);
+  const said = (text) => fill(w.X80, { thing: w.nodeThing, text });
+  await onNodes({ at: `${NODES}?filter=zzz` }, 'NP25 (a keystroke)', async (p) => {
+    assert(hasText(p.env.tree, said('zzz')), `NP25: "zzz" reads "${said('zzz')}" (X80) first`);
+    const t0 = Date.now();
+    await type(p, inputLabelled(p.env.tree, w.X79[1]), 'zz');
+    assert(Date.now() - t0 < pause, `NP25: the test checks within the pause (${Date.now() - t0} ms)`);
+    assert(!hasText(p.env.tree, said('zz')), `NP25: no read has used "zz", so the card does not read "${said('zz')}" (review round 1, Non-blocking 2; ${ADR} Amendment 2)`);
+    assert(hasText(p.env.tree, reading), `NP25: the foot reads "${reading}" (X77) while the read waits; got ${show(totalLines(p.env.tree))}`);
+    await sleep(pause + 150);
+    await calm(p);
+    assert(hasText(p.env.tree, said('zz')) && totalLines(p.env.tree).length === 0, `NP25: once "zz" is read and matches nothing, X80 names it and the foot leaves; got ${show(totalLines(p.env.tree))}`);
+  });
+  await onNodes({ at: `${NODES}?filter=zzz` }, 'NP25 (Clear the filter)', async (p) => {
+    const t0 = Date.now();
+    await press(p, buttonNamed(p.env.tree, w.clear), `"${w.clear}"`);
+    assert(Date.now() - t0 < pause, `NP25: the test checks within the pause (${Date.now() - t0} ms)`);
+    assert(hasText(p.env.tree, reading), `NP25: after "${w.clear}" the foot reads "${reading}" (X77) while the read waits, not nothing (review round 1, Non-blocking 2); got ${show(totalLines(p.env.tree))}`);
+  });
+  await onNodes({ at: `${NODES}?filter=zzz`, answers: { nodes: [null, R500] } }, 'NP25 (the read fails)', async (p) => {
+    await type(p, inputLabelled(p.env.tree, w.X79[1]), 'zz');
+    await sleep(pause + 150);
+    await calm(p);
+    assert(failure(p.env.tree, w.X35).alert, `NP25: the read of "zz" fails and the strip "${w.X35}" (X35) shows`);
+    assert(hasText(p.env.tree, said('zzz')) && !hasText(p.env.tree, said('zz')), `NP25: under the strip X80 names the answer on screen's filter, "${said('zzz')}", not the unread "zz" (${ADR} Amendment 2)`);
   });
 });
 
