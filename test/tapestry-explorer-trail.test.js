@@ -1024,8 +1024,12 @@ test('TR13 [AC8]: the context row while the page reads; the page\'s key cut to 8
   await withExplorer({ at: at(nodePath(K.schema), { route }), answers: { resolve: () => names } }, async (p) => {
     const steps = stepsOf(trailNav(p, 'while the names read'));
     assert(steps.includes(key8(K.dog)) && steps.includes(key8(K.rover)), `a step whose name has not arrived shows its key cut to 8 (criterion 8); got ${show(steps)}`);
-    const keyed = all(trailNav(p, 'while the names read'), (x) => isNode(x) && x.type === 'a' && [key8(K.dog), key8(K.rover)].includes(flat(vtext(x))));
-    assert(keyed.length === 2 && keyed.every((x) => classes(x).includes('mono')), `each such key is set in mono (B1, "Empty / loading / error"; ${ADR} Amendment 2, item 5); got ${show(keyed.map((x) => [flat(vtext(x)), x.props.className]))}`);
+    // Every key of this suite starts 00000000, and the schema's own read names dog through its place, so the key
+    // shown is Rover's: a link whose text is 00000000 shows a key, and no other link does.
+    const linksNow = all(trailNav(p, 'while the names read'), (x) => isNode(x) && x.type === 'a');
+    const keyShown = (x) => flat(vtext(x)) === key8(K.rover);
+    const wrongFont = linksNow.filter((x) => classes(x).includes('mono') !== keyShown(x));
+    assert(linksNow.some(keyShown) && !wrongFont.length, `each step whose name has not arrived shows its key in mono, and no named step does (B1, "Empty / loading / error"; ${ADR} Amendment 2, item 5); got ${show(linksNow.map((x) => [flat(vtext(x)), x.props.className]))}`);
     names.release(R500);
     await calm(p);
     const after = stepsOf(trailNav(p, 'the names read failed'));

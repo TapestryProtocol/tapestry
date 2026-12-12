@@ -226,6 +226,8 @@ Review round 1 asked for changes, and the owner ruled at its gate: fix every fin
 
 **Proof that the tie cases bite.** With `first` in `_word.js` changed to take `keys[0]`, VN15 fails all four tie cases (each gives beta). The file was restored with `git checkout`.
 
+**A correction during the fixes.** TR13's new check first looked for two links showing a key, dog's and Rover's. Every key of the suite starts `00000000`, and the schema page's own read names dog through its `place`, so only Rover's step shows a key. The check now asks that a link showing a key exists and that a link carries `mono` exactly when it shows one. With `mono` taken out of `Trail.jsx`, TR13 fails at it.
+
 **Runs before the fixes** (safe wrapper):
 - `tapestry-explorer-trail`: 11 passed, 5 failed. TR4, TR5, TR9, TR13 and TR15 each fail at a round-1 check.
 - `operations/graph/list-validation-nodes`: 15 passed, 1 failed. VN15 fails on the four keyed cases alone.
