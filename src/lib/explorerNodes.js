@@ -64,7 +64,8 @@ function requestOf(view) {
 }
 
 // The rows asked for, { a, b }, run to the view's page; b stops at the last answer's matched while the filter and the
-// labels are those it was read for, so the last page's line names the rows there are.
+// labels are those it was read for, so the last page's line names the rows there are. `filter` is the filter of the
+// answer on screen, `last`'s, which the foot names while a newer read waits or after it fails (ADR Amendment 2).
 function pagedOf(answer, view, reading, last) {
   if (!answer) return null;
   const { total, matched, offset } = answer;
@@ -80,6 +81,7 @@ function pagedOf(answer, view, reading, last) {
     end: matched ? Math.min(offset + PAGE, matched) : 0,
     reading: Boolean(reading),
     asked: { a, b },
+    filter: (last || view).filter || '',
   };
 }
 

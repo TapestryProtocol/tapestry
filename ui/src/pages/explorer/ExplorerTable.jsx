@@ -221,7 +221,10 @@ export default function ExplorerTable({
   const target = paged ? { ...paged, rows } : arrange(rows, view, spec);
   const arranged = waits ? arrange(rows, shown, spec) : target;
   const reading = !!(paged && paged.reading);
-  const line = reading ? { id: 'X77', values: paged.asked } : totalLine(target, view);
+  // A paged table's line and its "nothing matched" name the filter of the answer on screen, which a read still to
+  // come, or one that failed, has not replaced (ADR tapestry-explorer-nodes/0001 Amendment 2).
+  const shownFilter = paged ? paged.filter || '' : view.filter;
+  const line = reading ? { id: 'X77', values: paged.asked } : totalLine(target, paged ? { ...view, filter: shownFilter } : view);
   const whole = paged ? paged.total : rows.length;
   const anyDescribed = rows.some((row) => describe(row) !== null);
   const typed = typeof spec.typeOf === 'function';
@@ -300,9 +303,13 @@ export default function ExplorerTable({
           <p className="body-small">{WORDS.X115}</p>
         </div>
       ) : arranged.matched === 0 ? (
-        view.filter ? (
+        reading ? (
+          <div className="explorer-foot">
+            <p className="body-small explorer-total">{totalText(line, noun)}</p>
+          </div>
+        ) : shownFilter ? (
           <div className="explorer-nothing">
-            <p className="body-small">{spec.matches ? fill(WORDS.X81, { text: view.filter }) : fill(WORDS.X80, { thing: noun.thing, text: view.filter })}</p>
+            <p className="body-small">{spec.matches ? fill(WORDS.X81, { text: shownFilter }) : fill(WORDS.X80, { thing: noun.thing, text: shownFilter })}</p>
             <span>
               <Button variant="secondary" onClick={clear}>{WORDS.B34}</Button>
             </span>

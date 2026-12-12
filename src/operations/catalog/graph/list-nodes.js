@@ -24,7 +24,8 @@
  * The worked-out names are built in the page statement from W7's five forms and MONTHS, as src/lib/explorerWords.js
  * holds them, passed as parameters: each form's text between its slots is a parameter, and the slots are filled in one
  * pass, as explorerWords' fill fills them, so a value that holds a slot's name stays as written. A form whose slot the
- * read can't fill throws, so a change of the words file fails here and not on a page.
+ * read can't fill throws when the read builds its page statement, so the read fails rather than answer wrong names, and
+ * list-nodes' tests fail on such a change of the words file.
  *
  * The limit is written into the statement's text, a checked whole number (C1), and the offset goes through toInteger:
  * the driver sends a JavaScript number as a float, and the clamp and the slice need whole numbers. A value read from a

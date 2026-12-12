@@ -134,17 +134,17 @@ These are the build's own small calls. ADR 0001's Amendment 1 holds the one plac
   - The filter is lowercased on both sides inside the statement, rather than sent lowercased as `$text`. The rows that match are the same.
   - When a node holds several description tags with text, the first by code point wins. `headersByKey` runs only for a header row that still has no description.
   - A change entry whose `at` has a month outside 01 to 12 gets no date, so its worked-out name is null.
-  - Each slot of a W7 form is filled once, so a stored value holding a slot's name stays as written. A W7 form with a slot the read cannot fill throws when the file loads.
+  - Each slot of a W7 form is filled once, so a stored value holding a slot's name stays as written. A W7 form with a slot the read cannot fill throws when the read builds its page statement, so the read fails rather than answer wrong names, and LN5 fails on such a change to the words file.
   - list-labels repeats list-nodes' rows test in its own statement, because a declaration file exports one declaration.
   - If two NostrUser nodes share a public key, `R.trust` counts a row twice. Other reads share this.
 - **`clients/cli/skill/SKILL.md`** names both reads in the Find job's row and section, as help-matches-answers' HM23 requires of every catalog operation.
 - **The page.**
-  - The 300 ms filter pause counts as reading: X77 shows and Prev and Next are off. Any other change in that window goes with the filter's read.
+  - The 300 ms filter pause counts as reading: X77 shows and Prev and Next are off. Any other change in that window goes with the filter's read. Over an answer that matched nothing, the foot with X77 stands in X80's place while a read waits (ADR Amendment 2, from review round 1).
   - The label buttons and the filter box appear once the first page is in. During the first read the card shows CP2 and the skeleton, as the Concepts table hides its choices.
   - L17 keeps CP2 above it, as the Concepts table keeps CP1 over L16.
   - A word with no name of its own still links, with X84 as its caption, as the Elements table does.
   - An answer for a page past the end is filed under the page it holds, so the address takes that page without a second read.
-  - The total line follows the address's view, with the figures of the answer on screen. Its label tail names the labels of the answer on screen.
+  - The total line, its label tail and X80 name the filter and the labels of the answer on screen, so after a failed read they still describe the rows under the strip (ADR Amendment 2, from review round 1).
   - A label press carries the address's filter, not unsent text in the box. Typing writes the address at once, so the two differ only while the router catches up.
   - An answer with no `nodes` list or no numeric `offset` counts as a failed read.
   - The label buttons sit in their own row above the table's filter row, as the Relationships table's type buttons do.
