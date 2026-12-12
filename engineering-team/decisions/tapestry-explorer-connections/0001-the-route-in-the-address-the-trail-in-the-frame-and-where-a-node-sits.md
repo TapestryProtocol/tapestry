@@ -205,3 +205,23 @@ The only `tapestryKey` index on the owner's instance is `tapestry_key`, on `Tape
 4. **VN14** pins it: every statement the read sends from the node's key starts `MATCH (x:TapestryNode {tapestryKey: $key})`.
 
 Re-timed on the owner's instance (reportsTo, three runs, 2026-12-12): the walk's median round trip is 37.8 ms, level with the wiring statement's 34.2 ms, and `place` is unchanged (property of grok bot).
+
+## Amendment 2 (2026-12-12, review round 1): what the round's fixes settle
+
+Review round 1 found two blocking points and eight smaller ones. The owner ruled at the round 1 gate: fix every finding. The fixes settle these points. The owner ratifies this amendment, with Amendment 1, at the gate where the review passes.
+
+1. **The context row is drawn as B1 and R3-WordNoRoute draw it.** This replaces two phrases of Decision 5: "a secondary button" and "Each name keeps its own line height".
+   - "Copy link" is the text control of the design guide's text-control rule: `explorer-text-control`, 44 px high, `--space-2` at each side, no ground and no edge, in `body-small` and the accent.
+   - Each step stands 44 px high, as each step of the drawing does. That covers a link, the current step, X18 and a table step with no link.
+   - The row's items stand 8 px apart (`--space-2`). The list's steps stand `0 var(--space-1)` apart, with each separator `--space-1` from its name.
+   - TR9 pins the text control.
+2. **A press of "… n more" holds for the trail it was made on.** Decision 2 says "until the route or the page changes".
+   - `useTrail` keeps the press together with the trail it was made on, and forgets it on the first render with another trail.
+   - A tab or a view keeps the trail (rule g), so the press stays.
+   - Coming back to that trail, by Back or by rule (a), finds it folded.
+3. **The press moves focus to the first step it shows.** `Trail.jsx` hands a one-shot ref to that step and focuses it once. A step that is no link takes `tabIndex={-1}` for that.
+4. **X15 belongs to the address it was refused at.** "Copy link" forgets the refusal on the first render at another address, so Back does not bring it back (Decision 5: "until the next press or until the address changes").
+   - A press whose `writeText` settles after "Copy link" has gone sets nothing.
+5. **A step whose name has not arrived shows its key cut to 8 characters in `mono`** (B1, "Empty / loading / error"). The trail's items say which labels are keys.
+6. **Rows 3 and 4 of `place` drop a key that is empty or `{}`,** as row 2 does (`_word.js`: "A header with no key, or the key {}, is no concept here").
+7. **Amendment 1, item 2, reads with the ledger row closed.** A Property node without `TapestryNode` stands on an instance that has not run `lifecycle migrate --migration tapestry-keys`. Production was such an instance until 2026-12-12: ledger row `2026-12-12-production-items-lack-tapestrynode-label`, closed by staging's `1fba73886`.
