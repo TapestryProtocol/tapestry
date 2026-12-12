@@ -121,7 +121,7 @@ Server:
 Page:
 
 - **After a failure only the choice settles to "all";** the marks sort stays where it is. Decision 4's "and away from the marks sort" is applied to a concept with no JSON Schema alone: criterion 6 keeps the marks sort usable, and settling it away would undo each press.
-- **While a mark choice is held, "Previous" and "Next" do not respond.** Decision 4's "as for a waiting column" is read with B34's rule that the pager doesn't respond under X77.
+- **While a mark choice is held, "Previous" and "Next" do not respond.** Decision 4's "as for a waiting column" is read with B34's rule that the pager doesn't respond under X77. The "Go to page" box, which shows only past 40 pages, still pages through the held name order, as it does under a waiting column since story 3 (review round 1, Noted).
 - **The marks column sorts as empty while the marks arrive,** so a marks sort in the address keeps name order even after some marks land (criterion 5). The ADR names no value for it.
 - **The strip's two lines go to `FailurePanel` as one title of two spans,** each on its own line. `FailurePanel` is unchanged; its doc names only a string or a parts list.
 - **"Try again" resumes the same schedule.** Requests still on their way keep landing and count toward the three at once; only the failed requests' keys are asked again.

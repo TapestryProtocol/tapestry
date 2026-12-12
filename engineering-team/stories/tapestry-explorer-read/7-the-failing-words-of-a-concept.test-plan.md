@@ -26,7 +26,7 @@ The ADR names the modules and sketches their functions. A test needs exact names
 ### The shared server parts (ADR Decision 1)
 
 - `src/operations/catalog/graph/_check.js` exports `checkOf(s, concept, stored)`, `findingOf`, `builtAtOf`, `checkOrder`, `FINDING` and `CHECK`, moved from `check-node.js`. `check-node.js` defines none of them and takes them from `_check.js`. `check-node`'s answer does not change: its suite (CK1 to CK21) is the guard.
-- `checkOf` compiles a schema once for each JSON text it is given and keeps at most 32. A schema whose text changes gives a check by the new text on the next call, and a schema dropped from the cache gives the same check when it comes back.
+- `checkOf` compiles a schema once for each JSON text it is given, whatever node holds it, and keeps at most 32, dropping the one least recently used. A compile is a call of `_schemas.js`'s `validatorOf`, which `_check.js` takes from `_schemas.js`'s exports (CE14 counts them). A schema whose text changes gives a check by the new text on the next call, and a schema dropped from the cache gives the same check when it comes back.
 - `_word.js` exports `schemaNodesOf(read, headerKeys)` → a list of `{ tapestryKey, name, concept, json }`, `concept` the header's tapestryKey: each keyed `JSONSchema` node pointing to one of `headerKeys` through `IS_THE_JSON_SCHEMA_FOR`, each pair once. `wordOf` gives the same JSON Schema nodes as before (story 5's VN and CK suites are the guard).
 
 ### The pure module `src/lib/explorerConcept.js` (ADR Decision 5)
@@ -52,10 +52,11 @@ Still CommonJS with no requires, behind `@tapestry/explorerConcept`.
 - **A mark** is `Mark.jsx`'s pill (class `explorer-mark`, as story 5 fixed it). "Checking…" (X104's first string) and "No mark" (X39) stand as plain text, never inside an `explorer-mark`.
 - **X106's button** is a `button` whose text is X106 (its first form for one more reason, its second with `{n}` for more), `aria-expanded` false; pressed, it reads X70's second string, "Show less", `aria-expanded` true.
 - **The choices** are X103's four, in order: `all`, `passes`, `fails`, `unchecked`, the view's `choice` in the address as `explorerTable.js` writes it (`?choice=fails`). The marks sort is the view's `sort=marks`, `dir=asc` for "Fails first" and `dir=desc` for "Passes first".
-- **A control that cannot be used yet** (a mark choice, the marks sort) has `aria-disabled="true"` and `aria-describedby` naming the id of one element whose text is X105 and whose class is `explorer-sr-only`. `explorer.css` defines `.explorer-sr-only` as text kept for screen readers and not shown. Pressing such a control changes nothing.
+- **A control that cannot be used yet** (a mark choice, the marks sort) has `aria-disabled="true"` and `aria-describedby` naming the id of one element whose text is X105 and whose class is `explorer-sr-only`. That element carries the `hidden` attribute, so a screen reader moving line by line never reaches it, and `aria-describedby` still reads it (review round 1, Non-blocking 2). `explorer.css` defines `.explorer-sr-only` as text kept for screen readers and not shown. Pressing such a control changes nothing.
 - **"Checked {m} of {n}"** (X104's second string) follows the choice buttons while the marks arrive.
 - **The status region** of the table card holds X111, `{n}` the rows on screen whose marks have not arrived, while they arrive; it is empty once they all have.
-- **The strip** is `FailurePanel`'s strip form (`role="alert"`, class `explorer-strip`), between the filter row and the table, holding X36, then X37 or X38, and a "Try again" button.
+- **The strip** is `FailurePanel`'s strip form (`role="alert"`, class `explorer-strip`), between the filter row and the table, holding X36, then X37 or X38, and a "Try again" button. X36 stands in one element of the strip that carries the class `explorer-failure-title` and holds nothing else, so it takes the failure title's red, semibold look and X37 or X38 keeps the body text (R3-FailurePart, R3-DarkFailurePart, R3-States; review round 1, Non-blocking 1).
+- **A mark choice whose count is 0** (ADR 0002 Decision 5, kept by ADR 0007 Amendment 3): once every mark is in, a mark choice named by the address, or held while the marks arrived, whose count is 0 opens "All": "All" pressed, every row shown, and the address written without `choice`, with `replace`, every other part kept. While the marks arrive the rule waits, and the choice stays pressed and in the address.
 
 ## The seed
 
@@ -85,25 +86,28 @@ Still CommonJS with no requires, behind `@tapestry/explorerConcept`.
 | 1. CP3 and the third column, each mark the word page's mark for this concept | CE2 to CE5, CE12; MK1, MK2 | `check-elements.test.js`; marks | operation; page |
 | 2. The reasons in a cell: Fails with its first reason and X106, opened every reason with its lines and "Show less"; Could not be checked with its reason and line; Passes alone; RS7's second form | CE6, CE12; CC16; MK2, MK3, MK11 | `check-elements.test.js`; concept-lib; marks | operation; unit; page |
 | 3. Journey 5: the table's mark and first reason are the word page's | CE12; MK3 | `check-elements.test.js`; marks | operation; page |
-| 4. The filter X103 with counts over every element, the address with the choice and the sort, the sort X78 then X243, AN3, name order within a mark, "No mark" last | CC17, CC18; MK1, MK4, MK5 | concept-lib; marks | unit; page |
-| 5. While the marks arrive: "Checking…", X111, "All {n}" and "Checked {m} of {n}", the choices and the sort unusable with X105 as their description alone, an address with a choice or the sort held under X77 | CC19; MK6, MK7, MK12 | concept-lib; marks | unit; page |
-| 6. The marks fail: the rows stay, "No mark", the strip with X36 and X37 or X38 and "Try again", the choices unusable, the sort usable; no JSON Schema: no column, no filter, no strip, X110; Light and Dark | CC20; MK8 to MK10; CG29 | concept-lib; marks; concept | unit; page; by hand |
+| 4. The filter X103 with counts over every element, the address with the choice and the sort, the sort X78 then X243, AN3, name order within a mark, "No mark" last | CC17, CC18; MK1, MK4, MK5, MK17, MK18 | concept-lib; marks | unit; page |
+| 5. While the marks arrive: "Checking…", X111, "All {n}" and "Checked {m} of {n}", the choices and the sort unusable with X105 as their description alone, an address with a choice or the sort held under X77 | CC19; MK6, MK7, MK12, MK18, MK20 | concept-lib; marks | unit; page |
+| 6. The marks fail: the rows stay, "No mark", the strip with X36 and X37 or X38 and "Try again", the choices unusable, the sort usable; no JSON Schema: no column, no filter, no strip, X110; Light and Dark | CC20; MK8 to MK10, MK19 to MK21; CG29 | concept-lib; marks; concept | unit; page; by hand |
 
 ### The ADR's seams with no criterion of their own
 
 | Seam | Tests |
 |---|---|
 | Decision 1: `_check.js` holds the check, `check-node` unchanged | CE13; CK1 to CK21 |
-| Decision 1: one compile per JSON text, at most 32, a changed text checked anew | CE14 |
+| Decision 1: one compile per JSON text, whatever node holds it, at most 32, the least recently used dropped, a changed text checked anew (counted at review round 1) | CE14 |
 | Decision 1: `schemaNodesOf` | CE15 |
 | Decision 2: listing, inputs, refusals, the answer's shape, the command, read only, the catalog | CE1, CE7 to CE11 |
 | Decision 2: at most six statements whatever the number of keys | CE10 |
 | Decision 2: a key that is no element, a change entry, a key asked twice | CE5 |
 | Decision 3: batches of at most 100, the rows on screen first, three at a time, no key twice | CC19; MK12 |
 | Decision 3: no request for a concept with no element; one for a concept with no JSON Schema | MK13; MK10 |
+| Decision 3: "Try again" with requests on their way resumes the same schedule (the story's Deviation; review round 1, Non-blocking 7) | MK21 |
 | Decision 3: 401 and 403 go to the gate | MK14 |
 | Decision 3: leaving the concept drops the answers on their way | MK15 |
 | Decision 4: a mark choice in the address after a failure settles to `all` | MK9 |
+| Amendment 3 (ADR 0002 Decision 5): a mark choice whose count is 0, once every mark is in, opens "All"; while the marks arrive the rule waits (review round 1, Blocking 1) | MK17, MK18 |
+| Decision 4: X36's look in the strip; X105 out of the reading order (review round 1, Non-blocking 1 and 2) | MK19, MK20 |
 | Decision 6: two JSON Schema nodes, the worst mark | CC16; MK11 |
 | Decision 7: the words | CC21 |
 | The loops sweep: the read over a loop, inside its time | SW24, SW33 |
@@ -125,7 +129,7 @@ Still CommonJS with no requires, behind `@tapestry/explorerConcept`.
 - CE11: the command prints the route's body, with `--nodes` twice; its refusal exits 1 and prints the route's; no 64-character hex; the catalog row.
 - CE12 (it also pins each entry's whole list of checks, worked out from `check-node`'s answer): the word page's facts: for every concept of the seed with a JSON Schema and every element of it (from `graph list-elements`), the entry's `built`, `builtAt` and `json` equal `check-node`'s for that node, and the entry's checks of the concept equal `check-node`'s checks of that concept; and for each such check, `explorerWord.js`'s `reasonsOf(check, entry, WORDS)` equals `reasonsOf(check, checkNodeAnswer, WORDS)`. Lattice's first reason is RS7's second form.
 - CE13: `_check.js` exports the six names; `check-node.js` defines none of `checkOf`, `findingOf`, `builtAtOf` and `checkOrder`, and requires `_check.js`.
-- CE14: in a child, `_check.js`'s `checkOf` on one JSON Schema node whose json changes between calls: the second check follows the new schema. After 40 other schemas, the first gives the same check again.
+- CE14 (changed at review round 1, Non-blocking 4): in a child, `_schemas.js`'s `validatorOf` wrapped with a counter before `_check.js` loads, then a walk of 100 checks: one text checked twice, and on a second node, compiles once; the same node's changed json tag compiles its new text and is checked by it; the first text after 31 other texts is still held, and still held after 31 more since it was last checked (so the least recently used goes, not the first put in); after 32 more it compiles again and gives its first check. Every check is by its own text. Before the change CE14 counted nothing, so a build with no cache passed it, and one that never dropped.
 - CE15: in a child over the seed, `schemaNodesOf` for pair's header gives A and B; for box's, its one keyed `JSONSchema` node (not the unlabelled one, not the one keyed `{}`); for crate's, none; for pair and box together, each pair once.
 
 ### `test/operations/graph/loops-sweep.test.js` (SW24 changed, SW33 new)
@@ -169,6 +173,14 @@ The concept page mounted at `/explorer/concept/{key}/elements`, through story 3'
 - MK15: leaving for another concept while a request is held: its late answer paints nothing on the new concept's table.
 - MK16: the page's files exist; `ValidationNodes.jsx` exports `Reason`; `explorer.css` defines `.explorer-sr-only`.
 
+Added at review round 1 (`engineering-team/reviews/tapestry-explorer-read/7-the-failing-words-of-a-concept.md`):
+
+- MK17 (Blocking 1): with every mark in, an address holding a mark choice whose count is 0 opens "All": graph at `choice=unchecked&sort=marks&dir=desc` ("All 284" pressed, Passes first page 1 under "1 to 25 of 284", the address `sort=marks&dir=desc`), dog at `choice=fails` (its one word passes) and broken schema at `choice=passes`; each address written without the choice, with `replace`. It first checks that the counts show, so it fails on the rule and not on marks that never came.
+- MK18 (Blocking 1): graph opened at `choice=unchecked` with the marks held: with no mark in, and again with one request in and two open, "Could not be checked" stays pressed, the rows by name under X77, and the address keeps the choice with no write leaving it out (the rule waits, Amendment 3). Once every mark is in, "All 284" pressed, the rows by name, the address written without the choice, with `replace`.
+- MK19 (Non-blocking 1): dog's strip (X37) and graph's (X38, 100 of 284, the second of three requests failing): one element of the strip carries `explorer-failure-title` and reads X36 alone. A guard reads `explorer.css`: `.explorer .explorer-failure-title` sets `--tone-red-text` at semibold weight.
+- MK20 (Non-blocking 2): while graph's marks arrive (the three mark choices and the marks sort) and after a failure (the three mark choices), the controls name one id by `aria-describedby`; one element carries it, reads X105, and carries `hidden`; X105 stands nowhere else.
+- MK21 (Non-blocking 7): memory fact's three requests go out; the first fails with two on their way; "Try again" sends one request, for the failed request's keys, so three are on their way and none of theirs is asked again; the second request then lands and the filter reads "Checked 100 of 1,082"; at the end each key was asked once and the failed request's 100 twice, never more than three were on their way, and the counts show with no strip.
+
 ### `test/tapestry-explorer-concept.test.js` (CG29 new)
 
 - CG29: with the fake's default answer (no JSON Schema), the Elements table shows X110, two headings, no choice row and no strip, and the page sends one `check-elements` request.
@@ -179,7 +191,8 @@ The concept page mounted at `/explorer/concept/{key}/elements`, through story 3'
 - A word whose wanted concept is no concept of it (CE6, stray).
 - A schema that changes between two requests (CE14).
 - A row with no mark after a failure: last in either sort order, under All alone (MK5, MK8; CC18).
-- A choice whose count is 0 cannot be pressed (MK4).
+- A choice whose count is 0 cannot be pressed (MK4); an address naming one opens "All" once every mark is in, and waits while they arrive (MK17, MK18).
+- "Try again" pressed while requests are on their way (MK21).
 
 ## Left to review
 
@@ -192,6 +205,9 @@ The concept page mounted at `/explorer/concept/{key}/elements`, through story 3'
 - **X111's `{n}` after a failure.** The status region is empty then, as the strip says it all. MK8 does not pin the region's words after a failure.
 - **The order of the keys after the rows on screen.** MK12 pins the rows on screen first and every key once; the rest's order is `nextBatch`'s, pinned in CC19 alone.
 - **A Fails cell's line while closed.** The design guide says a Fails cell carries no line; MK2 pins it closed, and opened by `linesOf`.
+- **"and {n} more reasons" 16 px from the cell's edge** (review round 1, Non-blocking 3). Left to the browser run. No drawing shows the toggle in a marks cell, and Table card rule 4 can be met more than one way (the control padding on the cell, as `MoreList`'s cells take it, or no side padding on the button), so any check in the render harness would choose the Implementer's way or copy a CSS line. The browser run measures the left edge of the toggle's words against the reason above it, and the same for "Show details" under an RS8 reason in a cell, which is the same text control.
+- **The element holding X105 keeps the class `explorer-sr-only`** that this plan fixed (MK6, MK8 and MK16 still read it). With `hidden` on it the class changes nothing on screen.
+- **MK17's dog and broken schema cases** first ran with the throwaway fix: on the build as it stands MK17 stops at its first case, graph's.
 
 ## Manual checks
 
@@ -215,6 +231,12 @@ The suites of this plan, with the guards, in one run through the gate engine:
 
 ```
 node -e "require('./test/helpers/gateRunner').runGate({ label: 'explorer-7', suites: ['operations/graph/check-elements.test.js','operations/graph/check-node.test.js','operations/graph/list-validation-nodes.test.js','operations/graph/loops-sweep.test.js','operations/catalog-counts.test.js','operations/graph/list-elements.test.js','tapestry-explorer-concept-lib.test.js','tapestry-explorer-marks.test.js','tapestry-explorer-concept.test.js','tapestry-explorer-wiring.test.js','tapestry-explorer-lib.test.js','tapestry-explorer-table-lib.test.js','tapestry-explorer-table.test.js','tapestry-explorer-word-lib.test.js','tapestry-explorer-word.test.js'].map((file) => ({ file })) })"
+```
+
+For review round 1's tests, the two suites they change and the four that scan every test file or ledger row:
+
+```
+tmp/explorer-7/gate/safe-run.sh -e "require('./test/helpers/gateRunner').runGate({ label: 'explorer-7-r2-tests', suites: ['operations/graph/check-elements.test.js','tapestry-explorer-marks.test.js','gate-result-record.test.js','stack-free-npm-test.test.js','harness-lint.test.js','ledger-row-ids.test.js'].map((file) => ({ file })) })"
 ```
 
 ## Verification
@@ -256,3 +278,51 @@ Gate run `20261212T182120Z-31808-05e7`; the log is the worktree's `tmp/explorer-
 - **The page.** A throwaway hook, cell and table passed marks 16 of 16, concept 29 of 29, table 20 of 20 and word 18 of 18. Of 34 planted breaks, 33 were caught; the one missed changed nothing in that build, and its real form fails MK10. Three planted against CG11 and CG29 were caught.
 
 **At Implementation (2026-12-12).** The 15 suites pass with the build, through the same wrapper, no line from a stub: 310 passed, 0 failed, 0 skipped (gate run `20261212T185142Z-5723-e462`, log `tmp/explorer-7/gate/impl.log`). No test changed at Implementation. Every operation suite passes with `conceptsOf` as ADR Amendment 2 gives it: 3,543 passed, 0 failed, 20 skipped (the three live suites) across 223 suites (`20261212T184214Z-82827-3e4d`). Every Explorer suite and the other suites that name a touched file pass (`20261212T185220Z-13117-4f73`), except `safe-to-merge-check`, whose script calls `curl` against its own loopback fake: the wrapper's stub refuses it, so the fake sees no request. It reads none of this story's files. The browser run and Decision 8's figures are in the story's Deviations and ADR Amendment 2.
+
+### Review round 1 (2026-12-12)
+
+The review asked for one blocking change and seven others (`engineering-team/reviews/tapestry-explorer-read/7-the-failing-words-of-a-concept.md`). The owner fixes every finding before the pull request, tests first. This round adds MK17 to MK21 and changes CE14. No other test changed. Run on branch `A11.6-failing-words-of-a-concept` at `a10c081c7` with these test changes on top, through the same wrapper, with no output line from a stub (`grep -c safebin:` reads 0):
+
+```
+tapestry-explorer-marks      17 passed, 4 failed  MK1 to MK16 pass, unchanged.
+                                                  MK17 FAILS (Blocking 1): graph at choice=unchecked&sort=marks&dir=desc,
+                                                  with every mark in: pressed ["Could not be checked 0"], no row, no
+                                                  total line, the address still choice=unchecked&sort=marks&dir=desc,
+                                                  no write (ElementsTable.jsx's settle returns a mark choice to "all"
+                                                  only after a failure or with no JSON Schema)
+                                                  MK18 FAILS (Blocking 1): it passes its two waiting checks (no mark in;
+                                                  one request in), then with every mark in: pressed ["Could not be
+                                                  checked 0"], no row, the address still choice=unchecked, no write
+                                                  MK19 FAILS (Non-blocking 1): dog's strip: 0 elements carry
+                                                  explorer-failure-title (X36's span is explorer-strip-line alone)
+                                                  MK20 FAILS (Non-blocking 2): the element holding X105, named by every
+                                                  unusable control, carries no hidden, while the marks arrive and after
+                                                  a failure
+                                                  MK21 passes (Non-blocking 7): it pins the Deviation "Try again resumes
+                                                  the same schedule", which the build keeps
+check-elements               15 passed, 0 failed  CE14 passes (Non-blocking 4): it counts compiles, and the cache is
+                                                  already right
+Scanners, unchanged: gate-result-record 34/0, stack-free-npm-test 6/0/1 (G2 skips: it needs the live stack),
+harness-lint 85/0, ledger-row-ids 6/0
+
+Overall: 163 passed, 4 failed, 1 skipped across 6 suites
+```
+
+Gate run `20261212T193200Z-61233-6b61`; the log is the worktree's `tmp/explorer-7/gate/r2-red.log`.
+
+**The throwaway builds.** CE14 and MK21 pass on the build, so each was run against builds kept outside the repository: a copy of `a10c081c7` with these tests, made by `git archive` in the session's scratchpad, its `node_modules` linked to the worktree's, run through the same wrapper with `WT` pointed at the copy. Each variant changed one file of the copy from a pristine copy kept beside it, and the file was put back after each run. At the end the copy's three files matched `HEAD` byte for byte (`cmp`), and the copy was deleted. In the worktree `git diff --stat src ui` is empty. The scripts and logs are in the worktree's `tmp/explorer-7/gate/r2-throwaway/`.
+
+- **CE14, six caches in `_check.js`.** Each failed check-elements on CE14 alone (14 passed, 1 failed), at the step aimed at it:
+  - no cache: steps 2, 3, 6, 8 compile again (`20261212T193506Z-29947-30aa`);
+  - a cache that never drops: step 10 compiles nothing (`20261212T193510Z-29994-f349`);
+  - a cache that drops the first put in (no move on a hit): step 8 compiles (`20261212T193514Z-30064-9d94`);
+  - a cache keyed by the node: every check is by its own text fails first, step 4's changed json tag and the other texts after it on the same node checked by A's text (`20261212T193518Z-30162-5312`);
+  - 31 held: steps 6 and 8 compile (`20261212T193521Z-30277-ca89`); 33 held: step 10 compiles nothing (`20261212T193525Z-30335-88bf`).
+- **MK21, three breaks in `useMarks.js`'s Try again.** Each failed MK21 (marks 16 passed, 5 failed: MK17 to MK20 fail as on the build, with no fix in these copies). MK8 passed under all three, so before this round nothing caught them.
+  - Try again frees every unanswered key: at the end 200 keys, the two open requests', were asked twice (`20261212T193539Z-30500-7292`);
+  - Try again forgets the requests on their way (`open = 0`): it sent 3 requests, 5 on their way, 200 keys not the failed request's (`20261212T193543Z-30542-4f4c`);
+  - Try again drops the answers on their way: the second request lands and the filter still reads "Checked 0 of 1,082" (`20261212T193546Z-30594-4639`).
+- **MK17 to MK20 with the asked changes.** A throwaway `ElementsTable.jsx` with `settle` mapping a mark choice whose count is 0 to "all" once `useMarks` is in, `explorer-failure-title` on X36's span and `hidden` on X105's: marks 21 of 21 and concept 29 of 29 (`20261212T193550Z-30699-3508`). So the tests ask for no more than the review does, and MK17's dog and broken schema cases pass too.
+- **A fix that drops the choice too soon.** The same, but `settle` judging the count before every mark is in: MK18 fails at its first waiting check (the choice dropped with no mark in, "All 284" pressed, a write without the choice), and so do MK5 and MK7 (`20261212T193559Z-30778-cc2b`).
+
+**Left as they were.** Non-blocking 3 is a look for the browser run (Left to review). Non-blocking 5, 6 and 8 change the ADR and the ledger, with nothing for a test to pin.

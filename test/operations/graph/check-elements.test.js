@@ -47,15 +47,22 @@
  *        reason is RS7's second form
  *   CE13 _check.js exports checkOf, findingOf, builtAtOf, checkOrder, FINDING and CHECK; check-node.js defines none of
  *        the four functions, takes them from ./_check, and declares _check.js's CHECK as its checks' items
- *   CE14 _check.js's checkOf in a child: a JSON Schema node whose json changes between calls is checked by the new text;
- *        40 other schemas each by their own; then the first text gives the same check again
+ *   CE14 _check.js's checkOf in a child, _schemas.js's validatorOf wrapped with a counter before _check.js loads: one
+ *        text compiles once, checked twice or by two nodes; a changed json tag is checked by its new text; the first
+ *        text after 31 other texts since it was last checked compiles no more, after 32 it compiles again (at most 32,
+ *        least recently used dropped); every check by its own text (changed at review round 1, Non-blocking 4: it
+ *        counted nothing, so a build with no cache passed it, and one that never dropped)
  *   CE15 _word.js's schemaNodesOf in a child over the seed: pair's A and B, box's one keyed JSONSchema node, crate's
  *        none, and each pair once for pair and box asked together
  *
- * EXPECTED NOW: every test fails. CE1 to CE12 fail at their first step, which checks that
+ * EXPECTED at Test Design (before the build): every test failed. CE1 to CE12 failed at their first step, which checks that
  * src/operations/catalog/graph/check-elements.js exists (ADR tapestry-explorer-read/0007 Decision 2), before any request
- * is sent. CE13 and CE14 fail on src/operations/catalog/graph/_check.js, which does not exist yet (Decision 1). CE15
- * fails because _word.js exports no schemaNodesOf yet (Decision 1).
+ * is sent. CE13 and CE14 failed on src/operations/catalog/graph/_check.js, which did not exist (Decision 1). CE15 failed
+ * because _word.js exported no schemaNodesOf (Decision 1).
+ *
+ * EXPECTED at review round 1's fixes: every test passes on the build as it stands. CE14's counts pin a cache the build
+ * already keeps right; a build with no cache, one that never drops, one that drops the first put in, and one keyed by the
+ * node each fail it (the plan's Verification, "Review round 1").
  */
 
 const fs = require('fs');
@@ -75,6 +82,7 @@ const GRAPH = '/api/tapestry/graph';
 const ROUTE = `${GRAPH}/${NAME}`;
 const DECL = path.join(ROOT, `src/operations/catalog/graph/${NAME}.js`);
 const CHECK_FILE = path.join(ROOT, 'src/operations/catalog/graph/_check.js');
+const SCHEMAS_FILE = path.join(ROOT, 'src/operations/catalog/graph/_schemas.js');
 const CHECK_NODE = path.join(ROOT, 'src/operations/catalog/graph/check-node.js');
 const WORD_FILE = path.join(ROOT, 'src/operations/catalog/graph/_word.js');
 const READS = path.join(ROOT, 'src/operations/reads.js');
@@ -570,30 +578,83 @@ test('CE13: _check.js exports checkOf, findingOf, builtAtOf and checkOrder as fu
   assert(missing.length === 0, `check-node.js takes each of ${MOVED.join(', ')} from ./_check (${D1}); it doesn't take ${show(missing)}`);
 });
 
-test('CE14: _check.js\'s checkOf in a child: a JSON Schema node whose json changes between two calls is checked by the new text the second time; 40 other schemas are each checked by their own text; then the first text gives the same check as the first time', () => {
+/**
+ * CE14's walk through the compile cache (review round 1, Non-blocking 4). A is the first text, `required: ['b']`; A2 the
+ * same node's changed json tag, `required: ['a']`; every other text requires one field of its own. The figure after each
+ * label is how many times _schemas.js's validatorOf runs for that check: a compile.
+ *   1  A on node c2                 1   the first text compiles
+ *   2  A on node c2 again           0   the same text checked twice compiles once
+ *   3  A on node c3                 0   keyed by the text, not by the node
+ *   4  A2 on node c2                1   a changed json tag is a new text (one text other than A)
+ *   5  30 other texts               1 each  (31 texts other than A since A was first checked)
+ *   6  A                            0   after 31 other texts it is still held
+ *   7  31 other texts               1 each  (31 texts other than A since step 6)
+ *   8  A                            0   still held: step 6 made it the most recently used, so the cache drops the least
+ *                                       recently used, not the first put in
+ *   9  32 other texts               1 each
+ *   10 A                            1   after 32 other texts it was dropped: the cache holds 32, and compiles it again
+ */
+const CACHE_WALK = [
+  ['1', 'A', 'c2', 1], ['2', 'A', 'c2', 0], ['3', 'A', 'c3', 0], ['4', 'A2', 'c2', 1],
+  ['5', 30, 'x'], ['6', 'A', 'c2', 0], ['7', 31, 'y'], ['8', 'A', 'c2', 0], ['9', 32, 'z'], ['10', 'A', 'c2', 1],
+];
+
+test('CE14: _check.js\'s checkOf in a child, with _schemas.js\'s validatorOf counted from before _check.js loads: one JSON text compiles once, checked twice or by two JSON Schema nodes; a changed json tag is checked by its new text; the first text, after 31 other texts since it was last checked, compiles no more, and after 32 it compiles again (at most 32 held, the least recently used dropped); every check is by its own text', () => {
   needCheck();
   const child = spawnSync(process.execPath, ['-e', `
+    const S = require(${JSON.stringify(SCHEMAS_FILE)});
+    const real = S.validatorOf;
+    let compiles = 0;
+    S.validatorOf = function counted(...args) { compiles += 1; return real.apply(this, args); };
+    const out = { loadedBefore: Object.keys(require.cache).some((f) => f.endsWith('/_check.js')), atLoad: null, steps: [] };
     const C = require(${JSON.stringify(CHECK_FILE)});
-    const out = {};
+    out.atLoad = compiles;
+    const WALK = ${JSON.stringify(CACHE_WALK)};
     (async () => {
       const concept = { tapestryKey: '00000000-0000-4000-8000-0000000000c1', name: 'cache test', key: 'cacheTest' };
-      const node = (required) => ({ tapestryKey: '00000000-0000-4000-8000-0000000000c2', name: 'JSON schema for the concept of cache tests', json: JSON.stringify({ jsonSchema: { type: 'object', required } }) });
+      const NODES = { c2: '00000000-0000-4000-8000-0000000000c2', c3: '00000000-0000-4000-8000-0000000000c3' };
+      const node = (required, at) => ({ tapestryKey: NODES[at], name: 'JSON schema for the concept of cache tests', json: JSON.stringify({ jsonSchema: { type: 'object', required } }) });
       const stored = { json: { a: 1 } };
       const brief = (c) => ({ outcome: c.outcome, cause: c.cause, missing: (c.findings || []).map((f) => f.params && f.params.missingProperty) });
-      out.first = await C.checkOf(node(['b']), concept, stored);
-      out.changed = await C.checkOf(node(['a']), concept, stored);
-      out.others = [];
-      for (let i = 0; i < 40; i++) out.others.push(brief(await C.checkOf(node(['x' + i]), concept, stored)));
-      out.again = await C.checkOf(node(['b']), concept, stored);
+      const TEXTS = { A: ['b'], A2: ['a'] };
+      const one = async (label, required, at) => {
+        const before = compiles;
+        const c = await C.checkOf(node(required, at), concept, stored);
+        out.steps.push({ label, required, compiled: compiles - before, check: brief(c), full: label === '1' || label === '10' ? c : undefined });
+      };
+      for (const [label, what, at] of WALK) {
+        if (typeof what === 'number') {
+          for (let i = 0; i < what; i++) await one(label, [at + i], 'c2');
+        } else await one(label, TEXTS[what], at);
+      }
     })().catch((e) => { out.error = String(e && e.stack || e); }).finally(() => process.stdout.write('RESULT:' + JSON.stringify(out)));
   `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp(`${NAME}-cache-`)), timeout: 60000 });
   const r = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
   assert(r && !r.error, `checkOf runs in a child; ${r ? r.error : (child.stderr || '').slice(-600)}`);
-  assert(r.first.outcome === 'fails' && r.first.findings.length === 1 && r.first.findings[0].params.missingProperty === 'b', `guard: the first text, required b, fails a Tapestry JSON that holds a alone; got ${show(r.first)}`);
-  assert(r.changed.outcome === 'passes' && r.changed.findings.length === 0, `the same JSON Schema node with a changed json tag is checked by the new text, required a: a changed schema is a new key of the compile cache (${D1}); got ${show(r.changed)}`);
-  const stale = r.others.map((c, i) => [i, c]).filter(([i, c]) => !(c.outcome === 'fails' && same(c.missing, [`x${i}`])));
-  assert(stale.length === 0, `each of 40 other texts is checked by its own text (${D1}: the cache is keyed by the JSON text readSchema gives); got ${show(stale.slice(0, 5))}`);
-  assert(same(r.again, r.first), `after 40 other schemas, past the 32 the cache holds, the first text gives the same check again (${D1}: a schema dropped from the cache gives the same check when it comes back); got ${show(r.again)}, first ${show(r.first)}`);
+  assert(r.loadedBefore === false && r.atLoad === 0, `guard: validatorOf is counted from before _check.js loads, and loading compiles nothing; loaded before ${show(r.loadedBefore)}, ${show(r.atLoad)} compile(s) at load`);
+  const steps = r.steps;
+  const at = (label) => steps.filter((x) => x.label === label);
+  const first = at('1')[0];
+  assert(first && first.check.outcome === 'fails' && same(first.check.missing, ['b']) && first.compiled === 1, `guard: the counter sees the compile: the first text, required b, compiles once and fails a Tapestry JSON that holds a alone; got ${show(first)}`);
+  const wrongAnswers = steps.filter((x) => {
+    const own = x.required.filter((f) => f !== 'a');
+    return x.required[0] === 'a' ? !(x.check.outcome === 'passes' && x.check.missing.length === 0) : !(x.check.outcome === 'fails' && same(x.check.missing, own));
+  });
+  assert(wrongAnswers.length === 0, `every check is by its own text: A (required b) fails for b, its changed json tag (required a) passes, each other text fails for its own field (${D1}: the cache is keyed by the JSON text readSchema gives); wrong: ${show(wrongAnswers.slice(0, 5).map((x) => [x.label, x.required, x.check]))}`);
+  const others = (label) => at(label).filter((x) => x.compiled !== 1).map((x) => [x.required[0], x.compiled]);
+  const rules = [
+    ['2', 0, 'the same text checked twice compiles once (Decision 1: "the same text never compiles twice")'],
+    ['3', 0, 'the same text on another JSON Schema node compiles no more: the cache is keyed by the JSON text, not the node'],
+    ['4', 1, 'the same node with a changed json tag compiles its new text: a changed schema is a new key'],
+    ['6', 0, 'the first text, after 31 other texts, is still held: the cache holds 32'],
+    ['8', 0, 'the first text, after 31 other texts since it was last checked, is still held: the cache drops the least recently used, not the first put in'],
+    ['10', 1, 'the first text, after 32 other texts since it was last checked, was dropped and compiles again: the cache holds at most 32'],
+  ];
+  const wrong = rules.filter(([label, n]) => !(at(label).length === 1 && at(label)[0].compiled === n)).map(([label, n, why]) => `step ${label}: ${why}, so ${n} compile(s); got ${show(at(label).map((x) => x.compiled))}`);
+  for (const label of ['5', '7', '9']) if (others(label).length) wrong.push(`step ${label}: each new text compiles once; got ${show(others(label).slice(0, 4))}`);
+  assert(wrong.length === 0, `the compile cache (${D1}: "One compile per JSON Schema ... The cache holds at most 32 schemas and drops the one least recently used"): ${wrong.join('; ')}`);
+  const last = at('10')[0];
+  assert(same(last.full, first.full), `after it was dropped, the first text gives the same check again (${D1}: a schema dropped from the cache gives the same check when it comes back); got ${show(last.full)}, first ${show(first.full)}`);
 });
 
 test('CE15: _word.js\'s schemaNodesOf(read, headerKeys) in a child over the seed: for pair\'s header A and B, each { tapestryKey, name, concept, json }; for box\'s its one keyed JSONSchema node, not the unlabelled one nor the one keyed {}; for crate\'s none; for pair and box asked together (pair twice), each pair once', () => {

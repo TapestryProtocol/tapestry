@@ -80,15 +80,34 @@
  *   MK15 leaving for another concept while a request is held: its late answer paints nothing on the new table
  *   MK16 useMarks.js and MarkCell.jsx exist; ValidationNodes.jsx exports Reason; explorer.css defines .explorer-sr-only
  *
+ * Added at review round 1 (engineering-team/reviews/tapestry-explorer-read/7-the-failing-words-of-a-concept.md):
+ *   MK17 once every mark is in, an address holding a mark choice whose count is 0 opens "All", every row shown, the
+ *        address written without the choice with replace, the sort kept: graph unchecked, dog fails, broken schema
+ *        passes (Blocking 1; ADR 0002 Decision 5's rule, ADR 0007 Amendment 3)
+ *   MK18 a mark choice held while the marks arrive waits, some marks in included, and once every mark is in a count of 0
+ *        opens "All" the same way (Blocking 1)
+ *   MK19 the strip's X36 carries explorer-failure-title alone, X37 or X38 outside it (Non-blocking 1)
+ *   MK20 the one element holding X105 carries hidden, and every unusable control names it, while the marks arrive and
+ *        after a failure (Non-blocking 2)
+ *   MK21 "Try again" with two requests on their way: one new request, no key on its way asked again, at most three on
+ *        their way, the open answer lands and counts, every key ends answered (Non-blocking 7)
+ *
  * MK10 goes past the plan's line in two places, each from the ADR: the address settles away from a mark choice and the
  * marks sort for a concept with no JSON Schema (Decision 4), and an answer whose schemas is empty stops the requests
  * (Decision 3; the plan's "The requests"). MK12 moves to page 20 of memory fact rather than the plan's page 9: three
  * requests of 100 keys already cover its rows 1 to 300, so the next request can start with no row of page 9.
  *
- * EXPECTED NOW (story 7, pre-implementation): every test FAILS. Each one first checks that the Elements table shows the
- * fake's rows, as story 3 built it, and then stops at the first marks behaviour it names: MK1 at CP3, MK2 to MK12, MK14
- * and MK15 at the first check-elements request the page does not send (ADR 0007 Decision 3), MK13 at dog's one request,
- * MK16 at the missing files (Implementation notes, Page).
+ * EXPECTED at Test Design (story 7, before the build): every test failed. Each one first checked that the Elements table
+ * shows the fake's rows, as story 3 built it, and then stopped at the first marks behaviour it names: MK1 at CP3, MK2 to
+ * MK12, MK14 and MK15 at the first check-elements request the page did not send (ADR 0007 Decision 3), MK13 at dog's one
+ * request, MK16 at the missing files (Implementation notes, Page).
+ *
+ * EXPECTED at review round 1's fixes, on the build as it stands: MK1 to MK16 pass. MK17 and MK18 FAIL: once every mark
+ * is in, the choice whose count is 0 stays pressed over no row and stays in the address (ElementsTable.jsx's settle
+ * returns a mark choice to "all" only after a failure or with no JSON Schema). MK19 FAILS: X36's span carries no
+ * explorer-failure-title. MK20 FAILS: the span holding X105 carries no hidden. MK21 passes: it pins the Deviation "Try
+ * again resumes the same schedule", which the build keeps; a build whose Try again frees every unanswered key, sends three
+ * whatever is on its way, or drops the answers on their way fails it (the plan's Verification, "Review round 1").
  */
 
 const fs = require('fs');
@@ -1667,6 +1686,168 @@ test('MK16: the page\'s new files exist, useMarks.js and MarkCell.jsx; Validatio
   const css = fs.readFileSync(path.join(EXPLORER, 'explorer.css'), 'utf8');
   if (!/\.explorer-sr-only\s*[,{]/.test(css)) wrong.push('explorer.css defines .explorer-sr-only, text kept for screen readers and not shown (the plan\'s "The page"; Q2)');
   assert(wrong.length === 0, `MK16: ${wrong.join('; ')}`);
+});
+
+// ── MK17 to MK21: review round 1's findings ──────────────────────────────────────────────────────────────────────
+
+const ZERO_RULE = `ADR tapestry-explorer-read/0002 Decision 5: "A choice whose count turns out 0 opens "All" ... the page then writes the address it shows, with replace"; ${ADR} Amendment 3; review round 1, Blocking 1`;
+const sortedEntries = (params) => [...params.entries()].sort((a, b) => byCodePoint(a[0], b[0]) || byCodePoint(a[1], b[1]));
+/** The wrongs of a table that should show "All" after a mark choice whose count is 0 left it: All pressed, page 1 of
+ *  `order`, and the address `left` (its parts in any order), written with replace and no choice. */
+function settledWrong(p, c, counts, order, left) {
+  const w = W();
+  const wrong = [];
+  const pressed = choiceButtons(p.env.tree).filter(pressedOf).map((b) => flat(vtext(b)));
+  const all1 = fill(w.X103[0], { n: n(counts[0]) });
+  if (show(pressed) !== show([all1])) wrong.push(`"${all1}" is pressed; pressed ${show(pressed)}`);
+  const want1 = pageOf(order, 1).map((e) => e.name);
+  const got = names(p.env.tree);
+  if (show(got) !== show(want1)) wrong.push(`every row shows, ${show(want1.slice(0, 2))}… (${want1.length} on page 1); got ${got.length ? `${show(got.slice(0, 2))}…` : 'no row'} (${got.length})`);
+  if (counts[0] > 25 && totalOf(p.env.tree) !== fill(w.X72, { a: 1, b: 25, n: n(counts[0]) })) wrong.push(`the total line reads "${fill(w.X72, { a: 1, b: 25, n: n(counts[0]) })}"; it reads ${show(totalOf(p.env.tree))}`);
+  const here = searchHere(p);
+  if (show(sortedEntries(here)) !== show(sortedEntries(new URLSearchParams(left)))) wrong.push(`the address reads ${show(left || '(no view part)')}: the choice leaves it and the rest stays; it reads ${show(here.toString())}`);
+  const last = lastWrite(p);
+  if (!(last && !paramsOf(last).has('choice') && last.options && last.options.replace === true)) wrong.push(`the page writes the address it shows, with replace; last write ${show(last)}`);
+  return wrong;
+}
+
+test('MK17: once every mark is in, an address holding a mark choice whose count is 0 opens "All": graph at choice=unchecked&sort=marks&dir=desc, dog at choice=fails (its one word passes) and broken schema at choice=passes; "All" is pressed, every row shows, and the address is written again without the choice, with replace, the sort kept', async () => {
+  const cases = [
+    ['graph', 'choice=unchecked&sort=marks&dir=desc', [284, 5, 279, 0], (c) => marksOrder(c, 'desc'), 'sort=marks&dir=desc'],
+    ['dog', 'choice=fails', [1, 1, 0, 0], sortedByName, ''],
+    ['broken', 'choice=passes', [2, 0, 0, 2], sortedByName, ''],
+  ];
+  for (const [slug, search, counts, order, left] of cases) {
+    await withPage({ at: elementsAt(key(slug), search) }, async (p) => {
+      const c = C(p, slug);
+      const where = `MK17 (${c.name} ?${search})`;
+      asked(p, where);
+      assert(show(choiceWords(p.env.tree)) === show(counted(counts)), `${where}: every mark is in, so the choices read ${show(counted(counts))}, the check this test makes before the rule (MK4); got ${show(choiceWords(p.env.tree))}`);
+      const wrong = settledWrong(p, c, counts, order(c), left);
+      assert(wrong.length === 0, `${where}: ${wrong.join('; ')} (${ZERO_RULE}; story criterion 4: "opening it again shows the same rows")`);
+    });
+  }
+});
+
+test('MK18: a mark choice held while the marks arrive whose count turns out 0 settles once every mark is in: graph opened at choice=unchecked keeps "Could not be checked" pressed, the rows by name under X77 and the choice in the address while the marks arrive, with some in and not all too; once every mark is in, "All 284" is pressed, the 284 rows show by name, and the address is written without the choice, with replace', async () => {
+  const w = W();
+  const held = [];
+  await withPage({ at: elementsAt(key('graph'), 'choice=unchecked'), answers: { marks: holdEach(held) } }, async (p) => {
+    const c = C(p, 'graph');
+    shown(p, c, 'MK18');
+    asked(p, 'MK18');
+    const x77 = fill(w.X77, { a: 1, b: 25 });
+    const waits = (where) => {
+      const pressed = choiceButtons(p.env.tree).filter(pressedOf).map((b) => flat(vtext(b)));
+      const dropped = p.router.writes.filter((x) => !new URLSearchParams(x.search).has('choice'));
+      assert(totalOf(p.env.tree) === x77 && show(pressed) === show([bare(3)]) && searchHere(p).get('choice') === 'unchecked' && dropped.length === 0, `${where}: while the marks arrive their counts are not known, so the rule waits: the rows by name under "${x77}" (X77), "${bare(3)}" pressed, and the address keeps choice=unchecked with no write leaving it out (${ADR} Decision 4 and Amendment 3: "While the marks arrive ... the rule waits"); got ${show(totalOf(p.env.tree))}, pressed ${show(pressed)}, at ${p.router.here()}, ${dropped.length} write(s) without the choice`);
+    };
+    waits('MK18 (no mark in)');
+    await release(p, held[0]);
+    assert(held.some((x) => !x.done), `MK18: 284 keys take more than one request, so some marks are in and not all; ${held.length} request(s)`);
+    shown(p, c, 'MK18 (some marks in)');
+    waits('MK18 (some marks in)');
+    await releaseAll(p, held);
+    assert(show(choiceWords(p.env.tree)) === show(counted([284, 5, 279, 0])), `MK18: every mark is in, so the choices read ${show(counted([284, 5, 279, 0]))}, "Could not be checked 0" among them; got ${show(choiceWords(p.env.tree))}`);
+    const wrong = settledWrong(p, c, [284, 5, 279, 0], sortedByName(c), '');
+    assert(wrong.length === 0, `MK18: ${wrong.join('; ')} (${ZERO_RULE}: "a choice ... held while the marks arrived, whose count is then 0 opens All")`);
+  });
+});
+
+test('MK19: the strip\'s first line, X36, has the failure title\'s look, as R3-FailurePart, R3-DarkFailurePart and R3-States draw it: one element of the strip carries explorer-failure-title and reads X36 alone, so X37 or X38 keeps the body text; the stylesheet gives the class the red text tone at semibold weight', async () => {
+  const w = W();
+  const css = fs.readFileSync(path.join(EXPLORER, 'explorer.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = css.match(/\.explorer\s+\.explorer-failure-title\s*\{([^}]*)\}/);
+  assert(rule && /color:\s*var\(--tone-red-text\)/.test(rule[1]) && /font-weight:\s*var\(--font-weight-semibold\)/.test(rule[1]), `guard: explorer.css gives .explorer .explorer-failure-title the red text tone (--tone-red-text) at semibold weight, the look R3-FailurePart draws X36 in, so the class carries it; got ${show(rule && rule[1])}`);
+  const cases = [
+    ['dog', [R500, null], w.X37],
+    ['graph', [null, R500, null], fill(w.X38, { m: n(100), n: n(284) })],
+  ];
+  for (const [slug, answers, second] of cases) {
+    await withPage({ at: elementsAt(key(slug)), answers: { marks: answers } }, async (p) => {
+      const c = C(p, slug);
+      const where = `MK19 (${c.name})`;
+      shown(p, c, where);
+      asked(p, where);
+      const s = stripsIn(p.env.tree)[0];
+      const sText = s ? flat(vtext(s)) : '';
+      assert(s && sText.includes(w.X36) && sText.includes(second), `${where}: the strip stands with "${w.X36}" (X36) and "${second}", the check this test makes before the look (MK8); got ${s ? show(sText) : 'no strip'}`);
+      const titled = visibleAll(s, (x) => hasClass(x, 'explorer-failure-title')).map((x) => flat(vtext(x)));
+      assert(titled.length === 1 && titled[0] === w.X36, `${where}: one element of the strip carries the class explorer-failure-title and reads "${w.X36}" (X36) alone, red and semibold as R3-FailurePart, R3-DarkFailurePart and R3-States draw it, with "${second}" outside it in the body text (review round 1, Non-blocking 1; design guide, the failure panel's title); ${titled.length} element(s) carry it${titled.length ? `, reading ${show(titled)}` : ''}`);
+    });
+  }
+});
+
+test('MK20: X105 stands in one element that carries the hidden attribute, so a screen reader moving line by line never reaches it, and every control that cannot be used names it by aria-describedby: the three mark choices and the marks sort while the marks arrive, the three mark choices after a failure', async () => {
+  const w = W();
+  const held = [];
+  await withPage({ at: elementsAt(key('graph')), answers: { marks: holdEach(held) } }, async (p) => {
+    const c = C(p, 'graph');
+    shown(p, c, 'MK20');
+    asked(p, 'MK20');
+    const describedWrong = (where, controls) => {
+      const out = [];
+      const ids = controls.map(([what, b]) => [what, b ? b.props['aria-describedby'] : undefined]);
+      if (ids.some(([, id]) => !id) || new Set(ids.map(([, id]) => id)).size !== 1) return [`the controls name one description by aria-describedby; they name ${show(ids)}`];
+      const targets = all(p.env.tree, (x) => isNode(x) && x.props.id !== undefined && String(x.props.id) === String(ids[0][1]));
+      if (targets.length !== 1) return [`one element carries the id ${show(ids[0][1])}; ${targets.length} do`];
+      const t = targets[0];
+      if (flat(text(t)) !== w.X105) out.push(`the description reads X105, "${w.X105}"; it reads ${show(flat(text(t)))}`);
+      const h = t.props.hidden;
+      if (!(h === true || h === '' || h === 'hidden')) out.push(`the element holding X105 carries the hidden attribute, out of the reading order, and aria-describedby still reads it (review round 1, Non-blocking 2; settled at planning, Q2: X105 is each unusable control's description and nothing more); its hidden is ${show(h)}, its classes ${show(t.props.className)}`);
+      const x105s = all(p.env.tree, (x) => isNode(x) && flat(text(x)) === w.X105 && !(x.children || []).some((k) => isNode(k) && flat(text(k)) === w.X105));
+      if (x105s.length !== 1) out.push(`X105 stands in that one element alone; it stands in ${x105s.length}`);
+      return out.map((x) => `${where}: ${x}`);
+    };
+    const cs = choiceButtons(p.env.tree);
+    const sortButton = heading(p.env.tree, marksTerm('graph')) && heading(p.env.tree, marksTerm('graph')).button;
+    const wrong = describedWrong('while the marks arrive', [['"Passes"', cs[1]], ['"Fails"', cs[2]], ['"Could not be checked"', cs[3]], ['the marks sort', sortButton]]);
+    await release(p, held[0]);
+    await release(p, held[1], R500);
+    await releaseAll(p, held);
+    assert(stripsIn(p.env.tree).length === 1, `MK20: the second request failed, so the strip stands; ${stripsIn(p.env.tree).length} strip(s)`);
+    const now = choiceButtons(p.env.tree);
+    wrong.push(...describedWrong('after a failure', [['"Passes"', now[1]], ['"Fails"', now[2]], ['"Could not be checked"', now[3]]]));
+    assert(wrong.length === 0, `MK20: ${wrong.join('; ')}`);
+  });
+});
+
+test('MK21: "Try again" pressed while two requests are still on their way sends one request, so no more than three are ever on their way, and asks no key on its way again; an answer still on its way then lands and counts in "Checked {m} of {n}"; every key ends answered, each asked once and the failed request\'s keys twice', async () => {
+  const w = W();
+  const held = [];
+  await withPage({ at: elementsAt(key('memory')), answers: { marks: holdEach(held) } }, async (p) => {
+    const c = C(p, 'memory');
+    shown(p, c, 'MK21');
+    asked(p, 'MK21');
+    assert(held.length === 3 && p.f.open === 3, `MK21: of 1,082 keys, three requests go out at once (${ADR} Decision 3), the start this test needs; ${held.length} went out, ${p.f.open} on their way`);
+    const [r1, r2, r3] = held;
+    await release(p, r1, R500);
+    assert(held.length === 3 && stripsIn(p.env.tree).length === 1 && p.f.open === 2, `MK21: the first request fails while two are on their way: no request starts and the strip stands (${ADR} Decision 3, "A failure"); ${held.length - 3} new request(s), ${stripsIn(p.env.tree).length} strip(s), ${p.f.open} on their way`);
+    await press(p, buttonNamed(stripsIn(p.env.tree)[0], w.X33), `"${w.X33}"`);
+    const onWay = new Set([...r2.keys, ...r3.keys]);
+    const fresh = held.slice(3);
+    const again = fresh.flatMap((x) => x.keys);
+    const wrong = [];
+    if (fresh.length !== 1 || p.f.open !== 3) wrong.push(`with two on their way, "${w.X33}" sends one request, so three are on their way and no more; it sent ${fresh.length}, ${p.f.open} on their way`);
+    const twice = again.filter((k) => onWay.has(k));
+    if (twice.length) wrong.push(`no key on its way is asked again; ${twice.length} of the new request's keys are on their way`);
+    if (again.some((k) => !r1.keys.includes(k))) wrong.push(`the new request asks the failed request's keys, the first of those with no answer by the schedule; it asks ${again.filter((k) => !r1.keys.includes(k)).length} other key(s)`);
+    if (stripsIn(p.env.tree).length) wrong.push('the strip goes while the marks are worked out again');
+    assert(wrong.length === 0, `MK21 (just after "${w.X33}"): ${wrong.join('; ')} (${ADR} Decision 3: "Try again asks again for the keys with no answer, by the same schedule", at most three on their way; the story's Deviation "Try again resumes the same schedule"; review round 1, Non-blocking 7)`);
+    await release(p, r2);
+    const checked = fill(w.X104[1], { m: n(r2.keys.length), n: n(1082) });
+    assert(textAt(p.env.tree, checked) && p.f.open <= 3, `MK21: the answer that was on its way when "${w.X33}" was pressed lands and counts: the filter reads "${checked}" (X104) (${ADR} Decision 3: "those on their way still land"); it reads ${show(visibleAll(p.env.tree, (x) => /^Checked \d/.test(flat(vtext(x)))).map((x) => flat(vtext(x)))[0] || null)}, ${p.f.open} on their way`);
+    await releaseAll(p, held);
+    const tally = new Map();
+    for (const k of held.flatMap((x) => x.keys)) tally.set(k, (tally.get(k) || 0) + 1);
+    const fails = new Set(r1.keys);
+    const off = keysOf(c.elements).filter((k) => (tally.get(k) || 0) !== (fails.has(k) ? 2 : 1));
+    const end = [];
+    if (off.length) end.push(`each key is asked once, and each of the failed request's ${fails.size} keys twice; ${off.length} key(s) were not, as ${show(off.slice(0, 3).map((k) => [k, tally.get(k) || 0]))}`);
+    if (p.f.maxOpen > 3) end.push(`${p.f.maxOpen} requests were on their way at once`);
+    if (show(choiceWords(p.env.tree)) !== show(counted([1082, 1050, 32, 0])) || stripsIn(p.env.tree).length) end.push(`every key ends answered: the counts show and the strip is gone; choices ${show(choiceWords(p.env.tree))}, ${stripsIn(p.env.tree).length} strip(s)`);
+    assert(end.length === 0, `MK21 (at the end): ${end.join('; ')} (${ADR} Decision 3; the plan's "The requests": "No key is asked twice unless Try again asks for it after a failure")`);
+  });
 });
 
 // ── runner ──
