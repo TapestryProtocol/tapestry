@@ -12,9 +12,12 @@ import { readAnswer } from './readAll';
  *
  * useTrail({ active, onReadStatus }) → { items, onMore, links }:
  *   items    the trail's items as the context row draws them, folded by rule (e) unless pressed open: each
- *            { label, whole, href, current, cut }, or { more: n } for "… {n} more". `whole` is a cut name's whole
- *            form, for the link's accessible name.
- *   onMore   shows every item, until the route or the page changes (a tab or a view changes neither)
+ *            { label, whole, href, current, cut, key }, or { more: n } for "… {n} more". `whole` is a cut name's
+ *            whole form, for the link's accessible name; `key` says the label is the step's key cut to 8, its name
+ *            not yet read (B1, set in mono).
+ *   onMore   shows every item, until the route or the page changes (a tab or a view changes neither). The press
+ *            belongs to the trail it was made on and is forgotten on the first render with another, so coming back
+ *            to that trail, by Back or by rule (a), finds it folded (Amendment 2, item 2).
  *   links    the context's value: { link, tab, here }
  *     link(target, { table, name, route })  { to, state }, the props of the router Link to a concept ({ concept, tab? })
  *              or a node ({ node, from? }): rules (a), (b) and (i) from the trail (explorerTrail.js's linkTo), or no
@@ -137,12 +140,14 @@ export function useTrail({ active, onReadStatus }) {
     });
   }, [active, missing, onReadStatus]);
 
-  // Rule (e): pressed open until the route or the page changes.
+  // Rule (e): pressed open until the route or the page changes. The press is kept with the trail it was made on and
+  // forgotten on the first render with another trail, as React's "storing information from previous renders" does.
   const foldKey = `${trailText}|${ownGone}`;
-  const [openAt, setOpenAt] = useState(null);
-  const onMore = useCallback(() => setOpenAt(foldKey), [foldKey]);
+  const [press, setPress] = useState({ on: foldKey, open: false });
+  if (press.on !== foldKey) setPress({ on: foldKey, open: false });
+  const onMore = useCallback(() => setPress({ on: foldKey, open: true }), [foldKey]);
 
-  const open = openAt === foldKey;
+  const open = press.on === foldKey && press.open;
   const items = useMemo(() => {
     const steps = ownGone || !trail.length ? [{ graph: true }] : [{ graph: true }, ...trail];
     const hrefs = steps.length === 1 ? [null] : stepLinks(trail);
@@ -151,7 +156,9 @@ export function useTrail({ active, onReadStatus }) {
       const name = k && names.has(k) ? names.get(k) : null;
       const label = stepLabel(step, names, WORDS);
       const whole = typeof name === 'string' && cut(name) !== name ? name.trim() : null;
-      return { label, whole, href: hrefs[i] || null, current: i === steps.length - 1, cut: !!step.cut };
+      // stepLabel shows the key cut to 8 while the cache lacks the step's name.
+      const key = !step.graph && !step.cut && !step.table && !!k && !names.has(k);
+      return { label, whole, href: hrefs[i] || null, current: i === steps.length - 1, cut: !!step.cut, key };
     });
     return fold(all, open);
   }, [trail, ownGone, names, open]);

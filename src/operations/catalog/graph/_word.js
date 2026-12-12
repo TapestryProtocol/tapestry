@@ -172,13 +172,14 @@ async function placeOf(read, key, { node, concepts, graph }) {
   const kind = labels.includes('Superset') ? 'superset' : labels.includes('Set') ? 'set' : null;
   if (kind) {
     const { conceptsReaching } = require('./_elements');
-    const keys = [...new Set((await conceptsReaching(read, key)).map((c) => c.concept))];
+    // A header with no key, or the key {}, is no concept here, as in row 2 (Amendment 2, item 6).
+    const keys = [...new Set((await conceptsReaching(read, key)).map((c) => c.concept).filter(keyed))];
     if (keys.length) return first(kind, keys);
   }
   if (labels.includes('Property')) {
     const { conceptsOfProperty } = require('./_properties');
     // wordOf found the node as a TapestryNode, so the walk starts from that label's index (Amendment 1).
-    const keys = await conceptsOfProperty(read, key, { seek: true });
+    const keys = (await conceptsOfProperty(read, key, { seek: true })).filter(keyed);
     if (keys.length) return first('property', keys);
   }
   if (concepts.length) return { as: 'element', concept: { tapestryKey: concepts[0].tapestryKey, name: concepts[0].name } };
