@@ -267,3 +267,30 @@ The README's other lines agree with the files:
 - Optional: quote the command with its backslashes.
 
 **Verdict:** **PASS** stands. No blocking finding is open. Round 1's Non-blocking 5 (the PR in the Done field) still waits for the PR to open.
+
+### Fix check (cfbdd3376)
+
+**Scope:** `git show cfbdd3376` only. It changes the ledger row, +7 −2: line 54 drops "left as they are", lines 61–64 record staging's pass, and the Pointer (:66) names its records.
+- **The records** are the seven staging files in `tmp/production-lmdb-build/` and the README's new line 9. Each is identical by `cmp` to the main checkout's copy.
+- **Checks:** `git diff --check` is clean, and harness-lint gives `clean (0 violations)` with this section in place.
+- **Reads:** public reads of staging at 23:06–23:07 UTC (`derive-status`, `status`, `deploy-safety`). Also `gh run list --workflow deploy-staging.yml`, `gh pr list --base staging --state all`, and `git log origin/staging --first-parent` after a fetch.
+- **Out of scope:** `c0da91add`, which names #428 in the Done field (round 1's Non-blocking 5), is not checked here.
+
+| Line | Claim | Checked against | Result |
+|---|---|---|---|
+| 54 | Staging *had* 12 entries with nulls, naming 11 parents that all had slugs | `null-targets-staging.txt:4–7` | Seen |
+| 61 | The owner's "Yes, run it on staging" | No file | Attested |
+| 62 | Deploy-safety safe at 23:03:05; no staging deploy running or queued | Safe at 23:03:05: attested (it read safe again at 23:07:08). `gh run list`: the latest staging deploy is #426's, 21:56:36 to 21:58:33, and none came after | Deploy part seen; the rest attested, consistent |
+| 62 | Deployed commit `0238c1aa1` (#426) | `run-staging.log:7` | Seen |
+| 62 | PRs into staging were open, so merges were held from about 23:03 to 23:04 | `gh pr list`: #425, #427 and #428 open. `git log origin/staging --first-parent`: no merge after #426's at 21:56:33. The hold itself is attested (lifted 23:04:01) | Consistent |
+| 62 | 2.1 MB `data.mdb`; no `[tapestry-derive] Error` line in the error log | `run-staging.log:14`, `:16` (2,150,400 bytes, `du` 2.1M); `run-staging.log:1–3`, labelled count 0 of a 2-line log | Seen |
+| 63 | 23:03:29 to 23:03:43 (14 s); 492, 57, 46, 50, 49, 28 and 54, 776 in all; 0 skipped and 0 errors; error log still clean | `build-staging.log:3–25`; the sum is 776; `peek-staging.sh:5` greps `brainstorm-error.log`, and `build-staging.log:26–27` gives `0` at 23:03:55. The counts match staging's live derive-status | Seen |
+| 64 | Cache part as before: 3,910, 549, 0, 3,361; `data.mdb` 2.2 MB | `after-staging.log:7`, `:9`, `:130–135`; live status `549 / 0 / 3,361` of 3,910 | Seen |
+| 64 | At about 23:05, none of 549 entries holds a null parent slug | `null-targets-staging-after.txt:3–5` (549 entries, 0 with nulls), mtime 18:05:21 EST | Seen |
+| 66 | The records, and staging's log at `/var/lib/brainstorm/lmdb-build-20261212-staging.log` | Every named file exists; `run-staging.sh:8`, `:19` | Seen |
+
+My last fix check's slip is fixed: `README.md:10` now quotes `grep -c "\[tapestry-derive\] Error"`.
+
+**One slip, non-blocking, in the records only.** The usage comment at `after-staging.sh:2` ends `< after.sh`, the same copy slip `run2.sh` and `peek2.sh` had. The two scripts' commands are the same, so the output doesn't change. Optional: make it name `after-staging.sh`.
+
+**Verdict:** **PASS** stands. No blocking finding is open.
