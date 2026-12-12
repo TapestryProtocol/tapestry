@@ -114,6 +114,22 @@ On 2026-12-11 the Product Owner read the owner's instance with read-only calls, 
 - **The record** "superset for the concept of nostr relays IS_A_SUPERSET_OF paid nostr relays" is an element of relationship and word. Its Tapestry JSON has no section relationship, and fails both.
 - **tapestry protocol** is an element of graph, tapestry and word.
 
+## Evidence
+
+**On staging (2026-12-11).** The story merged into staging as `4c6e609b4` (TapestryProtocol/tapestry#406) at 00:08:39 UTC on 12 December, with `--match-head-commit` on the PR's head, `81e9905b7`. CI had passed on that head: all six parts and `stack-free`. The safe-to-merge check answered safe on its first attempt, at 00:08:36. Deploy run 48903510136 succeeded in about 2 minutes. The smoke test passed signed out:
+
+- staging served a new bundle, `index-DfaXjNLc.js`, that holds the page's words: X130, X134, X136 and W3;
+- the served API document gained exactly `graph list-validation-nodes`, `graph check-node` and `graph list-node-concepts`, 262 paths before and 265 after, and lost none;
+- the three reads answered 401 to a signed-out caller, as `owner-and-admins` asks;
+- the neighboring pages answered 200, and the neighboring reads 401 signed out.
+
+A Chrome session already signed in on staging then opened the word page, read-only. Its reads answered, so it is the owner's or an admin's. The console showed no error on any page.
+- **A key that names no node** shows "No node in this graph has this tapestryKey."
+- **The concept header of dog**, opened from Overview's "Open the concept header as a word", is an element of 2 concepts. It passes both JSON Schemas: concept header's, seen from there, and word's. Its word types are `word` and `conceptHeader`. On the owner's instance it fails word's (Planning evidence), and staging's data differs there.
+- **Rover**, opened from dog's Elements table with `?from=` dog, is an element of dog and passes dog's JSON Schema, seen from there. Its word types are `word`, `dog` and `goldenRetriever`. X137 names `word` and `goldenRetriever`, which the graph doesn't join it to.
+
+The record and tapestry protocol were not looked at on staging, and the three reads have not been measured there; the latter waits on the owner's yes, as story 4's did. Loom answered A11.4 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-5/staging/`.
+
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/tapestry-explorer-read/0005-one-word-validation-nodes-marks-and-reasons.md`
