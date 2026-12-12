@@ -241,3 +241,29 @@ The new claims hold against the records and today's public reads:
 - the 2,945 references with no null.
 
 The six points above are wording and records, and none changes what the record concludes. This doc lane has no story of its own to mark Done. Stories tapestry-explorer-read #6 and tapestry-lmdb-protocol #5 are already Done.
+
+### Fix check (3c3415af4)
+
+**Scope:** `git show 3c3415af4`, which changes four lines of the ledger row. Also two record changes in `tmp/production-lmdb-build/` that git doesn't hold, a new `README.md` and `rover-entry-after-pass1.json`, and the one-word usage fixes in `run2.sh` and `peek2.sh`. Each is identical by `cmp` to the main checkout's copy. `git diff --check` is clean, and harness-lint gives `clean (0 violations)` with this section in place.
+
+| Point | The fix | Checked against | Result |
+|---|---|---|---|
+| R2-1 (:7) | "none with a null parent slug" | `null-slugs-prod-pass2.txt` (0 null references among 2,945) | Resolved |
+| R2-2 (:54) | The keys came from the public `POST /api/neo4j/query`, and each entry from the GET | `null-slugs.mjs:5–9`, `:28`; `null-targets.mjs:5–12` | Resolved |
+| R2-3 (:54) | "Rover's entry, read at 22:20 UTC, had none: it names its set's slug, "dogs"" | `rover-entry-after-pass1.json` (mtime 17:20:00 EST): `updatedAt` 1797113078 (22:04:38 UTC, the first pass), `rebuiltFrom` `derive:ListItem`, one reference, `{ 17ae4edf-…, "dogs" }`, no null | Resolved |
+| R2-4 (:27) | "taken by the `tapestry-keys` run at 21:09:58 UTC, before that run changed anything" | `status-after.txt:8` (`takenAt` 21:09:58.634Z), `:50` (run `startedAt` 21:09:48.145Z) | Resolved |
+| R2-5 (records) | The README names `run2.log`'s first three lines; the usage comments now name `run2.sh` and `peek2.sh` | `run2.sh:4` and `peek2.sh:2` now name their own files. Each file grew by one byte, and `peek2.sh:5` is unchanged | Resolved, with one slip, below |
+| R2-6 (:54) | Staging's 12 entries, naming 11 parents that all have slugs, are left as they are: a derive-all there is a write on staging, the owner's call | `null-targets-staging.txt:4–8` | Resolved |
+
+The README's other lines agree with the files:
+- Rover's entry and its stamp;
+- the first- and second-pass scripts and their outputs;
+- `peek.sh`'s count proving nothing.
+
+**One slip, non-blocking, in the records only.** `README.md:9` quotes the one-off count as `grep -c "[tapestry-derive] Error" …`, without the backslashes that `peek.sh:5` and `peek2.sh:5` use.
+- Unescaped, `[tapestry-derive]` is a bracket expression whose `y-d` is a reversed range, and grep refuses it. This Mac's grep exits 2 with "invalid character class range".
+- So that command can't have printed `run2.log:2`'s `0`. The command run must have been `grep -c "\[tapestry-derive\] Error" …`.
+- The ledger doesn't rest on that line: `peek2.sh:5` → `build2.log:26–27` reads the error log after both passes.
+- Optional: quote the command with its backslashes.
+
+**Verdict:** **PASS** stands. No blocking finding is open. Round 1's Non-blocking 5 (the PR in the Done field) still waits for the PR to open.
