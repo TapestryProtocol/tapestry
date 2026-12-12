@@ -1,0 +1,128 @@
+# Review: Story 1, The Nodes table (round 1)
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-12
+**Diff:** `git diff 4c6e609b4...HEAD` (commit `11bd233d7`), branch `A11.14-the-nodes-table`, Loom A11.14
+
+**Safety.** This machine's `tapestry` container is a live private instance, so I ran no full `npm test`. Every test process went through the safe wrapper: `curl` and `docker` stubbed first on `PATH`, a conf file whose Neo4j address is a closed port, every endpoint variable on a closed port, and the container variables unset.
+
+**Method.** The Implementer and the Reviewer are the same session here, as in stories 4 and 5. So an independent reviewer read the diff with none of the Implementer's reasoning, and ran seven suites alone through the wrapper. I checked each of its findings against the code, the ADR, the plan and the words file. What holds is listed below.
+
+## Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261212T013203Z-54762-264d`.** `gate:status` reads: `20261212T013203Z-54762-264d [a11-14-review] started 2026-12-12T01:32:03.163Z on 11bd233d — FAIL, exit 1, 6200 passed, 9 failed, 194 skipped, 337/337 suites; failed: failure-answers-walk, safe-to-merge-check`.
+  - **The list** comes from the diff by story 5's method (`tmp/a11-14-review/derive.js`, gitignored, with this story's names added). It holds CI's operations entries, the suites that scan every test file or ledger row, and every suite the story added or changed. It also holds every registered suite whose source names a changed file or a name the change touched. That gives 116 entries. The `operations` entry runs every file under `test/operations/`, the two new suites among them.
+  - **failure-answers-walk** fails its check that `~/.tapestry/lmdb` does not exist. This machine has held that folder since 2026-03-23. Run alone with `HOME` set to a new empty folder, the suite passed 21 of 21 and left the folder empty. Ledger row `2026-12-11-failure-walk-home-lmdb-check` records it. It is not this change's.
+  - **safe-to-merge-check** spawns `scripts/check-safe-to-merge.sh`, which reaches the suite's own fixture through `curl` with its errors silenced. The wrapper's stubbed `curl` exits 7, so each of the eight behaviour cases sees no answer. The diff touches neither that script nor any `.claude/skills/` file. The suite came into the list only because my derive token `SKILL.md` also matches `.claude/skills/*/SKILL.md`, which was too broad. CI's `stack-free` check runs it with a real `curl`.
+  - **The story's own suites** (passed, failed, skipped): `operations/graph/list-nodes` 21/0/0, `list-labels` 6/0/0, `tapestry-explorer-nodes-lib` 17/0/0, `tapestry-explorer-nodes` 23/0/0, `tapestry-explorer-page` 37/0/0, `tapestry-explorer-wiring` 11/0/0, `tapestry-explorer-lib` 8/0/0, `operations/import/cypher-engine` 13/0/0. Every other `tapestry-explorer-*` suite in the list, `check-brain`, `catalog-counts`, `help-matches-answers`, `external-cli` and the openapi suites passed with 0 failed. `tapestry-explorer-gate` names no changed file, so it is not in the list. It passed 19/0/0 in the Implementer's scoped gate on the same tree.
+  - **The stubs** refused `docker` eight times, each from a live case that then skips. No suite printed the `curl` stub's refusal. safe-to-merge-check's script silences `curl`'s errors, so its calls show only as its failed cases.
+- [ ] **Full `npm test`:** not run here, for the reason under Safety. CI's `stack-free` check runs the whole gate on the pull request.
+- [x] **harness-lint:** `harness-lint: clean (0 violations)` on `11bd233d7`.
+- [x] **Decision 8's measure** (Implementation, the ADR's Measured section): every call on a graph of the owner's size answered within 2 s cold on Neo4j 2026.01.4, the slowest in 1.55 s. The logs in `tmp/a11-14-measure/` are runs of this commit's statement and match the table.
+- [x] **Browser run** (Implementation, the story's Evidence, `tmp/a11-14-measure/browser/notes.md`): a production build behind a server that answered through the operations' own `run` against that throwaway graph, and reached no instance. It covered Light and Dark, 1440 px and 760 px, the label buttons and their bars, the tabs, "Go to page" at 1,173 pages, and X77, X35, X43 and L17.
+- [ ] **The check figures on the owner's instance.** Not run here. See "Manual checks still open".
+- [x] _Lint, typecheck and build are not configured. The UI's `vite build` succeeded for the browser run._
+
+## Spec adherence
+
+- [x] Every acceptance criterion has a passing test:
+
+  | Criterion | Tests |
+  |---|---|
+  | The tab and its head | NP1, NP2, NP3, NP15, NL5 to NL7, NA1, P12 |
+  | The columns and "Kind" | LN3, LN4, NL9, NP4, NP6 |
+  | Every node is a row | LN2, LN15, LB2, NL15, NP3, NP12 |
+  | Names | LN5, LN6, LN11, NL10, NP7 |
+  | Labels and the label buttons | LN3, LN9, LB2, LB3, NL3, NL11, NL12, NL14, NP8 to NP10, NP12, NP23 |
+  | Sorting, the filter box and opening a name | LN7, LN8, LN10 to LN12, NL5 to NL8, NP4, NP5, NP7, NP11, NP14 |
+  | Concepts | LN13, NL13, NP6 |
+  | Designed states | NP9, NP13, NP16 to NP22, NL8; Light and Dark by the browser run |
+
+- [x] No criterion is silently dropped. The check figures wait for the owner's instance, as the criteria say.
+- [x] No behaviour added that isn't in the story. The implementation commit touches no test file.
+
+## ADR adherence
+
+- [ ] Files changed match the ADR's implementation notes, with these departures. The story's Deviations lists each one.
+  - Non-blocking 1: the total line follows the address's view, as Decision 7 says (`totalLine(paged, view)`), and under X35 that can state a false count.
+  - `wordKey` comes from its own small statement, with the same test as placementGraph's. One call sends up to eight statements, not five: the total, `wordKey`, the label list, the page, and for a page holding words, the concepts walk and placementGraph's two. The measure counted them, and the bound holds.
+  - The filter is lowercased on both sides inside the statement, by one function, rather than sent lowercased.
+  - X35 is added to `explorerWords.js`, verbatim. Decision 7 asks for the strip, and the Implementation notes' list of words left it out.
+  - `clients/cli/skill/SKILL.md` names both reads in the Find job, as help-matches-answers' HM23 asks of every operation.
+  - An older answer is dropped by its effect's cleanup rather than by numbering reads, with the same effect (NP21).
+- [x] Layering and module boundaries are respected. The reads sit in the graph catalog, the rules in plain modules under `src/lib/`, and the page reads through `readAll.js`.
+- [x] No new dependencies.
+
+## Concept-graph integrity
+
+- [x] No handle is written. The concept **word** comes from `firmwareUuid('word')`. No file holds a 64-character hex.
+- [x] No concept definition changed, so no firmware reinstall is needed.
+- [x] The reads use the graph's own walks (`_walk.js`, `_conceptParts.js`, `_concepts.js`) and R1's placeholder test, not BIBLE.md.
+
+## Things tests can't catch
+
+- [x] No secrets, no debug logging, no commented-out code.
+- [x] **Cypher on Neo4j 5.** `valueType`, `reduce`, `CALL db.labels()`, label tests inside CASE and the `$months[...]` lookup are long-standing Cypher 5. `valueType` already runs in production reads on 5.26 (`src/operations/export/file.js:138`). Every `size` and `substring` sits behind a CASE that tests for text first. The sort keys are all text. The offset goes through `toInteger`, and the limit is checked before it is written into the statement. ORDER BY before `collect` keeps its order. The staging deploy gives the statement its first run on 5.26.
+- [x] **Injection.** The labels, the filter, W7's pieces and the month map are parameters. Sort and direction map to fixed words.
+- [x] **Off-by-ones.** The clamp is `limit × floor((matched − 1) ÷ limit)`, and 0 with nothing matched. `pagedOf`'s range is cut to the last answer's `matched` only while the filter and labels are those it was read for.
+- [x] **Races.** An older answer is dropped. The clamped page is written to the address without a second read. The pause, Try again and the drop of a label whose count is 0 don't loop. Non-blocking 2 is a gap in what a read in flight shows, not a race.
+- [x] **Accessibility.** The tab in view carries `aria-current`, each label button `aria-pressed`, and a column with no sort control no `aria-sort`. X85 sits in a status region.
+- [x] **The existing tables.** `paged`, `totalTail` and `sortable: false` are off unless passed. `tapestry-explorer-table` and `-concept` pass unchanged.
+- [x] **Docs and counts.** The catalog's 86 operations add up (22 reads, 31 writes, 6 raw, 4 rules, 5 import, 4 export, 3 cache, 11 lifecycle). `docs/STACK.md`'s 67 built matches the files on disk. reads.js's C1 and the Paging bullet name the fourth exception.
+
+## House rules check
+
+- [x] Concept Graph API authority respected.
+- [x] No new lint, typecheck or build tooling.
+- [x] The assistant's key is never hardcoded. Both page reads send `pov=everyone`.
+
+## Product-guide adherence
+
+- [x] Copy matches the words file verbatim: X168 to X172, CP2, L17, W7, B27 in §6.1's order, X35, and L20's node forms.
+- [ ] Design-guide patterns: Non-blocking 2 (what the table shows while a read that may end the "nothing matched" state runs).
+
+## Findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+1. **`ui/src/pages/explorer/ExplorerTable.jsx:224`: the total line under X35 can state a false count.** The line is `totalLine(target, view)`, the address's view over the last answer's figures (`NodesTable.jsx:139`, `:212`). Two cases:
+   - Unfiltered page 1 is shown, the reader types "rov", and that read fails. The strip shows over the kept unfiltered rows, and the line reads "1 to 25 of 29,320 that match, of 29,320".
+   - With 8 matches shown, the reader clears the filter, and that read fails. The line reads "1 to 8 of 29,320".
+
+   The ADR prescribes this (Decision 7, `totalLine(paged, view)`), and NP18 checks the rows under the strip, not the line. Asked change: `pagedOf` also returns the filter and labels of the answer shown, and the paged mode builds the line from them. Extend NP18 to check the line. Amend the ADR's line and replace the story's Deviations bullet.
+2. **`ui/src/pages/explorer/ExplorerTable.jsx:302-309`: the "nothing matched" state names text the read hasn't used.** X80 takes `view.filter`, but the page holds the read for 300 ms (`NodesTable.jsx:104-111`). Two cases:
+   - With "zzz" matching nothing, a backspace to "zz" reads "No node here has “zz” in its name." for the pause and the read, before any read of "zz".
+   - "Clear the filter" leaves the area under the filter row blank for the same time. With `matched` 0 and no filter the branch renders nothing, and the foot, which would show X77, stands only beside rows.
+
+   NP20 waits past this window. Asked change: in the paged mode, while `paged.reading` and `matched` is 0, show the foot with X77 in place of X80 or the blank. Add a check to NP20 inside the window.
+3. **`engineering-team/stories/tapestry-explorer-nodes/1-the-nodes-table.md:137`: one Deviations sentence is wrong.** It says a W7 form whose slot the read can't fill "throws when the file loads". `workedOf` runs only inside `pageOf` (`src/operations/catalog/graph/list-nodes.js:151`). So it throws on the first page read with rows, and the page shows X43. The header at `list-nodes.js:26-27` ("fails here and not on a page") has the same looseness. LN5 still fails on a change to the words file, so the cover holds. Asked change: call `workedOf` once at module level so the claim is true, or reword both.
+4. **`ui/src/pages/explorer/ExplorerTable.jsx:225,276`: the filter box goes when the pressed labels hold fewer than 11 nodes, even with a filter typed.** `whole` is `paged.total`, which counts only the labelled nodes. On a small instance, a typed filter and then NostrUser (count 2) pressed would hide the box while its text still narrows the rows. This follows Decision 7 as written, and it cannot happen on the owner's instance, whose smallest label count is 92. Optional: keep the box whenever the view holds a filter.
+
+### Noted, no change asked
+
+- **Whose name a placeholder takes.** The test plan left this to review. AC 4 says the name of "this instance's concept header that points at it". The ADR (Decision 3's table) and the tests take the first by code point of any node that points to it through `REFERENCES`. The seed's placeholder-zebra reads a peer's header name. On the owner's instance only concept headers point to placeholders, so both rules give the same names there. The owner ratifies one at this gate.
+- **A person node's author is its own key** (left to review). From the owner's point of view, a person whose key has no trust drops out of the table. The page reads with `pov=everyone`, where nothing drops out. No change asked.
+- **The page suite below its first gate** (left to review). NP1 to NP23 all pass against the built page, and the implementation commit changed no test.
+- **A pressed label with 0 nodes after the counts failed.** Only an address plus a failed counts read reaches it. The card then shows CP2 and the buttons, with nothing under them. Releasing the button recovers.
+- **Two person nodes sharing a key** count a row twice through `R.trust`, as in other reads. The story records it.
+
+### Harness friction
+
+1. None new. The scoped gate's failure-answers-walk is row `2026-12-11-failure-walk-home-lmdb-check`. The safe-to-merge-check failures come from the reviewer's own wrapper, whose stubbed `curl` that suite cannot run past, and from my over-broad derive token. Neither is a repository defect.
+
+## Manual checks still open
+
+- **The check figures on the owner's instance**, read only, on the owner's yes: 29,320 rows, 12 outside every concept, 3 placeholders, 855 person nodes, and "1 to 25 of 25,431" with NostrEventTag and GraphChange pressed. The read is new, so it can run only once it is deployed, on staging's graph or on the owner's instance.
+
+## Verdict
+
+**PASS.** Every criterion has passing tests, and the code matches the ADR apart from the departures listed, each recorded in the story. Nothing has to change before the merge. Non-blocking 1 and 2 are small changes to the paged mode's foot, where a transient or failed read shows a line that does not match what is on screen. Non-blocking 3 is a wrong sentence. If they are fixed before the pull request, round 2 checks each fix as a new claim.
+
+## On PASS (same commit)
+
+- [x] Story `**Status:**` flipped to `Done` in place.
+- [x] Completion detection performed and reported in the chat. Stories 2 to 5 of this epic are not yet promoted, so the book does not look complete.

@@ -1,6 +1,6 @@
 # Story 1: The Nodes table
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Feature
 
@@ -155,4 +155,4 @@ These are the build's own small calls. ADR 0001's Amendment 1 holds the one plac
 
 - ADR: [tapestry-explorer-nodes/0001, the Nodes table: a paged read of every node](../../decisions/tapestry-explorer-nodes/0001-the-nodes-table-a-paged-read-of-every-node.md), with Amendment 7 to [graph-operations-first-slice/0011](../../decisions/graph-operations-first-slice/0011-list-elements-and-the-read-conventions.md)
 - Test plan: [1-the-nodes-table.test-plan.md](1-the-nodes-table.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [tapestry-explorer-nodes/1, round 1](../../reviews/tapestry-explorer-nodes/1-the-nodes-table.md)
