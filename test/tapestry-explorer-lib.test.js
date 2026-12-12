@@ -21,6 +21,13 @@
  * Story tapestry-explorer-read #2 changes W1 (its test plan, "Story 1's suites"): WORDS.X40 holds both strings of X40 and
  * WORDS.X86 all five headings. test/tapestry-explorer-table-lib.test.js tests the rest of story #2's words.
  *
+ * Story tapestry-explorer-nodes #1 changes W1 and W2 (its test plan, "The earlier stories' suites"). W1 also pins X168 to
+ * X172, CP2, L17, W7 and B27, a row with several strings as a list. W7's five forms come from its row in section 1.1, as
+ * W6's do. B27's row in section 1.1 quotes none of its words, so W1 reads its twelve plain meanings from section 6.1's
+ * table, and W2 allows them for B27. test/tapestry-explorer-nodes-lib.test.js tests the rest of that story's words.
+ * EXPECTED NOW (that story pre-implementation): W1 FAILS, because WORDS holds none of the nine ids. W2 PASSES: it checks
+ * the ids WORDS holds, and reads section 6.1 first, so a change there fails it. Every other test PASSES.
+ *
  * EXPECTED NOW (pre-implementation): every test FAILS. L1, W1 to W4, C1 and C2 fail because src/lib/explorerGate.js,
  * explorerWords.js and explorerConcepts.js do not exist yet; W5 fails because destinationLinks in
  * ui/src/config/avatarMenuLinks.js holds no entry keyed `explorer`. No test here is a guard that passes now.
@@ -122,6 +129,28 @@ function words(id, column = 'Exact text') {
 // The columns that hold the strings a screen shows. The other columns say where a string stands or what fills it.
 const WORDS_COLUMNS = ['Words', 'Kind line', 'Title', 'Sentence under the title', 'Caption', 'Exact text', 'Sentence', 'Line', 'Accessible name'];
 
+/**
+ * B27, section 6.1: the twelve plain meanings of the stored labels, in the table's order. Its row in section 1.1 names
+ * them and quotes none, so they come from 6.1's table, whose words stand unquoted in its "Plain meaning" column.
+ */
+function storedLabelMeanings() {
+  const lines = wordsFile().md.split(NL);
+  const at = lines.findIndex((l) => l.startsWith('### 6.1 '));
+  assert(at !== -1, 'the words file has no section "6.1"; B27 comes from its table');
+  const table = [];
+  for (let i = at + 1; i < lines.length && !/^#{1,3} /.test(lines[i]); i++) {
+    if (lines[i].startsWith('|')) table.push(lines[i].split('|').slice(1, -1).map((s) => s.trim()));
+    else if (table.length) break;
+  }
+  assert(table.length > 2 && table[0][0] === 'Stored label' && table[0][1] === 'Plain meaning',
+    `section 6.1 of the words file should open a table "Stored label | Plain meaning"; it reads ${show(table[0])}`);
+  const meanings = table.slice(2).map((c) => c[1]);
+  assert(meanings.length === 12, `section 6.1 of the words file lists the twelve stored labels; it lists ${meanings.length}: ${show(meanings)}`);
+  return meanings;
+}
+// Ids whose words stand outside a table of strings, each with where they stand (W2 allows these for the id).
+const ELSEWHERE = { B27: { where: 'section 6.1\'s table', read: storedLabelMeanings } };
+
 /** B1, section 6.3 item 4: the destination links of the account menu, in order. */
 function destinationLinksInWordsFile() {
   const { md } = wordsFile();
@@ -149,6 +178,20 @@ function expectedWords() {
     L16: { title: words('L16')[0], body: words('L16')[1] },
   };
   for (const id of single) out[id] = id === 'CP1' ? words('CP1', 'Caption')[0] : words(id)[0];
+  // Story tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001 Implementation notes, explorerWords.js; its test
+  // plan, "Names this plan fixes"): a row with several strings is a list. W7 is the five forms of its row in section
+  // 1.1, with no sample; B27 the twelve plain meanings of section 6.1, in its order.
+  Object.assign(out, {
+    X168: words('X168'),
+    X169: words('X169'),
+    X170: words('X170')[0],
+    X171: words('X171')[0],
+    X172: words('X172'),
+    CP2: words('CP2', 'Caption')[0],
+    L17: words('L17'),
+    W7: words('W7', 'Words'),
+    B27: storedLabelMeanings(),
+  });
   return out;
 }
 /** FILLS as the words file gives them (plan, "The words"; test W3). */
@@ -205,7 +248,7 @@ test('W1: each value of WORDS equals the words file\'s string, read from the rig
     if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
     if (!same(WORDS[id], value)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(value)} (words file line ${row(id).line})`);
   }
-  assert(wrong.length === 0, `W1: ${wrong.length} value(s) differ from the words file: ${wrong.join('; ')} (${ADR} Decision 8; ${PLAN})`);
+  assert(wrong.length === 0, `W1: ${wrong.length} value(s) differ from the words file: ${wrong.join('; ')} (${ADR} Decision 8; ${PLAN}; for X168 to X172, CP2, L17, W7 and B27, ADR tapestry-explorer-nodes/0001 Implementation notes, src/lib/explorerWords.js)`);
 });
 
 test('W2: every string anywhere in WORDS appears among the quoted strings of its id\'s row', () => {
@@ -221,6 +264,9 @@ test('W2: every string anywhere in WORDS appears among the quoted strings of its
   };
   const ids = Object.keys(WORDS);
   assert(ids.length > 0, 'W2: WORDS holds no id');
+  // Each id's words that stand outside a table of strings are read first, so a change there fails W2 whether or not
+  // WORDS holds the id yet.
+  const elsewhere = Object.fromEntries(Object.entries(ELSEWHERE).map(([id, e]) => [id, e.read()]));
   // A words gap an ADR names: a string the words file lacks, held in WORDS until the product team adds a row. Each
   // must equal its own derivation from the words file, so the gap stays exactly as the ADR gives it.
   const GAPS = {
@@ -237,12 +283,12 @@ test('W2: every string anywhere in WORDS appears among the quoted strings of its
     if (!r) { wrong.push(`WORDS.${id}: the words file has no row ${id}`); continue; }
     const cols = WORDS_COLUMNS.filter((c) => c in r.cells);
     if (!cols.length) { wrong.push(`WORDS.${id}: row ${id} (line ${r.line}) has no column of shown words`); continue; }
-    const allowed = new Set(cols.flatMap((c) => quoted(r.cells[c])));
+    const allowed = new Set([...cols.flatMap((c) => quoted(r.cells[c])), ...(elsewhere[id] || [])]);
     const found = leaves(WORDS[id], `WORDS.${id}`, []);
     if (!found.length) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, which holds no string`);
     for (const [at, s] of found) {
       if (typeof s !== 'string') wrong.push(`${at} is ${typeof s === 'function' ? 'a function' : show(s)}, not a string of the words file`);
-      else if (!allowed.has(s)) wrong.push(`${at} is ${show(s)}, which row ${id} (line ${r.line}) does not hold in ${cols.map((c) => `"${c}"`).join(' or ')}`);
+      else if (!allowed.has(s)) wrong.push(`${at} is ${show(s)}, which row ${id} (line ${r.line}) does not hold in ${cols.map((c) => `"${c}"`).join(' or ')}${ELSEWHERE[id] ? `, nor ${ELSEWHERE[id].where}` : ''}`);
     }
   }
   assert(wrong.length === 0, `W2: ${wrong.join('; ')} (${ADR} Decision 8)`);

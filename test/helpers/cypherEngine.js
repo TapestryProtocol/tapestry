@@ -45,6 +45,12 @@
  * Story graph-operations-first-slice #58 (ADR graph-operations-first-slice/0058 Decision 2, R2's reads) adds a first
  * clause `CALL db.relationshipTypes() YIELD relationshipType [AS v] [WHERE …]`, one row for each type a relationship of
  * the graph has, and a backtick written twice inside a quoted name, which stands for one.
+ * Story tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001 Decisions 4 and 6, graph list-nodes' and graph
+ * list-labels' reads) adds a first clause `CALL db.labels() YIELD label [AS v] [WHERE …]`, one row for each label some
+ * node of the graph carries, in no set order. No other procedure: a CALL of any other is outside the subset. It adds
+ * the expression reduce(acc = init, x IN list | e) too, with which Neo4j 5 joins a list of text, as Decision 4 joins a
+ * row's labels for the order by labels: null for a null list. And ORDER BY (with min and max) compares two lists as
+ * Neo4j does, item by item, a list that runs out first coming first, two equal lists tying.
  * Anything else throws "the fake graph can't run this Cypher (…)", naming what it met, so a failure at the fake's
  * limits says so. Nothing here opens Neo4j, a file or the network.
  */
@@ -105,6 +111,11 @@ const KEYWORDS = new Set(['MATCH', 'OPTIONAL', 'WHERE', 'WITH', 'RETURN', 'ORDER
   'THEN', 'ELSE', 'END', 'STARTS', 'ENDS', 'CONTAINS', 'UNION', 'CALL', 'UNWIND', 'MERGE', 'CREATE', 'SET', 'DELETE',
   'DETACH', 'REMOVE', 'FOREACH', 'YIELD', 'LOAD', 'USE', 'SHOW', 'EXPLAIN', 'PROFILE', 'ON']);
 const AGGREGATES = new Set(['count', 'collect', 'sum', 'min', 'max', 'avg']);
+/** The procedures a first clause may CALL: the one column each yields, and the clause it makes. */
+const PROCEDURES = Object.freeze({
+  'db.relationshipTypes': Object.freeze({ column: 'relationshipType', k: 'types' }),
+  'db.labels': Object.freeze({ column: 'label', k: 'dbLabels' }),
+});
 const FUNCTIONS = new Set(['coalesce', 'keys', 'head', 'last', 'size', 'tostring', 'tointeger', 'tofloat', 'tolower', 'toupper',
   'trim', 'split', 'replace', 'substring', 'labels', 'type', 'elementid', 'properties', 'startnode', 'endnode', 'randomuuid',
   'timestamp', 'range', 'reverse', 'abs', 'valuetype']);
@@ -359,6 +370,22 @@ function parse(q) {
       op('}');
       return { k: which === 'exists' ? 'exists' : 'countSub', paths, where, then };
     }
+    // Story tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001 Decision 4): reduce(acc = init, x IN list | e),
+    // the form Neo4j 5 joins a list of text with, as graph list-nodes joins a row's labels for the order by labels.
+    if (t.t === 'id' && /^reduce$/i.test(t.v) && isOp('(', 1)) {
+      take(); take();
+      const acc = name();
+      op('=');
+      const init = expr();
+      op(',');
+      const v = name();
+      kw('IN');
+      const list = expr();
+      op('|');
+      const proj = expr();
+      op(')');
+      return { k: 'reduce', acc, init, v, list, proj };
+    }
     if (t.t === 'id' && isOp('.', 1) && peek(2) && peek(2).t === 'id' && (isOp('(', 3) || isOp('.', 3))) throw cantRun(`the procedure or function ${t.v}.${peek(2).v}…`, q);
     if (t.t === 'id' && isOp('(', 1)) {
       const fn = take().v.toLowerCase(); take();
@@ -484,18 +511,22 @@ function parse(q) {
     }
     if (!inForeach && isKw('CALL') && p === 0) {
       // The first clause may call db.relationshipTypes(), the procedure R2's scan reads (story
-      // graph-operations-first-slice #58, ADR graph-operations-first-slice/0058 Decision 2). No other procedure.
+      // graph-operations-first-slice #58, ADR graph-operations-first-slice/0058 Decision 2), or db.labels(), which graph
+      // list-nodes and graph list-labels read (story tapestry-explorer-nodes #1, ADR tapestry-explorer-nodes/0001
+      // Decisions 4 and 6). No other procedure.
       take();
       const proc = [name()];
       while (isOp('.')) { take(); proc.push(name()); }
-      if (proc.join('.') !== 'db.relationshipTypes') throw cantRun(`a CALL of ${proc.join('.')}`, q);
+      const called = proc.join('.');
+      const known = PROCEDURES[called];
+      if (!known) throw cantRun(`a CALL of ${called}`, q);
       op('('); op(')');
       kw('YIELD');
       const column = name();
-      if (column !== 'relationshipType') throw cantRun(`db.relationshipTypes() yielding ${column}`, q);
+      if (column !== known.column) throw cantRun(`${called}() yielding ${column}`, q);
       const v = isKw('AS') ? (take(), name()) : column;
       const where = isKw('WHERE') ? (take(), expr()) : null;
-      return { k: 'types', v, where };
+      return { k: known.k, v, where };
     }
     if (isKw('CALL')) throw cantRun('a CALL', q);
     if (isKw('UNION')) throw cantRun('UNION', q);
@@ -668,7 +699,16 @@ function compare(o, a, b, g) {
   if (typeof a !== typeof b || (typeof a !== 'string' && typeof a !== 'number')) return null;
   return o === '<' ? a < b : o === '>' ? a > b : o === '<=' ? a <= b : a >= b;
 }
-const ordering = (a, b) => { a = num(a); b = num(b); return a === b ? 0 : a === null || a === undefined ? 1 : b === null || b === undefined ? -1 : a < b ? -1 : 1; };
+const ordering = (a, b) => {
+  // Story tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001 Decision 4): two lists compare as Neo4j compares
+  // them, item by item, a list that runs out first coming first, and two equal lists tie; before, two equal lists never
+  // tied, so ORDER BY a list broke its ties at random.
+  if (Array.isArray(a) && Array.isArray(b)) {
+    for (let i = 0; i < Math.min(a.length, b.length); i++) { const c = ordering(a[i], b[i]); if (c) return c; }
+    return a.length === b.length ? 0 : a.length < b.length ? -1 : 1;
+  }
+  a = num(a); b = num(b); return a === b ? 0 : a === null || a === undefined ? 1 : b === null || b === undefined ? -1 : a < b ? -1 : 1;
+};
 
 function evaluate(e, env, ctx) {
   const ev = (x) => evaluate(x, env, ctx);
@@ -761,6 +801,14 @@ function evaluate(e, env, ctx) {
         out.push(e.proj ? evaluate(e.proj, inner, ctx) : item);
       }
       return out;
+    }
+    case 'reduce': {
+      const list = ev(e.list);
+      if (list === null || list === undefined) return null;
+      if (!Array.isArray(list)) throw neoError('Neo.ClientError.Statement.TypeError', 'Type mismatch: reduce over something that is not a list');
+      let acc = ev(e.init);
+      for (const item of list) acc = evaluate(e.proj, { ...env, [e.acc]: acc, [e.v]: item }, ctx);
+      return acc;
     }
     case 'patternPred': return matchPaths([e.path], env, ctx).length > 0;
     case 'patternComp': return matchPaths([e.path], env, ctx).filter((x) => !e.where || evaluate(e.where, x, ctx) === true).map((x) => evaluate(e.proj, x, ctx));
@@ -1179,6 +1227,18 @@ function execute(state, plan, params, q) {
       for (const env of rows) {
         for (const t of types) {
           const e = { ...env, [c.v]: t };
+          if (!c.where || evaluate(c.where, e, ctx) === true) next.push(e);
+        }
+      }
+      rows = next;
+    } else if (c.k === 'dbLabels') {
+      // One row for each label some node carries: Neo4j 5's db.labels() lists the labels in use, in no set order
+      // (story tapestry-explorer-nodes #1).
+      const labels = [...new Set((state.nodes || []).flatMap((n) => n.labels || []))];
+      const next = [];
+      for (const env of rows) {
+        for (const l of labels) {
+          const e = { ...env, [c.v]: l };
           if (!c.where || evaluate(c.where, e, ctx) === true) next.push(e);
         }
       }

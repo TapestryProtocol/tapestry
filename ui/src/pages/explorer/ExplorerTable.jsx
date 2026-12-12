@@ -25,14 +25,20 @@ import Parts from './Parts';
  * X115 takes the table's place and the buttons stay. Its spec's matches(row, text) keeps a row by the name at either
  * end, and a filter that matches nothing reads X81.
  *
+ * A table that reads its rows a page at a time passes `paged` (ADR tapestry-explorer-nodes/0001 Decision 7): `rows` is
+ * then the page's rows, nothing is arranged here, and the total line, the filter box and the pager follow `paged`.
+ * While its next read runs the total line reads X77 for the rows asked for, and "Previous" and "Next" do not respond.
+ * Without it the table runs as above.
+ *
  * Props:
  *   rows         every row, in name order
  *   view, onView the view and how to change it
  *   spec         explorerTable.js's arrange spec: { name(row), choice(row), columns, typeOf?, opening?, matches? }
- *   columns      the columns in order: { key, term, numeric, oneLine, control(row), width, cell(row) }. control(row) is true
- *                where the row's cell holds a button, so the cell takes the Table card's control padding and a
+ *   columns      the columns in order: { key, term, numeric, oneLine, control(row), width, cell(row), sortable }. control(row)
+ *                is true where the row's cell holds a button, so the cell takes the Table card's control padding and a
  *                row of one line keeps its 48 px (Table card, rule 4). The first is the name column; its cell
- *                is the row's header, and holds the disclosure triangle and the description
+ *                is the row's header, and holds the disclosure triangle and the description. A column with
+ *                sortable: false shows its term alone, with no sort button and no aria-sort
  *   choices      the filter choices: { key, template, count }, count a number, 'pending' or null (not read). A table
  *                whose only choice is "all" passes none, or that one, and shows no choice row (ADR
  *                tapestry-explorer-read/0003 Decision 8)
@@ -46,6 +52,9 @@ import Parts from './Parts';
  *                address when the key or the filter changes. A table whose view lives in the address passes it. Without
  *                it, the box follows each filter it has not seen, and keeps the texts it sent when the address leaves
  *                one and comes back to the box's first text
+ *   paged        for a table that reads by page: { total, matched, page, pages, start, end, reading, asked: { a, b } }
+ *                (explorerNodes.js's pagedOf)
+ *   totalTail    text that follows the total line, except X77
  */
 
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
@@ -82,10 +91,17 @@ function sortState(column, view) {
 }
 
 function Heading({ column, view, onSort, inset }) {
+  const classes = ['caption', column.numeric ? 'explorer-num' : '', inset ? 'explorer-inset' : ''].filter(Boolean).join(' ');
+  if (column.sortable === false) {
+    return (
+      <th scope="col" className={classes} style={{ width: column.width }}>
+        <span className="explorer-heading explorer-heading-plain"><span className="explorer-term">{column.term}</span></span>
+      </th>
+    );
+  }
   const state = sortState(column, view);
   const label = state ? fill(WORDS.AN3[1], { column: column.term, state }) : fill(WORDS.AN3[0], { column: column.term });
   const sorted = state ? (view.dir === 'desc' ? 'descending' : 'ascending') : undefined;
-  const classes = ['caption', column.numeric ? 'explorer-num' : '', inset ? 'explorer-inset' : ''].filter(Boolean).join(' ');
   return (
     <th scope="col" className={classes} style={{ width: column.width }} aria-sort={sorted}>
       <span className="explorer-heading">
@@ -182,7 +198,7 @@ function totalText(line, noun) {
 
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
-  measure = overflows, address,
+  measure = overflows, address, paged = null, totalTail = '',
 }) {
   const filterId = useId();
   const filterInput = useRef(null);
@@ -196,14 +212,22 @@ export default function ExplorerTable({
 
   // While the sorted column reads, the rows stand in the order and on the page last shown, and `last` follows what is
   // shown, so a filter typed and deleted meanwhile stays on page 1. The total line names the rows the sort will show.
-  const column = spec.columns[view.sort];
+  // A table that reads by page arranges nothing here: its rows are the page, and `paged` says where they stand.
+  const column = paged ? null : spec.columns[view.sort];
   const waits = !!(column && column.waiting);
   const [last, setLast] = useState(view);
   const shown = waits ? heldView(view, last) : view;
   if (!sameView(last, shown)) setLast(shown);
-  const target = arrange(rows, view, spec);
+  const target = paged ? { ...paged, rows } : arrange(rows, view, spec);
   const arranged = waits ? arrange(rows, shown, spec) : target;
-  const line = totalLine(target, view);
+  const reading = !!(paged && paged.reading);
+  // A paged table's line and its "nothing matched" name the filter of the answer on screen, which a read still to
+  // come, or one that failed, has not replaced. Over nothing matched, a read on its way shows X77, unless the rows it
+  // asks for run backwards: the filter is again the one that matched nothing (ADR tapestry-explorer-nodes/0001
+  // Amendment 2).
+  const shownFilter = paged ? paged.filter || '' : view.filter;
+  const line = reading ? { id: 'X77', values: paged.asked } : totalLine(target, paged ? { ...view, filter: shownFilter } : view);
+  const whole = paged ? paged.total : rows.length;
   const anyDescribed = rows.some((row) => describe(row) !== null);
   const typed = typeof spec.typeOf === 'function';
   const types = typed ? typeCounts(rows, spec.typeOf) : [];
@@ -223,10 +247,10 @@ export default function ExplorerTable({
   const pressType = (t) => onView(toggleType({ ...view, filter: box.text }, t, rows, spec));
 
   // A page past the end shows the last page, and the address says so. Nothing is written back while the sort waits,
-  // or while the address has not caught up with the box.
+  // or while the address has not caught up with the box. A table that reads by page writes its own page back.
   useEffect(() => {
-    if (!waits && !typing && target.page !== view.page) onView({ ...view, page: target.page });
-  }, [waits, typing, target.page, view, onView]);
+    if (!paged && !waits && !typing && target.page !== view.page) onView({ ...view, page: target.page });
+  }, [paged, waits, typing, target.page, view, onView]);
 
   // Another page, order, filter, choice or set of chosen types opens at the top of the box.
   const place = [shown.filter, shown.choice, String(shown.types), shown.sort, shown.dir, arranged.page].join(String.fromCharCode(10));
@@ -234,8 +258,8 @@ export default function ExplorerTable({
     if (scrollBox.current) scrollBox.current.scrollTop = 0;
   }, [place]);
 
-  const prevOff = waits || arranged.page <= 1;
-  const nextOff = waits || arranged.page >= arranged.pages;
+  const prevOff = waits || reading || arranged.page <= 1;
+  const nextOff = waits || reading || arranged.page >= arranged.pages;
 
   return (
     <>
@@ -254,7 +278,7 @@ export default function ExplorerTable({
         </div>
       )}
       <div className="explorer-filter-row">
-        {rows.length >= FILTER_FROM && (
+        {whole >= FILTER_FROM && (
           <span className="explorer-filter">
             <label htmlFor={filterId} className="body-small">{filterLabel}</label>
             <input
@@ -281,9 +305,13 @@ export default function ExplorerTable({
           <p className="body-small">{WORDS.X115}</p>
         </div>
       ) : arranged.matched === 0 ? (
-        view.filter ? (
+        reading && paged.asked.b >= paged.asked.a ? (
+          <div className="explorer-foot">
+            <p className="body-small explorer-total">{totalText(line, noun)}</p>
+          </div>
+        ) : shownFilter ? (
           <div className="explorer-nothing">
-            <p className="body-small">{spec.matches ? fill(WORDS.X81, { text: view.filter }) : fill(WORDS.X80, { thing: noun.thing, text: view.filter })}</p>
+            <p className="body-small">{spec.matches ? fill(WORDS.X81, { text: shownFilter }) : fill(WORDS.X80, { thing: noun.thing, text: shownFilter })}</p>
             <span>
               <Button variant="secondary" onClick={clear}>{WORDS.B34}</Button>
             </span>
@@ -313,8 +341,8 @@ export default function ExplorerTable({
             </table>
           </div>
           <div className="explorer-foot">
-            <p className="body-small explorer-total">{line ? totalText(line, noun) : null}</p>
-            {rows.length > PAGE_SIZE && (
+            <p className="body-small explorer-total">{line ? `${totalText(line, noun)}${line.id === 'X77' ? '' : totalTail}` : null}</p>
+            {whole > PAGE_SIZE && (
               <span className="explorer-pager">
                 <button
                   type="button"
