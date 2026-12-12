@@ -14,7 +14,7 @@
 - Until story tapestry-lmdb-protocol #5, the store lived at `/root/.tapestry/lmdb`, which no volume held, so each recreate of the container emptied it (OPERATIONS.md §16; BIBLE §29).
 - That story read production's store as empty on 2026-12-08.
 - Its promotion, TapestryProtocol/tapestry#277 on 2026-12-09, moved the store onto the data volume. Production's smoke test then found 3,621 keyed nodes and an empty store.
-- On 2026-12-12 the control panel opened the store at `/var/lib/brainstorm/tapestry-lmdb`, so it now survives a deploy. Nothing has built into it since.
+- On 2026-12-12 the `tapestry` command, run in the container, opened the store at `/var/lib/brainstorm/tapestry-lmdb`. That is the volume path OPERATIONS.md §16 gives for the store, so it now survives a deploy. Nothing has built into it since.
 - The backup taken on 2026-12-12 (`20261212T210958Z-5344d3b3`) holds that empty store, so it can't bring the entries back.
 
 **Fix shape, the owner's call.** The words get built on production: from the Dashboard, by a derive-all, or by a firmware install's Pass 3. That is a write on production, so it needs the owner's yes. The store holds only copies the graph can rebuild, so building it loses nothing.
