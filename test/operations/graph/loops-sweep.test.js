@@ -43,10 +43,20 @@
  *             tapestry-explorer-read #5, ADR tapestry-explorer-read/0005 Decision 1 and Consequences): each concept,
  *             JSON Schema node and set once, inside its time. _word.js joins READERS with its one path, and
  *             _conceptParts.js's ops gain graph list-validation-nodes (conceptOrder over placementGraph).
+ *   SW33      graph check-elements of Robin's concepts over the loops (story tapestry-explorer-read #7, ADR
+ *             tapestry-explorer-read/0007 Decision 2 and Consequences): bird and fish (each under the other, round the
+ *             Waters loop) with Robin, Nemo and Coral, Robin asked twice of bird; dog with Robin, Tom, Rex and Max; and
+ *             cat with Tom (through Ring A) and Felix (through Self). Each answers inside its time, each key once, each
+ *             an element, and cat's JSON schema node one check for each. _walk.js's ops gain graph check-elements, whose
+ *             walk up from the keys given is conceptsOf; SW24 also asks that each listed operation is declared.
  *
  * EXPECTED NOW for story tapestry-explorer-read #5: SW24 fails, since _word.js, which READERS lists, does not exist
  * yet; SW32 fails, since none of the three reads is built (ADR tapestry-explorer-read/0005 Decision 2). Every other
  * test passes as before.
+ *
+ * EXPECTED NOW for story tapestry-explorer-read #7: SW24 fails, since graph check-elements, which READERS lists under
+ * _walk.js, has no declaration yet (src/operations/catalog/graph/check-elements.js); SW33 fails, since its calls answer
+ * 404 until the read is built (ADR tapestry-explorer-read/0007 Decision 2). Every other test passes as before.
  */
 
 const fs = require('fs');
@@ -147,6 +157,10 @@ const CALLS = () => {
       get(`sw32-ck-${n}`, 'check-node', { node: k[n], pov: 'everyone' }),
       get(`sw32-nc-${n}`, 'list-node-concepts', { node: k[n], pov: 'everyone' }),
     ]),
+    get('sw33-bird', 'check-elements', { concept: k.bird, nodes: [k.Robin, k.Nemo, k.Coral, k.Robin], pov: 'everyone' }),
+    get('sw33-fish', 'check-elements', { concept: k.fish, nodes: [k.Robin, k.Nemo, k.Coral], pov: 'everyone' }),
+    get('sw33-dog', 'check-elements', { concept: k.dog, nodes: [k.Robin, k.Tom, k.Rex, k.Max], pov: 'everyone' }),
+    get('sw33-cat', 'check-elements', { concept: k.cat, nodes: [k.Tom, k.Felix], pov: 'everyone' }),
     get('sw5-cat', 'describe-concept', { concept: k.cat, pov: 'everyone' }),
     get('sw5-bird', 'describe-concept', { concept: k.bird, pov: 'everyone' }),
     get('sw5-fish', 'describe-concept', { concept: k.fish, pov: 'everyone' }),
@@ -288,6 +302,23 @@ test('SW32 [AC12, AC13; story tapestry-explorer-read #5, ADR 0005 Decision 1]: g
   const robin = ok('sw32-nc-Robin');
   const setsOf = (c) => namesOf((robin.concepts.find((x) => nameOf(x.tapestryKey) === c) || { sets: [] }).sets);
   assert(same(setsOf('fish'), ['Birds']) && same(setsOf('bird'), ['Birds']) && same(setsOf('dog'), ['Dogs']), `Robin is held directly by Birds, in bird's thread and in fish's, which reaches it round the Waters loop, and by Dogs; got ${show({ bird: setsOf('bird'), fish: setsOf('fish'), dog: setsOf('dog') })}`);
+});
+
+test('SW33 [AC12, AC13; story tapestry-explorer-read #7, ADR 0007 Decision 2]: graph check-elements of Robin\'s concepts answers inside its time over the loops, each key once and each an element: bird and fish with Robin, Nemo and Coral (Robin asked twice of bird), dog with Robin, Tom, Rex and Max; and cat with Tom and Felix, its JSON schema node one check for each', () => {
+  const want = { bird: ['Robin', 'Nemo', 'Coral'], fish: ['Robin', 'Nemo', 'Coral'], dog: ['Robin', 'Tom', 'Rex', 'Max'], cat: ['Tom', 'Felix'] };
+  for (const c of Object.keys(want)) {
+    const d = ok(`sw33-${c}`);
+    const nodes = d.elements.map((e) => e.node);
+    assert(once(nodes) && same(nodes.map(nameOf), want[c]), `${c}: one entry for each key asked, once, in the order first asked, a loop ending the walk up from each key (ADR tapestry-explorer-read/0007 Decision 2); got ${show(nodes.map(nameOf))}`);
+    const strays = d.elements.filter((e) => e.element !== true).map((e) => nameOf(e.node));
+    assert(!strays.length, `${c}: each key asked is an element of ${c}, reached through the loops; got element false for ${show(strays)}`);
+    const schemas = c === 'cat' ? ['Cats schema'] : [];
+    assert(once(d.schemas.map((s) => s.tapestryKey)) && same(namesOf(d.schemas), sorted(schemas)), `${c}: schemas lists each JSON Schema node of ${c} once; got ${show(namesOf(d.schemas))}`);
+    for (const e of d.elements) {
+      const pairs = e.checks.map((ch) => `${ch.schema.tapestryKey} ${ch.concept.tapestryKey}`);
+      assert(once(pairs) && same(namesOf(e.checks.map((ch) => ch.schema)), sorted(schemas)), `${c}, ${nameOf(e.node)}: one check for each JSON Schema node of ${c}, once; got ${show(e.checks.map((ch) => [nameOf(ch.schema.tapestryKey), nameOf(ch.concept.tapestryKey)]))}`);
+    }
+  }
 });
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
@@ -722,7 +753,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
-  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept'], paths: 4 },
+  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements'], paths: 4 },
   'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts'], paths: 1 },
   'src/operations/catalog/graph/create-set.js': { ops: ['graph create-set'], paths: 0 },
   'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },
@@ -836,7 +867,7 @@ const M = require(${JSON.stringify(path.join(ROOT, 'src/operations/catalog/lifec
   assert(o.report.linked === o.plan.changes.links && o.after.applied === true, `apply links each, and the plan reads as applied after; got ${show(o.report)} ${show(o.after.applied)}`);
 });
 
-test('SW24 [AC13]: every file that walks a class thread is on the sweep\'s list with its count of paths, each listed file still walks, and each listed operation has a call', () => {
+test('SW24 [AC13]: every file that walks a class thread is on the sweep\'s list with its count of paths, each listed file still walks, and each listed operation has a call and a declaration', () => {
   const files = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
@@ -859,6 +890,12 @@ test('SW24 [AC13]: every file that walks a class thread is on the sweep\'s list 
   const called = CALLED();
   const uncalled = Object.entries(READERS).flatMap(([f, r]) => r.ops.filter((o) => !called.has(o)).map((o) => `${f}: ${o}`));
   assert(!uncalled.length, `listed operations with no call in the sweep: ${show(uncalled)}`);
+  // A call of an operation no declaration makes answers 404 and runs no walk (story tapestry-explorer-read #7).
+  const undeclared = [...new Set(Object.values(READERS).flatMap((r) => r.ops))].filter((o) => {
+    const [group, name] = o.split(' ');
+    return !fs.existsSync(path.join(ROOT, 'src/operations/catalog', group, `${name}.js`));
+  });
+  assert(!undeclared.length, `listed operations that no declaration makes (src/operations/catalog/<group>/<name>.js), so their calls run no walk: ${show(undeclared)} (graph check-elements is ADR tapestry-explorer-read/0007 Decision 2's read, whose walk up from the keys given is _walk.js's conceptsOf)`);
   for (const [f, r] of Object.entries(READERS)) assert(r.ops.length || (r.why && !TASK_ID.test(r.why)), `${f} lists no operation and says why`);
 });
 

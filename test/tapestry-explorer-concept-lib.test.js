@@ -1,7 +1,7 @@
 'use strict';
 /**
- * tapestry-explorer-read #3 and #4: the concept page's pure modules under src/lib, the words they hold, and the links
- * the Concepts table's "Sits under" cells carry.
+ * tapestry-explorer-read #3, #4 and #7: the concept page's pure modules under src/lib, the words they hold, and the
+ * links the Concepts table's "Sits under" cells carry.
  *
  * Story: engineering-team/stories/tapestry-explorer-read/3-one-concept-its-overview-elements-and-sets.md
  * ADR:   engineering-team/decisions/tapestry-explorer-read/0003-the-concept-page-its-reads-and-its-addresses.md
@@ -54,6 +54,32 @@
  *           text so no server module loads (story 4's review round 1, Non-blocking 3)
  *
  * Story 4's review round 1 added CC15. It guards the page's copy of the roles, so it passes now.
+ *
+ * Story 7 extends this suite with the marks of a concept's Elements table (ADR 0007 Decisions 5 and 7; the plan's
+ * "The pure module" and "The words"):
+ *
+ * Story: engineering-team/stories/tapestry-explorer-read/7-the-failing-words-of-a-concept.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-read/0007-the-marks-of-a-concepts-elements-checked-in-batches.md
+ * Plan:  engineering-team/stories/tapestry-explorer-read/7-the-failing-words-of-a-concept.test-plan.md
+ *
+ *   CC16    cellCheck(checks, conceptKey): among this concept's checks in the order given, the first fail, else the
+ *           first that could not be checked, else the first pass, else null; another concept's checks left out
+ *   CC17    markRank(mark): 0 for fails, 1 for unchecked, 2 for passes, null for anything else
+ *   CC18    markCounts(rows, marks): { all, passes, fails, unchecked } over every row; a row with no mark under all alone
+ *   CC19    nextBatch(keys, shown, asked, size): the rows on screen first, then the rest in name order; nothing in
+ *           asked, nothing twice, at most size; empty when every key is asked
+ *   CC20    stripLine(total, missing): { id: 'X37' } when no mark arrived, else X38 with { m, n }
+ *   CC21    WORDS gains CP3, X37, X38, X105, X110 and X111, and X103, X106 and X243 as lists, verbatim
+ *
+ * The checks CC16 hands cellCheck are in check-node's CHECK shape (src/operations/catalog/graph/check-node.js): { schema,
+ * concept: { tapestryKey, name, key }, outcome, cause, problem, findings }. markCounts' `marks` is read both ways the
+ * plan's words allow ("maps a key to its mark"): the suite passes a Map that also holds each key as its own property, so
+ * a Map read and a plain-object read both see the same marks.
+ *
+ * EXPECTED NOW (story 7, pre-implementation): CC16 to CC21 FAIL. CC16 to CC20 stop at their first check: explorerConcept.js
+ * exports none of cellCheck, markRank, markCounts, nextBatch and stripLine (ADR 0007 Decision 5). CC21 fails because
+ * WORDS holds none of CP3, X37, X38, X103, X105, X106, X110, X111 and X243 (Decision 7). Every message names what is
+ * missing, with the ADR decision and the plan's line. Every test from stories 3 and 4 PASSES.
  *
  * EXPECTED NOW (story 4 pre-implementation): CA1, CW5, CW6 and CC8 to CC14 FAIL. CA1 fails because TABS holds three
  * tabs and tabOf reads properties, core and relationships as null. CW5 fails because WORDS holds none of story 4's
@@ -888,12 +914,195 @@ test('CC15: the page\'s roles are _concepts.js\'s ROLES, in order: coreRows give
   assert(wrong.length === 0, `CC15: the page copies _concepts.js's ROLES (src/lib/explorerConcept.js takes no require), so a role the server answers outside the copy would drop its row and "{n} nodes" would count one too few (${ADR4} Decision 2, Rows, and Decision 7; story 4's review round 1, Non-blocking 3): ${wrong.join('; ')}`);
 });
 
+// ── story 7: the marks of a concept's elements (ADR tapestry-explorer-read/0007 Decisions 5 and 7) ──
+
+const ADR7 = 'ADR tapestry-explorer-read/0007';
+const PLAN7 = 'story 7\'s test plan, "The pure module"';
+
+/** explorerConcept.js with the functions story 7 adds; a missing one fails with its name, the decision and the plan. */
+function lib7(id, ...wanted) {
+  const M = lib(id, 'explorerConcept');
+  for (const w of wanted) assert(typeof M[w] === 'function', `${id}: src/lib/explorerConcept.js does not export ${w}() yet (${ADR7} Decision 5; ${PLAN7}, ${w})`);
+  return M;
+}
+
+// Checks in check-node's CHECK shape: the JSON Schema node, the concept it is the JSON Schema of, and the outcome.
+const conceptRef = (n, name, oKey) => ({ tapestryKey: key(n), name, key: oKey });
+const schemaRef = (n, name) => ({ tapestryKey: key(n), name });
+const GRAPH = conceptRef(300, 'graph', 'graph');
+const TAPESTRY = conceptRef(301, 'tapestry', 'tapestry');
+const PAIR = conceptRef(302, 'pair', 'pair');
+const SCHEMA = {
+  graph: schemaRef(310, 'JSON schema for the concept of graphs'),
+  tapestry: schemaRef(311, 'JSON schema for the concept of tapestries'),
+  pairA: schemaRef(312, 'JSON schema A for the concept of pairs'),
+  pairB: schemaRef(313, 'JSON schema B for the concept of pairs'),
+};
+const missingField = (section, name) => ({ keyword: 'required', path: section, schemaPath: `#/properties/${section}/required`, params: { missingProperty: name }, words: `\`${section}.${name}\` is required` });
+const wantsType = (i, wants, holds) => ({ keyword: 'contains', path: 'word.wordTypes', schemaPath: `#/allOf/${i}/then/properties/word/properties/wordTypes/contains`, params: { minContains: 1 }, words: '`word.wordTypes` must contain at least 1 valid item', holds, wants });
+const checkBy = (concept, schema, outcome, more = {}) => ({ schema, concept, outcome, cause: null, problem: null, findings: [], ...more });
+const passes = (concept, schema) => checkBy(concept, schema, 'passes');
+const fails = (concept, schema, ...findings) => checkBy(concept, schema, 'fails', { findings });
+const unusable = (concept, schema) => checkBy(concept, schema, 'unchecked', { cause: 'schema', problem: "the JSON schema doesn't compile" });
+const unreadable = (concept, schema) => checkBy(concept, schema, 'unchecked', { cause: 'unreadable-json' });
+/** A Map that also holds each key as its own property, so either way of reading "maps a key to its mark" reads it. */
+function marksOf(entries) {
+  const m = new Map(entries);
+  for (const [k, v] of entries) Object.defineProperty(m, k, { value: v, enumerable: true, configurable: true, writable: true });
+  return m;
+}
+
+test('CC16: cellCheck(checks, conceptKey) gives, among the checks of that concept in the order given, the first that fails, else the first that could not be checked, else the first that passes, and null when there is none; the checks of another concept are left out (Decision 6: the worst mark, from the first row that carries it)', () => {
+  const C = lib7('CC16', 'cellCheck');
+  const pA = passes(PAIR, SCHEMA.pairA);
+  const pB = passes(PAIR, SCHEMA.pairB);
+  const fA = fails(PAIR, SCHEMA.pairA, missingField('pair', 'left'));
+  const fB = fails(PAIR, SCHEMA.pairB, missingField('pair', 'right'));
+  const uA = unusable(PAIR, SCHEMA.pairA);
+  const uB = unreadable(PAIR, SCHEMA.pairB);
+  const gFail = fails(GRAPH, SCHEMA.graph, wantsType(3, 'tapestry', ['word']));
+  const tPass = passes(TAPESTRY, SCHEMA.tapestry);
+  const gPass = passes(GRAPH, SCHEMA.graph);
+  const odd = checkBy(PAIR, SCHEMA.pairA, 'skipped');
+  const cases = [
+    ['one check that passes', [pA], PAIR, pA],
+    ['one check that fails', [fA], PAIR, fA],
+    ['one check that could not be checked', [uA], PAIR, uA],
+    ['a pass, then a fail: the fail', [pA, fB], PAIR, fB],
+    ['a fail, then a pass: the fail', [fA, pB], PAIR, fA],
+    ['a pass, then one that could not be checked: that one', [pA, uB], PAIR, uB],
+    ['one that could not be checked, then a pass: that one', [uA, pB], PAIR, uA],
+    ['two fails: the first', [fA, fB], PAIR, fA],
+    ['one that could not be checked, then a fail: the fail', [uA, fB], PAIR, fB],
+    ['two passes: the first', [pA, pB], PAIR, pA],
+    ['RS7\'s second form (tapestry protocol): graph\'s fail, with tapestry\'s pass left out', [gFail, tPass], GRAPH, gFail],
+    ['another concept\'s fail left out, this concept\'s pass given', [fails(TAPESTRY, SCHEMA.tapestry, missingField('tapestry', 'x')), gPass], GRAPH, gPass],
+    ['only another concept\'s checks: null', [tPass, fA], GRAPH, null],
+    ['an outcome that is none of the three: null', [odd], PAIR, null],
+    ['no check: null', [], PAIR, null],
+  ];
+  const wrong = [];
+  for (const [what, checks, concept, want] of cases) {
+    const before = show(checks);
+    let got;
+    try { got = C.cellCheck(checks, concept.tapestryKey); } catch (err) { got = `threw ${err.message}`; }
+    if (want === null ? got !== null : !same(got, want)) wrong.push(`${what}: want ${want === null ? 'null' : show([want.schema.name, want.outcome])}, got ${got && typeof got === 'object' ? show([got.schema && got.schema.name, got.outcome]) : show(got)}`);
+    if (show(checks) !== before) wrong.push(`${what}: cellCheck changed its input`);
+  }
+  assert(wrong.length === 0, `CC16: ${wrong.join('; ')} (${ADR7} Decisions 5 and 6; ${PLAN7}, cellCheck)`);
+});
+
+test('CC17: markRank(mark) gives 0 for "fails", 1 for "unchecked", 2 for "passes", and null for anything else, so the marks sort reads Fails, then Could not be checked, then Passes (D56)', () => {
+  const C = lib7('CC17', 'markRank');
+  const cases = [['fails', 0], ['unchecked', 1], ['passes', 2], [null, null], [undefined, null], ['', null], ['Fails', null], ['no-mark', null], [0, null]];
+  const wrong = [];
+  for (const [mark, want] of cases) {
+    let got;
+    try { got = C.markRank(mark); } catch (err) { got = `threw ${err.message}`; }
+    if (got !== want) wrong.push(`markRank(${show(mark)}) is ${show(got)}, want ${show(want)}`);
+  }
+  assert(wrong.length === 0, `CC17: ${wrong.join('; ')} (${ADR7} Decision 4, "The sort", and Decision 5; ${PLAN7}, markRank)`);
+});
+
+test('CC18: markCounts(rows, marks) counts every row under all, and each row with a mark under its mark; a row with no mark counts under all alone; a mark for a key outside the rows counts nowhere', () => {
+  const C = lib7('CC18', 'markCounts');
+  const row = (n) => ({ tapestryKey: key(400 + n), name: `row ${n}` });
+  const graphRows = Array.from({ length: 284 }, (_, i) => row(i));
+  const graphMarks = graphRows.map((r, i) => [r.tapestryKey, i < 5 ? 'passes' : 'fails']);
+  const club = Array.from({ length: 6 }, (_, i) => row(1000 + i));
+  const clubMarks = [[club[0].tapestryKey, 'passes'], [club[1].tapestryKey, 'unchecked'], [club[3].tapestryKey, 'fails'], [club[4].tapestryKey, 'fails'], [club[5].tapestryKey, 'fails']];
+  const cases = [
+    ['graph: 5 pass and 279 fail', graphRows, graphMarks, { all: 284, passes: 5, fails: 279, unchecked: 0 }],
+    ['six rows, one with no mark: under all alone', club, clubMarks, { all: 6, passes: 1, fails: 3, unchecked: 1 }],
+    ['no mark yet: all only', club, [], { all: 6, passes: 0, fails: 0, unchecked: 0 }],
+    ['a mark for a key outside the rows', club.slice(0, 2), [...clubMarks, [key(9999), 'fails']], { all: 2, passes: 1, fails: 0, unchecked: 1 }],
+    ['no row', [], [], { all: 0, passes: 0, fails: 0, unchecked: 0 }],
+  ];
+  const wrong = [];
+  for (const [what, rows, entries, want] of cases) {
+    let got;
+    try { got = C.markCounts(rows, marksOf(entries)); } catch (err) { got = `threw ${err.message}`; }
+    if (!same(got, want)) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `CC18: ${wrong.join('; ')} (${ADR7} Decision 4, "The choices", and Decision 5; the story, the Product Owner's call "A row whose mark did not arrive ... counts under All alone"; ${PLAN7}, markCounts)`);
+});
+
+test('CC19: nextBatch(keys, shown, asked, size) gives up to size keys, none in asked: first the keys shown, in their order, then the rest of keys, in their order, none twice; empty when every key is asked; asked is left as it was', () => {
+  const C = lib7('CC19', 'nextBatch');
+  const k = (n) => key(500 + n);
+  const ten = Array.from({ length: 10 }, (_, i) => k(i + 1));
+  const many = Array.from({ length: 284 }, (_, i) => k(i + 1));
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => k(a + i));
+  const cases = [
+    ['the rows on screen first, then the first key in name order', ten, [k(5), k(6), k(7)], [], 4, [k(5), k(6), k(7), k(1)]],
+    ['keys already asked left out, shown or not', ten, [k(5), k(6), k(7)], [k(6), k(1)], 4, [k(5), k(7), k(2), k(3)]],
+    ['nothing on screen: name order', ten, [], [], 3, [k(1), k(2), k(3)]],
+    ['the rows on screen in their own order, as a sort shows them', ten, [k(9), k(3), k(7)], [], 5, [k(9), k(3), k(7), k(1), k(2)]],
+    ['fewer keys left than size', ten, [k(2)], range(1, 8), 100, [k(9), k(10)]],
+    ['every key asked: empty', ten, [k(4)], ten, 100, []],
+    ['page 3 of 284 rows, 100 a request', many, range(51, 75), [], 100, [...range(51, 75), ...range(1, 50), ...range(76, 100)]],
+    ['page 3 again, its rows and the first 100 asked', many, range(51, 75), range(1, 100), 100, range(101, 200)],
+  ];
+  const wrong = [];
+  for (const [what, keys, shown, askedList, size, want] of cases) {
+    const asked = new Set(askedList);
+    const before = show([keys, shown, [...asked]]);
+    let got;
+    try { got = C.nextBatch(keys, shown, asked, size); } catch (err) { got = `threw ${err.message}`; }
+    if (!same(got, want)) wrong.push(`${what}: want ${show(want.map((x) => x.slice(-3)))}, got ${Array.isArray(got) ? show(got.map((x) => String(x).slice(-3))) : show(got)}`);
+    if (Array.isArray(got) && new Set(got).size !== got.length) wrong.push(`${what}: a key stands twice`);
+    if (show([keys, shown, [...asked]]) !== before) wrong.push(`${what}: nextBatch changed its input`);
+  }
+  assert(wrong.length === 0, `CC19: ${wrong.join('; ')} (${ADR7} Decision 3, "Batches": "first those of the rows the table shows now, then the rest in the table's name order"; ${PLAN7}, nextBatch)`);
+});
+
+test('CC20: stripLine(total, missing) gives { id: "X37" } when no mark arrived (missing equals total), and { id: "X38", fills: { m: missing, n: total } } when some did, numbers both', () => {
+  const C = lib7('CC20', 'stripLine');
+  const cases = [
+    ['no mark of 284 arrived', 284, 284, { id: 'X37' }],
+    ['dog, its one mark missing', 1, 1, { id: 'X37' }],
+    ['100 of 284 have no mark', 284, 100, { id: 'X38', fills: { m: 100, n: 284 } }],
+    ['1 of 1,082 has no mark', 1082, 1, { id: 'X38', fills: { m: 1, n: 1082 } }],
+  ];
+  const wrong = [];
+  for (const [what, total, missing, want] of cases) {
+    let got;
+    try { got = C.stripLine(total, missing); } catch (err) { got = `threw ${err.message}`; }
+    if (!same(got, want)) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `CC20: ${wrong.join('; ')} (${ADR7} Decision 4, "The strip", and Decision 5; ${PLAN7}, stripLine)`);
+});
+
+test('CC21: WORDS gains CP3, X37, X38, X105, X110 and X111 as the words file holds them, and X103 (four strings), X106 (two) and X243 (two) as lists in its order; X36, X39, X70, X102 and X104 stay', () => {
+  const want = {
+    CP3: words('CP3', 'Caption')[0],
+    X37: words('X37')[0],
+    X38: words('X38')[0],
+    X105: words('X105')[0],
+    X110: words('X110')[0],
+    X111: words('X111')[0],
+    X103: words('X103'),
+    X106: words('X106'),
+    X243: words('X243'),
+  };
+  const sizes = { X103: 4, X106: 2, X243: 2 };
+  for (const [id, size] of Object.entries(sizes)) assert(want[id].length === size, `the words file's ${id} holds ${size} strings; it holds ${want[id].length}: ${show(want[id])}; the words file changed`);
+  const kept = { X36: words('X36')[0], X39: words('X39')[0], X70: words('X70'), X102: words('X102'), X104: words('X104') };
+  const { WORDS } = lib('CC21', 'explorerWords');
+  const wrong = [];
+  for (const [id, value] of Object.entries({ ...want, ...kept })) {
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], value)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(value)}`);
+  }
+  assert(wrong.length === 0, `CC21: ${wrong.length} value(s) missing or different: ${wrong.join('; ')} (${ADR7} Decision 7; story 7's test plan, "The words")`);
+});
+
 // ── runner ──
 async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-read #3 and #4: the concept page's modules under src/lib${NL}`);
+  console.log(`${NL}tapestry-explorer-read #3, #4 and #7: the concept page's modules under src/lib${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

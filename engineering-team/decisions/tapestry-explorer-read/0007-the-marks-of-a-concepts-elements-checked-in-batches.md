@@ -88,7 +88,7 @@ A new module `src/operations/catalog/graph/_check.js` holds what `graph check-no
   - `elements` holds one entry for each key of `nodes`, in the order asked, each key once: `{ node, element, built, builtAt, json, checks }`.
   - `element` says whether the concept's class thread reaches the node, as W1 reaches a concept. An entry with `element: false` (a key that names no node, a change entry, or a node outside this concept) has `built: false`, `builtAt: null`, `json: null` and `checks: []`.
   - For an element, `built`, `builtAt` and `json` are `check-node`'s, and `checks` holds one check for each JSON Schema node of the concept, then the checks that RS7's second form reads (below), each as `check-node`'s `CHECK`, in `checkOrder`.
-- **What it reads.** Six statements at most, each starting from keyed nodes:
+- **What it reads.** Six statements at most, each starting from keyed nodes (items 4 and 6 as Amendment 1 corrects them):
   1. `conceptNode` for the concept: refused `unknown-node` or `not-a-concept`.
   2. `_walk.js`'s `conceptsOf(read, nodes)`: each key's concepts. A key is an element when the concept is among them.
   3. Each element's `tapestryJsonUpdatedAt`, in one statement over the elements' keys.
@@ -187,7 +187,7 @@ Before Review, the Implementer measures, with the owner's yes before any setup, 
 - A compiled schema stays in memory between requests, up to 32 of them. It holds no word's mark, so D57 holds.
 - Queue story 12's Elements table of a set takes the same read and the same cell.
 - The Elements read itself reads every element before the rows show (ADR 0003). On the owner's instance word has doubled since story 3 measured it, and run 4 records where it stands against its bound. A concept of hundreds of thousands of elements would make both reads slow. No instance has one, and a bound such as A11.14's would be a story of its own.
-- Words gaps for the book's close: X106's button's accessible name.
+- Words gaps for the book's close: X106's button's accessible name, and X111 with one word: the words file gives it one form, so one waiting row reads "Checking 1 words…" (found at Test Design).
 - **Firmware reinstall required?** No. No concept changes.
 
 ## Implementation notes
@@ -224,3 +224,11 @@ Tests, for Phase 3 (the Tester's lane):
 - RL2 and a control that reinstalls firmware, as story 5 left them.
 - A bound on the Elements read, and server paging for it (ADR 0003's Out of scope), unless run 4 brings it back to the owner.
 - Queue story 12's table of a set, queue story 25's "Preview" and list panel, and the hints (D58).
+
+## Amendment 1 (2026-12-12, at Test Design, ratified by the owner at its gate): six statements, with the headers read once
+
+**Why.** Decision 2 says one call sends six statements at most, but its item 6 names two reads, `headersByKey` and then `schemaNodesOf`. Built as written, a call on RS7's path sends seven. The Tester found it while pinning the bound (CE10).
+
+**The correction.** Item 4 reads the headers of the concept and of every concept statement 2 found for the elements, in one `headersByKey`, so each concept's `key` (oKey) is known before any check runs. Item 6 is then `schemaNodesOf` alone, over each concept of an element whose key equals one of that element's `wants`. So a call sends five statements, or six on RS7's path, whatever the number of keys. Nothing else changes: the answer, the extra checks and the bound stay as Decision 2 gives them.
+
+**Cost.** Item 4 reads more headers, at most the distinct concepts of 100 elements, each from its keyed node. On the owner's instance an element of graph belongs to three or four concepts.
