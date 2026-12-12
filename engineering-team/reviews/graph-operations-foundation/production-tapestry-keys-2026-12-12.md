@@ -216,3 +216,11 @@ None.
 **PASS**
 
 Both blocking findings are resolved, and so are all six non-blocking ones. The three points above are wording, and none changes what the record concludes. This doc lane has no story of its own to mark Done; story 6, whose Evidence gains a bullet, is already Done.
+
+### Check of 94445823b (2026-12-12)
+All three wording points are taken, and each new phrase holds against its source:
+- **R2-1.** `src/algos/calculateHops.sh:16` sets `hops` on every NostrUser, with no `keyNode`. "The paths OPERATIONS.md §17 lists" is the list at OPERATIONS.md:1259.
+- **R2-2.** `takenAt` 21:09:58.634Z is in `status-after.txt`; `after.log` dates the dump 21:10 and the manifest 21:11. `takeBackup` starts Neo4j again just before the manifest, so "until about 21:11" holds.
+- **R2-3.** `precheck.log:37` is the `tapestry lifecycle status` command's line, `LMDB opened at /var/lib/brainstorm/tapestry-lmdb`. OPERATIONS.md:1208 and :1210 put that path on the `tapestry-data` volume.
+
+Checks: `git diff --check` clean, and `harness-lint: clean (0 violations)`. The round-2 PASS stands, with no finding open.
