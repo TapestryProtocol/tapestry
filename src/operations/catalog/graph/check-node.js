@@ -18,8 +18,9 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
 const { readSchema, validatorOf } = require('./_schemas');
-// The walk up from a node, its refusal of a node no node has, the order by name, and the store's entry (ADR 0005 Decision 1).
-const { wordOf, nameOrder, storedJsonOf, UNKNOWN_NODE } = require('./_word');
+// The walk up from a node, its refusal of a node no node has, the order of its checks, and the store's entry (ADR 0005
+// Decision 1; ADR tapestry-explorer-read/0006 Decision 3).
+const { wordOf, schemaOrder, storedJsonOf, UNKNOWN_NODE } = require('./_word');
 
 /** The keywords whose findings carry `holds`, the value at the instance path. */
 const HOLDS = new Set(['const', 'enum', 'contains']);
@@ -80,11 +81,6 @@ function checkOf(s, concept, stored) {
   if (r.fits) return { ...base, outcome: 'passes', cause: null, problem: null, findings: [] };
   return { ...base, outcome: 'fails', cause: null, problem: null, findings: r.errors.map((e, i) => findingOf(e, r.problems[i], read.schema, stored.json)) };
 }
-
-const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-/** Checks by concept name, then schema name, then schema tapestryKey, then concept tapestryKey. */
-const checkOrder = (a, b) => nameOrder({ name: a.concept.name, tapestryKey: '' }, { name: b.concept.name, tapestryKey: '' })
-  || nameOrder(a.schema, b.schema) || byCode(a.concept.tapestryKey, b.concept.tapestryKey);
 
 const REF = {
   tapestryKey: { type: 'string', description: "The node's tapestryKey" },
@@ -172,7 +168,7 @@ module.exports = {
       built,
       builtAt: built ? builtAtOf(word.node.builtAt) : null,
       json: stored.json ? 'held' : stored.missing ? 'missing' : 'unreadable',
-      checks: word.schemaNodes.map((s) => checkOf(s, concepts.get(s.concept), stored)).sort(checkOrder),
+      checks: word.schemaNodes.map((s) => checkOf(s, concepts.get(s.concept), stored)).sort(schemaOrder),
     };
   },
 };

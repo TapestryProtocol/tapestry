@@ -11,6 +11,7 @@ import { Bars } from './Reading';
 import { Card } from './ds/Card';
 import ValidationNodes, { Sentence } from './ValidationNodes';
 import WordConcepts from './WordConcepts';
+import WordFields from './WordFields';
 import { IN, readAnswer, useReadOne } from './readAll';
 
 /**
@@ -21,9 +22,10 @@ import { IN, readAnswer, useReadOne } from './readAll';
  * The page read, graph list-validation-nodes, runs first. While it runs, the main area reads "Reading this word…"
  * (X85), a render after its status region, over a bar for the title and a mounted card of bars, as the concept page.
  * It answers one of four ways (wordOutcome):
- *   - a word: the head (K5 or K6, the name, T2), the fail under the title, the card "Validation nodes" and the card
- *     "Which concepts it belongs to". A from that names no concept of the word shows it seen from the first concept of
- *     B11's order and rewrites the address with replace; with no from, the address stands.
+ *   - a word: the head (K5 or K6, the name, T2), the fail under the title, the tier line, the card "Fields" and X128
+ *     (WordFields, story 6), the card "Validation nodes" and the card "Which concepts it belongs to". A from that names
+ *     no concept of the word shows it seen from the first concept of B11's order and rewrites the address with
+ *     replace; with no from, the address stands.
  *   - a node no concept reaches: its name as the title and "Go to Concepts", nothing else;
  *   - a key that names no node, or that is no tapestryKey at all: X49 and X50 with "Go to Concepts";
  *   - a failure: X43 for "this word" with "Try again", which repeats the page read alone.
@@ -80,6 +82,7 @@ function CheckedWord({ nodeKey, data, seen, onReadStatus }) {
   return (
     <>
       <Head data={data} fail={fail} />
+      <WordFields nodeKey={nodeKey} data={data} seen={seen} check={check} onReadStatus={onReadStatus} />
       <Cards nodeKey={nodeKey} data={data} seen={seen} check={check} onReadStatus={onReadStatus} />
     </>
   );
@@ -90,6 +93,7 @@ function UncheckedWord({ nodeKey, data, seen, onReadStatus }) {
   return (
     <>
       <Head data={data} fail={null} />
+      <WordFields nodeKey={nodeKey} data={data} seen={seen} check={null} onReadStatus={onReadStatus} />
       <Cards nodeKey={nodeKey} data={data} seen={seen} check={null} onReadStatus={onReadStatus} />
     </>
   );

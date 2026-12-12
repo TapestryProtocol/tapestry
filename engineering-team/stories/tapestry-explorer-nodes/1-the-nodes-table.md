@@ -101,7 +101,7 @@ No read was made at planning. No operation answers nodes by label (open question
 - The twelve label counts of §6.1. 19,241 and 6,190 make 25,431, as R3-NodesLabels draws it.
 - Each person node holds its public key and its tapestryKey and nothing else. The three placeholders stand for other authors' concept headers.
 
-The review confirms them on the owner's instance, read only, on the owner's yes. The figures will have moved since 2026-12-08, since the owner's graph grows.
+The review confirms them on the owner's instance, read only, on the owner's yes. The figures will have moved since 2026-12-08, since the owner's graph grows. They were confirmed on 2026-12-12: see "On the owner's instance" under Evidence.
 
 **After staging (2026-12-12).** The table went to staging in TapestryProtocol/tapestry#409, did not answer there, and came off in #411. On the owner's yes, read-only counts on both deploy targets, from Neo4j's count store, are in ADR Amendment 3's table. Staging held 3,883,481 nodes and production 4,658,015, most of them web-of-trust person nodes, score cards and sets. The owner then chose the size gate of the criterion "A graph too large to list at once" (PRD D60) over leaving the web-of-trust data out and over a stored sort key.
 
@@ -126,7 +126,7 @@ The browser run took place on 2026-12-11. A production build of the UI ran behin
 - At 760 px in Dark the label buttons wrapped, and the table kept its 1,230 px and scrolled sideways inside its 710 px card. The page itself did not scroll sideways.
 - The Concepts page drew the same tabs under its title, with its table and counts.
 
-The run's notes are in the worktree's `tmp/a11-14-measure/browser/notes.md`, copied to the main checkout's `tmp/` before the worktree goes. The check figures on the owner's instance wait for review, on the owner's yes.
+The run's notes are in the worktree's `tmp/a11-14-measure/browser/notes.md`, copied to the main checkout's `tmp/` before the worktree goes. The check figures on the owner's instance were confirmed on 2026-12-12, under Evidence.
 
 **On staging (2026-12-12), and reverted.** The story merged into staging as `b50459559` (TapestryProtocol/tapestry#409), and the smoke test passed signed out. Signed in, the page sat on "Reading the nodes of this graph…" for over 15 seconds. Staging holds 3,883,472 TapestryNodes, 3,138,796 of them web-of-trust users: 132 times the owner's 29,320. `graph list-nodes` collects and sorts every matching node for each page. On the owner's yes it was reverted on staging (TapestryProtocol/tapestry#411), and the story is back with the Architect. The review's "After staging" entry gives the detail.
 
@@ -142,7 +142,43 @@ The run's notes are in the worktree's `tmp/a11-14-measure/browser/notes.md`, cop
   - `list-labels` answered in 177 ms, the read with no labels in 138 ms, and NostrEventTag's first page in 1,467 ms. The console showed no errors.
 - **Records:** the worktree's `tmp/a11-14-staging-bounded/`, copied to the main checkout's `tmp/` before the worktree goes.
 
-The check figures on the owner's instance still wait, read only, on the owner's yes.
+The check figures on the owner's instance were read on 2026-12-12, below.
+
+**On production (2026-12-12).** The owner approved the promotion, which `promote/a11-14-nodes-bounded-2026-12-12` pinned at staging's verified `3e2cd6ff1`. It merged into main as `a6f18ba77` (TapestryProtocol/tapestry#415) at 16:29:58 UTC.
+- **Before the merge:** `stack-free` and `main-source-guard` passed, and production's safe-to-merge check answered safe on its first attempt.
+- **The bundle:** the only code over main was #413's, byte for byte. Everything else was records: #414, #409 with its revert #411, and tapestry-explorer-read #5's #410 and #412.
+- **The deploy:** run 48997887841 succeeded in 1 min 33 s.
+- **Signed out, the smoke test passed.** The served docs went from 265 paths to 267, gaining exactly `list-nodes` and `list-labels`. The bundle changed from `index-DfaXjNLc.js` to `index-D2xuWA_q.js` and holds X244, X245 and X246. Both reads answer 401 signed out.
+- **Signed in, read only, `/explorer/nodes` showed the bounded table.**
+  - X244 reads "This graph holds 176,074 nodes".
+  - TapestryNode, NostrUser, Set and GraphChange are disabled. GraphChange's count is 0, since production holds no change entries.
+  - Pressing NostrEventTag listed "1 to 25 of 2,351", of its stored 3,105. Production has not run the tapestry-keys migration, so 754 tag nodes hold no key and the table leaves them out, as X246 says.
+- **Read times.** On the container that had started three minutes before, the first reads took 2,204 ms (`list-labels`), 1,872 ms and 1,745 ms. After a reload they took 330 ms, 212 ms and 367 ms. The console showed no errors.
+- **Records:** the worktree's `tmp/a11-14-production/`, copied to the main checkout's `tmp/` before the worktree goes.
+
+**On the owner's instance (2026-12-12), read only.** On the owner's yes, the check figures were read on david.tapestry.ninja. That instance still ran the code from before #413, since brains take staging's image at their nightly roll. So a script ran this branch's `graph list-labels` and `graph list-nodes` through their own `run`, and sent every statement to the instance's public read endpoint, `POST /api/neo4j/query`. That endpoint answers plain reads with no sign-in (deploy/RUNBOOK.md), so each figure is the table's own answer on the owner's graph. Writes were refused in the script, and nothing else was contacted.
+
+Every check figure holds, grown since 2026-12-08:
+
+| Check figure | 2026-12-08 | 2026-12-12 |
+|---|---|---|
+| Rows (TapestryNodes) | 29,320 | 29,441: 19,294 tag nodes, 6,245 change entries, 855 person nodes, 3 placeholders, 3,032 words, 12 outside every concept |
+| Outside every concept | 12 | 12, the same mix: six concept headers by other authors (nostr event tagging, nostr relay, nostr user tag, tag, tag pinning, tagging with specific tag), four supersets (of nostr relays, nostr user tags, tag pinnings and tags), and two of the owner's own items |
+| Placeholders | 3 | 3, worked out as "placeholder for external source", "placeholder for rabbit breed" and "placeholder for source type", each another author's concept header |
+| Person nodes | 855 | 855, each holding only `pubkey` and `tapestryKey` |
+| NostrEventTag and GraphChange pressed | "1 to 25 of 25,431" | "1 to 25 of 25,539" |
+
+- **The graph is not large.** 29,441 is under the bound, so `list-labels` answered `stored` false and the table lists every node, as Decision 5 reads them.
+- **The paging run:** all 29,441 rows, in 118 pages of 250.
+- **Times.** Measured from this Mac, each statement crossed the internet and the endpoint's own plan check, so these overstate the page's own cost:
+  - the first call of `graph list-nodes`: 4,351 ms;
+  - the pages: 1.6 to 2.8 s;
+  - `graph list-labels`: 817 ms.
+
+  The page's own times will show once the next nightly roll brings #413 to the instance.
+- **Records:** the worktree's `tmp/a11-14-owner-check/`, copied to the main checkout's `tmp/` before the worktree goes.
+  - `check.js` and `result.txt` are the paging run. Its first run read a field the answer does not carry, so `result.txt` names no placeholder.
+  - `placeholders.js` and `placeholders.txt` are the one call that read the placeholders' names.
 
 ## Deviations
 
