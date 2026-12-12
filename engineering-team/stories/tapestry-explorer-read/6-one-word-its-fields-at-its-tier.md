@@ -112,5 +112,5 @@ On 2026-12-12, from 16:45 to 16:48 UTC, the Product Owner read the owner's insta
 ## Linked artifacts
 
 - ADR: [0006-one-word-its-fields-at-its-tier-a-fields-read-and-the-tier-in-the-page.md](../../decisions/tapestry-explorer-read/0006-one-word-its-fields-at-its-tier-a-fields-read-and-the-tier-in-the-page.md)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [6-one-word-its-fields-at-its-tier.test-plan.md](6-one-word-its-fields-at-its-tier.test-plan.md)
 - Review: (filled in after Review phase)

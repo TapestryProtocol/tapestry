@@ -81,7 +81,7 @@ We chose **Option A**. It is the only option in which Name and Description stand
   - `json`: `held`, `missing` or `unreadable`, as `check-node` answers it.
   - `concepts`: each concept as `{ tapestryKey, name, key }`, by name, as `list-node-concepts` gives them. A concept with no JSON Schema node is here too, so the page has its key for Tier 1.
   - `sections`: with `json` held, each top-level section of the Tapestry JSON named `word`, `conceptHeader` or one of the concepts' keys, as stored. A section the Tapestry JSON lacks is absent. With `json` missing or unreadable, `{}`.
-  - `schemas`: one for each JSON Schema node of its concepts, `{ schema: { tapestryKey, name }, concept: { tapestryKey, name, key }, fields }`, by concept name, then schema name, then the schema's tapestryKey, then the concept's, as `check-node` orders its checks. `fields` is the list of Decision 2, or null when the concept has no key or `readSchema` gives a problem.
+  - `schemas`: one for each JSON Schema node of its concepts, `{ schema: { tapestryKey, name }, concept: { tapestryKey, name, key }, fields }`, by concept name, then schema name, then the schema's tapestryKey, then the concept's, as `check-node` orders its checks. `fields` is the list of Decision 2, or null when the concept has no key or the JSON Schema can't be used: `readSchema` gives a problem or it doesn't compile, `check-node`'s RS11 cases (Decision 9 item 2). *Wording made exact at Test Design (2026-12-12): "`readSchema` gives a problem" alone missed a schema that reads but doesn't compile.*
 - **Refusals.** `UNKNOWN_NODE` (404) and `R.UNKNOWN_POV`, as the other three. A store that cannot open fails the read.
 - **The point of view** decides nothing, as in the other three (ADR 0005, Amendment 1).
 - **`kind: 'read'`, `access: 'owner-and-admins'`.** It writes nothing, to the graph or to the store.
@@ -124,7 +124,7 @@ The rows pair with their checks through `orderChecks`, so a concept with two JSO
   - A step gives a value when it is neither absent, null nor the empty string, and the page shows it by `valueOf`. A section that is no object gives none. `k` null skips its step.
 - **Tier 2** (TL1): `fields`, the `fields` of each schema of `answer.schemas` that matches a row of `nodes` for `seen` by its schema's and its concept's tapestryKeys, in the rows' order, each field once. Then one row for each field, its name in mono and `valueOf(S[k][field])`.
 - **A missing section.** With `answer.json` held, `k` not null and `S` holding no section `k`: `noSection: k`. At Tier 2 it stands in place of the rows. At Tier 1 it stands under the two rows.
-- **No field named.** At Tier 2, with the section held and `fields` empty: `none: true`. The card holds X247 (Decision 8) in place of the rows.
+- **No field named.** At Tier 2, with `noSection` null and no field named (each matching schema's `fields` empty, or null for a concept with no key, Decision 9 item 5): `none: true`. *Wording made exact at Test Design (2026-12-12), to agree with Decision 9 item 5.* The card holds X247 (Decision 8) in place of the rows.
 - **Under the card.** `advanced: true` at Tier 1, except TL6, so X128 shows.
 - **While the mark has not arrived** (TL6): the Tier 1 rows, with `pending: true`, so the page draws still skeleton rows under them, and no X128.
 
