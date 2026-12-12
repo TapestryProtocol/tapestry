@@ -65,6 +65,10 @@
  * explorerNodes to S2's aliases and the Nodes table's two reads, list-nodes and list-labels, to S4's addresses.
  * EXPECTED NOW (nodes #1, pre-implementation): S2 fails on the missing alias '@tapestry/explorerNodes' and its CommonJS
  * include, and S4's address test names list-nodes and list-labels, which no Explorer file names yet; the other nine pass.
+ * Story tapestry-explorer-read #7 (ADR tapestry-explorer-read/0007 Decisions 2 and 3) adds the Elements table's marks
+ * read, check-elements, which ui/src/pages/explorer/useMarks.js sends, to S4's addresses. EXPECTED NOW (story 7,
+ * pre-implementation): S4's address test fails and names /api/tapestry/graph/check-elements, which no Explorer file
+ * names yet; the other ten pass.
  */
 
 const fs = require('fs');
@@ -104,6 +108,8 @@ const ADDRESSES = [
   '/api/tapestry/graph/list-node-fields',
   // Story tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001 Decision 7): the Nodes table's two reads.
   '/api/tapestry/graph/list-nodes', '/api/tapestry/graph/list-labels',
+  // Story tapestry-explorer-read #7 (ADR tapestry-explorer-read/0007 Decisions 2 and 3): the Elements table's marks.
+  '/api/tapestry/graph/check-elements',
 ];
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
 const CODE_FILE = /\.(jsx?|mjs|cjs|tsx?)$/;
@@ -460,15 +466,15 @@ function addressesNamed(file) {
   return out;
 }
 
-test('S4: the Explorer sends GET alone, and only to /api/auth/user-classification and the graph reads its pages read (list-concepts; story 3 adds list-elements, list-sets, list-tapestries and resolve; story 4 adds list-properties, list-core-nodes and list-concept-relationships; story 5 adds list-validation-nodes, check-node and list-node-concepts), and an Explorer file names each of them', () => {
+test('S4: the Explorer sends GET alone, and only to /api/auth/user-classification and the graph reads its pages read (list-concepts; story 3 adds list-elements, list-sets, list-tapestries and resolve; story 4 adds list-properties, list-core-nodes and list-concept-relationships; story 5 adds list-validation-nodes, check-node and list-node-concepts; story 7 adds check-elements), and an Explorer file names each of them', () => {
   const hits = [];
   const files = explorerCodeFiles();
   for (const f of files) hits.push(...requestFindings(f));
-  assert(hits.length === 0, `${ADR} Decisions 2 and 3, and D3 (the Explorer reads and changes nothing: one role check, GET ${ADDRESSES[0]}, and the pages' reads, GET ${ADDRESSES.slice(1).join(', ')}; ADR tapestry-explorer-read/0003 Decisions 6 and 7 add four, ADR tapestry-explorer-read/0004 Decision 5 adds three, and ADR tapestry-explorer-read/0005 Decisions 2 to 4 add three); plan S4: ${unique(hits).join('; ')}`);
+  assert(hits.length === 0, `${ADR} Decisions 2 and 3, and D3 (the Explorer reads and changes nothing: one role check, GET ${ADDRESSES[0]}, and the pages' reads, GET ${ADDRESSES.slice(1).join(', ')}; ADR tapestry-explorer-read/0003 Decisions 6 and 7 add four, ADR tapestry-explorer-read/0004 Decision 5 adds three, ADR tapestry-explorer-read/0005 Decisions 2 to 4 add three, and ADR tapestry-explorer-read/0007 Decisions 2 and 3 add check-elements); plan S4: ${unique(hits).join('; ')}`);
   // An address no file names is a list entry with nothing behind it (story 4's plan, "The earlier stories' suites").
   const named = new Set(files.flatMap((f) => [...addressesNamed(f)]));
   const unread = ADDRESSES.filter((a) => !named.has(a));
-  assert(unread.length === 0, `no Explorer file names ${unread.join(', ')}; each part sends its own read (ADR tapestry-explorer-read/0004 Decision 5: PropertiesTable.jsx, CoreNodesTable.jsx and RelationshipsTable.jsx read list-properties, list-core-nodes and list-concept-relationships; ADR tapestry-explorer-read/0005 Decision 7: the word page reads list-validation-nodes, check-node and list-node-concepts)`);
+  assert(unread.length === 0, `no Explorer file names ${unread.join(', ')}; each part sends its own read (ADR tapestry-explorer-read/0004 Decision 5: PropertiesTable.jsx, CoreNodesTable.jsx and RelationshipsTable.jsx read list-properties, list-core-nodes and list-concept-relationships; ADR tapestry-explorer-read/0005 Decision 7: the word page reads list-validation-nodes, check-node and list-node-concepts; ADR tapestry-explorer-read/0007 Decision 3: useMarks.js reads check-elements)`);
 });
 
 /**

@@ -19,6 +19,12 @@
  *                                      those headers through the JSON schema's wiring type, { tapestryKey, name,
  *                                      concept }, concept the header's tapestryKey; with `json`, each also carries
  *                                      `json`, its json tag's value (null with none). Unordered: each read orders them
+ *   schemaNodesOf(read, headerKeys)  each keyed node labelled JSONSchema that points to one of the headers keyed in
+ *                       `headerKeys` through the JSON schema's wiring type, with its json tag → [{ tapestryKey, name,
+ *                       concept, json }], concept the header's tapestryKey, json the tag's value (null with none), each
+ *                       pair of node and header once, unordered. wordOf reads its schemaNodes through it, and graph
+ *                       check-elements the JSON Schema nodes of the concepts it checks against (ADR
+ *                       tapestry-explorer-read/0007 Decision 1)
  *   nameOrder(a, b)     _conceptParts.js's: names from A to Z without case, then as written, then by tapestryKey; a
  *                       node with no name last
  *   schemaOrder(a, b)   items that carry { schema, concept }, as a check or a schema row does: by concept name (nameOrder
@@ -70,13 +76,31 @@ const walkStatement = (T) => `MATCH (e:TapestryNode {tapestryKey: $key})
             elementId(s) AS id, s.tapestryKey AS tapestryKey, coalesce(s.tapestryValue, s.name) AS name,
             EXISTS { MATCH (h)-[:${T.INIT}]->(s) } AS listed`;
 
-/** Each keyed node labelled JSONSchema that points to a header keyed in $keys through `type`, with its json tag's value when asked. */
-const schemasStatement = (type, withJson) => `MATCH (h:TapestryNode)
+/** Each keyed node labelled JSONSchema that points to a header keyed in $keys through `type`, with its json tag's value. */
+const schemasStatement = (type) => `MATCH (h:TapestryNode)
      WHERE h.tapestryKey IN $keys AND (h:ConceptHeader OR h:ListHeader)
      MATCH (h)<-[:${type}]-(js:JSONSchema)
-     WHERE js.tapestryKey IS NOT NULL AND js.tapestryKey <> '{}'${withJson ? `
-     OPTIONAL MATCH (js)-[:HAS_TAG]->(jt:NostrEventTag {type: 'json'})` : ''}
-     RETURN h.tapestryKey AS concept, js.tapestryKey AS tapestryKey, coalesce(js.tapestryValue, js.name) AS name${withJson ? ', jt.value AS json' : ''}`;
+     WHERE js.tapestryKey IS NOT NULL AND js.tapestryKey <> '{}'
+     OPTIONAL MATCH (js)-[:HAS_TAG]->(jt:NostrEventTag {type: 'json'})
+     RETURN h.tapestryKey AS concept, js.tapestryKey AS tapestryKey, coalesce(js.tapestryValue, js.name) AS name, jt.value AS json`;
+
+/** The JSON Schema nodes of the headers keyed in `headerKeys`, each with its json tag (see above). */
+async function schemaNodesOf(read, headerKeys) {
+  if (!headerKeys.length) return [];
+  const out = [];
+  const seen = new Map();
+  for (const r of await read(schemasStatement(rel().SCHEMA), { keys: headerKeys })) {
+    if (!keyed(r.tapestryKey)) continue;
+    const id = JSON.stringify([r.concept, r.tapestryKey]);
+    if (!seen.has(id)) {
+      seen.set(id, { tapestryKey: r.tapestryKey, name: text(r.name), concept: r.concept, json: null });
+      out.push(seen.get(id));
+    }
+    const s = seen.get(id);
+    if (s.json === null && r.json !== null && r.json !== undefined) s.json = r.json;
+  }
+  return out;
+}
 
 /** The node keyed `key`, its concepts and, when asked, their keys and JSON Schema nodes (see above). */
 async function wordOf(read, key, { keys = false, schemas = false, json = false } = {}) {
@@ -98,20 +122,9 @@ async function wordOf(read, key, { keys = false, schemas = false, json = false }
     .map((k) => ({ tapestryKey: k, name: names.get(k), key: oKeys.get(k) || null, sets: sets.get(k) || [] }))
     .sort(nameOrder);
 
-  const schemaNodes = [];
-  if (schemas && conceptKeys.length) {
-    const seen = new Map();
-    for (const r of await read(schemasStatement(rel().SCHEMA, json), { keys: conceptKeys })) {
-      if (!keyed(r.tapestryKey) || !names.has(r.concept)) continue;
-      const id = JSON.stringify([r.concept, r.tapestryKey]);
-      if (!seen.has(id)) {
-        seen.set(id, { tapestryKey: r.tapestryKey, name: text(r.name), concept: r.concept, ...(json ? { json: null } : {}) });
-        schemaNodes.push(seen.get(id));
-      }
-      const s = seen.get(id);
-      if (json && s.json === null && r.json !== null && r.json !== undefined) s.json = r.json;
-    }
-  }
+  const schemaNodes = schemas && conceptKeys.length
+    ? (await schemaNodesOf(read, conceptKeys)).map((s) => (json ? s : { tapestryKey: s.tapestryKey, name: s.name, concept: s.concept }))
+    : [];
   return { node, concepts, schemaNodes };
 }
 
@@ -142,4 +155,4 @@ function storedJsonOf(key) {
   }
 }
 
-module.exports = { UNKNOWN_NODE, wordOf, nameOrder, schemaOrder, fieldsNamed, storedJsonOf };
+module.exports = { UNKNOWN_NODE, wordOf, schemaNodesOf, nameOrder, schemaOrder, fieldsNamed, storedJsonOf };
