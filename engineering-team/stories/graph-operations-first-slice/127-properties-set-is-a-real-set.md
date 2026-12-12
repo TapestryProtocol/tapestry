@@ -57,3 +57,9 @@ These three are P-213's, for the Architect to answer in the ADR, with David ruli
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0127-properties-set-is-a-real-set.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/127-properties-set-is-a-real-set.test-plan.md`
 - Review: (filled in after Review phase)
+
+## Deviations
+
+- **Two code paths for "in line", one meaning (Implementation).** Decision 1's alignment runs as `K.alignPropertiesSet` for create-concept and the property writes' `commit`, built from statements the operation suites' fake graph already runs (the lock copy, the node read, one relationship MERGE per missing element, and one label statement), with the caller passing the concept's tree. The migration runs the same judgement as one batch statement, `K.ALIGN_PROPERTIES_SETS`, 200 sets a statement, because Decision 6 asks for batches that lock their sets before they read. The nodes above property's superset, where a link would loop, are read once by `_sets.js`'s `ancestors` walk and passed in, so no new variable-length class-thread pattern joins the loops sweep's list. The ADR names one helper for all three; the result is the same set of labels and links.
+- **create-concept labels the Properties Set as it makes it.** The `Set` label goes on in the node's CREATE (from `conceptNodes`' `propertiesSet`), not by a later label statement, so a fresh concept writes nothing the fake graph can't run.
+- **The set deriver starts from a set's own list only when it holds a type beyond word, superset and set.** Decision 7 read alone would reorder a firmware superset whose letter lists `["word", "set", "superset"]`; the ADR's Consequences say only a set whose stored list holds more than those three changes, and seed-firmware's SF33 pins the old order for such a superset. Every other set's entry is as before.

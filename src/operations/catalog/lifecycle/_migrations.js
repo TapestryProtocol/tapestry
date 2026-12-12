@@ -597,6 +597,138 @@ function describeWord(report) {
   return words.join(' ');
 }
 
+// ── properties-sets-are-sets (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127
+//  Decision 6) ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+// Each concept's Properties Set becomes a real set (Decision 1): labelled Set, under property's superset, holding the
+// concept's property tree. create-concept makes it so, and every property write keeps it so; this mends the concepts
+// made before, firmware's among them. It adds a label and links and deletes nothing (BIBLE §30).
+const PS_BATCH = 200;
+const PS_SHOWN = 20;
+const PS_KINDS = ['other-author', 'no-properties-set', 'would-loop'];
+
+/** Every concept header, with each Properties Set an IS_THE_PROPERTIES_SET_FOR link names for it, and their authors. */
+const PS_HEADERS = (R) => `MATCH (h) WHERE h:ConceptHeader OR h:ListHeader
+  OPTIONAL MATCH (h)<-[:${R.PROPERTIES}]-(ps:TapestryNode)
+  RETURN h.tapestryKey AS header, h.name AS name, h.pubkey AS author, ps.tapestryKey AS ps, ps.pubkey AS psAuthor`;
+/** Every node above property's superset, each once, by the class-thread walk link-set uses: a link from property's superset to one of them would close a loop. */
+async function aboveProperty(q, superset) {
+  const up = await require('../graph/_sets').ancestors(q, superset);
+  return new Set([...up.values()].flat());
+}
+
+/**
+ * What the graph holds: property's superset, and each of the assistant's concepts' Properties Sets, judged by Decision
+ * 1. → { property, owed: [{ ps, header, name, labels, links, elements }], leftOut, twoPropertiesSets, extras }, or
+ * { property: null, why } with no assistant key, no property concept or no superset for it. A concept is left out as
+ * other-author when its header, or every Properties Set it has, is another author's (theirs is their claim, design D4);
+ * as no-properties-set when it has none; a Properties Set that is a Superset, or above property's superset, as would-loop.
+ */
+async function surveyProps(system) {
+  const K = concepts();
+  const q = (cypher, params) => read(system, cypher, params);
+  const ta = K.assistant();
+  if (!ta) return { property: null, why: 'the instance has no assistant key' };
+  const property = await K.propertySuperset(q);
+  if (!property) return { property: null, why: `the graph has no property concept with a superset at ${K.firmwareUuid('property')}` };
+  const R = K.rel();
+  const byHeader = new Map();
+  for (const r of await q(PS_HEADERS(R))) {
+    if (typeof r.header !== 'string') continue;
+    if (!byHeader.has(r.header)) byHeader.set(r.header, { header: r.header, name: typeof r.name === 'string' ? r.name : null, author: r.author, sets: new Set(), others: 0 });
+    const h = byHeader.get(r.header);
+    if (typeof r.ps === 'string') { if (r.psAuthor === ta) h.sets.add(r.ps); else h.others++; }
+  }
+  const above = await aboveProperty(q, property);
+  const leftOut = Object.fromEntries(PS_KINDS.map((k) => [k, 0]));
+  const judged = [];
+  let twoPropertiesSets = 0;
+  for (const h of [...byHeader.values()].sort((a, b) => (a.header < b.header ? -1 : a.header > b.header ? 1 : 0))) {
+    if (h.author !== ta || (!h.sets.size && h.others)) { leftOut['other-author']++; continue; }
+    if (!h.sets.size) { leftOut['no-properties-set']++; continue; }
+    if (h.sets.size > 1) twoPropertiesSets++;
+    for (const ps of [...h.sets].sort()) judged.push({ ps, header: h.header, name: h.name });
+  }
+  const state = await K.propertiesSetState(q, { sets: judged.map(({ ps, header }) => ({ ps, header })), propertySuperset: property });
+  const owed = [];
+  let extras = 0;
+  for (const j of judged) {
+    const s = state.get(j.ps);
+    if (!s) continue;
+    extras += s.extras;
+    if (s.superset || above.has(j.ps)) { leftOut['would-loop']++; continue; }
+    const need = { labels: s.labelled ? 0 : 1, links: s.linked ? 0 : 1, elements: s.missing };
+    if (need.labels || need.links || need.elements) owed.push({ ...j, ...need });
+  }
+  owed.sort((a, b) => (a.ps < b.ps ? -1 : a.ps > b.ps ? 1 : 0));
+  return { property, owed, leftOut, twoPropertiesSets, extras, above: [...above].sort() };
+}
+const PS_NOTE = (why) => `The graph has no property concept to put Properties Sets under (${why}), so there is nothing to make a set. Install the firmware with lifecycle seed-firmware; this migration can run after that.`;
+const psNames = (list) => [...new Set(list.map((x) => x.name || x.header))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+async function planProps(system) {
+  const sv = await surveyProps(system);
+  if (!sv.property) return { applied: true, needsBackup: false, changes: { labels: 0, links: 0, elements: 0 }, details: { property: null, leftOut: null, twoPropertiesSets: 0, extras: 0, concepts: [] }, note: PS_NOTE(sv.why) };
+  const sum = (k) => sv.owed.reduce((n, x) => n + x[k], 0);
+  const changes = { labels: sum('labels'), links: sum('links'), elements: sum('elements') };
+  const owed = sv.owed.length > 0;
+  return {
+    applied: !owed,
+    needsBackup: owed,
+    changes,
+    details: { property: sv.property, leftOut: sv.leftOut, twoPropertiesSets: sv.twoPropertiesSets, extras: sv.extras, concepts: psNames(sv.owed).slice(0, PS_SHOWN) },
+  };
+}
+
+/**
+ * The owed Properties Sets in tapestryKey order, PS_BATCH to a statement (_concepts.js's ALIGN_PROPERTIES_SETS), each
+ * statement its own transaction: it locks its sets before it reads, then reads each one's tree and merges what is
+ * missing. A set deleted since the survey matches nothing. After each batch commits, each changed Properties Set is
+ * derived again (lifecycle seed-firmware's refreshCache); each failure counts in cacheOutOfDate. Property's superset
+ * and the properties themselves get their new lists at the next cache rebuild.
+ */
+async function applyProps(plan, system, progress) {
+  const sv = await surveyProps(system);
+  const report = { labelled: 0, linked: 0, elementsAdded: 0, extras: sv.extras || 0, leftOut: sv.leftOut || null, cacheOutOfDate: 0, first: [] };
+  if (!sv.property) return report;
+  const K = concepts();
+  const statement = K.ALIGN_PROPERTIES_SETS(K.rel());
+  const names = new Map(sv.owed.map((x) => [x.ps, x.name || x.header]));
+  const changed = [];
+  for (let i = 0; i < sv.owed.length; i += PS_BATCH) {
+    const batch = sv.owed.slice(i, i + PS_BATCH);
+    progress({ stage: 'align', done: i, of: sv.owed.length });
+    const rows = await write(system, statement, { rows: batch.map(({ ps, header }) => ({ ps, header })), superset: sv.property, above: sv.above });
+    const done = [];
+    for (const r of rows || []) {
+      if (r.loops) { report.leftOut['would-loop']++; continue; }
+      if (r.labelled) report.labelled++;
+      if (r.linked) report.linked++;
+      report.elementsAdded += Number(r.elementsAdded) || 0;
+      if (r.labelled || r.linked || Number(r.elementsAdded)) done.push(r.key);
+    }
+    changed.push(...done);
+    if (done.length) report.cacheOutOfDate += await require('./_seed').refreshCache({ json: done, records: [] });
+  }
+  progress({ stage: 'align', done: sv.owed.length, of: sv.owed.length });
+  report.first = [...new Set(changed.map((k) => names.get(k)))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).slice(0, PS_SHOWN);
+  return report;
+}
+
+function describeProps(report) {
+  const n = report.labelled;
+  const words = [`Made ${n} concept${n === 1 ? "'s Properties Set" : "s' Properties Sets"} a real set, labelled Set and under property's superset${report.first.length ? `: ${report.first.join(', ')}${report.first.length < Math.max(n, report.linked) ? ', and more' : ''}` : ''}.`];
+  words.push(`Linked ${report.linked} under property's superset, and added ${report.elementsAdded} element link${report.elementsAdded === 1 ? '' : 's'} to the concepts' properties. Nothing was deleted.`);
+  if (report.extras) words.push(`${report.extras} element${report.extras === 1 ? '' : 's'} a Properties Set holds outside its concept's properties ${report.extras === 1 ? 'was' : 'were'} kept.`);
+  if (report.cacheOutOfDate) words.push(`${report.cacheOutOfDate} cached cop${report.cacheOutOfDate === 1 ? 'y' : 'ies'} couldn't be derived again: cache rebuild mends ${report.cacheOutOfDate === 1 ? 'it' : 'them'}.`);
+  const left = report.leftOut ? PS_KINDS.filter((k) => report.leftOut[k]) : [];
+  if (left.length) {
+    const said = { 'other-author': 'of another author, whose properties are that author\'s claim', 'no-properties-set': 'with no Properties Set, for which none is made', 'would-loop': "whose Properties Set is a superset or above property's superset, where the link would close a loop" };
+    words.push(`Left out: ${left.map((k) => `${report.leftOut[k]} concept${report.leftOut[k] === 1 ? '' : 's'} ${said[k]}`).join('; ')}.`);
+  }
+  return words.join(' ');
+}
+
 // ── The list ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const MIGRATIONS = [
@@ -636,6 +768,15 @@ const MIGRATIONS = [
     plan: planWord,
     apply: applyWord,
     describe: describeWord,
+  },
+  {
+    name: 'properties-sets-are-sets',
+    summary: "Make each concept's Properties Set a real set: label it Set, put it under property's superset, and make each of the concept's properties an element of it, where it lacks any of them; nothing is deleted",
+    // Firmware's concepts are mended too, so the installed-firmware list isn't read (ADR graph-operations-first-slice/0127 Decision 6).
+    requires: ['tapestry-keys'],
+    plan: planProps,
+    apply: applyProps,
+    describe: describeProps,
   },
 ];
 

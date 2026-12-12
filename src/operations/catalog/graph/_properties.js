@@ -185,6 +185,20 @@ const ELEMENTS = Object.freeze({
 const FILLED_IN = Object.freeze({ type: 'array', items: { type: 'string', enum: ['$schema', 'type', 'required', 'definitions'] }, description: "What the write filled in at the schema's top level, which the json-schema concept requires and it lacked: $schema (draft 2020-12), type object, an empty required list and empty definitions (Decision 3)" });
 const LETTER = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node that has a letter (a schema node, a primary property, a property tree graph or a property node that came from an event), which now differs from it until export nostr (A10.34) sends a new one' });
 const CACHE = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (A10.36)' });
+/** The concept's Properties Set, as the write left it (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127 Decision 3). */
+const PROPERTIES_SET = Object.freeze({
+  type: 'object',
+  nullable: true,
+  required: ['key', 'labelled', 'linked', 'elementsAdded', 'extras'],
+  description: "The concept's Properties Set, a set under property's superset that holds the concept's properties, its primary property among them: every write keeps it so, and brings one made before it in line. Null when the concept has no Properties Set, which no write makes",
+  properties: {
+    key: { type: 'string', description: "The Properties Set's tapestryKey" },
+    labelled: { type: 'boolean', description: 'Whether this call gave it the label Set' },
+    linked: { type: 'boolean', description: "Whether this call put it under property's superset" },
+    elementsAdded: { type: 'integer', description: 'How many of the concept\'s properties this call made elements of it: each property it made, and each it lacked' },
+    extras: { type: 'integer', description: "How many of its elements aren't the concept's properties: they are kept, never taken out" },
+  },
+});
 
 // ── the inputs that need no graph (step 1) ──
 /** A field key given as a name: cleaned with create-concept's cleanName, then checked (Decision 4). → the key, or bad-name. */
@@ -884,6 +898,14 @@ async function commit(tx, read, st, { target, frame }) {
   }
   for (const a of adds) await E.addTags(tx, a.key, E.tagRows(a.uuid, a.tags, a.from));
   for (const k of drops) await tx.run(TAG_DELETE, { key: k });
+  // The concept's Properties Set, kept a real set (story graph-operations-first-slice #127, ADR
+  // graph-operations-first-slice/0127 Decision 3): locked, then labelled Set, under property's superset, and holding
+  // every node of the tree as written. A property made here becomes an element; one taken out took its link with it
+  // (DETACH DELETE). A concept made before the story is brought fully in line. With no Properties Set, nothing is made.
+  const ps = st.propertiesSet
+    ? { key: st.propertiesSet.key, ...(await K.alignPropertiesSet(tx, read, { header: h.key, propertiesSet: st.propertiesSet.key, propertySuperset: inst.superset, tree: kept.map((r) => ids.get(r.ref).key) })) }
+    : null;
+  if (ps) delete ps.loops;
 
   // ── what was written is checked (step 11; Decision 10) ──
   // Each node written, against each concept it is an element of, word's and graphContext's aside, as the rule
@@ -959,10 +981,13 @@ async function commit(tx, read, st, { target, frame }) {
   for (const c of own.changed) changes.push(entry('property-changed', c, { was: shapeOf(c.was), now: shapeOf(c.now) }, false));
   for (const r of own.removed) changes.push(removedEntry(r, false));
   if (docChanged) changes.push({ change: 'schema-changed', concept: h.key, node: st.schemaNode.key, was: st.doc0 === null ? null : copy(st.doc0), now: copy(newDoc) });
+  if (ps && (ps.labelled || ps.linked || ps.elementsAdded)) {
+    changes.push({ change: 'properties-set-aligned', concept: h.key, node: ps.key, labelled: ps.labelled, linked: ps.linked, elementsAdded: ps.elementsAdded });
+  }
 
   const touched = [...removedRecs, ...rewritten, ...coreWrites.map((c) => c.node)];
   return {
-    t0, t1, t2, plan1, newDoc, filledIn, docChanged, elements, changes,
+    t0, t1, t2, plan1, newDoc, filledIn, docChanged, elements, changes, propertiesSet: ps,
     letterOutOfDate: touched.some((r) => r.hasLetter === true),
     cacheOutOfDate: touched.some((r) => r.cached === true),
     caughtUp: { added: caught.added.map((a) => now(a.ref)), changed: caught.changed.map((c) => now(c.ref)), removed: caught.removed.map((r) => thenIn(t0)(r.ref)) },
@@ -1112,7 +1137,7 @@ module.exports = {
   NOT_INSTALLED, UNKNOWN_CONCEPT, FIRMWARE_CONCEPT, NOT_OWN_CONCEPT, NO_PRIMARY_PROPERTY, NOT_WRAPPED_NOW, NOT_WRAPPED_GIVEN,
   UNREADABLE_SCHEMA, TANGLED_TREE, NOT_OWN_NODE, BAD_NAME, BAD_TYPE, BAD_DESCRIPTION, BAD_PARENT, BAD_SCHEMA, NAME_IN_USE,
   HAS_PROPERTIES, MARKED_FIELD, SCHEMA_TOO_LARGE, NO_FREE_ADDRESS, NOTHING_TO_CHANGE, UNKNOWN_PROPERTY,
-  PIECE_INPUT, PROPERTY, PROPERTIES, CAUGHT_UP, ELEMENTS, FILLED_IN, LETTER, CACHE,
+  PIECE_INPUT, PROPERTY, PROPERTIES, CAUGHT_UP, ELEMENTS, FILLED_IN, LETTER, CACHE, PROPERTIES_SET,
   isObject, has, copy, same, typesOf, show, cleanKey, cleanDescription, typeProblem, keyProblem, parseObject, pieceInput,
   pieceOf, viewType, viewOf, documentOf, withFillIns, schemaProblem, placeOf,
   childrenOf, below, pathOf, definitionOf, sectionOf, requiredIn, findRec, defAt, planFor, differences,

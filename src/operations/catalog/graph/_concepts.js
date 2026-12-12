@@ -22,6 +22,13 @@
  *   supersetsOf(read, slugs)                      each firmware concept's superset, or the refusal not-installed
  *   freeD(read, name, ta)                         the first free d-tag for a name, or null (Decision 3)
  *   lock(tx)                                      the lock every concept write takes first (Decision 6)
+ *   propertySuperset(read)                        property's superset, or null (story graph-operations-first-slice #127,
+ *                                                 ADR graph-operations-first-slice/0127)
+ *   alignPropertiesSet(tx, read, { header, propertiesSet, propertySuperset, tree })
+ *                                                 makes a concept's Properties Set a real set: labelled Set, under
+ *                                                 property's superset, holding its property tree (ADR 0127 Decision 1)
+ *   propertiesSetState(read, { sets, propertySuperset })  what each Properties Set lacks, writing nothing
+ *   isPropertiesSet(read, key)                    whether a node is a concept's Properties Set (ADR 0127 Decision 4)
  *   renameRows(...)                               the rename rule: what a rename writes (Decision 9)
  *   the shared refusals, and the answer's schemas
  *
@@ -55,6 +62,12 @@ const CORE = Object.freeze({
  * asks of every concept whose intension is a JSON schema.
  */
 const UNDER = Object.freeze(['word']);
+/**
+ * What makes a concept's Properties Set a real set (story graph-operations-first-slice #127, ADR
+ * graph-operations-first-slice/0127 Decisions 1, 2 and 5): the label Set, and a link from the superset of the firmware
+ * concept named by `under`, property's. CORE.properties.label stays null, so firmware's target is unchanged.
+ */
+const PROPERTIES_SET = Object.freeze({ label: 'Set', under: 'property' });
 /** The firmware concepts a new concept's nodes name: each z tag's, and concept-header for the header. All must be installed. */
 const FIRMWARE_SLUGS = Object.freeze(['concept-header', 'superset', 'set', 'word', 'json-schema', 'primary-property', 'property', 'properties-set', 'property-tree-graph', 'graph', 'concept-graph', 'core-nodes-graph']);
 /**
@@ -478,8 +491,11 @@ function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null,
   ];
   // D9: each node an element of the concepts a reinstall leaves it in (Amendment 2). `under` names the firmware
   // concepts whose superset holds the new superset (story graph-operations-first-slice #104, ADR 0104 Decision 1):
-  // word's, so the firmware's R10 holds for each element of the new concept.
-  return { nodes, wiring, memberships: MEMBERSHIPS, membershipType: R.TERM, under: UNDER };
+  // word's, so the firmware's R10 holds for each element of the new concept. `propertiesSet` says what makes the
+  // Properties Set a real set (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127 Decisions 2
+  // and 5): its label, and the firmware concept whose superset it goes under. create-concept applies it with
+  // alignPropertiesSet; firmware's target doesn't read it, so the target is as before.
+  return { nodes, wiring, memberships: MEMBERSHIPS, membershipType: R.TERM, under: UNDER, propertiesSet: { ...PROPERTIES_SET } };
 }
 
 // ── reading concepts ──
@@ -867,6 +883,147 @@ async function owedWordLink(read, supersets) {
   return new Set(rows.filter((r) => typeof r.superset === 'string' && !isFirmware(r.uuid)).map((r) => r.superset));
 }
 
+// ── a concept's Properties Set (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127
+//  Decisions 1, 4 and 6) ──
+/**
+ * The concept's property tree inside one statement, for the Properties Set `ps` of the header `h`: its primary property
+ * (the start of an IS_THE_PRIMARY_PROPERTY_FOR link to h, labelled Property) and every Property that reaches it by
+ * IS_A_PROPERTY_OF, to the depth _properties.js's TREE_KEYS reads, each once. It leaves `tree`, a list of nodes, with
+ * the variables named in `keep`.
+ */
+const TREE_OF = (R, keep) => `OPTIONAL MATCH (h)<-[:${R.PRIMARY}]-(pp:Property)
+     OPTIONAL MATCH (p:Property)-[:${R.MEMBER}*1..${require('./_properties').MAX_DEPTH + 1}]->(pp)
+     WITH DISTINCT ${keep}, pp, p
+     WITH ${keep}, collect(DISTINCT pp) + collect(DISTINCT p) AS tree`;
+/**
+ * The one statement that makes Properties Sets in line (Decision 1): for each row { ps, header } of $rows, the
+ * Properties Set keyed ps is locked, all of them before anything is read (the collect is an aggregation, as
+ * word-over-concepts locks its supersets); then, unless it is a Superset or above property's superset ($superset), where
+ * the link would close a loop ($above: the tapestryKeys above property's superset, which the caller reads), it is labelled Set, linked under property's superset by the class thread's propagation
+ * type, and given an element link to each node of its concept's property tree it lacks. Nothing is deleted: an element
+ * outside the tree is an extra, counted and kept (BIBLE §30). A set deleted since it was named matches nothing. Every
+ * MERGE is idempotent, so a second run writes nothing. → a row for each set matched: { key, loops, labelled, linked,
+ * elementsAdded, extras }, labelled and linked true when this statement added them.
+ */
+const ALIGN_PROPERTIES_SETS = (R) => `UNWIND $rows AS row
+     MATCH (ps:TapestryNode {tapestryKey: row.ps}) WHERE NOT ps:GraphChange
+     SET ps.tapestryLock = true
+     REMOVE ps.tapestryLock
+     WITH collect({ps: ps, header: row.header}) AS locked
+     MATCH (sup:TapestryNode {tapestryKey: $superset}) WHERE NOT sup:GraphChange
+     UNWIND locked AS x
+     WITH sup, x.ps AS ps, x.header AS hk
+     MATCH (h:TapestryNode {tapestryKey: hk})<-[:${R.PROPERTIES}]-(ps)
+     ${TREE_OF(R, 'sup, ps')}
+     WITH sup, ps, tree, (ps:Superset OR ps.tapestryKey IN $above) AS loops, ps:Set AS wasSet, EXISTS { MATCH (sup)-[:${R.PROP}]->(ps) } AS wasLinked,
+       [n IN tree WHERE NOT (ps)-[:${R.TERM}]->(n)] AS missing
+     FOREACH (_ IN CASE WHEN loops THEN [] ELSE [1] END | SET ps:Set MERGE (sup)-[:${R.PROP}]->(ps))
+     FOREACH (n IN CASE WHEN loops THEN [] ELSE missing END | MERGE (ps)-[:${R.TERM}]->(n))
+     RETURN ps.tapestryKey AS key, loops, (NOT loops AND NOT wasSet) AS labelled, (NOT loops AND NOT wasLinked) AS linked,
+       CASE WHEN loops THEN 0 ELSE size(missing) END AS elementsAdded, size([(ps)-[:${R.TERM}]->(e) WHERE NOT e IN tree | e]) AS extras`;
+/**
+ * What each Properties Set lacks, read and written nothing: for each row { ps, header } of $rows, whether it is
+ * labelled Set, whether property's superset ($superset) links to it, whether it is a Superset, how many nodes of its
+ * concept's tree it doesn't hold, and how many elements outside the tree it holds.
+ */
+const PROPERTIES_SETS_STATE = (R) => `UNWIND $rows AS row
+     MATCH (ps:TapestryNode {tapestryKey: row.ps})
+     MATCH (h:TapestryNode {tapestryKey: row.header})<-[:${R.PROPERTIES}]-(ps)
+     ${TREE_OF(R, 'ps')}
+     OPTIONAL MATCH (sup:TapestryNode {tapestryKey: $superset})
+     RETURN ps.tapestryKey AS key, ps:Set AS labelled, ps:Superset AS superset, EXISTS { MATCH (sup)-[:${R.PROP}]->(ps) } AS linked,
+       size([n IN tree WHERE NOT (ps)-[:${R.TERM}]->(n)]) AS missing, size([(ps)-[:${R.TERM}]->(e) WHERE NOT e IN tree | e]) AS extras`;
+
+/**
+ * The tapestryKey of property's superset, the superset of the concept at property's address; null with none, or no
+ * assistant. The first by tapestryKey, as supersetsOf takes it (wordSuperset's read, for property).
+ */
+async function propertySuperset(read) {
+  if (!assistant()) return null;
+  const uuid = firmwareUuid(PROPERTIES_SET.under);
+  if (!uuid) return null;
+  const rows = await read(
+    `MATCH (h:${FIRMWARE_HEADER_LABELS} {uuid: $uuid})-[:${rel().INIT}]->(s:TapestryNode) WHERE s:Superset RETURN s.tapestryKey AS superset ORDER BY superset LIMIT 1`,
+    { uuid },
+  );
+  return rows.length && typeof rows[0].superset === 'string' ? rows[0].superset : null;
+}
+
+/** The label a Properties Set is given, one statement for the node keyed $key. */
+const LABEL_STATEMENT = `MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange SET n:${PROPERTIES_SET.label} RETURN count(n) AS n`;
+/** The elements a node holds directly, by the class thread's termination type. */
+const HELD_STATEMENT = (TERM) => `MATCH (ps:TapestryNode {tapestryKey: $key})-[:${TERM}]->(e:TapestryNode) WHERE NOT e:GraphChange RETURN e.tapestryKey AS key`;
+
+/**
+ * Make one concept's Properties Set in line (Decision 1), in the caller's transaction, under its own lock: labelled
+ * Set, linked under property's superset, and given an element link to each node of `tree`, the tapestryKeys of the
+ * concept's property tree as the caller wrote it (the primary property, and every property below it). Each write is
+ * one of the statements the operations already send: _sets.js's lock, a MERGE between two keyed nodes, and the label.
+ * Nothing is deleted: an element outside the tree is an extra, counted and kept (BIBLE §30). Called a second time it
+ * writes nothing. A Properties Set that is a Superset, or above property's superset, would close a loop: it is left as
+ * it is (`loops`). `header` names the concept, for callers' messages. → { labelled, linked, elementsAdded, extras, loops },
+ * what this call added and the extras it found; all false and 0 when the set is gone.
+ */
+async function alignPropertiesSet(tx, read, { header, propertiesSet, propertySuperset: superset, tree }) { // eslint-disable-line no-unused-vars
+  const S = require('./_sets');
+  const { TERM } = rel();
+  const none = { labelled: false, linked: false, elementsAdded: 0, extras: 0, loops: false };
+  if (typeof propertiesSet !== 'string' || typeof superset !== 'string') return none;
+  await S.lockNode(tx, propertiesSet);
+  const node = await S.nodeOf(read, propertiesSet);
+  if (!node) return none;
+  const want = [...new Set((tree || []).filter((k) => typeof k === 'string' && k))];
+  const held = new Set((await read(HELD_STATEMENT(TERM), { key: propertiesSet })).map((r) => r.key).filter((k) => typeof k === 'string'));
+  const extras = [...held].filter((k) => !want.includes(k)).length;
+  if (node.labels.includes('Superset') || S.isAbove(await S.ancestors(read, superset), propertiesSet)) return { ...none, extras, loops: true };
+  const out = { ...none, extras };
+  if (!node.labels.includes(PROPERTIES_SET.label)) {
+    const { rows } = await tx.run(LABEL_STATEMENT, { key: propertiesSet });
+    if (!rows.length || Number(rows[0].n) !== 1) throw new Error(`the Properties Set ${propertiesSet} went missing while it was labelled`);
+    out.labelled = true;
+  }
+  if (!(await S.isLinked(read, superset, propertiesSet))) {
+    await S.linkUnder(tx, superset, propertiesSet);
+    out.linked = true;
+  }
+  for (const k of want.filter((x) => !held.has(x))) {
+    const { rows } = await tx.run(
+      `MATCH (a:TapestryNode {tapestryKey: $from}) WHERE NOT a:GraphChange
+       MATCH (b:TapestryNode {tapestryKey: $to}) WHERE NOT b:GraphChange
+       MERGE (a)-[r:\`${TERM}\`]->(b)
+       RETURN count(r) AS n`,
+      { from: propertiesSet, to: k },
+    );
+    if (!rows.length || Number(rows[0].n) !== 1) throw new Error(`the Properties Set's ${TERM} to ${k} found ${rows.length ? rows[0].n : 0} pairs of nodes to join, not 1`);
+    out.elementsAdded++;
+  }
+  return out;
+}
+
+/**
+ * What each Properties Set lacks, as Decision 1 reads it, writing nothing: `sets` is [{ ps, header }] →
+ * Map(ps → { labelled, linked, superset, missing, extras }), missing and extras counts. A set that isn't found, or isn't
+ * the header's, has no entry.
+ */
+async function propertiesSetState(read, { sets, propertySuperset: superset }) {
+  const out = new Map();
+  const R = rel();
+  for (let i = 0; i < sets.length; i += 1000) {
+    const rows = await read(PROPERTIES_SETS_STATE(R), { rows: sets.slice(i, i + 1000), superset });
+    for (const r of rows || []) {
+      if (typeof r.key !== 'string') continue;
+      out.set(r.key, { labelled: r.labelled === true, linked: r.linked === true, superset: r.superset === true, missing: Number(r.missing) || 0, extras: Number(r.extras) || 0 });
+    }
+  }
+  return out;
+}
+
+/** Is the node keyed `key` a concept's Properties Set: the start of an IS_THE_PROPERTIES_SET_FOR link (Decision 4)? */
+async function isPropertiesSet(read, key) {
+  const rows = await read(`MATCH (h:TapestryNode)<-[:${rel().PROPERTIES}]-(ps:TapestryNode {tapestryKey: $key}) RETURN DISTINCT ps.tapestryKey AS key`, { key });
+  return rows.length > 0;
+}
+
 /** C3: the superset of each firmware concept named, by slug; refuses not-installed, naming the first missing. */
 async function supersetsOf(read, slugs) {
   const uuids = Object.fromEntries(slugs.map((s) => [s, firmwareUuid(s)]));
@@ -1056,4 +1213,6 @@ module.exports = {
   conceptNodes, readJson, derivedOf, headerOf, ownConcepts, standingAt, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, headersAt,
+  // A concept's Properties Set (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127).
+  PROPERTIES_SET, ALIGN_PROPERTIES_SETS, propertySuperset, alignPropertiesSet, propertiesSetState, isPropertiesSet,
 };

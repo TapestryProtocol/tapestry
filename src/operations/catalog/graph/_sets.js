@@ -26,7 +26,9 @@
  *   ancestors(read, from, { skip, nodes })         the class thread above `from`, Map(child → [parent]) (Decision 8)
  *   isAbove(up, key), chain(up, from, to)          whether a walk reached `key`, and the path up from `from` to `to`
  *   childrenOf(read, key)                          R4: a node's direct sets
- *   requireEnds(tx, { set, parent })               link-set's and unlink-set's first two steps (Decision 1)
+ *   requireEnds(tx, { set, parent })               link-set's and unlink-set's first two steps (Decision 1), and the
+ *                                                  properties-set refusal (story #127, ADR 0127 Decision 4)
+ *   refusePropertiesSet(read, node, input)         properties-set when the node is a concept's Properties Set
  *   firmwareSetOf(uuid)                            the installed-firmware list's address, when firmware made the set
  *   isFirmwareLink(read, parentNode, setNode)      { part, what } when firmware made the link, or null; reads nothing
  *   firmwarePrunes(read, { parent, set, before })  the links firmware's prune would take out (Decision 6); under word's
@@ -42,7 +44,8 @@
  *
  * And what the set writes share (story graph-operations-first-slice #27, ADR graph-operations-first-slice/0027):
  * graph create-set, and graph delete-set's reading of a set (_removal.js holds the rest of it).
- *   requireParent(tx, parent)                      unknown-node, then not-a-parent, as link-set reads a parent (Decision 4)
+ *   requireParent(tx, parent)                      unknown-node, then not-a-parent, as link-set reads a parent (Decision 4),
+ *                                                  then properties-set
  *   linkUnder(tx, parent, set)                     one class-thread link from parent to set, by link-set's MERGE (Decision 11)
  *   setJson({ name, slug, description, others })   a set's word-wrapper JSON, as firmware's set files hold it (Decision 9)
  *   setTags({ d, name, setConcept, parent, description, json })  the tags of the letter a set write would sign (Decision 10)
@@ -77,6 +80,12 @@ function aliases() {
 const UNKNOWN_SET_OR_PARENT = Object.freeze({ code: 'unknown-node', status: 404, when: 'A set or parent that names no node of the graph (a change entry is not one); the refusal names which' });
 const NOT_A_SET = Object.freeze({ code: 'not-a-set', status: 409, when: "A set that is neither a set nor a superset: an element, a concept header (the refusal names its superset, the key to pass), a node with no address, such as one of the trust pipeline's card sets, or any other node" });
 const NOT_A_PARENT = Object.freeze({ code: 'not-a-parent', status: 409, when: "A parent that is neither a superset nor a set: an element, a concept header (the refusal names its superset, the key to pass), a node with no address, such as one of the trust pipeline's card sets, or any other node" });
+/**
+ * A concept's Properties Set as a set write's set, parent, from or to (story graph-operations-first-slice #127, ADR
+ * graph-operations-first-slice/0127 Decision 4): its links belong to its concept's property writes, as word's link to a
+ * concept belongs to create-concept.
+ */
+const PROPERTIES_SET = Object.freeze({ code: 'properties-set', status: 409, when: "A concept's Properties Set, the set under property's superset that holds the concept's properties: its place and what it holds follow its concept's properties, which graph add-property and graph remove-property change, so no set write puts a set under it, moves it or names it as a move's from or to; the refusal names it and its input" });
 
 /** The link an answer is about. */
 const LINK = Object.freeze({
@@ -272,6 +281,8 @@ async function requireEnds(tx, { set, parent }) {
   if (!setNode || !parentNode) throw new Error('the set or the parent went missing after it was found');
   if (kindOf(setNode) === 'other') throw refusal(NOT_A_SET.code, say.notASet(setNode, await supersetOf(read, set)), { input: 'set' });
   if (kindOf(parentNode) === 'other') throw refusal(NOT_A_PARENT.code, say.notAParent(parentNode, await supersetOf(read, parent)), { input: 'parent' });
+  await refusePropertiesSet(read, setNode, 'set');
+  await refusePropertiesSet(read, parentNode, 'parent');
   return { setNode, parentNode };
 }
 
@@ -459,6 +470,7 @@ async function requireParent(tx, parent) {
   const node = await nodeOf(read, parent);
   if (!node) throw new Error('the parent went missing after it was found');
   if (kindOf(node) === 'other') throw refusal(NOT_A_PARENT.code, say.notAParent(node, await supersetOf(read, parent)), { input: 'parent' });
+  await refusePropertiesSet(read, node, 'parent');
   return node;
 }
 
@@ -661,8 +673,19 @@ async function requireReached(read, node, input) {
   throw refusal(UNREACHED_PARENT.code, `No superset reaches ${describe(node)}, which ${input} names: no IS_THE_CONCEPT_FOR link ends at it or at any node above it, so by the firmware's rules it is no set, and nothing may go under it. Nothing changed. Put it under a superset, or under a set a superset reaches, first (graph link-set), or delete it (graph delete-set).`, { input });
 }
 
+/**
+ * Refuse properties-set when `node`, a node nodeOf read, is a concept's Properties Set (ADR 0127 Decision 4); `input`
+ * names the input it came from. One read, K.isPropertiesSet.
+ */
+async function refusePropertiesSet(read, node, input) {
+  if (!node || !(await require('./_concepts').isPropertiesSet(read, node.key))) return;
+  throw refusal(PROPERTIES_SET.code, `${describe(node)}, which ${input} names, is a concept's Properties Set: it holds that concept's properties, under property's superset, and graph add-property and graph remove-property change what it holds. Its place in the class thread follows them, so no set write puts a set under it, takes it from under its parent or moves an element into it or out of it. Nothing changed.`, { input });
+}
+
 module.exports = {
   UNKNOWN_SET_OR_PARENT,
+  PROPERTIES_SET,
+  refusePropertiesSet,
   NOT_A_SET,
   NOT_A_PARENT,
   LINK,

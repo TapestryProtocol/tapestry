@@ -31,6 +31,7 @@ module.exports = {
     "Changes the property whose tapestryKey is `property`, one of a concept's properties. Give any of: `type`, one of JSON Schema's seven; `required`, true or false, which lists it as required by its parent or takes it out of that list; `description` (an empty one takes it out); and `schema`, the rest of what JSON Schema says about it, as an object or its JSON text, where each keyword given takes its value and a `null` takes one out, such as {\"enum\": [\"a\", \"b\"]} or a list's {\"items\": {\"type\": \"integer\"}}. Everything else the property says stays as it was.",
     "The concept's JSON schema node is rebuilt from its properties in the same write, so every reader reads the change, and nothing is signed. A type other than object is refused while properties hang under the property (`has-properties`); with none, its empty properties and required list go. A marked field's type, or its list's item type, can't change (`marked-field`): graph unmark-field takes the mark off first. Its description, required flag and the rest can.",
     "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`), and reports on the concept's elements, judged as the rule `element-fits-schema` judges one as it stands, before and after (`elements`); none of it stops the write. The same values again change nothing and answer `unchanged`. Only this instance's own concepts change, firmware's aside; for one with a letter, `letterOutOfDate` says it no longer matches it.",
+    "As every property write, it keeps the concept's Properties Set a set under property's superset whose elements are the concept's properties, and brings one made before that in line (`propertiesSet`, null for a concept with none).",
   ].join('\n\n'),
   inputs: {
     property: N.keyInput("The tapestryKey of the property: one of a concept's properties, not its primary property"),
@@ -43,7 +44,7 @@ module.exports = {
     description: 'The property as it now is; whether it changed; which inputs changed something (`changed`); what catching up changed first; what the write filled in (`filledIn`); the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
-      required: ['outcome', 'property', 'changed', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'change'],
+      required: ['outcome', 'property', 'changed', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'propertiesSet', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['updated', 'unchanged'], description: 'updated, or unchanged when it already held every value given' },
         property: P.PROPERTY,
@@ -53,6 +54,7 @@ module.exports = {
         elements: P.ELEMENTS,
         letterOutOfDate: P.LETTER,
         cacheOutOfDate: P.CACHE,
+        propertiesSet: P.PROPERTIES_SET,
         change: CHANGE_ENTRY,
       },
     },
@@ -132,6 +134,7 @@ module.exports = {
         elements: done.elements,
         letterOutOfDate: done.letterOutOfDate,
         cacheOutOfDate: done.cacheOutOfDate,
+        propertiesSet: done.propertiesSet,
       },
       changes: done.changes,
     };
