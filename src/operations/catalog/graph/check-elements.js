@@ -29,10 +29,11 @@ const { conceptsOf } = require('./_walk');
 const { headersByKey } = require('./_concepts');
 // The concept's refusals, in graph list-elements' words, and the order by name (ADR tapestry-explorer-read/0003).
 const { conceptNode, nameOrder, UNKNOWN_NODE, NOT_A_CONCEPT } = require('./_conceptParts');
-// The JSON Schema nodes of given concepts, and the store's entry (ADR tapestry-explorer-read/0005 Decision 1).
-const { schemaNodesOf, storedJsonOf } = require('./_word');
-// The check graph check-node gives, its order, the build date and the check's schema (ADR 0007 Decision 1).
-const { checkOf, builtAtOf, checkOrder, CHECK } = require('./_check');
+// The JSON Schema nodes of given concepts, the order of the checks, and the store's entry (ADR tapestry-explorer-read/0005
+// Decision 1; ADR tapestry-explorer-read/0006 Decision 3).
+const { schemaNodesOf, schemaOrder, storedJsonOf } = require('./_word');
+// The check graph check-node gives, the build date and the check's schema (ADR 0007 Decision 1).
+const { checkOf, builtAtOf, CHECK } = require('./_check');
 
 /** How many keys one call checks at most: the address stays under about 4 KB (Decision 2, The bound). */
 const MAX_NODES = 100;
@@ -152,7 +153,7 @@ module.exports = {
         built,
         builtAt: built ? builtAtOf(raw) : null,
         json: s.json ? 'held' : s.missing ? 'missing' : 'unreadable',
-        checks: [...ownChecks.get(k), ...more].sort(checkOrder),
+        checks: [...ownChecks.get(k), ...more].sort(schemaOrder),
       };
     };
     return {

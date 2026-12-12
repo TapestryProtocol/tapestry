@@ -45,8 +45,9 @@
  *        check-node's of the concept and of each concept a contains finding at word.wordTypes wants, in check-node's
  *        order, and explorerWord.js's reasonsOf over the entry equals reasonsOf over check-node's answer; lattice's first
  *        reason is RS7's second form
- *   CE13 _check.js exports checkOf, findingOf, builtAtOf, checkOrder, FINDING and CHECK; check-node.js defines none of
- *        the four functions, takes them from ./_check, and declares _check.js's CHECK as its checks' items
+ *   CE13 _check.js exports checkOf, findingOf, builtAtOf, FINDING and CHECK; check-node.js defines none of the three
+ *        functions, takes them from ./_check, and declares _check.js's CHECK as its checks' items. The checks' order is
+ *        _word.js's schemaOrder (ADR tapestry-explorer-read/0006 Decision 3), which list-node-fields' LF10 pins
  *   CE14 _check.js's checkOf in a child, _schemas.js's validatorOf wrapped with a counter before _check.js loads: one
  *        text compiles once, checked twice or by two nodes; a changed json tag is checked by its new text; the first
  *        text after 31 other texts since it was last checked compiles no more, after 32 it compiles again (at most 32,
@@ -99,8 +100,8 @@ const ENTRY_KEYS = ['built', 'builtAt', 'checks', 'element', 'json', 'node'];
 const CHECK_KEYS = ['cause', 'concept', 'findings', 'outcome', 'problem', 'schema'];
 const FINDING_KEYS = ['keyword', 'params', 'path', 'schemaPath', 'words'];
 const INPUTS = ['concept', 'nodes', 'pov'];
-const SHARED = ['checkOf', 'findingOf', 'builtAtOf', 'checkOrder', 'FINDING', 'CHECK'];
-const MOVED = ['checkOf', 'findingOf', 'builtAtOf', 'checkOrder'];
+const SHARED = ['checkOf', 'findingOf', 'builtAtOf', 'FINDING', 'CHECK'];
+const MOVED = ['checkOf', 'findingOf', 'builtAtOf'];
 /** An entry for a key that is no element of the concept (test plan, "The read graph check-elements"). */
 const EMPTY = { built: false, builtAt: null, json: null, checks: [] };
 
@@ -565,10 +566,10 @@ function takes(code, rel, name) {
   return !!bound && new RegExp(`(?<![\\w$.])${bound[1].replace(/\$/g, '\\$')}\\s*\\.\\s*${name}\\b`).test(code);
 }
 
-test('CE13: _check.js exports checkOf, findingOf, builtAtOf and checkOrder as functions and FINDING and CHECK as schemas; check-node.js defines none of the four functions, takes each from ./_check, and declares _check.js\'s CHECK as its checks\' items, so its answer is unchanged', () => {
+test('CE13: _check.js exports checkOf, findingOf and builtAtOf as functions and FINDING and CHECK as schemas; check-node.js defines none of the three functions, takes each from ./_check, and declares _check.js\'s CHECK as its checks\' items, so its answer is unchanged', () => {
   const p = sharedParts();
   const wrong = SHARED.filter((n) => p.types[n] !== (MOVED.includes(n) ? 'function' : 'object'));
-  assert(wrong.length === 0, `_check.js exports the four functions and the two schemas (${D1}); got ${show(p.types)}`);
+  assert(wrong.length === 0, `_check.js exports the three functions and the two schemas (${D1}); got ${show(p.types)}`);
   assert(p.CHECK && p.CHECK.type === 'object' && same(p.CHECK.required, ['schema', 'concept', 'outcome', 'cause', 'problem', 'findings']) && p.FINDING && p.FINDING.type === 'object', `CHECK requires schema, concept, outcome, cause, problem and findings, as check-node.js's did, and FINDING is an object schema; got ${show({ CHECK: p.CHECK && p.CHECK.required, FINDING: p.FINDING && p.FINDING.type })}`);
   assert(same(p.items, p.CHECK), `check-node.js declares _check.js's CHECK as the items of its checks, so check-node's answer does not change (${D1}); got ${show(p.items).slice(0, 300)}`);
   const code = S.stripComments(fs.readFileSync(CHECK_NODE, 'utf8'));

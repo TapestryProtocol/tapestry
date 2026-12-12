@@ -1,13 +1,15 @@
 'use strict';
 /**
- * One node, a word, and what the three reads of its page share (story tapestry-explorer-read #5; ADR
- * tapestry-explorer-read/0005 Decision 1): graph list-validation-nodes, graph check-node and graph list-node-concepts.
+ * One node, a word, and what the reads of its page share (story tapestry-explorer-read #5; ADR
+ * tapestry-explorer-read/0005 Decision 1): graph list-validation-nodes, graph check-node and graph list-node-concepts,
+ * and graph list-node-fields (story tapestry-explorer-read #6; ADR tapestry-explorer-read/0006 Decisions 1 to 3).
  *
  *   UNKNOWN_NODE        the refusal of a `node` that names no node of the graph, a change entry aside (404), in
  *                       graph list-elements' words
  *   wordOf(read, key, { keys, schemas, json })  the node keyed `key`, its concepts and their JSON Schema nodes →
  *                       { node, concepts, schemaNodes }, or the refusal unknown-node:
- *                         node         the node's facts (R.nodeColumns) and `builtAt`, its tapestryJsonUpdatedAt as stored
+ *                         node         the node's facts (R.nodeColumns), `builtAt`, its tapestryJsonUpdatedAt as stored,
+ *                                      and `header`, whether it is labelled ConceptHeader or ListHeader
  *                         concepts     each concept W1 reaches, { tapestryKey, name, key, sets }, by name (nameOrder):
  *                                      name its header's tapestryValue, else its name; key its header's oKey with
  *                                      `keys` (_concepts.js's headersByKey), else null; sets the sets of its class thread
@@ -25,6 +27,12 @@
  *                       tapestry-explorer-read/0007 Decision 1)
  *   nameOrder(a, b)     _conceptParts.js's: names from A to Z without case, then as written, then by tapestryKey; a
  *                       node with no name last
+ *   schemaOrder(a, b)   items that carry { schema, concept }, as a check or a schema row does: by concept name (nameOrder
+ *                       without the key), then schema name and tapestryKey (nameOrder), then the concept's tapestryKey
+ *   fieldsNamed(schema, key)  the fields a JSON Schema names in the section `key`: the keys of
+ *                       schema.properties[key].properties in the JSON Schema's order, when each of the three is an
+ *                       object, else []; null for a null key. It follows no $ref and no allOf, as describe-concept's
+ *                       "declared" doesn't (ADR 0006 Decision 2)
  *   storedJsonOf(key)   _schemas.js's tapestryJsonOf of the node, save that an entry the store can't decode reads as
  *                       one whose data isn't an object, { problem }, so its word alone reads unreadable; a store that
  *                       can't open, or whose raw read of the entry fails too (an LMDB fault), still fails the read
@@ -51,11 +59,12 @@ const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A
 
 const text = (x) => (typeof x === 'string' && x !== '' ? x : null);
 const keyed = (k) => typeof k === 'string' && k !== '' && k !== '{}';
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
-/** The node keyed $key, no change entry: its facts and its build date as stored. */
+/** The node keyed $key, no change entry: its facts, its build date as stored, and whether it is a header. */
 const nodeStatement = () => `MATCH (n:TapestryNode {tapestryKey: $key})
      WHERE NOT n:GraphChange
-     RETURN ${R.nodeColumns('n')}, n.tapestryJsonUpdatedAt AS builtAt`;
+     RETURN ${R.nodeColumns('n')}, n.tapestryJsonUpdatedAt AS builtAt, (n:ConceptHeader OR n:ListHeader) AS header`;
 
 /** W1: each concept that reaches the node keyed $key, with each set that holds it directly on that concept's thread. */
 const walkStatement = (T) => `MATCH (e:TapestryNode {tapestryKey: $key})
@@ -119,6 +128,18 @@ async function wordOf(read, key, { keys = false, schemas = false, json = false }
   return { node, concepts, schemaNodes };
 }
 
+const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+/** Checks by concept name, then schema name, then schema tapestryKey, then concept tapestryKey. */
+const schemaOrder = (a, b) => nameOrder({ name: a.concept.name, tapestryKey: '' }, { name: b.concept.name, tapestryKey: '' })
+  || nameOrder(a.schema, b.schema) || byCode(a.concept.tapestryKey, b.concept.tapestryKey);
+
+/** The fields a JSON Schema names in the section `key` (see above). */
+function fieldsNamed(schema, key) {
+  if (key === null || key === undefined) return null;
+  const section = isObject(schema) && isObject(schema.properties) ? schema.properties[key] : null;
+  return isObject(section) && isObject(section.properties) ? Object.keys(section.properties) : [];
+}
+
 /**
  * The node's Tapestry JSON (see above). The store opens first, outside the catch. When the entry's read throws, its raw
  * bytes are read again with lmdb's getBinary: a fault of the store itself throws there too and fails the read; bytes
@@ -134,4 +155,4 @@ function storedJsonOf(key) {
   }
 }
 
-module.exports = { UNKNOWN_NODE, wordOf, schemaNodesOf, nameOrder, storedJsonOf };
+module.exports = { UNKNOWN_NODE, wordOf, schemaNodesOf, nameOrder, schemaOrder, fieldsNamed, storedJsonOf };

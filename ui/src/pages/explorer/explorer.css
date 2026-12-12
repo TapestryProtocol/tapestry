@@ -942,6 +942,92 @@
   overflow-wrap: anywhere;
 }
 
+/* A word's tier line and its card "Fields" (tapestry-explorer-read #6; ADR tapestry-explorer-read/0006 Decision 6;
+   design guide, Tier line and Field list). The tier line is one caption in the body color on the page ground, a row of
+   its own. The card is the design system's Card, no wider than --container-prose: its title, its status region, then a
+   table with no heading row, each row a label and a value 12 px by 16 px in, with a hairline between rows and none
+   above the first. A label stands at semibold weight, a field name in mono, as R3-Rover draws them; a value wraps
+   anywhere and keeps its line breaks, a list stands one item under another, and "Not set" is muted. Under 1024 px each
+   row stacks: the label, then its value (R3-NarrowRover). The skeleton rows are R3-PhysicsOutside's: 48 px and a line,
+   a 200 px bar and a 32 px bar 16 px high. */
+.explorer .explorer-tier-line {
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-fields {
+  max-width: var(--container-prose);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-fields > h2 {
+  padding: var(--space-4);
+}
+.explorer .explorer-fields .explorer-status {
+  padding: 0 var(--space-4);
+}
+.explorer .explorer-field-note {
+  padding: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-fields .explorer-failure {
+  max-width: none;
+  margin: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-field-list {
+  width: 100%;
+  border-collapse: collapse;
+}
+.explorer .explorer-field-list tr + tr {
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-field-list th,
+.explorer .explorer-field-list td {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  vertical-align: top;
+}
+.explorer .explorer-field-list th {
+  width: 30%;
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-field-list td {
+  white-space: pre-wrap;
+}
+.explorer .explorer-field-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  list-style: none;
+}
+.explorer .explorer-not-set {
+  color: var(--text-muted);
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-field-list,
+  .explorer .explorer-field-list tbody,
+  .explorer .explorer-field-list tr,
+  .explorer .explorer-field-list th,
+  .explorer .explorer-field-list td {
+    display: block;
+  }
+  .explorer .explorer-field-list th {
+    width: auto;
+    padding-bottom: 0;
+  }
+  .explorer .explorer-field-list td {
+    padding-top: var(--space-1);
+  }
+}
+.explorer .explorer-fields .explorer-skeleton-row {
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+}
+.explorer .explorer-bar-field {
+  width: 200px;
+}
+.explorer .explorer-bar-field-end {
+  width: 32px;
+  margin-left: auto;
+}
+
 /* The Nodes table (tapestry-explorer-nodes #1; ADR tapestry-explorer-nodes/0001 Decision 7). Its label buttons stand in
    their own filter row over the filter box, as a Relationships table's type buttons do, each a Choice button above
    with its label in the type class .mono. Its Labels cell holds the square tags above, 20 px high from --tag-h, and a

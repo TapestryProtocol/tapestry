@@ -42,7 +42,9 @@
  *             other, and dog), Tom (cat, through Ring A, and dog) and Felix (cat, through Self) over the loops (story
  *             tapestry-explorer-read #5, ADR tapestry-explorer-read/0005 Decision 1 and Consequences): each concept,
  *             JSON Schema node and set once, inside its time. _word.js joins READERS with its one path, and
- *             _conceptParts.js's ops gain graph list-validation-nodes (conceptOrder over placementGraph).
+ *             _conceptParts.js's ops gain graph list-validation-nodes (conceptOrder over placementGraph). Story
+ *             tapestry-explorer-read #6 (ADR tapestry-explorer-read/0006 Consequences) adds graph list-node-fields of
+ *             the same three to SW32, and to _word.js's ops; its paths stay 1.
  *   SW33      graph check-elements of Robin's concepts over the loops (story tapestry-explorer-read #7, ADR
  *             tapestry-explorer-read/0007 Decision 2 and Consequences): bird and fish (each under the other, round the
  *             Waters loop) with Robin, Nemo and Coral, Robin asked twice of bird; dog with Robin, Tom, Rex and Max; and
@@ -53,6 +55,10 @@
  * EXPECTED NOW for story tapestry-explorer-read #5: SW24 fails, since _word.js, which READERS lists, does not exist
  * yet; SW32 fails, since none of the three reads is built (ADR tapestry-explorer-read/0005 Decision 2). Every other
  * test passes as before.
+ *
+ * EXPECTED NOW for story tapestry-explorer-read #6: SW32 fails, since graph list-node-fields isn't built, so its calls
+ * answer 404 (ADR tapestry-explorer-read/0006 Decision 1). SW24 passes: the sweep has its call, and _word.js's count of
+ * paths is unchanged. Every other test passes as before.
  *
  * EXPECTED NOW for story tapestry-explorer-read #7: SW24 fails, since graph check-elements, which READERS lists under
  * _walk.js, has no declaration yet (src/operations/catalog/graph/check-elements.js); SW33 fails, since its calls answer
@@ -156,6 +162,7 @@ const CALLS = () => {
       get(`sw32-vn-${n}`, 'list-validation-nodes', { node: k[n], pov: 'everyone' }),
       get(`sw32-ck-${n}`, 'check-node', { node: k[n], pov: 'everyone' }),
       get(`sw32-nc-${n}`, 'list-node-concepts', { node: k[n], pov: 'everyone' }),
+      get(`sw32-nf-${n}`, 'list-node-fields', { node: k[n], pov: 'everyone' }),
     ]),
     get('sw33-bird', 'check-elements', { concept: k.bird, nodes: [k.Robin, k.Nemo, k.Coral, k.Robin], pov: 'everyone' }),
     get('sw33-fish', 'check-elements', { concept: k.fish, nodes: [k.Robin, k.Nemo, k.Coral], pov: 'everyone' }),
@@ -284,7 +291,7 @@ test('SW31 [AC12, AC13; story tapestry-explorer-read #4, ADR 0004 Amendment 1]: 
   assert(!off.length, `each row is the class thread's; got ${show(off)}`);
 });
 
-test('SW32 [AC12, AC13; story tapestry-explorer-read #5, ADR 0005 Decision 1]: graph list-validation-nodes, check-node and list-node-concepts of Robin, Tom and Felix answer inside their time over the loops, each concept, JSON Schema node and set once: Robin reads bird, dog and fish, Tom cat and dog, Felix cat; cat\'s JSON schema node is one row and one check for Tom and Felix', () => {
+test('SW32 [AC12, AC13; story tapestry-explorer-read #5, ADR 0005 Decision 1; story #6, ADR 0006 Consequences]: graph list-validation-nodes, check-node, list-node-concepts and list-node-fields of Robin, Tom and Felix answer inside their time over the loops, each concept, JSON Schema node and set once: Robin reads bird, dog and fish, Tom cat and dog, Felix cat; cat\'s JSON schema node is one row, one check and one schema for Tom and Felix', () => {
   const want = { Robin: ['bird', 'dog', 'fish'], Tom: ['cat', 'dog'], Felix: ['cat'] };
   const schemas = { Robin: [], Tom: ['Cats schema'], Felix: ['Cats schema'] };
   for (const n of Object.keys(want)) {
@@ -298,6 +305,9 @@ test('SW32 [AC12, AC13; story tapestry-explorer-read #5, ADR 0005 Decision 1]: g
     assert(once(nc.concepts.map((c) => c.tapestryKey)) && same(namesOf(nc.concepts), sorted(want[n])), `${n}: list-node-concepts names each concept once; got ${show(nc.concepts.map((c) => nameOf(c.tapestryKey)))}`);
     const twice = nc.concepts.filter((c) => !once(c.sets.map((s) => s.tapestryKey)));
     assert(!twice.length, `${n}: each concept's sets once; got ${show(twice)}`);
+    const nf = ok(`sw32-nf-${n}`);
+    assert(once(nf.concepts.map((c) => c.tapestryKey)) && same(namesOf(nf.concepts), sorted(want[n])), `${n}: list-node-fields names each concept once (ADR tapestry-explorer-read/0006 Consequences); got ${show(nf.concepts.map((c) => nameOf(c.tapestryKey)))}`);
+    assert(once(nf.schemas.map((s) => s.schema.tapestryKey)) && same(namesOf(nf.schemas.map((s) => s.schema)), sorted(schemas[n])), `${n}: list-node-fields gives each JSON Schema node once; got ${show(nf.schemas.map((s) => nameOf(s.schema.tapestryKey)))}`);
   }
   const robin = ok('sw32-nc-Robin');
   const setsOf = (c) => namesOf((robin.concepts.find((x) => nameOf(x.tapestryKey) === c) || { sets: [] }).sets);
@@ -754,7 +764,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
   'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements'], paths: 4 },
-  'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts'], paths: 1 },
+  'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields'], paths: 1 },
   'src/operations/catalog/graph/create-set.js': { ops: ['graph create-set'], paths: 0 },
   'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },
   'src/operations/catalog/graph/describe-concept.js': { ops: ['graph describe-concept'], paths: 0 },

@@ -17,7 +17,6 @@
  *                        it, `holds` and `wants` where they serve
  *   builtAtOf(v)         tapestryJsonUpdatedAt as an ISO 8601 date: above 10^12 milliseconds, any other positive number
  *                        seconds; else null
- *   checkOrder(a, b)     checks by concept name, then schema name, then schema tapestryKey, then concept tapestryKey
  *   FINDING, CHECK       the answer schemas of a finding and of a check
  *
  * One compile per JSON Schema: checkOf takes the compiled validator (_schemas.js's validatorOf with detail) from a cache
@@ -30,7 +29,6 @@
  */
 
 const { readSchema, validatorOf } = require('./_schemas');
-const { nameOrder } = require('./_conceptParts');
 
 /** The keywords whose findings carry `holds`, the value at the instance path. */
 const HOLDS = new Set(['const', 'enum', 'contains']);
@@ -110,11 +108,6 @@ function checkOf(s, concept, stored) {
   return { ...base, outcome: 'fails', cause: null, problem: null, findings: r.errors.map((e, i) => findingOf(e, r.problems[i], read.schema, stored.json)) };
 }
 
-const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-/** Checks by concept name, then schema name, then schema tapestryKey, then concept tapestryKey. */
-const checkOrder = (a, b) => nameOrder({ name: a.concept.name, tapestryKey: '' }, { name: b.concept.name, tapestryKey: '' })
-  || nameOrder(a.schema, b.schema) || byCode(a.concept.tapestryKey, b.concept.tapestryKey);
-
 const REF = {
   tapestryKey: { type: 'string', description: "The node's tapestryKey" },
   name: { type: 'string', nullable: true, description: 'Its name: its tapestryValue, else its name property; null when it has neither' },
@@ -154,4 +147,4 @@ const CHECK = {
   },
 };
 
-module.exports = { checkOf, findingOf, builtAtOf, checkOrder, FINDING, CHECK };
+module.exports = { checkOf, findingOf, builtAtOf, FINDING, CHECK };

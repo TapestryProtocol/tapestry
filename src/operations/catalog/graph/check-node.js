@@ -17,10 +17,11 @@
 const graph = require('../../graph');
 const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
-// The walk up from a node, its refusal of a node no node has, and the store's entry (ADR 0005 Decision 1).
-const { wordOf, storedJsonOf, UNKNOWN_NODE } = require('./_word');
-// The check, its order, the build date and the answer's schemas, which graph check-elements shares (ADR 0007 Decision 1).
-const { checkOf, findingOf, builtAtOf, checkOrder, CHECK } = require('./_check');
+// The walk up from a node, its refusal of a node no node has, the order of its checks, and the store's entry (ADR 0005
+// Decision 1; ADR tapestry-explorer-read/0006 Decision 3).
+const { wordOf, schemaOrder, storedJsonOf, UNKNOWN_NODE } = require('./_word');
+// The check, the build date and the answer's schemas, which graph check-elements shares (ADR 0007 Decision 1).
+const { checkOf, findingOf, builtAtOf, CHECK } = require('./_check');
 
 module.exports = {
   group: 'graph',
@@ -69,7 +70,7 @@ module.exports = {
       built,
       builtAt: built ? builtAtOf(word.node.builtAt) : null,
       json: stored.json ? 'held' : stored.missing ? 'missing' : 'unreadable',
-      checks: word.schemaNodes.map((s) => checkOf(s, concepts.get(s.concept), stored)).sort(checkOrder),
+      checks: word.schemaNodes.map((s) => checkOf(s, concepts.get(s.concept), stored)).sort(schemaOrder),
     };
   },
 };

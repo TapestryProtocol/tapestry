@@ -20,7 +20,7 @@ The first block carries a reader from the account menu to the reason a word fail
 3. **One concept: its overview, its elements and its sets** (queue story 3, first half). Promoted 2026-12-10.
 4. **One concept: its properties, its core nodes and its relationships** (queue story 3, second half). Promoted 2026-12-10.
 5. **One word: each validation node's mark and its reason** (queue story 4). Promoted 2026-12-11, Loom A11.4. At planning the owner made the Tapestry LMDB the one place a mark reads a word's JSON (PRD D59).
-6. **One word: its fields at its tier** (queue story 5). Not yet promoted.
+6. **One word: its fields at its tier** (queue story 5). Promoted 2026-12-12, Loom A11.5. At planning the owner made the fields card read the Tapestry JSON alone, as the marks do (PRD D61).
 7. **The failing words of a concept** (queue story 6). Promoted 2026-12-12, Loom A11.6. At planning the owner chose a button in the marks cell for a row's other reasons, and X105 for screen readers alone while hints wait (D58).
 
 On 2026-12-10 the owner split queue story 3 in two at planning, so queue stories 4 to 6 are this epic's #5 to #7.
