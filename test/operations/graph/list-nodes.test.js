@@ -1,0 +1,665 @@
+'use strict';
+/**
+ * graph list-nodes: every node of the graph, a page at a time, filtered by label and by name, sorted by name or by
+ * labels, each row with its kind, its worked-out name, its labels, its concepts and its description (story
+ * tapestry-explorer-nodes #1). Its own suite (ADR graph-operations-foundation/0001 Decision 12), run by
+ * test/operations.test.js.
+ *   Story: engineering-team/stories/tapestry-explorer-nodes/1-the-nodes-table.md
+ *   ADR:   engineering-team/decisions/tapestry-explorer-nodes/0001-the-nodes-table-a-paged-read-of-every-node.md
+ *          (Decisions 1 to 5, and its Amendment 1: a person node's row shows no stored name), with Amendment 7 to ADR
+ *          graph-operations-first-slice/0011
+ *   Plan:  engineering-team/stories/tapestry-explorer-nodes/1-the-nodes-table.test-plan.md (LN1-LN21)
+ *
+ * Stack-free. Every request goes through test/helpers/operationsHarness.js, with the real central check and the real
+ * catalog, over the graph test/helpers/nodesTableGraph.js seeds, every statement run by test/helpers/cypherEngine.js
+ * (graphFake { engine: 'cypher' }). The harness adds no installed-firmware list (firmwareList false), so the rows are the
+ * seed's alone; firmwareUuid('word') is then the kernel's address, 39998:<TA>:word. The seed's header holds the table of
+ * every node with its hand answers. Offset paging needs no cursor, so every page a test reads is asked for in one run.
+ * The story's check figures (29,320 rows, 12 outside, 3 placeholders, 855 person nodes) come from the owner's instance
+ * and are confirmed at review, not here.
+ *
+ * B11's order is A11.4's (conceptOrder in _conceptParts.js, on branch A11.4-one-word-marks when this suite was
+ * written). The seed's hand answer for it was worked out from that rule, not by calling it.
+ *
+ *   LN1  listed for an admin as a GET read for the owner and admins, with its seven inputs and their schemas, and its
+ *        refusals; /docs lists the seven parameters; limit and pov are reads.js's, and so is the answer's pov
+ *   LN2  the rows are every keyed TapestryNode, once; nodes keyed '' or '{}', or with no key, are no row; total counts
+ *        the keyed rows
+ *   LN3  the answer's key set and each row's key set; labels A to Z without case, TapestryNode included; R.NODE's facts,
+ *        a person node's name null though it holds one (Amendment 1)
+ *   LN4  each row's kind is the hand answer's; the six kinds; a NostrUser a concept reaches is a person node; a node only
+ *        word reaches is a word; both of R1's placeholder forms; a named and an unnamed node no concept reaches are
+ *        outside
+ *   LN5  each W7 form, built from WORDS.W7 and MONTHS: json and other tag nodes, change entries in two months, two
+ *        person nodes (one holding a name, Amendment 1), a placeholder named by one header and by two (the first name by
+ *        code point)
+ *   LN6  each null case of Decision 3's table, and every word and outside row, gives a null workedOutName
+ *   LN7  the order by name, read across every page of 3, both ways: three groups, case, change entries by time, a person
+ *        node by its worked-out name in the second group, the last tie by tapestryKey
+ *   LN8  the order by labels, both ways: the Labels cell's words, ties in the name order A to Z
+ *   LN9  labels: one, two that share no node (total a plain sum), one only keyless nodes carry, one no node carries,
+ *        TapestryNode with another
+ *   LN10 total and matched, with and without a filter and labels
+ *   LN11 the filter: own and worked-out names, case ignored both ways, a date, no shown name matches only ''; a person
+ *        node's stored name matches nothing and its pubkey's first 8 characters match it; pages of 2 by offset give every
+ *        matched row once, in LN7's order
+ *   LN12 an offset at or past the end answers the last page; nothing matched answers offset 0 and no row
+ *   LN13 concepts in B11's order, word included; word alone; [] for every row that is not a word; wordKey, and null with
+ *        no concept word
+ *   LN14 description: an element's description tag, a header's from headersByKey, '' and none as null
+ *   LN15 pov=owner leaves out the other author's node from total, matched and the rows; pov is echoed; owner is the
+ *        default
+ *   LN16 refusals: unknown-pov, invalid-input for each malformed input, unknown-input for cursor, 401 and 403
+ *   LN17 every answer validates against the declared result
+ *   LN18 it only reads, and signs nothing
+ *   LN19 one source: r1.js exports PLACEHOLDER, unchanged; list-nodes.js takes it, conceptsOf, placementGraph,
+ *        conceptOrder, W7 and MONTHS from their modules, writes no copy of W7 or the months, and holds no 64-character hex
+ *   LN20 the docs: reads.js's C1 and the catalog's Paging bullet name the fourth exception; the catalog's §1 row; "At a
+ *        glance" counts it
+ *   LN21 the command graph list-nodes prints the route's body, refusals included
+ *
+ * EXPECTED NOW: every test fails, each for a reason this story's code removes. LN1 to LN4, LN6 to LN18 and LN21 fail at
+ * their first step, which checks that src/operations/catalog/graph/list-nodes.js exists (ADR Decision 1), before any
+ * request is sent. LN5 fails first on src/lib/explorerWords.js, which has no W7 and no MONTHS yet (Decision 3). LN19
+ * fails first on src/operations/brain-rules/r1.js, which exports no PLACEHOLDER yet (Decision 2). LN20 fails on the
+ * docs: reads.js's C1 paragraph does not name list-nodes yet (Decision 5).
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const S = require('../../helpers/graphOpsSuite');
+const OC = require('../../helpers/operationsCatalog');
+const { seedNodes } = require('../../helpers/nodesTableGraph');
+
+const { ROOT, ADMIN, assert, show, tmp } = S;
+const { test, run } = S.makeSuite('operations: graph list-nodes');
+
+const NAME = 'list-nodes';
+const ROUTE = `/api/tapestry/graph/${NAME}`;
+const DECL = path.join(ROOT, `src/operations/catalog/graph/${NAME}.js`);
+const R1 = path.join(ROOT, 'src/operations/brain-rules/r1.js');
+const WORDS_FILE = path.join(ROOT, 'src/lib/explorerWords.js');
+const READS = path.join(ROOT, 'src/operations/reads.js');
+const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
+const ADR = 'ADR tapestry-explorer-nodes/0001';
+const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
+const ROW_KEYS = [...NODE_KEYS, 'concepts', 'description', 'kind', 'labels', 'workedOutName'].sort();
+const ANSWER_KEYS = ['matched', 'nodes', 'offset', 'pov', 'total', 'wordKey'];
+const INPUTS = ['dir', 'filter', 'labels', 'limit', 'offset', 'pov', 'sort'];
+const KINDS = ['tag-node', 'change-entry', 'person-node', 'placeholder', 'word', 'outside'];
+/** The schemas the test plan fixes ("Names this plan fixes"; ADR Implementation notes). */
+const SCHEMAS = {
+  labels: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 100 }, maxItems: 20 },
+  filter: { type: 'string', maxLength: 200, default: '' },
+  sort: { type: 'string', enum: ['name', 'labels'], default: 'name' },
+  dir: { type: 'string', enum: ['asc', 'desc'], default: 'asc' },
+  offset: { type: 'integer', minimum: 0, default: 0 },
+};
+/** R1's placeholder test as r1.js runs it on 2026-12-11: Decision 2 exports it unchanged. */
+const PLACEHOLDER_TEXT = "(n.created_at IS NULL AND (n:NostrEvent OR (coalesce(n.uuid > '', false) AND size(labels(n)) = 1)))";
+/** The seed's rows, and how many pages of 3 they fill. */
+const ROWS = 33;
+const PAGES_OF_3 = Math.ceil(ROWS / 3);
+
+/** JSON with every object's keys sorted, so a comparison holds whatever order an answer writes its keys in. */
+const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, key) => { o[key] = v[key]; return o; }, {}) : v));
+const same = (a, b) => canon(a) === canon(b);
+const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const labelOrder = (a, b) => byCode(a.toLowerCase(), b.toLowerCase()) || byCode(a, b);
+
+function needDecl() {
+  if (!fs.existsSync(DECL)) throw new Error(`src/operations/catalog/graph/${NAME}.js does not exist yet (${ADR} Decision 1)`);
+}
+
+/**
+ * The Explorer's words for the worked-out names, read when a test needs them: WORDS.W7's five forms and MONTHS (ADR
+ * Decision 3; test plan, "Names this plan fixes").
+ */
+function words() {
+  const W = require(WORDS_FILE);
+  assert(Array.isArray(W.WORDS && W.WORDS.W7) && W.WORDS.W7.length === 5 && W.WORDS.W7.every((x) => typeof x === 'string'), `src/lib/explorerWords.js has no WORDS.W7 yet, the five worked-out names of the words file's §1.1 (${ADR} Decision 3); got ${show(W.WORDS && W.WORDS.W7)}`);
+  assert(Array.isArray(W.MONTHS) && W.MONTHS.length === 12, `src/lib/explorerWords.js exports no MONTHS yet, the twelve three-letter month names beside WORDS (${ADR} Decision 3); got ${show(W.MONTHS)}`);
+  return W;
+}
+/** A worked-out name built from WORDS.W7 and MONTHS: a date as the words file writes one, "8 Dec 2026, 20:14 UTC" (§2.8). */
+function workedText(w, W) {
+  if (w.form === 2) {
+    const at = w.values.at;
+    const date = `${Number(at.slice(8, 10))} ${W.MONTHS[Number(at.slice(5, 7)) - 1]} ${at.slice(0, 4)}, ${at.slice(11, 13)}:${at.slice(14, 16)} UTC`;
+    return W.fill(W.WORDS.W7[2], { operation: w.values.operation, date });
+  }
+  return W.fill(W.WORDS.W7[w.form], w.values);
+}
+
+/** A query string; a list becomes one value for each item, as the CLIs send one. */
+const q = (route, params) => {
+  const u = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined) continue;
+    for (const x of [].concat(v)) u.append(k, String(x));
+  }
+  const text = u.toString();
+  return text ? `${route}?${text}` : route;
+};
+const get = (id, params = {}, caller = 'owner') => ({ id, method: 'GET', url: q(ROUTE, params), caller });
+/** One harness run of `requests` (and `cli`) over the graph in `file`, every statement on the Cypher engine. */
+const runOver = (file, requests, cli = [], { spy = false } = {}) => S.answered(S.runHarness({ spy, firmwareList: false, scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests, cli }] }, { dir: tmp(`${NAME}-run-`) }));
+
+function ok(a, id) {
+  needDecl();
+  const x = a.req(id);
+  assert(x.status === 200, `${id} must answer 200 (${ADR} Decision 1); got ${x.status} ${show(x.body).slice(0, 600)}`);
+  const d = x.body && x.body.data;
+  assert(d && Array.isArray(d.nodes), `${id} answers { pov, wordKey, total, matched, offset, nodes } (${ADR} Decision 1); got ${show(d).slice(0, 600)}`);
+  return d;
+}
+function refused(a, id, status, code, input) {
+  needDecl();
+  const x = a.req(id);
+  assert(x.status === status && x.body && x.body.code === code, `${id} must be refused ${status} ${code}; got ${x.status} ${show(x.body).slice(0, 600)}`);
+  if (input !== undefined) assert(x.body.input === input, `${id}: the refusal names the input ${input}; got ${show(x.body.input)}`);
+  return x.body;
+}
+
+const all = { pov: 'everyone', limit: 200 };
+const TAGS = { pov: 'everyone', labels: ['NostrEventTag'], limit: 3 };
+const pagesOf = (prefix, params, limit, n) => Array.from({ length: n }, (_, i) => get(`${prefix}-${i}`, { ...params, limit, offset: i * limit }));
+
+// ── MAIN: one seeded graph, every request the tests read, the command, with the spy ──
+let MAIN = null;
+function main() {
+  needDecl();
+  if (MAIN) return MAIN;
+  const seed = seedNodes();
+  const file = seed.file(tmp(`${NAME}-main-`));
+  const before = S.readState(file);
+  const a = runOver(file, [
+    get('all', all),
+    get('all-owner', { pov: 'owner', limit: 200 }),
+    get('default', {}),
+    ...pagesOf('name-asc', { pov: 'everyone' }, 3, PAGES_OF_3),
+    ...pagesOf('name-desc', { pov: 'everyone', dir: 'desc' }, 3, PAGES_OF_3),
+    get('labels-asc', { ...all, sort: 'labels' }),
+    get('labels-desc', { ...all, sort: 'labels', dir: 'desc' }),
+    get('one-label', { ...all, labels: ['NostrUser'] }),
+    get('two-labels', { ...all, labels: ['NostrEventTag', 'GraphChange'] }),
+    get('keyless-label', { ...all, labels: ['LegacyNode'] }),
+    get('no-such-label', { ...all, labels: ['NoSuchLabel'] }),
+    get('every-label', { ...all, labels: ['TapestryNode', 'GraphChange'] }),
+    get('filter-rover', { ...all, filter: 'rOvEr' }),
+    get('filter-zebra', { ...all, filter: 'ZEBRA' }),
+    get('filter-date', { ...all, filter: 'Dec 2026' }),
+    get('filter-o', { ...all, filter: 'o' }),
+    get('filter-ada', { ...all, filter: 'Ada' }),
+    get('filter-owner-8', { ...all, filter: S.OWNER.slice(0, 8) }),
+    get('filter-nothing', { ...all, filter: 'nothing holds this' }),
+    get('tags-rover', { ...all, labels: ['NostrEventTag'], filter: 'rover' }),
+    get('two-node', { ...all, labels: ['NostrEventTag', 'GraphChange'], filter: 'node' }),
+    ...pagesOf('node-2', { pov: 'everyone', filter: 'node' }, 2, 3),
+    get('past-9', { ...TAGS, offset: 9 }),
+    get('past-100', { ...TAGS, offset: 100 }),
+    get('at-8', { ...TAGS, offset: 8 }),
+    get('in-7', { ...TAGS, offset: 7 }),
+    get('in-6', { ...TAGS, offset: 6 }),
+    get('first-0', { ...TAGS, offset: 0 }),
+    get('nothing-6', { pov: 'everyone', filter: 'nothing holds this', limit: 3, offset: 6 }),
+    get('owner-listitem', { pov: 'owner', labels: ['ListItem'], limit: 200 }),
+    get('everyone-listitem', { ...all, labels: ['ListItem'] }),
+    get('owner-their', { pov: 'owner', filter: 'their', limit: 200 }),
+    get('everyone-their', { ...all, filter: 'their' }),
+    get('pov-admin', { pov: ADMIN }),
+    get('pov-house', { pov: 'house' }),
+    get('labels-21', { labels: Array.from({ length: 21 }, (_, i) => `Label${i}`) }),
+    get('label-101', { labels: ['L'.repeat(101)] }),
+    get('label-empty', { labels: [''] }),
+    get('filter-201', { filter: 'f'.repeat(201) }),
+    get('sort-kind', { sort: 'kind' }),
+    get('dir-up', { dir: 'up' }),
+    get('offset-minus-1', { offset: -1 }),
+    get('limit-0', { limit: 0 }),
+    get('limit-201', { limit: 201 }),
+    get('cursor', { cursor: 'abc' }),
+    get('visitor', all, 'visitor'),
+    get('stranger', all, 'stranger'),
+    get('admin', all, 'admin'),
+    get('route-cli', { labels: ['NostrEventTag', 'GraphChange'], filter: 'node', sort: 'labels', dir: 'desc', offset: 0, limit: 5, pov: 'everyone' }),
+    get('route-cli-refusal', { sort: 'kind' }),
+    { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' },
+  ], [
+    { id: 'cli', argv: ['graph', NAME, '--labels', 'NostrEventTag', '--labels', 'GraphChange', '--filter', 'node', '--sort', 'labels', '--dir', 'desc', '--offset', '0', '--limit', '5', '--pov', 'everyone'] },
+    { id: 'cli-refusal', argv: ['graph', NAME, '--sort', 'kind'] },
+  ], { spy: true });
+  const idOf = new Map(Object.entries(seed.keys).map(([i, k]) => [k, i]));
+  MAIN = { a, seed, file, before, after: S.readState(file), idOf: (key) => idOf.get(key) || `(no seeded row: ${key})` };
+  return MAIN;
+}
+const idsOf = (d, idOf) => d.nodes.map((r) => idOf(r.tapestryKey));
+
+// ── the declaration and reads.js, read in a child ──
+let DECLARED = null;
+function declared() {
+  needDecl();
+  if (DECLARED) return DECLARED;
+  const child = spawnSync(process.execPath, ['-e', `
+    const R = require(${JSON.stringify(READS)});
+    const d = require(${JSON.stringify(DECL)});
+    const { withOperationDocs } = require(${JSON.stringify(path.join(ROOT, 'src/operations/openapi.js'))});
+    const p = withOperationDocs({}).paths[${JSON.stringify(ROUTE)}];
+    const pick = (r) => r && { code: r.code, status: r.status };
+    process.stdout.write('RESULT:' + JSON.stringify({
+      inputs: d.inputs, refusals: (d.refusals || []).map(pick), result: d.result, description: d.description,
+      docs: p && p.get ? (p.get.parameters || []).map((x) => x.name).sort() : null,
+      R: { limit: R.LIMIT_INPUT, pov: R.POV_INPUT, POV: R.POV, unknownPov: pick(R.UNKNOWN_POV) },
+    }));
+  `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp(`${NAME}-decl-`)) });
+  const line = (child.stdout || '').split('RESULT:')[1];
+  const x = line ? JSON.parse(line) : null;
+  assert(x, `the declaration and reads.js load in a child; ${(child.stderr || '').slice(-600)}`);
+  DECLARED = x;
+  return x;
+}
+
+/** The text of a source file with its comments taken out, so prose may name what code may not. */
+const codeOf = (src) => S.stripComments(src);
+/**
+ * Whether `code` takes one of `names` from the module it requires as `rel` (with or without .js): by destructuring
+ * the require, by a member of the require itself, or by a member of a name the require is bound to.
+ */
+function takes(code, rel, names) {
+  const req = `require\\(\\s*['"]${rel.replace(/[./]/g, '\\$&')}(?:\\.js)?['"]\\s*\\)`;
+  const any = `(?:${names.join('|')})`;
+  if (new RegExp(`\\{[^}]*\\b${any}\\b[^}]*\\}\\s*=\\s*${req}`).test(code)) return true;
+  if (new RegExp(`${req}\\s*\\.\\s*${any}\\b`).test(code)) return true;
+  const bound = code.match(new RegExp(`(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*${req}`));
+  return !!bound && new RegExp(`(?<![\\w$.])${bound[1].replace(/\$/g, '\\$')}\\s*\\.\\s*${any}\\b`).test(code);
+}
+
+test('LN1: it is listed for an admin as a GET read for the owner and admins, with inputs labels, filter, sort, dir, offset, limit and pov, each with the schema the plan fixes, and its refusals; /docs lists the seven parameters; limit, pov and the answer\'s pov are reads.js\'s', () => {
+  const { a } = main();
+  const list = a.req('list');
+  const e = ((list.body && list.body.data && list.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === NAME);
+  assert(e, `graph ${NAME} is listed for an admin (${ADR} Decision 1); problems: ${show(list.body && list.body.data && list.body.data.problems)}`);
+  assert(e.kind === 'read' && e.method === 'GET' && e.access === 'owner-and-admins' && e.route === ROUTE && e.command === `tapestry graph ${NAME}`, `a GET read for the owner and admins at ${ROUTE}, as tapestry graph ${NAME} (${ADR} Decision 1); got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route, command: e.command })}`);
+  assert(same(Object.keys(e.inputs).sort(), INPUTS), `its inputs are exactly ${INPUTS.join(', ')}: no cursor, since it pages by offset (${ADR} Decisions 1 and 5); got ${show(Object.keys(e.inputs))}`);
+  const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
+  for (const c of ['unknown-pov:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
+    assert(codes.includes(c), `its refusals include ${c} (plan LN1); got ${show(codes)}`);
+  }
+  const x = declared();
+  assert(same(x.docs, INPUTS), `/docs has GET ${ROUTE} with its seven query parameters; got ${show(x.docs)}`);
+  for (const [input, schema] of Object.entries(SCHEMAS)) {
+    assert(x.inputs[input] && same(x.inputs[input].schema, schema), `its ${input} input's schema is ${show(schema)} (test plan, "Names this plan fixes"; ${ADR} Implementation notes); got ${show(x.inputs[input] && x.inputs[input].schema)}`);
+  }
+  for (const input of ['limit', 'pov']) {
+    assert(x.inputs[input] && x.R[input] && same(x.inputs[input].schema, x.R[input].schema), `its ${input} input is reads.js's ${input.toUpperCase()}_INPUT (${ADR} Decision 1, Inputs); got ${show(x.inputs[input])}`);
+  }
+  assert(x.R.unknownPov && x.refusals.some((r) => r && r.code === x.R.unknownPov.code && r.status === x.R.unknownPov.status), `it declares reads.js's ${show(x.R.unknownPov)} (${ADR} Decision 1, Refusals); got ${show(x.refusals)}`);
+  const props = (x.result && x.result.schema && x.result.schema.properties) || {};
+  assert(x.R.POV && same(props.pov, x.R.POV), `its answer's pov is reads.js's POV; got ${show(props.pov)}`);
+});
+
+test('LN2: the rows are every keyed TapestryNode, once, whoever wrote it; nodes keyed \'\' or \'{}\', or with no key, are no row; total with no labels counts the keyed rows', () => {
+  const { a, seed, idOf } = main();
+  const d = ok(a, 'all');
+  const got = d.nodes.map((r) => r.tapestryKey);
+  assert(new Set(got).size === got.length, `each node is one row; got ${got.length} rows, ${new Set(got).size} distinct`);
+  assert(same([...got].sort(), Object.values(seed.keys).sort()), `the rows are exactly the seed's ${Object.keys(seed.keys).length} keyed nodes (${ADR} Decision 1, Rows): every kind, every author; got ${show(idsOf(d, idOf))}`);
+  const keyless = d.nodes.filter((r) => /^legacy /.test(String(r.name)) || ['', '{}'].includes(r.tapestryKey));
+  assert(keyless.length === 0, `a node keyed '', keyed '{}' or with no key is no row (${ADR} Decision 1, Rows); got ${show(keyless)}`);
+  assert(d.total === ROWS && d.matched === ROWS, `total counts every keyed row with no labels, ${ROWS}; got total ${show(d.total)}, matched ${show(d.matched)}`);
+});
+
+test('LN3: the answer is { pov, wordKey, total, matched, offset, nodes }; a row is R.NODE\'s five facts with labels, kind, workedOutName, concepts and description, and no other key; labels hold every stored label, TapestryNode included, A to Z without case, then as written', () => {
+  const { a, seed, idOf } = main();
+  const d = ok(a, 'all');
+  assert(same(Object.keys(d).sort(), ANSWER_KEYS), `the answer is ${show(ANSWER_KEYS)}, in that key set and no other (${ADR} Decision 1, Answer); got ${show(Object.keys(d))}`);
+  const wrong = [];
+  for (const r of d.nodes) {
+    const id = idOf(r.tapestryKey);
+    if (!same(Object.keys(r).sort(), ROW_KEYS)) wrong.push(`${id}: keys ${show(Object.keys(r))}`);
+    if (!Array.isArray(r.labels) || !same(r.labels, [...r.labels].sort(labelOrder)) || !r.labels.includes('TapestryNode')) wrong.push(`${id}: labels ${show(r.labels)} are not A to Z without case, then as written, with TapestryNode`);
+    const h = seed.expected.rows[id];
+    if (!h) continue;
+    if (!same(r.labels, h.labels)) wrong.push(`${id}: labels ${show(r.labels)}, want ${show(h.labels)}`);
+    for (const f of NODE_KEYS) if (r[f] !== h[f]) wrong.push(`${id}: ${f} ${show(r[f])}, want ${show(h[f])}`);
+  }
+  assert(wrong.length === 0, `each row is R.NODE (address, author, name, own, tapestryKey) with labels, kind, workedOutName, concepts and description, and no other key (${ADR} Decision 1, A row; test plan, "Names this plan fixes"): ${wrong.join('; ')}`);
+  const owner = d.nodes.find((r) => r.tapestryKey === seed.keys['person-owner']);
+  assert(owner && owner.name === null, `person-owner holds the name Ada, but a person node's row answers name null, whatever the node holds (${ADR} Amendment 1); got ${show(owner && owner.name)}`);
+  const persons = d.nodes.filter((r) => r.kind === 'person-node' && r.name !== null);
+  assert(persons.length === 0, `every person node's row answers name null (${ADR} Amendment 1); got ${show(persons.map((r) => `${idOf(r.tapestryKey)}: ${r.name}`))}`);
+});
+
+test('LN4: each row\'s kind is the hand answer: tag-node, change-entry, person-node, placeholder, word or outside, the first that fits (Decision 2); a NostrUser a concept reaches is a person node; a node only word reaches is a word; R1\'s two placeholder forms; a named and an unnamed node no concept reaches are both outside', () => {
+  const { a, seed, idOf } = main();
+  const d = ok(a, 'all');
+  const kindOf = (id) => { const r = d.nodes.find((x) => x.tapestryKey === seed.keys[id]); return r ? r.kind : '(no row)'; };
+  const named = [
+    ['person-hi', 'person-node', 'a NostrUser that animal\'s superset reaches through HAS_ELEMENT: a person node, whatever reaches it (B20)'],
+    ['lonely', 'word', 'a node that only the concept word reaches: a word (the story\'s accepted call on D53)'],
+    ['placeholder-dog', 'placeholder', 'NostrEvent with no created_at: R1\'s first form'],
+    ['placeholder-alone', 'placeholder', 'TapestryNode alone, with an address and no created_at: R1\'s second form, which _nodes.js\'s whoseNode does not tell'],
+    ['stray', 'outside', 'a named item no concept reaches (D53)'],
+    ['stray-unnamed', 'outside', 'an unnamed item no concept reaches (D53)'],
+    ['loose-set', 'outside', 'a Set no concept reaches (D53)'],
+    ['dog', 'outside', 'a concept header no concept reaches (D53)'],
+    ['rover-json', 'tag-node', 'a NostrEventTag'],
+    ['change-dec', 'change-entry', 'a GraphChange'],
+    ['rover', 'word', 'an element dog, animal and word reach'],
+  ];
+  for (const [id, kind, why] of named) assert(kindOf(id) === kind, `${id} is ${kind}: ${why} (${ADR} Decision 2); got ${show(kindOf(id))}`);
+  const wrong = d.nodes.filter((r) => !KINDS.includes(r.kind) || r.kind !== (seed.expected.rows[idOf(r.tapestryKey)] || {}).kind);
+  assert(wrong.length === 0, `every row's kind is one of ${KINDS.join(', ')} and the hand answer's (${ADR} Decision 2): ${wrong.map((r) => `${idOf(r.tapestryKey)} reads ${show(r.kind)}, want ${show((seed.expected.rows[idOf(r.tapestryKey)] || {}).kind)}`).join('; ')}`);
+  for (const k of KINDS) assert(d.nodes.some((r) => r.kind === k), `some row is ${k}`);
+});
+
+test('LN5: each W7 form, its text built from WORDS.W7 and MONTHS: "json tag node of Rover", "name tag node of Rover", a change entry\'s "graph update-node · 8 Dec 2026, 20:14 UTC" (no leading zero on the day, the hour and minute keep theirs) and one in another month, "person " + 8 characters + "…", and a placeholder named by one header and by two (the first name by code point)', () => {
+  const W = words();
+  const { a, seed } = main();
+  const d = ok(a, 'all');
+  const rowOf = (id) => d.nodes.find((x) => x.tapestryKey === seed.keys[id]) || null;
+  const formed = Object.values(seed.expected.rows).filter((h) => h.worked);
+  const setup = formed.filter((h) => workedText(h.worked, W) !== h.workedOutName);
+  assert(setup.length === 0, `the seed's hand answers agree with WORDS.W7 and MONTHS, as this test expects: ${setup.map((h) => `${h.id}: hand ${show(h.workedOutName)}, words ${show(workedText(h.worked, W))}`).join('; ')}`);
+  const why = {
+    'rover-json': 'W7\'s first form, for a json tag node: the C3 name of the node that points to it through HAS_TAG',
+    'animal-json': 'W7\'s first form, of a concept header',
+    'rover-name': 'W7\'s second form, {type} from the tag node\'s type',
+    'rover-description': 'W7\'s second form, a description tag node',
+    'change-dec': 'W7\'s third form: the day with no leading zero, the month\'s first three letters, the year, then the hour and minute in UTC',
+    'change-mar': 'W7\'s third form, in another month, its hour keeping its leading zero',
+    'change-other': 'W7\'s third form, another operation',
+    'person-hi': 'W7\'s fourth form: the first 8 characters of its pubkey',
+    'person-owner': 'W7\'s fourth form from its pubkey, though the node holds the name Ada: a person node\'s row shows no stored name (Amendment 1)',
+    'placeholder-dog': 'W7\'s fifth form: the C3 name of the node that points to it through REFERENCES',
+    'placeholder-zebra': 'W7\'s fifth form, named by two headers: Zebra sorts before animal by code point, so Zebra is taken',
+  };
+  const wrong = [];
+  for (const h of formed) {
+    const want = workedText(h.worked, W);
+    const r = rowOf(h.id);
+    if (!r || r.workedOutName !== want) wrong.push(`${h.id} reads ${show(r && r.workedOutName)}, want ${show(want)}: ${why[h.id] || 'W7'}`);
+  }
+  assert(wrong.length === 0, `each worked-out name is W7's form, filled (${ADR} Decision 3): ${wrong.join('; ')}`);
+});
+
+test('LN6: a null workedOutName for each null case of Decision 3: a tag node no node points to, one whose type is \'\', one of a node with no name; a change entry whose operation is not text, one whose at is short; a person node with no pubkey; a placeholder no node points to; a tag node with a name of its own; every word and outside row', () => {
+  const { a, seed, idOf } = main();
+  const d = ok(a, 'all');
+  const rowOf = (id) => d.nodes.find((x) => x.tapestryKey === seed.keys[id]) || null;
+  const cases = [
+    ['orphan-tag', 'a tag node no node points to'],
+    ['rover-untyped', 'a tag node whose type is \'\''],
+    ['unnamed-description', 'a tag node of a node with no name'],
+    ['change-no-operation', 'a change entry whose operation is 42, not text'],
+    ['change-short-at', 'a change entry whose at is \'2026-12-08\', shorter than 16 characters'],
+    ['person-no-pubkey', 'a person node with no pubkey'],
+    ['placeholder-alone', 'a placeholder no node points to'],
+    ['pinned-tag', 'a tag node with a name of its own, "pinned tag", though Rover, which points to it, would give it one'],
+    ['rover', 'a word with a name'],
+    ['unnamed-word', 'a word with no name'],
+    ['stray-unnamed', 'an outside row with no name'],
+    ['stray', 'an outside row with a name'],
+  ];
+  const wrong = cases.filter(([id]) => !rowOf(id) || rowOf(id).workedOutName !== null).map(([id, why]) => `${id} (${why}) reads ${show(rowOf(id) && rowOf(id).workedOutName)}`);
+  assert(wrong.length === 0, `each of Decision 3's null cases gives workedOutName null (${ADR} Decision 3): ${wrong.join('; ')}`);
+  const others = d.nodes.filter((r) => ['word', 'outside'].includes(r.kind) && r.workedOutName !== null);
+  assert(others.length === 0, `every word and outside row has a null workedOutName (${ADR} Decision 3); got ${show(others.map((r) => `${idOf(r.tapestryKey)}: ${r.workedOutName}`))}`);
+  const hand = d.nodes.filter((r) => seed.expected.rows[idOf(r.tapestryKey)] && seed.expected.rows[idOf(r.tapestryKey)].workedOutName === null && r.workedOutName !== null);
+  assert(hand.length === 0, `every row the hand answer gives no worked-out name has none; got ${show(hand.map((r) => `${idOf(r.tapestryKey)}: ${r.workedOutName}`))}`);
+});
+
+test('LN7: by name, read across every page of 3: own names first, then worked-out names, then neither, in either direction; inside a group the shown name lowercased, then as written; change entries of one operation oldest first; the last tie by tapestryKey; desc reverses inside each group', () => {
+  const { a, seed, idOf } = main();
+  const group = (id) => { const h = seed.expected.rows[id]; return h.name !== null ? 1 : h.workedOutName !== null ? 2 : 3; };
+  for (const dir of ['asc', 'desc']) {
+    const pages = Array.from({ length: PAGES_OF_3 }, (_, i) => ok(a, `name-${dir}-${i}`));
+    pages.forEach((p, i) => assert(p.offset === i * 3 && p.nodes.length === Math.min(3, ROWS - i * 3) && p.total === ROWS && p.matched === ROWS, `${dir}, page ${i + 1}: offset ${i * 3}, ${Math.min(3, ROWS - i * 3)} rows, total and matched ${ROWS} (${ADR} Decision 5); got offset ${show(p.offset)}, ${p.nodes.length} rows, total ${show(p.total)}, matched ${show(p.matched)}`));
+    const got = pages.flatMap((p) => idsOf(p, idOf));
+    const at = (id) => got.indexOf(id);
+    const groups = got.map(group);
+    assert(same(groups, [...groups].sort()), `${dir}: the three groups stand in this order in either direction: own name, worked-out name only, neither (${ADR} Decision 4); got the groups ${show(groups)}`);
+    if (dir === 'asc') {
+      assert(at('zebra-header') + 1 === at('loose-set'), `asc: Zebra and zebra are equal lowercased, so as written Zebra comes first, right before zebra, and both after word (${ADR} Decision 4); got ${show(got.slice(0, 13))}`);
+      assert(at('change-mar') + 1 === at('change-dec'), `asc: the two graph update-node entries go by time, March (9 Mar) before December (8 Dec), though their texts sort the other way (${ADR} Decision 4; Q2); got ${show(got.slice(13, 23))}`);
+      assert(at('animal') === 0, `asc: animal comes first, though "Rover" and "Zebra" come before it by code point; got ${show(got.slice(0, 3))}`);
+      assert(at('person-hi') + 1 === at('person-owner') && group('person-owner') === 2, `asc: person-owner, which holds the name Ada, stands in the second group by its worked-out name, right after person 11111111… (${ADR} Amendment 1); got ${show(got.slice(12, 23))}`);
+    } else {
+      assert(at('loose-set') + 1 === at('zebra-header') && at('loose-set') === 0, `desc: zebra, then Zebra, first (desc reverses the order inside each group); got ${show(got.slice(0, 3))}`);
+      assert(at('change-dec') + 1 === at('change-mar'), `desc: December before March; got ${show(got.slice(13, 23))}`);
+    }
+    const third = got.filter((id) => group(id) === 3).map((id) => seed.keys[id]);
+    const sorted = [...third].sort(byCode);
+    assert(same(third, dir === 'asc' ? sorted : sorted.reverse()), `${dir}: the rows with neither name go by tapestryKey, in the same direction (${ADR} Decision 4: the last tie goes by tapestryKey); got ${show(third)}`);
+    const want = seed.expected.query({ dir }).ids;
+    assert(same(got, want), `${dir}: every page joined gives every row once, in the hand order (${ADR} Decision 4): got ${show(got)}, want ${show(want)}`);
+  }
+});
+
+test('LN8: by labels: the words the Labels cell reads (the labels but TapestryNode, A to Z without case, joined by a space), lowercased, then as written; desc reverses that only; rows that tie keep the name order, A to Z, either way', () => {
+  const { a, seed, idOf } = main();
+  for (const dir of ['asc', 'desc']) {
+    const d = ok(a, `labels-${dir}`);
+    const got = idsOf(d, idOf);
+    const headers = got.filter((id) => ['animal', 'dog', 'word', 'zebra-header'].includes(id));
+    assert(same(headers, ['animal', 'dog', 'word', 'zebra-header']), `${dir}: the four rows whose Labels cell reads "ConceptHeader ListHeader NostrEvent" tie, so they keep the name order, A to Z (${ADR} Decision 4, By labels; B4); got ${show(headers)}`);
+    const first = dir === 'asc' ? 'placeholder-alone' : 'loose-set';
+    assert(got[0] === first, `${dir}: ${first} comes first: ${dir === 'asc' ? 'its Labels cell is empty (TapestryNode alone)' : 'its cell, "Set", sorts last A to Z'}; got ${show(got.slice(0, 3))}`);
+    const want = seed.expected.query({ sort: 'labels', dir }).ids;
+    assert(same(got, want), `${dir}: the hand order by labels (${ADR} Decision 4): got ${show(got)}, want ${show(want)}`);
+  }
+});
+
+test('LN9: labels: one label lists the rows that carry it; two list the rows that carry either, total their sum (NostrEventTag 8 and GraphChange 5 share no node); a label only keyless nodes carry, or one no node carries, gives total 0 and no row; TapestryNode with another gives every row', () => {
+  const { a, seed, idOf } = main();
+  const one = ok(a, 'one-label');
+  assert(one.total === 3 && same(idsOf(one, idOf), seed.expected.query({ labels: ['NostrUser'] }).ids), `labels=NostrUser lists the three person nodes, in name order (${ADR} Decision 1, Inputs); got total ${show(one.total)}, ${show(idsOf(one, idOf))}`);
+  const two = ok(a, 'two-labels');
+  assert(two.total === 13 && two.matched === 13, `NostrEventTag (8) and GraphChange (5) share no node, so the two labels' total is 13 (${ADR} Decision 1: a node counts when it carries any of them); got total ${show(two.total)}, matched ${show(two.matched)}`);
+  assert(same(idsOf(two, idOf), seed.expected.query({ labels: ['NostrEventTag', 'GraphChange'] }).ids), `the two labels list the tag nodes and the change entries, in name order; got ${show(idsOf(two, idOf))}`);
+  for (const id of ['keyless-label', 'no-such-label']) {
+    const d = ok(a, id);
+    assert(d.total === 0 && d.matched === 0 && d.nodes.length === 0 && d.offset === 0, `${id}: a label no row carries (LegacyNode, which only the keyless nodes carry; NoSuchLabel, which no node carries) gives total 0, no row and offset 0; got ${show({ total: d.total, matched: d.matched, offset: d.offset, rows: d.nodes.length })}`);
+  }
+  const every = ok(a, 'every-label');
+  assert(every.total === ROWS && every.nodes.length === ROWS, `TapestryNode with GraphChange lists every row, since every row carries TapestryNode; got total ${show(every.total)}`);
+});
+
+test('LN10: total and matched: with no filter they are equal; with a filter total is unchanged and matched counts the rows whose shown name holds it; with labels and a filter both apply', () => {
+  const { a } = main();
+  const cases = [
+    ['all', ROWS, ROWS, 'no labels, no filter'],
+    ['filter-rover', ROWS, 4, 'the filter rOvEr: Rover and its json, name and description tag nodes'],
+    ['tags-rover', 8, 3, 'NostrEventTag and the filter rover: Rover\'s json, name and description tag nodes'],
+    ['two-node', 13, 6, 'NostrEventTag and GraphChange, and the filter node: four tag nodes and two change entries'],
+  ];
+  for (const [id, total, matched, why] of cases) {
+    const d = ok(a, id);
+    assert(d.total === total && d.matched === matched, `${id} (${why}): total ${total}, the rows that carry an asked label before the filter, and matched ${matched}, those whose shown name holds the filter (${ADR} Decision 1, Answer; Decision 4, The filter); got total ${show(d.total)}, matched ${show(d.matched)}`);
+  }
+});
+
+test('LN11: the filter matches an own name and a worked-out name, ignoring case both ways, a change entry\'s date included; a row with no shown name matches only \'\'; a person node\'s stored name matches nothing, its pubkey\'s first 8 characters match it; pages of 2 by offset give every matched row once, in the name order', () => {
+  const { a, seed, idOf } = main();
+  const cases = [
+    ['filter-rover', 'rOvEr', 'Rover, and json, name and description tag node of Rover'],
+    ['filter-zebra', 'ZEBRA', 'Zebra, zebra and placeholder for Zebra'],
+    ['filter-date', 'Dec 2026', 'the change entry of 8 Dec 2026 alone'],
+    ['filter-o', 'o', 'every own or worked-out name with an o, and no row with neither'],
+  ];
+  for (const [id, filter, why] of cases) {
+    const d = ok(a, id);
+    const want = seed.expected.query({ filter });
+    assert(same(idsOf(d, idOf), want.ids) && d.matched === want.matched, `filter ${show(filter)}: ${why}, in name order (${ADR} Decision 4, The filter; Q2); got ${show(idsOf(d, idOf))}, want ${show(want.ids)}`);
+  }
+  const ada = ok(a, 'filter-ada');
+  assert(ada.matched === 0 && ada.nodes.length === 0, `filter "Ada", the name person-owner holds, matches no row: a person node's shown name is its worked-out name (${ADR} Amendment 1); got ${show(idsOf(ada, idOf))}`);
+  const eight = ok(a, 'filter-owner-8');
+  assert(eight.matched === 1 && same(idsOf(eight, idOf), ['person-owner']), `filter the first 8 characters of the owner's pubkey matches person-owner alone, by its worked-out name (${ADR} Amendment 1); got ${show(idsOf(eight, idOf))}`);
+  const blank = ok(a, 'filter-o').nodes.filter((r) => seed.expected.shown(idOf(r.tapestryKey)) === null);
+  assert(blank.length === 0, `a row with no shown name matches only '' (${ADR} Decision 4); filter o lists ${show(blank.map((r) => idOf(r.tapestryKey)))}`);
+  assert(ok(a, 'all').nodes.some((r) => seed.expected.shown(idOf(r.tapestryKey)) === null), 'with the filter \'\' the rows with no shown name are listed');
+  const pages = [0, 1, 2].map((i) => ok(a, `node-2-${i}`));
+  pages.forEach((p, i) => assert(p.offset === i * 2 && p.nodes.length === 2 && p.matched === 6 && p.total === ROWS, `filter node, page ${i + 1} of 2 rows: offset ${i * 2}, matched 6, total ${ROWS}; got ${show({ offset: p.offset, rows: p.nodes.length, matched: p.matched, total: p.total })}`));
+  const joined = pages.flatMap((p) => idsOf(p, idOf));
+  assert(same(joined, seed.expected.query({ filter: 'node' }).ids), `pages of 2 by offset give every matched row once, in the name order (${ADR} Decision 5); got ${show(joined)}`);
+});
+
+test('LN12: an offset at or past the end answers the last page: with matched 8 and limit 3, offset 9, 8 and 100 each answer offset 6 and its last two rows; offset 7, 6 and 0 answer themselves; with nothing matched, offset is 0 and nodes is []', () => {
+  const { a, seed, idOf } = main();
+  const order = seed.expected.query({ labels: ['NostrEventTag'] }).ids;
+  assert(order.length === 8, `the seed holds 8 tag nodes, as this test expects; got ${order.length}`);
+  for (const id of ['past-9', 'at-8', 'past-100', 'in-6']) {
+    const d = ok(a, id);
+    assert(d.offset === 6 && d.matched === 8 && same(idsOf(d, idOf), order.slice(6)), `${id}: offset 6, limit × floor((matched − 1) ÷ limit), and its two rows, ${order.slice(6).join(' and ')} (${ADR} Decision 1, An offset past the end); got offset ${show(d.offset)}, ${show(idsOf(d, idOf))}`);
+  }
+  const inside = ok(a, 'in-7');
+  assert(inside.offset === 7 && same(idsOf(inside, idOf), order.slice(7)), `offset 7, inside the 8 matched though not on a page of 3, answers itself and the one row from there, ${order[7]}; got offset ${show(inside.offset)}, ${show(idsOf(inside, idOf))}`);
+  const first = ok(a, 'first-0');
+  assert(first.offset === 0 && same(idsOf(first, idOf), order.slice(0, 3)), `offset 0 answers 0 and the first three; got offset ${show(first.offset)}, ${show(idsOf(first, idOf))}`);
+  const none = ok(a, 'nothing-6');
+  assert(none.matched === 0 && none.offset === 0 && none.nodes.length === 0 && none.total === ROWS, `nothing matched: offset 0 and no row, total still ${ROWS} (${ADR} Decision 1); got ${show({ total: none.total, matched: none.matched, offset: none.offset, rows: none.nodes.length })}`);
+});
+
+test('LN13: concepts: rover, which dog, animal and word reach, lists them in B11\'s order (dog, animal, word); lonely, which only word reaches, lists word alone; every row that is not a word has []; wordKey is the key at firmwareUuid(\'word\'), and null on a graph with no concept word', () => {
+  const { a, seed, idOf } = main();
+  const d = ok(a, 'all');
+  const rowOf = (id) => d.nodes.find((x) => x.tapestryKey === seed.keys[id]) || null;
+  const named = (list) => (list || []).map((c) => (c && c.tapestryKey ? idOf(c.tapestryKey) : show(c)));
+  for (const id of ['rover', 'unnamed-word', 'lonely']) {
+    const want = seed.expected.rows[id].concepts;
+    assert(rowOf(id) && same(rowOf(id).concepts, want), `${id}'s concepts are ${show(named(want))} as { tapestryKey, name }, in B11's order: the most specific first, the concept word included (${ADR} Decision 1, A row; A11.4's conceptOrder); got ${show(rowOf(id) && rowOf(id).concepts)}`);
+  }
+  const others = d.nodes.filter((r) => r.kind !== 'word' && !same(r.concepts, []));
+  assert(others.length === 0, `every row that is not a word has concepts [], person-hi too, though animal reaches it (${ADR} Decision 1); got ${show(others.map((r) => `${idOf(r.tapestryKey)}: ${show(named(r.concepts))}`))}`);
+  assert(d.wordKey === seed.keys.word, `wordKey is the tapestryKey of word's header, at 39998:<TA>:word (${ADR} Decision 1, Answer); got ${show(d.wordKey)}`);
+  const bare = seedNodes({ word: false });
+  const b = runOver(bare.file(tmp(`${NAME}-no-word-`)), [get('no-word', all)]);
+  const nw = ok(b, 'no-word');
+  assert(nw.wordKey === null, `on a graph with no concept word, wordKey is null; got ${show(nw.wordKey)}`);
+  const rover = nw.nodes.find((r) => r.tapestryKey === bare.keys.rover);
+  assert(rover && same(rover.concepts, bare.expected.rows.rover.concepts), `with no concept word, rover's concepts are dog, then animal; got ${show(rover && rover.concepts)}`);
+});
+
+test('LN14: description: an element\'s description tag gives its text; a ConceptHeader with no description tag takes headersByKey\'s (its json tag\'s conceptHeader.description); an empty description and a node with neither give null', () => {
+  const { a, seed, idOf } = main();
+  const d = ok(a, 'all');
+  const rowOf = (id) => d.nodes.find((x) => x.tapestryKey === seed.keys[id]) || null;
+  const cases = [
+    ['rover', 'A good dog.', 'its description tag'],
+    ['animal', 'Living things that move.', 'a ConceptHeader whose json tag\'s conceptHeader.description headersByKey reads'],
+    ['unnamed-word', null, 'its description tag holds \'\''],
+    ['stray', null, 'a node with neither'],
+    ['dog', null, 'a ConceptHeader with neither'],
+  ];
+  for (const [id, want, why] of cases) assert(rowOf(id) && rowOf(id).description === want, `${id}: description ${show(want)}, ${why} (${ADR} Decision 1, A row); got ${show(rowOf(id) && rowOf(id).description)}`);
+  const wrong = d.nodes.filter((r) => r.description !== (seed.expected.rows[idOf(r.tapestryKey)] || {}).description);
+  assert(wrong.length === 0, `every other row's description is null; got ${show(wrong.map((r) => `${idOf(r.tapestryKey)}: ${show(r.description)}`))}`);
+});
+
+test('LN15: from the owner\'s point of view, the other author\'s node is left out of total, of matched and of the rows; pov is echoed; with no pov the read is from the owner', () => {
+  const { a, seed, idOf } = main();
+  const owner = ok(a, 'all-owner');
+  const everyone = ok(a, 'all');
+  assert(owner.pov && owner.pov.name === 'owner' && everyone.pov && everyone.pov.name === 'everyone', `pov is echoed as reads.js's POV; got ${show(owner.pov)} and ${show(everyone.pov)}`);
+  assert(!owner.nodes.some((r) => r.tapestryKey === seed.keys.theirs), `"their note", by an author the owner's web of trust doesn't score, is no row from the owner's point of view (${ADR} Decision 1, Rows: R.trust('n'))`);
+  assert(owner.total === ROWS - 1 && owner.matched === ROWS - 1 && same(idsOf(owner, idOf), seed.expected.query({ pov: 'owner' }).ids), `from the owner: total and matched ${ROWS - 1}, every other row, in name order; got total ${show(owner.total)}, matched ${show(owner.matched)}, ${show(idsOf(owner, idOf))}`);
+  const lo = ok(a, 'owner-listitem');
+  const le = ok(a, 'everyone-listitem');
+  assert(le.total === 9 && lo.total === 8, `labels=ListItem: total 9 from everyone, 8 from the owner; got ${show(le.total)} and ${show(lo.total)}`);
+  const to = ok(a, 'owner-their');
+  const te = ok(a, 'everyone-their');
+  assert(te.matched === 1 && to.matched === 0 && to.nodes.length === 0, `the filter their: matched 1 from everyone, 0 from the owner; got ${show(te.matched)} and ${show(to.matched)}`);
+  const def = ok(a, 'default');
+  assert(def.pov.name === 'owner' && def.total === ROWS - 1, `with no pov the read is from the owner (R.POV_INPUT's default); got ${show(def.pov)}, total ${show(def.total)}`);
+});
+
+test('LN16: refusals: an admin\'s hex is unknown-pov; 21 labels, a label of 101 characters or none, a filter of 201, sort=kind, dir=up, offset=-1, limit=0 and limit=201 are invalid-input naming the input; cursor is unknown-input; a visitor gets 401 and a stranger 403; an admin reads what the owner reads', () => {
+  const { a } = main();
+  refused(a, 'pov-admin', 400, 'unknown-pov', 'pov');
+  refused(a, 'pov-house', 400, 'invalid-input', 'pov');
+  for (const [id, input] of [['labels-21', 'labels'], ['label-101', 'labels'], ['label-empty', 'labels'], ['filter-201', 'filter'], ['sort-kind', 'sort'], ['dir-up', 'dir'], ['offset-minus-1', 'offset'], ['limit-0', 'limit'], ['limit-201', 'limit']]) {
+    refused(a, id, 400, 'invalid-input', input);
+  }
+  refused(a, 'cursor', 400, 'unknown-input', 'cursor');
+  assert(a.req('visitor').status === 401 && a.req('stranger').status === 403, `a visitor gets 401 and a stranger 403; got ${a.req('visitor').status} and ${a.req('stranger').status}`);
+  assert(show(ok(a, 'admin')) === show(ok(a, 'all')), 'an admin reads what the owner reads');
+});
+
+test('LN17: every answer validates against the declared result', () => {
+  const { a } = main();
+  const x = declared();
+  const schema = x.result && x.result.schema;
+  assert(schema && schema.properties && ANSWER_KEYS.every((key) => schema.properties[key]), `the declared result describes ${ANSWER_KEYS.join(', ')}; got ${show(schema && Object.keys(schema.properties || {}))}`);
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(schema);
+  const ids = ['all', 'all-owner', 'default', 'name-asc-0', `name-asc-${PAGES_OF_3 - 1}`, 'labels-desc', 'two-labels', 'keyless-label', 'filter-nothing', 'nothing-6', 'past-9', 'route-cli'];
+  for (const id of ids) assert(valid(ok(a, id)), `${id}'s answer validates against the declared result; got ${show(valid.errors).slice(0, 600)}`);
+});
+
+test('LN18: it only reads: every statement a read, the graph as it was, nothing signed or published', () => {
+  const { a, before, after } = main();
+  ok(a, 'all');
+  const log = after.log.slice(before.log.length);
+  assert(log.length > 0 && log.every((e) => e.call === 'read'), `${NAME} opens no write transaction (D3); the log: ${show(log.filter((e) => e.call !== 'read').slice(0, 5))}`);
+  const graphOf = (g) => show({ nodes: g.nodes, rels: g.rels });
+  assert(graphOf(after) === graphOf(before), 'the graph has the same nodes, properties and relationships');
+  assert(Array.isArray(a.spy) && a.spy.length === 0, `nothing signs, publishes or reads a key; the spy saw ${show(a.spy)}`);
+});
+
+test('LN19: one source: r1.js exports PLACEHOLDER, the test R1 runs, unchanged; list-nodes.js takes it from ../../brain-rules/r1, conceptsOf from ./_walk, placementGraph and conceptOrder from ./_conceptParts, and W7 and MONTHS from src/lib/explorerWords.js, writes no copy of W7\'s words or of the months, and holds no 64-character hex', () => {
+  const child = spawnSync(process.execPath, ['-e', `process.stdout.write('RESULT:' + JSON.stringify({ placeholder: require(${JSON.stringify(R1)}).PLACEHOLDER === undefined ? null : require(${JSON.stringify(R1)}).PLACEHOLDER }))`], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp(`${NAME}-r1-`)) });
+  const r1 = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
+  assert(r1 && typeof r1.placeholder === 'string', `src/operations/brain-rules/r1.js exports PLACEHOLDER, the text of its placeholder test (${ADR} Decision 2); got ${show(r1)} ${(child.stderr || '').slice(-300)}`);
+  assert(r1.placeholder === PLACEHOLDER_TEXT, `r1.js's PLACEHOLDER is the test R1 runs, unchanged: ${show(PLACEHOLDER_TEXT)} (${ADR} Decision 2); got ${show(r1.placeholder)}`);
+  needDecl();
+  const src = fs.readFileSync(DECL, 'utf8');
+  const code = codeOf(src);
+  const missing = [
+    [takes(code, '../../brain-rules/r1', ['PLACEHOLDER']), 'PLACEHOLDER from ../../brain-rules/r1 (Decision 2: this table and check-brain count the same placeholders)'],
+    [takes(code, './_walk', ['conceptsOf']), 'conceptsOf from ./_walk (Decision 2: the word page and this table agree on which nodes are words)'],
+    [takes(code, './_conceptParts', ['placementGraph']), 'placementGraph from ./_conceptParts'],
+    [takes(code, './_conceptParts', ['conceptOrder']), 'conceptOrder from ./_conceptParts (A11.4: B11\'s order)'],
+    [/require\(\s*['"](?:\.\.\/)+lib\/explorerWords(?:\.js)?['"]\s*\)/.test(code) && /\bW7\b/.test(code) && /\bMONTHS\b/.test(code), 'W7 and MONTHS from src/lib/explorerWords.js (Decision 3: the words have one source)'],
+  ].filter(([found]) => !found).map(([, what]) => what);
+  assert(missing.length === 0, `${NAME}.js takes ${missing.join('; ')}`);
+  const copies = ['tag node of', 'placeholder for', "'Dec'", '"Dec"', "'Jan'", '"Jan"'].filter((w) => code.includes(w));
+  assert(copies.length === 0, `${NAME}.js writes no copy of W7's words or of the months into its code: it passes them from the module as parameters (${ADR} Decision 3); found ${show(copies)}`);
+  assert(!/(^|[^0-9a-fA-F])[0-9a-fA-F]{64}([^0-9a-fA-F]|$)/.test(src), `${NAME}.js holds no 64-character hex (never hardcode the assistant key)`);
+});
+
+test('LN20: the docs: reads.js\'s C1 and the catalog\'s Paging bullet name list-nodes, the fourth exception, which pages by offset; the catalog\'s §1 row cites tapestry-explorer-nodes/0001 and says Built; "At a glance" counts it among the graph reads', () => {
+  const readsText = fs.readFileSync(READS, 'utf8');
+  const c1 = readsText.slice(readsText.indexOf(' * C1.'), readsText.indexOf(' * C2.'));
+  assert(/list-nodes/.test(c1) && /Amendment 7/.test(c1), `reads.js's C1 paragraph names list-nodes and ADR 0011's Amendment 7 (${ADR} Decision 5; Implementation notes); got ${show(c1.slice(0, 400))}`);
+  assert(/walk/.test(c1) && /search/.test(c1) && /list-concepts/.test(c1) && /offset/.test(c1) && !/three exceptions/.test(c1), `C1 still names walk, search and list-concepts, says list-nodes pages by offset, and no longer says three exceptions; got ${show(c1.slice(0, 600))}`);
+  const catalog = fs.readFileSync(CATALOG, 'utf8');
+  const paging = catalog.split('\n').find((l) => /^\s*- \*\*Paging\.\*\*/.test(l)) || '';
+  assert(/list-nodes/.test(paging) && /offset/.test(paging) && /list-concepts/.test(paging) && !/three exceptions/.test(paging), `the catalog's Paging bullet names list-nodes and its offset paging beside the other exceptions, and no longer says three (${ADR} Decision 5); got ${show(paging.slice(0, 400))}`);
+  const s1 = catalog.slice(catalog.indexOf('## 1.'), catalog.indexOf('## 2.'));
+  const row = s1.split('\n').find((l) => l.startsWith(`| \`${NAME}\` |`)) || '';
+  for (const w of ['tapestry-explorer-nodes/0001', `Built: \`GET ${ROUTE}\``, '`labels?`', '`filter?`', '`sort?`', '`dir?`', '`offset?`', '`limit?`', '`pov?`', '`nodes`', '`labels`', '`concepts`', '`total`', '`matched`', '`wordKey`']) {
+    assert(row.includes(w), `the catalog's §1 ${NAME} row names ${w} (${ADR} Decision 1; Implementation notes); got ${show(row.slice(0, 400))}`);
+  }
+  const counted = OC.countedProblems(catalog, 'Graph reads', [NAME]);
+  assert(counted.length === 0, `"At a glance" counts ${NAME} among the graph reads; ${counted.join('; ')}`);
+});
+
+test('LN21: the command graph list-nodes --labels NostrEventTag --labels GraphChange --filter node --sort labels --dir desc --offset 0 --limit 5 --pov everyone prints the route\'s body; its refusal (--sort kind) exits 1 and prints the route\'s', () => {
+  const { a } = main();
+  for (const [c, r, code] of [['cli', 'route-cli', 0], ['cli-refusal', 'route-cli-refusal', 1]]) {
+    const cmd = a.cmd(c);
+    assert(cmd.code === code, `${c} exits ${code}; got ${cmd.code} ${String(cmd.stderr).slice(-300)}`);
+    let body = null;
+    try { body = JSON.parse(cmd.stdout); } catch { /* reported below */ }
+    assert(body && show(body) === show(a.req(r).body), `${c} prints what ${r} answers; command ${show(body).slice(0, 300)}, route ${show(a.req(r).body).slice(0, 300)}`);
+  }
+  const d = ok(a, 'route-cli');
+  assert(d.total === 13 && d.nodes.length === 5, `--labels twice asks for both labels, and --limit 5 gives five rows; got total ${show(d.total)}, ${d.nodes.length} rows`);
+  refused(a, 'route-cli-refusal', 400, 'invalid-input', 'sort');
+});
+
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };

@@ -344,6 +344,17 @@ The branch is at `origin/staging` (e44960ec9) with the story's commit on top. Me
   - the label bars.
 - Decision 8's measure. The check figures are confirmed by hand at review on the owner's instance, read only, on the owner's yes.
 
+## Amendment 1 (2026-12-11, at Test Design): a person node shows no stored name
+
+The story says "A person node's row shows no person's name." Decision 3 built a worked-out name only for a node with no name of its own, so a person node that held a `name` or a `tapestryValue` would show it. The owner chose the story's rule at the Test Design gate. So:
+
+- A `person-node` row answers `name` null, whatever the node holds.
+- Its `workedOutName` is "person {8 characters}…" from its `pubkey`, whatever name it holds. It is null when `pubkey` is not text of at least 8 characters, as Decision 3's table says.
+- Its shown name is that worked-out name (Decision 4). So the filter and the name order read a person row by its worked-out name, in the second group, or in the third when it has none.
+- Every other kind keeps Decisions 3 and 4 unchanged.
+
+On the owner's instance each person node holds only its public key and its tapestryKey, so no row changes there. The test plan's seed holds a person node with a name of its own, and its row shows the worked-out name.
+
 ## Out of scope
 
 - "Preview" (X69) and the preview panel: queue story 25.

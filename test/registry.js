@@ -544,6 +544,12 @@ const suites = [
   // list-concepts and list-elements, have their own suites under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-concept-lib.test.js' },
   { file: 'tapestry-explorer-concept.test.js' },
+  // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
+  // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under
+  // test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-nodes-lib.test.js' },
+  { file: 'tapestry-explorer-nodes.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.
