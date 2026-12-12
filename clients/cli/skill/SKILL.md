@@ -101,6 +101,13 @@ A ruling opens only the concepts it names and the concepts below them, and it la
 
 `import nostr` and `export nostr` are held item by item. An event your import would record into a protected concept, or a node of a protected concept your export would sign or send, answers outcome `protected`, with `concepts` and `reason`. With `node` null, nothing of that item was recorded, signed or sent. In a graph import, a `protected` letter with a `node` was already in the graph, recorded earlier in the call as another graph's node or there before it, and only the relationships reading it again would add were held. The rest of the call went on, so read every item's outcome, not only `success`. Treat the `protected` items as one refusal: Stop, tell the owner which items they are and name each concept in their `concepts`, ask for a ruling that names them, and send the same call again with `--ruling <key>`. What the first call already recorded or sent answers `unchanged` the second time. An `e`, `a` or `b` tag pointing into a protected node is free, so the import records it. An event's author counts as changed when the event is new: if the owner puts a person's node into a protected concept, your imports hold every new event by that person.
 
+## An operation that is the owner's only
+
+Some operations are the owner's alone: `lifecycle restore`, `lifecycle migrate`, `lifecycle seed-firmware`, `lifecycle upload-backup`, `lifecycle download-backup` and `import file`. An operation's `--help` says who may call it. `tapestry` leaves these out of an admin's list, and the CLI says one it can't find may be the owner's only (exit 2). Called anyway, one is refused 403 with `"error": "Only the owner can do this."` (exit 1), and nothing ran.
+
+1. Stop. Don't look for another operation that does the same thing, and never ask for the owner's key.
+2. Tell the owner what you meant to run, with its inputs, and why, and leave it to them to run it.
+
 ## Answers, refusals and exit codes
 
 stdout carries only the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. Everything else goes to stderr.
@@ -124,11 +131,11 @@ Two habits save the most calls:
 | Job | Operations |
 |---|---|
 | Find | `graph resolve`, `graph search`, `graph list-concepts`, `graph list-tapestries`, `graph history` |
-| Read | `graph describe-concept`, `graph describe-node`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph walk` |
+| Read | `graph describe-concept`, `graph describe-node`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts` |
 | Make | `graph create-concept`, `graph create-element`, `graph create-set`, `graph link-set`, `graph add-to-concept`, `graph add-property`, `graph enumerate`, `graph mark-field`, `graph add-relationship`, `graph batch` |
 | Change | `graph update-node`, `graph update-concept`, `graph update-property`, `graph set-schema`, `graph move-element`, `graph map-fields` |
 | Remove | `graph delete-node`, `graph delete-set`, `graph delete-concept`, `graph remove-from-concept`, `graph unlink-set`, `graph remove-relationship`, `graph remove-property`, `graph unenumerate`, `graph unmark-field` |
-| Check | `graph list-misfits`, `rules check`, `rules check-brain`, `rules list-rules`, `rules repair` |
+| Check | `graph list-misfits`, `graph check-node`, `rules check`, `rules check-brain`, `rules list-rules`, `rules repair` |
 | Share and look after | `graph declare-shared`, `graph defer-sharing`, `graph wire-to-shared`, `graph adopt`, `import nostr`, `export nostr`, `export file`, `import file`, `lifecycle status`, `lifecycle backup`, `lifecycle list-backups`, `lifecycle download-backup`, `lifecycle upload-backup`, `lifecycle restore`, `lifecycle migrate`, `lifecycle seed-firmware`, `lifecycle auto-adopt`, `lifecycle auto-adopt-results` |
 
 ### `brain`'s verbs and the operations they call
@@ -150,6 +157,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 - The members of a concept or a set: `graph list-elements`. Give it a set to list only that set's elements.
 - A concept's parts, one kind at a time: `graph list-sets`, `graph list-properties` and `graph list-core-nodes`.
 - Relationships: `graph list-relationships` for one node's, in and out. `graph list-concept-relationships` for the ones a concept's graphs list. `graph walk` follows chosen types out from a node, step by step.
+- A node's concepts and what checks it: `graph list-validation-nodes` gives its concepts, most specific first, and each JSON Schema node of theirs. `graph list-node-concepts` gives each concept's key and the sets that hold the node, and the node's word types.
 
 ## Make
 
@@ -231,7 +239,7 @@ Run these before your first write and again after your last, and compare.
 - Elements that don't fit their concepts' schemas: `graph list-misfits`, over one concept or, with no `concept`, over the whole graph. Follow `cursor` to the last page. The counts on each page run on from the page before, and the last page holds the totals.
 - The rulebook's rules: `rules check`, with `scope` set to `graph` for the whole graph, or to one node's key. Each violation comes with `fix`, what `rules repair` would do about it, or with `choice`, why nothing is planned. `rules list-rules` gives the rules.
 - The firmware's rules over the whole graph: `rules check-brain`, with `scope` set to `graph`.
-- One node: `graph describe-node` says which of its concepts it fits.
+- One node: `graph describe-node` says which of its concepts it fits. `graph check-node` checks it against each JSON Schema node of its concepts, with its Tapestry JSON whole and nothing set aside, so it can fail where `graph describe-node` says it fits.
 
 If a violation names only nodes you didn't write and the first check already showed it, report it and leave it. Some fixes are the owner's alone, `lifecycle migrate` among them: name the fix and stop. No operation of yours changes a concept's core node, so a misfit there goes in your report too.
 
@@ -241,7 +249,7 @@ If a violation names only nodes you didn't write and the first check already sho
 - Bring in other authors' work: `import nostr` records nostr events as nodes. `graph adopt` makes an item of a list the owner watches an element of the owner's concept.
 - Publish: `export nostr`, with `dryRun` first.
 - Move a tapestry between instances: `export file` downloads a tapestry and everything beneath it as one JSON file that names no instance; `import file`, the owner's alone, brings such a file into this instance under its own key, with `dryRun` first.
-- The instance itself: `lifecycle status` before anything else. Backups: `lifecycle backup`, `lifecycle list-backups`, `lifecycle download-backup` and `lifecycle upload-backup`. Automatic adopting: `lifecycle auto-adopt` and `lifecycle auto-adopt-results`. `lifecycle restore`, `lifecycle migrate` and `lifecycle seed-firmware` are the owner's alone.
+- The instance itself: `lifecycle status` before anything else. Backups: `lifecycle backup` and `lifecycle list-backups`. Automatic adopting: `lifecycle auto-adopt` and `lifecycle auto-adopt-results`; it adds nothing to a concept the owner protects, and the owner adopts such an item with `graph adopt`. `lifecycle download-backup`, `lifecycle upload-backup`, `lifecycle restore`, `lifecycle migrate` and `lifecycle seed-firmware` are the owner's alone.
 
 ## Never
 

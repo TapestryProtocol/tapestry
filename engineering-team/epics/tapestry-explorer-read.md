@@ -19,7 +19,7 @@ The first block carries a reader from the account menu to the reason a word fail
 2. **The Concepts table in full, and the rules every table shares** (queue story 2). Done.
 3. **One concept: its overview, its elements and its sets** (queue story 3, first half). Promoted 2026-12-10.
 4. **One concept: its properties, its core nodes and its relationships** (queue story 3, second half). Promoted 2026-12-10.
-5. **One word: each validation node's mark and its reason** (queue story 4). Not yet promoted.
+5. **One word: each validation node's mark and its reason** (queue story 4). Promoted 2026-12-11, Loom A11.4. At planning the owner made the Tapestry LMDB the one place a mark reads a word's JSON (PRD D59).
 6. **One word: its fields at its tier** (queue story 5). Not yet promoted.
 7. **The failing words of a concept** (queue story 6). Not yet promoted.
 

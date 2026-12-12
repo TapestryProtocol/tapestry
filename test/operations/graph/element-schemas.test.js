@@ -30,7 +30,7 @@
  *       section, $schema dropped, ajv's defaults with strict off), 2020-12's own keywords ignored as it ignores them
  *   SC6 fits gives true, false (with the problems) or null (with why) for a concept and JSON
  *   SC7 loading _schemas.js opens nothing: no ajv, LMDB, Neo4j driver or store until first called; it exports
- *       tapestryJsonOf too (ADR 0042 Decision 1)
+ *       tapestryJsonOf too (ADR 0042 Decision 1), and readSchema (ADR tapestry-explorer-read/0005 Decision 3)
  *   SC8 the fake graph runs E1–E4 as the ADRs write them, E1 with the schema node's uuid and E4 with only the node's
  *       name and uuid (ADR 0042 Decisions 2 and 5), answering as Neo4j would
  *   SC9 (story 42, AC3) one verdict from both readers: the real derive step builds a node's tapestryJson, the store
@@ -316,6 +316,7 @@ test('SC7: loading _schemas.js opens nothing: no ajv, LMDB, Neo4j driver or stor
   const o = got();
   assert(show(o.loadedAtRequire) === show([]), `requiring it must load nothing heavy (ADR 0001 Decision 10; ADR 0020 Implementation notes; ADR 0042 Decision 1: the store is required when first called); it loaded ${show(o.loadedAtRequire)}`);
   for (const name of ['schemaOf', 'problemsOf', 'fits', 'checkElements', 'tapestryJsonOf']) assert(o.exports.includes(name), `it exports ${name} (ADR 0042 Decision 1); got ${show(o.exports)}`);
+  assert(o.exports.includes('readSchema'), `it exports readSchema(value, label), the schema of one JSON Schema node's json tag (ADR tapestry-explorer-read/0005 Decision 3); got ${show(o.exports)}`);
 });
 
 test('SC8: the fake graph runs E1–E4 as the ADRs write them, E1 with the schema node\'s uuid and E4 with the node\'s name and uuid alone', () => {

@@ -7,10 +7,13 @@
  *
  * Story: engineering-team/stories/tapestry-explorer-read/3-one-concept-its-overview-elements-and-sets.md
  *        engineering-team/stories/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md
+ *        engineering-team/stories/tapestry-explorer-read/5-one-word-each-validation-nodes-mark-and-its-reason.md
  * ADR:   engineering-team/decisions/tapestry-explorer-read/0003-the-concept-page-its-reads-and-its-addresses.md
  *        engineering-team/decisions/tapestry-explorer-read/0004-properties-core-nodes-and-relationships-three-reads-and-three-tables.md
+ *        engineering-team/decisions/tapestry-explorer-read/0005-one-word-validation-nodes-marks-and-reasons.md
  * Plan:  engineering-team/stories/tapestry-explorer-read/3-one-concept-its-overview-elements-and-sets.test-plan.md
  *        engineering-team/stories/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.test-plan.md
+ *        engineering-team/stories/tapestry-explorer-read/5-one-word-each-validation-nodes-mark-and-its-reason.test-plan.md
  *
  * Stack-free. The suite loads ui/src/pages/explorer/explorerRoutes.jsx through test/helpers/jsxRender.js and mounts its
  * routes under one route '/explorer', as App.jsx does, with a stand-in for ExplorerPage: a component that renders
@@ -86,6 +89,11 @@
  *        view
  *   CG24 a later page of a read: on word's Relationships, a 500 on page 2 shows X43 with Try again and no row from
  *        page 1; a 403 on page 2 goes to the gate as a 403 on page 1 does (story 4's review round 1, Non-blocking 1)
+ *   CG25 Elements: each element's name is a link to nodePath(element, concept); the sets stay plain text (story 5)
+ *   CG26 Core nodes: the concept header's name links to nodePath(header); every other role's name stays plain (story 5)
+ *   CG27 Relationships: an end with element: true links to nodePath(key, concept), the concept header's end to
+ *        nodePath(header), and every other end and every type stays plain text (story 5)
+ *   CG28 "Overview" ends with X99, a quiet link to nodePath(header), after every card (story 5)
  *
  * Review round 1 added the malformed key to CG3, the links and the reading state to CG8, the reading state to CG9 and
  * CG10, and CG16. p.statuses records each render's status regions, so a test can see a caption arrive a render after
@@ -103,6 +111,18 @@
  * crowded (30 core nodes) and kennel (13 relationships, 10 as it opens, a further graph, a lowercase type).
  *
  * Story 4's review round 1 added CG24. It guards what the build does on a later page, so it passes now.
+ *
+ * Story 5 (ADR tapestry-explorer-read/0005 Decision 6) added CG25 to CG28, the links into a word's page, built here as
+ * nodePath of src/lib/explorerAddress.js will build them: /explorer/node/{key}, then ?from={concept key} when a concept
+ * is named. The fake's relationships gained, on each end, `element`, as list-concept-relationships now answers it: true
+ * for an element of the concept (its elements' tapestryKeys), false for every other end, the concept header's among
+ * them (the plan's RL21). Elements already carried their keys. Story 5 also narrowed three checks that said every name
+ * in a table stays plain text: CG12 now asks it of the set names, CG19 of every role but the concept header, and CG20 of
+ * the types; CG25 to CG27 say which names are links.
+ *
+ * EXPECTED NOW (story 5, pre-implementation): CG1 to CG24 pass. CG25 to CG28 fail, each on its first link check after
+ * a check of the fake, naming the missing link: an element's name, the concept header's name in Core nodes and in
+ * Relationships, and X99 are plain text or absent today (ADR tapestry-explorer-read/0005 Decision 6).
  *
  * EXPECTED NOW (story 4, pre-implementation): CG3 to CG6, CG8 to CG10, CG12 to CG14 and CG16 pass. CG1, CG2, CG7,
  * CG11, CG15 and CG17 to CG23 fail. Today a path under a concept past /sets opens its Overview with replace, so every
@@ -352,6 +372,10 @@ function partsOf(c) {
   for (const s of c.sets) for (const h of s.inside) if (own.has(h.tapestryKey)) list.push(relRow('IS_A_SUPERSET_OF', own.get(h.tapestryKey), s, [], true));
   for (const e of c.elements) for (const s of e.sets) if (own.has(s.tapestryKey)) list.push(relRow('HAS_ELEMENT', own.get(s.tapestryKey), e, [], true));
   const relationships = (more.rels ? more.rels(list, { one }) : list).sort(relOrder);
+  // Story 5: each end carries `element`, as list-concept-relationships now answers it (ADR tapestry-explorer-read/0005
+  // Decision 6): true for an element of this concept, false for every other end, the concept header's among them.
+  const elementKeys = new Set(c.elements.map((e) => e.tapestryKey));
+  for (const r of relationships) for (const end of [r.from, r.to]) end.element = elementKeys.has(end.tapestryKey);
 
   return { core, missing: ROLES.filter((r) => missing.includes(r)), properties, schemaFields: more.schemaFields || { read: true, withNoNode: [] }, relationships };
 }
@@ -1660,7 +1684,8 @@ test('CG12: Elements lists each element under X102\'s first two headings, "Direc
     assert(show(rows.map((r) => r.name)) === show(want.map((e) => e.name)), `CG12: the 11 rows by name A to Z; got ${show(rows.map((r) => r.name))}`);
     const cells = rows.map((r) => squash(vtext(r.cells[1])));
     assert(show(cells) === show(want.map((e) => squash(moreWords(e.sets)))), `CG12: each "Directly in these sets" cell reads the read's sets; got ${show(rows.map((r) => flat(vtext(r.cells[1]))))}`);
-    assert(rows.every((r) => linksIn(r.node).length === 0), 'CG12: element names and set names stand as plain text (queue stories 4 and 12)');
+    // Story 5 makes each element's name a link (CG25); the set names stay plain text until queue story 12.
+    assert(rows.every((r) => linksIn(r.cells[1]).length === 0), 'CG12: set names stand as plain text (queue story 12)');
     assert(hasText(tree, elementsTotal(11)) && inputLabelled(tree, w.X79[2]), `CG12: "${elementsTotal(11)}" and the box "${w.X79[2]}" (X79) over 11 rows`);
     assert(buttonsIn(tree).filter((b) => b.props['aria-pressed'] !== undefined).length === 0, `CG12: no filter choice row, as "all" is the table's one choice (${ADR} Decision 8)`);
     assert(rows.every((r) => buttonsIn(r.cells[0]).length === 0), 'CG12: no row has a triangle: the table has no description');
@@ -2017,8 +2042,9 @@ test('CG19: Core nodes reads the caption CP6 and X122\'s headings, and a row for
       assert(show(rows.map((r) => r.text)) === show(want.map((x) => x.text)), `CG19 (${slug}): the rows, in B31's order of roles and each role's nodes by key, read ${show(want.map((x) => x.text))}; got ${show(rows.map((r) => r.text))}`);
       const wrong = [];
       rows.forEach((r, i) => {
-        if (linksIn(r.node).length) wrong.push(`${r.text[1]}: the name stands as plain text until queue stories 4 and 12`);
         const d = want[i];
+        // Story 5 makes the concept header's name a link (CG26); every other role's name stays plain until queue story 12.
+        if (linksIn(r.node).length && !(d && d.node && d.node.role === 'conceptHeader')) wrong.push(`${r.text[1]}: the name stands as plain text until queue story 12`);
         const mono = monoTexts(r.cells[2]);
         if (d && d.node && squash(mono.join(', ')) !== squash(d.node.labels.join(', '))) wrong.push(`${r.text[1]}: the labels ${show(d.node.labels.join(', '))} stand in mono (a code element or the class explorer-mono); mono holds ${show(mono)}`);
       });
@@ -2070,7 +2096,8 @@ test('CG20: Relationships reads the caption CP7 and X112\'s headings, and opens 
     ];
     const off = figure.filter(([okay]) => !okay).map(([, why]) => why);
     assert(off.length === 0, `CG20 (dog): ${off.join('; ')} (story 4, check figures); rows ${show(rows)}`);
-    assert(bodyRows(tree).every((r) => linksIn(r.node).length === 0), 'CG20 (dog): names and types stand as plain text until queue stories 4, 12, 13 and 15');
+    // Story 5 makes an element's end and the concept header's end links (CG27); the types stay plain text.
+    assert(bodyRows(tree).every((r) => linksIn(r.cells[1]).length === 0 && linksIn(r.cells[3]).length === 0), 'CG20 (dog): types and "Listed by" stand as plain text until queue stories 13 and 15');
     assert(!inputLabelled(tree, w.X79[5]), `CG20 (dog): no filter box over a whole table of 9 rows (B4)`);
     const he = typeButton(tree, 'HAS_ELEMENT 1');
     assert(he, `CG20 (dog): a type button reads "HAS_ELEMENT 1" (${ADR4} Decision 8)`);
@@ -2292,11 +2319,99 @@ test('CG24: a read fails on a later page as on its first: on word\'s Relationshi
   });
 });
 
+// ── CG25 to CG28: the links into a word's page (story 5) ─────────────────────────────────────────────────────────
+
+const ADR5 = 'ADR tapestry-explorer-read/0005';
+/** A word's address, as src/lib/explorerAddress.js's nodePath builds it (ADR 0005 Decision 6; plan, "The address"). */
+const nodePath = (k, from) => `/explorer/node/${k}${typeof from === 'string' && from !== '' ? `?from=${from}` : ''}`;
+const linkPairs = (scope) => linksIn(scope).map((a) => [flat(vtext(a)), a.props.href]);
+
+test('CG25: in the Elements table each element\'s name is a link to its word page seen from this concept, nodePath(element, concept), and "Directly in these sets" stays plain text', async () => {
+  for (const slug of ['dog', 'custom-nip', 'nested']) {
+    await withPage({ at: conceptPath(key(slug), 'elements') }, async (p) => {
+      const c = C(p, slug);
+      const rows = bodyRows(p.env.tree);
+      assert(rows.length === c.elements.length, `CG25 (${slug}): the table shows its ${c.elements.length} element(s); got ${rows.length}`);
+      const wrong = [];
+      for (const r of rows) {
+        const e = c.elements.find((x) => x.name === r.name);
+        const want = [[e.name, nodePath(e.tapestryKey, c.key)]];
+        const got = linkPairs(r.cells[0]);
+        if (show(got) !== show(want)) wrong.push(`${r.name}: its name links to ${want[0][1]}; ${got.length ? `got ${show(got)}` : 'it stands as plain text'}`);
+        if (linksIn(r.cells[1]).length) wrong.push(`${r.name}: its sets stand as plain text until queue story 12`);
+      }
+      assert(wrong.length === 0, `CG25 (${slug}): ${wrong.join('; ')} (${ADR5} Decision 6: "Elements table: each element's name links to nodePath(key, concept)"; story 5, "Opening a word")`);
+    });
+  }
+});
+
+test('CG26: in the Core nodes table the concept header\'s name is a link to its word page with no concept to be seen from, nodePath(header); every other role\'s name stays plain text', async () => {
+  for (const slug of ['dog', 'doubled', 'no-schema']) {
+    await onTab({ at: conceptPath(key(slug), 'core') }, `CG26 (${slug})`, async (p) => {
+      const c = C(p, slug);
+      const want = coreWant(c);
+      const rows = bodyRows(p.env.tree);
+      assert(rows.length === want.length && want[0].node && want[0].node.role === 'conceptHeader', `CG26 (${slug}): ${want.length} rows, the concept header's first; got ${rows.length}`);
+      const wrong = [];
+      rows.forEach((r, i) => {
+        const d = want[i];
+        const exp = d.node && d.node.role === 'conceptHeader' ? [[named(d.node.name), nodePath(c.key)]] : [];
+        const got = linkPairs(r.node);
+        if (show(got) !== show(exp)) wrong.push(`${r.text[0]} (${r.text[1]}): ${exp.length ? `the name links to ${exp[0][1]}` : 'no link'}; ${got.length ? `got ${show(got)}` : 'it stands as plain text'}`);
+      });
+      assert(wrong.length === 0, `CG26 (${slug}): ${wrong.join('; ')} (${ADR5} Decision 6: "Core nodes table: the concept header's row links its name to nodePath(header)")`);
+    });
+  }
+});
+
+test('CG27: in the Relationships table an end the read marks element: true links to nodePath(key, concept), the concept header\'s end links to nodePath(header), and every other end, every type and "Listed by" stay plain text', async () => {
+  for (const [slug, has] of [['dog', 'HAS_ELEMENT 1'], ['kennel', 'HAS_ELEMENT 3']]) {
+    await onTab({ at: conceptPath(key(slug), 'relationships') }, `CG27 (${slug})`, async (p) => {
+      const c = C(p, slug);
+      const ends = c.relationships.flatMap((r) => [r.from, r.to]);
+      assert(ends.some((x) => x.element === true) && ends.some((x) => x.tapestryKey === c.key) && ends.every((x) => typeof x.element === 'boolean'), `CG27 (${slug}): the fake gives each end element, true on an element's (plan, RL21)`);
+      const he = typeButton(p.env.tree, has);
+      if (he && String(he.props['aria-pressed']) !== 'true') await press(p, he, `"${has}"`);
+      const rows = bodyRows(p.env.tree);
+      assert(rows.length === c.relationships.length, `CG27 (${slug}): every relationship shows once HAS_ELEMENT is on; ${rows.length} of ${c.relationships.length}`);
+      const endLink = (end) => (end.element ? [[named(end.name), nodePath(end.tapestryKey, c.key)]] : end.tapestryKey === c.key ? [[named(end.name), nodePath(c.key)]] : []);
+      const wrong = [];
+      for (const r of rows) {
+        const rel = c.relationships.find((x) => show(relWords(x)) === show(r.text));
+        if (!rel) { wrong.push(`no relationship of the fake reads ${show(r.text)}`); continue; }
+        for (const [i, end, side] of [[0, rel.from, 'From'], [2, rel.to, 'To']]) {
+          const exp = endLink(end);
+          const got = linkPairs(r.cells[i]);
+          if (show(got) !== show(exp)) wrong.push(`${r.text.slice(0, 3).join(' ')}: "${side}" ${exp.length ? `links to ${exp[0][1]}` : 'stays plain text'}; ${got.length ? `got ${show(got)}` : 'it stands as plain text'}`);
+        }
+        if (linksIn(r.cells[1]).length || linksIn(r.cells[3]).length) wrong.push(`${r.text.slice(0, 3).join(' ')}: the type and "Listed by" stay plain text`);
+      }
+      assert(wrong.length === 0, `CG27 (${slug}): ${wrong.slice(0, 3).join('; ')}${wrong.length > 3 ? `; and ${wrong.length - 3} more` : ''} (${ADR5} Decision 6: "an end links to nodePath(key, concept) when it is an element of this concept, and to nodePath(header) when it is the concept header. Any other end stays plain text")`);
+    });
+  }
+});
+
+test('CG28: "Overview" ends with X99, "Open the concept header as a word", a quiet link to the concept header\'s word page with no concept to be seen from, nodePath(header), outside the cards and after every one (B6)', async () => {
+  const x99 = words('X99')[0];
+  for (const slug of ['dog', 'word', 'image']) {
+    await withPage({ at: conceptPath(key(slug)) }, async (p) => {
+      const tree = p.env.tree;
+      const a = linkNamed(tree, x99);
+      assert(a && a.props.href === nodePath(key(slug)), `CG28 (${slug}): "${x99}" (X99) is a link to ${nodePath(key(slug))} (${ADR5} Decision 6: "Overview: X99 stands last, as a quiet link to nodePath(header)"); got ${a ? show(a.props.href) : 'no such link'}`);
+      const at = orderOf(tree);
+      const cards = cardsIn(tree);
+      assert(cards.length >= 3 && cards.every((c) => !contains(c, a) && at.get(c) < at.get(a)), `CG28 (${slug}): X99 stands after the three cards of "Overview", outside them (design guide, B6: the quiet link comes fifth, after "Tapestries that list this concept")`);
+      const links = linksIn(tree);
+      assert(links[links.length - 1] === a, `CG28 (${slug}): X99 is the last link of the page; the last reads ${show(flat(vtext(links[links.length - 1])))}`);
+    });
+  }
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-read #3 and #4: one concept's page, rendered in Node${NL}`);
+  console.log(`${NL}tapestry-explorer-read #3 to #5: one concept's page, rendered in Node${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

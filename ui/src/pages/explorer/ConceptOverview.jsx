@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { countWords, namesLine, underLines, byName } from '@tapestry/explorerConcept';
-import { conceptPath } from '@tapestry/explorerAddress';
+import { conceptPath, nodePath } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
@@ -21,7 +21,9 @@ import { FAILED, IN, useReadAll, useReadOne } from './readAll';
  * tapestry names stand as plain text until queue story 12. Each of those two cards keeps its status region right after
  * its title in every state (review round 2); while the card reads, the region holds the caption X85 over three still
  * bars (design guide, Mounted card). The description clamps at six lines with "Show all" (X70),
- * measured before it paints, as the table's descriptions are.
+ * measured before it paints, as the table's descriptions are. The quiet link "Open the concept header as a word" (X99)
+ * stands last, after the cards, and opens the concept header's word page (ADR tapestry-explorer-read/0005 Decision 6;
+ * design guide B6).
  */
 
 const LIST = '/api/tapestry/graph/list-concepts';
@@ -157,6 +159,9 @@ export default function ConceptOverview() {
         <Status caption={reading(tapestries) ? fill(WORDS.X85[3], { name: FILLS.tapestries }) : null} />
         {lists}
       </Card>
+      <p>
+        <Link to={nodePath(key)} className="explorer-text-control body-small">{WORDS.X99}</Link>
+      </p>
     </div>
   );
 }

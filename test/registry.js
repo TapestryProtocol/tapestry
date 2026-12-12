@@ -544,6 +544,12 @@ const suites = [
   // list-concepts and list-elements, have their own suites under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-concept-lib.test.js' },
   { file: 'tapestry-explorer-concept.test.js' },
+  // tapestry-explorer-read #5 (ADR tapestry-explorer-read/0005): one word's page. Its pure module (the marks, the
+  // reasons and their fills), its words and its address; and the page through its route table, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router. The reads list-validation-nodes, check-node and list-node-concepts
+  // have their own suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-word-lib.test.js' },
+  { file: 'tapestry-explorer-word.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under

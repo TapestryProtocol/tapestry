@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { coreRows, NOT_SET } from '@tapestry/explorerConcept';
+import { nodePath } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
@@ -13,7 +14,8 @@ import { FAILED, IN, useReadAll } from './readAll';
  * design guide B31 and B33): the nodes that define the concept, under the caption CP6, one row a node in B31's order
  * of roles, then by tapestryKey. A role held twice reads two rows. A role held by no node reads its words and "Not
  * set", so a concept with no JSON Schema reads "JSON Schema · Not set" (X123). "Labels" reads the node's labels in
- * mono. Names stand as plain text until queue stories 4 and 12.
+ * mono. The concept header's name links to its word page (ADR tapestry-explorer-read/0005 Decision 6); the other
+ * names stand as plain text until queue stories 4 and 12.
  *
  * The table draws the Table card's table with its own markup: no sort button, no filter box and no pager, so the rows
  * keep their order, and the view writes nothing into the address. The total line counts the rows that name a node
@@ -26,6 +28,14 @@ const WIDTHS = ['30%', '40%', '30%'];
 const NO_ROLES = [];
 
 const nameOf = (node) => (typeof node.name === 'string' && node.name !== '' ? node.name : null);
+
+// The concept header's name opens its word page, with no concept to be seen from (ADR tapestry-explorer-read/0005
+// Decision 6); every other role's name stays plain text.
+function NodeName({ node, role }) {
+  const words = nameOf(node) || <span className="caption">{WORDS.X84}</span>;
+  if (role !== 'conceptHeader') return words;
+  return <Link to={nodePath(node.tapestryKey)} className="explorer-link">{words}</Link>;
+}
 const labelsOf = (node) => (Array.isArray(node.labels) ? node.labels : []);
 
 function nodesWords(count) {
@@ -66,7 +76,7 @@ export default function CoreNodesTable() {
               {rows.map((r) => (
                 <tr key={r.node ? `${r.role} ${r.node.tapestryKey}` : r.role}>
                   <th scope="row" className="body-small explorer-name">{r.words}</th>
-                  <td className="body-small">{r.node ? nameOf(r.node) || <span className="caption">{WORDS.X84}</span> : NOT_SET}</td>
+                  <td className="body-small">{r.node ? <NodeName node={r.node} role={r.role} /> : NOT_SET}</td>
                   <td className="body-small">{r.node && labelsOf(r.node).length ? <code className="mono">{labelsOf(r.node).join(', ')}</code> : null}</td>
                 </tr>
               ))}

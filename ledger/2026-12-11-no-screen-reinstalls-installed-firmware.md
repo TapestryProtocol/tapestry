@@ -14,4 +14,6 @@ The Explorer itself only reads (D3), so the control does not belong on its page.
 
 **Fix shape.** Either a control for an instance's owner that reinstalls firmware when it is already installed (in the Firmware Explorer, say, with what a reinstall rebuilds named first), or RL2 names where the remedy is run. The first is a product change and needs the owner's call before it is built. Decide before story 4 or 6 ships RL2, and close this row with whichever lands.
 
+**2026-12-11, at the planning of story 4 (Loom A11.4, harness story `tapestry-explorer-read` 5).** The owner chose the first fix shape. Story 4 ships without RL2: that reason carries RL6, as the words file allows where the Explorer does not tell. Loom A11.4.a adds an owner-only control that reinstalls installed firmware, then RL2 in words the owner reads again first. This row closes when A11.4.a lands.
+
 **Pointer:** `product-team/prd/tapestry-explorer.md`, open question 23 and D57; `product-team/guides/tapestry-explorer-design-words.md`, RL2; `product-team/stories-queue.md`, stories 4 and 6.

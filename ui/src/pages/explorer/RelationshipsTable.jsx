@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
 import { listedByWords, openingTypes } from '@tapestry/explorerConcept';
 import { settleTypes } from '@tapestry/explorerTable';
+import { nodePath } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
@@ -17,8 +18,9 @@ import useTableView from './useTableView';
  * under the caption CP7. The read follows its cursor to the end; the table shows once every page is in, and then runs
  * story 2's rules through ExplorerTable, with no filter choice but "all".
  *
- * "From" and "To" read each end's name, and "Relationship type" the type as the graph holds it, in mono, each as plain
- * text until the stories that build their pages. "Listed by" reads X113's words, a further graph's own name, or "the
+ * "From" and "To" read each end's name, and "Relationship type" the type as the graph holds it, in mono. An end that
+ * is an element of this concept, or its concept header, links to its word page (ADR tapestry-explorer-read/0005
+ * Decision 6); every other end and every type stay plain text until the stories that build their pages. "Listed by" reads X113's words, a further graph's own name, or "the
  * class thread". The table opens sorted by "From", and each column sorts by the words its cells read. The filter box
  * keeps a row by the name at either end. The type buttons stand above the table and open with every type on but
  * HAS_ELEMENT; the chosen types live in the address, and once the rows show, a type the table does not hold leaves it.
@@ -32,7 +34,14 @@ const VIEW = { choices: ['all'], sorts: ['from', 'type', 'to', 'listed'], typeOf
 const NOUN = { one: WORDS.L20[5], many: WORDS.L20[4], thing: FILLS.relationshipThing, things: FILLS.relationshipThings };
 
 const endName = (end) => (end && typeof end.name === 'string' && end.name !== '' ? end.name : null);
-const endCell = (end) => endName(end) || <span className="caption">{WORDS.X84}</span>;
+// An end the read marks as an element of this concept opens its word page seen from this concept, and the concept
+// header's end opens its word page (ADR tapestry-explorer-read/0005 Decision 6). Every other end stays plain text.
+function endCell(end, conceptKey) {
+  const words = endName(end) || <span className="caption">{WORDS.X84}</span>;
+  if (end && end.element === true) return <Link to={nodePath(end.tapestryKey, conceptKey)} className="explorer-link">{words}</Link>;
+  if (end && end.tapestryKey === conceptKey) return <Link to={nodePath(conceptKey)} className="explorer-link">{words}</Link>;
+  return words;
+}
 const listed = (row) => listedByWords(row.listedBy, WORDS);
 // The filter box keeps a row when the name in "From" or in "To" holds the text, which arrange gives lowercased.
 const eitherEnd = (row, text) => [row.from, row.to].some((end) => {
@@ -69,11 +78,11 @@ export default function RelationshipsTable() {
     },
   }), []);
   const columns = useMemo(() => [
-    { key: 'from', term: WORDS.X112[0], width: '28%', cell: (row) => endCell(row.from) },
+    { key: 'from', term: WORDS.X112[0], width: '28%', cell: (row) => endCell(row.from, concept.key) },
     { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => <code className="mono">{row.type}</code> },
-    { key: 'to', term: WORDS.X112[2], width: '28%', cell: (row) => endCell(row.to) },
+    { key: 'to', term: WORDS.X112[2], width: '28%', cell: (row) => endCell(row.to, concept.key) },
     { key: 'listed', term: WORDS.X112[3], width: '20%', cell: listed },
-  ], []);
+  ], [concept.key]);
 
   let body;
   if (read.state === FAILED) {
