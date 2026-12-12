@@ -179,7 +179,7 @@ async function countElements(read, T, opts, params) {
  *
  * It starts from each key through UNWIND, so Neo4j seeks each node by the tapestry-keys rule and walks up from it. Written
  * as `WHERE e.tapestryKey IN $keys`, Neo4j 2026.01 planned it from a scan of every Superset, walking every class thread
- * down to every element before it kept the keys asked (ADR tapestry-explorer-read/0007, Measured): the cost of the whole
+ * down to every element before it kept the keys asked (ADR tapestry-explorer-read/0007, Amendment 2): the cost of the whole
  * instance's class threads, not of the keys. graph check-elements reads it for up to 100 keys a request.
  */
 async function conceptsOf(read, keys, T = types()) {

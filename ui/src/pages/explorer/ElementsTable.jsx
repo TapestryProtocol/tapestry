@@ -66,14 +66,18 @@ export default function ElementsTable() {
     }
     return out;
   }, [marks.marks, concept.key]);
+  const counts = useMemo(() => markCounts(rows, markOfKey), [rows, markOfKey]);
+  const allIn = marks.state === IN;
 
-  // After a failure a mark choice settles to "all"; with no JSON Schema the marks sort settles to the name too.
+  // After a failure a mark choice settles to "all", and so does one whose count turns out 0 once every mark is in (ADR
+  // 0002 Decision 5, ADR 0007 Amendment 3); with no JSON Schema the marks sort settles to the name too.
   const settle = useCallback((v) => {
-    const choice = (none || failed) && v.choice !== VIEW.choices[0] ? VIEW.choices[0] : v.choice;
+    const mark = v.choice !== VIEW.choices[0];
+    const choice = mark && (none || failed || (allIn && counts[v.choice] === 0)) ? VIEW.choices[0] : v.choice;
     const away = none && v.sort === 'marks';
     if (choice === v.choice && !away) return v;
     return { ...v, choice, ...(away ? { sort: VIEW.sorts[0], dir: 'asc' } : {}) };
-  }, [none, failed]);
+  }, [none, failed, allIn, counts]);
   const { view, onView, address } = useTableView(VIEW, shows, settle);
 
   // The keys of the rows on screen: the next marks request starts from them, and X111 counts those still waiting.
@@ -130,7 +134,6 @@ export default function ElementsTable() {
     ];
   }, [concept.key, name, none, checking, describedBy, marks.marks]);
 
-  const counts = markCounts(rows, markOfKey);
   const off = checking || failed;
   const choices = none ? null : [
     { key: 'all', template: WORDS.X103[0], count: rows.length },
@@ -141,7 +144,7 @@ export default function ElementsTable() {
   if (failed) {
     const second = stripLine(marks.total, marks.total - marks.arrived);
     const words = second.id === 'X37' ? WORDS.X37 : fill(WORDS.X38, { m: countText(second.fills.m), n: countText(second.fills.n) });
-    const title = <><span className="explorer-strip-line">{WORDS.X36}</span> <span className="explorer-strip-line">{words}</span></>;
+    const title = <><span className="explorer-strip-line explorer-failure-title">{WORDS.X36}</span> <span className="explorer-strip-line">{words}</span></>;
     strip = <FailurePanel strip title={title} onTryAgain={marks.retry} />;
   }
 
@@ -183,7 +186,7 @@ export default function ElementsTable() {
     <Card className="explorer-table-card">
       <p className="explorer-table-head body-small"><Parts of={parts(none ? WORDS.X110 : WORDS.CP3, { concept: name })} /></p>
       <p role="status" className="explorer-status body-small">{status}</p>
-      {shows && off && <span id={describedBy} className="explorer-sr-only">{WORDS.X105}</span>}
+      {shows && off && <span id={describedBy} className="explorer-sr-only" hidden>{WORDS.X105}</span>}
       {body}
     </Card>
   );

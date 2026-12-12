@@ -850,6 +850,11 @@
   gap: var(--space-1);
   overflow-wrap: anywhere;
 }
+/* A text control in the cell, X106 or "Show less" and RS8's "Show details", reaches back over its own side padding,
+   so its words start 16 px from the edge of the cell with the mark and the reason above it (Table card rule 4). */
+.explorer .explorer-mark-cell .explorer-text-control {
+  margin-left: calc(-1 * var(--space-2));
+}
 
 /* The card "Validation nodes" (design guide, Mark row): a list with a hairline between rows. A row: the JSON Schema
    node's name as a link 44 px high, the mark and "seen from here" on one line that wraps, then the concept's name at
