@@ -162,4 +162,23 @@ The page then behaved as the story asks, and the console showed no error:
 - **`?choice=unchecked`**, a choice whose count is 0, opened "All 521" with 25 rows, and the address dropped the choice (review round 1, Blocking 1).
 - Word's Overview still loads.
 
+**On production (2026-12-12).** The story reached main at 21:21:05 UTC as `2f8655749` (TapestryProtocol/tapestry#424), a promotion pinned to staging's `f20db6b44` and merged with `--match-head-commit`. It bundled #419, its staging record #422, and story 6's production record #423.
+- **Before the merge:** CI passed on that head, and `main-source-guard` passed. The safe-to-merge check answered safe on its first attempt, at 21:20:59.
+- **The deploy:** run 49027763998 succeeded, its deploy job taking 1 minute 35 seconds.
+
+The smoke test passed signed out:
+- **Readiness:** production was stable after four polls, and Neo4j answered after eight more.
+- **Pages and public APIs:** all answered 200, `/explorer` among them. Search returned hits. Odell's `get-user-data` answered 504, the expected outcome.
+- **The bundle:** production now serves staging's `index-HyIfBtak.js`, where it served `index-BdJx0dgt.js`.
+- **The API document:** it lists 51 graph paths, where it listed 50; the one added is `/api/tapestry/graph/check-elements`. Signed out, the read answers 401.
+
+A Chrome session already signed in on production then opened word's Elements table, read-only, and its reads answered. Word holds 495 elements there: "All 495", "Passes 0", "Fails 495", "Could not be checked 0". Each fails with the same reason: "The Tapestry LMDB holds no Tapestry JSON for this word now. A build ran on this word on 22 Nov 2026." That is the right mark for what the store holds, and ledger row `2026-12-12-production-store-lacks-word-json` records it. Each visit sent five `check-elements` requests:
+
+| Visit | Every mark (five requests, three at a time) | One request |
+|---|---|---|
+| 1, the first after the deploy | 1,923–2,817 ms: 894 ms | 194–610 ms |
+| 2 | 775–1,176 ms: 401 ms | 188–210 ms |
+
+Both bounds of Decision 8 held from the second visit on, as on staging. The console showed no error.
+
 Loom answered A11.6 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-7/`.
