@@ -116,3 +116,52 @@ The Implementer's run left failures traced to the tests and fakes, not the code.
 5. **LS31 and LP23** pinned their transactions' statement counts. Decision 4's `properties-set` refusal adds one `K.isPropertiesSet` read per end: 25 → 27 and 11 → 13. LP23 also checks that the two added statements are those reads.
 6. **UL22** put two graph fakes in one harness run, which the harness forbids, so its second request never ran. Each case now has its own run and folder.
 7. **EL6** expected every relationship among the exported nodes to come back from import. ADR 0127 (Consequences, Export; Out of scope) says letters carry no `HAS_ELEMENT`, so a property's membership in its Properties Set doesn't travel. EL6 now allows exactly that: pet's Properties Set's `HAS_ELEMENT` to each node of its property tree. The tree is read from the exporting graph (its primary property and everything reaching it through `IS_A_PROPERTY_OF`). All of EL6's other assertions stand.
+
+## Review round 1
+
+Tests for review round 1's findings (`engineering-team/reviews/graph-operations-first-slice/127-properties-set-is-a-real-set.md`), as ADR 0127 Amendment 1 rules them. They were written before the Implementer's fixes. Findings 4 (the ADR's text) and 6 (an unused parameter) need no test.
+
+| Finding · Amendment 1 item | Test | File | Now |
+|---|---|---|---|
+| 1 (blocking) · item 3 | PM21: two owed Properties Sets already have store entries. cat's json tag reads `lmdb:<its own key>`, and its entry holds a description found nowhere else, with `propertiesSet` in wordTypes. bird's entry holds a section only the store has. After apply both entries keep that content, and their graphContext names the new elements and property's superset. | `test/operations/lifecycle/properties-sets-are-sets.test.js` | fails |
+| 2 · item 2 | AP21: bookshop is an own concept, but its Properties Set is OTHER's and in today's shape. add-property goes on (`added`), answers `propertiesSet: null` and records no `properties-set-aligned` change. The set gets no label, no link and no element. | `test/operations/graph/add-property.test.js` | fails |
+| 3 · item 1 | PM22: beagle's Properties Set holds a GraphChange, a node not labelled TapestryNode, and rover. The plan's and the report's extras are both 1, and all three links are kept. | migration suite | fails |
+| 3 · item 1 | AP22: the same three kinds of element in gadget's Properties Set. The write's `propertiesSet.extras` is 1. This is a guard: the write path already counts this way. | `add-property.test.js` | passes |
+| 5 · item 4 | PM23: 250 more owed sets, so two batches. Each batch's first try throws `Neo.TransientError.Transaction.DeadlockDetected`. The run completes: 264 labelled and linked, 267 elements, every set in line. | migration suite | fails |
+| 5 · item 4 | PM24: a batch deadlocks on three tries. It is tried 3 times, then the run fails with the deadlock's error. A non-transient error (`Neo.ClientError.Statement.SyntaxError`) is tried once. That second half is a guard. | migration suite | fails (first half) |
+| 8 · item 5 | PM25: 300 more header-only concepts by OTHER. `leftOut['other-author']` is 303. No statement the plan sends answers a row naming a header that isn't the assistant's. | migration suite | fails |
+| 8 · item 5 | PM26: cat's set was already labelled Set, and bird's was labelled and linked. The report has labelled 12, linked 13 and 17 elements added. describe's first sentence must say 14, not 12. | migration suite | fails |
+| 7 | LS31 now also checks that the two statements story 127 added are `IS_THE_PROPERTIES_SET_FOR` reads, one starting from set and one from parent, as LP23 checks. This only makes the test stricter. | `test/operations/graph/link-set.test.js` | passes |
+
+**What the migration suite's fake system can now do.** `direct()` gained four options:
+- `store` loads entries into the in-memory store before the run.
+- `fail: { code, times }` makes each MERGE write throw a Neo4j-shaped error (`code`, `retriable`, name `Neo4jError`) on its first `times` tries, before the engine runs it. A failed try therefore writes nothing. Batches are told apart by their first row's `ps`, and `out.tries` counts each batch's tries.
+- `recordRows` logs each statement's answered rows.
+- `mayCrash` lets a test read a failed run.
+
+The fake system also offers `sleep()`, so a retry can back off.
+
+**Assumptions the Implementer may need to know:**
+- The batch still reaches the graph through `system.cypher(…, { write: true })`, as the suite's header says. A retry through a new system method would need the fake to offer it, and that would be a test-side correction.
+- PM24 reads "up to three times" as three tries in all, as the amendment's "only then does the run fail" suggests.
+
+**Verification, 2026-12-12, at `033724c5a` plus the working tree.** Each suite was run alone through the safe wrapper (`…/a1086/runall.sh …/a1086/r2t/final <suites>`). Results before → after:
+
+```
+properties-sets-are-sets  23/0 → 23 passed, 6 failed   (PM21–PM26)
+add-property              20/0 → 21 passed, 1 failed   (AP21; AP22 passes)
+link-set                  33/0 → 33 passed, 0 failed   (LS31 strengthened, passes)
+loops                     27/0 → 27 passed, 0 failed   (untouched; LP23's sibling)
+```
+
+```
+FAIL PM21  cat's entry keeps its description … got {"word":{…"wordTypes":["word","set"]},"set":{…no description…},"graphContext":{…
+FAIL PM22  the plan counts one extra, rover; … got 3
+FAIL PM23  the run completes after each batch's deadlock … got Neo4jError: ForsetiClient can't acquire ExclusiveLock: deadlock detected (Neo.TransientError.Transaction.DeadlockDetected) at write (_migrations.js:37)
+FAIL PM24  the batch is tried three times before the run fails … got {"<ps>":1}
+FAIL PM25  the plan reads only the assistant's headers … 303 rows named another author's header, from ["MATCH (h) WHERE h:ConceptHeader OR h:ListHeader OPTIONAL MATCH …"]
+FAIL PM26  the first sentence counts the 14 … got "Made 12 concepts' Properties Sets a real set, …"
+FAIL AP21  propertiesSet is null … got {"key":"…","labelled":true,"linked":true,"elementsAdded":5,"extras":0}
+```
+
+No log has a `safebin:` line.

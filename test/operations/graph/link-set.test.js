@@ -68,7 +68,8 @@
  *   LS31 the write walks up from parent and from set to read their concepts, two reads each starting from one end and
  *        pointing only up, and reads nothing below set: no element link, no tag, no schema, no walk down from set; the
  *        transaction runs a fixed number of statements, and the lock on parent is its first (no guard reads before it,
- *        story #102)
+ *        story #102); story #127's two added statements are the properties-set reads, one from each end (its review
+ *        round 1, finding 7)
  *   LS33 (story graph-operations-first-slice #127, ADR 0127 Decision 4) a Properties Set, a set under property's superset
  *        as the migration leaves one, as `set` or as `parent`: refused properties-set, 409, naming graph add-property and
  *        graph remove-property; nothing is written; the declaration lists the refusal
@@ -708,6 +709,11 @@ test('LS31: the write walks up from parent and from set to read their concepts, 
   const reach = reads.filter((l) => (l.rels || []).some((r) => /IS_THE_CONCEPT_FOR/.test(r.rel)) && !/ AS concept\b/.test(l.query));
   assert(reach.length >= 1 && reach.every((l) => l.rels.filter((r) => /IS_A_SUPERSET_OF/.test(r.rel)).every((r) => r.dir === 'up')), `the walk above parent that asks whether it is reached reads only up; got ${show(reach.map((l) => ({ query: l.query, rels: l.rels })))}`);
   assert(inTx.length === LINK_STATEMENTS, `the transaction runs ${LINK_STATEMENTS} statements; it ran ${inTx.length}. A new read or write in link-set's transaction must be accounted for in LINK_STATEMENTS and in LS31's checks: ${show(inTx.map((l) => `${l.call} ${l.query.slice(0, 90)}`))}`);
+  // Story #127 review round 1, finding 7: the two statements story #127 added are the properties-set refusal's reads,
+  // K.isPropertiesSet, one starting from each end (as LP23 checks for unlink-set).
+  const psReads = reads.filter((l) => /IS_THE_PROPERTIES_SET_FOR/.test(l.query || ''));
+  assert(psReads.length === 2 && psReads.some((l) => startsAt(l, set)) && psReads.some((l) => startsAt(l, parent)),
+    `the two statements story #127 added are the properties-set refusal's reads, one from set and one from parent (ADR 0127 Decision 4); got ${show(psReads.map((l) => ({ query: l.query, params: l.params })))}`);
 });
 
 test('LS32: a concept\'s name is its header\'s tapestryValue, else its name, else null; two of one name are both answered, by key; names sort as conceptsOf sorts them', () => {

@@ -60,6 +60,17 @@
  *   PM19 migrate's words (Decision 8): its summary, description and `migration` input name the fifth migration, and
  *        say it writes a label and links and deletes nothing
  *   PM20 the report's words name what was left out, and the counts
+ * Review round 1 (ADR 0127 Amendment 1):
+ *   PM21 an owed Properties Set's existing store entry keeps its content through apply: cat's (json tag lmdb:<its own
+ *        key>) keeps its description and propertiesSet, bird's a section only the store holds; graphContext names the
+ *        new elements and parent (item 3, finding 1)
+ *   PM22 extras: a GraphChange, or a node not labelled TapestryNode, that a Properties Set holds is no extra; plan and
+ *        report count only rover (item 1, finding 3)
+ *   PM23 a batch that meets a transient deadlock on its first try is tried again; the run completes (item 4, finding 5)
+ *   PM24 three deadlocked tries fail the run; an error that isn't transient fails it after one try (item 4, finding 5)
+ *   PM25 the plan counts 303 other authors' concepts, and no statement it sends answers a row naming one (item 5,
+ *        finding 8)
+ *   PM26 describe's first sentence counts every Properties Set changed, labelled or not (item 5, finding 8)
  */
 
 const fs = require('fs');
@@ -138,7 +149,7 @@ let N = 0;
  * `check` runs rules check-brain (rules r6 and r9) over the graph after the steps; `misfits` runs a whole-graph graph
  * list-misfits (no concept), every page. → { results, log, state, store, check, misfits }
  */
-function direct(state, steps, { assistant = true, drop = null, check = false, misfits = false } = {}) {
+function direct(state, steps, { assistant = true, drop = null, check = false, misfits = false, store = null, fail = null, recordRows = false, mayCrash = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `properties-sets-are-sets-${N++}-`));
   const stateFile = path.join(dir, 'state.json');
   fs.writeFileSync(stateFile, JSON.stringify(state));
@@ -154,6 +165,11 @@ const E = require(ROOT + '/test/helpers/cypherEngine.js');
 const state = JSON.parse(fs.readFileSync(${JSON.stringify(stateFile)}, 'utf8'));
 const log = [];
 let drop = ${JSON.stringify(drop)};
+// fail: { code, times } — each write statement that MERGEs (a batch) throws a Neo4j error carrying \`code\` on its first
+// \`times\` tries, before the engine runs it, so a failed try writes nothing (as a rolled-back transaction). A batch is
+// told by the first row it names. tries counts each batch's tries.
+const fail = ${JSON.stringify(fail)};
+const tries = {};
 const stub = (rel, exports) => { const f = require.resolve(path.join(ROOT, rel)); require.cache[f] = { id: f, filename: f, loaded: true, children: [], paths: [], exports }; };
 const read = async (q, p) => E.run(state, q, p || {}, { write: false }).rows;
 stub('src/lib/neo4j-driver.js', {
@@ -165,7 +181,7 @@ stub('src/lib/neo4j-driver.js', {
   closeDriver: async () => {},
   toJS: (x) => x,
 });
-const cache = new Map();
+const cache = new Map(Object.entries(${JSON.stringify(store || {})}).map(([k, data]) => [k, { updatedAt: 1690000000, data }]));
 stub('src/lib/tapestry-store.js', {
   get: (k) => cache.get(k) || null,
   put: async (k, data, meta = {}) => { const e = { updatedAt: 1700000000, ...meta, data }; cache.set(k, e); return e; },
@@ -176,8 +192,18 @@ stub('src/lib/tapestry-store.js', {
   getDb: () => null,
 });
 const system = {
+  async sleep() {},
   async cypher(q, p = {}, opts = {}) {
     const write = !!(opts && opts.write);
+    if (write && fail && /\\bMERGE\\b/.test(String(q))) {
+      const first = Array.isArray(p.rows) && p.rows.length ? p.rows[0].ps : Array.isArray(p.keys) && p.keys.length ? p.keys[0] : '?';
+      tries[first] = (tries[first] || 0) + 1;
+      if (tries[first] <= fail.times) {
+        log.push({ via: 'system', write, failed: fail.code, batch: first, query: String(q).replace(/\\s+/g, ' ').trim() });
+        const transient = String(fail.code).startsWith('Neo.TransientError.');
+        throw Object.assign(new Error((transient ? "ForsetiClient can't acquire ExclusiveLock: deadlock detected" : 'Invalid input') + ' (' + fail.code + ')'), { name: 'Neo4jError', code: fail.code, retriable: transient });
+      }
+    }
     if (write && drop) {
       for (const key of drop) {
         const n = state.nodes.find((x) => x.props && x.props.tapestryKey === key);
@@ -191,7 +217,7 @@ const system = {
       log.push({ meanwhile: true });
     }
     const rows = E.run(state, q, p || {}, { write }).rows;
-    log.push({ via: 'system', write, query: String(q).replace(/\\s+/g, ' ').trim(), keys: Array.isArray(p.keys) ? p.keys.slice() : undefined, rows: rows.length });
+    log.push({ via: 'system', write, query: String(q).replace(/\\s+/g, ' ').trim(), keys: Array.isArray(p.keys) ? p.keys.slice() : undefined, rows: rows.length, ...(${JSON.stringify(recordRows)} ? { answered: rows } : {}) });
     return rows;
   },
 };
@@ -249,6 +275,7 @@ const out = {};
   } catch (e) { out.crashed = String(e && e.stack || e); }
   finally {
     out.log = log;
+    out.tries = tries;
     out.state = state;
     fs.writeFileSync(${JSON.stringify(outFile)}, JSON.stringify(out));
     process.exit(0);
@@ -265,7 +292,7 @@ const out = {};
   try { out = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* reported below */ }
   assert(out, `the child answered; stderr ${(child.stderr || '').slice(-600)}`);
   assert(!out.missing, `${NAME} is not among lifecycle/_migrations.js's entries yet (ADR graph-operations-first-slice/0127 Decision 6); the entries are ${show(out.missing)}`);
-  assert(!out.crashed, `the child ran; got ${String(out.crashed).slice(0, 1500)}`);
+  if (!mayCrash) assert(!out.crashed, `the child ran; got ${String(out.crashed).slice(0, 1500)}`);
   return out;
 }
 const stepOf = (out, i) => out.results[i];
@@ -643,6 +670,138 @@ test('PM17b [AC5]: a whole-graph graph list-misfits over the migrated graph name
   const before = new Set(was.misfits.named);
   const fresh = out.misfits.named.filter((k) => !before.has(k));
   assert(fresh.length === 0, `the migration makes no node a misfit that wasn't one; got ${show(fresh.slice(0, 5))}`);
+});
+
+// ── Review round 1 (ADR graph-operations-first-slice/0127 Amendment 1) ──
+/** The json tag node of the node keyed `key`, made (NostrEventTag, as the import leaves one) when it has none. */
+function jsonTagOf(s, key) {
+  const n = nodeOf(s, key);
+  const r = s.rels.find((x) => x.type === 'HAS_TAG' && x.from === n.eid && (s.nodes.find((t) => t.eid === x.to) || { props: {} }).props.type === 'json');
+  if (r) return s.nodes.find((t) => t.eid === r.to);
+  const t = { eid: s.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { uuid: `${n.props.uuid}:json`, type: 'json', value: '', tapestryKey: crypto.randomUUID() } };
+  s.nodes.push(t);
+  s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: n.eid, to: t.eid, props: {} });
+  return t;
+}
+const ONLY_COPY = 'This description is held in the Tapestry LMDB alone: the json tag points back at this entry';
+const ONLY_SECTION = { text: 'a section only the store holds', n: 7 };
+
+test('PM21 [Amendment 1 item 3; review finding 1, blocking; BIBLE §30]: an owed Properties Set\'s existing store entry keeps its content through apply: cat\'s, whose json tag reads lmdb:<its own key>, keeps its description and propertiesSet; bird\'s keeps a section only the store holds; both entries\' graphContext names the new elements and parent', async () => {
+  const { state, k } = await base();
+  const s = copy(state);
+  const cat = psOf(s, 'cat')[0];
+  const bird = psOf(s, 'bird')[0];
+  jsonTagOf(s, cat).props.value = `lmdb:${cat}`;
+  const store = {
+    [cat]: { word: { slug: 'cat-properties', name: 'the set of properties for the concept of cats', description: ONLY_COPY, wordTypes: ['word', 'set', 'propertiesSet'] }, set: { slug: 'cat-properties', name: 'cat properties', description: ONLY_COPY } },
+    [bird]: { word: { slug: 'bird-properties', name: 'the set of properties for the concept of birds', wordTypes: ['word', 'set', 'propertiesSet'] }, set: { slug: 'bird-properties', name: 'bird properties' }, keptByTheOwner: ONLY_SECTION },
+  };
+  const out = direct(s, ['plan', 'apply'], { store });
+  const r = stepOf(out, 1).report;
+  assert(r.labelled === 14 && r.cacheOutOfDate === 0, `the run made every owed set in line and derived each again; got ${show(r)}`);
+  const c = out.store[cat];
+  assert(c && c.set && c.set.description === ONLY_COPY && c.word && c.word.description === ONLY_COPY,
+    `cat's entry keeps its description, found nowhere else (its json tag reads lmdb:<its own key>): the cache refresh derives it again without removing it first (seed-firmware's refreshCache with the key on its records list, not its json list); got ${show(c).slice(0, 600)}`);
+  assert(Array.isArray(c.word.wordTypes) && c.word.wordTypes.includes('propertiesSet'), `cat's entry keeps propertiesSet among its word types (Decision 7); got ${show(c.word.wordTypes)}`);
+  const b = out.store[bird];
+  assert(b && show(b.keptByTheOwner) === show(ONLY_SECTION), `bird's entry keeps the section only the store held; got ${show(b).slice(0, 600)}`);
+  assert(Array.isArray(b.word && b.word.wordTypes) && b.word.wordTypes.includes('propertiesSet'), `bird's entry keeps propertiesSet; got ${show(b && b.word)}`);
+  for (const [name, key, e] of [['cat', cat, c], ['bird', bird, b]]) {
+    const els = ((e.graphContext && e.graphContext.elements && e.graphContext.elements.direct) || []).map((x) => x.tapestryKey);
+    assert(els.length > 0 && sameKeys(els, PS.treeOf(out.state, keyOfName(out.state, name))), `${name}'s entry's graphContext names the elements the run added, its property tree; got ${show(els)} for ${key}`);
+    const parents = ((e.graphContext && e.graphContext.parentSets && e.graphContext.parentSets.direct) || []).map((x) => x.tapestryKey);
+    assert(show(parents) === show([k.propertySuperset]), `${name}'s entry's graphContext names property's superset as its parent; got ${show(parents)}`);
+  }
+});
+
+test('PM22 [Amendment 1 item 1; review finding 3]: extras are counted as the property writes count them: a node beagle\'s Properties Set holds by HAS_ELEMENT that is a GraphChange, or isn\'t labelled TapestryNode, is no extra; rover, a TapestryNode outside its tree, is: plan and report count 1; all three links are kept', async () => {
+  const { state } = await base();
+  const s = copy(state);
+  const ps = nodeOf(s, psOf(s, 'beagle')[0]);
+  const rover = s.nodes.find((n) => n.props.uuid === `39999:${TA}:rover`);
+  const change = { eid: s.nextEid++, labels: ['GraphChange', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), operation: 'graph add-property', at: 1765000000 } };
+  const bare = { eid: s.nextEid++, labels: ['ListItem'], props: { uuid: `39999:${TA}:not-a-tapestry-node`, name: 'not a tapestry node' } };
+  s.nodes.push(change, bare);
+  for (const to of [rover, change, bare]) s.rels.push({ eid: s.nextEid++, type: 'HAS_ELEMENT', from: ps.eid, to: to.eid, props: {} });
+  const out = direct(s, ['plan', 'apply']);
+  const p = stepOf(out, 0).plan;
+  const r = stepOf(out, 1).report;
+  assert(countOf(p.details.extras) === 1, `the plan counts one extra, rover; a GraphChange or a node not labelled TapestryNode is no extra (Amendment 1 item 1); got ${show(p.details.extras)}`);
+  assert(countOf(r.extras) === 1, `the report counts one extra, rover; got ${show(r.extras)}`);
+  assert(r.labelled === 14, `(the run ran: 14 labelled; got ${show(r)})`);
+  for (const [what, to] of [['rover', rover], ['the GraphChange', change], ['the node not labelled TapestryNode', bare]]) {
+    assert(out.state.rels.some((x) => x.type === 'HAS_ELEMENT' && x.from === ps.eid && x.to === to.eid), `the link to ${what} is kept (BIBLE §30)`);
+  }
+});
+
+const DEADLOCK = 'Neo.TransientError.Transaction.DeadlockDetected';
+test('PM23 [Amendment 1 item 4; review finding 5]: a batch that meets a transient deadlock is tried again: each of two batches fails its first try, and the run completes with every owed Properties Set in line', async () => {
+  const { state, k } = await base();
+  const { state: s, sets } = withMany(state, 250);
+  const out = direct(s, ['plan', 'apply'], { fail: { code: DEADLOCK, times: 1 }, mayCrash: true });
+  assert(!out.crashed, `the run completes after each batch's deadlock: the batch is tried again (Amendment 1 item 4); got ${String(out.crashed).slice(0, 600)}`);
+  const failed = out.log.filter((e) => e.failed === DEADLOCK);
+  assert(failed.length === 2, `(each of the two batches failed once; got ${failed.length})`);
+  const r = stepOf(out, 1).report;
+  assert(r.labelled === 264 && r.linked === 264 && r.elementsAdded === 267, `264 labelled and linked, 267 elements, as with no deadlock; got ${show(r).slice(0, 300)}`);
+  for (const ps of sets.slice(0, 2).concat(sets.slice(-2))) {
+    const n = nodeOf(out.state, ps);
+    const h = out.state.rels.find((x) => x.type === 'IS_THE_PROPERTIES_SET_FOR' && x.from === n.eid).to;
+    assert(PS.inLine(out.state, out.state.nodes.find((x) => x.eid === h).props.tapestryKey, k.propertySuperset), `${n.props.name}'s is in line`);
+  }
+  for (const name of OWED) assert(PS.inLine(out.state, keyOfName(out.state, name), k.propertySuperset), `${name}'s is in line`);
+});
+
+test('PM24 [Amendment 1 item 4; review finding 5]: a batch that meets a transient deadlock on three tries fails the run, tried three times; an error that isn\'t transient fails it at once, tried once', async () => {
+  const { state } = await base();
+  const out = direct(state, ['plan', 'apply'], { fail: { code: DEADLOCK, times: 3 }, mayCrash: true });
+  const tries = Object.values(out.tries || {});
+  assert(tries.length >= 1 && tries[0] === 3, `the batch is tried three times before the run fails (Amendment 1 item 4); got ${show(out.tries)}`);
+  assert(out.crashed && out.crashed.includes(DEADLOCK) || /deadlock/i.test(String(out.crashed)), `after three tries the run fails, with the deadlock's error; got ${String(out.crashed).slice(0, 400)}`);
+  assert(!(out.results || []).some((x) => x.step === 'apply' && x.report), `apply answers no report: the run failed; got ${show(out.results).slice(0, 300)}`);
+  const other = direct(state, ['plan', 'apply'], { fail: { code: 'Neo.ClientError.Statement.SyntaxError', times: 3 }, mayCrash: true });
+  assert(other.crashed && show(Object.values(other.tries || {})) === show([1]), `an error that isn't transient isn't tried again: one try, and the run fails; got tries ${show(other.tries)}, ${String(other.crashed).slice(0, 200)}`);
+});
+
+/** SEED with `n` more header-only concepts of another author, OTHER. */
+function withOthers(state, n) {
+  const s = copy(state);
+  const keys = [];
+  for (let i = 0; i < n; i++) {
+    const node = { eid: s.nextEid++, labels: ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], props: { pubkey: C.OTHER, kind: 39998, uuid: `39998:${C.OTHER}:imported-${i}`, name: `imported list ${i}`, tapestryKey: crypto.randomUUID() } };
+    s.nodes.push(node);
+    keys.push(node.props.tapestryKey);
+  }
+  return { state: s, keys };
+}
+
+test('PM25 [Amendment 1 item 5; review finding 8]: the plan counts other authors\' concepts without listing them: with 300 more of another author\'s headers, leftOut other-author is 303, and no statement the plan sends answers a row naming another author\'s header', async () => {
+  const { state } = await base();
+  const { state: s, keys } = withOthers(state, 300);
+  const others = new Set([...keys, ...['nostr relay', 'recipe', 'theirs'].map((n) => keyOfName(s, n))]);
+  const out = direct(s, ['plan'], { recordRows: true });
+  const p = stepOf(out, 0).plan;
+  assert(p.details && p.details.leftOut && p.details.leftOut['other-author'] === 303, `leftOut other-author counts all 303 (the 3 of SEED and 300 more); got ${show(p.details && p.details.leftOut)}`);
+  assert(show(p.changes) === show({ labels: 14, links: 14, elements: 17 }), `(the own concepts are judged as before; got ${show(p.changes)})`);
+  const naming = out.log.filter((e) => e.via === 'system' && Array.isArray(e.answered) && e.answered.some((row) => Object.values(row || {}).some((v) => others.has(v))));
+  const rowsNaming = naming.reduce((n, e) => n + e.answered.filter((row) => Object.values(row || {}).some((v) => others.has(v))).length, 0);
+  assert(naming.length === 0, `the plan reads only the assistant's headers and counts the others in Cypher (Amendment 1 item 5); ${rowsNaming} rows named another author's header, from ${show(naming.map((e) => e.query.slice(0, 160)))}`);
+});
+
+test('PM26 [Amendment 1 item 5; review finding 8]: describe\'s first sentence counts every Properties Set the run changed: with cat\'s already labelled Set (it lacked its link and element) and bird\'s labelled and linked (it lacked its element), it says 14, not the 12 it labelled', async () => {
+  const { state, k } = await base();
+  const s = copy(state);
+  const cat = nodeOf(s, psOf(s, 'cat')[0]);
+  cat.labels.push('Set');
+  const bird = nodeOf(s, psOf(s, 'bird')[0]);
+  bird.labels.push('Set');
+  s.rels.push({ eid: s.nextEid++, type: 'IS_A_SUPERSET_OF', from: nodeOf(s, k.propertySuperset).eid, to: bird.eid, props: {} });
+  const out = direct(s, ['plan', 'apply']);
+  const r = stepOf(out, 1).report;
+  assert(r.labelled === 12 && r.linked === 13 && r.elementsAdded === 17, `(setup: 12 labelled, 13 linked, 17 elements added; got ${show(r)})`);
+  const words = stepOf(out, 1).words;
+  const first = String(words).split(/\.\s+(?=[A-Z0-9])/)[0];
+  assert(/\b14\b/.test(first) && !/\b12\b/.test(first), `the first sentence counts the 14 Properties Sets the run changed, whether labelled, linked or given elements; got ${show(first)}`);
 });
 
 // ── the route ──
