@@ -154,3 +154,65 @@ Two blocking findings, both of fact.
 - **Blocking 2:** the new row calls the empty store "not traced", and asks for an investigation the repo has already answered (OPERATIONS §16, BIBLE §29, story tapestry-lmdb-protocol #5).
 
 The rest of the record holds. I re-derived every number from the run's records and from fresh public reads. The run itself was done as OPERATIONS §17 describes: owner's yes, backup first, report clean, schema online, every node labelled.
+
+---
+
+## Round 2 (2026-12-12)
+
+**Diff:** `git diff 7861bce30 75bd6cb2c`. Two commits answer round 1: `bc01a3872` (the answers) and `75bd6cb2c` (the Done field names #426). They touch the same three files, +22 −18, and not this review. The branch is open as TapestryProtocol/tapestry#426 into staging, head `75bd6cb2c`.
+**New evidence:** `session-reads-before.txt` and `verify-after-424.log`, both in the main checkout's `tmp/production-tapestry-keys/`.
+
+### Quality gates (round 2)
+- [x] `git diff --check origin/staging...HEAD`: no output, exit 0.
+- [x] `bash scripts/harness-lint.sh` at `75bd6cb2c`: `harness-lint: clean (0 violations)`.
+- [ ] `npm test`: not run, for the same reason as round 1. The diff is still three `.md` files.
+- [x] I re-derived each changed sentence as a new claim, my own round-1 wording included (reviewer.md, "How to act" 10). I made no new reads of production: the code, the repo's records and the two new files settled each claim.
+
+### Each round-1 finding, checked again
+
+| Finding | The fix | Checked against | Result |
+|---|---|---|---|
+| **B1** (`…-label.md:27`) | "every statement that makes or merges a node gives it the label (`keyNode`). A statement that only updates a node, such as the trust pipeline's score writes, doesn't. So on production a node lacked the label unless an import or loader had made or merged it since then." | The rule now matches OPERATIONS.md:1259, BIBLE.md:2089 and guard G4. The example and the closing sentence are less exact: see Non-blocking R2-1 | **Resolved.** The false rule is gone |
+| **B2** (`…-tapestry-json.md`) | Cause traced: no volume until #277, on the volume since; the 12-12 backup holds the empty store; the row asks only for the owner's build | OPERATIONS.md:1210; BIBLE.md:2087; story tapestry-lmdb-protocol #5 :14, :16 and :83 ("3,621 keyed nodes and an empty store"; #277 merged 2026-12-09 05:34:45 UTC); `precheck.log` has the volume path and 0 of 3,621 cached before the run; BIBLE.md:2173, the whole store rebuildable today | **Resolved.** One wording point: R2-3 |
+| **N1** | `session-reads-before.txt`; the Pointer names each file; the "four headers' concepts" sentence becomes arithmetic | The 148: one row, production's SBA (equal to the runtime `/api/assistant/pubkey`), kind 39999, 1775876885 to 1790948980 = 2026-04-11 03:08 to 2026-10-02 13:49 UTC. Deploy-safety safe at 21:07:03 and 21:09:41; `gh run list` at 21:08; the `docker exec -d` line; the monitor's stages; the Chrome checks. "So the 4 … fall within those groups" follows from the five parts summing to the total, and fits my round-1 reads (ConceptHeader ⊂ ListHeader; Superset, Property, JSONSchema ⊂ ListItem) | **Resolved.** The Chrome lines are now recorded, still on the session's word |
+| N1 (deploy-safety) | "counts firmware installs but not a migrate job" | `src/api/deploy-safety/index.js`, sources 1–4 and :104 ("migration isn't an install") | Seen |
+| **N2** | 21:09:48 to 21:13:48, and "the lock was taken at 21:09:44" | `acquireLock` mints the run id when it takes the lock (`_store.js:301`), and the id's stamp is 21:09:44; `startedAt` and `finishedAt` are in the run file | **Resolved** |
+| **N3** | The cache part counts the nodes with an address: 516 events and 3,105 tags, every node the derivers build among them | `src/api/tapestry-key/index.js:38–87`; 516 + 3,105 = 3,621; `precheck.log` and `status-after.txt` agree before and after the run | **Resolved** |
+| **N4** | Chrome before 21:16:19; a re-check after #424's deploy | `session-reads-before.txt`. `verify-after-424.log`, checked at 21:30:33Z: 4,658,788 nodes, 4,658,788 labelled, 0 of 466 items unlabelled, Rover labelled. #424's deploy ran from 21:21:08 to 21:22:47 (`gh`) | **Resolved** |
+| **N5** | "OPEN.md row `<id>`" at `…-label.md:25` and story 6 :161 | OPEN.md:22 | **Resolved** |
+| **N6** | "Recorded by TapestryProtocol/tapestry#426." | `gh pr view 426`: OPEN, head `75bd6cb2c` | **Resolved** |
+
+### New claims in the fix, checked
+- **`…-tapestry-json.md:1`, the new title** ("show no fields from it"). D61 (story 6 :24, :79) says that with no Tapestry JSON, Name and Description read "Not set". Seen.
+- **`…-tapestry-json.md:9`, staging's Rover at TL1.** Moved from "How wide". Story 6 :138. Seen.
+- **`…-label.md:58`, after #424's deploy.** As N4 above. Seen.
+
+### Findings (round 2)
+
+#### Blocking
+None.
+
+#### Non-blocking
+1. **R2-1. `ledger/2026-12-12-production-items-lack-tapestrynode-label.md:27`: the example and the closing sentence are looser than the rule they follow.**
+   - **The example.** "Such as the trust pipeline's score writes": the docs use "trust pipeline" only at OPERATIONS.md:1259, for the stream, batch and reconciliation loaders, which *do* label. `src/pipeline` holds no score write. The update-only writes are in `src/algos`:
+     - `calculateHops.sh:16`, which sets `hops` on every NostrUser;
+     - `customers/calculateHops.sh:43`;
+     - `customers/personalizedPageRank.sh` (CYPHER4);
+     - `customers/personalizedGrapeRank/updateNeo4j.js:167`.
+   - **The closing sentence.** "Unless an import or loader had made or merged it" is narrower than the rule just before it. OPERATIONS.md:1259 also lists the signing routes, add-subset, the brain write, the tagging-edges pass and the metrics cards.
+   - **Optional:** "such as the web-of-trust score writes in `src/algos`", and "unless a statement that makes or merges had made or merged it since then".
+2. **R2-2. `…-label.md:49`: "held the graph offline from about 21:10 to 21:11:46".**
+   - `takeBackup` (`_jobs.js:247–260`) stops Neo4j at the backup's `takenAt`, 21:09:58.634. It starts Neo4j again before its second count and before writing the manifest, which `after.log` dates 21:11.
+   - 21:11:46 is the monitor's first 45-second poll to see `stage=planning`. That is an upper bound on the backup stage, not the moment the graph came back.
+   - Optional: "offline from 21:09:58 (the backup's `takenAt`); the backup stage had ended by 21:11:46". The manifest's `offlineMs` would give the exact window.
+3. **R2-3. `ledger/2026-12-12-production-lmdb-holds-no-tapestry-json.md:17`: "the control panel opened the store at `/var/lib/brainstorm/tapestry-lmdb`".**
+   - The `precheck.log` line that shows it, `[tapestry-store] LMDB opened at …`, comes from the `tapestry lifecycle status` command run in the container, not from the control panel. Both resolve the same `storePath()` there, so the conclusion stands.
+   - Optional: "the `tapestry` command in the container opened the store at …".
+
+#### Harness friction
+1. None.
+
+### Verdict (round 2)
+**PASS**
+
+Both blocking findings are resolved, and so are all six non-blocking ones. The three points above are wording, and none changes what the record concludes. This doc lane has no story of its own to mark Done; story 6, whose Evidence gains a bullet, is already Done.
