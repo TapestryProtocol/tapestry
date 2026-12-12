@@ -100,6 +100,6 @@ On 2026-12-12 the Product Owner read the owner's instance with read-only calls, 
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: [0007-the-marks-of-a-concepts-elements-checked-in-batches.md](../../decisions/tapestry-explorer-read/0007-the-marks-of-a-concepts-elements-checked-in-batches.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
