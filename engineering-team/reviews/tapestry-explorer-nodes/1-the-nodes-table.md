@@ -208,3 +208,87 @@ The story's book, `engineering-team/audits/tapestry-explorer-first-version/book.
 ### Verdict (after staging)
 
 **CHANGES_REQUESTED.** The read is unbounded in the graph's size. It is back to the Architect, and the story returns to Approved.
+
+## Round 3 (2026-12-12, after staging: Amendment 3)
+
+**Diff.** The pull request carries #409's table again, then the bound.
+- **The restore.** `55e10d82a` reverts #411's revert, and `f6022efbd` merges `A11.14-the-nodes-table`. Under `src`, `ui` and `test` it is identical to round 2's PASS: `git diff 1d9721c7a f6022efbd -- src ui test` is empty.
+- **The bound,** `git diff f6022efbd..79311574e`, four commits:
+  - `fd587652c`: Amendment 3's tests and the test plan's section;
+  - `ded9d5a09`: the kick-back from Implementation, for LN23 and LN25;
+  - `2782f96ba`: the code, in `_storedCounts.js`, `list-nodes.js`, `list-labels.js`, the catalog, `explorerWords.js`, `explorerNodes.js`, `NodesTable.jsx` and `explorer.css`;
+  - `79311574e`: the measure's record.
+
+**Against:** After staging's Blocking 1, Amendment 3, the story's criterion "A graph too large to list at once (D60)", and the test plan's Amendment 3 section.
+
+**Method.** As in rounds 1 and 2. An independent reviewer read `f6022efbd..HEAD` with none of the Implementer's view, ran the four story suites alone through the wrapper, and wrote nothing. I checked each of its findings against the code.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261212T040244Z-59786-69ed`,** on `79311574e`. `gate:status` reads: `20261212T040244Z-59786-69ed [a11-14-review-r3] started 2026-12-12T04:02:44.024Z on 79311574 — FAIL, exit 1, 6112 passed, 1 failed, 180 skipped, 334/334 suites; failed: failure-answers-walk`.
+  - The list was derived from the pull request's whole diff against `origin/staging`: 42 files, 113 entries. The derivation is round 2's, with `_storedCounts`, `storedCounts`, `X244` and `X246` added (`tmp/a11-14-review/round3/`).
+  - The one failure is round 2's: "no ~/.tapestry/lmdb", ledger row `2026-12-11-failure-walk-home-lmdb-check`.
+- [x] **The story's suites, run alone,** passed/failed: `list-nodes` 28/0, `list-labels` 9/0, `tapestry-explorer-nodes-lib` 20/0, `tapestry-explorer-nodes` 30/0. 15 neighbouring suites passed too, among them `openapi-coverage`, `catalog-counts`, `check-brain` and every other Explorer suite.
+- [x] **The new tests fail on the old code.** On `f6022efbd`, all 21 failed, each because the bound was missing (test plan, Verification).
+- [x] **The measure at staging's size** (ADR, "Measured again"): 3,938,774 nodes, every call within 2 s cold. The slowest took 1.49 s, and a read past the bound took 0.27 s with no node read.
+- [x] **Staging's own plans,** read only, on the owner's yes: NodeCountFromCountStore for the count, and NodeByLabelScan of `n:NostrEventTag` and UnionNodeByLabelsScan of `n:ListHeader|Superset` for the pages. No plan scans `TapestryNode`.
+- [x] **Build:** the UI's `vite build` succeeded at `2782f96ba`. No browser run this round: the large-graph states need a graph of millions of nodes. The staging smoke test opens `/explorer/nodes` signed in, where #409's failed.
+- [ ] **Full `npm test`:** not run here, for round 1's reason. CI's `stack-free` check runs it on the pull request.
+- [x] **harness-lint:** clean (0 violations) at this commit.
+
+### After staging's finding
+
+| Finding | Result |
+|---|---|
+| Blocking 1: `graph list-nodes` costs more with every node | Fixed by Amendment 3. A read past 50,000 nodes reads no node. On a large graph, a read within the bound starts from the asked labels through Neo4j's label index (`list-nodes.js`, `rowsOf`), so it works through 50,000 nodes at most. The measure and staging's plans confirm both. |
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **A comment left behind** (`src/lib/explorerNodes.js:123-124`). `settleLabels`' comment, "`counts` is graph list-labels' `labels`…", now stands above `overOf`, since the two new functions went in between it and `settleLabels` (`:143`). `settleLabels` has no comment of its own.
+   - **Fix:** move the two lines back above `settleLabels`.
+2. **The ADR understates the statements sent** (Amendment 3, "graph list-nodes" and "graph list-labels").
+   - `storedCounts` lists the labels before it counts, as the amendment defines it. So on a graph that is not large, `graph list-nodes` gains two statements, `CALL db.labels()` and the stored count of `TapestryNode`, where the ADR says one.
+   - On a large graph with labels, it lists the labels three times (`list-nodes.js:274`, `:275`, and the label order).
+   - `graph list-labels` on a large graph sends three label lists, one count for the size and one for each label. That was 19 on the measure's 15 labels; the ADR says "15 statements on staging".
+   - Each is answered from the count store in milliseconds, as the measure shows, so nothing is slow.
+   - **Fix:** amend Amendment 3's two sentences to the statements sent.
+3. **Tests that could be tighter.** None hides a defect.
+   - NP27's "asks for no read" presses NostrUser only when it is enabled, so when it is disabled the check proves nothing. The disabled assertion before it carries the claim.
+     - **Fix:** assert that a disabled button has no `onClick`.
+   - Duplicate labels on a large graph are tested only in `storedCounts` (LN22), never through `graph list-nodes`.
+     - **Fix:** add a request with NostrEventTag twice to LN24.
+   - Neo4j keeps a label's name after its last node goes. No test has a label that `CALL db.labels()` lists with a stored count of 0, so the filters at `list-labels.js:86` and `list-nodes.js:279` are not exercised. The test engine lists only labels some node carries, so such a test needs an engine change. **Not asked.**
+
+### Noted, no change asked
+
+- **Labels in statement text.**
+  - A label goes into a statement only after an exact match with `CALL db.labels()`, quoted by `quoteLabel`.
+  - `runCypher` opens a READ session (`src/lib/neo4j-driver.js:69`), so a statement cannot write, whatever a stored label holds.
+- **X246 needs the counts.** If `graph list-labels` fails on a large graph, X244 shows without X246. No counts are then on screen for X246 to explain.
+- **The address's page past the bound.** A read past the bound answers `offset` 0, so an address page above 1 becomes page 1. The answer names the page, as before. Pressed labels stay, as Amendment 3 asks.
+- **The kick-back** (`ded9d5a09`). Both changes were test bugs, confirmed by the independent reader.
+  - LN23: the padded graph holds 49,968 person nodes, within the bound.
+  - LN25: LegacyNode's total is 0, so Decision 5 sends no page statement.
+  - TapestryNode alone still covers one label past the bound.
+- **The four invariants.**
+  - Stored counts are the same from every point of view, as the ADR says, and X246 says so on the page. `held` is a cost gate, not a claim about whose nodes count.
+  - Nothing is stored or denormalized, and both reads only read.
+  - No 64-character hex is added.
+
+### Completion detection
+
+The story's book, `engineering-team/audits/tapestry-explorer-first-version/book.md`, is open. This epic's stories 2 to 5 are not yet promoted, so the book does not look complete.
+
+### Harness friction
+
+1. None new. The measure's target, after staging's friction, is what Amendment 3 put right; its ledger row stays open for the workflows.
+
+### Verdict (round 3)
+
+**PASS.** After staging's blocking finding is fixed by Amendment 3. The amendment is measured at staging's size and checked against staging's own plans, and every new test fails on the old code and passes on this one. Nothing blocks the pull request. Non-blocking 1 to 3 are a misplaced comment, two sentences of the ADR, and two tests that could be tighter. The story returns to Done.
