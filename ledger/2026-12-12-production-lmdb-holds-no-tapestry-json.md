@@ -4,7 +4,7 @@
 **Type:** bug
 **Opened:** 2026-12-12 (closing OPEN.md row `2026-12-12-production-items-lack-tapestrynode-label`, after production's `tapestry-keys` run)
 **Status:** DONE
-**Done:** 2026-12-12. On the owner's yes, production's store was built by a derive-all of the seven labels with derivers, from 22:04:20 to 22:05:05 UTC. On a second yes, a second pass from 22:29:15 to 22:29:24 UTC filled the parent slugs the first left null. The store now holds 516 words' Tapestry JSON, none with a null parent slug, and Rover's word page shows dog's fields at Tier 2.
+**Done:** 2026-12-12. On the owner's yes, production's store was built by a derive-all of the seven labels with derivers, from 22:04:20 to 22:05:05 UTC. On a second yes, a second pass from 22:29:15 to 22:29:24 UTC filled the parent slugs the first left null. The store now holds 516 words' Tapestry JSON, none with a null parent slug, and Rover's word page shows dog's fields at Tier 2. Recorded by TapestryProtocol/tapestry#428.
 
 **What was seen.** Once all of production's list items carried `TapestryNode`, their word pages opened in the Explorer. Rover's and "JSON Schema"'s pages each show Tier 1, marked Fails: "The Tapestry LMDB holds no Tapestry JSON for this word now. A build ran on this word on 22 Nov 2026." (RS5). Story tapestry-explorer-read #6 found the same on production for the concept header of dog. Staging's store does hold Tapestry JSON: story 6's check there read Rover's fields at TL1 (slug "rover", breed "goldenRetriever", name "Rover"), from dog.
 
