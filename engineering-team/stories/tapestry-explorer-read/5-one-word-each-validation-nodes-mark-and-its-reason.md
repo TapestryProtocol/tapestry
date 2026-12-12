@@ -127,8 +127,13 @@ A Chrome session already signed in on staging then opened the word page, read-on
 - **A key that names no node** shows "No node in this graph has this tapestryKey."
 - **The concept header of dog**, opened from Overview's "Open the concept header as a word", is an element of 2 concepts. It passes both JSON Schemas: concept header's, seen from there, and word's. Its word types are `word` and `conceptHeader`. On the owner's instance it fails word's (Planning evidence), and staging's data differs there.
 - **Rover**, opened from dog's Elements table with `?from=` dog, is an element of dog and passes dog's JSON Schema, seen from there. Its word types are `word`, `dog` and `goldenRetriever`. X137 names `word` and `goldenRetriever`, which the graph doesn't join it to.
+- **Tapestry for Cat**, opened from tapestry's Elements table (staging holds no tapestry protocol), is an element of tapestry, graph and word.
+  - Under its title: the Fails mark, "The section tapestry is missing." and its line.
+  - Tapestry's JSON Schema fails, seen from there, with that reason.
+  - Graph's fails with four RS7 reasons and RS2, its line once under the last.
+  - Word's passes.
 
-The record and tapestry protocol were not looked at on staging, and the three reads have not been measured there; the latter waits on the owner's yes, as story 4's did. Loom answered A11.4 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-5/staging/`.
+The record was not looked at on staging. The three reads have not been measured there; that waits on the owner's yes, as story 4's did. Loom answered A11.4 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-5/staging/`.
 
 ## Linked artifacts
 
