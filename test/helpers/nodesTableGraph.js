@@ -115,6 +115,11 @@
  *     shown(id)  the shown name: the name, else the worked-out name, else null
  *   opts.word  false leaves out word's header (and its IS_THE_CONCEPT_FOR): a graph with no concept word. lonely is then
  *              reached by no concept (outside), and rover's concepts are dog and animal.
+ *   opts.tapestryNodes  a whole number: plain person nodes are added until that many nodes carry TapestryNode (ADR
+ *              tapestry-explorer-nodes/0001 Amendment 3, a large graph). Each is labelled NostrUser and TapestryNode
+ *              and holds a pubkey and a tapestryKey (bulk-<n>) and nothing else, and nothing points to it. The hand
+ *              answer leaves them out, so a test reads them only through the labels they carry.
+ * stored(state, label) → how many nodes of the state carry the label, keyed or not: Neo4j's own count of it.
  * NAME_ORDER is the order by name, A to Z, from everyone's point of view, of groups 1 and 2, written out; GROUP_3 is the
  * rows of group 3, which go after them by tapestryKey.
  */
@@ -151,7 +156,7 @@ const NAME_ORDER = Object.freeze([
 const GROUP_3 = Object.freeze(['rover-untyped', 'unnamed-description', 'orphan-tag', 'change-no-operation', 'change-short-at',
   'person-no-pubkey', 'placeholder-alone', 'stray-unnamed', 'unnamed-word']);
 
-function seedNodes({ word: withWord = true } = {}) {
+function seedNodes({ word: withWord = true, tapestryNodes = null } = {}) {
   const s = emptyState();
   const keys = {};
   const nodes = {};
@@ -343,6 +348,13 @@ function seedNodes({ word: withWord = true } = {}) {
     }
   }
 
+  if (tapestryNodes !== null) {
+    const have = stored(s, 'TapestryNode');
+    for (let i = 0; i < tapestryNodes - have; i++) {
+      s.nodes.push({ eid: s.nextEid++, labels: ['NostrUser', 'TapestryNode'], props: { pubkey: `bulk-person-${i}`, tapestryKey: `bulk-${String(i).padStart(6, '0')}` } });
+    }
+  }
+
   return {
     state: s,
     keys,
@@ -359,4 +371,9 @@ function seedNodes({ word: withWord = true } = {}) {
   };
 }
 
-module.exports = { seedNodes, keyOf, NAME_ORDER, GROUP_3 };
+/** How many nodes of the state carry `label`, keyed or not: what Neo4j's count store answers for it. */
+function stored(state, label) {
+  return state.nodes.filter((n) => n.labels.includes(label)).length;
+}
+
+module.exports = { seedNodes, stored, keyOf, NAME_ORDER, GROUP_3 };

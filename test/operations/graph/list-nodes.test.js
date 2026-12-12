@@ -58,6 +58,18 @@
  *        glance" counts it
  *   LN21 the command graph list-nodes prints the route's body, refusals included
  *
+ * ADR Amendment 3 (2026-12-12, after staging): one read works through at most 50,000 nodes. LN3 and LN17 now read the
+ * answer's three new keys, bound, held and listed. A large graph is the seed padded with plain person nodes past the
+ * bound (nodesTableGraph.js's opts.tapestryNodes); its statements are read from the fake's log.
+ *   LN22 _storedCounts.js: BOUND, quoteLabel, storedCounts and the statements it sends
+ *   LN23 a large graph past the bound: listed false, held, null total and matched, no rows, and only CALL db.labels(),
+ *        the word header and stored counts sent; a label db.labels() does not list holds 0
+ *   LN24 a large graph within the bound lists the small graph's very rows, held the sum of the labels' stored counts
+ *   LN25 a large graph's total and page statements start from the asked labels, never from every TapestryNode
+ *   LN26 exactly 50,000 is not large: Decision 5's statements, held 50,000; every small-graph answer carries the keys
+ *   LN27 the declaration and the catalog name the bound; total and matched may be null
+ *   LN28 one source: BOUND, quoteLabel and storedCounts come from ./_storedCounts
+ *
  * EXPECTED NOW: every test fails, each for a reason this story's code removes. LN1 to LN4, LN6 to LN18 and LN21 fail at
  * their first step, which checks that src/operations/catalog/graph/list-nodes.js exists (ADR Decision 1), before any
  * request is sent. LN5 fails first on src/lib/explorerWords.js, which has no W7 and no MONTHS yet (Decision 3). LN19
@@ -70,7 +82,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const OC = require('../../helpers/operationsCatalog');
-const { seedNodes } = require('../../helpers/nodesTableGraph');
+const { seedNodes, stored } = require('../../helpers/nodesTableGraph');
 
 const { ROOT, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph list-nodes');
@@ -85,7 +97,7 @@ const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const ADR = 'ADR tapestry-explorer-nodes/0001';
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
 const ROW_KEYS = [...NODE_KEYS, 'concepts', 'description', 'kind', 'labels', 'workedOutName'].sort();
-const ANSWER_KEYS = ['matched', 'nodes', 'offset', 'pov', 'total', 'wordKey'];
+const ANSWER_KEYS = ['bound', 'held', 'listed', 'matched', 'nodes', 'offset', 'pov', 'total', 'wordKey'];
 const INPUTS = ['dir', 'filter', 'labels', 'limit', 'offset', 'pov', 'sort'];
 const KINDS = ['tag-node', 'change-entry', 'person-node', 'placeholder', 'word', 'outside'];
 /** The schemas the test plan fixes ("Names this plan fixes"; ADR Implementation notes). */
@@ -151,7 +163,7 @@ function ok(a, id) {
   const x = a.req(id);
   assert(x.status === 200, `${id} must answer 200 (${ADR} Decision 1); got ${x.status} ${show(x.body).slice(0, 600)}`);
   const d = x.body && x.body.data;
-  assert(d && Array.isArray(d.nodes), `${id} answers { pov, wordKey, total, matched, offset, nodes } (${ADR} Decision 1); got ${show(d).slice(0, 600)}`);
+  assert(d && Array.isArray(d.nodes), `${id} answers { pov, wordKey, total, matched, offset, nodes, bound, held, listed } (${ADR} Decision 1, Amendment 3); got ${show(d).slice(0, 600)}`);
   return d;
 }
 function refused(a, id, status, code, input) {
@@ -658,6 +670,197 @@ test('LN21: the command graph list-nodes --labels NostrEventTag --labels GraphCh
   const d = ok(a, 'route-cli');
   assert(d.total === 13 && d.nodes.length === 5, `--labels twice asks for both labels, and --limit 5 gives five rows; got total ${show(d.total)}, ${d.nodes.length} rows`);
   refused(a, 'route-cli-refusal', 400, 'invalid-input', 'sort');
+});
+
+// ── Amendment 3: one read works through at most 50,000 nodes ──
+
+const STORED_FILE = path.join(ROOT, 'src/operations/catalog/graph/_storedCounts.js');
+const A3 = `${ADR} Amendment 3`;
+const BOUND = 50000;
+const LARGE = BOUND + 1;
+/** The stored count statement for one label, as the plan fixes it (one line, as the fake's log writes it). */
+const countText = (label) => `MATCH (n:\`${label.replace(/`/g, '``')}\`) RETURN count(n) AS count`;
+/** The not-large anchor of Decision 5, and the start of the WORD statement, as the fake's log writes them. */
+const ROWS_ANCHOR = 'MATCH (n:TapestryNode) WHERE n.tapestryKey';
+const WORD_START = 'MATCH (h:TapestryNode {uuid: $word})';
+/** The large-graph anchor for the asked labels, in the order asked (Amendment 3, "graph list-nodes"). */
+const labelAnchor = (labels) => `MATCH (n:${labels.map((l) => `\`${l.replace(/`/g, '``')}\``).join('|')}) WHERE n:TapestryNode`;
+
+function needStored() {
+  if (!fs.existsSync(STORED_FILE)) throw new Error(`src/operations/catalog/graph/_storedCounts.js does not exist yet (${A3}, "The bound and Neo4j's own counts")`);
+}
+/** One harness run of `requests` over a seed padded to `size` TapestryNodes, with the statements it sent. */
+function sizedRun(size, requests, label) {
+  needDecl();
+  const seed = seedNodes({ tapestryNodes: size });
+  const file = seed.file(tmp(`${NAME}-${label}-`));
+  const before = S.readState(file);
+  const a = runOver(file, requests);
+  const after = S.readState(file);
+  const queries = after.log.slice(before.log.length).filter((e) => typeof e.query === 'string').map((e) => e.query);
+  return { a, seed, queries, stored: (l) => stored(seed.state, l) };
+}
+const runs = {};
+const once = (k, f) => { if (!runs[k]) runs[k] = f(); return runs[k]; };
+/** Requests that a large graph answers with listed false, and one that holds nothing: none reads a node (LN23). */
+const unlisted = () => once('unlisted', () => sizedRun(LARGE, [
+  get('none', { pov: 'everyone' }),
+  get('persons', { pov: 'everyone', labels: ['NostrUser'] }),
+  get('every', { pov: 'everyone', labels: ['TapestryNode'] }),
+  get('tags-every', { pov: 'everyone', labels: ['NostrEventTag', 'TapestryNode'] }),
+  get('nothing', { pov: 'everyone', labels: ['NoSuchLabel'] }),
+], 'unlisted'));
+/** Requests a large graph lists: each is one of MAIN's, so their rows must be MAIN's (LN24, LN25). */
+const LISTED = ['first-0', 'in-7', 'past-100', 'tags-rover', 'two-node', 'owner-listitem', 'keyless-label'];
+const listedReq = {
+  'first-0': { ...TAGS, offset: 0 },
+  'in-7': { ...TAGS, offset: 7 },
+  'past-100': { ...TAGS, offset: 100 },
+  'tags-rover': { ...all, labels: ['NostrEventTag'], filter: 'rover' },
+  'two-node': { ...all, labels: ['NostrEventTag', 'GraphChange'], filter: 'node' },
+  'owner-listitem': { pov: 'owner', labels: ['ListItem'], limit: 200 },
+  'keyless-label': { ...all, labels: ['LegacyNode'] },
+};
+const listed = () => once('listed', () => sizedRun(LARGE, [
+  ...LISTED.map((id) => get(id, listedReq[id])),
+  get('two-desc', { ...all, labels: ['NostrEventTag', 'GraphChange'], sort: 'labels', dir: 'desc' }),
+  get('tag-and-none', { ...all, labels: ['NostrEventTag', 'NoSuchLabel'] }),
+], 'listed'));
+/** A graph of exactly 50,000 TapestryNodes, which is not large (LN26). */
+const atBound = () => once('at-bound', () => sizedRun(BOUND, [get('first-0', { ...TAGS, offset: 0 }), get('two-node', listedReq['two-node'])], 'at-bound'));
+const validator = () => {
+  const schema = declared().result && declared().result.schema;
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  return new Ajv({ allErrors: true, strict: false }).compile(schema);
+};
+const minus = (d) => { const o = { ...d }; delete o.bound; delete o.held; delete o.listed; return o; };
+
+test('LN22: _storedCounts.js: BOUND is 50,000; quoteLabel writes a label between backticks, a backtick in it twice; storedCounts reads CALL db.labels() once, then one count statement for each asked label it lists, in the order asked, once each, and counts any other label 0 with no statement', async () => {
+  needStored();
+  const M = require(STORED_FILE);
+  assert(M.BOUND === BOUND, `BOUND is ${BOUND}, the most nodes one read works through (${A3}); got ${show(M.BOUND)}`);
+  assert(typeof M.quoteLabel === 'function' && typeof M.storedCounts === 'function', `_storedCounts.js exports quoteLabel and storedCounts (${A3}); got ${show(Object.keys(M))}`);
+  for (const [l, want] of [['NostrUser', '`NostrUser`'], ['Odd`Label', '`Odd``Label`'], ['a b', '`a b`']]) {
+    assert(M.quoteLabel(l) === want, `quoteLabel(${show(l)}) is ${show(want)}; got ${show(M.quoteLabel(l))}`);
+  }
+  const sent = [];
+  const held = { NostrUser: 3138805, 'Odd`Label': 2, TapestryNode: 3883481 };
+  const read = async (cypher) => {
+    const one = String(cypher).replace(/\s+/g, ' ').trim();
+    sent.push(one);
+    if (one.startsWith('CALL db.labels()')) return Object.keys(held).map((label) => ({ label }));
+    const hit = Object.keys(held).find((l) => one === countText(l));
+    if (!hit) throw new Error(`a statement storedCounts should not send: ${one}`);
+    return [{ count: held[hit] }];
+  };
+  const got = await M.storedCounts(read, ['TapestryNode', 'NoSuchLabel', 'Odd`Label', 'TapestryNode']);
+  assert(got instanceof Map, `storedCounts answers a Map from each asked label to its count (test plan, Amendment 3); got ${show(got)}`);
+  assert(same([...got.entries()], [['TapestryNode', 3883481], ['NoSuchLabel', 0], ['Odd`Label', 2]]), `storedCounts gives each asked label once, in the order asked, with its stored count, and 0 for a label db.labels() does not list; got ${show([...got.entries()])}`);
+  const want = ['CALL db.labels()', countText('TapestryNode'), countText('Odd`Label')];
+  assert(sent.length === 3 && sent[0].startsWith(want[0]) && sent[1] === want[1] && sent[2] === want[2], `storedCounts sends CALL db.labels() once, then ${show(want.slice(1))}: no statement for NoSuchLabel, and none twice; sent ${show(sent)}`);
+});
+
+test('LN23: on a graph of 50,001 TapestryNodes, no labels, NostrUser, TapestryNode and NostrEventTag with TapestryNode each answer listed false with held their stored counts (a sum for two), bound 50,000, total and matched null, offset 0 and no rows; NoSuchLabel answers listed true, held 0, total 0; none sends a statement but CALL db.labels(), the word header and stored counts', () => {
+  const { a, queries, stored: st } = unlisted();
+  const valid = validator();
+  const wordKey = ok(main().a, 'all').wordKey;
+  const cases = [['none', st('TapestryNode')], ['persons', st('NostrUser')], ['every', st('TapestryNode')], ['tags-every', st('NostrEventTag') + st('TapestryNode')]];
+  for (const [id, held] of cases) {
+    const d = ok(a, id);
+    assert(same(Object.keys(d).sort(), ANSWER_KEYS), `${id}: the answer has ${show(ANSWER_KEYS)} (${A3}); got ${show(Object.keys(d))}`);
+    assert(d.listed === false && d.held === held && d.bound === BOUND, `${id}: listed false, held ${held} (the stored count${id === 'tags-every' ? 's of both labels, summed' : ''}), bound ${BOUND} (${A3}); got listed ${show(d.listed)}, held ${show(d.held)}, bound ${show(d.bound)}`);
+    assert(d.total === null && d.matched === null && d.offset === 0 && d.nodes.length === 0, `${id}: total and matched null, offset 0, no rows (${A3}); got total ${show(d.total)}, matched ${show(d.matched)}, offset ${show(d.offset)}, ${d.nodes.length} rows`);
+    assert(d.wordKey === wordKey, `${id}: wordKey is answered as always, ${show(wordKey)}; got ${show(d.wordKey)}`);
+    assert(valid(d), `${id}'s answer validates against the declared result, total and matched null; got ${show(valid.errors).slice(0, 400)}`);
+  }
+  const d = ok(a, 'nothing');
+  assert(d.listed === true && d.held === 0 && d.total === 0 && d.matched === 0 && d.nodes.length === 0 && d.offset === 0, `nothing: a label db.labels() does not list holds 0, so listed true, total 0, matched 0, no rows (${A3}); got ${show(minus(d))}, held ${show(d.held)}, listed ${show(d.listed)}`);
+  const allowed = (x) => x.startsWith('CALL db.labels()') || x.startsWith(WORD_START) || /^MATCH \(n:`(?:[^`]|``)+`\) RETURN count\(n\) AS count$/.test(x);
+  const other = queries.filter((x) => !allowed(x));
+  assert(queries.length > 0 && other.length === 0, `a read past the bound, and one that holds nothing, send only CALL db.labels(), the word header and stored counts, and read no node (${A3}); ${other.length} other statement(s): ${show(other.slice(0, 4))}`);
+  for (const l of ['TapestryNode', 'NostrUser', 'NostrEventTag']) assert(queries.includes(countText(l)), `the stored count of ${l} is read as ${show(countText(l))}; the statements: ${show([...new Set(queries)].slice(0, 12))}`);
+  assert(!queries.some((x) => x.includes('NoSuchLabel')), `NoSuchLabel, which db.labels() does not list, goes into no statement's text (${A3}); got ${show(queries.filter((x) => x.includes('NoSuchLabel')))}`);
+});
+
+test('LN24: on a graph of 50,001 TapestryNodes, a read of labels that hold no more than 50,000 answers listed true, held the sum of their stored counts, and the very rows, total, matched and offset the small graph answers: NostrEventTag pages, an offset past the end, a filter, two labels, from the owner, a label only keyless nodes carry', () => {
+  const { a, stored: st } = listed();
+  const m = main().a;
+  const valid = validator();
+  const wrong = [];
+  for (const id of LISTED) {
+    const d = ok(a, id);
+    const want = ok(m, id);
+    const held = (listedReq[id].labels || []).reduce((s, l) => s + st(l), 0);
+    if (d.listed !== true || d.held !== held || d.bound !== BOUND) wrong.push(`${id}: listed ${show(d.listed)}, held ${show(d.held)} (want ${held}), bound ${show(d.bound)}`);
+    if (!same(minus(d), minus(want))) wrong.push(`${id}: ${show(minus(d)).slice(0, 300)} differs from the small graph's ${show(minus(want)).slice(0, 300)}`);
+    if (!valid(d)) wrong.push(`${id}: does not validate: ${show(valid.errors).slice(0, 200)}`);
+  }
+  assert(wrong.length === 0, `a large graph lists the asked labels' rows exactly as a small one does, judged, named, filtered, sorted and paged by Decisions 1 to 5 (${A3}); ${wrong.join('; ')}`);
+  const desc = ok(a, 'two-desc');
+  const small = seedNodes().expected.query({ labels: ['NostrEventTag', 'GraphChange'], sort: 'labels', dir: 'desc' });
+  assert(desc.total === 13 && same(desc.nodes.map((r) => r.tapestryKey), small.ids.map((i) => seedNodes().keys[i])), `two-desc: NostrEventTag and GraphChange by labels, Z to A, give the hand answer's 13 rows in its order; got total ${show(desc.total)}`);
+  const one = ok(a, 'tag-and-none');
+  assert(one.listed === true && one.held === st('NostrEventTag') && one.total === 8, `tag-and-none: NoSuchLabel holds 0, so held is NostrEventTag's ${st('NostrEventTag')} and the 8 tag nodes are listed; got held ${show(one.held)}, total ${show(one.total)}`);
+});
+
+test('LN25: on a large graph, the total and page statements start from the asked labels, MATCH (n:`A`|`B`) WHERE n:TapestryNode, the labels in the order asked and only those db.labels() lists; no statement starts from every TapestryNode', () => {
+  const { queries } = listed();
+  const wide = queries.filter((x) => x.startsWith(ROWS_ANCHOR));
+  assert(wide.length === 0, `a large graph's read never starts from every TapestryNode, ${show(ROWS_ANCHOR)} (${A3}); got ${show(wide.slice(0, 2).map((x) => x.slice(0, 160)))}`);
+  const missing = [];
+  for (const labels of [['NostrEventTag'], ['NostrEventTag', 'GraphChange'], ['ListItem'], ['LegacyNode']]) {
+    const start = labelAnchor(labels);
+    const n = queries.filter((x) => x.startsWith(start)).length;
+    if (n < 2) missing.push(`${show(start)}: ${n} statement(s), want the total's and the page's`);
+  }
+  assert(missing.length === 0, `each listed read's total and page statements start from its labels (${A3}, "graph list-nodes"); ${missing.join('; ')}; the statements that start with MATCH (n:\`: ${show([...new Set(queries.filter((x) => x.startsWith('MATCH (n:`')).map((x) => x.slice(0, 90)))])}`);
+  assert(!queries.some((x) => x.includes('NoSuchLabel')), `a label db.labels() does not list goes into no statement (${A3}); got ${show(queries.filter((x) => x.includes('NoSuchLabel')).map((x) => x.slice(0, 120)))}`);
+});
+
+test('LN26: a graph of exactly 50,000 TapestryNodes is not large: NostrEventTag answers listed true, held 50,000 and the small graph\'s rows, through the TapestryNode anchor of Decision 5 and the stored count of TapestryNode; on the small graph every answer carries bound 50,000, held its stored count of TapestryNode, listed true', () => {
+  const { a, queries } = atBound();
+  const m = main();
+  for (const id of ['first-0', 'two-node']) {
+    const d = ok(a, id);
+    assert(d.listed === true && d.held === BOUND && d.bound === BOUND, `${id}: on a graph of ${BOUND} TapestryNodes, held is the stored count of TapestryNode, ${BOUND}, and the read lists (${A3}: a large graph has more than the bound); got listed ${show(d.listed)}, held ${show(d.held)}`);
+    assert(same(minus(d), minus(ok(m.a, id))), `${id}: the rows are the small graph's; got ${show(minus(d)).slice(0, 300)}`);
+  }
+  assert(queries.includes(countText('TapestryNode')), `the read counts TapestryNode from Neo4j's count store first, ${show(countText('TapestryNode'))} (${A3}); the statements: ${show([...new Set(queries)].map((x) => x.slice(0, 80)).slice(0, 10))}`);
+  assert(queries.some((x) => x.startsWith(ROWS_ANCHOR)) && !queries.some((x) => x.startsWith(labelAnchor(['NostrEventTag']))), `a graph that is not large keeps Decision 5's statements, from ${show(ROWS_ANCHOR)}, and no label anchor (${A3}: "nothing changes")`);
+  const size = stored(m.seed.state, 'TapestryNode');
+  for (const id of ['all', 'two-labels', 'filter-nothing', 'owner-listitem']) {
+    const d = ok(m.a, id);
+    assert(d.listed === true && d.held === size && d.bound === BOUND, `${id} on the small graph: bound ${BOUND}, held ${size} (the stored count of TapestryNode, keyless nodes included, whatever the labels), listed true (${A3}); got bound ${show(d.bound)}, held ${show(d.held)}, listed ${show(d.listed)}`);
+  }
+});
+
+test('LN27: the declaration names the bound: bound and held are whole numbers, listed a boolean, total and matched may be null; the summary or description says 50,000 and what a read past it answers; the catalog\'s §1 row names it', () => {
+  const x = declared();
+  const p = (x.result && x.result.schema && x.result.schema.properties) || {};
+  const types = (s) => [].concat((s && s.type) || []);
+  const wrong = [];
+  if (!types(p.bound).includes('integer')) wrong.push(`bound ${show(p.bound)}`);
+  if (!types(p.held).includes('integer')) wrong.push(`held ${show(p.held)}`);
+  if (!types(p.listed).includes('boolean')) wrong.push(`listed ${show(p.listed)}`);
+  for (const k of ['total', 'matched']) if (!(types(p[k]).includes('integer') && types(p[k]).includes('null'))) wrong.push(`${k} ${show(p[k])} (integer or null)`);
+  const req = (x.result && x.result.schema && x.result.schema.required) || [];
+  for (const k of ['bound', 'held', 'listed']) if (!req.includes(k)) wrong.push(`${k} is not required`);
+  assert(wrong.length === 0, `the declared result describes the bound (${A3}, "graph list-nodes"): ${wrong.join('; ')}`);
+  const prose = [].concat(x.description || []).join(' ');
+  assert(/50,000/.test(prose) && /\blisted\b/.test(prose), `the description names the bound, 50,000, and says that a read past it answers listed false (${A3}); got ${show(prose.slice(0, 300))}`);
+  const catalog = fs.readFileSync(CATALOG, 'utf8');
+  const s1 = catalog.slice(catalog.indexOf('## 1.'), catalog.indexOf('## 2.'));
+  const row = s1.split('\n').find((l) => l.startsWith(`| \`${NAME}\` |`)) || '';
+  assert(row.includes('50,000'), `the catalog's §1 ${NAME} row names the bound, 50,000 (${A3}, Implementation notes); got ${show(row.slice(0, 300))}`);
+});
+
+test('LN28: one source for the bound: list-nodes.js takes BOUND, quoteLabel and storedCounts from ./_storedCounts and writes no 50000 of its own', () => {
+  needDecl();
+  needStored();
+  const code = codeOf(fs.readFileSync(DECL, 'utf8'));
+  const missing = ['BOUND', 'quoteLabel', 'storedCounts'].filter((k) => !takes(code, './_storedCounts', [k]));
+  assert(missing.length === 0, `list-nodes.js takes ${missing.join(', ')} from ./_storedCounts (${A3}); it does not`);
+  assert(!/\b50_?000\b/.test(code), `list-nodes.js writes no bound of its own: BOUND comes from ./_storedCounts (${A3})`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

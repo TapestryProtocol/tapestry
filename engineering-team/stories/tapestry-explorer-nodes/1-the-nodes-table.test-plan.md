@@ -2,7 +2,7 @@
 
 **Story:** `engineering-team/stories/tapestry-explorer-nodes/1-the-nodes-table.md`
 **ADR:** `engineering-team/decisions/tapestry-explorer-nodes/0001-the-nodes-table-a-paged-read-of-every-node.md`
-**Date:** 2026-12-11
+**Date:** 2026-12-11 (Amendment 3 section added 2026-12-12)
 
 Every suite here is stack-free, as story 4's are. The two reads run through `test/helpers/operationsHarness.js` over a hand-built graph, which `test/helpers/cypherEngine.js` runs. The pure modules run under node. The page renders through `test/helpers/jsxRender.js` with story 3's stand-in router, and a fake answers every request. No test reads a live graph, sends a request off the machine, or writes into the repository.
 
@@ -449,6 +449,144 @@ node test/tapestry-explorer-nodes.test.js
 
 Each runs under the safe wrapper on this machine. CI runs them through `npm test`.
 
+## Amendment 3 (2026-12-12): one read works through at most 50,000 nodes
+
+The story went to staging in TapestryProtocol/tapestry#409. On staging's graph (3,883,481 TapestryNodes) the read did not answer, and #411 reverted it. ADR Amendment 3 adds a size gate, which the owner chose (PRD D60). The story gained the criterion "A graph too large to list at once (D60)". This section covers that criterion and the amendment's seams. Everything above still stands.
+
+### Names this section fixes
+
+- **`src/operations/catalog/graph/_storedCounts.js`** exports three things:
+  - `BOUND`, which is `50000`.
+  - `quoteLabel(label)`, which wraps a label in backticks and doubles any backtick inside it.
+  - `storedCounts(read, labels)`, an async function that gives a `Map` from each asked label to its stored count, in the order asked, each label once. It sends `CALL db.labels() YIELD label RETURN label` once, then one ``MATCH (n:`<quoted>`) RETURN count(n) AS count`` for each asked label that db.labels lists. A label db.labels does not list counts 0 and gets no statement. `read(cypher, params)` is the read the operation already gets.
+- **`list-nodes.js`** takes `BOUND`, `quoteLabel` and `storedCounts` from `./_storedCounts`, and writes no 50000 of its own.
+- **`list-labels.js`** takes `BOUND` and `storedCounts` from `./_storedCounts`, under the same rule.
+- **The list-nodes answer** gains three keys: `bound` (an integer), `held` (an integer) and `listed` (a boolean). `total` and `matched` may now be `null`, and the declared result says so.
+- **The list-labels answer** gains `bound` (an integer) and `stored` (a boolean).
+- **`src/lib/explorerNodes.js`** gains two functions:
+  - `overOf(answer, asked, WORDS)` gives `null` unless `answer.listed === false`. Otherwise it gives `{ title, body }` from X244 when `asked.labels` is empty and from X245 when it is not. `{n}` is `held` and `{bound}` is `bound`, each written with `toLocaleString('en-US')`. `asked` is the view the answer was read for.
+  - `labelOff(count, pressed, counted)` is the button's disabled rule. `count` is `'pending'`, `null` or a number. `counted` is `{ bound, stored }` from list-labels' answer, or `null`. It gives true when `count` is `'pending'`, when `count === 0`, when `count === null` and the button is not pressed, or when `counted.stored` is true, `count > counted.bound` and the button is not pressed. Otherwise it gives false.
+- **`explorerWords.js`** gains `WORDS.X244` and `WORDS.X245`, each a title and a body, and `WORDS.X246`, one string. All three are verbatim from the words file's 5.16.
+
+### The large seed
+
+`seedNodes({ tapestryNodes })` in `test/helpers/nodesTableGraph.js` pads the seed until that many nodes carry TapestryNode. Each pad node is `{ labels: ['NostrUser', 'TapestryNode'], props: { pubkey: 'bulk-person-<i>', tapestryKey: 'bulk-<6-digit i>' } }`:
+
+- No concept reaches it, so it has no name.
+- Its key sorts after every seed key.
+- It changes no NostrEventTag, GraphChange, ListItem or LegacyNode count.
+
+`stored(state, label)` counts the nodes that carry a label, which is what Neo4j's count store holds. The seed's own TapestryNode count is 36.
+
+Two sizes are used:
+- **50,001** makes the graph large.
+- **50,000** sits exactly at the bound, which is not large ("more than the bound").
+
+The suites read the statements sent from the fake's log, as LN18 does. The bound has no test hook (Amendment 3, "Testing seams"). That's why the suite pads the graph rather than lowering the bound.
+
+### Coverage
+
+| Criterion | Tests | File | Level |
+|---|---|---|---|
+| 9. A graph too large to list at once (D60): X244 with no label pressed, X245 with labels pressed, X246 under the buttons, a button above 50,000 disabled unless pressed, a label within the bound listed, the read from that state | LN22 to LN28; LB7 to LB9; NL17 to NL19; NP26 to NP30 | list-nodes; list-labels; nodes lib; nodes page | operation; unit; page |
+| The check figures on staging and production (X244 on both, NostrEventTag lists 3,354 on staging, NostrUser cannot be pressed) | the smoke test after the staging deploy | Manual checks | by hand |
+| Decision 8 again: each call within 2 s cold on a staging-shaped graph of ~3.9M nodes | the measure | Manual checks | by hand |
+
+### The tests by file
+
+**`test/operations/graph/list-nodes.test.js`**
+
+- **LN22.** `_storedCounts.js`:
+  - `BOUND` is 50,000.
+  - `quoteLabel` gives `` `NostrUser` ``, `` `Odd``Label` `` and `` `a b` ``.
+  - Given a recording read, `storedCounts(read, ['TapestryNode', 'NoSuchLabel', 'Odd`Label', 'TapestryNode'])` gives the Map `TapestryNode → 3883481, NoSuchLabel → 0, Odd`Label → 2`. It sends `CALL db.labels()`, then the two count statements, in that order and nothing more.
+- **LN23.** On the 50,001 graph, four reads each answer `listed: false`: no labels, NostrUser, TapestryNode, and NostrEventTag with TapestryNode.
+  - Each has `held` equal to its stored counts summed, and `bound` 50,000.
+  - `total` and `matched` are `null`, `offset` is 0, there are no rows, and `wordKey` is the small graph's.
+  - Each validates against the declared result.
+  - NoSuchLabel answers `listed: true`, `held` 0, `total` 0, `matched` 0.
+  - The run's log holds only `CALL db.labels()`, the word header (`MATCH (h:TapestryNode {uuid: $word})`) and stored-count statements. That includes the counts of TapestryNode, NostrUser and NostrEventTag. No statement names NoSuchLabel.
+- **LN24.** On the 50,001 graph, seven reads equal the small graph's answers in every key but the three new ones: `first-0`, `in-7`, `past-100`, `tags-rover`, `two-node`, `owner-listitem` and `keyless-label` (LegacyNode).
+  - Each has `held` as the asked labels' stored counts summed, `listed: true` and `bound` 50,000, and validates.
+  - NostrEventTag and GraphChange sorted by labels, Z to A, give the hand answer's 13 rows in its order.
+  - NostrEventTag with NoSuchLabel holds NostrEventTag's count and lists its 8 rows.
+- **LN25.** In that run's log:
+  - No statement starts ``MATCH (n:TapestryNode) WHERE n.tapestryKey``.
+  - The total and page statements of each listed read start ``MATCH (n:`A`|`B`) WHERE n:TapestryNode``, with the labels in the order asked. That covers NostrEventTag; NostrEventTag and GraphChange; ListItem; and LegacyNode, at least two statements each.
+  - No statement names NoSuchLabel.
+- **LN26.** On the 50,000 graph, `first-0` and `two-node` answer `listed: true` and `held` 50,000, with the small graph's rows.
+  - The log holds the stored count of TapestryNode and Decision 5's anchor, and no label anchor.
+  - On the small graph, `all`, `two-labels`, `filter-nothing` and `owner-listitem` answer `bound` 50,000, `held` 36 and `listed: true`. Labels never change `held` on a graph that isn't large.
+- **LN27.** The declared result:
+  - `bound` and `held` are integers, `listed` is a boolean, and all three are required.
+  - `total` and `matched` are integer or null.
+  - The description names "50,000" and `listed`.
+  - The catalog's §1 list-nodes row names 50,000.
+- **LN28.** `list-nodes.js` takes `BOUND`, `quoteLabel` and `storedCounts` from `./_storedCounts`, and its code (comments stripped) holds no `50000` or `50_000`.
+
+**`test/operations/graph/list-labels.test.js`**
+
+- **LB7.** On the 50,001 graph, from everyone and from the owner, the answer is `{ pov, labels, bound, stored }` with `stored: true` and `bound` 50,000.
+  - Each label a node carries comes with its stored count, A to Z without case. LegacyNode is among them, since keyless nodes count. Both points of view give the same list.
+  - Each answer validates.
+  - The log holds only `CALL db.labels()`, stored counts (one per label) and the owner's influence probe.
+- **LB8.** On the 50,000 graph the answer has `stored: false`, `bound` 50,000 and Decision 6's counts. The 49,964 pad nodes are in NostrUser and TapestryNode, and LegacyNode is absent. The small graph answers `stored: false` and `bound` 50,000.
+- **LB9.**
+  - The declared result requires `bound` (an integer) and `stored` (a boolean).
+  - The description names 50,000, `stored`, and "point of view".
+  - `list-labels.js` takes `BOUND` and `storedCounts` from `./_storedCounts` and writes no 50000.
+  - The catalog's §1 row names 50,000 and `` `stored` ``.
+
+**`test/tapestry-explorer-nodes-lib.test.js`**
+
+- **NL17.** `WORDS.X244`, `WORDS.X245` and `WORDS.X246` are verbatim from the words file.
+- **NL18.** `overOf` gives `null` for no answer, for `listed: true`, and for an answer with no `listed` key.
+  - With `listed: false` it gives X244 for a view with no label, and X245 for one or two labels. The figures are 3,883,481, 3,138,805 and 70,000, and one case has a `bound` of 40,000, so `{bound}` comes from the answer.
+  - A probe WORDS shows that the words come from the WORDS argument.
+- **NL19.** `labelOff` has thirteen cases. Among them: `'pending'`, 0, `null` pressed and not, a large count with counts that are not stored, stored above the bound pressed and not, at the bound (on), one past it (off), below it, and a number with no counts kept.
+
+**`test/tapestry-explorer-nodes.test.js`**
+
+The fake server's `nodesAnswer` and `emptyNodes` now carry `bound: 50000`, `held` and `listed: true`, and `labelsAnswer` carries `bound: 50000, stored: false`, as a graph within the bound answers. `largeNodes(c)` and `largeLabels(c)` serve a large graph with staging's stored counts from Amendment 3's table. A label outside the twelve stands among them.
+
+- **NP26.** With no label pressed, the page holds, in order: CP2, then the twelve buttons with their stored counts, then X246, then X244 filled with 3,883,481 and 50,000.
+  - Under X244 there are no rows, no filter box, no total line and no pager.
+  - There is no failure, no X85, and nothing goes to the gate.
+  - On the small graph neither X246 nor X244 shows, and the rows do.
+- **NP27.**
+  - Only TapestryNode, NostrUser and Set are disabled, in section 6.1's order, and none is pressed. A press on NostrUser asks for no read.
+  - At `?label=NostrUser`, NostrUser is pressed and enabled, and the card reads X245 with 3,138,805.
+  - Releasing it asks for every node, drops the label from the address, and reads X244.
+- **NP28.** A press on NostrEventTag asks for it at page 1.
+  - 25 rows show, with the total line "1 to 25 of 3,354 · nodes with NostrEventTag", the filter box and "Next".
+  - X244 leaves and X246 stays.
+- **NP29.** From X244, a held read of NostrEventTag shows X85 and not X244.
+  - When it fails with a 500, X43's panel with "Try again" shows, not the strip X35.
+  - "Try again" repeats the read, and its rows show.
+- **NP30.** At `?label=NostrEventTag&label=GraphChange`, with counts of 40,000 and 30,000, the read asks for both.
+  - The card reads X245 with 70,000. Both buttons are pressed and enabled, and there are no rows and no total line.
+  - Releasing GraphChange asks for NostrEventTag alone, and lists it.
+
+### Changes to existing tests
+
+- **LN3 and LN17.** `ANSWER_KEYS` gains `bound`, `held` and `listed`. LN3's message names them.
+- **LB2.** The key set is `bound, labels, pov, stored`.
+- **NP1 to NP25.** The fake's answers carry the new keys, as listed above. No assertion changed.
+
+### Edge cases
+
+- **A graph of exactly 50,000 TapestryNodes is not large.** Covered by LN26 and LB8.
+- **A count at the bound is listable, and one past it is not.** Covered by NL19, at the bound and one past it.
+- **An asked label db.labels does not list.** It holds 0, gets no statement, and never goes into statement text: LN22, LN23 and LN25.
+- **A label asked twice is counted once.** Covered by LN22.
+- **Two labels within the bound alone can hold more than it together.** Covered by NP30, and by LN23's `tags-every`.
+- **A pressed button above the bound stays enabled, so it can be released.** Covered by NL19 and NP27.
+- **A backtick in a label.** Covered by LN22's `quoteLabel`. db.labels' check keeps an unknown label out of statement text.
+
+### How to run
+
+These are the same four commands as above, under the safe wrapper on this machine. With the padded graphs, `list-nodes` takes about 14 s here and `list-labels` about 3 s.
+
 ## Verification
 
 The new tests fail with the current code, each because the feature is missing. Confirmed on 2026-12-11 on branch `A11.14-the-nodes-table`, on top of `f2db6f88b` (the ADR), before the Test Design commit. Every suite ran alone under the safe wrapper, and no run reached the stubbed `curl` or `docker`.
@@ -471,3 +609,14 @@ The Tester also ran 19 more suites that use the engine after the engine change, 
 **Review round 1 (2026-12-12).** NL8's `filter` cases, NP24 and NP25 were added after review round 1, on top of `385fc6717`. Against that code `tapestry-explorer-nodes-lib` gave 16 passed and 1 failed (NL8: `pagedOf` gives no `filter`), and `tapestry-explorer-nodes` 23 passed and 2 failed (NP24: the line under X35 reads "1 to 25 of 29,320 that match, of 29,320"; NP25: the card reads X80 for "zz" during the pause). Review round 2 added NP25's case of a read in flight and the filter typed back. Against `701af08a7` it failed: the foot read "Reading rows 1 to 0…".
 
 Each run's full output is in the session's scratchpad, and is copied to the main checkout's `tmp/tapestry-explorer-nodes/test-design/` before the worktree goes.
+
+**Amendment 3 (2026-12-12).** The tests above were added on branch `A11.14-nodes-table-bounded`, on top of `f6022efbd`: #409's code restored and Amendment 3's ADR, PRD and words. Against that code:
+
+| Suite | Result | Why the failures fail |
+|---|---|---|
+| `list-nodes` | 19 passed, 9 failed | LN3, LN17 and LN23 because the answer has no `bound`, `held` or `listed`; LN22 and LN28 because `_storedCounts.js` does not exist; LN24 and LN26 because `held` and `listed` are undefined; LN25 because the read starts from every TapestryNode; LN27 because the declared result has no `bound`, `held` or `listed` |
+| `list-labels` | 5 passed, 4 failed | LB2 and LB7 because the answer is `{ pov, labels }`; LB8 because `stored` and `bound` are undefined; LB9 because the declared result requires only `pov` and `labels` |
+| `tapestry-explorer-nodes-lib` | 17 passed, 3 failed | NL17: WORDS has no X244, X245 or X246; NL18 and NL19: `explorerNodes.js` exports no `overOf` or `labelOff` |
+| `tapestry-explorer-nodes` | 25 passed, 5 failed | NP26, NP29 and NP30: the page never shows X244 or X245; NP27: no button is disabled above the bound; NP28: X246 does not show |
+| `tapestry-explorer-lib`, `-page`, `-wiring`, `-table`, `-table-lib`, `-concept`, `-concept-lib` | 8, 37, 11, 20, 25, 28 and 24 passed, 0 failed | none |
+

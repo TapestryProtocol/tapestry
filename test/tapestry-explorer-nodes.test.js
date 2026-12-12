@@ -67,6 +67,15 @@
  *   NP25 over "nothing matched", a read on its way shows X77, not X80 for unread text nor nothing (Non-blocking 2)
  *        (round 2 added the read in flight and the filter typed back to the answer on screen's)
  *
+ * ADR Amendment 3 (2026-12-12, after staging; PRD D60): the fake server's answers carry bound, held and listed, and
+ * list-labels' carry bound and stored, each as a graph within the bound answers. NP26 to NP30 serve a large graph with
+ * staging's stored counts (largeNodes, largeLabels):
+ *   NP26 no label pressed: CP2, the buttons, X246, then X244 in the table's place, with no table, filter box or pager
+ *   NP27 a button above 50,000 is disabled unless pressed; pressed by the address, X245; released, X244
+ *   NP28 a press on a label within the bound lists it, with its total line, filter box and pager; X246 stays
+ *   NP29 a read from X244 shows the skeleton under X85; a failure there shows X43's panel, and "Try again" repeats it
+ *   NP30 two labels that hold more than 50,000 together give X245 with their sum
+ *
  * EXPECTED NOW (pre-implementation): every test FAILS. NP1 and NP3 to NP23 fail first on what the Nodes page needs and
  * does not have: ui/src/pages/explorer/NodesPage.jsx, NodesTable.jsx and GraphTabs.jsx, and src/lib/explorerNodes.js
  * (ADR Decision 7; Implementation notes). Once those exist, each fails on the route `nodes` until explorerRoutes.jsx
@@ -103,6 +112,8 @@ const NODES = '/explorer/nodes';
 /** A word's page, as A11.4's nodePath(key) builds it with no concept to be seen from (ADR Decision 7, Q1). */
 const nodePath = (k) => `/explorer/node/${k}`;
 const PAGE = 25;
+/** The most nodes one read works through (ADR Amendment 3). */
+const BOUND = 50000;
 
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
@@ -173,6 +184,7 @@ function W() {
     X72: words('X72')[0], X73: words('X73')[0], X74: words('X74')[0], X75: words('X75')[0], X76: words('X76')[0],
     X77: words('X77')[0], X78: words('X78'), X79: words('X79'), X80: words('X80')[0], X82: words('X82')[0],
     X84: words('X84')[0], X85: x85,
+    X244: words('X244'), X245: words('X245'), X246: words('X246')[0],
     X168: words('X168'), X169: words('X169'), X170: words('X170')[0], X171: words('X171')[0], X172: words('X172'),
     // FILLS, as the plan fixes them ("Names this plan fixes", explorerWords.js): X43's {name} reads as X85's nodes form
     // does; L17's {graph} is FILLS.graph; X80's {thing} and X73's {things} are the node nouns.
@@ -315,7 +327,7 @@ function nodesAnswer(q) {
   const opening = !filter && !labels.length && (q.get('sort') || 'name') === 'name' && (q.get('dir') || 'asc') === 'asc';
   const nodes = [];
   for (let i = offset; i < Math.min(offset + limit, matched); i++) nodes.push(opening && i < HAND.length ? HAND[i] : filler(i, q));
-  return ok({ pov: POV, wordKey: WORD_KEY, total, matched, offset, nodes });
+  return ok({ pov: POV, wordKey: WORD_KEY, total, matched, offset, nodes, bound: BOUND, held: ALL(), listed: true });
 }
 /** graph list-labels as ADR Decision 6 answers it: each stored label with its count, A to Z without case. `without`
  *  leaves labels out of the answer. One label outside the twelve stands among them. */
@@ -323,9 +335,9 @@ function labelsAnswer(without = []) {
   const list = [...labelTable().map((x) => ({ label: x.label, count: x.count })), { label: 'ScoreCard', count: 2 }]
     .filter((x) => !without.includes(x.label))
     .sort((a, b) => byLower(a.label, b.label));
-  return ok({ pov: POV, labels: list });
+  return ok({ pov: POV, labels: list, bound: BOUND, stored: false });
 }
-const emptyNodes = () => ok({ pov: POV, wordKey: WORD_KEY, total: 0, matched: 0, offset: 0, nodes: [] });
+const emptyNodes = () => ok({ pov: POV, wordKey: WORD_KEY, total: 0, matched: 0, offset: 0, nodes: [], bound: BOUND, held: 0, listed: true });
 
 function kindOf(op) {
   return { 'list-nodes': 'nodes', 'list-labels': 'labels', 'list-concepts': 'concepts' }[op] || null;
@@ -1442,6 +1454,132 @@ test('NP25: over "nothing matched", a read on its way shows the foot with X77, "
     assert(hasText(p.env.tree, said('zzz')) && !hasText(p.env.tree, said('zz')), `NP25: under the strip X80 names the answer on screen's filter, "${said('zzz')}", not the unread "zz" (${ADR} Amendment 2)`);
   });
 });
+
+// ── NP26 to NP30: a graph of more than 50,000 nodes (ADR Amendment 3; PRD D60) ───────────────────────────────────
+
+const A3 = `${ADR} Amendment 3`;
+/** Staging's stored counts on 2026-12-12 for the twelve labels (ADR Amendment 3's table). */
+const STAGING = { TapestryNode: 3883481, NostrEventTag: 3354, GraphChange: 17, ListItem: 491, NostrUser: 3138805, NostrEvent: 551, Property: 49, Set: 370405, ListHeader: 57, Superset: 54, ConceptHeader: 46, JSONSchema: 50 };
+/** graph list-labels on a large graph: stored counts, stored true (Amendment 3). One label outside the twelve stands among them. */
+function largeLabels(c = STAGING) {
+  const list = [...Object.entries(c).map(([label, count]) => ({ label, count })), { label: 'NostrUserWotMetricsCard', count: 370377 }].sort((a, b) => byLower(a.label, b.label));
+  return ok({ pov: POV, labels: list, bound: BOUND, stored: true });
+}
+/** graph list-nodes on a large graph: listed false past the bound, else the rows of the asked labels (Amendment 3). */
+function largeNodes(c = STAGING) {
+  return (call) => {
+    const q = call.query;
+    const labels = q.getAll('labels');
+    const held = labels.length ? labels.reduce((s, l) => s + (c[l] || 0), 0) : c.TapestryNode;
+    if (held > BOUND) return ok({ pov: POV, wordKey: WORD_KEY, total: null, matched: null, offset: 0, nodes: [], bound: BOUND, held, listed: false });
+    const limit = Number(q.get('limit') || 50);
+    let offset = Number(q.get('offset') || 0);
+    const matched = held;
+    if (offset >= matched) offset = matched ? limit * Math.floor((matched - 1) / limit) : 0;
+    const nodes = [];
+    for (let i = offset; i < Math.min(offset + limit, matched); i++) nodes.push(filler(i, q));
+    return ok({ pov: POV, wordKey: WORD_KEY, total: held, matched, offset, nodes, bound: BOUND, held, listed: true });
+  };
+}
+const large = (c) => ({ nodes: largeNodes(c), labels: largeLabels(c) });
+const overBody = (id, held) => fill(W()[id][1], { n: n(held), bound: n(BOUND) });
+
+test('NP26: on a graph of more than 50,000 nodes with no label pressed, the card holds CP2, the twelve buttons with their stored counts, X246 under them, then X244 filled with 3,883,481 and 50,000 in the table\'s place: no table, filter box, total line or pager, no failure and no reading; a graph within the bound shows neither X246 nor X244', async () => {
+  const w = W();
+  await onNodes({ answers: large() }, 'NP26', async (p) => {
+    const t = p.env.tree;
+    const title = textAt(t, w.X244[0]);
+    assert(title && hasText(t, overBody('X244', STAGING.TapestryNode)), `NP26: the table's place reads X244, "${w.X244[0]}" and "${overBody('X244', STAGING.TapestryNode)}" (${A3}; PRD D60); got ${show(strings(t).slice(0, 40))}`);
+    const cap = textAt(t, w.X246);
+    assert(cap, `NP26: X246 stands under the label buttons, "${w.X246}" (${A3}); got ${show(strings(t).slice(0, 40))}`);
+    const bs = labelButtons(t);
+    const want = labelTable().map((x) => buttonWords(x.label, x.meaning, STAGING[x.label]));
+    assert(show(bs.map((b) => flat(vtext(b)))) === show(want), `NP26: the twelve buttons read their stored counts (X170); got ${show(bs.map((b) => flat(vtext(b))))}`);
+    const at = orderOf(t);
+    const cp2 = textAt(t, w.CP2);
+    assert(cp2 && at.get(cp2) < at.get(bs[0]) && bs.every((b) => at.get(b) < at.get(cap)) && at.get(cap) < at.get(title), `NP26: CP2, then the buttons, then X246, then X244 (${A3}, "The page")`);
+    assert(bodyRows(t).length === 0 && !inputLabelled(t, w.X79[1]) && totalLines(t).length === 0, `NP26: no rows, no filter box and no total line stand under X244; got ${bodyRows(t).length} rows, total lines ${show(totalLines(t))}`);
+    assert(!buttonNamed(t, w.X71[0]) && !buttonNamed(t, w.X71[1]) && !inputLabelled(t, w.X76), 'NP26: no pager stands under X244');
+    assert(!failure(t, fill(w.X43, { name: w.theNodes })).alert && !failure(t, w.X35).alert && !hasText(t, w.X85[1]), 'NP26: X244 is no failure and no reading');
+    assert(p.status.length === 0, `NP26: nothing goes to the gate; got ${show(p.status)}`);
+  });
+  await onNodes({}, 'NP26 (a graph within the bound)', async (p) => {
+    const t = p.env.tree;
+    assert(!textAt(t, w.X246) && !textAt(t, w.X244[0]) && bodyRows(t).length === PAGE, `NP26: with stored false and listed true, neither X246 nor X244 shows and the rows do (${A3}: "nothing changes")`);
+  });
+});
+
+test('NP27: on a large graph a button whose count is above 50,000 cannot be pressed (TapestryNode, NostrUser and Set) and asks for no read; pressed by the address it can be released, and the card reads X245 with its count; releasing it asks for no label and reads X244', async () => {
+  const w = W();
+  await onNodes({ answers: large() }, 'NP27', async (p) => {
+    const bs = labelButtons(p.env.tree);
+    const off = bs.filter(isOff).map((b) => monoTexts(b)[0]);
+    assert(show(off) === show(['TapestryNode', 'NostrUser', 'Set']), `NP27: only the buttons above 50,000 are disabled, in section 6.1's order (${A3}); got ${show(off)}`);
+    assert(bs.every((b) => !pressed(b)), 'NP27: none is pressed');
+    const before = reads(p, 'nodes').length;
+    const nu = labelButton(p.env.tree, 'NostrUser');
+    if (typeof nu.props.onClick === 'function' && !isOff(nu)) await press(p, nu, 'NostrUser');
+    assert(reads(p, 'nodes').length === before, 'NP27: a button above the bound asks for no read');
+  });
+  await onNodes({ at: `${NODES}?label=NostrUser`, answers: large() }, 'NP27 (pressed by the address)', async (p) => {
+    const nu = labelButton(p.env.tree, 'NostrUser');
+    assert(nu && pressed(nu) && !isOff(nu), `NP27: a pressed button above the bound can be released (${A3}); got pressed ${show(nu && nu.props['aria-pressed'])}, disabled ${show(nu && isOff(nu))}`);
+    assert(textAt(p.env.tree, w.X245[0]) && hasText(p.env.tree, overBody('X245', STAGING.NostrUser)), `NP27: the card reads X245, "${overBody('X245', STAGING.NostrUser)}"; got ${show(strings(p.env.tree).slice(0, 40))}`);
+    assert(!hasText(p.env.tree, overBody('X244', STAGING.TapestryNode)), 'NP27: not X244, since a label is pressed');
+    await press(p, nu, 'NostrUser');
+    assert(sameQuery(lastRead(p, 'nodes'), {}), `NP27: releasing it asks for every node; got ${show(queryList(lastRead(p, 'nodes')))}`);
+    assert(writtenParams(lastWrite(p)).getAll('label').length === 0, 'NP27: the address loses the label');
+    assert(hasText(p.env.tree, overBody('X244', STAGING.TapestryNode)), 'NP27: then the card reads X244');
+  });
+});
+
+test('NP28: on a large graph a press on NostrEventTag asks for it at page 1, and its rows show with the total line "1 to 25 of 3,354 · nodes with NostrEventTag", the filter box and the pager; X244 leaves and X246 stays', async () => {
+  const w = W();
+  await onNodes({ answers: large() }, 'NP28', async (p) => {
+    await press(p, labelButton(p.env.tree, 'NostrEventTag'), 'NostrEventTag');
+    assert(sameQuery(lastRead(p, 'nodes'), { labels: ['NostrEventTag'] }), `NP28: the press asks for NostrEventTag at page 1; got ${show(queryList(lastRead(p, 'nodes')))}`);
+    const t = p.env.tree;
+    const line = `${pageLine(1, 25, STAGING.NostrEventTag)}${tailOf(['NostrEventTag'])}`;
+    assert(bodyRows(t).length === PAGE && hasText(t, line), `NP28: 25 rows and the total line "${line}"; got ${bodyRows(t).length} rows, ${show(totalLines(t))}`);
+    assert(inputLabelled(t, w.X79[1]) && buttonNamed(t, w.X71[1]), 'NP28: the filter box and the pager stand');
+    assert(!textAt(t, w.X244[0]) && textAt(t, w.X246), 'NP28: X244 leaves, and X246 stays under the buttons');
+  });
+});
+
+test('NP29: from X244, while a read runs the card shows the skeleton under X85 and not X244; a read that fails there shows X43\'s panel with "Try again", not the strip X35, and "Try again" repeats it', async () => {
+  const w = W();
+  const held = hold();
+  await onNodes({ answers: { nodes: [largeNodes(), held, largeNodes()], labels: largeLabels() } }, 'NP29', async (p) => {
+    await press(p, labelButton(p.env.tree, 'NostrEventTag'), 'NostrEventTag');
+    let t = p.env.tree;
+    assert(hasText(t, w.X85[1]) && !textAt(t, w.X244[0]), `NP29: while the read runs the card reads X85, "${w.X85[1]}", and not X244 (${A3}, "A read from that state"); got ${show(strings(t).slice(0, 30))}`);
+    held.release(R500);
+    await calm(p);
+    t = p.env.tree;
+    const f = failure(t, fill(w.X43, { name: w.theNodes }));
+    assert(f.alert && f.retry && !failure(t, w.X35).alert, `NP29: the failed read shows X43's panel with "${w.X33}", not the strip X35 (${A3}); got ${show(strings(t).slice(0, 30))}`);
+    await press(p, f.retry, `"${w.X33}"`);
+    const rs = reads(p, 'nodes');
+    assert(rs.length === 3 && sameQuery(rs[2], { labels: ['NostrEventTag'] }) && bodyRows(p.env.tree).length === PAGE, `NP29: "${w.X33}" repeats the read and its rows show; got ${show(rs.map(queryList))}`);
+  });
+});
+
+test('NP30: two pressed labels that hold more than 50,000 together (40,000 and 30,000) read X245 with 70,000, each button pressed and able to be released; releasing one lists the other', async () => {
+  const w = W();
+  const c = { ...STAGING, NostrEventTag: 40000, GraphChange: 30000 };
+  await onNodes({ at: `${NODES}?label=NostrEventTag&label=GraphChange`, answers: large(c) }, 'NP30', async (p) => {
+    const t = p.env.tree;
+    assert(sameQuery(lastRead(p, 'nodes'), { labels: ['NostrEventTag', 'GraphChange'] }), `NP30: the read asks for both labels; got ${show(queryList(lastRead(p, 'nodes')))}`);
+    assert(textAt(t, w.X245[0]) && hasText(t, overBody('X245', 70000)), `NP30: the card reads X245, "${overBody('X245', 70000)}" (${A3}); got ${show(strings(t).slice(0, 40))}`);
+    const a = labelButton(t, 'NostrEventTag');
+    const b = labelButton(t, 'GraphChange');
+    assert(a && b && pressed(a) && pressed(b) && !isOff(a) && !isOff(b), 'NP30: both buttons are pressed and can be released');
+    assert(bodyRows(t).length === 0 && totalLines(t).length === 0, 'NP30: no rows and no total line under X245');
+    await press(p, b, 'GraphChange');
+    assert(sameQuery(lastRead(p, 'nodes'), { labels: ['NostrEventTag'] }) && bodyRows(p.env.tree).length === PAGE && !textAt(p.env.tree, w.X245[0]), `NP30: releasing GraphChange lists NostrEventTag's 40,000; got ${show(queryList(lastRead(p, 'nodes')))}`);
+  });
+});
+
 
 async function run() {
   let pass = 0;

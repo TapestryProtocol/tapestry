@@ -32,6 +32,9 @@
  *   NL14   settleLabels: a pressed label whose count is 0 dropped
  *   NL15   requestOf: the request of graph list-nodes for a view
  *   NL16   explorerNodes.js is plain CommonJS with no require and no import
+ *   NL17   X244, X245 and X246, verbatim (ADR Amendment 3; PRD D60)
+ *   NL18   overOf: the words in the table's place when an answer says listed false
+ *   NL19   labelOff: the label button's disabled rule, with the bound on stored counts
  *
  * NL5 to NL7 build the table's spec from section 6.1, as the plan defines SPEC, rather than take explorerNodes.js's, so
  * they test explorerTable.js on its own. NL4 checks that SPEC is that spec. The functions that show words (NL9, NL10,
@@ -713,6 +716,67 @@ test('NL16: src/lib/explorerNodes.js is plain CommonJS with no require and no im
   if (/\brequire\s*\(/.test(code)) wrong.push('it holds a require()');
   if (/^\s*import[\s{*'"]/m.test(code) || /\bimport\s*\(/.test(code)) wrong.push('it holds an import');
   assert(wrong.length === 0, `NL16: ${wrong.join('; ')} (${ADR} Implementation notes, "Shared logic": plain CommonJS, no requires)`);
+});
+
+// ── Amendment 3: a graph of more than 50,000 nodes ──────────────────────────────────────────────────────────────
+
+const A3 = `${ADR} Amendment 3`;
+const figure = (x) => x.toLocaleString('en-US');
+const fillIn = (template, values) => Object.entries(values).reduce((t, [k, v]) => t.split(`{${k}}`).join(String(v)), template);
+
+test('NL17: the words of a graph past the bound. WORDS.X244 and WORDS.X245 are each a title and a body, and WORDS.X246 one string, each verbatim from the words file (PRD D60)', () => {
+  const want = { X244: words('X244'), X245: words('X245'), X246: words('X246')[0] };
+  assert(want.X244.length === 2 && want.X245.length === 2 && words('X246').length === 1, `NL17: the words file's X244 and X245 hold a title and a body, and X246 one string; got ${show(want)}; the words file changed`);
+  const M = wordsModule('NL17');
+  const wrong = Object.entries(want).filter(([id, v]) => !same(M.WORDS[id], v)).map(([id, v]) => `WORDS.${id} is ${show(M.WORDS[id])}, want ${show(v)}`);
+  assert(wrong.length === 0, `NL17: ${wrong.join('; ')} (${A3}, "The words"; the words file's 5.16)`);
+});
+
+test('NL18: overOf. Null with no answer, with listed true, and with no listed at all. With listed false: X244 filled with held and bound when the view it was read for presses no label, X245 when it presses any; each figure written as the page writes a count', () => {
+  const M = nodesModule('NL18', 'overOf()');
+  const wf = { X244: words('X244'), X245: words('X245') };
+  const base = { pov: { name: 'everyone' }, wordKey: null, total: null, matched: null, offset: 0, nodes: [], bound: 50000 };
+  const W = wordsModule('NL18').WORDS;
+  const cases = [
+    ['no answer', null, view(1), null],
+    ['listed true', { ...base, total: 3354, matched: 3354, listed: true, held: 3354 }, view(1, { labels: ['NostrEventTag'] }), null],
+    ['no listed key', { ...base, total: 29320, matched: 29320 }, view(1), null],
+    ['every node', { ...base, listed: false, held: 3883481 }, view(1), { title: wf.X244[0], body: fillIn(wf.X244[1], { n: figure(3883481), bound: figure(50000) }) }],
+    ['person nodes', { ...base, listed: false, held: 3138805 }, view(1, { labels: ['NostrUser'] }), { title: wf.X245[0], body: fillIn(wf.X245[1], { n: figure(3138805), bound: figure(50000) }) }],
+    ['two labels', { ...base, listed: false, held: 70000, bound: 40000 }, view(2, { labels: ['NostrEventTag', 'GraphChange'], filter: 'rover' }), { title: wf.X245[0], body: fillIn(wf.X245[1], { n: figure(70000), bound: figure(40000) }) }],
+  ];
+  const wrong = cases.map(([name, answer, asked, want]) => {
+    const got = M.overOf(answer, asked, W);
+    return same(got, want) ? null : `${name}: got ${show(got)}, want ${show(want)}`;
+  }).filter(Boolean);
+  assert(wrong.length === 0, `NL18: overOf(answer, asked, WORDS), asked the view the answer was read for: ${wrong.join('; ')} (${A3}, "The page")`);
+  const probe = { ...W, X244: ['T4', 'b4 {n} of {bound}'], X245: ['T5', 'b5 {n} of {bound}'] };
+  const p = M.overOf({ ...base, listed: false, held: 60000 }, view(1), probe);
+  assert(same(p, { title: 'T4', body: 'b4 60,000 of 50,000' }), `NL18: overOf takes its words from the WORDS it is given; got ${show(p)}`);
+});
+
+test('NL19: labelOff. Off while the counts read, at a count of 0, and when the counts failed unless pressed. With stored counts, off above the bound unless pressed; at the bound, below it, and with counts that are not stored, on', () => {
+  const M = nodesModule('NL19', 'labelOff()');
+  const small = { bound: 50000, stored: false };
+  const large = { bound: 50000, stored: true };
+  const cases = [
+    ['reading', 'pending', false, null, true],
+    ['reading, pressed', 'pending', true, large, true],
+    ['count 0', 0, false, small, true],
+    ['counts failed', null, false, null, true],
+    ['counts failed, pressed', null, true, null, false],
+    ['a count', 19241, false, small, false],
+    ['a large count not stored', 3138805, false, small, false],
+    ['stored, above the bound', 3138805, false, large, true],
+    ['stored, above the bound, pressed', 3138805, true, large, false],
+    ['stored, at the bound', 50000, false, large, false],
+    ['stored, one past the bound', 50001, false, large, true],
+    ['stored, below', 3354, false, large, false],
+    ['a count, no answer kept', 3354, false, null, false],
+  ];
+  const wrong = cases.filter(([, count, pressed, counted, want]) => M.labelOff(count, pressed, counted) !== want)
+    .map(([name, count, pressed, counted, want]) => `${name}: labelOff(${show(count)}, ${pressed}, ${show(counted)}) is ${show(M.labelOff(count, pressed, counted))}, want ${want}`);
+  assert(wrong.length === 0, `NL19: ${wrong.join('; ')} (${ADR} Decision 7, "The label buttons"; ${A3}, "The page")`);
 });
 
 // ── runner ────────────────────────────────────────────────────────────────────────────────────────────────────────
