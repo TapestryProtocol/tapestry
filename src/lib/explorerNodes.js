@@ -120,8 +120,6 @@ function conceptsCell(concepts, wordKey) {
   return others.length ? others : list.slice();
 }
 
-// `counts` is graph list-labels' `labels`, each { label, count }; a label it lacks counts 0. Null counts, or nothing to
-// drop, give the same view back.
 // A graph too large to list at once (Amendment 3): the title and body that stand in the table's place when the answer
 // says listed false. X244 when the view it was read for presses no label, else X245; {n} is held, {bound} the bound.
 function overOf(answer, asked, WORDS) {
@@ -140,6 +138,8 @@ function labelOff(count, pressed, counted) {
   return Boolean(counted && counted.stored && count > counted.bound && !pressed);
 }
 
+// `counts` is graph list-labels' `labels`, each { label, count }; a label it lacks counts 0. Null counts, or nothing to
+// drop, give the same view back.
 function settleLabels(view, counts) {
   if (!Array.isArray(counts)) return view;
   const counted = new Set(counts.filter((c) => c && c.count > 0).map((c) => c.label));

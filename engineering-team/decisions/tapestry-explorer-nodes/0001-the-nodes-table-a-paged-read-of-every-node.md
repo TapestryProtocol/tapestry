@@ -430,7 +430,7 @@ The owner chose on 2026-12-12 (PRD D60): on a graph of more than a bound, the ta
 
 ### `graph list-nodes` (Decisions 1 and 5)
 
-- **On a graph that is not large, nothing changes.** The statements, the rows and the order are Decision 5's, with one more statement first, the stored count of `TapestryNode`.
+- **On a graph that is not large, nothing changes.** The statements, the rows and the order are Decision 5's, with two more statements first: `CALL db.labels()` and the stored count of `TapestryNode`, which `storedCounts` sends. On a large graph with `labels`, the asked labels' counts add one more `CALL db.labels()` and one count each, and the page statement's label order a third. (Corrected at review round 3, on the owner's "fix findings first": this sentence first said one more statement.)
 - **The answer gains three keys**, in every answer:
   - `bound`: `BOUND`;
   - `held`: the most nodes the read would work through, from stored counts. That is the stored count of `TapestryNode` when no `labels` are asked or the graph is not large. Otherwise it is the sum of the stored counts of the asked labels. A node that carries two asked labels counts twice, so `held` can be more than the rows;
@@ -443,7 +443,7 @@ The owner chose on 2026-12-12 (PRD D60): on a graph of more than a bound, the ta
 ### `graph list-labels` (Decision 6)
 
 - **On a graph that is not large, the counts are Decision 6's:** the rows of `graph list-nodes` from the point of view asked for.
-- **On a large graph,** each label `CALL db.labels()` lists comes with its stored count. A label whose stored count is 0 is left out, as the schema's minimum of 1 asks. This costs one statement for the size and one for each label, and none of them reads a node: 15 statements on staging.
+- **On a large graph,** each label `CALL db.labels()` lists comes with its stored count. A label whose stored count is 0 is left out, as the schema's minimum of 1 asks. This costs three label lists, one count for the size and one for each label, and none of them reads a node: 19 statements on the measure's graph of 15 labels. (Corrected at review round 3: this sentence first said one statement for the size and one for each label, 15 on staging.)
 - **The answer gains `bound` and `stored`.** `stored` is true when the counts are stored counts, that is, on a large graph. The read's description says what a stored count is, and that it is the same from every point of view.
 
 ### The page (Decision 7)
