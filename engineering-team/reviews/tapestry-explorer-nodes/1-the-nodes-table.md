@@ -116,6 +116,7 @@ None.
 
 ## Manual checks still open
 
+- **Done 2026-12-12.** All the figures below held on the owner's instance, grown: 29,441 rows, 12 outside every concept, 3 placeholders, 855 person nodes, and "1 to 25 of 25,539". The table's own reads were run against the instance's public read endpoint, read only. The story's Evidence, "On the owner's instance", has the table and the method.
 - **The check figures on the owner's instance**, read only, on the owner's yes: 29,320 rows, 12 outside every concept, 3 placeholders, 855 person nodes, and "1 to 25 of 25,431" with NostrEventTag and GraphChange pressed. The read is new, so it can run only once it is deployed, on staging's graph or on the owner's instance.
 
 ## Verdict
