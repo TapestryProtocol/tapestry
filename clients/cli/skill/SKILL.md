@@ -135,7 +135,7 @@ Two habits save the most calls:
 | Make | `graph create-concept`, `graph create-element`, `graph create-set`, `graph link-set`, `graph add-to-concept`, `graph add-property`, `graph enumerate`, `graph mark-field`, `graph add-relationship`, `graph batch` |
 | Change | `graph update-node`, `graph update-concept`, `graph update-property`, `graph set-schema`, `graph move-element`, `graph map-fields` |
 | Remove | `graph delete-node`, `graph delete-set`, `graph delete-concept`, `graph remove-from-concept`, `graph unlink-set`, `graph remove-relationship`, `graph remove-property`, `graph unenumerate`, `graph unmark-field` |
-| Check | `graph list-misfits`, `graph check-node`, `rules check`, `rules check-brain`, `rules list-rules`, `rules repair` |
+| Check | `graph list-misfits`, `graph check-node`, `graph check-elements`, `rules check`, `rules check-brain`, `rules list-rules`, `rules repair` |
 | Share and look after | `graph declare-shared`, `graph defer-sharing`, `graph wire-to-shared`, `graph adopt`, `import nostr`, `export nostr`, `export file`, `import file`, `lifecycle status`, `lifecycle backup`, `lifecycle list-backups`, `lifecycle download-backup`, `lifecycle upload-backup`, `lifecycle restore`, `lifecycle migrate`, `lifecycle seed-firmware`, `lifecycle auto-adopt`, `lifecycle auto-adopt-results` |
 
 ### `brain`'s verbs and the operations they call
@@ -240,7 +240,7 @@ Run these before your first write and again after your last, and compare.
 - Elements that don't fit their concepts' schemas: `graph list-misfits`, over one concept or, with no `concept`, over the whole graph. Follow `cursor` to the last page. The counts on each page run on from the page before, and the last page holds the totals.
 - The rulebook's rules: `rules check`, with `scope` set to `graph` for the whole graph, or to one node's key. Each violation comes with `fix`, what `rules repair` would do about it, or with `choice`, why nothing is planned. `rules list-rules` gives the rules.
 - The firmware's rules over the whole graph: `rules check-brain`, with `scope` set to `graph`.
-- One node: `graph describe-node` says which of its concepts it fits. `graph check-node` checks it against each JSON Schema node of its concepts, with its Tapestry JSON whole and nothing set aside, so it can fail where `graph describe-node` says it fits.
+- One node: `graph describe-node` says which of its concepts it fits. `graph check-node` checks it against each JSON Schema node of its concepts, with its Tapestry JSON whole and nothing set aside, so it can fail where `graph describe-node` says it fits. `graph check-elements` checks up to 100 nodes the same way at once, against one concept's JSON Schema nodes.
 
 If a violation names only nodes you didn't write and the first check already showed it, report it and leave it. Some fixes are the owner's alone, `lifecycle migrate` among them: name the fix and stop. No operation of yours changes a concept's core node, so a misfit there goes in your report too.
 

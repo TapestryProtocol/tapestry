@@ -232,3 +232,24 @@ Tests, for Phase 3 (the Tester's lane):
 **The correction.** Item 4 reads the headers of the concept and of every concept statement 2 found for the elements, in one `headersByKey`, so each concept's `key` (oKey) is known before any check runs. Item 6 is then `schemaNodesOf` alone, over each concept of an element whose key equals one of that element's `wants`. So a call sends five statements, or six on RS7's path, whatever the number of keys. Nothing else changes: the answer, the extra checks and the bound stay as Decision 2 gives them.
 
 **Cost.** Item 4 reads more headers, at most the distinct concepts of 100 elements, each from its keyed node. On the owner's instance an element of graph belongs to three or four concepts.
+
+## Amendment 2 (2026-12-12, at Implementation, ratified by the owner): the measure, the bound for one request, and `conceptsOf`
+
+**Measured.** Decision 8's runs, on Homebrew Neo4j 2026.01.4 with bolt on 127.0.0.1:17687, a 2 GB heap and a 1 GB page cache, its data folder and its own Tapestry LMDB in `tmp/explorer-7/measure/`. The seed held 23,059 nodes: word with 2,929 elements and the owner's old JSON Schema (47 word types, 95 "if, then" pairs), each element also in one or two of 40 kind concepts; and a concept of 20,000 elements, a quarter of them also in a concept whose key its JSON Schema `contains`, so RS7's path ran. Each run's first call came right after a server start. The figures are with `conceptsOf` as amended below.
+
+| Run | First call after a start | Later calls |
+|---|---|---|
+| 1. 100 keys of word | 870 ms (5 statements, 734 ms of them) | 49–65 ms |
+| 1. 100 keys of word, new keys on each call | 915 ms | 46–64 ms |
+| 1. 100 keys of the 20,000, RS7's path | 785 ms (6 statements) | 25–49 ms |
+| 2. Every mark of word, 30 requests, three at a time | 1,807 ms (median request 88 ms, the slowest 986 ms) | 776–815 ms |
+| 3. Every mark of the 20,000, 200 requests | 1,807 ms (median request 12 ms) | 630 ms |
+| 4. The Elements read of word with `sets`, 15 pages of 200 | 1,588 ms | 293–314 ms |
+
+Every element failed word's JSON Schema in the seed, so each check found errors and built findings. Run 5: each statement of both calls starts from `NodeUniqueIndexSeek` on `tapestryKey`. No plan holds a label scan.
+
+**The bound for one request.** Run 1 misses Decision 8's 500 ms on the first call after Neo4j starts. That cost is Neo4j planning each statement once: statement 1, a single seek returning one row, takes 134 ms on that call and 3 ms after. Every later call answers within 65 ms, new keys included. Every mark of word arrives within its 2 s bound (1.8 s) on the first visit after a start. So the 500 ms bound holds from the second request after a server start. The first is recorded at about 0.9 s and is not bounded.
+
+**`conceptsOf` starts from the keys.** Run 5 found statement 2, `_walk.js`'s `conceptsOf`, written as `WHERE e.tapestryKey IN $keys`, planned from a scan of every Superset: it walked every class thread down to every element before it kept the keys asked. It now opens with `UNWIND $keys AS k MATCH (e:TapestryNode {tapestryKey: k})`, so each key is an index seek and the walk goes up from it. Its rows are unchanged, and so is every operation that reads it (`describe-node`, `update-node`, `delete-node`, `remove-from-concept` and the rest; the 223 operation suites pass). Before the change, every mark of the 20,000 took 3,460 ms on the first visit and 2,204 ms after; every mark of word took 1,915 ms and 880 ms; statement 2 for 100 keys of word took 345–374 ms on the first call and 29–42 ms on later ones (now 338–343 ms and 8–18 ms). `_walk.js` joins the Implementation notes' server files.
+
+**Staging.** The smoke test after the merge times the marks of staging's word, signed in, as Decision 8 says.

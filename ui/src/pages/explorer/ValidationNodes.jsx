@@ -32,7 +32,7 @@ export function Sentence({ of }) {
   });
 }
 
-function Reason({ reason }) {
+export function Reason({ reason }) {
   const [open, setOpen] = useState(false);
   const details = reason.id === 'RS8' && typeof reason.details === 'string' && reason.details !== '' ? reason.details : null;
   return (

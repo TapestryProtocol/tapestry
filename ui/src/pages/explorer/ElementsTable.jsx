@@ -1,34 +1,50 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
-import { byName, moreWords } from '@tapestry/explorerConcept';
+import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
+import { byName, moreWords, cellCheck, markRank, markCounts, stripLine } from '@tapestry/explorerConcept';
 import { nodePath } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import MarkCell from './MarkCell';
 import MoreList from './MoreList';
 import NothingToShow from './NothingToShow';
 import Parts from './Parts';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
+import useMarks, { CHECKING, NONE } from './useMarks';
 import useTableView from './useTableView';
 
 /**
  * A concept's "Elements" tab (tapestry-explorer-read #3; ADR tapestry-explorer-read/0003 Decisions 6 and 8): every
  * element the concept reaches, once, whoever wrote it, with the sets each sits in directly. The read follows its
  * cursor to the end; the table shows once every page is in, and then runs story 2's rules through ExplorerTable, with
- * no filter choice but "all" and no description. While it reads, X85 over still skeleton rows; a failed read shows X43
- * with "Try again", which repeats that read alone; a concept with no elements shows X107 and X108 in the table's place.
- * Each element's name opens its word page, seen from this concept (ADR tapestry-explorer-read/0005 Decision 6).
+ * no description. While it reads, X85 over still skeleton rows; a failed read shows X43 with "Try again", which repeats
+ * that read alone; a concept with no elements shows X107 and X108 in the table's place. Each element's name opens its
+ * word page, seen from this concept (ADR tapestry-explorer-read/0005 Decision 6).
+ *
+ * The marks (tapestry-explorer-read #7; ADR tapestry-explorer-read/0007 Decision 4). Under the caption CP3, a third
+ * column holds each element's mark against the concept's JSON Schema (MarkCell), which useMarks works out once the
+ * rows show. The choices are X103's four, each count over every element; the marks column sorts by markRank, its
+ * button reading X243. While the marks arrive, the cells read "Checking…", the status region X111 for the rows on
+ * screen whose marks have not arrived, "Checked {m} of {n}" follows the choices, and the three mark choices and the
+ * marks sort cannot be used yet, each described by X105 in one visually hidden element. A mark choice or the marks sort
+ * in the address is held until every mark is in: the rows keep name order under X77. If the marks fail, the rows stay,
+ * the strip (X36, then X37 or X38, and "Try again") stands over the table, the mark choices cannot be used, the marks
+ * sort can, and a mark choice in the address settles to "all". A concept with no JSON Schema shows X110 in CP3's place,
+ * with no marks column, no choice row and no strip, and the address settles away from a mark choice and the marks sort.
  */
 
 const LIST = '/api/tapestry/graph/list-elements';
-const VIEW = { choices: ['all'], sorts: ['name', 'sets'] };
+const VIEW = { choices: ['all', 'passes', 'fails', 'unchecked'], sorts: ['name', 'sets', 'marks'] };
 const NOUN = { one: WORDS.W6[2], many: WORDS.X94[2], thing: FILLS.elementThing, things: FILLS.elementThings };
 
 const nameOf = (row) => (typeof row.name === 'string' && row.name !== '' ? row.name : null);
 const setNames = (row) => (Array.isArray(row.sets) ? row.sets.map((s) => s.name) : []);
+const keyOf = (row) => row.tapestryKey;
 const noDescription = () => null;
+const countText = (n) => n.toLocaleString('en-US');
+const plainText = (list) => list.map((p) => p.text).join('');
 
 export default function ElementsTable() {
   const { concept, onReadStatus } = useOutletContext();
@@ -36,32 +52,98 @@ export default function ElementsTable() {
   const read = useReadAll(LIST, { concept: concept.key, sets: 'true', pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
   const shows = read.state === IN && rows.length > 0;
-  const { view, onView, address } = useTableView(VIEW, shows);
+  const keys = useMemo(() => rows.map(keyOf), [rows]);
+  const marks = useMarks(concept.key, keys, onReadStatus);
+  const checking = marks.state === CHECKING;
+  const failed = marks.state === FAILED;
+  const none = marks.state === NONE;
+  // Each row's mark, from the check its cell shows.
+  const markOfKey = useMemo(() => {
+    const out = new Map();
+    for (const [k, entry] of marks.marks) {
+      const check = entry && entry.element === true ? cellCheck(entry.checks, concept.key) : null;
+      if (check) out.set(k, check.outcome);
+    }
+    return out;
+  }, [marks.marks, concept.key]);
+
+  // After a failure a mark choice settles to "all"; with no JSON Schema the marks sort settles to the name too.
+  const settle = useCallback((v) => {
+    const choice = (none || failed) && v.choice !== VIEW.choices[0] ? VIEW.choices[0] : v.choice;
+    const away = none && v.sort === 'marks';
+    if (choice === v.choice && !away) return v;
+    return { ...v, choice, ...(away ? { sort: VIEW.sorts[0], dir: 'asc' } : {}) };
+  }, [none, failed]);
+  const { view, onView, address } = useTableView(VIEW, shows, settle);
+
+  // The keys of the rows on screen: the next marks request starts from them, and X111 counts those still waiting.
+  const [onScreen, setOnScreen] = useState([]);
+  const { onShown: marksShown } = marks;
+  const onShown = useCallback((shown) => {
+    const ks = shown.map(keyOf);
+    setOnScreen(ks);
+    marksShown(ks);
+  }, [marksShown]);
+  const waiting = checking ? onScreen.filter((k) => !marks.marks.has(k)).length : 0;
+  // The one description of every control that cannot be used yet (Q2: screen readers only).
+  const describedBy = useId();
   // The status region stands in the card from its first render and takes X85 a render later, so a screen reader hears it.
   const [captionOn, setCaptionOn] = useState(false);
   useEffect(() => { setCaptionOn(true); }, []);
 
   const spec = useMemo(() => ({
     name: nameOf,
-    choice: () => 'all',
+    choice: (row) => markOfKey.get(row.tapestryKey) || null,
     columns: {
       name: { kind: 'text', value: nameOf },
       sets: { kind: 'text', value: (row) => moreWords(setNames(row), WORDS) },
+      // While the marks arrive the column waits, so a marks sort in the address keeps the rows in name order.
+      marks: { kind: 'number', value: (row) => (checking ? null : markRank(markOfKey.get(row.tapestryKey))), waiting: checking },
     },
-  }), []);
-  const columns = useMemo(() => [
-    {
-      key: 'name',
-      term: WORDS.X102[0],
-      width: '45%',
-      cell: (row) => (
-        <Link to={nodePath(row.tapestryKey, concept.key)} className="explorer-link">
-          {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
-        </Link>
-      ),
-    },
-    { key: 'sets', term: WORDS.X102[1], width: '55%', control: (row) => setNames(row).length > 2, cell: (row) => <MoreList names={setNames(row)} /> },
-  ], [concept.key]);
+  }), [markOfKey, checking]);
+  const columns = useMemo(() => {
+    const heading = parts(WORDS.X102[2], { concept: name });
+    return [
+      {
+        key: 'name',
+        term: WORDS.X102[0],
+        width: none ? '45%' : '35%',
+        cell: (row) => (
+          <Link to={nodePath(row.tapestryKey, concept.key)} className="explorer-link">
+            {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
+          </Link>
+        ),
+      },
+      { key: 'sets', term: WORDS.X102[1], width: none ? '55%' : '25%', control: (row) => setNames(row).length > 2, cell: (row) => <MoreList names={setNames(row)} /> },
+      ...(none ? [] : [{
+        key: 'marks',
+        term: plainText(heading),
+        label: <Parts of={heading} />,
+        width: '40%',
+        sortWords: WORDS.X243,
+        sortOff: checking,
+        describedBy,
+        cell: (row) => (
+          <MarkCell entry={marks.marks.get(row.tapestryKey) || null} answered={marks.marks.has(row.tapestryKey)} checking={checking} conceptKey={concept.key} />
+        ),
+      }]),
+    ];
+  }, [concept.key, name, none, checking, describedBy, marks.marks]);
+
+  const counts = markCounts(rows, markOfKey);
+  const off = checking || failed;
+  const choices = none ? null : [
+    { key: 'all', template: WORDS.X103[0], count: rows.length },
+    ...['passes', 'fails', 'unchecked'].map((k, i) => ({ key: k, template: WORDS.X103[i + 1], count: off ? null : counts[k], off, describedBy })),
+  ];
+  const note = checking ? <span className="body-small">{fill(WORDS.X104[1], { m: countText(marks.arrived), n: countText(marks.total) })}</span> : null;
+  let strip = null;
+  if (failed) {
+    const second = stripLine(marks.total, marks.total - marks.arrived);
+    const words = second.id === 'X37' ? WORDS.X37 : fill(WORDS.X38, { m: countText(second.fills.m), n: countText(second.fills.n) });
+    const title = <><span className="explorer-strip-line">{WORDS.X36}</span> <span className="explorer-strip-line">{words}</span></>;
+    strip = <FailurePanel strip title={title} onTryAgain={marks.retry} />;
+  }
 
   let body;
   if (read.state === FAILED) {
@@ -78,9 +160,14 @@ export default function ElementsTable() {
         onView={onView}
         spec={spec}
         columns={columns}
+        choices={choices}
+        choicesNote={note}
+        holdChoice={checking && view.choice !== VIEW.choices[0]}
+        onShown={onShown}
+        strip={strip}
         filterLabel={WORDS.X79[2]}
         noun={NOUN}
-        rowKey={(row) => row.tapestryKey}
+        rowKey={keyOf}
         rowName={(row) => nameOf(row) || WORDS.X84}
         describe={noDescription}
         address={address}
@@ -88,11 +175,15 @@ export default function ElementsTable() {
     );
   }
 
+  let status = null;
+  if (captionOn && read.state !== IN && read.state !== FAILED) status = <Parts of={parts(WORDS.X85[2], { concept: name })} />;
+  else if (waiting) status = fill(WORDS.X111, { n: countText(waiting) });
+
   return (
     <Card className="explorer-table-card">
-      <p role="status" className="explorer-status body-small">
-        {captionOn && read.state !== IN && read.state !== FAILED ? <Parts of={parts(WORDS.X85[2], { concept: name })} /> : null}
-      </p>
+      <p className="explorer-table-head body-small"><Parts of={parts(none ? WORDS.X110 : WORDS.CP3, { concept: name })} /></p>
+      <p role="status" className="explorer-status body-small">{status}</p>
+      {shows && off && <span id={describedBy} className="explorer-sr-only">{WORDS.X105}</span>}
       {body}
     </Card>
   );

@@ -176,12 +176,18 @@ async function countElements(read, T, opts, params) {
  * each list by name (a header with none last), then by tapestryKey. graph search's S2, moved here unchanged (ADR
  * graph-operations-first-slice/0066 Decision 4): search names the concepts of each node on a page with it, and graph
  * describe-node the concepts of one node. A key that names a change entry, or no node, has no entry.
+ *
+ * It starts from each key through UNWIND, so Neo4j seeks each node by the tapestry-keys rule and walks up from it. Written
+ * as `WHERE e.tapestryKey IN $keys`, Neo4j 2026.01 planned it from a scan of every Superset, walking every class thread
+ * down to every element before it kept the keys asked (ADR tapestry-explorer-read/0007, Measured): the cost of the whole
+ * instance's class threads, not of the keys. graph check-elements reads it for up to 100 keys a request.
  */
 async function conceptsOf(read, keys, T = types()) {
   const out = new Map();
   if (!keys.length) return out;
   const rows = await read(
-    `MATCH (e:TapestryNode) WHERE e.tapestryKey IN $keys AND NOT e:GraphChange
+    `UNWIND $keys AS k
+     MATCH (e:TapestryNode {tapestryKey: k}) WHERE NOT e:GraphChange
      MATCH (e)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h)
      WHERE h:ConceptHeader OR h:ListHeader
      RETURN DISTINCT e.tapestryKey AS key, h.tapestryKey AS concept, coalesce(h.tapestryValue, h.name) AS name`,

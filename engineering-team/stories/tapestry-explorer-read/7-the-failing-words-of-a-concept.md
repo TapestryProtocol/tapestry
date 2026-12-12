@@ -103,3 +103,32 @@ On 2026-12-12 the Product Owner read the owner's instance with read-only calls, 
 - ADR: [0007-the-marks-of-a-concepts-elements-checked-in-batches.md](../../decisions/tapestry-explorer-read/0007-the-marks-of-a-concepts-elements-checked-in-batches.md)
 - Test plan: [7-the-failing-words-of-a-concept.test-plan.md](7-the-failing-words-of-a-concept.test-plan.md)
 - Review: (filled in after Review phase)
+
+## Deviations
+
+These are the build's own small calls, each logged at Implementation. No test changed at Implementation. The two larger ones, the bound for one request and `conceptsOf`, are ADR Amendment 2, which the owner ratified on 2026-12-12.
+
+Server:
+
+- **`clients/cli/skill/SKILL.md` names `graph check-elements`** in its Check row and its Check section. `help-matches-answers` HM23 requires the skill's jobs table to name every operation of the catalog. Neither the ADR nor the test plan named this file.
+- **`check-node.js` imports `findingOf` from `./_check` without calling it,** because CE13 requires it to take all four moved functions from there.
+- **`schemaNodesOf` always reads the json tag,** as Decision 1 words it. So `wordOf`, for `graph list-validation-nodes`, now reads the tag too and leaves it out of its answer, which is unchanged.
+- **Statements 3 and 4 run only when some key is an element.** A call with no element sends three statements.
+- **"Six statements at most" holds for `pov=everyone`.** With `pov=owner`, `resolvePov` adds its usual read, as in `check-node`, so a call on RS7's path sends seven. The file's header and the catalog row say so.
+- **The compile cache keeps a compile that failed too** (`{ problem }`), so a broken schema is not compiled again for each element. Decision 1's "the same text never compiles twice" is read as governing "holds compiled validators only".
+- **`_walk.js`'s `conceptsOf` opens with `UNWIND $keys`** so each key is an index seek (ADR Amendment 2). `_walk.js` was not in the Implementation notes.
+
+Page:
+
+- **After a failure only the choice settles to "all";** the marks sort stays where it is. Decision 4's "and away from the marks sort" is applied to a concept with no JSON Schema alone: criterion 6 keeps the marks sort usable, and settling it away would undo each press.
+- **While a mark choice is held, "Previous" and "Next" do not respond.** Decision 4's "as for a waiting column" is read with B34's rule that the pager doesn't respond under X77.
+- **The marks column sorts as empty while the marks arrive,** so a marks sort in the address keeps name order even after some marks land (criterion 5). The ADR names no value for it.
+- **The strip's two lines go to `FailurePanel` as one title of two spans,** each on its own line. `FailurePanel` is unchanged; its doc names only a string or a parts list.
+- **"Try again" resumes the same schedule.** Requests still on their way keep landing and count toward the three at once; only the failed requests' keys are asked again.
+- **CP3 stands in the card's head from the first render,** as the Sets table's CP4 does, over the skeleton and over X107 too. X110 replaces it once the first answer lists no JSON Schema.
+- **A key the answer holds no entry for counts as answered** and reads "No mark". The ADR names only entries that aren't elements or hold no check.
+- **Column widths are Name 35%, sets 25%, marks 40%.** With no JSON Schema they stay at story 3's 45% and 55%. The ADR sets no widths.
+- **`useMarks` reads `onReadStatus` through a ref,** as `useReadOne` does with `pick`, so a new callback restarts no request.
+- **`.explorer-sr-only` uses literal `1px` values** rather than tokens: the standard pattern, as the app's own `.bs-sr-only` has it.
+
+Seen at the browser run, for the book's close (story 5's words, unchanged here): RS7's first form with a constant that starts with a vowel reads "Its word types do not say it is a image."
