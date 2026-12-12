@@ -510,6 +510,7 @@ The suites read the statements sent from the fake's log, as LN18 does. The bound
   - Each has `held` as the asked labels' stored counts summed, `listed: true` and `bound` 50,000, and validates.
   - NostrEventTag and GraphChange sorted by labels, Z to A, give the hand answer's 13 rows in its order.
   - NostrEventTag with NoSuchLabel holds NostrEventTag's count and lists its 8 rows.
+  - NostrEventTag asked twice holds its count once, lists the same answer as asked once, and goes into the anchor once (added at review round 3).
 - **LN25.** In that run's log:
   - No statement starts ``MATCH (n:TapestryNode) WHERE n.tapestryKey``.
   - The total and page statements of each listed read start ``MATCH (n:`A`|`B`) WHERE n:TapestryNode``, with the labels in the order asked. That covers NostrEventTag; NostrEventTag and GraphChange; and ListItem, at least two statements each. LegacyNode gets at least one: its total is 0, so no page statement follows.
@@ -554,7 +555,8 @@ The fake server's `nodesAnswer` and `emptyNodes` now carry `bound: 50000`, `held
   - There is no failure, no X85, and nothing goes to the gate.
   - On the small graph neither X246 nor X244 shows, and the rows do.
 - **NP27.**
-  - Only TapestryNode, NostrUser and Set are disabled, in section 6.1's order, and none is pressed. A press on NostrUser asks for no read.
+  - Only TapestryNode, NostrUser and Set are disabled, in section 6.1's order, and none is pressed.
+  - No disabled button holds an `onClick`, so none can ask for a read. Review round 3 put this in place of a press that ran only on an enabled button.
   - At `?label=NostrUser`, NostrUser is pressed and enabled, and the card reads X245 with 3,138,805.
   - Releasing it asks for every node, drops the label from the address, and reads X244.
 - **NP28.** A press on NostrEventTag asks for it at page 1.

@@ -1516,10 +1516,9 @@ test('NP27: on a large graph a button whose count is above 50,000 cannot be pres
     const off = bs.filter(isOff).map((b) => monoTexts(b)[0]);
     assert(show(off) === show(['TapestryNode', 'NostrUser', 'Set']), `NP27: only the buttons above 50,000 are disabled, in section 6.1's order (${A3}); got ${show(off)}`);
     assert(bs.every((b) => !pressed(b)), 'NP27: none is pressed');
-    const before = reads(p, 'nodes').length;
-    const nu = labelButton(p.env.tree, 'NostrUser');
-    if (typeof nu.props.onClick === 'function' && !isOff(nu)) await press(p, nu, 'NostrUser');
-    assert(reads(p, 'nodes').length === before, 'NP27: a button above the bound asks for no read');
+    // A disabled button takes no press, so it can ask for no read: it holds no onClick (review round 3, Non-blocking 3).
+    const pressable = bs.filter(isOff).filter((b) => typeof b.props.onClick === 'function').map((b) => monoTexts(b)[0]);
+    assert(pressable.length === 0, `NP27: a button above the bound takes no press, so it asks for no read: it holds no onClick (${A3}); got one on ${show(pressable)}`);
   });
   await onNodes({ at: `${NODES}?label=NostrUser`, answers: large() }, 'NP27 (pressed by the address)', async (p) => {
     const nu = labelButton(p.env.tree, 'NostrUser');

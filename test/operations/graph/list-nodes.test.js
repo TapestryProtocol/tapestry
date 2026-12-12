@@ -724,6 +724,8 @@ const listed = () => once('listed', () => sizedRun(LARGE, [
   ...LISTED.map((id) => get(id, listedReq[id])),
   get('two-desc', { ...all, labels: ['NostrEventTag', 'GraphChange'], sort: 'labels', dir: 'desc' }),
   get('tag-and-none', { ...all, labels: ['NostrEventTag', 'NoSuchLabel'] }),
+  get('tags-once', { ...all, labels: ['NostrEventTag'] }),
+  get('tags-twice', { ...all, labels: ['NostrEventTag', 'NostrEventTag'] }),
 ], 'listed'));
 /** A graph of exactly 50,000 TapestryNodes, which is not large (LN26). */
 const atBound = () => once('at-bound', () => sizedRun(BOUND, [get('first-0', { ...TAGS, offset: 0 }), get('two-node', listedReq['two-node'])], 'at-bound'));
@@ -782,7 +784,7 @@ test('LN23: on a graph of 50,001 TapestryNodes, no labels, TapestryNode and Nost
   assert(!queries.some((x) => x.includes('NoSuchLabel')), `NoSuchLabel, which db.labels() does not list, goes into no statement's text (${A3}); got ${show(queries.filter((x) => x.includes('NoSuchLabel')))}`);
 });
 
-test('LN24: on a graph of 50,001 TapestryNodes, a read of labels that hold no more than 50,000 answers listed true, held the sum of their stored counts, and the very rows, total, matched and offset the small graph answers: NostrEventTag pages, an offset past the end, a filter, two labels, from the owner, a label only keyless nodes carry', () => {
+test('LN24: on a graph of 50,001 TapestryNodes, a read of labels that hold no more than 50,000 answers listed true, held the sum of their stored counts, and the very rows, total, matched and offset the small graph answers: NostrEventTag pages, an offset past the end, a filter, two labels, from the owner, a label only keyless nodes carry; a label asked twice is held once', () => {
   const { a, stored: st } = listed();
   const m = main().a;
   const valid = validator();
@@ -799,6 +801,11 @@ test('LN24: on a graph of 50,001 TapestryNodes, a read of labels that hold no mo
   const desc = ok(a, 'two-desc');
   const small = seedNodes().expected.query({ labels: ['NostrEventTag', 'GraphChange'], sort: 'labels', dir: 'desc' });
   assert(desc.total === 13 && same(desc.nodes.map((r) => r.tapestryKey), small.ids.map((i) => seedNodes().keys[i])), `two-desc: NostrEventTag and GraphChange by labels, Z to A, give the hand answer's 13 rows in its order; got total ${show(desc.total)}`);
+  // A label asked twice is held once, and goes into the anchor once (review round 3, Non-blocking 3).
+  const twice = ok(a, 'tags-twice');
+  assert(twice.listed === true && twice.held === st('NostrEventTag') && twice.total === 8 && same(twice, ok(a, 'tags-once')), `tags-twice: NostrEventTag asked twice is held once, ${st('NostrEventTag')}, and lists its 8 tag nodes as once; got held ${show(twice.held)}, total ${show(twice.total)}`);
+  const doubled = listed().queries.filter((x) => x.includes('`NostrEventTag`|`NostrEventTag`'));
+  assert(doubled.length === 0, `tags-twice: a label asked twice goes into the anchor once; got ${show(doubled.map((x) => x.slice(0, 90)))}`);
   const one = ok(a, 'tag-and-none');
   assert(one.listed === true && one.held === st('NostrEventTag') && one.total === 8, `tag-and-none: NoSuchLabel holds 0, so held is NostrEventTag's ${st('NostrEventTag')} and the 8 tag nodes are listed; got held ${show(one.held)}, total ${show(one.total)}`);
 });
