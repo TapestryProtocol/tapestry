@@ -4,7 +4,7 @@
 **Type:** bug
 **Opened:** 2026-12-12 (tapestry-explorer-read #6, its smoke test on production after TapestryProtocol/tapestry#421)
 **Status:** DONE
-**Done:** 2026-12-12. On the owner's yes, production ran `lifecycle migrate --migration tapestry-keys`: run `20261212T210944Z-669ccc93`, after backup `20261212T210958Z-5344d3b3`. Recorded by the PR that closes this row.
+**Done:** 2026-12-12. On the owner's yes, production ran `lifecycle migrate --migration tapestry-keys`: run `20261212T210944Z-669ccc93`, after backup `20261212T210958Z-5344d3b3`. Recorded by TapestryProtocol/tapestry#426.
 
 **What was seen.** On 2026-12-12 at about 20:45 UTC, a Chrome session signed in on production opened the concept dog's Elements tab in the Explorer. The tab lists "Rover", linking to `/explorer/node/40f952d9-224a-4794-ba0a-48fc4ae23ab6?from=<dog>`. That word page reads "No node in this graph has this tapestryKey." (X49).
 
