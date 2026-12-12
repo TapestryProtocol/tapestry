@@ -1,10 +1,11 @@
 /**
- * Every string the Explorer shows in stories tapestry-explorer-read/1 to /4, keyed by its id in
+ * Every string the Explorer shows in stories tapestry-explorer-read/1 to /5, keyed by its id in
  * product-team/guides/tapestry-explorer-design-words.md (ADR tapestry-explorer-read/0001 Decision 8, ADR
  * tapestry-explorer-read/0002 Decision 7, ADR tapestry-explorer-read/0003 Decision 10, ADR tapestry-explorer-read/0004
- * Decision 9). A row with several strings is a list, in the words file's order. One string has no row of its own:
- * X119one, the form of X119 for one field, which the words file lacks (ADR tapestry-explorer-read/0004 Decision 10,
- * case 5).
+ * Decision 9, ADR tapestry-explorer-read/0005 Decision 8). A row with several strings is a list, in the words file's
+ * order. One string has no row of its own: X119one, the form of X119 for one field, which the words file lacks (ADR
+ * tapestry-explorer-read/0004 Decision 10, case 5). WORDS.X33 holds X33's first string alone, "Try again", as story 1
+ * set it, so its second string, "Show details", stands beside WORDS as SHOW_DETAILS (story 5, under RS8).
  *
  * Each value keeps the words file's string exactly, its {slots} and its **bold** marks included. `fill` puts the
  * values in. `parts` puts them in and gives the bold marks as parts, for a page that shows a name in bold. `within`
@@ -106,12 +107,49 @@ const WORDS = {
   X120: "The concept **{concept}** has one property node, its primary property. No property sits under it.",
   X122: ["Role", "Name", "Labels"],
   X123: "JSON Schema · Not set",
+  // Story tapestry-explorer-read/5 (ADR tapestry-explorer-read/0005 Decision 8): one word's page, its marks, reasons
+  // and lines. W3 holds the three marks' words, which the page shows inside each mark.
+  K5: "Word · an element of **{concept}**",
+  K6: "Word · an element of {n} concepts",
+  T2: "A node whose data is expected to be JSON.",
+  X36: "The Explorer could not work out the marks.",
+  X39: "No mark",
+  X83: "Not set",
+  X99: "Open the concept header as a word",
+  X131: "seen from here",
+  X133: "Nothing checks this word.",
+  X134: "Which concepts it belongs to",
+  X135: "An element of the concept **{concept}**. Directly in: {sets}.",
+  X136: "Word types, from this word's own JSON",
+  L19: "An element of the concept **{concept}**.",
+  RS1: "It holds everything this JSON Schema requires, in the form the JSON Schema asks.",
+  RS2: "The field {path} is missing.",
+  RS3: "The section {name} is missing.",
+  RS4: "The Tapestry LMDB holds no Tapestry JSON for this word. Building a word writes its Tapestry JSON, and no build has run on this word.",
+  RS5: "The Tapestry LMDB holds no Tapestry JSON for this word now. A build ran on this word on {date}.",
+  RS8: "The JSON Schema reports a finding that the Explorer has no sentence for.",
+  RS10: "The Explorer cannot read its JSON.",
+  RS11: "The Explorer cannot use this JSON Schema.",
+  RL1: "The Explorer only reads. An instance's owner builds words from the Dashboard.",
+  RL4: "The Explorer could not check this word. Advanced shows its JSON as stored.",
+  RL5: "The fault is in the JSON Schema. The Explorer can check no word against it.",
+  RL6: "The Explorer only reads. It changes no word.",
+  W3: ["Passes", "Fails", "Could not be checked"],
+  X104: ["Checking…", "Checked {m} of {n}"],
+  X130: ["Validation nodes", "What the Explorer checks this word against."],
+  X137: ["Its word types also name {names}. The graph joins this word to none of them.", "Its word types also name {name}. The graph does not join this word to it."],
+  RS6: ["{path} must be {value}. It holds {what it holds}.", "{path} must be the one value {value}. It holds a list: {items}."],
+  RS7: ["Its word types do not say it is a {kind}.", "The JSON Schema of the concept **{concept}** asks for “{constant}” among this word's word types. They hold {what they hold}."],
 };
+
+// X33's second string: the button under RS8 that shows the check's own words.
+const SHOW_DETAILS = 'Show details';
 
 // The values that fill the slots these stories fill: {name} in X43 for the table and for its counts (B34), {graph}
 // in L16, {thing} in X80 and {things} in X73. Story 3 adds {name} for the concept page's reads, in X43 and X85's
 // fourth form, and the nouns of its two tables. elementsOf and setsOf hold a {concept} slot of their own, for `within`.
-// Story 4 adds the same for its three tables, and the nouns of the Properties and Relationships tables.
+// Story 4 adds the same for its three tables, and the nouns of the Properties and Relationships tables. Story 5 adds
+// {name} for the word page's read, in X43 and X85's fourth form, and for its card "Which concepts it belongs to", in X43.
 const FILLS = {
   concepts: 'the concepts of this graph',
   counts: 'the counts',
@@ -134,6 +172,8 @@ const FILLS = {
   propertyThings: 'properties',
   relationshipThing: 'relationship',
   relationshipThings: 'relationships',
+  thisWord: 'this word',
+  wordConcepts: 'the concepts this word belongs to',
 };
 
 // Puts each value in its {slot}. Throws when a slot has no value, so a page never shows a bare brace.
@@ -157,4 +197,4 @@ function within(template, slot, inner) {
   return String(template).split(`{${slot}}`).join(String(inner));
 }
 
-module.exports = { WORDS, FILLS, fill, parts, within };
+module.exports = { WORDS, FILLS, SHOW_DETAILS, fill, parts, within };

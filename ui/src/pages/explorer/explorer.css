@@ -764,3 +764,139 @@
 .explorer .explorer-under-name {
   color: var(--text-muted);
 }
+
+/* A word's page (tapestry-explorer-read #5; ADR tapestry-explorer-read/0005 Decision 7): its two cards one under
+   another, as "Overview" stacks its cards. The title of "Validation nodes" stands over its caption. */
+.explorer .explorer-word-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.explorer .explorer-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The three marks (design guide, The three marks): one pill 24 px high, the radius --radius-full, caption text at
+   semibold weight, a 10 px shape in the text's color before the word. Passes is a tint pill, Fails a solid one, and
+   Could not be checked a hollow one, so the three differ without color. */
+.explorer .explorer-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--mark-h);
+  padding: 0 var(--space-2);
+  border-width: var(--line-1);
+  border-style: solid;
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+.explorer .explorer-mark-shape {
+  flex: none;
+  width: var(--shape-sm);
+  height: var(--shape-sm);
+}
+.explorer .explorer-mark-passes {
+  border-color: var(--tone-emerald-border);
+  background: var(--tone-emerald-bg);
+  color: var(--tone-emerald-text);
+}
+.explorer .explorer-mark-fails {
+  border-color: var(--tone-red-text);
+  background: var(--tone-red-text);
+  color: var(--surface-card);
+}
+.explorer .explorer-mark-unchecked {
+  border-color: var(--text-muted);
+  background: none;
+  color: var(--text-body);
+}
+
+/* The card "Validation nodes" (design guide, Mark row): a list with a hairline between rows. A row: the JSON Schema
+   node's name as a link 44 px high, the mark and "seen from here" on one line that wraps, then the concept's name at
+   semibold weight, then each reason with its line. "Show details" stands under RS8, and the details under it. */
+.explorer .explorer-mark-rows {
+  gap: 0;
+}
+.explorer .explorer-mark-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-mark-row:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.explorer .explorer-mark-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-mark-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+}
+.explorer .explorer-seen {
+  color: var(--text-muted);
+}
+.explorer .explorer-reason,
+.explorer .explorer-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+/* A word page's text can hold runs with no space to wrap at: a reason's JSON (a constant that is a whole section), a
+   long word type, a check's own words. Such a run wraps anywhere rather than run past the card. */
+.explorer .explorer-word-cards,
+.explorer .explorer-title-fail {
+  overflow-wrap: anywhere;
+}
+
+/* The fail under a word's title (B10): the Fails mark, then the first reason, on a line that wraps; its line under
+   them. */
+.explorer .explorer-title-fail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.explorer .explorer-title-fail-reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The card "Which concepts it belongs to": the label X136 in the muted caption, as a fact's term, over the word types,
+   each a square tag (design guide, Square tag): mono in a box 20 px high, a hairline edge, the radius --radius-sm and no
+   fill, in a row that wraps, --space-1 apart. A word type too long for one line wraps, and its box grows to hold it
+   (min-height; ADR 0005, Amendment 1). */
+.explorer .explorer-word-types {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.explorer .explorer-label {
+  color: var(--text-muted);
+}
+.explorer .explorer-square-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.explorer .explorer-square-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tag-h);
+  padding: 0 var(--space-1);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}

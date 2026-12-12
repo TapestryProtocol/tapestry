@@ -23,9 +23,13 @@
  *                          tapestry-explorer-read/0003 Decision 1), and the concept word's tapestryKey
  *   placementOf(key, graph)  pure: where the concept keyed `key` sits, as { reading, chain, steps } (ADR 0002 Decision
  *                          2's rule for the chain; ADR 0003 Decision 1's for the steps)
+ *   conceptOrder(keys, graph)  pure: one word's concepts in B11's order, most specific first, each once (ADR
+ *                          tapestry-explorer-read/0005 Decision 1); graph list-validation-nodes reads it
  *   conceptNode(read, key)  the node a `concept` input names, refused as graph list-elements refuses it: unknown-node
  *                          for a key no node has (a change entry aside), not-a-concept for a node that is no concept
  *                          header, each in list-elements' words (ADR tapestry-explorer-read/0003 Decisions 1 and 3)
+ *   nameOrder(a, b)        names from A to Z without case, then as written, then by tapestryKey; a node with no name last;
+ *                          graph check-node and list-node-concepts order by it too (_word.js)
  *   coreRoles(read, key)   every keyed node in each of the concept's eight roles, with its labels, in three statements
  *                          → { rows, missing }: each row { role, ...R.nodeColumns' facts, labels }, in ROLES order, then
  *                          by tapestryKey, its labels from A to Z without case, then as written; missing, the roles no
@@ -276,6 +280,51 @@ function placementOf(key, graph) {
   return { reading: 'outside', ...chainTo(top !== null ? top : last) };
 }
 
+/**
+ * B11's order of one word's concepts, keyed `keys` (ADR tapestry-explorer-read/0005 Decision 1), pure, over
+ * placementGraph's structure → the keys, each once. A concept's `above` is every concept it sits under, the parents
+ * placementOf reads closed over themselves with a set of those seen, so a loop ends it. A chain's head is a concept of
+ * the word under which no other concept of the word sits; the heads go by name. Each head gives its chain: the head,
+ * then each concept of the word above it, the one with the most concepts of the word above it first, then by name. A
+ * concept already placed is not placed again. A concept no chain places, as in a loop where each sits under the other,
+ * comes last, the same way: each still unplaced, by name, heads a chain of its own.
+ */
+function conceptOrder(keys, graph) {
+  const { byKey, parentsOf } = indexesOf(graph);
+  const mine = [...new Set(keys)];
+  const ofWord = new Set(mine);
+  const ref = (k) => {
+    const h = byKey.get(k);
+    return { tapestryKey: k, name: h && typeof h.name === 'string' && h.name !== '' ? h.name : null };
+  };
+  const byName = (a, b) => nameOrder(ref(a), ref(b));
+  const aboveOf = new Map();
+  const above = (k) => {
+    if (aboveOf.has(k)) return aboveOf.get(k);
+    const seen = new Set([k]);
+    const stack = [k];
+    while (stack.length) {
+      const h = byKey.get(stack.pop());
+      if (!h) continue;
+      for (const p of parentsOf(h)) if (!seen.has(p.tapestryKey)) { seen.add(p.tapestryKey); stack.push(p.tapestryKey); }
+    }
+    seen.delete(k);
+    aboveOf.set(k, seen);
+    return seen;
+  };
+  const aboveCount = (k) => [...above(k)].filter((x) => ofWord.has(x)).length;
+  const placed = new Set();
+  const out = [];
+  const chain = (head) => {
+    const rest = [...above(head)].filter((k) => ofWord.has(k) && !placed.has(k)).sort((a, b) => aboveCount(b) - aboveCount(a) || byName(a, b));
+    for (const k of [head, ...rest]) if (!placed.has(k)) { placed.add(k); out.push(k); }
+  };
+  const heads = mine.filter((c) => !mine.some((o) => o !== c && above(o).has(c))).sort(byName);
+  for (const h of heads) chain(h);
+  for (const k of [...mine].sort(byName)) if (!placed.has(k)) chain(k);
+  return out;
+}
+
 // ── The core nodes: every node in each role (ADR tapestry-explorer-read/0004 Decision 2) ──────────────────────────────
 
 /** Each wiring type, with the role of a node that points to the header through it (_concepts.js's rolesOf). */
@@ -329,4 +378,4 @@ async function coreRoles(read, key) {
   return { rows, missing: ROLES.filter((role) => !rows.some((r) => r.role === role)) };
 }
 
-module.exports = { setsWalk, propertiesWalk, countParts, placementGraph, placementOf, conceptNode, coreRoles, UNKNOWN_NODE, NOT_A_CONCEPT };
+module.exports = { setsWalk, propertiesWalk, countParts, placementGraph, placementOf, conceptOrder, conceptNode, coreRoles, nameOrder, UNKNOWN_NODE, NOT_A_CONCEPT };

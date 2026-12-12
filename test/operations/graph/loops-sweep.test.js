@@ -38,6 +38,15 @@
  *   SW31      graph list-concept-relationships of cat over the loops (story tapestry-explorer-read #4, ADR
  *             tapestry-explorer-read/0004 Amendment 1): each relationship of its class thread once, Self's link to
  *             itself and both ways round each ring among them, inside its time
+ *   SW32      graph list-validation-nodes, check-node and list-node-concepts of Robin (bird and fish, each under the
+ *             other, and dog), Tom (cat, through Ring A, and dog) and Felix (cat, through Self) over the loops (story
+ *             tapestry-explorer-read #5, ADR tapestry-explorer-read/0005 Decision 1 and Consequences): each concept,
+ *             JSON Schema node and set once, inside its time. _word.js joins READERS with its one path, and
+ *             _conceptParts.js's ops gain graph list-validation-nodes (conceptOrder over placementGraph).
+ *
+ * EXPECTED NOW for story tapestry-explorer-read #5: SW24 fails, since _word.js, which READERS lists, does not exist
+ * yet; SW32 fails, since none of the three reads is built (ADR tapestry-explorer-read/0005 Decision 2). Every other
+ * test passes as before.
  */
 
 const fs = require('fs');
@@ -133,6 +142,11 @@ const CALLS = () => {
     get('sw3-self', 'list-elements', { set: k.Self, ...ev }),
     get('sw4', 'list-sets', { concept: k.cat, ...ev }),
     get('sw31', 'list-concept-relationships', { concept: k.cat, ...ev }),
+    ...['Robin', 'Tom', 'Felix'].flatMap((n) => [
+      get(`sw32-vn-${n}`, 'list-validation-nodes', { node: k[n], pov: 'everyone' }),
+      get(`sw32-ck-${n}`, 'check-node', { node: k[n], pov: 'everyone' }),
+      get(`sw32-nc-${n}`, 'list-node-concepts', { node: k[n], pov: 'everyone' }),
+    ]),
     get('sw5-cat', 'describe-concept', { concept: k.cat, pov: 'everyone' }),
     get('sw5-bird', 'describe-concept', { concept: k.bird, pov: 'everyone' }),
     get('sw5-fish', 'describe-concept', { concept: k.fish, pov: 'everyone' }),
@@ -254,6 +268,26 @@ test('SW31 [AC12, AC13; story tapestry-explorer-read #4, ADR 0004 Amendment 1]: 
   assert(d.total === want.length && d.cursor === null && d.leftOut === 0, `total ${want.length} on one page, none left out; got total ${d.total}, cursor ${show(d.cursor)}, leftOut ${d.leftOut}`);
   const off = d.relationships.filter((r) => r.classThread !== true).map(row);
   assert(!off.length, `each row is the class thread's; got ${show(off)}`);
+});
+
+test('SW32 [AC12, AC13; story tapestry-explorer-read #5, ADR 0005 Decision 1]: graph list-validation-nodes, check-node and list-node-concepts of Robin, Tom and Felix answer inside their time over the loops, each concept, JSON Schema node and set once: Robin reads bird, dog and fish, Tom cat and dog, Felix cat; cat\'s JSON schema node is one row and one check for Tom and Felix', () => {
+  const want = { Robin: ['bird', 'dog', 'fish'], Tom: ['cat', 'dog'], Felix: ['cat'] };
+  const schemas = { Robin: [], Tom: ['Cats schema'], Felix: ['Cats schema'] };
+  for (const n of Object.keys(want)) {
+    const vn = ok(`sw32-vn-${n}`);
+    const concepts = vn.concepts.map((c) => c.tapestryKey);
+    assert(once(concepts) && same(namesOf(vn.concepts), sorted(want[n])), `${n}: list-validation-nodes names each concept once, a loop ending the walk up (ADR tapestry-explorer-read/0005 Decision 1); got ${show(vn.concepts.map((c) => nameOf(c.tapestryKey)))}`);
+    assert(once(vn.validationNodes.map((r) => r.tapestryKey)) && same(namesOf(vn.validationNodes), sorted(schemas[n])), `${n}: each JSON Schema node one row; got ${show(namesOf(vn.validationNodes))}`);
+    const ck = ok(`sw32-ck-${n}`);
+    assert(once(ck.checks.map((c) => c.schema.tapestryKey)) && same(namesOf(ck.checks.map((c) => c.schema)), sorted(schemas[n])), `${n}: check-node checks each JSON Schema node once; got ${show(ck.checks.map((c) => nameOf(c.schema.tapestryKey)))}`);
+    const nc = ok(`sw32-nc-${n}`);
+    assert(once(nc.concepts.map((c) => c.tapestryKey)) && same(namesOf(nc.concepts), sorted(want[n])), `${n}: list-node-concepts names each concept once; got ${show(nc.concepts.map((c) => nameOf(c.tapestryKey)))}`);
+    const twice = nc.concepts.filter((c) => !once(c.sets.map((s) => s.tapestryKey)));
+    assert(!twice.length, `${n}: each concept's sets once; got ${show(twice)}`);
+  }
+  const robin = ok('sw32-nc-Robin');
+  const setsOf = (c) => namesOf((robin.concepts.find((x) => nameOf(x.tapestryKey) === c) || { sets: [] }).sets);
+  assert(same(setsOf('fish'), ['Birds']) && same(setsOf('bird'), ['Birds']) && same(setsOf('dog'), ['Dogs']), `Robin is held directly by Birds, in bird's thread and in fish's, which reaches it round the Waters loop, and by Dogs; got ${show({ bird: setsOf('bird'), fish: setsOf('fish'), dog: setsOf('dog') })}`);
 });
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
@@ -680,7 +714,7 @@ test('SW23 [AC12]: the derive step: Ring A lists itself among its indirect child
 const READERS = Object.freeze({
   'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
   'src/operations/catalog/export/file.js': { ops: [], paths: 1, why: 'export file\'s tapestry check walks down the tapestry concept\'s class thread a bounded number of levels (CLASS_LEVELS) and stops at the first match (LIMIT 1), so a loop can\'t keep it walking; its own suites run it' },
-  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships'], paths: 2 },
+  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element'], paths: 2 },
   'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 3 },
@@ -689,6 +723,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
   'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept'], paths: 4 },
+  'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts'], paths: 1 },
   'src/operations/catalog/graph/create-set.js': { ops: ['graph create-set'], paths: 0 },
   'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },
   'src/operations/catalog/graph/describe-concept.js': { ops: ['graph describe-concept'], paths: 0 },
@@ -815,6 +850,8 @@ test('SW24 [AC13]: every file that walks a class thread is on the sweep\'s list 
   const walks = files.filter((f) => pathsIn(text[f]) || WALK_CALL.test(text[f]) || callsSetChildren(text[f], f));
   const missing = walks.filter((f) => !READERS[f]);
   assert(!missing.length, `files that walk a class thread and aren't on the sweep's list: ${show(missing)}`);
+  const absent = Object.keys(READERS).filter((f) => !fs.existsSync(path.join(ROOT, f)));
+  assert(!absent.length, `listed files that don't exist: ${show(absent)} (src/operations/catalog/graph/_word.js holds the class-thread walk of the three reads of story tapestry-explorer-read #5, one variable-length path: ADR tapestry-explorer-read/0005 Consequences)`);
   const stale = Object.keys(READERS).filter((f) => !walks.includes(f));
   assert(!stale.length, `listed files that no longer walk a class thread: ${show(stale)}`);
   const counts = Object.entries(READERS).filter(([f, r]) => pathsIn(text[f]) !== r.paths).map(([f, r]) => `${f}: ${pathsIn(text[f])}, listed ${r.paths}`);

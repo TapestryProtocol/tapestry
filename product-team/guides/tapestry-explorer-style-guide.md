@@ -36,7 +36,7 @@ These rules bind the Explorer's own words: every string of the words file and ev
 2. **No superlatives and no praise.** Nothing is "seamless" or "effortless". A mark states a result and grades nothing.
 3. **No term without its explanation.** Every term of the brief that stands in a label has a sentence in the terms panel. The labels listed under "The terms and how the Explorer explains them" also carry a hint. In the first version, which builds no terms panel and no hint (PRD D58), the kind line and the sentence under each title carry this rule.
 4. **Active voice, with a named actor.** "The Explorer could not check who is signed in." (X212). A string that holds "is", "are" or "was" followed by "by" needs a second reading, because that shape signals the passive. The three marks and "Not set" are fixed terms, so this rule leaves them alone. A state label with no verb may stand: "Built", "Never built", "Copied".
-5. **Short sentences.** One fact to a sentence where the fact is new to the reader. RS4 takes three sentences: "graphContext is missing. Building a word writes its Tapestry JSON and adds graphContext. No build has run on this word."
+5. **Short sentences.** One fact to a sentence where the fact is new to the reader. RS4 takes two sentences: "The Tapestry LMDB holds no Tapestry JSON for this word. Building a word writes its Tapestry JSON, and no build has run on this word." (PRD D59)
 6. **Specific over vague.** A string gives the number and the name. X38: "The checks did not finish. {m} of {n} elements have no mark."
 
 ### The guardrails, as they apply to the Explorer

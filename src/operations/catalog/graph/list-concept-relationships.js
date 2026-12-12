@@ -109,10 +109,11 @@ const rowOrder = (a, b) => byCode(a.type, b.type) || byCode(a.from.tapestryKey, 
 
 const END = {
   type: 'object',
-  required: ['tapestryKey', 'name'],
+  required: ['tapestryKey', 'name', 'element'],
   properties: {
     tapestryKey: { type: 'string', description: "The node's tapestryKey" },
     name: { type: 'string', nullable: true, description: 'Its name; null when it has none' },
+    element: { type: 'boolean', description: "Whether the class thread's rows reach it as an element of the concept that the point of view keeps (story tapestry-explorer-read #5)" },
   },
 };
 
@@ -150,7 +151,7 @@ module.exports = {
   description: [
     "The relationships of a concept (`concept`, its header's tapestryKey). Its own graphs are its property tree graph, concept graph and core nodes graph (every node in those roles), and each further graph a core nodes graph names by address in its graph.nodes or graph.imports whose JSON holds a graph object. No import is followed further. Each entry of a graph's graph.relationships names its ends by uuid, or by a slug the same graph's graph.nodes gives an address, and its type by the installed firmware's name, or as written for a type the firmware doesn't know. An entry is a row only when the graph holds it: a keyed node at each address, neither a tag node nor a change entry, and an edge of that type between them. A graph whose JSON can't be read lists nothing.",
     "The class thread adds a row from the header to each superset it points to through IS_THE_CONCEPT_FOR, from each set the thread reaches to each set it holds directly through IS_A_SUPERSET_OF, and from each such set to each keyed element it holds directly through HAS_ELEMENT that the point of view keeps. Both ends of a row are keyed. A relationship is its type and its two ends' tapestryKeys, so two places that name one, or two edges, make one row.",
-    "`relationships` holds the page, each as { type, from, to, listedBy, classThread }, `from` and `to` each { tapestryKey, name }. `listedBy` names each own graph whose list holds the row, as { role, tapestryKey, name }: the concept graph, then the core nodes graph, then the property tree graph, then further graphs by name from A to Z, `role` null for a further graph. `classThread` says whether the class thread runs along it.",
+    "`relationships` holds the page, each as { type, from, to, listedBy, classThread }, `from` and `to` each { tapestryKey, name, element }, `element` whether the class thread's rows reach that node as an element the point of view keeps. `listedBy` names each own graph whose list holds the row, as { role, tapestryKey, name }: the concept graph, then the core nodes graph, then the property tree graph, then further graphs by name from A to Z, `role` null for a further graph. `classThread` says whether the class thread runs along it.",
     "Read from a point of view: the owner's by default. An element counts when it has no author, when its author is the instance's assistant or its owner, or when the owner's web of trust scores its author above the verified cutoff (GrapeRank's influence, above VERIFIED_FOLLOWERS_INFLUENCE_CUTOFF). `pov=everyone` counts every author's claims. `leftOut` counts the HAS_ELEMENT rows the point of view leaves out. The rest is structure and counts whoever wrote it.",
     "Up to `limit` rows a page, by type, then the from end's tapestryKey, then the to end's; `total` counts every row. The read builds the whole list on each page. Pass the answer's `cursor` to get the next page; it is null on the last. A cursor works only with the `concept` and the `pov` that gave it.",
   ].join('\n\n'),
@@ -244,16 +245,22 @@ module.exports = {
     for (const s of core.rows.filter((r) => r.role === 'superset')) rowAt(T.INIT, header.tapestryKey, header.name, s.tapestryKey, s.name).classThread = true;
     for (const r of await read(setsHeld(T), { key: concept })) rowAt(T.PROP, r.fromKey, r.fromName, r.toKey, r.toName).classThread = true;
     const leftOutIds = new Set();
+    // The elements the class thread's rows reach and the point of view keeps: an end that is one says so (ADR
+    // tapestry-explorer-read/0005 Decision 6).
+    const elements = new Set();
     for (const r of await read(elementsHeld(T), { key: concept, ...R.trustParams(pov) })) {
-      if (r.counts === true) rowAt(T.TERM, r.fromKey, r.fromName, r.toKey, r.toName).classThread = true;
-      else leftOutIds.add(JSON.stringify([T.TERM, r.fromKey, r.toKey]));
+      if (r.counts === true) {
+        rowAt(T.TERM, r.fromKey, r.fromName, r.toKey, r.toName).classThread = true;
+        elements.add(r.toKey);
+      } else leftOutIds.add(JSON.stringify([T.TERM, r.fromKey, r.toKey]));
     }
     const leftOut = [...leftOutIds].filter((id) => !rows.has(id)).length;
+    const endOf = (end) => ({ ...end, element: elements.has(end.tapestryKey) });
 
     const all = [...rows.values()].sort(rowOrder).map((r) => ({
       type: r.type,
-      from: r.from,
-      to: r.to,
+      from: endOf(r.from),
+      to: endOf(r.to),
       listedBy: [...r.graphs].sort((a, b) => a - b).map((at) => ({ role: graphs[at].role, tapestryKey: graphs[at].tapestryKey, name: graphs[at].name })),
       classThread: r.classThread,
     }));
