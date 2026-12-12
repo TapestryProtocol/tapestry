@@ -606,11 +606,19 @@ function describeWord(report) {
 const PS_BATCH = 200;
 const PS_SHOWN = 20;
 const PS_KINDS = ['other-author', 'no-properties-set', 'would-loop'];
+const PS_TRIES = 3;            // a batch's tries in all on a transient error, a deadlock among them (Amendment 1 item 4)
+const PS_BACKOFF_MS = 500;
 
-/** Every concept header, with each Properties Set an IS_THE_PROPERTIES_SET_FOR link names for it, and their authors. */
-const PS_HEADERS = (R) => `MATCH (h) WHERE h:ConceptHeader OR h:ListHeader
+/**
+ * The assistant's ($ta) concept headers, with each Properties Set an IS_THE_PROPERTIES_SET_FOR link names for it, and
+ * whether the assistant wrote it. Other authors' headers are counted, never listed (Amendment 1 item 5).
+ */
+const PS_HEADERS = (R) => `MATCH (h) WHERE (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta
   OPTIONAL MATCH (h)<-[:${R.PROPERTIES}]-(ps:TapestryNode)
-  RETURN h.tapestryKey AS header, h.name AS name, h.pubkey AS author, ps.tapestryKey AS ps, ps.pubkey AS psAuthor`;
+  RETURN h.tapestryKey AS header, h.name AS name, ps.tapestryKey AS ps, coalesce(ps.pubkey = $ta, false) AS mine`;
+/** How many concept headers another author wrote, or none did. */
+const PS_OTHER_HEADERS = `MATCH (h) WHERE (h:ConceptHeader OR h:ListHeader) AND h.tapestryKey IS NOT NULL AND (h.pubkey IS NULL OR h.pubkey <> $ta)
+  RETURN count(DISTINCT h.tapestryKey) AS others`;
 /** Every node above property's superset, each once, by the class-thread walk link-set uses: a link from property's superset to one of them would close a loop. */
 async function aboveProperty(q, superset) {
   const up = await require('../graph/_sets').ancestors(q, superset);
@@ -633,18 +641,19 @@ async function surveyProps(system) {
   if (!property) return { property: null, why: `the graph has no property concept with a superset at ${K.firmwareUuid('property')}` };
   const R = K.rel();
   const byHeader = new Map();
-  for (const r of await q(PS_HEADERS(R))) {
+  for (const r of await q(PS_HEADERS(R), { ta })) {
     if (typeof r.header !== 'string') continue;
-    if (!byHeader.has(r.header)) byHeader.set(r.header, { header: r.header, name: typeof r.name === 'string' ? r.name : null, author: r.author, sets: new Set(), others: 0 });
+    if (!byHeader.has(r.header)) byHeader.set(r.header, { header: r.header, name: typeof r.name === 'string' ? r.name : null, sets: new Set(), others: 0 });
     const h = byHeader.get(r.header);
-    if (typeof r.ps === 'string') { if (r.psAuthor === ta) h.sets.add(r.ps); else h.others++; }
+    if (typeof r.ps === 'string') { if (r.mine === true) h.sets.add(r.ps); else h.others++; }
   }
   const above = await aboveProperty(q, property);
   const leftOut = Object.fromEntries(PS_KINDS.map((k) => [k, 0]));
+  leftOut['other-author'] = num(await q(PS_OTHER_HEADERS, { ta }), 'others');
   const judged = [];
   let twoPropertiesSets = 0;
   for (const h of [...byHeader.values()].sort((a, b) => (a.header < b.header ? -1 : a.header > b.header ? 1 : 0))) {
-    if (h.author !== ta || (!h.sets.size && h.others)) { leftOut['other-author']++; continue; }
+    if (!h.sets.size && h.others) { leftOut['other-author']++; continue; }
     if (!h.sets.size) { leftOut['no-properties-set']++; continue; }
     if (h.sets.size > 1) twoPropertiesSets++;
     for (const ps of [...h.sets].sort()) judged.push({ ps, header: h.header, name: h.name });
@@ -680,16 +689,36 @@ async function planProps(system) {
   };
 }
 
+/** Is `e` an error Neo4j says may pass when tried again, a deadlock among them? */
+const isTransient = (e) => !!e && typeof e.code === 'string' && e.code.startsWith('Neo.TransientError');
+/**
+ * One batch's write, its own transaction, tried again on a transient error up to PS_TRIES tries in all, waiting longer
+ * each time (Amendment 1 item 4): a property write takes its locks in another order, so Neo4j may abort a batch run
+ * beside one. A failed try is rolled back, and each MERGE is idempotent. Any other error, or the last try's, fails the run.
+ */
+async function writeBatch(system, statement, params) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await write(system, statement, params);
+    } catch (e) {
+      if (!isTransient(e) || attempt >= PS_TRIES) throw e;
+      await system.sleep(PS_BACKOFF_MS * attempt);
+    }
+  }
+}
+
 /**
  * The owed Properties Sets in tapestryKey order, PS_BATCH to a statement (_concepts.js's ALIGN_PROPERTIES_SETS), each
- * statement its own transaction: it locks its sets before it reads, then reads each one's tree and merges what is
- * missing. A set deleted since the survey matches nothing. After each batch commits, each changed Properties Set is
- * derived again (lifecycle seed-firmware's refreshCache); each failure counts in cacheOutOfDate. Property's superset
- * and the properties themselves get their new lists at the next cache rebuild.
+ * statement its own transaction, tried again on a transient error (writeBatch): it locks its sets before it reads, then
+ * reads each one's tree and merges what is missing. A set deleted since the survey matches nothing. After each batch
+ * commits, each changed Properties Set is derived again (lifecycle seed-firmware's refreshCache, the key on its records
+ * list, so its store entry is kept and derived from: it may hold the node's only copy of its JSON, Amendment 1 item 3);
+ * each failure counts in cacheOutOfDate. Property's superset and the properties themselves get their new lists at the
+ * next cache rebuild.
  */
 async function applyProps(plan, system, progress) {
   const sv = await surveyProps(system);
-  const report = { labelled: 0, linked: 0, elementsAdded: 0, extras: sv.extras || 0, leftOut: sv.leftOut || null, cacheOutOfDate: 0, first: [] };
+  const report = { changed: 0, labelled: 0, linked: 0, elementsAdded: 0, extras: sv.extras || 0, leftOut: sv.leftOut || null, cacheOutOfDate: 0, first: [] };
   if (!sv.property) return report;
   const K = concepts();
   const statement = K.ALIGN_PROPERTIES_SETS(K.rel());
@@ -698,7 +727,7 @@ async function applyProps(plan, system, progress) {
   for (let i = 0; i < sv.owed.length; i += PS_BATCH) {
     const batch = sv.owed.slice(i, i + PS_BATCH);
     progress({ stage: 'align', done: i, of: sv.owed.length });
-    const rows = await write(system, statement, { rows: batch.map(({ ps, header }) => ({ ps, header })), superset: sv.property, above: sv.above });
+    const rows = await writeBatch(system, statement, { rows: batch.map(({ ps, header }) => ({ ps, header })), superset: sv.property, above: sv.above });
     const done = [];
     for (const r of rows || []) {
       if (r.loops) { report.leftOut['would-loop']++; continue; }
@@ -708,7 +737,8 @@ async function applyProps(plan, system, progress) {
       if (r.labelled || r.linked || Number(r.elementsAdded)) done.push(r.key);
     }
     changed.push(...done);
-    if (done.length) report.cacheOutOfDate += await require('./_seed').refreshCache({ json: done, records: [] });
+    report.changed += done.length;
+    if (done.length) report.cacheOutOfDate += await require('./_seed').refreshCache({ json: [], records: done });
   }
   progress({ stage: 'align', done: sv.owed.length, of: sv.owed.length });
   report.first = [...new Set(changed.map((k) => names.get(k)))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).slice(0, PS_SHOWN);
@@ -716,9 +746,9 @@ async function applyProps(plan, system, progress) {
 }
 
 function describeProps(report) {
-  const n = report.labelled;
-  const words = [`Made ${n} concept${n === 1 ? "'s Properties Set" : "s' Properties Sets"} a real set, labelled Set and under property's superset${report.first.length ? `: ${report.first.join(', ')}${report.first.length < Math.max(n, report.linked) ? ', and more' : ''}` : ''}.`];
-  words.push(`Linked ${report.linked} under property's superset, and added ${report.elementsAdded} element link${report.elementsAdded === 1 ? '' : 's'} to the concepts' properties. Nothing was deleted.`);
+  const n = report.changed;
+  const words = [`Made ${n} concept${n === 1 ? "'s Properties Set" : "s' Properties Sets"} a real set, labelled Set, under property's superset and holding the concept's properties${report.first.length ? `: ${report.first.join(', ')}${report.first.length < n ? ', and more' : ''}` : ''}.`];
+  words.push(`Labelled ${report.labelled} Set, linked ${report.linked} under property's superset, and added ${report.elementsAdded} element link${report.elementsAdded === 1 ? '' : 's'} to the concepts' properties. Nothing was deleted.`);
   if (report.extras) words.push(`${report.extras} element${report.extras === 1 ? '' : 's'} a Properties Set holds outside its concept's properties ${report.extras === 1 ? 'was' : 'were'} kept.`);
   if (report.cacheOutOfDate) words.push(`${report.cacheOutOfDate} cached cop${report.cacheOutOfDate === 1 ? 'y' : 'ies'} couldn't be derived again: cache rebuild mends ${report.cacheOutOfDate === 1 ? 'it' : 'them'}.`);
   const left = report.leftOut ? PS_KINDS.filter((k) => report.leftOut[k]) : [];

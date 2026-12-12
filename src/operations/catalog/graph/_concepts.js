@@ -901,7 +901,8 @@ const TREE_OF = (R, keep) => `OPTIONAL MATCH (h)<-[:${R.PRIMARY}]-(pp:Property)
  * word-over-concepts locks its supersets); then, unless it is a Superset or above property's superset ($superset), where
  * the link would close a loop ($above: the tapestryKeys above property's superset, which the caller reads), it is labelled Set, linked under property's superset by the class thread's propagation
  * type, and given an element link to each node of its concept's property tree it lacks. Nothing is deleted: an element
- * outside the tree is an extra, counted and kept (BIBLE §30). A set deleted since it was named matches nothing. Every
+ * outside the tree is an extra, counted and kept (BIBLE §30): a node labelled TapestryNode, not a GraphChange, as
+ * alignPropertiesSet counts one (Amendment 1 item 1). A set deleted since it was named matches nothing. Every
  * MERGE is idempotent, so a second run writes nothing. → a row for each set matched: { key, loops, labelled, linked,
  * elementsAdded, extras }, labelled and linked true when this statement added them.
  */
@@ -920,11 +921,12 @@ const ALIGN_PROPERTIES_SETS = (R) => `UNWIND $rows AS row
      FOREACH (_ IN CASE WHEN loops THEN [] ELSE [1] END | SET ps:Set MERGE (sup)-[:${R.PROP}]->(ps))
      FOREACH (n IN CASE WHEN loops THEN [] ELSE missing END | MERGE (ps)-[:${R.TERM}]->(n))
      RETURN ps.tapestryKey AS key, loops, (NOT loops AND NOT wasSet) AS labelled, (NOT loops AND NOT wasLinked) AS linked,
-       CASE WHEN loops THEN 0 ELSE size(missing) END AS elementsAdded, size([(ps)-[:${R.TERM}]->(e) WHERE NOT e IN tree | e]) AS extras`;
+       CASE WHEN loops THEN 0 ELSE size(missing) END AS elementsAdded, size([(ps)-[:${R.TERM}]->(e:TapestryNode) WHERE NOT e:GraphChange AND NOT e IN tree | e]) AS extras`;
 /**
  * What each Properties Set lacks, read and written nothing: for each row { ps, header } of $rows, whether it is
  * labelled Set, whether property's superset ($superset) links to it, whether it is a Superset, how many nodes of its
- * concept's tree it doesn't hold, and how many elements outside the tree it holds.
+ * concept's tree it doesn't hold, and how many elements outside the tree it holds (extras, counted as
+ * ALIGN_PROPERTIES_SETS counts them).
  */
 const PROPERTIES_SETS_STATE = (R) => `UNWIND $rows AS row
      MATCH (ps:TapestryNode {tapestryKey: row.ps})
@@ -932,7 +934,7 @@ const PROPERTIES_SETS_STATE = (R) => `UNWIND $rows AS row
      ${TREE_OF(R, 'ps')}
      OPTIONAL MATCH (sup:TapestryNode {tapestryKey: $superset})
      RETURN ps.tapestryKey AS key, ps:Set AS labelled, ps:Superset AS superset, EXISTS { MATCH (sup)-[:${R.PROP}]->(ps) } AS linked,
-       size([n IN tree WHERE NOT (ps)-[:${R.TERM}]->(n)]) AS missing, size([(ps)-[:${R.TERM}]->(e) WHERE NOT e IN tree | e]) AS extras`;
+       size([n IN tree WHERE NOT (ps)-[:${R.TERM}]->(n)]) AS missing, size([(ps)-[:${R.TERM}]->(e:TapestryNode) WHERE NOT e:GraphChange AND NOT e IN tree | e]) AS extras`;
 
 /**
  * The tapestryKey of property's superset, the superset of the concept at property's address; null with none, or no
@@ -961,10 +963,10 @@ const HELD_STATEMENT = (TERM) => `MATCH (ps:TapestryNode {tapestryKey: $key})-[:
  * one of the statements the operations already send: _sets.js's lock, a MERGE between two keyed nodes, and the label.
  * Nothing is deleted: an element outside the tree is an extra, counted and kept (BIBLE §30). Called a second time it
  * writes nothing. A Properties Set that is a Superset, or above property's superset, would close a loop: it is left as
- * it is (`loops`). `header` names the concept, for callers' messages. → { labelled, linked, elementsAdded, extras, loops },
+ * it is (`loops`). Callers may pass `header`, the concept's key; it isn't read. → { labelled, linked, elementsAdded, extras, loops },
  * what this call added and the extras it found; all false and 0 when the set is gone.
  */
-async function alignPropertiesSet(tx, read, { header, propertiesSet, propertySuperset: superset, tree }) { // eslint-disable-line no-unused-vars
+async function alignPropertiesSet(tx, read, { propertiesSet, propertySuperset: superset, tree }) {
   const S = require('./_sets');
   const { TERM } = rel();
   const none = { labelled: false, linked: false, elementsAdded: 0, extras: 0, loops: false };

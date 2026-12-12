@@ -190,7 +190,7 @@ const PROPERTIES_SET = Object.freeze({
   type: 'object',
   nullable: true,
   required: ['key', 'labelled', 'linked', 'elementsAdded', 'extras'],
-  description: "The concept's Properties Set, a set under property's superset that holds the concept's properties, its primary property among them: every write keeps it so, and brings one made before it in line. Null when the concept has no Properties Set, which no write makes",
+  description: "The concept's Properties Set, a set under property's superset that holds the concept's properties, its primary property among them: every write keeps it so, and brings one made before it in line. Null when the concept has no Properties Set, which no write makes, or when another author wrote its Properties Set, which is that author's claim and is left as it is",
   properties: {
     key: { type: 'string', description: "The Properties Set's tapestryKey" },
     labelled: { type: 'boolean', description: 'Whether this call gave it the label Set' },
@@ -687,7 +687,7 @@ async function load(read, concept, { inst, setSchema = false, missing = null } =
     const g = typeof key === 'string' ? core.get(key) : null;
     if (!g) return null;
     const f = N.factsOf(key, g.node);
-    return { key, uuid: g.node.uuid || null, tags: g.tags, json: jsonOfTags(g.tags), hasLetter: f.hasLetter === true, cached: cachedOf(g.node) };
+    return { key, uuid: g.node.uuid || null, author: typeof g.node.pubkey === 'string' ? g.node.pubkey : null, tags: g.tags, json: jsonOfTags(g.tags), hasLetter: f.hasLetter === true, cached: cachedOf(g.node) };
   };
   const schemaNode = coreOf(schemaKeys[0]);
   if (!schemaNode) throw new Error(`the JSON schema node ${schemaKeys[0]} went missing while it was read`);
@@ -901,8 +901,10 @@ async function commit(tx, read, st, { target, frame }) {
   // The concept's Properties Set, kept a real set (story graph-operations-first-slice #127, ADR
   // graph-operations-first-slice/0127 Decision 3): locked, then labelled Set, under property's superset, and holding
   // every node of the tree as written. A property made here becomes an element; one taken out took its link with it
-  // (DETACH DELETE). A concept made before the story is brought fully in line. With no Properties Set, nothing is made.
-  const ps = st.propertiesSet
+  // (DETACH DELETE). A concept made before the story is brought fully in line. With no Properties Set, nothing is made;
+  // one another author wrote is their claim, so it is left as it is and answered null, as the migration leaves it out
+  // (ADR 0127 Amendment 1 item 2).
+  const ps = st.propertiesSet && st.propertiesSet.author === inst.ta
     ? { key: st.propertiesSet.key, ...(await K.alignPropertiesSet(tx, read, { header: h.key, propertiesSet: st.propertiesSet.key, propertySuperset: inst.superset, tree: kept.map((r) => ids.get(r.ref).key) })) }
     : null;
   if (ps) delete ps.loops;
