@@ -85,6 +85,7 @@ None. The owner answered three at planning, 2026-12-08: a backup carries the who
   - Production's store was not seen on the volume from the server: that needs the owner's word to sign in there.
   - david.tapestry.ninja and the other hosted Tapestries get this with their next build. Until then, their stores are still emptied on every rebuild.
   - The agent-memory instance on the owner's Mac loses its store at its next rebuild unless `data.mdb` is copied into the volume first (OPERATIONS §16). It holds only rebuildable copies.
+- **Later (2026-12-12):** production's store was seen on the volume, at `/var/lib/brainstorm/tapestry-lmdb` (mode 0700). Its `data.mdb` was made on 2026-12-09 at 05:39 UTC and kept through every deploy since. It stayed empty until a derive-all built it that day, on the owner's yes (OPEN.md row `2026-12-12-production-lmdb-holds-no-tapestry-json`).
 - **The run records** are in the main checkout's `tmp/lmdb-live-check/`, which git ignores.
 
 ## Linked artifacts
