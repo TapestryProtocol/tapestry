@@ -65,6 +65,7 @@
  *   NP23 a pressed label whose count is 0 is dropped once the counts are in, and the address is written with replace
  *   NP24 a failed read of a new filter keeps the total line of the answer on screen (review round 1, Non-blocking 1)
  *   NP25 over "nothing matched", a read on its way shows X77, not X80 for unread text nor nothing (Non-blocking 2)
+ *        (round 2 added the read in flight and the filter typed back to the answer on screen's)
  *
  * EXPECTED NOW (pre-implementation): every test FAILS. NP1 and NP3 to NP23 fail first on what the Nodes page needs and
  * does not have: ui/src/pages/explorer/NodesPage.jsx, NodesTable.jsx and GraphTabs.jsx, and src/lib/explorerNodes.js
@@ -1396,7 +1397,7 @@ test('NP24: a failed read of a new filter keeps the total line of the answer on 
   });
 });
 
-test('NP25: over "nothing matched", a read on its way shows the foot with X77, "Reading rows 1 to 25…", and not X80 for text no read has used, nor nothing: during the pause after a keystroke, and after "Clear the filter"; a failed read leaves X80 naming the answer on screen\'s filter', async () => {
+test('NP25: over "nothing matched", a read on its way shows the foot with X77, "Reading rows 1 to 25…", and not X80 for text no read has used, nor nothing: during the pause after a keystroke, after "Clear the filter" and while a read is in flight; typed back to the answer on screen\'s filter, X80 for it, not "Reading rows 1 to 0…"; a failed read leaves X80 naming the answer on screen\'s filter', async () => {
   const w = W();
   const pause = filterPause();
   const reading = readingLine(1, 25);
@@ -1417,6 +1418,21 @@ test('NP25: over "nothing matched", a read on its way shows the foot with X77, "
     await press(p, buttonNamed(p.env.tree, w.clear), `"${w.clear}"`);
     assert(Date.now() - t0 < pause, `NP25: the test checks within the pause (${Date.now() - t0} ms)`);
     assert(hasText(p.env.tree, reading), `NP25: after "${w.clear}" the foot reads "${reading}" (X77) while the read waits, not nothing (review round 1, Non-blocking 2); got ${show(totalLines(p.env.tree))}`);
+  });
+  const held = hold();
+  await onNodes({ at: `${NODES}?filter=zzz`, answers: { nodes: [null, held] } }, 'NP25 (a read in flight, then the filter typed back)', async (p) => {
+    await type(p, inputLabelled(p.env.tree, w.X79[1]), 'zz');
+    await sleep(pause + 150);
+    await calm(p);
+    assert(sameQuery(lastRead(p, 'nodes'), { filter: 'zz' }), `NP25: the read of "zz" is out, and held; got ${show(queryList(lastRead(p, 'nodes')))}`);
+    assert(hasText(p.env.tree, reading) && !hasText(p.env.tree, said('zz')), `NP25: while the read of "zz" is in flight the foot reads "${reading}" (X77), not X80; got ${show(totalLines(p.env.tree))}`);
+    const t0 = Date.now();
+    await type(p, inputLabelled(p.env.tree, w.X79[1]), 'zzz');
+    assert(Date.now() - t0 < pause, `NP25: the test checks within the pause (${Date.now() - t0} ms)`);
+    const empty = readingLine(1, 0);
+    assert(!hasText(p.env.tree, empty) && hasText(p.env.tree, said('zzz')), `NP25: typed back to "zzz", the filter of the answer on screen, which matched nothing, the card reads "${said('zzz')}" (X80), not "${empty}" (review round 2; ${ADR} Amendment 2); got ${show(totalLines(p.env.tree))}`);
+    held.release(null);
+    await calm(p);
   });
   await onNodes({ at: `${NODES}?filter=zzz`, answers: { nodes: [null, R500] } }, 'NP25 (the read fails)', async (p) => {
     await type(p, inputLabelled(p.env.tree, w.X79[1]), 'zz');

@@ -398,6 +398,7 @@ The page renders through its route table at `/explorer/nodes`, with story 3's st
 - **NP25** (review round 1, Non-blocking 2; ADR Amendment 2): over an answer that matched nothing, a read on its way shows the foot with X77, "Reading rows 1 to 25…".
   - During the pause after a keystroke from "zzz" to "zz", the card does not read X80 for "zz". Once "zz" is read and matches nothing, X80 names it and the foot leaves.
   - After "Clear the filter", within the pause, the foot reads X77, not nothing.
+  - While the read of "zz" is in flight, the foot reads X77. Typed back to "zzz" within the pause, the filter of the answer on screen, the card reads X80 for "zzz", not "Reading rows 1 to 0…" (review round 2).
   - When the read of "zz" fails, X80 under the strip names "zzz", the answer on screen's filter.
 
 ## Edge cases
@@ -467,6 +468,6 @@ The new tests fail with the current code, each because the feature is missing. C
 
 The Tester also ran 19 more suites that use the engine after the engine change, with 0 failed, among them `graph-fake`, `adopt`, `delete-concept`, `seed-firmware` and `installed-firmware`. Every `test/*.test.js` file is registered, and the registry names no missing file.
 
-**Review round 1 (2026-12-12).** NL8's `filter` cases, NP24 and NP25 were added after review round 1, on top of `385fc6717`. Against that code `tapestry-explorer-nodes-lib` gave 16 passed and 1 failed (NL8: `pagedOf` gives no `filter`), and `tapestry-explorer-nodes` 23 passed and 2 failed (NP24: the line under X35 reads "1 to 25 of 29,320 that match, of 29,320"; NP25: the card reads X80 for "zz" during the pause).
+**Review round 1 (2026-12-12).** NL8's `filter` cases, NP24 and NP25 were added after review round 1, on top of `385fc6717`. Against that code `tapestry-explorer-nodes-lib` gave 16 passed and 1 failed (NL8: `pagedOf` gives no `filter`), and `tapestry-explorer-nodes` 23 passed and 2 failed (NP24: the line under X35 reads "1 to 25 of 29,320 that match, of 29,320"; NP25: the card reads X80 for "zz" during the pause). Review round 2 added NP25's case of a read in flight and the filter typed back. Against `701af08a7` it failed: the foot read "Reading rows 1 to 0…".
 
 Each run's full output is in the session's scratchpad, and is copied to the main checkout's `tmp/tapestry-explorer-nodes/test-design/` before the worktree goes.
