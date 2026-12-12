@@ -137,6 +137,7 @@ These are the build's own small calls. ADR 0001's Amendment 1 holds the one plac
   - Each slot of a W7 form is filled once, so a stored value holding a slot's name stays as written. A W7 form with a slot the read cannot fill throws when the read builds its page statement, so the read fails rather than answer wrong names, and LN5 fails on such a change to the words file.
   - list-labels repeats list-nodes' rows test in its own statement, because a declaration file exports one declaration.
   - If two NostrUser nodes share a public key, `R.trust` counts a row twice. Other reads share this.
+  - A placeholder's worked-out name takes the name of any node that points at it through `REFERENCES`, the first by code point (ADR Decision 3), not only this instance's concept header, as criterion 4 words it. On the owner's instance only concept headers point at placeholders, so the names are the same there. The owner kept the ADR's rule at the review gate on 2026-12-12.
 - **`clients/cli/skill/SKILL.md`** names both reads in the Find job's row and section, as help-matches-answers' HM23 requires of every catalog operation.
 - **The page.**
   - The 300 ms filter pause counts as reading: X77 shows and Prev and Next are off. Any other change in that window goes with the filter's read. Over an answer that matched nothing, the foot with X77 stands in X80's place while a read waits, unless the filter is again the one that matched nothing (ADR Amendment 2, from review rounds 1 and 2).

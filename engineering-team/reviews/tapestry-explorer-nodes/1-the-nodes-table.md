@@ -126,3 +126,61 @@ None.
 
 - [x] Story `**Status:**` flipped to `Done` in place.
 - [x] Completion detection performed and reported in the chat. Stories 2 to 5 of this epic are not yet promoted, so the book does not look complete.
+
+## Round 2 (2026-12-12)
+
+**Diff:** `git diff 385fc6717..9c3f94ebb`, on top of round 1's diff. Four commits:
+- `07e70a66b`: the tests and ADR Amendment 2. NL8 checks `pagedOf`'s new `filter`, NP24 the total line under X35, and NP25 the foot over nothing matched while a read waits. The test plan records each, and its red run.
+- `701af08a7`: the fix for round 1's findings 1 to 3. `pagedOf` returns `filter` (`src/lib/explorerNodes.js:84`). The paged line and X80 name it, and over nothing matched a read on its way shows the foot with X77 (`ui/src/pages/explorer/ExplorerTable.jsx`). The Deviations sentence and `list-nodes.js`'s header are reworded.
+- `092a9c240` and `9c3f94ebb`: the round 2 finding below, its failing case in NP25, its line in Amendment 2, and its fix.
+
+**Against:** round 1's findings 1 to 3, which the owner asked fixed before the pull request, Amendment 2, the story and the test plan. Finding 4 was left as optional, and stays so.
+
+**The owner's ruling at round 1's gate.** A placeholder's name keeps the ADR's rule: any node that points to it through `REFERENCES`, the first by code point. The story's Deviations and the test plan's "Left to review" record it.
+
+**Method.** As in round 1. An independent reviewer read `385fc6717..701af08a7` with none of the Implementer's view, and ran five suites alone through the wrapper. It wrote nothing. I checked its finding against the code and traced the sequence. The fix for that finding is mine, so I am not independent of `9c3f94ebb`. Its case in NP25 failed on `701af08a7` with "Reading rows 1 to 0…" and passes now.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261212T020103Z-68759-1d8f`,** on `701af08a7`. `gate:status` reads: `20261212T020103Z-68759-1d8f [a11-14-review-r2] started 2026-12-12T02:01:03.149Z on 701af08a — FAIL, exit 1, 6094 passed, 1 failed, 180 skipped, 334/334 suites; failed: failure-answers-walk`.
+  - The list was derived again from `385fc6717..701af08a7`, with 113 entries. It drops round 1's over-broad `SKILL.md` token, so safe-to-merge-check is not in it; this round touches no script and no skill.
+  - The one failure is again "no ~/.tapestry/lmdb", ledger row `2026-12-11-failure-walk-home-lmdb-check`.
+  - The stubs refused `docker` seven times, each from a live case that then skips. No suite reached `curl`.
+- [x] **After `9c3f94ebb`,** which changed one condition in `ExplorerTable.jsx`, every Explorer suite was run alone through the wrapper. Passed/failed: `tapestry-explorer-nodes` 25/0, `-nodes-lib` 17/0, `-table` 20/0, `-table-lib` 25/0, `-concept` 28/0, `-concept-lib` 24/0, `-word` 18/0, `-word-lib` 27/0, `-page` 37/0, `-wiring` 11/0, `-gate` 19/0, `-tokens` 9/0, `-menu` 13/0, `-lib` 8/0.
+- [x] **The new tests fail on the old code.** On `385fc6717`, NL8 failed (no `filter`), NP24 on the line under X35, and NP25 on X80 for "zz" during the pause (test plan, Verification). NP25's round 2 case failed on `701af08a7`.
+- [x] **Build:** the UI's `vite build` succeeded on `9c3f94ebb` (`tmp/a11-14-review/round2/build.log`). No browser run this round. The change is which existing element stands in the empty card: the foot's paragraph with its existing classes, which the page suite renders.
+- [ ] **Full `npm test`:** not run here, for round 1's reason. CI's `stack-free` check runs it on the pull request.
+- [x] **harness-lint:** clean (0 violations) at this commit.
+
+### Round 1's findings
+
+| Finding | Result |
+|---|---|
+| Non-blocking 1: the total line under X35 | Fixed. `pagedOf` carries the filter of the answer on screen, `last`'s, or the view's with no `last` (`explorerNodes.js:84`). The paged line is `totalLine(target, { ...view, filter: shownFilter })` (`ExplorerTable.jsx`). NP24 pins both cases: "rov" failing over every row keeps "1 to 25 of 29,320", and a cleared filter failing over three matches keeps "3 of 29,320 nodes". |
+| Non-blocking 2: "nothing matched" during a read | Fixed. While `paged.reading`, over nothing matched, the card shows the foot with X77, during the pause and while a read is in flight. X80 names `shownFilter`, so after a failed read it names the answer on screen's filter. NP25 covers the pause, "Clear the filter", a read in flight and the failed read. |
+| Non-blocking 3: when an unfillable W7 slot throws | Fixed. The story (Deviations) and `list-nodes.js:26-28` say it throws when the read builds its page statement, which is where `workedOf` runs (`list-nodes.js:152`). |
+| Non-blocking 4: the filter box under a small label | Not changed, as the owner left it optional. It cannot happen on the owner's instance. |
+
+**Other tables.** Only `NodesTable.jsx` passes `paged`. For every other table `shownFilter` is `view.filter` and the new branch never runs, so their lines and empty states are unchanged. The `-table`, `-concept` and `-word` suites pass unchanged.
+
+### Found in round 2, and fixed
+
+1. **"Reading rows 1 to 0…" over nothing matched** (`701af08a7`, `ExplorerTable.jsx`). The fix for Non-blocking 2 showed X77 whenever a read waited over nothing matched. Take an answer for "zzz" that matched nothing. The reader backspaces to "zz", that read goes out, and the reader types "zzz" again. The filter and labels are again the answer on screen's, so `pagedOf` cuts `asked.b` to `matched`, which is 0. For the 300 ms pause the foot read "Reading rows 1 to 0…", then X80 came back, with no read sent. It was new with the fix.
+   - **Fixed** in `9c3f94ebb`: X77 shows only while `asked.b` reaches `asked.a`, and X80 stays otherwise. Amendment 2 records it. NP25's case of a read in flight and the filter typed back pins it.
+
+### Noted, no change asked
+
+- **"Clear the filter" after a failed clear.** When the read with no filter fails, X80 under the strip names the answer on screen's filter with "Clear the filter". The box is already empty, so the button sends the same view and starts no read. The strip's "Try again", just above, repeats the read. Before the fix, the card was blank there.
+- **The total line's two figures while a read waits** stay as in round 1: X77 for the rows asked for.
+
+### Completion detection
+
+The story's book, `engineering-team/audits/tapestry-explorer-first-version/book.md`, is open. This epic's stories 2 to 5 are not yet promoted, so the book does not look complete.
+
+### Harness friction
+
+1. None new.
+
+### Verdict (round 2)
+
+**PASS.** Round 1's three asked findings are fixed, each with a test that fails on the old code. The one finding new in this round came from the fix, and it is fixed with its own failing case. Nothing blocks the pull request. The story stays Done.
