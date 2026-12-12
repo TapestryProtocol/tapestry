@@ -144,6 +144,18 @@ The run's notes are in the worktree's `tmp/a11-14-measure/browser/notes.md`, cop
 
 The check figures on the owner's instance still wait, read only, on the owner's yes.
 
+**On production (2026-12-12).** The owner approved the promotion, which `promote/a11-14-nodes-bounded-2026-12-12` pinned at staging's verified `3e2cd6ff1`. It merged into main as `a6f18ba77` (TapestryProtocol/tapestry#415) at 16:29:58 UTC.
+- **Before the merge:** `stack-free` and `main-source-guard` passed, and production's safe-to-merge check answered safe on its first attempt.
+- **The bundle:** the only code over main was #413's, byte for byte. Everything else was records: #414, #409 with its revert #411, and tapestry-explorer-read #5's #410 and #412.
+- **The deploy:** run 48997887841 succeeded in 1 min 33 s.
+- **Signed out, the smoke test passed.** The served docs went from 265 paths to 267, gaining exactly `list-nodes` and `list-labels`. The bundle changed from `index-DfaXjNLc.js` to `index-D2xuWA_q.js` and holds X244, X245 and X246. Both reads answer 401 signed out.
+- **Signed in, read only, `/explorer/nodes` showed the bounded table.**
+  - X244 reads "This graph holds 176,074 nodes".
+  - TapestryNode, NostrUser, Set and GraphChange are disabled. GraphChange's count is 0, since production holds no change entries.
+  - Pressing NostrEventTag listed "1 to 25 of 2,351", of its stored 3,105. Production has not run the tapestry-keys migration, so 754 tag nodes hold no key and the table leaves them out, as X246 says.
+- **Read times.** On the container that had started three minutes before, the first reads took 2,204 ms (`list-labels`), 1,872 ms and 1,745 ms. After a reload they took 330 ms, 212 ms and 367 ms. The console showed no errors.
+- **Records:** the worktree's `tmp/a11-14-production/`, copied to the main checkout's `tmp/` before the worktree goes.
+
 ## Deviations
 
 These are the build's own small calls. ADR 0001's Amendment 1 holds the one place where the build departs from its Decisions.
