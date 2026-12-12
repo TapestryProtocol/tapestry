@@ -442,18 +442,22 @@ test('GP4: empty graph answers empty lists; padded graph executes only label-anc
   const paddedFile = paddedSeed.file(tmp(`${NAME}-padded-`));
   const paddedBefore = S.readState(paddedFile);
 
-  const r = S.runHarness({
+  const rEmpty = S.runHarness({
     spy: true,
     firmwareList: false,
-    scenarios: [
-      { graphFake: { stateFile: emptyFile, engine: 'cypher' }, requests: [get('empty-ev', 'pov=everyone')] },
-      { graphFake: { stateFile: paddedFile, engine: 'cypher' }, requests: [get('padded-ev', 'pov=everyone'), get('padded-ow', 'pov=owner')] },
-    ],
-  }, { dir: tmp(`${NAME}-scale-run-`) });
-  const a = S.answered(r);
-  const emptyAns = ok(a, 'empty-ev');
+    scenarios: [{ graphFake: { stateFile: emptyFile, engine: 'cypher' }, requests: [get('empty-ev', 'pov=everyone')] }],
+  }, { dir: tmp(`${NAME}-empty-run-`) });
+  const aEmpty = S.answered(rEmpty);
+  const emptyAns = ok(aEmpty, 'empty-ev');
   assert(emptyAns.kept === 0 && emptyAns.leftOut === 0 && emptyAns.pairs.length === 0 && emptyAns.relationships.length === 0 && emptyAns.joins.length === 0,
     `empty graph returns 0 kept and empty arrays; got ${show(emptyAns)}`);
+
+  const rPadded = S.runHarness({
+    spy: true,
+    firmwareList: false,
+    scenarios: [{ graphFake: { stateFile: paddedFile, engine: 'cypher' }, requests: [get('padded-ev', 'pov=everyone'), get('padded-ow', 'pov=owner')] }],
+  }, { dir: tmp(`${NAME}-padded-run-`) });
+  const a = S.answered(rPadded);
 
   const m = main();
   assert(show(ok(a, 'padded-ev')) === show(ok(m.a, 'everyone')), 'padded graph answers identical picture from everyone');

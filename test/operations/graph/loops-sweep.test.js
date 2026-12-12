@@ -43,6 +43,11 @@
  *             tapestry-explorer-read #5, ADR tapestry-explorer-read/0005 Decision 1 and Consequences): each concept,
  *             JSON Schema node and set once, inside its time. _word.js joins READERS with its one path, and
  *             _conceptParts.js's ops gain graph list-validation-nodes (conceptOrder over placementGraph).
+ *   SW33      graph picture over the loops (story tapestry-explorer-search-tapestries #3, ADR
+ *             tapestry-explorer-search-tapestries/0001 Decision 1): answers inside its time with each pair, solid
+ *             relationship and join pair once, both directions of the Waters superset loop present, zero self-joins
+ *             on same-concept loops, the schema join from Fish into Cats schema, and the set join through Over from
+ *             shelf to json-data-type. picture.js joins READERS with its one path.
  *
  * EXPECTED NOW for story tapestry-explorer-read #5: SW24 fails, since _word.js, which READERS lists, does not exist
  * yet; SW32 fails, since none of the three reads is built (ADR tapestry-explorer-read/0005 Decision 2). Every other
@@ -157,6 +162,7 @@ const CALLS = () => {
     get('sw7-all', 'list-misfits', ev),
     get('sw8', 'search', { q: 'Rex', concept: k.cat, ...ev }),
     get('sw9', 'list-concepts', { placement: true, ...ev }),
+    get('sw33', 'picture', { pov: 'everyone' }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -288,6 +294,25 @@ test('SW32 [AC12, AC13; story tapestry-explorer-read #5, ADR 0005 Decision 1]: g
   const robin = ok('sw32-nc-Robin');
   const setsOf = (c) => namesOf((robin.concepts.find((x) => nameOf(x.tapestryKey) === c) || { sets: [] }).sets);
   assert(same(setsOf('fish'), ['Birds']) && same(setsOf('bird'), ['Birds']) && same(setsOf('dog'), ['Dogs']), `Robin is held directly by Birds, in bird's thread and in fish's, which reaches it round the Waters loop, and by Dogs; got ${show({ bird: setsOf('bird'), fish: setsOf('fish'), dog: setsOf('dog') })}`);
+});
+
+test('SW33 [AC12, AC13; story tapestry-explorer-search-tapestries #3, ADR 0001 Decision 1]: graph picture answers inside its time over the six loops with each pair, solid relationship and join once, both Waters superset links, zero self-joins, Fish to Cats schema join, and Over set join from shelf to json-data-type', () => {
+  const d = ok('sw33');
+  assert(once(d.pairs.map((p) => p.concept.tapestryKey)), `each concept header appears once in pairs; got ${show(d.pairs.map((p) => nameOf(p.concept.tapestryKey)))}`);
+  const relIds = d.relationships.map((r) => `${r.type} ${r.from} > ${r.to}`);
+  assert(once(relIds), `each solid relationship appears once; got ${show(relIds)}`);
+  assert(relIds.includes(`${CT.PROP} ${keyOf('Birds')} > ${keyOf('Fish')}`), 'Waters superset loop includes IS_A_SUPERSET_OF Birds -> Fish');
+  assert(relIds.includes(`${CT.PROP} ${keyOf('Fish')} > ${keyOf('Birds')}`), 'Waters superset loop includes IS_A_SUPERSET_OF Fish -> Birds');
+  const joinKeys = d.joins.map((j) => j.concepts.join(':'));
+  assert(once(joinKeys), `each join concept pair appears once; got ${show(joinKeys)}`);
+  assert(d.joins.every((j) => j.concepts.length === 2 && j.concepts[0] !== j.concepts[1]), `same-concept loops never emit self-joins; got ${show(d.joins.filter((j) => j.concepts[0] === j.concepts[1]))}`);
+  const joinBetween = (a, b) => d.joins.find((j) => j.concepts.includes(keyOf(a)) && j.concepts.includes(keyOf(b)));
+  const fishCat = joinBetween('fish', 'cat');
+  assert(fishCat && fishCat.items.some((i) => i.kind === 'schema' && i.type === 'ENUMERATES' && i.from.tapestryKey === keyOf('Fish') && i.to.tapestryKey === keyOf('Cats schema') && i.fromConcept === keyOf('fish') && i.toConcept === keyOf('cat')),
+    `schema join from Fish into Cats schema is present; got ${show(fishCat)}`);
+  const shelfType = joinBetween('shelf', 'fw:json-data-type');
+  assert(shelfType && shelfType.items.some((i) => i.kind === 'set' && i.type === CT.PROP && i.from.tapestryKey === keyOf('Over') && i.to.tapestryKey === keyOf('fw:json-data-type/superset') && i.fromConcept === keyOf('shelf') && i.toConcept === keyOf('fw:json-data-type')),
+    `set join through Over from shelf to json-data-type is present; got ${show(shelfType)}`);
 });
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
@@ -732,6 +757,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/list-elements.js': { ops: ['graph list-elements'], paths: 2 },
   'src/operations/catalog/graph/list-misfits.js': { ops: ['graph list-misfits'], paths: 1 },
   'src/operations/catalog/graph/move-element.js': { ops: ['graph move-element'], paths: 0 },
+  'src/operations/catalog/graph/picture.js': { ops: ['graph picture'], paths: 1 },
   'src/operations/catalog/graph/search.js': { ops: ['graph search'], paths: 1 },
   'src/operations/catalog/graph/unlink-set.js': { ops: ['graph unlink-set'], paths: 0 },
   'src/operations/catalog/lifecycle/_migrations.js': { ops: ['lifecycle migrate'], paths: 5, why: 'lifecycle migrate word-over-concepts walks down from word\'s superset, up from it and down from the JSON schema concept\'s superset, each node taken once (DISTINCT); SW30 runs its plan and apply over loops in word\'s thread and above a JSON schema node' },
