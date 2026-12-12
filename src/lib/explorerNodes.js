@@ -122,6 +122,24 @@ function conceptsCell(concepts, wordKey) {
 
 // `counts` is graph list-labels' `labels`, each { label, count }; a label it lacks counts 0. Null counts, or nothing to
 // drop, give the same view back.
+// A graph too large to list at once (Amendment 3): the title and body that stand in the table's place when the answer
+// says listed false. X244 when the view it was read for presses no label, else X245; {n} is held, {bound} the bound.
+function overOf(answer, asked, WORDS) {
+  if (!answer || answer.listed !== false) return null;
+  const words = labelsOf(asked).length ? WORDS.X245 : WORDS.X244;
+  const figure = (x) => (typeof x === 'number' ? x.toLocaleString('en-US') : String(x));
+  const values = { n: figure(answer.held), bound: figure(answer.bound) };
+  return { title: words[0], body: String(words[1]).replace(/\{(n|bound)\}/g, (_, k) => values[k]) };
+}
+
+// The label button's disabled rule (Decision 7, Amendment 3). `count` is 'pending' while the counts read, null when they
+// failed, else a number; `counted` is list-labels' { bound, stored }, or null. A pressed button can always be released.
+function labelOff(count, pressed, counted) {
+  if (count === 'pending' || count === 0) return true;
+  if (count === null) return !pressed;
+  return Boolean(counted && counted.stored && count > counted.bound && !pressed);
+}
+
 function settleLabels(view, counts) {
   if (!Array.isArray(counts)) return view;
   const counted = new Set(counts.filter((c) => c && c.count > 0).map((c) => c.label));
@@ -132,5 +150,5 @@ function settleLabels(view, counts) {
 
 module.exports = {
   PAGE, FILTER_PAUSE, LABELS, SPEC, requestOf, pagedOf, labelsTail, kindWords, shownName, nameCaption, labelTags,
-  conceptsCell, settleLabels,
+  conceptsCell, settleLabels, overOf, labelOff,
 };

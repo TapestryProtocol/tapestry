@@ -8,8 +8,17 @@
  * opens in one read, and a change between two reads can shift a row onto two pages or none (ADR
  * graph-operations-first-slice/0011, Amendment 7).
  *
- * One call sends these statements, and the ones marked "when" only when they have work (Decision 5):
- *   total        the rows that carry an asked label, judged by the point of view: one count
+ * One read works through at most BOUND nodes, 50,000, by Neo4j's own counts (Amendment 3, _storedCounts.js). A graph is
+ * large when its stored count of TapestryNode is above BOUND. `held` is that count when no labels are asked or the
+ * graph is not large, else the sum of the asked labels' stored counts; the read lists its rows only when `held` is at
+ * most BOUND (`listed`). On a large graph the total and page statements start from the asked labels, through Neo4j's
+ * label index, rather than from every TapestryNode; on a graph that is not large they are Decision 5's.
+ *
+ * One call sends these statements, and the ones marked "when" only when they have work (Decision 5, Amendment 3):
+ *   size         CALL db.labels(), then the stored count of TapestryNode
+ *   held         on a large graph with labels: CALL db.labels(), then the stored count of each asked label it lists
+ *   total        when listed and some asked label is held: the rows that carry an asked label, judged by the point of
+ *                view: one count
  *   word         the concept word's header (firmwareUuid('word')), for `wordKey`, when the instance has that address
  *   labels       when total is above 0: CALL db.labels(), sorted here A to Z without case, then as written: `$order`
  *   page         when total is above 0: the same rows, each with its kind (the first four of Decision 2), its name, its
@@ -42,6 +51,8 @@ const { firmwareUuid, headersByKey } = require('./_concepts');
 const { PLACEHOLDER } = require('../../brain-rules/r1');
 // The worked-out names' words and the month names: one source, the Explorer's words module (Decision 3).
 const { WORDS, MONTHS } = require('../../../lib/explorerWords');
+// The bound and Neo4j's own counts, shared with graph list-labels (Amendment 3).
+const { BOUND, quoteLabel, storedCounts } = require('./_storedCounts');
 
 const { W7 } = WORDS;
 const KINDS = ['tag-node', 'change-entry', 'person-node', 'placeholder', 'word', 'outside'];
@@ -98,10 +109,21 @@ function workedOf(params) {
      END`;
 }
 
-/** The rows of Decision 1 that carry an asked label ($labels; every row when it is empty). Nothing comes from input. */
-const ROWS = `MATCH (n:TapestryNode)
+/**
+ * The rows of Decision 1 that carry an asked label: the anchor the total and page statements share, so the two count
+ * the same rows. With `anchor` null, from every TapestryNode, filtered by $labels (every row when it is empty), as
+ * Decision 5 reads them. With `anchor`, the asked labels CALL db.labels() lists, from those labels, through Neo4j's label
+ * index (Amendment 3): each label written by quoteLabel, so nothing comes from input unchecked.
+ */
+function rowsOf(anchor) {
+  if (!anchor) {
+    return `MATCH (n:TapestryNode)
      WHERE n.tapestryKey > '' AND n.tapestryKey <> '{}'
        AND (size($labels) = 0 OR size([l IN labels(n) WHERE l IN $labels]) > 0)`;
+  }
+  return `MATCH (n:${anchor.map(quoteLabel).join('|')})
+     WHERE n:TapestryNode AND n.tapestryKey > '' AND n.tapestryKey <> '{}'`;
+}
 
 /** The point of view's test (C2), or none from everyone's (Decision 1). Its parameters are trustParams. */
 const judged = (everyone) => (everyone ? '' : `
@@ -109,7 +131,7 @@ const judged = (everyone) => (everyone ? '' : `
      WHERE counts`);
 
 /** The total statement. */
-const totalOf = (everyone) => `${ROWS}${judged(everyone)}
+const totalOf = (everyone, anchor) => `${rowsOf(anchor)}${judged(everyone)}
      RETURN count(n) AS total`;
 
 /** Every stored label. */
@@ -132,7 +154,7 @@ const DESCRIPTIONS = `MATCH (n:TapestryNode)-[:HAS_TAG]->(t:NostrEventTag)
  * W7 pieces and trustParams. `limit` is a checked whole number, written into the text. The name order's keys inside a
  * group follow `dir`, the group stays ascending, and the label order's name tie stays ascending (Decision 4).
  */
-function pageOf({ everyone, sort, dir, limit }, params) {
+function pageOf({ everyone, anchor, sort, dir, limit }, params) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`graph list-nodes' page: the limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
   const d = dir === 'desc' ? 'DESC' : 'ASC';
   const byName = (x) => `grp ASC, k1 ${x}, k2 ${x}, k3 ${x}, key ${x}`;
@@ -140,7 +162,7 @@ function pageOf({ everyone, sort, dir, limit }, params) {
   const ownName = 'coalesce(o.tapestryValue, o.name)';
   const refName = 'coalesce(r.tapestryValue, r.name)';
   const cell = "reduce(s = '', l IN [x IN ls WHERE x <> 'TapestryNode'] | s + CASE WHEN s = '' THEN '' ELSE ' ' END + l)";
-  return `${ROWS}${judged(everyone)}
+  return `${rowsOf(anchor)}${judged(everyone)}
      WITH n, coalesce(n.tapestryValue, n.name) AS stored,
        CASE WHEN n:NostrEventTag THEN 'tag-node' WHEN n:GraphChange THEN 'change-entry' WHEN n:NostrUser THEN 'person-node'
             WHEN ${PLACEHOLDER} THEN 'placeholder' END AS kind
@@ -196,13 +218,14 @@ module.exports = {
   name: 'list-nodes',
   kind: 'read',
   access: 'owner-and-admins',
-  summary: 'Every node of the graph, a page at a time, filtered by label and by name, sorted by name or by labels, each with its kind, its labels, its worked-out name and its concepts',
+  summary: 'Every node of the graph, a page at a time, filtered by label and by name, sorted by name or by labels, each with its kind, its labels, its worked-out name and its concepts; one call works through at most 50,000 nodes',
   description: [
     "Every node of the graph: each node labelled TapestryNode whose tapestryKey is text other than '' and the placeholder {}, once, whoever wrote it, whatever its labels. A node with no key can't be opened, so it is no row. With `labels` (up to 20), only the nodes that carry any of them. Read from a point of view: the owner's by default, or `pov=everyone`, which counts every author's nodes. From the owner's, a node counts when it has no author, when its author is the instance's assistant or its owner, or when the owner's web of trust scores its author above the verified cutoff; a person node's author is its own pubkey.",
     "`nodes` holds the page, each as { tapestryKey, name, address, author, own, labels, kind, workedOutName, concepts, description }. `labels` lists every label it carries, TapestryNode included, A to Z without case, then as written. `kind` is the first that fits: tag-node (labelled NostrEventTag), change-entry (GraphChange), person-node (NostrUser), placeholder (rules check-brain's R1 test: no created_at, and labelled NostrEvent, or holding an address and no label but TapestryNode), word (some concept's class thread reaches it, the concept word's included) or outside (no concept's reaches it). A person node's `name` is null, whatever it holds.",
     "`workedOutName` is the name the Explorer shows for a node with no name of its own, in the Explorer's words: for a tag node, its type (json for a json tag) and the name of the node that points to it through HAS_TAG; for a change entry, its operation and its date (the day, the month's first three letters, the year, then the hour and minute in UTC); for a person node, the first 8 characters of its pubkey, whatever name it holds; for a placeholder, the name of a node that points to it through REFERENCES. With two such nodes, the name first by code point is taken. It is null when its parts are missing, and for every word and outside row. `concepts` lists a word's concepts as { tapestryKey, name }, most specific first, as graph list-validation-nodes orders them, the concept word included; it is empty for any other row. `wordKey` is the concept word's tapestryKey, null when the graph has none. `description` is the node's description tag, else, for a concept header, its description as graph list-concepts reads it; null when it has none or an empty one.",
     "A row's shown name is its name, else its workedOutName. `filter` keeps the rows whose shown name holds it, without case; a row with neither name matches only an empty filter. `total` counts the rows that carry an asked label, before the filter; `matched` those the filter keeps. By name (`sort=name`, the default): rows with a name of their own first, then rows with only a worked-out name, then rows with neither, in either direction. Inside a group, by the shown name without case, then as written; a change entry by its operation, then by its time, oldest first; the last tie by tapestryKey. `dir=desc` reverses the order inside each group, not the groups. By labels (`sort=labels`): by the labels other than TapestryNode, joined with a space, without case, then as written; `dir=desc` reverses that, and rows that tie keep the name order, A to Z.",
     "Paged by `offset` and `limit`, with no cursor, so any page opens in one call. A node added, removed or renamed between two calls shifts the rows after it, so a row can show on two pages or on none. An offset at or past `matched` answers the last page, and the answer's `offset` says which; with nothing matched it is 0.",
+    "One call works through at most 50,000 nodes (`bound`), by Neo4j's own counts: a label's stored count is every node that carries it, with a key or none, by any author. A graph is large when its stored count of TapestryNode is above 50,000. `held` is that count when no labels are asked or the graph is not large; otherwise it is the sum of the asked labels' stored counts, so a node that carries two of them counts twice. When `held` is above 50,000, `listed` is false: `total` and `matched` are null, `offset` is 0 and `nodes` is empty, and no node is read. Then ask for labels that hold no more than 50,000 nodes. A label the graph does not hold counts 0.",
   ].join('\n\n'),
   inputs: {
     labels: { schema: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 100 }, maxItems: 20 }, description: 'Stored labels, one value each, up to 20: list only the nodes that carry any of them; left out, every node' },
@@ -214,17 +237,20 @@ module.exports = {
     pov: R.POV_INPUT,
   },
   result: {
-    description: 'A page of the nodes in the order asked, each with its labels, its kind, its worked-out name, its concepts and its description; the point of view, the concept word, how many nodes carry the labels and how many the filter keeps, and the offset of the page answered',
+    description: 'A page of the nodes in the order asked, each with its labels, its kind, its worked-out name, its concepts and its description; the point of view, the concept word, how many nodes carry the labels and how many the filter keeps, and the offset of the page answered; the bound of 50,000 nodes, how many the call would work through, and whether it listed them',
     schema: {
       type: 'object',
-      required: ['pov', 'wordKey', 'total', 'matched', 'offset', 'nodes'],
+      required: ['pov', 'wordKey', 'total', 'matched', 'offset', 'nodes', 'bound', 'held', 'listed'],
       properties: {
         pov: R.POV,
         wordKey: { type: 'string', nullable: true, description: "The tapestryKey of the concept word's header; null when the graph has none" },
-        total: { type: 'integer', minimum: 0, description: 'How many nodes carry an asked label, or every node with no labels' },
-        matched: { type: 'integer', minimum: 0, description: 'How many of those the filter keeps' },
-        offset: { type: 'integer', minimum: 0, description: 'The offset of the page answered: the one asked, or the last page when that is at or past the end; 0 with nothing matched' },
-        nodes: { type: 'array', items: ROW, description: 'This page of the nodes, in the order asked' },
+        total: { type: ['integer', 'null'], minimum: 0, description: 'How many nodes carry an asked label, or every node with no labels; null when listed is false' },
+        matched: { type: ['integer', 'null'], minimum: 0, description: 'How many of those the filter keeps; null when listed is false' },
+        offset: { type: 'integer', minimum: 0, description: 'The offset of the page answered: the one asked, or the last page when that is at or past the end; 0 with nothing matched, and when listed is false' },
+        nodes: { type: 'array', items: ROW, description: 'This page of the nodes, in the order asked; empty when listed is false' },
+        bound: { type: 'integer', minimum: 1, description: 'The most nodes one call works through: 50,000' },
+        held: { type: 'integer', minimum: 0, description: "The most nodes this call would work through, by Neo4j's own counts: the stored count of TapestryNode when no labels are asked or the graph holds no more than 50,000 of them, else the sum of the asked labels' stored counts" },
+        listed: { type: 'boolean', description: 'Whether held is at most bound, so the nodes are listed; when false, total and matched are null and nodes is empty' },
       },
     },
   },
@@ -244,19 +270,34 @@ module.exports = {
     const everyone = pov.name === 'everyone';
     const trust = R.trustParams(pov);
 
-    const counted = await read(totalOf(everyone), { labels, ...trust });
-    const total = counted.length ? asCount(counted[0].total) : 0;
+    // The size gate (Amendment 3): Neo4j's own counts, none of which reads a node.
+    const size = (await storedCounts(read, ['TapestryNode'])).get('TapestryNode');
+    const asked = size > BOUND && labels.length ? await storedCounts(read, labels) : null;
+    const held = asked ? [...asked.values()].reduce((sum, c) => sum + c, 0) : size;
+    const listed = held <= BOUND;
+    // On a large graph, the asked labels the graph holds, in the order asked: the anchor of the total and page statements.
+    const anchor = asked ? [...asked.keys()].filter((l) => asked.get(l) > 0) : null;
+
+    let total = null;
+    let matched = null;
+    if (listed) {
+      total = 0;
+      if (!anchor || anchor.length) {
+        const counted = await read(totalOf(everyone, anchor), { labels, ...trust });
+        total = counted.length ? asCount(counted[0].total) : 0;
+      }
+    }
     const word = firmwareUuid('word');
     const found = word ? await read(WORD, { word }) : [];
     const wordKey = found.length && typeof found[0].key === 'string' ? found[0].key : null;
 
-    let matched = 0;
     let pageStart = 0;
     let items = [];
+    if (listed) matched = 0;
     if (total > 0) {
       const order = (await read(LABELS, {})).map((r) => r.label).filter((l) => typeof l === 'string').sort(labelOrder);
       const params = { labels, text: filter, order, offset, months: MONTH_OF, ...trust };
-      const rows = await read(pageOf({ everyone, sort, dir, limit }, params), params);
+      const rows = await read(pageOf({ everyone, anchor, sort, dir, limit }, params), params);
       if (rows.length) {
         matched = asCount(rows[0].matched);
         pageStart = asCount(rows[0].pageStart);
@@ -308,6 +349,9 @@ module.exports = {
       matched,
       offset: pageStart,
       nodes,
+      bound: BOUND,
+      held,
+      listed,
     };
   },
 };

@@ -149,6 +149,11 @@ const WORDS = {
   X170: "{label} · {meaning} · {count}",
   X171: "{a} to {b} of {n} · nodes with {label} or {label}",
   X172: ["Concepts", "Nodes", "Picture"],
+  // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
+  // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
+  X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],
+  X245: ["Too many nodes to list at once.", "The labels pressed hold up to {n} nodes. The table lists up to {bound} at a time, so press fewer labels, or labels that hold fewer nodes."],
+  X246: "On a graph this large, each count is every node that carries the label, so a count can include nodes the table does not list.",
   // The strip over a table that keeps its rows after a failed read (B34): the Nodes table is the first that reads by page.
   X35: "The Explorer could not read the next rows. The rows below are the last ones it read.",
   CP2: "Every node this graph holds. Most are tag nodes, and each tag node holds one piece of another node's record.",

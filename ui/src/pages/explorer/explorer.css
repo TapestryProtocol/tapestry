@@ -495,6 +495,12 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+/* X246 under the label buttons on a graph too large to list at once: a caption, in line with the filter row's edge
+   (ADR tapestry-explorer-nodes/0001 Amendment 3). */
+.explorer .explorer-choices-caption {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2);
+}
 .explorer .explorer-choice {
   display: inline-flex;
   align-items: center;

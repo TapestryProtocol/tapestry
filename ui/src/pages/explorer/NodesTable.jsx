@@ -4,7 +4,7 @@ import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { nodePath } from '@tapestry/explorerAddress';
 import {
   PAGE, FILTER_PAUSE, LABELS, SPEC, requestOf, pagedOf, labelsTail, kindWords, shownName, nameCaption, labelTags,
-  conceptsCell, settleLabels,
+  conceptsCell, settleLabels, overOf, labelOff,
 } from '@tapestry/explorerNodes';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
@@ -29,6 +29,11 @@ import useTableView from './useTableView';
  *
  * The view lives in the address (useTableView), with the pressed labels. Once the counts are in, a pressed label whose
  * count is 0 leaves the address. An answer for a page past the end names the last page, which the address then takes.
+ *
+ * A graph too large to list at once (Amendment 3). When list-labels' counts are stored counts, X246 stands under the
+ * buttons, and a button whose count is above the bound cannot be pressed unless it is pressed. When the answer on screen
+ * says listed false, X244 (no label pressed) or X245 (labels pressed) stands where the filter box, the total line, the
+ * table and the pager would; a read from that state shows the skeleton under X85, and a failure there X43's panel.
  */
 
 const LIST = '/api/tapestry/graph/list-nodes';
@@ -41,13 +46,13 @@ const descriptionOf = (row) => (typeof row.description === 'string' && row.descr
 /**
  * A label button: X170 split at its slots, as ChoiceButton splits a choice's template. The label in mono, then
  * " · {meaning} · ", then the count: a figure, a still bar while the counts read, or nothing when they could not be
- * read. It cannot be pressed while its count reads, when its count is 0, or when the counts could not be read and it
- * is not pressed.
+ * read. It cannot be pressed while its count reads, when its count is 0, when the counts could not be read, or when its
+ * stored count is above the bound, unless it is pressed (labelOff).
  */
-function LabelButton({ label, meaning, count, pressed, onPress }) {
+function LabelButton({ label, meaning, count, pressed, counted, onPress }) {
   const [lead, rest] = WORDS.X170.split('{label}');
   const [middle, tail] = rest.split('{count}');
-  const off = count === 'pending' || count === 0 || (count === null && !pressed);
+  const off = labelOff(count, pressed, counted);
   return (
     <button
       type="button"
@@ -81,8 +86,12 @@ function nameWords(row) {
 }
 
 export default function NodesTable({ onReadStatus }) {
-  const labelsRead = useReadOne(COUNTS, { pov: 'everyone' }, (data) => (Array.isArray(data.labels) ? data.labels : null), onReadStatus);
-  const counts = labelsRead.state === IN ? labelsRead.value : null;
+  const labelsRead = useReadOne(COUNTS, { pov: 'everyone' }, (data) => (Array.isArray(data.labels)
+    ? { labels: data.labels, bound: data.bound, stored: data.stored === true }
+    : null), onReadStatus);
+  const counts = labelsRead.state === IN ? labelsRead.value.labels : null;
+  // The bound and whether the counts are stored counts, for the buttons' rule and X246 (Amendment 3).
+  const counted = labelsRead.state === IN ? { bound: labelsRead.value.bound, stored: labelsRead.value.stored } : null;
 
   // The last answer shown: { answer, asked, key, view }. `asked` is the request sent, `key` the same request with the
   // offset the answer holds, and `view` the view it was read for, on the page it holds.
@@ -136,7 +145,11 @@ export default function NodesTable({ onReadStatus }) {
 
   const failedNow = key !== null && failed === key;
   const reading = pending || (key !== null && !failedNow && (!shown || key !== shown.key));
-  const paged = shown ? pagedOf(shown.answer, view, reading, shown.view) : null;
+  // The answer on screen holds too many nodes to list (Amendment 3): X244 or X245 in the table's place.
+  const over = shown ? overOf(shown.answer, shown.view, WORDS) : null;
+  // A read from that state, or its failure, shows as a first read does.
+  const firstRead = !shown || (over !== null && (reading || failedNow));
+  const paged = shown && !over ? pagedOf(shown.answer, view, reading, shown.view) : null;
   const wordKey = shown ? shown.answer.wordKey : null;
 
   // The caption's status region stands in the card from its first render and takes X85 a render later, so a screen
@@ -185,28 +198,43 @@ export default function NodesTable({ onReadStatus }) {
     ];
   }, [wordKey]);
 
+  const buttons = (
+    <>
+      <div className="explorer-filter-row">
+        <span className="explorer-choices">
+          {LABELS.map(({ label, meaning }) => (
+            <LabelButton
+              key={label}
+              label={label}
+              meaning={meaning}
+              count={countOf(label)}
+              pressed={view.labels.includes(label)}
+              counted={counted}
+              onPress={() => pressLabel(label)}
+            />
+          ))}
+        </span>
+      </div>
+      {counted && counted.stored && <p className="caption explorer-choices-caption">{WORDS.X246}</p>}
+    </>
+  );
+
   let body;
-  if (!shown) {
+  if (firstRead) {
     body = failedNow ? <FailurePanel title={fill(WORDS.X43, { name: FILLS.theNodes })} onTryAgain={retry} /> : <Skeleton />;
+  } else if (over) {
+    body = (
+      <>
+        {buttons}
+        <NothingToShow title={over.title} body={over.body} />
+      </>
+    );
   } else if (shown.answer.total === 0 && shown.view.labels.length === 0) {
     body = <NothingToShow title={WORDS.L17[0]} body={fill(WORDS.L17[1], { graph: FILLS.graph })} />;
   } else {
     body = (
       <>
-        <div className="explorer-filter-row">
-          <span className="explorer-choices">
-            {LABELS.map(({ label, meaning }) => (
-              <LabelButton
-                key={label}
-                label={label}
-                meaning={meaning}
-                count={countOf(label)}
-                pressed={view.labels.includes(label)}
-                onPress={() => pressLabel(label)}
-              />
-            ))}
-          </span>
-        </div>
+        {buttons}
         <ExplorerTable
           rows={shown.answer.nodes}
           view={view}
@@ -231,7 +259,7 @@ export default function NodesTable({ onReadStatus }) {
   return (
     <Card className="explorer-table-card">
       <p className="explorer-table-head body-small">{WORDS.CP2}</p>
-      <p role="status" className="explorer-status body-small">{captionOn && !shown && !failedNow ? WORDS.X85[1] : null}</p>
+      <p role="status" className="explorer-status body-small">{captionOn && firstRead && !failedNow ? WORDS.X85[1] : null}</p>
       {body}
     </Card>
   );
