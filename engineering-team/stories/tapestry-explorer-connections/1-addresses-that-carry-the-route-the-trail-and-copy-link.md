@@ -122,6 +122,6 @@ Each trail starts "Whole graph › Concepts ›".
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: [0001-the-route-in-the-address-the-trail-in-the-frame-and-where-a-node-sits.md](../../decisions/tapestry-explorer-connections/0001-the-route-in-the-address-the-trail-in-the-frame-and-where-a-node-sits.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
