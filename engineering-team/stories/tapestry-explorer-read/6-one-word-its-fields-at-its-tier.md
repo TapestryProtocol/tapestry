@@ -122,6 +122,29 @@ Logged at Implementation (2026-12-12), each a judgment call too small for an ADR
 - **The CLI skill lists the new read** (`clients/cli/skill/SKILL.md`, the Read row and the bullet on a node's concepts). `help-matches-answers.test.js` HM23 requires every catalog operation there, as story 5's implementation did for its three reads. The ADR's Consequences did not name the file.
 - **Test amendment.** `tapestry-explorer-wiring.test.js` S4's address list gained `/api/tapestry/graph/list-node-fields`, which the test plan missed (its Amendment at Implementation). The Tester made the change; no test was weakened.
 
+## Evidence
+
+**On staging (2026-12-12).** The story merged into staging at 20:07:54 UTC as `25d0d58be` (TapestryProtocol/tapestry#418), with `--match-head-commit` on the PR's head, `0ec715ed9`.
+- **Before the merge:** CI passed on that head, all six parts and `stack-free`. The safe-to-merge check answered safe on its first attempt, at 20:07:48.
+- **The deploy:** run 49020343214 succeeded, its deploy job taking 1 minute 48 seconds.
+
+The smoke test passed signed out:
+- **Readiness:** staging was stable after three polls, and Neo4j answered after three more.
+- **Pages and public APIs:** all answered 200, `/explorer` among them. Search returned hits. Odell's `get-user-data` answered 504, the expected outcome.
+- **A new bundle:** staging now serves `index-BdJx0dgt.js`, where it served `index-D2xuWA_q.js` before. The new bundle holds X247, TL6, X128, the read's address and the tier line's class.
+- **The API document:** it lists 50 graph paths, where it listed 49. The one added is `/api/tapestry/graph/list-node-fields`, and none was removed. Signed out, the read answers 401.
+
+A Chrome session already signed in on staging then opened the word page, read-only. Its reads answered, so the session is the owner's or an admin's. Each page sent one `list-node-fields` GET, `?node=<key>&pov=everyone`, which answered 200, and the console showed no error.
+- **Rover**, seen from dog: TL1, with slug "rover", breed "goldenRetriever" and name "Rover", in the order of dog's JSON Schema.
+- **Rover, seen from word:** TL2, Name "dog: Rover", Description "Not set", then X128. On staging, Rover fails word's JSON Schema on its third word type.
+- **The record**, seen from relationship: TL2, Name its full name, Description "Not set", X129 with `relationship` and **relationship**, then X128. This is the story's check figure as stated.
+- **The concept header of dog**, seen from concept header: TL1, with its six rows, the five o-objects as JSON and then "Dog is a concept.".
+- **Tapestry for Cat**, seen from tapestry: TL2, Name "Tapestry for Cat", Description "Not set", X129 for its missing section **tapestry**, then X128.
+
+The Concepts table (57 concepts) and the Nodes table still load.
+
+Loom answered A11.5 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-6/`.
+
 ## Linked artifacts
 
 - ADR: [0006-one-word-its-fields-at-its-tier-a-fields-read-and-the-tier-in-the-page.md](../../decisions/tapestry-explorer-read/0006-one-word-its-fields-at-its-tier-a-fields-read-and-the-tier-in-the-page.md)
