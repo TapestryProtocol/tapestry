@@ -152,6 +152,12 @@
  * Its MERGE and DELETE are the relationship statements above: a link is made or taken out between two nodes the
  * statement finds by tapestryKey, written (a …)-[r:ENUMERATES]->(b …), never from an end found another way.
  *
+ * Story graph-operations-first-slice #127 (ADR graph-operations-first-slice/0127 Decision 1; its test plan's "Return
+ * after implementation") adds the label write alignPropertiesSet sends (src/operations/catalog/graph/_concepts.js's
+ * LABEL_STATEMENT): `MATCH (n[:Labels] {tapestryKey: $p}) [WHERE NOT n:GraphChange] SET n:Label[:Label…]
+ * [RETURN count(n) AS a]`, one node found by tapestryKey, labels added and nothing else. Its log kind is 'label', not
+ * 'read', so a suite that asks whether every statement read sees it as the write it is.
+ *
  * Anything else throws "the fake graph can't run this Cypher", naming the statement, so a test that fails on the
  * fake's limits says so. failures: { change: true } makes a relationship's MERGE or DELETE throw before it writes, and
  * { entry: true } the CREATE of a GraphChange node: the AC4 tests' crash between a change and its entry.
@@ -573,6 +579,23 @@ function lockNode(s, q, params) {
 }
 
 /**
+ * Story #127's label write: MATCH (n[:Labels] {tapestryKey: $p}) [WHERE NOT n:GraphChange] SET n:Label[:Label…]
+ * [RETURN count(n) AS a]. The labels go on the node found, if it lacks them; count(n) counts the node found, as Neo4j's does.
+ */
+function setLabels(s, q, params) {
+  const m = oneLine(q).match(new RegExp(`^MATCH\\s*\\(\\s*(\\w+)\\s*${LABELS_TEXT}\\{\\s*tapestryKey\\s*:\\s*\\$(\\w+)\\s*\\}\\s*\\)\\s*(?:WHERE\\s+NOT\\s+(\\w+)\\s*:\\s*GraphChange\\s+)?SET\\s+(\\w+)((?:\\s*:\\s*[A-Za-z_]\\w*)+)\\s*(?:RETURN\\s+count\\s*\\(\\s*(\\w+)\\s*\\)\\s+AS\\s+(\\w+))?\\s*;?$`, 'i'));
+  if (!m) throw cantRun("a label write it can't read (story #127's is MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange SET n:Set RETURN count(n) AS n)", q);
+  const [, v, labelText, keyParam, notVar, setVar, addText, countVar, countAlias] = m;
+  if (setVar !== v || (notVar && notVar !== v) || (countVar && countVar !== v)) throw cantRun(`a label write that names a variable other than the node it found (${v})`, q);
+  const labels = labelsIn(labelText);
+  const add = addText.split(':').map((x) => x.trim()).filter(Boolean);
+  const found = s.nodes.filter((n) => n.props.tapestryKey === params[keyParam] && hasLabels(n, labels) && !(notVar && n.labels.includes('GraphChange')));
+  const counters = zero();
+  for (const n of found) for (const l of add) if (!n.labels.includes(l)) { n.labels.push(l); counters.labelsAdded++; }
+  return { rows: countAlias ? [{ [countAlias]: found.length }] : [], counters };
+}
+
+/**
  * C6: MATCH (n… {tapestryKey: $p}) UNWIND $tags AS t CREATE (n)-[:HAS_TAG]->(tn:NostrEventTag {…: t.…})
  * [SET tn.x = t.x, …] [keyNode('tn')] [RETURN count(tn) AS a].
  */
@@ -722,6 +745,7 @@ function exec(s, cypher, params = {}, { write = false } = {}) {
   if (/\bUNWIND\b/.test(bare) && /\bCREATE\b/.test(bare) && /\bHAS_TAG\b/.test(bare)) return createTags(s, q, params);
   if (/\bCREATE\s*\(\s*\w+\s*:/.test(bare) && !hasRel) return createEntry(s, q, params);
   if (/\bSET\b/.test(bare) && /\bREMOVE\b/.test(bare) && !hasRel) return lockNode(s, q, params);
+  if (/^\s*MATCH\b/i.test(bare) && /\bSET\s+\w+\s*:/.test(bare) && !/\b(REMOVE|CREATE|MERGE|DELETE|UNWIND)\b/i.test(bare) && !hasRel) return setLabels(s, q, params);
   throw cantRun('not one of the statements it runs', q);
 }
 
@@ -731,6 +755,7 @@ const KIND = (q) => {
   if (/\bUNWIND\b/.test(b) && /\bHAS_TAG\b/.test(b) && /\bCREATE\b/.test(b)) return 'tags';
   if (/\bDETACH\s+DELETE\b/.test(b)) return 'detach';
   if (/\bSET\b/.test(b) && /\bREMOVE\b/.test(b) && !/\bCREATE\b/.test(b)) return 'lock';
+  if (/\bSET\s+\w+\s*:/.test(b) && !/\b(CREATE|MERGE|DELETE|UNWIND)\b/.test(b)) return 'label';
   if (/\bCREATE\b/.test(b)) return 'create';
   if (/\bMERGE\b/.test(b)) return 'merge';
   if (/\bDELETE\b/.test(b)) return 'delete';

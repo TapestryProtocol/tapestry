@@ -231,7 +231,11 @@ test('AP3: the node is the one the import would make of the letter create-proper
   `its JSON: a word block, the view (key, type, description) and the piece in property.schema; no required list on a leaf; got ${show(j)}`);
   assert(show(P.out(g, n.props.tapestryKey, 'IS_A_PROPERTY_OF')) === show([pp.props.tapestryKey]), 'it hangs on the primary property');
   // As run A left it: run B's mark-field marks price, and a mark is a HAS_ELEMENT edge from the first set (AP8).
-  assert(show(P.into(afterA, n.props.tapestryKey, 'HAS_ELEMENT')) === show([ctx.k.supersets.property]), 'it is an element of the property concept alone, through its superset (ADR 0016 Amendment 2)');
+  // Story #127 (ADR 0127, Open question 1, ruled 1a): a property sits in both property's superset and its concept's
+  // Properties Set, so run A leaves exactly those two HAS_ELEMENT edges into it.
+  const into = P.into(afterA, n.props.tapestryKey, 'HAS_ELEMENT');
+  assert(show([...into].sort()) === show([ctx.k.supersets.property, ctx.made.teaHouse.nodes.properties].sort()),
+    `it is an element of property's superset (ADR 0016 Amendment 2) and of tea house's Properties Set (ADR 0127, 1a), and of nothing else; got ${show(into)}`);
 });
 
 test('AP4: a nested property, a list\'s item type, and allowed values given as JSON text', async () => {

@@ -104,3 +104,15 @@ FAIL PM19  migrate's summary or description names properties-sets-are-sets; got 
 ```
 
 No run reached the live stack (no `safebin:` line in any log).
+
+## Return after implementation
+
+The Implementer's run left failures traced to the tests and fakes, not the code. Each was checked against the test, the implementation and ADR 0127, then corrected on the test side only:
+
+1. **The fake graph ran no label write.** `alignPropertiesSet` labels an existing Properties Set with one statement (`_concepts.js`'s `LABEL_STATEMENT`: `MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange SET n:Set RETURN count(n) AS n`), which `test/helpers/graphFake.js` refused, so every property write on an old-shape concept answered 500 (AP9, AP18, RM6, RM10, UP9, UP13, SS5, SS6, SS9, SS11, IW7). The fake now runs that shape alone: one node found by tapestryKey, labels added, nothing else. Its log kind is `label`, not `read`, so the suites that ask whether every statement read (DC, DS) see it as a write.
+2. **AP3** expected a new property to be an element of property's superset alone. Ruling 1a puts it in its concept's Properties Set too: AP3 now expects exactly those two `HAS_ELEMENT` edges.
+3. **PM7** compared every property of every node. Decision 6's cache refresh derives each changed Properties Set again, which stamps `tapestryJsonUpdatedAt` (a probe showed it was the only property that differed). PM7 now leaves that property out on Properties Sets only, and names any other changed property.
+4. **PM17b**'s failure message called `.slice` on `show(undefined)` when the migration succeeded, so it threw before its assertions ran. The message is now built safely.
+5. **LS31 and LP23** pinned their transactions' statement counts. Decision 4's `properties-set` refusal adds one `K.isPropertiesSet` read per end: 25 → 27 and 11 → 13. LP23 also checks that the two added statements are those reads.
+6. **UL22** put two graph fakes in one harness run, which the harness forbids, so its second request never ran. Each case now has its own run and folder.
+7. **EL6** expected every relationship among the exported nodes to come back from import. ADR 0127 (Consequences, Export; Out of scope) says letters carry no `HAS_ELEMENT`, so a property's membership in its Properties Set doesn't travel. EL6 now allows exactly that: pet's Properties Set's `HAS_ELEMENT` to each node of its property tree. The tree is read from the exporting graph (its primary property and everything reaching it through `IS_A_PROPERTY_OF`). All of EL6's other assertions stand.

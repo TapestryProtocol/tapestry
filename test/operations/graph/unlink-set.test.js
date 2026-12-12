@@ -515,9 +515,10 @@ test('UL21: a card set reaches no superset: a set whose only other incoming link
 const psWords = (text) => /propert/i.test(String(text)) && String(text).includes('graph add-property') && String(text).includes('graph remove-property');
 
 test('UL22 [127 AC5; ADR 0127 Decision 4]: a Properties Set as set, or as parent: refused properties-set, 409, naming graph add-property and graph remove-property; both links stay; the declaration lists it', () => {
-  const dir = tmp('unlink-set-ps-');
   // Two graphs: in one the Properties Set has a second parent and holds nothing, so taking it from Felines is refused
-  // only for what it is; in the other a set an older link-set put under it is the one taken out.
+  // only for what it is; in the other a set an older link-set put under it is the one taken out. One harness run
+  // installs one graph fake, so each graph gets a run, and a folder, of its own (story #127's return after
+  // implementation).
   const asSet = CT.unlinkSetGraph();
   const ka = asSet.keys;
   const psA = PSG.inLinePropertiesSet(asSet.state, { header: ka.feline, parent: ka.Felines, ta: CT.TA, d: 'feline-properties' });
@@ -526,17 +527,19 @@ test('UL22 [127 AC5; ADR 0127 Decision 4]: a Properties Set as set, or as parent
   const kb = asParent.keys;
   const psB = PSG.inLinePropertiesSet(asParent.state, { header: kb.feline, parent: kb.Felines, ta: CT.TA, d: 'feline-properties' });
   const under = PSG.setUnder(asParent.state, { parent: psB, ta: CT.TA, name: 'Fields kept aside' });
-  fs.mkdirSync(path.join(dir, 'a'));
-  fs.mkdirSync(path.join(dir, 'b'));
-  const fileA = asSet.file(path.join(dir, 'a'));
-  const fileB = asParent.file(path.join(dir, 'b'));
+  const dirA = tmp('unlink-set-ps-as-set-');
+  const dirB = tmp('unlink-set-ps-as-parent-');
+  const fileA = asSet.file(dirA);
+  const fileB = asParent.file(dirB);
   const post = (id, set, parent) => ({ id, method: 'POST', url: ROUTE, caller: 'owner', body: { set, parent } });
-  const a = S.answered(S.runHarness({ scenarios: [
-    { graphFake: { stateFile: fileA }, requests: [post('ps-as-set', psA, ka.Felines)] },
-    { graphFake: { stateFile: fileB }, requests: [post('ps-as-parent', under, psB)] },
-  ] }, { dir, env: S.childEnv(dir, { firmwareFolder: 'empty' }) }));
+  const runOne = (dir, file, request) => S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [request] }] },
+    { dir, env: S.childEnv(dir, { firmwareFolder: 'empty' }) }));
+  const answers = {
+    'ps-as-set': runOne(dirA, fileA, post('ps-as-set', psA, ka.Felines)),
+    'ps-as-parent': runOne(dirB, fileB, post('ps-as-parent', under, psB)),
+  };
   for (const id of ['ps-as-set', 'ps-as-parent']) {
-    const x = a.req(id);
+    const x = answers[id].req(id);
     needDecl(`${id} answered ${x.status} ${said(x)}`);
     assert(x.status === 409 && x.body && x.body.code === 'properties-set', `${id}: 409 properties-set; got ${x.status} ${x.body && x.body.code}: ${String(show(x.body)).slice(0, 300)}`);
     assert(psWords(x.body.error), `${id}: the words name graph add-property and graph remove-property; got ${show(x.body.error)}`);

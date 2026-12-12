@@ -408,14 +408,21 @@ test('PM7 [AC3; BIBLE §30]: nothing the owner made is lost: every node keeps it
   const lost = beforeRels.filter((r) => !afterRels.has(r));
   assert(lost.length === 0, `no relationship is deleted; lost ${show(lost.slice(0, 5))}`);
   const bad = [];
+  // The nodes an IS_THE_PROPERTIES_SET_FOR link leaves: the only ones Decision 6's cache refresh derives again.
+  const propertiesSets = new Set(state.rels.filter((r) => r.type === PS.PS_LINK).map((r) => r.from));
   for (const n of state.nodes) {
     const m = after.nodes.find((x) => x.eid === n.eid);
     if (!m) { bad.push(`${n.props.tapestryKey} gone`); continue; }
     const extra = m.labels.filter((l) => !n.labels.includes(l));
     if (n.labels.some((l) => !m.labels.includes(l)) || extra.some((l) => l !== 'Set')) bad.push(`${n.props.tapestryKey} labels ${show(n.labels)} → ${show(m.labels)}`);
-    const { tapestryLock: _l, ...was } = n.props; void _l;
-    const { tapestryLock: _m, ...now } = m.props; void _m;
-    if (show(was) !== show(now)) bad.push(`${n.props.tapestryKey} props changed`);
+    // Decision 6's cache refresh derives each changed Properties Set again, which stamps tapestryJsonUpdatedAt: cache
+    // bookkeeping, not something the owner made, so on a Properties Set it alone is left out of the comparison (story
+    // #127's return after implementation). Every other property, and every property of every other node, is as it was.
+    const skip = propertiesSets.has(n.eid) ? ['tapestryLock', 'tapestryJsonUpdatedAt'] : ['tapestryLock'];
+    const was = Object.fromEntries(Object.entries(n.props).filter(([k]) => !skip.includes(k)));
+    const now = Object.fromEntries(Object.entries(m.props).filter(([k]) => !skip.includes(k)));
+    const changed = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => show(was[k]) !== show(now[k]));
+    if (changed.length) bad.push(`${n.props.tapestryKey} props changed: ${show(changed)}`);
   }
   assert(bad.length === 0, `every node as it was, but a Set label; got ${show(bad.slice(0, 5))}`);
 });
@@ -629,7 +636,7 @@ test('PM17b [AC5]: a whole-graph graph list-misfits over the migrated graph name
   const was = direct(state, [], { misfits: true });
   assert(!was.crashed && was.misfits, `setup: list-misfits runs over the fixture before the migration; got ${show(was.crashed || was).slice(0, 500)}`);
   const out = direct(state, ['plan', 'apply'], { misfits: true });
-  assert(!out.crashed && out.misfits, `list-misfits ran after the migration; got ${show(out.crashed || out.missing).slice(0, 500)}`);
+  assert(!out.crashed && out.misfits, `list-misfits ran after the migration; got ${String(show(out.crashed || out.missing || 'no misfits answer')).slice(0, 500)}`);
   const sets = new Set(judgedSets(out.state).flatMap(([, keys]) => keys));
   const named = out.misfits.named.filter((k) => sets.has(k));
   assert(named.length === 0, `no Properties Set is named a misfit; got ${show(named.slice(0, 5))}`);

@@ -675,8 +675,9 @@ test('LS30: the description says what a link claims, not that it makes one conce
 // walk above parent for the loop (story #102: one level, since Pets is directly under nothing), firmware's prune read and
 // its loop read before and after, the MERGE and the change entry. No guard reads before the lock, and no rule runs after
 // the MERGE (story #102). A new read or write in link-set's transaction changes this number: account for it here, and
-// in LS31's checks.
-const LINK_STATEMENTS = 25;
+// in LS31's checks. Story graph-operations-first-slice #127 (ADR 0127 Decision 4, the properties-set refusal) adds one
+// read per end, K.isPropertiesSet on set and on parent, after the ends' reads: 25 became 27.
+const LINK_STATEMENTS = 27;
 
 test('LS31: the write walks up from parent and from set to read their concepts, and reads nothing below set', () => {
   const g = CT.linkSetGraph();
