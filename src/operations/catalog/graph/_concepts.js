@@ -921,7 +921,7 @@ const ALIGN_PROPERTIES_SETS = (R) => `UNWIND $rows AS row
      FOREACH (_ IN CASE WHEN loops THEN [] ELSE [1] END | SET ps:Set MERGE (sup)-[:${R.PROP}]->(ps))
      FOREACH (n IN CASE WHEN loops THEN [] ELSE missing END | MERGE (ps)-[:${R.TERM}]->(n))
      RETURN ps.tapestryKey AS key, loops, (NOT loops AND NOT wasSet) AS labelled, (NOT loops AND NOT wasLinked) AS linked,
-       CASE WHEN loops THEN 0 ELSE size(missing) END AS elementsAdded, size([(ps)-[:${R.TERM}]->(e:TapestryNode) WHERE NOT e:GraphChange AND NOT e IN tree | e]) AS extras`;
+       CASE WHEN loops THEN 0 ELSE size(missing) END AS elementsAdded, size(reduce(seen = [], e IN [(ps)-[:${R.TERM}]->(e:TapestryNode) WHERE NOT e:GraphChange AND NOT e IN tree | e] | CASE WHEN e IN seen THEN seen ELSE seen + [e] END)) AS extras`;
 /**
  * What each Properties Set lacks, read and written nothing: for each row { ps, header } of $rows, whether it is
  * labelled Set, whether property's superset ($superset) links to it, whether it is a Superset, how many nodes of its
@@ -934,7 +934,7 @@ const PROPERTIES_SETS_STATE = (R) => `UNWIND $rows AS row
      ${TREE_OF(R, 'ps')}
      OPTIONAL MATCH (sup:TapestryNode {tapestryKey: $superset})
      RETURN ps.tapestryKey AS key, ps:Set AS labelled, ps:Superset AS superset, EXISTS { MATCH (sup)-[:${R.PROP}]->(ps) } AS linked,
-       size([n IN tree WHERE NOT (ps)-[:${R.TERM}]->(n)]) AS missing, size([(ps)-[:${R.TERM}]->(e:TapestryNode) WHERE NOT e:GraphChange AND NOT e IN tree | e]) AS extras`;
+       size([n IN tree WHERE NOT (ps)-[:${R.TERM}]->(n)]) AS missing, size(reduce(seen = [], e IN [(ps)-[:${R.TERM}]->(e:TapestryNode) WHERE NOT e:GraphChange AND NOT e IN tree | e] | CASE WHEN e IN seen THEN seen ELSE seen + [e] END)) AS extras`;
 
 /**
  * The tapestryKey of property's superset, the superset of the concept at property's address; null with none, or no
