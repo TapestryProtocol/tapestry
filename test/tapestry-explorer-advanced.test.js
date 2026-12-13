@@ -622,18 +622,18 @@ test('AP2 [AC1, AC2]: a tag node, a person node, a placeholder and a node outsid
   }
 });
 
-test('AP3 [AC2]: a word\'s Advanced has a tab row named L4 with "Neo4j properties" in view and "Stored JSON" as plain text; ?advanced=stored and /relationships?advanced=properties open "Neo4j properties"', async () => {
+test('AP3 [AC2]: a word\'s Advanced has a tab row named L4 with "Neo4j properties" in view and "Stored JSON" as a link to ?advanced=stored; /relationships?advanced=properties and unknown values open "Neo4j properties"', async () => {
   const w = W();
-  for (const at of [advancedAddress(K.schema), advancedAddress(K.schema, { tab: 'stored' }), `/explorer/node/${K.schema}/relationships?advanced=properties`]) {
+  for (const at of [advancedAddress(K.schema), `${advancedAddress(K.schema).replace('advanced=properties', 'advanced=unknown')}`, `/explorer/node/${K.schema}/relationships?advanced=properties`]) {
     await withPage({ at }, async (p) => {
       const tabs = navNamed(p.env.tree, fill(w.L4, { name: SCHEMA_NAME }));
       assert(tabs, `AP3 (${at}): the tab row, a nav named "${fill(w.L4, { name: SCHEMA_NAME })}" (${ADR} Decision 3); navs ${show(navs(p.env.tree).map((n) => n.props['aria-label']))}`);
       const cur = linksNamed(tabs, w.X198[0]);
       assert(cur.length === 1 && cur[0].props['aria-current'] === 'page' && isAdvancedHref(cur[0].props.href, K.schema),
         `AP3 (${at}): "${w.X198[0]}" is a link to its own address, the tab in view; got ${show(cur.map((a) => a.props))}`);
-      const stored = all(tabs, (x) => isNode(x) && flat(text(x)) === w.X198[1]);
-      assert(stored.length >= 1 && stored.every((x) => x.type !== 'a' && x.type !== 'button') && linksNamed(tabs, w.X198[1]).length === 0 && buttonsNamed(tabs, w.X198[1]).length === 0,
-        `AP3 (${at}): "${w.X198[1]}" is quiet plain text until story 18 (the owner's answer, Q2)`);
+      const storedLinks = linksNamed(tabs, w.X198[1]);
+      assert(storedLinks.length === 1 && qOf(storedLinks[0].props.href).get('advanced') === 'stored' && !storedLinks[0].props['aria-current'],
+        `AP3 (${at}): "${w.X198[1]}" is a link to ?advanced=stored (story 18); got ${show(storedLinks.map((a) => a.props))}`);
       assert(rowOf(p.env.tree, w.X199[0]) && !linksNamed(p.env.tree, w.X126[1]).length, `AP3 (${at}): "Neo4j properties" shows, not the Relationships tab`);
     });
   }

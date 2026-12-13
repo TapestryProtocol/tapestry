@@ -258,7 +258,8 @@ function OneWord({ nodeKey }) {
   }, [nodeKey]);
 
   const keptFrom = typeof from === 'string' && from !== '' ? seen : null;
-  const inAdvanced = advancedOf(location.search) !== null;
+  const advTab = advancedOf(location.search);
+  const inAdvanced = advTab !== null;
   const reading = activePage.outcome === 'reading';
   let body = null;
   if (reading) {
@@ -276,13 +277,13 @@ function OneWord({ nodeKey }) {
     body = <NotFound title={named(activePage.data.node && activePage.data.node.name)} />;
   } else if (activePage.outcome === 'non-word' && inAdvanced) {
     const { kind, title, caption } = nonWordHeadOf(activePage.data);
-    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={caption} word={false} from={null} onReadStatus={onReadStatus} />;
+    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={caption} word={false} tab={advTab} from={null} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'non-word') {
     body = <NonWordShell nodeKey={nodeKey} data={activePage.data} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'word' && inAdvanced) {
     const { kind } = wordHeadOf(activePage.data);
     const title = named(activePage.data.node && activePage.data.node.name);
-    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word from={keptFrom} onReadStatus={onReadStatus} />;
+    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word tab={advTab} from={keptFrom} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'word') {
     const Word = activePage.data.validationNodes.length ? CheckedWord : UncheckedWord;
     body = <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} />;

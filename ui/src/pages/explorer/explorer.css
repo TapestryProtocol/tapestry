@@ -2294,3 +2294,161 @@
   color: var(--text-muted);
   white-space: nowrap;
 }
+
+/* Story tapestry-explorer-nodes #5: Advanced, "Stored JSON" */
+.explorer .explorer-stored-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+@media (max-width: 1120px) {
+  .explorer .explorer-stored-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--basis-place), 100%), 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .explorer .explorer-stored-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.explorer .explorer-stored-card-wrap {
+  min-width: 0;
+}
+.explorer .explorer-stored-card-open {
+  grid-column: 1 / -1;
+}
+.explorer .explorer-stored-card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.explorer .explorer-stored-card-title {
+  margin: 0;
+}
+.explorer .explorer-stored-note,
+.explorer .explorer-stored-holds {
+  margin: 0;
+  color: var(--text-body);
+}
+.explorer .explorer-stored-checks {
+  gap: var(--space-2);
+  align-self: stretch;
+}
+.explorer .explorer-stored-check-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.explorer .explorer-stored-schema-name {
+  color: var(--text-body);
+}
+.explorer .explorer-json-viewer {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--text-body);
+  overflow-x: auto;
+}
+.explorer .explorer-json-viewer-inner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-4);
+  line-height: 18px;
+}
+.explorer .explorer-json-viewer-nums {
+  text-align: right;
+  color: var(--text-muted);
+  user-select: none;
+}
+.explorer .explorer-json-viewer-code {
+  margin: 0;
+  color: var(--text-body);
+  line-height: 18px;
+}
+.explorer .explorer-compared-card {
+  background: var(--surface-card);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.explorer .explorer-compared-head {
+  padding: var(--space-4) var(--space-4) 0;
+}
+.explorer .explorer-compared-block {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-compared-pair {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-compared-pair + .explorer-compared-pair {
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-compared-pair-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.explorer .explorer-compared-pair-title {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-compared-summary {
+  margin: 0;
+  color: var(--text-body);
+}
+.explorer .explorer-compared-waiting {
+  margin: 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-compared-scroll {
+  overflow-x: auto;
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-compared-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.explorer .explorer-compared-table th,
+.explorer .explorer-compared-table td {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-compared-table thead th {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-body);
+}
+.explorer .explorer-compared-table thead th:first-child {
+  width: 30%;
+}
+.explorer .explorer-compared-table thead th:nth-child(2),
+.explorer .explorer-compared-table thead th:nth-child(3) {
+  width: 35%;
+}
+.explorer .explorer-compared-table tbody tr {
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-compared-table tbody th {
+  font-weight: var(--font-weight-body);
+}
+.explorer .explorer-compared-not-set {
+  color: var(--text-muted);
+}
+.explorer .explorer-compared-note {
+  padding-top: var(--space-1);
+}

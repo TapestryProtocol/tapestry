@@ -82,13 +82,14 @@ test('AL1: WORDS holds X196, X197, X200, X202, L23, X204 and L25 as strings, and
 
 // ── AL2-AL3: the address ──────────────────────────────────────────────────────────────────────────────────────
 
-test('AL2: explorerAddress gives ADVANCED_TABS ["properties"] and advancedOf: null with no advanced parameter, the tab when it is one, and "properties" for "stored", any other value or none', () => {
+test('AL2: explorerAddress gives ADVANCED_TABS ["properties", "stored"] and advancedOf: null with no advanced parameter, the tab when it is one, and "properties" for any unknown value or none', () => {
   const A = lib('AL2', 'explorerAddress', ['ADVANCED_TABS', 'advancedOf']);
-  assert(show(A.ADVANCED_TABS) === show(['properties']), `AL2: ADVANCED_TABS is ["properties"] until story 18 adds "stored" (${ADR} Decision 1); got ${show(A.ADVANCED_TABS)}`);
+  assert(show(A.ADVANCED_TABS) === show(['properties', 'stored']), `AL2: ADVANCED_TABS is ["properties", "stored"]; got ${show(A.ADVANCED_TABS)}`);
   const cases = [
     ['', null], ['?', null], [`?from=${K.dog}`, null], ['?route=concepts', null],
     ['?advanced=properties', 'properties'], [`?from=${K.dog}&advanced=properties&route=concepts`, 'properties'], ['advanced=properties', 'properties'],
-    ['?advanced=stored', 'properties'], ['?advanced=nonsense', 'properties'], ['?advanced=', 'properties'], ['?advanced', 'properties'],
+    ['?advanced=stored', 'stored'], [`?from=${K.dog}&advanced=stored&route=concepts`, 'stored'],
+    ['?advanced=nonsense', 'properties'], ['?advanced=', 'properties'], ['?advanced', 'properties'],
   ];
   const wrong = cases.filter(([s, want]) => A.advancedOf(s) !== want).map(([s, want]) => `advancedOf(${show(s)}) is ${show(A.advancedOf(s))}, want ${show(want)}`);
   assert(wrong.length === 0, `AL2: ${wrong.join('; ')} (${ADR} Decision 1: "null when the query has no advanced parameter; the value when it is one of ADVANCED_TABS; otherwise ADVANCED_TABS[0]")`);
@@ -107,7 +108,7 @@ test('AL3: pageOf reads advanced on a node page and keeps its kind, key, tab, fr
   const p3 = A.pageOf(`/explorer/node/${K.rover}/relationships`, '?advanced=properties');
   if (!(p3.kind === 'node' && p3.tab === 'relationships' && p3.advanced === 'properties')) wrong.push(`/relationships with advanced gives ${show(p3)}; Advanced opens from it too`);
   const p4 = A.pageOf(`/explorer/node/${K.rover}`, '?advanced=stored');
-  if (p4.advanced !== 'properties') wrong.push(`advanced=stored gives ${show(p4.advanced)}, want "properties" until story 18`);
+  if (p4.advanced !== 'stored') wrong.push(`advanced=stored gives ${show(p4.advanced)}, want "stored"`);
   const n = A.nodeAddressOf(`/explorer/node/${K.rover}`);
   if (!n || n.form !== 'open') wrong.push(`nodeAddressOf of a node's own path is ${show(n)}, want form "open": Advanced keeps the path, so the guard of ADR connections/0005 is untouched`);
   assert(wrong.length === 0, `AL3: ${wrong.join('; ')} (${ADR} Decision 1)`);
