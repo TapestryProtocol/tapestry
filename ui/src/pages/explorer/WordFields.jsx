@@ -23,7 +23,8 @@ import { useTrailLinks } from './useTrail';
 /**
  * A word's tier line, its card "Fields" and X128 under it (tapestry-explorer-read #6; ADR tapestry-explorer-read/0006
  * Decision 6; design guide, Tier line, Field list and B12 Field values and links by key, ADR
- * tapestry-explorer-connections/0004).
+ * tapestry-explorer-connections/0004). X128 is a link to the word's Advanced (ADR tapestry-explorer-nodes/0004
+ * Decision 8).
  */
 
 const FIELDS = '/api/tapestry/graph/list-node-fields';
@@ -233,7 +234,7 @@ function Rows({ fields, conceptName, linksState, enumerated, seen, link }) {
 const fieldsAnswer = (data) => (Array.isArray(data.concepts) && Array.isArray(data.schemas) && data.sections && typeof data.sections === 'object' ? data : null);
 
 export default function WordFields({ nodeKey, data, seen, check, onReadStatus }) {
-  const { link } = useTrailLinks();
+  const { link, advanced } = useTrailLinks();
   const read = useReadOne(FIELDS, { node: nodeKey, pov: 'everyone' }, fieldsAnswer, onReadStatus);
   const tier = tierOf(data.validationNodes, seen, check && { answer: check.state === IN ? check.value : null, failed: check.state === FAILED });
   const concept = data.concepts.find((c) => c.tapestryKey === seen);
@@ -307,7 +308,7 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus })
         )}
         {body}
       </Card>
-      {fields && fields.advanced && <p className="body-small">{WORDS.X128}</p>}
+      {fields && fields.advanced && <p className="body-small"><Link to={advanced(nodeKey)}>{WORDS.X128}</Link></p>}
     </>
   );
 }

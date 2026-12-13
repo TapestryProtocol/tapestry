@@ -573,7 +573,10 @@ test('ONP4: clicking X242 opens header as outside-every-concept node with K27, N
       'ONP4: header shows Names and Description');
     assert(bodyText.includes(w.X126[0]) && bodyText.includes(w.X126[1]) && bodyText.includes(w.X126[2]),
       'ONP4: Overview, Relationships, Advanced shown');
-    assert(linksNamed(tree, w.X126[2]).length === 0, 'ONP4: Advanced is plain text');
+    const adv = linksNamed(tree, w.X126[2]);
+    const advUrl = adv.length === 1 ? new URL(adv[0].props.href, 'https://explorer.test') : null;
+    assert(advUrl && advUrl.pathname === p.router.location().pathname && advUrl.searchParams.get('advanced') === 'properties',
+      `ONP4: Advanced is a link to the node's own address with advanced=properties (story tapestry-explorer-nodes #4, ADR tapestry-explorer-nodes/0004 Decision 8); got ${show(adv.map((a) => a.props.href))}`);
     assert(!p.f.calls.some((c) => c.kind === 'check-node' || c.kind === 'list-node-fields'),
       'ONP4: no check-node or list-node-fields calls');
   });

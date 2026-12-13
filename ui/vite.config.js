@@ -64,6 +64,7 @@ const explorerLinksCore = fileURLToPath(new URL('../src/lib/explorerLinks.js', i
 const explorerNonWordCore = fileURLToPath(new URL('../src/lib/explorerNonWord.js', import.meta.url))
 // Concept part helpers (ADR tapestry-explorer-connections/0007).
 const explorerPartCore = fileURLToPath(new URL('../src/lib/explorerPart.js', import.meta.url))
+const explorerAdvancedCore = fileURLToPath(new URL('../src/lib/explorerAdvanced.js', import.meta.url))
 // List panel and preview panel rules (ADR tapestry-explorer-finish/0001).
 const explorerPanelsCore = fileURLToPath(new URL('../src/lib/explorerPanels.js', import.meta.url))
 
@@ -95,6 +96,7 @@ export default defineConfig({
       '@tapestry/explorerLinks': explorerLinksCore,
       '@tapestry/explorerNonWord': explorerNonWordCore,
       '@tapestry/explorerPart': explorerPartCore,
+      '@tapestry/explorerAdvanced': explorerAdvancedCore,
       '@tapestry/explorerPanels': explorerPanelsCore,
     },
   },
@@ -102,7 +104,7 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /node_modules/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /node_modules/],
     },
   },
   server: {

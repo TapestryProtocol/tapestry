@@ -31,17 +31,30 @@ const PAGE = 25;
 const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
 const countText = (n) => Number(n || 0).toLocaleString('en-US');
 
-export function NonWordHead({ data }) {
+/**
+ * A non-word node's head as its page and its Advanced both draw it (ADR tapestry-explorer-nodes/0004 Decision 3):
+ * { meta, kind, title, caption }. The title is its own name, else its worked-out name, else X84; the caption X84 stands
+ * under a title that is no name of its own, but for a node outside every concept with no worked-out name.
+ */
+export function nonWordHeadOf(data) {
   const meta = nonWordMeta(data, WORDS);
   const ownName = data.node && typeof data.node.name === 'string' && data.node.name !== '' ? data.node.name : null;
   const worked = typeof data.workedOutName === 'string' && data.workedOutName !== '' ? data.workedOutName : null;
-  const title = ownName || worked || WORDS.X84;
-  const showCaption = !ownName && (worked || data.kind !== 'outside');
+  return {
+    meta,
+    kind: WORDS[meta.kindId],
+    title: ownName || worked || WORDS.X84,
+    caption: !ownName && !!(worked || data.kind !== 'outside'),
+  };
+}
+
+export function NonWordHead({ data }) {
+  const { meta, kind, title, caption } = nonWordHeadOf(data);
   return (
     <div className="explorer-head">
-      <KindLine kind={WORDS[meta.kindId]} />
+      <KindLine kind={kind} />
       <h1 className="h2">{title}</h1>
-      {showCaption && <p className="caption">{WORDS.X84}</p>}
+      {caption && <p className="caption">{WORDS.X84}</p>}
       {meta.sentenceIds.map((id) => (
         <p key={id} className="body-small explorer-sentence">
           {fill(WORDS[id], { name: meta.ownerName })}
