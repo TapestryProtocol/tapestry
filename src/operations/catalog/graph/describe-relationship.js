@@ -73,8 +73,8 @@ function endStatement(params) {
      WITH n, isTag, isPerson, isPlaceholder, name, min(CASE WHEN ${isText(ownName)} THEN ${ownName} END) AS owner
      OPTIONAL MATCH (ref)-[:REFERENCES]->(n)
      WITH n, isTag, isPerson, isPlaceholder, name, owner, min(CASE WHEN ${isText(refName)} THEN ${refName} END) AS named
-     WITH n, name, ${workedOf(params)} AS worked
-     RETURN ${R.nodeColumns('n')}, name, worked AS workedOutName, labels(n) AS labels`;
+     WITH n, name AS cleanName, ${workedOf(params)} AS worked
+     RETURN ${R.nodeColumns('n')}, cleanName, worked AS workedOutName, labels(n) AS labels`;
 }
 
 function normVal(v) {
@@ -209,6 +209,7 @@ module.exports = {
 
     const formatEnd = (row, conceptRow) => ({
       ...R.nodeOf(row, pov.own),
+      name: text(row.cleanName),
       workedOutName: text(row.workedOutName),
       labels: Array.isArray(row.labels) ? [...row.labels].sort(byCode) : [],
       concept: conceptRow ? { tapestryKey: conceptRow.tapestryKey, name: text(conceptRow.name) } : null,
