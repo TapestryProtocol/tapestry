@@ -147,12 +147,14 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
 
 export default function WordRelationships() {
   const ctx = useOutletContext();
-  if (ctx.nonWord) return <NonWordRelationships />;
+  if (ctx.nonWord && ctx.nonWord.kind !== 'outside') return <NonWordRelationships />;
   return <WordRelationshipsView />;
 }
 
-function WordRelationshipsView() {
-  const { nodeKey, onReadStatus } = useOutletContext();
+export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: propOnReadStatus } = {}) {
+  const ctx = useOutletContext() || {};
+  const nodeKey = propNodeKey || ctx.nodeKey;
+  const onReadStatus = propOnReadStatus || ctx.onReadStatus;
   const { link } = useTrailLinks();
   const [search, setSearch] = useSearchParams();
   const location = useLocation();

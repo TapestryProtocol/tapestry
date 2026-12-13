@@ -11,6 +11,7 @@ import { useTrailLinks } from './useTrail';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
 import useTableView from './useTableView';
+import { WordRelationshipsView } from './WordRelationships';
 
 /**
  * A concept's "Relationships" tab (tapestry-explorer-read #4; ADR tapestry-explorer-read/0004 Decisions 5, 8 and 10;
@@ -54,6 +55,13 @@ const rowKey = (row) => `${row.type} ${row.from && row.from.tapestryKey} ${row.t
 
 export default function RelationshipsTable() {
   const { concept, onReadStatus } = useOutletContext();
+  if (concept && concept.hasSuperset === false) {
+    return <WordRelationshipsView nodeKey={concept.key} onReadStatus={onReadStatus} />;
+  }
+  return <ConceptRelationshipsTable concept={concept} onReadStatus={onReadStatus} />;
+}
+
+function ConceptRelationshipsTable({ concept, onReadStatus }) {
   const { link } = useTrailLinks();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'relationships', onReadStatus);

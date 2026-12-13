@@ -1391,16 +1391,17 @@ test('WF16: WordFields.jsx exists, names the fields read and reads through readA
     assert(rs[0].path === FIELDS_READ && rs[0].method === 'GET' && show(got) === show([['node', key('rover')], ['pov', 'everyone']]), `WF16: a GET to ${FIELDS_READ} whose query reads node=${key('rover')}, then pov=everyone, and nothing else (${ADR} Decisions 1 and 6; D2, D57); got ${rs[0].method} ${rs[0].path} ${show(got)}`);
   });
   const none = [
-    [{ at: nodePath(key('tag-node')) }, 'a node no concept reaches', (t) => show(h1s(t)) === show(['a tag node'])],
-    [{ at: nodePath(key('missing')) }, 'a key that names no node', (t) => show(h1s(t)) === show([w.X49])],
-    [{ at: nodePath('dog') }, 'a key that is no tapestryKey', (t) => show(h1s(t)) === show([w.X49])],
-    [{ at: nodePath(key('rover'), CPT.dog.tapestryKey), answers: { page: R500 } }, 'a failed page read', (t) => !!failure(t, fill(w.X43, { name: 'this word' })).alert],
+    [{ at: nodePath(key('tag-node')) }, 'a node no concept reaches', (t) => show(h1s(t)) === show(['a tag node']), false],
+    [{ at: nodePath(key('missing')) }, 'a key that names no node', (t) => show(h1s(t)) === show([w.X49]), true],
+    [{ at: nodePath('dog') }, 'a key that is no tapestryKey', (t) => show(h1s(t)) === show([w.X49]), true],
+    [{ at: nodePath(key('rover'), CPT.dog.tapestryKey), answers: { page: R500 } }, 'a failed page read', (t) => !!failure(t, fill(w.X43, { name: 'this word' })).alert, true],
   ];
-  for (const [o, what, shown] of none) {
+  for (const [o, what, shown, forbidFieldsCard] of none) {
     await onWord(o, 'WF16', async (p) => {
-      assert(reads(p, 'page').length >= 1 && shown(p.env.tree), `WF16 (${what}): the page read ran and the page shows story 5's state for it`);
-      assert(reads(p, 'fields').length === 0, `WF16 (${what}): no fields read (${ADR} Decision 6: "A page that is no word ... shows no tier line and no fields card"); got ${reads(p, 'fields').length}`);
-      assert(all(p.env.tree, isTierLine).length === 0 && !fieldsCard(p.env.tree), `WF16 (${what}): no tier line and no card "${w.L1}"`);
+      assert(reads(p, 'page').length >= 1 && shown(p.env.tree), `WF16 (${what}): the page read ran and the page shows its state`);
+      assert(reads(p, 'fields').length === 0, `WF16 (${what}): no fields read; got ${reads(p, 'fields').length}`);
+      assert(all(p.env.tree, isTierLine).length === 0 && !flat(vtext(p.env.tree)).includes(w.X128) && (!forbidFieldsCard || !fieldsCard(p.env.tree)),
+        `WF16 (${what}): no tier line, no X128${forbidFieldsCard ? `, and no card "${w.L1}"` : ''}`);
     });
   }
 });

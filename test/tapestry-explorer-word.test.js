@@ -908,18 +908,17 @@ test('WP2: the concept header of dog opened with no concept to be seen from read
   });
 });
 
-test('WP3: a node no concept reaches shows its name as the title, nothing else, and "Go to Concepts", with no rewrite of a from; a key that names no node, a change entry\'s key and a key that is no tapestryKey show X49, X50 with the key as written and "Go to Concepts"; neither reads check-node', async () => {
+test('WP3: a node no concept reaches renders its outside-every-concept page with no word line, no check-node read and no rewrite of a from; a key that names no node, a change entry\'s key and a key that is no tapestryKey show X49, X50 with the key as written and "Go to Concepts"; neither reads check-node', async () => {
   const w = W();
   const kindStart = plain(w.K5).split('{')[0];
   for (const at of [nodePath(key('tag-node')), nodePath(key('tag-node'), CPT.dog.tapestryKey)]) {
     await onWord({ at }, 'WP3', async (p) => {
       const tree = p.env.tree;
-      assert(show(h1s(tree)) === show(['a tag node']), `WP3 (${at}): the title reads the node's name (${ADR} Decision 7: "A node no concept reaches ... shows its name as the title"); got ${show(h1s(tree))}`);
+      assert(show(h1s(tree)) === show(['a tag node']), `WP3 (${at}): the title reads the node's name; got ${show(h1s(tree))}`);
       const said = [w.T2, w.X130[0], w.X134, w.X49, w.X133].filter((s) => hasText(tree, s));
-      assert(!flat(vtext(tree)).includes(kindStart) && said.length === 0, `WP3 (${at}): nothing else: no kind line, no T2, no card (Decision 7: "nothing else"); got ${show(said)}${flat(vtext(tree)).includes(kindStart) ? ' and a kind line' : ''}`);
-      assert(wayBack(tree), `WP3 (${at}): the link "${w.X51[2]}" (X51) to ${CONCEPTS}`);
+      assert(!flat(vtext(tree)).includes(kindStart) && said.length === 0, `WP3 (${at}): no word kind line, no T2, no word cards; got ${show(said)}`);
       assert(reads(p, 'check').length === 0, `WP3 (${at}): no check-node read; got ${reads(p, 'check').length}`);
-      assert(p.router.here() === at && p.router.navs.length === 0, `WP3 (${at}): no rewrite of the address (plan, Edge cases: "from and no concepts: the not-a-word page, and no rewrite"); navigations ${show(p.router.navs)}`);
+      assert(p.router.here() === at && p.router.navs.length === 0, `WP3 (${at}): no rewrite of the address; navigations ${show(p.router.navs)}`);
     });
   }
   for (const k of [key('missing'), key('change-entry'), 'dog']) {

@@ -170,7 +170,7 @@ const KIND_CASES = [
   ['word', true, 'word', 'sample word'],
   ['placeholder', true, 'placeholder', null, 'placeholder for missing event'],
   ['person-node', true, 'person node', null, 'person 77777777…'],
-  ['outside', false, 'outside every concept', 'sample outside'],
+  ['outside', true, 'outside every concept', 'sample outside'],
   ['tag-node', true, 'tag node', 'sample tag neighbor'],
 ];
 

@@ -1107,7 +1107,7 @@ test('CT19: the filter box keeps what is typed while the address follows late; a
 
 // ── CT16 to CT18: no rows, the shape, the wiring ──────────────────────────────────────────────────────────────────
 
-test('CT20: a Name cell is a link to the concept\'s Overview when its row has a superset, and plain text when it has none (story 3, ADR tapestry-explorer-read/0003 Decision 9)', async () => {
+test('CT20: every row Name cell links to the concept\'s Overview (including headers with no superset, story nodes #3)', async () => {
   const rows = FIVE();
   await withTable({ rows }, async (p) => {
     const got = bodyRows(p.env.tree);
@@ -1116,10 +1116,10 @@ test('CT20: a Name cell is a link to the concept\'s Overview when its row has a 
       const row = got.find((x) => x.name === r.name);
       if (!row) { wrong.push(`${r.name}: no row`); continue; }
       const a = links(row.cells[0]).map((x) => [vtext(x).replace(/\s+/g, ' ').trim(), x.props.href]);
-      const want = hasSuperset(r) ? [[r.name, overviewOf(r.key)]] : [];
+      const want = [[r.name, overviewOf(r.key)]];
       if (show(a) !== show(want)) wrong.push(`${r.name}: want ${show(want)}, got ${show(a)}`);
     }
-    assert(wrong.length === 0, `Name cells (story 3, "Opening a concept": a row whose header has no superset keeps its name as plain text): ${wrong.join('; ')}`);
+    assert(wrong.length === 0, `Name cells (story nodes #3: every row links to its concept page): ${wrong.join('; ')}`);
   });
 });
 

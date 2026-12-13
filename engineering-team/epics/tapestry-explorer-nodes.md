@@ -17,7 +17,7 @@ The third block reaches every node the graph holds: the Nodes table by label, th
 
 1. **The Nodes table** (queue story 14; Loom A11.14). Promoted 2026-12-11.
 2. **A node that is not a word** (queue story 15). Promoted 2026-12-13.
-3. **Nodes outside every concept** (queue story 16). Not yet promoted.
+3. **Nodes outside every concept** (queue story 16). Promoted 2026-12-13.
 4. **Advanced: "Neo4j properties"** (queue story 17). Not yet promoted.
 5. **Advanced: "Stored JSON"** (queue story 18). Not yet promoted.
 

@@ -265,6 +265,13 @@ const WORDS = {
   W2: 'Seen from',
   X124: 'Seen from: {concept}',
   X125: 'Seen from the concept **{concept}**. The graph joins this word to no other concept.',
+  // Story tapestry-explorer-nodes #3 (ADR tapestry-explorer-nodes/0003): nodes outside every concept.
+  K4: 'Concept · a concept header with no superset in this graph',
+  K27: 'Node · a node outside every concept, which is not a word',
+  NW8: 'This node is not a word. No concept reaches it, so nothing says what its data should be, and nothing checks it.',
+  X101: 'This graph holds 1 of its 8 core nodes.',
+  X178: ['Overview', 'Relationships'],
+  X242: 'Open the concept header as a node',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

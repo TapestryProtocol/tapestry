@@ -65,6 +65,7 @@ function W() {
     K22: words('K22')[0],
     K23: words('K23')[0],
     K24: words('K24')[0],
+    K27: words('K27')[0],
     NW1: words('NW1')[0],
     NW2: words('NW2')[0],
     NW3: words('NW3')[0],
@@ -72,6 +73,7 @@ function W() {
     NW5: words('NW5')[0],
     NW6: words('NW6')[0],
     NW7: words('NW7')[0],
+    NW8: words('NW8')[0],
     X8: words('X8')[0],
     X33: words('X33')[0],
     X41: words('X41')[0],
@@ -732,11 +734,14 @@ test('NWP7: placeholder shows K24, NW5, cut Stands for address, NW6 linking conc
   });
 });
 
-test('NWP8: outside node keeps existing not-word behavior; missing key keeps X49/X50', async () => {
+test('NWP8: outside node renders P10/B20 outside-every-concept page; missing key keeps X49/X50', async () => {
   const w = W();
   await withPage({ at: `/explorer/node/${K.outside}` }, async (p) => {
+    const bodyText = flat(text(p.env.tree));
     assert(show(h1s(p.env.tree)) === show(['Stray Item']), 'NWP8: outside node shows its name');
-    assert(!flat(text(p.env.tree)).includes('which is not a word'), 'NWP8: outside waits for story 16');
+    assert(bodyText.includes(w.K27) && bodyText.includes(w.NW8), 'NWP8: outside node renders K27 and NW8');
+    assert(bodyText.includes(w.X126[0]) && bodyText.includes(w.X126[1]) && bodyText.includes(w.X126[2]),
+      'NWP8: outside node shows Overview, Relationships, Advanced');
   });
   await withPage({ at: `/explorer/node/${K.missing}` }, async (p) => {
     assert(show(h1s(p.env.tree)) === show([w.X49]) && flat(text(p.env.tree)).includes(fill(w.X50, { tapestryKey: K.missing })),
