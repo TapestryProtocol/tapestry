@@ -59,7 +59,7 @@
 const MARKS = ['passes', 'fails', 'unchecked'];
 const WORD_TYPES = 'word.wordTypes';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const LINES = { RS2: 'RL6', RS3: 'RL6', RS4: 'RL1', RS5: 'RL1', RS6: 'RL6', RS7: 'RL6', RS8: 'RL6', RS10: 'RL4', RS11: 'RL5' };
+const LINES = { RS2: 'RL6', RS3: 'RL6', RS4: 'RL1', RS5: 'RL1', RS6: 'RL6', RS7: 'RL6', RS8: 'RL6', RS9: 'RL3', RS10: 'RL4', RS11: 'RL5' };
 const LEFT_QUOTE = '“';
 const RIGHT_QUOTE = '”';
 // Past this many values, oneOfText names the first ones and counts the rest.
@@ -154,6 +154,7 @@ function findingReason(f, check, answer, WORDS) {
 function reasonsOf(check, answer, WORDS) {
   if (!check) return [];
   if (check.cause === 'schema') return [reason('RS11')];
+  if (check.cause === 'no-document') return [reason('RS9')];
   if (check.cause === 'unreadable-json') return [reason('RS10')];
   if (check.cause === 'no-json') {
     const date = answer ? dateText(answer.builtAt) : null;
@@ -199,7 +200,8 @@ function sentenceOf(r, WORDS) {
   return out;
 }
 
-function kindLine(concepts) {
+function kindLine(concepts, opts) {
+  if (opts && opts.relationshipRecord === true) return { id: 'K19', fills: {} };
   if (!Array.isArray(concepts) || concepts.length === 0) return null;
   if (concepts.length === 1) return { id: 'K5', fills: { concept: concepts[0].name } };
   return { id: 'K6', fills: { n: concepts.length.toLocaleString('en-US') } };

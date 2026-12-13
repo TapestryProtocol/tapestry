@@ -81,7 +81,7 @@ export default function RelationshipsTable() {
   }), []);
   const columns = useMemo(() => [
     { key: 'from', term: WORDS.X112[0], width: '28%', cell: (row) => endCell(row.from, concept.key, link) },
-    { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => <code className="mono">{row.type}</code> },
+    { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => <Link {...link({ relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey } }, { table: 'relationships' })} className="explorer-link mono">{row.type}</Link> },
     { key: 'to', term: WORDS.X112[2], width: '28%', cell: (row) => endCell(row.to, concept.key, link) },
     { key: 'listed', term: WORDS.X112[3], width: '20%', cell: listed },
   ], [concept.key, link]);

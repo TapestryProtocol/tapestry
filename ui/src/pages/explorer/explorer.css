@@ -1400,3 +1400,35 @@
   margin: 0;
   color: var(--text-muted);
 }
+
+/* Relationship page (tapestry-explorer-connections #7; ADR 0003). */
+.explorer .explorer-rel-dl {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-rel-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-rel-row:first-child {
+  border-top: 0;
+}
+.explorer .explorer-rel-dt {
+  margin: 0;
+  color: var(--text-muted);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-rel-dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-bar-record {
+  width: var(--input-w);
+  height: var(--skeleton-h);
+}

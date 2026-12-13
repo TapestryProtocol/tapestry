@@ -34,7 +34,7 @@
 
 'use strict';
 
-const { CONCEPTS_PATH, NODES_PATH, conceptPath, nodePath, writeRoute } = require('./explorerAddress');
+const { CONCEPTS_PATH, NODES_PATH, conceptPath, nodePath, relationshipPath, writeRoute } = require('./explorerAddress');
 
 const CUT = Object.freeze({ cut: true });
 const MAX_STEPS = 12;
@@ -77,6 +77,8 @@ function addressOf(target, route) {
   let path;
   if (target.concept) {
     path = conceptPath(target.concept, target.tab);
+  } else if (target.relationship) {
+    path = relationshipPath(target.relationship.type, target.relationship.from, target.relationship.to);
   } else {
     path = nodePath(target.node, null, target.tab);
     if (typeof target.from === 'string' && target.from !== '') params.set('from', target.from);
@@ -89,6 +91,11 @@ function addressOf(target, route) {
 
 function sameThing(step, target) {
   if (target.concept) return step.concept === target.concept;
+  if (target.relationship) {
+    const sr = step.relationship;
+    const tr = target.relationship;
+    return !!(sr && sr.type === tr.type && sr.from === tr.from && sr.to === tr.to);
+  }
   return step.node === target.node;
 }
 
@@ -120,11 +127,21 @@ function stepLinks(trail) {
     if (s.table === 'concepts') { out.push(CONCEPTS_PATH); return; }
     if (s.table === 'nodes') { out.push(NODES_PATH); return; }
     if (s.table) {
-      const c = steps[i - 1];
-      out.push(c && c.concept ? addressOf({ concept: c.concept, tab: s.table }, steps.slice(0, i - 1)) : null);
+      const prev = steps[i - 1];
+      if (prev && prev.concept) {
+        out.push(addressOf({ concept: prev.concept, tab: s.table }, steps.slice(0, i - 1)));
+      } else if (prev && prev.node && s.table === 'relationships') {
+        const t = steps[i - 2];
+        const c = steps[i - 3];
+        const from = t && SEEN_FROM.includes(t.table) && c && c.concept ? c.concept : null;
+        out.push(addressOf(from ? { node: prev.node, from, tab: 'relationships' } : { node: prev.node, tab: 'relationships' }, steps.slice(0, i - 1)));
+      } else {
+        out.push(null);
+      }
       return;
     }
     if (s.concept) { out.push(addressOf({ concept: s.concept }, steps.slice(0, i))); return; }
+    if (s.relationship) { out.push(addressOf({ relationship: s.relationship }, steps.slice(0, i))); return; }
     const t = steps[i - 1];
     const c = steps[i - 2];
     const from = t && SEEN_FROM.includes(t.table) && c && c.concept ? c.concept : null;
@@ -150,6 +167,10 @@ function dropGone(route, gone) {
   for (const s of route || []) {
     if (dropTable && s.table) { dropTable = false; out.push(CUT); continue; }
     dropTable = false;
+    if (s.relationship && gone && (gone.has(s.relationship.from) || gone.has(s.relationship.to))) {
+      out.push(CUT);
+      continue;
+    }
     const k = keyOf(s);
     if (k && gone && gone.has(k)) {
       out.push(CUT);
@@ -206,6 +227,7 @@ function stepLabel(step, names, WORDS) {
   if (step.graph) return WORDS.X8;
   if (step.cut) return WORDS.X18;
   if (step.table) return tableLabel(step.table, WORDS);
+  if (step.relationship) return step.relationship.type;
   const k = keyOf(step);
   if (!names || !names.has(k)) return String(k).slice(0, 8);
   const name = names.get(k);
@@ -216,6 +238,10 @@ function ruleF(page, place) {
   if (!page) return null;
   if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture') return [];
   if (page.kind === 'concept') return [{ table: 'concepts' }];
+  if (page.kind === 'relationship') {
+    if (place === undefined) return null;
+    return [...ruleF({ kind: 'node', key: page.from }, place), { node: page.from }, { table: 'relationships' }];
+  }
   if (page.kind !== 'node' || place === undefined) return null;
   if (place === null || !place.concept || !TABLE_OF[place.as]) return [{ table: 'nodes' }];
   return [{ table: 'concepts' }, { concept: place.concept.tapestryKey }, { table: TABLE_OF[place.as] }];

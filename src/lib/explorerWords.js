@@ -219,6 +219,23 @@ const WORDS = {
   X140: 'Advanced also shows its author on record.',
   X141: 'Apart from its tag nodes, no relationship starts or ends at this word.',
   L21: ['No relationship starts at this word.', 'No relationship ends at this word.'],
+  // Story tapestry-explorer-connections #7 (ADR tapestry-explorer-connections/0003 Decision 5): a relationship's page.
+  K19: { kind: 'Word · record of a relationship', sentence: 'A word that names a relationship type and the two nodes the relationship joins.' },
+  K20: { kind: 'Relationship · a typed link from one node to another' },
+  RS9: 'This word holds no JSON document.',
+  RL3: 'This is not a fault in the word. The Explorer had nothing it could check.',
+  RT1: '{property} is set to take its values from the concept **{concept}**.',
+  RT2: 'An ENUMERATES relationship runs from the superset of the concept **{B}** to the JSON Schema of the concept **{A}**.',
+  RT6: '{node} is the JSON Schema of the concept **{concept}**.',
+  RT7: '{node} is the primary property of the concept **{concept}**.',
+  RT8: '{node} is the set of properties of the concept **{concept}**.',
+  RT9: '{node} is the property tree graph of the concept **{concept}**.',
+  RT10: '{node} is the concept graph of the concept **{concept}**.',
+  RT11: '{node} is the core nodes graph of the concept **{concept}**.',
+  RT12: '{property} sits under {parent} in the property tree.',
+  X159: ['Relationship', 'Relationship type', 'From', 'To'],
+  X160: 'Values of its own',
+  X161: 'The word that records it',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
@@ -261,6 +278,8 @@ const FILLS = {
   wordFields: "this word's fields",
   theWholeGraph: 'the whole graph',
   wordRelationships: "this word's relationships",
+  thisRelationship: 'this relationship',
+  relationshipRecord: 'the word that records this relationship',
 };
 
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the

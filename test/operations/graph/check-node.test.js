@@ -571,6 +571,50 @@ test('CK21: _word.js\'s storedJsonOf reads an entry whose bytes read but won\'t 
   assert(f && typeof f.threw === 'string' && /MDB_CORRUPTED/.test(f.threw), `review round 2, Non-blocking 1: an LMDB fault once the store has opened fails the raw read too (getBinary), so storedJsonOf throws it and the read fails with "Try again", rather than every word reading "Could not be checked"; got ${show(f)}`);
 });
 
+test('CK22: a relationship record holding no JSON document (neither Tapestry JSON nor a json tag node) reads unchecked, cause no-document; with a json tag it still fails with no-json (story tapestry-explorer-connections #7)', () => {
+  needDecl();
+  const s1 = seedWord();
+  const recKey = s1.keys.record;
+  const rovKey = s1.keys.rover;
+  const dir1 = tmp(`${NAME}-nodoc-`);
+  const file1 = path.join(dir1, 'graph.json');
+  // Remove any json tags on record, and omit store entries for record and rover.
+  const state1 = JSON.parse(JSON.stringify(s1.state));
+  const recNode = state1.nodes.find((n) => n.props.tapestryKey === recKey);
+  const tagIds = new Set(state1.rels.filter((r) => r.from === recNode.eid && r.type === 'HAS_TAG').map((r) => r.to)
+    .filter((tid) => { const tn = state1.nodes.find((n) => n.eid === tid); return tn && tn.props.type === 'json'; }));
+  state1.rels = state1.rels.filter((r) => !tagIds.has(r.to));
+  require('../../helpers/graphFake').writeState(file1, state1);
+  // Seed a different key in the store so LMDB opens cleanly without an entry for recKey or rovKey.
+  require('../../helpers/propertyGraph').storeEntries(dir1, [[s1.keys.spot, { word: { slug: 'spot', name: 'Spot' } }]]);
+  const r1 = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file1 }, requests: [
+    get('rec-nodoc', { node: recKey, pov: 'everyone' }),
+    get('rov-nojson', { node: rovKey, pov: 'everyone' }),
+  ] }] }, { dir: dir1 }));
+  const recRes = r1.req('rec-nodoc').body.data;
+  const rovRes = r1.req('rov-nojson').body.data;
+  assert(recRes && recRes.checks.length === 2 && recRes.checks.every((c) => c.outcome === 'unchecked' && c.cause === 'no-document' && c.findings.length === 0),
+    `CK22: relationship record with no JSON document gets unchecked/no-document; got ${show(recRes && recRes.checks)}`);
+  assert(rovRes && rovRes.checks.length >= 1 && rovRes.checks.every((c) => c.outcome === 'fails' && c.cause === 'no-json'),
+    `CK22: non-record word without LMDB entry still fails with no-json; got ${show(rovRes && rovRes.checks)}`);
+
+  // With a json tag node present (and still no LMDB entry), record still gets fails/no-json per D59.
+  const dir2 = tmp(`${NAME}-withjsontag-`);
+  const file2 = path.join(dir2, 'graph.json');
+  const state2 = JSON.parse(JSON.stringify(state1));
+  const jtag = { eid: state2.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { type: 'json', value: '{}', tapestryKey: require('crypto').randomUUID() } };
+  state2.nodes.push(jtag);
+  state2.rels.push({ eid: state2.nextEid++, type: 'HAS_TAG', from: recNode.eid, to: jtag.eid, props: {} });
+  require('../../helpers/graphFake').writeState(file2, state2);
+  require('../../helpers/propertyGraph').storeEntries(dir2, [[s1.keys.spot, { word: { slug: 'spot', name: 'Spot' } }]]);
+  const r2 = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file2 }, requests: [
+    get('rec-tag', { node: recKey, pov: 'everyone' }),
+  ] }] }, { dir: dir2 }));
+  const recTagRes = r2.req('rec-tag').body.data;
+  assert(recTagRes && recTagRes.checks.every((c) => c.outcome === 'fails' && c.cause === 'no-json'),
+    `CK22: relationship record holding a json tag without LMDB still fails with no-json; got ${show(recTagRes && recTagRes.checks)}`);
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };
