@@ -1577,3 +1577,26 @@
   max-width: var(--container-prose);
 }
 
+
+.explorer .explorer-part-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.explorer .explorer-part-values {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.explorer .explorer-enum-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-6);
+}
+@media (max-width: 760px) {
+  .explorer .explorer-enum-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

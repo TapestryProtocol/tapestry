@@ -120,7 +120,13 @@ export default function ElementsTable() {
           </Link>
         ),
       },
-      { key: 'sets', term: WORDS.X102[1], width: none ? '55%' : '25%', control: (row) => setNames(row).length > 2, cell: (row) => <MoreList names={setNames(row)} /> },
+      {
+        key: 'sets',
+        term: WORDS.X102[1],
+        width: none ? '55%' : '25%',
+        control: (row) => setNames(row).length > 2,
+        cell: (row) => <MoreList items={(Array.isArray(row.sets) ? row.sets : []).map((s) => ({ name: s.name, linkProps: s.tapestryKey ? link({ node: s.tapestryKey }, { table: 'elements', name: s.name }) : null }))} />,
+      },
       ...(none ? [] : [{
         key: 'marks',
         term: plainText(heading),

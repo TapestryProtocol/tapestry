@@ -1,11 +1,13 @@
+import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
-import { joinNames, typesNote } from '@tapestry/explorerWord';
+import { typesNote } from '@tapestry/explorerWord';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
 import { Bars, Status } from './Reading';
 import SquareTag from './SquareTag';
 import { FAILED, IN, READING, useReadOne } from './readAll';
+import { useTrailLinks } from './useTrail';
 
 /**
  * The card "Which concepts it belongs to" on a word's page (tapestry-explorer-read #5; ADR tapestry-explorer-read/0005
@@ -25,6 +27,7 @@ const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.
 const typeText = (t) => (typeof t === 'string' ? t : JSON.stringify(t));
 
 function Rows({ order, data }) {
+  const { link } = useTrailLinks();
   const rows = order.map((c) => data.concepts.find((x) => x.tapestryKey === c.tapestryKey)).filter(Boolean);
   const types = Array.isArray(data.wordTypes) ? data.wordTypes : [];
   const note = typesNote(data.wordTypes, data.concepts.map((c) => c.key));
@@ -32,11 +35,33 @@ function Rows({ order, data }) {
     <>
       <ul className="explorer-card-list">
         {rows.map((c) => {
-          const sets = (Array.isArray(c.sets) ? c.sets : []).map((s) => named(s.name));
-          const line = sets.length
-            ? parts(WORDS.X135, { concept: named(c.name), sets: joinNames(sets) })
-            : parts(WORDS.L19, { concept: named(c.name) });
-          return <li key={c.tapestryKey} className="body-small"><Parts of={line} /></li>;
+          const sets = Array.isArray(c.sets) ? c.sets : [];
+          if (!sets.length) {
+            return <li key={c.tapestryKey} className="body-small"><Parts of={parts(WORDS.L19, { concept: named(c.name) })} /></li>;
+          }
+          const raw = parts(WORDS.X135, { concept: named(c.name), sets: '{sets}' });
+          return (
+            <li key={c.tapestryKey} className="body-small">
+              {raw.map((p, i) => {
+                if (p.bold) return <strong key={i}>{p.text}</strong>;
+                const segs = p.text.split('{sets}');
+                return (
+                  <span key={i}>
+                    {segs[0]}
+                    {segs.length > 1 && sets.map((s, j) => (
+                      <span key={s.tapestryKey || j}>
+                        {j > 0 ? (j === sets.length - 1 ? ' and ' : ', ') : null}
+                        {s.tapestryKey
+                          ? <Link {...link({ node: s.tapestryKey }, { name: named(s.name) })} className="explorer-link">{named(s.name)}</Link>
+                          : named(s.name)}
+                      </span>
+                    ))}
+                    {segs.slice(1).join('{sets}')}
+                  </span>
+                );
+              })}
+            </li>
+          );
         })}
       </ul>
       <div className="explorer-word-types">

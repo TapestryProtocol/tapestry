@@ -594,6 +594,10 @@ const suites = [
   // and explorerTrail.js plus SeenFromSwitch/WordPage rendered in Node via test/helpers/jsxRender.js. Stack-free.
   { file: 'tapestry-explorer-seen-from-lib.test.js' },
   { file: 'tapestry-explorer-seen-from.test.js' },
+  // tapestry-explorer-connections #6: concept parts and tapestry opened as words. Pure helpers in explorerPart.js
+  // and WordPartBlock/WordPage rendered in Node via test/helpers/jsxRender.js. Stack-free.
+  { file: 'tapestry-explorer-part-lib.test.js' },
+  { file: 'tapestry-explorer-part.test.js' },
   // tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002): a word's Relationships tab. Its pure
   // modules (explorerWordRelationships.js, extended explorerAddress.js and explorerTrail.js node tabs, the new words),
   // and WordTabs/WordOverview/WordRelationships through explorerRoutes.jsx rendered in Node through

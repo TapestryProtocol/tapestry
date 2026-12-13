@@ -272,6 +272,39 @@ const WORDS = {
   X101: 'This graph holds 1 of its 8 core nodes.',
   X178: ['Overview', 'Relationships'],
   X242: 'Open the concept header as a node',
+  // Story tapestry-explorer-connections #6 (ADR tapestry-explorer-connections/0007): concept parts & tapestry as word.
+  T5: "A named group of a concept's elements. A set can sit inside another set.",
+  T6: 'The set that holds every element of a concept.',
+  T7: "A node that stands for one field of a concept's elements.",
+  T8: "The root of a concept's properties.",
+  T9: "The node a concept starts from. It carries the concept's names and its description.",
+  T11: 'The rules a concept sets for its elements: which fields each must have, and in what form.',
+  T31: 'A group of concepts woven together.',
+  K8: 'Word · concept header of **{concept}** · the node the concept starts from',
+  K9: 'Word · superset of **{concept}** · the set that holds every element of the concept',
+  K10: 'Word · set of **{concept}** · a named group of its elements',
+  K11: 'Word · JSON Schema of **{concept}** · the rules its elements must meet',
+  K12: 'Word · primary property of **{concept}** · the root of its properties',
+  K13: 'Word · property of **{concept}** · a field its elements can have',
+  K14: { kind: 'Word · set of properties of **{concept}**', sentence: 'A node named for the properties of a concept.' },
+  K15: { kind: 'Word · property tree graph of **{concept}**', sentence: "The graph of a concept's properties." },
+  K16: { kind: 'Word · concept graph of **{concept}**', sentence: "The graph of a concept's class thread." },
+  K17: { kind: 'Word · core nodes graph of **{concept}**', sentence: "The graph of a concept's eight core nodes and what joins them." },
+  K18: 'Word · a tapestry',
+  RT13: 'In the section {concept key}, it requires {n} fields: {names}. It names {m} more: {names}.',
+  X109: 'No element is directly in this set yet.',
+  X146: 'Part of the concept **{concept}**',
+  X147: ['Sits inside', 'Sets inside it', 'Elements directly in it'],
+  X149: '{n} more elements sit in the sets inside it.',
+  X150: ['Field name', 'JSON type', 'Required', 'Title', 'Description', 'Parent property', 'Takes its values from'],
+  X151: 'Open its elements',
+  X152: 'No ENUMERATES relationship ends at this property, so it takes any value of its type.',
+  X153: ['JSON Schema of', 'Words it checks · {n}', 'Fields it names'],
+  X154: ['Field name', 'JSON type', 'Required', 'Has a property node'],
+  X155: ['Fixed list in this JSON Schema · {n} values', 'Elements of the concept **{B}** · {m}'],
+  X156: 'It lists {n} nodes and {m} relationships.',
+  X157: 'Read this tapestry as the graph in view',
+  X158: 'Open the concept **{concept}**',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
@@ -320,6 +353,7 @@ const FILLS = {
   thisNode: 'this node',
   touchedNodes: 'the nodes this change touched',
   nodeRelationships: "this node's relationships",
+  thisPart: 'this part',
 };
 
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the

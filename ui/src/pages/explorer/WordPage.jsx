@@ -5,6 +5,7 @@ import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { kindLine, orderChecks, seenFrom, sentenceOf, titleFail, wordOutcome } from '@tapestry/explorerWord';
 import { routeSeenFrom } from '@tapestry/explorerTrail';
 import { isNonWordKind } from '@tapestry/explorerNonWord';
+import { partHead } from '@tapestry/explorerPart';
 import FailurePanel from './FailurePanel';
 import KindLine from './KindLine';
 import Mark from './Mark';
@@ -40,15 +41,24 @@ const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.
 function Head({ data, fail, seen, onChooseSeen }) {
   const line = kindLine(data.concepts.map((c) => ({ ...c, name: named(c.name) })), { relationshipRecord: data.relationshipRecord === true });
   const concepts = Array.isArray(data.concepts) ? data.concepts : [];
+  const pHead = line && line.id === 'K19' ? null : partHead(data.place, data.tapestry === true, WORDS);
+  const kindValue = line && line.id === 'K19'
+    ? WORDS.K19.kind
+    : (pHead
+      ? (pHead.isCompound ? parts(WORDS[pHead.kindId].kind, pHead.fills) : parts(WORDS[pHead.kindId], pHead.fills))
+      : parts(WORDS[line.id], line.fills));
+  const sentenceValue = line && line.id === 'K19'
+    ? WORDS.K19.sentence
+    : (pHead ? (pHead.isCompound ? WORDS[pHead.sentenceId].sentence : WORDS[pHead.sentenceId]) : WORDS.T2);
   return (
     <>
       <div className="explorer-head">
-        <KindLine kind={line.id === 'K19' ? WORDS.K19.kind : parts(WORDS[line.id], line.fills)} />
+        <KindLine kind={kindValue} />
         <div className="explorer-title-row">
           <h1 className="h2">{named(data.node && data.node.name)}</h1>
           {concepts.length > 1 && <SeenFromSwitch concepts={concepts} seen={seen} onChoose={onChooseSeen} />}
         </div>
-        <p className="body-small explorer-sentence">{line.id === 'K19' ? WORDS.K19.sentence : WORDS.T2}</p>
+        <p className="body-small explorer-sentence">{sentenceValue}</p>
         {concepts.length === 1 && (
           <p className="body-small explorer-seen-line">
             <Parts of={parts(WORDS.X125, { concept: named(concepts[0].name) })} />

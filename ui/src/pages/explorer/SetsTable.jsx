@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords } from '@tapestry/explorerConcept';
 import { Card } from './ds/Card';
@@ -7,6 +7,7 @@ import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import MoreList from './MoreList';
 import Parts from './Parts';
+import { useTrailLinks } from './useTrail';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
 import useTableView from './useTableView';
@@ -32,6 +33,7 @@ const noDescription = () => null;
 
 export default function SetsTable() {
   const { concept, onReadStatus } = useOutletContext();
+  const { link } = useTrailLinks();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'sets', onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
@@ -58,14 +60,26 @@ export default function SetsTable() {
       width: '40%',
       cell: (row) => (
         <span className="explorer-set-name">
-          <span>{nameOf(row) || <span className="caption">{WORDS.X84}</span>}</span>
+          <span>
+            <Link {...link({ node: row.tapestryKey }, { table: 'sets', name: nameOf(row) })} className="explorer-link">
+              {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
+            </Link>
+          </span>
           {row.superset === true && <span className="caption explorer-under-name">{WORDS.X183[1]}</span>}
         </span>
       ),
     },
-    { key: 'inside', term: WORDS.X121[1], width: '40%', control: (row) => holders(row).length > 2, cell: (row) => (holders(row).length ? <MoreList names={holders(row)} /> : WORDS.X148) },
+    {
+      key: 'inside',
+      term: WORDS.X121[1],
+      width: '40%',
+      control: (row) => holders(row).length > 2,
+      cell: (row) => (Array.isArray(row.inside) && row.inside.length
+        ? <MoreList items={row.inside.map((s) => ({ name: s.name, linkProps: s.tapestryKey ? link({ node: s.tapestryKey }, { table: 'sets', name: s.name }) : null }))} />
+        : WORDS.X148),
+    },
     { key: 'elements', term: WORDS.X121[2], numeric: true, width: '20%', cell: (row) => (elementsOf(row) === null ? null : elementsOf(row).toLocaleString('en-US')) },
-  ], []);
+  ], [link]);
 
   let body;
   if (read.state === FAILED) {

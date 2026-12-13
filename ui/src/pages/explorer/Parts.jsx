@@ -12,7 +12,11 @@ import { useTrailLinks } from './useTrail';
 export default function Parts({ of, table }) {
   const { link } = useTrailLinks();
   return of.map((p, i) => {
-    if (!p.bold) return <span key={i}>{p.text}</span>;
+    if (!p.bold) {
+      return p.node
+        ? <Link key={i} {...link({ node: p.node }, { table, name: p.text })} className="explorer-link">{p.text}</Link>
+        : <span key={i}>{p.text}</span>;
+    }
     if (!p.key) return <strong key={i}>{p.text}</strong>;
     return <Link key={i} {...link({ concept: p.key }, { table, name: p.text })} className="explorer-link"><strong>{p.text}</strong></Link>;
   });

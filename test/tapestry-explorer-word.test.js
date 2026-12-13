@@ -1081,8 +1081,8 @@ test('WP9: a word that fails the JSON Schema of the concept it is seen from show
 test('WP10: "Which concepts it belongs to" stands after "Validation nodes" and holds X135 for each concept in B11\'s order, the concept in bold and its sets as plain text, though the read answers by name; then X136 with each word type as stored, a square tag in mono; then X137, or its one-name form; "Not set" (X83) with no word types; L19 for a concept the read gives no sets', async () => {
   const w = W();
   const x135 = (concept2, sets) => fill(w.X135, { concept: concept2, sets });
-  /** The card's wrongs: its rows in order, each with its bold concept, the tags, and the notes. */
-  function cardWrong(tree, rowsWant, tags, note) {
+  /** The card's wrongs: its rows in order, each with its bold concept, set links, the tags, and the notes. */
+  function cardWrong(tree, rowsWant, linksWant, tags, note) {
     const card = wordCard(tree, w.X134);
     if (!card) return [`the card "${w.X134}" (X134) is the design system's Card with that heading`];
     const out = [];
@@ -1097,7 +1097,8 @@ test('WP10: "Which concepts it belongs to" stands after "Validation nodes" and h
       if (at.get(b[0]) < last) out.push(`"${plain(line)}" follows the row before it, in B11's order (${ADR} Decision 1: "the page places their rows by key")`);
       last = at.get(b[0]);
     }
-    if (linksIn(card).length) out.push(`a set's name stands as plain text until queue story 12; got ${show(linksIn(card).map((a) => flat(vtext(a))))}`);
+    const gotLinks = linksIn(card).map((a) => [flat(vtext(a)), a.props.href]);
+    if (show(gotLinks) !== show(linksWant)) out.push(`each set links to its node page ${show(linksWant)}; got ${show(gotLinks)}`);
     if (!hasText(card, w.X136)) out.push(`the label "${w.X136}" (X136)`);
     const tagEls = visibleAll(card, (x) => hasClass(x, 'explorer-square-tag'));
     const got = tagEls.map((x) => flat(vtext(x)));
@@ -1112,23 +1113,26 @@ test('WP10: "Which concepts it belongs to" stands after "Validation nodes" and h
     if (!note && noteShown) out.push('no X137 note: every word type is a concept key of the word');
     return out;
   }
+  const setLink = (s) => [s.name, nodePath(s.tapestryKey)];
   await onWord({ at: nodePath(key('rover'), CPT.dog.tapestryKey) }, 'WP10', async (p) => {
-    const wrong = cardWrong(p.env.tree, [[x135('dog', 'superset for the concept of dogs'), 'dog']], ['word', 'dog', 'goldenRetriever'], fill(w.X137[0], { names: 'word and goldenRetriever' }));
+    const wrong = cardWrong(p.env.tree, [[x135('dog', 'superset for the concept of dogs'), 'dog']], [setLink(CPT.dog.superset)], ['word', 'dog', 'goldenRetriever'], fill(w.X137[0], { names: 'word and goldenRetriever' }));
     assert(wrong.length === 0, `WP10 (Rover): ${wrong.join('; ')} (story, check figure Rover)`);
   });
   await onWord({ at: nodePath(key('spot')) }, 'WP10', async (p) => {
     const sets = CPT.irishSetter.superset.name;
     const byName = conceptsData(wordOf(p, 'spot')).concepts.map((c) => c.name);
     assert(show(byName) === show(['animal', 'dog', 'irish setter', 'word']), `WP10: the fake's list-node-concepts answers by name; got ${show(byName)}`);
-    const wrong = cardWrong(p.env.tree, [CPT.irishSetter, CPT.dog, CPT.animal, CPT.word].map((c) => [x135(c.name, sets), c.name]), ['word', 'animal', 'dog', 'irishSetter'], null);
+    const wrong = cardWrong(p.env.tree, [CPT.irishSetter, CPT.dog, CPT.animal, CPT.word].map((c) => [x135(c.name, sets), c.name]), [CPT.irishSetter, CPT.dog, CPT.animal, CPT.word].map(() => setLink(CPT.irishSetter.superset)), ['word', 'animal', 'dog', 'irishSetter'], null);
     assert(wrong.length === 0, `WP10 (Spot): ${wrong.join('; ')}`);
   });
   await onWord({ at: nodePath(key('tapestry-protocol')) }, 'WP10', async (p) => {
-    const wrong = cardWrong(p.env.tree, [CPT.graph, CPT.tapestry, CPT.word].map((c) => [x135(c.name, c.superset.name), c.name]), null, null);
+    const list = [CPT.graph, CPT.tapestry, CPT.word];
+    const wrong = cardWrong(p.env.tree, list.map((c) => [x135(c.name, c.superset.name), c.name]), list.map((c) => setLink(c.superset)), null, null);
     assert(wrong.length === 0, `WP10 (tapestry protocol, no Tapestry JSON): ${wrong.join('; ')}`);
   });
   await onWord({ at: nodePath(key('kennel-club')) }, 'WP10', async (p) => {
-    const wrong = cardWrong(p.env.tree, [CPT.club, CPT.organization, CPT.word].map((c) => [x135(c.name, c.superset.name), c.name]), ['word', 'club', 'kennelClub'], fill(w.X137[1], { name: 'kennelClub' }));
+    const list = [CPT.club, CPT.organization, CPT.word];
+    const wrong = cardWrong(p.env.tree, list.map((c) => [x135(c.name, c.superset.name), c.name]), list.map((c) => setLink(c.superset)), ['word', 'club', 'kennelClub'], fill(w.X137[1], { name: 'kennelClub' }));
     assert(wrong.length === 0, `WP10 (one word type no concept key names): ${wrong.join('; ')} (X137's one-name form)`);
   });
   // L19 is X135 with no "Directly in" (words file, L19): the words X135 holds past L19's, before its sets.
