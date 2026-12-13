@@ -21,7 +21,7 @@ import { useTrailLinks } from './useTrail';
  * Page frame), and no other read starts. It answers one of four ways (pageOutcome): a concept with a superset shows
  * the head (K3's kind line, the name, K3's sentence no wider than --container-prose), the tabs and the tab in view,
  * through the outlet; a key that names no node, or that is no tapestryKey at all, shows the not-found card of P14
- * (NoNode, ADR tapestry-explorer-connections/0004 Decision 3); a header
+ * (NoNode, ADR tapestry-explorer-connections/0005 Decision 3); a header
  * with no superset shows its name and X100; a node of another kind shows its name, which the resolve read gives. Each
  * of the last three offers "Go to Concepts" and nothing else. A failed read shows X43 for "this concept" with "Try
  * again", which repeats that read alone. A 401 or a 403 goes to the gate.

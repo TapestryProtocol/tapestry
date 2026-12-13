@@ -1,7 +1,7 @@
 # Test Plan: Story 2 — Opening a node from its tapestryKey, and Not found
 
 **Story:** `engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md`
-**ADR:** `engineering-team/decisions/tapestry-explorer-connections/0004-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md`, with its Amendment 1 (ratified at this gate)
+**ADR:** `engineering-team/decisions/tapestry-explorer-connections/0005-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md`, with its Amendment 1 (ratified at this gate)
 **Date:** 2026-12-12
 **Loom:** A11.8
 
@@ -142,7 +142,7 @@ Stories 5 and 7 of this epic reached staging while this story was in review. Sto
 |---|---|---|
 | More path after the key written so is `open` (item 2; replaced at review round 4, below, where all but `{key}/relationships` answer `more`) | NA12: `{key}/relationships`, `{key}/more`, `{key}/x/y`, `{key}/overview`, `{key}/{key}` and `{key}/{KEY}` are open. NA6 drops `{key}/more` and `{key}/x/y` from found, and gains `{KEY}/relationships` and `{key}./more`. NA7 swaps its two cases that are now open for `{KEY}/{key}` and `x/{key}/{key}` | the old reader answered found, so `/explorer/node/{key}/relationships` moved to the word's "Overview" and story 5's tab never opened |
 | A segment holding no key, then "relationships", is `open` (item 2) | NA12: `hello/relationships` is open with `hello`; `hello/overview`, `hello/relationships/x` and `{key}/relationships/{other key}` are none | the old reader answered none for it |
-| This ADR's number (item 1) | LK2 checks that the catalog's bullet cites `tapestry-explorer-connections/0004` | the bullet cited 0002, which is now story 5's ADR |
+| This ADR's number (item 1) | LK2 checks that the catalog's bullet cites `tapestry-explorer-connections/0005` | the bullet cited 0002, which is now story 5's ADR; after the first merge it cited 0004, which the second merge (2026-12-13) found taken by story 4's ADR |
 
 Every rendered NK test passed unchanged on the merge: story 5's `*` route still brought `/explorer/node/{key}/x` to the short address with `replace`. Story 5's and story 7's own suites pass on the merged tree.
 

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
+import { isNonWordKind } from '@tapestry/explorerNonWord';
+import { NonWordRelationships } from './NonWordPage';
 import {
   kindLabel,
   neighborName,
@@ -57,7 +59,7 @@ function GoToPage({ pages, onPage, disabled }) {
 function OtherNodeCell({ node, link }) {
   const { text, workedOut } = neighborName(node);
   const label = text !== null ? text : <span className="caption">{WORDS.X84}</span>;
-  const content = node && node.isWord
+  const content = node && (node.isWord || isNonWordKind(node.kind))
     ? <Link {...link({ node: node.tapestryKey }, { name: text })} className="explorer-link">{label}</Link>
     : label;
   return (
@@ -144,6 +146,12 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
 }
 
 export default function WordRelationships() {
+  const ctx = useOutletContext();
+  if (ctx.nonWord) return <NonWordRelationships />;
+  return <WordRelationshipsView />;
+}
+
+function WordRelationshipsView() {
   const { nodeKey, onReadStatus } = useOutletContext();
   const { link } = useTrailLinks();
   const [search, setSearch] = useSearchParams();

@@ -168,10 +168,10 @@ const KIND_CASES = [
   ['property', true, 'property', 'sample property'],
   ['tapestry', true, 'tapestry', 'sample tapestry'],
   ['word', true, 'word', 'sample word'],
-  ['placeholder', false, 'placeholder', null, 'placeholder for missing event'],
-  ['person-node', false, 'person node', null, 'person 77777777…'],
+  ['placeholder', true, 'placeholder', null, 'placeholder for missing event'],
+  ['person-node', true, 'person node', null, 'person 77777777…'],
   ['outside', false, 'outside every concept', 'sample outside'],
-  ['tag-node', false, 'tag node', 'sample tag neighbor'],
+  ['tag-node', true, 'tag node', 'sample tag neighbor'],
 ];
 
 function relItem(type, direction, from, to, neighbor) {
@@ -774,13 +774,14 @@ test('WRP4: self-loop once under From only, mono plain-text types, word-only tra
     const fromText = flat(text(fromCard));
     for (const [_slug, isWord, label, ownName, worked] of KIND_CASES) {
       assert(fromText.includes(label), `From table shows kind label ${show(label)}`);
-      if (ownName) {
-        const anchors = linksNamed(fromCard, ownName);
+      const targetText = ownName || worked;
+      if (targetText) {
+        const anchors = linksNamed(fromCard, targetText);
         if (isWord) {
           assert(anchors.length >= 1 && anchors[0].props.href.includes(`route=${route}.${K.selfWord}`),
-            `word neighbor ${ownName} links through useTrailLinks; got ${show(anchors[0] && anchors[0].props.href)}`);
+            `neighbor ${targetText} links through useTrailLinks; got ${show(anchors[0] && anchors[0].props.href)}`);
         } else {
-          assert(anchors.length === 0, `non-word neighbor ${ownName} stays plain text`);
+          assert(anchors.length === 0, `outside neighbor ${targetText} stays plain text`);
         }
       }
       if (worked) {

@@ -130,6 +130,6 @@ The check figures of criterion 1 come from the read-only reads that story 7's pl
 
 ## Linked artifacts
 
-- ADR: [0004-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md](../../decisions/tapestry-explorer-connections/0004-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md)
+- ADR: [0005-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md](../../decisions/tapestry-explorer-connections/0005-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md)
 - Test plan: [2-opening-a-node-from-its-tapestrykey-and-not-found.test-plan.md](2-opening-a-node-from-its-tapestrykey-and-not-found.test-plan.md)
 - Review: [2-opening-a-node-from-its-tapestrykey-and-not-found.md](../../reviews/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md)

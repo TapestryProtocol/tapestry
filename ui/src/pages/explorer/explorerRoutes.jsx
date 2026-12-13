@@ -33,7 +33,7 @@ import RelationshipPage from './RelationshipPage';
  *   /explorer/node/{key}/...           any other path under a word: the word page's guard reads it first. With no
  *                                      other key, it moves it to the word's "Overview", or its tab in other letters
  *                                      to the tab, with replace and the query kept; a second key shows the
- *                                      not-found card (ADR tapestry-explorer-connections/0004 Decision 2 and
+ *                                      not-found card (ADR tapestry-explorer-connections/0005 Decision 2 and
  *                                      Amendment 3)
  *   /explorer/...                      any other path: the Concepts table, with replace
  *
@@ -77,7 +77,7 @@ const explorerRoutes = [
       { index: true, element: <WordOverview /> },
       { path: 'relationships', element: <WordRelationships /> },
       // Any other path: WordPage's guard reads it first and, before the page reads, moves it or shows the not-found card
-      // (ADR tapestry-explorer-connections/0004 Decision 2 and Amendment 3), so nothing this story opens reaches here.
+      // (ADR tapestry-explorer-connections/0005 Decision 2 and Amendment 3), so nothing this story opens reaches here.
       { path: '*', element: <ToWordOverview /> },
     ],
   },

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { nodeAddressOf, nodePath } from '@tapestry/explorerAddress';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { kindLine, orderChecks, seenFrom, sentenceOf, titleFail, wordOutcome } from '@tapestry/explorerWord';
-import { nodeAddressOf, nodePath } from '@tapestry/explorerAddress';
+import { isNonWordKind } from '@tapestry/explorerNonWord';
 import FailurePanel from './FailurePanel';
 import KindLine from './KindLine';
 import Mark from './Mark';
 import NoNode from './NoNode';
 import NotFound from './NotFound';
+import { NonWordHead } from './NonWordPage';
 import { Bars } from './Reading';
 import { Card } from './ds/Card';
 import { Sentence } from './ValidationNodes';
@@ -16,18 +18,19 @@ import { IN, readAnswer, useReadOne } from './readAll';
 import { useTrailLinks } from './useTrail';
 
 /**
- * /explorer/node/{key}: one word's page shell (tapestry-explorer-read #5, #6; tapestry-explorer-connections #5, ADR
- * tapestry-explorer-connections/0002 Decisions 2 and 4). Renders the shared head (and title-fail block when present),
- * WordTabs ("Overview", "Relationships", plain-text "Advanced"), and the active tab child route via <Outlet />.
+ * /explorer/node/{key}: one word's or non-word node's page shell (tapestry-explorer-read #5, #6;
+ * tapestry-explorer-connections #5; tapestry-explorer-nodes #2, ADR tapestry-explorer-nodes/0002).
  *
  * Before it mounts, the guard reads the node's address as it arrived (nodeAddressOf; ADR
- * tapestry-explorer-connections/0004 Decision 2 and Amendment 3): a key in another form moves to its short address,
+ * tapestry-explorer-connections/0005 Decision 2 and Amendment 3): a key in another form moves to its short address,
  * and no key or two keys show the not-found card with no read. A key that names no node, or that is no tapestryKey at
- * all, draws the not-found card of P14 (NoNode, ADR tapestry-explorer-connections/0004 Decision 3).
+ * all, draws the not-found card of P14 (NoNode, ADR tapestry-explorer-connections/0005 Decision 3).
  */
 
 const PAGE = '/api/tapestry/graph/list-validation-nodes';
 const CHECK = '/api/tapestry/graph/check-node';
+const NON_WORD = '/api/tapestry/graph/describe-non-word';
+const KEY_RE = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
 
 const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
 
@@ -81,7 +84,25 @@ function UncheckedWord({ nodeKey, data, seen, keptFrom, onReadStatus }) {
   );
 }
 
-// The guard (ADR tapestry-explorer-connections/0004 Decision 2, as its Amendments 1 and 3 change it) reads the address
+function NonWordShell({ nodeKey, data, onReadStatus }) {
+  const location = useLocation();
+  const relPath = nodePath(nodeKey, null, 'relationships');
+  if (data.kind === 'change-entry' && location.pathname === relPath) {
+    return <Navigate to={`${nodePath(nodeKey)}${location.search}`} replace />;
+  }
+  const title = typeof data.workedOutName === 'string' && data.workedOutName !== '' ? data.workedOutName : WORDS.X84;
+  return (
+    <>
+      <NonWordHead data={data} />
+      {data.kind === 'change-entry'
+        ? <span className="explorer-tab explorer-tab-plain explorer-advanced-solo body-small">{WORDS.X126[2]}</span>
+        : <WordTabs nodeKey={nodeKey} title={title} from={null} />}
+      <Outlet context={{ nodeKey, nonWord: data, onReadStatus }} />
+    </>
+  );
+}
+
+// The guard (ADR tapestry-explorer-connections/0005 Decision 2, as its Amendments 1 and 3 change it) reads the address
 // as it arrived, from the pathname rather than the router's param. One tapestryKey in another form moves to its short
 // address with replace, so Back skips what arrived; no key or two keys draw the not-found card with what the address
 // held, and send no read. More path after a key written so moves to the word's address, or to its tab when the path
@@ -116,15 +137,34 @@ function OneWord({ nodeKey }) {
       if (!live) return;
       let outcome = wordOutcome(status, body);
       if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, data: null }); return; }
+      if (outcome === 'not-word' || (outcome === 'not-found' && KEY_RE.test(nodeKey))) {
+        const nw = await readAnswer(NON_WORD, { node: nodeKey, pov: 'everyone' });
+        if (!live) return;
+        if (nw.status === 401 || nw.status === 403) { onReadStatus(nw.status); setPage({ outcome: 'refused', data: null }); return; }
+        if (nw.status === 404 && nw.body && nw.body.code === 'unknown-node') { setPage({ outcome: 'not-found', data: null }); return; }
+        if (nw.status !== 200 || !nw.body || nw.body.success !== true || !nw.body.data || typeof nw.body.data.kind !== 'string') {
+          setPage({ outcome: 'failed', data: null });
+          return;
+        }
+        if (isNonWordKind(nw.body.data.kind)) {
+          setPage({ outcome: 'non-word', data: nw.body.data });
+          return;
+        }
+        setPage({ outcome: 'not-word', data: nw.body.data });
+        return;
+      }
       if (outcome === 'word' && !Array.isArray(body.data.validationNodes)) outcome = 'failed';
-      setPage({ outcome, data: outcome === 'word' || outcome === 'not-word' ? body.data : null });
+      setPage({ outcome, data: outcome === 'word' ? body.data : null });
     })();
     return () => { live = false; };
   }, [nodeKey, run, onReadStatus]);
 
   useEffect(() => {
     if (page.outcome === 'not-found') here({ key: nodeKey, gone: true });
-    else if (page.outcome === 'word' || page.outcome === 'not-word') {
+    else if (page.outcome === 'non-word') {
+      const data = page.data;
+      here({ key: nodeKey, name: data.workedOutName || (data.node && data.node.name) || null, place: null });
+    } else if (page.outcome === 'word' || page.outcome === 'not-word') {
       const data = page.data;
       here({ key: nodeKey, name: data.node && data.node.name, place: data.place === undefined ? null : data.place });
     }
@@ -162,6 +202,8 @@ function OneWord({ nodeKey }) {
     body = <NoNode tapestryKey={nodeKey} />;
   } else if (page.outcome === 'not-word') {
     body = <NotFound title={named(page.data.node && page.data.node.name)} />;
+  } else if (page.outcome === 'non-word') {
+    body = <NonWordShell nodeKey={nodeKey} data={page.data} onReadStatus={onReadStatus} />;
   } else if (page.outcome === 'word') {
     const Word = page.data.validationNodes.length ? CheckedWord : UncheckedWord;
     body = <Word nodeKey={nodeKey} data={page.data} seen={seen} keptFrom={keptFrom} onReadStatus={onReadStatus} />;

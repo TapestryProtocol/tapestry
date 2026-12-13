@@ -1,9 +1,9 @@
-# ADR 0004: The short address, the key in a mangled address, and the not-found card
+# ADR 0005: The short address, the key in a mangled address, and the not-found card
 
 **Status:** Accepted
 **Date:** 2026-12-12
 **Story:** `engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md`
-**Number:** 0002 on this story's branch until the merge with staging; 0004 since (Amendment 3, item 1).
+**Number:** 0002 on this story's branch until the merge with staging; 0004 from then until the second merge with staging; 0005 since (Amendment 3, item 1).
 
 ## Context
 
@@ -253,7 +253,7 @@ Round 2's other findings change tests and comments only.
 
 **Found at the merge.** While this story was in review, two other stories of this epic reached staging: #5, a word's Relationships tab, with ADR `0002-a-words-relationships-tab`, and #7, a relationship's page, with ADR `0003`. Two things follow.
 
-**1. This ADR's number.** It was 0002 on this story's branch, but story 5's ADR took 0002 on staging first. This ADR is now 0004. Every citation of it in this story's files says 0004. Story 5's citations of its own 0002 stand.
+**1. This ADR's number.** It was 0002 on this story's branch, but story 5's ADR took 0002 on staging first, so this ADR became 0004. Then, during review rounds 4 and 5, story 4 (links by key in a word) reached staging with its own ADR `0004-links-by-key-in-a-word`, and a second merge with staging (2026-12-13) moved this ADR to 0005. Every citation of it in this story's files says 0005, except the review's rounds 4 and 5, which record the number it had then. Story 5's citations of its own 0002 and story 4's of its own 0004 stand.
 
 **2. The word page's routes.** Story 5 made `node/:key` a parent route with three children:
 - the word's own address opens its Overview;

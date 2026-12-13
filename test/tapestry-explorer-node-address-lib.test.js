@@ -3,7 +3,7 @@
  * tapestry-explorer-connections #2: the reader of a node's address, and where an agent or a tool reads a node's link.
  *
  * Story: engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md
- * ADR:   engineering-team/decisions/tapestry-explorer-connections/0004-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-connections/0005-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md
  * Plan:  engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.test-plan.md
  *
  * Stack-free and pure. `nodeAddressOf(pathname)` in src/lib/explorerAddress.js (ADR Decision 1, as Amendment 1 changes
@@ -55,7 +55,7 @@ const ROOT = path.resolve(__dirname, '..');
 const LIB = path.join(ROOT, 'src/lib/explorerAddress.js');
 const SKILL = path.join(ROOT, 'clients/cli/skill/SKILL.md');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
-const ADR = 'ADR tapestry-explorer-connections/0004';
+const ADR = 'ADR tapestry-explorer-connections/0005';
 const NL = String.fromCharCode(10);
 
 const tests = [];
@@ -244,7 +244,7 @@ test('LK2 [AC7]: the operations catalog\'s conventions say the same in a bullet 
   if (!/\bopens? no page\b|\bnever opens?\b/i.test(t)) missing.push('that tools open no page (criterion 7: "says the same")');
   if (!/\beach node\b/i.test(t)) missing.push('a link for each node');
   if (!/\bD62\b/.test(t)) missing.push('PRD D62');
-  if (!/tapestry-explorer-connections\/0004/.test(t)) missing.push('ADR tapestry-explorer-connections/0004');
+  if (!/tapestry-explorer-connections\/0005/.test(t)) missing.push('ADR tapestry-explorer-connections/0005');
   assert(!missing.length, `the bullet says ${missing.join('; ')} (Decision 5)`);
 });
 

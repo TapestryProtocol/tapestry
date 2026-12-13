@@ -33,7 +33,7 @@
  *                        from a word page's; route read by readRoute. The graph's three tabs carry no route (picture:
  *                        ADR tapestry-explorer-connections/0001 Amendment 3).
  *
- * A node's address as it arrives (ADR tapestry-explorer-connections/0004 Decision 1, as its Amendments 1 and 2 change
+ * A node's address as it arrives (ADR tapestry-explorer-connections/0005 Decision 1, as its Amendments 1 and 2 change
  * it). A link that a chat or a mail hands on can come with marks around its key, in capital letters, or with more path.
  * The rest is the path's segments after /explorer/node, empty ones dropped. In each, a run of percent escapes decodes
  * as one; a run that is not UTF-8 decodes character by character, and an escape that does not decode stays as it

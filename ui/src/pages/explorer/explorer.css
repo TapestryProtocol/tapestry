@@ -702,7 +702,7 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* The not-found card of P14 (ADR tapestry-explorer-connections/0004 Decision 3; R3-NotFound): its lines stand at the
+/* The not-found card of P14 (ADR tapestry-explorer-connections/0005 Decision 3; R3-NotFound): its lines stand at the
    start, no wider than the prose container; the key, or what the address held, wraps anywhere; each link is 44 px
    high. */
 .explorer .explorer-no-node {
@@ -1451,3 +1451,52 @@
   width: var(--input-w);
   height: var(--skeleton-h);
 }
+
+/* Links by key in WordFields (tapestry-explorer-connections #4; ADR 0004). */
+.explorer .explorer-field-caption {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+}
+.explorer .explorer-text-link-wrap {
+  position: relative;
+  display: inline;
+}
+.explorer .explorer-link-hint {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: var(--space-1);
+  z-index: var(--z-hint);
+  max-width: var(--panel-w);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--text-body);
+  box-shadow: var(--shadow-lg);
+  white-space: normal;
+}
+:root[data-appearance="dark"] .explorer .explorer-link-hint {
+  border-color: var(--text-muted);
+}
+
+/* Non-word nodes: standalone Advanced label and What changed sub-table (tapestry-explorer-nodes #2; ADR 0002). */
+.explorer .explorer-advanced-solo {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+.explorer .explorer-change-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.explorer .explorer-change-table th,
+.explorer .explorer-change-table td {
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-change-table th {
+  font-weight: var(--font-weight-semibold);
+}
+

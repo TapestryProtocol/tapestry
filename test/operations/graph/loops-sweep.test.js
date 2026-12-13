@@ -187,6 +187,9 @@ const CALLS = () => {
     ...['Robin', 'Tom', 'Felix', 'Self', 'Ring A'].map((n) => get(`sw35-${n}`, 'list-node-relationships', { node: k[n], pov: 'everyone' })),
     get('sw36-describe', 'describe-relationship', { type: CT.PROP, from: k['Ring A'], to: k['Ring B'], pov: 'everyone' }),
     get('sw36-record', 'find-relationship-record', { type: CT.PROP, from: k['Ring A'], to: k['Ring B'], pov: 'everyone' }),
+    get('sw37-links', 'list-node-links', { node: k.Robin, pov: 'everyone' }),
+    get('sw38-describe-non-word', 'describe-non-word', { node: k.Robin, pov: 'everyone' }),
+    get('sw38-lookup-nodes', 'lookup-nodes', { nodes: [k.Robin, k.Self], pov: 'everyone' }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -380,6 +383,13 @@ test('SW36 [AC12, AC13; story tapestry-explorer-connections #7, ADR 0003 Decisio
   `SW36 describe-relationship over loop; got ${show(dr)}`);
   const fr = ok('sw36-record');
   assert(fr.type === CT.PROP && fr.record === null, `SW36 find-relationship-record over loop; got ${show(fr)}`);
+});
+
+test('SW38 [AC12, AC13; story tapestry-explorer-nodes #2, ADR 0002 Decisions 1 and 2]: graph describe-non-word and lookup-nodes answer inside their time over the six loops', () => {
+  const dnw = ok('sw38-describe-non-word');
+  assert(dnw.kind === 'word' && dnw.node && dnw.node.tapestryKey === keyOf('Robin'), `SW38 describe-non-word; got ${show(dnw)}`);
+  const ln = ok('sw38-lookup-nodes');
+  assert(Array.isArray(ln.nodes) && ln.nodes.length === 2 && ln.nodes.every((n) => n.exists), `SW38 lookup-nodes; got ${show(ln)}`);
 });
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
@@ -814,8 +824,8 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
-  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record'], paths: 4 },
-  'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields', 'graph describe-relationship'], paths: 1 },
+  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record', 'graph list-node-links', 'graph describe-non-word', 'graph lookup-nodes'], paths: 4 },
+  'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields', 'graph describe-relationship', 'graph list-node-links'], paths: 1 },
   'src/operations/catalog/graph/create-set.js': { ops: ['graph create-set'], paths: 0 },
   'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },
   'src/operations/catalog/graph/describe-concept.js': { ops: ['graph describe-concept'], paths: 0 },

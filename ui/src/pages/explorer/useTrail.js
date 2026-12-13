@@ -85,7 +85,7 @@ const UUID_TEXT = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-
 
 // The page's own step joins the trail only when its key reads back as one step of its own kind: a key part holding two
 // keys joined by "." would read as two, with links and a read of a name, and a node's key such as concepts or c-{key}
-// as a step of another kind (ADR tapestry-explorer-connections/0004 Amendment 2, items 1 and 6).
+// as a step of another kind (ADR tapestry-explorer-connections/0005 Amendment 2, items 1 and 6).
 function oneStep(step) {
   const read = readRoute(writeRoute([step]));
   if (!read || read.length !== 1) return null;
