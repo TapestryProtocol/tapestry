@@ -95,7 +95,7 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
             <tbody>
               {rows.map((row, idx) => (
                 <tr key={`${row.type}-${row.from}-${row.to}-${idx}`}>
-                  <th scope="row" className="body-small"><code className="mono">{row.type}</code></th>
+                  <th scope="row" className="body-small"><Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } }, { table: 'relationships' })} className="explorer-link mono">{row.type}</Link></th>
                   <td className="body-small"><OtherNodeCell node={row.node} link={link} /></td>
                   <td className="body-small">{kindLabel(row.node && row.node.kind, WORDS)}</td>
                 </tr>

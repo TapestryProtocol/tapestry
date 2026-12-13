@@ -40,7 +40,7 @@ function Step({ item, onMore, grab }) {
   if (item.more !== undefined) {
     return <button type="button" className="explorer-text-control body-small" onClick={onMore}>{fill(WORDS.X17, { n: item.more })}</button>;
   }
-  const name = item.key ? 'explorer-trail-name mono' : 'explorer-trail-name';
+  const name = item.key || item.mono ? 'explorer-trail-name mono' : 'explorer-trail-name';
   if (item.current) return <span className={`${name} explorer-trail-current`} aria-current="page">{item.label}</span>;
   if (item.href) return <Link ref={grab} to={item.href} className={`${name} explorer-link`} aria-label={item.whole || undefined}>{item.label}</Link>;
   return <span ref={grab} tabIndex={-1} className={name}>{item.label}</span>;

@@ -13,6 +13,7 @@ import WordOverview from './WordOverview';
 import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
+import RelationshipPage from './RelationshipPage';
 
 /**
  * The Explorer's child routes (ADR tapestry-explorer-read/0003 Decision 5; ADR tapestry-explorer-read/0004 Decision 4;
@@ -74,6 +75,7 @@ const explorerRoutes = [
   },
   { path: 'nodes', element: <NodesPage /> },
   { path: 'picture', element: <PicturePage /> },
+  { path: 'relationship/:type/:from/:to', element: <RelationshipPage /> },
   { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },
 ];
 

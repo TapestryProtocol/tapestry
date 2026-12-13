@@ -1021,7 +1021,7 @@ test('WL20: WORDS holds each id of Decision 8 as its row in the words file holds
   for (const [id, value] of Object.entries(want)) {
     if (id in WORDS && !same(WORDS[id], value)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(value)} (words file line ${rowOf(id).line})`);
   }
-  for (const id of ['RS9', 'RL2', 'RL3']) if (id in WORDS) wrong.push(`WORDS holds ${id}, which serves no word page under D59`);
+  for (const id of ['RL2']) if (id in WORDS) wrong.push(`WORDS holds ${id}, which serves no word page under D59`);
   assert(wrong.length === 0, `WL20: ${wrong.join('; ')} (${ADR} Decision 8: "WORDS gains, each by its id and verbatim ... RS9, RL2 and RL3 ... stay out"; ${PLAN_WORDS})`);
 });
 

@@ -43,6 +43,7 @@ const CONCEPT_PATH = '/explorer/concept';
 const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships'];
 const NODE_PATH = '/explorer/node';
 const NODE_TABS = ['overview', 'relationships'];
+const RELATIONSHIP_PATH = '/explorer/relationship';
 const NODES_PATH = '/explorer/nodes';
 const PICTURE_PATH = '/explorer/picture';
 
@@ -62,12 +63,30 @@ function nodePath(key, from, tab) {
   return typeof from === 'string' && from !== '' ? `${base}?from=${from}` : base;
 }
 
+function relationshipPath(type, from, to) {
+  return `${RELATIONSHIP_PATH}/${type}/${from}/${to}`;
+}
+
 const TABLE_STEPS = ['concepts', 'nodes', 'elements', 'sets', 'properties', 'core', 'relationships'];
 const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+const TYPE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+
+function readRelStep(part) {
+  // r-{TYPE}-{36-char-from}-{36-char-to}: `-` never appears in TYPE, and UUIDs are fixed 36 chars.
+  if (!part.startsWith('r-') || part.length < 77) return null;
+  const to = part.slice(-36);
+  const dashTo = part.charAt(part.length - 37);
+  const from = part.slice(-73, -37);
+  const dashFrom = part.charAt(part.length - 74);
+  const type = part.slice(2, -74);
+  if (dashTo !== '-' || dashFrom !== '-' || !TYPE.test(type) || !KEY.test(from) || !KEY.test(to)) return null;
+  return { relationship: { type, from, to } };
+}
 
 function readStep(part) {
   if (TABLE_STEPS.includes(part)) return { table: part };
   if (part === '~') return { cut: true };
+  if (part.startsWith('r-')) return readRelStep(part);
   if (part.startsWith('c-') && KEY.test(part.slice(2))) return { concept: part.slice(2) };
   if (KEY.test(part)) return { node: part };
   return null;
@@ -87,6 +106,7 @@ function readRoute(text) {
 function writeStep(step) {
   if (step.cut) return '~';
   if (step.table) return step.table;
+  if (step.relationship) return `r-${step.relationship.type}-${step.relationship.from}-${step.relationship.to}`;
   if (step.concept) return `c-${step.concept}`;
   return step.node;
 }
@@ -121,7 +141,17 @@ function pageOf(pathname, search) {
       route,
     };
   }
+  if (segs[1] === 'relationship' && segs.length === 5) {
+    return {
+      ...page,
+      kind: 'relationship',
+      type: segs[2],
+      from: segs[3],
+      to: segs[4],
+      route,
+    };
+  }
   return page;
 }
 
-module.exports = { CONCEPTS_PATH, TABS, NODE_TABS, conceptPath, tabOf, NODE_PATH, nodePath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { CONCEPTS_PATH, TABS, NODE_TABS, conceptPath, tabOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };

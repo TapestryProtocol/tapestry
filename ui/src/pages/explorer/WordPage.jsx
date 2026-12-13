@@ -25,13 +25,13 @@ const CHECK = '/api/tapestry/graph/check-node';
 const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
 
 function Head({ data, fail }) {
-  const line = kindLine(data.concepts.map((c) => ({ ...c, name: named(c.name) })));
+  const line = kindLine(data.concepts.map((c) => ({ ...c, name: named(c.name) })), { relationshipRecord: data.relationshipRecord === true });
   return (
     <>
       <div className="explorer-head">
-        <KindLine kind={parts(WORDS[line.id], line.fills)} />
+        <KindLine kind={line.id === 'K19' ? WORDS.K19.kind : parts(WORDS[line.id], line.fills)} />
         <h1 className="h2">{named(data.node && data.node.name)}</h1>
-        <p className="body-small explorer-sentence">{WORDS.T2}</p>
+        <p className="body-small explorer-sentence">{line.id === 'K19' ? WORDS.K19.sentence : WORDS.T2}</p>
       </div>
       {fail && (
         <div className="explorer-title-fail">

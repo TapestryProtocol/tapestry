@@ -93,7 +93,7 @@ function validatorFor(schema) {
 }
 
 /** One check, by D59's four rules in order. `stored` is _word.js's storedJsonOf answer for the node. */
-function checkOf(s, concept, stored) {
+function checkOf(s, concept, stored, opts = {}) {
   const base = { schema: { tapestryKey: s.tapestryKey, name: s.name }, concept: { tapestryKey: concept.tapestryKey, name: concept.name, key: concept.key } };
   const label = `${concept.name ? `"${concept.name}"` : concept.tapestryKey}'s JSON schema node (${s.tapestryKey})`;
   const unusable = (problem) => ({ ...base, outcome: 'unchecked', cause: 'schema', problem, findings: [] });
@@ -101,7 +101,10 @@ function checkOf(s, concept, stored) {
   if (read.problem) return unusable(read.problem);
   const v = validatorFor(read.schema);
   if (v.problem) return unusable(`${label}: ${v.problem}`);
-  if (stored.missing) return { ...base, outcome: 'fails', cause: 'no-json', problem: null, findings: [] };
+  if (stored.missing) {
+    if (opts.noDocument) return { ...base, outcome: 'unchecked', cause: 'no-document', problem: null, findings: [] };
+    return { ...base, outcome: 'fails', cause: 'no-json', problem: null, findings: [] };
+  }
   if (!stored.json) return { ...base, outcome: 'unchecked', cause: 'unreadable-json', problem: null, findings: [] };
   const r = v.check(stored.json);
   if (r.fits) return { ...base, outcome: 'passes', cause: null, problem: null, findings: [] };
@@ -141,7 +144,7 @@ const CHECK = {
       properties: { ...REF, key: { type: 'string', nullable: true, description: "Its header's key, oKeys.singular, else its singular name's; null when it has none" } },
     },
     outcome: { type: 'string', enum: ['passes', 'fails', 'unchecked'], description: 'passes, fails, or unchecked when it could not be checked' },
-    cause: { type: 'string', nullable: true, enum: ['schema', 'no-json', 'unreadable-json', null], description: "schema: the JSON Schema can't be used; no-json: the store holds no Tapestry JSON for the node; unreadable-json: what it holds isn't an object, or can't be decoded; null when the check ran" },
+    cause: { type: 'string', nullable: true, enum: ['schema', 'no-json', 'no-document', 'unreadable-json', null], description: "schema: the JSON Schema can't be used; no-json: the store holds no Tapestry JSON for the node; no-document: relationship record holding no JSON document; unreadable-json: what it holds isn't an object, or can't be decoded; null when the check ran" },
     problem: { type: 'string', nullable: true, description: "With cause schema, why it can't be used, in _schemas.js's words; else null" },
     findings: { type: 'array', items: FINDING, description: 'With fails and no cause, one for each of ajv\'s errors, in its order; else empty' },
   },
