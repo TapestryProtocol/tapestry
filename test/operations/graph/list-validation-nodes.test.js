@@ -89,7 +89,7 @@ const NODES = path.join(ROOT, 'src/operations/catalog/graph/_nodes.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const ADR = 'ADR tapestry-explorer-read/0005';
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
-const ANSWER_KEYS = ['concepts', 'node', 'place', 'pov', 'validationNodes'];
+const ANSWER_KEYS = ['concepts', 'node', 'place', 'pov', 'relationshipRecord', 'validationNodes'];
 const ADR_PLACE = 'ADR tapestry-explorer-connections/0001';
 const AS = ['conceptHeader', 'coreNodesGraph', 'conceptGraph', 'element', 'jsonSchema', 'primaryProperty', 'properties', 'property', 'propertyTreeGraph', 'set', 'superset'];
 const CONCEPT_KEYS = ['name', 'tapestryKey'];
@@ -280,6 +280,8 @@ test('VN6: the answer is { node, pov, concepts, validationNodes, place }: node i
   assert(!badPlaces.length, `place is null or { as, concept: { tapestryKey, name } }, as one of ${show(AS)} (${ADR_PLACE} Decision 3); got ${show(badPlaces.slice(0, 2))}`);
   const crate = ok(a, 'plain').concepts.find((c) => c.tapestryKey === k.crate);
   assert(crate && crate.name === 'crate', `a concept's name is its header's tapestryValue, else its name (test plan): crate's header holds tapestryValue "crate" and name "crate (its old name)"; got ${show(crate)}`);
+  assert(ok(a, 'record').relationshipRecord === true && ok(a, 'rover').relationshipRecord === false && ok(a, 'spot').relationshipRecord === false && ok(a, 'dog-header').relationshipRecord === false,
+    'VN6: relationshipRecord is true for record and false for non-record words');
 });
 
 let DECLARED = null;

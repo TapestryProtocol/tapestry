@@ -35,6 +35,7 @@ module.exports = {
     "The concept's properties are the authority for its JSON Schema: each property node holds its piece of the schema, and the concept's JSON schema node is rebuilt from them in the same write, so every reader of it, the rule `element-fits-schema` among them, reads the change. Nothing is signed or sent anywhere: the new node is the one the nostr import would make of the letter today's create-property would sign, corrected, at BIBLE §9's address under its parent.",
     "The first write on a concept whose property nodes aren't in line with its schema, as every concept made before these writes is, first gives each field the schema lists a node of its own, rewrites a node made by today's routes from the schema, and takes out one the schema doesn't list, kept whole in the change entry; `caughtUp` lists what that changed. The schema's top level gets what the json-schema concept requires and it lacks (`filledIn`). These writes keep only a wrapped schema, whose one top-level property is the concept's key, with typed fields, at most 32 levels and 1,000 properties under it.",
     "`elements` judges the concept's elements, each by its tapestryJson as the rule `element-fits-schema` judges an element as it stands, against the schema before and after: which stop fitting, how many already didn't, how many couldn't be judged. None of it stops the write. A marked field can't be taken out or change type (`marked-field`). Safe to repeat: the same property again changes nothing and answers `already-exists`; a property of that name holding something else is refused (`name-in-use`), naming what differs. Only this instance's own concepts change, firmware's aside; for one with a letter, `letterOutOfDate` says it no longer matches it.",
+    "The concept's Properties Set is a set under property's superset whose elements are the concept's properties: the primary property and every property under it. Each property write keeps it so, and brings in line one made before that: it labels it Set, links it under property's superset and makes each property an element of it, where it lacks any of these, deleting nothing. `propertiesSet` says what it added, and is null for a concept with no Properties Set, for which none is made, or whose Properties Set another author wrote, which is left as it is.",
   ].join('\n\n'),
   inputs: {
     concept: N.keyInput("The tapestryKey of the concept's header"),
@@ -49,7 +50,7 @@ module.exports = {
     description: 'The property as it now is; whether it was added or already there; what catching up changed first; what the write filled in; the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
-      required: ['outcome', 'property', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'change'],
+      required: ['outcome', 'property', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'propertiesSet', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['added', 'already-exists'], description: 'added, or already-exists when a property of that name at that place already held what was asked' },
         property: P.PROPERTY,
@@ -58,6 +59,7 @@ module.exports = {
         elements: P.ELEMENTS,
         letterOutOfDate: P.LETTER,
         cacheOutOfDate: P.CACHE,
+        propertiesSet: P.PROPERTIES_SET,
         change: CHANGE_ENTRY,
       },
     },
@@ -126,6 +128,7 @@ module.exports = {
         elements: done.elements,
         letterOutOfDate: done.letterOutOfDate,
         cacheOutOfDate: done.cacheOutOfDate,
+        propertiesSet: done.propertiesSet,
       },
       changes: done.changes,
     };

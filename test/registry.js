@@ -567,6 +567,11 @@ const suites = [
   // test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-nodes-lib.test.js' },
   { file: 'tapestry-explorer-nodes.test.js' },
+  // tapestry-explorer-nodes #2 (ADR tapestry-explorer-nodes/0002): pages for a node that is not a word (tag node,
+  // change entry, person node, placeholder). Its pure module (explorerNonWord.js, new words) and NonWordPage/WordPage
+  // rendered in Node through test/helpers/jsxRender.js. Stack-free.
+  { file: 'tapestry-explorer-non-word-lib.test.js' },
+  { file: 'tapestry-explorer-non-word.test.js' },
   // tapestry-explorer-connections #1 (ADR tapestry-explorer-connections/0001): the route in every address, the trail
   // "Where you are" and "Copy link". Its pure modules (the route's spelling in explorerAddress.js, the trail's rules in
   // explorerTrail.js, the new words), and the Explorer through ExplorerPage and its routes, rendered in Node through
@@ -574,6 +579,31 @@ const suites = [
   // test/operations/graph/list-validation-nodes.test.js. Stack-free.
   { file: 'tapestry-explorer-trail-lib.test.js' },
   { file: 'tapestry-explorer-trail.test.js' },
+  // tapestry-explorer-connections #2 (ADR tapestry-explorer-connections/0005): a node by its tapestryKey, and Not
+  // found. Its pure reader of a node's address (nodeAddressOf in explorerAddress.js), and the link's form in the
+  // tapestry skill and the operations catalog. Its rendered tests, NK0 to NK9, are in tapestry-explorer-trail.test.js.
+  // Stack-free.
+  { file: 'tapestry-explorer-node-address-lib.test.js' },
+  // tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002): a word's Relationships tab. Its pure
+  // modules (explorerWordRelationships.js, extended explorerAddress.js and explorerTrail.js node tabs, the new words),
+  // and WordTabs/WordOverview/WordRelationships through explorerRoutes.jsx rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router. The read graph list-node-relationships has its own suite under
+  // test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-word-relationships-lib.test.js' },
+  { file: 'tapestry-explorer-word-relationships.test.js' },
+  // tapestry-explorer-connections #7 (ADR tapestry-explorer-connections/0003): a relationship's page. Its pure modules
+  // (explorerRelationship.js, relationship route/trail steps in explorerAddress.js and explorerTrail.js, K19/RS9/RL3
+  // word record support in explorerWord.js, and the new words), and RelationshipPage plus links from WordRelationships
+  // and RelationshipsTable rendered in Node through test/helpers/jsxRender.js. The reads graph describe-relationship and
+  // graph find-relationship-record have their own suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-relationship-lib.test.js' },
+  { file: 'tapestry-explorer-relationship.test.js' },
+  // tapestry-explorer-connections #4 (ADR tapestry-explorer-connections/0004): links by key in a word. Its pure module
+  // (explorerLinks.js, plus verbatim link/caption copy in explorerWords.js), and WordFields links, hints and captions
+  // rendered in Node through test/helpers/jsxRender.js. The read graph list-node-links (and extended list-node-fields)
+  // have their own suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-links-lib.test.js' },
+  { file: 'tapestry-explorer-links.test.js' },
   // tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001): the picture of a graph.
   // Its pure module (explorerPicture.js, the new words and address), and the Picture page through its route table,
   // rendered in Node through test/helpers/jsxRender.js. The read graph picture has its own suite under test/operations/graph/.

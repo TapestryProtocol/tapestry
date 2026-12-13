@@ -545,3 +545,7 @@ ADR graph-operations-first-slice/0105 (story 105) replaces Amendment 4, item 2's
 - A mark that arrives while a property write adds its field, or makes it plain, waits for the lock and is made, where item 2's run before the lock refused it.
 - A refused mark takes the lock too, and the rollback clears it.
 - Item 2's guard before apply, and its listing in the operations list and /docs, are gone. Item 3's lock order is unchanged.
+
+## Amendment 6 (2026-12-12, story graph-operations-first-slice #127): `commit` keeps the Properties Set in line
+
+ADR graph-operations-first-slice/0127 makes each concept's Properties Set a real set. `commit`, which every property write runs, now keeps it so after its own writes: it labels the set `Set`, links it under property's superset and makes each node of the concept's property tree an element of it, where it lacks any of these, and deletes nothing. A concept made before that story is brought in line by its first property write. Each write answers `propertiesSet`, what it added, or null for a concept with no Properties Set, for which none is made; a change entry that added something records a `properties-set-aligned` change. The text above stays as it was written.

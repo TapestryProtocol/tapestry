@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
+import { isNonWordKind } from '@tapestry/explorerNonWord';
 import {
   PAGE, FILTER_PAUSE, LABELS, SPEC, requestOf, pagedOf, labelsTail, kindWords, shownName, nameCaption, labelTags,
   conceptsCell, settleLabels, overOf, labelOff,
@@ -72,14 +73,15 @@ function LabelButton({ label, meaning, count, pressed, counted, onPress }) {
 }
 
 /** A row's name: its own, or its worked-out name with X84 as a caption under it, or X84 alone. */
-function nameWords(row) {
+function nameWords(row, to = null) {
   const name = shownName(row);
   const caption = nameCaption(row, WORDS);
-  if (name === null) return <span className="caption">{caption}</span>;
-  if (caption === null) return name;
+  const linked = (label) => (to ? <Link {...to} className="explorer-link">{label}</Link> : label);
+  if (name === null) return <span className="caption">{linked(caption)}</span>;
+  if (caption === null) return linked(name);
   return (
     <span className="explorer-worked-name">
-      <span>{name}</span>
+      <span>{linked(name)}</span>
       <span className="caption explorer-under-name">{caption}</span>
     </span>
   );
@@ -177,8 +179,8 @@ export default function NodesTable({ onReadStatus }) {
         key: 'name',
         term: WORDS.X168[0],
         width: '34%',
-        cell: (row) => (row.kind === 'word'
-          ? <Link {...link({ node: row.tapestryKey }, { route: false, name: row.name })} className="explorer-link">{nameWords(row)}</Link>
+        cell: (row) => (row.kind === 'word' || isNonWordKind(row.kind)
+          ? nameWords(row, link({ node: row.tapestryKey }, { route: false, name: row.name || row.workedOutName }))
           : nameWords(row)),
       },
       { key: 'kind', term: WORDS.X168[1], width: '16%', sortable: false, cell: (row) => kindWords(row.kind, WORDS) },

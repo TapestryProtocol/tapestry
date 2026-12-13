@@ -108,6 +108,17 @@ Some operations are the owner's alone: `lifecycle restore`, `lifecycle migrate`,
 1. Stop. Don't look for another operation that does the same thing, and never ask for the owner's key.
 2. Tell the owner what you meant to run, with its inputs, and why, and leave it to them to run it.
 
+## A link to a node, for your person
+
+When you make or change a node, hand your person a link to it, so they can see what you did. A node's link is the instance's web address, then `/explorer/node/`, then the node's tapestryKey:
+
+`https://tapestry.example.com/explorer/node/0a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d`
+
+- The web address is the origin of the instance the command ran against: the one you gave with `--instance <url>` or `TAPESTRY_INSTANCE`, else your default from `tapestry use <url>`. When that is on this machine (localhost, 127.0.0.1 or [::1]), use the address your person opens in a browser instead.
+- Write the link from a key you hold, with no read. A key names a node on one instance only.
+- The link opens the node's page in the Explorer, which only the instance's owner and its admins can open.
+- Give your person one link for each node you made or changed. Never open the page yourself: you read the graph through the operations.
+
 ## Answers, refusals and exit codes
 
 stdout carries only the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. Everything else goes to stderr.
@@ -131,7 +142,7 @@ Two habits save the most calls:
 | Job | Operations |
 |---|---|
 | Find | `graph resolve`, `graph search`, `graph list-concepts`, `graph list-nodes`, `graph list-labels`, `graph list-tapestries`, `graph history` |
-| Read | `graph describe-concept`, `graph describe-node`, `graph picture`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts`, `graph list-node-fields` |
+| Read | `graph describe-concept`, `graph describe-node`, `graph describe-non-word`, `graph describe-relationship`, `graph find-relationship-record`, `graph picture`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph list-node-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts`, `graph list-node-fields`, `graph list-node-links`, `graph lookup-nodes` |
 | Make | `graph create-concept`, `graph create-element`, `graph create-set`, `graph link-set`, `graph add-to-concept`, `graph add-property`, `graph enumerate`, `graph mark-field`, `graph add-relationship`, `graph batch` |
 | Change | `graph update-node`, `graph update-concept`, `graph update-property`, `graph set-schema`, `graph move-element`, `graph map-fields` |
 | Remove | `graph delete-node`, `graph delete-set`, `graph delete-concept`, `graph remove-from-concept`, `graph unlink-set`, `graph remove-relationship`, `graph remove-property`, `graph unenumerate`, `graph unmark-field` |
@@ -158,8 +169,8 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 - The whole graph's concept-level picture: `graph picture` gives every concept header paired with its superset, its own-concept enumerated properties, the solid class-thread relationships between pairs, and cross-concept joins through properties, schemas or nested sets, in one unpaged read.
 - The members of a concept or a set: `graph list-elements`. Give it a set to list only that set's elements.
 - A concept's parts, one kind at a time: `graph list-sets`, `graph list-properties` and `graph list-core-nodes`.
-- Relationships: `graph list-relationships` for one node's, in and out. `graph list-concept-relationships` for the ones a concept's graphs list. `graph walk` follows chosen types out from a node, step by step.
-- A node's concepts and what checks it: `graph list-validation-nodes` gives its concepts, most specific first, each JSON Schema node of theirs, and `place`, where the node sits: its role (concept header, a core node's wiring type, superset, set, property or element) and that concept. `graph list-node-concepts` gives each concept's key and the sets that hold the node, and the node's word types. `graph list-node-fields` gives the sections of its Tapestry JSON named word, conceptHeader or one of its concepts' keys, and the fields each JSON Schema node of its concepts names in its concept's section.
+- Relationships: `graph list-relationships` for one node's, in and out. `graph describe-relationship` for one typed relationship's ends, own values, concept roles, and `from` placement, and `graph find-relationship-record` to locate the word recording it. `graph list-node-relationships` for the Explorer's direction-paged word view excluding `HAS_TAG` and `AUTHORS`, with neighbor classification and tag/author counts. `graph list-concept-relationships` for the ones a concept's graphs list. `graph walk` follows chosen types out from a node, step by step.
+- A node's concepts and what checks it: `graph list-validation-nodes` gives its concepts, most specific first, each JSON Schema node of theirs, and `place`, where the node sits: its role (concept header, a core node's wiring type, superset, set, property or element) and that concept. `graph list-node-concepts` gives each concept's key and the sets that hold the node, and the node's word types. `graph list-node-fields` gives the sections of its Tapestry JSON named word, conceptHeader or one of its concepts' keys, the fields each JSON Schema node of its concepts names in its concept's section, and enumerated field sources. `graph list-node-links` resolves every `tapestry:` link inside those sections. `graph describe-non-word` inspects tag nodes, change entries, person nodes, and placeholders, and `graph lookup-nodes` resolves batches of up to 100 keys.
 
 ## Make
 
@@ -169,6 +180,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 - A narrower concept under a broader one: `graph link-set`, with the narrower concept's superset as `set` and the broader one's superset as `parent`. Then follow "A node in more than one concept", below.
 - A node into one more concept or set: `graph add-to-concept`.
 - A property, or a property whose values are another concept's elements: `graph add-property`, then `graph enumerate`. `graph mark-field` copies a field's value onto each element's own node.
+  One set lists a concept's properties: its Properties Set, a set under property's superset whose elements are the primary property and every property under it. The property writes keep it so, so read it with `graph list-elements` and leave it to them: `graph create-set`, `graph link-set`, `graph unlink-set` and `graph move-element` refuse it (`properties-set`).
 - A relationship: `graph add-relationship`, with the two nodes' keys and a `type` the graph declares. Declare a type of your own before its first relationship: an element of firmware's relationship type concept, made with `graph create-element`, whose fields hold `alias` with the type's name, such as `{"alias": "HAS_BREED", "description": "a pet to its breed"}`. The name takes letters, digits and underscores and starts with a letter. `graph add-relationship` reads the type from `alias` alone, never from the element's name or slug. Find the relationship type concept's header with `graph resolve`, and look at firmware's own types with `graph list-elements` before you declare one that may already be there.
 - Many elements and relationships at once: `graph batch` runs a list of create-element and add-relationship steps in one transaction, all or nothing.
 

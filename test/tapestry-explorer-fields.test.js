@@ -354,13 +354,17 @@ function defaultAnswer(G, call) {
   if (!/^tk-/.test(String(k))) return refused(400, 'invalid-input', `'node' must match pattern "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$".`, 'node');
   const wd = G.words.get(k);
   if (!wd) return refused(404, 'unknown-node', `No node of this graph has the tapestryKey ${k}, which node names.`, 'node');
+  if (call.kind === 'describeNonWord') {
+    if (!wd) return refused(404, 'unknown-node', `No node of this graph has the tapestryKey ${k}, which node names.`, 'node');
+    return ok({ node: wd.node, kind: wd.concepts.length ? 'word' : 'outside', workedOutName: null, pov: POV });
+  }
   if (call.kind === 'page') return ok(pageData(wd));
   if (call.kind === 'check') return ok(checkData(wd));
   if (call.kind === 'concepts') return ok(conceptsData(wd));
   if (call.kind === 'fields') return ok(fieldsData(wd));
   return R500;
 }
-const KINDS = { 'list-validation-nodes': 'page', 'check-node': 'check', 'list-node-concepts': 'concepts', 'list-node-fields': 'fields' };
+const KINDS = { 'list-validation-nodes': 'page', 'check-node': 'check', 'list-node-concepts': 'concepts', 'list-node-fields': 'fields', 'describe-non-word': 'describeNonWord' };
 
 /** An answer the test holds until it calls release(answer). */
 function hold() {

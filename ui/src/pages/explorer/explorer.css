@@ -702,6 +702,25 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* The not-found card of P14 (ADR tapestry-explorer-connections/0005 Decision 3; R3-NotFound): its lines stand at the
+   start, no wider than the prose container; the key, or what the address held, wraps anywhere; each link is 44 px
+   high. */
+.explorer .explorer-no-node {
+  align-items: flex-start;
+}
+.explorer .explorer-no-node p {
+  margin: 0;
+  max-width: var(--container-prose);
+}
+.explorer .explorer-no-node-key {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-no-node-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+}
+
 /* The notes under the Properties table (B9; ADR tapestry-explorer-read/0004 Decision 6): one sentence each, 8 px
    apart, under a hairline, as the foot stands. */
 .explorer .explorer-notes {
@@ -752,6 +771,10 @@
   background: var(--surface-card);
   color: var(--text-body);
   font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-tab-plain {
+  color: var(--text-muted);
+  cursor: default;
 }
 
 /* "Overview": its cards one under another. A mounted card has --space-6 of padding and holds its title in h4, then
@@ -1365,3 +1388,115 @@
 .explorer .explorer-picture-table-link:hover {
   color: var(--text-link);
 }
+
+/* Word Relationships tab (tapestry-explorer-connections #5; ADR 0002 Decision 4; B26). */
+.explorer .explorer-word-rel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.explorer .explorer-word-rel-caption {
+  margin: 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-word-rel-head {
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+.explorer .explorer-word-rel-heading {
+  margin: 0;
+}
+.explorer .explorer-word-rel-other {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.explorer .explorer-word-rel-foot-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.explorer .explorer-word-rel-foot-note p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* Relationship page (tapestry-explorer-connections #7; ADR 0003). */
+.explorer .explorer-rel-dl {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-rel-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-rel-row:first-child {
+  border-top: 0;
+}
+.explorer .explorer-rel-dt {
+  margin: 0;
+  color: var(--text-muted);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-rel-dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-bar-record {
+  width: var(--input-w);
+  height: var(--skeleton-h);
+}
+
+/* Links by key in WordFields (tapestry-explorer-connections #4; ADR 0004). */
+.explorer .explorer-field-caption {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+}
+.explorer .explorer-text-link-wrap {
+  position: relative;
+  display: inline;
+}
+.explorer .explorer-link-hint {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: var(--space-1);
+  z-index: var(--z-hint);
+  max-width: var(--panel-w);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--text-body);
+  box-shadow: var(--shadow-lg);
+  white-space: normal;
+}
+:root[data-appearance="dark"] .explorer .explorer-link-hint {
+  border-color: var(--text-muted);
+}
+
+/* Non-word nodes: standalone Advanced label and What changed sub-table (tapestry-explorer-nodes #2; ADR 0002). */
+.explorer .explorer-advanced-solo {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+.explorer .explorer-change-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.explorer .explorer-change-table th,
+.explorer .explorer-change-table td {
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-change-table th {
+  font-weight: var(--font-weight-semibold);
+}
+

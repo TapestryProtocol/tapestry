@@ -1,0 +1,24 @@
+import { useOutletContext } from 'react-router-dom';
+import { NonWordOverview } from './NonWordPage';
+import ValidationNodes from './ValidationNodes';
+import WordConcepts from './WordConcepts';
+import WordFields from './WordFields';
+
+/**
+ * A word's or non-word node's "Overview" index tab (ADR tapestry-explorer-connections/0002 Decision 4;
+ * ADR tapestry-explorer-nodes/0002 Decision 5).
+ */
+export default function WordOverview() {
+  const ctx = useOutletContext();
+  if (ctx.nonWord) return <NonWordOverview />;
+  const { nodeKey, data, seen, check, onReadStatus } = ctx;
+  return (
+    <>
+      <WordFields nodeKey={nodeKey} data={data} seen={seen} check={check} onReadStatus={onReadStatus} />
+      <div className="explorer-word-cards">
+        <ValidationNodes nodes={data.validationNodes} concepts={data.concepts} seen={seen} check={check} />
+        <WordConcepts nodeKey={nodeKey} order={data.concepts} onReadStatus={onReadStatus} />
+      </div>
+    </>
+  );
+}

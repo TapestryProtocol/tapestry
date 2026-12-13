@@ -344,13 +344,17 @@ function defaultAnswer(G, call) {
   const wd = G.words.get(k);
   // A key that names no node, or a change entry, is unknown-node (ADR 0005 Decision 2, Refusals).
   if (!wd) return refused(404, 'unknown-node', `No node of this graph has the tapestryKey ${k}, which node names.`, 'node');
+  if (call.kind === 'describeNonWord') {
+    if (!wd) return refused(404, 'unknown-node', `No node of this graph has the tapestryKey ${k}, which node names.`, 'node');
+    return ok({ node: wd.node, kind: wd.concepts.length ? 'word' : 'outside', workedOutName: null, pov: POV });
+  }
   if (call.kind === 'page') return ok(pageData(wd));
   if (call.kind === 'check') return ok(checkData(wd));
   if (call.kind === 'concepts') return ok(conceptsData(wd));
   if (call.kind === 'fields') return ok(fieldsData(wd));
   return R500;
 }
-const KINDS = { 'list-validation-nodes': 'page', 'check-node': 'check', 'list-node-concepts': 'concepts', 'list-node-fields': 'fields' };
+const KINDS = { 'list-validation-nodes': 'page', 'check-node': 'check', 'list-node-concepts': 'concepts', 'list-node-fields': 'fields', 'describe-non-word': 'describeNonWord' };
 
 /** An answer the test holds until it calls release(answer). */
 function hold() {

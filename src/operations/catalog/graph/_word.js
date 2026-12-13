@@ -87,7 +87,7 @@ const walkStatement = (T) => `MATCH (e:TapestryNode {tapestryKey: $key})
      MATCH (e)<-[:${T.TERM}]-(s)<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h)
      WHERE h:ConceptHeader OR h:ListHeader
      WITH DISTINCT h, s
-     RETURN h.tapestryKey AS concept, coalesce(h.tapestryValue, h.name) AS conceptName,
+     RETURN h.tapestryKey AS concept, coalesce(h.tapestryValue, h.name) AS conceptName, h.uuid AS conceptUuid,
             elementId(s) AS id, s.tapestryKey AS tapestryKey, coalesce(s.tapestryValue, s.name) AS name,
             EXISTS { MATCH (h)-[:${T.INIT}]->(s) } AS listed`;
 
@@ -125,7 +125,11 @@ async function wordOf(read, key, { keys = false, schemas = false, json = false }
 
   const rows = (await read(walkStatement(types()), { key })).filter((r) => keyed(r.concept));
   const names = new Map();
-  for (const r of rows) if (!names.has(r.concept)) names.set(r.concept, text(r.conceptName));
+  const uuids = new Map();
+  for (const r of rows) {
+    if (!names.has(r.concept)) names.set(r.concept, text(r.conceptName));
+    if (!uuids.has(r.concept) && text(r.conceptUuid)) uuids.set(r.concept, text(r.conceptUuid));
+  }
   const sets = setsByElement(rows.map((r) => ({ element: r.concept, id: r.id, tapestryKey: r.tapestryKey, name: r.name, listed: r.listed })));
   const conceptKeys = [...names.keys()];
 
@@ -134,7 +138,7 @@ async function wordOf(read, key, { keys = false, schemas = false, json = false }
     for (const h of await headersByKey(read, conceptKeys)) if (text(h.oKey)) oKeys.set(h.key, h.oKey);
   }
   const concepts = conceptKeys
-    .map((k) => ({ tapestryKey: k, name: names.get(k), key: oKeys.get(k) || null, sets: sets.get(k) || [] }))
+    .map((k) => ({ tapestryKey: k, name: names.get(k), uuid: uuids.get(k) || null, key: oKeys.get(k) || null, sets: sets.get(k) || [] }))
     .sort(nameOrder);
 
   const schemaNodes = schemas && conceptKeys.length
@@ -213,4 +217,18 @@ function storedJsonOf(key) {
   }
 }
 
-module.exports = { UNKNOWN_NODE, wordOf, schemaNodesOf, placeOf, nameOrder, schemaOrder, fieldsNamed, storedJsonOf };
+function isRelationshipRecord(concepts) {
+  if (!Array.isArray(concepts) || !concepts.length) return false;
+  const relUuid = require('./_concepts').firmwareUuid('relationship');
+  if (relUuid) return concepts.some((c) => c && (c.uuid === relUuid || c.tapestryKey === relUuid));
+  return concepts.some((c) => c && (c.key === 'relationship' || c.name === 'relationship'));
+}
+
+/** With the Tapestry JSON held, its members named word, conceptHeader or one of the concepts' keys, as stored; else {}. */
+function sectionsOf(stored, concepts) {
+  if (!stored || !stored.json) return {};
+  const names = new Set(['word', 'conceptHeader', ...concepts.map((c) => c.key).filter((k) => k !== null)]);
+  return Object.fromEntries(Object.keys(stored.json).filter((k) => names.has(k)).map((k) => [k, stored.json[k]]));
+}
+
+module.exports = { UNKNOWN_NODE, wordOf, schemaNodesOf, placeOf, nameOrder, schemaOrder, fieldsNamed, storedJsonOf, isRelationshipRecord, sectionsOf };
