@@ -1,4 +1,4 @@
-# Review: Story 2, Opening a node from its tapestryKey, and Not found (rounds 1 to 3)
+# Review: Story 2, Opening a node from its tapestryKey, and Not found (rounds 1 to 4)
 
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-12
@@ -262,3 +262,113 @@ None open.
 ## Verdict
 
 **PASS.** Round 2's six findings are fixed, and so is the one fault the fixes brought in. Each change is tested by a case that fails before it for its reason. The story's criteria hold, and ADR 0004 with Amendments 1 and 2 matches the code. The gate's two failures are this machine's. Story 2 stays Done.
+
+---
+
+## Round 4 (the merge with staging)
+
+**Date:** 2026-12-12
+**Diff:** `git diff 310d04dfa f2a36fad4`. The merge `f2a36fad4` brings in `origin/staging` at `8b9ea8cf5` (merge base `d2cf465f0`), where stories 5 and 7 of this epic had landed. It renumbers this story's ADR to 0004, adds its Amendment 3, changes NA6, NA7 and LK2, adds NA12, and adds the test plan's section "The merge with staging (Amendment 3)". This round audits the merge's resolution and Amendment 3 only.
+
+**Method.**
+- I did not make the merge. I read `git show --cc f2a36fad4`, then compared each conflicted file both ways: staging against the merge, and round 3 against the merge.
+- I checked every citation of 0002 and 0004 across the tree.
+- To see what an address does, I ran a scratch copy of the trail suite holding only my 16 probes (`tmp/explorer-connections-2/review/make-r4-probe.js` and `r4-probe.log`, gitignored). It ran through the safe wrapper, on the suite's own harness and fake graph, and changed no file in `test/`.
+- No independent checker was used this round.
+
+### Quality gates (gate run read, not trusted)
+
+- [x] **Scoped gate, run `20261213T035830Z-54951-c455`.** The session that made the merge started it, and I was told not to start another. I read its record and its log (`tmp/explorer-connections-2/review/gate-merge.log`) myself. `gate:status` reads: `20261213T035830Z-54951-c455 [a11-8-merge] started 2026-12-13T03:58:30.088Z on f2a36fad — FAIL, exit 1, 6462 passed, 9 failed, 194 skipped, 352/352 suites; failed: failure-answers-walk, safe-to-merge-check`.
+  - The list holds 124 entries. It was derived from the 20 files where the merge differs from staging (`changed-merge.txt`), so it takes in stories 5 and 7's suites.
+  - The two failures are rounds 1 to 3's, with the same messages. `failure-answers-walk` fails on `~/.tapestry/lmdb`. `safe-to-merge-check` fails at the `curl` stub: 9 passed, 8 failed.
+  - This story's suites: `tapestry-explorer-node-address-lib` 14/0/0, so NA12 runs, and `tapestry-explorer-trail` 25/0/0.
+  - Story 5's suites: `tapestry-explorer-word-relationships` 10/0/0, `-lib` 6/0/0, and `operations: graph list-node-relationships` 7/0/0.
+  - Story 7's suites: `tapestry-explorer-relationship` 11/0/0 and `-lib` 7/0/0.
+  - All 25 `tapestry-explorer-*` suites show 0 failed.
+- [x] **harness-lint:** clean (0 violations).
+- [x] **UI build and lint.** `vite build` of `f2a36fad4` succeeds (`tmp/explorer-connections-2/browser/build-merge.log`). ESLint reports the same errors in the three conflicted UI files as on staging: `WordPage.jsx` 3, `explorerRoutes.jsx` 2 (staging's `ToOverview` and `ToWordOverview`), `useTrail.js` 0.
+- [ ] **Browser run:** none this round. The probes ran on the suite's harness instead.
+
+### The merge
+
+- [x] **Nothing of staging's is lost.**
+  - The five conflicted files are `explorerAddress.js`, `explorerRoutes.jsx`, `WordPage.jsx`, `useTrail.js` and `test/registry.js`. The merge keeps all of staging's side of them except seven lines, and each of those is a line this story replaces on purpose:
+    - the export list, now with `nodeAddressOf`;
+    - the route table's comment line for `/explorer/node/{key}`, now two lines plus a line for more path;
+    - in `WordPage.jsx`, the router import (now with `Navigate` and without `useParams`), `useParams()` (now the guard), and the not-found body (now `NoNode`);
+    - in `useTrail.js`, the concept and node page steps, now through `oneStep`.
+  - `registry.js` keeps every line of staging's, and adds this story's entry.
+  - `explorer.css`, the skill and the catalog were changed by staging too. There the merge removes no line of staging's and adds this story's lines alone (19, 11 and 1, as in this story's diff from `d2cf465f0`).
+  - Staging did not touch the PRD, the queue, `ConceptPage.jsx`, `NotFound.jsx` or the trail suite. There the merge holds this story's diff from `d2cf465f0`, with the same line counts, plus the six renamed citations in the trail suite.
+  - The epic file keeps both sides.
+- [x] **Story 5's behaviour holds.**
+  - `node/:key` keeps its three children (`explorerRoutes.jsx:71-81`), and its from-rewrite keeps `pathname`.
+  - `/explorer/node/{key}/relationships` mounts the Relationships tab and sends its read, under rule (f)'s trail (P4). This suite's fake serves no relationships, so the tab shows its failure panel.
+  - WRP2 passes: an unknown child keeps its query.
+  - By the code, moving between tabs keeps `OneWord`'s key, so it should not mount again or read again. I did not probe a tab switch.
+- [x] **Story 7's behaviour holds.** Its route and its relationship trail step are kept. `oneStep` (`useTrail.js:89-93`) sits beside them, and it handles the new step kind: a node key that reads back as an `r-…` step fails `read[0].node === step.node`.
+- [x] **This story's guard, card and `oneStep` hold.** The guard (`WordPage.jsx:88-95`) runs before the parent's `Outlet`, so a `found` or a `none` draws no child.
+- [x] **Citations.**
+  - Every `tapestry-explorer-connections/0002` left in the tree is story 5's. That covers its story, test plan, suites, `list-node-relationships`, `WordOverview`, `WordTabs`, `WordRelationships`, `WordPage.jsx:20`, `vite.config.js:57`, `registry.js:582` and the catalog's row for `list-node-relationships`.
+  - The bare "ADR 0002 Decision 4" at `explorer.css:1392` is story 5's too.
+  - Every citation of this story's ADR says 0004, and story 7's 0003 is unchanged.
+  - The merge also moved three citations in rounds 1 to 3 of this file, as Amendment 3 item 1 says.
+- [x] **Amendment 3's claims that hold:**
+  - `found` opens the Overview: `/Explorer/Node/{key}/relationships` and `/explorer/node/{KEY}/relationships` move to `/explorer/node/{key}` (P5, P5b).
+  - `hello/relationships` reads, then shows the card naming `hello` (P6).
+  - `hello/x` is `none`, with no read (P10).
+  - `/explorer/node/{key}/more?route=…&from=…` keeps its query for a word (P2).
+  - A key with something around it loses its query (NA6's `{key}./more`).
+  - NA6, NA7 and NA12 match the code.
+
+### Findings
+
+#### Blocking
+
+1. **`ui/src/pages/explorer/WordPage.jsx:67, 79, 88-95` with `src/lib/explorerAddress.js:226-227`: more path after a correctly written key moves only once the page read answers a word. Amendment 3 says it always moves.**
+   - **What happens.** The guard answers `open` for `{key}/more`, so `OneWord` mounts at the long address. Story 5's `*` child, `ToWordOverview`, renders through the `<Outlet>`, and only `CheckedWord` and `UncheckedWord` draw that `<Outlet>`. So for any other outcome nothing moves:
+     - **A key that names nothing.** `/explorer/node/{GONE2}/more` shows the card naming the key, but the browser keeps `/explorer/node/{GONE2}/more`, and "Copy link" copies it (P1). At round 3 it moved to `/explorer/node/{GONE2}` first. NK5's `{GONE2 in capitals}.` case says what the story meant: "a mangled key that names nothing moves to its short address too".
+     - **While it reads.** The address stays, and the trail reads "Whole graph" alone, not "Whole graph › a1b2c3d4" (P3). `pageOf` reads a node address of four segments with no tab as no page (`explorerAddress.js:154`).
+     - **A failed read.** X43 and "Try again" show at the long address, under "Whole graph" alone (P3b).
+     - **A node no concept reaches.** The same code path applies. I did not probe it.
+   - **Why it blocks.** Amendment 3 is the contract the owner ratifies before the merge into staging.
+     - Its item 2 says "Any other path after the key goes to story 5's `*` child", and that child "moves any other path under the word to its Overview" (ADR 0004 lines 261 and 267).
+     - It names "One difference from criterion 5", the kept route (line 270).
+     - This is a second difference it does not record. Criterion 5 and the owner's Q3 say the browser then shows the short address.
+     - The test plan's line 147 says story 5's `*` route "still brings `/explorer/node/{key}/x` to the short address". That is true only for a word.
+     - The comments at `explorerRoutes.jsx:33-35, 77-78` say the same.
+     - No test opens a key that names nothing, or a held or failed read, with more path after the key.
+   - **Asked change.** One of these, ratified by the owner at the gate:
+     - **(a), recommended.** The guard sends `{key}` followed by any path that is not a tab to `nodePath(key)` with the address's query, by a replace, before the read. Every outcome then lands on the short address, and Amendment 3's kept route stays. Story 5's WRP2 should still hold, since the query is kept. Amendment 3's text is then true as written.
+     - **(b)** Keep the code, and amend Amendment 3 to say the move waits for the word: until then, and when the key names nothing, the read fails or the node is no word, the address stays as it arrived and the trail reads "Whole graph" alone. Correct the two route comments to match.
+     - **Either way:** add a rendered case to NK5 (a gone key, then `/more`: the address it ends on and the card) and to NK6 (a held read, then `/more`: the trail). Correct the test plan's line 147.
+
+#### Non-blocking
+
+1. **`src/lib/explorerAddress.js:154, 225`: a tab segment in capital letters.**
+   - react-router-dom matches `relationships` in either case, so `/explorer/node/{key}/Relationships` opens the Relationships tab. But the guard and `pageOf` compare the segment as written, so the trail reads "Whole graph" alone and the address keeps its capital (P7). Amendment 3 says any path after the key except `relationships` goes to the `*` child.
+   - Also, `hello/Relationships` is `none`: the card names "hello/Relationships" with no read. `hello/relationships` reads and names `hello` (P6, P8).
+   - This is the same kind of thing as round 1's Non-blocking 1, the prefix in capitals.
+   - **Optional improvement:** an Architect call. For example, a tab segment not written in small letters answers `found`; or Amendment 3 says how such a segment is treated.
+2. **`test/tapestry-explorer-node-address-lib.test.js:269-281`: NA12 stands after `module.exports` and the `require.main` launcher.** It runs (14/0/0), because `run()` reads the list as it grows, but it is out of the file's order.
+   - **Optional improvement:** move it after NA11.
+3. **Stale ranges.** `test/registry.js:579` and the trail suite's header (`test/tapestry-explorer-trail.test.js:11, 80`) still say "NK0 to NK6", but NK7 and NK8 exist. This predates the merge, which changed line 577 of the same `registry.js` comment.
+   - **Optional improvement:** say "NK0 to NK8".
+4. **An observation, story 5's: no change asked here.** `/explorer/node/{key}/more?from={a concept not the word's}` makes four navigations before it settles on `/explorer/node/{key}?from={first concept}` (P12).
+   - The from-rewrite replaces with the long path. Then `ToWordOverview` replaces with the old query, and the rewrite runs again.
+   - Every one after the first is a replace, so Back skips them, and nothing loops.
+   - By the code, staging does the same for that address, since its word page also mounts at the long address. I did not run staging. Option (a) of Blocking 1 would remove it.
+
+#### Harness friction
+
+1. None new.
+
+### Verdict
+
+**CHANGES_REQUESTED**: Blocking 1. Amendment 3 does not say what the code does for more path after a correctly written key whose page read answers no word. Nothing tests it. The resolution keeps the behaviour of stories 5 and 7 and of this story, and loses nothing of staging's. The citations are right.
+
+Back to Implementation:
+- Blocking 1, as (a) or (b), with its NK5 and NK6 cases and the test plan's line 147. If (b), Amendment 3 and the two route comments too.
+- Any of Non-blocking 1 to 3 the owner takes. Non-blocking 1 needs an Architect call.
+
+Then round 5 checks each fix as a fresh claim. This commit leaves the story file as it is (harness-lint L14).
