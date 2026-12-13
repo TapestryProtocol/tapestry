@@ -99,8 +99,9 @@ const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
 // Story tapestry-explorer-read #3 adds explorerAddress and explorerConcept (ADR tapestry-explorer-read/0003 Implementation notes).
 // Story tapestry-explorer-nodes #1 adds explorerNodes (ADR tapestry-explorer-nodes/0001 Implementation notes).
 // Story tapestry-explorer-search-tapestries #3 adds explorerPicture (ADR tapestry-explorer-search-tapestries/0001 Implementation notes),
-// and tapestry-explorer-connections #1 explorerTrail (ADR tapestry-explorer-connections/0001 Implementation notes).
-const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture'];
+// and tapestry-explorer-connections #1 explorerTrail (ADR tapestry-explorer-connections/0001 Implementation notes),
+// and tapestry-explorer-connections #5 explorerWordRelationships (ADR tapestry-explorer-connections/0002 Implementation notes).
+const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
 // Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7). Story #4 reads
 // three more, one for each new table (ADR tapestry-explorer-read/0004 Decision 5).
@@ -118,6 +119,8 @@ const ADDRESSES = [
   '/api/tapestry/graph/check-elements',
   // Story tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001 Decision 1): the graph picture read.
   '/api/tapestry/graph/picture',
+  // Story tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002 Decision 1): a word's Relationships tab read.
+  '/api/tapestry/graph/list-node-relationships',
 ];
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
 const CODE_FILE = /\.(jsx?|mjs|cjs|tsx?)$/;

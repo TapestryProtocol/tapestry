@@ -574,6 +574,13 @@ const suites = [
   // test/operations/graph/list-validation-nodes.test.js. Stack-free.
   { file: 'tapestry-explorer-trail-lib.test.js' },
   { file: 'tapestry-explorer-trail.test.js' },
+  // tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002): a word's Relationships tab. Its pure
+  // modules (explorerWordRelationships.js, extended explorerAddress.js and explorerTrail.js node tabs, the new words),
+  // and WordTabs/WordOverview/WordRelationships through explorerRoutes.jsx rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router. The read graph list-node-relationships has its own suite under
+  // test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-word-relationships-lib.test.js' },
+  { file: 'tapestry-explorer-word-relationships.test.js' },
   // tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001): the picture of a graph.
   // Its pure module (explorerPicture.js, the new words and address), and the Picture page through its route table,
   // rendered in Node through test/helpers/jsxRender.js. The read graph picture has its own suite under test/operations/graph/.
