@@ -1,6 +1,6 @@
 # Story 4: Appearance, a narrow window, keyboard and accessibility
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-13
 **Type:** Feature
 
