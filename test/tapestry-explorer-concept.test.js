@@ -206,15 +206,16 @@ function W() {
   wCache = {
     K1title: words('K1', 'Title')[0],
     K3: { kind: words('K3', 'Kind line')[0], sentence: words('K3', 'Sentence under the title')[0] },
+    K4: words('K4', 'Kind line')[0],
     L4: words('L4', 'Accessible name')[0],
     W6: words('W6', 'Words'),
     X33: words('X33')[0], X40: words('X40')[0], X43: words('X43')[0],
     X49: words('X49')[0], X50: words('X50')[0], X51: words('X51'),
     X70: words('X70'), X71: words('X71'), X72: words('X72')[0], X76: words('X76')[0], X79: words('X79'),
     X82: words('X82')[0], X84: words('X84')[0], X85: x85, X88: words('X88')[0], X93: words('X93'), X94: words('X94'),
-    X95: words('X95')[0], X96: words('X96')[0], X97: words('X97')[0], X98: words('X98'), X100: words('X100')[0],
+    X95: words('X95')[0], X96: words('X96')[0], X97: words('X97')[0], X98: words('X98'), X100: words('X100')[0], X101: words('X101')[0],
     X102: words('X102'), X107: words('X107')[0], X108: words('X108')[0], X121: words('X121'), X148: words('X148')[0],
-    X177: words('X177'), X183: words('X183'), CP4: words('CP4', 'Caption')[0],
+    X177: words('X177'), X178: words('X178'), X183: words('X183'), X242: words('X242')[0], CP4: words('CP4', 'Caption')[0],
     // Story 4's words (ADR tapestry-explorer-read/0004 Decision 9).
     CP5: words('CP5', 'Caption')[0], CP6: words('CP6', 'Caption')[0], CP7: words('CP7', 'Caption')[0],
     AN2: words('AN2', 'Accessible name'), L20: words('L20'), X73: words('X73')[0], X80: words('X80')[0], X81: words('X81')[0],
@@ -1387,16 +1388,25 @@ test('CG3: a key that names no node, and a key that is no tapestryKey at all, sh
   }
 });
 
-test('CG4: a concept header with no superset shows its name as the title (X84 with none), X100 and "Go to Concepts"; no tab and no other read, on any tab\'s address', async () => {
+test('CG4: a concept header with no superset shows K4, its name (X84 with none), X100, X101, X178 tabs, Overview (Names/Description/0 counts/X242) and redirects unsupported sub-tabs to Overview', async () => {
   const w = W();
-  for (const [slug, title, tab] of [['bare', 'bare', 'overview'], ['bare', 'bare', 'sets'], ['bare-nameless', w.X84, 'overview']]) {
-    await withPage({ at: conceptPath(key(slug), tab) }, async (p) => {
+  for (const [slug, title] of [['bare', 'bare'], ['bare-nameless', w.X84]]) {
+    await withPage({ at: conceptPath(key(slug), 'overview') }, async (p) => {
       const tree = p.env.tree;
-      assert(show(h1s(tree)) === show([title]) && hasText(tree, w.X100) && wayBack(p), `CG4 (${slug}, ${tab}): title ${show(title)}, X100 and "${w.X51[2]}" (${ADR} Decision 7); got h1 ${show(h1s(tree))}, X100 ${hasText(tree, w.X100)}, link ${!!wayBack(p)}`);
-      assert(!tabsNav(tree) && noMore(p).length === 0, `CG4 (${slug}, ${tab}): no tabs and no other read; got ${show(noMore(p))}`);
-      assert(!hasText(tree, w.X49), `CG4 (${slug}): no X49`);
+      const bodyText = flat(vtext(tree));
+      assert(show(h1s(tree)) === show([title]) && bodyText.includes(w.K4) && hasText(tree, w.X100) && hasText(tree, w.X101),
+        `CG4 (${slug}): K4, title ${show(title)}, X100 and X101; got h1 ${show(h1s(tree))}`);
+      const tabText = tabsNav(tree) ? linksIn(tabsNav(tree)).map((a) => flat(vtext(a))) : [];
+      assert(show(tabText) === show(w.X178), `CG4 (${slug}): tabs X178; got ${show(tabText)}`);
+      assert(bodyText.includes(w.X242) && !hasText(tree, w.X49), `CG4 (${slug}): quiet link X242 and no X49`);
+      assert(noMore(p).length === 0, `CG4 (${slug}): no overview extra reads; got ${show(noMore(p))}`);
     });
   }
+  await withPage({ at: conceptPath(key('bare'), 'sets') }, async (p) => {
+    assert(p.router.location().pathname === conceptPath(key('bare')),
+      `CG4 (/sets redirect): redirected to Overview; got ${p.router.location().pathname}`);
+    assert(!p.f.calls.some((c) => c.op === 'list-sets'), 'CG4 (/sets redirect): no list-sets read sent');
+  });
 });
 
 test('CG5: a node of another kind reads graph resolve for its name, then shows that name as the title (X84 with none) and "Go to Concepts", with no X49, X50 or X100; a failed resolve read shows X43 for "this concept" with Try again, which repeats that read alone', async () => {

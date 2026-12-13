@@ -186,7 +186,7 @@ export default function ConceptsTable({ onReadStatus }) {
     };
     const nameCell = (row) => {
       const name = nameOf(row) || <span className="caption">{WORDS.X84}</span>;
-      return row.hasSuperset === true ? <Link {...link({ concept: row.tapestryKey }, { table: 'concepts', name: nameOf(row) })} className="explorer-link">{name}</Link> : name;
+      return <Link {...link({ concept: row.tapestryKey }, { table: 'concepts', name: nameOf(row) })} className="explorer-link">{name}</Link>;
     };
     return [
       { key: 'name', term: WORDS.X86[0], width: '30%', cell: nameCell },

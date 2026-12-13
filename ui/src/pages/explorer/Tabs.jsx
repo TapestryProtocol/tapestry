@@ -10,18 +10,20 @@ import { useTrailLinks } from './useTrail';
  * aria-current="page"; "Overview" matches its own address alone. Each tab keeps the trail's route (rule g; ADR
  * tapestry-explorer-connections/0001 Decision 6).
  */
-export default function Tabs({ conceptKey, title }) {
+export default function Tabs({ conceptKey, title, noSuperset = false }) {
   const { tab: tabAddress } = useTrailLinks();
+  const items = noSuperset ? ['overview', 'relationships'] : TABS;
+  const labels = noSuperset ? WORDS.X178 : WORDS.X177;
   return (
     <nav className="explorer-tabs" aria-label={fill(WORDS.L4, { name: title })}>
-      {TABS.map((tab, i) => (
+      {items.map((tab, i) => (
         <NavLink
           key={tab}
           to={tabAddress(tab, conceptKey)}
           end
           className={({ isActive }) => (isActive ? 'explorer-tab explorer-tab-current body-small' : 'explorer-tab body-small')}
         >
-          {WORDS.X177[i]}
+          {labels[i]}
         </NavLink>
       ))}
     </nav>

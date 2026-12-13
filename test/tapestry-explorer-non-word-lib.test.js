@@ -77,10 +77,10 @@ test('NWL2: explorerWords.js has K21-K24, NW1-NW7, X162-X167 verbatim and FILLS 
 test('NWL3: NON_WORD_KINDS, isNonWordKind, nonWordMeta, and relationshipQuery', () => {
   const { isNonWordKind, nonWordMeta, relationshipQuery } = loadMod();
   const { WORDS } = require(WORDS_MOD);
-  assert(isNonWordKind('tag-node') && isNonWordKind('change-entry') && isNonWordKind('person-node') && isNonWordKind('placeholder'),
-    'four non-word kinds matched');
-  assert(!isNonWordKind('word') && !isNonWordKind('outside') && !isNonWordKind(null),
-    'word, outside, null excluded');
+  assert(isNonWordKind('tag-node') && isNonWordKind('change-entry') && isNonWordKind('person-node') && isNonWordKind('placeholder') && isNonWordKind('outside'),
+    'five non-word kinds matched');
+  assert(!isNonWordKind('word') && !isNonWordKind(null),
+    'word and null excluded');
 
   const jt = nonWordMeta({ kind: 'tag-node', tag: { type: 'json', belongsTo: { name: 'Rover' } } }, WORDS);
   assert(jt.kindId === 'K21' && show(jt.sentenceIds) === show(['NW1', 'NW2']) && jt.ownerName === 'Rover',

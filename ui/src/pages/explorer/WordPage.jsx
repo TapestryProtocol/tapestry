@@ -102,7 +102,8 @@ function NonWordShell({ nodeKey, data, onReadStatus }) {
   if (data.kind === 'change-entry' && location.pathname === relPath) {
     return <Navigate to={`${nodePath(nodeKey)}${location.search}`} replace />;
   }
-  const title = typeof data.workedOutName === 'string' && data.workedOutName !== '' ? data.workedOutName : WORDS.X84;
+  const title = (data.node && typeof data.node.name === 'string' && data.node.name !== '' ? data.node.name : null)
+    || (typeof data.workedOutName === 'string' && data.workedOutName !== '' ? data.workedOutName : WORDS.X84);
   return (
     <>
       <NonWordHead data={data} />
@@ -180,7 +181,7 @@ function OneWord({ nodeKey }) {
     if (activePage.outcome === 'not-found') here({ key: nodeKey, gone: true });
     else if (activePage.outcome === 'non-word') {
       const data = activePage.data;
-      here({ key: nodeKey, name: data.workedOutName || (data.node && data.node.name) || null, place: null });
+      here({ key: nodeKey, name: (data.node && data.node.name) || data.workedOutName || null, place: null });
     } else if (activePage.outcome === 'word' || activePage.outcome === 'not-word') {
       const data = activePage.data;
       here({

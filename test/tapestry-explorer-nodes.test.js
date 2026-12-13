@@ -1033,10 +1033,10 @@ test('NP7: a word and non-word nodes (tag node, change entry, person node, place
       if (!x) return;
       const shown = typeof x.name === 'string' && x.name !== '' ? x.name : x.workedOutName;
       const links = linkPairs(r.cells[0]);
-      if (['word', 'tag-node', 'change-entry', 'person-node', 'placeholder'].includes(x.kind)) {
+      if (['word', 'tag-node', 'change-entry', 'person-node', 'placeholder', 'outside'].includes(x.kind)) {
         const wantLabel = shown || w.X84;
-        if (show(links) !== show([[wantLabel, nodePath(x.tapestryKey)]])) wrong.push(`${wantLabel} (${x.kind}): the name links to ${nodePath(x.tapestryKey)}, with no from (Q1 / story nodes #2); got ${links.length ? show(links) : 'plain text'}`);
-      } else if (links.length) wrong.push(`${shown || w.X84} (${x.kind}): the name stands as plain text until queue story 16; got ${show(links)}`);
+        if (show(links) !== show([[wantLabel, nodePath(x.tapestryKey)]])) wrong.push(`${wantLabel} (${x.kind}): the name links to ${nodePath(x.tapestryKey)}, with no from (story nodes #2/#3); got ${links.length ? show(links) : 'plain text'}`);
+      } else if (links.length) wrong.push(`${shown || w.X84} (${x.kind}): unexpected link; got ${show(links)}`);
       const strs = r.nameStrings;
       let wantStrings;
       if (typeof x.name === 'string' && x.name !== '') wantStrings = [x.name];

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Outlet, useOutletContext, useParams } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
+import { conceptPath } from '@tapestry/explorerAddress';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { pageOutcome } from '@tapestry/explorerConcept';
 import FailurePanel from './FailurePanel';
@@ -43,8 +44,9 @@ export default function ConceptPage() {
 function OneConcept({ conceptKey }) {
   const { onReadStatus } = useOutletContext();
   const { here } = useTrailLinks();
-  // { outcome, row }: outcome 'reading', 'refused', 'failed' or one of pageOutcome's.
-  const [page, setPage] = useState({ outcome: 'reading', row: null });
+  const location = useLocation();
+  // { outcome, key, row }: outcome 'reading', 'refused', 'failed' or one of pageOutcome's.
+  const [page, setPage] = useState({ outcome: 'reading', key: conceptKey, row: null });
   const [pageRun, setPageRun] = useState(1);
   // The name of a node of another kind: { state: 'reading' | 'in' | 'failed', name }.
   const [other, setOther] = useState({ state: 'reading', name: null });
@@ -55,13 +57,14 @@ function OneConcept({ conceptKey }) {
 
   useEffect(() => {
     let live = true;
+    setPage({ outcome: 'reading', key: conceptKey, row: null });
     (async () => {
       const { status, body } = await readAnswer(LIST, { concept: conceptKey, pov: 'everyone' });
       if (!live) return;
       const outcome = pageOutcome(status, body);
-      if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, row: null }); return; }
+      if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, key: conceptKey, row: null }); return; }
       const row = outcome === 'concept' || outcome === 'no-superset' ? body.data.concepts[0] : null;
-      setPage({ outcome, row });
+      setPage({ outcome, key: conceptKey, row });
       if (outcome === 'other-kind') setOtherRun((n) => n + 1);
     })();
     return () => { live = false; };
@@ -82,27 +85,28 @@ function OneConcept({ conceptKey }) {
   }, [conceptKey, otherRun, onReadStatus]);
 
   const readAgain = useCallback(() => {
-    setPage({ outcome: 'reading', row: null });
+    setPage({ outcome: 'reading', key: conceptKey, row: null });
     setPageRun((n) => n + 1);
-  }, []);
+  }, [conceptKey]);
   const resolveAgain = useCallback(() => {
     setOther({ state: 'reading', name: null });
     setOtherRun((n) => n + 1);
   }, []);
 
-  const row = page.row;
+  const activePage = page.key === conceptKey ? page : { outcome: 'reading', key: conceptKey, row: null };
+  const row = activePage.row;
   const title = named(row && row.name);
   useEffect(() => {
-    if (page.outcome === 'not-found') here({ key: conceptKey, gone: true });
-    else if (page.outcome === 'concept' || page.outcome === 'no-superset') here({ key: conceptKey, name: row && row.name });
-    else if (page.outcome === 'other-kind' && other.state === 'in') here({ key: conceptKey, name: other.name });
-  }, [here, conceptKey, page.outcome, row, other.state, other.name]);
+    if (activePage.outcome === 'not-found') here({ key: conceptKey, gone: true });
+    else if (activePage.outcome === 'concept' || activePage.outcome === 'no-superset') here({ key: conceptKey, name: row && row.name });
+    else if (activePage.outcome === 'other-kind' && other.state === 'in') here({ key: conceptKey, name: other.name });
+  }, [here, conceptKey, activePage.outcome, row, other.state, other.name]);
   const context = useMemo(() => ({
     onReadStatus,
-    concept: row ? { key: conceptKey, name: typeof row.name === 'string' && row.name !== '' ? row.name : null, names: row.names, description: row.description } : null,
-  }), [onReadStatus, conceptKey, row]);
+    concept: row ? { key: conceptKey, name: typeof row.name === 'string' && row.name !== '' ? row.name : null, names: row.names, description: row.description, hasSuperset: activePage.outcome === 'concept' } : null,
+  }), [onReadStatus, conceptKey, row, activePage.outcome]);
 
-  const reading = page.outcome === 'reading' || (page.outcome === 'other-kind' && other.state === 'reading');
+  const reading = activePage.outcome === 'reading' || (activePage.outcome === 'other-kind' && other.state === 'reading');
   let body = null;
   if (reading) {
     body = (
@@ -111,17 +115,33 @@ function OneConcept({ conceptKey }) {
         <Card className="explorer-mounted-card"><Bars /></Card>
       </>
     );
-  } else if (page.outcome === 'failed') {
+  } else if (activePage.outcome === 'failed') {
     body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisConcept })} onTryAgain={readAgain} />;
-  } else if (page.outcome === 'not-found') {
+  } else if (activePage.outcome === 'not-found') {
     body = <NoNode tapestryKey={conceptKey} />;
-  } else if (page.outcome === 'no-superset') {
-    body = <NotFound title={title} lines={[WORDS.X100]} />;
-  } else if (page.outcome === 'other-kind' && other.state === 'failed') {
+  } else if (activePage.outcome === 'no-superset') {
+    const overviewPath = conceptPath(conceptKey);
+    const relPath = conceptPath(conceptKey, 'relationships');
+    if (location.pathname !== overviewPath && location.pathname !== relPath) {
+      return <Navigate to={`${overviewPath}${location.search}`} replace />;
+    }
+    body = (
+      <>
+        <div className="explorer-head">
+          <KindLine kind={WORDS.K4} />
+          <h1 className="h2">{title}</h1>
+          <p className="body-small explorer-sentence">{WORDS.X100}</p>
+          <p className="body-small explorer-sentence">{WORDS.X101}</p>
+        </div>
+        <Tabs conceptKey={conceptKey} title={title} noSuperset />
+        <Outlet context={context} />
+      </>
+    );
+  } else if (activePage.outcome === 'other-kind' && other.state === 'failed') {
     body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisConcept })} onTryAgain={resolveAgain} />;
-  } else if (page.outcome === 'other-kind' && other.state === 'in') {
+  } else if (activePage.outcome === 'other-kind' && other.state === 'in') {
     body = <NotFound title={named(other.name)} />;
-  } else if (page.outcome === 'concept') {
+  } else if (activePage.outcome === 'concept') {
     body = (
       <>
         <div className="explorer-head">

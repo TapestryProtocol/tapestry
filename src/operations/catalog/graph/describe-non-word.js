@@ -13,6 +13,7 @@ const { refusal } = require('../../refusal');
 const { PLACEHOLDER } = require('../../brain-rules/r1');
 const { KEY_PATTERN, keyInput } = require('./_nodes');
 const { conceptsOf } = require('./_walk');
+const { headersByKey } = require('./_concepts');
 const { povSummary, formatUtcDate, workedOutNameFor, text } = require('./_nonWord');
 
 const KEY = new RegExp(KEY_PATTERN);
@@ -38,7 +39,7 @@ module.exports = {
   summary: 'Describe a tag node, change entry, person node, or placeholder, or classify any other node as word or outside',
   description: [
     'Reads one TapestryNode by its `tapestryKey` (`node`), including `:GraphChange` change entries.',
-    'Returns its base node fields, its Explorer kind (`tag-node`, `change-entry`, `person-node`, `placeholder`, `word`, or `outside`), its W7 worked-out name when non-word, and kind-specific details (`tag`, `change`, `person`, or `placeholder`). Person nodes return only the first 8 characters of `pubkey`; change entries omit `byPubkey`. Read-only.',
+    'Returns its base node fields, its Explorer kind (`tag-node`, `change-entry`, `person-node`, `placeholder`, `word`, or `outside`), its W7 worked-out name when non-word, and kind-specific details (`tag`, `change`, `person`, `placeholder`, or `outside`). Person nodes return only the first 8 characters of `pubkey`; change entries omit `byPubkey`. Read-only.',
   ].join('\n\n'),
   inputs: {
     node: keyInput("The node's tapestryKey"),
@@ -75,6 +76,7 @@ module.exports = {
            ELSE null
          END AS rawKind
        RETURN ${R.nodeColumns('n')}, rawKind,
+         (n:ConceptHeader OR n:ListHeader) AS isHeader,
          n.type AS tagType, n.value AS tagValue,
          n.at AS at, n.byRole AS byRole, n.operation AS operation, n.keys AS keys,
          n.changes AS changes, n.batchId AS batchId, n.batchIndex AS batchIndex, n.ruling AS ruling,
@@ -148,6 +150,27 @@ module.exports = {
       const address = text(row.rawAddress) || node.address;
       out.workedOutName = workedOutNameFor({ kind, ownName: node.name, headerName: header && header.name });
       out.placeholder = { address, header };
+    } else if (kind === 'outside') {
+      const isHeader = row.isHeader === true;
+      let names = null;
+      let description = null;
+      if (isHeader) {
+        const headers = await headersByKey(read, [key]);
+        const h = headers[0];
+        names = (h && h.names) || { singular: node.name, plural: null };
+        description = (h && text(h.description)) || null;
+      } else {
+        const descRows = await read(
+          `MATCH (:TapestryNode {tapestryKey: $key})-[:HAS_TAG]->(t:NostrEventTag {type: 'description'})
+           WHERE valueType(t.value) STARTS WITH 'STRING' AND t.value <> ''
+           RETURN t.value AS value
+           ORDER BY t.tapestryKey ASC
+           LIMIT 1`,
+          { key },
+        );
+        description = descRows.length ? text(descRows[0].value) : null;
+      }
+      out.outside = { isHeader, names, description };
     }
 
     return out;

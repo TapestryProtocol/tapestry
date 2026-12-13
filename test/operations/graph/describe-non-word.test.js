@@ -160,7 +160,7 @@ function buildSeed() {
   });
   addRel(dogHeaderEid, 'REFERENCES', placeholderEid);
 
-  // Outside node (unattached item)
+  // Outside node 1: unattached item without description tag
   const outsideKey = uk(501);
   addNode(['NostrEvent', 'ListItem'], {
     tapestryKey: outsideKey,
@@ -170,6 +170,47 @@ function buildSeed() {
     kind: 39999,
     created_at: 1730000000,
   });
+
+  // Outside node 2: unattached item with a description tag
+  const outsideDescribedKey = uk(502);
+  const outsideDescribedEid = addNode(['NostrEvent', 'ListItem'], {
+    tapestryKey: outsideDescribedKey,
+    uuid: `39999:${TA}:outside-described`,
+    name: 'Described stray item',
+    pubkey: TA,
+    kind: 39999,
+    created_at: 1730000000,
+  });
+  const strayDescTagEid = addNode(['NostrEventTag'], {
+    tapestryKey: uk(104),
+    type: 'description',
+    value: 'A stray item outside every concept.',
+  });
+  addRel(outsideDescribedEid, 'HAS_TAG', strayDescTagEid);
+
+  // Outside node 3: no-superset ConceptHeader with names and description tags
+  const outsideHeaderKey = uk(503);
+  const outsideHeaderEid = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader'], {
+    tapestryKey: outsideHeaderKey,
+    uuid: `39998:${TA}:outside-header`,
+    name: 'stray concept',
+    pubkey: TA,
+    kind: 39998,
+    created_at: 1730000000,
+  });
+  const hdrNamesTagEid = addNode(['NostrEventTag'], {
+    tapestryKey: uk(105),
+    type: 'names',
+    value: 'stray concept',
+    value1: 'stray concepts',
+  });
+  const hdrDescTagEid = addNode(['NostrEventTag'], {
+    tapestryKey: uk(106),
+    type: 'description',
+    value: 'Concept header with no superset.',
+  });
+  addRel(outsideHeaderEid, 'HAS_TAG', hdrNamesTagEid);
+  addRel(outsideHeaderEid, 'HAS_TAG', hdrDescTagEid);
 
   return {
     state: st,
@@ -183,6 +224,8 @@ function buildSeed() {
       person: personKey,
       placeholder: placeholderKey,
       outside: outsideKey,
+      outsideDescribed: outsideDescribedKey,
+      outsideHeader: outsideHeaderKey,
       missing: uk(999),
     },
   };
@@ -223,6 +266,8 @@ test('DNW2–DNW8: describe-non-word answers tag-node (json & non-json), change-
         get('placeholder', { node: keys.placeholder, pov: 'everyone' }),
         get('word', { node: keys.rover, pov: 'everyone' }),
         get('outside', { node: keys.outside, pov: 'everyone' }),
+        get('outside-described', { node: keys.outsideDescribed, pov: 'everyone' }),
+        get('outside-header', { node: keys.outsideHeader, pov: 'everyone' }),
         get('missing', { node: keys.missing, pov: 'everyone' }),
         get('bad-key', { node: 'not-a-uuid', pov: 'everyone' }),
         get('bad-pov', { node: keys.person, pov: 'ee'.repeat(32) }),
@@ -293,8 +338,20 @@ test('DNW2–DNW8: describe-non-word answers tag-node (json & non-json), change-
     `word classification mismatch: ${show(wd)}`);
 
   const out = ok(a, 'outside');
-  assert(out.kind === 'outside' && out.node.tapestryKey === keys.outside && out.node.name === 'Stray item',
-    `outside classification mismatch: ${show(out)}`);
+  assert(out.kind === 'outside' && out.node.tapestryKey === keys.outside && out.node.name === 'Stray item'
+    && out.outside && out.outside.isHeader === false && out.outside.names === null && out.outside.description === null,
+  `outside classification mismatch: ${show(out)}`);
+
+  const outDesc = ok(a, 'outside-described');
+  assert(outDesc.kind === 'outside' && outDesc.outside && outDesc.outside.isHeader === false
+    && outDesc.outside.names === null && outDesc.outside.description === 'A stray item outside every concept.',
+  `outside-described mismatch: ${show(outDesc)}`);
+
+  const outHdr = ok(a, 'outside-header');
+  assert(outHdr.kind === 'outside' && outHdr.outside && outHdr.outside.isHeader === true
+    && outHdr.outside.names && outHdr.outside.names.singular === 'stray concept' && outHdr.outside.names.plural === 'stray concepts'
+    && outHdr.outside.description === 'Concept header with no superset.',
+  `outside-header mismatch: ${show(outHdr)}`);
 
   // DNW7 & DNW8: refusals
   refused(a, 'missing', 404, 'unknown-node', 'node');
