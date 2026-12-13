@@ -1,6 +1,6 @@
 # Story 3: The page that cannot read the graph, and every part's three states
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-13
 **Type:** Feature
 

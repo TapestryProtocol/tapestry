@@ -1,7 +1,7 @@
 # Epic: Tapestry Explorer, Every node, and Advanced
 
 **Created:** 2026-12-09
-**Status:** Open
+**Status:** Done (all 5 stories Done 2026-12-13; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
 **Book:** `engineering-team/audits/tapestry-explorer-first-version/book.md` (PRD-backed)
 **Source PRD:** `product-team/prd/tapestry-explorer.md`
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review.
@@ -15,11 +15,11 @@ The third block reaches every node the graph holds: the Nodes table by label, th
 
 `stories/tapestry-explorer-nodes/`, in the queue's order. Each is promoted from its queue brief with `/plan-feature` when it is picked up, and numbered within this epic from 1.
 
-1. **The Nodes table** (queue story 14; Loom A11.14). Promoted 2026-12-11.
-2. **A node that is not a word** (queue story 15). Promoted 2026-12-13.
-3. **Nodes outside every concept** (queue story 16). Promoted 2026-12-13.
-4. **Advanced: "Neo4j properties"** (queue story 17; Loom A11.17). Promoted 2026-12-13.
-5. **Advanced: "Stored JSON"** (queue story 18). Promoted 2026-12-13 ([`5-advanced-stored-json.md`](../stories/tapestry-explorer-nodes/5-advanced-stored-json.md), [ADR 0005](../decisions/tapestry-explorer-nodes/0005-advanced-stored-json.md), [test plan](../stories/tapestry-explorer-nodes/5-advanced-stored-json.test-plan.md)).
+1. **The Nodes table** (queue story 14). Done.
+2. **A node that is not a word** (queue story 15). Done.
+3. **Nodes outside every concept** (queue story 16). Done.
+4. **Advanced: "Neo4j properties"** (queue story 17). Done.
+5. **Advanced: "Stored JSON"** (queue story 18). Done 2026-12-13 ([`5-advanced-stored-json.md`](../stories/tapestry-explorer-nodes/5-advanced-stored-json.md), [ADR 0005](../decisions/tapestry-explorer-nodes/0005-advanced-stored-json.md), [test plan](../stories/tapestry-explorer-nodes/5-advanced-stored-json.test-plan.md)).
 
 ## ADRs
 

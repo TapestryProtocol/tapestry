@@ -1,7 +1,7 @@
 # Epic: Tapestry Explorer, Search, tapestries and pictures
 
 **Created:** 2026-12-09
-**Status:** Open
+**Status:** Done (all 6 stories Done 2026-12-13; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`)
 **Book:** `engineering-team/audits/tapestry-explorer-first-version/book.md` (PRD-backed)
 **Source PRD:** `product-team/prd/tapestry-explorer.md`
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review.
@@ -17,7 +17,7 @@ The fourth block adds the ways a reader finds a thing and narrows what they look
 
 1. **Search and the results page** (queue story 19). Done 2026-12-13.
 2. **The graph picker** (queue story 20). Done 2026-12-13.
-3. **The picture of a graph** (queue story 21). Promoted 2026-12-12.
+3. **The picture of a graph** (queue story 21). Done 2026-12-13.
 4. **A tapestry as the graph in view, and its page** (queue story 22). Done 2026-12-13.
 5. **The edge of a tapestry** (queue story 23). Done 2026-12-13.
 6. **One concept's three pictures** (queue story 24). Done 2026-12-13.
