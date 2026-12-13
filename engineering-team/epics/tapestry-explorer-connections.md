@@ -19,7 +19,7 @@ The second block lets a reader follow how the graph connects: addresses that car
 2. **Opening a node from its tapestryKey, and Not found** (queue story 8). Not yet promoted.
 3. **"Seen from"** (queue story 9). Not yet promoted.
 4. **Links by key in a word** (queue story 10). Not yet promoted.
-5. **A word's Relationships tab** (queue story 11). Not yet promoted.
+5. **A word's Relationships tab** (queue story 11). Promoted 2026-12-12.
 6. **A set, a property, a JSON Schema node and a graph node** (queue story 12). Not yet promoted.
 7. **A relationship's page** (queue story 13). Not yet promoted.
 
