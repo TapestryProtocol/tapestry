@@ -16,7 +16,7 @@ The fourth block adds the ways a reader finds a thing and narrows what they look
 `stories/tapestry-explorer-search-tapestries/`, in the queue's order. Each is promoted from its queue brief with `/plan-feature` when it is picked up, and numbered within this epic from 1.
 
 1. **Search and the results page** (queue story 19). Done 2026-12-13.
-2. **The graph picker** (queue story 20). Not yet promoted.
+2. **The graph picker** (queue story 20). In progress.
 3. **The picture of a graph** (queue story 21). Promoted 2026-12-12.
 4. **A tapestry as the graph in view, and its page** (queue story 22). Not yet promoted.
 5. **The edge of a tapestry** (queue story 23). Not yet promoted.
