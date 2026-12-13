@@ -71,6 +71,9 @@
  *   PM25 the plan counts 303 other authors' concepts, and no statement it sends answers a row naming one (item 5,
  *        finding 8)
  *   PM26 describe's first sentence counts every Properties Set changed, labelled or not (item 5, finding 8)
+ * Review round 2:
+ *   PM27 two HAS_ELEMENT links from one Properties Set to the same extra count as one extra, as a property write counts
+ *        it: plan and report count 1, and both links are kept (Amendment 1 item 1, nit N1)
  */
 
 const fs = require('fs');
@@ -732,6 +735,22 @@ test('PM22 [Amendment 1 item 1; review finding 3]: extras are counted as the pro
   for (const [what, to] of [['rover', rover], ['the GraphChange', change], ['the node not labelled TapestryNode', bare]]) {
     assert(out.state.rels.some((x) => x.type === 'HAS_ELEMENT' && x.from === ps.eid && x.to === to.eid), `the link to ${what} is kept (BIBLE §30)`);
   }
+});
+
+test('PM27 [Amendment 1 item 1; review round 2, nit N1]: two HAS_ELEMENT links from beagle\'s Properties Set to rover, a TapestryNode outside its tree, count as one extra, as a property write counts it: plan and report count 1; both links are kept', async () => {
+  const { state } = await base();
+  const s = copy(state);
+  const ps = nodeOf(s, psOf(s, 'beagle')[0]);
+  const rover = s.nodes.find((n) => n.props.uuid === `39999:${TA}:rover`);
+  const links = [s.nextEid++, s.nextEid++];
+  for (const eid of links) s.rels.push({ eid, type: 'HAS_ELEMENT', from: ps.eid, to: rover.eid, props: {} });
+  const out = direct(s, ['plan', 'apply']);
+  const p = stepOf(out, 0).plan;
+  const r = stepOf(out, 1).report;
+  assert(countOf(p.details.extras) === 1, `the plan counts rover once, however many links reach it (Amendment 1 item 1: an extra is a node); got ${show(p.details.extras)}`);
+  assert(countOf(r.extras) === 1, `the report counts rover once; got ${show(r.extras)}`);
+  assert(r.labelled === 14, `(the run ran: 14 labelled; got ${show(r)})`);
+  for (const eid of links) assert(out.state.rels.some((x) => x.eid === eid), `each link to rover is kept (BIBLE §30)`);
 });
 
 const DEADLOCK = 'Neo.TransientError.Transaction.DeadlockDetected';
