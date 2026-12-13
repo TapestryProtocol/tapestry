@@ -60,6 +60,14 @@
  *        equal plural, the order of whole-name matches, a plural of stop words; CC45 the names tag's singular alone. The
  *        run also asks word, of and vendre
  *        thing, and CC37 holds the limit's upper bound, 1000.
+ *
+ * Story graph-operations-first-slice #127 (ADR graph-operations-first-slice/0127 Decision 2; its test plan): the new
+ * concept's Properties Set is a real set. CC2 above takes its Set label and its link to the primary property.
+ *   CC46 coffee house's Properties Set is in line (Decision 1, read by test/helpers/propertiesSetGraph.js): labelled Set,
+ *        one IS_A_SUPERSET_OF from property's superset, one HAS_ELEMENT to the primary property and none else; still an
+ *        element of properties-set's superset alone; the answer and the entry's eight nodes unchanged; the repeat wrote
+ *        no second link
+ *   CC47 the description says the Properties Set is a set under property's superset holding the concept's properties
  */
 
 const fs = require('fs');
@@ -69,6 +77,7 @@ const S = require('../../helpers/graphOpsSuite');
 const C = require('../../helpers/conceptGraph');
 const G = require('../../helpers/graphFake');
 const { todaysConcept } = require('../../helpers/todaysCreateConcept');
+const PSG = require('../../helpers/propertiesSetGraph');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph create-concept');
@@ -236,14 +245,18 @@ test('CC2: it is what today\'s route signs, recorded without signing: addresses,
     assert(show(uuids) === show(want.map((t, i) => C.tagUuid(e.uuid, t, i))), `${role}'s tag nodes have the uuids the import gives them`);
     const nameTag = (want.find((t) => t[0] === 'name') || want.find((t) => t[0] === 'names'))[1];
     assert(n.props.name === nameTag && n.props.kind === e.kind, `${role}'s name and kind are the route's (${nameTag}, ${e.kind}); got ${show(n.props)}`);
-    const labels = [e.kind === 39998 ? 'ListHeader' : 'ListItem', ...(today.labels[e.uuid] || []), 'TapestryNode'];
+    // Story graph-operations-first-slice #127 (ADR 0127 Decision 2): the Properties Set is a set, labelled Set, which
+    // today's route doesn't label it.
+    const labels = [e.kind === 39998 ? 'ListHeader' : 'ListItem', ...(today.labels[e.uuid] || []), ...(role === 'properties' ? ['Set'] : []), 'TapestryNode'];
     assert(show([...n.labels].sort()) === show([...new Set(labels)].sort()), `${role}'s labels are the route's, without NostrEvent; got ${show(n.labels)}, want ${show(labels)}`);
     // D9, as a firmware reinstall leaves it (ADR 0016 Amendment 2): exactly these memberships, and no other. The z tags
     // still name word and graph, which the class threads give.
     const from = C.into(g, n.props.tapestryKey, 'HAS_ELEMENT').sort();
-    const wantFrom = MEMBERS[role].map((s) => k.supersets[s]).sort();
+    // ADR 0127 Decision 2 (open question 2, option 2a): the primary property is an element of its concept's Properties
+    // Set too.
+    const wantFrom = [...MEMBERS[role].map((s) => k.supersets[s]), ...(role === 'primaryProperty' ? [d.concept.nodes.properties] : [])].sort();
     const slugOf = (key) => Object.keys(k.supersets).find((s) => k.supersets[s] === key) || key;
-    assert(show(from) === show(wantFrom), `${role} is an element of exactly ${MEMBERS[role].join(' and ')}, what a reinstall leaves (Amendment 2); got HAS_ELEMENT from ${show(from.map(slugOf))}`);
+    assert(show(from) === show(wantFrom), `${role} is an element of exactly ${MEMBERS[role].join(' and ')}, what a reinstall leaves (Amendment 2)${role === 'primaryProperty' ? ', and of its concept\'s Properties Set (ADR 0127 Decision 2)' : ''}; got HAS_ELEMENT from ${show(from.map(slugOf))}`);
   }
   for (const w of today.wiring) {
     const [from, to] = [C.byUuid(g, w.from), C.byUuid(g, w.to)];
@@ -1012,6 +1025,37 @@ test('CC45 [AC6]: each of the word read\'s three name terms finds what the other
   assert(!g.threw, `goose down answers; got ${g.threw}`);
   const e = g.r.similar.find((x) => x.concept === out.keys.goose);
   assert(e && e.match === 'shares-word', `goose down lists goose, which has no name and whose plural is geese, as shares-word; got ${entries(g.r)}`);
+});
+
+// ── Story graph-operations-first-slice #127 (ADR 0127 Decision 2) ──
+test('CC46 [127 AC1; ADR 0127 Decisions 1, 2]: coffee house\'s Properties Set is a set: labelled Set, one link from property\'s superset, holding its primary property and nothing else; its memberships, the answer and the entry as before; the repeat added nothing', async () => {
+  const d = await ok('cc1');
+  const { k } = await main();
+  const g = await graph();
+  const ps = d.concept.nodes.properties;
+  const pp = d.concept.nodes.primaryProperty;
+  const n = C.node(g, ps);
+  assert(n && n.labels.includes('Set'), `the Properties Set carries the label Set; got ${show(n && n.labels)}`);
+  const st = PSG.stateOf(g, d.concept.conceptHeader, k.supersets.property);
+  assert(st.length === 1 && st[0].ps === ps, `one Properties Set, the answer's; got ${show(st)}`);
+  assert(st[0].parentLinks === 1, `one IS_A_SUPERSET_OF from property's superset to it (Decision 1b); got ${st[0].parentLinks}`);
+  assert(show(C.into(g, ps, 'IS_A_SUPERSET_OF')) === show([k.supersets.property]), `property's superset is its one parent set; got ${show(C.into(g, ps, 'IS_A_SUPERSET_OF'))}`);
+  assert(show(C.out(g, ps, 'HAS_ELEMENT')) === show([pp]), `it holds the primary property, and nothing else (Decision 1c, open question 2); got ${show(C.out(g, ps, 'HAS_ELEMENT'))}`);
+  assert(PSG.inLine(g, d.concept.conceptHeader, k.supersets.property), 'it is in line, as propertiesSetGraph.js reads Decision 1');
+  assert(show(C.into(g, ps, 'HAS_ELEMENT')) === show([k.supersets['properties-set']]), `it is still an element of properties-set's superset alone; got ${show(C.into(g, ps, 'HAS_ELEMENT'))}`);
+  assert(show(C.out(g, ps, 'IS_A_SUPERSET_OF')) === show([]), 'it has no child set');
+  assert(Object.keys(d.concept.nodes).length === 8 && changeOf(d, 'concept-created')[0].count === 8, `the answer's nodes and the entry's stay the eight; got ${show(d.concept.nodes)}`);
+  // The repeats of coffee house (again, variant) wrote nothing: still one link of each.
+  assert(C.into(g, ps, 'IS_A_SUPERSET_OF').length === 1 && C.out(g, ps, 'HAS_ELEMENT').length === 1, 'the repeats added no second link');
+});
+
+test('CC47 [127; ADR 0127 Decision 2, 9]: create-concept\'s description says the Properties Set is a set under property\'s superset holding the concept\'s properties', () => {
+  needDecl();
+  delete require.cache[require.resolve(DECL)];
+  const text = [].concat(require(DECL).description || []).join(' ');
+  assert(/Properties Set/.test(text) && /property's superset/.test(text), `the description names the Properties Set and property's superset; got ${show(text).slice(0, 300)}`);
+  const at = text.indexOf('Properties Set');
+  assert(/holds|holding/.test(text.slice(at, at + 400)) && /set/.test(text.slice(at, at + 400)), `and says it is a set holding the concept's properties; got ${show(text.slice(at, at + 400))}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -19,12 +19,19 @@
  *   RM6  a stray beagle's schema doesn't list: catching up takes it out, and the answer is removed
  *   RM7  each refusal, and the graph as it was after them
  *   RM8  nothing is signed; callers; an admin's remove is the admin's; the command; the list and /docs
+ *
+ * Story graph-operations-first-slice #127 (ADR graph-operations-first-slice/0127 Decisions 1 and 3; its test plan):
+ *   RM9  a removed property is no longer an element of tea house's Properties Set, nor anything under it; the set's
+ *        other elements are unchanged; the answer's propertiesSet names it and adds nothing
+ *   RM10 beagle, made before this story: removing its stray brings its Properties Set fully in line
+ *   RM11 the declaration's answer has propertiesSet, an object or null
  */
 
 const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const P = require('../../helpers/propertyGraph');
+const PSG = require('../../helpers/propertiesSetGraph');
 
 const { ROOT, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph remove-property');
@@ -211,6 +218,52 @@ test('RM8: nothing is signed; callers; an admin\'s remove is the admin\'s; the c
   `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp('remove-property-docs-')) });
   const line = (child.stdout || '').split('RESULT:')[1];
   assert(line && show(JSON.parse(line)) === show(['post']), `/docs has POST ${P.ROUTE.remove}; got ${line}`);
+});
+
+// ── Story graph-operations-first-slice #127 (ADR 0127 Decisions 1 and 3) ──
+const countOf = (x) => (Array.isArray(x) ? x.length : x);
+const yes = (x) => x === true || x === 1;
+const no = (x) => x === false || x === 0;
+function psOf(d, id) {
+  assert(d && Object.prototype.hasOwnProperty.call(d, 'propertiesSet'), `${id}'s answer has propertiesSet (ADR 0127 Decision 3); got the keys ${show(d && Object.keys(d))}`);
+  return d.propertiesSet;
+}
+
+test('RM9 [127 AC2; ADR 0127 Decision 3]: address, city and street are no longer elements of tea house\'s Properties Set; its other elements are unchanged; propertiesSet names the set and adds nothing', async () => {
+  const { c, key, TH, ctx, afterR, slugKey } = await main();
+  const ps = ctx.made.teaHouse.nodes.properties;
+  const sup = ctx.k.supersets.property;
+  assert(PSG.inLine(afterR, TH, sup), `setup: tea house's Properties Set is in line before the removes (create-concept and add-property keep it so); got ${show(PSG.stateOf(afterR, TH, sup))}`);
+  const d = ok(c, 'rm-address');
+  const a = psOf(d, 'rm-address');
+  assert(a && a.key === ps && no(a.labelled) && no(a.linked) && a.elementsAdded === 0 && countOf(a.extras) === 0, `propertiesSet: the set, nothing labelled, linked or added; got ${show(a)}`);
+  const g = await graph();
+  const removed = [key.address, key.city, key.street, key.opened, key.tags, slugKey];
+  const was = P.out(afterR, ps, 'HAS_ELEMENT');
+  const now = P.out(g, ps, 'HAS_ELEMENT');
+  assert(removed.every((k) => was.includes(k)), 'setup: each removed property was an element before');
+  assert(show(now.sort()) === show(was.filter((k) => !removed.includes(k)).sort()), `the removed ones are gone from it and the rest are as they were; got ${show(now)}`);
+  assert(PSG.inLine(g, TH, sup), 'tea house\'s is still in line');
+});
+
+test('RM10 [127 AC2; ADR 0127 Decision 3]: beagle, made before this story: removing its stray brings its Properties Set fully in line, labelled and linked, every tree node an element', async () => {
+  const { c, ctx, afterR } = await main();
+  const beagle = ctx.k.beagle;
+  const sup = ctx.k.supersets.property;
+  const [was] = PSG.stateOf(afterR, beagle, sup);
+  assert(was && !was.labelled && !was.linked, `setup: beagle's Properties Set is today's; got ${show(was)}`);
+  const d = ok(c, 'rm-stray');
+  const a = psOf(d, 'rm-stray');
+  const g = await graph();
+  assert(a && a.key === was.ps && yes(a.labelled) && yes(a.linked) && a.elementsAdded === PSG.treeOf(g, beagle).length, `labelled, linked, every tree node added; got ${show(a)}`);
+  assert(PSG.inLine(g, beagle, sup), `beagle's is in line; got ${show(PSG.stateOf(g, beagle, sup))}`);
+  assert(changesOf(d, 'properties-set-aligned').length === 1, `one properties-set-aligned change; got ${show(d.change && d.change.changes.map((x) => x.change))}`);
+});
+
+test('RM11 [127; ADR 0127 Decision 3, 9]: remove-property\'s declared answer has propertiesSet, an object or null, described', () => {
+  const decl = require(path.join(ROOT, 'src/operations/catalog/graph/remove-property.js'));
+  const f = decl.result && decl.result.schema && decl.result.schema.properties && decl.result.schema.properties.propertiesSet;
+  assert(f && f.nullable === true && /Properties Set|set of properties/i.test(String(f.description)), `result.schema.properties.propertiesSet, nullable, described; got ${show(f)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

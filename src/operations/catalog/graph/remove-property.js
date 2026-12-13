@@ -44,6 +44,7 @@ async function repeatOf(read, key) {
       elements: null,
       letterOutOfDate: false,
       cacheOutOfDate: false,
+      propertiesSet: null,
     },
     changes: [],
   };
@@ -59,6 +60,7 @@ module.exports = {
     "Takes the property whose tapestryKey is `property`, one of a concept's properties, out of the concept, with every property under it. The concept's schema no longer has them, nor lists them as required or unique, and its JSON schema node is rebuilt from its properties in the same write, so every reader reads the change. Nothing is signed or sent anywhere.",
     "The change entry keeps each property node taken out whole, its labels, properties, tags and relationships, so a mistake can be undone from the entry alone. A marked field, or a property one hangs under, can't be taken out (`marked-field`): graph unmark-field takes the mark off first. The elements' JSON is left as it is: `elements.stillHold` names those whose tapestryJson still holds a value at a removed field's place, for graph update-node to change.",
     "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`); when that takes the property out itself, as one the schema doesn't list, the answer is removed all the same. The same call again changes nothing and answers `already-gone`, naming the entry that records the removal. Only this instance's own concepts change, firmware's aside; for one with a letter, `letterOutOfDate` says it no longer matches it.",
+    "As every property write, it keeps the concept's Properties Set a set under property's superset whose elements are the concept's properties: a property taken out leaves it with its node, and one made before that is brought in line (`propertiesSet`, null for a concept with none).",
   ].join('\n\n'),
   inputs: {
     property: N.keyInput("The tapestryKey of the property to take out: one of a concept's properties, not its primary property"),
@@ -67,7 +69,7 @@ module.exports = {
     description: 'Whether it was removed or already gone; the properties taken out (`removed`), as they were, the one named first; for a repeat, the entry that records the removal; what catching up changed first; what the write filled in (`filledIn`); the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
-      required: ['outcome', 'removed', 'removal', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'change'],
+      required: ['outcome', 'removed', 'removal', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'propertiesSet', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['removed', 'already-gone'], description: 'removed, or already-gone when an entry records that it was taken out before' },
         removed: P.PROPERTIES('The property taken out, then each under it, as they were; empty for already-gone'),
@@ -77,6 +79,7 @@ module.exports = {
         elements: P.ELEMENTS,
         letterOutOfDate: P.LETTER,
         cacheOutOfDate: P.CACHE,
+        propertiesSet: P.PROPERTIES_SET,
         change: CHANGE_ENTRY,
       },
     },
@@ -129,6 +132,7 @@ module.exports = {
         elements: done.elements,
         letterOutOfDate: done.letterOutOfDate,
         cacheOutOfDate: done.cacheOutOfDate,
+        propertiesSet: done.propertiesSet,
       },
       changes: done.changes,
     };

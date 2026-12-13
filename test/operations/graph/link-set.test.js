@@ -68,7 +68,11 @@
  *   LS31 the write walks up from parent and from set to read their concepts, two reads each starting from one end and
  *        pointing only up, and reads nothing below set: no element link, no tag, no schema, no walk down from set; the
  *        transaction runs a fixed number of statements, and the lock on parent is its first (no guard reads before it,
- *        story #102)
+ *        story #102); story #127's two added statements are the properties-set reads, one from each end (its review
+ *        round 1, finding 7)
+ *   LS33 (story graph-operations-first-slice #127, ADR 0127 Decision 4) a Properties Set, a set under property's superset
+ *        as the migration leaves one, as `set` or as `parent`: refused properties-set, 409, naming graph add-property and
+ *        graph remove-property; nothing is written; the declaration lists the refusal
  *   LS32 a concept's name is its header's tapestryValue, else its name, else null for an empty one; two concepts of one
  *        name are both answered, by key; names sort as conceptsOf sorts them, a capital before a lower-case letter
  */
@@ -81,6 +85,7 @@ const S = require('../../helpers/graphOpsSuite');
 const CT = require('../../helpers/classThreadSeed');
 const G = require('../../helpers/graphFake');
 const PG = require('../../helpers/protectedGraph');
+const PSG = require('../../helpers/propertiesSetGraph');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph link-set');
@@ -671,8 +676,9 @@ test('LS30: the description says what a link claims, not that it makes one conce
 // walk above parent for the loop (story #102: one level, since Pets is directly under nothing), firmware's prune read and
 // its loop read before and after, the MERGE and the change entry. No guard reads before the lock, and no rule runs after
 // the MERGE (story #102). A new read or write in link-set's transaction changes this number: account for it here, and
-// in LS31's checks.
-const LINK_STATEMENTS = 25;
+// in LS31's checks. Story graph-operations-first-slice #127 (ADR 0127 Decision 4, the properties-set refusal) adds one
+// read per end, K.isPropertiesSet on set and on parent, after the ends' reads: 25 became 27.
+const LINK_STATEMENTS = 27;
 
 test('LS31: the write walks up from parent and from set to read their concepts, and reads nothing below set', () => {
   const g = CT.linkSetGraph();
@@ -703,6 +709,11 @@ test('LS31: the write walks up from parent and from set to read their concepts, 
   const reach = reads.filter((l) => (l.rels || []).some((r) => /IS_THE_CONCEPT_FOR/.test(r.rel)) && !/ AS concept\b/.test(l.query));
   assert(reach.length >= 1 && reach.every((l) => l.rels.filter((r) => /IS_A_SUPERSET_OF/.test(r.rel)).every((r) => r.dir === 'up')), `the walk above parent that asks whether it is reached reads only up; got ${show(reach.map((l) => ({ query: l.query, rels: l.rels })))}`);
   assert(inTx.length === LINK_STATEMENTS, `the transaction runs ${LINK_STATEMENTS} statements; it ran ${inTx.length}. A new read or write in link-set's transaction must be accounted for in LINK_STATEMENTS and in LS31's checks: ${show(inTx.map((l) => `${l.call} ${l.query.slice(0, 90)}`))}`);
+  // Story #127 review round 1, finding 7: the two statements story #127 added are the properties-set refusal's reads,
+  // K.isPropertiesSet, one starting from each end (as LP23 checks for unlink-set).
+  const psReads = reads.filter((l) => /IS_THE_PROPERTIES_SET_FOR/.test(l.query || ''));
+  assert(psReads.length === 2 && psReads.some((l) => startsAt(l, set)) && psReads.some((l) => startsAt(l, parent)),
+    `the two statements story #127 added are the properties-set refusal's reads, one from set and one from parent (ADR 0127 Decision 4); got ${show(psReads.map((l) => ({ query: l.query, params: l.params })))}`);
 });
 
 test('LS32: a concept\'s name is its header\'s tapestryValue, else its name, else null; two of one name are both answered, by key; names sort as conceptsOf sorts them', () => {
@@ -717,4 +728,31 @@ test('LS32: a concept\'s name is its header\'s tapestryValue, else its name, els
 });
 
 module.exports = { run };
+/** ADR 0127 Decision 4's words: the set holds its concept's properties; graph add-property and graph remove-property change what it holds. */
+const psWords = (text) => /propert/i.test(String(text)) && String(text).includes('graph add-property') && String(text).includes('graph remove-property');
+
+test('LS33 [127 AC5; ADR 0127 Decision 4]: a Properties Set as set, or as parent: refused properties-set, 409, naming graph add-property and graph remove-property; nothing is written; the declaration lists it', () => {
+  const dir = tmp('link-set-ps-');
+  const g = CT.linkSetGraph();
+  const k = g.keys;
+  const ps = PSG.inLinePropertiesSet(g.state, { header: k.feline, parent: k['fw:property/superset'], ta: CT.TA, d: 'feline-properties' });
+  const file = g.file(dir);
+  const before = S.readState(file);
+  const post = (id, set, parent) => ({ id, method: 'POST', url: ROUTE, caller: 'owner', body: { set, parent } });
+  const a = S.answered(S.runHarness({ firmwareList: firmwareListOf(g), scenarios: [{ graphFake: { stateFile: file }, requests: [post('ps-as-set', ps, k.Pets), post('ps-as-parent', k.Tabbies, ps)] }] }, { dir, env: S.childEnv(dir, { firmwareFolder: 'empty' }) }));
+  for (const id of ['ps-as-set', 'ps-as-parent']) {
+    const x = a.req(id);
+    needDecl(`${id} answered ${x.status} ${said(x)}`);
+    assert(x.status === 409 && x.body && x.body.code === 'properties-set', `${id}: 409 properties-set; got ${x.status} ${said(x)}`);
+    assert(psWords(x.body.error), `${id}: the words name graph add-property and graph remove-property; got ${show(x.body.error)}`);
+  }
+  const after = S.readState(file);
+  const thread = (st) => st.rels.filter((r) => r.type === PROP || r.type === 'HAS_ELEMENT').map((r) => `${r.type}:${r.from}>${r.to}`).sort();
+  assert(show(thread(after)) === show(thread(before)), 'no class-thread link is written');
+  assert(S.entriesOf(after).length === S.entriesOf(before).length, 'no change entry is recorded');
+  delete require.cache[require.resolve(DECL)];
+  const r = (require(DECL).refusals || []).find((y) => y.code === 'properties-set');
+  assert(r && r.status === 409, `link-set's refusals list properties-set, 409; got ${show(r)}`);
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

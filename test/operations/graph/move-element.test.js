@@ -36,11 +36,17 @@
  *        read, and no other; one write holds the delete, the MERGE and the entry
  *   ME21–ME24 two moves of one node at once, a move beside remove-from-concept, another write before the delete
  *   ME25–ME27 an entry that can't be recorded, a node deleted meanwhile, a tag with no tapestryKey
+ *   ME46 (story graph-operations-first-slice #127, ADR 0127 Decision 4) beagle's Properties Set, a set as the migration
+ *        leaves it, as `to` (filer moved in); as `from`, a Properties Set labelled Set with no parent link yet, holding
+ *        toCommon as an extra (an in-line one's elements are property's, which made-elsewhere stops first): refused
+ *        properties-set, 409,
+ *        naming graph add-property and graph remove-property; nothing moves; the declaration lists the refusal
  *   ME30–ME44 the refusals (REF and the keyless run), in Decision 14's order; the keyless one's sentence says what
  *             makes the key (story 97)
  */
 
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
@@ -49,6 +55,7 @@ const ME = require('../../helpers/moveElementGraph');
 const MG = require('../../helpers/membershipGraph');
 const G = require('../../helpers/graphFake');
 const PG = require('../../helpers/protectedGraph');
+const PSG = require('../../helpers/propertiesSetGraph');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { OTHER } = ME;
@@ -880,6 +887,48 @@ test('ME45 [Decision 15]: add-relationship\'s refusal of HAS_ELEMENT names graph
   const x = (await ref()).a.req('reserved-type');
   assert(x.status === 409 && x.body.code === 'reserved-type' && x.body.rule === 'relationship-type-allowed', `HAS_ELEMENT is still reserved; got ${x.status} ${show(x.body).slice(0, 300)}`);
   for (const op of ['add-to-concept', 'remove-from-concept', 'move-element', 'create-element']) assert(err(x.body).includes(op), `the reserved-type message names graph ${op}; got ${err(x.body)}`);
+});
+
+/** ADR 0127 Decision 4's words: the set holds its concept's properties; graph add-property and graph remove-property change what it holds. */
+const psWords = (text) => /propert/i.test(String(text)) && String(text).includes('graph add-property') && String(text).includes('graph remove-property');
+
+test('ME46 [127 AC5; ADR 0127 Decision 4]: a Properties Set as to, or as from: refused properties-set, 409, naming graph add-property and graph remove-property; nothing moves; the declaration lists it', async () => {
+  needDecl();
+  // to: beagle's Properties Set made a set, as the migration leaves it; filer, beagle's own element, moved into it.
+  let toPs = null;
+  const one = await fresh((s) => {
+    const beagle = C.byUuid(s, `39998:${ME.TA}:beagle`).props.tapestryKey;
+    PSG.align(s, beagle, PSG.propertySupersetOf(s, ME.TA));
+    toPs = PSG.propertiesSetsOf(s, beagle)[0];
+  });
+  // from: anything an in-line Properties Set holds is in property's concept, which made-elsewhere stops first; so here
+  // beagle's carries the Set label but no link from property's superset yet, and holds toCommon (a beagle element) as
+  // an extra, which the move takes out to showBeagles.
+  let fromPs = null;
+  const two = await fresh((s, keys) => {
+    const beagle = C.byUuid(s, `39998:${ME.TA}:beagle`).props.tapestryKey;
+    fromPs = PSG.propertiesSetsOf(s, beagle)[0];
+    const n = C.node(s, fromPs);
+    if (!n.labels.includes('Set')) n.labels.splice(n.labels.indexOf('TapestryNode'), 0, 'Set');
+    s.rels.push({ eid: s.nextEid++, type: HAS_ELEMENT, from: n.eid, to: C.node(s, keys.toCommon).eid, props: {} });
+  });
+  const runs = [
+    { id: 'ps-to', file: one.file, k: one.k, req: () => mv('ps-to', one.k.filer, one.k.beagleSuperset, toPs), node: one.k.filer },
+    { id: 'ps-from', file: two.file, k: two.k, req: () => mv('ps-from', two.k.toCommon, fromPs, two.k.showBeagles), node: two.k.toCommon },
+  ];
+  for (const r of runs) {
+    const before = S.readState(r.file);
+    const { a } = runOn(r.file, [r.req()]);
+    const x = a.req(r.id);
+    assert(x.status === 409 && x.body && x.body.code === 'properties-set', `${r.id}: 409 properties-set; got ${x.status} ${x.body && x.body.code}: ${String(show(x.body)).slice(0, 300)}`);
+    assert(psWords(x.body.error), `${r.id}: the words name graph add-property and graph remove-property; got ${show(x.body.error)}`);
+    const after = S.readState(r.file);
+    assert(same(into(after, r.node), into(before, r.node)), `${r.id}: the node didn't move`);
+    assert(entriesIn(after).length === entriesIn(before).length, `${r.id}: nothing recorded`);
+  }
+  delete require.cache[require.resolve(DECL)];
+  const r = (require(DECL).refusals || []).find((y) => y.code === 'properties-set');
+  assert(r && r.status === 409, `move-element's refusals list properties-set, 409; got ${show(r)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

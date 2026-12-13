@@ -27,7 +27,9 @@
  *        has cat's stamp, isn't given a second
  *   EL6  the round trip: import nostr records the letters into an empty graph: one node at each address, the names the
  *        exporting graph gives it, the JSON its letter carried, and every relationship among them a letter carries;
- *        nothing more but pet's superset's HAS_ELEMENT to Rex, whom the exporting graph reaches through Lap Pets
+ *        nothing more but pet's superset's HAS_ELEMENT to Rex, whom the exporting graph reaches through Lap Pets; and
+ *        nothing less but pet's Properties Set's HAS_ELEMENT to each node of its property tree, which no letter carries
+ *        (story graph-operations-first-slice #127, ADR 0127 Consequences "Export" and Out of scope)
  *   EL7  the relationships no letter carries, graph enumerate's ENUMERATES and graph add-relationship's CITES, are
  *        reported uncarried-relationship with their type and two nodes; no relationship letter is made for them
  *   EL8  in a graph scope: alice's node and an admin's not-own, the owner's owner-signed, the assistant's own kind 1 node
@@ -196,8 +198,19 @@ test('EL6 [AC2, amendment 2]: the round trip: import nostr records the letters i
   const exporting = relsAmong(before);
   const carried = exporting.filter((x) => !/ (CITES|ENUMERATES) /.test(x));
   const imported = relsAmong(s2);
-  const missing = carried.filter((x) => !imported.includes(x));
-  assert(missing.length === 0, `every relationship among them that a letter carries is in the importing graph; missing ${show(missing)}`);
+  // ADR 0127 (Consequences, Export; Out of scope): letters carry no HAS_ELEMENT, so pet's Properties Set's element links
+  // to its property tree (the primary property and every property below it) don't travel. Those alone may be missing.
+  const uuidOf = (key) => X.nodeByKey(before, key).props.uuid;
+  const tree = new Set([uuidOf(k.petPrimaryProperty)]);
+  const propertyOf = F.relsOf(before, {}).filter((r) => r.type === 'IS_A_PROPERTY_OF' && r.fromNode && r.toNode);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const r of propertyOf) if (tree.has(r.toNode.props.uuid) && !tree.has(r.fromNode.props.uuid)) { tree.add(r.fromNode.props.uuid); grew = true; }
+  }
+  assert(tree.size > 1, `(setup: pet's property tree holds its primary property and the properties under it; got ${show([...tree])})`);
+  const notCarried = new Set([...tree].map((u) => `${uuidOf(k.petProperties)} HAS_ELEMENT ${u}`));
+  const missing = carried.filter((x) => !imported.includes(x) && !notCarried.has(x));
+  assert(missing.length === 0, `every relationship among them that a letter carries is in the importing graph, but pet's Properties Set's HAS_ELEMENT to its tree (ADR 0127); missing ${show(missing)}`);
   const allowed = new Set([`${w.addr.petSuperset} HAS_ELEMENT ${w.addr.rex}`]);
   const extra = imported.filter((x) => !carried.includes(x) && !allowed.has(x));
   assert(extra.length === 0, `and nothing more, but the superset's HAS_ELEMENT to Rex, whom the exporting graph reaches through Lap Pets; extra ${show(extra)}`);

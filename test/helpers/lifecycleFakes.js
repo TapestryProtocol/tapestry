@@ -355,7 +355,10 @@ function fakeSystem(stateFile) {
       // failures.beforeConceptWrite { drop, link } stands for another write that commits just before the first write
       // statement: each tapestryKey of `drop` goes with its relationships, and each [from, to] of `link` gains an
       // IS_A_SUPERSET_OF. It fires once and is logged as 'concepts-meanwhile'.
-      if (/IS_THE_CONCEPT_FOR|IS_A_SUPERSET_OF/.test(q)) {
+      // Story graph-operations-first-slice #127 (its test plan, PM1 and PM18): a query that names a concept's Properties
+      // Set or property tree, IS_THE_PROPERTIES_SET_FOR, IS_THE_PRIMARY_PROPERTY_FOR or IS_A_PROPERTY_OF, runs there too:
+      // no other migration names those types.
+      if (/IS_THE_CONCEPT_FOR|IS_A_SUPERSET_OF|IS_THE_PROPERTIES_SET_FOR|IS_THE_PRIMARY_PROPERTY_FOR|IS_A_PROPERTY_OF/.test(q)) {
         const write = !!(opts && opts.write);
         if (!s.graph || !s.graph.concepts) { note('concepts', { write, rows: 0 }); return []; }
         const c = s.graph.concepts;

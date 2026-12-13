@@ -469,8 +469,10 @@ test('LP22 [AC9]: unlink-set of Low from Cats: the DELETE, a reach read, the loc
 });
 
 // The statements unlink-set of Low from Lower runs, as story 101 built it, counted on its code: Low is directly under
-// Cats, so the path is empty, and the call takes no lock and no read beyond them.
-const DIRECT_UNLINK_STATEMENTS = 11;
+// Cats, so the path is empty, and the call takes no lock and no read beyond them. Story graph-operations-first-slice
+// #127 (ADR 0127 Decision 4, the properties-set refusal) adds one read per end, K.isPropertiesSet on set and on parent,
+// before the DELETE: 11 became 13.
+const DIRECT_UNLINK_STATEMENTS = 13;
 test('LP23 [AC9]: unlink-set of Low from Lower, Low directly under Cats: story 101\'s statements and no more, no lock after the DELETE', () => {
   const { a, file } = alone('lp23', unlink('lp23', 'Low', 'Lower'));
   const d = ok(a, 'lp23');
@@ -478,7 +480,9 @@ test('LP23 [AC9]: unlink-set of Low from Lower, Low directly under Cats: story 1
   const t = transactions(S.readState(file).log).find((x) => x.end === 'commit' && x.steps.some(isDelete));
   assert(same(afterDelete(t.steps), ['reach']), `after the DELETE, one run of reach reads and no lock; got ${show(afterDelete(t.steps))}`);
   const n = t.steps.filter((s) => s.call === 'tx.read' || s.call === 'tx.run').length;
-  assert(n === DIRECT_UNLINK_STATEMENTS, `${DIRECT_UNLINK_STATEMENTS} statements, as story 101 ran them; got ${n}: ${show(t.steps.map((s) => `${s.call} ${s.kind}`))}`);
+  assert(n === DIRECT_UNLINK_STATEMENTS, `${DIRECT_UNLINK_STATEMENTS} statements, as story 101 ran them and story 127's two properties-set reads; got ${n}: ${show(t.steps.map((s) => `${s.call} ${s.kind}`))}`);
+  const psReads = t.steps.filter((s) => s.call === 'tx.read' && /IS_THE_PROPERTIES_SET_FOR/.test(s.query || ''));
+  assert(psReads.length === 2, `the two added statements are the properties-set refusal's reads, one per end (ADR 0127 Decision 4); got ${show(psReads.map((s) => s.query))}`);
 });
 
 test('LP14 [AC10]: Knot made; unlink-set of Knot A from Cats, while another write takes Cats from over Knot B at Knot B\'s lock, is refused not-empty naming Knot B; the graph is the other write\'s', () => {

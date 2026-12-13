@@ -16,7 +16,8 @@
  * read each statement and make another write commit before a batch (failures.beforeConceptWrite). R10 is judged by
  * test/helpers/r10.js, which word-link.test.js's WL0 holds to the engine's answers.
  *
- *   WM1  status lists four migrations, the fourth word-over-concepts, requiring tapestry-keys and installed-firmware-list
+ *   WM1  status lists five migrations (story #127 adds the fifth), the fourth word-over-concepts, requiring tapestry-keys
+ *        and installed-firmware-list
  *   WM2  asked before tapestry-keys: run-tapestry-keys-first, nothing written
  *   WM3  an unknown migration's refusal names all four
  *   WM4  plan over SEED: not applied, the links to add, a backup, the first twenty by name
@@ -213,12 +214,13 @@ async function routeRun() {
 }
 
 // ── AC10 ──
-test('WM1 [AC10]: lifecycle status lists four migrations in order, the fourth word-over-concepts, requiring tapestry-keys and installed-firmware-list', async () => {
+test('WM1 [AC10]: lifecycle status lists five migrations in order, the fourth word-over-concepts, requiring tapestry-keys and installed-firmware-list', async () => {
   const { run } = await routeRun();
   const d = S.okData(run, 'before');
   const names = d.migrations.migrations.map((m) => m.name);
-  // Story graph-operations-first-slice #110's installed-firmware-list comes before it.
-  assert(show(names) === show(['tapestry-keys', 'event-less-nodes', 'installed-firmware-list', NAME]), `four, in order; got ${show(names)}`);
+  // Story graph-operations-first-slice #110's installed-firmware-list comes before it; story #127's
+  // properties-sets-are-sets after it (ADR graph-operations-first-slice/0127 Decision 6).
+  assert(show(names) === show(['tapestry-keys', 'event-less-nodes', 'installed-firmware-list', NAME, 'properties-sets-are-sets']), `five, in order; got ${show(names)}`);
   const w = migrationOf(d, NAME);
   assert(show(w.requires) === show(['tapestry-keys', 'installed-firmware-list']) && w.applied === false && w.lastRun === null, `requires tapestry-keys and installed-firmware-list, not applied, never run; got ${show(w)}`);
 });
