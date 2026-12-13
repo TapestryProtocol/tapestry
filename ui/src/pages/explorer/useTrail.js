@@ -122,17 +122,19 @@ async function readName(key, onReadStatus) {
   return { key, name: typeof c.name === 'string' && c.name !== '' ? c.name : null };
 }
 
-export function useTrail({ active, onReadStatus, graphKey: givenGraph = null, tapestryName = null }) {
+export function useTrail({ active, onReadStatus, graphKey: givenGraph = null, tapestryName = null, leftTapestry = null, onGone = null }) {
   const location = useLocation();
   const [cache, dispatch] = useReducer(cacheReducer, EMPTY);
   const page = useMemo(() => pageOf(location.pathname, location.search), [location.pathname, location.search]);
   const graphKey = givenGraph || page.graph || null;
+  const effectiveGraphKey = graphKey || (leftTapestry ? leftTapestry.tapestryKey : null);
+  const effectiveTapestryName = tapestryName || (leftTapestry ? leftTapestry.tapestryName : null);
 
   useEffect(() => {
-    if (graphKey && typeof tapestryName === 'string' && tapestryName !== '') {
-      dispatch({ type: 'names', names: { [graphKey]: tapestryName } });
+    if (effectiveGraphKey && typeof effectiveTapestryName === 'string' && effectiveTapestryName !== '') {
+      dispatch({ type: 'names', names: { [effectiveGraphKey]: effectiveTapestryName } });
     }
-  }, [graphKey, tapestryName]);
+  }, [effectiveGraphKey, effectiveTapestryName]);
 
   // A link's state brings the name it showed; it counts at once, and joins the cache.
   const brought = location.state && location.state.names && typeof location.state.names === 'object' ? location.state.names : null;
@@ -192,9 +194,9 @@ export function useTrail({ active, onReadStatus, graphKey: givenGraph = null, ta
 
   const open = press.on === foldKey && press.open;
   const items = useMemo(() => {
-    const graphStep = graphKey ? { graph: true, tapestry: graphKey } : { graph: true };
+    const graphStep = effectiveGraphKey ? { graph: true, tapestry: effectiveGraphKey } : { graph: true };
     const steps = ownGone || !trail.length ? [graphStep] : [graphStep, ...trail];
-    const hrefs = steps.length === 1 ? [null] : stepLinks(trail, cache.seenByNode, graphKey);
+    const hrefs = steps.length === 1 ? [null] : stepLinks(trail, cache.seenByNode, effectiveGraphKey);
     const all = steps.map((step, i) => {
       const k = step.graph ? (step.tapestry || null) : keyOf(step);
       const name = k && names.has(k) ? names.get(k) : null;
@@ -205,7 +207,7 @@ export function useTrail({ active, onReadStatus, graphKey: givenGraph = null, ta
       return { label, whole, href: hrefs[i] || null, current: i === steps.length - 1, cut: !!step.cut, key, mono: !!step.relationship };
     });
     return fold(all, open);
-  }, [trail, ownGone, names, open, cache.seenByNode, graphKey]);
+  }, [trail, ownGone, names, open, cache.seenByNode, effectiveGraphKey]);
 
   const link = useCallback((target, opts = {}) => {
     const targetGraph = opts.graph !== undefined ? opts.graph : graphKey;
@@ -223,10 +225,13 @@ export function useTrail({ active, onReadStatus, graphKey: givenGraph = null, ta
   const advanced = useCallback((nodeKey, from, t = ADVANCED_TABS[0]) => (page.kind === 'node' && page.key === nodeKey
     ? addressOf({ node: nodeKey, from: typeof from === 'string' && from !== '' ? from : page.from, advanced: t }, page.route || [], graphKey)
     : addressOf({ node: nodeKey, from, advanced: t }, [], graphKey)), [page, graphKey]);
-  const here = useCallback((report) => dispatch({ type: 'here', report }), []);
+  const here = useCallback((report) => {
+    if (report && report.gone && onGone) onGone(report.key);
+    dispatch({ type: 'here', report });
+  }, [onGone]);
   const links = useMemo(() => ({ link, tab, nodeTab, advanced, here }), [link, tab, nodeTab, advanced, here]);
 
-  return { items, onMore, links };
+  return { items, onMore, links, names };
 }
 
 export const TrailContext = createContext(null);

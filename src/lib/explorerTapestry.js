@@ -135,6 +135,80 @@ function tapestryPictureCols() {
   return ['name', 'kind', 'labels', 'concepts', 'inBy', 'preview'];
 }
 
+/**
+ * Compute Sets of held node keys and held concept keys from loaded `describe-tapestry` payload.
+ * Returns `{ nodes: Set|null, concepts: Set|null }`.
+ */
+function heldKeySets(tapestryData) {
+  if (!tapestryData || tapestryData.status !== 'loaded' || !tapestryData.data) {
+    return { nodes: null, concepts: null };
+  }
+  const data = tapestryData.data;
+  const nodes = new Set();
+  const concepts = new Set();
+  if (data.tapestry && typeof data.tapestry.tapestryKey === 'string' && data.tapestry.tapestryKey) {
+    nodes.add(data.tapestry.tapestryKey);
+  }
+  for (const n of Array.isArray(data.nodes) ? data.nodes : []) {
+    if (n && typeof n.tapestryKey === 'string' && n.tapestryKey) nodes.add(n.tapestryKey);
+  }
+  for (const c of Array.isArray(data.concepts) ? data.concepts : []) {
+    if (c && typeof c.tapestryKey === 'string' && c.tapestryKey) {
+      concepts.add(c.tapestryKey);
+      nodes.add(c.tapestryKey);
+    }
+  }
+  return { nodes, concepts };
+}
+
+/** Whether `key` is known to sit outside the loaded `heldSet`. */
+function isOutsideTapestry(heldSet, key) {
+  if (!heldSet || typeof key !== 'string' || key === '') return false;
+  return !heldSet.has(key);
+}
+
+/**
+ * Inside a tapestry, order `concepts` for `SeenFromSwitch`: in-tapestry concepts first, outside-tapestry concepts last,
+ * preserving relative B11 order within each group and tagging `{ ...c, outside }`.
+ */
+function orderSeenFromConcepts(concepts, heldConceptSet) {
+  const list = Array.isArray(concepts) ? concepts : [];
+  if (!heldConceptSet) return list.map((c) => ({ ...c, outside: false }));
+  const inside = [];
+  const outside = [];
+  for (const c of list) {
+    const out = !c || !heldConceptSet.has(c.tapestryKey);
+    const tagged = { ...c, outside: out };
+    if (out) outside.push(tagged);
+    else inside.push(tagged);
+  }
+  return [...inside, ...outside];
+}
+
+/** Split `WORDS.X67` around `"Back to {tapestry}"` so NoticeLine renders the inline link cleanly. */
+function edgeNoticeParts(nodeName, tapestryName, WORDS) {
+  const template = (WORDS && WORDS.X67)
+    || '{name} is not in {tapestry}. You are reading the whole graph now. Back to {tapestry}.';
+  const tap = String(tapestryName || '');
+  const name = String(nodeName || '');
+  const marker = 'Back to {tapestry}';
+  const idx = template.indexOf(marker);
+  if (idx < 0) {
+    return {
+      before: template.replace('{name}', name).replace(/\{tapestry\}/g, tap),
+      linkText: tap,
+      after: '',
+    };
+  }
+  const rawBefore = template.slice(0, idx);
+  const rawAfter = template.slice(idx + marker.length);
+  return {
+    before: rawBefore.replace('{name}', name).replace(/\{tapestry\}/g, tap),
+    linkText: marker.replace('{tapestry}', tap),
+    after: rawAfter.replace(/\{tapestry\}/g, tap),
+  };
+}
+
 module.exports = {
   describeTapestryUrl,
   graphPhrase,
@@ -143,4 +217,8 @@ module.exports = {
   tapestryNodesTotal,
   filterTapestryNodes,
   tapestryPictureCols,
+  heldKeySets,
+  isOutsideTapestry,
+  orderSeenFromConcepts,
+  edgeNoticeParts,
 };

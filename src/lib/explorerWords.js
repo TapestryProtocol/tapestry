@@ -372,6 +372,10 @@ const WORDS = {
   X175: 'Not in this graph · {slug}',
   X176: '{n} listed, {m} in this graph',
   X190: 'Nothing to draw. This tapestry lists no concept.',
+  // Story tapestry-explorer-search-tapestries #5 (ADR tapestry-explorer-search-tapestries/0006): the edge of a tapestry.
+  X67: '{name} is not in {tapestry}. You are reading the whole graph now. Back to {tapestry}.',
+  X68: 'outside {tapestry}',
+  X241: 'outside {tapestry}',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

@@ -1,6 +1,6 @@
 # Story 5: The edge of a tapestry
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-13
 **Type:** Feature
 

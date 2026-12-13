@@ -18,7 +18,7 @@ import { useGraph } from './GraphContext';
 export default function GraphPicker() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { graphKey, tapestryName, status, counts, tapestries, loadGraphs, retry } = useGraph();
+  const { graphKey, tapestryName, status, counts, tapestries, loadGraphs, retry, clearLeftTapestry } = useGraph();
 
   const [open, setOpen] = useState(false);
   const [activeKind, setActiveKind] = useState(DEFAULT_KIND);
@@ -28,6 +28,11 @@ export default function GraphPicker() {
   const close = useCallback(() => {
     setOpen(false);
   }, []);
+
+  const closeAndClear = useCallback(() => {
+    clearLeftTapestry();
+    setOpen(false);
+  }, [clearLeftTapestry]);
 
   // Close the picker if the route changes underneath (e.g. Back/Forward or another link).
   useEffect(() => {
@@ -67,9 +72,10 @@ export default function GraphPicker() {
   }, [graphKey]);
 
   const chooseWhole = useCallback(() => {
+    clearLeftTapestry();
     setOpen(false);
     navigate(CONCEPTS_PATH);
-  }, [navigate]);
+  }, [clearLeftTapestry, navigate]);
 
   const rightModel = useMemo(
     () => rightPaneModel(activeKind, { counts, tapestries }, graphKey, WORDS, conceptsPath),
@@ -178,7 +184,7 @@ export default function GraphPicker() {
                             state={state}
                             className="explorer-link explorer-picker-item body-small"
                             aria-current={item.inView ? 'true' : undefined}
-                            onClick={close}
+                            onClick={closeAndClear}
                           >
                             <span className="explorer-picker-item-name">{item.name}</span>
                             {item.inView && <span className="caption explorer-picker-inview">{WORDS.X66}</span>}

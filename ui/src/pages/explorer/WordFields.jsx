@@ -12,8 +12,10 @@ import {
   parseTextLinks,
   parseValueLink,
 } from '@tapestry/explorerLinks';
+import { isOutsideTapestry } from '@tapestry/explorerTapestry';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
+import { useGraph } from './GraphContext';
 import Parts from './Parts';
 import { Status } from './Reading';
 import { Sentence } from './ValidationNodes';
@@ -99,15 +101,19 @@ function TextLink({ seg, linksState, link }) {
   );
 }
 
-function StringValue({ text, linksState, source, link }) {
+function StringValue({ text, linksState, source, link, tapestryEdge = null }) {
   const whole = parseValueLink(text);
   if (whole) {
     const target = linksState.byKey.get(whole.key);
     const cap = captionForValue({ isLink: true, target, linkState: linksState.state, source });
+    const outsideLabel = tapestryEdge && isOutsideTapestry(tapestryEdge.heldNodeKeys, whole.key)
+      ? fill(WORDS.X241, { tapestry: tapestryEdge.tapestryName })
+      : null;
     if (linksState.state === IN && (!target || !target.exists)) {
       return (
         <div>
           <div className="mono">{whole.key.slice(0, 8)}…</div>
+          {outsideLabel && <div className="caption explorer-field-caption">{outsideLabel}</div>}
           <Caption cap={cap} />
         </div>
       );
@@ -133,6 +139,7 @@ function StringValue({ text, linksState, source, link }) {
             {label}
           </Link>
         </div>
+        {outsideLabel && <div className="caption explorer-field-caption">{outsideLabel}</div>}
         <Caption cap={cap} />
       </div>
     );
@@ -141,11 +148,14 @@ function StringValue({ text, linksState, source, link }) {
   const segs = parseTextLinks(text);
   if (segs.some((s) => s.type === 'link')) {
     const hasMissing = linksState.state === IN && segs.some((s) => s.type === 'link' && (!linksState.byKey.get(s.key) || !linksState.byKey.get(s.key).exists));
+    const hasOutside = tapestryEdge && segs.some((s) => s.type === 'link' && isOutsideTapestry(tapestryEdge.heldNodeKeys, s.key));
+    const outsideLabel = hasOutside ? fill(WORDS.X241, { tapestry: tapestryEdge.tapestryName }) : null;
     return (
       <div>
         <div>
           {segs.map((seg, i) => (seg.type === 'text' ? seg.text : <TextLink key={i} seg={seg} linksState={linksState} link={link} />))}
         </div>
+        {outsideLabel && <div className="caption explorer-field-caption">{outsideLabel}</div>}
         {hasMissing && <Caption cap={{ id: 'X144' }} />}
       </div>
     );
@@ -163,28 +173,28 @@ function StringValue({ text, linksState, source, link }) {
   return text;
 }
 
-function Value({ value, linksState, source, link }) {
+function Value({ value, linksState, source, link, tapestryEdge }) {
   if (!value) return <span className="explorer-not-set">{WORDS.X83}</span>;
   if (value.items) {
     return (
       <ul className="explorer-field-items">
         {value.items.map((item, i) => (
-          <li key={i}><Value value={item} linksState={linksState} source={source} link={link} /></li>
+          <li key={i}><Value value={item} linksState={linksState} source={source} link={link} tapestryEdge={tapestryEdge} /></li>
         ))}
       </ul>
     );
   }
   if (value.json !== undefined) return <code className="mono">{value.json}</code>;
-  return <StringValue text={value.text} linksState={linksState} source={source} link={link} />;
+  return <StringValue text={value.text} linksState={linksState} source={source} link={link} tapestryEdge={tapestryEdge} />;
 }
 
-function Row({ row, linksState, enumerated, seen, link }) {
+function Row({ row, linksState, enumerated, seen, link, tapestryEdge }) {
   if (row.field !== undefined) {
     const source = enumeratedSource(enumerated, seen, row.field);
     return (
       <tr>
         <th scope="row" className="mono">{row.field}</th>
-        <td className="body-small"><Value value={row.value} linksState={linksState} source={source} link={link} /></td>
+        <td className="body-small"><Value value={row.value} linksState={linksState} source={source} link={link} tapestryEdge={tapestryEdge} /></td>
       </tr>
     );
   }
@@ -196,12 +206,12 @@ function Row({ row, linksState, enumerated, seen, link }) {
   return (
     <tr>
       <th scope="row" className="body-small explorer-name">{WORDS[row.words][row.form]}</th>
-      <td className="body-small"><Value value={value} linksState={linksState} source={null} link={link} /></td>
+      <td className="body-small"><Value value={value} linksState={linksState} source={null} link={link} tapestryEdge={tapestryEdge} /></td>
     </tr>
   );
 }
 
-function Rows({ fields, conceptName, linksState, enumerated, seen, link }) {
+function Rows({ fields, conceptName, linksState, enumerated, seen, link, tapestryEdge }) {
   return (
     <>
       {fields.rows.length > 0 && (
@@ -215,6 +225,7 @@ function Rows({ fields, conceptName, linksState, enumerated, seen, link }) {
                 enumerated={enumerated}
                 seen={seen}
                 link={link}
+                tapestryEdge={tapestryEdge}
               />
             ))}
           </tbody>
@@ -235,6 +246,11 @@ const fieldsAnswer = (data) => (Array.isArray(data.concepts) && Array.isArray(da
 
 export default function WordFields({ nodeKey, data, seen, check, onReadStatus }) {
   const { link, advanced } = useTrailLinks();
+  const { graphKey, tapestryName, heldNodeKeys } = useGraph();
+  const tapestryEdge = useMemo(
+    () => (graphKey && heldNodeKeys ? { tapestryName: tapestryName || graphKey.slice(0, 8), heldNodeKeys } : null),
+    [graphKey, tapestryName, heldNodeKeys],
+  );
   const read = useReadOne(FIELDS, { node: nodeKey, pov: 'everyone' }, fieldsAnswer, onReadStatus);
   const tier = tierOf(data.validationNodes, seen, check && { answer: check.state === IN ? check.value : null, failed: check.state === FAILED });
   const concept = data.concepts.find((c) => c.tapestryKey === seen);
@@ -289,6 +305,7 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus })
         enumerated={read.state === IN ? read.value.enumerated : null}
         seen={seen}
         link={link}
+        tapestryEdge={tapestryEdge}
       />
     );
   } else if (read.state === FAILED) {
