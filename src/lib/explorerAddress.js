@@ -35,15 +35,16 @@
  *
  * A node's address as it arrives (ADR tapestry-explorer-connections/0002 Decision 1, as its Amendments 1 and 2 change
  * it). A link that a chat or a mail hands on can come with marks around its key, in capital letters, or with more path.
- * The rest is the path's segments after /explorer/node, empty ones dropped, each with every valid percent escape
- * decoded on its own: a run of escapes that is not UTF-8 decodes escape by escape, and an escape that still fails stays
- * as it arrived. A tapestryKey in the rest is a run of hex digits and hyphens that is the UUID shape as a whole, in
- * either case, so {key}. and "{key}" hold one and {key}a holds none; a key found twice is one key.
+ * The rest is the path's segments after /explorer/node, empty ones dropped. In each, a run of percent escapes decodes
+ * as one; a run that is not UTF-8 decodes character by character, and an escape that does not decode stays as it
+ * arrived. A tapestryKey in the rest is a run of hex digits and hyphens that is the UUID shape as a whole, in either
+ * case, so {key}. and "{key}" hold one and {key}a holds none; an escape left as it arrived bounds a run, as a mark
+ * does; a key found twice is one key.
  *
- *   nodeAddressOf(pathname)  null when the first two segments are not explorer and node (in either case, as the router
- *                        matches them), else one of:
+ *   nodeAddressOf(pathname)  null when the first two segments, decoded, are not explorer and node (in either case, as
+ *                        the router matches them), else one of:
  *                          { form: 'open', key }   one segment that holds no tapestryKey at all, or that is a
- *                                                  tapestryKey in small letters under /explorer/node in small letters:
+ *                                                  tapestryKey in small letters under /explorer/node written so:
  *                                                  the page opens with it as today
  *                          { form: 'found', key }  one tapestryKey in any other way, in small letters: the Explorer
  *                                                  moves to its short address
@@ -141,24 +142,39 @@ function decodedOrNull(text) {
   try { return decodeURIComponent(text); } catch { return null; }
 }
 
-// Each run of escapes decodes as one, so a character of several bytes decodes; a run that does not decodes escape by
-// escape, so one stray escape keeps no hex digits against a key (Amendment 2, item 4).
+// Each run of escapes decodes as one, so a character of several bytes decodes. A run that does not decodes character
+// by character: the longest group of escapes, at most four (UTF-8's longest), that decodes, else the escape as it
+// arrived (Amendment 2, item 4).
+function decodedRun(run) {
+  const whole = decodedOrNull(run);
+  if (whole !== null) return whole;
+  const parts = run.match(ESCAPE);
+  let out = '';
+  for (let i = 0; i < parts.length;) {
+    let n = Math.min(4, parts.length - i);
+    let d = null;
+    for (; n > 0; n--) { d = decodedOrNull(parts.slice(i, i + n).join('')); if (d !== null) break; }
+    if (n === 0) { out += parts[i]; i += 1; } else { out += d; i += n; }
+  }
+  return out;
+}
+
 function decoded(segment) {
-  return segment.replace(ESCAPES, (run) => {
-    const whole = decodedOrNull(run);
-    return whole !== null ? whole : run.replace(ESCAPE, (one) => { const d = decodedOrNull(one); return d !== null ? d : one; });
-  });
+  return segment.replace(ESCAPES, decodedRun);
 }
 
 function nodeAddressOf(pathname) {
   const segs = String(pathname || '').split('/').filter(Boolean);
-  if (segs.length < 2 || segs[0].toLowerCase() !== 'explorer' || segs[1].toLowerCase() !== 'node') return null;
-  // The short address is written in small letters; under any other prefix a key moves to it (Amendment 2, item 2).
+  // The prefix is matched as decoded and in either case, as the router matches it. The short address is written
+  // explorer/node; under any other prefix a key moves to it (Amendment 2, items 2 and 7).
+  if (segs.length < 2 || decoded(segs[0]).toLowerCase() !== 'explorer' || decoded(segs[1]).toLowerCase() !== 'node') return null;
   const short = segs[0] === 'explorer' && segs[1] === 'node';
   const rest = segs.slice(2).map(decoded);
   if (rest.length === 0) return { form: 'empty' };
   const held = rest.join('/');
-  const keys = [...new Set((held.match(HEX_RUN) || []).filter((run) => KEY.test(run)).map((k) => k.toLowerCase()))];
+  // An escape left as it arrived bounds a run of hex digits, as a mark does (Amendment 2, item 4).
+  const scanned = held.replace(ESCAPE, ' ');
+  const keys = [...new Set((scanned.match(HEX_RUN) || []).filter((run) => KEY.test(run)).map((k) => k.toLowerCase()))];
   if (rest.length === 1 && (keys.length === 0 || (short && keys.length === 1 && rest[0] === keys[0]))) return { form: 'open', key: rest[0] };
   if (keys.length === 1) return { form: 'found', key: keys[0] };
   return { form: 'none', held };
