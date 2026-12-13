@@ -144,8 +144,8 @@ function decodedOrNull(text) {
 
 // Each run of escapes decodes as one, so a character of several bytes decodes. A run that does not decodes character
 // by character: the longest group of escapes, at most four (UTF-8's longest), that decodes, else the escape as it
-// arrived (Amendment 2, item 4).
-function decodedRun(run) {
+// arrived, or `kept` in its place when the caller asks for one (Amendment 2, item 4).
+function decodedRun(run, kept) {
   const whole = decodedOrNull(run);
   if (whole !== null) return whole;
   const parts = run.match(ESCAPE);
@@ -154,13 +154,13 @@ function decodedRun(run) {
     let n = Math.min(4, parts.length - i);
     let d = null;
     for (; n > 0; n--) { d = decodedOrNull(parts.slice(i, i + n).join('')); if (d !== null) break; }
-    if (n === 0) { out += parts[i]; i += 1; } else { out += d; i += n; }
+    if (n === 0) { out += kept === undefined ? parts[i] : kept; i += 1; } else { out += d; i += n; }
   }
   return out;
 }
 
-function decoded(segment) {
-  return segment.replace(ESCAPES, decodedRun);
+function decoded(segment, kept) {
+  return segment.replace(ESCAPES, (run) => decodedRun(run, kept));
 }
 
 function nodeAddressOf(pathname) {
@@ -169,11 +169,12 @@ function nodeAddressOf(pathname) {
   // explorer/node; under any other prefix a key moves to it (Amendment 2, items 2 and 7).
   if (segs.length < 2 || decoded(segs[0]).toLowerCase() !== 'explorer' || decoded(segs[1]).toLowerCase() !== 'node') return null;
   const short = segs[0] === 'explorer' && segs[1] === 'node';
-  const rest = segs.slice(2).map(decoded);
+  const rest = segs.slice(2).map((seg) => decoded(seg));
   if (rest.length === 0) return { form: 'empty' };
   const held = rest.join('/');
-  // An escape left as it arrived bounds a run of hex digits, as a mark does (Amendment 2, item 4).
-  const scanned = held.replace(ESCAPE, ' ');
+  // An escape left as it arrived bounds a run of hex digits, as a mark does; a % that an escape decodes to is a mark
+  // already (Amendment 2, item 4).
+  const scanned = segs.slice(2).map((seg) => decoded(seg, ' ')).join('/');
   const keys = [...new Set((scanned.match(HEX_RUN) || []).filter((run) => KEY.test(run)).map((k) => k.toLowerCase()))];
   if (rest.length === 1 && (keys.length === 0 || (short && keys.length === 1 && rest[0] === keys[0]))) return { form: 'open', key: rest[0] };
   if (keys.length === 1) return { form: 'found', key: keys[0] };
