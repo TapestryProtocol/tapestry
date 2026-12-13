@@ -209,3 +209,30 @@ There were two ways out. One re-keys those suites and their fake graphs as UUIDs
 **The change to Decision 2.** The guard renders `open` as it rendered `short`.
 
 **What stays.** The key rule, Decision 3's card and every other decision. The reader sees the same card for every address with no key, naming what the address held. The one difference is a read that the graph refuses, for a single segment.
+
+## Amendment 2 (Review round 1, 2026-12-12; to be ratified by the owner at the Review gate): what round 1 found
+
+**Found at Review.** Round 1 (`engineering-team/reviews/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md`) found seven things. Five of them change this ADR. The owner chose to fix all seven.
+
+**1. The page's own step (Decision 2, "The trail needs nothing new").** That line is wrong for one kind of address.
+- The trail writes the page's own key as the last step of its route, and a route's steps are split at ".". So a key part that holds two keys joined by "." reads as two steps.
+- `/explorer/node/{k1}.{k2}` showed the card under "Whole graph › {k1's name} › {k2 cut to 8}", with links, and read k1's name. `/explorer/concept/{k1}.{k2}` read k1's name too, before its own read failed.
+- **The change.** The page's own step joins the trail only when its key reads back as one step. Otherwise the trail is "Whole graph" alone, as on any page with no step of its own, and it reads no name. A key that is one tapestryKey joins as before.
+
+**2. The prefix in capital letters (Decision 1, as Amendment 1 changes it).** The router and the reader match `explorer` and `node` in either case, but the trail and "Copy link" read the address as it is written. So `/Explorer/Node/{key}` opened the node with the trail "Whole graph" and kept that address.
+- **The change.** `open` needs the prefix written `explorer/node`, in small letters. With any other case, a key part that holds one key answers `found`, so the page moves to the short address.
+- A key part that holds no key, or two, answers as before: one segment with no key is `open`, anything else is `none`.
+
+**3. A doubled slash (Decision 1, "The rest").** "A doubled or trailing slash counts for nothing" holds for the reader only.
+- react-router-dom's `node/:key` cannot match an empty segment. So `/explorer/node//{key}` opens the Concepts table through the catch-all, and the guard never sees it.
+- No criterion names a doubled slash, and this ADR adds no route for one.
+
+**4. Decoding (Decision 1, "The rest").** Each valid percent escape now decodes on its own.
+- A run of escapes that is not valid UTF-8 decodes escape by escape, and an escape that still fails stays as it arrived.
+- Before, one bad escape kept the whole segment raw. So `%3C{key}%3E%` put `3C` against the key, and no key was found.
+
+**5. The web address (Decision 5).** "The origin you chose with `tapestry use <url>`" is wrong when the command ran with `--instance` or `TAPESTRY_INSTANCE`, since the skill says those win over that default.
+- **The change.** The web address is the origin of the instance the command ran against: `--instance`, `TAPESTRY_INSTANCE`, or the default from `tapestry use <url>`.
+- The skill also says "one link for each node": a relationship has no tapestryKey. The catalog already says "a link for each node".
+
+**What stays.** Every other decision. Round 1's other two findings change no decision. One adds tests to the plan. The other removes two lines of code that did nothing: a filter of decoded segments that can drop nothing, and a link colour that `.explorer a` already sets.

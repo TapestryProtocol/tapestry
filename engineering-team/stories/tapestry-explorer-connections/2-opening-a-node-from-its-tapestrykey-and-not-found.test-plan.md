@@ -57,15 +57,15 @@ Decision 6, the smoke test after the merge into staging, is no test. Review runs
 The ADR, as Amendment 1 changes it, fixes these shapes. The Implementer changes one only by bringing it back to this plan.
 
 `nodeAddressOf(pathname)` answers:
-- `null` unless the first two segments are `explorer` and `node`, in either case;
+- `null` unless the first two segments are `explorer` and `node`, in either case. `open` needs them in small letters: under a prefix in any other case, a rest holding one key answers `found` (Amendment 2, item 2);
 - `{ form: 'empty' }` when nothing follows;
 - `{ form: 'open', key }`: one segment that is a tapestryKey in small letters, or holds no tapestryKey at all. `key` is the segment as decoded.
 - `{ form: 'found', key }`: one key, and only one, in any other way. `key` is in small letters.
 - `{ form: 'none', held }`: more than one segment and no key, or two keys or more. `held` is the decoded segments joined by `/`.
 
 How the rest is read:
-- **Decoding.** Each segment is decoded with `decodeURIComponent`. The raw segment stands when that throws.
-- **Empty segments** drop, so a trailing or doubled slash counts for nothing.
+- **Decoding.** Each valid percent escape decodes on its own. A run of escapes that is not valid UTF-8 decodes escape by escape, and an escape that still fails stays as it arrived (Amendment 2, item 4).
+- **Empty segments** drop, so a trailing or doubled slash counts for nothing to the reader. The router sends a doubled slash after `node` to the catch-all before the guard sees it (Amendment 2, item 3).
 - **A key** is a run of the UUID shape, in either case, with no hex digit or hyphen next to it.
 - **Duplicates.** A key found twice is one key.
 
@@ -85,14 +85,14 @@ How the rest is read:
 
 ## Edge cases
 
-- [x] A trailing slash and a doubled slash (NA2, NA3).
+- [x] A trailing slash and a doubled slash (NA2, NA3), for the reader. In a browser, `/explorer/node//{key}` opens the Concepts table (Amendment 2, item 3); no test claims otherwise.
 - [x] A segment that does not decode (NA9).
 - [x] A run longer than a key, or with a hyphen beside it (NA5): no key.
 - [x] A key beside a letter that is no hex digit (NA6): found.
 - [x] Curly quotation marks a chat adds (NA6).
 - [x] A mangled address with a query (NK5): it loses the query.
 - [x] A held text that is long or has no spaces wraps (NK3's `overflow-wrap` check).
-- [x] The first two segments in capitals (NA10), as the router matches them.
+- [x] The first two segments in capitals (NA10), as the router matches them; a key under them moves to the short address (NA10, NK5; Amendment 2, item 2).
 - [ ] Concurrent calls: none apply. The reader is pure, and a page reads once.
 - [ ] Concept Graph API unavailable: no read changes. Story 5's and story 3's suites hold a failed page read; NK6 holds it once more for a short address.
 
@@ -102,6 +102,20 @@ How the rest is read:
 - **WA3** (`tapestry-explorer-word-lib.test.js`) pins `{ path: 'node/:key', element: <WordPage /> }`. Decision 2 keeps that route and adds `node/:key/*`, so WA3 stands.
 - **WP3, CG3 and WF16** pin X49 as the page's one `h1`, X50 as the text of one element, and "Go to Concepts" to the Concepts path. The card keeps each, so they stand.
 - **CG15** pins that `NotFound.jsx` exists and imports `@tapestry/explorerAddress`. It stays for the other three outcomes.
+
+## Review round 1 (Amendment 2)
+
+Round 1 of the review found seven things, and the owner chose to fix all of them. These tests come before the fixes and fail for their reasons:
+
+| Finding | Tests | Fails before the fix because |
+|---|---|---|
+| Blocking 1: two keys joined by "." (Amendment 2, item 1) | NK5's held list gains `{rover}.{dog}`. New NK7: a concept's address holding `{dog}.{rover}`, on its overview and on Elements with a route | the trail reads two steps with links, and a `graph resolve` read goes out |
+| Blocking 2: the web address (item 5) | LK1 gains `--instance` and `TAPESTRY_INSTANCE`, and "each node" | the section names only `tapestry use <url>`, and says "each thing" |
+| Non-blocking 1: the prefix in capitals (item 2) | NA10 rewritten: `/Explorer/Node/{key}` and `/explorer/Node/{key}` are `found`; no key or two keys answer as before. NK5 gains `/Explorer/Node/{Rex}` and `/explorer/NODE/{Rex}`: the short address by a replace, with rule (f)'s trail | the reader answers `open`, and the page keeps the address as it came |
+| Non-blocking 2: a doubled slash (item 3) | none: the ADR and this plan say it holds for the reader only | |
+| Non-blocking 3: decoding (item 4) | NA9 gains `%3C{key}%3E%` (found) and two held texts, `a%20b%/x` and `%E0%A4%41/x`. NK5 gains `%3C{Rex}%3E%` | one bad escape keeps the whole segment raw |
+| Non-blocking 4: test gaps | LK2 gains "person", "open no page" and "each node". NK7 covers a concept's address with a full stop after its key (Decision 2's last bullet). The harness's `matchRoutes` decodes each segment with a fallback to the raw text, as react-router-dom keeps a path it cannot decode | LK2 and NK7's first case pass: they guard what holds |
+| Non-blocking 5: wording and dead code | LK1's "each node". The dead filter and the repeated colour have no test: the existing suites hold their behaviour | |
 
 ## Test infrastructure
 

@@ -95,6 +95,8 @@
  *   NK5  a mangled address: one key in capital letters, with marks or with more path lands on the short address by a
  *        replace, and Back skips what arrived; no key or two keys show the card naming what the address held, with no
  *        read; a single segment with no key keeps the read (Amendment 1); an unreadable route (criterion 5)
+ *   NK7  a concept's address is not searched for its key: marks around it show the card naming what it held; two keys
+ *        joined by "." read no name, and the trail reads "Whole graph" (Decision 2; Amendment 2, item 1)
  *   NK6  a short address's states: the top bar, "Whole graph" and the key cut to 8 in mono, the skeleton under
  *        "Reading this word…", X43 with "Try again"; the card is the nothing-to-show state (criterion 6)
  *
@@ -102,6 +104,12 @@
  * already give a short address its trail, its refusal and its sign-in, and story 2 pins them. NK3, NK4 and NK6 FAIL at
  * the card: the title stands in no design-system Card, since NotFound.jsx draws the refusal's look. NK5 FAILS at its
  * first mangled address: "{key}." opens as a page whose key is the whole segment, and the browser keeps it.
+ *
+ * EXPECTED NOW (story 2, Review round 1, ADR 0002 Amendment 2, before the fixes): NK5 FAILS at "%3C{key}%3E%": one bad
+ * escape keeps the whole segment raw, so no key is found and the address stays. With that fixed, it FAILS at
+ * "{key}.{key}": the trail reads the two keys as two steps, with links, and reads a name. With that fixed, it FAILS
+ * at "/Explorer/Node/{key}": the page opens with the address as it came. NK7 FAILS at "{key}.{key}": the trail reads
+ * the first key's name. Every other test passes.
  *
  * EXPECTED NOW (pre-implementation): TR0 PASSES, and must keep passing: it shows the fake graph's answers draw the
  * links the other tests press. TR1 to TR13 FAIL at their first check of the trail: no element nav named "Where you are"
@@ -372,7 +380,8 @@ function flatten(routes, parents = [], base = '') {
 }
 function matchRoutes(tree, pathname) {
   const branches = flatten(tree).map((b, i) => ({ ...b, i })).sort((a, b) => b.score - a.score || a.i - b.i);
-  const segs = segsOf(pathname).map(decodeURIComponent);
+  // A segment that does not decode stays as it arrived, as react-router-dom keeps a path it cannot decode.
+  const segs = segsOf(pathname).map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
   for (const b of branches) {
     const pat = segsOf(b.path);
     const params = {};
@@ -1300,6 +1309,7 @@ test('NK5 [AC5]: one tapestryKey in a mangled node address opens the node at its
     `${REX}.`, up, `${REX.slice(0, 9)}${up.slice(9)}`, `"${REX}"`, `<${REX}>`, `%20${REX}%20`, `(${REX}),`,
     `${REX}/more`, `x/${REX}`, `${up}/more/x`, `${REX}/${up}`,
     `${REX}.?route=${routeParam('concepts', c(K.dog), 'elements')}&from=${K.dog}`,
+    `%3C${REX}%3E%`,
   ];
   for (const rest of mangled) {
     await withExplorer({ at: '/explorer/concepts', graph: graphWithRex() }, async (p) => {
@@ -1314,6 +1324,16 @@ test('NK5 [AC5]: one tapestryKey in a mangled node address opens the node at its
       assert(here(p) === '/explorer/concepts', `${show(rest)}: Back does not return to the address as it arrived (criterion 5); at ${here(p)}`);
     });
   }
+  for (const prefix of ['/Explorer/Node/', '/explorer/NODE/']) {
+    await withExplorer({ at: '/explorer/concepts', graph: graphWithRex() }, async (p) => {
+      p.router.go(`${prefix}${REX}`);
+      await calm(p);
+      assert(here(p) === nodePath(REX), `${show(prefix)}: a key under a prefix in capitals moves to the short address, whose trail and "Copy link" read it (${ADR2} Amendment 2, item 2); at ${here(p)}`);
+      const last = p.router.navs[p.router.navs.length - 1];
+      assert(last && last.replace === true, `${show(prefix)}: by a replace; navigations ${show(p.router.navs)}`);
+      expectTrail(p, trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rex'), `${show(prefix)}: Rex opens with the trail of rule (f)`);
+    });
+  }
   await withExplorer({ at: `/explorer/node/${GONE2.toUpperCase()}.` }, async (p) => {
     assert(here(p) === nodePath(GONE2), `a mangled key that names nothing moves to its short address too; at ${here(p)}`);
     expectNoNodeCard(p, GONE2, 'a mangled key that names nothing (criterion 5: "The page names the key", in small letters)');
@@ -1322,6 +1342,7 @@ test('NK5 [AC5]: one tapestryKey in a mangled node address opens the node at its
     ['hello/world', 'hello/world'],
     [`${K.rover}/${K.dog}`, `${K.rover}/${K.dog}`],
     [`${K.rover},${K.dog}`, `${K.rover},${K.dog}`],
+    [`${K.rover}.${K.dog}`, `${K.rover}.${K.dog}`],
     [`a%20b/${K.rover}${K.dog}`, `a b/${K.rover}${K.dog}`],
   ];
   for (const [rest, text0] of held) {
@@ -1337,6 +1358,24 @@ test('NK5 [AC5]: one tapestryKey in a mangled node address opens the node at its
   await withExplorer({ at: at(nodePath(K.rover), { route: 'zzz' }) }, async (p) => {
     expectTrail(p, trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rover'), 'a route the Explorer cannot read: the node with the trail of rule (f), as story 7 built it (criterion 5)');
   });
+});
+
+test('NK7 [AC4, AC5]: a concept\'s address is not searched for its key: one with marks around its key shows the card with what it held; one holding two keys joined by "." reads no name, and its trail reads "Whole graph" (Decision 2; Amendment 2, item 1)', async () => {
+  const cases = [
+    [`${K.dog}.`, 'a concept\'s address with a full stop after its key (Decision 2: "A concept\'s address is not searched")'],
+    [`${K.dog}.${K.rover}`, 'a concept\'s address holding two keys joined by "."'],
+  ];
+  for (const [held, what] of cases) {
+    for (const tab of [null, 'elements']) {
+      const address = tab ? at(`/explorer/concept/${held}/${tab}`, { route: 'concepts' }) : `/explorer/concept/${held}`;
+      await withExplorer({ at: address }, async (p) => {
+        expectNoNodeCard(p, held, `${what} (${address})`);
+        assert(here(p) === address && p.router.navs.length === 0, `${what}: the address stays as it arrived; at ${here(p)}`);
+        const resolves = p.f.calls.filter((x) => x.op === 'resolve');
+        assert(resolves.length === 0, `${what}: the trail reads no name, since the page's own key reads as no one step (Amendment 2, item 1); got ${show(resolves)}`);
+      });
+    }
+  }
 });
 
 test('NK6 [AC6]: a short address\'s states: while it reads, the top bar and the context row stay, the trail shows "Whole graph" and the key cut to 8 in mono, the skeleton under "Reading this word…"; a failed read shows X43 for "this word" with "Try again"; the card is the page\'s nothing-to-show state, with no caption', async () => {

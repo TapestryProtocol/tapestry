@@ -143,11 +143,20 @@ test('NA9: a segment that does not decode is kept as it arrived, and a key in it
   expect(`${AT}%E0%A4%A`, { form: 'open', key: '%E0%A4%A' }, 'decodeURIComponent throws, so the raw segment stands (Decision 1, "The rest")');
   expect(`${AT}%E0%A4%A/x`, { form: 'none', held: '%E0%A4%A/x' }, 'and joins the held text as it arrived');
   expect(`${AT}%ZZ${K1}`, { form: 'found', key: K1 }, 'Z is no hex digit, so the key beside the raw %ZZ counts');
+  expect(`${AT}%3C${K1}%3E%`, { form: 'found', key: K1 }, 'each valid escape decodes on its own, so a stray % keeps no 3C against the key (Amendment 2, item 4)');
+  expect(`${AT}a%20b%/x`, { form: 'none', held: 'a b%/x' }, 'the held text decodes each valid escape and keeps the stray % (Amendment 2, item 4)');
+  expect(`${AT}%E0%A4%41/${K1}`, { form: 'found', key: K1 }, 'a run that is not valid UTF-8 decodes escape by escape: %41 is A, %E0 and %A4 stay (Amendment 2, item 4)');
+  expect(`${AT}%E0%A4%41/x`, { form: 'none', held: '%E0%A4A/x' }, 'and the held text shows it so');
 });
 
-test('NA10: the path\'s first two segments match in either case, as the router matches them (Amendment 1)', () => {
-  expect(`/Explorer/Node/${K1}`, { form: 'open', key: K1 }, 'the node routes match /Explorer/Node/… too, so the guard gets an answer for it');
-  expect(`/EXPLORER/node/${K1.toUpperCase()}`, { form: 'found', key: K1 }, 'and finds a key in capital letters there');
+test('NA10: the path\'s first two segments match in either case, as the router matches them (Amendment 1); open needs them in small letters, so a key under a prefix in capitals is found and moves to the short address (Amendment 2, item 2)', () => {
+  expect(`/Explorer/Node/${K1}`, { form: 'found', key: K1 }, 'the node routes match /Explorer/Node/… too, and the page moves to the short address, whose trail and "Copy link" read it');
+  expect(`/explorer/Node/${K1}`, { form: 'found', key: K1 }, 'one segment in capitals is enough');
+  expect(`/EXPLORER/node/${K1.toUpperCase()}`, { form: 'found', key: K1 }, 'and a key in capital letters there is found too');
+  expect(`/Explorer/Node/dog`, { form: 'open', key: 'dog' }, 'a segment holding no key opens as today, whatever the prefix (Amendment 1)');
+  expect(`/Explorer/Node/a/b`, { form: 'none', held: 'a/b' }, 'more than one segment and no key is none, whatever the prefix');
+  expect(`/Explorer/Node/${K1}/${K2}`, { form: 'none', held: `${K1}/${K2}` }, 'two keys are none, whatever the prefix');
+  expect(`/Explorer/Node`, { form: 'empty' }, 'no key part is empty, whatever the prefix');
 });
 
 test('NA11: explorerAddress.js stays plain CommonJS with no require and no import, and exports nodeAddressOf beside what it exported before', () => {
@@ -186,6 +195,8 @@ test('LK1 [AC7]: the tapestry skill says, in its own section before "Never", wha
   if (!t.includes('/explorer/node/')) missing.push('the path /explorer/node/');
   if (!LINK.test(t)) missing.push('an example link: a web address, /explorer/node/, then a tapestryKey in small letters');
   if (!/`tapestry use <url>`/.test(t)) missing.push('that the web address is the one chosen with `tapestry use <url>`');
+  if (!/--instance/.test(t) || !/TAPESTRY_INSTANCE/.test(t)) missing.push('that the web address is the instance the command ran against: --instance and TAPESTRY_INSTANCE win over the default (Amendment 2, item 5)');
+  if (!/\beach node\b/i.test(flatT)) missing.push('one link for each node, since a relationship has no tapestryKey (Amendment 2, item 5)');
   if (!/localhost/.test(t)) missing.push('what to hand when that address is localhost');
   if (!/\bno\b[^.]{0,40}\bread\b|\bwithout\b[^.]{0,30}\bread\b/i.test(flatT)) missing.push('that it is written from a key with no read');
   if (!/\bowner\b/i.test(flatT) || !/\badmins?\b/i.test(flatT)) missing.push('that only the owner and admins can open it');
@@ -210,6 +221,9 @@ test('LK2 [AC7]: the operations catalog\'s conventions say the same in a bullet 
   if (!t.includes('/explorer/node/')) missing.push('the form, with /explorer/node/');
   if (!/\bowner\b/i.test(t) || !/\badmins?\b/i.test(t)) missing.push('that only the owner and admins open it');
   if (!/\bno\b[^.]{0,40}\bread\b|\bwithout\b[^.]{0,30}\bread\b/i.test(t)) missing.push('that a tool writes it from the key with no read');
+  if (!/\bperson\b/i.test(t)) missing.push('that a tool hands it to a person (criterion 7: "says the same")');
+  if (!/\bopens? no page\b|\bnever opens?\b/i.test(t)) missing.push('that tools open no page (criterion 7: "says the same")');
+  if (!/\beach node\b/i.test(t)) missing.push('a link for each node');
   if (!/\bD62\b/.test(t)) missing.push('PRD D62');
   if (!/tapestry-explorer-connections\/0002/.test(t)) missing.push('ADR tapestry-explorer-connections/0002');
   assert(!missing.length, `the bullet says ${missing.join('; ')} (Decision 5)`);
