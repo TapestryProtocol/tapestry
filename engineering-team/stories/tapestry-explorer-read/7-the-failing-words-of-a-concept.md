@@ -172,7 +172,7 @@ The smoke test passed signed out:
 - **The bundle:** production now serves staging's `index-HyIfBtak.js`, where it served `index-BdJx0dgt.js`.
 - **The API document:** it lists 51 graph paths, where it listed 50; the one added is `/api/tapestry/graph/check-elements`. Signed out, the read answers 401.
 
-A Chrome session already signed in on production then opened word's Elements table, read-only, and its reads answered. Word holds 495 elements there: "All 495", "Passes 0", "Fails 495", "Could not be checked 0". Each fails with the same reason: "The Tapestry LMDB holds no Tapestry JSON for this word now. A build ran on this word on 22 Nov 2026." That is the right mark for what the store holds, and ledger row `2026-12-12-production-store-lacks-word-json` records it. Each visit sent five `check-elements` requests:
+A Chrome session already signed in on production then opened word's Elements table, read-only, and its reads answered. Word holds 495 elements there: "All 495", "Passes 0", "Fails 495", "Could not be checked 0". Each fails with the same reason: "The Tapestry LMDB holds no Tapestry JSON for this word now. A build ran on this word on 22 Nov 2026." That was the right mark for what the store held then. Ledger row `2026-12-12-production-lmdb-holds-no-tapestry-json`, opened minutes earlier by another session, traced why: until story tapestry-lmdb-protocol #5 the store lived where no volume held it, and nothing had built into its new place on the data volume since. Each visit sent five `check-elements` requests:
 
 | Visit | Every mark (five requests, three at a time) | One request |
 |---|---|---|
@@ -180,5 +180,7 @@ A Chrome session already signed in on production then opened word's Elements tab
 | 2 | 775–1,176 ms: 401 ms | 188–210 ms |
 
 Both bounds of Decision 8 held from the second visit on, as on staging. The console showed no error.
+
+**After the store was built.** On the owner's yes, a derive-all filled production's store from 22:04 to 22:29 UTC, recorded by TapestryProtocol/tapestry#428, which closed that row. At about 00:30 UTC on 2026-12-13 the same signed-in session opened word's Elements table again: "All 495", "Passes 450", "Fails 45", "Could not be checked 0", the five requests spanning 442 ms. All 45 fail with "The field graphContext.elements is missing.", and none for an empty store.
 
 Loom answered A11.6 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-7/`.
