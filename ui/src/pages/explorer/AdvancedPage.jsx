@@ -9,6 +9,7 @@ import KindLine from './KindLine';
 import NoNode from './NoNode';
 import { Bars, Status } from './Reading';
 import SquareTag from './SquareTag';
+import StoredJsonTab from './StoredJsonTab';
 import { Card } from './ds/Card';
 import { FAILED, IN, READING, readAnswer } from './readAll';
 import { useTrailLinks } from './useTrail';
@@ -18,10 +19,10 @@ import { useTrailLinks } from './useTrail';
  * 5): the node as the graph stores it. The node page renders AdvancedShell in place of its own shell once its head has
  * read, with the head's kind line and title, so Advanced sends no check read and renders no tab of the node page.
  *
- *   AdvancedShell   the head, a word's tab row, then "Neo4j properties"
+ *   AdvancedShell   the head, a word's tab row, then "Neo4j properties" or "Stored JSON"
  *   AdvancedHead    the node's own kind line, its title with "Back to {name}" (X197) beside it, X84 where its page
  *                   shows it, and X196
- *   AdvancedTabs    a word's tabs (L4): "Neo4j properties" in view, "Stored JSON" quiet plain text until story 18
+ *   AdvancedTabs    a word's tabs (L4): "Neo4j properties" and "Stored JSON" as links with aria-current on the active tab
  *   NodeProperties  reads graph describe-properties: the field list (tapestryKey, the short address, Labels, "Author
  *                   on record", "Tag nodes · {n}"), then the raw properties and "Neo4j id"
  */
@@ -29,12 +30,15 @@ import { useTrailLinks } from './useTrail';
 const PROPERTIES = '/api/tapestry/graph/describe-properties';
 const GONE = 'gone';
 
-export function AdvancedShell({ nodeKey, kind, title, caption, word, from, onReadStatus }) {
+export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, onReadStatus }) {
+  const activeTab = word && tab === 'stored' ? 'stored' : 'properties';
   return (
     <>
       <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} />
-      {word && <AdvancedTabs nodeKey={nodeKey} title={title} from={from} />}
-      <NodeProperties nodeKey={nodeKey} onReadStatus={onReadStatus} />
+      {word && <AdvancedTabs nodeKey={nodeKey} title={title} active={activeTab} from={from} />}
+      {activeTab === 'stored'
+        ? <StoredJsonTab nodeKey={nodeKey} title={title} onReadStatus={onReadStatus} />
+        : <NodeProperties nodeKey={nodeKey} onReadStatus={onReadStatus} />}
     </>
   );
 }
@@ -54,14 +58,24 @@ export function AdvancedHead({ nodeKey, kind, title, caption, from }) {
   );
 }
 
-export function AdvancedTabs({ nodeKey, title, from }) {
+export function AdvancedTabs({ nodeKey, title, active = 'properties', from }) {
   const { advanced } = useTrailLinks();
   return (
     <nav className="explorer-tabs" aria-label={fill(WORDS.L4, { name: title })}>
-      <Link to={advanced(nodeKey, from, 'properties')} aria-current="page" className="explorer-tab explorer-tab-current body-small">
+      <Link
+        to={advanced(nodeKey, from, 'properties')}
+        aria-current={active === 'properties' ? 'page' : undefined}
+        className={`explorer-tab body-small${active === 'properties' ? ' explorer-tab-current' : ''}`}
+      >
         {WORDS.X198[0]}
       </Link>
-      <span className="explorer-tab explorer-tab-plain body-small">{WORDS.X198[1]}</span>
+      <Link
+        to={advanced(nodeKey, from, 'stored')}
+        aria-current={active === 'stored' ? 'page' : undefined}
+        className={`explorer-tab body-small${active === 'stored' ? ' explorer-tab-current' : ''}`}
+      >
+        {WORDS.X198[1]}
+      </Link>
     </nav>
   );
 }

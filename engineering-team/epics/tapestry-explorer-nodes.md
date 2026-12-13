@@ -19,7 +19,7 @@ The third block reaches every node the graph holds: the Nodes table by label, th
 2. **A node that is not a word** (queue story 15). Promoted 2026-12-13.
 3. **Nodes outside every concept** (queue story 16). Promoted 2026-12-13.
 4. **Advanced: "Neo4j properties"** (queue story 17; Loom A11.17). Promoted 2026-12-13.
-5. **Advanced: "Stored JSON"** (queue story 18). Not yet promoted.
+5. **Advanced: "Stored JSON"** (queue story 18). Promoted 2026-12-13 ([`5-advanced-stored-json.md`](../stories/tapestry-explorer-nodes/5-advanced-stored-json.md), [ADR 0005](../decisions/tapestry-explorer-nodes/0005-advanced-stored-json.md), [test plan](../stories/tapestry-explorer-nodes/5-advanced-stored-json.test-plan.md)).
 
 ## ADRs
 

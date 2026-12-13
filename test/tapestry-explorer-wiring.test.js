@@ -134,6 +134,8 @@ const ADDRESSES = [
   '/api/tapestry/graph/describe-part',
   // Story tapestry-explorer-nodes #4 (ADR tapestry-explorer-nodes/0004 Decision 2): Advanced, "Neo4j properties".
   '/api/tapestry/graph/describe-properties',
+  // Story tapestry-explorer-nodes #5 (ADR tapestry-explorer-nodes/0005 Decision 2): Advanced, "Stored JSON".
+  '/api/tapestry/graph/describe-stored-json',
   // Story tapestry-explorer-search-tapestries #1 (ADR tapestry-explorer-search-tapestries/0003 Decision 1): Explorer search.
   '/api/tapestry/graph/search-explorer',
   // Story tapestry-explorer-search-tapestries #2 (ADR tapestry-explorer-search-tapestries/0004 Decision 1): graph picker.
