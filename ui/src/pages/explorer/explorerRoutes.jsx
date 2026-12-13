@@ -1,4 +1,4 @@
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { CONCEPTS_PATH, conceptPath } from '@tapestry/explorerAddress';
 import ConceptsPage from './ConceptsPage';
 import ConceptPage from './ConceptPage';
@@ -10,6 +10,7 @@ import CoreNodesTable from './CoreNodesTable';
 import RelationshipsTable from './RelationshipsTable';
 import WordPage from './WordPage';
 import NodesPage from './NodesPage';
+import PicturePage from './PicturePage';
 
 /**
  * The Explorer's child routes (ADR tapestry-explorer-read/0003 Decision 5; ADR tapestry-explorer-read/0004 Decision 4;
@@ -20,6 +21,7 @@ import NodesPage from './NodesPage';
  *   /explorer                          the Concepts table, with replace
  *   /explorer/concepts                 the Concepts page: K1's head and the Concepts table
  *   /explorer/nodes                    the Nodes page: K1's head and the Nodes table
+ *   /explorer/picture                  the Picture page: K1's head and the whole graph's picture
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and
  *                                      /relationships open its tables
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
@@ -29,10 +31,12 @@ import NodesPage from './NodesPage';
  * Every address comes from src/lib/explorerAddress.js; a redirect inside a splat route gives an absolute one.
  */
 
-// Any other path under a concept opens that concept's "Overview".
+// Any other path under a concept opens that concept's "Overview", the address's query kept, its route among it (ADR
+// tapestry-explorer-connections/0001 Decision 6).
 function ToOverview() {
   const { key } = useParams();
-  return <Navigate to={conceptPath(key)} replace />;
+  const { search } = useLocation();
+  return <Navigate to={`${conceptPath(key)}${search}`} replace />;
 }
 
 const explorerRoutes = [
@@ -53,6 +57,7 @@ const explorerRoutes = [
   },
   { path: 'node/:key', element: <WordPage /> },
   { path: 'nodes', element: <NodesPage /> },
+  { path: 'picture', element: <PicturePage /> },
   { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },
 ];
 

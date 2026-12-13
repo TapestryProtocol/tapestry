@@ -3,11 +3,11 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
 import { listedByWords, openingTypes } from '@tapestry/explorerConcept';
 import { settleTypes } from '@tapestry/explorerTable';
-import { nodePath } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
+import { useTrailLinks } from './useTrail';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
 import useTableView from './useTableView';
@@ -35,11 +35,12 @@ const NOUN = { one: WORDS.L20[5], many: WORDS.L20[4], thing: FILLS.relationshipT
 
 const endName = (end) => (end && typeof end.name === 'string' && end.name !== '' ? end.name : null);
 // An end the read marks as an element of this concept opens its word page seen from this concept, and the concept
-// header's end opens its word page (ADR tapestry-explorer-read/0005 Decision 6). Every other end stays plain text.
-function endCell(end, conceptKey) {
+// header's end opens its word page (ADR tapestry-explorer-read/0005 Decision 6). Every other end stays plain text. Each
+// link goes through the trail (ADR tapestry-explorer-connections/0001 Decision 6).
+function endCell(end, conceptKey, link) {
   const words = endName(end) || <span className="caption">{WORDS.X84}</span>;
-  if (end && end.element === true) return <Link to={nodePath(end.tapestryKey, conceptKey)} className="explorer-link">{words}</Link>;
-  if (end && end.tapestryKey === conceptKey) return <Link to={nodePath(conceptKey)} className="explorer-link">{words}</Link>;
+  if (end && end.element === true) return <Link {...link({ node: end.tapestryKey, from: conceptKey }, { table: 'relationships', name: endName(end) })} className="explorer-link">{words}</Link>;
+  if (end && end.tapestryKey === conceptKey) return <Link {...link({ node: conceptKey }, { table: 'relationships', name: endName(end) })} className="explorer-link">{words}</Link>;
   return words;
 }
 const listed = (row) => listedByWords(row.listedBy, WORDS);
@@ -53,6 +54,7 @@ const rowKey = (row) => `${row.type} ${row.from && row.from.tapestryKey} ${row.t
 
 export default function RelationshipsTable() {
   const { concept, onReadStatus } = useOutletContext();
+  const { link } = useTrailLinks();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'relationships', onReadStatus);
   const rows = read.rows;
@@ -78,11 +80,11 @@ export default function RelationshipsTable() {
     },
   }), []);
   const columns = useMemo(() => [
-    { key: 'from', term: WORDS.X112[0], width: '28%', cell: (row) => endCell(row.from, concept.key) },
+    { key: 'from', term: WORDS.X112[0], width: '28%', cell: (row) => endCell(row.from, concept.key, link) },
     { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => <code className="mono">{row.type}</code> },
-    { key: 'to', term: WORDS.X112[2], width: '28%', cell: (row) => endCell(row.to, concept.key) },
+    { key: 'to', term: WORDS.X112[2], width: '28%', cell: (row) => endCell(row.to, concept.key, link) },
     { key: 'listed', term: WORDS.X112[3], width: '20%', cell: listed },
-  ], [concept.key]);
+  ], [concept.key, link]);
 
   let body;
   if (read.state === FAILED) {

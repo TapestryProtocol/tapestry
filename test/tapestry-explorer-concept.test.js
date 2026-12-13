@@ -1881,7 +1881,10 @@ test('CG15: the files ADR 0003 Decision 5, ADR 0004 and their Implementation not
     if (!/import\s+Parts\s+from\s*'\.\/Parts'/.test(src(f))) wrong.push(`${f} draws parts through './Parts'`);
     if (/<Link\b[^>]*conceptPath\(\s*[\w$]+\.key\b/.test(src(f))) wrong.push(`${f} draws no links of parts of its own`);
   }
-  for (const f of ['Tabs.jsx', 'ConceptOverview.jsx', 'NotFound.jsx', 'ConceptsTable.jsx', 'Parts.jsx']) if (!/from\s*'@tapestry\/explorerAddress'/.test(src(f))) wrong.push(`${f} draws links, so it takes their addresses from '@tapestry/explorerAddress' (Decision 5: "Every link the Explorer draws takes its address from it")`);
+  // Story tapestry-explorer-connections #1 (ADR tapestry-explorer-connections/0001 Decision 6) sends every link to a
+  // concept or a node through the trail, useTrailLinks, whose addresses come from explorerAddress.js through
+  // explorerTrail.js; a file that draws a plain path, as NotFound's "Go to Concepts", still imports it.
+  for (const f of ['Tabs.jsx', 'ConceptOverview.jsx', 'NotFound.jsx', 'ConceptsTable.jsx', 'Parts.jsx']) if (!/from\s*'@tapestry\/explorerAddress'/.test(src(f)) && !/from\s*'\.\/useTrail'/.test(src(f))) wrong.push(`${f} draws links, so it takes their addresses from '@tapestry/explorerAddress' or, since ADR tapestry-explorer-connections/0001 Decision 6, through './useTrail' (Decision 5: "Every link the Explorer draws takes its address from it")`);
   const spelled = fs.readdirSync(EXPLORER).filter((f) => /\.(jsx?|mjs)$/.test(f)).filter((f) => /\/explorer\/concept(?![a-z])|\/explorer\/concepts\b/.test(src(f)));
   if (spelled.length) wrong.push(`${spelled.join(', ')} spell${spelled.length > 1 ? '' : 's'} an Explorer address that src/lib/explorerAddress.js holds`);
   assert(wrong.length === 0, `CG15: ${wrong.join('; ')} (${ADR} Decision 5; Implementation notes)`);

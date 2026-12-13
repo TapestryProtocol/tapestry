@@ -1,14 +1,14 @@
 import { NavLink } from 'react-router-dom';
 import { WORDS, fill } from '@tapestry/explorerWords';
-import { CONCEPTS_PATH, NODES_PATH } from '@tapestry/explorerAddress';
+import { CONCEPTS_PATH, NODES_PATH, PICTURE_PATH } from '@tapestry/explorerAddress';
 
 /**
- * The whole graph's tabs (story tapestry-explorer-nodes/1; ADR tapestry-explorer-nodes/0001 Decision 7; design guide
- * B24): X172's first two, "Concepts" and "Nodes", each a router link to its own address, so a press adds an entry to the
- * browser's history. They stand in a nav named by L4 with the page's title, as a concept's tabs do (Tabs.jsx), and the
- * tab in view carries aria-current="page". The Concepts page and the Nodes page each draw them under the title.
+ * The whole graph's tabs (story tapestry-explorer-nodes/1; story tapestry-explorer-search-tapestries/3; design guide
+ * B24): X172's three links, "Concepts", "Nodes" and "Picture", each a router link to its own address, so a press adds
+ * an entry to the browser's history. They stand in a nav named by L4 with the page's title, as a concept's tabs do
+ * (Tabs.jsx), and the tab in view carries aria-current="page".
  */
-const PATHS = [CONCEPTS_PATH, NODES_PATH];
+const PATHS = [CONCEPTS_PATH, NODES_PATH, PICTURE_PATH];
 
 export default function GraphTabs() {
   return (

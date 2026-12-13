@@ -69,6 +69,10 @@
  * read, check-elements, which ui/src/pages/explorer/useMarks.js sends, to S4's addresses. EXPECTED NOW (story 7,
  * pre-implementation): S4's address test fails and names /api/tapestry/graph/check-elements, which no Explorer file
  * names yet; the other ten pass.
+ * Story tapestry-explorer-connections #1 (ADR tapestry-explorer-connections/0001 Implementation notes) adds explorerTrail,
+ * the trail's rules, to S2's aliases. Its reads are ones S4 already lists (list-validation-nodes, now with place, and
+ * resolve). EXPECTED NOW (connections #1, pre-implementation): S2 fails on the missing alias '@tapestry/explorerTrail'
+ * and its CommonJS include; the other tests pass.
  */
 
 const fs = require('fs');
@@ -94,7 +98,9 @@ const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
 // Implementation notes; its test plan, "Story 1's suites"). Only S2 names it, so no other test here waits on it.
 // Story tapestry-explorer-read #3 adds explorerAddress and explorerConcept (ADR tapestry-explorer-read/0003 Implementation notes).
 // Story tapestry-explorer-nodes #1 adds explorerNodes (ADR tapestry-explorer-nodes/0001 Implementation notes).
-const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes'];
+// Story tapestry-explorer-search-tapestries #3 adds explorerPicture (ADR tapestry-explorer-search-tapestries/0001 Implementation notes),
+// and tapestry-explorer-connections #1 explorerTrail (ADR tapestry-explorer-connections/0001 Implementation notes).
+const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
 // Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7). Story #4 reads
 // three more, one for each new table (ADR tapestry-explorer-read/0004 Decision 5).
@@ -110,6 +116,8 @@ const ADDRESSES = [
   '/api/tapestry/graph/list-nodes', '/api/tapestry/graph/list-labels',
   // Story tapestry-explorer-read #7 (ADR tapestry-explorer-read/0007 Decisions 2 and 3): the Elements table's marks.
   '/api/tapestry/graph/check-elements',
+  // Story tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001 Decision 1): the graph picture read.
+  '/api/tapestry/graph/picture',
 ];
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
 const CODE_FILE = /\.(jsx?|mjs|cjs|tsx?)$/;
@@ -311,7 +319,7 @@ test('S1: App.jsx mounts one top-level route /explorer: <ExplorerPage /> with ex
 // S2: the aliases
 // =================================================================================================================
 
-test('S2: vite.config.js declares @tapestry/explorerGate, explorerConcepts, explorerWords, explorerTable, explorerAddress, explorerConcept and explorerNodes, each resolving ../src/lib/<name>.js, and its CommonJS include covers each', () => {
+test('S2: vite.config.js declares @tapestry/explorerGate, explorerConcepts, explorerWords, explorerTable, explorerAddress, explorerConcept, explorerNodes and explorerTrail, each resolving ../src/lib/<name>.js, and its CommonJS include covers each', () => {
   const sf = parse(VITE);
   const decls = new Map();
   walk(sf, (n) => { if (ts().isVariableDeclaration(n) && ts().isIdentifier(n.name) && n.initializer) decls.set(n.name.text, n.initializer); });
