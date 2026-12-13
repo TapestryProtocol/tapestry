@@ -75,6 +75,6 @@ The Explorer reads these firmware concepts and writes none of them (PRD §7.5). 
 - **Distinguishing L21 from X115 when a direction has zero rows.** Confirming the rule in criterion 5: when a direction has zero listed relationships of any type, that card always shows L21 ("No relationship starts at this word." / "No relationship ends at this word."); when a direction has at least one listed relationship but none of its types are currently pressed, that card shows X115 ("No relationship of the chosen types.").
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: [0002-a-words-relationships-tab.md](../../decisions/tapestry-explorer-connections/0002-a-words-relationships-tab.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
