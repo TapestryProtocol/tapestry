@@ -227,3 +227,22 @@ The non-blocking findings are worth fixing in the same round. Amendment 1 waits 
 **PASS.** Every finding of round 1 is fixed, and the two blocking ones are tested by cases that fail on the old code for their reason. The story's acceptance criteria hold as round 1 found them, now with the binding guide's context row. Nothing in the four commits breaks them. The gate's one failure is this machine's `~/.tapestry/lmdb`, and that suite passes with an empty `HOME`.
 
 Three non-blocking findings remain, plus the staging merge before the PR. The owner ratifies Amendments 1 and 2 at this gate.
+
+### Check of round 2's fixes (2026-12-12)
+
+The owner ratified Amendments 1 and 2 at the round 2 gate and asked for the three non-blocking findings to be fixed first. Two commits, `1685ef10d` (a test) and `ed459b97e` (code and the ADR's words):
+
+1. **Non-blocking 1.**
+   - TR11 presses the fold of its thirteen-step trail. It checks that X18 is a span with `explorer-trail-name` and `tabIndex -1`, and that the press focuses it, once.
+   - It passes on the code as built. With `ref={grab}`, `tabIndex={-1}` or `explorer-trail-name` taken off the plain step in `Trail.jsx`, one at a time, TR11 fails each time. The file was restored from a copy.
+2. **Non-blocking 2.**
+   - `useTrail.js` resets the press only when one is open on another trail: `press.open && press.on !== foldKey`.
+   - `CopyLink.jsx` keeps the refused address alone and resets it only when it names another address: `refusedAt !== null && refusedAt !== address`. X15 shows when `refusedAt === address`.
+   - Traced by hand: a press or a refusal is still forgotten on the first render with another trail or address. Coming back still finds the trail folded and X15 gone. TR5 and TR9 check both.
+   - ESLint reports no error in the two files, and `vite build` succeeds.
+3. **Non-blocking 3.** Amendment 2's item 1 names the current step's weight, `var(--font-weight-semibold)`, as the drawing sets it.
+4. **The ADR's words.** Both amendments' headings say the owner ratified them at the round 2 gate, and Decisions 5 and 8 point to their amendments.
+
+The Explorer's 19 suites and harness-lint pass 465 of 465 (run `20261213T000615Z-2506-e8bd`, on `ed459b97`), and harness-lint is clean.
+
+What is still to do before the PR, as round 2 says: merge staging into the branch, so that the ledger row Amendment 2's item 7 calls closed reads closed here too. The verdict stays **PASS**.
