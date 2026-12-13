@@ -193,6 +193,22 @@ export function useTrail({ active, onReadStatus, graphKey: givenGraph = null, ta
   const onMore = useCallback(() => setPress({ on: foldKey, open: true }), [foldKey]);
 
   const open = press.on === foldKey && press.open;
+  const [narrow, setNarrow] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    try { return !!window.matchMedia('(max-width: 1023px)').matches; } catch { return false; }
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    let mql;
+    try { mql = window.matchMedia('(max-width: 1023px)'); } catch { return undefined; }
+    const onChange = (e) => setNarrow(!!(e && e.matches));
+    setNarrow(!!mql.matches);
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', onChange);
+      return () => mql.removeEventListener('change', onChange);
+    }
+    return undefined;
+  }, []);
   const items = useMemo(() => {
     const graphStep = effectiveGraphKey ? { graph: true, tapestry: effectiveGraphKey } : { graph: true };
     const steps = ownGone || !trail.length ? [graphStep] : [graphStep, ...trail];
@@ -206,8 +222,8 @@ export function useTrail({ active, onReadStatus, graphKey: givenGraph = null, ta
       const key = !step.cut && !step.table && (step.graph ? !!step.tapestry && !names.has(step.tapestry) : !!k && !names.has(k));
       return { label, whole, href: hrefs[i] || null, current: i === steps.length - 1, cut: !!step.cut, key, mono: !!step.relationship };
     });
-    return fold(all, open);
-  }, [trail, ownGone, names, open, cache.seenByNode, effectiveGraphKey]);
+    return fold(all, open, narrow);
+  }, [trail, ownGone, names, open, narrow, cache.seenByNode, effectiveGraphKey]);
 
   const link = useCallback((target, opts = {}) => {
     const targetGraph = opts.graph !== undefined ? opts.graph : graphKey;

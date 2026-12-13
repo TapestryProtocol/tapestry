@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { nodePath, searchPath, withGraph } from '@tapestry/explorerAddress';
 import { MIN_CHARS, PANEL_LIMIT, moveMark, parseKeyInput, resultHref, searchUrl } from '@tapestry/explorerSearch';
+import { announceFloatingOpen, onOtherFloatingOpen } from '@tapestry/explorerFloating';
 import { searchBoxLabel } from '@tapestry/explorerGraphPicker';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { useGraph } from './GraphContext';
@@ -105,6 +106,15 @@ export default function SearchBox({ onReadStatus }) {
     document.addEventListener('mousedown', onDocDown);
     return () => document.removeEventListener('mousedown', onDocDown);
   }, []);
+
+  useEffect(() => onOtherFloatingOpen('search-panel', () => {
+    setOpen(false);
+    setMarked(-1);
+  }), []);
+
+  useEffect(() => {
+    if (open) announceFloatingOpen('search-panel');
+  }, [open]);
 
   const navTargets = useMemo(() => {
     const list = [];

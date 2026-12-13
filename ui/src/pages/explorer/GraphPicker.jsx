@@ -4,6 +4,7 @@ import { CONCEPTS_PATH, conceptsPath } from '@tapestry/explorerAddress';
 import {
   DEFAULT_KIND, KINDS, countForKind, pickerButtonLabel, rightPaneModel,
 } from '@tapestry/explorerGraphPicker';
+import { announceFloatingOpen, onOtherFloatingOpen } from '@tapestry/explorerFloating';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import FailurePanel from './FailurePanel';
 import { useGraph } from './GraphContext';
@@ -39,8 +40,11 @@ export default function GraphPicker() {
     setOpen(false);
   }, [pathname, search]);
 
+  useEffect(() => onOtherFloatingOpen('graph-picker', () => setOpen(false)), []);
+
   useEffect(() => {
     if (!open) return undefined;
+    announceFloatingOpen('graph-picker');
     loadGraphs();
     const onDocDown = (e) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target)) {

@@ -43,6 +43,7 @@ const MAX_STEPS = 12;
 // The graph step and the page are two of the twelve, so a route keeps ten steps; past that, its first and its last nine.
 const ROUTE_STEPS = MAX_STEPS - 2;
 const FOLD_PAST = 6;
+const NARROW_FOLD_PAST = 3;
 const CUT_AT = 32;
 const CUT_START = 14;
 const CUT_END = 16;
@@ -207,9 +208,17 @@ function dropGone(route, gone) {
   return mergeCuts(out);
 }
 
-function fold(items, open) {
+function fold(items, open, narrow = false) {
   const list = items || [];
   const count = list.filter(isStep).length;
+  if (narrow) {
+    if (open || count <= NARROW_FOLD_PAST) return list;
+    let head = 0;
+    for (let n = 0; n < 1; head++) if (isStep(list[head])) n += 1;
+    let tail = list.length;
+    for (let n = 0; n < 2; ) { tail -= 1; if (isStep(list[tail])) n += 1; }
+    return [...list.slice(0, head), { more: count - 3 }, ...list.slice(tail)];
+  }
   if (open || count <= FOLD_PAST) return list;
   let head = 0;
   for (let n = 0; n < 2; head++) if (isStep(list[head])) n += 1;

@@ -13,6 +13,7 @@ import {
   parseValueLink,
 } from '@tapestry/explorerLinks';
 import { isOutsideTapestry } from '@tapestry/explorerTapestry';
+import { announceFloatingOpen, onOtherFloatingOpen } from '@tapestry/explorerFloating';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import { useGraph } from './GraphContext';
@@ -56,6 +57,11 @@ function Caption({ cap }) {
 
 function TextLink({ seg, linksState, link }) {
   const [open, setOpen] = useState(false);
+  const floatId = `link-hint:${seg.key}`;
+  useEffect(() => onOtherFloatingOpen(floatId, () => setOpen(false)), [floatId]);
+  useEffect(() => {
+    if (open) announceFloatingOpen(floatId);
+  }, [open, floatId]);
   const target = linksState.byKey.get(seg.key);
   const targetName = target && target.exists ? (target.name || target.workedOutName || `${seg.key.slice(0, 8)}…`) : null;
 
