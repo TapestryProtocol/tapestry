@@ -231,3 +231,16 @@ Review round 1 asked for changes, and the owner ruled at its gate: fix every fin
 **Runs before the fixes** (safe wrapper):
 - `tapestry-explorer-trail`: 11 passed, 5 failed. TR4, TR5, TR9, TR13 and TR15 each fail at a round-1 check.
 - `operations/graph/list-validation-nodes`: 15 passed, 1 failed. VN15 fails on the four keyed cases alone.
+
+## Review round 2 (2026-12-12)
+
+Review round 2 passed with three non-blocking findings. The owner ratified Amendments 1 and 2 at its gate and asked for the three to be fixed first. One of them is a test:
+
+- **TR11** now presses the fold of its thirteen-step trail. The fold counts no marker as a step, so X18 is the first step the press shows. TR11 checks that X18 is a span with `explorer-trail-name` and `tabIndex -1`, and that the press focuses it, once.
+- It passes on the code as built, which already does this. With `ref={grab}`, `tabIndex={-1}` or `explorer-trail-name` taken off the plain step in `Trail.jsx`, one at a time, TR11 fails each time. The file was restored from a copy.
+
+The other two findings change no behaviour:
+- The resets in `useTrail.js` and `CopyLink.jsx` now run only when there is something to forget.
+- Amendment 2 names the weight token.
+
+With them in, every `tapestry-explorer-*` suite passes: 19 suites, `tapestry-explorer-trail` 16/0.

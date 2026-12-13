@@ -49,7 +49,8 @@
  *        clipboard, until the next press or another page; the copied address opens the same page, view and trail
  *        (criterion 6)
  *   TR10 the browser's Back returns to the address before with its trail; a tab adds a history entry (criterion 6)
- *   TR11 twelve steps: a route of eleven shows X18; a link from a trail of twelve keeps two and ten (criterion 7)
+ *   TR11 twelve steps: a route of eleven shows X18, which the press of the fold focuses (review round 2); a link from
+ *        a trail of twelve keeps two and ten (criterion 7)
  *   TR12 steps that are gone: X18 in their place, a table with its concept; the address not rewritten (criterion 7)
  *   TR13 states: the context row while the page reads; "Whole graph" and the page's key cut to 8 until rule (f) is
  *        known, kept when its read fails; route names as keys while they read and when the read fails; a link's
@@ -968,7 +969,7 @@ test('TR10 [AC6]: the browser\'s Back returns to the address before, trail inclu
 
 // ── TR11–TR12: twelve steps, and steps that are gone ───────────────────────────────────────────────────────────────
 
-test('TR11 [AC7]: a route of eleven shows X18 in place of the steps not kept; a link from a trail of twelve keeps the first two and the last ten', async () => {
+test('TR11 [AC7]: a route of eleven shows X18 in place of the steps not kept, and the press of the fold focuses it; a link from a trail of twelve keeps the first two and the last ten', async () => {
   const eleven = routeParam('concepts', c(K.dog), 'elements', ...STEPS.slice(0, 8));
   await withExplorer({ at: at(nodePath(STEPS[8]), { route: eleven }) }, async (p) => {
     const nav = trailNav(p, 'a route of eleven');
@@ -980,6 +981,10 @@ test('TR11 [AC7]: a route of eleven shows X18 in place of the steps not kept; a 
     assert(show(steps) === show(kept), `the trail keeps "Whole graph", "Concepts", then X18, then the last ten (${ADR} Decision 2, "Twelve steps"; criterion 7); got ${show(steps)}`);
     const marker = all(trailNav(p, 'unfolded'), (x) => isNode(x) && flat(vtext(x)) === X.notKept());
     assert(marker.length && marker.every((x) => x.type !== 'a' && !all(x, (y) => isNode(y) && y.type === 'a').length), 'X18 is plain text, no link');
+    // The fold counts no marker as a step, so X18 is the first step the press shows (review round 2, Non-blocking 1).
+    const x18 = all(trailNav(p, 'unfolded'), (x) => isNode(x) && classes(x).includes('explorer-trail-name') && flat(vtext(x)) === X.notKept());
+    assert(x18.length === 1 && x18[0].type === 'span' && x18[0].props.tabIndex === -1, `X18 stands 44 px high as every step does, and can take focus: a span with explorer-trail-name and tabIndex -1 (${ADR} Amendment 2, items 1 and 3); got ${show(x18.map((x) => ({ type: x.type, className: x.props.className, tabIndex: x.props.tabIndex })))}`);
+    assert(p.focused.length === 1 && p.focused[0].type === 'span' && flat(vtext(p.focused[0])) === X.notKept(), `the press moves focus to X18, the first step it shows, once (${ADR} Amendment 2, item 3); focused ${show(p.focused.map((x) => [x.type, flat(vtext(x))]))}`);
   });
   const ten = routeParam('concepts', c(K.dog), 'elements', K.rover, ...STEPS.slice(0, 6));
   await withExplorer({ at: at(nodePath(K.rover), { route: ten }) }, async (p) => {
