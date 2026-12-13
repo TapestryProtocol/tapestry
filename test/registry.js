@@ -641,6 +641,9 @@ const suites = [
   // tapestry-explorer-search-tapestries #1 (ADR tapestry-explorer-search-tapestries/0003): search and the results page.
   { file: 'tapestry-explorer-search-lib.test.js' },
   { file: 'tapestry-explorer-search.test.js' },
+  // tapestry-explorer-search-tapestries #2 (ADR tapestry-explorer-search-tapestries/0004): the graph picker.
+  { file: 'tapestry-explorer-graph-picker-lib.test.js' },
+  { file: 'tapestry-explorer-graph-picker.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.

@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
+import { withGraph } from '@tapestry/explorerAddress';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { highlightPassage, resultHref, resultKindParts } from '@tapestry/explorerSearch';
+import { useGraph } from './GraphContext';
 import Parts from './Parts';
 
 /**
@@ -9,7 +11,8 @@ import Parts from './Parts';
  * Carries no "Preview" control.
  */
 export default function SearchResultRow({ item, terms, marked = false, onNavigate }) {
-  const href = resultHref(item);
+  const { graphKey } = useGraph();
+  const href = withGraph(resultHref(item), graphKey);
   const kindParts = resultKindParts(item, WORDS);
   const placesText = Array.isArray(item.places) && item.places.length
     ? fill(WORDS.X54, { places: item.places.join(', ') })

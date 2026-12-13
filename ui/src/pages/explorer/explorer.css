@@ -2093,3 +2093,140 @@
   padding-top: var(--space-2);
   border-top: var(--line-1) solid var(--border-hairline);
 }
+
+/* The graph picker (B3; story tapestry-explorer-search-tapestries #2; ADR tapestry-explorer-search-tapestries/0004):
+   floating two-pane dialog --space-2 under the picker button, 560 px wide (--panel-wide-w), stacking order 30
+   (--z-float), panes on --basis-pane (240 px) divided by 1 px --border-hairline, rows 44 px high (--control-h). */
+.explorer .explorer-picker-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.explorer .explorer-picker-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-picker-btn {
+  min-height: var(--control-h);
+}
+.explorer a.explorer-picker-whole-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--text-link);
+}
+.explorer a.explorer-picker-whole-link:hover {
+  color: var(--text-link);
+}
+.explorer .explorer-picker-panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  width: var(--panel-wide-w);
+  max-width: calc(100vw - var(--space-8));
+  z-index: var(--z-float);
+  background: var(--surface-card);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+}
+:root[data-appearance="dark"] .explorer .explorer-picker-panel {
+  border-color: var(--text-muted);
+}
+@media (max-width: 760px) {
+  .explorer .explorer-picker-panel {
+    width: calc(100vw - var(--space-8));
+  }
+}
+.explorer .explorer-picker-pane {
+  flex: 1 1 var(--basis-pane);
+  min-width: 0;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-picker-right {
+  border-left: var(--line-1) solid var(--border-hairline);
+}
+@media (max-width: 520px) {
+  .explorer .explorer-picker-right {
+    border-left: 0;
+    border-top: var(--line-1) solid var(--border-hairline);
+  }
+}
+.explorer .explorer-picker-heading {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-body);
+}
+.explorer .explorer-picker-kinds,
+.explorer .explorer-picker-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-picker-kind {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  border: var(--line-1) solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-body);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  text-align: left;
+  cursor: pointer;
+}
+.explorer .explorer-picker-kind-active {
+  background: var(--tone-brand-bg);
+  border-color: var(--tone-brand-border);
+}
+.explorer .explorer-picker-kind-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+.explorer .explorer-picker-count,
+.explorer .explorer-picker-inview {
+  color: var(--text-body);
+}
+.explorer a.explorer-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-1);
+  color: var(--text-link);
+}
+.explorer a.explorer-picker-item:hover {
+  color: var(--text-link);
+}
+.explorer .explorer-picker-reading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-picker-reading-caption {
+  color: var(--text-body);
+}
+.explorer .explorer-picker-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-picker-line {
+  margin: 0;
+  color: var(--text-body);
+}

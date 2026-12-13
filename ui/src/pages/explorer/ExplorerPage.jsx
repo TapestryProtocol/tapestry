@@ -17,6 +17,8 @@ import ListPanel from './ListPanel';
 import PreviewPanel from './PreviewPanel';
 import SearchBox from './SearchBox';
 import { SearchFocusContext } from './SearchFocusContext';
+import { GraphProvider, useGraph } from './GraphContext';
+import GraphPicker from './GraphPicker';
 
 /**
  * /explorer and every page under it: the Explorer, the whole graph in Neo4j for the instance's owner and its admins
@@ -79,7 +81,7 @@ function ExplorerShell({ gate, signedOut, open, trail, status, body, readStatus 
     </button>
   ) : null;
   const contextRow = open
-    ? <>{listToggle}<Trail items={trail.items} onMore={trail.onMore} /><CopyLink /><SearchBox onReadStatus={readStatus} /></>
+    ? <>{listToggle}<GraphPicker /><Trail items={trail.items} onMore={trail.onMore} /><CopyLink /><SearchBox onReadStatus={readStatus} /></>
     : null;
   return (
     <ExplorerFrame
@@ -95,7 +97,7 @@ function ExplorerShell({ gate, signedOut, open, trail, status, body, readStatus 
   );
 }
 
-export default function ExplorerPage() {
+function ExplorerPageBody() {
   const { user: authUser, login } = useAuth();
   const [{ gate, opened }, dispatch] = useReducer(reducer, null, startPage);
   const { state, checkNumber } = gate;
@@ -134,7 +136,28 @@ export default function ExplorerPage() {
   const readStatus = useCallback((status) => dispatch({ type: 'read-status', status }), []);
   const outletContext = useMemo(() => ({ onReadStatus: readStatus }), [readStatus]);
   const open = OPEN.includes(state);
-  const trail = useTrail({ active: open, onReadStatus: readStatus });
+
+  return (
+    <GraphProvider active={open} onReadStatus={readStatus}>
+      <ExplorerPageWithGraph
+        gate={gate}
+        opened={opened}
+        authUser={authUser}
+        signIn={signIn}
+        signedOut={signedOut}
+        tryAgain={tryAgain}
+        readStatus={readStatus}
+        outletContext={outletContext}
+        open={open}
+      />
+    </GraphProvider>
+  );
+}
+
+function ExplorerPageWithGraph({ gate, opened, authUser, signIn, signedOut, tryAgain, readStatus, outletContext, open }) {
+  const { state } = gate;
+  const { graphKey, tapestryName } = useGraph();
+  const trail = useTrail({ active: open, onReadStatus: readStatus, graphKey, tapestryName });
 
   const host = window.location.host;
   const signInButton = <Button variant="primary" onClick={signIn} disabled={gate.signIn !== 'none'}>{WORDS.X28}</Button>;
@@ -176,4 +199,8 @@ export default function ExplorerPage() {
       </PanelsProvider>
     </SearchFocusContext.Provider>
   );
+}
+
+export default function ExplorerPage() {
+  return <ExplorerPageBody />;
 }

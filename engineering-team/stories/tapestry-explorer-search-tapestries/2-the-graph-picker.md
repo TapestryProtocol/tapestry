@@ -1,6 +1,6 @@
 # Story 2: The graph picker
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-13
 **Type:** Feature
 
