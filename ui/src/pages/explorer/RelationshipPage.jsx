@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { endLabel, ownPropertyRows, recordOutcome, relationshipOutcome, sentenceFor } from '@tapestry/explorerRelationship';
+import { isGraphFailure } from '@tapestry/explorerFailure';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
+import GraphFailurePanel from './GraphFailurePanel';
 import KindLine from './KindLine';
 import NotFound from './NotFound';
 import Parts from './Parts';
-import { Bars, Status } from './Reading';
-import { readAnswer } from './readAll';
+import { Bars } from './Reading';
+import { failureOf, readAnswer } from './readAll';
 import { useTrailLinks } from './useTrail';
 
 /**
@@ -73,15 +75,16 @@ function OneRelationship({ type, from, to }) {
   useEffect(() => {
     let live = true;
     (async () => {
-      const { status, body } = await readAnswer(DESCRIBE, { type, from, to, pov: 'everyone' });
+      const { status, body, error } = await readAnswer(DESCRIBE, { type, from, to, pov: 'everyone' });
       if (!live) return;
       const outcome = relationshipOutcome(status, body);
       if (outcome === 'refused') {
         onReadStatus(status);
-        setPage({ outcome: 'refused', data: null });
+        setPage({ outcome: 'refused', data: null, failure: null });
         return;
       }
-      setPage({ outcome, data: outcome === 'in' ? body.data : null });
+      const failure = outcome === 'failed' ? failureOf(status, body, error) : null;
+      setPage({ outcome, data: outcome === 'in' ? body.data : null, failure });
     })();
     return () => { live = false; };
   }, [type, from, to, run, onReadStatus]);
@@ -114,16 +117,31 @@ function OneRelationship({ type, from, to }) {
   }, [page.outcome, type, from, to, recRun, onReadStatus]);
 
   if (page.outcome === 'refused') return null;
-  if (page.outcome === 'not-found') return <NotFound title={WORDS.X49} />;
-  if (page.outcome === 'failed') {
-    return <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisRelationship })} onTryAgain={retryPage} />;
+
+  let earlyBody = null;
+  if (page.outcome === 'not-found') {
+    earlyBody = <NotFound title={WORDS.X49} />;
+  } else if (page.outcome === 'failed') {
+    earlyBody = isGraphFailure(page.failure)
+      ? <GraphFailurePanel failure={page.failure} onTryAgain={retryPage} />
+      : <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisRelationship })} onTryAgain={retryPage} />;
+  } else if (page.outcome === 'reading') {
+    earlyBody = (
+      <>
+        <span className="explorer-bar explorer-bar-long" aria-hidden="true" />
+        <Card className="explorer-mounted-card"><Bars /></Card>
+      </>
+    );
   }
-  if (page.outcome === 'reading') {
+
+  if (earlyBody) {
     return (
-      <Card className="explorer-card">
-        <Status caption={fill(WORDS.X85[3], { name: FILLS.thisRelationship })} />
-        <Bars />
-      </Card>
+      <>
+        <div role="status" className="explorer-status">
+          {page.outcome === 'reading' ? <h1 className="body-small">{fill(WORDS.X85[3], { name: FILLS.thisRelationship })}</h1> : null}
+        </div>
+        {earlyBody}
+      </>
     );
   }
 

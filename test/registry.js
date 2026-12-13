@@ -653,6 +653,9 @@ const suites = [
   // tapestry-explorer-nodes #5 (ADR tapestry-explorer-nodes/0005): Advanced, "Stored JSON".
   { file: 'tapestry-explorer-stored-json-lib.test.js' },
   { file: 'tapestry-explorer-stored-json.test.js' },
+  // tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and B34 three-state audit.
+  { file: 'tapestry-explorer-three-states-lib.test.js' },
+  { file: 'tapestry-explorer-three-states.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.

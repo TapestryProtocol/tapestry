@@ -234,7 +234,7 @@ function PairComparison({ pair }) {
   );
 }
 
-function ComparedCard({ pendingPlaces, compared }) {
+function ComparedCard({ pendingPlaces, anyFailed, compared }) {
   let body;
   if (pendingPlaces.length > 0) {
     body = (
@@ -243,6 +243,12 @@ function ComparedCard({ pendingPlaces, compared }) {
         {pendingPlaces.map((place) => (
           <p key={place} className="caption explorer-compared-waiting">{fill(WORDS.X210[1], { place })}</p>
         ))}
+      </div>
+    );
+  } else if (anyFailed) {
+    body = (
+      <div className="explorer-compared-block">
+        <p className="body-small explorer-stored-note">{WORDS.X48}</p>
       </div>
     );
   } else if (compared.kind !== 'pairs') {
@@ -292,6 +298,8 @@ export default function StoredJsonTab({ nodeKey, title, onReadStatus }) {
   if (tagsRead.state === READING) pendingPlaces.push(WORDS.X205[0]);
   if (valueRead.state === READING) pendingPlaces.push(WORDS.X205[1]);
   if (lmdbRead.state === READING) pendingPlaces.push(WORDS.X205[2]);
+
+  const anyFailed = tagsRead.state === FAILED || valueRead.state === FAILED || lmdbRead.state === FAILED;
 
   const heldPlaces = [];
   if (tagItems) {
@@ -391,7 +399,7 @@ export default function StoredJsonTab({ nodeKey, title, onReadStatus }) {
         />
       </div>
 
-      <ComparedCard pendingPlaces={pendingPlaces} compared={compared} />
+      <ComparedCard pendingPlaces={pendingPlaces} anyFailed={anyFailed} compared={compared} />
     </div>
   );
 }

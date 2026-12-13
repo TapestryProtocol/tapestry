@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { failureOf } from '@tapestry/explorerFailure';
 import { conceptsPath, graphOf, pageOf } from '@tapestry/explorerAddress';
 import { graphsUrl } from '@tapestry/explorerGraphPicker';
 import { describeTapestryUrl, heldKeySets, isOutsideTapestry } from '@tapestry/explorerTapestry';
@@ -118,13 +119,13 @@ export function GraphProvider({ active = true, onReadStatus, children }) {
           return;
         }
         if (!res.ok || !body || body.success !== true || !body.data) {
-          setTapState({ status: 'error', key: graphKey, data: null });
+          setTapState({ status: 'error', key: graphKey, data: null, failure: failureOf(res.status, body, null) });
           return;
         }
-        setTapState({ status: 'loaded', key: graphKey, data: body.data });
-      } catch {
+        setTapState({ status: 'loaded', key: graphKey, data: body.data, failure: null });
+      } catch (err) {
         if (!alive || !mounted.current) return;
-        setTapState({ status: 'error', key: graphKey, data: null });
+        setTapState({ status: 'error', key: graphKey, data: null, failure: failureOf(0, null, err && err.message ? String(err.message) : 'Network error') });
       }
     })();
     return () => { alive = false; };

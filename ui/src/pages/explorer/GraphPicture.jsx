@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { isGraphFailure } from '@tapestry/explorerFailure';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { CONCEPTS_PATH } from '@tapestry/explorerAddress';
 import {
@@ -11,6 +12,7 @@ import {
   stepZoom,
 } from '@tapestry/explorerPicture';
 import FitAllPlot from './FitAllPlot';
+import GraphFailurePanel from './GraphFailurePanel';
 import PictureCanvas from './PictureCanvas';
 import PictureCard from './PictureCard';
 import PictureFoot from './PictureFoot';
@@ -39,6 +41,7 @@ export default function GraphPicture({
   tablePath = CONCEPTS_PATH,
   externalRead = null,
   onReadStatus,
+  onGraphFailure,
 }) {
   if (externalRead) {
     return (
@@ -58,12 +61,20 @@ export default function GraphPicture({
       cols={cols}
       tablePath={tablePath}
       onReadStatus={onReadStatus}
+      onGraphFailure={onGraphFailure}
     />
   );
 }
 
-function WholeGraphPictureReader({ scope, graphName, cols, tablePath, onReadStatus }) {
+function WholeGraphPictureReader({ scope, graphName, cols, tablePath, onReadStatus, onGraphFailure }) {
   const read = useReadOne(PICTURE_API, { pov: 'everyone' }, pickPicture, onReadStatus);
+  const wholeFail = read.state === FAILED && isGraphFailure(read.failure) ? read.failure : null;
+  useEffect(() => {
+    if (onGraphFailure) onGraphFailure(wholeFail);
+  }, [wholeFail, onGraphFailure]);
+  if (!onGraphFailure && wholeFail) {
+    return <GraphFailurePanel failure={wholeFail} onTryAgain={read.retry} />;
+  }
   return <GraphPictureInner scope={scope} graphName={graphName} cols={cols} tablePath={tablePath} read={read} />;
 }
 
