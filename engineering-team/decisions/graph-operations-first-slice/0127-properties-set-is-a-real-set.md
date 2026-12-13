@@ -248,11 +248,11 @@ The owner had all eight findings of review round 1 fixed. This amendment records
    - The migration rewrites no json tag, so the entry may hold the node's only copy of its JSON: an older offload route leaves a json tag that reads `lmdb:<the node's own key>`. Removing the entry would lose that copy (BIBLE §30).
 4. **Decision 6: a batch that meets a deadlock is tried again (review finding 5).**
    - A property write takes its locks in another order (the header, property's superset, then the Properties Set). So Neo4j may abort a migration batch that runs beside one, with a transient deadlock error.
-   - The batch runs in a transaction that is retried on a transient error, as the operations' `executeWrite` retries, up to three times. Only then does the run fail, and a later run picks up where it stopped.
+   - The batch runs in a transaction that is retried on a transient error, as the operations' `executeWrite` retries: three tries in all. Only then does the run fail, and a later run picks up where it stopped.
 5. **Decision 6: the plan reads only the assistant's headers (review finding 8).**
    - It reads the assistant's concept headers and counts other authors' in Cypher, with no list.
    - `describe`'s first sentence counts every Properties Set the run changed, whether it was labelled, linked or given elements.
 6. **Decision 7: what the set deriver does (review finding 4, the story's deviation 3).**
-   - The set deriver starts from the node's own `word.wordTypes` only when that list holds an entry other than `word`, `superset` and `set`. It then keeps every entry in its order and adds `superset` (for a Superset) and `set` where missing.
+   - The set deriver starts from the node's own `word.wordTypes` only when that list holds an entry other than `word`, `superset` and `set`. It then puts `word` first, keeps every other entry once and in its order, and adds `superset` (for a Superset) and `set` where missing.
    - Otherwise it writes today's list, so a firmware superset's stored order is unchanged.
    - Consequences already said this; Decision 7's own text didn't.
