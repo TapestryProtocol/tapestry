@@ -227,8 +227,9 @@ There were two ways out. One re-keys those suites and their fake graphs as UUIDs
 - react-router-dom's `node/:key` cannot match an empty segment. So `/explorer/node//{key}` opens the Concepts table through the catch-all, and the guard never sees it.
 - No criterion names a doubled slash, and this ADR adds no route for one.
 
-**4. Decoding (Decision 1, "The rest").** Each valid percent escape now decodes on its own.
-- A run of escapes that is not valid UTF-8 decodes escape by escape, and an escape that still fails stays as it arrived.
+**4. Decoding (Decision 1, "The rest").** Each run of percent escapes decodes as one, so a character of several bytes decodes.
+- A run that is not valid UTF-8 decodes character by character. Each character whose escapes decode is decoded, and each escape that does not stays as it arrived (wording and rule of round 2).
+- An escape that stays as it arrived is a boundary when the reader looks for keys, as a mark is. So a stray byte right before a key no longer hides it (round 2).
 - Before, one bad escape kept the whole segment raw. So `%3C{key}%3E%` put `3C` against the key, and no key was found.
 
 **5. The web address (Decision 5).** "The origin you chose with `tapestry use <url>`" is wrong when the command ran with `--instance` or `TAPESTRY_INSTANCE`, since the skill says those win over that default.
@@ -236,3 +237,13 @@ There were two ways out. One re-keys those suites and their fake graphs as UUIDs
 - The skill also says "one link for each node": a relationship has no tapestryKey. The catalog already says "a link for each node".
 
 **What stays.** Every other decision. Round 1's other two findings change no decision. One adds tests to the plan. The other removes two lines of code that did nothing: a filter of decoded segments that can drop nothing, and a link colour that `.explorer a` already sets.
+
+**Round 2 (2026-12-12).** Round 2 of the review found six more things, none blocking, and the owner chose to fix them too. Item 4 above now says what the code does. Three more change this ADR:
+
+**6. The page's own step, of its own kind (item 1).** A node's key that reads back as one step of another kind joins no step either. `concepts` reads as the Concepts table, `~` as a cut, and `c-{key}` as a concept. While such a page reads, its trail is "Whole graph" alone. Before the story, the trail showed that step.
+
+**7. The prefix, as decoded (item 2).** The reader decodes the first two segments before it matches `explorer` and `node` in either case, as the router does. `open` still needs them written `explorer/node` as they arrive. So `/explor%65r/node/{key}` answers `found` and moves to the short address.
+
+**8. This machine (item 5).** The skill's sentence for a local instance names `localhost`, `127.0.0.1` and `[::1]`, as its "Choose the instance" does.
+
+Round 2's other findings change tests and comments only.

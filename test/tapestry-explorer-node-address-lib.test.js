@@ -145,8 +145,10 @@ test('NA9: a segment that does not decode is kept as it arrived, and a key in it
   expect(`${AT}%ZZ${K1}`, { form: 'found', key: K1 }, 'Z is no hex digit, so the key beside the raw %ZZ counts');
   expect(`${AT}%3C${K1}%3E%`, { form: 'found', key: K1 }, 'each valid escape decodes on its own, so a stray % keeps no 3C against the key (Amendment 2, item 4)');
   expect(`${AT}a%20b%/x`, { form: 'none', held: 'a b%/x' }, 'the held text decodes each valid escape and keeps the stray % (Amendment 2, item 4)');
-  expect(`${AT}%E0%A4%41/${K1}`, { form: 'found', key: K1 }, 'a run that is not valid UTF-8 decodes escape by escape: %41 is A, %E0 and %A4 stay (Amendment 2, item 4)');
-  expect(`${AT}%E0%A4%41/x`, { form: 'none', held: '%E0%A4A/x' }, 'and the held text shows it so');
+  expect(`${AT}%E0%A4%41/x`, { form: 'none', held: '%E0%A4A/x' }, 'a run that is not valid UTF-8 decodes character by character: %41 is A, %E0 and %A4 stay as they arrived (Amendment 2, item 4)');
+  expect(`${AT}%A0${K1}`, { form: 'found', key: K1 }, 'an escape that stays as it arrived is a boundary when the reader looks for keys, so A0 is not read against the key (Amendment 2, item 4, round 2)');
+  expect(`${AT}%E2%80%9C%E2${K1}`, { form: 'found', key: K1 }, 'a curly quotation mark and a stray byte in one run: the mark decodes, the byte stays and bounds the key (round 2)');
+  expect(`${AT}%E2%80%9C%E2/x`, { form: 'none', held: '\u201C%E2/x' }, 'the held text shows the mark decoded and the stray byte as it arrived (round 2)');
 });
 
 test('NA10: the path\'s first two segments match in either case, as the router matches them (Amendment 1); open needs them in small letters, so a key under a prefix in capitals is found and moves to the short address (Amendment 2, item 2)', () => {
@@ -157,6 +159,8 @@ test('NA10: the path\'s first two segments match in either case, as the router m
   expect(`/Explorer/Node/a/b`, { form: 'none', held: 'a/b' }, 'more than one segment and no key is none, whatever the prefix');
   expect(`/Explorer/Node/${K1}/${K2}`, { form: 'none', held: `${K1}/${K2}` }, 'two keys are none, whatever the prefix');
   expect(`/Explorer/Node`, { form: 'empty' }, 'no key part is empty, whatever the prefix');
+  expect(`/explor%65r/node/${K1}`, { form: 'found', key: K1 }, 'the prefix is matched as decoded, as the router matches it, and open needs it written explorer/node as it arrives (Amendment 2, item 7)');
+  expect(`/explorer/n%6Fde/${K1}`, { form: 'found', key: K1 }, 'either segment');
 });
 
 test('NA11: explorerAddress.js stays plain CommonJS with no require and no import, and exports nodeAddressOf beside what it exported before', () => {
@@ -198,6 +202,7 @@ test('LK1 [AC7]: the tapestry skill says, in its own section before "Never", wha
   if (!/--instance/.test(t) || !/TAPESTRY_INSTANCE/.test(t)) missing.push('that the web address is the instance the command ran against: --instance and TAPESTRY_INSTANCE win over the default (Amendment 2, item 5)');
   if (!/\beach node\b/i.test(flatT)) missing.push('one link for each node, since a relationship has no tapestryKey (Amendment 2, item 5)');
   if (!/localhost/.test(t)) missing.push('what to hand when that address is localhost');
+  if (!/127\.0\.0\.1/.test(t) || !/\[::1\]/.test(t)) missing.push('that this machine is also 127.0.0.1 or [::1], as "Choose the instance" says (Amendment 2, item 8)');
   if (!/\bno\b[^.]{0,40}\bread\b|\bwithout\b[^.]{0,30}\bread\b/i.test(flatT)) missing.push('that it is written from a key with no read');
   if (!/\bowner\b/i.test(flatT) || !/\badmins?\b/i.test(flatT)) missing.push('that only the owner and admins can open it');
   if (!/\bperson\b/i.test(flatT)) missing.push('that the agent hands it to its person');
@@ -216,7 +221,8 @@ test('LK2 [AC7]: the operations catalog\'s conventions say the same in a bullet 
   assert(naming >= 0 && at > naming, `it stands after "Naming a node" (Decision 5); at ${at}, "Naming a node" at ${naming}`);
   let end = lines.length;
   for (let i = at + 1; i < lines.length; i++) if (/^- /.test(lines[i])) { end = i; break; }
-  const t = lines.slice(at, end).join(' ').replace(/\s+/g, ' ');
+  // The bullet's bold title says "for a person", so the checks read the bullet without it (review round 2).
+  const t = lines.slice(at, end).join(' ').replace(/^- \*\*[^*]*\*\*/, '').replace(/\s+/g, ' ');
   const missing = [];
   if (!t.includes('/explorer/node/')) missing.push('the form, with /explorer/node/');
   if (!/\bowner\b/i.test(t) || !/\badmins?\b/i.test(t)) missing.push('that only the owner and admins open it');

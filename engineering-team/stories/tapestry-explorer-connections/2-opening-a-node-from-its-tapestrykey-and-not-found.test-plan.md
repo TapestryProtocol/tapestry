@@ -10,15 +10,15 @@
 Both suites are stack-free.
 
 - **New:** `test/tapestry-explorer-node-address-lib.test.js`, with NA1 to NA11 for the pure reader and LK1 and LK2 for the skill's and the catalog's text.
-- **Gains tests:** `test/tapestry-explorer-trail.test.js`, the connections epic's rendered suite, gains NK0 to NK6 on its harness. No suite in this repository requires another, and a copy of that harness would add some 600 lines, so the tests go into the suite itself.
+- **Gains tests:** `test/tapestry-explorer-trail.test.js`, the connections epic's rendered suite, gains NK0 to NK8 on its harness (NK7 from review round 1, NK8 from round 2). No suite in this repository requires another, and a copy of that harness would add some 600 lines, so the tests go into the suite itself.
 
 | Criterion | Tests | Level |
 |---|---|---|
 | 1. A short address opens its page with no route (B16, B24, rule f) | NK1 (the four check figures' trails as shapes; the address kept with no navigation; one page read for the key). Story 7's TR7 holds the other figures. Story 5's WP4 holds "seen from the first concept of B11's order". | render |
 | 2. The refusal, and the same node after sign-in (P13, B2) | NK2 (signed in as neither: X22, X24 and X25, no context row, no name of the node, no graph read; signed out: X26, X27 and one "Sign in"; the press, then the same address opens Rover with its trail) | render |
 | 3. The not-found page (P14) | NK3 (one design-system Card; the page's one heading, X49, in body; X50 with the key in mono and wrapping; X51's first string; "Go to Concepts" 44 px high, inline-flex, to the plain Concepts path; nothing else in the card or in main; no "Search the whole graph"; no refusal look; the trail "Whole graph" as the current page; "Copy link"; the press opens the Concepts table) | render, CSS |
-| 4. A kept address whose own node is gone | NK4 (word page with route and from, with from, with route; concept page on Overview, Elements, Core nodes and Relationships, with and without a route; each the card naming its key, the address not rewritten) | render |
-| 5. An address the Explorer cannot read (Q3) | NK5, and NA1 to NA10 for the reader's rule (listed under "Mangled addresses") | render, unit |
+| 4. A kept address whose own node is gone | NK4 (word page with route and from, with from, with route; concept page on Overview, Elements, Core nodes and Relationships, with and without a route; each the card naming its key, the address not rewritten); NK7: a concept's address with a full stop after its key, or two keys joined by "." | render |
+| 5. An address the Explorer cannot read (Q3) | NK5, NK7 and NK8, and NA1 to NA10 for the reader's rule (listed under "Mangled addresses") | render, unit |
 | 6. Each part's three states (B34) | NK6 (while reading: the top bar, "Whole graph" and the key cut to 8 in mono, the caption "Reading this word…", the bar and the mounted card of bars; a failed read: X43 for "this word" with "Try again"; the card with no caption). Light and Dark: `test/tapestry-explorer-tokens.test.js` T8 holds every rule in `explorer.css` to tokens, with no colour literal, so the card's new rules follow Dark. | render, CSS |
 | 7. Where an agent or a tool reads the link's form (D62) | LK1 (the skill's section "A link to a node, for your person" before "Never": the path, an example link, `tapestry use <url>`, localhost, no read, owner and admins, the person, never opening the page), LK2 (the catalog's convention after "Naming a node": the path, owner and admins, no read, D62 and the ADR). The existing SK3 in `test/external-cli.test.js` holds every `` `tapestry …` `` span in the skill to a real command. | static |
 | ADR Decision 1 with Amendment 1 (the reader) | NA1 to NA10 | unit |
@@ -57,14 +57,15 @@ Decision 6, the smoke test after the merge into staging, is no test. Review runs
 The ADR, as Amendment 1 changes it, fixes these shapes. The Implementer changes one only by bringing it back to this plan.
 
 `nodeAddressOf(pathname)` answers:
-- `null` unless the first two segments are `explorer` and `node`, in either case. `open` needs them in small letters: under a prefix in any other case, a rest holding one key answers `found` (Amendment 2, item 2);
+- `null` unless the first two segments, decoded, are `explorer` and `node`, in either case. `open` needs them written `explorer/node` as they arrive: under any other prefix, a rest holding one key answers `found` (Amendment 2, items 2 and 7);
 - `{ form: 'empty' }` when nothing follows;
 - `{ form: 'open', key }`: one segment that is a tapestryKey in small letters, or holds no tapestryKey at all. `key` is the segment as decoded.
 - `{ form: 'found', key }`: one key, and only one, in any other way. `key` is in small letters.
 - `{ form: 'none', held }`: more than one segment and no key, or two keys or more. `held` is the decoded segments joined by `/`.
 
 How the rest is read:
-- **Decoding.** Each valid percent escape decodes on its own. A run of escapes that is not valid UTF-8 decodes escape by escape, and an escape that still fails stays as it arrived (Amendment 2, item 4).
+- **Decoding.** Each run of percent escapes decodes as one. A run that is not valid UTF-8 decodes character by character, and an escape that does not decode stays as it arrived (Amendment 2, item 4).
+- **Raw escapes.** An escape that stays as it arrived is a boundary when the reader looks for keys (Amendment 2, item 4).
 - **Empty segments** drop, so a trailing or doubled slash counts for nothing to the reader. The router sends a doubled slash after `node` to the catch-all before the guard sees it (Amendment 2, item 3).
 - **A key** is a run of the UUID shape, in either case, with no hex digit or hyphen next to it.
 - **Duplicates.** A key found twice is one key.
@@ -116,6 +117,21 @@ Round 1 of the review found seven things, and the owner chose to fix all of them
 | Non-blocking 3: decoding (item 4) | NA9 gains `%3C{key}%3E%` (found) and two held texts, `a%20b%/x` and `%E0%A4%41/x`. NK5 gains `%3C{Rex}%3E%` | one bad escape keeps the whole segment raw |
 | Non-blocking 4: test gaps | LK2 gains "person", "open no page" and "each node". NK7 covers a concept's address with a full stop after its key (Decision 2's last bullet). The harness's `matchRoutes` decodes each segment with a fallback to the raw text, as react-router-dom keeps a path it cannot decode | LK2 and NK7's first case pass: they guard what holds |
 | Non-blocking 5: wording and dead code | LK1's "each node". The dead filter and the repeated colour have no test: the existing suites hold their behaviour | |
+
+## Review round 2 (Amendment 2, items 4, 6, 7 and 8)
+
+Round 2 found six non-blocking things, and the owner chose to fix them too. The tests come first:
+
+| Finding | Tests | Fails before the fix because |
+|---|---|---|
+| 1. A raw escape right before a key hides it (item 4) | NA9 gains `%A0{key}` and `%E2%80%9C%E2{key}` (found), and the held text `%E2%80%9C%E2/x`, which shows the curly quotation mark decoded and the stray byte as it arrived | `A0` or `E2` stays against the key; the whole run falls back escape by escape |
+| 2. The wording of decoding | none: the ADR, this plan and the module's header say what the code does | |
+| 3. LK2's "person" passes on the title | LK2 scans the bullet without its bold title | passes: it guards text that holds |
+| 4. An NA9 case that passes on the old code | dropped (`%E0%A4%41/{key}`); the held case beside it stays | |
+| 5. Doc mismatches | none: the trail suite's notes, this plan's Coverage map, the harness comment | |
+| 6. A page key of another kind (item 6) | NK8: a node's address whose key is `concepts` or `c-{dog}`, while its read is held: the trail reads "Whole graph" alone | the trail shows "Concepts", or dog, while the page reads |
+| 6. The prefix, as decoded (item 7) | NA10 gains `/explor%65r/node/{key}` and `/explorer/n%6Fde/{key}` (found). NK5's prefix loop gains `/explor%65r/node/` | the reader answers null, and the word page opens with no key |
+| 6. This machine (item 8) | LK1 checks `127.0.0.1` and `[::1]` | the sentence names localhost only |
 
 ## Test infrastructure
 

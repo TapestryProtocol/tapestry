@@ -97,6 +97,8 @@
  *        read; a single segment with no key keeps the read (Amendment 1); an unreadable route (criterion 5)
  *   NK7  a concept's address is not searched for its key: marks around it show the card naming what it held; two keys
  *        joined by "." read no name, and the trail reads "Whole graph" (Decision 2; Amendment 2, item 1)
+ *   NK8  a node's key that reads back as a step of another kind, such as concepts or c-{key}, joins no step: the trail
+ *        reads "Whole graph" while the page reads (Amendment 2, item 6)
  *   NK6  a short address's states: the top bar, "Whole graph" and the key cut to 8 in mono, the skeleton under
  *        "Reading this word…", X43 with "Try again"; the card is the nothing-to-show state (criterion 6)
  *
@@ -107,9 +109,13 @@
  *
  * EXPECTED NOW (story 2, Review round 1, ADR 0002 Amendment 2, before the fixes): NK5 FAILS at "%3C{key}%3E%": one bad
  * escape keeps the whole segment raw, so no key is found and the address stays. With that fixed, it FAILS at
- * "{key}.{key}": the trail reads the two keys as two steps, with links, and reads a name. With that fixed, it FAILS
- * at "/Explorer/Node/{key}": the page opens with the address as it came. NK7 FAILS at "{key}.{key}": the trail reads
+ * "/Explorer/Node/{key}": the page opens with the address as it came. With that fixed, it FAILS at "{key}.{key}":
+ * the trail reads the two keys as two steps, with links, and reads a name. NK7 FAILS at "{key}.{key}": the trail reads
  * the first key's name. Every other test passes.
+ *
+ * EXPECTED NOW (story 2, Review round 2, Amendment 2 items 4, 6, 7 and 8, before the fixes): NK5 FAILS at
+ * "/explor%65r/node/{key}": the reader answers null, so the page never moves to the short address. NK8 FAILS at its
+ * first key, "concepts": the trail shows the Concepts table's step while the page reads. Every other test passes.
  *
  * EXPECTED NOW (pre-implementation): TR0 PASSES, and must keep passing: it shows the fake graph's answers draw the
  * links the other tests press. TR1 to TR13 FAIL at their first check of the trail: no element nav named "Where you are"
@@ -380,7 +386,8 @@ function flatten(routes, parents = [], base = '') {
 }
 function matchRoutes(tree, pathname) {
   const branches = flatten(tree).map((b, i) => ({ ...b, i })).sort((a, b) => b.score - a.score || a.i - b.i);
-  // A segment that does not decode stays as it arrived, as react-router-dom keeps a path it cannot decode.
+  // A segment that does not decode stays as it arrived. react-router-dom keeps the whole path as it arrived then;
+  // every case here matches the same way either way.
   const segs = segsOf(pathname).map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
   for (const b of branches) {
     const pat = segsOf(b.path);
@@ -1324,7 +1331,7 @@ test('NK5 [AC5]: one tapestryKey in a mangled node address opens the node at its
       assert(here(p) === '/explorer/concepts', `${show(rest)}: Back does not return to the address as it arrived (criterion 5); at ${here(p)}`);
     });
   }
-  for (const prefix of ['/Explorer/Node/', '/explorer/NODE/']) {
+  for (const prefix of ['/Explorer/Node/', '/explorer/NODE/', '/explor%65r/node/']) {
     await withExplorer({ at: '/explorer/concepts', graph: graphWithRex() }, async (p) => {
       p.router.go(`${prefix}${REX}`);
       await calm(p);
@@ -1399,6 +1406,18 @@ test('NK6 [AC6]: a short address\'s states: while it reads, the top bar and the 
     assert(!anyText(p.env.tree, X2.reading()), 'once the read answers no node, the caption is gone: the card is the whole page\'s state (criterion 6)');
     expectNoNodeCard(p, SAMPLE, 'the nothing-to-show state');
   });
+});
+
+test('NK8 [AC5]: a node\'s key that reads back as a step of another kind joins no step: while the page reads, the trail is "Whole graph" alone (Amendment 2, item 6)', async () => {
+  for (const key of ['concepts', `c-${K.dog}`]) {
+    const held = hold();
+    await withExplorer({ at: `/explorer/node/${key}`, answers: { 'list-validation-nodes': () => held } }, async (p) => {
+      expectTrail(p, trailOfNames(X.graph()), `${show(key)}, while its read is held: no step of the Concepts table, a cut or a concept`);
+      assert(p.f.calls.filter((x) => x.op === 'resolve').length === 0, `${show(key)}: the trail reads no name; got ${show(p.f.calls.map((x) => x.op))}`);
+      held.release(R500);
+      await calm(p);
+    });
+  }
 });
 
 // ── runner ─────────────────────────────────────────────────────────────────────────────────────────────────────────
