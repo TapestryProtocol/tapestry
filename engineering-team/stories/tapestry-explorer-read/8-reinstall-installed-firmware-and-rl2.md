@@ -1,6 +1,6 @@
 # Story 8: Owner-only firmware reinstall control and Explorer line RL2
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-13
 **Type:** Feature
 
