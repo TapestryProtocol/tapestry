@@ -83,10 +83,19 @@ const keyOf = (s) => s.concept || s.node || null;
 const REL_TYPE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const UUID_TEXT = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
 
+// The page's own step joins the trail only when its key reads back as one step of its own kind: a key part holding two
+// keys joined by "." would read as two, with links and a read of a name, and a node's key such as concepts or c-{key}
+// as a step of another kind (ADR tapestry-explorer-connections/0005 Amendment 2, items 1 and 6).
+function oneStep(step) {
+  const read = readRoute(writeRoute([step]));
+  if (!read || read.length !== 1) return null;
+  return read[0].node === step.node && read[0].concept === step.concept ? step : null;
+}
+
 function pageStepOf(page) {
   if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture') return { table: page.kind };
-  if (page.kind === 'concept') return { concept: page.key };
-  if (page.kind === 'node') return { node: page.key };
+  if (page.kind === 'concept') return oneStep({ concept: page.key });
+  if (page.kind === 'node') return oneStep({ node: page.key });
   if (page.kind === 'relationship') {
     if (REL_TYPE.test(page.type || '') && UUID_TEXT.test(page.from || '') && UUID_TEXT.test(page.to || '')) {
       return { relationship: { type: page.type, from: page.from, to: page.to } };

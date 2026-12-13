@@ -33,6 +33,29 @@
  *                        from a word page's; route read by readRoute. The graph's three tabs carry no route (picture:
  *                        ADR tapestry-explorer-connections/0001 Amendment 3).
  *
+ * A node's address as it arrives (ADR tapestry-explorer-connections/0005 Decision 1, as its Amendments 1 and 2 change
+ * it). A link that a chat or a mail hands on can come with marks around its key, in capital letters, or with more path.
+ * The rest is the path's segments after /explorer/node, empty ones dropped. In each, a run of percent escapes decodes
+ * as one; a run that is not UTF-8 decodes character by character, and an escape that does not decode stays as it
+ * arrived. A tapestryKey in the rest is a run of hex digits and hyphens that is the UUID shape as a whole, in either
+ * case, so {key}. and "{key}" hold one and {key}a holds none; an escape left as it arrived bounds a run, as a mark
+ * does; a key found twice is one key.
+ *
+ *   nodeAddressOf(pathname)  null when the first two segments, decoded, are not explorer and node (in either case, as
+ *                        the router matches them), else one of:
+ *                          { form: 'open', key }   the routes take it as they are (Amendment 3): one segment
+ *                                                  holding no tapestryKey, alone or before a word's tab in either
+ *                                                  case; or the key in small letters under /explorer/node written
+ *                                                  so, alone or before /relationships written so
+ *                          { form: 'more', key, tab }  that key written so, then other path holding no other key:
+ *                                                  the Explorer moves to the word's address, on tab when the path is
+ *                                                  that tab in other letters, the query kept (Amendment 3, round 4)
+ *                          { form: 'found', key }  one tapestryKey in any other way, in small letters: the Explorer
+ *                                                  moves to its short address
+ *                          { form: 'none', held }  more than one segment and no key (but a tab), or two keys or more:
+ *                                                  the rest, its segments joined by "/", for the not-found card
+ *                          { form: 'empty' }       nothing after /explorer/node
+ *
  * Pure CJS, zero requires. Imported by the browser through the `@tapestry/explorerAddress` alias in ui/vite.config.js.
  */
 
@@ -154,4 +177,62 @@ function pageOf(pathname, search) {
   return page;
 }
 
-module.exports = { CONCEPTS_PATH, TABS, NODE_TABS, conceptPath, tabOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };
+const HEX_RUN = /[0-9A-Fa-f-]+/g;
+// A word's tabs as path segments: "Overview" is the word's own address, so only "relationships" follows a key.
+const NODE_TAB_SEGMENTS = NODE_TABS.filter((t) => t !== 'overview');
+const tabOfSegment = (segment) => NODE_TAB_SEGMENTS.find((t) => t === String(segment).toLowerCase()) || null;
+const ESCAPES = /(?:%[0-9A-Fa-f]{2})+/g;
+const ESCAPE = /%[0-9A-Fa-f]{2}/g;
+
+function decodedOrNull(text) {
+  try { return decodeURIComponent(text); } catch { return null; }
+}
+
+// Each run of escapes decodes as one, so a character of several bytes decodes. A run that does not decodes character
+// by character: the longest group of escapes, at most four (UTF-8's longest), that decodes, else the escape as it
+// arrived, or `kept` in its place when the caller asks for one (Amendment 2, item 4).
+function decodedRun(run, kept) {
+  const whole = decodedOrNull(run);
+  if (whole !== null) return whole;
+  const parts = run.match(ESCAPE);
+  let out = '';
+  for (let i = 0; i < parts.length;) {
+    let n = Math.min(4, parts.length - i);
+    let d = null;
+    for (; n > 0; n--) { d = decodedOrNull(parts.slice(i, i + n).join('')); if (d !== null) break; }
+    if (n === 0) { out += kept === undefined ? parts[i] : kept; i += 1; } else { out += d; i += n; }
+  }
+  return out;
+}
+
+function decoded(segment, kept) {
+  return segment.replace(ESCAPES, (run) => decodedRun(run, kept));
+}
+
+function nodeAddressOf(pathname) {
+  const segs = String(pathname || '').split('/').filter(Boolean);
+  // The prefix is matched as decoded and in either case, as the router matches it. The short address is written
+  // explorer/node; under any other prefix a key moves to it (Amendment 2, items 2 and 7).
+  if (segs.length < 2 || decoded(segs[0]).toLowerCase() !== 'explorer' || decoded(segs[1]).toLowerCase() !== 'node') return null;
+  const short = segs[0] === 'explorer' && segs[1] === 'node';
+  const rest = segs.slice(2).map((seg) => decoded(seg));
+  if (rest.length === 0) return { form: 'empty' };
+  const held = rest.join('/');
+  // An escape left as it arrived bounds a run of hex digits, as a mark does; a % that an escape decodes to is a mark
+  // already (Amendment 2, item 4).
+  const scanned = segs.slice(2).map((seg) => decoded(seg, ' ')).join('/');
+  const keys = [...new Set((scanned.match(HEX_RUN) || []).filter((run) => KEY.test(run)).map((k) => k.toLowerCase()))];
+  // Open as the routes take it (Amendment 3, item 2): one segment holding no key (Amendment 1), alone or before a word's
+  // tab in either case, as the router matches it; or the key first, written as the short address writes it, alone or
+  // before its tab written so. Other path after that key is more: the guard moves it before the page reads, to the tab
+  // written so when the path is the tab in other letters, else to the word's own address.
+  if (keys.length === 0 && (rest.length === 1 || (rest.length === 2 && tabOfSegment(rest[1])))) return { form: 'open', key: rest[0] };
+  if (short && keys.length === 1 && rest[0] === keys[0]) {
+    if (rest.length === 1 || (rest.length === 2 && NODE_TAB_SEGMENTS.includes(rest[1]))) return { form: 'open', key: rest[0] };
+    return { form: 'more', key: keys[0], tab: rest.length === 2 ? tabOfSegment(rest[1]) : null };
+  }
+  if (keys.length === 1) return { form: 'found', key: keys[0] };
+  return { form: 'none', held };
+}
+
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, conceptPath, tabOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };

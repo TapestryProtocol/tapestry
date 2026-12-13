@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate, Outlet, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
-import { nodePath } from '@tapestry/explorerAddress';
+import { Navigate, Outlet, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { nodeAddressOf, nodePath } from '@tapestry/explorerAddress';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { kindLine, orderChecks, seenFrom, sentenceOf, titleFail, wordOutcome } from '@tapestry/explorerWord';
 import { isNonWordKind } from '@tapestry/explorerNonWord';
 import FailurePanel from './FailurePanel';
 import KindLine from './KindLine';
 import Mark from './Mark';
+import NoNode from './NoNode';
 import NotFound from './NotFound';
 import { NonWordHead } from './NonWordPage';
 import { Bars } from './Reading';
@@ -19,6 +20,11 @@ import { useTrailLinks } from './useTrail';
 /**
  * /explorer/node/{key}: one word's or non-word node's page shell (tapestry-explorer-read #5, #6;
  * tapestry-explorer-connections #5; tapestry-explorer-nodes #2, ADR tapestry-explorer-nodes/0002).
+ *
+ * Before it mounts, the guard reads the node's address as it arrived (nodeAddressOf; ADR
+ * tapestry-explorer-connections/0005 Decision 2 and Amendment 3): a key in another form moves to its short address,
+ * and no key or two keys show the not-found card with no read. A key that names no node, or that is no tapestryKey at
+ * all, draws the not-found card of P14 (NoNode, ADR tapestry-explorer-connections/0005 Decision 3).
  */
 
 const PAGE = '/api/tapestry/graph/list-validation-nodes';
@@ -96,8 +102,19 @@ function NonWordShell({ nodeKey, data, onReadStatus }) {
   );
 }
 
+// The guard (ADR tapestry-explorer-connections/0005 Decision 2, as its Amendments 1 and 3 change it) reads the address
+// as it arrived, from the pathname rather than the router's param. One tapestryKey in another form moves to its short
+// address with replace, so Back skips what arrived; no key or two keys draw the not-found card with what the address
+// held, and send no read. More path after a key written so moves to the word's address, or to its tab when the path
+// is that tab in other letters, keeping the query, before the page reads (Amendment 3, item 2, as review round 4
+// rewrote it). What the routes take as they are opens the page.
 export default function WordPage() {
-  const { key } = useParams();
+  const { pathname, search } = useLocation();
+  const at = nodeAddressOf(pathname);
+  if (at && at.form === 'found') return <Navigate to={nodePath(at.key)} replace />;
+  if (at && at.form === 'more') return <Navigate to={`${nodePath(at.key, null, at.tab)}${search}`} replace />;
+  if (at && at.form === 'none') return <NoNode tapestryKey={at.held} />;
+  const key = at && at.form === 'open' ? at.key : null;
   return <OneWord key={key} nodeKey={key} />;
 }
 
@@ -182,7 +199,7 @@ function OneWord({ nodeKey }) {
   } else if (page.outcome === 'failed') {
     body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisWord })} onTryAgain={readAgain} />;
   } else if (page.outcome === 'not-found') {
-    body = <NotFound title={WORDS.X49} lines={[fill(WORDS.X50, { tapestryKey: nodeKey })]} />;
+    body = <NoNode tapestryKey={nodeKey} />;
   } else if (page.outcome === 'not-word') {
     body = <NotFound title={named(page.data.node && page.data.node.name)} />;
   } else if (page.outcome === 'non-word') {
