@@ -1500,3 +1500,80 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* Word "Seen from" switch and single-concept line (tapestry-explorer-connections #3; ADR 0006). */
+.explorer .explorer-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.explorer .explorer-title-row > h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-seen-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.explorer .explorer-seen-term {
+  color: var(--text-body);
+}
+.explorer .explorer-seen-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: var(--line-1) solid var(--text-link);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text-link);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+.explorer .explorer-seen-menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: var(--z-menu);
+  min-width: var(--panel-w);
+  padding: var(--space-2);
+  background: var(--surface-card);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-lg);
+}
+:root[data-appearance="dark"] .explorer .explorer-seen-menu {
+  border-color: var(--text-muted);
+}
+.explorer .explorer-seen-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-seen-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text-link);
+  text-align: left;
+  cursor: pointer;
+}
+.explorer .explorer-seen-item-current {
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-seen-line {
+  color: var(--text-body);
+  max-width: var(--container-prose);
+}
+

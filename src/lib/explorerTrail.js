@@ -119,7 +119,23 @@ function tabTo(page, tab) {
   return addressOf({ concept: page.key, tab }, page.route || []);
 }
 
-function stepLinks(trail) {
+const readSeen = (seenByNode, key) => {
+  if (!seenByNode || !key) return null;
+  const v = typeof seenByNode.get === 'function' ? seenByNode.get(key) : seenByNode[key];
+  return typeof v === 'string' && v !== '' ? v : null;
+};
+
+function routeSeenFrom(steps) {
+  if (!Array.isArray(steps) || steps.length < 2) return null;
+  const tableStep = steps[steps.length - 1];
+  const prevStep = steps[steps.length - 2];
+  if (tableStep && SEEN_FROM.includes(tableStep.table) && prevStep && prevStep.concept) {
+    return prevStep.concept;
+  }
+  return null;
+}
+
+function stepLinks(trail, seenByNode = null) {
   const steps = trail || [];
   const out = [CONCEPTS_PATH];
   steps.forEach((s, i) => {
@@ -133,7 +149,7 @@ function stepLinks(trail) {
       } else if (prev && prev.node && s.table === 'relationships') {
         const t = steps[i - 2];
         const c = steps[i - 3];
-        const from = t && SEEN_FROM.includes(t.table) && c && c.concept ? c.concept : null;
+        const from = readSeen(seenByNode, prev.node) || (t && SEEN_FROM.includes(t.table) && c && c.concept ? c.concept : null);
         out.push(addressOf(from ? { node: prev.node, from, tab: 'relationships' } : { node: prev.node, tab: 'relationships' }, steps.slice(0, i - 1)));
       } else {
         out.push(null);
@@ -144,7 +160,7 @@ function stepLinks(trail) {
     if (s.relationship) { out.push(addressOf({ relationship: s.relationship }, steps.slice(0, i))); return; }
     const t = steps[i - 1];
     const c = steps[i - 2];
-    const from = t && SEEN_FROM.includes(t.table) && c && c.concept ? c.concept : null;
+    const from = readSeen(seenByNode, s.node) || (t && SEEN_FROM.includes(t.table) && c && c.concept ? c.concept : null);
     out.push(addressOf(from ? { node: s.node, from } : { node: s.node }, steps.slice(0, i)));
   });
   return out;
@@ -247,4 +263,4 @@ function ruleF(page, place) {
   return [{ table: 'concepts' }, { concept: place.concept.tapestryKey }, { table: TABLE_OF[place.as] }];
 }
 
-module.exports = { CUT, addressOf, linkTo, tabTo, stepLinks, keep, dropGone, fold, cut, stepLabel, ruleF };
+module.exports = { CUT, addressOf, linkTo, tabTo, routeSeenFrom, stepLinks, keep, dropGone, fold, cut, stepLabel, ruleF };

@@ -39,7 +39,7 @@ import { readAnswer } from './readAll';
 
 const RESOLVE = '/api/tapestry/graph/resolve';
 
-const EMPTY = { names: new Map(), places: new Map(), gone: new Set() };
+const EMPTY = { names: new Map(), places: new Map(), gone: new Set(), seenByNode: new Map() };
 
 function withNames(names, entries) {
   const fresh = entries.filter(([k, v]) => !names.has(k) || names.get(k) !== v);
@@ -71,9 +71,13 @@ function cacheReducer(cache, action) {
     const names = withNames(cache.names, entries);
     const hasPlace = Object.prototype.hasOwnProperty.call(r, 'place');
     const places = hasPlace && cache.places.get(r.key) !== r.place ? new Map(cache.places).set(r.key, r.place) : cache.places;
+    const hasSeen = typeof r.seen === 'string' && r.seen !== '';
+    const seenByNode = hasSeen && cache.seenByNode.get(r.key) !== r.seen
+      ? new Map(cache.seenByNode).set(r.key, r.seen)
+      : cache.seenByNode;
     const gone = cache.gone.has(r.key) ? new Set([...cache.gone].filter((k) => k !== r.key)) : cache.gone;
-    if (names === cache.names && places === cache.places && gone === cache.gone) return cache;
-    return { names, places, gone };
+    if (names === cache.names && places === cache.places && seenByNode === cache.seenByNode && gone === cache.gone) return cache;
+    return { names, places, seenByNode, gone };
   }
   return cache;
 }
@@ -174,7 +178,7 @@ export function useTrail({ active, onReadStatus }) {
   const open = press.on === foldKey && press.open;
   const items = useMemo(() => {
     const steps = ownGone || !trail.length ? [{ graph: true }] : [{ graph: true }, ...trail];
-    const hrefs = steps.length === 1 ? [null] : stepLinks(trail);
+    const hrefs = steps.length === 1 ? [null] : stepLinks(trail, cache.seenByNode);
     const all = steps.map((step, i) => {
       const k = keyOf(step);
       const name = k && names.has(k) ? names.get(k) : null;
@@ -185,7 +189,7 @@ export function useTrail({ active, onReadStatus }) {
       return { label, whole, href: hrefs[i] || null, current: i === steps.length - 1, cut: !!step.cut, key, mono: !!step.relationship };
     });
     return fold(all, open);
-  }, [trail, ownGone, names, open]);
+  }, [trail, ownGone, names, open, cache.seenByNode]);
 
   const link = useCallback((target, opts = {}) => {
     const to = opts.route === false || !trail.length ? addressOf(target, []) : linkTo(trail, target, { table: opts.table });

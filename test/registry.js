@@ -584,6 +584,10 @@ const suites = [
   // tapestry skill and the operations catalog. Its rendered tests, NK0 to NK9, are in tapestry-explorer-trail.test.js.
   // Stack-free.
   { file: 'tapestry-explorer-node-address-lib.test.js' },
+  // tapestry-explorer-connections #3: "Seen from": the concept a word is seen from. Pure helpers in explorerWord.js
+  // and explorerTrail.js plus SeenFromSwitch/WordPage rendered in Node via test/helpers/jsxRender.js. Stack-free.
+  { file: 'tapestry-explorer-seen-from-lib.test.js' },
+  { file: 'tapestry-explorer-seen-from.test.js' },
   // tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002): a word's Relationships tab. Its pure
   // modules (explorerWordRelationships.js, extended explorerAddress.js and explorerTrail.js node tabs, the new words),
   // and WordTabs/WordOverview/WordRelationships through explorerRoutes.jsx rendered in Node through
