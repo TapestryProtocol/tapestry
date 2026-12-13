@@ -1304,8 +1304,8 @@ test('CG1: /explorer and an unknown path under it open the Concepts table with r
     assert(navEl, 'CG1: the tabs stand in a nav element (or role="navigation") (ADR Implementation notes: "the tabs as a nav named by L4")');
     assert(navEl.props['aria-label'] === fill(w.L4, { name: 'dog' }), `CG1: the nav is named "${fill(w.L4, { name: 'dog' })}" (L4); got ${show(navEl.props['aria-label'])}`);
     const tabs = linksIn(navEl).map((x) => [flat(vtext(x)), x.props.href, x.props['aria-current'] || null]);
-    const want = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships'].map((tab, i) => [w.X177[i], conceptPath(key('dog'), tab), i === 0 ? 'page' : null]);
-    assert(show(tabs) === show(want), `CG1: the tabs read X177's first six, each a link to its address, the one in view aria-current="page" (story 4, "Six tabs"; ${ADR4} Decision 4: Tabs.jsx draws one for each entry of TABS); want ${show(want)}, got ${show(tabs)}`);
+    const want = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures'].map((tab, i) => [w.X177[i], conceptPath(key('dog'), tab), i === 0 ? 'page' : null]);
+    assert(show(tabs) === show(want), `CG1: the tabs read X177's seven, each a link to its address, the one in view aria-current="page" (story 4, "Six tabs"; ${ADR4} Decision 4: Tabs.jsx draws one for each entry of TABS); want ${show(want)}, got ${show(tabs)}`);
   });
   await withPage({}, async (p) => {
     const row = bodyRows(p.env.tree).find((r) => r.name === 'image');
