@@ -1,4 +1,4 @@
-# Review: Story 2, Opening a node from its tapestryKey, and Not found (rounds 1 and 2)
+# Review: Story 2, Opening a node from its tapestryKey, and Not found (rounds 1 to 3)
 
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-12
@@ -193,3 +193,72 @@ None.
 ## Verdict
 
 **PASS.** Round 1's two blocking findings are fixed, and each is tested by a case that fails on the old code for its reason. The five non-blocking findings are fixed or recorded. The story's acceptance criteria hold, and ADR 0002 with Amendments 1 and 2 matches the code. The gate's two failures are this machine's, and both suites pass alone in a clean setup. Round 2's six findings are non-blocking.
+
+---
+
+# Round 3: round 2's findings
+
+**Date:** 2026-12-12
+**Diff:** `git diff 79c5eb7d3...92596b2e7`:
+- `e68766e8b`: the "Round 2" part of Amendment 2, the test plan's round 2 section, and the tests.
+- `7befb4254`: the fixes.
+- `f2da1810d` and `92596b2e7`: the one finding of this round.
+
+**Method.** The owner chose to fix round 2's six findings before the pull request. A new independent reviewer read the fixes with none of the earlier rounds' reasoning. It read files only and ran nothing. It checked whether each new test fails on `79c5eb7d3` for its reason, and looked for faults the fixes bring in. I checked its findings against the code, ran the gate, and ran the build of `7befb4254` in a browser.
+
+## Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261213T034327Z-46159-924e`.** `gate:status` reads: `20261213T034327Z-46159-924e [explorer-connections-2-review-4] started 2026-12-13T03:43:27.268Z on 92596b2e — FAIL, exit 1, 6345 passed, 9 failed, 194 skipped, 344/344 suites; failed: failure-answers-walk, safe-to-merge-check`.
+  - The list was derived again from `edc2858f0..92596b2e7`: 120 entries.
+  - The two failures are the same as in rounds 1 and 2, with the same messages. They come from this machine, and both suites pass alone in a clean setup (round 1).
+  - The story's suites: `tapestry-explorer-node-address-lib` 13/0/0 and `tapestry-explorer-trail` 25/0/0. All 22 `tapestry-explorer-*` suites, `external-cli` and `operations/help-matches-answers` show 0 failed.
+  - **Before the fixes**, on `e68766e8b`: NA9, NA10, LK1, NK5 and NK8 failed, each at the check the test plan names. LK2 passed: it guards text that already held. On `f2da1810d`, NA9 failed at `%25{key}`.
+- [x] **harness-lint:** clean (0 violations).
+- [x] **UI build and lint.** `vite build` succeeds (`build-3.log` and `build-4.log`). ESLint reports no error in `useTrail.js`.
+- [x] **Browser run** (`tmp/explorer-connections-2/browser/notes-3.md`, gitignored). The build of `7befb4254` ran against the same fake.
+  - `/explorer/node/%A0{Rex}`, `%E2%80%9C%E2{Rex}`, `/explor%65r/node/{Rex}` and `/explorer/n%6Fde/{Rex}` move to the short address, where Rex has the trail of rule (f).
+  - `%E2%80%9C%E2/x` shows the card naming "“%E2/x".
+  - With the read slowed, `/explorer/node/concepts` and `/explorer/node/c-{dog}` read "Whole graph" alone, with no `graph resolve`.
+  - `92596b2e7` changes only the pure reader, which NA9 covers. It was not run in a browser.
+
+## Round 2's findings
+
+- [x] **1. A raw escape before a key: fixed** (`src/lib/explorerAddress.js`).
+  - A run that is not UTF-8 decodes character by character, up to four escapes at a time.
+  - An escape that stays as it arrived bounds a run of hex digits when the reader looks for keys.
+  - On a segment that decodes whole, `decoded()` gives what `decodeURIComponent` gives. Overlong forms and surrogates stay escape by escape. `%F0%9F%98%80%80` gives the emoji and `%80`.
+- [x] **2. The wording of decoding: fixed** in Amendment 2 item 4, the test plan and the module's header. The test messages that kept the old words were reworded in `f2da1810d`.
+- [x] **3. LK2's "person": fixed.** The check reads the bullet without its bold title.
+- [x] **4. The NA9 case that passed on the old code: dropped.**
+- [x] **5. The doc mismatches: fixed.** These are the order of the trail suite's notes, the Coverage map, and the harness comment.
+- [x] **6. Hardening: fixed** (Amendment 2, items 6 to 8).
+  - `oneStep` checks the step's kind.
+  - The prefix is matched as decoded. A `found` moves to the short address, which answers `open`, so nothing loops.
+  - The skill names 127.0.0.1 and [::1], matching `clients/cli/src/instance.js:14`.
+
+## Findings
+
+### Blocking
+
+None.
+
+### Fixed in this round
+
+1. **The key scan blanked every `%XX` in the decoded text**, not only escapes kept as they arrived.
+   - A `%25` decodes to `%`, so `/explorer/node/%25{key}` became `%12…` to the scan, and the key was lost. At `79c5eb7d3` it answered `found`.
+   - The scan now decodes the segments again with a space in place of each escape kept as it arrived (`92596b2e7`). This is what Amendment 2 item 4 and the module's header already said.
+   - NA9's new cases `%25{key}` (found) and `{key}/%25{other key}` (none) failed before the fix and pass after.
+   - A link escaped twice, such as `%2522{key}%2522`, answers `open` as it did before round 2, and the page shows the card naming it.
+2. **Stale test messages and one row of the test plan** were reworded (`f2da1810d`).
+
+### Non-blocking
+
+None open.
+
+### Harness friction
+
+1. None new.
+
+## Verdict
+
+**PASS.** Round 2's six findings are fixed, and so is the one fault the fixes brought in. Each change is tested by a case that fails before it for its reason. The story's criteria hold, and ADR 0002 with Amendments 1 and 2 matches the code. The gate's two failures are this machine's. Story 2 stays Done.
