@@ -63,9 +63,27 @@
 
 const CONCEPTS_PATH = '/explorer/concepts';
 const CONCEPT_PATH = '/explorer/concept';
-const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships'];
+const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures'];
 const NODE_PATH = '/explorer/node';
 const NODE_TABS = ['overview', 'relationships'];
+const CONCEPT_PICTURES = ['main', 'property-tree', 'set-tree'];
+
+function pictureViewOf(search) {
+  const value = new URLSearchParams(search || '').get('picture');
+  if (value === 'property-tree' || value === 'set-tree') return value;
+  return 'main';
+}
+
+function conceptPicturePath(key, view = 'main', search = '') {
+  const base = conceptPath(key, 'pictures');
+  const current = new URLSearchParams(search || '');
+  const next = new URLSearchParams();
+  const route = current.get('route');
+  if (route) next.set('route', route);
+  if (view === 'property-tree' || view === 'set-tree') next.set('picture', view);
+  const qs = next.toString();
+  return qs ? `${base}?${qs}` : base;
+}
 const RELATIONSHIP_PATH = '/explorer/relationship';
 const NODES_PATH = '/explorer/nodes';
 const PICTURE_PATH = '/explorer/picture';
@@ -150,7 +168,10 @@ function pageOf(pathname, search) {
   if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture' };
   const route = readRoute(params.get('route'));
   if (segs[1] === 'concept' && segs.length >= 3 && segs.length <= 4) {
-    return { ...page, kind: 'concept', key: segs[2], tab: tabOf(segs[3]), route };
+    const tab = tabOf(segs[3]);
+    const out = { ...page, kind: 'concept', key: segs[2], tab, route };
+    if (tab === 'pictures') out.picture = pictureViewOf(search);
+    return out;
   }
   if (segs[1] === 'node' && segs.length >= 3 && segs.length <= 4) {
     if (segs.length === 4 && segs[3] !== 'relationships') return page;
@@ -235,4 +256,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, conceptPath, tabOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };

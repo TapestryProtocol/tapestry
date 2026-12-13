@@ -967,6 +967,411 @@ function stepZoom(zoomIndex, delta) {
   return Math.max(0, Math.min(ZOOM_STEPS.length - 1, zoomIndex + step));
 }
 
+const TREE_ROW_PITCH = 120;
+const TREE_INDENT = 204;
+const TREE_TRUNK_OFFSET = 156;
+const TREE_ENTRY_W = 48;
+const TREE_TRUNK_LABEL_DX = 12;
+
+function plainLabelText(text) {
+  return String(text || '').replace(/\*\*/g, '');
+}
+
+function compareCardsByName(a, b) {
+  const cmp = a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  if (cmp !== 0) return cmp;
+  if (a.name < b.name) return -1;
+  if (a.name > b.name) return 1;
+  return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+}
+
+function makeConceptCard({ key, name, roleCaption, x, y, selectedKey }) {
+  return {
+    key,
+    conceptKey: key,
+    name: name || '',
+    shownName: name || '',
+    roleCaption,
+    x,
+    y,
+    width: CARD_W,
+    height: CARD_H,
+    selected: selectedKey === key,
+    muted: false,
+  };
+}
+
+/**
+ * Lay out the fixed Main picture for a single concept from list-core-nodes (story
+ * tapestry-explorer-search-tapestries/6; ADR 0002 Decision 3).
+ */
+function layoutMainPicture({ coreNodes = [], conceptName = '', selectedKey = null, WORDS, fill }) {
+  const byRole = (role) => (coreNodes || []).find((n) => n && n.role === role) || null;
+  const schema = byRole('jsonSchema');
+  const header = byRole('conceptHeader');
+  const superset = byRole('superset');
+
+  const labelConcept = conceptName || (header && header.name) || WORDS.X84;
+  const headerX = schema ? 504 : 0;
+  const cards = [];
+  if (schema) {
+    cards.push(makeConceptCard({
+      key: schema.tapestryKey,
+      name: schema.name || WORDS.X84,
+      roleCaption: WORDS.X183[5],
+      x: 0,
+      y: 0,
+      selectedKey,
+    }));
+  }
+  if (header) {
+    cards.push(makeConceptCard({
+      key: header.tapestryKey,
+      name: header.name || WORDS.X84,
+      roleCaption: WORDS.X183[0],
+      x: headerX,
+      y: 0,
+      selectedKey,
+    }));
+  }
+  if (superset) {
+    cards.push(makeConceptCard({
+      key: superset.tapestryKey,
+      name: superset.name || WORDS.X84,
+      roleCaption: WORDS.X183[1],
+      x: headerX,
+      y: 168,
+      selectedKey,
+    }));
+  }
+  cards.sort(compareCardsByName);
+
+  const lines = [];
+  const labels = [];
+  const targets = [];
+
+  if (schema && header) {
+    const type = 'IS_THE_JSON_SCHEMA_FOR';
+    const accessibleName = plainLabelText(fill(WORDS.RT6, { node: schema.name || WORDS.X84, concept: labelConcept }));
+    const points = [[CARD_W, 36], [headerX - 1, 36]];
+    const id = 'line-schema';
+    lines.push({
+      id,
+      kind: 'solid',
+      type,
+      accessibleName,
+      points,
+      segments: buildSegments(points, 'solid', accessibleName),
+    });
+    const labelW = type.length * LABEL_CHAR_W;
+    labels.push({
+      lineId: id,
+      text: type,
+      x: Math.round((CARD_W + headerX - labelW) / 2),
+      y: 36 - LABEL_H - 4,
+      width: labelW,
+      height: LABEL_H,
+    });
+    targets.push({
+      lineId: id,
+      kind: 'solid',
+      accessibleName,
+      x: CARD_W,
+      y: 36 - Math.floor(TARGET_H / 2),
+      width: headerX - CARD_W,
+      height: TARGET_H,
+    });
+  }
+
+  if (header && superset) {
+    const type = 'IS_THE_CONCEPT_FOR';
+    const accessibleName = plainLabelText(fill(WORDS.RT5, { superset: superset.name || WORDS.X84, concept: labelConcept }));
+    const x = headerX + TREE_TRUNK_OFFSET;
+    const points = [[x, CARD_H], [x, 167]];
+    const id = 'line-concept';
+    lines.push({
+      id,
+      kind: 'solid',
+      type,
+      accessibleName,
+      points,
+      segments: buildSegments(points, 'solid', accessibleName),
+    });
+    const labelW = type.length * LABEL_CHAR_W;
+    labels.push({
+      lineId: id,
+      text: type,
+      x: x + TREE_TRUNK_LABEL_DX,
+      y: 120 - Math.floor(LABEL_H / 2),
+      width: labelW,
+      height: LABEL_H,
+    });
+    targets.push({
+      lineId: id,
+      kind: 'solid',
+      accessibleName,
+      x: x - Math.floor(TARGET_H / 2),
+      y: CARD_H,
+      width: TARGET_H,
+      height: 168 - CARD_H,
+    });
+  }
+
+  const width = Math.max(schema ? 816 : CARD_W, ...labels.map((lb) => lb.x + lb.width));
+  const height = superset ? 240 : CARD_H;
+  return { width, height, cards, lines, labels, targets, ownButtons: [] };
+}
+
+/**
+ * Shared cycle-safe DFS tree layout for Property tree and Set tree (ADR 0002 Decision 3).
+ */
+function layoutTreePicture({ nodes = [], edges = [], relType, direction = 'down', selectedKey = null, WORDS }) {
+  const nodeByKey = new Map();
+  for (const n of nodes) {
+    if (n && n.key && !nodeByKey.has(n.key)) nodeByKey.set(n.key, n);
+  }
+  const seenEdges = new Set();
+  const cleanEdges = [];
+  const edgesByParent = new Map();
+  const hasIncoming = new Set();
+  for (const e of edges) {
+    if (!e || !nodeByKey.has(e.parentKey) || !nodeByKey.has(e.childKey)) continue;
+    const pairKey = `${e.parentKey}->${e.childKey}`;
+    if (seenEdges.has(pairKey)) continue;
+    seenEdges.add(pairKey);
+    cleanEdges.push(e);
+    if (!edgesByParent.has(e.parentKey)) edgesByParent.set(e.parentKey, []);
+    edgesByParent.get(e.parentKey).push(e);
+    if (e.parentKey !== e.childKey) hasIncoming.add(e.childKey);
+  }
+
+  const roots = nodes.filter((n) => n && n.isRoot);
+  for (const n of nodes) {
+    if (n && !hasIncoming.has(n.key) && !roots.some((r) => r.key === n.key)) roots.push(n);
+  }
+  if (roots.length === 0 && nodes.length > 0) roots.push(nodes[0]);
+
+  const placed = new Map();
+  let nextRow = 0;
+  function visit(k, depth, primaryParentKey) {
+    if (placed.has(k) || !nodeByKey.has(k)) return;
+    const node = nodeByKey.get(k);
+    const row = nextRow++;
+    placed.set(k, { node, x: depth * TREE_INDENT, y: row * TREE_ROW_PITCH, depth, row, primaryParentKey });
+    for (const e of edgesByParent.get(k) || []) {
+      visit(e.childKey, depth + 1, k);
+    }
+  }
+  for (const r of roots) visit(r.key, 0, null);
+  for (const n of nodes) if (n) visit(n.key, 0, null);
+
+  const cards = [...placed.values()].map(({ node, x, y }) => makeConceptCard({
+    key: node.key,
+    name: node.name || WORDS.X84,
+    roleCaption: node.roleCaption,
+    x,
+    y,
+    selectedKey,
+  })).sort(compareCardsByName);
+
+  const primaryChildrenByParent = new Map();
+  for (const e of cleanEdges) {
+    const c = placed.get(e.childKey);
+    if (c && c.primaryParentKey === e.parentKey) {
+      if (!primaryChildrenByParent.has(e.parentKey)) primaryChildrenByParent.set(e.parentKey, []);
+      primaryChildrenByParent.get(e.parentKey).push(c);
+    }
+  }
+
+  const lines = [];
+  const labels = [];
+  const targets = [];
+
+  for (const [parentKey, kids] of primaryChildrenByParent.entries()) {
+    const p = placed.get(parentKey);
+    const x = p.x + TREE_TRUNK_OFFSET;
+    const yTop = p.y + CARD_H;
+    const maxChildY = Math.max(...kids.map((k) => k.y));
+    const yBottom = maxChildY + CARD_H / 2;
+    const pts = direction === 'up' ? [[x, yBottom], [x, yTop]] : [[x, yTop], [x, yBottom]];
+    const trunkSegs = buildSegments(pts, direction === 'up' ? 'solid' : 'dashed', null).map((seg) => ({
+      ...seg,
+      ariaHidden: true,
+      ariaLabel: null,
+    }));
+    const id = `trunk-${parentKey}`;
+    lines.push({
+      id,
+      kind: 'solid',
+      type: relType,
+      accessibleName: null,
+      points: pts,
+      segments: trunkSegs,
+    });
+    labels.push({
+      lineId: id,
+      text: relType,
+      x: x + TREE_TRUNK_LABEL_DX,
+      y: yTop + 12,
+      width: relType.length * LABEL_CHAR_W,
+      height: LABEL_H,
+    });
+  }
+
+  const maxCardRight = Math.max(CARD_W, ...cards.map((c) => c.x + CARD_W));
+  let maxGutterX = 0;
+  let secondaryIdx = 0;
+
+  cleanEdges.forEach((e, idx) => {
+    const p = placed.get(e.parentKey);
+    const c = placed.get(e.childKey);
+    if (!p || !c) return;
+    const id = `edge-${idx}`;
+    if (c.primaryParentKey === e.parentKey) {
+      const y = c.y + CARD_H / 2;
+      const pts = [[p.x + TREE_TRUNK_OFFSET, y], [c.x - 1, y]];
+      const segs = buildSegments(pts, direction === 'down' ? 'solid' : 'dashed', e.accessibleName);
+      lines.push({ id, kind: 'solid', type: relType, accessibleName: e.accessibleName, points: pts, segments: segs });
+      targets.push({
+        lineId: id,
+        kind: 'solid',
+        accessibleName: e.accessibleName,
+        x: p.x + TREE_TRUNK_OFFSET,
+        y: y - Math.floor(TARGET_H / 2),
+        width: TREE_ENTRY_W,
+        height: TARGET_H,
+      });
+    } else {
+      const gutterX = maxCardRight + 36 + secondaryIdx * 28;
+      secondaryIdx += 1;
+      maxGutterX = Math.max(maxGutterX, gutterX + 48);
+      const yp = p.y + CARD_H / 2;
+      const yc = c.y + CARD_H / 2;
+      const raw = direction === 'up'
+        ? [[c.x + CARD_W, yc], [gutterX, yc], [gutterX, yp], [p.x + CARD_W + 1, yp]]
+        : [[p.x + CARD_W, yp], [gutterX, yp], [gutterX, yc], [c.x + CARD_W + 1, yc]];
+      const pts = simplifyPoints(raw);
+      const segs = buildSegments(pts, 'solid', e.accessibleName);
+      lines.push({ id, kind: 'solid', type: relType, accessibleName: e.accessibleName, points: pts, segments: segs });
+      const minY = Math.min(yp, yc);
+      targets.push({
+        lineId: id,
+        kind: 'solid',
+        accessibleName: e.accessibleName,
+        x: gutterX - Math.floor(TARGET_H / 2),
+        y: minY,
+        width: TARGET_H,
+        height: Math.max(TARGET_H, Math.abs(yc - yp)),
+      });
+    }
+  });
+
+  const width = Math.max(maxCardRight, maxGutterX, ...labels.map((lb) => lb.x + lb.width));
+  const height = nextRow > 0 ? (nextRow - 1) * TREE_ROW_PITCH + CARD_H : CARD_H;
+  return { width, height, cards, lines, labels, targets, ownButtons: [] };
+}
+
+/**
+ * Build the Property tree picture from list-properties (ADR 0002 Decision 3).
+ */
+function buildPropertyTree({ properties = [], selectedKey = null, WORDS, fill }) {
+  const list = properties || [];
+  if (list.length === 0) return { emptyKind: 'none', layout: null };
+  if (list.length === 1 && list[0].primary) return { emptyKind: 'single-primary', layout: null };
+
+  const nodeMap = new Map();
+  const edges = [];
+  for (const prop of list) {
+    if (!prop || !prop.tapestryKey) continue;
+    nodeMap.set(prop.tapestryKey, {
+      key: prop.tapestryKey,
+      name: prop.name || WORDS.X84,
+      roleCaption: WORDS.X183[3],
+      isRoot: Boolean(prop.primary && (!prop.parents || prop.parents.length === 0)),
+    });
+  }
+  for (const prop of list) {
+    if (!prop || !prop.tapestryKey) continue;
+    for (const parent of prop.parents || []) {
+      if (!parent || !parent.tapestryKey) continue;
+      if (!nodeMap.has(parent.tapestryKey)) {
+        nodeMap.set(parent.tapestryKey, {
+          key: parent.tapestryKey,
+          name: parent.name || WORDS.X84,
+          roleCaption: prop.primary ? WORDS.X183[2] : WORDS.X183[3],
+          isRoot: Boolean(prop.primary),
+        });
+      }
+      edges.push({
+        parentKey: parent.tapestryKey,
+        childKey: prop.tapestryKey,
+        accessibleName: plainLabelText(fill(WORDS.RT12, {
+          property: prop.name || WORDS.X84,
+          parent: parent.name || WORDS.X84,
+        })),
+      });
+    }
+  }
+
+  return {
+    emptyKind: null,
+    layout: layoutTreePicture({
+      nodes: [...nodeMap.values()],
+      edges,
+      relType: 'IS_A_PROPERTY_OF',
+      direction: 'up',
+      selectedKey,
+      WORDS,
+    }),
+  };
+}
+
+/**
+ * Build the Set tree picture from list-sets (ADR 0002 Decision 3).
+ */
+function buildSetTree({ sets = [], selectedKey = null, WORDS, fill }) {
+  const list = sets || [];
+  if (list.length === 0) return { emptyKind: 'none', layout: null };
+
+  const ownKeys = new Set(list.filter((s) => s && s.tapestryKey).map((s) => s.tapestryKey));
+  const nodes = list
+    .filter((s) => s && s.tapestryKey)
+    .map((s) => ({
+      key: s.tapestryKey,
+      name: s.name || WORDS.X84,
+      roleCaption: s.superset ? WORDS.X183[1] : WORDS.X183[4],
+      isRoot: Boolean(s.superset),
+    }));
+
+  const edges = [];
+  for (const set of list) {
+    if (!set || !set.tapestryKey) continue;
+    for (const parent of set.inside || []) {
+      if (!parent || !ownKeys.has(parent.tapestryKey)) continue;
+      edges.push({
+        parentKey: parent.tapestryKey,
+        childKey: set.tapestryKey,
+        accessibleName: plainLabelText(fill(WORDS.RT3, {
+          'set B': set.name || WORDS.X84,
+          'set A': parent.name || WORDS.X84,
+        })),
+      });
+    }
+  }
+
+  return {
+    emptyKind: null,
+    layout: layoutTreePicture({
+      nodes,
+      edges,
+      relType: 'IS_A_SUPERSET_OF',
+      direction: 'down',
+      selectedKey,
+      WORDS,
+    }),
+  };
+}
+
 module.exports = {
   CARD_W,
   CARD_H,
@@ -1004,6 +1409,10 @@ module.exports = {
   visibleEdges,
   arrowHeadPath,
   layoutGraphPicture,
+  layoutMainPicture,
+  layoutTreePicture,
+  buildPropertyTree,
+  buildSetTree,
   layoutFitAll,
   stepZoom,
 };

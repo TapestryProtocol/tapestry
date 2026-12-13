@@ -1600,3 +1600,27 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Concept Pictures tab: three-view switcher (tapestry-explorer-search-tapestries #6; ADR 0002). */
+.explorer .explorer-picture-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.explorer a.explorer-choice {
+  text-decoration: none;
+  color: var(--text-link);
+}
+.explorer a.explorer-choice:hover {
+  color: var(--text-link);
+  text-decoration: underline;
+}
+.explorer .explorer-choice[aria-current="page"],
+.explorer a.explorer-choice[aria-current="page"]:hover {
+  border-color: var(--text-muted);
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
