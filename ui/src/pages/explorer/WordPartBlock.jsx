@@ -451,7 +451,7 @@ export default function WordPartBlock({ nodeKey, data, onReadStatus }) {
     return (
       <p>
         <Link {...link({ concept: concept.tapestryKey }, { name: cname })} className="explorer-text-control body-small">
-          <Parts of={parts(WORDS.X158, { concept: cname })} />
+          <span><Parts of={parts(WORDS.X158, { concept: cname })} /></span>
         </Link>
       </p>
     );

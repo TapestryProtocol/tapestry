@@ -474,7 +474,11 @@ test('PP4: graph node, set of properties, concept header, and tapestry opened as
     const bodyText = flat(text(p.env.tree));
     assert(bodyText.includes('Word · concept header of dog · the node the concept starts from') && bodyText.includes(w.T9),
       'PP4: conceptHeader K8/T9 shown');
-    assert(linksNamed(p.env.tree, 'Open the concept dog').length === 1, 'PP4: X158 link shown');
+    const x158Links = linksNamed(p.env.tree, 'Open the concept dog');
+    assert(x158Links.length === 1, 'PP4: X158 link shown');
+    const innerSpans = (x158Links[0].children || []).filter((c) => c && typeof c === 'object' && c.type === 'span');
+    assert(innerSpans.length === 1 && (x158Links[0].children || []).length === 1,
+      'PP4: X158 wraps <Parts> in one span so inline-flex .explorer-text-control keeps the space before strong');
     assert(!bodyText.includes('Part of the concept dog'), 'PP4: no X146 block title on conceptHeader');
   });
 
