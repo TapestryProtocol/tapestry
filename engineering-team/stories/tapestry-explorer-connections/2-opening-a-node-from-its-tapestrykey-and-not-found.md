@@ -130,6 +130,6 @@ The check figures of criterion 1 come from the read-only reads that story 7's pl
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: [0002-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md](../../decisions/tapestry-explorer-connections/0002-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
