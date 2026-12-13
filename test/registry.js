@@ -550,6 +550,9 @@ const suites = [
   // have their own suites under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-word-lib.test.js' },
   { file: 'tapestry-explorer-word.test.js' },
+  // tapestry-explorer-read #8 (ADR tapestry-explorer-read/0008): owner-only firmware reinstall control and Explorer line RL2.
+  { file: 'firmware-reinstall-control.test.js' },
+  { file: 'tapestry-explorer-rl2.test.js' },
   // tapestry-explorer-read #6 (ADR tapestry-explorer-read/0006): one word's fields at its tier. Its pure module (the tier,
   // the fields' rows, a value's form, the new words), and the tier line and the fields card through the route table,
   // rendered in Node through test/helpers/jsxRender.js with a stand-in router. The read list-node-fields has its own suite
