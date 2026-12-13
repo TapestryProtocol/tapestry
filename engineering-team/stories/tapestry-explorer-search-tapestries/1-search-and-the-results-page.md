@@ -1,6 +1,6 @@
 # Story 1: Search and the results page
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-13
 **Type:** Feature
 
