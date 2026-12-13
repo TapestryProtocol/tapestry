@@ -7,6 +7,7 @@
 
 /* The root: the page's defaults, as the design guide sets them on the root. */
 .explorer {
+  min-width: 760px;
   min-height: 100vh;
   background: var(--surface-page);
   color: var(--text-body);
@@ -278,9 +279,10 @@
 }
 
 /* The context row under the top bar, while the gate is open: the trail "Where you are", then "Copy link"
-   (tapestry-explorer-connections #1; ADR tapestry-explorer-connections/0001 Decision 5). It wraps at a narrow width;
-   the narrow trail of PRD §5.20 waits for its story. */
+   (tapestry-explorer-connections #1; ADR tapestry-explorer-connections/0001 Decision 5; B23 narrow trail under
+   1024 px). */
 .explorer .explorer-context-row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1188,7 +1190,7 @@
 .explorer .explorer-picture-scroll-whole {
   max-height: var(--picture-max-h);
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .explorer .explorer-picture-scroll {
     padding: var(--space-10);
   }
@@ -1513,6 +1515,12 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+@media (max-width: 1023px) {
+  .explorer .explorer-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
 .explorer .explorer-seen-switch {
   position: relative;
   display: flex;
@@ -1548,6 +1556,12 @@
 }
 :root[data-appearance="dark"] .explorer .explorer-seen-menu {
   border-color: var(--text-muted);
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-seen-menu {
+    left: 0;
+    right: auto;
+  }
 }
 .explorer .explorer-seen-list {
   list-style: none;
@@ -1596,7 +1610,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4) var(--space-6);
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .explorer .explorer-enum-compare {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1716,7 +1730,13 @@
   height: var(--skeleton-h);
 }
 .explorer .explorer-list-filter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   width: 100%;
+}
+.explorer .explorer-list-filter-label {
+  color: var(--text-body);
 }
 .explorer .explorer-list-filter {
   width: 100%;
@@ -1966,19 +1986,27 @@
   max-width: calc(100vw - var(--space-8));
   z-index: var(--z-float);
   background: var(--surface-card);
-  border: var(--line-1) solid var(--border-default);
+  border: var(--line-1) solid var(--border-hairline);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
   padding: var(--space-2);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
-@media (max-width: 760px) {
+:root[data-appearance="dark"] .explorer .explorer-search-panel {
+  border-color: var(--text-muted);
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-search-wrap {
+    position: static;
+  }
   .explorer .explorer-search-panel {
-    width: 100%;
-    left: 0;
-    right: 0;
+    width: auto;
+    max-width: none;
+    left: var(--space-6);
+    right: var(--space-6);
   }
 }
 .explorer .explorer-search-rows {
@@ -2137,9 +2165,15 @@
 :root[data-appearance="dark"] .explorer .explorer-picker-panel {
   border-color: var(--text-muted);
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
+  .explorer .explorer-picker-wrap {
+    position: static;
+  }
   .explorer .explorer-picker-panel {
-    width: calc(100vw - var(--space-8));
+    width: auto;
+    max-width: none;
+    left: var(--space-6);
+    right: var(--space-6);
   }
 }
 .explorer .explorer-picker-pane {
@@ -2307,7 +2341,7 @@
     grid-template-columns: repeat(auto-fit, minmax(min(var(--basis-place), 100%), 1fr));
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .explorer .explorer-stored-grid {
     grid-template-columns: minmax(0, 1fr);
   }

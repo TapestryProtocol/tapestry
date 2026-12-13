@@ -105,7 +105,7 @@ function useProperties(nodeKey, onReadStatus) {
 
 export function NodeProperties({ nodeKey, onReadStatus }) {
   const read = useProperties(nodeKey, onReadStatus);
-  if (read.state === GONE) return <NoNode tapestryKey={nodeKey} />;
+  if (read.state === GONE) return <NoNode tapestryKey={nodeKey} heading={false} />;
   if (read.state === FAILED) return <FailurePanel title={fill(WORDS.X43, { name: FILLS.thisNode })} onTryAgain={read.retry} />;
   if (read.state !== IN) {
     return (

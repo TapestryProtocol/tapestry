@@ -17,8 +17,8 @@ The fifth block finishes the frame and checks the whole Explorer: the list panel
 
 1. **The list panel and the preview panel** (queue story 25). Done 2026-12-13.
 2. **The terms panel and hints** (queue story 26). Deferred to a later phase on 2026-12-11 (PRD D58), so this epic ships three stories. When it comes, the terms live in each instance's graph.
-3. **The page that cannot read the graph, and every part's three states** (queue story 27). Promoted 2026-12-13 ([`3-the-page-that-cannot-read-the-graph-and-every-parts-three-states.md`](../stories/tapestry-explorer-finish/3-the-page-that-cannot-read-the-graph-and-every-parts-three-states.md), [ADR 0002](../decisions/tapestry-explorer-finish/0002-graph-failure-page-and-three-states.md), [test plan](../stories/tapestry-explorer-finish/3-the-page-that-cannot-read-the-graph-and-every-parts-three-states.test-plan.md)).
-4. **Appearance, a narrow window, keyboard and accessibility** (queue story 28). Not yet promoted.
+3. **The page that cannot read the graph, and every part's three states** (queue story 27). Done 2026-12-13.
+4. **Appearance, a narrow window, keyboard and accessibility** (queue story 28). Promoted 2026-12-13 ([`4-appearance-narrow-window-keyboard-and-accessibility.md`](../stories/tapestry-explorer-finish/4-appearance-narrow-window-keyboard-and-accessibility.md), [ADR 0003](../decisions/tapestry-explorer-finish/0003-appearance-narrow-window-keyboard-and-accessibility.md), [test plan](../stories/tapestry-explorer-finish/4-appearance-narrow-window-keyboard-and-accessibility.test-plan.md)).
 
 ## ADRs
 

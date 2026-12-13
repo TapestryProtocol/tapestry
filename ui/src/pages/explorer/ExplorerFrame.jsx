@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import BrainstormUserMenu from '../../components/BrainstormUserMenu';
+import { announceFloatingOpen, onOtherFloatingOpen } from '@tapestry/explorerFloating';
 import { menuUser } from '@tapestry/explorerGate';
 import { WORDS } from '@tapestry/explorerWords';
 import { Wordmark } from './ds/Wordmark';
@@ -30,6 +31,10 @@ export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, le
   const { user: authUser, login, logout } = useAuth();
   const { state, pubkey, classification } = gate;
   const user = useMemo(() => menuUser({ pubkey, classification }, authUser), [authUser, pubkey, classification]);
+
+  const [menuCloseSignal, setMenuCloseSignal] = useState(0);
+  const onMenuOpen = useCallback(() => announceFloatingOpen('account-menu'), []);
+  useEffect(() => onOtherFloatingOpen('account-menu', () => setMenuCloseSignal((n) => n + 1)), []);
 
   // The menu's "Sign out": the role check starts once logout() settles. logout() never throws.
   const signOut = useCallback(async () => {
@@ -62,6 +67,8 @@ export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, le
               currentKey="explorer"
               headNote={host}
               showIcons={false}
+              onMenuOpen={onMenuOpen}
+              closeSignal={menuCloseSignal}
             />
           )}
         </div>

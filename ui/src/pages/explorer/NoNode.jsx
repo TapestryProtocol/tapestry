@@ -10,13 +10,14 @@ import { useSearchFocus } from './SearchFocusContext';
  * "Search the whole graph" (X51[1], focusing the context-row search box per D56), and the link "Go to Concepts"
  * (X51's third string) to the plain Concepts path.
  */
-export default function NoNode({ tapestryKey }) {
+export default function NoNode({ tapestryKey, heading = true }) {
   const { focusSearch } = useSearchFocus();
   const [before, after] = WORDS.X50.split('{tapestryKey}');
+  const Heading = heading ? 'h1' : 'h2';
   return (
     <Card className="explorer-mounted-card">
       <div className="explorer-nothing explorer-no-node">
-        <h1 className="body explorer-nothing-title">{WORDS.X49}</h1>
+        <Heading className="body explorer-nothing-title">{WORDS.X49}</Heading>
         <p className="body-small">{before}<span className="mono explorer-no-node-key">{tapestryKey}</span>{after}</p>
         <p className="body-small">{WORDS.X51[0]}</p>
         <button type="button" className="body-small explorer-text-control explorer-no-node-link" onClick={focusSearch}>
