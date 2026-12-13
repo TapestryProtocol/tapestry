@@ -261,6 +261,10 @@ const WORDS = {
   X165: 'no longer in this graph',
   X166: 'Public key',
   X167: ['Stands for', 'Why it is here'],
+  // Story tapestry-explorer-connections #3 (ADR tapestry-explorer-connections/0006): "Seen from".
+  W2: 'Seen from',
+  X124: 'Seen from: {concept}',
+  X125: 'Seen from the concept **{concept}**. The graph joins this word to no other concept.',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

@@ -207,9 +207,10 @@ function kindLine(concepts, opts) {
   return { id: 'K6', fills: { n: concepts.length.toLocaleString('en-US') } };
 }
 
-function seenFrom(concepts, from) {
+function seenFrom(concepts, from, routeFrom = null) {
   if (!Array.isArray(concepts) || concepts.length === 0) return null;
   if (typeof from === 'string' && from !== '' && concepts.some((c) => c.tapestryKey === from)) return from;
+  if (typeof routeFrom === 'string' && routeFrom !== '' && concepts.some((c) => c.tapestryKey === routeFrom)) return routeFrom;
   return concepts[0].tapestryKey;
 }
 
