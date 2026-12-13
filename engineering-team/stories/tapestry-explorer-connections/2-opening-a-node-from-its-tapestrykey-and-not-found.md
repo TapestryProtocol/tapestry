@@ -167,3 +167,32 @@ A Chrome session already signed in on staging then ran Decision 6's checks, read
 
 Loom answered A11.8 "verified, weakly" on the merge: no teammate has reviewed it. Two follow-ups are in the ledger: OPEN.md rows `2026-12-13-change-entry-trailing-slash-skips-redirect` and `2026-12-13-parallel-stories-clash-on-adr-numbers`. The records are in the main checkout's `tmp/explorer-connections-2/`.
 
+**On production (2026-12-13, UTC).** The owner approved the whole bundle, and the story reached main through TapestryProtocol/tapestry#441. That PR's branch, `promote/a11-8-open-by-key-2026-12-13`, was pinned at staging's verified `8df09cae5`. It merged at 06:03:58 UTC as `9b80d079e`, with `--match-head-commit`.
+- **The bundle:** besides this story and its records (TapestryProtocol/tapestry#439, #440), it carried A11.11 (#434), A11.13 (#436), A10.86 (#435), A11.10 (#437), A11.15 (#438) and A11.7's production records (#433). A10.86's migration, `properties-sets-are-sets`, was not run.
+- **Before the merge:** CI passed on that head (all six `stack-free-part` jobs, `stack-free`, `main-source-guard`). The safe-to-merge check answered unsafe five times while a scheduled task was due and then ran (`NEXT_FIRE_WITHIN_BUFFER`, then `QUEUE_TASK_RUNNING`). It answered safe at 06:03:51.
+- **The deploy:** run 49074747358 succeeded in 4 minutes 27 seconds.
+
+The smoke test passed signed out:
+- **Readiness:** production was stable after three polls, and Neo4j answered after three more.
+- **Pages and public APIs:** `/`, `/explorer`, `/api/assistant/pubkey` and `get-user-counts` answered 200.
+- **The bundle:** production serves `index-CJCMK-2s.js`, the same bundle as staging, holding `more` and `explorer-no-node-link`.
+- **The API document:** it lists 276 paths, the same list as staging. Before the merge it listed 270; the six added are graph reads of the bundled stories (`describe-non-word`, `describe-relationship`, `find-relationship-record`, `list-node-links`, `list-node-relationships`, `lookup-nodes`). None was removed.
+- **The reads, signed out:** `list-validation-nodes` and `resolve` answer 401 to a request without cookies.
+
+A Chrome session already signed in on production then ran Decision 6's checks, read-only; its reads answered. Production's dog is `87f09952-a14f-47eb-98f7-ff7a9aed81c0`, and its Rover, found through dog's Elements, is `40f952d9-224a-4794-ba0a-48fc4ae23ab6`. Staging's Rover key `e1828fb7-…` names nothing on production, so it serves as the missing key here.
+
+| Address | Lands on | Shows |
+|---|---|---|
+| Rover's short address | itself | Rover, the trail "Whole graph › Concepts › dog › Elements › Rover" |
+| Rover's key with a trailing `.` | the short address | the same; Back opens `/explorer/concepts` |
+| Rover's key in capital letters | the short address | the same; Back opens `/explorer/concepts` |
+| Rover's key, then `/x?route=concepts` | the short address with `?route=concepts` | the trail "Whole graph › Concepts › Rover"; Back opens `/explorer/concepts` |
+| Rover's key, then `/Relationships` | `…/relationships` | the Relationships tab, current |
+| staging's Rover key | itself | the card: X49, X50 with the key in IBM Plex Mono, X51's first string, "Go to Concepts" 44 px high; the trail "Whole graph"; "Copy link" |
+| `/explorer/node/hello` | itself | the card naming `hello` |
+| a concept address with staging's Rover key | itself | the card naming the key; the trail "Whole graph" |
+| staging's Rover key, then `/more?route=concepts` | the short address with `?route=concepts` | the card; Back opens `/explorer/concepts` |
+
+- **Light and Dark:** each card was read in both, with the same colours as on staging. "Go to Concepts" is #a78bfa in Dark and #7237ff in Light. The title is #f3f3f1 on #0b0f19 in Dark, and #0b0f19 on #f3f3f1 in Light. Light was set on the page's `data-appearance` attribute only, so the session's stored choice was left alone.
+- **Not run on production:** X26, X27 and X28 on screen for a signed-out window, for the same reason as on staging.
+
