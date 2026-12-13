@@ -87,6 +87,15 @@ function conceptPicturePath(key, view = 'main', search = '') {
 const RELATIONSHIP_PATH = '/explorer/relationship';
 const NODES_PATH = '/explorer/nodes';
 const PICTURE_PATH = '/explorer/picture';
+const SEARCH_PATH = '/explorer/search';
+
+function searchPath(q, page = 1) {
+  const params = new URLSearchParams();
+  if (typeof q === 'string' && q !== '') params.set('q', q);
+  if (Number.isInteger(page) && page > 1) params.set('page', String(page));
+  const qs = params.toString();
+  return qs ? `${SEARCH_PATH}?${qs}` : SEARCH_PATH;
+}
 
 // A tapestryKey is a UUID, so it stands in the address as it is.
 function conceptPath(key, tab) {
@@ -166,6 +175,15 @@ function pageOf(pathname, search) {
   if (segs.length === 2 && segs[1] === 'concepts') return { ...page, kind: 'concepts' };
   if (segs.length === 2 && segs[1] === 'nodes') return { ...page, kind: 'nodes' };
   if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture' };
+  if (segs.length === 2 && segs[1] === 'search') {
+    const rawPage = Number(params.get('page'));
+    return {
+      ...page,
+      kind: 'search',
+      q: params.get('q') || '',
+      page: Number.isInteger(rawPage) && rawPage > 1 ? rawPage : 1,
+    };
+  }
   const route = readRoute(params.get('route'));
   if (segs[1] === 'concept' && segs.length >= 3 && segs.length <= 4) {
     const tab = tabOf(segs[3]);
@@ -256,4 +274,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, SEARCH_PATH, searchPath, TABLE_STEPS, readRoute, writeRoute, pageOf };

@@ -58,7 +58,29 @@ function phrasesOf(query) {
       i++;
       return;
     }
-    if (q[i] !== '"') throw cantRead(`${q[i] === undefined ? 'the end' : JSON.stringify(q[i])} where a phrase in double quotes should be, at ${i}`, q);
+    if (q[i] !== '"') {
+      // Prefix clause written as <escapedWord>* (story tapestry-explorer-search-tapestries #1)
+      let term = '';
+      while (i < q.length && !/[\s()"]/.test(q[i])) {
+        if (q[i] === '\\') {
+          if (i + 1 >= q.length) throw cantRead('a \\ at the end', q);
+          term += q[i + 1];
+          i += 2;
+        } else {
+          term += q[i];
+          i++;
+        }
+      }
+      if (term.length > 1 && term.endsWith('*')) {
+        const stem = term.slice(0, -1).toLowerCase();
+        if (stem) {
+          phrases.push({ prefix: stem });
+          return;
+        }
+      }
+      const badChar = term ? term[0] : (q[i] === undefined ? 'the end' : q[i]);
+      throw cantRead(`${term === '' && q[i] === undefined ? 'the end' : JSON.stringify(badChar)} where a phrase in double quotes should be, at ${i}`, q);
+    }
     i++;
     let text = '';
     while (i < q.length && q[i] !== '"') {
@@ -89,8 +111,13 @@ function phrasesOf(query) {
   return phrases;
 }
 
-/** How many times `phrase` (a list of words) comes, one word after another, in `words`. */
+/** How many times `phrase` (a list of words, or { prefix }) matches in `words`. */
 function occurrences(words, phrase) {
+  if (phrase && !Array.isArray(phrase) && typeof phrase.prefix === 'string') {
+    let n = 0;
+    for (const w of words) if (w.startsWith(phrase.prefix)) n++;
+    return n;
+  }
   if (!phrase.length) return 0;
   let n = 0;
   for (let i = 0; i + phrase.length <= words.length; i++) {

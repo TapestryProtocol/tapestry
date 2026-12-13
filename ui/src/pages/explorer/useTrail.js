@@ -139,9 +139,14 @@ export function useTrail({ active, onReadStatus }) {
   const keptText = route ? writeRoute(dropGone(keep(route), cache.gone)) : '';
   const trailText = pageStep ? writeRoute([...(readRoute(keptText) || []), pageStep]) : '';
   // B24's address words have none for the picture, so readRoute reads no "picture": the Picture page's step joins its
-  // trail here, after the route is read, not through it (Amendment 3, item 4).
+  // trail here, after the route is read, not through it (Amendment 3, item 4). Similarly, search results read Whole graph > Search "{words}".
   const picture = page.kind === 'picture';
-  const trail = useMemo(() => (picture ? [{ table: 'picture' }] : readRoute(trailText) || []), [picture, trailText]);
+  const isSearch = page.kind === 'search';
+  const trail = useMemo(() => {
+    if (isSearch) return [{ search: page.q || '' }];
+    if (picture) return [{ table: 'picture' }];
+    return readRoute(trailText) || [];
+  }, [isSearch, page.q, picture, trailText]);
   const kept = useMemo(() => trail.slice(0, -1), [trail]);
 
   // The names to read: each step of the route the cache lacks, once, while the gate is open.

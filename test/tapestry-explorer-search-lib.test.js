@@ -106,13 +106,13 @@ test('SE-LIB-4: explorerAddress & explorerTrail handle /explorer/search?q=... an
 test('SE-LIB-5: explorerWords carries all search word IDs verbatim from tapestry-explorer-design-words.md', () => {
   const { WORDS } = load('explorerWords').mod;
   const table = wordsFile();
+  const cols = ['Words', 'Kind line', 'Exact text', 'Exact label', 'Accessible name'];
   const ids = ['B13', 'K25', 'L6', 'W5', 'X10', 'X42', 'X52', 'X53', 'X54', 'X55', 'X56', 'X57', 'X58', 'X59', 'X213'];
   for (const id of ids) {
     assert(WORDS[id] !== undefined, `WORDS lacks ${id}`);
     const row = table.get(id);
     assert(row, `words file has ${id}`);
-    const col = row['Exact text'] || row['Exact label'];
-    const allowed = new Set(quoted(col));
+    const allowed = new Set(cols.filter((c) => c in row).flatMap((c) => quoted(row[c])));
     const vals = Array.isArray(WORDS[id]) ? WORDS[id] : [WORDS[id]];
     for (const v of vals) assert(allowed.has(v), `WORDS.${id} value ${show(v)} must appear verbatim in ${show([...allowed])}`);
   }

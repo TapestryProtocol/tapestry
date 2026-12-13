@@ -186,7 +186,8 @@ function routerModule(h, ref) {
 
 function attachRefs(tree, domMap, doc) {
   for (const x of all(tree, (y) => y.props && y.props.ref)) {
-    let dom = domMap.get(x);
+    const key = x.props.id ? `id:${x.props.id}` : x;
+    let dom = domMap.get(key);
     if (!dom) {
       dom = {
         value: x.props.value || '',
@@ -196,7 +197,7 @@ function attachRefs(tree, domMap, doc) {
         contains() { return false; },
         getBoundingClientRect: () => ({ top: 0, left: 0, right: 240, bottom: 44, width: 240, height: 44 }),
       };
-      domMap.set(x, dom);
+      domMap.set(key, dom);
     }
     if (typeof x.props.ref === 'function') x.props.ref(dom);
     else if (typeof x.props.ref === 'object') x.props.ref.current = dom;
@@ -267,7 +268,7 @@ async function mountExplorer({ start = '/explorer/concepts', responder } = {}) {
   const fetchFn = async (url) => {
     const s = typeof url === 'string' ? url : (url && url.url) || String(url);
     if (s.includes('/api/auth/user-classification')) {
-      return jsonResp(200, { success: true, data: { pubkey: 'aa'.repeat(32), classification: 'owner' } });
+      return jsonResp(200, { success: true, classification: 'owner', pubkey: 'aa'.repeat(32) });
     }
     if (s.includes('/api/tapestry/graph/list-concepts')) {
       return jsonResp(200, { success: true, data: { conceptCount: 1, concepts: [{ tapestryKey: key(1001), name: 'physics', own: true, sets: 1, properties: 1, elements: 30, description: 'Physics concept.' }], counts: { total: 1, underWord: 1, outsideWord: 0, noSuperset: 0 }, cursor: null } });
@@ -297,7 +298,7 @@ async function mountExplorer({ start = '/explorer/concepts', responder } = {}) {
       const allRows = buildResults(30, q);
       return jsonResp(200, { success: true, data: { q, words: [q], offset, limit, total: allRows.length, complete: true, offloaded: 0, pov: { name: 'everyone' }, results: allRows.slice(offset, offset + limit) } });
     }
-    if (s.includes('/api/tapestry/graph/check-node')) {
+    if (s.includes('/api/tapestry/graph/check-node') || s.includes('/api/tapestry/graph/describe-non-word')) {
       return jsonResp(404, { code: 'unknown-node', error: 'Not found' });
     }
     return jsonResp(200, { success: true, data: {} });
@@ -306,7 +307,7 @@ async function mountExplorer({ start = '/explorer/concepts', responder } = {}) {
   const { win, doc } = fakeWindow(fetchFn);
   const router = makeRouter(start);
   const ref = { router, React: null, tree: null };
-  const domMap = new WeakMap();
+  const domMap = new Map();
   const restore = install({ window: win, document: doc, fetch: fetchFn, ResizeObserver: win.ResizeObserver });
   try {
     const env = jsxEnv({
@@ -342,12 +343,12 @@ async function mountExplorer({ start = '/explorer/concepts', responder } = {}) {
   }
 }
 
+const hasClass = (n, cls) => String(n && n.props && n.props.className || '').split(/\s+/).includes(cls);
+
 async function typeIntoSearch(app, value) {
   const input = all(app.env.tree, (n) => n.type === 'input' && n.props.type === 'search')[0];
   assert(input, 'context row holds search input');
-  await app.env.act(async () => {
-    input.props.onChange({ target: { value } });
-  });
+  input.props.onChange({ target: { value } });
   await app.env.settle();
   await sleep(10);
   await app.env.settle();
@@ -363,24 +364,26 @@ test('SE-UI-1: context row has X10 label, no placeholder, X56 for 1 char, up to 
     assert(input && input.props.placeholder === undefined, 'search box holds NO placeholder attribute');
 
     await typeIntoSearch(app, 'p');
-    const panel1 = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-search-panel'))[0];
+    const panel1 = all(app.env.tree, (n) => hasClass(n, 'explorer-search-panel'))[0];
     assert(panel1 && text(panel1).includes(word('X56')), `1 char shows X56: ${show(panel1 && text(panel1))}`);
 
     await typeIntoSearch(app, 'phys');
     await app.env.settle();
-    const panel2 = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-search-panel'))[0];
+    const panel2 = all(app.env.tree, (n) => hasClass(n, 'explorer-search-panel'))[0];
     assert(panel2 && panel2.props['aria-label'] === 'Search results for “phys”', `L6 accessible name: ${show(panel2 && panel2.props['aria-label'])}`);
-    const rows = all(panel2, (n) => (n.props?.className || '').includes('explorer-search-row'));
+    const rows = all(panel2, (n) => hasClass(n, 'explorer-search-row'));
     assert(rows.length === 8, `panel lists up to 8 rows; got ${rows.length}`);
     assert(text(panel2).includes(word('X213')), 'panel ends with Open the results page (X213)');
 
     // ArrowDown marks first row, Esc closes panel
     const inp2 = all(app.env.tree, (n) => n.type === 'input' && n.props.type === 'search')[0];
-    await app.env.act(async () => { inp2.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} }); });
-    const marked = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-search-row-marked'));
+    inp2.props.onKeyDown({ key: 'ArrowDown', preventDefault() {} });
+    await app.env.settle();
+    const marked = all(app.env.tree, (n) => hasClass(n, 'explorer-search-row-marked'));
     assert(marked.length === 1, 'ArrowDown marks first result row');
-    await app.env.act(async () => { inp2.props.onKeyDown({ key: 'Escape', preventDefault() {} }); });
-    assert(all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-search-panel')).length === 0, 'Esc closes panel');
+    inp2.props.onKeyDown({ key: 'Escape', preventDefault() {} });
+    await app.env.settle();
+    assert(all(app.env.tree, (n) => hasClass(n, 'explorer-search-panel')).length === 0, 'Esc closes panel');
   } finally {
     app.cleanup();
   }
@@ -391,12 +394,12 @@ test('SE-UI-2 & SE-UI-3: result row displays X54 all places, highlighted passage
   try {
     await typeIntoSearch(app, 'phys');
     await app.env.settle();
-    const panel = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-search-panel'))[0];
+    const panel = all(app.env.tree, (n) => hasClass(n, 'explorer-search-panel'))[0];
     assert(text(panel).includes('Found in: Description, definition, aliases'), `X54 lists all places: ${show(text(panel))}`);
-    const hits = all(panel, (n) => n.type === 'mark' && (n.props?.className || '').includes('explorer-search-hit'));
+    const hits = all(panel, (n) => n.type === 'mark' && hasClass(n, 'explorer-search-hit'));
     assert(hits.length > 0, 'matched term wrapped in <mark class="explorer-search-hit">');
     assert(!text(panel).includes(word('X69')), 'no Preview button on search rows');
-    const firstLink = all(panel, (n) => n.type === 'a' && (n.props?.className || '').includes('explorer-search-row-name'))[0];
+    const firstLink = all(panel, (n) => n.type === 'a' && hasClass(n, 'explorer-search-row-name'))[0];
     assert(firstLink && !String(firstLink.props.href).includes('route='), `no route on search result href: ${show(firstLink && firstLink.props.href)}`);
     await press(app.env, firstLink);
     assert(!app.router.here().includes('route='), 'destination opened without route');
@@ -413,11 +416,11 @@ test('SE-UI-4: Results page P12 (/explorer/search?q=phys) renders K25, X52, X53,
     assert(mt.includes('Search · the whole graph'), `K25 kind line: ${show(mt)}`);
     assert(mt.includes('Results for “phys”'), `X52 heading: ${show(mt)}`);
     assert(mt.includes('30 results in the whole graph'), `X53 total: ${show(mt)}`);
-    const rows = all(main, (n) => (n.props?.className || '').includes('explorer-search-row'));
+    const rows = all(main, (n) => hasClass(n, 'explorer-search-row'));
     assert(rows.length === 25, `25 rows on page 1; got ${rows.length}`);
     assert(mt.includes('Previous') && mt.includes('Next'), 'X71 pager controls shown');
     assert(!mt.includes(word('X69')), 'no Preview on results page rows');
-    const toggle = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-list-toggle'));
+    const toggle = all(app.env.tree, (n) => hasClass(n, 'explorer-list-toggle'));
     assert(toggle.length === 0, 'list toggle absent on results page');
     const nav = all(app.env.tree, (n) => n.type === 'nav' && n.props['aria-label'] === word('X12'))[0];
     assert(text(nav).includes('Whole graph') && text(nav).includes('Search “phys”'), `trail reads Whole graph > Search “phys”: ${show(text(nav))}`);
@@ -428,7 +431,7 @@ test('SE-UI-4: Results page P12 (/explorer/search?q=phys) renders K25, X52, X53,
     await app.env.settle();
     await sleep(10);
     await app.env.settle();
-    const rows2 = all(all(app.env.tree, (n) => n.type === 'main')[0], (n) => (n.props?.className || '').includes('explorer-search-row'));
+    const rows2 = all(all(app.env.tree, (n) => n.type === 'main')[0], (n) => hasClass(n, 'explorer-search-row'));
     assert(rows2.length === 5, `5 remaining rows on page 2; got ${rows2.length}`);
   } finally {
     app.cleanup();
@@ -439,18 +442,18 @@ test('SE-UI-5 & SE-UI-6: pasted tapestryKey shows X55 first row opening without 
   const sampleKey = 'deadbeef-cafe-4bad-8f00-0000000abcde';
   const app = await mountExplorer({ start: `/explorer/node/${sampleKey}` });
   try {
-    const noNode = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-no-node'))[0];
+    const noNode = all(app.env.tree, (n) => hasClass(n, 'explorer-no-node'))[0];
     assert(noNode, 'NoNode card rendered');
     const searchFocusBtn = buttons(noNode).find((b) => text(b).trim() === word('X51', 1));
     assert(searchFocusBtn, 'X51[1] "Search the whole graph" button rendered on NoNode');
     await press(app.env, searchFocusBtn);
     assert(app.router.here() === `/explorer/node/${sampleKey}`, 'D56: address stays on not-found page');
     const input = all(app.env.tree, (n) => n.type === 'input' && n.props.type === 'search')[0];
-    const dom = app.domMap.get(input);
+    const dom = app.domMap.get(`id:${input.props.id}`);
     assert(app.doc.activeElement === dom, 'D56: cursor focus placed in context-row search box');
 
     await typeIntoSearch(app, `tapestry:${sampleKey}`);
-    const panel = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-search-panel'))[0];
+    const panel = all(app.env.tree, (n) => hasClass(n, 'explorer-search-panel'))[0];
     const firstKeyLink = all(panel, (n) => n.type === 'a' && text(n).includes(word('X55')))[0];
     assert(firstKeyLink && firstKeyLink.props.href === `/explorer/node/${sampleKey}`, `X55 key link without route: ${show(firstKeyLink && firstKeyLink.props.href)}`);
   } finally {
@@ -484,20 +487,18 @@ test('SE-UI-7: designed states B34 — loading (X57 + 3 skeletons keeping previo
     await typeIntoSearch(app, 'ph');
     mode = 'hold';
     const inp = all(app.env.tree, (n) => n.type === 'input' && n.props.type === 'search')[0];
-    await app.env.act(async () => {
-      inp.props.onChange({ target: { value: 'phys' } });
-    });
+    inp.props.onChange({ target: { value: 'phys' } });
     await app.env.settle();
-    const panelLoading = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-search-panel'))[0];
+    const panelLoading = all(app.env.tree, (n) => hasClass(n, 'explorer-search-panel'))[0];
     assert(text(panelLoading).includes('Searching the whole graph…'), `X57 shown while loading: ${show(text(panelLoading))}`);
-    assert(all(panelLoading, (n) => (n.props?.className || '').includes('explorer-search-skeleton-row')).length === 3, '3 skeleton rows shown while loading');
-    assert(all(panelLoading, (n) => (n.props?.className || '').includes('explorer-search-row')).length === 2, 'earlier results stay visible while loading');
+    assert(all(panelLoading, (n) => hasClass(n, 'explorer-search-skeleton-row')).length === 3, '3 skeleton rows shown while loading');
+    assert(all(panelLoading, (n) => hasClass(n, 'explorer-search-row')).length === 2, 'earlier results stay visible while loading');
     if (pendingResolve) pendingResolve(jsonResp(200, { success: true, data: { q: 'phys', words: ['phys'], offset: 0, limit: 8, total: 2, results: buildResults(2, 'phys') } }));
     await app.env.settle();
 
     mode = 'empty';
     await typeIntoSearch(app, 'zzzempty');
-    const panelEmpty = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-search-panel'))[0];
+    const panelEmpty = all(app.env.tree, (n) => hasClass(n, 'explorer-search-panel'))[0];
     assert(text(panelEmpty).includes('Nothing in the whole graph matches “zzzempty”'), `X58 empty state shown: ${show(text(panelEmpty))}`);
   } finally {
     app.cleanup();
