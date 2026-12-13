@@ -160,3 +160,21 @@ A Chrome session already signed in on staging then ran Decision 8's checks, read
 - **The Picture page** reads "Whole graph › Picture" (Amendment 3), with "Picture" as the current step and "Whole graph" opening the Concepts table.
 
 Loom answered A11.7 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-connections-1/`.
+
+**On production (2026-12-13, UTC).** The story reached main through TapestryProtocol/tapestry#432, a promotion pinned at staging's `b2c35adbc` on the branch `promote/a11-7-trail-2026-12-13`.
+- **What it carried:** besides this story's #430 and #431, Avi's A11.21, the picture of a graph (#427). #430 had been merged on top of #427, so no pin could leave it out. It also carried four docs-only PRs: #425, #426, #428 and #429. The owner approved the whole bundle.
+- **The merge:** at 01:10:45 UTC as `2db30eb8c`, with `--match-head-commit`. CI passed on that head, `main-source-guard` among its checks. The safe-to-merge check answered safe on its first attempt, at 01:10:43.
+- **The deploy:** run 49049681347 succeeded, its deploy job taking 1 minute 42 seconds.
+
+The smoke test passed signed out:
+- **Readiness:** production was stable after five polls, and Neo4j answered after seven.
+- **Pages and public APIs:** all answered 200, `/explorer/concepts` and `/explorer/picture` among them. Search returned hits. Odell's `get-user-data` answered 504, the expected outcome.
+- **The bundle:** production now serves staging's `index-C7DEcBhk.js`, where it served `index-HyIfBtak.js` before.
+- **The API document:** it lists 52 graph paths, where it listed 51. The one added is A11.21's `/api/tapestry/graph/picture`, and none was removed. Signed out, the read answers 401.
+
+A Chrome session already signed in on production then looked, read-only. Its reads answered, so the session is the owner's or an admin's, and the console showed no error.
+- **The Concepts page:** reads "Whole graph › Concepts", with "Copy link" 44 px high.
+- **Rover, by presses:** dog, its Elements tab, then Rover gives "Whole graph › Concepts › dog › Elements › Rover". The word page's read answered in 350 ms. Before production's tapestry-keys run this word answered X49.
+- **Rover by a bare address, with no route:** the same trail by rule (f). Its read answered in 155 ms.
+- **dog's concept header as a word:** "Whole graph › Concepts › dog › Core nodes › dog".
+- **The Picture page:** reads "Whole graph › Picture". Its read, `graph picture`, answered in 921 ms.
