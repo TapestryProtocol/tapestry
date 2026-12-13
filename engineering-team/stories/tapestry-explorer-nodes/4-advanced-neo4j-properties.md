@@ -158,3 +158,31 @@ The smoke test's first three tiers passed:
 - **Seen in passing:** staging's preview column is left-aligned. `.explorer .explorer-table td` outranks the preview rule's `text-align: right`, which predates this story. OPEN.md row `2026-12-13-explorer-preview-cell-align-overridden`.
 
 Loom answered A11.17 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-nodes-3/`, `tmp/a11-17-owner-check/` and `tmp/a11-17-gate-runs/`.
+
+**On production (2026-12-13, UTC).** The owner approved the whole bundle ("Yes, all of it"), and the story reached main through TapestryProtocol/tapestry#455. That PR's branch, `promote/a11-17-advanced-2026-12-13`, was pinned at staging's `4faf7b49b`, #452's merge and the last commit smoke-tested in full. It merged at 19:20:15 UTC as `114f4a813`, with `--match-head-commit`.
+- **The bundle:** besides this story and its fix (#450, #452), it carried A11.9 (#443), A11.16 (#444), A11.12 (#445), A11.4.a (#446), A11.24 (#448), A11.25 (#449), the fixes #447 and #453, and A11.8's production records (#442). It left out A11.19 (#451) and this story's staging records (#454), which landed after the pin. None of the bundle changes firmware files, setup, packages or workflows, so nothing ran at deploy.
+- **Before the merge:** CI passed on that head (the six `stack-free-part` jobs, `stack-free`, `main-source-guard`). The safe-to-merge check answered safe on its first attempt, at 19:20:09.
+- **The deploy:** run 49152538105 succeeded, its deploy job taking 1 minute 45 seconds.
+
+The smoke test passed:
+- **Readiness:** production was stable after three polls, and Neo4j answered after three more.
+- **Pages and public APIs:** the same set as on staging answered 200. `get-user-data` gave the expected 504 in 16.2 s, and the profile search found 2 of 384 hits for "jack".
+- **The reads:** the served docs list 278 API paths (276 before). `describe-part` (#445) and `describe-properties` join, and both answer 401 signed out.
+- **The bundle:** production serves `index-D0L8Qxms.js` and `index-p7QTx3KV.css`, the files staging served at `4faf7b49b`. The CSS is flat: nothing nested under the preview rule, and all four `@font-face` rules at the top level.
+
+A Chrome session signed in on production then read Advanced, read-only. Its reads answered, so the session is the owner's or an admin's.
+- **dog's concept header** (`87f09952-a14f-47eb-98f7-ff7a9aed81c0`), from the last link of its tab row:
+  - the tabs "Neo4j properties" and "Stored JSON";
+  - the labels NostrEvent, ListHeader, ConceptHeader and TapestryNode;
+  - "this instance's assistant" `919ba08a…`;
+  - "Tag nodes · 5";
+  - eight raw properties, with readable dates under `created_at` (22 Nov 2026, 06:08 UTC) and `tapestryJsonUpdatedAt` (12 Dec 2026, 22:29 UTC);
+  - "Neo4j id" `4:9dce8f2e-ee7d-4e72-bfb5-38d49106456c:1633`.
+
+  The table fits its card, and the page doesn't scroll sideways.
+- **Its d tag node** (`b3437458-35f0-43b7-aa14-ea0e9a0ef34b`):
+  - "Node · a tag node, which is not a word", "no name of its own", and no tab row;
+  - "No author recorded" and no "Tag nodes" row;
+  - four raw properties and "Neo4j id" `…:4625385`.
+- **Light and Dark:** read in both. No console errors.
+- **Outside the Explorer:** `/tapestry/concepts` renders styled, with its four font faces.
