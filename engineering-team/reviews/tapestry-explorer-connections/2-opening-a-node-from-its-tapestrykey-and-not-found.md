@@ -1,4 +1,4 @@
-# Review: Story 2, Opening a node from its tapestryKey, and Not found (rounds 1 to 4)
+# Review: Story 2, Opening a node from its tapestryKey, and Not found (rounds 1 to 5)
 
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-12
@@ -372,3 +372,113 @@ Back to Implementation:
 - Any of Non-blocking 1 to 3 the owner takes. Non-blocking 1 needs an Architect call.
 
 Then round 5 checks each fix as a fresh claim. This commit leaves the story file as it is (harness-lint L14).
+
+---
+
+## Round 5 (review round 4's findings)
+
+**Date:** 2026-12-12
+**Diff:** `git diff 1f8972f32 eecdf358d`:
+- `5c7420fc4`: Amendment 3, item 2, rewritten for option (a); NA12 rewritten and moved; new cases in NK5 and NK6; NK9; "NK0 to NK9"; the test plan's subsection "Review round 4".
+- `eecdf358d`: the fixes in `src/lib/explorerAddress.js` and `ui/src/pages/explorer/WordPage.jsx`, and new comments in `explorerRoutes.jsx`.
+
+**Method.**
+- The owner chose option (a) for Blocking 1 and asked for Non-blocking 1 to 4 too. I did not write the tests or the fixes. I checked each fix as a fresh claim, round 4's own suggested wording included.
+- To see the tests fail before the fixes, I extracted `5c7420fc4`, which is the new tests on the old code, into `tmp/explorer-connections-2/review/r5-old/` (gitignored). I ran its two suites from there through the safe wrapper. No file in `test/` changed.
+- To see what each address does, I ran 34 probes on the trail suite's own harness and fake graph, on both trees (`make-r5-probe.js`, `r5-probe-new.log`, `r5-probe-old.log`, gitignored). They are round 4's P1 to P12 plus 19 new ones, Q1 to Q19.
+- No independent checker was used this round.
+
+### Quality gates (gate run read, not trusted)
+
+- [x] **Scoped gate, run `20261213T041621Z-79881-71ec`.** The session that wrote the fixes started it, and I was told not to start another. I read its record and its log (`tmp/explorer-connections-2/review/gate-round4.log`) myself. `gate:status` reads: `20261213T041621Z-79881-71ec [a11-8-round4-fix] started 2026-12-13T04:16:21.661Z on eecdf358 — FAIL, exit 1, 6463 passed, 9 failed, 194 skipped, 352/352 suites; failed: failure-answers-walk, safe-to-merge-check`.
+  - **The list.** The tree was clean at `eecdf358d`. The list is round 4's 124 entries, derived from the 20 files where the merge differs from staging. This round's 8 changed files are among those 20. Derived again from the 8 alone, the list has the same 124 entries. The run holds exactly those, plus the 228 suites under `test/operations/`.
+  - **The two failures** are the same as in rounds 1 to 4. `failure-answers-walk` fails only on `~/.tapestry/lmdb` (20 passed, 1 failed). `safe-to-merge-check` fails at the `curl` stub (9 passed, 8 failed). This round I ran both alone:
+    - `failure-answers-walk` passed 21 of 21 with `HOME` set to a new empty folder, and the folder stayed empty.
+    - `safe-to-merge-check` passed 17 of 17 with the real `curl` (`safe-run-nocurl.sh`). Its source curls only 127.0.0.1 servers it starts.
+    - Logs: `r5-faw-emptyhome.log` and `r5-stm-realcurl.log`.
+  - **This story's suites:** `tapestry-explorer-node-address-lib` 14/0/0, and `tapestry-explorer-trail` 26/0/0, one test more than at the merge (NK9).
+  - **Stories 5 and 7:** `tapestry-explorer-word-relationships` 10/0/0, `-lib` 6/0/0, `operations: graph list-node-relationships` 7/0/0; `tapestry-explorer-relationship` 11/0/0, `-lib` 7/0/0.
+  - **The rest:** all 25 `tapestry-explorer-*` suites on the list show 0 failed. The 26th, `tapestry-explorer-gate`, is not on the list, because it names no changed file. `external-cli` 55/0/0 and `operations/help-matches-answers` 24/0/0.
+  - **Before the fixes**, on the extract of `5c7420fc4`:
+    - `tapestry-explorer-node-address-lib`: 13 passed, 1 failed. NA12 fails at `{key}/more`, which the old reader answers `open`, not `more`. The second step in its notes holds too: the old reader answers `none` for `hello/Relationships`.
+    - `tapestry-explorer-trail`: 23 passed, 3 failed. NK5 fails at `{gone key}/more`, which stays at the address as it arrived. NK6 fails the same way at `{key}/more` with its read held. NK9 fails at `Relationships`, because the address keeps its capital.
+    - Each test fails at the check its notes and the test plan name, and every other test passes.
+- [x] **harness-lint:** clean (0 violations).
+- [x] **UI build and lint.** `vite build` of `eecdf358d` succeeds (`tmp/explorer-connections-2/browser/build-r5.log`). ESLint reports the same errors as at the merge: `WordPage.jsx` 3, and `explorerRoutes.jsx` 2 (staging's `ToOverview` and `ToWordOverview`). None is on a changed line.
+- [ ] **Browser run:** none this round. The probes ran on the suite's harness, as in round 4. The guard's new `<Navigate>` is built like the one for `found` and like `ToWordOverview`. Earlier browser runs exercised the first, and staging runs the second.
+
+### Round 4's findings
+
+- [x] **Blocking 1: fixed by option (a)** (`src/lib/explorerAddress.js:229-233`, `ui/src/pages/explorer/WordPage.jsx:94`).
+  - The reader answers `more` for the key written so, followed by anything except `relationships` written so. The guard sends a `more` to `nodePath(key, null, tab)` with the address's query, by a replace, before `OneWord` mounts.
+  - Each outcome round 4 found now lands on the short address:
+    - a key that names nothing (P1; Q1 with its route kept), then the card;
+    - a read still running, with the trail "Whole graph › a1b2c3d4" (P3);
+    - a failed read, then X43 (P3b);
+    - a node no concept reaches, which round 4 did not probe: `lonely word` at `/more` moves, then shows its not-word page (Q2).
+  - Back skips the address as it arrived (P1c, P9). The target answers `open`, so nothing loops.
+  - The test plan's line 147 now puts the merge in the past tense, and its subsection "Review round 4" says what round 4 found. The new cases in NK5 and NK6 fail before the fix (above).
+- [x] **Non-blocking 1, a tab in capital letters: fixed**, as Amendment 3 now says.
+  - `{key}/Relationships` and `{key}/RELATIONSHIPS` answer `more` with the tab. The page moves to `{key}/relationships`, its query kept, with the trail of rule (f) (P7, Q3). Back skips the address as it arrived (Q4).
+  - `{key}/RELATIONSHIPS/x` goes to the Overview with its route (Q5). A gone key followed by `/Relationships` moves to the tab, then shows the card (Q11).
+  - `hello/Relationships` is now `open`. It reads `hello`, and the card names `hello`, as for `hello/relationships` (P8, P6). Before the fix, the card named "hello/Relationships" and nothing was read.
+  - NA12 and NK9 cover it, and NK9 fails before the fix.
+- [x] **Non-blocking 2: fixed.** NA12 now stands after LK2 and before the runner.
+- [x] **Non-blocking 3: fixed.** `test/registry.js:579` and lines 11 and 80 of the trail suite say "NK0 to NK9". No other stale NK range is left outside the reviews.
+- [x] **Non-blocking 4, story 5's four navigations: gone, as round 4 expected.** `{key}/more?from={wrong}` now makes three: the arrival, the guard's replace, and story 5's own rewrite of `from` (P12). The test plan's row says so.
+
+### Amendment 3 as rewritten, against the code
+
+- [x] **The route.** The route table is unchanged; only its comments changed. Story 5's three children bring every path under `node/:key` to `WordPage`, and the guard moves first. In every probe that moves, the guard's replace is the only move, plus story 5's `from` rewrite in P12. So `ToWordOverview` is never reached, as the amendment says.
+- [x] **`open`** is one segment holding no key, alone or before the tab in either case (`:229`). It is also the key written so, alone or before `relationships` written so (`:231`).
+- [x] **`more`** with the tab in other letters goes to the tab (`:232`, `tabOfSegment` at `:183`). Any other `more` goes to the Overview. Both keep `search`, built as `ToWordOverview` builds it.
+- [x] **`found`, `none` and `empty` are unchanged.**
+  - `/Explorer/Node/{key}/more?route=…` moves to the short address with no query (Q7).
+  - `{key}/{other key}` shows the card with no read (Q10). `hello/x` and `hello/RELATIONSHIPS/x` are `none` (P10, Q12).
+  - `{KEY}/relationships` opens the Overview (P5b).
+- [x] **The route is kept** when more path follows a key written so (P2, Q1, Q5, Q17).
+- [x] **The module's header and the guard's comment** say the same as the amendment.
+
+### Stories 5, 7 and 1
+
+- [x] **Story 5.**
+  - `{key}/relationships` opens the tab and sends its read (P4).
+  - A switch from the Overview to the tab reads the word once (Q16). Round 4 did not probe this.
+  - The guard, not `ToWordOverview`, now moves WRP2's unknown child. It ends on the same address with the same query, and WRP2 passes.
+  - The `from` rewrite is unchanged (P11).
+- [x] **Story 7.** Its route and its suites are untouched, and both suites pass.
+- [x] **Story 1.** Any other path under a concept still goes to its Overview with its route (Q19).
+- [x] **Nothing else changed.**
+  - 19 of the 34 probes give the same address, navigations, trail, heading and reads on both trees.
+  - Five of those 19 are a word with more path after its key: `/more` then Back, `/relationships/x`, `{key}/{key}`, `{key}/{KEY}` and `/%E0`. Story 5's child used to make the same move after the read, and the guard now makes it before. Neither sends a read twice.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **`ui/src/pages/explorer/explorerRoutes.jsx:33-36, 78-79`: the comments say the guard moves any other path under a word.**
+   - A path that holds a second key, such as `{key}/{other key}` or `{key}/relationships/{other key}`, shows the card with no read (Q10, NA12).
+   - The ADR and the guard's comment in `WordPage.jsx` describe this correctly.
+   - **Optional improvement:** add "unless it holds another key, which shows the card".
+2. **The test plan's record of the reader's tests is behind.**
+   - The Coverage map's row for criterion 5 (line 21) lists "NK5, NK7 and NK8, and NA1 to NA10". It is missing NK9, which is tagged AC5, and NA12.
+   - The row for Decision 1 (line 24) also stops at NA10.
+   - The row for Decision 2 (line 25) still names the route `node/:key/*`, which Amendment 3 removed.
+   - In the merge's section, the row at line 143 still says NA12 holds `{key}/more` and the rest as `open`. The subsection "Review round 4" replaces it, but the row doesn't say so, as line 147 now does.
+   - **Optional improvement:** update the three rows, and mark line 143 as replaced by "Review round 4".
+3. **ADR 0004 line 273, "One difference from criterion 5", names only the kept route.**
+   - `{key}/Relationships` now lands on `{key}/relationships`. That is not the short address that criterion 5 says the browser then shows.
+   - The `more` bullet states this with its own example, so it is recorded.
+   - **Optional improvement:** name it in that paragraph too, so the owner ratifies both as differences.
+
+#### Harness friction
+
+1. None new.
+
+### Verdict
+
+**PASS.** Round 4's Blocking 1 is fixed by option (a), as the owner chose. Every outcome of more path after a key written so now lands on the short address before the page reads, with the query kept. Its new tests fail on `1f8972f32`'s code at the checks they name. Non-blocking 1 to 3 are fixed, and Non-blocking 4's extra navigations are gone. Amendment 3 as rewritten matches the code, and stories 5, 7 and 1 behave as before. The gate's two failures come from this machine, and both suites passed alone in a clean setup this round. The three findings above are non-blocking. This commit leaves the story file as it is (harness-lint L14), so story 2 stays Done.
