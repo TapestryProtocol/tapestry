@@ -1,6 +1,6 @@
 # Story 4: Advanced, "Neo4j properties"
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-13
 **Type:** Feature
 
@@ -118,4 +118,4 @@ Read-only calls to david.tapestry.ninja's public read endpoint on 2026-12-13:
 
 - ADR: [`engineering-team/decisions/tapestry-explorer-nodes/0004-advanced-neo4j-properties.md`](../../decisions/tapestry-explorer-nodes/0004-advanced-neo4j-properties.md)
 - Test plan: [`engineering-team/stories/tapestry-explorer-nodes/4-advanced-neo4j-properties.test-plan.md`](4-advanced-neo4j-properties.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [`engineering-team/reviews/tapestry-explorer-nodes/4-advanced-neo4j-properties.md`](../../reviews/tapestry-explorer-nodes/4-advanced-neo4j-properties.md) (PASS, 2026-12-13)
