@@ -808,6 +808,32 @@ test('AP9 [AC7]: AdvancedPage.jsx and CopyText.jsx exist, CopyLink.jsx uses Copy
   assert(!/\.dark\s+\.explorer/.test(css), 'AP9: never a .dark .explorer selector (T8); Light and Dark come from the tokens');
 });
 
+// The merge of staging into A11.17 dropped the closing brace of the rule before this story's block (TapestryProtocol/tapestry#450).
+// Vite bundles every stylesheet into one file, so an unclosed rule here nests all the CSS after it, other pages' included.
+test('AP10 [AC7]: explorer.css closes every block it opens, so no rule nests inside the one before it', () => {
+  const css = fs.readFileSync(CSS, 'utf8');
+  const open = [];
+  let line = 1;
+  for (let i = 0; i < css.length; i += 1) {
+    const ch = css[i];
+    if (ch === '\n') line += 1;
+    else if (ch === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      const stop = end === -1 ? css.length : end + 2;
+      line += (css.slice(i, stop).match(/\n/g) || []).length;
+      i = stop - 1;
+    } else if (ch === '"' || ch === "'") {
+      const end = css.indexOf(ch, i + 1);
+      i = end === -1 ? css.length : end;
+    } else if (ch === '{') open.push(line);
+    else if (ch === '}') {
+      assert(open.length > 0, `AP10: explorer.css line ${line} closes a block that was never opened`);
+      open.pop();
+    }
+  }
+  assert(open.length === 0, `AP10: explorer.css leaves ${open.length} block(s) open, the last opened on line ${open[open.length - 1]}; every rule after it nests inside it`);
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;
