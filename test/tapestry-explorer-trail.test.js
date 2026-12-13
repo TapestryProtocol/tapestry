@@ -8,6 +8,10 @@
  * ADR:   engineering-team/decisions/tapestry-explorer-connections/0001-the-route-in-the-address-the-trail-in-the-frame-and-where-a-node-sits.md
  * Plan:  engineering-team/stories/tapestry-explorer-connections/1-addresses-that-carry-the-route-the-trail-and-copy-link.test-plan.md
  *
+ * Story 2 (NK0 to NK6): engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-connections/0002-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md
+ * Plan:  engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.test-plan.md
+ *
  * Stack-free. The suite mounts the real ui/src/pages/explorer/ExplorerPage.jsx at /explorer with the routes of
  * explorerRoutes.jsx as its children, as App.jsx does, through test/helpers/jsxRender.js, under a stand-in router with a
  * history: Link and navigate carry their state, Back returns to the entry before, and window.location follows the entry
@@ -71,6 +75,33 @@
  * carries explorer-trail-name. Back opens the pressed trail, and the press moves no focus. "Copy link" is the design
  * system's secondary Button, and X15 comes back on Back. A key is in the body font. explorer.css's gaps are 16 and
  * 8 px, it has no explorer-trail-name rule, and the current step's weight is 600. Every other test passes.
+ *
+ * Story tapestry-explorer-connections #2, opening a node from its tapestryKey and Not found (ADR 0002 with its
+ * Amendment 1), adds NK0 to NK6, on the same harness. The pure reader of a node's address, nodeAddressOf, and the
+ * skill's and the catalog's text are tested in test/tapestry-explorer-node-address-lib.test.js. Its graph adds Rex,
+ * an element of dog whose key holds letters, since this suite's keys are digits only and a key in capital letters must
+ * differ from its own.
+ *
+ *   NK0  the harness: the sample key names no node, and an address typed after the page opened opens (a guard)
+ *   NK1  a short address opens its node with no route: the four check figures' trails, the address kept, one page read
+ *        for its key (criterion 1)
+ *   NK2  the refusal for a short address: no name of the node and no read of the graph; signed out, X26, X27 and
+ *        "Sign in", then the same address opens the same node with its trail (criterion 2)
+ *   NK3  the card of P14 for a key that names no node: one Card, X49 in body, X50 with the key in mono, X51's first
+ *        string, "Go to Concepts" 44 px high and nothing else; the trail "Whole graph" as the current page, "Copy
+ *        link"; the link opens the Concepts table (criterion 3)
+ *   NK4  a kept address whose own node is gone: a word page with and without a route and a from, a concept page on
+ *        four tabs with and without a route (criterion 4)
+ *   NK5  a mangled address: one key in capital letters, with marks or with more path lands on the short address by a
+ *        replace, and Back skips what arrived; no key or two keys show the card naming what the address held, with no
+ *        read; a single segment with no key keeps the read (Amendment 1); an unreadable route (criterion 5)
+ *   NK6  a short address's states: the top bar, "Whole graph" and the key cut to 8 in mono, the skeleton under
+ *        "Reading this word…", X43 with "Try again"; the card is the nothing-to-show state (criterion 6)
+ *
+ * EXPECTED NOW (story 2, pre-implementation): NK0, NK1 and NK2 PASS, and must keep passing: story 7 and story 1
+ * already give a short address its trail, its refusal and its sign-in, and story 2 pins them. NK3, NK4 and NK6 FAIL at
+ * the card: the title stands in no design-system Card, since NotFound.jsx draws the refusal's look. NK5 FAILS at its
+ * first mangled address: "{key}." opens as a page whose key is the whole segment, and the browser keeps it.
  *
  * EXPECTED NOW (pre-implementation): TR0 PASSES, and must keep passing: it shows the fake graph's answers draw the
  * links the other tests press. TR1 to TR13 FAIL at their first check of the trail: no element nav named "Where you are"
@@ -1108,13 +1139,236 @@ test('TR15: the context row\'s looks: each step\'s name 44 px high, the row\'s i
   assert(!raw.length, `every font weight in explorer.css is a token, var(--font-weight-…); got ${show(raw)}`);
 });
 
+// ── tapestry-explorer-connections #2: opening a node from its tapestryKey, and Not found (ADR 0002) ───────────────
+
+const ADR2 = 'ADR tapestry-explorer-connections/0002';
+const SAMPLE = '0a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
+const UNAUTH = { success: true, classification: 'unauthenticated' };
+const fillIn = (s, values) => Object.entries(values).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(v), s);
+const X2 = {
+  x22: () => fillIn(word('X22'), { host: HOST }), x24start: () => word('X24').split('{')[0], x25: () => word('X25'),
+  x26: () => fillIn(word('X26'), { host: HOST }), x27: () => word('X27'), signIn: () => word('X28'),
+  x50: (k) => fillIn(word('X50'), { tapestryKey: k }), check: () => word('X51', 0), search: () => word('X51', 1), toConcepts: () => word('X51', 2),
+  reading: () => fillIn(word('X85', 3), { name: 'this word' }), failed: () => fillIn(word('X43'), { name: 'this word' }), tryAgain: () => word('X33', 0),
+};
+// The suite's keys are digits only, so a key in capital letters needs a word whose key holds letters: Rex, an element
+// of dog. GONE2 holds letters too and names no node.
+const REX = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+const GONE2 = 'deadbeef-cafe-4bad-8f00-0000000abcde';
+function graphWithRex() {
+  const G = makeGraph();
+  const dog = { tapestryKey: K.dog, name: 'dog' };
+  G.words.set(REX, { key: REX, name: 'Rex', concepts: [dog, { tapestryKey: K.word, name: 'word' }], schemas: [], place: { as: 'element', concept: dog } });
+  return G;
+}
+const graphReads = (p) => p.f.calls.length;
+const textIn = (scope, s) => all(scope, (x) => isNode(x) && flat(vtext(x)) === s).length > 0;
+const anyText = (scope, s) => flat(vtext(scope)).includes(s);
+function cssRule(cls) {
+  const css = fs.readFileSync(path.join(EXPLORER, 'explorer.css'), 'utf8');
+  const m = css.match(new RegExp(`(^|\\n)\\.explorer \\.${cls}\\s*\\{([^}]*)\\}`));
+  return m ? Object.fromEntries(m[2].split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.slice(0, d.indexOf(':')).trim(), flat(d.slice(d.indexOf(':') + 1))])) : null;
+}
+/**
+ * The not-found card of P14, as R3-NotFound draws it and ADR 0002 Decision 3 builds it: in main, one design-system
+ * Card holding, in order and nothing else, the page's one heading X49 set in body, X50 with the key in mono, X51's first
+ * string, and the link "Go to Concepts" to the plain Concepts path. No "Search the whole graph" (Q2). The trail reads
+ * "Whole graph" as the current page, with no link, and "Copy link" stands beside it.
+ */
+function expectNoNodeCard(p, key, where) {
+  const m = mainOf(p.env.tree);
+  assert(m, `${where}: the page has a main area`);
+  const h1s = all(m, (x) => isNode(x) && x.type === 'h1');
+  assert(h1s.length === 1 && flat(vtext(h1s[0])) === X.notFound(), `${where}: the page's one heading reads X49 ${show(X.notFound())} (criterion 3); got ${show(h1s.map((x) => flat(vtext(x))))}`);
+  const cards = all(m, (x) => isNode(x) && x.props['data-ds'] === 'Card' && contains(x, h1s[0]));
+  assert(cards.length >= 1, `${where}: the title stands in a design-system Card, as R3-NotFound draws P14 (${ADR2} Decision 3); it stands in no Card`);
+  const card = cards[cards.length - 1];
+  assert(classes(h1s[0]).includes('body') && !classes(h1s[0]).includes('h2'), `${where}: the title is set in body, as R3-NotFound sets it, not in the refusal's h2 (Decision 3); got ${show(h1s[0].props.className)}`);
+  const want = [X.notFound(), X2.x50(key), X2.check(), X2.toConcepts()];
+  assert(flat(vtext(card)) === flat(want.join('')), `${where}: the card holds X49, X50 naming ${show(key)}, X51's first string and "Go to Concepts", in that order and nothing else: no kind line, no tabs, no "${X2.search()}" (criterion 3; Q2); got ${show(flat(vtext(card)))}`);
+  assert(flat(vtext(m)) === flat(vtext(card)), `${where}: main holds the card alone (criterion 3: "nothing else"); main reads ${show(flat(vtext(m)))}`);
+  const line = all(card, (x) => isNode(x) && flat(vtext(x)) === X2.x50(key)).pop();
+  const mono = line && all(line, (x) => isNode(x) && classes(x).includes('mono') && flat(vtext(x)) === key);
+  assert(mono && mono.length === 1, `${where}: X50 sets the key ${show(key)} in mono (criterion 3; Decision 3)`);
+  const wraps = classes(mono[0]).some((cls) => { const r = cssRule(cls); return r && r['overflow-wrap'] === 'anywhere'; });
+  assert(wraps, `${where}: a long key or held text wraps: one of the key's classes has a rule in explorer.css with overflow-wrap: anywhere (Decision 3); its classes ${show(mono[0].props.className)}`);
+  const links = all(card, (x) => isNode(x) && x.type === 'a');
+  assert(links.length === 1 && nameOf(links[0]) === X2.toConcepts() && links[0].props.href === '/explorer/concepts', `${where}: the card's one link is "${X2.toConcepts()}" to /explorer/concepts, its plain path (Decision 3); got ${show(links.map((x) => [nameOf(x), x.props.href]))}`);
+  const tall = classes(links[0]).some((cls) => { const r = cssRule(cls); return r && r.display === 'inline-flex' && [r.height, r['min-height']].includes('var(--control-h)'); });
+  assert(tall, `${where}: the link stands 44 px high, inline-flex, as R3-NotFound draws each link: one of its classes has a rule in explorer.css with display: inline-flex and a height of var(--control-h) (Decision 3); its classes ${show(links[0].props.className)}`);
+  const block = all(card, (x) => isNode(x) && classes(x).includes('explorer-no-node') && contains(x, h1s[0]))[0];
+  const r = cssRule('explorer-no-node');
+  assert(block && r && r['align-items'] === 'flex-start', `${where}: the lines stand in the block .explorer-no-node, whose rule sets align-items: flex-start (Decision 3; Implementation notes); block ${block ? 'found' : 'missing'}, rule ${show(r)}`);
+  expectTrail(p, X.graph(), `${where}: the trail`);
+  const nav = trailNav(p, where);
+  const cur = all(nav, (x) => isNode(x) && x.props['aria-current'] === 'page');
+  assert(cur.length === 1 && flat(vtext(cur[0])) === X.graph() && all(nav, (x) => isNode(x) && x.type === 'a').length === 0, `${where}: "Whole graph" is plain text that tells assistive technology it is the current page (criterion 3)`);
+  copyButton(p, where);
+}
+
+test('NK0 (guard): the fake graph answers no node for R3-NotFound\'s sample key, so X49 shows today; the stand-in router takes an address typed after the page opened', async () => {
+  await withExplorer({ at: nodePath(SAMPLE) }, async (p) => {
+    assert(textIn(mainOf(p.env.tree), X.notFound()), 'test bug: the sample key names no node in the fake graph, and the page shows X49');
+  });
+  await withExplorer({ at: '/explorer/concepts' }, async (p) => {
+    p.router.go(nodePath(K.rover));
+    await calm(p);
+    assert(here(p) === nodePath(K.rover) && anyText(mainOf(p.env.tree), 'Rover'), 'test bug: an address typed after the page opened opens its page');
+    p.router.back();
+    await calm(p);
+    assert(here(p) === '/explorer/concepts', 'test bug: Back returns to the Concepts table');
+  });
+});
+
+test('NK1 [AC1]: a node\'s short address opens its page with no route: the trail of rule (f) for each of the story\'s four check figures, the address kept as it came, one page read with that key', async () => {
+  const figures = [
+    [K.rover, ['dog', X.elements(), 'Rover'], 'Rover, an element'],
+    [K.dogSuperset, ['dog', X.sets(), 'superset for the concept of dogs'], 'superset for the concept of dogs'],
+    [K.reportsTo, ['grok bot', X.properties(), 'reportsTo'], 'reportsTo, a property'],
+    [K.schema, ['dog', X.core(), `JSON schema ${ELLIPSIS} concept of dogs`], 'JSON schema for the concept of dogs'],
+  ];
+  for (const [k, rest, what] of figures) {
+    await withExplorer({ at: nodePath(k) }, async (p) => {
+      expectTrail(p, trailOfNames(X.graph(), X.concepts(), ...rest), `${what} by its short address (criterion 1; B13 rule f)`);
+      assert(here(p) === nodePath(k) && p.router.navs.length === 0, `${what}: the browser keeps the short address, with no route added (criterion 1); at ${here(p)}, navigations ${show(p.router.navs)}`);
+      const page = p.f.calls.filter((x) => x.op === 'list-validation-nodes');
+      assert(page.length === 1 && page[0].query.get('node') === k, `${what}: one page read, for the key the address names (${ADR2} Decision 2, "open"); got ${show(page.map((x) => x.url))}`);
+    });
+  }
+});
+
+test('NK2 [AC2]: the refusal for a short address shows no name of its node and reads nothing of the graph; signed out, X26, X27 and "Sign in", then the same address opens the same node after sign-in', async () => {
+  await withExplorer({ at: nodePath(K.rover), role: ROLE.guest }, async (p) => {
+    const tree = p.env.tree;
+    assert(textIn(tree, X2.x22()) && textIn(tree, X2.x25()) && all(tree, (x) => isNode(x) && flat(vtext(x)).startsWith(X2.x24start())).length > 0, `signed in as neither: the refusal X22, X24 and X25 shows, so the role check ran (P13; criterion 2)`);
+    assert(navsNamed(tree, X.where()).length === 0, 'and no context row (B2)');
+    assert(!anyText(tree, 'Rover') && !anyText(tree, key8(K.rover)), `and no name of the node, nor its key cut to 8 (criterion 2)`);
+    assert(graphReads(p) === 0, `and no read of the graph leaves the page (criterion 2); got ${show(p.f.calls.map((x) => x.op))}`);
+  });
+  let who = 'out';
+  const role = () => ({ __status: 200, body: who === 'out' ? UNAUTH : ROLE.owner });
+  await withExplorer({ at: nodePath(K.rover), role }, async (p) => {
+    const tree = p.env.tree;
+    assert(textIn(tree, X2.x26()) && textIn(tree, X2.x27()), `signed out: X26 ${show(X2.x26())} and X27 show (criterion 2)`);
+    const b = all(mainOf(tree) || tree, (x) => isNode(x) && x.type === 'button' && flat(vtext(x)) === X2.signIn());
+    assert(b.length === 1, `signed out: one button "${X2.signIn()}" (X28)`);
+    assert(!anyText(tree, 'Rover') && graphReads(p) === 0, `signed out: no name of the node and no read of the graph; reads ${show(p.f.calls.map((x) => x.op))}`);
+    who = 'owner';
+    await press(p, b[0], `"${X2.signIn()}"`);
+    assert(here(p) === nodePath(K.rover), `the sign-in keeps the address (criterion 2: "the same address"); at ${here(p)}`);
+    expectTrail(p, trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rover'), 'after sign-in, the same node with its trail (criterion 2)');
+    assert(all(mainOf(p.env.tree), (x) => isNode(x) && x.type === 'h1' && flat(vtext(x)) === 'Rover').length === 1, 'and Rover\'s page');
+  });
+});
+
+test('NK3 [AC3]: a short address whose key names no node shows the card of P14: X49 in body, X50 with the key in mono, X51\'s first string and "Go to Concepts", nothing else; the trail "Whole graph" and "Copy link"; the link opens the Concepts table', async () => {
+  for (const k of [SAMPLE, K.gone]) {
+    await withExplorer({ at: nodePath(k) }, async (p) => {
+      expectNoNodeCard(p, k, `the key ${k}`);
+      assert(!all(p.env.tree, (x) => isNode(x) && classes(x).includes('explorer-refusal')).length, 'the card is no longer drawn in the refusal\'s look (story, Background; Decision 3)');
+    });
+  }
+  await withExplorer({ at: nodePath(SAMPLE) }, async (p) => {
+    const a = all(mainOf(p.env.tree), (x) => isNode(x) && x.type === 'a' && nameOf(x) === X2.toConcepts())[0];
+    await press(p, a, `"${X2.toConcepts()}"`);
+    assert(here(p) === '/explorer/concepts', `"${X2.toConcepts()}" opens the Concepts table of the whole graph, its plain path (criterion 3); at ${here(p)}`);
+  });
+});
+
+test('NK4 [AC4]: a kept address whose own node is gone opens the card with that key and the trail "Whole graph": a word page with and without a route and a from; a concept page on any tab, with and without a route', async () => {
+  const route = routeParam('concepts', c(K.dog), 'elements');
+  const addresses = [
+    [at(nodePath(K.gone), { route, from: K.dog }), K.gone, 'a word page with a route and a from'],
+    [at(nodePath(K.gone), { from: K.dog }), K.gone, 'a word page with a from'],
+    [at(nodePath(K.gone), { route }), K.gone, 'a word page with a route'],
+    [conceptPath(K.goneConcept), K.goneConcept, 'a concept\'s overview'],
+    [at(conceptPath(K.goneConcept, 'elements'), { route: 'concepts' }), K.goneConcept, 'a concept\'s Elements with a route'],
+    [at(conceptPath(K.goneConcept, 'core'), { route: 'concepts' }), K.goneConcept, 'a concept\'s Core nodes with a route'],
+    [conceptPath(K.goneConcept, 'relationships'), K.goneConcept, 'a concept\'s Relationships'],
+  ];
+  for (const [address, k, what] of addresses) {
+    await withExplorer({ at: address }, async (p) => {
+      expectNoNodeCard(p, k, `${what} (${address})`);
+      assert(here(p) === address, `${what}: the address is not rewritten (criterion 4); at ${here(p)}`);
+    });
+  }
+});
+
+test('NK5 [AC5]: one tapestryKey in a mangled node address opens the node at its short address, the key in small letters, with no route; Back skips the address as it arrived; no key or two keys show the card naming what the address held, with no read; a single segment with no key keeps today\'s read and card', async () => {
+  const up = REX.toUpperCase();
+  const mangled = [
+    `${REX}.`, up, `${REX.slice(0, 9)}${up.slice(9)}`, `"${REX}"`, `<${REX}>`, `%20${REX}%20`, `(${REX}),`,
+    `${REX}/more`, `x/${REX}`, `${up}/more/x`, `${REX}/${up}`,
+    `${REX}.?route=${routeParam('concepts', c(K.dog), 'elements')}&from=${K.dog}`,
+  ];
+  for (const rest of mangled) {
+    await withExplorer({ at: '/explorer/concepts', graph: graphWithRex() }, async (p) => {
+      p.router.go(`/explorer/node/${rest}`);
+      await calm(p);
+      assert(here(p) === nodePath(REX), `${show(rest)}: the browser shows the node's short address, the key in small letters, no route and no from (criterion 5; ${ADR2} Decision 2); at ${here(p)}`);
+      const last = p.router.navs[p.router.navs.length - 1];
+      assert(last && last.replace === true && last.to === nodePath(REX), `${show(rest)}: the move replaces the address as it arrived (Decision 2, <Navigate replace>); navigations ${show(p.router.navs)}`);
+      expectTrail(p, trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rex'), `${show(rest)}: Rex opens with the trail of rule (f)`);
+      p.router.back();
+      await calm(p);
+      assert(here(p) === '/explorer/concepts', `${show(rest)}: Back does not return to the address as it arrived (criterion 5); at ${here(p)}`);
+    });
+  }
+  await withExplorer({ at: `/explorer/node/${GONE2.toUpperCase()}.` }, async (p) => {
+    assert(here(p) === nodePath(GONE2), `a mangled key that names nothing moves to its short address too; at ${here(p)}`);
+    expectNoNodeCard(p, GONE2, 'a mangled key that names nothing (criterion 5: "The page names the key", in small letters)');
+  });
+  const held = [
+    ['hello/world', 'hello/world'],
+    [`${K.rover}/${K.dog}`, `${K.rover}/${K.dog}`],
+    [`${K.rover},${K.dog}`, `${K.rover},${K.dog}`],
+    [`a%20b/${K.rover}${K.dog}`, `a b/${K.rover}${K.dog}`],
+  ];
+  for (const [rest, text0] of held) {
+    await withExplorer({ at: `/explorer/node/${rest}` }, async (p) => {
+      expectNoNodeCard(p, text0, `${show(rest)}: no key, or two (criterion 5: "X50 names that part as the address held it")`);
+      assert(graphReads(p) === 0, `${show(rest)}: no read, since no one key can name a node (Decision 2, "none"); got ${show(p.f.calls.map((x) => x.op))}`);
+      assert(here(p) === `/explorer/node/${rest}`.replace(/ /g, '%20') && p.router.navs.length === 0, `${show(rest)}: the address stays as it arrived; at ${here(p)}`);
+    });
+  }
+  await withExplorer({ at: '/explorer/node/hello' }, async (p) => {
+    expectNoNodeCard(p, 'hello', 'a single segment with no key (Amendment 1: the read, then the card)');
+  });
+  await withExplorer({ at: at(nodePath(K.rover), { route: 'zzz' }) }, async (p) => {
+    expectTrail(p, trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rover'), 'a route the Explorer cannot read: the node with the trail of rule (f), as story 7 built it (criterion 5)');
+  });
+});
+
+test('NK6 [AC6]: a short address\'s states: while it reads, the top bar and the context row stay, the trail shows "Whole graph" and the key cut to 8 in mono, the skeleton under "Reading this word…"; a failed read shows X43 for "this word" with "Try again"; the card is the page\'s nothing-to-show state, with no caption', async () => {
+  const held = hold();
+  await withExplorer({ at: nodePath(K.rover), answers: { 'list-validation-nodes': () => held } }, async (p) => {
+    const tree = p.env.tree;
+    const bar = all(tree, (x) => isNode(x) && x.type === 'header' && classes(x).includes('explorer-top-bar'));
+    assert(bar.length === 1 && all(bar[0], (x) => isNode(x) && x.props['data-ds'] === 'Wordmark').length >= 1, 'the top bar, with its Wordmark, stays while the page reads (criterion 6)');
+    expectTrail(p, trailOfNames(X.graph(), key8(K.rover)), 'while it reads');
+    const cur = all(trailNav(p, 'while it reads'), (x) => isNode(x) && x.props['aria-current'] === 'page')[0];
+    assert(classes(cur).includes('mono'), 'the key cut to 8 is set in mono (story 7)');
+    const m = mainOf(tree);
+    assert(textIn(m, X2.reading()), `the caption reads ${show(X2.reading())} (X85's fourth string; criterion 6)`);
+    assert(all(m, (x) => isNode(x) && classes(x).includes('explorer-bar')).length >= 1 && all(m, (x) => isNode(x) && x.props['data-ds'] === 'Card' && classes(x).includes('explorer-mounted-card')).length === 1, 'the skeleton: a bar for the title over a mounted card of bars (criterion 6)');
+    held.release(R500);
+    await calm(p);
+    const m2 = mainOf(p.env.tree);
+    assert(textIn(m2, X2.failed()) && all(m2, (x) => isNode(x) && x.type === 'button' && flat(vtext(x)) === X2.tryAgain()).length === 1, `a failed read shows ${show(X2.failed())} with "${X2.tryAgain()}" (criterion 6)`);
+  });
+  await withExplorer({ at: nodePath(SAMPLE) }, async (p) => {
+    assert(!anyText(p.env.tree, X2.reading()), 'once the read answers no node, the caption is gone: the card is the whole page\'s state (criterion 6)');
+    expectNoNodeCard(p, SAMPLE, 'the nothing-to-show state');
+  });
+});
+
 // ── runner ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-connections #1: the route, the trail and "Copy link", rendered${NL}`);
+  console.log(`${NL}tapestry-explorer-connections #1 and #2: the route, the trail and "Copy link"; a node by its tapestryKey, and Not found; rendered${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

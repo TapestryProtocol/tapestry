@@ -34,7 +34,7 @@ The story asks for seven things:
 
 ### Orientation
 
-The Concept Graph API on this Mac answered `/api/concept-graph/summaries` (55 concepts, 2026-12-13). The story reads no concept beyond story 7's: no read changes and no concept changes. The handles in the story's "Concepts touched" stay as ADR 0001 resolved them.
+The Concept Graph API on this Mac answered `/api/concept-graph/summaries` (55 concepts, 2026-12-12). The story reads no concept beyond story 7's: no read changes and no concept changes. The handles in the story's "Concepts touched" stay as ADR 0001 resolved them.
 
 ### Constraints
 
@@ -189,3 +189,23 @@ Each in Light and Dark. A signed-out window shows X26, X27 and X28 for the short
 - The pages of nodes that are not words (stories 15 and 16). A concept header with no superset keeps its page from story 3.
 - A concept address searched for its key. An Explorer address of no page form keeps opening the Concepts table (story 1).
 - Rewriting the route's own node steps to small letters. A route step in capital letters reads as a step whose node is gone (ADR 0001 Decision 2's `dropGone`).
+
+## Amendment 1 (Test Design, 2026-12-12; ratified by the owner at the Test Design gate): a segment holding no key opens as today
+
+**Found at Test Design.**
+- Five earlier Explorer suites write a node's key in a form of their own, `tk-rover`: the word, fields, marks and nodes suites, and the concept suite's links into word pages. Their fake graphs answer it, and some 120 addresses use it.
+- Story 5's WP3 and story 6's WF16 pin that a key that is no tapestryKey at all, `/explorer/node/dog`, sends the page read and shows X49 from the read's `invalid-input`.
+- Under Decision 1 as accepted, each of those addresses would be `none`: the card, with no read. None of those suites' word pages would open again.
+
+There were two ways out. One re-keys those suites and their fake graphs as UUIDs. The other leaves a single segment holding no key as it is today. This amendment takes the second: the reader sees the same page either way, and no earlier suite changes.
+
+**The change to Decision 1.** Its answers become:
+- **`{ form: 'open', key }`**, which replaces `short`. The rest is one segment, and either it is a tapestryKey in small letters with nothing around it, or it holds no tapestryKey at all. `key` is the segment as decoded. The page opens as today, with its query. For a segment holding no key, the graph refuses the read (`invalid-input`), and the page shows the card naming the segment, as stories 3 and 5 built it.
+- **`found`**: unchanged. The rest holds one key, and only one, in any other way.
+- **`none`**: the rest is more than one segment and holds no key, or it holds two keys or more. The card with `held`, and no read.
+- **`empty`**: unchanged.
+- **The path's first two segments** are matched in either case, as the router matches them, so that every address the node routes take gets an answer.
+
+**The change to Decision 2.** The guard renders `open` as it rendered `short`.
+
+**What stays.** The key rule, Decision 3's card and every other decision. The reader sees the same card for every address with no key, naming what the address held. The one difference is a read that the graph refuses, for a single segment.

@@ -1,0 +1,179 @@
+# Test Plan: Story 2 — Opening a node from its tapestryKey, and Not found
+
+**Story:** `engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md`
+**ADR:** `engineering-team/decisions/tapestry-explorer-connections/0002-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md`, with its Amendment 1 (ratified at this gate)
+**Date:** 2026-12-12
+**Loom:** A11.8
+
+## Coverage map
+
+Both suites are stack-free.
+
+- **New:** `test/tapestry-explorer-node-address-lib.test.js`, with NA1 to NA11 for the pure reader and LK1 and LK2 for the skill's and the catalog's text.
+- **Gains tests:** `test/tapestry-explorer-trail.test.js`, the connections epic's rendered suite, gains NK0 to NK6 on its harness. No suite in this repository requires another, and a copy of that harness would add some 600 lines, so the tests go into the suite itself.
+
+| Criterion | Tests | Level |
+|---|---|---|
+| 1. A short address opens its page with no route (B16, B24, rule f) | NK1 (the four check figures' trails as shapes; the address kept with no navigation; one page read for the key). Story 7's TR7 holds the other figures. Story 5's WP4 holds "seen from the first concept of B11's order". | render |
+| 2. The refusal, and the same node after sign-in (P13, B2) | NK2 (signed in as neither: X22, X24 and X25, no context row, no name of the node, no graph read; signed out: X26, X27 and one "Sign in"; the press, then the same address opens Rover with its trail) | render |
+| 3. The not-found page (P14) | NK3 (one design-system Card; the page's one heading, X49, in body; X50 with the key in mono and wrapping; X51's first string; "Go to Concepts" 44 px high, inline-flex, to the plain Concepts path; nothing else in the card or in main; no "Search the whole graph"; no refusal look; the trail "Whole graph" as the current page; "Copy link"; the press opens the Concepts table) | render, CSS |
+| 4. A kept address whose own node is gone | NK4 (word page with route and from, with from, with route; concept page on Overview, Elements, Core nodes and Relationships, with and without a route; each the card naming its key, the address not rewritten) | render |
+| 5. An address the Explorer cannot read (Q3) | NK5, and NA1 to NA10 for the reader's rule (listed under "Mangled addresses") | render, unit |
+| 6. Each part's three states (B34) | NK6 (while reading: the top bar, "Whole graph" and the key cut to 8 in mono, the caption "Reading this word…", the bar and the mounted card of bars; a failed read: X43 for "this word" with "Try again"; the card with no caption). Light and Dark: `test/tapestry-explorer-tokens.test.js` T8 holds every rule in `explorer.css` to tokens, with no colour literal, so the card's new rules follow Dark. | render, CSS |
+| 7. Where an agent or a tool reads the link's form (D62) | LK1 (the skill's section "A link to a node, for your person" before "Never": the path, an example link, `tapestry use <url>`, localhost, no read, owner and admins, the person, never opening the page), LK2 (the catalog's convention after "Naming a node": the path, owner and admins, no read, D62 and the ADR). The existing SK3 in `test/external-cli.test.js` holds every `` `tapestry …` `` span in the skill to a real command. | static |
+| ADR Decision 1 with Amendment 1 (the reader) | NA1 to NA10 | unit |
+| ADR Decision 2 (the guard and the route `node/:key/*`) | NK5 (more path after the key reaches the guard, not the catalog's catch-all; the move is a replace) | render |
+| ADR Implementation notes (pure CommonJS) | NA11, beside story 3's CL1 | static |
+
+Decision 6, the smoke test after the merge into staging, is no test. Review runs it as the ADR says.
+
+### Mangled addresses (criterion 5)
+
+**One key, found (NK5 and NA6).** Each opens at the short address in small letters, by a replace, and Back returns to the address before it:
+
+- a full stop after the key;
+- the key all in capitals, or half in capitals;
+- quotation marks or angle brackets around it;
+- spaces, encoded as `%20`, around it;
+- a bracket and a comma;
+- more path after it, or path before it;
+- the same key twice;
+- a mangled address that carried a route and a `from`, which it loses.
+
+**Nothing to open (NK5 and NA8).** No key, or two keys, shows the card naming what the address held, with no read:
+
+- `hello/world`;
+- two keys in two segments, or in one separated by a comma;
+- two keys that run together beside another segment.
+
+**The rest (NK5).**
+
+- A mangled key that names nothing moves to its short address, then shows the card with the key in small letters.
+- `/explorer/node/hello` keeps today's read and shows the card naming `hello` (Amendment 1).
+- An unreadable route gives the trail of rule (f).
+
+## The reader's shapes
+
+The ADR, as Amendment 1 changes it, fixes these shapes. The Implementer changes one only by bringing it back to this plan.
+
+`nodeAddressOf(pathname)` answers:
+- `null` unless the first two segments are `explorer` and `node`, in either case;
+- `{ form: 'empty' }` when nothing follows;
+- `{ form: 'open', key }`: one segment that is a tapestryKey in small letters, or holds no tapestryKey at all. `key` is the segment as decoded.
+- `{ form: 'found', key }`: one key, and only one, in any other way. `key` is in small letters.
+- `{ form: 'none', held }`: more than one segment and no key, or two keys or more. `held` is the decoded segments joined by `/`.
+
+How the rest is read:
+- **Decoding.** Each segment is decoded with `decodeURIComponent`. The raw segment stands when that throws.
+- **Empty segments** drop, so a trailing or doubled slash counts for nothing.
+- **A key** is a run of the UUID shape, in either case, with no hex digit or hyphen next to it.
+- **Duplicates.** A key found twice is one key.
+
+## The rendered tests (NK)
+
+- **The harness.** The trail suite's harness, unchanged. It mounts the real `ExplorerPage.jsx` with `explorerRoutes.jsx` under a stand-in router that keeps a history, over one fake graph.
+  - The router's URL parsing percent-encodes an address typed into it, as a browser does.
+  - `p.router.go(address)` is the reader typing an address after the page opened.
+- **Rex.** The suite's keys are digits only, so `K.rover.toUpperCase()` is `K.rover`. NK5 uses a graph with one more word, Rex, an element of dog whose key holds letters (`a1b2c3d4-…`). `GONE2` holds letters and names no node.
+- **How the card is read.** In `main`, the page's one `h1` reads X49 and stands in a node whose `data-ds` is `Card`. Then:
+  - The card's text is X49, X50 filled, X51's first string and "Go to Concepts", run together, and main's text is the card's.
+  - In the line X50, one element with the class `mono` holds the key.
+  - One of that element's classes has a rule in `explorer.css` setting `overflow-wrap: anywhere`.
+  - The card's one link has a class whose rule sets `display: inline-flex` and a `height` or `min-height` of `var(--control-h)`. `explorer-text-control` is one.
+  - The lines stand in `.explorer-no-node`, whose rule sets `align-items: flex-start`. Decision 3 names both classes.
+- **How "nothing of the graph read" is read.** The fake records every call under `/api/tapestry/graph/`. NK2 asserts none, each time beside a check that the refusal shows, so the role check ran (workflow 3, "Common pitfalls"). NK5 asserts none for a held address beside the card's checks.
+
+## Edge cases
+
+- [x] A trailing slash and a doubled slash (NA2, NA3).
+- [x] A segment that does not decode (NA9).
+- [x] A run longer than a key, or with a hyphen beside it (NA5): no key.
+- [x] A key beside a letter that is no hex digit (NA6): found.
+- [x] Curly quotation marks a chat adds (NA6).
+- [x] A mangled address with a query (NK5): it loses the query.
+- [x] A held text that is long or has no spaces wraps (NK3's `overflow-wrap` check).
+- [x] The first two segments in capitals (NA10), as the router matches them.
+- [ ] Concurrent calls: none apply. The reader is pure, and a page reads once.
+- [ ] Concept Graph API unavailable: no read changes. Story 5's and story 3's suites hold a failed page read; NK6 holds it once more for a short address.
+
+## Earlier suites this story's design meets
+
+- **`tk-…` keys.** The word, fields, marks, nodes and concept suites write node keys as `tk-<slug>`, and story 5's WP3 and story 6's WF16 pin that `/explorer/node/dog` sends the page read. Under Decision 1 as accepted, those addresses would have been `none`, with no read. Amendment 1 keeps a single segment holding no key as it is today, so none of those suites changes. The probe below ran them.
+- **WA3** (`tapestry-explorer-word-lib.test.js`) pins `{ path: 'node/:key', element: <WordPage /> }`. Decision 2 keeps that route and adds `node/:key/*`, so WA3 stands.
+- **WP3, CG3 and WF16** pin X49 as the page's one `h1`, X50 as the text of one element, and "Go to Concepts" to the Concepts path. The card keeps each, so they stand.
+- **CG15** pins that `NotFound.jsx` exists and imports `@tapestry/explorerAddress`. It stays for the other three outcomes.
+
+## Test infrastructure
+
+- Test framework: Node's built-in runner, through each suite's `run()` and `test/registry.js`. The new lib suite is registered after the trail suite.
+- Concept Graph API: not used. No live suite.
+- Firmware state: none.
+- Fixtures: the trail suite's fake graph, plus Rex and `GONE2`. The planning reads stay in the main checkout's `tmp/explorer-connections-1/planning-reads/`; no test pins a live figure.
+- Safety on this Mac: every run goes through the worktree's `tmp/explorer-connections-2/safe/safe-run.sh`. It puts stubbed `curl` (exit 7) and `docker` (exit 1) first on PATH, sets a dead-conf `BRAINSTORM_CONF_PATH` and dead endpoints, and leaves `TAPESTRY_CONTAINER` unset. The stubs were checked (7 and 1), and each log has 0 lines of `safebin:`.
+
+## How to run
+
+```
+tmp/explorer-connections-2/safe/safe-run.sh test/tapestry-explorer-node-address-lib.test.js
+tmp/explorer-connections-2/safe/safe-run.sh test/tapestry-explorer-trail.test.js
+```
+
+CI runs both from the registry. Never the full `npm test` on this Mac.
+
+## Verification
+
+Confirmed on 2026-12-12 on branch `A11.8-open-by-key-not-found` at `edc2858f0`, with the tests uncommitted.
+
+**The new tests fail with the current code:**
+
+```
+tapestry-explorer-node-address-lib: 0 passed, 13 failed
+  NA1 to NA11  src/lib/explorerAddress.js exports nodeAddressOf(pathname) (ADR … Decision 1; Implementation notes); it exports [...]
+  LK1          clients/cli/skill/SKILL.md has a section "A link to a node, for your person" (…)
+  LK2          the catalog's Conventions hold a bullet "**A node's link, for a person**" (…)
+
+tapestry-explorer-trail: 19 passed, 4 failed
+  TR0 to TR15, NK0, NK1, NK2  PASS
+  NK3  the key 0a1b2c3d-…: the title stands in a design-system Card, as R3-NotFound draws P14 (… Decision 3); it stands in no Card
+  NK4  a word page with a route and a from (…): the title stands in a design-system Card … it stands in no Card
+  NK5  "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d.": the browser shows the node's short address … at /explorer/node/a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d.
+  NK6  the nothing-to-show state: the title stands in a design-system Card … it stands in no Card
+```
+
+**A probe showed every new test can pass and no earlier suite breaks.** A throwaway build of the ADR was written in the worktree, run, then reverted, and nothing of it is committed. It had:
+- the reader;
+- the guard in `WordPage`, and the route `node/:key/*`;
+- a `NoNode.jsx` on the design system's Card, used by the word page and the concept page;
+- two rules in `explorer.css`.
+
+Under it:
+- NA1 to NA11 passed, and LK1 and LK2 failed, since the probe wrote no docs.
+- The trail suite passed 23 of 23.
+- The earlier suites (see "Probe of earlier suites" below) passed as on the branch.
+
+### Probe of earlier suites
+
+Each suite was run through the safe wrapper, with 0 lines of `safebin:` in every log.
+
+| Suite | Under the probe |
+|---|---|
+| tapestry-explorer-word-lib (WA3) | 27 passed, 0 failed |
+| tapestry-explorer-concept-lib (CL1) | 30 passed, 0 failed |
+| tapestry-explorer-lib | 8 passed, 0 failed |
+| tapestry-explorer-tokens (T8) | 9 passed, 0 failed |
+| tapestry-explorer-wiring | 11 passed, 0 failed |
+| tapestry-explorer-trail-lib | 17 passed, 0 failed |
+| tapestry-explorer-word (WP3) | 18 passed, 0 failed |
+| tapestry-explorer-concept (CG3, CG15) | 29 passed, 0 failed |
+| tapestry-explorer-fields (WF16) | 16 passed, 0 failed |
+| tapestry-explorer-marks | 21 passed, 0 failed |
+| tapestry-explorer-nodes | 30 passed, 0 failed |
+| tapestry-explorer-page | 37 passed, 0 failed |
+| tapestry-explorer-gate | 19 passed, 0 failed |
+| tapestry-explorer-menu | 13 passed, 0 failed |
+
+On the branch with the tests, and no probe:
+- `gate-result-record`, which scans every test file and the registry, passed 34 of 34.
+- `external-cli`, whose SK1 to SK3 pin the skill, passed 55 of 55.
+
+The probe's diff is kept for the Implementer in the worktree's `tmp/explorer-connections-2/probe/`. It is a reference, not a requirement.
