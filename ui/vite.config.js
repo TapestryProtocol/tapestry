@@ -50,6 +50,8 @@ const explorerWordCore = fileURLToPath(new URL('../src/lib/explorerWord.js', imp
 // The Nodes table's request, paged state and cells (ADR tapestry-explorer-nodes/0001 Implementation notes). Same CJS
 // treatment.
 const explorerNodesCore = fileURLToPath(new URL('../src/lib/explorerNodes.js', import.meta.url))
+// The trail "Where you are": its rules (ADR tapestry-explorer-connections/0001 Decision 2). Same CJS treatment.
+const explorerTrailCore = fileURLToPath(new URL('../src/lib/explorerTrail.js', import.meta.url))
 // The graph picture's geometry, orthogonal routing and state rules (ADR tapestry-explorer-search-tapestries/0001).
 const explorerPictureCore = fileURLToPath(new URL('../src/lib/explorerPicture.js', import.meta.url))
 
@@ -74,6 +76,7 @@ export default defineConfig({
       '@tapestry/explorerConcept': explorerConceptCore,
       '@tapestry/explorerWord': explorerWordCore,
       '@tapestry/explorerNodes': explorerNodesCore,
+      '@tapestry/explorerTrail': explorerTrailCore,
       '@tapestry/explorerPicture': explorerPictureCore,
     },
   },
@@ -81,7 +84,7 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerPicture\.js/, /node_modules/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /node_modules/],
     },
   },
   server: {

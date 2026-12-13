@@ -2,10 +2,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { countWords, namesLine, underLines, byName } from '@tapestry/explorerConcept';
-import { conceptPath, nodePath } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
+import { useTrailLinks } from './useTrail';
 import { Bars, Status } from './Reading';
 import { FAILED, IN, useReadAll, useReadOne } from './readAll';
 
@@ -60,6 +60,7 @@ function Description({ text }) {
 }
 
 function Counts({ conceptKey, read }) {
+  const { tab } = useTrailLinks();
   if (read.state === IN) {
     return (
       <ul className="explorer-counts">
@@ -67,7 +68,7 @@ function Counts({ conceptKey, read }) {
           const words = countWords(k, read.value[k], WORDS);
           return (
             <li key={k} className="body-small">
-              {LINKED[k] ? <Link to={conceptPath(conceptKey, LINKED[k])} className="explorer-link">{words}</Link> : words}
+              {LINKED[k] ? <Link to={tab(LINKED[k], conceptKey)} className="explorer-link">{words}</Link> : words}
             </li>
           );
         })}
@@ -87,6 +88,7 @@ function Counts({ conceptKey, read }) {
 
 export default function ConceptOverview() {
   const { concept, onReadStatus } = useOutletContext();
+  const { link } = useTrailLinks();
   const key = concept.key;
   const counts = useReadOne(LIST, { concept: key, counts: 'true', pov: 'everyone' }, (data) => {
     const row = rowOf(data);
@@ -160,7 +162,7 @@ export default function ConceptOverview() {
         {lists}
       </Card>
       <p>
-        <Link to={nodePath(key)} className="explorer-text-control body-small">{WORDS.X99}</Link>
+        <Link {...link({ node: key }, { name: concept.name })} className="explorer-text-control body-small">{WORDS.X99}</Link>
       </p>
     </div>
   );

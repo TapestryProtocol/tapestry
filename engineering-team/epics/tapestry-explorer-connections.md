@@ -15,7 +15,7 @@ The second block lets a reader follow how the graph connects: addresses that car
 
 `stories/tapestry-explorer-connections/`, in the queue's order. Each is promoted from its queue brief with `/plan-feature` when it is picked up, and numbered within this epic from 1.
 
-1. **Addresses that carry the route, the trail, and "Copy link"** (queue story 7). Not yet promoted.
+1. **Addresses that carry the route, the trail, and "Copy link"** (queue story 7). Promoted 2026-12-12, Loom A11.7. At planning the owner kept every address the Explorer wrote before this story: each opens as an address with no route.
 2. **Opening a node from its tapestryKey, and Not found** (queue story 8). Not yet promoted.
 3. **"Seen from"** (queue story 9). Not yet promoted.
 4. **Links by key in a word** (queue story 10). Not yet promoted.
