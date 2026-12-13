@@ -814,24 +814,26 @@ test('AA7: Focus outline, AN/L ids, three mark shapes + W3 words, and PictureFoo
 
 async function run() {
   console.log('\ntapestry-explorer-finish #4: Appearance, narrow window, keyboard and accessibility');
-  let passed = 0;
-  let failed = 0;
+  let pass = 0;
+  let fail = 0;
+  const failures = [];
   for (const { name, fn } of tests) {
     try {
       await fn();
       console.log(`  PASS  ${name}`);
-      passed += 1;
+      pass += 1;
     } catch (e) {
       console.log(`  FAIL  ${name}\n        ${e.stack || e.message}`);
-      failed += 1;
+      failures.push({ name, message: e.message });
+      fail += 1;
     }
   }
-  console.log(`\ntapestry-explorer-appearance-a11y: ${passed} passed, ${failed} failed\n`);
-  return { passed, failed };
+  console.log(`\ntapestry-explorer-appearance-a11y: ${pass} passed, ${fail} failed\n`);
+  return { pass, fail, skipped: 0, failures };
 }
 
 if (require.main === module) {
-  run().then((r) => process.exit(r.failed ? 1 : 0));
+  run().then((r) => process.exit(r.fail ? 1 : 0));
 }
 
 module.exports = { run };
