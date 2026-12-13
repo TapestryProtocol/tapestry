@@ -243,6 +243,24 @@ const WORDS = {
   X143: 'This node is not an element of the concept **{concept}**.',
   X144: 'Names a node this graph does not hold.',
   X145: '{8 characters}… reading the name…',
+  // Story tapestry-explorer-nodes #2 (ADR tapestry-explorer-nodes/0002 Decision 4): a node that is not a word.
+  K21: 'Node · a tag node, which is not a word',
+  K22: 'Node · a change entry, which is not a word',
+  K23: 'Node · a person node, which is not a word',
+  K24: 'Node · a placeholder, which is not a word',
+  NW1: 'This node is not a word. It is one tag of {name}: a type and a value. Nothing checks it.',
+  NW2: 'Its value is the JSON of {name}, kept as text.',
+  NW3: 'This node is not a word. It records one change made through a graph operation. Nothing checks it.',
+  NW4: 'This node is not a word. It stands for one public key. Nothing checks it.',
+  NW5: 'This node is not a word. It stands for a node this graph does not hold. Nothing checks it.',
+  NW6: "This instance's concept header {name} points at a concept header that this graph does not hold.",
+  NW7: "The Explorer does not show people's names yet.",
+  X162: ['Type', 'Value', 'Belongs to'],
+  X163: ['When', 'Who', 'Operation', 'Nodes it touched', 'What changed'],
+  X164: ["the instance's owner", 'an admin', 'a caller on this machine'],
+  X165: 'no longer in this graph',
+  X166: 'Public key',
+  X167: ['Stands for', 'Why it is here'],
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
@@ -288,6 +306,9 @@ const FILLS = {
   thisRelationship: 'this relationship',
   relationshipRecord: 'the word that records this relationship',
   linkNames: 'the linked names',
+  thisNode: 'this node',
+  touchedNodes: 'the nodes this change touched',
+  nodeRelationships: "this node's relationships",
 };
 
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the

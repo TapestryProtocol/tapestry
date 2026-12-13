@@ -1,15 +1,17 @@
 import { useOutletContext } from 'react-router-dom';
+import { NonWordOverview } from './NonWordPage';
 import ValidationNodes from './ValidationNodes';
 import WordConcepts from './WordConcepts';
 import WordFields from './WordFields';
 
 /**
- * A word's "Overview" index tab (ADR tapestry-explorer-connections/0002 Decision 4):
- * renders WordFields, ValidationNodes and WordConcepts identically to Stories 5 and 6
- * without sending any relationships read.
+ * A word's or non-word node's "Overview" index tab (ADR tapestry-explorer-connections/0002 Decision 4;
+ * ADR tapestry-explorer-nodes/0002 Decision 5).
  */
 export default function WordOverview() {
-  const { nodeKey, data, seen, check, onReadStatus } = useOutletContext();
+  const ctx = useOutletContext();
+  if (ctx.nonWord) return <NonWordOverview />;
+  const { nodeKey, data, seen, check, onReadStatus } = ctx;
   return (
     <>
       <WordFields nodeKey={nodeKey} data={data} seen={seen} check={check} onReadStatus={onReadStatus} />

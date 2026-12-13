@@ -261,6 +261,12 @@ function defaultAnswer(G, call) {
       if (call.op === 'list-node-concepts') return ok({ node: k, pov: POV, concepts: keyed.map((x) => ({ ...x, sets: [{ tapestryKey: uuid(500 + Number(x.tapestryKey.slice(-3))), name: `superset for the concept of ${x.name}s` }] })), wordTypes: null });
       return ok({ node: k, pov: POV, header: false, json: 'missing', concepts: keyed, sections: {}, schemas: [] });
     }
+    case 'describe-non-word': {
+      const k = q.get('node');
+      const wd = G.words.get(k);
+      if (!wd) return refused(404, 'unknown-node', `No node of this graph has the tapestryKey ${k}, which node names.`, 'node');
+      return ok({ node: nodeOf(k, wd.name), kind: wd.concepts.length ? 'word' : 'outside', workedOutName: null, pov: POV });
+    }
     case 'list-nodes': {
       const row = (k, kind) => ({ ...nodeOf(k, nameOfKey(G, k)), labels: ['ListItem', 'NostrEvent', 'TapestryNode'], kind, workedOutName: null, concepts: kind === 'word' ? G.words.get(k).concepts : [], description: null });
       const nodes = [row(K.lonely, 'word'), row(K.rover, 'word')];
