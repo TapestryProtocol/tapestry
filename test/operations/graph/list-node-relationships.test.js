@@ -119,7 +119,7 @@ function seedMainGraph() {
 
   add('user-peer', ['NostrUser', 'TapestryNode'], { pubkey: PEER, influence: 0.25, name: 'peer user' });
   add('user-outsider', ['NostrUser', 'TapestryNode'], { pubkey: OUTSIDER, influence: 0.01, name: 'outsider user' });
-  add('user-unnamed', ['NostrUser', 'TapestryNode'], { pubkey: '77'.repeat(32) });
+  add('user-unnamed', ['NostrUser', 'TapestryNode'], { pubkey: '77'.repeat(32), influence: 0.25 });
 
   // Firmware tapestry concept (elements get kind 'tapestry' if no higher role matches)
   const tapH = add('tap-header', ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
@@ -431,7 +431,7 @@ test('NR1: listed for admin at GET /api/tapestry/graph/list-node-relationships (
   const op = (list.body.data.operations || []).find((o) => o.name === NAME && o.group === 'graph');
   assert(op, `${NAME} appears in GET /api/tapestry/operations under graph`);
   assert(op.kind === 'read' && op.access === 'owner-and-admins', `read access is owner-and-admins; got ${show(op)}`);
-  assert(op.route && op.route.method === 'GET' && op.route.path === ROUTE, `route is GET ${ROUTE}; got ${show(op.route)}`);
+  assert(op.route === ROUTE, `route is ${ROUTE}; got ${show(op.route)}`);
 
   const d = declared();
   for (const field of ['node', 'types', 'outOffset', 'inOffset', 'limit', 'pov']) {

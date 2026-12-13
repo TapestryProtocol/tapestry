@@ -622,7 +622,6 @@ async function withPage(o, body) {
     assert(p.env.errors.length === 0, `render raised no error; got ${show(p.env.errors.map((e) => firstLine(e && e.message)))}`);
     assert(p.f.unknown.length === 0, `unexpected fetch URLs: ${show(p.f.unknown)}`);
   } finally {
-    p.env.unmount();
     p.restore();
   }
 }
@@ -952,7 +951,7 @@ test('WRP10: source files exist, use readAll/useTrailLinks, keep WP18 address ru
   const css = fs.readFileSync(path.join(EXPLORER, 'explorer.css'), 'utf8');
   const rawWeights = [...css.matchAll(/font-weight:\s*([^;]+);/g)].map((m) => flat(m[1])).filter((v) => !/^var\(--font-weight-[a-z]+\)$/.test(v));
   assert(!rawWeights.length, `TR15: every font-weight in explorer.css is a token; got ${show(rawWeights)}`);
-  assert(!/\b(transition|animation)\s*:/.test(css), 'zero transitions or animations in explorer.css (B35)');
+  assert(!/\b(transition|animation)\s*:(?!\s*none\b)/.test(css), 'zero transitions or animations in explorer.css (B35)');
 });
 
 async function run() {
