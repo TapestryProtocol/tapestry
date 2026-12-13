@@ -31,8 +31,8 @@ The story's seven criteria, in its order: AC1 the way in and the head, AC2 the t
 | AC6 | DP2, DP3, DP6: the five facts, labels as stored (unsorted), and every property `{ name, value, type }` sorted by name with its value whole and its Neo4j type (INTEGER, FLOAT, BOOLEAN, STRING, LIST). `neo4jId` is the element id. A tag node answers its own value whole (5,000 characters). A person node and a change entry are read like any node | `test/operations/graph/describe-properties.test.js` | operation |
 | AC7 | AP8: "Reading this node…" while the head reads and while describe-properties reads. A 500 shows "The Explorer could not read this node." with "Try again", which reads again and shows the tab. A 404 from describe-properties shows the not-found card (X49). A 401 or 403 goes to the gate and shows nothing of the graph. A refused head read sends no describe-properties | `test/tapestry-explorer-advanced.test.js` | UI |
 | AC7 | AP9: AdvancedPage.jsx and CopyText.jsx exist. CopyLink.jsx imports CopyText. explorer.css has no `.dark .explorer` selector, so Light and Dark come from the tokens | `test/tapestry-explorer-advanced.test.js` | static |
-| AC7 | DP7: 404 `unknown-node`, 400 `invalid-input` for a bad or missing key, 403 for a stranger, 200 for an admin. The graph's nodes and relationships are unchanged, and no write transaction opens (the fake's log) | `test/operations/graph/describe-properties.test.js` | operation |
-| ADR 7, 9 | AL1: the words X196 to X204, L23 and L25 verbatim. AL9: the alias and the CommonJS include. DP1: the declaration's shape (`node` alone, no `pov`), the catalog's row and counts (97 operations, 33 graph reads), STACK.md (70 built, graph 52, plans 89) and SKILL.md. The wiring suite's S2 and S4 gain `explorerAdvanced` and `/api/tapestry/graph/describe-properties` | `-advanced-lib`, `describe-properties`, `test/tapestry-explorer-wiring.test.js` | unit, static |
+| AC7 | DP7: 404 `unknown-node`, 400 `invalid-input` for a bad key and `missing-input` for none (corrected at Implementation: the loader's code), 403 for a stranger, 200 for an admin. The graph's nodes and relationships are unchanged, and no write transaction opens (the fake's log) | `test/operations/graph/describe-properties.test.js` | operation |
+| ADR 7, 9 | AL1: the words X196 to X204, L23 and L25 verbatim. AL9: the alias and the CommonJS include. DP1: the declaration's shape (`node` alone, no `pov`), the catalog's row with its counts agreeing with its rows (countedProblems), and SKILL.md. No count is stated (see Corrections at Implementation). The wiring suite's S2 and S4 gain `explorerAdvanced` and `/api/tapestry/graph/describe-properties` | `-advanced-lib`, `describe-properties`, `test/tapestry-explorer-wiring.test.js` | unit, static |
 
 ## Edge cases
 
@@ -103,3 +103,12 @@ Updated suites, each failing only where this story changes what it pins:
 ```
 
 AP1 and AP2 check their fixtures before their first failing assertion: the word's page shows a kind line, a trail and its switch, and each non-word page shows its kind line, trail and title. These checks pass on today's code.
+
+## Corrections at Implementation
+
+Four test expectations were wrong, and Implementation corrected them in the test files, each marked "corrected at Implementation". No criterion changed.
+
+- **DP1:** it pinned "At a glance (97 operations)", "Graph reads (33)" and STACK.md's "70 operations are built: graph 52, … plans 89". `operations/catalog-counts` (CC4) forbids any test under test/ to state a count, and `countedProblems` already checks that "At a glance" agrees with the rows. The pins are gone. STACK.md's counts were also stale on staging: the loader registers 78 operations (graph 60) with this story, so STACK.md now reads "78 operations are built: graph 60, … plans 97", not the ADR's "70 … 52 … 89".
+- **DP4:** a z tag's value (86 and 82 characters) is over 80, so its preview is its first 80, not the whole value.
+- **DP7:** the operations loader refuses a missing required input as `missing-input` (400), not `invalid-input`. A malformed key is still `invalid-input`.
+- **AP4:** the square-tag check matched any class containing `explorer-square-tag`, so it counted the shared wrapper `explorer-square-tags`, which NodesTable, WordConcepts and WordPartBlock use too. It now reads the class as a whole token, as `tapestry-explorer-word`'s `hasClass` does.

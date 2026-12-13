@@ -669,7 +669,9 @@ test('AP4 [AC3, AC7]: "tapestryKey" shows the key whole in mono with "Copy key";
     assert(!flat(text(rowOf(p.env.tree, w.X199[2]))).includes(w.X15), 'AP4: and only beside the button pressed');
 
     const labels = rowOf(p.env.tree, w.X199[3]);
-    const tags = labels ? all(labels, (x) => isNode(x) && cls(x).includes('explorer-square-tag')).map((x) => flat(text(x))) : [];
+    // The class as a whole token, as tapestry-explorer-word's hasClass reads it: the wrapper explorer-square-tags is no
+    // tag (corrected at Implementation).
+    const tags = labels ? all(labels, (x) => isNode(x) && cls(x).split(/\s+/).includes('explorer-square-tag')).map((x) => flat(text(x))) : [];
     assert(show(tags) === show(['ListItem', 'JSONSchema', 'TapestryNode']), `AP4: "Labels" shows each label as a square tag, in the order the graph stores them; got ${show(tags)}`);
   });
   await withPage({ at: advancedAddress(K.schema), noClipboard: true }, async (p) => {

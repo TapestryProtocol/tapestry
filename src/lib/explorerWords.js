@@ -272,6 +272,18 @@ const WORDS = {
   X101: 'This graph holds 1 of its 8 core nodes.',
   X178: ['Overview', 'Relationships'],
   X242: 'Open the concept header as a node',
+  // Story tapestry-explorer-nodes #4 (ADR tapestry-explorer-nodes/0004 Decision 7): Advanced, "Neo4j properties".
+  X196: "Advanced. This is the node as the graph stores it. The Explorer only reads.",
+  X197: "Back to {name}",
+  X198: ["Neo4j properties", "Stored JSON"],
+  X199: ["tapestryKey", "Copy key", "Address of this node", "Labels", "Author on record", "Tag nodes · {n}"],
+  X200: "Only the owner and the admins of this instance can open this link.",
+  X201: ["this instance's assistant", "the instance's owner", "another author", "No author recorded"],
+  X202: "A node that a graph operation makes carries this instance's assistant as its author, whoever made it. A change entry says who made a change.",
+  X203: ["Property", "Value"],
+  L23: "Neo4j id",
+  X204: "Neo4j's own id. It can change. Use the tapestryKey.",
+  L25: "{name} · {value}",
   // Story tapestry-explorer-connections #6 (ADR tapestry-explorer-connections/0007): concept parts & tapestry as word.
   T5: "A named group of a concept's elements. A set can sit inside another set.",
   T6: 'The set that holds every element of a concept.',

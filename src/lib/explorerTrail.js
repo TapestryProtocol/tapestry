@@ -9,7 +9,9 @@
  *
  *   addressOf(target, route)    the address of a target, { concept, tab? } or { node, from? }, with a route: the
  *                               target's path, its tab, from when given, then route, left out when it is empty or, for
- *                               a concept, the table "concepts" alone (Decision 1, "Left out when it adds nothing")
+ *                               a concept, the table "concepts" alone (Decision 1, "Left out when it adds nothing").
+ *                               A node's target may carry advanced: then the node's own path, from, advanced, route
+ *                               (ADR tapestry-explorer-nodes/0004 Decision 1)
  *   linkTo(trail, target, { table })  rules (a), (b) and (i), then keep: the address a link opens
  *   tabTo(page, tab)            rule (g): the page on another tab, its route kept
  *   stepLinks(trail)            what each step opens (B25): one entry for the graph step, then one for each step of the
@@ -80,8 +82,11 @@ function addressOf(target, route) {
   } else if (target.relationship) {
     path = relationshipPath(target.relationship.type, target.relationship.from, target.relationship.to);
   } else {
-    path = nodePath(target.node, null, target.tab);
+    // Advanced keeps the node's own path, whatever tab the page was on (ADR tapestry-explorer-nodes/0004 Decision 1).
+    const advanced = typeof target.advanced === 'string' && target.advanced !== '' ? target.advanced : null;
+    path = nodePath(target.node, null, advanced ? null : target.tab);
     if (typeof target.from === 'string' && target.from !== '') params.set('from', target.from);
+    if (advanced) params.set('advanced', advanced);
   }
   const r = routeParam(route, target);
   if (r) params.set('route', r);

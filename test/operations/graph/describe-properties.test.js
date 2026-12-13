@@ -27,7 +27,6 @@ const NAME = 'describe-properties';
 const ROUTE = `/api/tapestry/graph/${NAME}`;
 const DECL = path.join(ROOT, `src/operations/catalog/graph/${NAME}.js`);
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
-const STACK = path.join(ROOT, 'docs/STACK.md');
 const SKILL = path.join(ROOT, 'clients/cli/skill/SKILL.md');
 const ADR = 'ADR tapestry-explorer-nodes/0004';
 
@@ -160,7 +159,7 @@ function answers() {
   return shared;
 }
 
-test('DP1: the declaration is a read for the owner and the admins that takes node alone; the catalog lists it among 33 graph reads and 97 operations; STACK.md counts it; SKILL.md names it', () => {
+test('DP1: the declaration is a read for the owner and the admins that takes node alone; the catalog lists it among the graph reads, its counts agreeing with its rows; SKILL.md names it', () => {
   needDecl();
   const op = require(DECL);
   assert(op.group === 'graph' && op.name === NAME && op.kind === 'read' && op.access === 'owner-and-admins',
@@ -170,11 +169,8 @@ test('DP1: the declaration is a read for the owner and the admins that takes nod
   const doc = fs.readFileSync(CATALOG, 'utf8');
   const prob = OC.countedProblems(doc, 'Graph reads', [NAME]);
   assert(prob.length === 0, `docs/GRAPH_OPERATIONS_CATALOG.md (${ADR} Decision 9): ${show(prob)}`);
-  assert(/At a glance \(97 operations\)/.test(doc) && /Graph reads \(33\)/.test(doc),
-    `the catalog reads "At a glance (97 operations)" and "Graph reads (33)" (${ADR} Decision 9); recount by hand after a merge that brings another operation`);
-  const stack = fs.readFileSync(STACK, 'utf8');
-  assert(/70 operations are built: graph 52,/.test(stack) && /plans 89\./.test(stack),
-    `docs/STACK.md reads "70 operations are built: graph 52, … plans 89." (${ADR} Decision 9)`);
+  // No count is stated here: operations/catalog-counts (CC4) forbids it, and countedProblems already checks that
+  // "At a glance" agrees with the rows (corrected at Implementation).
   const skill = fs.readFileSync(SKILL, 'utf8');
   assert(skill.includes('`graph describe-properties`'), `clients/cli/skill/SKILL.md names \`graph describe-properties\` (${ADR} Decision 9)`);
 });
@@ -219,8 +215,9 @@ test('DP4: the tag nodes: every one, ordered by type and then tapestryKey, each 
     { tapestryKey: uk(17), type: 'json', preview: BIG_JSON.slice(0, 80), length: BIG_JSON.length, workedOutName: `json ${of}` },
     { tapestryKey: uk(11), type: 'name', preview: SCHEMA_NAME, length: SCHEMA_NAME.length, workedOutName: `name ${of}` },
     { tapestryKey: uk(14), type: 'o', preview: null, length: null, workedOutName: `o ${of}` },
-    { tapestryKey: uk(15), type: 'z', preview: `39998:${TA}:written-content`, length: `39998:${TA}:written-content`.length, workedOutName: `z ${of}` },
-    { tapestryKey: uk(16), type: 'z', preview: `39998:${TA}:json-schema`, length: `39998:${TA}:json-schema`.length, workedOutName: `z ${of}` },
+    // A z tag's value (86 and 82 characters) is over 80, so its preview is its first 80 (corrected at Implementation).
+    { tapestryKey: uk(15), type: 'z', preview: `39998:${TA}:written-content`.slice(0, 80), length: `39998:${TA}:written-content`.length, workedOutName: `z ${of}` },
+    { tapestryKey: uk(16), type: 'z', preview: `39998:${TA}:json-schema`.slice(0, 80), length: `39998:${TA}:json-schema`.length, workedOutName: `z ${of}` },
   ];
   assert(d.tags.total === 7, `tags.total is 7; got ${show(d.tags.total)}`);
   assert(show(d.tags.items) === show(want), `tags.items (${ADR} Decision 2: "Order: by type, then by the tag's tapestryKey"; preview the first 80 characters, length the whole, null for no value; W7 with this node's name); got ${show(d.tags.items)}`);
@@ -263,11 +260,12 @@ test('DP6: a tag node answers its own value whole, a person node its two propert
     `a change entry is read like any node, byPubkey whole among its raw properties (story, settled readings); got ${show(c.properties.map((x) => x.name))}`);
 });
 
-test('DP7: the refusals: 404 unknown-node for a key the graph lacks, 400 invalid-input for a bad or missing key, 403 for a stranger; an admin is answered; the read writes nothing', () => {
+test('DP7: the refusals: 404 unknown-node for a key the graph lacks, 400 invalid-input for a bad key and missing-input for none, 403 for a stranger; an admin is answered; the read writes nothing', () => {
   const { a, file, before } = answers();
   refused(a, 'missing', 404, 'unknown-node', 'node');
   refused(a, 'bad-key', 400, 'invalid-input', 'node');
-  refused(a, 'no-key', 400, 'invalid-input', 'node');
+  // The operations loader refuses a missing required input as missing-input (corrected at Implementation).
+  refused(a, 'no-key', 400, 'missing-input', 'node');
   const st = a.req('schema-stranger');
   assert(st.status === 403, `a stranger is refused 403 (access owner-and-admins); got ${st.status} ${show(st.body).slice(0, 300)}`);
   ok(a, 'schema-admin');

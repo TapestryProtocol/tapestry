@@ -1480,7 +1480,8 @@
   border-color: var(--text-muted);
 }
 
-/* Non-word nodes: standalone Advanced label and What changed sub-table (tapestry-explorer-nodes #2; ADR 0002). */
+/* Non-word nodes: the standalone Advanced link and What changed sub-table (tapestry-explorer-nodes #2; ADR 0002;
+   the link: tapestry-explorer-nodes #4, ADR 0004 Decision 8). */
 .explorer .explorer-advanced-solo {
   align-self: flex-start;
   padding-inline: 0;
@@ -1599,4 +1600,63 @@
   .explorer .explorer-enum-compare {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* A node's Advanced, "Neo4j properties" (tapestry-explorer-nodes #4; ADR tapestry-explorer-nodes/0004 Decisions 3 and
+   4; R3-AdvancedNeo4j, R3-AdvancedTagNode). "Advanced" in a tab row is a plain .explorer-tab: no ground, no edge, the
+   link color, 44 px high. "Back to {name}" stands beside the title in .explorer-title-row. The field list is the card
+   "Fields"'s table (.explorer-field-list) in a card no wider than --container-prose; the key and the short address each
+   sit on one line with their copy button, wrapping anywhere. The raw table is a table card: "Property" at 30% and
+   "Value" at 70%, a hairline between rows, names and values in mono, wrapping anywhere, with no sort. */
+.explorer .explorer-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.explorer .explorer-advanced-copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.explorer .explorer-advanced-copy-row > .mono,
+.explorer .explorer-advanced-tag-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-advanced-tags {
+  gap: var(--space-2);
+}
+.explorer .explorer-advanced-raw {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-raw-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.explorer .explorer-raw-table th,
+.explorer .explorer-raw-table td {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-raw-table thead th {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-raw-table thead th:first-child {
+  width: 30%;
+}
+.explorer .explorer-raw-table thead th:last-child {
+  width: 70%;
+}
+.explorer .explorer-raw-table tr + tr {
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-raw-table tbody th {
+  font-weight: var(--font-weight-body);
+}
+.explorer .explorer-raw-table td {
+  white-space: pre-wrap;
 }
