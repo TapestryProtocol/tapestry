@@ -404,6 +404,13 @@ const WORDS = {
   X209: ['Where', '{place} holds', '{place} holds', 'Show all {n}'],
   X210: ['Comparing…', 'Waiting for {place}'],
   X211: 'Holds · not read',
+  // Story tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and three-state words.
+  X30: 'The Explorer could not read the graph.',
+  X31: 'Neo4j did not answer.',
+  X32: "Try again. If it keeps failing, the instance's owner can check Neo4j from the Dashboard.",
+  X34: 'The graph took too long to answer. Try again.',
+  X48: 'The Explorer did not compare the places, because it could not read one of them.',
+  AN10: 'Show details of this failure',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

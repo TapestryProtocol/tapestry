@@ -2452,3 +2452,28 @@
 .explorer .explorer-compared-note {
   padding-top: var(--space-1);
 }
+
+/* Story tapestry-explorer-finish #3: P15 whole-page graph failure panel and status h1 */
+.explorer .explorer-graph-failure {
+  max-width: var(--container-prose);
+}
+.explorer .explorer-failure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-failure-detail {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  border: var(--line-1) solid var(--border-hairline);
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-status > h1 {
+  margin: 0;
+  font-weight: var(--font-weight-body);
+  color: var(--text-muted);
+}

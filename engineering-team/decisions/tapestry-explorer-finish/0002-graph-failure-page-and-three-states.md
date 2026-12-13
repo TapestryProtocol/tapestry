@@ -18,7 +18,7 @@ Most individual Explorer parts already handle reading, failure (`X43`/`X35`/`X36
 ### Decision 1: Pure failure classification & redaction module (`src/lib/explorerFailure.js`)
 
 New zero-require CommonJS module aliased as `@tapestry/explorerFailure` in `ui/vite.config.js`:
-- `classifyFailure(status, body, networkError)` classifies `'timeout'` (`408`, `504`, timeout code/message), `'graph-unreachable'` (`0`, `502`, `503`, Neo4j/connection code/message), and `'part-failed'` (all other errors, preserving existing `X43` behavior on ordinary `500` errors).
+- `classifyFailure(status, body, networkError)` classifies `'timeout'` (`408`, `504`, timeout code/message), `'graph-unreachable'` (`502`, `503`, Neo4j/backend connection code/message), and `'part-failed'` (all other errors including generic client network failures without Neo4j unavailability signals, preserving existing `X43` behavior).
 - `isGraphFailure(failure)` returns `true` for `'graph-unreachable'` and `'timeout'`.
 - `sanitizeFailureDetail(status, body, networkError)` replaces URLs (`bolt://`, `neo4j://`, `https://`, etc.), IPv4/host:port strings, Unix/Windows file paths, Nostr bech32 identifiers, UUIDs (`tapestryKey`), and >=32-hex keys with `[redacted]` before exposing any diagnostic line.
 

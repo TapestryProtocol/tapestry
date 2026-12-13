@@ -61,7 +61,7 @@ function W() {
     RA7: one('RA7'), RA8: one('RA8'), RA9: one('RA9'), RA10: one('RA10'), RA11: one('RA11'), RA12: one('RA12'),
     RA13: words('RA13'), RA14: words('RA14'), RA15: words('RA15'),
     AN8: words('AN8'), L4: one('L4'), L7: one('L7'), L15: one('L15'),
-    X8: one('X8'), X33: words('X33'), X46: one('X46'), X47: one('X47'), X83: one('X83'), X133: one('X133'),
+    X8: one('X8'), X33: words('X33'), X46: one('X46'), X47: one('X47'), X48: one('X48'), X83: one('X83'), X133: one('X133'),
     X196: one('X196'), X197: one('X197'), X198: words('X198'), X199: words('X199'),
     X205: words('X205'), X206: words('X206'), X207: words('X207'), X208: words('X208'), X209: words('X209'), X210: words('X210'), X211: one('X211'),
   };
@@ -585,13 +585,13 @@ test('SP7: independent loading (L15, X210) and independent LMDB/Neo4j failures (
     lmdbGate.release();
     await calm(p);
     const failedText = body(p);
-    assert(failedText.includes(w.X46) && failedText.includes(w.X47), 'SP7: both X46 and X47 shown independently');
+    assert(failedText.includes(w.X46) && failedText.includes(w.X47) && failedText.includes(w.X48), 'SP7: both X46 and X47 plus X48 on Compared');
     const retryButtons = buttonsNamed(p.env.tree, w.X33[0]);
     assert(retryButtons.length === 2, 'SP7: each failed card has its own Try again button');
     await press(p, retryButtons[1]);
     const recovered = body(p);
     assert(!recovered.includes(w.X46) && recovered.includes(fill(w.RA11, { date: '16 Nov 2026, 07:21 UTC' })), 'SP7: Try again recovers Tapestry JSON alone');
-    assert(recovered.includes(w.X47), 'SP7: untouched failed card stays failed');
+    assert(recovered.includes(w.X47) && recovered.includes(w.X48), 'SP7: untouched failed card stays failed and Compared keeps X48');
   });
 
   await withPage({ at: `/explorer/node/${K.rover}?advanced=stored`, responder: () => err(401, 'unauthorized'), role: 'visitor' }, async (p) => {

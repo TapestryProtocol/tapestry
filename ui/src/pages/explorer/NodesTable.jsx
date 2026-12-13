@@ -6,14 +6,16 @@ import {
   PAGE, FILTER_PAUSE, LABELS, SPEC, requestOf, pagedOf, labelsTail, kindWords, shownName, nameCaption, labelTags,
   conceptsCell, settleLabels, overOf, labelOff,
 } from '@tapestry/explorerNodes';
+import { isGraphFailure } from '@tapestry/explorerFailure';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import GraphFailurePanel from './GraphFailurePanel';
 import MoreList from './MoreList';
 import NothingToShow from './NothingToShow';
 import Skeleton from './Skeleton';
 import SquareTag from './SquareTag';
-import { IN, READING, readPage, useReadOne } from './readAll';
+import { IN, READING, readPageResult, useReadOne } from './readAll';
 import useTableView from './useTableView';
 import { useTrailLinks } from './useTrail';
 import { usePanels } from './PanelsContext';
@@ -88,7 +90,7 @@ function nameWords(row, to = null) {
   );
 }
 
-export default function NodesTable({ onReadStatus }) {
+export default function NodesTable({ onReadStatus, onGraphFailure }) {
   const { link } = useTrailLinks();
   const { openPreview, selectedPreviewKey } = usePanels();
   const labelsRead = useReadOne(COUNTS, { pov: 'everyone' }, (data) => (Array.isArray(data.labels)
@@ -104,6 +106,7 @@ export default function NodesTable({ onReadStatus }) {
   const shownKey = useRef(null);
   // The request whose read failed, until the next read starts.
   const [failed, setFailed] = useState(null);
+  const [listFailure, setListFailure] = useState(null);
   const [run, setRun] = useState(0);
 
   const settle = (v) => {
@@ -128,14 +131,21 @@ export default function NodesTable({ onReadStatus }) {
   useEffect(() => {
     if (key === null) return undefined;
     setFailed(null);
+    setListFailure(null);
     if (key === shownKey.current) return undefined;
     const asked = asking.current;
     let live = true;
     (async () => {
-      const data = await readPage(LIST, new URLSearchParams(key), null);
+      const res = await readPageResult(LIST, new URLSearchParams(key), null);
       if (!live) return;
-      if (data && data.refused) { onReadStatus(data.refused); return; }
-      if (!data || !Array.isArray(data.nodes) || typeof data.offset !== 'number') { setFailed(key); return; }
+      if (res.refused) { onReadStatus(res.refused); return; }
+      const data = res.data;
+      if (!data || !Array.isArray(data.nodes) || typeof data.offset !== 'number') {
+        setListFailure(res.failure || null);
+        setFailed(key);
+        return;
+      }
+      setListFailure(null);
       const held = new URLSearchParams(key);
       held.set('offset', String(data.offset));
       shownKey.current = held.toString();
@@ -145,6 +155,7 @@ export default function NodesTable({ onReadStatus }) {
   }, [key, run, onReadStatus]);
   const retry = useCallback(() => {
     setFailed(null);
+    setListFailure(null);
     setRun((n) => n + 1);
   }, []);
 
@@ -154,6 +165,10 @@ export default function NodesTable({ onReadStatus }) {
   const over = shown ? overOf(shown.answer, shown.view, WORDS) : null;
   // A read from that state, or its failure, shows as a first read does.
   const firstRead = !shown || (over !== null && (reading || failedNow));
+  const initialGraphFail = firstRead && failedNow && isGraphFailure(listFailure) ? listFailure : null;
+  useEffect(() => {
+    if (onGraphFailure) onGraphFailure(initialGraphFail);
+  }, [initialGraphFail, onGraphFailure]);
   const paged = shown && !over ? pagedOf(shown.answer, view, reading, shown.view) : null;
   const wordKey = shown ? shown.answer.wordKey : null;
 
@@ -226,7 +241,13 @@ export default function NodesTable({ onReadStatus }) {
 
   let body;
   if (firstRead) {
-    body = failedNow ? <FailurePanel title={fill(WORDS.X43, { name: FILLS.theNodes })} onTryAgain={retry} /> : <Skeleton />;
+    if (failedNow) {
+      body = isGraphFailure(listFailure)
+        ? <GraphFailurePanel failure={listFailure} onTryAgain={retry} />
+        : <FailurePanel title={fill(WORDS.X43, { name: FILLS.theNodes })} onTryAgain={retry} />;
+    } else {
+      body = <Skeleton />;
+    }
   } else if (over) {
     body = (
       <>

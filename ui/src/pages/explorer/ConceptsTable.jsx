@@ -11,7 +11,9 @@ import ExplorerTable from './ExplorerTable';
 import Parts from './Parts';
 import { useTrailLinks } from './useTrail';
 import Skeleton from './Skeleton';
+import { isGraphFailure } from '@tapestry/explorerFailure';
 import FailurePanel from './FailurePanel';
+import GraphFailurePanel from './GraphFailurePanel';
 import NothingToShow from './NothingToShow';
 import { readAll } from './readAll';
 import { buildTableListSnapshot, usePanels } from './PanelsContext';
@@ -51,10 +53,11 @@ const NOUN = { one: WORDS.L20[1], many: WORDS.L20[0], thing: FILLS.thing, things
 const nameOf = (row) => (typeof row.name === 'string' && row.name !== '' ? row.name : null);
 const descriptionOf = (row) => (typeof row.description === 'string' && row.description !== '' ? row.description : null);
 
-export default function ConceptsTable({ onReadStatus }) {
+export default function ConceptsTable({ onReadStatus, onGraphFailure }) {
   const { link } = useTrailLinks();
   const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const [names, setNames] = useState(NAMES.reading);
+  const [namesFailure, setNamesFailure] = useState(null);
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState(COUNTS.pending);
   const [placement, setPlacement] = useState(COUNTS.pending);
@@ -76,10 +79,18 @@ export default function ConceptsTable({ onReadStatus }) {
     let live = true;
     (async () => {
       const read = [];
-      const end = await readAll(LIST, NAMES_QUERY, 'concepts', () => live, (page) => { read.push(...page); });
+      let lastFailure = null;
+      const end = await readAll(LIST, NAMES_QUERY, 'concepts', () => live, (page) => { read.push(...page); }, (f) => { lastFailure = f; });
       if (end === null) return;
       if (end.refused) { onReadStatus(end.refused); return; }
-      if (end === COUNTS.failed) { setNames(NAMES.failed); return; }
+      if (end === COUNTS.failed) {
+        setNamesFailure(lastFailure);
+        setNames(NAMES.failed);
+        if (onGraphFailure && isGraphFailure(lastFailure)) onGraphFailure(lastFailure);
+        return;
+      }
+      setNamesFailure(null);
+      if (onGraphFailure) onGraphFailure(null);
       setRows(read);
       setNames(namesDone(read));
       if (read.length) {
@@ -88,7 +99,7 @@ export default function ConceptsTable({ onReadStatus }) {
       }
     })();
     return () => { live = false; };
-  }, [namesRun, onReadStatus]);
+  }, [namesRun, onReadStatus, onGraphFailure]);
 
   useEffect(() => {
     if (!placementRun) return undefined;
@@ -119,6 +130,7 @@ export default function ConceptsTable({ onReadStatus }) {
 
   const readNames = useCallback(() => {
     setOpened(false);
+    setNamesFailure(null);
     setNames(NAMES.reading);
     setNamesRun((n) => n + 1);
   }, []);
@@ -223,7 +235,9 @@ export default function ConceptsTable({ onReadStatus }) {
 
   let body;
   if (names === NAMES.failed) {
-    body = <FailurePanel title={fill(WORDS.X43, { name: FILLS.concepts })} onTryAgain={readNames} />;
+    body = isGraphFailure(namesFailure)
+      ? <GraphFailurePanel failure={namesFailure} onTryAgain={readNames} />
+      : <FailurePanel title={fill(WORDS.X43, { name: FILLS.concepts })} onTryAgain={readNames} />;
   } else if (names === NAMES.empty) {
     body = <NothingToShow title={WORDS.L16.title} body={fill(WORDS.L16.body, { graph: FILLS.graph })} />;
   } else if (names === NAMES.in && !shows && choiceUnread) {

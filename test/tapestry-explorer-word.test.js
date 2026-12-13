@@ -1160,7 +1160,7 @@ test('WP11: while the page read runs, the main area reads "Reading this word…"
     const cards = cardsIn(tree);
     const titleBars = hiddenBars(tree).filter((b) => !cards.some((c) => contains(c, b)));
     assert(titleBars.length >= 1 && cards.length === 1 && hiddenBars(cards[0]).length >= 1, `WP11: a bar for the title on the page ground and one mounted card of bars, as the concept page (${ADR} Decision 7); got ${titleBars.length} bar(s) outside a card, ${cards.length} card(s)`);
-    assert(h1s(tree).length === 0 && reads(p, 'check').length === 0, `WP11: no title yet, and check-node waits for the page read, which says whether a row stands (${ADR} Decision 7: X133 "and check-node is not called"); check reads ${reads(p, 'check').length}`);
+    assert(show(h1s(tree)) === show([reading]) && reads(p, 'check').length === 0, `WP11: X85 caption stands as h1 while reading, and check-node waits for the page read (${ADR} Decision 7: X133 "and check-node is not called"); check reads ${reads(p, 'check').length}`);
     held.release(null);
     await calm(p);
     assert(show(h1s(p.env.tree)) === show(['Rover']) && !hasText(p.env.tree, reading) && reads(p, 'check').length === 1, 'WP11: once it answers, the head and the cards follow, and check-node reads');
