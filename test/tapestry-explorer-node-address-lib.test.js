@@ -3,7 +3,7 @@
  * tapestry-explorer-connections #2: the reader of a node's address, and where an agent or a tool reads a node's link.
  *
  * Story: engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md
- * ADR:   engineering-team/decisions/tapestry-explorer-connections/0002-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-connections/0004-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md
  * Plan:  engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.test-plan.md
  *
  * Stack-free and pure. `nodeAddressOf(pathname)` in src/lib/explorerAddress.js (ADR Decision 1, as Amendment 1 changes
@@ -23,15 +23,22 @@
  *   NA3  one segment, a key in small letters: open with it; a trailing slash or doubled slashes change nothing
  *   NA4  one segment holding no key: open with the segment as decoded (Amendment 1)
  *   NA5  the key's boundary: a hex digit or a hyphen next to the run makes it no key
- *   NA6  one key in another form: capital letters, marks a chat or a mail adds, more path before or after: found, in
- *        small letters
- *   NA7  the same key twice is one key: found
+ *   NA6  one key in another form: capital letters, marks a chat or a mail adds, more path before it: found, in small
+ *        letters
+ *   NA7  the same key twice is one key: found, unless the first is written as the short address writes it (NA12)
  *   NA8  two keys, or more than one segment and no key: none, with what the address held
  *   NA9  an escape that does not decode is kept as it arrived, and a key beside it still counts
  *   NA10 the path's first two segments in either case, as the router matches them
  *   NA11 explorerAddress.js stays plain CommonJS with no require (CL1 holds it too) and exports nodeAddressOf
  *   LK1  the tapestry skill's section "A link to a node, for your person" (criterion 7; ADR Decision 5)
  *   LK2  the operations catalog's convention "A node's link, for a person" (criterion 7; ADR Decision 5)
+ *   NA12 the word page's routes from story 5 (Amendment 3): the key written so, then more path holding no other key,
+ *        is open; a segment holding no key, then "relationships", is open; a key written another way before
+ *        "relationships" is found
+ *
+ * EXPECTED NOW (the merge with staging, Amendment 3): NA12 passes with the merge's reader; it would fail on the reader
+ * of round 3, which answered found for more path after a key and none for a segment holding no key before
+ * "relationships". NA6 and NA7 lose those cases to it.
  *
  * EXPECTED NOW (pre-implementation): NA1 to NA11 FAIL, since explorerAddress.js exports no nodeAddressOf. LK1 and LK2
  * FAIL: the skill has no such section and the catalog no such convention.
@@ -44,7 +51,7 @@ const ROOT = path.resolve(__dirname, '..');
 const LIB = path.join(ROOT, 'src/lib/explorerAddress.js');
 const SKILL = path.join(ROOT, 'clients/cli/skill/SKILL.md');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
-const ADR = 'ADR tapestry-explorer-connections/0002';
+const ADR = 'ADR tapestry-explorer-connections/0004';
 const NL = String.fromCharCode(10);
 
 const tests = [];
@@ -118,13 +125,13 @@ test('NA6: one tapestryKey in any other way answers found, the key in small lett
     `${String.fromCharCode(0x201C)}${K1}${String.fromCharCode(0x201D)}`, `key:${K1}`, `${K1}g`, `g${K1}`, `${up}.`,
   ];
   for (const rest of raw) expect(pathOf(encodeURIComponent(rest)), { form: 'found', key: K1 }, `one key with something around it, as a chat or a mail leaves it (Decision 1, "found"; criterion 5); the segment as the browser holds it, percent-encoded`);
-  for (const rest of [`${K1}/more`, `${K1}/x/y`, `x/${K1}`, `explorer/node/${K1}`, `${up}/more`, `${K1}./`]) {
-    expect(`${AT}${rest}`, { form: 'found', key: K1 }, 'more path before or after the key (criterion 5)');
+  for (const rest of [`x/${K1}`, `explorer/node/${K1}`, `${up}/more`, `${up}/relationships`, `${K1}./`, `${K1}./more`]) {
+    expect(`${AT}${rest}`, { form: 'found', key: K1 }, 'more path before the key, or after a key not written as the short address writes it (criterion 5; Amendment 3)');
   }
 });
 
 test('NA7: the same key twice, in either case, is one key: found', () => {
-  for (const rest of [`${K1}/${K1}`, `${K1}/${K1.toUpperCase()}`, `${K1},${K1}`]) expect(pathOf(rest), { form: 'found', key: K1 }, 'a key found twice is one key (Decision 1)');
+  for (const rest of [`${K1.toUpperCase()}/${K1}`, `x/${K1}/${K1}`, `${K1},${K1}`]) expect(pathOf(rest), { form: 'found', key: K1 }, 'a key found twice is one key (Decision 1)');
 });
 
 test('NA8: two keys, or more than one segment holding no key, answer none with the rest as decoded, its segments joined by /', () => {
@@ -233,7 +240,7 @@ test('LK2 [AC7]: the operations catalog\'s conventions say the same in a bullet 
   if (!/\bopens? no page\b|\bnever opens?\b/i.test(t)) missing.push('that tools open no page (criterion 7: "says the same")');
   if (!/\beach node\b/i.test(t)) missing.push('a link for each node');
   if (!/\bD62\b/.test(t)) missing.push('PRD D62');
-  if (!/tapestry-explorer-connections\/0002/.test(t)) missing.push('ADR tapestry-explorer-connections/0002');
+  if (!/tapestry-explorer-connections\/0004/.test(t)) missing.push('ADR tapestry-explorer-connections/0004');
   assert(!missing.length, `the bullet says ${missing.join('; ')} (Decision 5)`);
 });
 
@@ -262,3 +269,13 @@ async function run() {
 module.exports = { run };
 
 if (require.main === module) run().then((r) => process.exit(r.fail ? 1 : 0));
+
+test('NA12: the word page\'s routes from story 5: the key written so, then more path holding no other key, is open; a segment holding no key, then "relationships", is open (Amendment 3)', () => {
+  for (const rest of [`${K1}/relationships`, `${K1}/more`, `${K1}/x/y`, `${K1}/overview`, `${K1}/${K1}`, `${K1}/${K1.toUpperCase()}`, `${K1}/`]) {
+    expect(`${AT}${rest}`, { form: 'open', key: K1 }, 'the key first, as the short address writes it: the routes take the rest, its tab or its "Overview" with the query kept (Amendment 3, item 2)');
+  }
+  expect(`${AT}hello/relationships`, { form: 'open', key: 'hello' }, 'a segment holding no key, then a word\'s tab: the page reads it and the graph refuses it, as on its own (Amendment 3, item 2; Amendment 1)');
+  expect(`${AT}hello/overview`, { form: 'none', held: 'hello/overview' }, '"overview" is no path segment of a word\'s, so this is more than one segment with no key');
+  expect(`${AT}hello/relationships/x`, { form: 'none', held: 'hello/relationships/x' }, 'a tab and more after it hold no key: none');
+  expect(`${AT}${K1}/relationships/${K2}`, { form: 'none', held: `${K1}/relationships/${K2}` }, 'two keys stay two keys after a tab');
+});

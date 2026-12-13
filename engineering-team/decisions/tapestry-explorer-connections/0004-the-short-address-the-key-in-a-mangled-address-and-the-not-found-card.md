@@ -1,8 +1,9 @@
-# ADR 0002: The short address, the key in a mangled address, and the not-found card
+# ADR 0004: The short address, the key in a mangled address, and the not-found card
 
 **Status:** Accepted
 **Date:** 2026-12-12
 **Story:** `engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md`
+**Number:** 0002 on this story's branch until the merge with staging; 0004 since (Amendment 3, item 1).
 
 ## Context
 
@@ -247,3 +248,25 @@ There were two ways out. One re-keys those suites and their fake graphs as UUIDs
 **8. This machine (item 5).** The skill's sentence for a local instance names `localhost`, `127.0.0.1` and `[::1]`, as its "Choose the instance" does.
 
 Round 2's other findings change tests and comments only.
+
+## Amendment 3 (the merge with staging, 2026-12-12; to be ratified by the owner before the merge into staging): story 5's word tabs, and this ADR's number
+
+**Found at the merge.** While this story was in review, two other stories of this epic reached staging: #5, a word's Relationships tab, with ADR `0002-a-words-relationships-tab`, and #7, a relationship's page, with ADR `0003`. Two things follow.
+
+**1. This ADR's number.** It was 0002 on this story's branch, but story 5's ADR took 0002 on staging first. This ADR is now 0004. Every citation of it in this story's files says 0004. Story 5's citations of its own 0002 stand.
+
+**2. The word page's routes.** Story 5 made `node/:key` a parent route with three children:
+- the word's own address opens its Overview;
+- `relationships` opens its Relationships tab;
+- `*` moves any other path under the word to its Overview, with the address's query kept (`ToWordOverview`; story 5's WRP2 pins this).
+
+So this story changes as follows:
+- **The route.** Decision 2's `node/:key/*` goes. Story 5's `*` child already brings more path after a key to `WordPage`, so its guard still reads every node address.
+- **The change to Decision 1, as Amendments 1 and 2 change it.** `open` now means "the routes take it as they are". That is either of these:
+  - One segment holding no key (Amendment 1), alone or followed by `relationships`.
+  - The key first, written as the short address writes it, under `/explorer/node` written so, then anything that holds no other key. `{key}/relationships` is the word's Relationships tab. Any other path after the key goes to story 5's `*` child.
+- **`found`, `none` and `empty` are unchanged.** A key written another way, or with more path before it, moves to the short address with no query. No key, or two keys, shows the card. The one exception: a segment holding no key, followed by `relationships`, is `open`.
+- **`found` opens the Overview**, not a tab. `/explorer/node/{KEY}/relationships` moves to `/explorer/node/{key}`.
+- **One difference from criterion 5.** An address that has more path after a correctly written key and a route in its query, such as `/explorer/node/{key}/more?route=…`, now keeps its route. That is what story 5 does for any unknown path under a word. A key with something around it still loses its query.
+
+**What stays.** Every other decision and amendment.

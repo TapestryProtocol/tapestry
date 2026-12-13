@@ -702,7 +702,7 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* The not-found card of P14 (ADR tapestry-explorer-connections/0002 Decision 3; R3-NotFound): its lines stand at the
+/* The not-found card of P14 (ADR tapestry-explorer-connections/0004 Decision 3; R3-NotFound): its lines stand at the
    start, no wider than the prose container; the key, or what the address held, wraps anywhere; each link is 44 px
    high. */
 .explorer .explorer-no-node {
@@ -771,6 +771,10 @@
   background: var(--surface-card);
   color: var(--text-body);
   font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-tab-plain {
+  color: var(--text-muted);
+  cursor: default;
 }
 
 /* "Overview": its cards one under another. A mounted card has --space-6 of padding and holds its title in h4, then
@@ -1383,4 +1387,67 @@
 }
 .explorer .explorer-picture-table-link:hover {
   color: var(--text-link);
+}
+
+/* Word Relationships tab (tapestry-explorer-connections #5; ADR 0002 Decision 4; B26). */
+.explorer .explorer-word-rel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.explorer .explorer-word-rel-caption {
+  margin: 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-word-rel-head {
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+.explorer .explorer-word-rel-heading {
+  margin: 0;
+}
+.explorer .explorer-word-rel-other {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.explorer .explorer-word-rel-foot-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.explorer .explorer-word-rel-foot-note p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* Relationship page (tapestry-explorer-connections #7; ADR 0003). */
+.explorer .explorer-rel-dl {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-rel-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-rel-row:first-child {
+  border-top: 0;
+}
+.explorer .explorer-rel-dt {
+  margin: 0;
+  color: var(--text-muted);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-rel-dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-bar-record {
+  width: var(--input-w);
+  height: var(--skeleton-h);
 }

@@ -21,12 +21,18 @@
  *   SS9   nothing is signed; callers; an admin's set is the admin's; the command; the list and /docs
  *   SS10  a new property node takes its plain address, else the first free nonce, never one another node holds: one
  *         held plain address, and two new siblings whose keys slug alike (Decision 5; review round 2, blocking 1)
+ *
+ * Story graph-operations-first-slice #127 (ADR graph-operations-first-slice/0127 Decisions 1 and 3; its test plan):
+ *   SS11 beagle, made before this story: set-schema brings its Properties Set fully in line, the new field's node an
+ *        element; gadget's, made by create-concept, holds every node of its tree after its sets
+ *   SS12 the declaration's answer has propertiesSet, an object or null
  */
 
 const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const P = require('../../helpers/propertyGraph');
+const PSG = require('../../helpers/propertiesSetGraph');
 const G = require('../../helpers/graphFake');
 
 const { ROOT, TA, ADMIN, assert, show, tmp } = S;
@@ -323,6 +329,32 @@ test('SS10: a new property node takes its plain address, else the first free non
     `Price and price slug alike: one takes the plain address, and the other skips the held ~1 for ~2; got ${show({ Price: at('Price'), price: at('price') })}`);
   const dup = twice(S.readState(file));
   assert(dup.length === 0, `no address is held by two nodes; got ${show(dup)}`);
+});
+
+// ── Story graph-operations-first-slice #127 (ADR 0127 Decisions 1 and 3) ──
+const yesPs = (x) => x === true || x === 1;
+
+test('SS11 [127 AC2; ADR 0127 Decision 3]: beagle, made before this story: set-schema brings its Properties Set fully in line, weight\'s node among its elements; gadget\'s holds every node of its tree after its sets', async () => {
+  const { a, ctx } = await main();
+  const x = a.req('beagle-set');
+  assert(x.status === 200, `beagle-set must answer 200; got ${x.status} ${show(x.body)}`);
+  const d = x.body.data;
+  assert(Object.prototype.hasOwnProperty.call(d, 'propertiesSet'), `the answer has propertiesSet; got the keys ${show(Object.keys(d))}`);
+  const g = S.readState(ctx.file);
+  const sup = ctx.k.supersets.property;
+  const beagle = ctx.k.beagle;
+  const ps = d.propertiesSet;
+  assert(ps && ps.key === PSG.propertiesSetsOf(g, beagle)[0] && yesPs(ps.labelled) && yesPs(ps.linked), `labelled and linked; got ${show(ps)}`);
+  assert(PSG.inLine(g, beagle, sup), `beagle's is in line; got ${show(PSG.stateOf(g, beagle, sup))}`);
+  const weight = P.treeOf(g, beagle).find((r) => r.name === 'weight');
+  assert(weight && P.out(g, ps.key, 'HAS_ELEMENT').includes(weight.key), 'weight\'s node is an element');
+  assert(PSG.inLine(g, ctx.made.gadget.conceptHeader, sup), `gadget's is in line after its sets; got ${show(PSG.stateOf(g, ctx.made.gadget.conceptHeader, sup))}`);
+});
+
+test('SS12 [127; ADR 0127 Decision 3, 9]: set-schema\'s declared answer has propertiesSet, an object or null, described', () => {
+  const decl = require(path.join(ROOT, 'src/operations/catalog/graph/set-schema.js'));
+  const f = decl.result && decl.result.schema && decl.result.schema.properties && decl.result.schema.properties.propertiesSet;
+  assert(f && f.nullable === true && /Properties Set|set of properties/i.test(String(f.description)), `result.schema.properties.propertiesSet, nullable, described; got ${show(f)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

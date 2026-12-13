@@ -1,7 +1,7 @@
 # Test Plan: Story 2 — Opening a node from its tapestryKey, and Not found
 
 **Story:** `engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md`
-**ADR:** `engineering-team/decisions/tapestry-explorer-connections/0002-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md`, with its Amendment 1 (ratified at this gate)
+**ADR:** `engineering-team/decisions/tapestry-explorer-connections/0004-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md`, with its Amendment 1 (ratified at this gate)
 **Date:** 2026-12-12
 **Loom:** A11.8
 
@@ -9,7 +9,7 @@
 
 Both suites are stack-free.
 
-- **New:** `test/tapestry-explorer-node-address-lib.test.js`, with NA1 to NA11 for the pure reader and LK1 and LK2 for the skill's and the catalog's text.
+- **New:** `test/tapestry-explorer-node-address-lib.test.js`, with NA1 to NA12 for the pure reader (NA12 from the merge with staging) and LK1 and LK2 for the skill's and the catalog's text.
 - **Gains tests:** `test/tapestry-explorer-trail.test.js`, the connections epic's rendered suite, gains NK0 to NK8 on its harness (NK7 from review round 1, NK8 from round 2). No suite in this repository requires another, and a copy of that harness would add some 600 lines, so the tests go into the suite itself.
 
 | Criterion | Tests | Level |
@@ -133,6 +133,18 @@ Round 2 found six non-blocking things, and the owner chose to fix them too. The 
 | 6. The prefix, as decoded (item 7) | NA10 gains `/explor%65r/node/{key}` and `/explorer/n%6Fde/{key}` (found). NK5's prefix loop gains `/explor%65r/node/` | the reader answers null, and the word page opens with no key |
 | Round 3: the scan blanked a `%XX` that a `%25` wrote (item 4) | NA9 gains `%25{key}` (found) and `{key}/%25{other key}` (none) | `%25{key}` decodes to `%12…`, and the scan blanked `%12`, so the key was lost |
 | 6. This machine (item 8) | LK1 checks `127.0.0.1` and `[::1]` | the sentence names localhost only |
+
+## The merge with staging (Amendment 3)
+
+Stories 5 and 7 of this epic reached staging while this story was in review. Story 5 gave the word page child routes, so more path after a key now reaches the word's tab or its "Overview". The reader changed to match, and so did these tests:
+
+| Change | Tests | Fails on round 3's reader because |
+|---|---|---|
+| More path after the key written so is `open` (item 2) | NA12: `{key}/relationships`, `{key}/more`, `{key}/x/y`, `{key}/overview`, `{key}/{key}` and `{key}/{KEY}` are open. NA6 drops `{key}/more` and `{key}/x/y` from found, and gains `{KEY}/relationships` and `{key}./more`. NA7 swaps its two cases that are now open for `{KEY}/{key}` and `x/{key}/{key}` | the old reader answered found, so `/explorer/node/{key}/relationships` moved to the word's "Overview" and story 5's tab never opened |
+| A segment holding no key, then "relationships", is `open` (item 2) | NA12: `hello/relationships` is open with `hello`; `hello/overview`, `hello/relationships/x` and `{key}/relationships/{other key}` are none | the old reader answered none for it |
+| This ADR's number (item 1) | LK2 checks that the catalog's bullet cites `tapestry-explorer-connections/0004` | the bullet cited 0002, which is now story 5's ADR |
+
+Every rendered NK test passes unchanged: story 5's `*` route still brings `/explorer/node/{key}/x` to the short address with `replace`. Story 5's and story 7's own suites pass on the merged tree.
 
 ## Test infrastructure
 

@@ -104,9 +104,24 @@ async function deriveSet(node, ctx = {}) {
   const base = await getExistingWordJson(node) || {};
 
   // ── word section ──
-  const wordTypes = ['word'];
-  if (isSuperset) wordTypes.push('superset');
-  wordTypes.push('set');
+  // The set's own word types are kept (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127
+  // Decision 7): when its own list is a list of text holding a type beyond word, superset and set, it starts from that
+  // list, word first, superset (for a Superset) and set added where missing, every other entry kept in its order. So a
+  // Properties Set's entry keeps propertiesSet. Any other set gets the list it got before (the ADR's Consequences: only
+  // a set whose stored list holds more than word, superset and set changes).
+  const STANDARD = ['word', 'superset', 'set'];
+  const list = base.word && base.word.wordTypes;
+  const own = Array.isArray(list) && list.every((t) => typeof t === 'string') && list.some((t) => !STANDARD.includes(t)) ? list : null;
+  let wordTypes;
+  if (own) {
+    wordTypes = [...new Set(['word', ...own.filter((t) => t !== 'word')])];
+    if (isSuperset && !wordTypes.includes('superset')) wordTypes.push('superset');
+    if (!wordTypes.includes('set')) wordTypes.push('set');
+  } else {
+    wordTypes = ['word'];
+    if (isSuperset) wordTypes.push('superset');
+    wordTypes.push('set');
+  }
 
   if (!base.word) base.word = {};
   base.word.slug = base.word.slug || node.slug || deriveSlug(name);

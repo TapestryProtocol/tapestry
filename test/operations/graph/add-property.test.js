@@ -31,6 +31,24 @@
  *         what an installed instance has: a concept whose schema the tree graph already fails
  *   AP15  the report names at most 50 elements in each list, the first by tapestryKey, and counts them all (review
  *         round 1, finding 3)
+ *
+ * Story graph-operations-first-slice #127 (ADR graph-operations-first-slice/0127 Decisions 1 and 3; its test plan), over
+ * a seed of its own (PSR): tea house as create-concept makes it, beagle as today's route made it before the story, and
+ * lamp with its Properties Set taken out, as an old route could leave a concept. "In line" is Decision 1, read by
+ * test/helpers/propertiesSetGraph.js.
+ *   AP16  a property added becomes an element of the concept's Properties Set, with the catching up's nodes; the answer's
+ *         propertiesSet { key, labelled, linked, elementsAdded, extras }; one properties-set-aligned change
+ *   AP17  a nested property (city under address) becomes an element too
+ *   AP18  a concept made before this story (beagle) is brought fully in line by its first property write: labelled,
+ *         linked, every tree node an element
+ *   AP19  a concept with no Properties Set: the write goes on, propertiesSet null, no properties-set-aligned change,
+ *         nothing made at its address
+ *   AP20  the declaration's answer has propertiesSet, which may be null
+ * Review round 1 (ADR 0127 Amendment 1), in the same run:
+ *   AP21  an own concept whose Properties Set another author wrote (bookshop's, made OTHER's and put back in today's
+ *         shape): the write goes on, propertiesSet null, the set gets no label, link or element (item 2, finding 2)
+ *   AP22  extras counted as the migration counts them: a GraphChange or a node not labelled TapestryNode is no extra
+ *         (gadget's, with g1 the one extra) (item 1, finding 3; passes now: the write's count already is the rule)
  */
 
 const path = require('path');
@@ -38,6 +56,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const P = require('../../helpers/propertyGraph');
 const G = require('../../helpers/graphFake');
+const PSG = require('../../helpers/propertiesSetGraph');
 
 const { ROOT, TA, ADMIN, assert, show, tmp } = S;
 const cp = (n) => String.fromCodePoint(n); // a control or invisible character, never one typed raw in this file
@@ -217,7 +236,11 @@ test('AP3: the node is the one the import would make of the letter create-proper
   `its JSON: a word block, the view (key, type, description) and the piece in property.schema; no required list on a leaf; got ${show(j)}`);
   assert(show(P.out(g, n.props.tapestryKey, 'IS_A_PROPERTY_OF')) === show([pp.props.tapestryKey]), 'it hangs on the primary property');
   // As run A left it: run B's mark-field marks price, and a mark is a HAS_ELEMENT edge from the first set (AP8).
-  assert(show(P.into(afterA, n.props.tapestryKey, 'HAS_ELEMENT')) === show([ctx.k.supersets.property]), 'it is an element of the property concept alone, through its superset (ADR 0016 Amendment 2)');
+  // Story #127 (ADR 0127, Open question 1, ruled 1a): a property sits in both property's superset and its concept's
+  // Properties Set, so run A leaves exactly those two HAS_ELEMENT edges into it.
+  const into = P.into(afterA, n.props.tapestryKey, 'HAS_ELEMENT');
+  assert(show([...into].sort()) === show([ctx.k.supersets.property, ctx.made.teaHouse.nodes.properties].sort()),
+    `it is an element of property's superset (ADR 0016 Amendment 2) and of tea house's Properties Set (ADR 0127, 1a), and of nothing else; got ${show(into)}`);
 });
 
 test('AP4: a nested property, a list\'s item type, and allowed values given as JSON text', async () => {
@@ -484,6 +507,151 @@ test('AP15: the report names at most 50 elements in each list, the first by tape
   const st = ok(y, 'slug').elements.stillHold;
   assert(st.count === 60 && st.elements.length === 50 && show(st.elements.map((z) => z.node)) === show(first50),
     `all 60 still hold a slug, counted, and the first 50 by tapestryKey are named; got ${show({ count: st.count, named: st.elements.length })}`);
+});
+
+// ── Story graph-operations-first-slice #127 (ADR 0127 Decisions 1 and 3) ──
+/** A count that may come as a number or as the list it counts. */
+const countOf = (x) => (Array.isArray(x) ? x.length : x);
+const yes = (x) => x === true || x === 1;
+const no = (x) => x === false || x === 0;
+let PSR = null;
+function psRun() {
+  if (PSR) return PSR;
+  PSR = (async () => {
+    P.needDecls(['add-property']);
+    const ctx = await P.prepare('add-property-ps');
+    const { file, made, k } = ctx;
+    const TH = made.teaHouse.conceptHeader;
+    const s = S.readState(file);
+    const b = P.over(s);
+    b.removeNode(b.byKey(made.lamp.nodes.properties));
+    // Review round 1 (ADR 0127 Amendment 1 item 2): bookshop's Properties Set put back in today's shape (no Set, no link
+    // from property's superset, no element) and made another author's, OTHER's.
+    const bsPs = b.byKey(made.bookshop.nodes.properties);
+    const bsSup = k.supersets.property ? b.byKey(k.supersets.property) : null;
+    bsPs.labels = bsPs.labels.filter((l) => l !== 'Set');
+    s.rels = s.rels.filter((r) => !(r.from === bsPs.eid && r.type === 'HAS_ELEMENT') && !(bsSup && r.from === bsSup.eid && r.to === bsPs.eid && r.type === 'IS_A_SUPERSET_OF'));
+    bsPs.props.pubkey = P.OTHER;
+    bsPs.props.uuid = String(bsPs.props.uuid).split(TA).join(P.OTHER);
+    // Review round 1 (ADR 0127 Amendment 1 item 1): gadget's Properties Set (in line, as create-concept made it) also
+    // holds a GraphChange, a node not labelled TapestryNode, and g1, a TapestryNode outside its tree: one extra.
+    const gPs = b.byKey(made.gadget.nodes.properties);
+    const change = b.add(['GraphChange', 'TapestryNode'], { tapestryKey: b.key(), operation: 'graph add-property', at: 1765000000 });
+    const bare = b.add(['ListItem'], { uuid: `39999:${TA}:not-a-tapestry-node`, name: 'not a tapestry node' });
+    for (const to of [change, bare, b.byKey(ctx.el.g1)]) b.link(gPs, 'HAS_ELEMENT', to);
+    G.writeState(file, s);
+    const before = S.readState(file);
+    const a = P.runOn(file, [
+      add('th-price', 'owner', { concept: TH, name: 'price', type: 'number' }),
+      add('th-address', 'owner', { concept: TH, name: 'address', type: 'object' }),
+      add('beagle-weight', 'owner', { concept: k.beagle, name: 'weight', type: 'number' }),
+      add('lamp-watts', 'owner', { concept: made.lamp.conceptHeader, name: 'watts', type: 'integer' }),
+      add('bookshop-other', 'owner', { concept: made.bookshop.conceptHeader, name: 'shelves', type: 'integer' }),
+      add('gadget-extras', 'owner', { concept: made.gadget.conceptHeader, name: 'weight', type: 'number' }),
+    ]);
+    const afterA = S.readState(file);
+    const address = a.req('th-address').status === 200 ? a.req('th-address').body.data.property.property : null;
+    const bb = P.runOn(file, [add('th-city', 'owner', { concept: TH, name: 'city', type: 'string', parent: address })]);
+    return { ctx, a, b: bb, TH, before, afterA, after: S.readState(file), address };
+  })();
+  return PSR;
+}
+/** The answer's propertiesSet, which must be there (an object, or null). */
+function psOf(d, id) {
+  assert(d && Object.prototype.hasOwnProperty.call(d, 'propertiesSet'), `${id}'s answer has propertiesSet (ADR 0127 Decision 3); got the keys ${show(d && Object.keys(d))}`);
+  return d.propertiesSet;
+}
+
+test('AP16 [127 AC2; ADR 0127 Decision 3]: tea house\'s price, with the catching up\'s three nodes, becomes an element of its Properties Set; propertiesSet { key, labelled no, linked no, elementsAdded 4, extras 0 }; one properties-set-aligned change', async () => {
+  const { a, TH, ctx, afterA } = await psRun();
+  const d = ok(a, 'th-price');
+  const ps = psOf(d, 'th-price');
+  const key = ctx.made.teaHouse.nodes.properties;
+  assert(ps && ps.key === key, `propertiesSet.key is tea house's Properties Set; got ${show(ps)}`);
+  assert(no(ps.labelled) && no(ps.linked), `create-concept made it a set already, so this write neither labels nor links it; got ${show(ps)}`);
+  assert(ps.elementsAdded === 4 && countOf(ps.extras) === 0, `four elements added (price, and name, slug and description, which the catching up made), no extras; got ${show(ps)}`);
+  const aligned = changesOf(d, 'properties-set-aligned');
+  assert(aligned.length === 1, `one properties-set-aligned change in the entry; got ${show(d.change && d.change.changes.map((c) => c.change))}`);
+  const price = d.property.property;
+  assert(P.out(afterA, key, 'HAS_ELEMENT').includes(price), 'price is an element of the Properties Set');
+  assert(PSG.inLine(afterA, TH, ctx.k.supersets.property), `tea house's Properties Set is in line after the run; got ${show(PSG.stateOf(afterA, TH, ctx.k.supersets.property))}`);
+  const d2 = ok(a, 'th-address');
+  assert(psOf(d2, 'th-address').elementsAdded === 1, `address adds one; got ${show(d2.propertiesSet)}`);
+});
+
+test('AP17 [127 AC2; ADR 0127 Decision 3]: a nested property, city under address, becomes an element of the Properties Set; the set\'s other elements are unchanged', async () => {
+  const { b, TH, ctx, afterA, after } = await psRun();
+  const d = ok(b, 'th-city');
+  const key = ctx.made.teaHouse.nodes.properties;
+  const ps = psOf(d, 'th-city');
+  assert(ps && ps.key === key && ps.elementsAdded === 1, `one element added; got ${show(ps)}`);
+  const city = d.property.property;
+  const was = P.out(afterA, key, 'HAS_ELEMENT');
+  const now = P.out(after, key, 'HAS_ELEMENT');
+  assert(show([...was, city].sort()) === show([...now].sort()), `city joins, the rest as they were; got ${show(now)}`);
+  assert(PSG.inLine(after, TH, ctx.k.supersets.property), 'still in line');
+});
+
+test('AP18 [127 AC2; ADR 0127 Decision 3]: beagle, made before this story, is brought fully in line by its first property write: labelled, linked, every tree node an element; one properties-set-aligned change', async () => {
+  const { a, ctx, before, afterA } = await psRun();
+  const beagle = ctx.k.beagle;
+  const sup = ctx.k.supersets.property;
+  const [was] = PSG.stateOf(before, beagle, sup);
+  assert(was && !was.labelled && !was.linked && was.elements.length === 0, `setup: beagle's Properties Set is today's (no Set, no link, no element); got ${show(was)}`);
+  const d = ok(a, 'beagle-weight');
+  const ps = psOf(d, 'beagle-weight');
+  const tree = PSG.treeOf(afterA, beagle);
+  assert(ps && ps.key === was.ps && yes(ps.labelled) && yes(ps.linked) && ps.elementsAdded === tree.length, `labelled, linked, and every one of its ${tree.length} tree nodes added; got ${show(ps)}`);
+  assert(PSG.inLine(afterA, beagle, sup), `beagle's is in line; got ${show(PSG.stateOf(afterA, beagle, sup))}`);
+  assert(changesOf(d, 'properties-set-aligned').length === 1, `one properties-set-aligned change; got ${show(d.change && d.change.changes.map((c) => c.change))}`);
+  assert(show(P.into(afterA, was.ps, 'HAS_ELEMENT')) === show(P.into(before, was.ps, 'HAS_ELEMENT')) && show(P.out(afterA, was.ps, 'IS_THE_PROPERTIES_SET_FOR')) === show(P.out(before, was.ps, 'IS_THE_PROPERTIES_SET_FOR')), 'its membership of properties-set and its link to the header are as they were');
+});
+
+test('AP19 [127 AC2; ADR 0127 Decision 3]: lamp, with no Properties Set: the write goes on, propertiesSet is null, no properties-set-aligned change, and nothing is made at its address', async () => {
+  const { a, ctx, afterA } = await psRun();
+  const d = ok(a, 'lamp-watts');
+  assert(d.outcome === 'added', `added, as before; got ${show(d.outcome)}`);
+  assert(psOf(d, 'lamp-watts') === null, `propertiesSet is null; got ${show(d.propertiesSet)}`);
+  assert(changesOf(d, 'properties-set-aligned').length === 0, 'no properties-set-aligned change');
+  assert(PSG.propertiesSetsOf(afterA, ctx.made.lamp.conceptHeader).length === 0, 'no Properties Set is made for lamp');
+});
+
+test('AP21 [127 review round 1, finding 2; ADR 0127 Amendment 1 item 2]: bookshop, an own concept whose Properties Set another author wrote: the write goes on, propertiesSet is null, no properties-set-aligned change, and the set gets no label, no link and no element', async () => {
+  const { a, ctx, before, afterA } = await psRun();
+  const header = ctx.made.bookshop.conceptHeader;
+  const key = ctx.made.bookshop.nodes.properties;
+  const sup = ctx.k.supersets.property;
+  const [was] = PSG.stateOf(before, header, sup);
+  assert(was && was.ps === key && !was.labelled && !was.linked && was.elements.length === 0, `setup: bookshop's Properties Set has no Set, no link and no element; got ${show(was)}`);
+  assert(P.node(before, key).props.pubkey === P.OTHER, `setup: its author is another's; got ${show(P.node(before, key).props.pubkey)}`);
+  const d = ok(a, 'bookshop-other');
+  assert(d.outcome === 'added' && d.property && typeof d.property.property === 'string', `the write goes on: added; got ${show(d).slice(0, 300)}`);
+  assert(psOf(d, 'bookshop-other') === null, `propertiesSet is null: another author's Properties Set is their claim, so the write doesn't align it (Amendment 1 item 2); got ${show(d.propertiesSet)}`);
+  assert(changesOf(d, 'properties-set-aligned').length === 0, `no properties-set-aligned change; got ${show(d.change && d.change.changes.map((c) => c.change))}`);
+  const [now] = PSG.stateOf(afterA, header, sup);
+  assert(now && !now.labelled && !now.linked && now.elements.length === 0, `the set gets no label, no link from property's superset and no element link; got ${show(now)}`);
+  assert(show(P.node(afterA, key).labels) === show(P.node(before, key).labels), 'its labels are as they were');
+});
+
+test('AP22 [127 review round 1, finding 3; ADR 0127 Amendment 1 item 1]: gadget\'s Properties Set holding a GraphChange, a node not labelled TapestryNode and g1: the write counts one extra, g1, as the migration counts them; all three links are kept', async () => {
+  const { a, ctx, afterA } = await psRun();
+  const d = ok(a, 'gadget-extras');
+  const ps = psOf(d, 'gadget-extras');
+  assert(ps && ps.key === ctx.made.gadget.nodes.properties && ps.elementsAdded >= 1, `(the write aligned gadget's Properties Set; got ${show(ps)})`);
+  assert(countOf(ps.extras) === 1, `one extra, g1: a GraphChange or a node not labelled TapestryNode is no extra; got ${show(ps.extras)}`);
+  const held = P.out(afterA, ps.key, 'HAS_ELEMENT');
+  assert(held.includes(ctx.el.g1), 'the link to g1 is kept');
+  const gPs = P.node(afterA, ps.key);
+  const others = afterA.rels.filter((r) => r.type === 'HAS_ELEMENT' && r.from === gPs.eid).map((r) => afterA.nodes.find((n) => n.eid === r.to)).filter((n) => n && (n.labels.includes('GraphChange') || !n.labels.includes('TapestryNode')));
+  assert(others.length === 2, `the links to the GraphChange and to the node not labelled TapestryNode are kept; got ${others.length}`);
+});
+
+test('AP20 [127; ADR 0127 Decision 3, 9]: add-property\'s declared answer has propertiesSet, an object or null, and its description says what it means', () => {
+  P.needDecls(['add-property']);
+  const decl = require(path.join(ROOT, 'src/operations/catalog/graph/add-property.js'));
+  const f = decl.result && decl.result.schema && decl.result.schema.properties && decl.result.schema.properties.propertiesSet;
+  assert(f && f.nullable === true && /Properties Set|set of properties/i.test(String(f.description)), `result.schema.properties.propertiesSet, nullable, described; got ${show(f)}`);
+  for (const k of ['key', 'labelled', 'linked', 'elementsAdded', 'extras']) assert(f.properties && f.properties[k], `its ${k} is declared; got ${show(f.properties && Object.keys(f.properties))}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

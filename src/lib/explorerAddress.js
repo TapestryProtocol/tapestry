@@ -33,7 +33,7 @@
  *                        from a word page's; route read by readRoute. The graph's three tabs carry no route (picture:
  *                        ADR tapestry-explorer-connections/0001 Amendment 3).
  *
- * A node's address as it arrives (ADR tapestry-explorer-connections/0002 Decision 1, as its Amendments 1 and 2 change
+ * A node's address as it arrives (ADR tapestry-explorer-connections/0004 Decision 1, as its Amendments 1 and 2 change
  * it). A link that a chat or a mail hands on can come with marks around its key, in capital letters, or with more path.
  * The rest is the path's segments after /explorer/node, empty ones dropped. In each, a run of percent escapes decodes
  * as one; a run that is not UTF-8 decodes character by character, and an escape that does not decode stays as it
@@ -43,13 +43,15 @@
  *
  *   nodeAddressOf(pathname)  null when the first two segments, decoded, are not explorer and node (in either case, as
  *                        the router matches them), else one of:
- *                          { form: 'open', key }   one segment that holds no tapestryKey at all, or that is a
- *                                                  tapestryKey in small letters under /explorer/node written so:
- *                                                  the page opens with it as today
+ *                          { form: 'open', key }   the routes take it as they are (Amendment 3): one segment
+ *                                                  holding no tapestryKey, alone or before /relationships; or the
+ *                                                  key in small letters under /explorer/node written so, alone or
+ *                                                  before more path holding no other key (a word's tab, or its
+ *                                                  "Overview" with the query kept)
  *                          { form: 'found', key }  one tapestryKey in any other way, in small letters: the Explorer
  *                                                  moves to its short address
- *                          { form: 'none', held }  more than one segment and no key, or two keys or more: the rest,
- *                                                  its segments joined by "/", for the not-found card
+ *                          { form: 'none', held }  more than one segment and no key (but a tab), or two keys or more:
+ *                                                  the rest, its segments joined by "/", for the not-found card
  *                          { form: 'empty' }       nothing after /explorer/node
  *
  * Pure CJS, zero requires. Imported by the browser through the `@tapestry/explorerAddress` alias in ui/vite.config.js.
@@ -61,6 +63,8 @@ const CONCEPTS_PATH = '/explorer/concepts';
 const CONCEPT_PATH = '/explorer/concept';
 const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships'];
 const NODE_PATH = '/explorer/node';
+const NODE_TABS = ['overview', 'relationships'];
+const RELATIONSHIP_PATH = '/explorer/relationship';
 const NODES_PATH = '/explorer/nodes';
 const PICTURE_PATH = '/explorer/picture';
 
@@ -75,17 +79,35 @@ function tabOf(segment) {
   return segment !== 'overview' && TABS.includes(segment) ? segment : null;
 }
 
-function nodePath(key, from) {
-  const base = `${NODE_PATH}/${key}`;
+function nodePath(key, from, tab) {
+  const base = !tab || tab === 'overview' ? `${NODE_PATH}/${key}` : `${NODE_PATH}/${key}/${tab}`;
   return typeof from === 'string' && from !== '' ? `${base}?from=${from}` : base;
+}
+
+function relationshipPath(type, from, to) {
+  return `${RELATIONSHIP_PATH}/${type}/${from}/${to}`;
 }
 
 const TABLE_STEPS = ['concepts', 'nodes', 'elements', 'sets', 'properties', 'core', 'relationships'];
 const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+const TYPE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+
+function readRelStep(part) {
+  // r-{TYPE}-{36-char-from}-{36-char-to}: `-` never appears in TYPE, and UUIDs are fixed 36 chars.
+  if (!part.startsWith('r-') || part.length < 77) return null;
+  const to = part.slice(-36);
+  const dashTo = part.charAt(part.length - 37);
+  const from = part.slice(-73, -37);
+  const dashFrom = part.charAt(part.length - 74);
+  const type = part.slice(2, -74);
+  if (dashTo !== '-' || dashFrom !== '-' || !TYPE.test(type) || !KEY.test(from) || !KEY.test(to)) return null;
+  return { relationship: { type, from, to } };
+}
 
 function readStep(part) {
   if (TABLE_STEPS.includes(part)) return { table: part };
   if (part === '~') return { cut: true };
+  if (part.startsWith('r-')) return readRelStep(part);
   if (part.startsWith('c-') && KEY.test(part.slice(2))) return { concept: part.slice(2) };
   if (KEY.test(part)) return { node: part };
   return null;
@@ -105,6 +127,7 @@ function readRoute(text) {
 function writeStep(step) {
   if (step.cut) return '~';
   if (step.table) return step.table;
+  if (step.relationship) return `r-${step.relationship.type}-${step.relationship.from}-${step.relationship.to}`;
   if (step.concept) return `c-${step.concept}`;
   return step.node;
 }
@@ -127,14 +150,34 @@ function pageOf(pathname, search) {
   if (segs[1] === 'concept' && segs.length >= 3 && segs.length <= 4) {
     return { ...page, kind: 'concept', key: segs[2], tab: tabOf(segs[3]), route };
   }
-  if (segs[1] === 'node' && segs.length === 3) {
+  if (segs[1] === 'node' && segs.length >= 3 && segs.length <= 4) {
+    if (segs.length === 4 && segs[3] !== 'relationships') return page;
     const from = params.get('from');
-    return { ...page, kind: 'node', key: segs[2], from: typeof from === 'string' && from !== '' ? from : null, route };
+    return {
+      ...page,
+      kind: 'node',
+      key: segs[2],
+      tab: segs.length === 4 ? 'relationships' : null,
+      from: typeof from === 'string' && from !== '' ? from : null,
+      route,
+    };
+  }
+  if (segs[1] === 'relationship' && segs.length === 5) {
+    return {
+      ...page,
+      kind: 'relationship',
+      type: segs[2],
+      from: segs[3],
+      to: segs[4],
+      route,
+    };
   }
   return page;
 }
 
 const HEX_RUN = /[0-9A-Fa-f-]+/g;
+// A word's tabs as path segments: "Overview" is the word's own address, so only "relationships" follows a key.
+const NODE_TAB_SEGMENTS = NODE_TABS.filter((t) => t !== 'overview');
 const ESCAPES = /(?:%[0-9A-Fa-f]{2})+/g;
 const ESCAPE = /%[0-9A-Fa-f]{2}/g;
 
@@ -176,9 +219,14 @@ function nodeAddressOf(pathname) {
   // already (Amendment 2, item 4).
   const scanned = segs.slice(2).map((seg) => decoded(seg, ' ')).join('/');
   const keys = [...new Set((scanned.match(HEX_RUN) || []).filter((run) => KEY.test(run)).map((k) => k.toLowerCase()))];
-  if (rest.length === 1 && (keys.length === 0 || (short && keys.length === 1 && rest[0] === keys[0]))) return { form: 'open', key: rest[0] };
+  // Open as the routes read it (Amendment 3): one segment holding no key (Amendment 1), or such a segment then a word's
+  // tab; or the key first, written as the short address writes it, then anything holding no other key, which the word
+  // page's routes take (its tab, or its "Overview" with the query kept: tapestry-explorer-connections #5).
+  const noKey = keys.length === 0 && (rest.length === 1 || (rest.length === 2 && NODE_TAB_SEGMENTS.includes(rest[1])));
+  const shortKey = short && keys.length === 1 && rest[0] === keys[0];
+  if (noKey || shortKey) return { form: 'open', key: rest[0] };
   if (keys.length === 1) return { form: 'found', key: keys[0] };
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, conceptPath, tabOf, NODE_PATH, nodePath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, conceptPath, tabOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };

@@ -23,12 +23,19 @@
  *   UP9   the first write on beagle catches its old-shape tree up, then updates color; its letter no longer matches
  *   UP10  each refusal, and the graph as it was after them; the stray catching up would remove is refused, undone
  *   UP11  nothing is signed; callers; an admin's update is the admin's; the command; the list and /docs
+ *
+ * Story graph-operations-first-slice #127 (ADR graph-operations-first-slice/0127 Decisions 1 and 3; its test plan):
+ *   UP12 an update of tea house's opened leaves its Properties Set as it was: propertiesSet names it, nothing written,
+ *        no properties-set-aligned change
+ *   UP13 beagle, made before this story: the update of color brings its Properties Set fully in line
+ *   UP14 the declaration's answer has propertiesSet, an object or null
  */
 
 const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const P = require('../../helpers/propertyGraph');
+const PSG = require('../../helpers/propertiesSetGraph');
 
 const { ROOT, ADMIN, assert, show, tmp } = S;
 const cp = (n) => String.fromCodePoint(n); // a control or invisible character, never one typed raw in this file
@@ -269,6 +276,49 @@ test('UP11: nothing is signed; callers; an admin\'s update is the admin\'s; the 
   `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp('update-property-docs-')) });
   const line = (child.stdout || '').split('RESULT:')[1];
   assert(line && show(JSON.parse(line)) === show(['post']), `/docs has POST ${P.ROUTE.update}; got ${line}`);
+});
+
+// ── Story graph-operations-first-slice #127 (ADR 0127 Decisions 1 and 3) ──
+const countOf = (x) => (Array.isArray(x) ? x.length : x);
+const yes = (x) => x === true || x === 1;
+const no = (x) => x === false || x === 0;
+function psOf(d, id) {
+  assert(d && Object.prototype.hasOwnProperty.call(d, 'propertiesSet'), `${id}'s answer has propertiesSet (ADR 0127 Decision 3); got the keys ${show(d && Object.keys(d))}`);
+  return d.propertiesSet;
+}
+const changesNamed = (d, name) => ((d && d.change && d.change.changes) || []).filter((x) => x.change === name);
+
+test('UP12 [127 AC2; ADR 0127 Decision 3]: an update of tea house\'s opened: propertiesSet names its Properties Set, nothing labelled, linked or added; no properties-set-aligned change; the set as it was', async () => {
+  const { c, TH, ctx, afterR } = await main();
+  const ps = ctx.made.teaHouse.nodes.properties;
+  const sup = ctx.k.supersets.property;
+  assert(PSG.inLine(afterR, TH, sup), `setup: tea house's is in line before the updates; got ${show(PSG.stateOf(afterR, TH, sup))}`);
+  const d = ok(c, 'desc');
+  const a = psOf(d, 'desc');
+  assert(a && a.key === ps && no(a.labelled) && no(a.linked) && a.elementsAdded === 0 && countOf(a.extras) === 0, `nothing written to it; got ${show(a)}`);
+  assert(changesNamed(d, 'properties-set-aligned').length === 0, `no properties-set-aligned change when nothing was written; got ${show(d.change && d.change.changes.map((x) => x.change))}`);
+  const g = await graph();
+  assert(PSG.inLine(g, TH, sup), 'still in line');
+});
+
+test('UP13 [127 AC2; ADR 0127 Decision 3]: beagle, made before this story: the update of color brings its Properties Set fully in line', async () => {
+  const { c, ctx, afterR } = await main();
+  const beagle = ctx.k.beagle;
+  const sup = ctx.k.supersets.property;
+  const [was] = PSG.stateOf(afterR, beagle, sup);
+  assert(was && !was.labelled && !was.linked, `setup: beagle's is today's; got ${show(was)}`);
+  const d = ok(c, 'beagle');
+  const a = psOf(d, 'beagle');
+  const g = await graph();
+  assert(a && a.key === was.ps && yes(a.labelled) && yes(a.linked) && a.elementsAdded === PSG.treeOf(g, beagle).length, `labelled, linked, every tree node added; got ${show(a)}`);
+  assert(PSG.inLine(g, beagle, sup), `in line; got ${show(PSG.stateOf(g, beagle, sup))}`);
+  assert(changesNamed(d, 'properties-set-aligned').length === 1, 'one properties-set-aligned change');
+});
+
+test('UP14 [127; ADR 0127 Decision 3, 9]: update-property\'s declared answer has propertiesSet, an object or null, described', () => {
+  const decl = require(path.join(ROOT, 'src/operations/catalog/graph/update-property.js'));
+  const f = decl.result && decl.result.schema && decl.result.schema.properties && decl.result.schema.properties.propertiesSet;
+  assert(f && f.nullable === true && /Properties Set|set of properties/i.test(String(f.description)), `result.schema.properties.propertiesSet, nullable, described; got ${show(f)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

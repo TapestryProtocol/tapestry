@@ -152,7 +152,7 @@ module.exports = {
   description: [
     "Moves the node whose tapestryKey is `node` out of `from`, a set or superset that holds it directly, into `to`, a set or superset of the same concept, in one write: no reader sees it in both, or in neither. Either end may be the concept's superset, so a move files an element into a set, or takes it back up to the superset. Only the link from `from` goes, every copy of it, and the link into `to` comes, unless it was there. Any node is taken: one of this instance's own, one that came from another author's event, a person node, a placeholder the import made, or one of firmware's own elements. Nothing is signed or sent anywhere.",
     "The node stays an element of the same concepts, so its JSON, its sections and `wordTypes`, its address and tapestryKey, its other memberships and its marked-field node properties stay as they were. One of this instance's own nodes, kept in its json tag, has its tags follow the move: the `n` naming `from` goes, and one naming `to` comes when `to` is a set, so the letter export nostr (A10.34) sends names where it is. Another author's letter, or firmware's definition, is never written.",
-    "It refuses a `to` that is `from` (`same-set`); a `node`, `from` or `to` that names no node; a tag (`tag-node`) and a node another operation looks after (`made-elsewhere`); a `from` or `to` that is neither a set nor a superset (`not-a-set`, naming a concept header's superset); sets no concept but word has both of in its class thread (`different-concepts`, word's and graphContext's never counting); a node `from` doesn't hold directly (`not-in-from`, naming the sets that do); a link from `from` that firmware's definition makes (`firmware-membership`) or another author's letter claims (`author-claim`), since the next pull of their class thread or a firmware reinstall would make it again; and a move that would take the node out of a concept (`leaves-concept`) or put it into one (`joins-concept`). Each way on names its operations' inputs as tapestryKeys: moving across concepts is graph add-to-concept, then graph remove-from-concept.",
+    "It refuses a `to` that is `from` (`same-set`); a `node`, `from` or `to` that names no node; a tag (`tag-node`) and a node another operation looks after (`made-elsewhere`); a `from` or `to` that is neither a set nor a superset (`not-a-set`, naming a concept header's superset); a `from` or `to` that is a concept's Properties Set (`properties-set`), which holds the concept's properties, changed by graph add-property and graph remove-property; sets no concept but word has both of in its class thread (`different-concepts`, word's and graphContext's never counting); a node `from` doesn't hold directly (`not-in-from`, naming the sets that do); a link from `from` that firmware's definition makes (`firmware-membership`) or another author's letter claims (`author-claim`), since the next pull of their class thread or a firmware reinstall would make it again; and a move that would take the node out of a concept (`leaves-concept`) or put it into one (`joins-concept`). Each way on names its operations' inputs as tapestryKeys: moving across concepts is graph add-to-concept, then graph remove-from-concept.",
     "Safe to repeat: when the node is directly in `to` and not in `from`, it changes nothing, records nothing and answers `already-moved`. What lasts: a backup restored on a fresh instance keeps the move. A firmware reinstall keeps a move between two sets. It links a concept's superset again, from the node's `z` tag, to a node filed out of it into a set, and its prune may take out a superset's link to a node another set of its concept still holds: the node's concepts and sets are the same either way. The change entry records the links and tags. The node's letter and the derive step's cached copy of its JSON, whose graphContext names its parents, are left as they are: `letterOutOfDate` and `cacheOutOfDate` say when they now differ from it.",
   ].join('\n\n'),
   inputs: {
@@ -181,7 +181,7 @@ module.exports = {
       },
     },
   },
-  refusals: [SAME_SET, M.NOT_INSTALLED_REMOVE, UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_REMOVE, NOT_A_SET, DIFFERENT_CONCEPTS, NOT_IN_FROM, M.FIRMWARE_MEMBERSHIP, M.AUTHOR_CLAIM, LEAVES_CONCEPT, JOINS_CONCEPT],
+  refusals: [SAME_SET, M.NOT_INSTALLED_REMOVE, UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_REMOVE, NOT_A_SET, S.PROPERTIES_SET, DIFFERENT_CONCEPTS, NOT_IN_FROM, M.FIRMWARE_MEMBERSHIP, M.AUTHOR_CLAIM, LEAVES_CONCEPT, JOINS_CONCEPT],
   // No guard (Decision 7): the node is in every shared concept before the move and after it, and AC4 keeps the rest, so
   // it can't be left in no concept but word (D9).
   guards: [],
@@ -217,6 +217,9 @@ module.exports = {
       const node = await S.nodeOf(read, k);
       if (!node) throw refusal(UNKNOWN_NODE.code, say.unknownNode(input, k), { input });
       if (S.kindOf(node) === 'other') throw refusal(NOT_A_SET.code, say.notASet(input, node, await S.supersetOf(read, k)), { input });
+      // A concept's Properties Set (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127
+      // Decision 4): what it holds follows its concept's properties.
+      await S.refusePropertiesSet(read, node, input);
       return node;
     };
     const fromNode = await theSet('from', from);

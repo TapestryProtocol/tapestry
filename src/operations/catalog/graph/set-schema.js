@@ -32,6 +32,7 @@ module.exports = {
     "The concept's JSON schema node is rebuilt from its properties and the schema's own top level, so the schema reads back as given, every keyword at every level kept, but for what `filledIn` names: the `$schema`, `type`, `required` and `definitions` the json-schema concept requires, when the schema lacks them. Nothing is signed or sent anywhere.",
     "It keeps only a wrapped schema (`not-wrapped`): one whose top level is an object whose one property is the concept's key, holding an object. Every field has a type, one of JSON Schema's seven or a list of them, and only an object holds properties (`bad-type`); a key create-concept's name check leaves as it is (`bad-name`); and a description create-concept's description check takes (`bad-description`), since it becomes the property node's tag; at most 32 levels and 1,000 properties lie under the key (`schema-too-large`), and the schema must compile (`bad-schema`). A list's item fields stay in its own definition. A marked field can't be taken out or change type (`marked-field`).",
     "As every property write, it first brings the concept's property nodes in line with its current schema when they aren't and that schema can be (`caughtUp`): a current schema that can't be is replaced all the same, against the property nodes as they are. `elements` reports on the concept's elements, judged as the rule `element-fits-schema` judges one as it stands, before and after, those that still hold a removed field among them; none of it stops the write. The same schema again changes nothing and answers `unchanged`. Only this instance's own concepts change, firmware's aside; for one with a letter, `letterOutOfDate` says it no longer matches it.",
+    "As every property write, it keeps the concept's Properties Set a set under property's superset whose elements are the concept's properties, those added included, and brings one made before that in line (`propertiesSet`, null for a concept with none).",
   ].join('\n\n'),
   inputs: {
     concept: N.keyInput("The tapestryKey of the concept's header"),
@@ -45,7 +46,7 @@ module.exports = {
     description: 'Whether the schema was set or already held; the properties added, changed and taken out against the schema before; what catching up changed first; what the write filled in; the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
-      required: ['outcome', 'added', 'changed', 'removed', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'change'],
+      required: ['outcome', 'added', 'changed', 'removed', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'propertiesSet', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['set', 'unchanged'], description: 'set, or unchanged when the concept already had this schema' },
         added: P.PROPERTIES('The properties given nodes, as they now are'),
@@ -56,6 +57,7 @@ module.exports = {
         elements: P.ELEMENTS,
         letterOutOfDate: P.LETTER,
         cacheOutOfDate: P.CACHE,
+        propertiesSet: P.PROPERTIES_SET,
         change: CHANGE_ENTRY,
       },
     },
@@ -98,6 +100,7 @@ module.exports = {
         elements: done.elements,
         letterOutOfDate: done.letterOutOfDate,
         cacheOutOfDate: done.cacheOutOfDate,
+        propertiesSet: done.propertiesSet,
       },
       changes: done.changes,
     };

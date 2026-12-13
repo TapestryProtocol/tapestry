@@ -1,5 +1,5 @@
 import { Navigate, useLocation, useParams } from 'react-router-dom';
-import { CONCEPTS_PATH, conceptPath } from '@tapestry/explorerAddress';
+import { CONCEPTS_PATH, conceptPath, nodePath } from '@tapestry/explorerAddress';
 import ConceptsPage from './ConceptsPage';
 import ConceptPage from './ConceptPage';
 import ConceptOverview from './ConceptOverview';
@@ -9,8 +9,11 @@ import PropertiesTable from './PropertiesTable';
 import CoreNodesTable from './CoreNodesTable';
 import RelationshipsTable from './RelationshipsTable';
 import WordPage from './WordPage';
+import WordOverview from './WordOverview';
+import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
+import RelationshipPage from './RelationshipPage';
 
 /**
  * The Explorer's child routes (ADR tapestry-explorer-read/0003 Decision 5; ADR tapestry-explorer-read/0004 Decision 4;
@@ -25,9 +28,11 @@ import PicturePage from './PicturePage';
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and
  *                                      /relationships open its tables
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
- *   /explorer/node/{key}               one word's page; ?from={concept key} names the concept it is seen from
- *   /explorer/node/{key}/...           more path after a node's key: the word page's guard finds the key (ADR
- *                                      tapestry-explorer-connections/0002 Decision 2)
+ *   /explorer/node/{key}               one word's page on "Overview"; ?from={concept key} names the concept it is
+ *                                      seen from; /relationships opens its Relationships tab
+ *   /explorer/node/{key}/...           any other path under a word: the word page's guard reads it first (ADR
+ *                                      tapestry-explorer-connections/0004 Decision 2 and Amendment 3); what it
+ *                                      opens goes to the word's "Overview", with replace
  *   /explorer/...                      any other path: the Concepts table, with replace
  *
  * Every address comes from src/lib/explorerAddress.js; a redirect inside a splat route gives an absolute one.
@@ -39,6 +44,12 @@ function ToOverview() {
   const { key } = useParams();
   const { search } = useLocation();
   return <Navigate to={`${conceptPath(key)}${search}`} replace />;
+}
+
+function ToWordOverview() {
+  const { key } = useParams();
+  const { search } = useLocation();
+  return <Navigate to={`${nodePath(key)}${search}`} replace />;
 }
 
 const explorerRoutes = [
@@ -57,11 +68,20 @@ const explorerRoutes = [
       { path: '*', element: <ToOverview /> },
     ],
   },
-  { path: 'node/:key', element: <WordPage /> },
-  // More path after a node's key reaches the word page's guard, which finds the key (ADR tapestry-explorer-connections/0002 Decision 2).
-  { path: 'node/:key/*', element: <WordPage /> },
+  {
+    path: 'node/:key',
+    element: <WordPage />,
+    children: [
+      { index: true, element: <WordOverview /> },
+      { path: 'relationships', element: <WordRelationships /> },
+      // Any other path: WordPage's guard reads it first (ADR tapestry-explorer-connections/0004 Decision 2 and
+      // Amendment 3); what holds the key as the short address writes it comes here, to the word's "Overview".
+      { path: '*', element: <ToWordOverview /> },
+    ],
+  },
   { path: 'nodes', element: <NodesPage /> },
   { path: 'picture', element: <PicturePage /> },
+  { path: 'relationship/:type/:from/:to', element: <RelationshipPage /> },
   { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },
 ];
 

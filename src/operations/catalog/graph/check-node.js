@@ -19,7 +19,7 @@ const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
 // The walk up from a node, its refusal of a node no node has, the order of its checks, and the store's entry (ADR 0005
 // Decision 1; ADR tapestry-explorer-read/0006 Decision 3).
-const { wordOf, schemaOrder, storedJsonOf, UNKNOWN_NODE } = require('./_word');
+const { wordOf, schemaOrder, storedJsonOf, isRelationshipRecord, UNKNOWN_NODE } = require('./_word');
 // The check, the build date and the answer's schemas, which graph check-elements shares (ADR 0007 Decision 1).
 const { checkOf, findingOf, builtAtOf, CHECK } = require('./_check');
 
@@ -64,13 +64,22 @@ module.exports = {
     const concepts = new Map(word.concepts.map((c) => [c.tapestryKey, c]));
     const built = word.node.builtAt !== null && word.node.builtAt !== undefined;
     const stored = storedJsonOf(key);
+    let noDocument = false;
+    if (stored.missing && isRelationshipRecord(word.concepts)) {
+      const tagRows = await read(
+        `MATCH (n:TapestryNode {tapestryKey: $key})-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
+         RETURN t.tapestryKey AS k LIMIT 1`,
+        { key },
+      );
+      noDocument = tagRows.length === 0;
+    }
     return {
       node: key,
       pov: { name: pov.name, observer: pov.observer, cutoff: pov.cutoff, scored: pov.scored },
       built,
       builtAt: built ? builtAtOf(word.node.builtAt) : null,
       json: stored.json ? 'held' : stored.missing ? 'missing' : 'unreadable',
-      checks: word.schemaNodes.map((s) => checkOf(s, concepts.get(s.concept), stored)).sort(schemaOrder),
+      checks: word.schemaNodes.map((s) => checkOf(s, concepts.get(s.concept), stored, { noDocument })).sort(schemaOrder),
     };
   },
 };

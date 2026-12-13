@@ -574,11 +574,25 @@ const suites = [
   // test/operations/graph/list-validation-nodes.test.js. Stack-free.
   { file: 'tapestry-explorer-trail-lib.test.js' },
   { file: 'tapestry-explorer-trail.test.js' },
-  // tapestry-explorer-connections #2 (ADR tapestry-explorer-connections/0002): a node by its tapestryKey, and Not
+  // tapestry-explorer-connections #2 (ADR tapestry-explorer-connections/0004): a node by its tapestryKey, and Not
   // found. Its pure reader of a node's address (nodeAddressOf in explorerAddress.js), and the link's form in the
   // tapestry skill and the operations catalog. Its rendered tests, NK0 to NK6, are in tapestry-explorer-trail.test.js.
   // Stack-free.
   { file: 'tapestry-explorer-node-address-lib.test.js' },
+  // tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002): a word's Relationships tab. Its pure
+  // modules (explorerWordRelationships.js, extended explorerAddress.js and explorerTrail.js node tabs, the new words),
+  // and WordTabs/WordOverview/WordRelationships through explorerRoutes.jsx rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router. The read graph list-node-relationships has its own suite under
+  // test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-word-relationships-lib.test.js' },
+  { file: 'tapestry-explorer-word-relationships.test.js' },
+  // tapestry-explorer-connections #7 (ADR tapestry-explorer-connections/0003): a relationship's page. Its pure modules
+  // (explorerRelationship.js, relationship route/trail steps in explorerAddress.js and explorerTrail.js, K19/RS9/RL3
+  // word record support in explorerWord.js, and the new words), and RelationshipPage plus links from WordRelationships
+  // and RelationshipsTable rendered in Node through test/helpers/jsxRender.js. The reads graph describe-relationship and
+  // graph find-relationship-record have their own suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-relationship-lib.test.js' },
+  { file: 'tapestry-explorer-relationship.test.js' },
   // tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001): the picture of a graph.
   // Its pure module (explorerPicture.js, the new words and address), and the Picture page through its route table,
   // rendered in Node through test/helpers/jsxRender.js. The read graph picture has its own suite under test/operations/graph/.

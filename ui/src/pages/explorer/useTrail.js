@@ -80,9 +80,12 @@ function cacheReducer(cache, action) {
 
 const keyOf = (s) => s.concept || s.node || null;
 
+const REL_TYPE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const UUID_TEXT = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+
 // The page's own step joins the trail only when its key reads back as one step of its own kind: a key part holding two
 // keys joined by "." would read as two, with links and a read of a name, and a node's key such as concepts or c-{key}
-// as a step of another kind (ADR tapestry-explorer-connections/0002 Amendment 2, items 1 and 6).
+// as a step of another kind (ADR tapestry-explorer-connections/0004 Amendment 2, items 1 and 6).
 function oneStep(step) {
   const read = readRoute(writeRoute([step]));
   if (!read || read.length !== 1) return null;
@@ -93,6 +96,12 @@ function pageStepOf(page) {
   if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture') return { table: page.kind };
   if (page.kind === 'concept') return oneStep({ concept: page.key });
   if (page.kind === 'node') return oneStep({ node: page.key });
+  if (page.kind === 'relationship') {
+    if (REL_TYPE.test(page.type || '') && UUID_TEXT.test(page.from || '') && UUID_TEXT.test(page.to || '')) {
+      return { relationship: { type: page.type, from: page.from, to: page.to } };
+    }
+    return null;
+  }
   return null;
 }
 
@@ -117,8 +126,10 @@ export function useTrail({ active, onReadStatus }) {
   const names = useMemo(() => (brought ? withNames(cache.names, Object.entries(brought).filter(([k]) => !cache.names.has(k))) : cache.names), [cache.names, brought]);
 
   // The route: the address's, else rule (f)'s; twelve steps at most, gone steps dropped.
-  const ownGone = !!page.key && cache.gone.has(page.key);
-  const place = page.key ? cache.places.get(page.key) : undefined;
+  const relKey = page.kind === 'relationship' ? `rel:${page.type}:${page.from}:${page.to}` : null;
+  const ownGone = !!(relKey ? cache.gone.has(relKey) : (page.key && cache.gone.has(page.key)));
+  const placeKey = page.kind === 'relationship' ? page.from : page.key;
+  const place = placeKey ? cache.places.get(placeKey) : undefined;
   const route = page.route || ruleF(page, place);
   const pageStep = pageStepOf(page);
   const keptText = route ? writeRoute(dropGone(keep(route), cache.gone)) : '';
@@ -171,7 +182,7 @@ export function useTrail({ active, onReadStatus }) {
       const whole = typeof name === 'string' && cut(name) !== name ? name.trim() : null;
       // stepLabel shows the key cut to 8 while the cache lacks the step's name.
       const key = !step.graph && !step.cut && !step.table && !!k && !names.has(k);
-      return { label, whole, href: hrefs[i] || null, current: i === steps.length - 1, cut: !!step.cut, key };
+      return { label, whole, href: hrefs[i] || null, current: i === steps.length - 1, cut: !!step.cut, key, mono: !!step.relationship };
     });
     return fold(all, open);
   }, [trail, ownGone, names, open]);
@@ -179,14 +190,17 @@ export function useTrail({ active, onReadStatus }) {
   const link = useCallback((target, opts = {}) => {
     const to = opts.route === false || !trail.length ? addressOf(target, []) : linkTo(trail, target, { table: opts.table });
     const key = target.concept || target.node;
-    const state = Object.prototype.hasOwnProperty.call(opts, 'name') ? { names: { [key]: typeof opts.name === 'string' ? opts.name : null } } : undefined;
+    const state = key && Object.prototype.hasOwnProperty.call(opts, 'name') ? { names: { [key]: typeof opts.name === 'string' ? opts.name : null } } : undefined;
     return { to, state };
   }, [trail]);
   const tab = useCallback((t, conceptKey) => (page.kind === 'concept' && page.key === conceptKey
     ? tabTo(page, t)
     : addressOf({ concept: conceptKey, tab: t }, [])), [page]);
+  const nodeTab = useCallback((t, nodeKey, from) => (page.kind === 'node' && page.key === nodeKey
+    ? tabTo({ ...page, from: typeof from === 'string' && from !== '' ? from : page.from }, t)
+    : addressOf({ node: nodeKey, from, tab: t }, [])), [page]);
   const here = useCallback((report) => dispatch({ type: 'here', report }), []);
-  const links = useMemo(() => ({ link, tab, here }), [link, tab, here]);
+  const links = useMemo(() => ({ link, tab, nodeTab, here }), [link, tab, nodeTab, here]);
 
   return { items, onMore, links };
 }
@@ -197,6 +211,7 @@ export const TrailContext = createContext(null);
 const PLAIN = {
   link: (target) => ({ to: addressOf(target, []), state: undefined }),
   tab: (t, conceptKey) => addressOf({ concept: conceptKey, tab: t }, []),
+  nodeTab: (t, nodeKey, from) => addressOf({ node: nodeKey, from, tab: t }, []),
   here: () => {},
 };
 

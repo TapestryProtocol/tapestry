@@ -4,7 +4,7 @@ import { CONCEPTS_PATH } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 
 /**
- * The not-found page of P14, as R3-NotFound draws it (ADR tapestry-explorer-connections/0002 Decision 3): one card of
+ * The not-found page of P14, as R3-NotFound draws it (ADR tapestry-explorer-connections/0004 Decision 3): one card of
  * Nothing to show, holding the page's one heading X49, X50 with the key in mono, X51's first string and the link "Go to
  * Concepts" (X51's third string) to the plain Concepts path. A word page and a concept page draw it for a key that
  * names no node, and the word page for a node's address that holds no key or two (`tapestryKey` is then what the

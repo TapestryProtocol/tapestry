@@ -9,7 +9,7 @@
  * Plan:  engineering-team/stories/tapestry-explorer-connections/1-addresses-that-carry-the-route-the-trail-and-copy-link.test-plan.md
  *
  * Story 2 (NK0 to NK6): engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md
- * ADR:   engineering-team/decisions/tapestry-explorer-connections/0002-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-connections/0004-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md
  * Plan:  engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.test-plan.md
  *
  * Stack-free. The suite mounts the real ui/src/pages/explorer/ExplorerPage.jsx at /explorer with the routes of
@@ -76,7 +76,7 @@
  * system's secondary Button, and X15 comes back on Back. A key is in the body font. explorer.css's gaps are 16 and
  * 8 px, it has no explorer-trail-name rule, and the current step's weight is 600. Every other test passes.
  *
- * Story tapestry-explorer-connections #2, opening a node from its tapestryKey and Not found (ADR 0002 with its
+ * Story tapestry-explorer-connections #2, opening a node from its tapestryKey and Not found (ADR 0004 with its
  * Amendment 1), adds NK0 to NK6, on the same harness. The pure reader of a node's address, nodeAddressOf, and the
  * skill's and the catalog's text are tested in test/tapestry-explorer-node-address-lib.test.js. Its graph adds Rex,
  * an element of dog whose key holds letters, since this suite's keys are digits only and a key in capital letters must
@@ -107,7 +107,7 @@
  * the card: the title stands in no design-system Card, since NotFound.jsx draws the refusal's look. NK5 FAILS at its
  * first mangled address: "{key}." opens as a page whose key is the whole segment, and the browser keeps it.
  *
- * EXPECTED NOW (story 2, Review round 1, ADR 0002 Amendment 2, before the fixes): NK5 FAILS at "%3C{key}%3E%": one bad
+ * EXPECTED NOW (story 2, Review round 1, ADR 0004 Amendment 2, before the fixes): NK5 FAILS at "%3C{key}%3E%": one bad
  * escape keeps the whole segment raw, so no key is found and the address stays. With that fixed, it FAILS at
  * "/Explorer/Node/{key}": the page opens with the address as it came. With that fixed, it FAILS at "{key}.{key}":
  * the trail reads the two keys as two steps, with links, and reads a name. NK7 FAILS at "{key}.{key}": the trail reads
@@ -1155,9 +1155,9 @@ test('TR15: the context row\'s looks: each step\'s name 44 px high, the row\'s i
   assert(!raw.length, `every font weight in explorer.css is a token, var(--font-weight-…); got ${show(raw)}`);
 });
 
-// ── tapestry-explorer-connections #2: opening a node from its tapestryKey, and Not found (ADR 0002) ───────────────
+// ── tapestry-explorer-connections #2: opening a node from its tapestryKey, and Not found (ADR 0004) ───────────────
 
-const ADR2 = 'ADR tapestry-explorer-connections/0002';
+const ADR2 = 'ADR tapestry-explorer-connections/0004';
 const SAMPLE = '0a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
 const UNAUTH = { success: true, classification: 'unauthenticated' };
 const fillIn = (s, values) => Object.entries(values).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(v), s);
@@ -1186,7 +1186,7 @@ function cssRule(cls) {
   return m ? Object.fromEntries(m[2].split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.slice(0, d.indexOf(':')).trim(), flat(d.slice(d.indexOf(':') + 1))])) : null;
 }
 /**
- * The not-found card of P14, as R3-NotFound draws it and ADR 0002 Decision 3 builds it: in main, one design-system
+ * The not-found card of P14, as R3-NotFound draws it and ADR 0004 Decision 3 builds it: in main, one design-system
  * Card holding, in order and nothing else, the page's one heading X49 set in body, X50 with the key in mono, X51's first
  * string, and the link "Go to Concepts" to the plain Concepts path. No "Search the whole graph" (Q2). The trail reads
  * "Whole graph" as the current page, with no link, and "Copy link" stands beside it.

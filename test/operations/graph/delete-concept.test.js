@@ -13,6 +13,11 @@
  *
  * Where Decision 11 leaves an answer field's shape open (concept, letters, caches), a test asks only that the field
  * names the node it must name, by tapestryKey or address.
+ *
+ * Story graph-operations-first-slice #127 (ADR graph-operations-first-slice/0127 Decision 4; its test plan):
+ *   DC57 lamp's Properties Set, a set holding lamp's tree (its primary property, shade, colour, …) before the delete (create-concept
+ *        and add-property keep it so), goes with its links: none ends at a missing node, property's superset stays, and
+ *        its node-deleted change keeps its IS_A_SUPERSET_OF from property's superset and its HAS_ELEMENT to each property
  */
 
 const fs = require('fs');
@@ -21,6 +26,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const G = require('../../helpers/deleteConceptGraph');
 const PG = require('../../helpers/protectedGraph');
+const PSG = require('../../helpers/propertiesSetGraph');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
 const { OTHER, NOBODY, post, nodeOf, partsOf, without, diff } = G;
@@ -951,6 +957,25 @@ test('DC51: the new and changed modules require nothing that signs, publishes or
     const bad = (fs.readFileSync(abs, 'utf8').match(/require\(\s*['"][^'"]*['"]\s*\)/g) || []).filter((r) => /nostr-tools|normalize\/helpers|secureKeyStorage|child_process|strfry|signing/.test(r));
     assert(bad.length === 0, `${f} must require nothing that signs (D1); it requires ${show(bad)}`);
   }
+});
+
+// ── Story graph-operations-first-slice #127 (ADR 0127 Decision 4) ──
+test('DC57 [127 AC5; ADR 0127 Decision 4]: lamp\'s Properties Set, a set holding its tree before the delete, goes with its new links; nothing dangles; property\'s superset stays; the entry keeps the links', async () => {
+  const d = await plainOk('lamp');
+  const { before, after, key, p } = await plain();
+  const sup = p.k.supersets.property;
+  const ps = p.made.lamp.nodes.properties;
+  const tree = PSG.treeOf(before, key);
+  assert(tree.length >= 3 && tree.includes(p.prop.shade) && tree.includes(p.prop.colour), `setup: lamp's tree holds its primary property, shade and colour; got ${tree.length}`);
+  assert(PSG.inLine(before, key, sup), `before the delete, lamp's Properties Set is in line (create-concept and add-property keep it so); got ${show(PSG.stateOf(before, key, sup))}`);
+  assert(!nodeOf(after, ps), 'the Properties Set is gone');
+  assert(nodeOf(after, sup), 'property\'s superset stays');
+  const eids = new Set(after.nodes.map((n) => n.eid));
+  assert(after.rels.every((r) => eids.has(r.from) && eids.has(r.to)), 'no relationship ends at a missing node');
+  const gone = (d.change.changes || []).find((c) => c.change === 'node-deleted' && c.node === ps);
+  const rels = (gone && gone.was && gone.was.relationships) || [];
+  assert(rels.some((r) => r.type === 'IS_A_SUPERSET_OF' && r.direction === 'in' && r.other === sup), `its node-deleted change keeps the IS_A_SUPERSET_OF from property's superset; got ${show(rels).slice(0, 500)}`);
+  for (const k of tree) assert(rels.some((r) => r.type === 'HAS_ELEMENT' && r.direction === 'out' && r.other === k), `and its HAS_ELEMENT to ${k}; got ${show(rels).slice(0, 500)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
