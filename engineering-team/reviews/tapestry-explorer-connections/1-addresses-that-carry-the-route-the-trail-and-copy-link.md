@@ -246,3 +246,23 @@ The owner ratified Amendments 1 and 2 at the round 2 gate and asked for the thre
 The Explorer's 19 suites and harness-lint pass 465 of 465 (run `20261213T000615Z-2506-e8bd`, on `ed459b97`), and harness-lint is clean.
 
 What is still to do before the PR, as round 2 says: merge staging into the branch, so that the ledger row Amendment 2's item 7 calls closed reads closed here too. The verdict stays **PASS**.
+
+### The merge of staging (2026-12-12)
+
+Before the PR, staging was merged into the branch (`a4206af58`). It brought story tapestry-explorer-search-tapestries #3, the picture of a graph (TapestryProtocol/tapestry#427), and staging's records.
+- **Conflicts.** Four, each kept both sides:
+  - `explorerAddress.js` exports `PICTURE_PATH` beside the route functions;
+  - `test/registry.js` lists both stories' suites;
+  - `ui/vite.config.js` aliases and pre-bundles both `explorerTrail` and `explorerPicture`;
+  - the wiring suite's `ALIASED_MODULES` names both.
+- **The ledger row.** `ledger/2026-12-12-production-items-lack-tapestrynode-label.md` now reads DONE on the branch. That settles the one point round 2 left open: Amendment 2's item 7 and the ledger agree.
+- **The Picture page's trail (ADR Amendment 3).** The trail stands on every page, so the merge brings `/explorer/picture` under it. Before the fix, that page read "Whole graph" alone. Its three drawings read "Whole graph › Picture".
+  - The amendment gives the page that trail, with X172's own word for its step.
+  - It keeps "picture" out of the route's grammar, because B24 has no address word for it. TA1 still pins `TABLE_STEPS`.
+  - Tests first, `a1af61f06`: TA3, TL11, TL12 and TR1 each failed for its reason. Then the fix, `pageOf`, the label, rule (f) and `useTrail`, after which they pass.
+- **Suites after the merge and the fix** (safe wrapper), every one passing:
+  - all 21 `tapestry-explorer-*` suites, the picture story's two among them;
+  - `operations/graph/picture` 5/0, `list-validation-nodes` 16/0, `loops-sweep` 35/0, `catalog-counts` 15/0, `external-cli` 55/0;
+  - harness-lint. `vite build` succeeds.
+
+CI's `stack-free` check runs the whole gate on the PR. The verdict stays **PASS**. The owner ratifies Amendment 3 at the gate where the PR merges.
