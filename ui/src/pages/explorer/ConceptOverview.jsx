@@ -153,7 +153,11 @@ function FullConceptOverview({ concept, onReadStatus }) {
   if (tapestries.state === IN && tapestries.rows.length) {
     lists = (
       <ul className="explorer-card-list">
-        {byName(tapestries.rows).map((t) => <li key={t.tapestryKey} className="body-small">{t.name || WORDS.X84}</li>)}
+        {byName(tapestries.rows).map((t) => (
+          <li key={t.tapestryKey} className="body-small">
+            <Link {...link({ node: t.tapestryKey }, { name: t.name })} className="explorer-link">{t.name || WORDS.X84}</Link>
+          </li>
+        ))}
       </ul>
     );
   } else if (tapestries.state === IN) {

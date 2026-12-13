@@ -64,6 +64,7 @@ function ValuesFrom({ row }) {
 
 export default function PropertiesTable() {
   const { concept, onReadStatus } = useOutletContext();
+  const { link } = useTrailLinks();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'properties', onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
@@ -86,12 +87,27 @@ export default function PropertiesTable() {
     },
   }), []);
   const columns = useMemo(() => [
-    { key: 'name', term: WORDS.X116[0], width: '24%', cell: (row) => nameOf(row) || <span className="caption">{WORDS.X84}</span> },
+    {
+      key: 'name',
+      term: WORDS.X116[0],
+      width: '24%',
+      cell: (row) => (
+        <Link {...link({ node: row.tapestryKey }, { table: 'properties', name: nameOf(row) })} className="explorer-link">
+          {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
+        </Link>
+      ),
+    },
     { key: 'type', term: WORDS.X116[1], width: '18%', cell: (row) => <TypeWords type={row.type} /> },
     { key: 'required', term: WORDS.X116[2], width: '12%', cell: (row) => requiredWords(row.required, WORDS) },
-    { key: 'parent', term: WORDS.X116[3], width: '23%', control: (row) => parentNames(row).length > 2, cell: (row) => <MoreList names={parentNames(row)} /> },
+    {
+      key: 'parent',
+      term: WORDS.X116[3],
+      width: '23%',
+      control: (row) => parentNames(row).length > 2,
+      cell: (row) => <MoreList items={(Array.isArray(row.parents) ? row.parents : []).map((p) => ({ name: p.name, linkProps: p.tapestryKey ? link({ node: p.tapestryKey }, { table: 'properties', name: p.name }) : null }))} />,
+    },
     { key: 'values', term: WORDS.X116[4], width: '23%', cell: (row) => <ValuesFrom row={row} /> },
-  ], []);
+  ], [link]);
 
   let body = null;
   let notes = [];

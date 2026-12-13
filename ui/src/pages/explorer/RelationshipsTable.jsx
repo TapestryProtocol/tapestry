@@ -41,7 +41,7 @@ const endName = (end) => (end && typeof end.name === 'string' && end.name !== ''
 function endCell(end, conceptKey, link) {
   const words = endName(end) || <span className="caption">{WORDS.X84}</span>;
   if (end && end.element === true) return <Link {...link({ node: end.tapestryKey, from: conceptKey }, { table: 'relationships', name: endName(end) })} className="explorer-link">{words}</Link>;
-  if (end && end.tapestryKey === conceptKey) return <Link {...link({ node: conceptKey }, { table: 'relationships', name: endName(end) })} className="explorer-link">{words}</Link>;
+  if (end && end.tapestryKey) return <Link {...link({ node: end.tapestryKey }, { table: 'relationships', name: endName(end) })} className="explorer-link">{words}</Link>;
   return words;
 }
 const listed = (row) => listedByWords(row.listedBy, WORDS);

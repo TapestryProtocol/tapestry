@@ -31,10 +31,10 @@ const nameOf = (node) => (typeof node.name === 'string' && node.name !== '' ? no
 
 // The concept header's name opens its word page, with no concept to be seen from (ADR tapestry-explorer-read/0005
 // Decision 6); every other role's name stays plain text.
-function NodeName({ node, role }) {
+function NodeName({ node }) {
   const { link } = useTrailLinks();
   const words = nameOf(node) || <span className="caption">{WORDS.X84}</span>;
-  if (role !== 'conceptHeader') return words;
+  if (!node || !node.tapestryKey) return words;
   return <Link {...link({ node: node.tapestryKey }, { table: 'core', name: nameOf(node) })} className="explorer-link">{words}</Link>;
 }
 const labelsOf = (node) => (Array.isArray(node.labels) ? node.labels : []);
