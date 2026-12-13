@@ -2127,8 +2127,8 @@ test('CG20: Relationships reads the caption CP7 and X112\'s headings, and opens 
     ];
     const off = figure.filter(([okay]) => !okay).map(([, why]) => why);
     assert(off.length === 0, `CG20 (dog): ${off.join('; ')} (story 4, check figures); rows ${show(rows)}`);
-    // Story 5 makes an element's end and the concept header's end links (CG27); the types stay plain text.
-    assert(bodyRows(tree).every((r) => linksIn(r.cells[1]).length === 0 && linksIn(r.cells[3]).length === 0), 'CG20 (dog): types and "Listed by" stand as plain text until queue stories 13 and 15');
+    // Story 5 makes an element's end and the concept header's end links (CG27); story connections #7 makes types links; "Listed by" stays plain text.
+    assert(bodyRows(tree).every((r) => linksIn(r.cells[1]).length === 1 && linksIn(r.cells[3]).length === 0), 'CG20 (dog): types link to relationship pages and "Listed by" stands as plain text');
     assert(!inputLabelled(tree, w.X79[5]), `CG20 (dog): no filter box over a whole table of 9 rows (B4)`);
     const he = typeButton(tree, 'HAS_ELEMENT 1');
     assert(he, `CG20 (dog): a type button reads "HAS_ELEMENT 1" (${ADR4} Decision 8)`);
@@ -2415,7 +2415,10 @@ test('CG27: in the Relationships table an end the read marks element: true links
           const got = linkPairs(r.cells[i]);
           if (show(got) !== show(exp)) wrong.push(`${r.text.slice(0, 3).join(' ')}: "${side}" ${exp.length ? `links to ${exp[0][1]}` : 'stays plain text'}; ${got.length ? `got ${show(got)}` : 'it stands as plain text'}`);
         }
-        if (linksIn(r.cells[1]).length || linksIn(r.cells[3]).length) wrong.push(`${r.text.slice(0, 3).join(' ')}: the type and "Listed by" stay plain text`);
+        const typeLinks = linkPairs(r.cells[1]);
+        const expType = [[rel.type, `/explorer/relationship/${rel.type}/${rel.from.tapestryKey}/${rel.to.tapestryKey}`]];
+        if (show(typeLinks) !== show(expType)) wrong.push(`${r.text.slice(0, 3).join(' ')}: type links to ${expType[0][1]}; got ${show(typeLinks)}`);
+        if (linksIn(r.cells[3]).length) wrong.push(`${r.text.slice(0, 3).join(' ')}: "Listed by" stays plain text`);
       }
       assert(wrong.length === 0, `CG27 (${slug}): ${wrong.slice(0, 3).join('; ')}${wrong.length > 3 ? `; and ${wrong.length - 3} more` : ''} (${ADR5} Decision 6: "an end links to nodePath(key, concept) when it is an element of this concept, and to nodePath(header) when it is the concept header. Any other end stays plain text")`);
     });

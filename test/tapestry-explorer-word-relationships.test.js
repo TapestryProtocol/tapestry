@@ -760,12 +760,14 @@ test('WRP4: self-loop once under From only, mono plain-text types, word-only tra
     const loopInTo = toRows.filter((r) => flat(text(r)).includes('LINKS_TO'));
     assert(loopInFrom.length === 1 && loopInTo.length === 0, 'self-loop shown once under From only');
 
-    // Type column is mono plain text (no <a> or <button> inside <th scope="row">)
+    // Type column links via useTrailLinks to /explorer/relationship/{TYPE}/{from}/{to} (tapestry-explorer-connections #7)
     for (const r of [...fromRows, ...toRows]) {
       const th = all(r, (x) => isNode(x) && x.type === 'th' && x.props && x.props.scope === 'row')[0];
-      assert(th && all(th, (c) => isNode(c) && (c.type === 'a' || c.type === 'button')).length === 0,
-        'Relationship type stands as mono plain text');
-      assert(all(th, (c) => isNode(c) && c.type === 'code').length === 1, 'Relationship type renders inside <code>');
+      const anchors = th ? all(th, (c) => isNode(c) && c.type === 'a') : [];
+      assert(anchors.length === 1 && anchors[0].props.href.startsWith('/explorer/relationship/')
+        && anchors[0].props.href.includes(`route=${route}.${K.selfWord}.relationships`)
+        && String(anchors[0].props.className || '').includes('mono'),
+      `Relationship type links in mono via useTrailLinks; got ${show(anchors[0] && anchors[0].props)}`);
     }
 
     // Check all 16 kinds, word link vs non-word plain text, trail route on links, W7 + X84

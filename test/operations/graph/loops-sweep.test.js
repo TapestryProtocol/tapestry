@@ -185,6 +185,8 @@ const CALLS = () => {
     get('sw9', 'list-concepts', { placement: true, ...ev }),
     get('sw34', 'picture', { pov: 'everyone' }),
     ...['Robin', 'Tom', 'Felix', 'Self', 'Ring A'].map((n) => get(`sw35-${n}`, 'list-node-relationships', { node: k[n], pov: 'everyone' })),
+    get('sw36-describe', 'describe-relationship', { type: CT.PROP, from: k['Ring A'], to: k['Ring B'], pov: 'everyone' }),
+    get('sw36-record', 'find-relationship-record', { type: CT.PROP, from: k['Ring A'], to: k['Ring B'], pov: 'everyone' }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -369,6 +371,15 @@ test('SW35 [AC12, AC13; story tapestry-explorer-connections #5, ADR 0002 Decisio
   const selfIn = self.in.relationships.filter((r) => r.type === CT.PROP && r.from === keyOf('Self') && r.to === keyOf('Self'));
   assert(selfOut.length === 1 && selfIn.length === 0,
     `Self's loop to itself appears once under out and never under in; got out=${selfOut.length}, in=${selfIn.length}`);
+});
+
+test('SW36 [AC12, AC13; story tapestry-explorer-connections #7, ADR 0003 Decision 1]: graph describe-relationship and find-relationship-record answer inside their time over the six loops', () => {
+  const dr = ok('sw36-describe');
+  assert(dr.type === CT.PROP && dr.from.tapestryKey === keyOf('Ring A') && dr.to.tapestryKey === keyOf('Ring B')
+    && dr.from.place && dr.from.place.as === 'set' && dr.from.place.concept.tapestryKey === keyOf('cat'),
+  `SW36 describe-relationship over loop; got ${show(dr)}`);
+  const fr = ok('sw36-record');
+  assert(fr.type === CT.PROP && fr.record === null, `SW36 find-relationship-record over loop; got ${show(fr)}`);
 });
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
@@ -795,7 +806,7 @@ test('SW23 [AC12]: the derive step: Ring A lists itself among its indirect child
 const READERS = Object.freeze({
   'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
   'src/operations/catalog/export/file.js': { ops: [], paths: 1, why: 'export file\'s tapestry check walks down the tapestry concept\'s class thread a bounded number of levels (CLASS_LEVELS) and stops at the first match (LIMIT 1), so a loop can\'t keep it walking; its own suites run it' },
-  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes'], paths: 2 },
+  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element'], paths: 2 },
   'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 3 },
@@ -803,8 +814,8 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
-  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships'], paths: 4 },
-  'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields'], paths: 1 },
+  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record'], paths: 4 },
+  'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields', 'graph describe-relationship'], paths: 1 },
   'src/operations/catalog/graph/create-set.js': { ops: ['graph create-set'], paths: 0 },
   'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },
   'src/operations/catalog/graph/describe-concept.js': { ops: ['graph describe-concept'], paths: 0 },
