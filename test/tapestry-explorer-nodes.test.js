@@ -1022,7 +1022,7 @@ test('NP6: "Kind" reads X169\'s words for each of the six kinds; a word\'s "Conc
   });
 });
 
-test('NP7: a word\'s name is a link to /explorer/node/{key} with no `from`; an outside row\'s name and a tag node\'s are plain text; a worked-out name carries X84 as a caption under it; a row with neither name shows X84 alone, a person node with none too; a row with a description carries the triangle (AN2)', async () => {
+test('NP7: a word and non-word nodes (tag node, change entry, person node, placeholder) link to /explorer/node/{key} with no `from`; an outside row stands as plain text; a worked-out name carries X84 as a caption outside the link; a person node with neither shows X84; a row with a description carries the triangle (AN2)', async () => {
   const w = W();
   await onNodes({}, 'NP7', async (p) => {
     const rows = bodyRows(p.env.tree);
@@ -1033,9 +1033,10 @@ test('NP7: a word\'s name is a link to /explorer/node/{key} with no `from`; an o
       if (!x) return;
       const shown = typeof x.name === 'string' && x.name !== '' ? x.name : x.workedOutName;
       const links = linkPairs(r.cells[0]);
-      if (x.kind === 'word') {
-        if (show(links) !== show([[x.name, nodePath(x.tapestryKey)]])) wrong.push(`${x.name}: a word's name links to ${nodePath(x.tapestryKey)}, with no from (${ADR} Decision 7; Q1); got ${links.length ? show(links) : 'plain text'}`);
-      } else if (links.length) wrong.push(`${shown || w.X84} (${x.kind}): the name stands as plain text until queue stories 15 and 16; got ${show(links)}`);
+      if (['word', 'tag-node', 'change-entry', 'person-node', 'placeholder'].includes(x.kind)) {
+        const wantLabel = shown || w.X84;
+        if (show(links) !== show([[wantLabel, nodePath(x.tapestryKey)]])) wrong.push(`${wantLabel} (${x.kind}): the name links to ${nodePath(x.tapestryKey)}, with no from (Q1 / story nodes #2); got ${links.length ? show(links) : 'plain text'}`);
+      } else if (links.length) wrong.push(`${shown || w.X84} (${x.kind}): the name stands as plain text until queue story 16; got ${show(links)}`);
       const strs = r.nameStrings;
       let wantStrings;
       if (typeof x.name === 'string' && x.name !== '') wantStrings = [x.name];

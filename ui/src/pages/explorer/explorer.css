@@ -1460,3 +1460,24 @@
 :root[data-appearance="dark"] .explorer .explorer-link-hint {
   border-color: var(--text-muted);
 }
+
+/* Non-word nodes: standalone Advanced label and What changed sub-table (tapestry-explorer-nodes #2; ADR 0002). */
+.explorer .explorer-advanced-solo {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+.explorer .explorer-change-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.explorer .explorer-change-table th,
+.explorer .explorer-change-table td {
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-change-table th {
+  font-weight: var(--font-weight-semibold);
+}
+
