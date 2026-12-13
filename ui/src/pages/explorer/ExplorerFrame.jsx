@@ -26,7 +26,7 @@ import './explorer.css';
 const BASE_PATH = '/explorer-ds/';
 const ROLE_LINE = { owner: WORDS.X2, admin: WORDS.X3 };
 
-export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, children }) {
+export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, leftPanel = null, rightPanel = null, children }) {
   const { user: authUser, login, logout } = useAuth();
   const { state, pubkey, classification } = gate;
   const user = useMemo(() => menuUser({ pubkey, classification }, authUser), [authUser, pubkey, classification]);
@@ -67,7 +67,11 @@ export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, ch
         </div>
       </header>
       {contextRow && <div className="explorer-context-row">{contextRow}</div>}
-      <main className="explorer-main">{children}</main>
+      <div className="explorer-body">
+        {leftPanel}
+        <main className="explorer-main">{children}</main>
+        {rightPanel}
+      </div>
     </div>
   );
 }

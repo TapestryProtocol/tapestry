@@ -1624,3 +1624,256 @@
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
 }
+
+/* Frame body with docked/floating ListPanel and PreviewPanel (tapestry-explorer-finish #1; ADR 0001). */
+.explorer .explorer-body {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: var(--container-app);
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+.explorer .explorer-body .explorer-main {
+  flex: 1 1 var(--basis-work);
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.explorer .explorer-list-toggle {
+  flex-shrink: 0;
+}
+.explorer .explorer-list-panel,
+.explorer .explorer-preview-panel {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-card);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-2xl);
+  color: var(--text-body);
+}
+.explorer .explorer-list-panel {
+  width: var(--panel-list-w);
+}
+.explorer .explorer-preview-panel {
+  width: var(--panel-w);
+}
+.explorer .explorer-panel-floating {
+  position: absolute;
+  top: var(--space-6);
+  z-index: var(--z-panel);
+  box-shadow: var(--shadow-lg);
+}
+.explorer .explorer-list-panel.explorer-panel-floating {
+  left: var(--space-6);
+}
+.explorer .explorer-preview-panel.explorer-panel-floating {
+  right: var(--space-6);
+}
+:root[data-appearance="dark"] .explorer .explorer-panel-floating {
+  border-color: var(--text-muted);
+}
+.explorer .explorer-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.explorer .explorer-list-head-title {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-body);
+}
+.explorer .explorer-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.explorer .explorer-panel-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-list-bar {
+  width: 208px;
+  height: var(--skeleton-h);
+}
+.explorer .explorer-preview-bar-1 {
+  width: 160px;
+  height: var(--skeleton-h);
+}
+.explorer .explorer-preview-bar-2 {
+  width: 286px;
+  height: var(--skeleton-h);
+}
+.explorer .explorer-preview-bar-3 {
+  width: 240px;
+  height: var(--skeleton-h);
+}
+.explorer .explorer-list-filter-wrap {
+  width: 100%;
+}
+.explorer .explorer-list-filter {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--surface-muted);
+}
+.explorer .explorer-list-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-list-item {
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-list-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--control-h);
+  padding: var(--space-1) var(--space-2);
+}
+.explorer a.explorer-list-link {
+  color: var(--text-link);
+  text-decoration: none;
+}
+.explorer a.explorer-list-link:hover {
+  color: var(--text-link);
+  text-decoration: underline;
+}
+.explorer .explorer-list-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.explorer .explorer-list-rel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.explorer .explorer-list-row-current {
+  background: var(--tone-brand-bg);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-list-here {
+  color: var(--text-body);
+  font-weight: var(--font-weight-regular);
+}
+.explorer .explorer-list-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.explorer .explorer-preview-title-wrap {
+  min-width: 0;
+}
+.explorer .explorer-preview-kind {
+  margin: 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-preview-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-preview-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.explorer .explorer-preview-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.explorer .explorer-preview-label {
+  margin: 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-preview-val {
+  margin: 0;
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-preview-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+.explorer .explorer-preview-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.explorer .explorer-preview-join-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-preview-join-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer a.explorer-preview-row-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--text-link);
+  text-decoration: underline;
+}
+.explorer a.explorer-preview-row-link:hover {
+  color: var(--text-link);
+}
+.explorer .explorer-preview-foot {
+  display: flex;
+  align-items: center;
+}
+.explorer a.explorer-open-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--text-link);
+  color: var(--surface-card);
+  text-decoration: none;
+  font-weight: var(--font-weight-semibold);
+}
+.explorer a.explorer-open-link:hover {
+  color: var(--surface-card);
+  text-decoration: underline;
+}
+.explorer .explorer-table tbody tr.explorer-row-selected {
+  border-top: var(--line-1) solid var(--tone-brand-border);
+  border-bottom: var(--line-1) solid var(--tone-brand-border);
+}
+.explorer .explorer-table tbody tr.explorer-row-selected th,
+.explorer .explorer-table tbody tr.explorer-row-selected td {
+  background: var(--tone-brand-bg);
+}
+.explorer .explorer-table tbody tr.explorer-row-selected .explorer-name {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-col-preview,
+.explorer .explorer-cell-preview {
+  white-space: nowrap;
+  text-align: right;
+}

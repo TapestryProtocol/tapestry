@@ -10,6 +10,7 @@ import MoreList from './MoreList';
 import NothingToShow from './NothingToShow';
 import Parts from './Parts';
 import { useTrailLinks } from './useTrail';
+import { buildTableListSnapshot, usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
 import useMarks, { CHECKING, NONE } from './useMarks';
@@ -50,6 +51,7 @@ const plainText = (list) => list.map((p) => p.text).join('');
 export default function ElementsTable() {
   const { concept, onReadStatus } = useOutletContext();
   const { link } = useTrailLinks();
+  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, sets: 'true', pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
@@ -108,6 +110,17 @@ export default function ElementsTable() {
     },
   }), [markOfKey, checking]);
   const columns = useMemo(() => {
+    const choiceLabel = { all: null, passes: WORDS.W3[0], fails: WORDS.W3[1], unchecked: WORDS.W3[2] }[view.choice] || null;
+    const openElementsList = () => openListFromTable(buildTableListSnapshot({
+      table: 'elements',
+      conceptKey: concept.key,
+      conceptName: name,
+      choiceLabel,
+      rows,
+      view,
+      spec,
+      mapRow: (r) => ({ rowKey: r.tapestryKey, name: nameOf(r) || WORDS.X84, lines: [nameOf(r) || WORDS.X84], target: { node: r.tapestryKey, from: concept.key }, from: concept.key }),
+    }));
     const heading = parts(WORDS.X102[2], { concept: name });
     return [
       {
@@ -115,7 +128,7 @@ export default function ElementsTable() {
         term: WORDS.X102[0],
         width: none ? '45%' : '35%',
         cell: (row) => (
-          <Link {...link({ node: row.tapestryKey, from: concept.key }, { table: 'elements', name: nameOf(row) })} className="explorer-link">
+          <Link {...link({ node: row.tapestryKey, from: concept.key }, { table: 'elements', name: nameOf(row) })} onClick={openElementsList} className="explorer-link">
             {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
           </Link>
         ),
@@ -182,6 +195,9 @@ export default function ElementsTable() {
         rowName={(row) => nameOf(row) || WORDS.X84}
         describe={noDescription}
         address={address}
+        selectedKey={selectedPreviewKey}
+        previewKey={(row) => `node:${row.tapestryKey}`}
+        onPreview={(row) => openPreview({ kind: 'word', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, fromConceptKey: concept.key, fromConceptName: name, row })}
       />
     );
   }
