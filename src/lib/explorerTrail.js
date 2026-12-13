@@ -247,6 +247,7 @@ function tableLabel(table, WORDS) {
 function stepLabel(step, names, WORDS) {
   if (step.graph) return WORDS.X8;
   if (step.cut) return WORDS.X18;
+  if (step.search !== undefined) return WORDS.B13.split('{words}').join(String(step.search));
   if (step.table) return tableLabel(step.table, WORDS);
   if (step.relationship) return step.relationship.type;
   const k = keyOf(step);
@@ -257,7 +258,7 @@ function stepLabel(step, names, WORDS) {
 
 function ruleF(page, place) {
   if (!page) return null;
-  if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture') return [];
+  if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture' || page.kind === 'search') return [];
   if (page.kind === 'concept') return [{ table: 'concepts' }];
   if (page.kind === 'relationship') {
     if (place === undefined) return null;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -11,10 +11,12 @@ import Refusal from './Refusal';
 import FailurePanel from './FailurePanel';
 import Trail from './Trail';
 import CopyLink from './CopyLink';
-import { TrailContext, useTrail } from './useTrail';
+import { useTrail, TrailContext } from './useTrail';
 import { PanelsProvider, usePanels } from './PanelsContext';
 import ListPanel from './ListPanel';
 import PreviewPanel from './PreviewPanel';
+import SearchBox from './SearchBox';
+import { SearchFocusContext } from './SearchFocusContext';
 
 /**
  * /explorer and every page under it: the Explorer, the whole graph in Neo4j for the instance's owner and its admins
@@ -76,7 +78,9 @@ function ExplorerShell({ gate, signedOut, open, trail, status, body, readStatus 
       {listOpen ? WORDS.X16[1] : WORDS.X16[0]}
     </button>
   ) : null;
-  const contextRow = open ? <>{listToggle}<Trail items={trail.items} onMore={trail.onMore} /><CopyLink /></> : null;
+  const contextRow = open
+    ? <>{listToggle}<Trail items={trail.items} onMore={trail.onMore} /><CopyLink /><SearchBox onReadStatus={readStatus} /></>
+    : null;
   return (
     <ExplorerFrame
       gate={gate}
@@ -157,9 +161,19 @@ export default function ExplorerPage() {
     </div>
   );
 
+  const inputRef = useRef(null);
+  const [clearSearch, setClearSearch] = useState(null);
+  const focusSearch = useCallback(() => {
+    if (clearSearch) clearSearch();
+    if (inputRef.current && typeof inputRef.current.focus === 'function') inputRef.current.focus();
+  }, [clearSearch]);
+  const searchFocus = useMemo(() => ({ inputRef, focusSearch, setClearSearch }), [focusSearch]);
+
   return (
-    <PanelsProvider>
-      <ExplorerShell gate={gate} signedOut={signedOut} open={open} trail={trail} status={status} body={body} readStatus={readStatus} />
-    </PanelsProvider>
+    <SearchFocusContext.Provider value={searchFocus}>
+      <PanelsProvider>
+        <ExplorerShell gate={gate} signedOut={signedOut} open={open} trail={trail} status={status} body={body} readStatus={readStatus} />
+      </PanelsProvider>
+    </SearchFocusContext.Provider>
   );
 }

@@ -1203,8 +1203,8 @@ function cssRule(cls) {
 /**
  * The not-found card of P14, as R3-NotFound draws it and ADR 0005 Decision 3 builds it: in main, one design-system
  * Card holding, in order and nothing else, the page's one heading X49 set in body, X50 with the key in mono, X51's first
- * string, and the link "Go to Concepts" to the plain Concepts path. No "Search the whole graph" (Q2). The trail reads
- * "Whole graph" as the current page, with no link, and "Copy link" stands beside it.
+ * string, "Search the whole graph" (X51[1], added by tapestry-explorer-search-tapestries #1), and the link "Go to Concepts"
+ * to the plain Concepts path. The trail reads "Whole graph" as the current page, with no link, and "Copy link" stands beside it.
  */
 function expectNoNodeCard(p, key, where) {
   const m = mainOf(p.env.tree);
@@ -1215,8 +1215,8 @@ function expectNoNodeCard(p, key, where) {
   assert(cards.length >= 1, `${where}: the title stands in a design-system Card, as R3-NotFound draws P14 (${ADR2} Decision 3); it stands in no Card`);
   const card = cards[cards.length - 1];
   assert(classes(h1s[0]).includes('body') && !classes(h1s[0]).includes('h2'), `${where}: the title is set in body, as R3-NotFound sets it, not in the refusal's h2 (Decision 3); got ${show(h1s[0].props.className)}`);
-  const want = [X.notFound(), X2.x50(key), X2.check(), X2.toConcepts()];
-  assert(flat(vtext(card)) === flat(want.join('')), `${where}: the card holds X49, X50 naming ${show(key)}, X51's first string and "Go to Concepts", in that order and nothing else: no kind line, no tabs, no "${X2.search()}" (criterion 3; Q2); got ${show(flat(vtext(card)))}`);
+  const want = [X.notFound(), X2.x50(key), X2.check(), X2.search(), X2.toConcepts()];
+  assert(flat(vtext(card)) === flat(want.join('')), `${where}: the card holds X49, X50 naming ${show(key)}, X51's first string, "${X2.search()}", and "Go to Concepts", in that order and nothing else: no kind line, no tabs (criterion 3); got ${show(flat(vtext(card)))}`);
   assert(flat(vtext(m)) === flat(vtext(card)), `${where}: main holds the card alone (criterion 3: "nothing else"); main reads ${show(flat(vtext(m)))}`);
   const line = all(card, (x) => isNode(x) && flat(vtext(x)) === X2.x50(key)).pop();
   const mono = line && all(line, (x) => isNode(x) && classes(x).includes('mono') && flat(vtext(x)) === key);

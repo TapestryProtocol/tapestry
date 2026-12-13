@@ -1937,3 +1937,159 @@
 .explorer .explorer-raw-table td {
   white-space: pre-wrap;
 }
+
+/* Search box, floating search panel, result rows, and results page P12 (tapestry-explorer-search-tapestries #1; B15). */
+.explorer .explorer-search-wrap {
+  position: relative;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+.explorer .explorer-search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-search-label {
+  color: var(--text-body);
+  white-space: nowrap;
+}
+.explorer .explorer-search-input {
+  width: var(--input-w);
+  background: var(--surface-card);
+}
+.explorer .explorer-search-panel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  width: var(--panel-wide-w);
+  max-width: calc(100vw - var(--space-8));
+  z-index: var(--z-float);
+  background: var(--surface-card);
+  border: var(--line-1) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: var(--space-2);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+@media (max-width: 760px) {
+  .explorer .explorer-search-panel {
+    width: 100%;
+    left: 0;
+    right: 0;
+  }
+}
+.explorer .explorer-search-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-search-row {
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  border: var(--line-1) solid transparent;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.explorer .explorer-search-row + .explorer-search-row {
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-search-row-marked {
+  background: var(--tone-brand-bg);
+  border-color: var(--tone-brand-border);
+}
+.explorer a.explorer-search-row-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--text-link);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.explorer a.explorer-search-row-name:hover {
+  color: var(--text-link);
+  text-decoration: underline;
+}
+.explorer .explorer-search-row-meta {
+  color: var(--text-body);
+}
+.explorer .explorer-search-row-keytext {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-search-row-passage {
+  margin: var(--space-0-5) 0 0;
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-search-hit {
+  background: transparent;
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+}
+.explorer .explorer-search-foot {
+  border-top: var(--line-1) solid var(--border-hairline);
+  padding-top: var(--space-1);
+}
+.explorer a.explorer-search-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--text-link);
+  text-decoration: underline;
+}
+.explorer a.explorer-search-more:hover {
+  color: var(--text-link);
+}
+.explorer .explorer-search-msg {
+  margin: var(--space-2);
+  color: var(--text-body);
+}
+.explorer .explorer-search-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+.explorer .explorer-search-loading-caption {
+  color: var(--text-muted);
+}
+.explorer .explorer-search-skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.explorer .explorer-search-skeleton-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.explorer .explorer-search-bar-title {
+  width: var(--input-w);
+  height: var(--skeleton-h);
+}
+.explorer .explorer-search-bar-sub {
+  width: 160px;
+  height: var(--skeleton-h-sm);
+}
+.explorer .explorer-search-card {
+  padding: var(--space-2);
+}
+.explorer .explorer-search-total {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-search-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--line-1) solid var(--border-hairline);
+}

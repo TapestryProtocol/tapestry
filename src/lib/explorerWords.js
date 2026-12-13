@@ -334,6 +334,22 @@ const WORDS = {
   AN5: 'Close the preview',
   AN6: 'Close the list',
   L13: 'List of the {table} of {concept}',
+  // Story tapestry-explorer-search-tapestries #1 (ADR tapestry-explorer-search-tapestries/0003): search and the results page.
+  B13: 'Search “{words}”',
+  K25: 'Search · {graph}',
+  L6: 'Search results for “{words}”',
+  W5: ['the whole graph', 'the tapestry {tapestry}'],
+  X10: 'Search the whole graph',
+  X42: 'The Explorer could not run the search. The graph did not answer.',
+  X52: 'Results for “{words}”',
+  X53: '{n} results in {graph}',
+  X54: 'Found in: {places}',
+  X55: 'Open the node with this tapestryKey',
+  X56: 'Type two or more characters.',
+  X57: 'Searching {graph}…',
+  X58: 'Nothing in {graph} matches “{term}”. Search looks in names, descriptions and field values.',
+  X59: 'Search the whole graph',
+  X213: 'Open the results page',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
