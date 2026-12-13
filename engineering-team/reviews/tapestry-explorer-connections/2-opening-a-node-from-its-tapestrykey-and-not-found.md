@@ -482,3 +482,38 @@ None.
 ### Verdict
 
 **PASS.** Round 4's Blocking 1 is fixed by option (a), as the owner chose. Every outcome of more path after a key written so now lands on the short address before the page reads, with the query kept. Its new tests fail on `1f8972f32`'s code at the checks they name. Non-blocking 1 to 3 are fixed, and Non-blocking 4's extra navigations are gone. Amendment 3 as rewritten matches the code, and stories 5, 7 and 1 behave as before. The gate's two failures come from this machine, and both suites passed alone in a clean setup this round. The three findings above are non-blocking. This commit leaves the story file as it is (harness-lint L14), so story 2 stays Done.
+
+### Round 5 findings, checked (afc667a9c)
+
+**Date:** 2026-12-12
+**Diff:** `git diff bf6a69422 afc667a9c`. It changes three files, with 12 lines added and 11 removed: ADR 0004, the test plan, and the comments in `explorerRoutes.jsx`.
+
+**Method.** I checked each new sentence as a fresh claim, against `nodeAddressOf` (`src/lib/explorerAddress.js:212-236`), the guard (`ui/src/pages/explorer/WordPage.jsx:90-97`) and the two suites. No independent checker was used.
+
+- [x] **No code changed.**
+  - The commit changes only those three files. Every changed line in `explorerRoutes.jsx` is inside the `/** */` header or a `//` comment, and with comments stripped the file is identical before and after.
+  - No suite matches that file's comments: CG15 strips them first. The trail suite loads the route table, and it still passes 26 of 26 through `safe-run.sh`.
+  - No gate run this time. Since round 5's run `20261213T041621Z-79881-71ec` on `eecdf358`, only docs, comments and this review have changed.
+- [x] **Non-blocking 1: fixed** (`explorerRoutes.jsx:33-37, 79-80`).
+  - The header now says the guard moves a path with no other key to the word's "Overview", or to the tab when the path is the tab in other letters, by a replace with the query kept, and that a second key shows the not-found card. That is what the code does:
+    - the key written so, then path holding no other key, is `more` (`explorerAddress.js:230-232`), and the guard sends it to `nodePath(key, null, tab)` plus `search` by a replace (`WordPage.jsx:94`);
+    - two keys or more fall to `none` (`:235`), which draws `NoNode` and sends no read (`WordPage.jsx:95`).
+  - The child's comment, "moves it or shows the not-found card", holds too. So nothing this story opens reaches `ToWordOverview`.
+- [x] **Non-blocking 2: fixed** (test plan lines 21, 24, 25 and 143).
+  - **Line 21** adds NK9, tagged `[AC5]` (`test/tapestry-explorer-trail.test.js:1449`), and NA12. Its pointer is right: "Review round 4", which lists both, is a subsection of "The merge with staging" (lines 137 and 149).
+  - **Line 24** adds NA12, which tests Amendment 3.
+  - **Line 25** names story 5's routes as what replaced `node/:key/*`, as Amendment 3 says (ADR line 264). It credits NK6 with the move before the read, and NK6's held-read case asserts the move "before the read answers". It credits NK9 with the tab in other letters.
+  - **Line 143** is marked as replaced by round 4. Its claim holds against the code and against line 155: of NA12's six cases there, all but `{key}/relationships` now answer `more`.
+- [x] **Non-blocking 3: fixed** (ADR line 273). "Two differences from criterion 5" now names both.
+  - `/explorer/node/{key}/Relationships` is `more` with the tab `relationships` (`:232`, `tabOfSegment` at `:183`). The guard sends it to `/explorer/node/{key}/relationships` (`nodePath` at `:85`).
+  - That is not the short address that criterion 5's "The address the browser then shows" promises, so it is a difference.
+  - The added "and lands on the short address" is right for `found`, which moves to `nodePath(key)` with no query (`WordPage.jsx:93`).
+  - Outside the reviews, no file says "One difference" any more.
+- **Left as it was, not a finding.** These still name `node/:key/*`:
+  - the ADR's Decision 2 text (lines 54, 109, 171, 181);
+  - the test plan's lines 103 and 200.
+
+  They record the design before the merge, which Amendment 3 and the test plan's merge section supersede. Round 5 did not ask for them.
+- [x] **harness-lint:** clean (0 violations).
+
+**Verdict: PASS.** All three of round 5's non-blocking findings are fixed, and each new sentence says what the code does. The commit changes docs and comments only. This commit leaves the story file as it is (harness-lint L14), so story 2 stays Done.
