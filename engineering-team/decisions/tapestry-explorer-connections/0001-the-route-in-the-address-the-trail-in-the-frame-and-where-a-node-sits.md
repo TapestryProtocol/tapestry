@@ -129,6 +129,8 @@ A concept page with no route needs no read: its route is `concepts` (Decision 1)
 
 ### Decision 5: the context row, the trail and "Copy link"
 
+Amendment 2 replaces two phrases below: "Copy link" is the text control of B1, not a secondary button, and each step's name stands 44 px high.
+
 - **`useTrail`** (a new hook, `ui/src/pages/explorer/useTrail.js`) runs in `ExplorerPage`. From the location and the cache it gives the trail's items, `to(target, { table, route })` (Decision 2, and `route: false` for a link that opens with no route), `tab(tab)`, `here(report)` (Decision 4), and whether rule (e) is open. A React context, `TrailContext`, wraps the `<Outlet>`, so every page and table reads it with `useTrailLinks()` through `ConceptPage`'s own outlet.
 - **The context row** stands under the top bar while the gate is open, the owner's or an admin's, and only then: no context row during the role check, on its failure, on a refusal or while signed out (B2). `ExplorerFrame` takes it as a `contextRow` prop and draws it between the header and `main`. It holds, left to right, the trail and "Copy link" (the story's call). The picker button, the search box and the list toggle take their places in B1's order in their stories.
 - **The trail** (`Trail.jsx`) is `<nav aria-label="Where you are">` (X12) around an ordered list. Each step but the last is a router `Link`; a cut one carries its whole name as `aria-label`. The last is a `span` with `aria-current="page"`, in its cut form. The separators are `›` in spans with `aria-hidden="true"`. "… {n} more" (X17) is a text button. X18 is plain text. Each name keeps its own line height; the row wraps at a narrow width, and the narrow trail of PRD §5.20 waits for story 28.
@@ -151,6 +153,8 @@ A concept page with no route needs no read: its route is `concepts` (Decision 1)
 `src/lib/explorerWords.js` gains X8, X12, X13, X14, X15, X17 and X18, verbatim. X84, X172 and X177 serve as they stand.
 
 ### Decision 8: the measure before Review
+
+Amendment 1 records the one statement the plans check missed, and its fix.
 
 Each new statement starts from the node's tapestryKey, so the graph's size does not reach it, and `placementGraph` already runs on every word page.
 
@@ -193,9 +197,9 @@ Each new statement starts from the node's tapestryKey, so the graph's size does 
 - A batch read of names, which story 10 may want for its links by key.
 - Rewriting an address to drop a step that is gone, or to write rule (f)'s route into it.
 
-## Amendment 1 (2026-12-12, at Implementation): the property walk starts from the index
+## Amendment 1 (2026-12-12, at Implementation, ratified by the owner at the review round 2 gate): the property walk starts from the index
 
-Decision 8's plans check missed for one statement. The owner chose the fix at Implementation, and ratifies this amendment at the Review gate.
+Decision 8's plans check missed for one statement. The owner chose the fix at Implementation and ratified this amendment at the review round 2 gate.
 
 The only `tapestryKey` index on the owner's instance is `tapestry_key`, on `TapestryNode` (with its uniqueness constraint): `SHOW INDEXES` and `SHOW CONSTRAINTS` through its read-only query endpoint, 2026-12-12. Local `EXPLAIN` was the owner's choice for the plans, but this Mac's container refuses every transaction (its disk has been full since 2026-12-10), so the indexes stand in for the plans. The wiring statement and `conceptsReaching` start from `(x:TapestryNode {tapestryKey: $key})`, so they seek. `_properties.js`'s `conceptsOfProperty` starts from `(p:Property {tapestryKey: $key})`. With no index on `Property`, Neo4j scans every Property node: 470 on the owner's instance, the slowest of Decision 8's figures (93.6 ms median round trip, 49.6 ms over the baseline).
 
@@ -206,14 +210,15 @@ The only `tapestryKey` index on the owner's instance is `tapestry_key`, on `Tape
 
 Re-timed on the owner's instance (reportsTo, three runs, 2026-12-12): the walk's median round trip is 37.8 ms, level with the wiring statement's 34.2 ms, and `place` is unchanged (property of grok bot).
 
-## Amendment 2 (2026-12-12, review round 1): what the round's fixes settle
+## Amendment 2 (2026-12-12, review round 1, ratified by the owner at the review round 2 gate): what the round's fixes settle
 
-Review round 1 found two blocking points and eight smaller ones. The owner ruled at the round 1 gate: fix every finding. The fixes settle these points. The owner ratifies this amendment, with Amendment 1, at the gate where the review passes.
+Review round 1 found two blocking points and eight smaller ones. The owner ruled at the round 1 gate: fix every finding. The fixes settle these points. The owner ratified this amendment, with Amendment 1, at the review round 2 gate.
 
 1. **The context row is drawn as B1 and R3-WordNoRoute draw it.** This replaces two phrases of Decision 5: "a secondary button" and "Each name keeps its own line height".
    - "Copy link" is the text control of the design guide's text-control rule: `explorer-text-control`, 44 px high, `--space-2` at each side, no ground and no edge, in `body-small` and the accent.
    - Each step stands 44 px high, as each step of the drawing does. That covers a link, the current step, X18 and a table step with no link.
    - The row's items stand 8 px apart (`--space-2`). The list's steps stand `0 var(--space-1)` apart, with each separator `--space-1` from its name.
+   - The current step's weight is the token `var(--font-weight-semibold)`, as the drawing's current step sets it, not a raw 600 (review round 1, Non-blocking 6).
    - TR9 pins the text control.
 2. **A press of "… n more" holds for the trail it was made on.** Decision 2 says "until the route or the page changes".
    - `useTrail` keeps the press together with the trail it was made on, and forgets it on the first render with another trail.

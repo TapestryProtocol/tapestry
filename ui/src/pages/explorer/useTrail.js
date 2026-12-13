@@ -142,9 +142,10 @@ export function useTrail({ active, onReadStatus }) {
 
   // Rule (e): pressed open until the route or the page changes. The press is kept with the trail it was made on and
   // forgotten on the first render with another trail, as React's "storing information from previous renders" does.
+  // With no press open there is nothing to forget, so a change of trail renders once.
   const foldKey = `${trailText}|${ownGone}`;
   const [press, setPress] = useState({ on: foldKey, open: false });
-  if (press.on !== foldKey) setPress({ on: foldKey, open: false });
+  if (press.open && press.on !== foldKey) setPress({ on: foldKey, open: false });
   const onMore = useCallback(() => setPress({ on: foldKey, open: true }), [foldKey]);
 
   const open = press.on === foldKey && press.open;

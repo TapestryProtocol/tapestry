@@ -16,9 +16,10 @@ export default function CopyLink() {
   const address = `${pathname}${search}`;
   const [copied, setCopied] = useState(false);
   // X15 belongs to the address a press could not copy at. The refusal is forgotten on the first render at another
-  // address, so Back to that address does not bring it back (Amendment 2, item 4).
-  const [refused, setRefused] = useState({ at: null, seen: address });
-  if (refused.seen !== address) setRefused({ at: null, seen: address });
+  // address, so Back to that address does not bring it back (Amendment 2, item 4). With no refusal there is nothing to
+  // forget, so a change of address renders once.
+  const [refusedAt, setRefusedAt] = useState(null);
+  if (refusedAt !== null && refusedAt !== address) setRefusedAt(null);
   const timer = useRef(null);
   // A press whose writeText settles after "Copy link" has gone sets nothing.
   const live = useRef(true);
@@ -31,17 +32,17 @@ export default function CopyLink() {
   const copy = useCallback(async () => {
     clearTimeout(timer.current);
     const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
-    if (!clipboard || typeof clipboard.writeText !== 'function') { setCopied(false); setRefused({ at: address, seen: address }); return; }
+    if (!clipboard || typeof clipboard.writeText !== 'function') { setCopied(false); setRefusedAt(address); return; }
     try {
       await clipboard.writeText(window.location.href);
     } catch {
       if (!live.current) return;
       setCopied(false);
-      setRefused({ at: address, seen: address });
+      setRefusedAt(address);
       return;
     }
     if (!live.current) return;
-    setRefused({ at: null, seen: address });
+    setRefusedAt(null);
     setCopied(true);
     timer.current = setTimeout(() => setCopied(false), COPIED_FOR);
   }, [address]);
@@ -49,7 +50,7 @@ export default function CopyLink() {
   return (
     <div className="explorer-copy-link">
       <button type="button" className="explorer-text-control body-small" onClick={copy}>{copied ? WORDS.X14 : WORDS.X13}</button>
-      <span role="status" className="explorer-copy-refused body-small">{refused.at === address && refused.seen === address ? WORDS.X15 : null}</span>
+      <span role="status" className="explorer-copy-refused body-small">{refusedAt === address ? WORDS.X15 : null}</span>
     </div>
   );
 }
