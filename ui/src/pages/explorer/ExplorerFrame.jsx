@@ -18,12 +18,15 @@ import './explorer.css';
  * on its failure, or while the reader is signed out. Its user follows the gate's own answer, and changes only when
  * AuthContext's user or the gate's pubkey or classification does, since the menu reads three addresses for each new
  * user. Below 1024 px the web address leaves the bar for the open menu's first line, and only while the menu stands.
+ *
+ * `contextRow`, when given, stands between the top bar and main: the trail and "Copy link" (tapestry-explorer-connections
+ * #1; ADR tapestry-explorer-connections/0001 Decision 5). ExplorerPage gives it only while the gate is open.
  */
 
 const BASE_PATH = '/explorer-ds/';
 const ROLE_LINE = { owner: WORDS.X2, admin: WORDS.X3 };
 
-export default function ExplorerFrame({ gate, onSignedOut, children }) {
+export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, children }) {
   const { user: authUser, login, logout } = useAuth();
   const { state, pubkey, classification } = gate;
   const user = useMemo(() => menuUser({ pubkey, classification }, authUser), [authUser, pubkey, classification]);
@@ -63,6 +66,7 @@ export default function ExplorerFrame({ gate, onSignedOut, children }) {
           )}
         </div>
       </header>
+      {contextRow && <div className="explorer-context-row">{contextRow}</div>}
       <main className="explorer-main">{children}</main>
     </div>
   );

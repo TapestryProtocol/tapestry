@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { kindLine, orderChecks, seenFrom, sentenceOf, titleFail, wordOutcome } from '@tapestry/explorerWord';
-import { nodePath } from '@tapestry/explorerAddress';
+import { NODE_PATH } from '@tapestry/explorerAddress';
 import FailurePanel from './FailurePanel';
 import KindLine from './KindLine';
 import Mark from './Mark';
@@ -11,7 +11,9 @@ import { Bars } from './Reading';
 import { Card } from './ds/Card';
 import ValidationNodes, { Sentence } from './ValidationNodes';
 import WordConcepts from './WordConcepts';
+import WordFields from './WordFields';
 import { IN, readAnswer, useReadOne } from './readAll';
+import { useTrailLinks } from './useTrail';
 
 /**
  * /explorer/node/{key}: one word's page (tapestry-explorer-read #5; ADR tapestry-explorer-read/0005 Decisions 6 and 7).
@@ -21,13 +23,17 @@ import { IN, readAnswer, useReadOne } from './readAll';
  * The page read, graph list-validation-nodes, runs first. While it runs, the main area reads "Reading this word…"
  * (X85), a render after its status region, over a bar for the title and a mounted card of bars, as the concept page.
  * It answers one of four ways (wordOutcome):
- *   - a word: the head (K5 or K6, the name, T2), the fail under the title, the card "Validation nodes" and the card
- *     "Which concepts it belongs to". A from that names no concept of the word shows it seen from the first concept of
- *     B11's order and rewrites the address with replace; with no from, the address stands.
+ *   - a word: the head (K5 or K6, the name, T2), the fail under the title, the tier line, the card "Fields" and X128
+ *     (WordFields, story 6), the card "Validation nodes" and the card "Which concepts it belongs to". A from that names
+ *     no concept of the word shows it seen from the first concept of B11's order and rewrites the address with
+ *     replace; with no from, the address stands.
  *   - a node no concept reaches: its name as the title and "Go to Concepts", nothing else;
  *   - a key that names no node, or that is no tapestryKey at all: X49 and X50 with "Go to Concepts";
  *   - a failure: X43 for "this word" with "Try again", which repeats the page read alone.
- * A 401 or a 403 goes to the gate.
+ * A 401 or a 403 goes to the gate. The rewrite of from changes from alone, and keeps the rest of the address, its route
+ * included (ADR tapestry-explorer-connections/0001 Decision 6). Once its read answers, the page reports its node to the
+ * trail: its name and where it sits, `place`, which rule (f) builds the trail from, or that the graph holds none for X49
+ * (Decision 4).
  *
  * Once a word has a row, the check read, graph check-node, starts beside the card's read; with no row it is not
  * sent. Its answer gives each row its mark and, under the title, the first reason of the seen-from concept's fail and
@@ -80,6 +86,7 @@ function CheckedWord({ nodeKey, data, seen, onReadStatus }) {
   return (
     <>
       <Head data={data} fail={fail} />
+      <WordFields nodeKey={nodeKey} data={data} seen={seen} check={check} onReadStatus={onReadStatus} />
       <Cards nodeKey={nodeKey} data={data} seen={seen} check={check} onReadStatus={onReadStatus} />
     </>
   );
@@ -90,6 +97,7 @@ function UncheckedWord({ nodeKey, data, seen, onReadStatus }) {
   return (
     <>
       <Head data={data} fail={null} />
+      <WordFields nodeKey={nodeKey} data={data} seen={seen} check={null} onReadStatus={onReadStatus} />
       <Cards nodeKey={nodeKey} data={data} seen={seen} check={null} onReadStatus={onReadStatus} />
     </>
   );
@@ -102,9 +110,11 @@ export default function WordPage() {
 
 function OneWord({ nodeKey }) {
   const { onReadStatus } = useOutletContext();
+  const { here } = useTrailLinks();
   const [search] = useSearchParams();
   const from = search.get('from');
   const navigate = useNavigate();
+  const location = useLocation();
   // { outcome, data }: outcome 'reading', or one of wordOutcome's.
   const [page, setPage] = useState({ outcome: 'reading', data: null });
   const [run, setRun] = useState(1);
@@ -125,10 +135,23 @@ function OneWord({ nodeKey }) {
     return () => { live = false; };
   }, [nodeKey, run, onReadStatus]);
 
-  const seen = page.outcome === 'word' ? seenFrom(page.data.concepts, from) : null;
   useEffect(() => {
-    if (seen && typeof from === 'string' && from !== '' && from !== seen) navigate(nodePath(nodeKey, seen), { replace: true });
-  }, [seen, from, nodeKey, navigate]);
+    if (page.outcome === 'not-found') here({ key: nodeKey, gone: true });
+    else if (page.outcome === 'word' || page.outcome === 'not-word') {
+      const data = page.data;
+      here({ key: nodeKey, name: data.node && data.node.name, place: data.place === undefined ? null : data.place });
+    }
+  }, [here, nodeKey, page]);
+
+  const seen = page.outcome === 'word' ? seenFrom(page.data.concepts, from) : null;
+  const query = location.search;
+  const state = location.state;
+  useEffect(() => {
+    if (!seen || typeof from !== 'string' || from === '' || from === seen) return;
+    const next = new URLSearchParams(query);
+    next.set('from', seen);
+    navigate(`${NODE_PATH}/${nodeKey}?${next}`, { replace: true, state });
+  }, [seen, from, nodeKey, navigate, query, state]);
 
   const readAgain = useCallback(() => {
     setPage({ outcome: 'reading', data: null });

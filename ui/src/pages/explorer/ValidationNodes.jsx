@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, SHOW_DETAILS } from '@tapestry/explorerWords';
 import { linesOf, markOf, orderChecks, reasonsOf, sentenceOf } from '@tapestry/explorerWord';
-import { nodePath } from '@tapestry/explorerAddress';
+import { useTrailLinks } from './useTrail';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
@@ -32,7 +32,7 @@ export function Sentence({ of }) {
   });
 }
 
-function Reason({ reason }) {
+export function Reason({ reason }) {
   const [open, setOpen] = useState(false);
   const details = reason.id === 'RS8' && typeof reason.details === 'string' && reason.details !== '' ? reason.details : null;
   return (
@@ -62,6 +62,7 @@ function Reasons({ check, answer }) {
 }
 
 function Row({ node, conceptName, seen, check }) {
+  const { link } = useTrailLinks();
   const answer = check && check.state === IN ? check.value : null;
   const own = answer ? orderChecks([node], answer.checks)[0] : null;
   const mark = own ? markOf(own) : null;
@@ -72,7 +73,7 @@ function Row({ node, conceptName, seen, check }) {
   return (
     <li className="explorer-mark-row">
       <div className="explorer-mark-line">
-        <Link to={nodePath(node.tapestryKey)} className="explorer-mark-link body-small">{named(node.name)}</Link>
+        <Link {...link({ node: node.tapestryKey }, { name: node.name })} className="explorer-mark-link body-small">{named(node.name)}</Link>
         {place}
         {node.concept === seen && <span className="caption explorer-seen">{WORDS.X131}</span>}
       </div>

@@ -18,4 +18,4 @@ PRD D59's first rule says a JSON Schema the Explorer can't use gives "Could not 
 
 The fix shape: `validatorOf` refuses a schema whose compiled validator is async (`c.validate.$async`), with a problem in `_schemas.js`'s words. Rule 4 and `check-node` both read that problem already, as "can't be used". A test compiles a small `$async` schema and expects the problem from both callers.
 
-**Pointer:** `src/operations/catalog/graph/_schemas.js` `validatorOf`; `check-node.js`; review `engineering-team/reviews/tapestry-explorer-read/5-one-word-each-validation-nodes-mark-and-its-reason.md` (Noted).
+**Pointer:** `src/operations/catalog/graph/_schemas.js` `validatorOf`; `_check.js` `checkOf`, which `check-node.js` and `check-elements.js` share, so the Elements table's marks read "Passes" too (tapestry-explorer-read #7, review round 1, Non-blocking 8); review `engineering-team/reviews/tapestry-explorer-read/5-one-word-each-validation-nodes-mark-and-its-reason.md` (Noted).

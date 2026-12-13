@@ -562,7 +562,7 @@ A control whose visible word repeats on a page has an accessible name with its o
 
 One row for each string, or for each small group of labels that sit together. "Where it stands" says where the string shows. A string with no fill slot has "none".
 
-The rows keep the order of the screens, in twenty groups. Eight X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10, X241 in 5.13, and X244 to X246 in 5.16. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other eleven L ids are accessible names, in section 4.8.
+The rows keep the order of the screens, in twenty groups. Nine X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10, X247 in 5.12, X241 in 5.13, and X244 to X246 in 5.16. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other eleven L ids are accessible names, in section 4.8.
 
 | Group | Ids |
 |---|---|
@@ -577,7 +577,7 @@ The rows keep the order of the screens, in twenty groups. Eight X ids stand out 
 | 5.9 Concepts table and a concept's overview | X86 to X101, X242 |
 | 5.10 Elements table, and a Concepts or Nodes table with no row | X102 to X105, X243, X106 to X108, L16, L17, X109 to X111 |
 | 5.11 A concept's other tables | X112 to X123 |
-| 5.12 A word's page | X124 to X126, L1, X127 to X135, L19, X136 to X141, L21 |
+| 5.12 A word's page | X124 to X126, L1, X127 to X129, X247, X130 to X135, L19, X136 to X141, L21 |
 | 5.13 Field values and links by key | X142 to X145, X241 |
 | 5.14 Set, property, JSON Schema and graph nodes | X146 to X158 |
 | 5.15 A relationship's page, and nodes that are not words | X159 to X167 |
@@ -815,6 +815,7 @@ See [R3-Rover](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Rov
 | X127 | Tier 1 fields | "Name" · "Description" | a concept header shows "Names" as X93 |
 | X128 | under a Tier 1 fields card, a link to Advanced | "Everything else this word holds is in Advanced." | none |
 | X129 | fields card, the word lacks the section of the concept it is seen from | "This word's JSON holds no section named {concept key}, so no field of the concept **{concept}** shows here." | {concept key} in mono |
+| X247 | fields card at Tier 2, the JSON Schema of the concept seen from names no field in its section (PRD D61) | "The Explorer finds no field that the JSON Schema of the concept **{concept}** names." | {concept}: its name, semibold |
 | X130 | card title and its caption | "Validation nodes" · "What the Explorer checks this word against." | none |
 | X131 | that card, tag on the row of the concept seen from | "seen from here" | none |
 | X132 | retired: a node that no concept reaches is not a word (PRD D53). NW8 serves it | none | none |

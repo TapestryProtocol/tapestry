@@ -32,6 +32,13 @@
  * catalog's rows and the loader's operations whatever their number.
  * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for list-validation-nodes, check-node or
  * list-node-concepts; every other test passes.
+ *
+ * Story tapestry-explorer-read #7 (ADR tapestry-explorer-read/0007 Decision 2 and Consequences; plan
+ * engineering-team/stories/tapestry-explorer-read/7-the-failing-words-of-a-concept.test-plan.md) adds one graph read,
+ * which CE11 guards with countedProblems: GUARDED gains check-elements. No count is pinned (CC4): the docs' counts are
+ * the Implementer's to write.
+ * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for check-elements and "At a glance" does
+ * not list it; every other test passes.
  */
 
 const fs = require('fs');
@@ -55,6 +62,7 @@ const GUARDED = [
   ['CB15', 'Rules', ['list-rules', 'check', 'check-brain', 'repair']],
   ['AD40', 'Graph writes', ['adopt']],
   ['VN9/CK17/NC9', 'Graph reads', ['list-validation-nodes', 'check-node', 'list-node-concepts']],
+  ['CE11', 'Graph reads', ['check-elements']],
 ];
 
 // ── changed copies of the catalog's text; each throws when its anchor is gone, so a reworded catalog fails loudly ──

@@ -30,18 +30,32 @@ import Parts from './Parts';
  * While its next read runs the total line reads X77 for the rows asked for, and "Previous" and "Next" do not respond.
  * Without it the table runs as above.
  *
+ * The Elements table's marks (ADR tapestry-explorer-read/0007 Decision 4) add six things, each off by default: a
+ * column's `label`, `sortWords` and `sortOff`, a choice's `off`, `choicesNote`, `holdChoice` and `onShown`. A control
+ * that cannot be used yet (sortOff, off) stays reachable: it carries aria-disabled and the description its `describedBy`
+ * names, and a press does nothing. While `holdChoice` holds, the rows arrange with the choice "all", the total line reads
+ * X77, no page is written back, and "Previous" and "Next" do not respond, as for a waiting column; the choice button
+ * still shows pressed.
+ *
  * Props:
  *   rows         every row, in name order
  *   view, onView the view and how to change it
  *   spec         explorerTable.js's arrange spec: { name(row), choice(row), columns, typeOf?, opening?, matches? }
- *   columns      the columns in order: { key, term, numeric, oneLine, control(row), width, cell(row), sortable }. control(row)
- *                is true where the row's cell holds a button, so the cell takes the Table card's control padding and a
- *                row of one line keeps its 48 px (Table card, rule 4). The first is the name column; its cell
- *                is the row's header, and holds the disclosure triangle and the description. A column with
- *                sortable: false shows its term alone, with no sort button and no aria-sort
- *   choices      the filter choices: { key, template, count }, count a number, 'pending' or null (not read). A table
- *                whose only choice is "all" passes none, or that one, and shows no choice row (ADR
- *                tapestry-explorer-read/0003 Decision 8)
+ *   columns      the columns in order: { key, term, label, numeric, oneLine, control(row), width, cell(row), sortable,
+ *                sortWords, sortOff, describedBy }. control(row) is true where the row's cell holds a button, so the
+ *                cell takes the Table card's control padding and a row of one line keeps its 48 px (Table card, rule
+ *                4). The first is the name column; its cell is the row's header, and holds the disclosure triangle and
+ *                the description. A column with sortable: false shows its term alone, with no sort button and no
+ *                aria-sort. `label` is a node the heading shows in place of `term`, which AN3's {column} keeps as plain
+ *                text; `sortWords` is [up, down], the sort button's words on the sorted column in place of X78's;
+ *                `sortOff` makes the sort button one that cannot be used yet, described by `describedBy`
+ *   choices      the filter choices: { key, template, count, off, describedBy }, count a number, 'pending' or null (not
+ *                read). A table whose only choice is "all" passes none, or that one, and shows no choice row (ADR
+ *                tapestry-explorer-read/0003 Decision 8). A choice with `off` shows no count and cannot be used yet,
+ *                described by `describedBy`
+ *   choicesNote  a node that stands after the choice buttons
+ *   holdChoice   true while the table cannot apply the view's choice yet
+ *   onShown      (rows) => called with the rows on screen when they change
  *   filterLabel  the filter box's visible label
  *   noun         { one, many, thing, things }: the total line's L20 forms, and X73's and X80's nouns
  *   rowKey(row), rowName(row), describe(row)  a row's key, its name as words, and its description or null
@@ -60,19 +74,24 @@ import Parts from './Parts';
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
 const countText = (n) => n.toLocaleString('en-US');
 
-/** A choice's words with its count: the number, a still bar while it reads, or nothing when it could not be read. */
+/**
+ * A choice's words with its count: the number, a still bar while it reads, or nothing when it could not be read. A
+ * choice that cannot be used yet (off) stays reachable, with aria-disabled and its description.
+ */
 function ChoiceButton({ choice, pressed, onPress }) {
   const at = choice.template.indexOf('{n}');
   const before = at < 0 ? choice.template : choice.template.slice(0, at);
   const after = at < 0 ? '' : choice.template.slice(at + 3);
-  const { count } = choice;
-  const usable = typeof count === 'number' && count > 0;
+  const { count, off } = choice;
+  const usable = !off && typeof count === 'number' && count > 0;
   return (
     <button
       type="button"
       className="explorer-choice body-small"
       aria-pressed={pressed}
-      disabled={!usable}
+      disabled={!usable && !off}
+      aria-disabled={off ? true : undefined}
+      aria-describedby={off ? choice.describedBy : undefined}
       onClick={usable ? onPress : undefined}
     >
       <Parts of={parts(before)} />
@@ -83,30 +102,40 @@ function ChoiceButton({ choice, pressed, onPress }) {
   );
 }
 
-/** The sort button's visible words: its state (X78), "Sort" on a column that is not sorted. */
+/** The sort button's visible words: its state (X78, or the column's sortWords), "Sort" on a column that is not sorted. */
 function sortState(column, view) {
   if (view.sort !== column.key) return null;
+  if (column.sortWords) return view.dir === 'desc' ? column.sortWords[1] : column.sortWords[0];
   if (column.numeric) return view.dir === 'desc' ? WORDS.X78[4] : WORDS.X78[3];
   return view.dir === 'desc' ? WORDS.X78[2] : WORDS.X78[1];
 }
 
 function Heading({ column, view, onSort, inset }) {
   const classes = ['caption', column.numeric ? 'explorer-num' : '', inset ? 'explorer-inset' : ''].filter(Boolean).join(' ');
+  const words = column.label || column.term;
   if (column.sortable === false) {
     return (
       <th scope="col" className={classes} style={{ width: column.width }}>
-        <span className="explorer-heading explorer-heading-plain"><span className="explorer-term">{column.term}</span></span>
+        <span className="explorer-heading explorer-heading-plain"><span className="explorer-term">{words}</span></span>
       </th>
     );
   }
   const state = sortState(column, view);
   const label = state ? fill(WORDS.AN3[1], { column: column.term, state }) : fill(WORDS.AN3[0], { column: column.term });
   const sorted = state ? (view.dir === 'desc' ? 'descending' : 'ascending') : undefined;
+  const off = !!column.sortOff;
   return (
     <th scope="col" className={classes} style={{ width: column.width }} aria-sort={sorted}>
       <span className="explorer-heading">
-        <span className="explorer-term">{column.term}</span>
-        <button type="button" className="explorer-text-control explorer-sort body-small" aria-label={label} onClick={onSort}>
+        <span className="explorer-term">{words}</span>
+        <button
+          type="button"
+          className="explorer-text-control explorer-sort body-small"
+          aria-label={label}
+          aria-disabled={off ? true : undefined}
+          aria-describedby={off ? column.describedBy : undefined}
+          onClick={off ? undefined : onSort}
+        >
           {state || WORDS.X78[0]}
         </button>
       </span>
@@ -198,7 +227,7 @@ function totalText(line, noun) {
 
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
-  measure = overflows, address, paged = null, totalTail = '',
+  measure = overflows, address, paged = null, totalTail = '', choicesNote = null, holdChoice = false, onShown = null,
 }) {
   const filterId = useId();
   const filterInput = useRef(null);
@@ -215,10 +244,12 @@ export default function ExplorerTable({
   // A table that reads by page arranges nothing here: its rows are the page, and `paged` says where they stand.
   const column = paged ? null : spec.columns[view.sort];
   const waits = !!(column && column.waiting);
-  const [last, setLast] = useState(view);
-  const shown = waits ? heldView(view, last) : view;
+  // A choice the table cannot apply yet is set aside, and the rows arrange as under "all".
+  const applied = holdChoice ? { ...view, choice: 'all' } : view;
+  const [last, setLast] = useState(applied);
+  const shown = waits ? heldView(applied, last) : applied;
   if (!sameView(last, shown)) setLast(shown);
-  const target = paged ? { ...paged, rows } : arrange(rows, view, spec);
+  const target = paged ? { ...paged, rows } : arrange(rows, applied, spec);
   const arranged = waits ? arrange(rows, shown, spec) : target;
   const reading = !!(paged && paged.reading);
   // A paged table's line and its "nothing matched" name the filter of the answer on screen, which a read still to
@@ -226,7 +257,10 @@ export default function ExplorerTable({
   // asks for run backwards: the filter is again the one that matched nothing (ADR tapestry-explorer-nodes/0001
   // Amendment 2).
   const shownFilter = paged ? paged.filter || '' : view.filter;
-  const line = reading ? { id: 'X77', values: paged.asked } : totalLine(target, paged ? { ...view, filter: shownFilter } : view);
+  let line;
+  if (reading) line = { id: 'X77', values: paged.asked };
+  else if (holdChoice) line = target.total && target.matched ? { id: 'X77', values: { a: target.start, b: target.end } } : null;
+  else line = totalLine(target, paged ? { ...view, filter: shownFilter } : view);
   const whole = paged ? paged.total : rows.length;
   const anyDescribed = rows.some((row) => describe(row) !== null);
   const typed = typeof spec.typeOf === 'function';
@@ -247,10 +281,19 @@ export default function ExplorerTable({
   const pressType = (t) => onView(toggleType({ ...view, filter: box.text }, t, rows, spec));
 
   // A page past the end shows the last page, and the address says so. Nothing is written back while the sort waits,
-  // or while the address has not caught up with the box. A table that reads by page writes its own page back.
+  // while the choice is held, or while the address has not caught up with the box. A table that reads by page writes
+  // its own page back.
   useEffect(() => {
-    if (!paged && !waits && !typing && target.page !== view.page) onView({ ...view, page: target.page });
-  }, [paged, waits, typing, target.page, view, onView]);
+    if (!paged && !waits && !holdChoice && !typing && target.page !== view.page) onView({ ...view, page: target.page });
+  }, [paged, waits, holdChoice, typing, target.page, view, onView]);
+
+  // The rows on screen go to onShown when they change, read through their keys.
+  const onScreen = useRef(arranged.rows);
+  onScreen.current = arranged.rows;
+  const screenKeys = onShown ? arranged.rows.map(rowKey).join(String.fromCharCode(10)) : '';
+  useEffect(() => {
+    if (onShown) onShown(onScreen.current);
+  }, [screenKeys, onShown]);
 
   // Another page, order, filter, choice or set of chosen types opens at the top of the box.
   const place = [shown.filter, shown.choice, String(shown.types), shown.sort, shown.dir, arranged.page].join(String.fromCharCode(10));
@@ -258,8 +301,8 @@ export default function ExplorerTable({
     if (scrollBox.current) scrollBox.current.scrollTop = 0;
   }, [place]);
 
-  const prevOff = waits || reading || arranged.page <= 1;
-  const nextOff = waits || reading || arranged.page >= arranged.pages;
+  const prevOff = waits || holdChoice || reading || arranged.page <= 1;
+  const nextOff = waits || holdChoice || reading || arranged.page >= arranged.pages;
 
   return (
     <>
@@ -292,11 +335,14 @@ export default function ExplorerTable({
         )}
         <span className="explorer-spacer" />
         {choices && choices.length > 1 && (
-          <span className="explorer-choices">
-            {choices.map((c) => (
-              <ChoiceButton key={c.key} choice={c} pressed={view.choice === c.key} onPress={() => change({ choice: c.key, page: 1 })} />
-            ))}
-          </span>
+          <>
+            <span className="explorer-choices">
+              {choices.map((c) => (
+                <ChoiceButton key={c.key} choice={c} pressed={view.choice === c.key} onPress={() => change({ choice: c.key, page: 1 })} />
+              ))}
+            </span>
+            {choicesNote}
+          </>
         )}
       </div>
       {strip}

@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords, typeCell, requiredWords, valuesFromParts, propertyNotes } from '@tapestry/explorerConcept';
-import { conceptPath } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import MoreList from './MoreList';
 import Parts from './Parts';
+import { useTrailLinks } from './useTrail';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
 import useTableView from './useTableView';
@@ -53,10 +53,11 @@ function TypeWords({ type }) {
 
 /** "Takes its values from": each concept a link to its Overview, a set with no concept as plain text, or "No concept". */
 function ValuesFrom({ row }) {
+  const { link } = useTrailLinks();
   return valuesFromParts(row.valuesFrom, WORDS).parts.map((p, i) => (
     <span key={i}>
       {i > 0 ? ', ' : null}
-      {p.key ? <Link to={conceptPath(p.key)} className="explorer-link">{p.text}</Link> : p.text}
+      {p.key ? <Link {...link({ concept: p.key }, { table: 'properties', name: p.text })} className="explorer-link">{p.text}</Link> : p.text}
     </span>
   ));
 }

@@ -15,7 +15,8 @@
  *
  *   requireInstalled(read)             step 2: the assistant and the property concept's superset, or not-installed
  *   conceptOfProperty(read, key)       the header of the concept whose tree holds the property keyed `key`, or null
- *   conceptsOfProperty(read, key)      every concept whose tree holds it, refusing nothing (graph describe-node)
+ *   conceptsOfProperty(read, key, o)   every concept whose tree holds it, refusing nothing (graph describe-node);
+ *                                      o.seek starts from the TapestryNode index (list-validation-nodes' place)
  *   load(read, concept, opts)          steps 4 to 6, after the lock: the concept, its tree, its current schema, and the
  *                                      tree caught up to it (a working state), or a refusal
  *   commit(tx, read, state, change)    steps 7 to 12 for a target section: the plan, the checks (not-own-node, marks,
@@ -508,8 +509,12 @@ const TAGS = `MATCH (n:TapestryNode)
   WHERE n.tapestryKey IN $keys
   OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag)
   RETURN n.tapestryKey AS key, t.tapestryKey AS tag, t.uuid AS tagUuid, t.type AS type, t.value AS value, t.value1 AS value1, t.value2 AS value2`;
-/** The concept whose tree holds a property node: through its parents to a primary property, and on to the header. */
-const CONCEPT_OF = (MEMBER, PRIMARY) => `MATCH (p:Property {tapestryKey: $key})
+/**
+ * The concept whose tree holds a property node: through its parents to a primary property, and on to the header. With
+ * `seek` it starts from the one tapestryKey index, on TapestryNode, and keeps a Property; without, from any Property node
+ * keyed `key`, by a scan of the Property label (ADR tapestry-explorer-connections/0001 Amendment 1).
+ */
+const CONCEPT_OF = (MEMBER, PRIMARY, seek) => `${seek ? 'MATCH (p:TapestryNode {tapestryKey: $key}) WHERE p:Property' : 'MATCH (p:Property {tapestryKey: $key})'}
   MATCH (p)-[:${MEMBER}*1..${MAX_DEPTH + 1}]->(pp:Property)-[:${PRIMARY}]->(h)
   WHERE h:ConceptHeader OR h:ListHeader
   RETURN DISTINCT h.tapestryKey AS concept`;
@@ -634,11 +639,13 @@ async function conceptOfProperty(read, key) {
 /**
  * The headers of every concept whose tree holds the property keyed `key`, by tapestryKey, each once: conceptOfProperty's
  * read, refusing nothing (graph describe-node reports a property in two trees; ADR graph-operations-first-slice/0066
- * Decision 6). The primary property itself hangs under no member, so it has none here.
+ * Decision 6). The primary property itself hangs under no member, so it has none here. `seek` is for a caller that has
+ * already found the node as a TapestryNode: the read starts from that label's tapestryKey index rather than scanning every
+ * Property node (list-validation-nodes' place; ADR tapestry-explorer-connections/0001 Amendment 1).
  */
-async function conceptsOfProperty(read, key) {
+async function conceptsOfProperty(read, key, { seek = false } = {}) {
   const { MEMBER, PRIMARY } = K.rel();
-  const rows = (await read(CONCEPT_OF(MEMBER, PRIMARY), { key })).map((r) => r.concept).filter((c) => typeof c === 'string');
+  const rows = (await read(CONCEPT_OF(MEMBER, PRIMARY, seek), { key })).map((r) => r.concept).filter((c) => typeof c === 'string');
   return [...new Set(rows)].sort();
 }
 

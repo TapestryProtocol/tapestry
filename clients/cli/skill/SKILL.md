@@ -131,11 +131,11 @@ Two habits save the most calls:
 | Job | Operations |
 |---|---|
 | Find | `graph resolve`, `graph search`, `graph list-concepts`, `graph list-nodes`, `graph list-labels`, `graph list-tapestries`, `graph history` |
-| Read | `graph describe-concept`, `graph describe-node`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts` |
+| Read | `graph describe-concept`, `graph describe-node`, `graph picture`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts`, `graph list-node-fields` |
 | Make | `graph create-concept`, `graph create-element`, `graph create-set`, `graph link-set`, `graph add-to-concept`, `graph add-property`, `graph enumerate`, `graph mark-field`, `graph add-relationship`, `graph batch` |
 | Change | `graph update-node`, `graph update-concept`, `graph update-property`, `graph set-schema`, `graph move-element`, `graph map-fields` |
 | Remove | `graph delete-node`, `graph delete-set`, `graph delete-concept`, `graph remove-from-concept`, `graph unlink-set`, `graph remove-relationship`, `graph remove-property`, `graph unenumerate`, `graph unmark-field` |
-| Check | `graph list-misfits`, `graph check-node`, `rules check`, `rules check-brain`, `rules list-rules`, `rules repair` |
+| Check | `graph list-misfits`, `graph check-node`, `graph check-elements`, `rules check`, `rules check-brain`, `rules list-rules`, `rules repair` |
 | Share and look after | `graph declare-shared`, `graph defer-sharing`, `graph wire-to-shared`, `graph adopt`, `import nostr`, `export nostr`, `export file`, `import file`, `lifecycle status`, `lifecycle backup`, `lifecycle list-backups`, `lifecycle download-backup`, `lifecycle upload-backup`, `lifecycle restore`, `lifecycle migrate`, `lifecycle seed-firmware`, `lifecycle auto-adopt`, `lifecycle auto-adopt-results` |
 
 ### `brain`'s verbs and the operations they call
@@ -155,10 +155,11 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 
 - A concept, whole: `graph describe-concept` gives its schema, its properties, its sets, its elements and its `superset`, the key that sets and links hang from. Read it before you make elements of a concept, so you know which fields its schema asks for.
 - One node, whole: `graph describe-node` gives its fields, its tags, its relationships and its concepts, each with whether it fits.
+- The whole graph's concept-level picture: `graph picture` gives every concept header paired with its superset, its own-concept enumerated properties, the solid class-thread relationships between pairs, and cross-concept joins through properties, schemas or nested sets, in one unpaged read.
 - The members of a concept or a set: `graph list-elements`. Give it a set to list only that set's elements.
 - A concept's parts, one kind at a time: `graph list-sets`, `graph list-properties` and `graph list-core-nodes`.
 - Relationships: `graph list-relationships` for one node's, in and out. `graph list-concept-relationships` for the ones a concept's graphs list. `graph walk` follows chosen types out from a node, step by step.
-- A node's concepts and what checks it: `graph list-validation-nodes` gives its concepts, most specific first, and each JSON Schema node of theirs. `graph list-node-concepts` gives each concept's key and the sets that hold the node, and the node's word types.
+- A node's concepts and what checks it: `graph list-validation-nodes` gives its concepts, most specific first, each JSON Schema node of theirs, and `place`, where the node sits: its role (concept header, a core node's wiring type, superset, set, property or element) and that concept. `graph list-node-concepts` gives each concept's key and the sets that hold the node, and the node's word types. `graph list-node-fields` gives the sections of its Tapestry JSON named word, conceptHeader or one of its concepts' keys, and the fields each JSON Schema node of its concepts names in its concept's section.
 
 ## Make
 
@@ -241,7 +242,7 @@ Run these before your first write and again after your last, and compare.
 - Elements that don't fit their concepts' schemas: `graph list-misfits`, over one concept or, with no `concept`, over the whole graph. Follow `cursor` to the last page. The counts on each page run on from the page before, and the last page holds the totals.
 - The rulebook's rules: `rules check`, with `scope` set to `graph` for the whole graph, or to one node's key. Each violation comes with `fix`, what `rules repair` would do about it, or with `choice`, why nothing is planned. `rules list-rules` gives the rules.
 - The firmware's rules over the whole graph: `rules check-brain`, with `scope` set to `graph`.
-- One node: `graph describe-node` says which of its concepts it fits. `graph check-node` checks it against each JSON Schema node of its concepts, with its Tapestry JSON whole and nothing set aside, so it can fail where `graph describe-node` says it fits.
+- One node: `graph describe-node` says which of its concepts it fits. `graph check-node` checks it against each JSON Schema node of its concepts, with its Tapestry JSON whole and nothing set aside, so it can fail where `graph describe-node` says it fits. `graph check-elements` checks up to 100 nodes the same way at once, against one concept's JSON Schema nodes.
 
 If a violation names only nodes you didn't write and the first check already showed it, report it and leave it. Some fixes are the owner's alone, `lifecycle migrate` among them: name the fix and stop. No operation of yours changes a concept's core node, so a misfit there goes in your report too.
 

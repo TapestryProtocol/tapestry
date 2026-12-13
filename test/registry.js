@@ -550,12 +550,35 @@ const suites = [
   // have their own suites under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-word-lib.test.js' },
   { file: 'tapestry-explorer-word.test.js' },
+  // tapestry-explorer-read #6 (ADR tapestry-explorer-read/0006): one word's fields at its tier. Its pure module (the tier,
+  // the fields' rows, a value's form, the new words), and the tier line and the fields card through the route table,
+  // rendered in Node through test/helpers/jsxRender.js with a stand-in router. The read list-node-fields has its own suite
+  // under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-fields-lib.test.js' },
+  { file: 'tapestry-explorer-fields.test.js' },
+  // tapestry-explorer-read #7 (ADR tapestry-explorer-read/0007): the marks of a concept's Elements table, its filter by
+  // mark, its sort and the batched check-elements requests, rendered in Node through test/helpers/jsxRender.js with a
+  // stand-in router and a fake graph. Its pure functions are in tapestry-explorer-concept-lib.test.js; the read graph
+  // check-elements has its own suite under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-marks.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under
   // test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-nodes-lib.test.js' },
   { file: 'tapestry-explorer-nodes.test.js' },
+  // tapestry-explorer-connections #1 (ADR tapestry-explorer-connections/0001): the route in every address, the trail
+  // "Where you are" and "Copy link". Its pure modules (the route's spelling in explorerAddress.js, the trail's rules in
+  // explorerTrail.js, the new words), and the Explorer through ExplorerPage and its routes, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router that keeps a history. The read's new field `place` is tested in
+  // test/operations/graph/list-validation-nodes.test.js. Stack-free.
+  { file: 'tapestry-explorer-trail-lib.test.js' },
+  { file: 'tapestry-explorer-trail.test.js' },
+  // tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001): the picture of a graph.
+  // Its pure module (explorerPicture.js, the new words and address), and the Picture page through its route table,
+  // rendered in Node through test/helpers/jsxRender.js. The read graph picture has its own suite under test/operations/graph/.
+  { file: 'tapestry-explorer-picture-lib.test.js' },
+  { file: 'tapestry-explorer-picture.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.

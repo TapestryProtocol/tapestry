@@ -9,6 +9,9 @@ import { Button } from './ds/Button';
 import ExplorerFrame from './ExplorerFrame';
 import Refusal from './Refusal';
 import FailurePanel from './FailurePanel';
+import Trail from './Trail';
+import CopyLink from './CopyLink';
+import { TrailContext, useTrail } from './useTrail';
 
 /**
  * /explorer and every page under it: the Explorer, the whole graph in Neo4j for the instance's owner and its admins
@@ -22,6 +25,11 @@ import FailurePanel from './FailurePanel';
  * Explorer pages keeps this page mounted and starts no role check.
  * The effect that sends the role check keys on the gate's check number alone. The server refuses every Explorer read
  * to anyone else: this check chooses what the page shows and guards nothing.
+ *
+ * While the gate is open, the owner's or an admin's, the context row stands under the top bar: the trail "Where you
+ * are" and "Copy link" (tapestry-explorer-connections #1; ADR tapestry-explorer-connections/0001 Decision 5). useTrail
+ * keeps the trail's names for the whole visit, and TrailContext wraps the outlet, so every page builds its links with
+ * useTrailLinks().
  */
 
 const CHECK = '/api/auth/user-classification';
@@ -46,6 +54,9 @@ function reducer(page, action) {
 }
 
 const startPage = () => ({ gate: initialGate(), opened: 0 });
+
+// The gate is open for the owner and for an admin alone.
+const OPEN = ['owner', 'admin'];
 
 // The name the account menu shows for the reader: the profile's name, else the pubkey's first eight characters.
 const accountName = (reader) => (reader.profile && reader.profile.name) || `${reader.pubkey.slice(0, 8)}…`;
@@ -88,6 +99,8 @@ export default function ExplorerPage() {
   const tryAgain = useCallback(() => dispatch({ type: 'trigger', reason: 'try-again' }), []);
   const readStatus = useCallback((status) => dispatch({ type: 'read-status', status }), []);
   const outletContext = useMemo(() => ({ onReadStatus: readStatus }), [readStatus]);
+  const open = OPEN.includes(state);
+  const trail = useTrail({ active: open, onReadStatus: readStatus });
 
   const host = window.location.host;
   const signInButton = <Button variant="primary" onClick={signIn} disabled={gate.signIn !== 'none'}>{WORDS.X28}</Button>;
@@ -103,7 +116,7 @@ export default function ExplorerPage() {
   } else if (state === 'signed-out-during-visit') {
     body = <Refusal title={WORDS.X29} lines={[]}>{signInButton}</Refusal>;
   } else if (state !== 'checking') {
-    body = <Outlet key={opened} context={outletContext} />;
+    body = <TrailContext.Provider value={trail.links}><Outlet key={opened} context={outletContext} /></TrailContext.Provider>;
   }
 
   // The status region stands in the main area on X212 and while a check runs, since X212 is the one state that moves
@@ -114,5 +127,7 @@ export default function ExplorerPage() {
     </div>
   );
 
-  return <ExplorerFrame gate={gate} onSignedOut={signedOut}>{status}{body}</ExplorerFrame>;
+  const contextRow = open ? <><Trail items={trail.items} onMore={trail.onMore} /><CopyLink /></> : null;
+
+  return <ExplorerFrame gate={gate} onSignedOut={signedOut} contextRow={contextRow}>{status}{body}</ExplorerFrame>;
 }

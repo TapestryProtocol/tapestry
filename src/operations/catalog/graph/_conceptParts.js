@@ -378,4 +378,4 @@ async function coreRoles(read, key) {
   return { rows, missing: ROLES.filter((role) => !rows.some((r) => r.role === role)) };
 }
 
-module.exports = { setsWalk, propertiesWalk, countParts, placementGraph, placementOf, conceptOrder, conceptNode, coreRoles, nameOrder, UNKNOWN_NODE, NOT_A_CONCEPT };
+module.exports = { setsWalk, propertiesWalk, countParts, placementGraph, placementOf, conceptOrder, conceptNode, coreRoles, wiringRoles, nameOrder, UNKNOWN_NODE, NOT_A_CONCEPT };
