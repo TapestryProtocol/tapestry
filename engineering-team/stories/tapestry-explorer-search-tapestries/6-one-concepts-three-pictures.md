@@ -1,6 +1,6 @@
 # Story 6: One concept's three pictures
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-13
 **Type:** Feature
 
