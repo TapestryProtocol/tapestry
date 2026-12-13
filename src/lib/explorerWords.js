@@ -334,6 +334,35 @@ const WORDS = {
   AN5: 'Close the preview',
   AN6: 'Close the list',
   L13: 'List of the {table} of {concept}',
+  // Story tapestry-explorer-search-tapestries #1 (ADR tapestry-explorer-search-tapestries/0003): search and the results page.
+  B13: 'Search “{words}”',
+  K25: 'Search · {graph}',
+  L6: 'Search results for “{words}”',
+  W5: ['the whole graph', 'the tapestry {tapestry}'],
+  X10: 'Search the whole graph',
+  X42: 'The Explorer could not run the search. The graph did not answer.',
+  X52: 'Results for “{words}”',
+  X53: '{n} results in {graph}',
+  X54: 'Found in: {places}',
+  X55: 'Open the node with this tapestryKey',
+  X56: 'Type two or more characters.',
+  X57: 'Searching {graph}…',
+  X58: 'Nothing in {graph} matches “{term}”. Search looks in names, descriptions and field values.',
+  X59: 'Search the whole graph',
+  X213: 'Open the results page',
+  // Story tapestry-explorer-search-tapestries #2 (ADR tapestry-explorer-search-tapestries/0004): the graph picker.
+  L12: 'Kinds of graph',
+  L14: 'Choose a graph',
+  X9: 'Tapestry: {tapestry}',
+  X11: 'Search the tapestry {tapestry}',
+  X44: 'The Explorer could not read the list of graphs. The graph in view stays as it was.',
+  X60: ['Whole graph', 'Tapestry', 'Brain', "One concept's own graph", 'Other'],
+  X61: 'No brains yet.',
+  X62: 'You cannot choose these yet.',
+  X63: "A concept's page shows its own graphs under Core nodes and Pictures.",
+  X64: 'No other graphs in this instance.',
+  X65: 'This graph holds no tapestry yet.',
+  X66: 'In view',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
@@ -383,6 +412,7 @@ const FILLS = {
   touchedNodes: 'the nodes this change touched',
   nodeRelationships: "this node's relationships",
   thisPart: 'this part',
+  listOfGraphs: 'the list of graphs',
 };
 
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the

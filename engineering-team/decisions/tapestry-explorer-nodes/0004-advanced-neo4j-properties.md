@@ -125,6 +125,8 @@ The row "Neo4j id" (L23) shows `elementId(n)` whole, such as `4:48890623-5340-47
 
 `docs/GRAPH_OPERATIONS_CATALOG.md`: "At a glance (97 operations)", "Graph reads (33)" with `describe-properties` after `describe-part`, and a row for it in the graph table. `docs/STACK.md`: "70 operations are built: graph 52 … plans 89". `clients/cli/skill/SKILL.md`: `graph describe-properties` in the Read row and in the line that says what each describe read inspects. Recount by hand after any merge of staging that brings another operation, then run `operations/catalog-counts` and `help-matches-answers`.
 
+*Corrected at Implementation (2026-12-13):* the STACK.md figures above came from a line already 8 behind on staging. As built, STACK.md reads "78 operations are built: graph 60, rules 4, import 2, export 2, lifecycle 10. … plans 97", recounted from the loader; the owner ratified this at the Implementation gate. See the test plan's "Corrections at Implementation" and OPEN.md row `2026-12-13-stack-md-built-count-unchecked`.
+
 ## Consequences
 
 - A reader opens Advanced from every node page, and from X128, and reads the node as stored. The trail, the address guard and the route table are untouched.
