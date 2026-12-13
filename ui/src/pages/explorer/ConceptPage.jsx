@@ -4,6 +4,7 @@ import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { pageOutcome } from '@tapestry/explorerConcept';
 import FailurePanel from './FailurePanel';
 import KindLine from './KindLine';
+import NoNode from './NoNode';
 import NotFound from './NotFound';
 import { Bars } from './Reading';
 import { Card } from './ds/Card';
@@ -19,7 +20,8 @@ import { useTrailLinks } from './useTrail';
  * status region so a screen reader hears it, over a bar for the title and a mounted card of three bars (design guide,
  * Page frame), and no other read starts. It answers one of four ways (pageOutcome): a concept with a superset shows
  * the head (K3's kind line, the name, K3's sentence no wider than --container-prose), the tabs and the tab in view,
- * through the outlet; a key that names no node, or that is no tapestryKey at all, shows X49 and X50; a header
+ * through the outlet; a key that names no node, or that is no tapestryKey at all, shows the not-found card of P14
+ * (NoNode, ADR tapestry-explorer-connections/0002 Decision 3); a header
  * with no superset shows its name and X100; a node of another kind shows its name, which the resolve read gives. Each
  * of the last three offers "Go to Concepts" and nothing else. A failed read shows X43 for "this concept" with "Try
  * again", which repeats that read alone. A 401 or a 403 goes to the gate.
@@ -112,7 +114,7 @@ function OneConcept({ conceptKey }) {
   } else if (page.outcome === 'failed') {
     body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisConcept })} onTryAgain={readAgain} />;
   } else if (page.outcome === 'not-found') {
-    body = <NotFound title={WORDS.X49} lines={[fill(WORDS.X50, { tapestryKey: conceptKey })]} />;
+    body = <NoNode tapestryKey={conceptKey} />;
   } else if (page.outcome === 'no-superset') {
     body = <NotFound title={title} lines={[WORDS.X100]} />;
   } else if (page.outcome === 'other-kind' && other.state === 'failed') {

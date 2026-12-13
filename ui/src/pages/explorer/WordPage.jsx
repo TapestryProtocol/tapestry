@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { kindLine, orderChecks, seenFrom, sentenceOf, titleFail, wordOutcome } from '@tapestry/explorerWord';
-import { NODE_PATH } from '@tapestry/explorerAddress';
+import { NODE_PATH, nodeAddressOf, nodePath } from '@tapestry/explorerAddress';
 import FailurePanel from './FailurePanel';
 import KindLine from './KindLine';
 import Mark from './Mark';
+import NoNode from './NoNode';
 import NotFound from './NotFound';
 import { Bars } from './Reading';
 import { Card } from './ds/Card';
@@ -18,7 +19,9 @@ import { useTrailLinks } from './useTrail';
 /**
  * /explorer/node/{key}: one word's page (tapestry-explorer-read #5; ADR tapestry-explorer-read/0005 Decisions 6 and 7).
  * It starts afresh for each key, so its own read runs once a word; ?from={concept key} names the concept the word is
- * seen from.
+ * seen from. Before it mounts, the guard reads the node's address as it arrived (nodeAddressOf; ADR
+ * tapestry-explorer-connections/0002 Decision 2): a key in another form moves to its short address, and no key or two
+ * keys show the not-found card with no read.
  *
  * The page read, graph list-validation-nodes, runs first. While it runs, the main area reads "Reading this word…"
  * (X85), a render after its status region, over a bar for the title and a mounted card of bars, as the concept page.
@@ -28,7 +31,8 @@ import { useTrailLinks } from './useTrail';
  *     no concept of the word shows it seen from the first concept of B11's order and rewrites the address with
  *     replace; with no from, the address stands.
  *   - a node no concept reaches: its name as the title and "Go to Concepts", nothing else;
- *   - a key that names no node, or that is no tapestryKey at all: X49 and X50 with "Go to Concepts";
+ *   - a key that names no node, or that is no tapestryKey at all: the not-found card of P14 (NoNode, ADR
+ *     tapestry-explorer-connections/0002 Decision 3);
  *   - a failure: X43 for "this word" with "Try again", which repeats the page read alone.
  * A 401 or a 403 goes to the gate. The rewrite of from changes from alone, and keeps the rest of the address, its route
  * included (ADR tapestry-explorer-connections/0001 Decision 6). Once its read answers, the page reports its node to the
@@ -103,8 +107,16 @@ function UncheckedWord({ nodeKey, data, seen, onReadStatus }) {
   );
 }
 
+// The guard (ADR tapestry-explorer-connections/0002 Decision 2, as its Amendment 1 changes it) reads the address as it
+// arrived, from the pathname rather than the router's param. One tapestryKey in another form moves to its short address
+// with replace, so Back skips what arrived; no key or two keys draw the not-found card with what the address held, and
+// send no read; one segment opens the page as before.
 export default function WordPage() {
-  const { key } = useParams();
+  const { pathname } = useLocation();
+  const at = nodeAddressOf(pathname);
+  if (at && at.form === 'found') return <Navigate to={nodePath(at.key)} replace />;
+  if (at && at.form === 'none') return <NoNode tapestryKey={at.held} />;
+  const key = at && at.form === 'open' ? at.key : null;
   return <OneWord key={key} nodeKey={key} />;
 }
 
@@ -170,7 +182,7 @@ function OneWord({ nodeKey }) {
   } else if (page.outcome === 'failed') {
     body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisWord })} onTryAgain={readAgain} />;
   } else if (page.outcome === 'not-found') {
-    body = <NotFound title={WORDS.X49} lines={[fill(WORDS.X50, { tapestryKey: nodeKey })]} />;
+    body = <NoNode tapestryKey={nodeKey} />;
   } else if (page.outcome === 'not-word') {
     body = <NotFound title={named(page.data.node && page.data.node.name)} />;
   } else if (page.outcome === 'word') {

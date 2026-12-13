@@ -4,8 +4,9 @@ import { CONCEPTS_PATH } from '@tapestry/explorerAddress';
 
 /**
  * A concept page whose key names no concept with a superset (ADR tapestry-explorer-read/0003 Decision 7): the page's
- * one heading, its lines, and the link "Go to Concepts" (X51's third string). The page draws it for a key that names
- * no node (X49, X50), a concept header with no superset (its name, X100) and a node of another kind (its name alone).
+ * one heading, its lines, and the link "Go to Concepts" (X51's third string). The pages draw it for a concept header
+ * with no superset (its name, X100), a node of another kind (its name alone) and a node no concept reaches. A key that
+ * names no node shows the not-found card of P14 instead, NoNode.jsx (ADR tapestry-explorer-connections/0002 Decision 3).
  */
 export default function NotFound({ title, lines = [] }) {
   return (

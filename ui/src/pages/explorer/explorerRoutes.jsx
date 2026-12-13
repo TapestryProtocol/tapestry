@@ -26,6 +26,8 @@ import PicturePage from './PicturePage';
  *                                      /relationships open its tables
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
  *   /explorer/node/{key}               one word's page; ?from={concept key} names the concept it is seen from
+ *   /explorer/node/{key}/...           more path after a node's key: the word page's guard finds the key (ADR
+ *                                      tapestry-explorer-connections/0002 Decision 2)
  *   /explorer/...                      any other path: the Concepts table, with replace
  *
  * Every address comes from src/lib/explorerAddress.js; a redirect inside a splat route gives an absolute one.
@@ -56,6 +58,8 @@ const explorerRoutes = [
     ],
   },
   { path: 'node/:key', element: <WordPage /> },
+  // More path after a node's key reaches the word page's guard, which finds the key (ADR tapestry-explorer-connections/0002 Decision 2).
+  { path: 'node/:key/*', element: <WordPage /> },
   { path: 'nodes', element: <NodesPage /> },
   { path: 'picture', element: <PicturePage /> },
   { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },

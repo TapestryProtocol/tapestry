@@ -108,6 +108,17 @@ Some operations are the owner's alone: `lifecycle restore`, `lifecycle migrate`,
 1. Stop. Don't look for another operation that does the same thing, and never ask for the owner's key.
 2. Tell the owner what you meant to run, with its inputs, and why, and leave it to them to run it.
 
+## A link to a node, for your person
+
+When you make or change a node, hand your person a link to it, so they can see what you did. A node's link is the instance's web address, then `/explorer/node/`, then the node's tapestryKey:
+
+`https://tapestry.example.com/explorer/node/0a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d`
+
+- The web address is the origin you chose with `tapestry use <url>`. When that is `http://localhost:<port>`, use the address your person opens in a browser instead.
+- Write the link from a key you hold, with no read. A key names a node on one instance only.
+- The link opens the node's page in the Explorer, which only the instance's owner and its admins can open.
+- Give your person one link for each thing you made or changed. Never open the page yourself: you read the graph through the operations.
+
 ## Answers, refusals and exit codes
 
 stdout carries only the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. Everything else goes to stderr.

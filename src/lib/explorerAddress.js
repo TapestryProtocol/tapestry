@@ -33,6 +33,22 @@
  *                        from a word page's; route read by readRoute. The graph's three tabs carry no route (picture:
  *                        ADR tapestry-explorer-connections/0001 Amendment 3).
  *
+ * A node's address as it arrives (ADR tapestry-explorer-connections/0002 Decision 1, as its Amendment 1 changes it). A
+ * link that a chat or a mail hands on can come with marks around its key, in capital letters, or with more path. The
+ * rest is the path's segments after /explorer/node, each decoded (the raw segment where it does not decode), empty
+ * ones dropped. A tapestryKey in the rest is a run of hex digits and hyphens that is the UUID shape as a whole, in
+ * either case, so {key}. and "{key}" hold one and {key}a holds none; a key found twice is one key.
+ *
+ *   nodeAddressOf(pathname)  null when the first two segments are not explorer and node (in either case, as the router
+ *                        matches them), else one of:
+ *                          { form: 'open', key }   one segment that is a tapestryKey in small letters, or that holds
+ *                                                  no tapestryKey at all: the page opens with it as today
+ *                          { form: 'found', key }  one tapestryKey in any other way, in small letters: the Explorer
+ *                                                  moves to its short address
+ *                          { form: 'none', held }  more than one segment and no key, or two keys or more: the rest,
+ *                                                  its segments joined by "/", for the not-found card
+ *                          { form: 'empty' }       nothing after /explorer/node
+ *
  * Pure CJS, zero requires. Imported by the browser through the `@tapestry/explorerAddress` alias in ui/vite.config.js.
  */
 
@@ -115,4 +131,22 @@ function pageOf(pathname, search) {
   return page;
 }
 
-module.exports = { CONCEPTS_PATH, TABS, conceptPath, tabOf, NODE_PATH, nodePath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };
+const HEX_RUN = /[0-9A-Fa-f-]+/g;
+
+function decoded(segment) {
+  try { return decodeURIComponent(segment); } catch { return segment; }
+}
+
+function nodeAddressOf(pathname) {
+  const segs = String(pathname || '').split('/').filter(Boolean);
+  if (segs.length < 2 || segs[0].toLowerCase() !== 'explorer' || segs[1].toLowerCase() !== 'node') return null;
+  const rest = segs.slice(2).map(decoded).filter((s) => s !== '');
+  if (rest.length === 0) return { form: 'empty' };
+  const held = rest.join('/');
+  const keys = [...new Set((held.match(HEX_RUN) || []).filter((run) => KEY.test(run)).map((k) => k.toLowerCase()))];
+  if (rest.length === 1 && (keys.length === 0 || (keys.length === 1 && rest[0] === keys[0]))) return { form: 'open', key: rest[0] };
+  if (keys.length === 1) return { form: 'found', key: keys[0] };
+  return { form: 'none', held };
+}
+
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, conceptPath, tabOf, NODE_PATH, nodePath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };

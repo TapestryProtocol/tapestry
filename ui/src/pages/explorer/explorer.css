@@ -702,6 +702,26 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* The not-found card of P14 (ADR tapestry-explorer-connections/0002 Decision 3; R3-NotFound): its lines stand at the
+   start, no wider than the prose container; the key, or what the address held, wraps anywhere; each link is 44 px
+   high. */
+.explorer .explorer-no-node {
+  align-items: flex-start;
+}
+.explorer .explorer-no-node p {
+  margin: 0;
+  max-width: var(--container-prose);
+}
+.explorer .explorer-no-node-key {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-no-node-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--text-link);
+}
+
 /* The notes under the Properties table (B9; ADR tapestry-explorer-read/0004 Decision 6): one sentence each, 8 px
    apart, under a hairline, as the foot stands. */
 .explorer .explorer-notes {
