@@ -719,7 +719,6 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--control-h);
-  color: var(--text-link);
 }
 
 /* The notes under the Properties table (B9; ADR tapestry-explorer-read/0004 Decision 6): one sentence each, 8 px

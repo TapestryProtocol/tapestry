@@ -114,10 +114,10 @@ When you make or change a node, hand your person a link to it, so they can see w
 
 `https://tapestry.example.com/explorer/node/0a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d`
 
-- The web address is the origin you chose with `tapestry use <url>`. When that is `http://localhost:<port>`, use the address your person opens in a browser instead.
+- The web address is the origin of the instance the command ran against: the one you gave with `--instance <url>` or `TAPESTRY_INSTANCE`, else your default from `tapestry use <url>`. When that is `http://localhost:<port>`, use the address your person opens in a browser instead.
 - Write the link from a key you hold, with no read. A key names a node on one instance only.
 - The link opens the node's page in the Explorer, which only the instance's owner and its admins can open.
-- Give your person one link for each thing you made or changed. Never open the page yourself: you read the graph through the operations.
+- Give your person one link for each node you made or changed. Never open the page yourself: you read the graph through the operations.
 
 ## Answers, refusals and exit codes
 

@@ -80,10 +80,17 @@ function cacheReducer(cache, action) {
 
 const keyOf = (s) => s.concept || s.node || null;
 
+// The page's own step joins the trail only when its key reads back as one step: a key part holding two keys joined by
+// "." would read as two, with links and a read of a name (ADR tapestry-explorer-connections/0002 Amendment 2, item 1).
+function oneStep(step) {
+  const read = readRoute(writeRoute([step]));
+  return read && read.length === 1 ? step : null;
+}
+
 function pageStepOf(page) {
   if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture') return { table: page.kind };
-  if (page.kind === 'concept') return { concept: page.key };
-  if (page.kind === 'node') return { node: page.key };
+  if (page.kind === 'concept') return oneStep({ concept: page.key });
+  if (page.kind === 'node') return oneStep({ node: page.key });
   return null;
 }
 

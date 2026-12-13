@@ -33,16 +33,18 @@
  *                        from a word page's; route read by readRoute. The graph's three tabs carry no route (picture:
  *                        ADR tapestry-explorer-connections/0001 Amendment 3).
  *
- * A node's address as it arrives (ADR tapestry-explorer-connections/0002 Decision 1, as its Amendment 1 changes it). A
- * link that a chat or a mail hands on can come with marks around its key, in capital letters, or with more path. The
- * rest is the path's segments after /explorer/node, each decoded (the raw segment where it does not decode), empty
- * ones dropped. A tapestryKey in the rest is a run of hex digits and hyphens that is the UUID shape as a whole, in
+ * A node's address as it arrives (ADR tapestry-explorer-connections/0002 Decision 1, as its Amendments 1 and 2 change
+ * it). A link that a chat or a mail hands on can come with marks around its key, in capital letters, or with more path.
+ * The rest is the path's segments after /explorer/node, empty ones dropped, each with every valid percent escape
+ * decoded on its own: a run of escapes that is not UTF-8 decodes escape by escape, and an escape that still fails stays
+ * as it arrived. A tapestryKey in the rest is a run of hex digits and hyphens that is the UUID shape as a whole, in
  * either case, so {key}. and "{key}" hold one and {key}a holds none; a key found twice is one key.
  *
  *   nodeAddressOf(pathname)  null when the first two segments are not explorer and node (in either case, as the router
  *                        matches them), else one of:
- *                          { form: 'open', key }   one segment that is a tapestryKey in small letters, or that holds
- *                                                  no tapestryKey at all: the page opens with it as today
+ *                          { form: 'open', key }   one segment that holds no tapestryKey at all, or that is a
+ *                                                  tapestryKey in small letters under /explorer/node in small letters:
+ *                                                  the page opens with it as today
  *                          { form: 'found', key }  one tapestryKey in any other way, in small letters: the Explorer
  *                                                  moves to its short address
  *                          { form: 'none', held }  more than one segment and no key, or two keys or more: the rest,
@@ -132,19 +134,32 @@ function pageOf(pathname, search) {
 }
 
 const HEX_RUN = /[0-9A-Fa-f-]+/g;
+const ESCAPES = /(?:%[0-9A-Fa-f]{2})+/g;
+const ESCAPE = /%[0-9A-Fa-f]{2}/g;
 
+function decodedOrNull(text) {
+  try { return decodeURIComponent(text); } catch { return null; }
+}
+
+// Each run of escapes decodes as one, so a character of several bytes decodes; a run that does not decodes escape by
+// escape, so one stray escape keeps no hex digits against a key (Amendment 2, item 4).
 function decoded(segment) {
-  try { return decodeURIComponent(segment); } catch { return segment; }
+  return segment.replace(ESCAPES, (run) => {
+    const whole = decodedOrNull(run);
+    return whole !== null ? whole : run.replace(ESCAPE, (one) => { const d = decodedOrNull(one); return d !== null ? d : one; });
+  });
 }
 
 function nodeAddressOf(pathname) {
   const segs = String(pathname || '').split('/').filter(Boolean);
   if (segs.length < 2 || segs[0].toLowerCase() !== 'explorer' || segs[1].toLowerCase() !== 'node') return null;
-  const rest = segs.slice(2).map(decoded).filter((s) => s !== '');
+  // The short address is written in small letters; under any other prefix a key moves to it (Amendment 2, item 2).
+  const short = segs[0] === 'explorer' && segs[1] === 'node';
+  const rest = segs.slice(2).map(decoded);
   if (rest.length === 0) return { form: 'empty' };
   const held = rest.join('/');
   const keys = [...new Set((held.match(HEX_RUN) || []).filter((run) => KEY.test(run)).map((k) => k.toLowerCase()))];
-  if (rest.length === 1 && (keys.length === 0 || (keys.length === 1 && rest[0] === keys[0]))) return { form: 'open', key: rest[0] };
+  if (rest.length === 1 && (keys.length === 0 || (short && keys.length === 1 && rest[0] === keys[0]))) return { form: 'open', key: rest[0] };
   if (keys.length === 1) return { form: 'found', key: keys[0] };
   return { form: 'none', held };
 }
