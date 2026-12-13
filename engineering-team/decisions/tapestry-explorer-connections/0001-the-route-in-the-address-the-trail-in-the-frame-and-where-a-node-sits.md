@@ -230,3 +230,13 @@ Review round 1 found two blocking points and eight smaller ones. The owner ruled
 5. **A step whose name has not arrived shows its key cut to 8 characters in `mono`** (B1, "Empty / loading / error"). The trail's items say which labels are keys.
 6. **Rows 3 and 4 of `place` drop a key that is empty or `{}`,** as row 2 does (`_word.js`: "A header with no key, or the key {}, is no concept here").
 7. **Amendment 1, item 2, reads with the ledger row closed.** A Property node without `TapestryNode` stands on an instance that has not run `lifecycle migrate --migration tapestry-keys`. Production was such an instance until 2026-12-12: ledger row `2026-12-12-production-items-lack-tapestrynode-label`, closed by staging's `1fba73886`.
+
+## Amendment 3 (2026-12-12, at the merge of staging): the Picture page's trail
+
+Story tapestry-explorer-search-tapestries #3 (Loom A11.21, TapestryProtocol/tapestry#427) reached staging after this ADR was written. It added the graph's third tab, "Picture", at `/explorer/picture`. This story's trail stands on every page, so the merge of staging brings that page under it. R3-GraphPicture, R3-GraphPictureAll and R3-LoadingPicture each draw the trail "Whole graph › Picture". The owner ratifies this amendment at the gate where the PR merges.
+
+1. **`pageOf`** reads `/explorer/picture` as `{ kind: 'picture' }`, with no key, no tab and no route, like the graph's two tables.
+2. **Rule (f)** gives the Picture page no step before its own, as for the two tables.
+3. **The page's step** is `{ table: 'picture' }`, and `stepLabel` reads it as X172's third word, "Picture", the tab's own word. The trail reads "Whole graph › Picture", and "Whole graph" opens the Concepts table, as everywhere.
+4. **No route carries it.** B24's address words have no word for the picture, so `TABLE_STEPS` and `readRoute` stay as Decision 1 has them. `useTrail` joins the Picture page's step after the route is read, not through it.
+5. **Links from the Picture page.** Today the page links only to the Concepts table, by its own path, so no link from it goes through the trail. Whether a concept opened from a picture should carry "Picture" in its trail (rule b) waits for the story that links from a picture through the trail. That story would add a word for it to B24 first.

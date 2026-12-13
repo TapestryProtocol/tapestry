@@ -30,7 +30,8 @@
  * link. "… {n} more" is a button inside the nav. "Copy link" is a Button outside main whose text is X13 or X14.
  *
  *   TR0  the harness: each page this suite opens draws the links it presses, before and after the build (a guard)
- *   TR1  the graph's pages: "Whole graph › Concepts" and "Whole graph › Nodes"; the Nodes tab changes the last step;
+ *   TR1  the graph's pages: "Whole graph › Concepts", "Whole graph › Nodes" and, since the merge of staging, "Whole
+ *        graph › Picture" (ADR Amendment 3); each tab changes the last step;
  *        "Whole graph" opens the Concepts table
  *   TR2  rules (b), (g) and (a): dog from the Concepts table; the tab Elements changes no step; Rover from the table
  *        adds two steps; the step dog goes back to dog's overview, the later steps dropped (criterion 1)
@@ -128,7 +129,7 @@ const word = (id, i = 0) => {
 const X = {
   graph: () => word('X8'), where: () => word('X12'), copy: () => word('X13'), copied: () => word('X14'), refused: () => word('X15'),
   more: (n) => word('X17').split('{n}').join(String(n)), notKept: () => word('X18'),
-  concepts: () => word('X172', 0), nodes: () => word('X172', 1),
+  concepts: () => word('X172', 0), nodes: () => word('X172', 1), picture: () => word('X172', 2),
   elements: () => word('X177', 1), sets: () => word('X177', 2), properties: () => word('X177', 3), core: () => word('X177', 4),
   notFound: () => word('X49'),
 };
@@ -726,11 +727,15 @@ test('TR0 (guard): each page this suite opens draws the links it presses: dog in
 
 // ── TR1–TR3: the trail goes with the reader ────────────────────────────────────────────────────────────────────────
 
-test('TR1 [AC1]: the Concepts page reads "Whole graph › Concepts" and the Nodes page "Whole graph › Nodes"; the tab Nodes changes the last step; "Whole graph" opens the Concepts table', async () => {
+test('TR1 [AC1]: the Concepts page reads "Whole graph › Concepts", the Nodes page "Whole graph › Nodes" and the Picture page "Whole graph › Picture"; each tab changes the last step; "Whole graph" opens the Concepts table', async () => {
   await withExplorer({ at: '/explorer/concepts' }, async (p) => {
     expectTrail(p, trailOfNames(X.graph(), X.concepts()), 'the Concepts page (R3-Concepts)');
     await press(p, mainLink(p, X.nodes(), 'the graph\'s tabs'), 'the tab Nodes');
     expectTrail(p, trailOfNames(X.graph(), X.nodes()), 'the tab Nodes: the last step names the table (the story\'s call)');
+    await press(p, mainLink(p, X.picture(), 'the graph\'s tabs'), 'the tab Picture');
+    assert(p.router.location().pathname === '/explorer/picture' && p.router.location().search === '', `the tab Picture opens /explorer/picture, with no route (${ADR} Amendment 3, item 4); at ${here(p)}`);
+    expectTrail(p, trailOfNames(X.graph(), X.picture()), `the Picture page reads "Whole graph › Picture", as R3-GraphPicture draws it (${ADR} Amendment 3)`);
+    await press(p, mainLink(p, X.nodes(), 'the graph\'s tabs on the Picture page'), 'the tab Nodes');
     const graph = stepLink(p, X.graph(), 'the Nodes page');
     assert(graph.props.href === '/explorer/concepts', `"Whole graph" opens the Concepts table (${ADR} Decision 2, "A step of the trail"); got ${show(graph.props.href)}`);
     await press(p, graph, '"Whole graph"');

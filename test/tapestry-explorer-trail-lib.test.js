@@ -175,6 +175,9 @@ test('TA3: pageOf reads each page of the Explorer, and every address from before
     [`/explorer/node/${K.rover}`, `?from=${K.dog}&route=concepts.c-${K.dog}.elements`, { kind: 'node', key: K.rover, tab: null, from: K.dog, route: [T('concepts'), C(K.dog), T('elements')] }],
     [`/explorer/concept/${K.word}/sets`, `?route=concepts.c-${K.dog}.elements.${K.rover}`, { kind: 'concept', key: K.word, tab: 'sets', from: null, route: [T('concepts'), C(K.dog), T('elements'), N(K.rover)] }],
     [`/explorer/node/${K.rover}`, '?route=concepts.c-nope', { kind: 'node', key: K.rover, tab: null, from: null, route: null }],
+    // The graph's third tab, from story tapestry-explorer-search-tapestries #3 (Amendment 3, item 1).
+    ['/explorer/picture', '', { kind: 'picture', key: null, tab: null, from: null, route: null }],
+    ['/explorer/picture', '?route=concepts', { kind: 'picture', key: null, tab: null, from: null, route: null }],
   ];
   for (const [p, s, want] of cases) {
     const got = pageOf(p, s);
@@ -336,6 +339,7 @@ test('TL11: stepLabel: a table reads X172 or X177, a node or concept its name cu
   const WORDS = fresh(WORDS_JS).WORDS;
   const names = new Map([[K.dog, 'dog'], [K.schema, 'JSON schema for the concept of dogs'], [K.x, null]]);
   const tables = { concepts: word('X172', 0), nodes: word('X172', 1), elements: word('X177', 1), sets: word('X177', 2), properties: word('X177', 3), core: word('X177', 4), relationships: word('X177', 5) };
+  tables.picture = word('X172', 2); // the Picture page's own step (Amendment 3, item 3)
   for (const [t, want] of Object.entries(tables)) assert(stepLabel(T(t), names, WORDS) === want, `the table step ${t} reads ${show(want)} (${ADR} Decision 2, "Labels"); got ${show(stepLabel(T(t), names, WORDS))}`);
   assert(stepLabel(C(K.dog), names, WORDS) === 'dog', 'a concept step reads its name');
   assert(stepLabel(N(K.schema), names, WORDS) === `JSON schema ${ELLIPSIS} concept of dogs`, `a node step reads its name cut; got ${show(stepLabel(N(K.schema), names, WORDS))}`);
@@ -361,6 +365,7 @@ test('TL12: ruleF: the route from where a node sits, for each `as` of Decision 3
     assert(same(got, [T('concepts')]), `a concept on any tab: "Whole graph › Concepts › {concept}" with no read (${ADR} Decision 3, last line); got ${show(got)}`);
   }
   assert(same(ruleF(pageOf('/explorer/concepts', ''), undefined), []) && same(ruleF(pageOf('/explorer/nodes', ''), undefined), []), 'the graph\'s two tables: no step before their own');
+  assert(same(ruleF(pageOf('/explorer/picture', ''), undefined), []), `the Picture page: no step before its own (${ADR} Amendment 3, item 2); got ${show(ruleF(pageOf('/explorer/picture', ''), undefined))}`);
 });
 
 test('TL13: WORDS holds X8, X12, X13, X14, X15, X17 and X18, each as the words file gives it', () => {

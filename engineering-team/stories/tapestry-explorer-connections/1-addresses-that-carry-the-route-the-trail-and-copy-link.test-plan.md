@@ -244,3 +244,16 @@ The other two findings change no behaviour:
 - Amendment 2 names the weight token.
 
 With them in, every `tapestry-explorer-*` suite passes: 19 suites, `tapestry-explorer-trail` 16/0.
+
+## The merge of staging (2026-12-12)
+
+Merging staging brought story tapestry-explorer-search-tapestries #3's Picture page, `/explorer/picture`, under this story's trail. ADR Amendment 3 gives it the trail its drawings show, "Whole graph › Picture". Four checks pin it:
+
+| Test | What it checks | Failed before the fix because |
+|---|---|---|
+| TA3 | `pageOf('/explorer/picture')` is `{ kind: 'picture' }` with no key, tab or route, even with `?route=concepts` | its kind was null |
+| TL11 | the table step `picture` reads X172's third word, "Picture" | it read "picture" |
+| TL12 | rule (f) gives the Picture page `[]` | it gave null |
+| TR1 | from the Nodes page, the tab Picture opens `/explorer/picture` with no route, and the trail reads "Whole graph › Picture"; the tab Nodes goes back | the trail read "Whole graph" |
+
+Run before the fix (safe wrapper): `tapestry-explorer-trail-lib` 14 passed, 3 failed (TA3, TL11, TL12); `tapestry-explorer-trail` 15 passed, 1 failed (TR1). TA1 still pins `TABLE_STEPS` as Decision 1 has it, so no route carries "picture" (Amendment 3, item 4).
