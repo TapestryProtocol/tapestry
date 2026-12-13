@@ -92,4 +92,20 @@ function carriedEnumerations({ activeDir } = {}) {
   return e && typeof e === 'object' && !Array.isArray(e) ? e : {};
 }
 
-module.exports = { carried, carriedEnumerations };
+/**
+ * The carried firmware's word JSON Schema (`concepts/word/json-schema.json`), parsed as JSON, or null when no
+ * firmware folder is carried or the file is absent or invalid (story tapestry-explorer-read #8).
+ */
+function carriedWordSchema({ activeDir } = {}) {
+  const active = activeDir === undefined ? defaults().activeDir : activeDir;
+  if (!active) return null;
+  const file = path.join(active, 'concepts', 'word', 'json-schema.json');
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { carried, carriedEnumerations, carriedWordSchema };

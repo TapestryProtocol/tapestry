@@ -70,9 +70,13 @@ function slots(text, values) {
   return Object.keys(values).reduce((t, slot) => t.split(`{${slot}}`).join(String(values[slot])), String(text));
 }
 
-function reason(id, fills = {}, { form = 0, mono = [], details = null } = {}) {
-  return { id, form, fills, mono, details };
+function reason(id, fills = {}, { form = 0, mono = [], details = null, olderWordSchema = false } = {}) {
+  const out = { id, form, fills, mono, details };
+  if (olderWordSchema) out.olderWordSchema = true;
+  return out;
 }
+
+const isWordTypesPath = (at) => at === WORD_TYPES || at.startsWith(`${WORD_TYPES}.`);
 
 /** `mono` with each slot of `values` whose value is a list or an object, shown as JSON in mono (ADR 0005 Decision 5). */
 function monoWith(mono, values) {
@@ -129,14 +133,16 @@ function findingReason(f, check, answer, WORDS) {
   }
   if (f.keyword === 'const') {
     const wanted = params.allowedValue;
+    const olderWordSchema = Boolean(check && check.olderWordSchema === true && check.concept && check.concept.key === 'word' && isWordTypesPath(at));
     if (Array.isArray(f.holds) && f.holds.length > 0) {
-      return reason('RS6', { path: at, value: valueText(wanted), items: listText(f.holds) }, { form: 1, mono: monoWith(['path'], { value: wanted }) });
+      return reason('RS6', { path: at, value: valueText(wanted), items: listText(f.holds) }, { form: 1, mono: monoWith(['path'], { value: wanted }), olderWordSchema });
     }
-    return reason('RS6', { path: at, value: valueText(wanted), 'what it holds': valueText(f.holds) }, { mono: monoWith(['path'], { value: wanted, 'what it holds': f.holds }) });
+    return reason('RS6', { path: at, value: valueText(wanted), 'what it holds': valueText(f.holds) }, { mono: monoWith(['path'], { value: wanted, 'what it holds': f.holds }), olderWordSchema });
   }
   if (f.keyword === 'enum') {
+    const olderWordSchema = Boolean(check && check.olderWordSchema === true && check.concept && check.concept.key === 'word' && isWordTypesPath(at));
     // {value} joins the allowed values in words, so it is no one JSON value and stays plain.
-    return reason('RS6', { path: at, value: oneOfText(params.allowedValues, WORDS), 'what it holds': valueText(f.holds) }, { mono: monoWith(['path'], { 'what it holds': f.holds }) });
+    return reason('RS6', { path: at, value: oneOfText(params.allowedValues, WORDS), 'what it holds': valueText(f.holds) }, { mono: monoWith(['path'], { 'what it holds': f.holds }), olderWordSchema });
   }
   if (f.keyword === 'contains' && at === WORD_TYPES && typeof f.wants === 'string' && f.wants !== '') {
     // The second form, when the word passes every JSON Schema of the concept whose key the constant is.
@@ -170,6 +176,7 @@ function reasonsOf(check, answer, WORDS) {
 }
 
 function lineOf(r) {
+  if (r && r.olderWordSchema === true) return 'RL2';
   return (r && LINES[r.id]) || null;
 }
 

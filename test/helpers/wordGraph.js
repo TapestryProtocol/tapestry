@@ -333,7 +333,7 @@ function seedWord({ owner = S.OWNER, ta = S.TA } = {}) {
   };
   const conceptOf = (id) => ({ tapestryKey: keys[id], name: names[id], key: OKEYS[id] });
   /** A check of check-node, as the plan fixes it. */
-  const check = (schemaId, conceptId, outcome, { cause = null, findings = [], problem = null } = {}) => ({ schema: ref(schemaId), concept: conceptOf(conceptId), outcome, cause, problem, findings });
+  const check = (schemaId, conceptId, outcome, { cause = null, findings = [], problem = null, olderWordSchema = false } = {}) => ({ schema: ref(schemaId), concept: conceptOf(conceptId), outcome, cause, problem, findings, olderWordSchema });
   const noJson = (schemaId, conceptId) => check(schemaId, conceptId, 'fails', { cause: 'no-json' });
   /** A check the Explorer can't use the schema of: problem is a string, whose words _schemas.js gives. */
   const unusable = (schemaId, conceptId) => check(schemaId, conceptId, 'unchecked', { cause: 'schema', problem: 'a string' });
@@ -380,7 +380,7 @@ function seedWord({ owner = S.OWNER, ta = S.TA } = {}) {
       'dog-header': {
         built: true, builtAt: BUILT_ISO, json: 'held', checks: [
           check('concept-header-schema', 'concept-header', 'passes'),
-          check('word-schema', 'word', 'fails', { findings: [...pairFindings('conceptHeader', ['word', 'conceptHeader']), ...pairFindings('word', ['word', 'conceptHeader'])] }),
+          check('word-schema', 'word', 'fails', { olderWordSchema: true, findings: [...pairFindings('conceptHeader', ['word', 'conceptHeader']), ...pairFindings('word', ['word', 'conceptHeader'])] }),
         ],
       },
       'built-gone': { built: true, builtAt: BUILT_ISO, json: 'missing', checks: graphThree(noJson) },
@@ -392,12 +392,12 @@ function seedWord({ owner = S.OWNER, ta = S.TA } = {}) {
       record: {
         built: true, builtAt: BUILT_ISO, json: 'held', checks: [
           check('relationship-schema', 'relationship', 'fails', { findings: [{ keyword: 'required', path: '', schemaPath: '#/required', params: { missingProperty: 'relationship' }, words: '`relationship` is required' }] }),
-          check('word-schema', 'word', 'fails', { findings: pairFindings('word', ['word']) }),
+          check('word-schema', 'word', 'fails', { olderWordSchema: true, findings: pairFindings('word', ['word']) }),
         ],
       },
       newcomer: {
         built: true, builtAt: BUILT_ISO, json: 'held', checks: [
-          check('word-schema', 'word', 'fails', { findings: [{ keyword: 'enum', path: 'word.wordTypes.0', schemaPath: '#/properties/word/properties/wordTypes/items/enum', params: { allowedValues: [...WORD_TYPES] }, words: `\`word.wordTypes.0\` must be one of ${WORD_TYPES.join(', ')}`, holds: 'irishSetter' }] }),
+          check('word-schema', 'word', 'fails', { olderWordSchema: true, findings: [{ keyword: 'enum', path: 'word.wordTypes.0', schemaPath: '#/properties/word/properties/wordTypes/items/enum', params: { allowedValues: [...WORD_TYPES] }, words: `\`word.wordTypes.0\` must be one of ${WORD_TYPES.join(', ')}`, holds: 'irishSetter' }] }),
         ],
       },
       twin: {

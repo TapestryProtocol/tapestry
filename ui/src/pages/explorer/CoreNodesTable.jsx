@@ -6,6 +6,7 @@ import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
 import { useTrailLinks } from './useTrail';
+import { usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
 
@@ -31,11 +32,11 @@ const nameOf = (node) => (typeof node.name === 'string' && node.name !== '' ? no
 
 // The concept header's name opens its word page, with no concept to be seen from (ADR tapestry-explorer-read/0005
 // Decision 6); every other role's name stays plain text.
-function NodeName({ node }) {
+function NodeName({ node, onOpenList }) {
   const { link } = useTrailLinks();
   const words = nameOf(node) || <span className="caption">{WORDS.X84}</span>;
   if (!node || !node.tapestryKey) return words;
-  return <Link {...link({ node: node.tapestryKey }, { table: 'core', name: nameOf(node) })} className="explorer-link">{words}</Link>;
+  return <Link {...link({ node: node.tapestryKey }, { table: 'core', name: nameOf(node) })} onClick={onOpenList} className="explorer-link">{words}</Link>;
 }
 const labelsOf = (node) => (Array.isArray(node.labels) ? node.labels : []);
 
@@ -45,6 +46,7 @@ function nodesWords(count) {
 
 export default function CoreNodesTable() {
   const { concept, onReadStatus } = useOutletContext();
+  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'coreNodes', onReadStatus);
   const missing = read.data && Array.isArray(read.data.missing) ? read.data.missing : NO_ROLES;
@@ -53,6 +55,20 @@ export default function CoreNodesTable() {
   const [captionOn, setCaptionOn] = useState(false);
   useEffect(() => { setCaptionOn(true); }, []);
   const coreNodesOf = within(WORDS.X85[3], 'name', FILLS.coreNodesOf);
+
+  const openCoreList = () => openListFromTable({
+    table: 'core',
+    conceptKey: concept.key,
+    conceptName: name,
+    filterText: '',
+    page: 1,
+    rows: rows.filter((r) => r.node && r.node.tapestryKey).map((r) => ({
+      rowKey: r.node.tapestryKey,
+      name: nameOf(r.node) || WORDS.X84,
+      lines: [nameOf(r.node) || WORDS.X84],
+      target: { node: r.node.tapestryKey },
+    })),
+  });
 
   let body;
   if (read.state === FAILED) {
@@ -71,16 +87,33 @@ export default function CoreNodesTable() {
                     <span className="explorer-heading explorer-heading-plain"><span className="explorer-term">{term}</span></span>
                   </th>
                 ))}
+                <th scope="col" className="caption explorer-col-preview" />
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.node ? `${r.role} ${r.node.tapestryKey}` : r.role}>
-                  <th scope="row" className="body-small explorer-name">{r.words}</th>
-                  <td className="body-small">{r.node ? <NodeName node={r.node} role={r.role} /> : NOT_SET}</td>
-                  <td className="body-small">{r.node && labelsOf(r.node).length ? <code className="mono">{labelsOf(r.node).join(', ')}</code> : null}</td>
-                </tr>
-              ))}
+              {rows.map((r) => {
+                const nKey = r.node && r.node.tapestryKey;
+                const selected = selectedPreviewKey && nKey && selectedPreviewKey === `node:${nKey}`;
+                return (
+                  <tr key={nKey ? `${r.role} ${nKey}` : r.role} className={selected ? 'explorer-row-selected' : undefined}>
+                    <th scope="row" className="body-small explorer-name">{r.words}</th>
+                    <td className="body-small">{r.node ? <NodeName node={r.node} onOpenList={openCoreList} /> : NOT_SET}</td>
+                    <td className="body-small">{r.node && labelsOf(r.node).length ? <code className="mono">{labelsOf(r.node).join(', ')}</code> : null}</td>
+                    <td className="body-small explorer-cell-control explorer-cell-preview">
+                      {nKey && (
+                        <button
+                          type="button"
+                          className="explorer-text-control body-small"
+                          aria-label={fill(WORDS.AN1, { name: nameOf(r.node) || WORDS.X84 })}
+                          onClick={() => openPreview({ kind: 'word', key: nKey, name: nameOf(r.node) || WORDS.X84, row: r.node })}
+                        >
+                          {WORDS.X69}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

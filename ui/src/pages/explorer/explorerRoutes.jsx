@@ -8,6 +8,7 @@ import SetsTable from './SetsTable';
 import PropertiesTable from './PropertiesTable';
 import CoreNodesTable from './CoreNodesTable';
 import RelationshipsTable from './RelationshipsTable';
+import ConceptPictures from './ConceptPictures';
 import WordPage from './WordPage';
 import WordOverview from './WordOverview';
 import WordRelationships from './WordRelationships';
@@ -67,6 +68,7 @@ const explorerRoutes = [
       { path: 'properties', element: <PropertiesTable /> },
       { path: 'core', element: <CoreNodesTable /> },
       { path: 'relationships', element: <RelationshipsTable /> },
+      { path: 'pictures', element: <ConceptPictures /> },
       { path: '*', element: <ToOverview /> },
     ],
   },

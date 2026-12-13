@@ -19,6 +19,7 @@ import Skeleton from './Skeleton';
 import { Card } from './ds/Card';
 import { readPage } from './readAll';
 import { useTrailLinks } from './useTrail';
+import { usePanels } from './PanelsContext';
 
 /**
  * /explorer/node/{key}/relationships: a word's "Relationships" tab (tapestry-explorer-connections #5;
@@ -71,6 +72,7 @@ function OtherNodeCell({ node, link }) {
 }
 
 function DirectionCard({ direction, title, bucket, view, reading, asked, onPage, link }) {
+  const { openPreview, selectedPreviewKey } = usePanels();
   const state = tableState(direction, bucket, view, reading, asked, WORDS);
   let body;
   if (state.mode !== 'rows') {
@@ -92,16 +94,30 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
                 <th className="body-small" style={{ width: '30%' }}>{WORDS.X138[2]}</th>
                 <th className="body-small" style={{ width: '45%' }}>{WORDS.X138[3]}</th>
                 <th className="body-small" style={{ width: '25%' }}>{WORDS.X138[4]}</th>
+                <th scope="col" className="caption explorer-col-preview" />
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, idx) => (
-                <tr key={`${row.type}-${row.from}-${row.to}-${idx}`}>
-                  <th scope="row" className="body-small"><Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } }, { table: 'relationships' })} className="explorer-link mono">{row.type}</Link></th>
-                  <td className="body-small"><OtherNodeCell node={row.node} link={link} /></td>
-                  <td className="body-small">{kindLabel(row.node && row.node.kind, WORDS)}</td>
-                </tr>
-              ))}
+              {rows.map((row, idx) => {
+                const selected = selectedPreviewKey === `rel:${row.type}:${row.from}:${row.to}`;
+                return (
+                  <tr key={`${row.type}-${row.from}-${row.to}-${idx}`} className={selected ? 'explorer-row-selected' : undefined}>
+                    <th scope="row" className="body-small"><Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } }, { table: 'relationships' })} className="explorer-link mono">{row.type}</Link></th>
+                    <td className="body-small"><OtherNodeCell node={row.node} link={link} /></td>
+                    <td className="body-small">{kindLabel(row.node && row.node.kind, WORDS)}</td>
+                    <td className="body-small explorer-cell-control explorer-cell-preview">
+                      <button
+                        type="button"
+                        className="explorer-text-control body-small"
+                        aria-label={fill(WORDS.AN1, { name: row.type })}
+                        onClick={() => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from, to: row.to }, name: row.type })}
+                      >
+                        {WORDS.X69}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

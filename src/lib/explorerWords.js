@@ -141,6 +141,7 @@ const WORDS = {
   RS10: "The Explorer cannot read its JSON.",
   RS11: "The Explorer cannot use this JSON Schema.",
   RL1: "The Explorer only reads. An instance's owner builds words from the Dashboard.",
+  RL2: "An older JSON Schema of the concept **word** on this instance gives every word this reason. Nothing on this word needs changing. Reinstalling firmware fixes it.",
   RL4: "The Explorer could not check this word. Advanced shows its JSON as stored.",
   RL5: "The fault is in the JSON Schema. The Explorer can check no word against it.",
   RL6: "The Explorer only reads. It changes no word.",
@@ -271,6 +272,7 @@ const WORDS = {
   NW8: 'This node is not a word. No concept reaches it, so nothing says what its data should be, and nothing checks it.',
   X101: 'This graph holds 1 of its 8 core nodes.',
   X178: ['Overview', 'Relationships'],
+  X179: ['Main', 'Property tree', 'Set tree'],
   X242: 'Open the concept header as a node',
   // Story tapestry-explorer-nodes #4 (ADR tapestry-explorer-nodes/0004 Decision 7): Advanced, "Neo4j properties".
   X196: "Advanced. This is the node as the graph stores it. The Explorer only reads.",
@@ -317,6 +319,21 @@ const WORDS = {
   X156: 'It lists {n} nodes and {m} relationships.',
   X157: 'Read this tapestry as the graph in view',
   X158: 'Open the concept **{concept}**',
+  // Story tapestry-explorer-finish #1 (ADR tapestry-explorer-finish/0001): the list panel and the preview panel.
+  X16: ['Show list', 'Hide list'],
+  X20: 'You are here',
+  X69: 'Preview',
+  X187: ["The tapestry's own list names this relationship.", "The tapestry's own list does not name this relationship."],
+  X191: '{concept} · {table} · {choice}',
+  X192: ['Previous 25', 'Next 25'],
+  X193: 'No row matches “{text}”.',
+  X194: ['Open', 'Close'],
+  X195: ['Reading {name}…', 'Reading the rows of {table}…'],
+  AN1: 'Preview {name}',
+  AN4: 'Open {name}',
+  AN5: 'Close the preview',
+  AN6: 'Close the list',
+  L13: 'List of the {table} of {concept}',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

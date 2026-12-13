@@ -20,7 +20,7 @@ The fourth block adds the ways a reader finds a thing and narrows what they look
 3. **The picture of a graph** (queue story 21). Promoted 2026-12-12.
 4. **A tapestry as the graph in view, and its page** (queue story 22). Not yet promoted.
 5. **The edge of a tapestry** (queue story 23). Not yet promoted.
-6. **One concept's three pictures** (queue story 24). Not yet promoted.
+6. **One concept's three pictures** (queue story 24). Done 2026-12-13.
 
 ## ADRs
 

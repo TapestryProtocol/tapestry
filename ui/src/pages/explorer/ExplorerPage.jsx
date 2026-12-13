@@ -12,6 +12,9 @@ import FailurePanel from './FailurePanel';
 import Trail from './Trail';
 import CopyLink from './CopyLink';
 import { TrailContext, useTrail } from './useTrail';
+import { PanelsProvider, usePanels } from './PanelsContext';
+import ListPanel from './ListPanel';
+import PreviewPanel from './PreviewPanel';
 
 /**
  * /explorer and every page under it: the Explorer, the whole graph in Neo4j for the instance's owner and its admins
@@ -60,6 +63,33 @@ const OPEN = ['owner', 'admin'];
 
 // The name the account menu shows for the reader: the profile's name, else the pubkey's first eight characters.
 const accountName = (reader) => (reader.profile && reader.profile.name) || `${reader.pubkey.slice(0, 8)}…`;
+
+function ExplorerShell({ gate, signedOut, open, trail, status, body, readStatus }) {
+  const { canList, listOpen, toggleList, preview } = usePanels();
+  const listToggle = open && canList ? (
+    <button
+      type="button"
+      className="explorer-text-control explorer-list-toggle body-small"
+      aria-expanded={listOpen}
+      onClick={toggleList}
+    >
+      {listOpen ? WORDS.X16[1] : WORDS.X16[0]}
+    </button>
+  ) : null;
+  const contextRow = open ? <>{listToggle}<Trail items={trail.items} onMore={trail.onMore} /><CopyLink /></> : null;
+  return (
+    <ExplorerFrame
+      gate={gate}
+      onSignedOut={signedOut}
+      contextRow={contextRow}
+      leftPanel={open && listOpen ? <ListPanel onReadStatus={readStatus} /> : null}
+      rightPanel={open && preview ? <PreviewPanel onReadStatus={readStatus} /> : null}
+    >
+      {status}
+      {body}
+    </ExplorerFrame>
+  );
+}
 
 export default function ExplorerPage() {
   const { user: authUser, login } = useAuth();
@@ -127,7 +157,9 @@ export default function ExplorerPage() {
     </div>
   );
 
-  const contextRow = open ? <><Trail items={trail.items} onMore={trail.onMore} /><CopyLink /></> : null;
-
-  return <ExplorerFrame gate={gate} onSignedOut={signedOut} contextRow={contextRow}>{status}{body}</ExplorerFrame>;
+  return (
+    <PanelsProvider>
+      <ExplorerShell gate={gate} signedOut={signedOut} open={open} trail={trail} status={status} body={body} readStatus={readStatus} />
+    </PanelsProvider>
+  );
 }

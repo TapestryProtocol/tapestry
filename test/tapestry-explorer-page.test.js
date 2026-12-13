@@ -748,18 +748,19 @@ function cardAround(tree, n) {
   if (!chain) return null;
   return chain.slice(1, -1).find((x) => !all(x, isH1).length && !hasText(x, w.K1.kind)) || null;
 }
-const isDataCell = (n) => (n.type === 'td' && !n.props.role) || n.props.role === 'cell' || n.props.role === 'gridcell';
+const isPreviewCell = (n) => /(^|\s)(explorer-col-preview|explorer-cell-preview)(\s|$)/.test(String((n && n.props && n.props.className) || ''));
+const isDataCell = (n) => !isPreviewCell(n) && ((n.type === 'td' && !n.props.role) || n.props.role === 'cell' || n.props.role === 'gridcell');
 /** The column headers: the cells of visible rows that hold no data cell. */
 function columnHeaders(scope) {
   // Story #2: each heading holds its term, then its sort button; the header is the term, outside the button.
   const term = (x) => (typeof x === 'string' ? x : isHidden(x) || x.type === 'button' || x.props.role === 'button' ? '' : (x.children || []).map(term).join(''));
   return visibleAll(scope, isRow)
     .filter((r) => all(r, isDataCell).length === 0 && all(r, isCell).length > 0)
-    .flatMap((r) => all(r, isCell).map((c) => term(c).replace(/\s+/g, ' ').trim()));
+    .flatMap((r) => all(r, isCell).filter((c) => !isPreviewCell(c)).map((c) => term(c).replace(/\s+/g, ' ').trim()));
 }
 /** Visible rows that hold a data cell, with their cells (hidden cells kept, so positions hold). */
 function dataRows(scope) {
-  return visibleAll(scope, isRow).filter((r) => all(r, isDataCell).length > 0).map((r) => ({ node: r, cells: all(r, isCell) }));
+  return visibleAll(scope, isRow).filter((r) => all(r, isDataCell).length > 0).map((r) => ({ node: r, cells: all(r, isCell).filter((c) => !isPreviewCell(c)) }));
 }
 /** The rows a reader sees: each a list of its cells' text, rows with no text left out. */
 const rowsText = (tree) => dataRows(mainOf(tree) || tree).map((r) => r.cells.map((c) => vtext(c).trim())).filter((cells) => cells.some(Boolean));

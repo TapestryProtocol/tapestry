@@ -3,8 +3,8 @@
 **Id:** 2026-12-11-no-screen-reinstalls-installed-firmware
 **Type:** feature
 **Opened:** 2026-12-11 (Loom A11.33, the owner's review of the Tapestry Explorer's canvas, PRD D57)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-13 (Settings → Firmware now provides an owner-only "Reinstall Firmware" control with confirmation naming rebuild/preservation scope, and Explorer displays `RL2` when an older JSON Schema of the concept **word** causes `word.wordTypes` failures.)
 
 **What was seen.** At the review of the canvas the owner changed the Explorer's line RL2, under the reason on word types seen from the concept **word**. It now names the cause and the remedy: "An older JSON Schema of the concept **word** on this instance gives every word this reason. Nothing on this word needs changing. Reinstalling firmware fixes it." (PRD D57, open question 23).
 

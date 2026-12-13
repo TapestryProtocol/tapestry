@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { cellCheck } from '@tapestry/explorerConcept';
-import { linesOf, markOf, reasonsOf } from '@tapestry/explorerWord';
+import { linesOf, markOf, reasonsOf, sentenceOf } from '@tapestry/explorerWord';
 import Mark from './Mark';
-import { Reason } from './ValidationNodes';
+import { Reason, Sentence } from './ValidationNodes';
 
 /**
  * A cell of the Elements table's marks column (tapestry-explorer-read #7; ADR tapestry-explorer-read/0007 Decision 4;
@@ -43,7 +43,7 @@ export default function MarkCell({ entry, answered, checking, conceptKey }) {
       {(every ? reasons : reasons.slice(0, 1)).map((r, i) => (
         <div key={i} className="explorer-reason">
           <Reason reason={r} />
-          {every && lines[i] && <p className="body-small">{WORDS[lines[i]]}</p>}
+          {every && lines[i] && <p className="body-small"><Sentence of={sentenceOf({ id: lines[i], fills: {} }, WORDS)} /></p>}
         </div>
       ))}
       {toggle && (

@@ -635,7 +635,8 @@ const tabsNav = (tree) => all(tree, (x) => isNode(x) && x.type === 'nav' && x.pr
 const linksNamed = (tree, label) => all(tree, (x) => isNode(x) && x.type === 'a' && flat(text(x)) === label);
 const cardTitled = (tree, title) => all(tree, (x) => isNode(x) && x.props && x.props['data-ds'] === 'Card'
   && all(x, (h) => isNode(h) && /^h[1-6]$/.test(h.type) && flat(text(h)) === title).length > 0)[0] || null;
-const headingsOf = (node) => all(node, (x) => isNode(x) && x.type === 'th' && (!x.props || x.props.scope !== 'row'));
+const isPreviewCell = (x) => /(^|\s)(explorer-col-preview|explorer-cell-preview)(\s|$)/.test(String((x && x.props && x.props.className) || ''));
+const headingsOf = (node) => all(node, (x) => isNode(x) && x.type === 'th' && (!x.props || x.props.scope !== 'row') && !isPreviewCell(x));
 const rowsInCard = (card) => all(card, (x) => isNode(x) && x.type === 'tr' && all(x, (td) => isNode(td) && td.props && td.props.scope === 'row').length > 0);
 const choiceButtons = (tree) => all(tree, (x) => isNode(x) && x.type === 'button' && hasClass(x, 'explorer-choice'));
 

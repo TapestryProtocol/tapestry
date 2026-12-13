@@ -1011,9 +1011,10 @@ function visibleAll(x, pred, out = [], hidden = false) {
 const isButton = (x) => x.type === 'button' || x.props.role === 'button';
 const isLink = (x) => x.type === 'a' || x.props.href !== undefined;
 const isRow = (x) => x.type === 'tr' || x.props.role === 'row';
-const isCell = (x) => ['td', 'th'].includes(x.type) || ['cell', 'gridcell', 'rowheader', 'columnheader'].includes(x.props.role);
-const isDataCell = (x) => (x.type === 'td' && !x.props.role) || x.props.role === 'cell' || x.props.role === 'gridcell';
-const isHeadCell = (x) => x.props.role === 'columnheader' || (x.type === 'th' && x.props.scope === 'col');
+const isPreviewCell = (x) => /(^|\s)(explorer-col-preview|explorer-cell-preview)(\s|$)/.test(String((x && x.props && x.props.className) || ''));
+const isCell = (x) => !isPreviewCell(x) && (['td', 'th'].includes(x.type) || ['cell', 'gridcell', 'rowheader', 'columnheader'].includes(x.props.role));
+const isDataCell = (x) => !isPreviewCell(x) && ((x.type === 'td' && !x.props.role) || x.props.role === 'cell' || x.props.role === 'gridcell');
+const isHeadCell = (x) => !isPreviewCell(x) && (x.props.role === 'columnheader' || (x.type === 'th' && x.props.scope === 'col'));
 const outsideButtons = (x) => flat(vtext(x, isButton));
 const buttonsIn = (scope) => visibleAll(scope, isButton);
 const linksIn = (scope) => visibleAll(scope, isLink);
@@ -1197,7 +1198,7 @@ function headTerms(tree) {
     if (!x || typeof x === 'string') return;
     const h = hidden || isHidden(x);
     const head = inHead || x.type === 'thead';
-    if (!h && (isHeadCell(x) || (head && x.type === 'th'))) { out.push(x); return; }
+    if (!h && !isPreviewCell(x) && (isHeadCell(x) || (head && x.type === 'th'))) { out.push(x); return; }
     for (const c of x.children || []) go(c, head, h);
   })(tree, false, false);
   return out.map((c) => ({ node: c, term: outsideButtons(c), buttons: buttonsIn(c) }));
@@ -1304,8 +1305,8 @@ test('CG1: /explorer and an unknown path under it open the Concepts table with r
     assert(navEl, 'CG1: the tabs stand in a nav element (or role="navigation") (ADR Implementation notes: "the tabs as a nav named by L4")');
     assert(navEl.props['aria-label'] === fill(w.L4, { name: 'dog' }), `CG1: the nav is named "${fill(w.L4, { name: 'dog' })}" (L4); got ${show(navEl.props['aria-label'])}`);
     const tabs = linksIn(navEl).map((x) => [flat(vtext(x)), x.props.href, x.props['aria-current'] || null]);
-    const want = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships'].map((tab, i) => [w.X177[i], conceptPath(key('dog'), tab), i === 0 ? 'page' : null]);
-    assert(show(tabs) === show(want), `CG1: the tabs read X177's first six, each a link to its address, the one in view aria-current="page" (story 4, "Six tabs"; ${ADR4} Decision 4: Tabs.jsx draws one for each entry of TABS); want ${show(want)}, got ${show(tabs)}`);
+    const want = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures'].map((tab, i) => [w.X177[i], conceptPath(key('dog'), tab), i === 0 ? 'page' : null]);
+    assert(show(tabs) === show(want), `CG1: the tabs read X177's seven, each a link to its address, the one in view aria-current="page" (story 4, "Six tabs"; ${ADR4} Decision 4: Tabs.jsx draws one for each entry of TABS); want ${show(want)}, got ${show(tabs)}`);
   });
   await withPage({}, async (p) => {
     const row = bodyRows(p.env.tree).find((r) => r.name === 'image');

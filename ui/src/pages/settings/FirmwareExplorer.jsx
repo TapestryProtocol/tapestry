@@ -1,8 +1,20 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import {
   fetchFirmwareManifest, fetchFirmwareConcept,
   fetchFirmwareVersions, fetchInstallStatus, installFirmware,
 } from '../../api/firmware';
+
+export const FIRMWARE_REINSTALL_COPY = {
+  button: '🔄 Reinstall Firmware',
+  reinstalling: '⏳ Reinstalling…',
+  reinstalledHeading: '✅ Firmware reinstalled!',
+  confirmText: 'Reinstall firmware? This re-creates or updates all firmware concepts, relationship types, and the installed-firmware list while preserving user-created concepts and elements.',
+  confirmButton: 'Confirm reinstall',
+  cancelButton: 'Cancel',
+  ownerOnly: 'Only the instance owner can reinstall firmware.',
+  noFiles: 'This instance carries no firmware files to reinstall.',
+};
 import ConceptMembersView from './ConceptMembersView';
 // Per-concept core-node views, shared with the Tapestry Exploration page (ADR tapestries/0004).
 import { CORE_NODES, ConceptOverview as FirmwareOverview, ConceptNodeJson as FirmwareNodeJson } from '../../components/concept/CoreNodeViews';
@@ -30,6 +42,8 @@ const INTEGRATION_TYPES = [
 ];
 
 export default function FirmwareExplorer() {
+  const { user, loading: authLoading } = useAuth();
+  const isOwner = user?.classification === 'owner';
   const [manifest, setManifest] = useState(null);
   const [versions, setVersions] = useState(null);
   const [activeDir, setActiveDir] = useState(null);
@@ -42,6 +56,8 @@ export default function FirmwareExplorer() {
   const [conceptLoading, setConceptLoading] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [installResult, setInstallResult] = useState(null);
+  const [lastAction, setLastAction] = useState(null);
+  const [confirmReinstall, setConfirmReinstall] = useState(false);
   const [error, setError] = useState(null);
   const [constraintsReady, setConstraintsReady] = useState(false);
 
@@ -190,22 +206,43 @@ export default function FirmwareExplorer() {
     return items;
   }
 
-  async function handleInstall() {
-    if (!confirm('Install firmware? This will create all firmware concepts, elements, and relationship types in the knowledge graph.')) return;
+  async function runFirmwareInstall(action) {
+    if (!isOwner || installing) return;
     setInstalling(true);
     setInstallResult(null);
     setError(null);
     try {
       const result = await installFirmware();
+      setLastAction(action);
       setInstallResult(result);
-      // Refresh install status
-      const status = await fetchInstallStatus();
+      const [status, man, ver] = await Promise.all([
+        fetchInstallStatus(),
+        fetchFirmwareManifest().catch(() => null),
+        fetchFirmwareVersions().catch(() => null),
+      ]);
       setInstallStatus(status);
+      if (man) setManifest(man);
+      if (ver) {
+        setVersions(ver.versions);
+        setActiveDir(ver.activeDir);
+      }
+      setConfirmReinstall(false);
     } catch (e) {
       setError(e.message);
+      setConfirmReinstall(false);
     } finally {
       setInstalling(false);
     }
+  }
+
+  async function handleInstall() {
+    if (!isOwner || installing) return;
+    if (!confirm('Install firmware? This will create all firmware concepts, elements, and relationship types in the knowledge graph.')) return;
+    await runFirmwareInstall('install');
+  }
+
+  async function handleReinstallConfirm() {
+    await runFirmwareInstall('reinstall');
   }
 
   // The integration sections are instructions to an install; the manifest read from the graph carries none.
@@ -224,6 +261,12 @@ export default function FirmwareExplorer() {
         installing={installing}
         onInstall={handleInstall}
         constraintsReady={constraintsReady}
+        isOwner={isOwner}
+        authLoading={authLoading}
+        confirmReinstall={confirmReinstall}
+        onRequestReinstall={() => { setError(null); setConfirmReinstall(true); }}
+        onConfirmReinstall={handleReinstallConfirm}
+        onCancelReinstall={() => setConfirmReinstall(false)}
       />
 
       {/* Install result */}
@@ -232,7 +275,9 @@ export default function FirmwareExplorer() {
           padding: '0.75rem 1rem', margin: '0.75rem 0', borderRadius: '8px',
           backgroundColor: 'rgba(34, 197, 94, 0.1)', border: '1px solid rgba(34, 197, 94, 0.3)',
         }}>
-          <strong style={{ color: '#22c55e' }}>✅ Firmware installed!</strong>
+          <strong style={{ color: '#22c55e' }}>
+            {lastAction === 'reinstall' ? FIRMWARE_REINSTALL_COPY.reinstalledHeading : '✅ Firmware installed!'}
+          </strong>
           {installResult.pass1 && (
             <div style={{ fontSize: '0.85rem', opacity: 0.8, marginTop: '0.3rem' }}>
               Pass 1: {Object.keys(installResult.pass1.results || {}).length} concepts created,
@@ -424,9 +469,24 @@ export default function FirmwareExplorer() {
 
 /* ── Install Status Banner ── */
 
-function InstallStatusBanner({ installStatus, versions, activeDir, manifest, installing, onInstall, constraintsReady }) {
+function InstallStatusBanner({
+  installStatus,
+  versions,
+  activeDir,
+  manifest,
+  installing,
+  onInstall,
+  constraintsReady,
+  isOwner,
+  authLoading,
+  confirmReinstall,
+  onRequestReinstall,
+  onConfirmReinstall,
+  onCancelReinstall,
+}) {
   const isInstalled = installStatus?.installed;
   const isPartial = installStatus?.partial;
+  const hasCarriedFiles = installStatus?.carriedVersion !== null && installStatus?.carriedVersion !== undefined;
 
   return (
     <div style={{
@@ -551,21 +611,53 @@ function InstallStatusBanner({ installStatus, versions, activeDir, manifest, ins
           )}
         </div>
 
-        {/* Install button */}
-        {!isInstalled && (
+        {/* Install / Reinstall button (owner-only) */}
+        {isOwner && !isInstalled && (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.4rem' }}>
             <button
               className="btn-primary"
               onClick={onInstall}
-              disabled={installing || !constraintsReady}
+              disabled={installing || !constraintsReady || !hasCarriedFiles}
               style={{
                 padding: '0.6rem 1.2rem', fontSize: '0.9rem', whiteSpace: 'nowrap',
-                opacity: (installing || !constraintsReady) ? 0.4 : 1,
-                cursor: !constraintsReady ? 'not-allowed' : 'pointer',
+                opacity: (installing || !constraintsReady || !hasCarriedFiles) ? 0.4 : 1,
+                cursor: (!constraintsReady || !hasCarriedFiles) ? 'not-allowed' : 'pointer',
               }}
             >
               {installing ? '⏳ Installing…' : isPartial ? '🔧 Complete Install' : '🚀 Install Firmware'}
             </button>
+            {!hasCarriedFiles && (
+              <span style={{ fontSize: '0.75rem', color: 'rgba(239, 68, 68, 0.9)', textAlign: 'right' }}>
+                {FIRMWARE_REINSTALL_COPY.noFiles}
+              </span>
+            )}
+            {!constraintsReady && (
+              <span style={{ fontSize: '0.75rem', color: 'rgba(239, 68, 68, 0.9)', textAlign: 'right' }}>
+                ⚠️ Neo4j constraints &amp; indexes must be set up first
+              </span>
+            )}
+          </div>
+        )}
+        {isOwner && isInstalled && (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.4rem' }}>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={onRequestReinstall}
+              disabled={installing || !constraintsReady || !hasCarriedFiles || confirmReinstall}
+              style={{
+                padding: '0.6rem 1.2rem', fontSize: '0.9rem', whiteSpace: 'nowrap',
+                opacity: (installing || !constraintsReady || !hasCarriedFiles) ? 0.4 : 1,
+                cursor: (!constraintsReady || !hasCarriedFiles) ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {installing ? FIRMWARE_REINSTALL_COPY.reinstalling : FIRMWARE_REINSTALL_COPY.button}
+            </button>
+            {!hasCarriedFiles && (
+              <span style={{ fontSize: '0.75rem', color: 'rgba(239, 68, 68, 0.9)', textAlign: 'right' }}>
+                {FIRMWARE_REINSTALL_COPY.noFiles}
+              </span>
+            )}
             {!constraintsReady && (
               <span style={{ fontSize: '0.75rem', color: 'rgba(239, 68, 68, 0.9)', textAlign: 'right' }}>
                 ⚠️ Neo4j constraints &amp; indexes must be set up first
@@ -574,6 +666,21 @@ function InstallStatusBanner({ installStatus, versions, activeDir, manifest, ins
           </div>
         )}
       </div>
+      {!authLoading && !isOwner && (
+        <p className="settings-hint" style={{ margin: '0.5rem 0 0' }}>{FIRMWARE_REINSTALL_COPY.ownerOnly}</p>
+      )}
+      {isOwner && isInstalled && confirmReinstall && (
+        <div role="alert" style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid rgba(34, 197, 94, 0.25)' }}>
+          <p style={{ margin: '0 0 0.5rem', fontSize: '0.85rem' }}>{FIRMWARE_REINSTALL_COPY.confirmText}</p>
+          <button type="button" className="btn-primary" onClick={onConfirmReinstall} disabled={installing}>
+            {installing ? FIRMWARE_REINSTALL_COPY.reinstalling : FIRMWARE_REINSTALL_COPY.confirmButton}
+          </button>
+          {' '}
+          <button type="button" className="settings-action-btn" onClick={onCancelReinstall} disabled={installing}>
+            {FIRMWARE_REINSTALL_COPY.cancelButton}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,440 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { WORDS, fill } from '@tapestry/explorerWords';
+import { relationshipPath } from '@tapestry/explorerAddress';
+import { sitsUnderText } from '@tapestry/explorerConcepts';
+import { typeCell, requiredWords, valuesFromParts } from '@tapestry/explorerConcept';
+import { cutPubkey, previewTagValue, whoLabel } from '@tapestry/explorerNonWord';
+import { previewSummaryKind } from '@tapestry/explorerPanels';
+import { sentenceFor } from '@tapestry/explorerRelationship';
+import { markOf, reasonsOf, sentenceOf } from '@tapestry/explorerWord';
+import FailurePanel from './FailurePanel';
+import Mark from './Mark';
+import { Sentence } from './ValidationNodes';
+import { Status } from './Reading';
+import { FAILED, IN, READING, readAnswer } from './readAll';
+import { usePanels } from './PanelsContext';
+import { useTrailLinks } from './useTrail';
+
+const CONCEPTS_API = '/api/tapestry/graph/list-concepts';
+const CHECK_NODE_API = '/api/tapestry/graph/check-node';
+const NODE_CONCEPTS_API = '/api/tapestry/graph/list-node-concepts';
+const VAL_NODES_API = '/api/tapestry/graph/list-validation-nodes';
+const DESCRIBE_REL_API = '/api/tapestry/graph/describe-relationship';
+const DESCRIBE_NON_WORD_API = '/api/tapestry/graph/describe-non-word';
+const LIST_SETS_API = '/api/tapestry/graph/list-sets';
+const LIST_PROPS_API = '/api/tapestry/graph/list-properties';
+
+const countText = (n) => Number(n || 0).toLocaleString('en-US');
+
+function PreviewField({ label, value }) {
+  return (
+    <div className="explorer-preview-field">
+      <dt className="caption explorer-preview-label">{label}</dt>
+      <dd className="body-small explorer-preview-val">{value}</dd>
+    </div>
+  );
+}
+
+function kindCaptionFor(summaryKind, target) {
+  switch (summaryKind) {
+    case 'concept':
+    case 'concept-no-superset':
+      return WORDS.K3.kind;
+    case 'set':
+      return WORDS.X183[4];
+    case 'property':
+      return WORDS.X183[3];
+    case 'relationship':
+      return WORDS.K20.kind;
+    case 'tag-node':
+      return WORDS.K21;
+    case 'change-entry':
+      return WORDS.K22;
+    case 'person-node':
+      return WORDS.K23;
+    case 'placeholder':
+      return WORDS.K24;
+    case 'dashed-join':
+      return WORDS.L9;
+    case 'own-properties':
+      return WORDS.X177[3];
+    default:
+      return (target && target.roleCaption) || WORDS.X169[0];
+  }
+}
+
+/**
+ * Right PreviewPanel (story tapestry-explorer-finish/1; ADR tapestry-explorer-finish/0001; design guide B14, B34).
+ */
+export default function PreviewPanel({ onReadStatus }) {
+  const { preview, closePreview, layoutMode } = usePanels();
+  const { link } = useTrailLinks();
+
+  const [state, setState] = useState({ status: IN, data: null, check: null });
+  const [run, setRun] = useState(1);
+
+  useEffect(() => {
+    if (!preview) return undefined;
+    let live = true;
+    const sk = previewSummaryKind(preview);
+
+    const load = async () => {
+      // Pre-populated picture joins, own properties, or complete concept/set/property rows load cleanly,
+      // while word/non-word/relationship/picture-concept enrich via existing catalog GET endpoints.
+      if (sk === 'dashed-join' || sk === 'own-properties') {
+        if (live) setState({ status: IN, data: preview, check: null });
+        return;
+      }
+
+      if (sk === 'tag-node' || sk === 'change-entry' || sk === 'person-node' || sk === 'placeholder') {
+        setState({ status: READING, data: preview, check: null });
+        const { status, body } = await readAnswer(DESCRIBE_NON_WORD_API, { node: preview.key, pov: 'everyone' });
+        if (!live) return;
+        if (status === 401 || status === 403) { onReadStatus(status); return; }
+        if (status !== 200 || !body || !body.data) { setState({ status: FAILED, data: preview, check: null }); return; }
+        setState({ status: IN, data: body.data, check: null });
+        return;
+      }
+
+      if (sk === 'relationship') {
+        if (preview.row && preview.row.from && preview.row.to && preview.sentence) {
+          setState({ status: IN, data: preview.row, check: null });
+          return;
+        }
+        setState({ status: READING, data: preview, check: null });
+        const r = preview.relationship || {};
+        const { status, body } = await readAnswer(DESCRIBE_REL_API, { type: r.type, from: r.from, to: r.to, pov: 'everyone' });
+        if (!live) return;
+        if (status === 401 || status === 403) { onReadStatus(status); return; }
+        if (status !== 200 || !body || !body.data) { setState({ status: FAILED, data: preview, check: null }); return; }
+        setState({ status: IN, data: body.data, check: null });
+        return;
+      }
+
+      if (sk === 'word') {
+        const base = {
+          name: preview.name || (preview.row && preview.row.name) || WORDS.X84,
+          description: (preview.row && preview.row.description) || null,
+          sets: (preview.row && Array.isArray(preview.row.sets) ? preview.row.sets : null),
+          fromConceptKey: preview.fromConceptKey || null,
+          fromConceptName: preview.fromConceptName || null,
+        };
+        setState({ status: IN, data: base, check: preview.fromConceptKey ? 'checking' : null });
+
+        if (!base.sets) {
+          const nc = await readAnswer(NODE_CONCEPTS_API, { node: preview.key, pov: 'everyone' });
+          if (!live) return;
+          if (nc.status === 401 || nc.status === 403) { onReadStatus(nc.status); return; }
+          if (nc.status === 200 && nc.body && nc.body.data) {
+            const concepts = nc.body.data.concepts || [];
+            const match = base.fromConceptKey ? concepts.find((c) => c.tapestryKey === base.fromConceptKey) : concepts[0];
+            if (match && Array.isArray(match.sets)) base.sets = match.sets;
+          }
+        }
+        if (base.description === null) {
+          const vn = await readAnswer(VAL_NODES_API, { node: preview.key, pov: 'everyone' });
+          if (!live) return;
+          if (vn.status === 200 && vn.body && vn.body.data && vn.body.data.word) {
+            base.description = vn.body.data.word.description || null;
+          }
+        }
+        if (preview.fromConceptKey) {
+          const ck = await readAnswer(CHECK_NODE_API, { node: preview.key, pov: 'everyone' });
+          if (!live) return;
+          if (ck.status === 401 || ck.status === 403) { onReadStatus(ck.status); return; }
+          const answer = ck.status === 200 && ck.body ? ck.body.data : null;
+          const checks = Array.isArray(answer) ? answer : (answer && Array.isArray(answer.checks) ? answer.checks : null);
+          if (!checks) {
+            setState({ status: IN, data: { ...base }, check: { outcome: 'none', reason: null } });
+            return;
+          }
+          const hit = checks.find((x) => ((x.concept && x.concept.tapestryKey) || x.concept) === preview.fromConceptKey) || checks[0] || null;
+          const out = hit ? markOf(hit) : null;
+          if (out) {
+            const reasons = reasonsOf(hit, Array.isArray(answer) ? { built: true, json: 'present' } : answer, WORDS);
+            setState({ status: IN, data: { ...base }, check: { outcome: out, reason: reasons[0] || null } });
+          } else {
+            setState({ status: IN, data: { ...base }, check: { outcome: 'none', reason: null } });
+          }
+        } else {
+          setState({ status: IN, data: { ...base }, check: null });
+        }
+        return;
+      }
+
+      if ((sk === 'concept' || sk === 'concept-no-superset') && !preview.row) {
+        setState({ status: READING, data: preview, check: null });
+        const { status, body } = await readAnswer(CONCEPTS_API, { concept: preview.key, counts: 'true', placement: 'true', pov: 'everyone' });
+        if (!live) return;
+        if (status === 401 || status === 403) { onReadStatus(status); return; }
+        const row = status === 200 && body && body.data && body.data.concepts && body.data.concepts[0];
+        if (!row) { setState({ status: FAILED, data: preview, check: null }); return; }
+        setState({ status: IN, data: row, check: null });
+        return;
+      }
+
+      if (sk === 'set' && !preview.row && preview.conceptKey) {
+        setState({ status: READING, data: preview, check: null });
+        const { status, body } = await readAnswer(LIST_SETS_API, { concept: preview.conceptKey, pov: 'everyone' });
+        if (!live) return;
+        if (status === 401 || status === 403) { onReadStatus(status); return; }
+        const row = (body && body.data && body.data.sets || []).find((s) => s.tapestryKey === preview.key);
+        if (!row) { setState({ status: FAILED, data: preview, check: null }); return; }
+        setState({ status: IN, data: row, check: null });
+        return;
+      }
+
+      if (sk === 'property' && !preview.row && preview.conceptKey) {
+        setState({ status: READING, data: preview, check: null });
+        const { status, body } = await readAnswer(LIST_PROPS_API, { concept: preview.conceptKey, pov: 'everyone' });
+        if (!live) return;
+        if (status === 401 || status === 403) { onReadStatus(status); return; }
+        const row = (body && body.data && body.data.properties || []).find((p) => p.tapestryKey === preview.key);
+        if (!row) { setState({ status: FAILED, data: preview, check: null }); return; }
+        setState({ status: IN, data: row, check: null });
+        return;
+      }
+
+      setState({ status: IN, data: preview.row || preview, check: null });
+    };
+
+    load();
+    return () => { live = false; };
+  }, [preview, run, onReadStatus]);
+
+  const retry = useCallback(() => setRun((n) => n + 1), []);
+  if (!preview) return null;
+
+  const summaryKind = previewSummaryKind(preview);
+  const name = preview.name || (state.data && state.data.name) || WORDS.X84;
+  const cls = ['explorer-card', 'explorer-preview-panel', layoutMode.previewFloat && 'explorer-panel-floating'].filter(Boolean).join(' ');
+
+  let openTarget = null;
+  if (summaryKind === 'concept' || summaryKind === 'concept-no-superset') {
+    openTarget = link({ concept: preview.key }, { name, route: preview.route === false ? false : undefined });
+  } else if (summaryKind === 'relationship' && preview.relationship) {
+    openTarget = link({ relationship: preview.relationship }, {});
+  } else if (summaryKind !== 'dashed-join' && summaryKind !== 'own-properties' && preview.key) {
+    openTarget = link({ node: preview.key, from: preview.fromConceptKey || undefined }, { name, route: preview.route === false ? false : undefined });
+  }
+
+  return (
+    <aside role="region" aria-label={name} className={cls}>
+      <div className="explorer-panel-head">
+        <div className="explorer-preview-title-wrap">
+          <p className="caption explorer-preview-kind">{kindCaptionFor(summaryKind, preview)}</p>
+          <h2 className="h4 explorer-preview-name">{name}</h2>
+        </div>
+        <button
+          type="button"
+          className="explorer-text-control body-small"
+          aria-label={WORDS.AN5}
+          onClick={closePreview}
+        >
+          {WORDS.X194[1]}
+        </button>
+      </div>
+
+      {state.status === READING && (
+        <div className="explorer-panel-body">
+          <Status caption={fill(WORDS.X195[0], { name })} />
+          <div className="explorer-panel-skeleton" aria-hidden="true">
+            <span className="explorer-bar explorer-preview-bar-1" />
+            <span className="explorer-bar explorer-preview-bar-2" />
+            <span className="explorer-bar explorer-preview-bar-3" />
+          </div>
+        </div>
+      )}
+
+      {state.status === FAILED && (
+        <div className="explorer-panel-body">
+          <FailurePanel title={fill(WORDS.X43, { name })} onTryAgain={retry} />
+        </div>
+      )}
+
+      {state.status === IN && state.data && (
+        <div className="explorer-panel-body">
+          {summaryKind === 'concept-no-superset' && (
+            <div className="explorer-preview-fields">
+              <p className="body-small">{WORDS.X92}</p>
+              <p className="body-small">{WORDS.X100}</p>
+            </div>
+          )}
+
+          {summaryKind === 'concept' && (() => {
+            const c = state.data;
+            const singular = (c.names && c.names.singular) || c.name || WORDS.X84;
+            const plural = (c.names && c.names.plural) || c.name || WORDS.X84;
+            const counts = c.counts || {};
+            const sits = c.placement ? sitsUnderText(c.placement, WORDS) : WORDS.X83;
+            return (
+              <dl className="explorer-preview-dl">
+                <PreviewField label={WORDS.X93[0]} value={fill(WORDS.X93[1], { singular, plural })} />
+                {c.description && <PreviewField label={WORDS.X93[2]} value={<span className="explorer-preview-desc">{c.description}</span>} />}
+                <PreviewField label={WORDS.X86[1]} value={countText(counts.sets)} />
+                <PreviewField label={WORDS.X86[2]} value={countText(counts.properties)} />
+                <PreviewField label={WORDS.X86[3]} value={countText(counts.elements)} />
+                <PreviewField label={WORDS.X86[4]} value={sits} />
+              </dl>
+            );
+          })()}
+
+          {summaryKind === 'word' && (() => {
+            const d = state.data;
+            const setsText = Array.isArray(d.sets) && d.sets.length ? d.sets.map((s) => s.name || WORDS.X84).join(', ') : WORDS.X83;
+            return (
+              <dl className="explorer-preview-dl">
+                {d.description && <PreviewField label={WORDS.X127[1]} value={<span className="explorer-preview-desc">{d.description}</span>} />}
+                {state.check === 'checking' && (
+                  <PreviewField label={WORDS.W3[0]} value={WORDS.X104[0]} />
+                )}
+                {state.check && state.check !== 'checking' && state.check.outcome !== 'none' && (
+                  <PreviewField
+                    label={WORDS.X130[0]}
+                    value={(
+                      <div className="explorer-preview-mark">
+                        <Mark mark={state.check.outcome} />
+                        {state.check.reason && <p className="body-small"><Sentence of={sentenceOf(state.check.reason, WORDS)} /></p>}
+                      </div>
+                    )}
+                  />
+                )}
+                <PreviewField label={WORDS.X102[1]} value={setsText} />
+              </dl>
+            );
+          })()}
+
+          {summaryKind === 'set' && (() => {
+            const s = state.data;
+            const inside = Array.isArray(s.inside) && s.inside.length ? s.inside.map((p) => p.name || WORDS.X84).join(', ') : WORDS.X148;
+            return (
+              <dl className="explorer-preview-dl">
+                <PreviewField label={WORDS.X147[0]} value={inside} />
+                <PreviewField label={WORDS.X147[2]} value={countText(s.elementsDirect)} />
+                <PreviewField label={WORDS.X147[1]} value={countText(s.setsInside)} />
+              </dl>
+            );
+          })()}
+
+          {summaryKind === 'property' && (() => {
+            const p = state.data;
+            return (
+              <dl className="explorer-preview-dl">
+                <PreviewField label={WORDS.X150[1]} value={typeCell(p.type, WORDS).text || WORDS.X83} />
+                <PreviewField label={WORDS.X150[2]} value={requiredWords(p.required, WORDS) || WORDS.X83} />
+                <PreviewField label={WORDS.X150[6]} value={valuesFromParts(p.valuesFrom, WORDS).text} />
+              </dl>
+            );
+          })()}
+
+          {summaryKind === 'relationship' && (() => {
+            const r = state.data;
+            const sent = preview.sentence || sentenceFor(r, WORDS);
+            return (
+              <div className="explorer-preview-fields">
+                {sent && <p className="body-small">{sent.id ? <Parts of={parts(WORDS[sent.id], sent.fills || {})} /> : sent}</p>}
+                <dl className="explorer-preview-dl">
+                  <PreviewField label={WORDS.X159[2]} value={(r.from && r.from.name) || WORDS.X84} />
+                  <PreviewField label={WORDS.X159[1]} value={<code className="mono">{r.type}</code>} />
+                  <PreviewField label={WORDS.X159[3]} value={(r.to && r.to.name) || WORDS.X84} />
+                </dl>
+              </div>
+            );
+          })()}
+
+          {summaryKind === 'tag-node' && (() => {
+            const tag = state.data.tag || {};
+            const val = previewTagValue(tag.value);
+            return (
+              <dl className="explorer-preview-dl">
+                <PreviewField label={WORDS.X162[0]} value={tag.type || WORDS.X83} />
+                <PreviewField label={WORDS.X162[1]} value={val.text !== null ? val.text : WORDS.X83} />
+                <PreviewField label={WORDS.X162[2]} value={(tag.belongsTo && tag.belongsTo.name) || WORDS.X84} />
+              </dl>
+            );
+          })()}
+
+          {summaryKind === 'change-entry' && (() => {
+            const ch = state.data.change || {};
+            return (
+              <dl className="explorer-preview-dl">
+                <PreviewField label={WORDS.X163[0]} value={ch.at || WORDS.X83} />
+                <PreviewField label={WORDS.X163[2]} value={ch.operation || whoLabel(ch.by, WORDS)} />
+                <PreviewField label={WORDS.X163[3]} value={countText(ch.touchedCount)} />
+              </dl>
+            );
+          })()}
+
+          {summaryKind === 'person-node' && (() => {
+            const ps = state.data.person || {};
+            return (
+              <dl className="explorer-preview-dl">
+                <PreviewField label={WORDS.X166} value={<code className="mono">{cutPubkey(ps.pubkey || '') || WORDS.X83}</code>} />
+              </dl>
+            );
+          })()}
+
+          {summaryKind === 'placeholder' && (() => {
+            const ph = state.data.placeholder || {};
+            return (
+              <dl className="explorer-preview-dl">
+                <PreviewField label={WORDS.X167[0]} value={ph.standsFor || WORDS.X83} />
+              </dl>
+            );
+          })()}
+
+          {summaryKind === 'dashed-join' && (
+            <ul className="explorer-preview-join-list">
+              {(preview.items || []).map((item, idx) => (
+                <li key={idx} className="explorer-preview-join-row">
+                  <p className="body-small">{item.sentence}</p>
+                  {preview.inTapestry && (
+                    <p className="caption">{item.inTapestry ? WORDS.X187[0] : WORDS.X187[1]}</p>
+                  )}
+                  <Link
+                    to={relationshipPath(item.type, item.fromKey, item.toKey)}
+                    className="explorer-preview-row-link body-small"
+                    onClick={closePreview}
+                  >
+                    {item.linkLabel || item.type}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {summaryKind === 'own-properties' && (
+            <ul className="explorer-preview-join-list">
+              {(preview.items || []).map((item, idx) => (
+                <li key={idx} className="explorer-preview-join-row">
+                  <p className="body-small">{item.sentence}</p>
+                  <Link
+                    {...link({ node: item.key }, { name: item.name })}
+                    className="explorer-preview-row-link body-small"
+                    onClick={closePreview}
+                  >
+                    {item.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {openTarget && (
+        <div className="explorer-preview-foot">
+          <Link
+            {...openTarget}
+            className="explorer-open-link body-small"
+            aria-label={fill(WORDS.AN4, { name })}
+            onClick={closePreview}
+          >
+            {WORDS.X194[0]}
+          </Link>
+        </div>
+      )}
+    </aside>
+  );
+}

@@ -8,6 +8,7 @@ import FailurePanel from './FailurePanel';
 import MoreList from './MoreList';
 import Parts from './Parts';
 import { useTrailLinks } from './useTrail';
+import { buildTableListSnapshot, usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
 import useTableView from './useTableView';
@@ -34,6 +35,7 @@ const noDescription = () => null;
 export default function SetsTable() {
   const { concept, onReadStatus } = useOutletContext();
   const { link } = useTrailLinks();
+  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'sets', onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
@@ -53,33 +55,44 @@ export default function SetsTable() {
       elements: { kind: 'number', value: elementsOf },
     },
   }), []);
-  const columns = useMemo(() => [
-    {
-      key: 'name',
-      term: WORDS.X121[0],
-      width: '40%',
-      cell: (row) => (
-        <span className="explorer-set-name">
-          <span>
-            <Link {...link({ node: row.tapestryKey }, { table: 'sets', name: nameOf(row) })} className="explorer-link">
-              {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
-            </Link>
+  const columns = useMemo(() => {
+    const openSetsList = () => openListFromTable(buildTableListSnapshot({
+      table: 'sets',
+      conceptKey: concept.key,
+      conceptName: name,
+      rows,
+      view,
+      spec,
+      mapRow: (r) => ({ rowKey: r.tapestryKey, name: nameOf(r) || WORDS.X84, lines: [nameOf(r) || WORDS.X84], target: { node: r.tapestryKey } }),
+    }));
+    return [
+      {
+        key: 'name',
+        term: WORDS.X121[0],
+        width: '40%',
+        cell: (row) => (
+          <span className="explorer-set-name">
+            <span>
+              <Link {...link({ node: row.tapestryKey }, { table: 'sets', name: nameOf(row) })} onClick={openSetsList} className="explorer-link">
+                {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
+              </Link>
+            </span>
+            {row.superset === true && <span className="caption explorer-under-name">{WORDS.X183[1]}</span>}
           </span>
-          {row.superset === true && <span className="caption explorer-under-name">{WORDS.X183[1]}</span>}
-        </span>
-      ),
-    },
-    {
-      key: 'inside',
-      term: WORDS.X121[1],
-      width: '40%',
-      control: (row) => holders(row).length > 2,
-      cell: (row) => (Array.isArray(row.inside) && row.inside.length
-        ? <MoreList items={row.inside.map((s) => ({ name: s.name, linkProps: s.tapestryKey ? link({ node: s.tapestryKey }, { table: 'sets', name: s.name }) : null }))} />
-        : WORDS.X148),
-    },
-    { key: 'elements', term: WORDS.X121[2], numeric: true, width: '20%', cell: (row) => (elementsOf(row) === null ? null : elementsOf(row).toLocaleString('en-US')) },
-  ], [link]);
+        ),
+      },
+      {
+        key: 'inside',
+        term: WORDS.X121[1],
+        width: '40%',
+        control: (row) => holders(row).length > 2,
+        cell: (row) => (Array.isArray(row.inside) && row.inside.length
+          ? <MoreList items={row.inside.map((s) => ({ name: s.name, linkProps: s.tapestryKey ? link({ node: s.tapestryKey }, { table: 'sets', name: s.name }) : null }))} />
+          : WORDS.X148),
+      },
+      { key: 'elements', term: WORDS.X121[2], numeric: true, width: '20%', cell: (row) => (elementsOf(row) === null ? null : elementsOf(row).toLocaleString('en-US')) },
+    ];
+  }, [link, openListFromTable, concept.key, name, rows, view, spec]);
 
   let body;
   if (read.state === FAILED) {
@@ -100,6 +113,9 @@ export default function SetsTable() {
         rowName={(row) => nameOf(row) || WORDS.X84}
         describe={noDescription}
         address={address}
+        selectedKey={selectedPreviewKey}
+        previewKey={(row) => `node:${row.tapestryKey}`}
+        onPreview={(row) => openPreview({ kind: 'set', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, conceptKey: concept.key, row })}
       />
     );
   }

@@ -436,9 +436,10 @@ function visibleAll(x, pred, out = [], hidden = false) {
   return out;
 }
 const isRow = (x) => x.type === 'tr' || x.props.role === 'row';
-const isCell = (x) => ['td', 'th'].includes(x.type) || ['cell', 'gridcell', 'rowheader', 'columnheader'].includes(x.props.role);
-const isDataCell = (x) => (x.type === 'td' && !x.props.role) || x.props.role === 'cell' || x.props.role === 'gridcell';
-const isHeadCell = (x) => x.props.role === 'columnheader' || (x.type === 'th' && x.props.scope === 'col');
+const isPreviewCell = (x) => /(^|\s)(explorer-col-preview|explorer-cell-preview)(\s|$)/.test(String((x && x.props && x.props.className) || ''));
+const isCell = (x) => !isPreviewCell(x) && (['td', 'th'].includes(x.type) || ['cell', 'gridcell', 'rowheader', 'columnheader'].includes(x.props.role));
+const isDataCell = (x) => !isPreviewCell(x) && ((x.type === 'td' && !x.props.role) || x.props.role === 'cell' || x.props.role === 'gridcell');
+const isHeadCell = (x) => !isPreviewCell(x) && (x.props.role === 'columnheader' || (x.type === 'th' && x.props.scope === 'col'));
 const buttonsIn = (scope) => visibleAll(scope, isButton);
 const isDisabled = (b) => b.props.disabled === true || b.props.disabled === 'true' || b.props.disabled === '' || b.props['aria-disabled'] === true || b.props['aria-disabled'] === 'true';
 function accessibleName(x) {

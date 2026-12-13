@@ -23,6 +23,7 @@ export default function PictureCard({
   onTryAgain,
   emptyTitle,
   emptyBody,
+  emptyNode = null,
   filterLabel = null,
   filterValue = '',
   onFilterChange = null,
@@ -73,7 +74,7 @@ export default function PictureCard({
 
       {isEmpty && (
         <div className="explorer-picture-empty">
-          <NothingToShow title={emptyTitle} body={emptyBody} />
+          {emptyNode || <NothingToShow title={emptyTitle} body={emptyBody} />}
           {tablePath && openTableLabel && (
             <p className="explorer-picture-empty-link body-small">
               <Link to={tablePath} className="explorer-picture-table-link">
