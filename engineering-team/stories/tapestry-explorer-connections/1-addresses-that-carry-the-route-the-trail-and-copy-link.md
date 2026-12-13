@@ -125,3 +125,38 @@ Each trail starts "Whole graph › Concepts ›".
 - ADR: [0001-the-route-in-the-address-the-trail-in-the-frame-and-where-a-node-sits.md](../../decisions/tapestry-explorer-connections/0001-the-route-in-the-address-the-trail-in-the-frame-and-where-a-node-sits.md)
 - Test plan: [1-addresses-that-carry-the-route-the-trail-and-copy-link.test-plan.md](1-addresses-that-carry-the-route-the-trail-and-copy-link.test-plan.md)
 - Review: [1-addresses-that-carry-the-route-the-trail-and-copy-link.md](../../reviews/tapestry-explorer-connections/1-addresses-that-carry-the-route-the-trail-and-copy-link.md)
+
+## Evidence
+
+**On staging (2026-12-13, UTC).** The story merged into staging at 00:30:40 UTC as `b730d2728` (TapestryProtocol/tapestry#430), with `--match-head-commit` on the PR's head, `aa7fe8357`. That head holds the merge of staging and ADR Amendment 3, the Picture page's trail. The owner's yes to the merge ratifies that amendment.
+- **Before the merge:** CI passed on that head, all six parts and `stack-free`. The safe-to-merge check answered safe on its first attempt, at 00:30:34.
+- **The deploy:** run 49046035168 succeeded, its deploy job taking 1 minute 41 seconds.
+
+The smoke test passed signed out:
+- **Readiness:** staging was stable after three polls, and Neo4j answered after three more.
+- **Pages and public APIs:** all answered 200, `/explorer/concepts` and `/explorer/picture` among them. Search returned hits. Odell's `get-user-data` answered 504, the expected outcome.
+- **A new bundle:** staging now serves `index-C7DEcBhk.js`, where it served `index-DvbvvpK0.js` before. The new bundle holds the trail's class `explorer-trail-name`, the text control's class and "Where you are".
+
+A Chrome session already signed in on staging then ran Decision 8's checks, read-only. Its reads answered, so the session is the owner's or an admin's, and the console showed no error.
+- **The context row:** on the Concepts page the trail reads "Whole graph › Concepts". "Copy link" is the 44 px text control, and each step stands 44 px.
+- **Rule (b), by presses:** dog, then its Elements tab, then Rover. Rover's link carries the route `concepts.c-<dog>.elements`, seen from dog, and its page reads "Whole graph › Concepts › dog › Elements › Rover". The word page's read, `list-validation-nodes`, answered in 413 ms.
+- **Rule (f): six words by a bare address, with no route,** each from a full page load:
+
+  | Word | Its trail | Its read |
+  |---|---|---|
+  | Rover, an element | Whole graph › Concepts › dog › Elements › Rover | 131 ms |
+  | superset for the concept of dogs | … › dog › Sets › superset for the concept of dogs | 131 ms |
+  | primary property for the concept of dogs | … › dog › Core nodes › primary … concept of dogs | 180 ms |
+  | JSON schema for the concept of dogs | … › dog › Core nodes › JSON schema … concept of dogs | 105 ms |
+  | dog, the concept header as a word | … › dog › Core nodes › dog | 113 ms |
+  | httpUrl, a property that is no concept's primary | … › nostr relay › Properties › httpUrl | 167 ms |
+
+  The last row is Amendment 1's property walk, from the `tapestryKey` index, on staging's graph of 3,884,428 nodes. On every page, all the reads were back within 0.5 s of the load.
+- **A copied address with a route of five node steps:** httpUrl, reached by dog's Elements, Rover, dog's JSON Schema, its superset, its primary property and its concept header.
+  - The trail folds to "Whole graph › Concepts › … 5 more › primary … concept of dogs › dog › httpUrl".
+  - "Copy link" answered "Copied".
+  - The same address in a new tab gave the same trail. The page's read answered in 91 ms. The five names were read in parallel and came back 80 to 117 ms after the first request, well within Decision 8's 2 s.
+  - "… 5 more" showed all ten steps and moved focus to "dog", the first step it revealed (Amendment 2, item 3).
+- **The Picture page** reads "Whole graph › Picture" (Amendment 3), with "Picture" as the current step and "Whole graph" opening the Concepts table.
+
+Loom answered A11.7 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-connections-1/`.
