@@ -196,6 +196,7 @@ function cut(name) {
 function tableLabel(table, WORDS) {
   if (table === 'concepts') return WORDS.X172[0];
   if (table === 'nodes') return WORDS.X172[1];
+  if (table === 'picture') return WORDS.X172[2]; // the Picture page's own step, never a route's (Amendment 3)
   const i = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships'].indexOf(table);
   return i > 0 ? WORDS.X177[i] : table;
 }
@@ -212,7 +213,7 @@ function stepLabel(step, names, WORDS) {
 
 function ruleF(page, place) {
   if (!page) return null;
-  if (page.kind === 'concepts' || page.kind === 'nodes') return [];
+  if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture') return [];
   if (page.kind === 'concept') return [{ table: 'concepts' }];
   if (page.kind !== 'node' || place === undefined) return null;
   if (place === null || !place.concept || !TABLE_OF[place.as]) return [{ table: 'nodes' }];

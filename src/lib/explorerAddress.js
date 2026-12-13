@@ -29,8 +29,9 @@
  *   readRoute(text)      the steps, or null for no route: an absent or empty text, or one with a part of none of the forms
  *   writeRoute(steps)    the steps joined by "."
  *   pageOf(pathname, search)  the page an address names: { kind, key, tab, from, route }, kind concepts, nodes,
- *                        concept, node or null; tab a concept page's (overview when the path names none); from a word
- *                        page's; route read by readRoute. The graph's two tables carry no route.
+ *                        picture, concept, node or null; tab a concept page's (overview when the path names none);
+ *                        from a word page's; route read by readRoute. The graph's three tabs carry no route (picture:
+ *                        ADR tapestry-explorer-connections/0001 Amendment 3).
  *
  * Pure CJS, zero requires. Imported by the browser through the `@tapestry/explorerAddress` alias in ui/vite.config.js.
  */
@@ -102,6 +103,7 @@ function pageOf(pathname, search) {
   if (segs[0] !== 'explorer') return page;
   if (segs.length === 2 && segs[1] === 'concepts') return { ...page, kind: 'concepts' };
   if (segs.length === 2 && segs[1] === 'nodes') return { ...page, kind: 'nodes' };
+  if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture' };
   const route = readRoute(params.get('route'));
   if (segs[1] === 'concept' && segs.length >= 3 && segs.length <= 4) {
     return { ...page, kind: 'concept', key: segs[2], tab: tabOf(segs[3]), route };

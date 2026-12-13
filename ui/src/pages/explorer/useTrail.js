@@ -81,7 +81,7 @@ function cacheReducer(cache, action) {
 const keyOf = (s) => s.concept || s.node || null;
 
 function pageStepOf(page) {
-  if (page.kind === 'concepts' || page.kind === 'nodes') return { table: page.kind };
+  if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture') return { table: page.kind };
   if (page.kind === 'concept') return { concept: page.key };
   if (page.kind === 'node') return { node: page.key };
   return null;
@@ -114,7 +114,10 @@ export function useTrail({ active, onReadStatus }) {
   const pageStep = pageStepOf(page);
   const keptText = route ? writeRoute(dropGone(keep(route), cache.gone)) : '';
   const trailText = pageStep ? writeRoute([...(readRoute(keptText) || []), pageStep]) : '';
-  const trail = useMemo(() => readRoute(trailText) || [], [trailText]);
+  // B24's address words have none for the picture, so readRoute reads no "picture": the Picture page's step joins its
+  // trail here, after the route is read, not through it (Amendment 3, item 4).
+  const picture = page.kind === 'picture';
+  const trail = useMemo(() => (picture ? [{ table: 'picture' }] : readRoute(trailText) || []), [picture, trailText]);
   const kept = useMemo(() => trail.slice(0, -1), [trail]);
 
   // The names to read: each step of the route the cache lacks, once, while the gate is open.
