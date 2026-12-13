@@ -1,6 +1,6 @@
 # Story 2: Opening a node from its tapestryKey, and Not found
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-12
 **Type:** Feature
 

@@ -1,4 +1,4 @@
-# Review: Story 2, Opening a node from its tapestryKey, and Not found (round 1)
+# Review: Story 2, Opening a node from its tapestryKey, and Not found (rounds 1 and 2)
 
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-12
@@ -125,3 +125,71 @@ Back to Implementation:
 - Any of Non-blocking 1 to 5 the owner takes. Non-blocking 1 needs an Architect call and an NA10 change.
 
 Then round 2 checks each fix as a fresh claim.
+
+---
+
+# Round 2
+
+**Date:** 2026-12-12
+**Diff:** `git diff 2a56e45e8...59e7fecaf`: `bfda9c096` (ADR Amendment 2, the test plan's round 1 section, the new and changed tests) and `59e7fecaf` (the fixes)
+
+**Method.** As in round 1, but with a new independent reviewer that had none of round 1's reasoning. It read files only and ran nothing. It checked each of round 1's findings as a fresh claim, including round 1's own suggested wording. Where it could, it read the old code to see whether each new test fails there for its reason. It also looked for faults the fixes bring in. I checked its findings against the code, ran the gate, and ran the built page.
+
+## Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261213T031532Z-24130-8f84`.** `gate:status` reads: `20261213T031532Z-24130-8f84 [explorer-connections-2-review-2] started 2026-12-13T03:15:32.764Z on 59e7feca — FAIL, exit 1, 6344 passed, 9 failed, 194 skipped, 344/344 suites; failed: failure-answers-walk, safe-to-merge-check`.
+  - The list is round 1's, derived again from `edc2858f0..59e7fecaf` (17 files): 120 entries.
+  - The two failures are round 1's, from this machine. `failure-answers-walk` fails on `~/.tapestry/lmdb`. `safe-to-merge-check` fails at the `curl` stub: 9 passed, 8 failed, with the same messages. Round 1 ran both alone and both passed: 21 of 21 with an empty `HOME`, and 17 of 17 with the real `curl`. Neither suite names a file this round changed.
+  - The story's suites: `tapestry-explorer-node-address-lib` 13/0/0 and `tapestry-explorer-trail` 24/0/0. Every other `tapestry-explorer-*` suite passes, and so do `external-cli` 55/0/0 and `operations/help-matches-answers` 24/0/0.
+  - **Before the fixes**, on `bfda9c096`: NA9, NA10, LK1, NK5 and NK7 failed, each at a check the test plan names. LK2's new checks passed; they guard text that already held.
+- [x] **harness-lint:** clean (0 violations).
+- [x] **UI build and lint.** `vite build` succeeds (`tmp/explorer-connections-2/browser/build-2.log`). ESLint reports no error in `useTrail.js`, as at `edc2858f0`.
+- [x] **Browser run** (`tmp/explorer-connections-2/browser/notes-2.md`, gitignored). The build of `59e7fecaf` ran against the same fake, which reaches no instance.
+  - `/explorer/node/{Rex}.{Rover}`, `/explorer/concept/{dog}.{Rover}` and `/explorer/concept/{dog}.` show the card under "Whole graph" with no link. None sends a `graph resolve`, and each keeps its address.
+  - `/Explorer/Node/{Rex}`, `/explorer/NODE/{Rex}` and `/explorer/node/%3C{Rex}%3E%` move to the short address, where Rex has the trail of rule (f).
+  - Rex's short address, dog's Elements and /explorer/nodes keep their trails.
+  - The card's link reads rgb(167, 139, 250) in Dark and rgb(114, 55, 255) in Light, 44 px high, as in round 1.
+
+## Round 1's findings
+
+- [x] **Blocking 1, two keys joined by ".", is fixed** (`ui/src/pages/explorer/useTrail.js:85-95`). The page's own step joins only when it reads back as one step. NK5's held case and NK7 fail on the old code: the trail had two steps with links, and a name read went out. Both pass on the new code.
+- [x] **Blocking 2, the web address, is fixed** (`clients/cli/skill/SKILL.md:117`). The order (`--instance`, then `TAPESTRY_INSTANCE`, then the default) matches `clients/cli/src/instance.js:35-40`. The skill still says all four of criterion 7's points, and SK3 holds.
+- [x] **Non-blocking 1, the prefix in capitals, is fixed** (`src/lib/explorerAddress.js`). `/Explorer/Node/{key}` answers `found`. Its short address answers `open`, so nothing loops.
+- [x] **Non-blocking 2, the doubled slash, is recorded** in Amendment 2, item 3, and in the test plan.
+- [x] **Non-blocking 3, decoding, is fixed for the case round 1 named.** A segment that decodes whole gives the same text as before. Nothing is decoded twice, and `%2F` stays inside its segment.
+- [x] **Non-blocking 4, the test gaps, are filled:** LK2, NK7, and the harness's fallback decode. Non-blocking 3 below finds one of the new checks weak.
+- [x] **Non-blocking 5, wording and dead code, is done.** The link's colour still comes from `.explorer a`, and its hover from `.explorer a:hover`.
+- [x] **No regression.** The page-step change alters only a key that reads as two steps or more. Pages with one valid key, the tables, routes with gone steps and the suites' `tk-` keys build the same trail as before.
+
+## Findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+1. **`src/lib/explorerAddress.js:146-151`: an escape that stays raw, right before a key, still hides it.** `%A0{key}` finds no key, because `A0` stays against the key. So does a valid character that shares a run with a stray byte, since the whole run falls back escape by escape. The old code did the same.
+   - **Optional improvement:** treat an escape that stays raw as a boundary when finding keys, with a case in NA9.
+2. **The wording of decoding.** Amendment 2 item 4, the test plan's § Decoding and the module's header say "each valid percent escape decodes on its own". The code decodes each run of escapes as one, and falls back escape by escape only for a run that is not valid UTF-8. The code's comment at `:144` says it right.
+   - **Optional improvement:** use that wording in all three places.
+3. **`test/tapestry-explorer-node-address-lib.test.js`: LK2's "person" check passes on the bullet's own title**, "for a person".
+   - **Optional improvement:** leave the title out of the text the check scans.
+4. **NA9's case `%E0%A4%41/{K1}` passes on the old code.** The key in the second segment is found either way. The next case, the held text, is the one that tests the change.
+   - **Optional improvement:** drop the first case, or reword its message.
+5. **Doc mismatches:**
+   - The trail suite's round 1 "EXPECTED NOW" gives NK5's failures in the wrong order: the prefix loop runs before the held list.
+   - The test plan's Coverage map still says "NK0 to NK6", without NK7.
+   - The harness comment says it keeps a bad path as react-router-dom does. react-router-dom keeps the whole path raw, and the harness keeps each bad segment raw. Every tested case matches the same way.
+6. **Optional hardening:**
+   - `oneStep` counts the steps but doesn't check their kind. So a node key of `concepts` reads back as a table step, and the trail shows "Concepts" while the page reads. This was so before the story.
+   - `nodeAddressOf` compares the raw prefix. So `/explor%65r/node/{key}`, which the router matches, gets null from the reader and a null key in `OneWord`. The address is contrived.
+   - The skill's localhost sentence doesn't name `127.0.0.1` or `[::1]`, which "Choose the instance" lists as this machine.
+
+### Harness friction
+
+1. None new.
+
+## Verdict
+
+**PASS.** Round 1's two blocking findings are fixed, and each is tested by a case that fails on the old code for its reason. The five non-blocking findings are fixed or recorded. The story's acceptance criteria hold, and ADR 0002 with Amendments 1 and 2 matches the code. The gate's two failures are this machine's, and both suites pass alone in a clean setup. Round 2's six findings are non-blocking.
