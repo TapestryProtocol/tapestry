@@ -224,4 +224,11 @@ function isRelationshipRecord(concepts) {
   return concepts.some((c) => c && (c.key === 'relationship' || c.name === 'relationship'));
 }
 
-module.exports = { UNKNOWN_NODE, wordOf, schemaNodesOf, placeOf, nameOrder, schemaOrder, fieldsNamed, storedJsonOf, isRelationshipRecord };
+/** With the Tapestry JSON held, its members named word, conceptHeader or one of the concepts' keys, as stored; else {}. */
+function sectionsOf(stored, concepts) {
+  if (!stored || !stored.json) return {};
+  const names = new Set(['word', 'conceptHeader', ...concepts.map((c) => c.key).filter((k) => k !== null)]);
+  return Object.fromEntries(Object.keys(stored.json).filter((k) => names.has(k)).map((k) => [k, stored.json[k]]));
+}
+
+module.exports = { UNKNOWN_NODE, wordOf, schemaNodesOf, placeOf, nameOrder, schemaOrder, fieldsNamed, storedJsonOf, isRelationshipRecord, sectionsOf };

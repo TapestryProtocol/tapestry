@@ -236,6 +236,13 @@ const WORDS = {
   X159: ['Relationship', 'Relationship type', 'From', 'To'],
   X160: 'Values of its own',
   X161: 'The word that records it',
+  // Story tapestry-explorer-connections #4 (ADR tapestry-explorer-connections/0004 Decision 3): links by key in a word.
+  AN9: '{words}: {name}',
+  X41: 'name not read',
+  X142: 'Plain text. It links to no element of the concept **{concept}**.',
+  X143: 'This node is not an element of the concept **{concept}**.',
+  X144: 'Names a node this graph does not hold.',
+  X145: '{8 characters}… reading the name…',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
@@ -280,6 +287,7 @@ const FILLS = {
   wordRelationships: "this word's relationships",
   thisRelationship: 'this relationship',
   relationshipRecord: 'the word that records this relationship',
+  linkNames: 'the linked names',
 };
 
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the

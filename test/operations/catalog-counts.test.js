@@ -65,6 +65,7 @@ const GUARDED = [
   ['CE11', 'Graph reads', ['check-elements']],
   ['NR1', 'Graph reads', ['list-node-relationships']],
   ['DR/FR', 'Graph reads', ['describe-relationship', 'find-relationship-record']],
+  ['LL8', 'Graph reads', ['list-node-links']],
 ];
 
 // ── changed copies of the catalog's text; each throws when its anchor is gone, so a reworded catalog fails loudly ──
