@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
+import { searchPath } from '@tapestry/explorerAddress';
 import { MIN_CHARS, PAGE_SIZE, searchUrl } from '@tapestry/explorerSearch';
+import { graphPhrase } from '@tapestry/explorerTapestry';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
+import { useGraph } from './GraphContext';
 import SearchResultRow from './SearchResultRow';
 
 /**
@@ -15,7 +18,9 @@ import SearchResultRow from './SearchResultRow';
 export default function SearchResultsPage() {
   const outlet = useOutletContext() || {};
   const onReadStatus = outlet.onReadStatus;
+  const { graphKey, tapestryName } = useGraph();
   const [searchParams, setSearchParams] = useSearchParams();
+  const activeGraph = graphPhrase(graphKey ? (tapestryName || graphKey.slice(0, 8)) : null, WORDS);
 
   const q = (searchParams.get('q') || '').trim();
   const rawPage = Number(searchParams.get('page'));
@@ -43,7 +48,7 @@ export default function SearchResultsPage() {
     setError(false);
     (async () => {
       try {
-        const res = await fetch(searchUrl(q, { limit: PAGE_SIZE, offset }));
+        const res = await fetch(searchUrl(q, { limit: PAGE_SIZE, offset, tapestry: graphKey || undefined }));
         if (!alive) return;
         if (res.status === 401 || res.status === 403) {
           if (onReadStatus) onReadStatus(res.status);
@@ -67,7 +72,7 @@ export default function SearchResultsPage() {
       }
     })();
     return () => { alive = false; };
-  }, [q, offset, retryTick, onReadStatus]);
+  }, [q, offset, graphKey, retryTick, onReadStatus]);
 
   const pageCount = total && total > 0 ? Math.ceil(total / PAGE_SIZE) : 1;
   const start = results.length ? offset + 1 : 0;
@@ -83,11 +88,11 @@ export default function SearchResultsPage() {
   return (
     <div className="explorer-search-page">
       <div className="explorer-title-block">
-        <div className="caption explorer-kind">{fill(WORDS.K25, { graph: WORDS.W5[0] })}</div>
+        <div className="caption explorer-kind">{fill(WORDS.K25, { graph: activeGraph })}</div>
         <h1 className="h1 explorer-title">{fill(WORDS.X52, { words: q })}</h1>
         {total !== null && !error && (
           <p className="body-small explorer-search-total">
-            {fill(WORDS.X53, { n: total, graph: WORDS.W5[0] })}
+            {fill(WORDS.X53, { n: total, graph: activeGraph })}
           </p>
         )}
       </div>
@@ -110,7 +115,7 @@ export default function SearchResultsPage() {
             {loading && (
               <div className="explorer-search-loading">
                 <div role="status" className="caption explorer-search-loading-caption">
-                  {fill(WORDS.X57, { graph: WORDS.W5[0] })}
+                  {fill(WORDS.X57, { graph: activeGraph })}
                 </div>
                 <div className="explorer-search-skeletons" aria-hidden="true">
                   {[0, 1, 2].map((i) => (
@@ -128,9 +133,18 @@ export default function SearchResultsPage() {
             )}
 
             {!loading && !error && results.length === 0 && (
-              <p className="body-small explorer-search-msg">
-                {fill(WORDS.X58, { graph: WORDS.W5[0], term: q })}
-              </p>
+              <div className="explorer-search-empty">
+                <p className="body-small explorer-search-msg">
+                  {fill(WORDS.X58, { graph: activeGraph, term: q })}
+                </p>
+                {graphKey && (
+                  <p className="explorer-search-whole">
+                    <Link to={searchPath(q, 1)} className="body-small explorer-search-more">
+                      {WORDS.X59}
+                    </Link>
+                  </p>
+                )}
+              </div>
             )}
 
             {!error && total > PAGE_SIZE && (

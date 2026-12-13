@@ -25,10 +25,11 @@ function parseKeyInput(raw) {
   return UUID_RE.test(candidate) ? candidate.toLowerCase() : null;
 }
 
-/** Build the GET URL for `graph search-explorer`. */
-function searchUrl(q, { limit = PAGE_SIZE, offset = 0 } = {}) {
+/** Build the GET URL for `graph search-explorer`, optionally scoped to one `tapestry`. */
+function searchUrl(q, { limit = PAGE_SIZE, offset = 0, tapestry } = {}) {
   const params = new URLSearchParams();
   params.set('q', String(q || '').trim());
+  if (typeof tapestry === 'string' && tapestry !== '') params.set('tapestry', tapestry);
   params.set('limit', String(limit));
   params.set('offset', String(offset));
   params.set('pov', 'everyone');

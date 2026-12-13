@@ -363,6 +363,15 @@ const WORDS = {
   X64: 'No other graphs in this instance.',
   X65: 'This graph holds no tapestry yet.',
   X66: 'In view',
+  // Story tapestry-explorer-search-tapestries #4 (ADR tapestry-explorer-search-tapestries/0005): a tapestry as the graph in view.
+  K2: 'Graph · a tapestry, a group of concepts woven together',
+  CP9: 'What this tapestry holds, and what brings each node in.',
+  L22: '{label} · {meaning}',
+  X173: ['In by', "the tapestry's list", "a concept's graph", 'a class thread'],
+  X174: "A tapestry holds the nodes its own list names, the nodes each concept's graphs list, and each concept's class thread to any depth.",
+  X175: 'Not in this graph · {slug}',
+  X176: '{n} listed, {m} in this graph',
+  X190: 'Nothing to draw. This tapestry lists no concept.',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
@@ -413,6 +422,7 @@ const FILLS = {
   nodeRelationships: "this node's relationships",
   thisPart: 'this part',
   listOfGraphs: 'the list of graphs',
+  thisTapestry: 'this tapestry',
 };
 
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the

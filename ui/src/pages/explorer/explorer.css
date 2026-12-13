@@ -2230,3 +2230,45 @@
   margin: 0;
   color: var(--text-body);
 }
+
+/* Story tapestry-explorer-search-tapestries #4: tapestry head description, In by toggle/hint, and empty-search link */
+.explorer .explorer-head-description {
+  max-width: var(--container-prose);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.explorer .explorer-inby-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  background: transparent;
+  border: 0;
+  color: var(--text-link);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline dotted;
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+.explorer .explorer-inby-btn:hover {
+  color: var(--text-link);
+}
+.explorer .explorer-inby-hint {
+  margin: 0 var(--space-4) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-subtle);
+  color: var(--text-body);
+}
+.explorer .explorer-search-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.explorer .explorer-search-whole {
+  margin: 0;
+}

@@ -234,6 +234,65 @@ test('SX11: SEARCH_NOT_READY (409) when index missing or populating, and PLACEHO
   assert(typeof PLACEHOLDER === 'string' && PLACEHOLDER.length > 0, 'PLACEHOLDER guard loaded from r1.js');
 });
 
+test('SX12: tapestry scoping excludes outside nodes and downgrades element-only concept headers to word', () => {
+  needDecl();
+  const fulltextIndexes = [{ ...INDEX, state: 'ONLINE', populationPercent: 100 }];
+  const s = emptyState({ fulltextIndexes });
+  const keys = {};
+  const add = (labelName, labels, props) => {
+    const p = { tapestryKey: crypto.randomUUID(), ...props };
+    const n = { eid: s.nextEid++, labels, props: p };
+    s.nodes.push(n);
+    if (labelName) keys[labelName] = p.tapestryKey;
+    return n;
+  };
+  const link = (from, type, to) => {
+    s.rels.push({ eid: s.nextEid++, type, from: from.eid, to: to.eid, props: {} });
+  };
+  const tag = (node, type, value) => {
+    link(node, 'HAS_TAG', add(null, ['NostrEventTag', 'TapestryNode'], { type, value }));
+  };
+
+  const msUuid = `39998:${TA}:physics-manuscript`;
+  const msH = add('msH', ['ConceptHeader', 'TapestryNode'], { name: 'physics manuscript', uuid: msUuid, pubkey: TA });
+  const msS = add('msS', ['Superset', 'TapestryNode'], { name: 'physics superset', uuid: `39999:${TA}:ms-sup`, pubkey: TA });
+  const msEl = add('msEl', ['ListItem', 'TapestryNode'], { name: 'Photon Paper', uuid: `39999:${TA}:photon`, pubkey: TA });
+  const subH = add('subH', ['ConceptHeader', 'TapestryNode'], { name: 'photon subheader', uuid: `39998:${TA}:photon-sub`, pubkey: TA });
+  link(msH, 'IS_THE_CONCEPT_FOR', msS);
+  link(msS, 'HAS_ELEMENT', msEl);
+  link(msS, 'HAS_ELEMENT', subH);
+
+  const dogH = add('dogH', ['ConceptHeader', 'TapestryNode'], { name: 'photon hound', uuid: `39998:${TA}:dog`, pubkey: TA });
+  const dogS = add('dogS', ['Superset', 'TapestryNode'], { name: 'dogs', uuid: `39999:${TA}:dog-sup`, pubkey: TA });
+  const rover = add('rover', ['ListItem', 'TapestryNode'], { name: 'Photon Rover', uuid: `39999:${TA}:rover`, pubkey: TA });
+  link(dogH, 'IS_THE_CONCEPT_FOR', dogS);
+  link(dogS, 'HAS_ELEMENT', rover);
+
+  const tap = add('tap', ['ListItem', 'TapestryNode'], { name: 'physics', uuid: `39999:${TA}:tap`, pubkey: TA });
+  tag(tap, 'json', JSON.stringify({ graph: { nodes: [{ uuid: msUuid, slug: 'physics-manuscript' }] } }));
+
+  const file = path.join(tmp('se-tap-'), 'graph.json');
+  fs.writeFileSync(file, JSON.stringify(s));
+  const res = S.answered(S.runHarness({
+    scenarios: [{
+      graphFake: { stateFile: file },
+      requests: [
+        get('scoped', 'owner', { q: 'photon', tapestry: keys.tap, pov: 'everyone' }),
+        get('missing-tap', 'owner', { q: 'photon', tapestry: crypto.randomUUID(), pov: 'everyone' }),
+      ],
+    }],
+  }, { dir: tmp('se-tap-run-') }));
+
+  const scoped = res.req('scoped');
+  assert(scoped.status === 200, `SX12: 200 expected; got ${scoped.status} ${show(scoped.body)}`);
+  const hitKeys = scoped.body.data.results.map((r) => r.tapestryKey);
+  assert(hitKeys.includes(keys.msEl) && hitKeys.includes(keys.subH), `SX12: held matches returned; got ${show(hitKeys)}`);
+  assert(!hitKeys.includes(keys.dogH) && !hitKeys.includes(keys.rover), `SX12: outside nodes excluded; got ${show(hitKeys)}`);
+  const subRow = scoped.body.data.results.find((r) => r.tapestryKey === keys.subH);
+  assert(subRow && subRow.kind === 'word', `SX12: element-only concept header classified as word; got ${show(subRow)}`);
+  assert(res.req('missing-tap').status === 404 && res.req('missing-tap').body.code === 'unknown-node', 'SX12: unknown tapestry 404');
+});
+
 if (require.main === module) {
   run().then((ok) => process.exit(ok ? 0 : 1));
 }

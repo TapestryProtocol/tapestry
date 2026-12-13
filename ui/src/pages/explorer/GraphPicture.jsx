@@ -37,9 +37,37 @@ export default function GraphPicture({
   graphName = FILLS.theWholeGraph,
   cols = WHOLE_GRAPH_COLS,
   tablePath = CONCEPTS_PATH,
+  externalRead = null,
   onReadStatus,
 }) {
+  if (externalRead) {
+    return (
+      <GraphPictureInner
+        scope={scope}
+        graphName={graphName}
+        cols={cols}
+        tablePath={tablePath}
+        read={externalRead}
+      />
+    );
+  }
+  return (
+    <WholeGraphPictureReader
+      scope={scope}
+      graphName={graphName}
+      cols={cols}
+      tablePath={tablePath}
+      onReadStatus={onReadStatus}
+    />
+  );
+}
+
+function WholeGraphPictureReader({ scope, graphName, cols, tablePath, onReadStatus }) {
   const read = useReadOne(PICTURE_API, { pov: 'everyone' }, pickPicture, onReadStatus);
+  return <GraphPictureInner scope={scope} graphName={graphName} cols={cols} tablePath={tablePath} read={read} />;
+}
+
+function GraphPictureInner({ scope, graphName, cols, tablePath, read }) {
   const { openPreview, closePreview } = usePanels();
   const [filterText, setFilterText] = useState('');
   const [mode, setMode] = useState('reading');
@@ -170,8 +198,8 @@ export default function GraphPicture({
       openTableLabel={fill(WORDS.X45[1], { table: tableName })}
       tablePath={tablePath}
       onTryAgain={read.retry}
-      emptyTitle={WORDS.L16.title}
-      emptyBody={fill(WORDS.L16.body, { graph: FILLS.graph })}
+      emptyTitle={scope === 'tapestry' ? WORDS.X190 : WORDS.L16.title}
+      emptyBody={scope === 'tapestry' ? null : fill(WORDS.L16.body, { graph: FILLS.graph })}
       filterLabel={WORDS.X79[0]}
       filterValue={filterText}
       onFilterChange={setFilterText}
@@ -183,7 +211,7 @@ export default function GraphPicture({
           onZoomIn={() => handleZoomStep(1)}
           onZoomOut={() => handleZoomStep(-1)}
           onModeChange={handleModeChange}
-          showModeControls={scope === 'whole'}
+          showModeControls={scope === 'whole' || scope === 'tapestry'}
           showTypes
           pressedTypes={pressedTypes}
           onToggleType={handleToggleType}
