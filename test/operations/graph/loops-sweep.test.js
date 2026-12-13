@@ -184,6 +184,7 @@ const CALLS = () => {
     get('sw8', 'search', { q: 'Rex', concept: k.cat, ...ev }),
     get('sw9', 'list-concepts', { placement: true, ...ev }),
     get('sw34', 'picture', { pov: 'everyone' }),
+    ...['Robin', 'Tom', 'Felix', 'Self', 'Ring A'].map((n) => get(`sw35-${n}`, 'list-node-relationships', { node: k[n], pov: 'everyone' })),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -354,6 +355,20 @@ test('SW34 [AC12, AC13; story tapestry-explorer-search-tapestries #3, ADR 0001 D
   const shelfType = joinBetween('shelf', 'fw:json-data-type');
   assert(shelfType && shelfType.items.some((i) => i.kind === 'set' && i.type === CT.PROP && i.from.tapestryKey === keyOf('Over') && i.to.tapestryKey === keyOf('fw:json-data-type/superset') && i.fromConcept === keyOf('shelf') && i.toConcept === keyOf('fw:json-data-type')),
     `set join through Over from shelf to json-data-type is present; got ${show(shelfType)}`);
+});
+
+test('SW35 [AC12, AC13; story tapestry-explorer-connections #5, ADR 0002 Decision 1]: graph list-node-relationships of Robin, Tom, Felix, Self and Ring A answers inside its time over the six loops, excludes HAS_TAG and AUTHORS, and lists Self\'s self-loop once under out only', () => {
+  for (const n of ['Robin', 'Tom', 'Felix', 'Ring A']) {
+    const d = ok(`sw35-${n}`);
+    assert(d.node && d.node.tapestryKey === keyOf(n) && Array.isArray(d.types), `${n}: list-node-relationships returns summary`);
+    const all = [...d.out.relationships, ...d.in.relationships];
+    assert(!all.some((r) => r.type === 'HAS_TAG' || r.type === 'AUTHORS'), `${n}: HAS_TAG and AUTHORS excluded`);
+  }
+  const self = ok('sw35-Self');
+  const selfOut = self.out.relationships.filter((r) => r.type === CT.PROP && r.from === keyOf('Self') && r.to === keyOf('Self'));
+  const selfIn = self.in.relationships.filter((r) => r.type === CT.PROP && r.from === keyOf('Self') && r.to === keyOf('Self'));
+  assert(selfOut.length === 1 && selfIn.length === 0,
+    `Self's loop to itself appears once under out and never under in; got out=${selfOut.length}, in=${selfIn.length}`);
 });
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
@@ -788,7 +803,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
-  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements'], paths: 4 },
+  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships'], paths: 4 },
   'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields'], paths: 1 },
   'src/operations/catalog/graph/create-set.js': { ops: ['graph create-set'], paths: 0 },
   'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },

@@ -1,5 +1,5 @@
 import { Navigate, useLocation, useParams } from 'react-router-dom';
-import { CONCEPTS_PATH, conceptPath } from '@tapestry/explorerAddress';
+import { CONCEPTS_PATH, conceptPath, nodePath } from '@tapestry/explorerAddress';
 import ConceptsPage from './ConceptsPage';
 import ConceptPage from './ConceptPage';
 import ConceptOverview from './ConceptOverview';
@@ -9,6 +9,8 @@ import PropertiesTable from './PropertiesTable';
 import CoreNodesTable from './CoreNodesTable';
 import RelationshipsTable from './RelationshipsTable';
 import WordPage from './WordPage';
+import WordOverview from './WordOverview';
+import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
 
@@ -39,6 +41,12 @@ function ToOverview() {
   return <Navigate to={`${conceptPath(key)}${search}`} replace />;
 }
 
+function ToWordOverview() {
+  const { key } = useParams();
+  const { search } = useLocation();
+  return <Navigate to={`${nodePath(key)}${search}`} replace />;
+}
+
 const explorerRoutes = [
   { index: true, element: <Navigate to={CONCEPTS_PATH} replace /> },
   { path: 'concepts', element: <ConceptsPage /> },
@@ -55,7 +63,15 @@ const explorerRoutes = [
       { path: '*', element: <ToOverview /> },
     ],
   },
-  { path: 'node/:key', element: <WordPage /> },
+  {
+    path: 'node/:key',
+    element: <WordPage />,
+    children: [
+      { index: true, element: <WordOverview /> },
+      { path: 'relationships', element: <WordRelationships /> },
+      { path: '*', element: <ToWordOverview /> },
+    ],
+  },
   { path: 'nodes', element: <NodesPage /> },
   { path: 'picture', element: <PicturePage /> },
   { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },

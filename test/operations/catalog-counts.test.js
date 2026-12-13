@@ -63,6 +63,7 @@ const GUARDED = [
   ['AD40', 'Graph writes', ['adopt']],
   ['VN9/CK17/NC9', 'Graph reads', ['list-validation-nodes', 'check-node', 'list-node-concepts']],
   ['CE11', 'Graph reads', ['check-elements']],
+  ['NR1', 'Graph reads', ['list-node-relationships']],
 ];
 
 // ── changed copies of the catalog's text; each throws when its anchor is gone, so a reworded catalog fails loudly ──

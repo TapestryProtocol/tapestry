@@ -176,8 +176,11 @@ export function useTrail({ active, onReadStatus }) {
   const tab = useCallback((t, conceptKey) => (page.kind === 'concept' && page.key === conceptKey
     ? tabTo(page, t)
     : addressOf({ concept: conceptKey, tab: t }, [])), [page]);
+  const nodeTab = useCallback((t, nodeKey, from) => (page.kind === 'node' && page.key === nodeKey
+    ? tabTo({ ...page, from: typeof from === 'string' && from !== '' ? from : page.from }, t)
+    : addressOf({ node: nodeKey, from, tab: t }, [])), [page]);
   const here = useCallback((report) => dispatch({ type: 'here', report }), []);
-  const links = useMemo(() => ({ link, tab, here }), [link, tab, here]);
+  const links = useMemo(() => ({ link, tab, nodeTab, here }), [link, tab, nodeTab, here]);
 
   return { items, onMore, links };
 }
@@ -188,6 +191,7 @@ export const TrailContext = createContext(null);
 const PLAIN = {
   link: (target) => ({ to: addressOf(target, []), state: undefined }),
   tab: (t, conceptKey) => addressOf({ concept: conceptKey, tab: t }, []),
+  nodeTab: (t, nodeKey, from) => addressOf({ node: nodeKey, from, tab: t }, []),
   here: () => {},
 };
 

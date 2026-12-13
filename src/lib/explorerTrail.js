@@ -78,7 +78,7 @@ function addressOf(target, route) {
   if (target.concept) {
     path = conceptPath(target.concept, target.tab);
   } else {
-    path = nodePath(target.node);
+    path = nodePath(target.node, null, target.tab);
     if (typeof target.from === 'string' && target.from !== '') params.set('from', target.from);
   }
   const r = routeParam(route, target);
@@ -108,6 +108,7 @@ function linkTo(trail, target, options = {}) {
 }
 
 function tabTo(page, tab) {
+  if (page && page.kind === 'node') return addressOf({ node: page.key, from: page.from, tab }, page.route || []);
   return addressOf({ concept: page.key, tab }, page.route || []);
 }
 

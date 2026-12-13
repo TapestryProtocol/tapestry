@@ -42,6 +42,7 @@ const CONCEPTS_PATH = '/explorer/concepts';
 const CONCEPT_PATH = '/explorer/concept';
 const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships'];
 const NODE_PATH = '/explorer/node';
+const NODE_TABS = ['overview', 'relationships'];
 const NODES_PATH = '/explorer/nodes';
 const PICTURE_PATH = '/explorer/picture';
 
@@ -56,8 +57,8 @@ function tabOf(segment) {
   return segment !== 'overview' && TABS.includes(segment) ? segment : null;
 }
 
-function nodePath(key, from) {
-  const base = `${NODE_PATH}/${key}`;
+function nodePath(key, from, tab) {
+  const base = !tab || tab === 'overview' ? `${NODE_PATH}/${key}` : `${NODE_PATH}/${key}/${tab}`;
   return typeof from === 'string' && from !== '' ? `${base}?from=${from}` : base;
 }
 
@@ -108,11 +109,19 @@ function pageOf(pathname, search) {
   if (segs[1] === 'concept' && segs.length >= 3 && segs.length <= 4) {
     return { ...page, kind: 'concept', key: segs[2], tab: tabOf(segs[3]), route };
   }
-  if (segs[1] === 'node' && segs.length === 3) {
+  if (segs[1] === 'node' && segs.length >= 3 && segs.length <= 4) {
+    if (segs.length === 4 && segs[3] !== 'relationships') return page;
     const from = params.get('from');
-    return { ...page, kind: 'node', key: segs[2], from: typeof from === 'string' && from !== '' ? from : null, route };
+    return {
+      ...page,
+      kind: 'node',
+      key: segs[2],
+      tab: segs.length === 4 ? 'relationships' : null,
+      from: typeof from === 'string' && from !== '' ? from : null,
+      route,
+    };
   }
   return page;
 }
 
-module.exports = { CONCEPTS_PATH, TABS, conceptPath, tabOf, NODE_PATH, nodePath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { CONCEPTS_PATH, TABS, NODE_TABS, conceptPath, tabOf, NODE_PATH, nodePath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };

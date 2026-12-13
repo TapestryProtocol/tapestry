@@ -211,6 +211,14 @@ const WORDS = {
   X186: ['IS_THE_CONCEPT_FOR', 'IS_A_SUPERSET_OF', 'HAS_ELEMENT'],
   X188: '{table} holds the same content as a table.',
   X189: 'Drawing the picture of {name}…',
+  // Story tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002 Decision 5): a word's Relationships tab.
+  CP8: 'The relationships that start or end at this word.',
+  X126: ['Overview', 'Relationships', 'Advanced'],
+  X138: ['From this word', 'To this word', 'Relationship type', 'The other node', 'Its kind'],
+  X139: ['This word has {n} tag nodes. Advanced lists them.', 'This word has 1 tag node. Advanced lists it.'],
+  X140: 'Advanced also shows its author on record.',
+  X141: 'Apart from its tag nodes, no relationship starts or ends at this word.',
+  L21: ['No relationship starts at this word.', 'No relationship ends at this word.'],
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
@@ -252,6 +260,7 @@ const FILLS = {
   nodeThings: 'nodes',
   wordFields: "this word's fields",
   theWholeGraph: 'the whole graph',
+  wordRelationships: "this word's relationships",
 };
 
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the
