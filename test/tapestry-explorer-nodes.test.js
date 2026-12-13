@@ -704,9 +704,10 @@ function visibleAll(x, pred, out = [], hidden = false) {
 const isButton = (x) => x.type === 'button' || x.props.role === 'button';
 const isLink = (x) => x.type === 'a' || x.props.href !== undefined;
 const isRow = (x) => x.type === 'tr' || x.props.role === 'row';
-const isCell = (x) => ['td', 'th'].includes(x.type) || ['cell', 'gridcell', 'rowheader', 'columnheader'].includes(x.props.role);
-const isDataCell = (x) => (x.type === 'td' && !x.props.role) || x.props.role === 'cell' || x.props.role === 'gridcell';
-const isHeadCell = (x) => x.props.role === 'columnheader' || (x.type === 'th' && x.props.scope === 'col');
+const isPreviewCell = (x) => /(^|\s)(explorer-col-preview|explorer-cell-preview)(\s|$)/.test(String((x && x.props && x.props.className) || ''));
+const isCell = (x) => !isPreviewCell(x) && (['td', 'th'].includes(x.type) || ['cell', 'gridcell', 'rowheader', 'columnheader'].includes(x.props.role));
+const isDataCell = (x) => !isPreviewCell(x) && ((x.type === 'td' && !x.props.role) || x.props.role === 'cell' || x.props.role === 'gridcell');
+const isHeadCell = (x) => !isPreviewCell(x) && (x.props.role === 'columnheader' || (x.type === 'th' && x.props.scope === 'col'));
 const isNav = (x) => x.type === 'nav' || x.props.role === 'navigation';
 const isTable = (x) => x.type === 'table' || x.props.role === 'table';
 const outsideButtons = (x) => flat(vtext(x, isButton));
@@ -1033,10 +1034,10 @@ test('NP7: a word and non-word nodes (tag node, change entry, person node, place
       if (!x) return;
       const shown = typeof x.name === 'string' && x.name !== '' ? x.name : x.workedOutName;
       const links = linkPairs(r.cells[0]);
-      if (['word', 'tag-node', 'change-entry', 'person-node', 'placeholder'].includes(x.kind)) {
+      if (['word', 'tag-node', 'change-entry', 'person-node', 'placeholder', 'outside'].includes(x.kind)) {
         const wantLabel = shown || w.X84;
-        if (show(links) !== show([[wantLabel, nodePath(x.tapestryKey)]])) wrong.push(`${wantLabel} (${x.kind}): the name links to ${nodePath(x.tapestryKey)}, with no from (Q1 / story nodes #2); got ${links.length ? show(links) : 'plain text'}`);
-      } else if (links.length) wrong.push(`${shown || w.X84} (${x.kind}): the name stands as plain text until queue story 16; got ${show(links)}`);
+        if (show(links) !== show([[wantLabel, nodePath(x.tapestryKey)]])) wrong.push(`${wantLabel} (${x.kind}): the name links to ${nodePath(x.tapestryKey)}, with no from (story nodes #2/#3); got ${links.length ? show(links) : 'plain text'}`);
+      } else if (links.length) wrong.push(`${shown || w.X84} (${x.kind}): unexpected link; got ${show(links)}`);
       const strs = r.nameStrings;
       let wantStrings;
       if (typeof x.name === 'string' && x.name !== '') wantStrings = [x.name];

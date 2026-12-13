@@ -53,7 +53,7 @@
  *   WF7  the concept header of dog from word: TL2; Names "dog (singular) · dogs (plural)", Description "Dog is a
  *        concept."; X128
  *   WF8  tapestry protocol from tapestry, and the concept header of physics glossary entry: "Not set" twice, no X129;
- *        X128 as plain text, no link
+ *        X128 as a link to Advanced (story tapestry-explorer-nodes #4 made it one)
  *   WF9  the record from relationship: TL2, Name its full name, X129 under the rows and above X128, its key in mono and
  *        its concept semibold; Biscuit from animal: TL1, X129 in place of the rows, no X128, no X247
  *   WF10 TL4 at once, while the check of another concept is held; grocery list: TL4, X133, no check read
@@ -951,7 +951,8 @@ function cardWrong(tree, want, { region = '', skeletons = 0 } = {}) {
   }
   return out;
 }
-/** X128 as it stands, or null: once, outside the fields card and after it, as plain text with no link (Q2). */
+/** X128 as it stands, or null: once, outside the fields card and after it, as a link to Advanced (Q2 held it plain until
+ * queue story 17; story tapestry-explorer-nodes #4, ADR tapestry-explorer-nodes/0004 Decision 8, made it the link). */
 function x128Wrong(tree, want) {
   const w = W();
   const hits = blocks(tree, w.X128);
@@ -966,7 +967,13 @@ function x128Wrong(tree, want) {
   if (vn && at.get(x) > at.get(vn)) out.push(`X128 stands above "${w.X130[0]}"`);
   const up = [];
   (function go(y, trail) { if (!y || typeof y === 'string') return; if (y === x) { up.push(...trail); return; } (y.children || []).forEach((c) => go(c, trail.concat(y))); })(tree, []);
-  if (isLink(x) || isButton(x) || linksIn(x).length || buttonsIn(x).length || up.some((y) => isLink(y) || isButton(y))) out.push(`X128 is plain text until queue story 17 builds "Advanced" (story, Q2: "Plain text until 17"); it is or holds a link or a button`);
+  const link = isLink(x) ? x : (linksIn(x).length === 1 ? linksIn(x)[0] : (up.find((y) => isLink(y)) || null));
+  const href = link && link.props ? link.props.href : null;
+  const u = typeof href === 'string' ? new URL(href, 'https://explorer.test') : null;
+  if (!u || !/^\/explorer\/node\/[^/]+$/.test(u.pathname) || u.searchParams.get('advanced') !== 'properties' || flat(vtext(link)) !== w.X128) {
+    out.push(`X128 is a link to Advanced: the node's own address with advanced=properties (story tapestry-explorer-nodes #4; ADR tapestry-explorer-nodes/0004 Decision 8); got ${show(href)}`);
+  }
+  if (isButton(x) || buttonsIn(x).length || up.some((y) => isButton(y))) out.push('X128 is or holds no button');
   return out;
 }
 /** X129 or X247, once, inside the fields card, with its parts: the key in mono and the concept semibold. */
@@ -1045,7 +1052,7 @@ test('WF1: Rover opened from dog reads TL1 with dog semibold in a tier line of i
   });
 });
 
-test('WF2: Rover opened from word reads TL2 with word; the card shows "Name" "dog: Rover" from the section word and "Description" "Not set", then X128 as plain text under the card; no X129, since the section word is held; the page reads head, tier line, "Fields", X128, "Validation nodes", "Which concepts it belongs to"; on the open page, the address seen from dog shows TL1 and dog\'s three rows with no new read', async () => {
+test('WF2: Rover opened from word reads TL2 with word; the card shows "Name" "dog: Rover" from the section word and "Description" "Not set", then X128 under the card, a link to Advanced; no X129, since the section word is held; the page reads head, tier line, "Fields", X128, "Validation nodes", "Which concepts it belongs to"; on the open page, the address seen from dog shows TL1 and dog\'s three rows with no new read', async () => {
   const w = W();
   const rover = key('rover');
   await onWord({ at: nodePath(rover, CPT.word.tapestryKey) }, 'WF2', async (p) => {
@@ -1119,7 +1126,7 @@ test('WF7: the concept header of dog seen from word reads TL2 with word; the car
   });
 });
 
-test('WF8: a word whose Tapestry LMDB holds no Tapestry JSON reads "Not set" twice and no X129: tapestry protocol from tapestry, TL2, Name and Description; the concept header of physics glossary entry from concept header, TL2, Names and Description; X128 stands as plain text, no link', async () => {
+test('WF8: a word whose Tapestry LMDB holds no Tapestry JSON reads "Not set" twice and no X129: tapestry protocol from tapestry, TL2, Name and Description; the concept header of physics glossary entry from concept header, TL2, Names and Description; X128 stands as a link to Advanced', async () => {
   await onWord({ at: nodePath(key('tapestry-protocol'), CPT.tapestry.tapestryKey) }, 'WF8', async (p) => {
     const wrong = pageWrong(p.env.tree, { tier: 'TL2', concept: 'tapestry', x128: true, rows: tier1(NS, NS) });
     assert(wrong.length === 0, `WF8 (tapestry protocol): ${wrong.join('; ')} (story, Tier 1, check figure: tapestry protocol, Name "Not set", Description "Not set")`);
@@ -1391,16 +1398,17 @@ test('WF16: WordFields.jsx exists, names the fields read and reads through readA
     assert(rs[0].path === FIELDS_READ && rs[0].method === 'GET' && show(got) === show([['node', key('rover')], ['pov', 'everyone']]), `WF16: a GET to ${FIELDS_READ} whose query reads node=${key('rover')}, then pov=everyone, and nothing else (${ADR} Decisions 1 and 6; D2, D57); got ${rs[0].method} ${rs[0].path} ${show(got)}`);
   });
   const none = [
-    [{ at: nodePath(key('tag-node')) }, 'a node no concept reaches', (t) => show(h1s(t)) === show(['a tag node'])],
-    [{ at: nodePath(key('missing')) }, 'a key that names no node', (t) => show(h1s(t)) === show([w.X49])],
-    [{ at: nodePath('dog') }, 'a key that is no tapestryKey', (t) => show(h1s(t)) === show([w.X49])],
-    [{ at: nodePath(key('rover'), CPT.dog.tapestryKey), answers: { page: R500 } }, 'a failed page read', (t) => !!failure(t, fill(w.X43, { name: 'this word' })).alert],
+    [{ at: nodePath(key('tag-node')) }, 'a node no concept reaches', (t) => show(h1s(t)) === show(['a tag node']), false],
+    [{ at: nodePath(key('missing')) }, 'a key that names no node', (t) => show(h1s(t)) === show([w.X49]), true],
+    [{ at: nodePath('dog') }, 'a key that is no tapestryKey', (t) => show(h1s(t)) === show([w.X49]), true],
+    [{ at: nodePath(key('rover'), CPT.dog.tapestryKey), answers: { page: R500 } }, 'a failed page read', (t) => !!failure(t, fill(w.X43, { name: 'this word' })).alert, true],
   ];
-  for (const [o, what, shown] of none) {
+  for (const [o, what, shown, forbidFieldsCard] of none) {
     await onWord(o, 'WF16', async (p) => {
-      assert(reads(p, 'page').length >= 1 && shown(p.env.tree), `WF16 (${what}): the page read ran and the page shows story 5's state for it`);
-      assert(reads(p, 'fields').length === 0, `WF16 (${what}): no fields read (${ADR} Decision 6: "A page that is no word ... shows no tier line and no fields card"); got ${reads(p, 'fields').length}`);
-      assert(all(p.env.tree, isTierLine).length === 0 && !fieldsCard(p.env.tree), `WF16 (${what}): no tier line and no card "${w.L1}"`);
+      assert(reads(p, 'page').length >= 1 && shown(p.env.tree), `WF16 (${what}): the page read ran and the page shows its state`);
+      assert(reads(p, 'fields').length === 0, `WF16 (${what}): no fields read; got ${reads(p, 'fields').length}`);
+      assert(all(p.env.tree, isTierLine).length === 0 && !flat(vtext(p.env.tree)).includes(w.X128) && (!forbidFieldsCard || !fieldsCard(p.env.tree)),
+        `WF16 (${what}): no tier line, no X128${forbidFieldsCard ? `, and no card "${w.L1}"` : ''}`);
     });
   }
 });

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { pageOf, readRoute, writeRoute } from '@tapestry/explorerAddress';
+import { ADVANCED_TABS, pageOf, readRoute, writeRoute } from '@tapestry/explorerAddress';
 import { addressOf, cut, dropGone, fold, keep, linkTo, ruleF, stepLabel, stepLinks, tabTo } from '@tapestry/explorerTrail';
 import { WORDS } from '@tapestry/explorerWords';
 import { readAnswer } from './readAll';
@@ -24,6 +24,9 @@ import { readAnswer } from './readAll';
  *              route at all with route: false; state carries { names: { [key]: name } } when name is given, so the
  *              new step shows its name while its page reads
  *     tab(tab, conceptKey)  rule (g): the concept in view on another tab, its route kept
+ *     advanced(nodeKey, from, tab)  a node's Advanced on tab (ADVANCED_TABS[0] by default): the node's own path with
+ *              from, advanced and the route kept when it is the node in view, else with no route (ADR
+ *              tapestry-explorer-nodes/0004 Decision 1)
  *     here(report)  a page reports its own node once its read answers: { key, name, place } from a word page,
  *              { key, name } from a concept page, { key, gone: true } for X49
  *
@@ -39,7 +42,7 @@ import { readAnswer } from './readAll';
 
 const RESOLVE = '/api/tapestry/graph/resolve';
 
-const EMPTY = { names: new Map(), places: new Map(), gone: new Set() };
+const EMPTY = { names: new Map(), places: new Map(), gone: new Set(), seenByNode: new Map() };
 
 function withNames(names, entries) {
   const fresh = entries.filter(([k, v]) => !names.has(k) || names.get(k) !== v);
@@ -71,9 +74,13 @@ function cacheReducer(cache, action) {
     const names = withNames(cache.names, entries);
     const hasPlace = Object.prototype.hasOwnProperty.call(r, 'place');
     const places = hasPlace && cache.places.get(r.key) !== r.place ? new Map(cache.places).set(r.key, r.place) : cache.places;
+    const hasSeen = typeof r.seen === 'string' && r.seen !== '';
+    const seenByNode = hasSeen && cache.seenByNode.get(r.key) !== r.seen
+      ? new Map(cache.seenByNode).set(r.key, r.seen)
+      : cache.seenByNode;
     const gone = cache.gone.has(r.key) ? new Set([...cache.gone].filter((k) => k !== r.key)) : cache.gone;
-    if (names === cache.names && places === cache.places && gone === cache.gone) return cache;
-    return { names, places, gone };
+    if (names === cache.names && places === cache.places && seenByNode === cache.seenByNode && gone === cache.gone) return cache;
+    return { names, places, seenByNode, gone };
   }
   return cache;
 }
@@ -174,7 +181,7 @@ export function useTrail({ active, onReadStatus }) {
   const open = press.on === foldKey && press.open;
   const items = useMemo(() => {
     const steps = ownGone || !trail.length ? [{ graph: true }] : [{ graph: true }, ...trail];
-    const hrefs = steps.length === 1 ? [null] : stepLinks(trail);
+    const hrefs = steps.length === 1 ? [null] : stepLinks(trail, cache.seenByNode);
     const all = steps.map((step, i) => {
       const k = keyOf(step);
       const name = k && names.has(k) ? names.get(k) : null;
@@ -185,7 +192,7 @@ export function useTrail({ active, onReadStatus }) {
       return { label, whole, href: hrefs[i] || null, current: i === steps.length - 1, cut: !!step.cut, key, mono: !!step.relationship };
     });
     return fold(all, open);
-  }, [trail, ownGone, names, open]);
+  }, [trail, ownGone, names, open, cache.seenByNode]);
 
   const link = useCallback((target, opts = {}) => {
     const to = opts.route === false || !trail.length ? addressOf(target, []) : linkTo(trail, target, { table: opts.table });
@@ -199,8 +206,11 @@ export function useTrail({ active, onReadStatus }) {
   const nodeTab = useCallback((t, nodeKey, from) => (page.kind === 'node' && page.key === nodeKey
     ? tabTo({ ...page, from: typeof from === 'string' && from !== '' ? from : page.from }, t)
     : addressOf({ node: nodeKey, from, tab: t }, [])), [page]);
+  const advanced = useCallback((nodeKey, from, t = ADVANCED_TABS[0]) => (page.kind === 'node' && page.key === nodeKey
+    ? addressOf({ node: nodeKey, from: typeof from === 'string' && from !== '' ? from : page.from, advanced: t }, page.route || [])
+    : addressOf({ node: nodeKey, from, advanced: t }, [])), [page]);
   const here = useCallback((report) => dispatch({ type: 'here', report }), []);
-  const links = useMemo(() => ({ link, tab, nodeTab, here }), [link, tab, nodeTab, here]);
+  const links = useMemo(() => ({ link, tab, nodeTab, advanced, here }), [link, tab, nodeTab, advanced, here]);
 
   return { items, onMore, links };
 }
@@ -212,6 +222,7 @@ const PLAIN = {
   link: (target) => ({ to: addressOf(target, []), state: undefined }),
   tab: (t, conceptKey) => addressOf({ concept: conceptKey, tab: t }, []),
   nodeTab: (t, nodeKey, from) => addressOf({ node: nodeKey, from, tab: t }, []),
+  advanced: (nodeKey, from, t = ADVANCED_TABS[0]) => addressOf({ node: nodeKey, from, advanced: t }, []),
   here: () => {},
 };
 

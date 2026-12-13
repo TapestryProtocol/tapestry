@@ -8,9 +8,11 @@ import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
 import { useTrailLinks } from './useTrail';
+import { buildTableListSnapshot, usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
 import useTableView from './useTableView';
+import { WordRelationshipsView } from './WordRelationships';
 
 /**
  * A concept's "Relationships" tab (tapestry-explorer-read #4; ADR tapestry-explorer-read/0004 Decisions 5, 8 and 10;
@@ -40,7 +42,7 @@ const endName = (end) => (end && typeof end.name === 'string' && end.name !== ''
 function endCell(end, conceptKey, link) {
   const words = endName(end) || <span className="caption">{WORDS.X84}</span>;
   if (end && end.element === true) return <Link {...link({ node: end.tapestryKey, from: conceptKey }, { table: 'relationships', name: endName(end) })} className="explorer-link">{words}</Link>;
-  if (end && end.tapestryKey === conceptKey) return <Link {...link({ node: conceptKey }, { table: 'relationships', name: endName(end) })} className="explorer-link">{words}</Link>;
+  if (end && end.tapestryKey) return <Link {...link({ node: end.tapestryKey }, { table: 'relationships', name: endName(end) })} className="explorer-link">{words}</Link>;
   return words;
 }
 const listed = (row) => listedByWords(row.listedBy, WORDS);
@@ -54,7 +56,15 @@ const rowKey = (row) => `${row.type} ${row.from && row.from.tapestryKey} ${row.t
 
 export default function RelationshipsTable() {
   const { concept, onReadStatus } = useOutletContext();
+  if (concept && concept.hasSuperset === false) {
+    return <WordRelationshipsView nodeKey={concept.key} onReadStatus={onReadStatus} />;
+  }
+  return <ConceptRelationshipsTable concept={concept} onReadStatus={onReadStatus} />;
+}
+
+function ConceptRelationshipsTable({ concept, onReadStatus }) {
   const { link } = useTrailLinks();
+  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'relationships', onReadStatus);
   const rows = read.rows;
@@ -79,12 +89,29 @@ export default function RelationshipsTable() {
       listed: { kind: 'text', value: listed },
     },
   }), []);
-  const columns = useMemo(() => [
-    { key: 'from', term: WORDS.X112[0], width: '28%', cell: (row) => endCell(row.from, concept.key, link) },
-    { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => <Link {...link({ relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey } }, { table: 'relationships' })} className="explorer-link mono">{row.type}</Link> },
-    { key: 'to', term: WORDS.X112[2], width: '28%', cell: (row) => endCell(row.to, concept.key, link) },
-    { key: 'listed', term: WORDS.X112[3], width: '20%', cell: listed },
-  ], [concept.key, link]);
+  const columns = useMemo(() => {
+    const openRelsList = () => openListFromTable(buildTableListSnapshot({
+      table: 'relationships',
+      conceptKey: concept.key,
+      conceptName: name,
+      rows,
+      view,
+      spec,
+      mapRow: (r) => ({
+        rowKey: rowKey(r),
+        name: `${endName(r.from) || WORDS.X84} ${r.type} ${endName(r.to) || WORDS.X84}`,
+        lines: [endName(r.from) || WORDS.X84, r.type, endName(r.to) || WORDS.X84],
+        relationship: true,
+        target: { relationship: { type: r.type, from: r.from.tapestryKey, to: r.to.tapestryKey } },
+      }),
+    }));
+    return [
+      { key: 'from', term: WORDS.X112[0], width: '28%', cell: (row) => endCell(row.from, concept.key, link) },
+      { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => <Link {...link({ relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey } }, { table: 'relationships' })} onClick={openRelsList} className="explorer-link mono">{row.type}</Link> },
+      { key: 'to', term: WORDS.X112[2], width: '28%', cell: (row) => endCell(row.to, concept.key, link) },
+      { key: 'listed', term: WORDS.X112[3], width: '20%', cell: listed },
+    ];
+  }, [concept.key, link, openListFromTable, name, rows, view, spec]);
 
   let body;
   if (read.state === FAILED) {
@@ -107,6 +134,9 @@ export default function RelationshipsTable() {
         rowName={(row) => endName(row.from) || WORDS.X84}
         describe={noDescription}
         address={address}
+        selectedKey={selectedPreviewKey}
+        previewKey={(row) => `rel:${row.type}:${row.from.tapestryKey}:${row.to.tapestryKey}`}
+        onPreview={(row) => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey }, name: row.type, row })}
       />
     );
   }

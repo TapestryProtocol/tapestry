@@ -228,6 +228,7 @@ function totalText(line, noun) {
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
   measure = overflows, address, paged = null, totalTail = '', choicesNote = null, holdChoice = false, onShown = null,
+  onPreview = null, selectedKey = null, previewKey = rowKey,
 }) {
   const filterId = useId();
   const filterInput = useRef(null);
@@ -372,17 +373,33 @@ export default function ExplorerTable({
                   {columns.map((c, i) => (
                     <Heading key={c.key} column={c} view={view} inset={i === 0 && anyDescribed} onSort={() => sortBy(c.key)} />
                   ))}
+                  {onPreview && <th scope="col" className="caption explorer-col-preview" />}
                 </tr>
               </thead>
               <tbody>
-                {arranged.rows.map((row) => (
-                  <tr key={rowKey(row)}>
-                    <NameCell row={row} column={columns[0]} name={rowName(row)} description={describe(row)} anyDescribed={anyDescribed} measure={measure} />
-                    {columns.slice(1).map((c) => (
-                      <td key={c.key} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line', c.control && c.control(row) && 'explorer-cell-control'].filter(Boolean).join(' ')}>{c.cell(row)}</td>
-                    ))}
-                  </tr>
-                ))}
+                {arranged.rows.map((row) => {
+                  const selected = selectedKey && previewKey(row) === selectedKey;
+                  return (
+                    <tr key={rowKey(row)} className={selected ? 'explorer-row-selected' : undefined}>
+                      <NameCell row={row} column={columns[0]} name={rowName(row)} description={describe(row)} anyDescribed={anyDescribed} measure={measure} />
+                      {columns.slice(1).map((c) => (
+                        <td key={c.key} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line', c.control && c.control(row) && 'explorer-cell-control'].filter(Boolean).join(' ')}>{c.cell(row)}</td>
+                      ))}
+                      {onPreview && (
+                        <td className="body-small explorer-cell-control explorer-cell-preview">
+                          <button
+                            type="button"
+                            className="explorer-text-control body-small"
+                            aria-label={fill(WORDS.AN1, { name: rowName(row) })}
+                            onClick={() => onPreview(row)}
+                          >
+                            {WORDS.X69}
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -1012,7 +1012,7 @@ function expectedWords() {
   return out;
 }
 
-test('WL20: WORDS holds each id of Decision 8 as its row in the words file holds it, slots and bold marks kept: K5, K6, T2, X36, X39, X83, X99, X131, X133 to X136, L19, RS1 to RS5, RS8, RS10, RS11, RL1, RL4, RL5 and RL6 as strings, X104, X130, X137, RS6 and RS7 as lists in the file\'s order; RS9, RL2 and RL3 stay out', () => {
+test('WL20: WORDS holds each id of Decision 8 as its row in the words file holds it, slots and bold marks kept: K5, K6, T2, X36, X39, X83, X99, X131, X133 to X136, L19, RS1 to RS5, RS8, RS10, RS11, RL1, RL4, RL5 and RL6 as strings, X104, X130, X137, RS6 and RS7 as lists in the file\'s order; RL2 added by story 8', () => {
   const want = expectedWords();
   const { WORDS } = wordsLib('WL20');
   const wrong = [];
@@ -1021,8 +1021,7 @@ test('WL20: WORDS holds each id of Decision 8 as its row in the words file holds
   for (const [id, value] of Object.entries(want)) {
     if (id in WORDS && !same(WORDS[id], value)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(value)} (words file line ${rowOf(id).line})`);
   }
-  for (const id of ['RL2']) if (id in WORDS) wrong.push(`WORDS holds ${id}, which serves no word page under D59`);
-  assert(wrong.length === 0, `WL20: ${wrong.join('; ')} (${ADR} Decision 8: "WORDS gains, each by its id and verbatim ... RS9, RL2 and RL3 ... stay out"; ${PLAN_WORDS})`);
+  assert(wrong.length === 0, `WL20: ${wrong.join('; ')} (${ADR} Decision 8: "WORDS gains, each by its id and verbatim"; ${PLAN_WORDS})`);
 });
 
 /** The story's quoted strings that carry an id, as "..." (X85). */

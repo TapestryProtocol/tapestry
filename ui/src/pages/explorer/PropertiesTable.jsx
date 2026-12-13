@@ -8,6 +8,7 @@ import FailurePanel from './FailurePanel';
 import MoreList from './MoreList';
 import Parts from './Parts';
 import { useTrailLinks } from './useTrail';
+import { buildTableListSnapshot, usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
 import { FAILED, IN, useReadAll } from './readAll';
 import useTableView from './useTableView';
@@ -64,6 +65,8 @@ function ValuesFrom({ row }) {
 
 export default function PropertiesTable() {
   const { concept, onReadStatus } = useOutletContext();
+  const { link } = useTrailLinks();
+  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'properties', onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
@@ -85,13 +88,39 @@ export default function PropertiesTable() {
       values: { kind: 'text', value: (row) => valuesFromParts(row.valuesFrom, WORDS).text },
     },
   }), []);
-  const columns = useMemo(() => [
-    { key: 'name', term: WORDS.X116[0], width: '24%', cell: (row) => nameOf(row) || <span className="caption">{WORDS.X84}</span> },
-    { key: 'type', term: WORDS.X116[1], width: '18%', cell: (row) => <TypeWords type={row.type} /> },
-    { key: 'required', term: WORDS.X116[2], width: '12%', cell: (row) => requiredWords(row.required, WORDS) },
-    { key: 'parent', term: WORDS.X116[3], width: '23%', control: (row) => parentNames(row).length > 2, cell: (row) => <MoreList names={parentNames(row)} /> },
-    { key: 'values', term: WORDS.X116[4], width: '23%', cell: (row) => <ValuesFrom row={row} /> },
-  ], []);
+  const columns = useMemo(() => {
+    const openPropsList = () => openListFromTable(buildTableListSnapshot({
+      table: 'properties',
+      conceptKey: concept.key,
+      conceptName: name,
+      rows,
+      view,
+      spec,
+      mapRow: (r) => ({ rowKey: r.tapestryKey, name: nameOf(r) || WORDS.X84, lines: [nameOf(r) || WORDS.X84], target: { node: r.tapestryKey } }),
+    }));
+    return [
+      {
+        key: 'name',
+        term: WORDS.X116[0],
+        width: '24%',
+        cell: (row) => (
+          <Link {...link({ node: row.tapestryKey }, { table: 'properties', name: nameOf(row) })} onClick={openPropsList} className="explorer-link">
+            {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
+          </Link>
+        ),
+      },
+      { key: 'type', term: WORDS.X116[1], width: '18%', cell: (row) => <TypeWords type={row.type} /> },
+      { key: 'required', term: WORDS.X116[2], width: '12%', cell: (row) => requiredWords(row.required, WORDS) },
+      {
+        key: 'parent',
+        term: WORDS.X116[3],
+        width: '23%',
+        control: (row) => parentNames(row).length > 2,
+        cell: (row) => <MoreList items={(Array.isArray(row.parents) ? row.parents : []).map((p) => ({ name: p.name, linkProps: p.tapestryKey ? link({ node: p.tapestryKey }, { table: 'properties', name: p.name }) : null }))} />,
+      },
+      { key: 'values', term: WORDS.X116[4], width: '23%', cell: (row) => <ValuesFrom row={row} /> },
+    ];
+  }, [link, openListFromTable, concept.key, name, rows, view, spec]);
 
   let body = null;
   let notes = [];
@@ -115,6 +144,9 @@ export default function PropertiesTable() {
           rowName={(row) => nameOf(row) || WORDS.X84}
           describe={describe}
           address={address}
+          selectedKey={selectedPreviewKey}
+          previewKey={(row) => `node:${row.tapestryKey}`}
+          onPreview={(row) => openPreview({ kind: 'property', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, conceptKey: concept.key, row })}
         />
       );
     }

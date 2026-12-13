@@ -8,7 +8,7 @@
 
 'use strict';
 
-const NON_WORD_KINDS = ['tag-node', 'change-entry', 'person-node', 'placeholder'];
+const NON_WORD_KINDS = ['tag-node', 'change-entry', 'person-node', 'placeholder', 'outside'];
 const VALUE_PREVIEW_MAX = 300;
 const KEY_CUT = 8;
 
@@ -42,6 +42,9 @@ function nonWordMeta(data, WORDS) {
   }
   if (kind === 'placeholder') {
     return { kindId: 'K24', sentenceIds: ['NW5'], ownerName: fallback };
+  }
+  if (kind === 'outside') {
+    return { kindId: 'K27', sentenceIds: ['NW8'], ownerName: fallback };
   }
   return null;
 }

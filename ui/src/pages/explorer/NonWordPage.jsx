@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
+import { namesLine } from '@tapestry/explorerConcept';
 import {
   cutAddress,
   cutPubkey,
@@ -30,14 +31,30 @@ const PAGE = 25;
 const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
 const countText = (n) => Number(n || 0).toLocaleString('en-US');
 
-export function NonWordHead({ data }) {
+/**
+ * A non-word node's head as its page and its Advanced both draw it (ADR tapestry-explorer-nodes/0004 Decision 3):
+ * { meta, kind, title, caption }. The title is its own name, else its worked-out name, else X84; the caption X84 stands
+ * under a title that is no name of its own, but for a node outside every concept with no worked-out name.
+ */
+export function nonWordHeadOf(data) {
   const meta = nonWordMeta(data, WORDS);
-  const title = typeof data.workedOutName === 'string' && data.workedOutName !== '' ? data.workedOutName : WORDS.X84;
+  const ownName = data.node && typeof data.node.name === 'string' && data.node.name !== '' ? data.node.name : null;
+  const worked = typeof data.workedOutName === 'string' && data.workedOutName !== '' ? data.workedOutName : null;
+  return {
+    meta,
+    kind: WORDS[meta.kindId],
+    title: ownName || worked || WORDS.X84,
+    caption: !ownName && !!(worked || data.kind !== 'outside'),
+  };
+}
+
+export function NonWordHead({ data }) {
+  const { meta, kind, title, caption } = nonWordHeadOf(data);
   return (
     <div className="explorer-head">
-      <KindLine kind={WORDS[meta.kindId]} />
+      <KindLine kind={kind} />
       <h1 className="h2">{title}</h1>
-      <p className="caption">{WORDS.X84}</p>
+      {caption && <p className="caption">{WORDS.X84}</p>}
       {meta.sentenceIds.map((id) => (
         <p key={id} className="body-small explorer-sentence">
           {fill(WORDS[id], { name: meta.ownerName })}
@@ -280,12 +297,35 @@ function PlaceholderOverview({ data }) {
   );
 }
 
+function OutsideOverview({ data }) {
+  const info = data.outside || {};
+  const isHeader = info.isHeader === true;
+  const ownName = data.node && typeof data.node.name === 'string' && data.node.name !== '' ? data.node.name : null;
+  const nameVal = isHeader ? (namesLine(info.names, WORDS) || ownName || WORDS.X83) : (ownName || WORDS.X83);
+  const descVal = typeof info.description === 'string' && info.description !== '' ? info.description : WORDS.X83;
+  return (
+    <FieldsCard>
+      <tbody>
+        <tr>
+          <th scope="row" className="body-small">{isHeader ? WORDS.X93[0] : WORDS.X127[0]}</th>
+          <td className="body-small">{nameVal}</td>
+        </tr>
+        <tr>
+          <th scope="row" className="body-small">{isHeader ? WORDS.X93[2] : WORDS.X127[1]}</th>
+          <td className="body-small">{descVal}</td>
+        </tr>
+      </tbody>
+    </FieldsCard>
+  );
+}
+
 export function NonWordOverview() {
   const { nonWord, onReadStatus } = useOutletContext();
   if (nonWord.kind === 'tag-node') return <TagOverview data={nonWord} />;
   if (nonWord.kind === 'change-entry') return <ChangeOverview data={nonWord} onReadStatus={onReadStatus} />;
   if (nonWord.kind === 'person-node') return <PersonOverview data={nonWord} />;
   if (nonWord.kind === 'placeholder') return <PlaceholderOverview data={nonWord} />;
+  if (nonWord.kind === 'outside') return <OutsideOverview data={nonWord} />;
   return null;
 }
 

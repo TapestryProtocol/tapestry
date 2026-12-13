@@ -1,15 +1,16 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { NODE_TABS } from '@tapestry/explorerAddress';
 import { useTrailLinks } from './useTrail';
 
 /**
  * A word's tab bar (ADR tapestry-explorer-connections/0002 Decisions 2 and 4; design guide P7, B10):
- * left-to-right "Overview" and "Relationships" router links, a flexible gap, and "Advanced" (X126[2])
- * as quiet plain text until queue story 17 builds Advanced and turns it into a link.
+ * left-to-right "Overview" and "Relationships" router links, a flexible gap, and "Advanced" (X126[2]), a quiet router
+ * link to the node's Advanced, its route and from kept (ADR tapestry-explorer-nodes/0004 Decision 8). It is a Link, not
+ * a NavLink: Advanced keeps the node's own path, so a NavLink would read as current on Overview.
  */
 export default function WordTabs({ nodeKey, title, from }) {
-  const { nodeTab } = useTrailLinks();
+  const { nodeTab, advanced } = useTrailLinks();
   const label = fill(WORDS.L4, { name: typeof title === 'string' && title !== '' ? title : WORDS.X84 });
   return (
     <nav className="explorer-tabs" aria-label={label}>
@@ -24,7 +25,7 @@ export default function WordTabs({ nodeKey, title, from }) {
         </NavLink>
       ))}
       <span className="explorer-spacer" />
-      <span className="explorer-tab explorer-tab-plain body-small">{WORDS.X126[2]}</span>
+      <Link to={advanced(nodeKey, from)} className="explorer-tab body-small">{WORDS.X126[2]}</Link>
     </nav>
   );
 }

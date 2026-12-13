@@ -224,6 +224,13 @@ function isRelationshipRecord(concepts) {
   return concepts.some((c) => c && (c.key === 'relationship' || c.name === 'relationship'));
 }
 
+function isTapestry(concepts) {
+  if (!Array.isArray(concepts) || !concepts.length) return false;
+  const tapUuid = require('./_concepts').firmwareUuid('tapestry');
+  if (tapUuid) return concepts.some((c) => c && (c.uuid === tapUuid || c.tapestryKey === tapUuid));
+  return concepts.some((c) => c && (c.key === 'tapestry' || c.name === 'tapestry'));
+}
+
 /** With the Tapestry JSON held, its members named word, conceptHeader or one of the concepts' keys, as stored; else {}. */
 function sectionsOf(stored, concepts) {
   if (!stored || !stored.json) return {};
@@ -231,4 +238,4 @@ function sectionsOf(stored, concepts) {
   return Object.fromEntries(Object.keys(stored.json).filter((k) => names.has(k)).map((k) => [k, stored.json[k]]));
 }
 
-module.exports = { UNKNOWN_NODE, wordOf, schemaNodesOf, placeOf, nameOrder, schemaOrder, fieldsNamed, storedJsonOf, isRelationshipRecord, sectionsOf };
+module.exports = { UNKNOWN_NODE, wordOf, schemaNodesOf, placeOf, nameOrder, schemaOrder, fieldsNamed, storedJsonOf, isRelationshipRecord, isTapestry, sectionsOf };

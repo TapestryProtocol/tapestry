@@ -190,6 +190,7 @@ const CALLS = () => {
     get('sw37-links', 'list-node-links', { node: k.Robin, pov: 'everyone' }),
     get('sw38-describe-non-word', 'describe-non-word', { node: k.Robin, pov: 'everyone' }),
     get('sw38-lookup-nodes', 'lookup-nodes', { nodes: [k.Robin, k.Self], pov: 'everyone' }),
+    get('sw39-describe-part', 'describe-part', { node: k['Ring A'], pov: 'everyone' }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -390,6 +391,11 @@ test('SW38 [AC12, AC13; story tapestry-explorer-nodes #2, ADR 0002 Decisions 1 a
   assert(dnw.kind === 'word' && dnw.node && dnw.node.tapestryKey === keyOf('Robin'), `SW38 describe-non-word; got ${show(dnw)}`);
   const ln = ok('sw38-lookup-nodes');
   assert(Array.isArray(ln.nodes) && ln.nodes.length === 2 && ln.nodes.every((n) => n.exists), `SW38 lookup-nodes; got ${show(ln)}`);
+});
+
+test('SW39 [AC12, AC13; story tapestry-explorer-connections #6, ADR 0007 Decision 1]: graph describe-part answers inside its time over the six loops', () => {
+  const dp = ok('sw39-describe-part');
+  assert(dp.role === 'set' && dp.set && dp.concept && dp.concept.tapestryKey === keyOf('cat'), `SW39 describe-part over loop; got ${show(dp)}`);
 });
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
@@ -830,6 +836,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },
   'src/operations/catalog/graph/describe-concept.js': { ops: ['graph describe-concept'], paths: 0 },
   'src/operations/catalog/graph/describe-node.js': { ops: ['graph describe-node'], paths: 0 },
+  'src/operations/catalog/graph/describe-part.js': { ops: ['graph describe-part'], paths: 1 },
   'src/operations/catalog/graph/link-set.js': { ops: ['graph link-set'], paths: 0 },
   'src/operations/catalog/graph/list-elements.js': { ops: ['graph list-elements'], paths: 2 },
   'src/operations/catalog/graph/list-misfits.js': { ops: ['graph list-misfits'], paths: 1 },

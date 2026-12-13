@@ -550,6 +550,9 @@ const suites = [
   // have their own suites under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-word-lib.test.js' },
   { file: 'tapestry-explorer-word.test.js' },
+  // tapestry-explorer-read #8 (ADR tapestry-explorer-read/0008): owner-only firmware reinstall control and Explorer line RL2.
+  { file: 'firmware-reinstall-control.test.js' },
+  { file: 'tapestry-explorer-rl2.test.js' },
   // tapestry-explorer-read #6 (ADR tapestry-explorer-read/0006): one word's fields at its tier. Its pure module (the tier,
   // the fields' rows, a value's form, the new words), and the tier line and the fields card through the route table,
   // rendered in Node through test/helpers/jsxRender.js with a stand-in router. The read list-node-fields has its own suite
@@ -572,6 +575,18 @@ const suites = [
   // rendered in Node through test/helpers/jsxRender.js. Stack-free.
   { file: 'tapestry-explorer-non-word-lib.test.js' },
   { file: 'tapestry-explorer-non-word.test.js' },
+  // tapestry-explorer-nodes #3 (ADR tapestry-explorer-nodes/0003): nodes outside every concept (no-superset concept
+  // headers and fifth non-word kind 'outside'). New words and pure rules in explorerWords.js / explorerNonWord.js plus
+  // ConceptPage, ConceptOverview, NonWordPage, WordRelationships, ConceptsTable, NodesTable rendered in Node via
+  // test/helpers/jsxRender.js. Stack-free.
+  { file: 'tapestry-explorer-outside-lib.test.js' },
+  { file: 'tapestry-explorer-outside.test.js' },
+  // tapestry-explorer-nodes #4 (ADR tapestry-explorer-nodes/0004): Advanced, "Neo4j properties". Its pure modules
+  // (the new words, advanced in explorerAddress.js and explorerTrail.js, explorerAdvanced.js) and AdvancedPage through
+  // explorerRoutes.jsx rendered in Node via test/helpers/jsxRender.js. The read graph describe-properties has its own
+  // suite under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-advanced-lib.test.js' },
+  { file: 'tapestry-explorer-advanced.test.js' },
   // tapestry-explorer-connections #1 (ADR tapestry-explorer-connections/0001): the route in every address, the trail
   // "Where you are" and "Copy link". Its pure modules (the route's spelling in explorerAddress.js, the trail's rules in
   // explorerTrail.js, the new words), and the Explorer through ExplorerPage and its routes, rendered in Node through
@@ -584,6 +599,14 @@ const suites = [
   // tapestry skill and the operations catalog. Its rendered tests, NK0 to NK9, are in tapestry-explorer-trail.test.js.
   // Stack-free.
   { file: 'tapestry-explorer-node-address-lib.test.js' },
+  // tapestry-explorer-connections #3: "Seen from": the concept a word is seen from. Pure helpers in explorerWord.js
+  // and explorerTrail.js plus SeenFromSwitch/WordPage rendered in Node via test/helpers/jsxRender.js. Stack-free.
+  { file: 'tapestry-explorer-seen-from-lib.test.js' },
+  { file: 'tapestry-explorer-seen-from.test.js' },
+  // tapestry-explorer-connections #6: concept parts and tapestry opened as words. Pure helpers in explorerPart.js
+  // and WordPartBlock/WordPage rendered in Node via test/helpers/jsxRender.js. Stack-free.
+  { file: 'tapestry-explorer-part-lib.test.js' },
+  { file: 'tapestry-explorer-part.test.js' },
   // tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002): a word's Relationships tab. Its pure
   // modules (explorerWordRelationships.js, extended explorerAddress.js and explorerTrail.js node tabs, the new words),
   // and WordTabs/WordOverview/WordRelationships through explorerRoutes.jsx rendered in Node through
@@ -609,6 +632,12 @@ const suites = [
   // rendered in Node through test/helpers/jsxRender.js. The read graph picture has its own suite under test/operations/graph/.
   { file: 'tapestry-explorer-picture-lib.test.js' },
   { file: 'tapestry-explorer-picture.test.js' },
+  // tapestry-explorer-search-tapestries #6 (ADR tapestry-explorer-search-tapestries/0002): one concept's three pictures.
+  { file: 'tapestry-explorer-concept-pictures-lib.test.js' },
+  { file: 'tapestry-explorer-concept-pictures.test.js' },
+  // tapestry-explorer-finish #1 (ADR tapestry-explorer-finish/0001): the list panel and the preview panel.
+  { file: 'tapestry-explorer-panels-lib.test.js' },
+  { file: 'tapestry-explorer-panels.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.

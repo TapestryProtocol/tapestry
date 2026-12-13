@@ -16,6 +16,7 @@ import SquareTag from './SquareTag';
 import { IN, READING, readPage, useReadOne } from './readAll';
 import useTableView from './useTableView';
 import { useTrailLinks } from './useTrail';
+import { usePanels } from './PanelsContext';
 
 /**
  * The Nodes table: every node of the whole graph, seen from everyone's point of view, one page at a time (story
@@ -89,6 +90,7 @@ function nameWords(row, to = null) {
 
 export default function NodesTable({ onReadStatus }) {
   const { link } = useTrailLinks();
+  const { openPreview, selectedPreviewKey } = usePanels();
   const labelsRead = useReadOne(COUNTS, { pov: 'everyone' }, (data) => (Array.isArray(data.labels)
     ? { labels: data.labels, bound: data.bound, stored: data.stored === true }
     : null), onReadStatus);
@@ -254,6 +256,15 @@ export default function NodesTable({ onReadStatus }) {
           address={address}
           paged={paged}
           totalTail={labelsTail(shown.view.labels, WORDS)}
+          selectedKey={selectedPreviewKey}
+          previewKey={(row) => `node:${row.tapestryKey}`}
+          onPreview={(row) => openPreview({
+            kind: row.kind === 'outside' ? 'word' : row.kind,
+            key: row.tapestryKey,
+            name: shownName(row) || WORDS.X84,
+            route: false,
+            ...(row.kind === 'word' ? { row } : {}),
+          })}
         />
       </>
     );

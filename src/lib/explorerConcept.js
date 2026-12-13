@@ -141,12 +141,27 @@ function underLines(placement, name, WORDS, wordKey = null) {
   const lines = chain.map((to, i) => {
     const step = steps[i] || {};
     const below = i === 0 ? null : chain[i - 1];
-    return partsOf(WORDS.X96, {
+    const supKey = linked(step.superset);
+    const setKey = linked(step.set);
+    const supName = named(step.superset && step.superset.name);
+    const setName = named(step.set && step.set.name);
+    const raw = partsOf(WORDS.X96, {
       A: named(i === 0 ? name : below && below.name),
       B: named(to && to.name),
-      'superset of A': named(step.superset && step.superset.name),
-      'set of B': named(step.set && step.set.name),
+      'superset of A': '{superset of A}',
+      'set of B': '{set of B}',
     }, { A: linked(below), B: linked(to) });
+    const expanded = [];
+    for (const part of raw) {
+      if (part.bold) { expanded.push(part); continue; }
+      for (const piece of part.text.split(/(\{superset of A\}|\{set of B\})/)) {
+        if (!piece) continue;
+        if (piece === '{superset of A}') expanded.push({ text: supName, bold: false, ...(supKey ? { node: supKey } : {}) });
+        else if (piece === '{set of B}') expanded.push({ text: setName, bold: false, ...(setKey ? { node: setKey } : {}) });
+        else expanded.push({ text: piece, bold: false });
+      }
+    }
+    return expanded;
   });
   if (reading === 'outside') lines.push(partsOf(WORDS.X97, { concept: named(name) }, { word: wordKey }));
   return lines;

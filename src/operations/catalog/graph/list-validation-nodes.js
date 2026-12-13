@@ -19,7 +19,7 @@ const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
 const { placementGraph, conceptOrder } = require('./_conceptParts');
 // The walk up from a node, its refusal of a node no node has, and the order by name (ADR 0005 Decision 1).
-const { wordOf, placeOf, nameOrder, isRelationshipRecord, UNKNOWN_NODE } = require('./_word');
+const { wordOf, placeOf, nameOrder, isRelationshipRecord, isTapestry, UNKNOWN_NODE } = require('./_word');
 
 const REF = {
   tapestryKey: { type: 'string', description: "The node's tapestryKey" },
@@ -46,7 +46,7 @@ module.exports = {
     description: "The node, the point of view, its concepts in B11's order, each JSON Schema node of those concepts, and where it sits",
     schema: {
       type: 'object',
-      required: ['node', 'pov', 'concepts', 'validationNodes', 'place', 'relationshipRecord'],
+      required: ['node', 'pov', 'concepts', 'validationNodes', 'place', 'relationshipRecord', 'tapestry'],
       properties: {
         node: R.NODE,
         pov: R.POV,
@@ -67,6 +67,10 @@ module.exports = {
         relationshipRecord: {
           type: 'boolean',
           description: 'True when the node is an element of the relationship concept',
+        },
+        tapestry: {
+          type: 'boolean',
+          description: 'True when the node is an element of the tapestry concept',
         },
         place: {
           type: 'object',
@@ -103,6 +107,7 @@ module.exports = {
         .sort((a, b) => at.get(a.concept) - at.get(b.concept) || nameOrder(a, b)),
       place,
       relationshipRecord: isRelationshipRecord(word.concepts),
+      tapestry: isTapestry(word.concepts),
     };
   },
 };

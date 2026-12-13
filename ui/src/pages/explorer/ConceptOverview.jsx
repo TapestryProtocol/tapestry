@@ -86,8 +86,45 @@ function Counts({ conceptKey, read }) {
   );
 }
 
+function NoSupersetOverview({ concept }) {
+  const { link } = useTrailLinks();
+  const names = namesLine(concept.names, WORDS) || concept.name;
+  const description = typeof concept.description === 'string' && concept.description !== '' ? concept.description : null;
+  return (
+    <div className="explorer-overview">
+      <Card className="explorer-mounted-card">
+        <dl className="explorer-facts">
+          <div className="explorer-fact">
+            <dt className="caption">{WORDS.X93[0]}</dt>
+            <dd className="body-small">{names || WORDS.X83}</dd>
+          </div>
+          <div className="explorer-fact">
+            <dt className="caption">{WORDS.X93[2]}</dt>
+            <dd className="body-small explorer-description-box">
+              {description ? <Description text={description} /> : WORDS.X83}
+            </dd>
+          </div>
+        </dl>
+        <ul className="explorer-counts">
+          {COUNTED.map((k) => (
+            <li key={k} className="body-small">{countWords(k, 0, WORDS)}</li>
+          ))}
+        </ul>
+      </Card>
+      <p>
+        <Link {...link({ node: concept.key }, { name: concept.name })} className="explorer-text-control body-small">{WORDS.X242}</Link>
+      </p>
+    </div>
+  );
+}
+
 export default function ConceptOverview() {
   const { concept, onReadStatus } = useOutletContext();
+  if (concept && concept.hasSuperset === false) return <NoSupersetOverview concept={concept} />;
+  return <FullConceptOverview concept={concept} onReadStatus={onReadStatus} />;
+}
+
+function FullConceptOverview({ concept, onReadStatus }) {
   const { link } = useTrailLinks();
   const key = concept.key;
   const counts = useReadOne(LIST, { concept: key, counts: 'true', pov: 'everyone' }, (data) => {
@@ -116,7 +153,11 @@ export default function ConceptOverview() {
   if (tapestries.state === IN && tapestries.rows.length) {
     lists = (
       <ul className="explorer-card-list">
-        {byName(tapestries.rows).map((t) => <li key={t.tapestryKey} className="body-small">{t.name || WORDS.X84}</li>)}
+        {byName(tapestries.rows).map((t) => (
+          <li key={t.tapestryKey} className="body-small">
+            <Link {...link({ node: t.tapestryKey }, { name: t.name })} className="explorer-link">{t.name || WORDS.X84}</Link>
+          </li>
+        ))}
       </ul>
     );
   } else if (tapestries.state === IN) {

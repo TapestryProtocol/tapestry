@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate, Outlet, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import { nodeAddressOf, nodePath } from '@tapestry/explorerAddress';
+import { Link, Navigate, Outlet, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { advancedOf, nodeAddressOf, nodePath, readRoute } from '@tapestry/explorerAddress';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { kindLine, orderChecks, seenFrom, sentenceOf, titleFail, wordOutcome } from '@tapestry/explorerWord';
+import { routeSeenFrom } from '@tapestry/explorerTrail';
 import { isNonWordKind } from '@tapestry/explorerNonWord';
+import { partHead } from '@tapestry/explorerPart';
+import { AdvancedShell } from './AdvancedPage';
 import FailurePanel from './FailurePanel';
 import KindLine from './KindLine';
 import Mark from './Mark';
 import NoNode from './NoNode';
 import NotFound from './NotFound';
-import { NonWordHead } from './NonWordPage';
+import { NonWordHead, nonWordHeadOf } from './NonWordPage';
+import Parts from './Parts';
 import { Bars } from './Reading';
+import SeenFromSwitch from './SeenFromSwitch';
 import { Card } from './ds/Card';
 import { Sentence } from './ValidationNodes';
 import WordTabs from './WordTabs';
@@ -25,6 +30,10 @@ import { useTrailLinks } from './useTrail';
  * tapestry-explorer-connections/0005 Decision 2 and Amendment 3): a key in another form moves to its short address,
  * and no key or two keys show the not-found card with no read. A key that names no node, or that is no tapestryKey at
  * all, draws the not-found card of P14 (NoNode, ADR tapestry-explorer-connections/0005 Decision 3).
+ *
+ * With ?advanced in its address (advancedOf; ADR tapestry-explorer-nodes/0004 Decision 3) the page is the node's
+ * Advanced: once the head reads, AdvancedShell stands in place of the word's or non-word node's shell, with the same
+ * kind line and title, and no check read, no tab of the node page and no switch.
  */
 
 const PAGE = '/api/tapestry/graph/list-validation-nodes';
@@ -34,14 +43,39 @@ const KEY_RE = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-
 
 const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
 
-function Head({ data, fail }) {
+// A word's kind line and block sentence, as its page and its Advanced both draw them (ADR tapestry-explorer-nodes/0004
+// Decision 3): a relationship's record (K19), a concept part (partHead), or a word of its concepts (kindLine).
+function wordHeadOf(data) {
   const line = kindLine(data.concepts.map((c) => ({ ...c, name: named(c.name) })), { relationshipRecord: data.relationshipRecord === true });
+  const pHead = line && line.id === 'K19' ? null : partHead(data.place, data.tapestry === true, WORDS);
+  const kind = line && line.id === 'K19'
+    ? WORDS.K19.kind
+    : (pHead
+      ? (pHead.isCompound ? parts(WORDS[pHead.kindId].kind, pHead.fills) : parts(WORDS[pHead.kindId], pHead.fills))
+      : parts(WORDS[line.id], line.fills));
+  const sentence = line && line.id === 'K19'
+    ? WORDS.K19.sentence
+    : (pHead ? (pHead.isCompound ? WORDS[pHead.sentenceId].sentence : WORDS[pHead.sentenceId]) : WORDS.T2);
+  return { kind, sentence };
+}
+
+function Head({ data, fail, seen, onChooseSeen }) {
+  const concepts = Array.isArray(data.concepts) ? data.concepts : [];
+  const { kind: kindValue, sentence: sentenceValue } = wordHeadOf(data);
   return (
     <>
       <div className="explorer-head">
-        <KindLine kind={line.id === 'K19' ? WORDS.K19.kind : parts(WORDS[line.id], line.fills)} />
-        <h1 className="h2">{named(data.node && data.node.name)}</h1>
-        <p className="body-small explorer-sentence">{line.id === 'K19' ? WORDS.K19.sentence : WORDS.T2}</p>
+        <KindLine kind={kindValue} />
+        <div className="explorer-title-row">
+          <h1 className="h2">{named(data.node && data.node.name)}</h1>
+          {concepts.length > 1 && <SeenFromSwitch concepts={concepts} seen={seen} onChoose={onChooseSeen} />}
+        </div>
+        <p className="body-small explorer-sentence">{sentenceValue}</p>
+        {concepts.length === 1 && (
+          <p className="body-small explorer-seen-line">
+            <Parts of={parts(WORDS.X125, { concept: named(concepts[0].name) })} />
+          </p>
+        )}
       </div>
       {fail && (
         <div className="explorer-title-fail">
@@ -49,7 +83,7 @@ function Head({ data, fail }) {
             <Mark mark="fails" />
             <span className="body-small"><Sentence of={sentenceOf(fail.reason, WORDS)} /></span>
           </p>
-          {fail.line && <p className="body-small">{WORDS[fail.line]}</p>}
+          {fail.line && <p className="body-small"><Sentence of={sentenceOf({ id: fail.line, fills: {} }, WORDS)} /></p>}
         </div>
       )}
     </>
@@ -57,7 +91,7 @@ function Head({ data, fail }) {
 }
 
 // A word with a row: the check read runs for both the head's title-fail block and Overview's marks.
-function CheckedWord({ nodeKey, data, seen, keptFrom, onReadStatus }) {
+function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus }) {
   const check = useReadOne(CHECK, { node: nodeKey, pov: 'everyone' }, (answer) => (Array.isArray(answer.checks) ? answer : null), onReadStatus);
   const answer = check.state === IN ? check.value : null;
   const rows = answer ? orderChecks(data.validationNodes, answer.checks).map((c, i) => ({ node: data.validationNodes[i], check: c })) : [];
@@ -65,7 +99,7 @@ function CheckedWord({ nodeKey, data, seen, keptFrom, onReadStatus }) {
   const title = named(data.node && data.node.name);
   return (
     <>
-      <Head data={data} fail={fail} />
+      <Head data={data} fail={fail} seen={seen} onChooseSeen={onChooseSeen} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
       <Outlet context={{ nodeKey, data, seen, check, onReadStatus }} />
     </>
@@ -73,11 +107,11 @@ function CheckedWord({ nodeKey, data, seen, keptFrom, onReadStatus }) {
 }
 
 // A word with no row: nothing checks it, and the check read is not sent.
-function UncheckedWord({ nodeKey, data, seen, keptFrom, onReadStatus }) {
+function UncheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus }) {
   const title = named(data.node && data.node.name);
   return (
     <>
-      <Head data={data} fail={null} />
+      <Head data={data} fail={null} seen={seen} onChooseSeen={onChooseSeen} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
       <Outlet context={{ nodeKey, data, seen, check: null, onReadStatus }} />
     </>
@@ -86,16 +120,18 @@ function UncheckedWord({ nodeKey, data, seen, keptFrom, onReadStatus }) {
 
 function NonWordShell({ nodeKey, data, onReadStatus }) {
   const location = useLocation();
+  const { advanced } = useTrailLinks();
   const relPath = nodePath(nodeKey, null, 'relationships');
   if (data.kind === 'change-entry' && location.pathname === relPath) {
     return <Navigate to={`${nodePath(nodeKey)}${location.search}`} replace />;
   }
-  const title = typeof data.workedOutName === 'string' && data.workedOutName !== '' ? data.workedOutName : WORDS.X84;
+  const title = (data.node && typeof data.node.name === 'string' && data.node.name !== '' ? data.node.name : null)
+    || (typeof data.workedOutName === 'string' && data.workedOutName !== '' ? data.workedOutName : WORDS.X84);
   return (
     <>
       <NonWordHead data={data} />
       {data.kind === 'change-entry'
-        ? <span className="explorer-tab explorer-tab-plain explorer-advanced-solo body-small">{WORDS.X126[2]}</span>
+        ? <Link to={advanced(nodeKey, null)} className="explorer-tab explorer-advanced-solo body-small">{WORDS.X126[2]}</Link>
         : <WordTabs nodeKey={nodeKey} title={title} from={null} />}
       <Outlet context={{ nodeKey, nonWord: data, onReadStatus }} />
     </>
@@ -125,52 +161,61 @@ function OneWord({ nodeKey }) {
   const from = search.get('from');
   const navigate = useNavigate();
   const location = useLocation();
-  const [page, setPage] = useState({ outcome: 'reading', data: null });
+  const [page, setPage] = useState({ outcome: 'reading', key: nodeKey, data: null });
   const [run, setRun] = useState(1);
   const [captionOn, setCaptionOn] = useState(false);
   useEffect(() => { setCaptionOn(true); }, []);
 
   useEffect(() => {
     let live = true;
+    setPage({ outcome: 'reading', key: nodeKey, data: null });
     (async () => {
       const { status, body } = await readAnswer(PAGE, { node: nodeKey, pov: 'everyone' });
       if (!live) return;
       let outcome = wordOutcome(status, body);
-      if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, data: null }); return; }
+      if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, key: nodeKey, data: null }); return; }
       if (outcome === 'not-word' || (outcome === 'not-found' && KEY_RE.test(nodeKey))) {
         const nw = await readAnswer(NON_WORD, { node: nodeKey, pov: 'everyone' });
         if (!live) return;
-        if (nw.status === 401 || nw.status === 403) { onReadStatus(nw.status); setPage({ outcome: 'refused', data: null }); return; }
-        if (nw.status === 404 && nw.body && nw.body.code === 'unknown-node') { setPage({ outcome: 'not-found', data: null }); return; }
+        if (nw.status === 401 || nw.status === 403) { onReadStatus(nw.status); setPage({ outcome: 'refused', key: nodeKey, data: null }); return; }
+        if (nw.status === 404 && nw.body && nw.body.code === 'unknown-node') { setPage({ outcome: 'not-found', key: nodeKey, data: null }); return; }
         if (nw.status !== 200 || !nw.body || nw.body.success !== true || !nw.body.data || typeof nw.body.data.kind !== 'string') {
-          setPage({ outcome: 'failed', data: null });
+          setPage({ outcome: 'failed', key: nodeKey, data: null });
           return;
         }
         if (isNonWordKind(nw.body.data.kind)) {
-          setPage({ outcome: 'non-word', data: nw.body.data });
+          setPage({ outcome: 'non-word', key: nodeKey, data: nw.body.data });
           return;
         }
-        setPage({ outcome: 'not-word', data: nw.body.data });
+        setPage({ outcome: 'not-word', key: nodeKey, data: nw.body.data });
         return;
       }
       if (outcome === 'word' && !Array.isArray(body.data.validationNodes)) outcome = 'failed';
-      setPage({ outcome, data: outcome === 'word' ? body.data : null });
+      setPage({ outcome, key: nodeKey, data: outcome === 'word' ? body.data : null });
     })();
     return () => { live = false; };
   }, [nodeKey, run, onReadStatus]);
 
-  useEffect(() => {
-    if (page.outcome === 'not-found') here({ key: nodeKey, gone: true });
-    else if (page.outcome === 'non-word') {
-      const data = page.data;
-      here({ key: nodeKey, name: data.workedOutName || (data.node && data.node.name) || null, place: null });
-    } else if (page.outcome === 'word' || page.outcome === 'not-word') {
-      const data = page.data;
-      here({ key: nodeKey, name: data.node && data.node.name, place: data.place === undefined ? null : data.place });
-    }
-  }, [here, nodeKey, page]);
+  const activePage = page.key === nodeKey ? page : { outcome: 'reading', key: nodeKey, data: null };
+  const routeFrom = routeSeenFrom(readRoute(search.get('route')));
+  const seen = activePage.outcome === 'word' ? seenFrom(activePage.data.concepts, from, routeFrom) : null;
 
-  const seen = page.outcome === 'word' ? seenFrom(page.data.concepts, from) : null;
+  useEffect(() => {
+    if (activePage.outcome === 'not-found') here({ key: nodeKey, gone: true });
+    else if (activePage.outcome === 'non-word') {
+      const data = activePage.data;
+      here({ key: nodeKey, name: (data.node && data.node.name) || data.workedOutName || null, place: null });
+    } else if (activePage.outcome === 'word' || activePage.outcome === 'not-word') {
+      const data = activePage.data;
+      here({
+        key: nodeKey,
+        name: data.node && data.node.name,
+        place: data.place === undefined ? null : data.place,
+        ...(activePage.outcome === 'word' && seen ? { seen } : {}),
+      });
+    }
+  }, [here, nodeKey, activePage, seen]);
+
   const pathname = location.pathname;
   const query = location.search;
   const state = location.state;
@@ -181,13 +226,21 @@ function OneWord({ nodeKey }) {
     navigate(`${pathname}?${next}`, { replace: true, state });
   }, [seen, from, pathname, navigate, query, state]);
 
+  const chooseSeen = useCallback((nextConcept) => {
+    if (!nextConcept || nextConcept === seen) return;
+    const next = new URLSearchParams(query);
+    next.set('from', nextConcept);
+    navigate(`${pathname}?${next}`, { replace: false, state });
+  }, [seen, pathname, query, navigate, state]);
+
   const readAgain = useCallback(() => {
-    setPage({ outcome: 'reading', data: null });
+    setPage({ outcome: 'reading', key: nodeKey, data: null });
     setRun((n) => n + 1);
-  }, []);
+  }, [nodeKey]);
 
   const keptFrom = typeof from === 'string' && from !== '' ? seen : null;
-  const reading = page.outcome === 'reading';
+  const inAdvanced = advancedOf(location.search) !== null;
+  const reading = activePage.outcome === 'reading';
   let body = null;
   if (reading) {
     body = (
@@ -196,22 +249,29 @@ function OneWord({ nodeKey }) {
         <Card className="explorer-mounted-card"><Bars /></Card>
       </>
     );
-  } else if (page.outcome === 'failed') {
+  } else if (activePage.outcome === 'failed') {
     body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisWord })} onTryAgain={readAgain} />;
-  } else if (page.outcome === 'not-found') {
+  } else if (activePage.outcome === 'not-found') {
     body = <NoNode tapestryKey={nodeKey} />;
-  } else if (page.outcome === 'not-word') {
-    body = <NotFound title={named(page.data.node && page.data.node.name)} />;
-  } else if (page.outcome === 'non-word') {
-    body = <NonWordShell nodeKey={nodeKey} data={page.data} onReadStatus={onReadStatus} />;
-  } else if (page.outcome === 'word') {
-    const Word = page.data.validationNodes.length ? CheckedWord : UncheckedWord;
-    body = <Word nodeKey={nodeKey} data={page.data} seen={seen} keptFrom={keptFrom} onReadStatus={onReadStatus} />;
+  } else if (activePage.outcome === 'not-word') {
+    body = <NotFound title={named(activePage.data.node && activePage.data.node.name)} />;
+  } else if (activePage.outcome === 'non-word' && inAdvanced) {
+    const { kind, title, caption } = nonWordHeadOf(activePage.data);
+    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={caption} word={false} from={null} onReadStatus={onReadStatus} />;
+  } else if (activePage.outcome === 'non-word') {
+    body = <NonWordShell nodeKey={nodeKey} data={activePage.data} onReadStatus={onReadStatus} />;
+  } else if (activePage.outcome === 'word' && inAdvanced) {
+    const { kind } = wordHeadOf(activePage.data);
+    const title = named(activePage.data.node && activePage.data.node.name);
+    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word from={keptFrom} onReadStatus={onReadStatus} />;
+  } else if (activePage.outcome === 'word') {
+    const Word = activePage.data.validationNodes.length ? CheckedWord : UncheckedWord;
+    body = <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} />;
   }
 
   return (
     <>
-      <p role="status" className="explorer-status body-small">{reading && captionOn ? fill(WORDS.X85[3], { name: FILLS.thisWord }) : null}</p>
+      <p role="status" className="explorer-status body-small">{reading && captionOn ? fill(WORDS.X85[3], { name: inAdvanced ? FILLS.thisNode : FILLS.thisWord }) : null}</p>
       {body}
     </>
   );

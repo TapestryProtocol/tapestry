@@ -1480,7 +1480,8 @@
   border-color: var(--text-muted);
 }
 
-/* Non-word nodes: standalone Advanced label and What changed sub-table (tapestry-explorer-nodes #2; ADR 0002). */
+/* Non-word nodes: the standalone Advanced link and What changed sub-table (tapestry-explorer-nodes #2; ADR 0002;
+   the link: tapestry-explorer-nodes #4, ADR 0004 Decision 8). */
 .explorer .explorer-advanced-solo {
   align-self: flex-start;
   padding-inline: 0;
@@ -1500,3 +1501,439 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* Word "Seen from" switch and single-concept line (tapestry-explorer-connections #3; ADR 0006). */
+.explorer .explorer-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.explorer .explorer-title-row > h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-seen-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.explorer .explorer-seen-term {
+  color: var(--text-body);
+}
+.explorer .explorer-seen-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: var(--line-1) solid var(--text-link);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text-link);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+.explorer .explorer-seen-menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: var(--z-menu);
+  min-width: var(--panel-w);
+  padding: var(--space-2);
+  background: var(--surface-card);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-lg);
+}
+:root[data-appearance="dark"] .explorer .explorer-seen-menu {
+  border-color: var(--text-muted);
+}
+.explorer .explorer-seen-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-seen-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text-link);
+  text-align: left;
+  cursor: pointer;
+}
+.explorer .explorer-seen-item-current {
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-seen-line {
+  color: var(--text-body);
+  max-width: var(--container-prose);
+}
+
+
+.explorer .explorer-part-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.explorer .explorer-part-values {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.explorer .explorer-enum-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-6);
+}
+@media (max-width: 760px) {
+  .explorer .explorer-enum-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Concept Pictures tab: three-view switcher (tapestry-explorer-search-tapestries #6; ADR 0002). */
+.explorer .explorer-picture-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.explorer a.explorer-choice {
+  text-decoration: none;
+  color: var(--text-link);
+}
+.explorer a.explorer-choice:hover {
+  color: var(--text-link);
+  text-decoration: underline;
+}
+.explorer .explorer-choice[aria-current="page"],
+.explorer a.explorer-choice[aria-current="page"]:hover {
+  border-color: var(--text-muted);
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+/* Frame body with docked/floating ListPanel and PreviewPanel (tapestry-explorer-finish #1; ADR 0001). */
+.explorer .explorer-body {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: var(--container-app);
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+.explorer .explorer-body .explorer-main {
+  flex: 1 1 var(--basis-work);
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.explorer .explorer-list-toggle {
+  flex-shrink: 0;
+}
+.explorer .explorer-list-panel,
+.explorer .explorer-preview-panel {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-card);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-2xl);
+  color: var(--text-body);
+}
+.explorer .explorer-list-panel {
+  width: var(--panel-list-w);
+}
+.explorer .explorer-preview-panel {
+  width: var(--panel-w);
+}
+.explorer .explorer-panel-floating {
+  position: absolute;
+  top: var(--space-6);
+  z-index: var(--z-panel);
+  box-shadow: var(--shadow-lg);
+}
+.explorer .explorer-list-panel.explorer-panel-floating {
+  left: var(--space-6);
+}
+.explorer .explorer-preview-panel.explorer-panel-floating {
+  right: var(--space-6);
+}
+:root[data-appearance="dark"] .explorer .explorer-panel-floating {
+  border-color: var(--text-muted);
+}
+.explorer .explorer-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.explorer .explorer-list-head-title {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-body);
+}
+.explorer .explorer-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.explorer .explorer-panel-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-list-bar {
+  width: 208px;
+  height: var(--skeleton-h);
+}
+.explorer .explorer-preview-bar-1 {
+  width: 160px;
+  height: var(--skeleton-h);
+}
+.explorer .explorer-preview-bar-2 {
+  width: 286px;
+  height: var(--skeleton-h);
+}
+.explorer .explorer-preview-bar-3 {
+  width: 240px;
+  height: var(--skeleton-h);
+}
+.explorer .explorer-list-filter-wrap {
+  width: 100%;
+}
+.explorer .explorer-list-filter {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--surface-muted);
+}
+.explorer .explorer-list-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-list-item {
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-list-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--control-h);
+  padding: var(--space-1) var(--space-2);
+}
+.explorer a.explorer-list-link {
+  color: var(--text-link);
+  text-decoration: none;
+}
+.explorer a.explorer-list-link:hover {
+  color: var(--text-link);
+  text-decoration: underline;
+}
+.explorer .explorer-list-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.explorer .explorer-list-rel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.explorer .explorer-list-row-current {
+  background: var(--tone-brand-bg);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-list-here {
+  color: var(--text-body);
+  font-weight: var(--font-weight-regular);
+}
+.explorer .explorer-list-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.explorer .explorer-preview-title-wrap {
+  min-width: 0;
+}
+.explorer .explorer-preview-kind {
+  margin: 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-preview-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-preview-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.explorer .explorer-preview-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.explorer .explorer-preview-label {
+  margin: 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-preview-val {
+  margin: 0;
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-preview-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+.explorer .explorer-preview-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.explorer .explorer-preview-join-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-preview-join-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer a.explorer-preview-row-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--text-link);
+  text-decoration: underline;
+}
+.explorer a.explorer-preview-row-link:hover {
+  color: var(--text-link);
+}
+.explorer .explorer-preview-foot {
+  display: flex;
+  align-items: center;
+}
+.explorer a.explorer-open-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--text-link);
+  color: var(--surface-card);
+  text-decoration: none;
+  font-weight: var(--font-weight-semibold);
+}
+.explorer a.explorer-open-link:hover {
+  color: var(--surface-card);
+  text-decoration: underline;
+}
+.explorer .explorer-table tbody tr.explorer-row-selected {
+  border-top: var(--line-1) solid var(--tone-brand-border);
+  border-bottom: var(--line-1) solid var(--tone-brand-border);
+}
+.explorer .explorer-table tbody tr.explorer-row-selected th,
+.explorer .explorer-table tbody tr.explorer-row-selected td {
+  background: var(--tone-brand-bg);
+}
+.explorer .explorer-table tbody tr.explorer-row-selected .explorer-name {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-col-preview,
+.explorer .explorer-cell-preview {
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* A node's Advanced, "Neo4j properties" (tapestry-explorer-nodes #4; ADR tapestry-explorer-nodes/0004 Decisions 3 and
+   4; R3-AdvancedNeo4j, R3-AdvancedTagNode). "Advanced" in a tab row is a plain .explorer-tab: no ground, no edge, the
+   link color, 44 px high. "Back to {name}" stands beside the title in .explorer-title-row. The field list is the card
+   "Fields"'s table (.explorer-field-list) in a card no wider than --container-prose; the key and the short address each
+   sit on one line with their copy button, wrapping anywhere. The raw table is a table card: "Property" at 30% and
+   "Value" at 70%, a hairline between rows, names and values in mono, wrapping anywhere, with no sort. */
+.explorer .explorer-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.explorer .explorer-advanced-copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.explorer .explorer-advanced-copy-row > .mono,
+.explorer .explorer-advanced-tag-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-advanced-tags {
+  gap: var(--space-2);
+}
+.explorer .explorer-advanced-raw {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-raw-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.explorer .explorer-raw-table th,
+.explorer .explorer-raw-table td {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-raw-table thead th {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-raw-table thead th:first-child {
+  width: 30%;
+}
+.explorer .explorer-raw-table thead th:last-child {
+  width: 70%;
+}
+.explorer .explorer-raw-table tr + tr {
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-raw-table tbody th {
+  font-weight: var(--font-weight-body);
+}
+.explorer .explorer-raw-table td {
+  white-space: pre-wrap;
+}

@@ -17,10 +17,10 @@ The second block lets a reader follow how the graph connects: addresses that car
 
 1. **Addresses that carry the route, the trail, and "Copy link"** (queue story 7). Promoted 2026-12-12, Loom A11.7. At planning the owner kept every address the Explorer wrote before this story: each opens as an address with no route.
 2. **Opening a node from its tapestryKey, and Not found** (queue story 8). Promoted 2026-12-12, Loom A11.8. At planning the owner named the tapestry skill as where agents read a node's link (PRD D62), left "Search the whole graph" off the not-found page until story 19, and had a mangled node address open the one tapestryKey it holds.
-3. **"Seen from"** (queue story 9). Not yet promoted.
+3. **"Seen from"** (queue story 9). Promoted 2026-12-13.
 4. **Links by key in a word** (queue story 10). Promoted 2026-12-13.
 5. **A word's Relationships tab** (queue story 11). Promoted 2026-12-12.
-6. **A set, a property, a JSON Schema node and a graph node** (queue story 12). Not yet promoted.
+6. **A set, a property, a JSON Schema node and a graph node** (queue story 12). Promoted 2026-12-13.
 7. **A relationship's page** (queue story 13). Promoted 2026-12-12.
 
 ## ADRs
