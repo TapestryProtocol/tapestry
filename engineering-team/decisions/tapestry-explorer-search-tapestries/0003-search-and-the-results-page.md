@@ -58,3 +58,9 @@ Add a pure CommonJS module with zero requires (aliased as `@tapestry/explorerSea
 - **`ui/src/pages/explorer/SearchResultsPage.jsx`:** Route `path: 'search'` (`P12`), showing `K25`, `<h1>` `X52`, total `X53`, mounted `<Card>` with 25 rows/page and `"Previous"` / `"Next"` (`X71`, `X72`), plus `B34` states (`< 2` chars `X56`, loading `X57` over 3 skeletons keeping prior rows, failure `X42` + `X33`, empty `X58`).
 - **`ui/src/pages/explorer/NoNode.jsx`:** Renders `WORDS.X51[1]` (`"Search the whole graph"`) as a `44 px` `<button type="button" className="body-small explorer-text-control explorer-no-node-link">` calling `focusSearch()`.
 - **`ui/src/pages/explorer/explorer.css`:** Token-only, zero-motion rules under `.explorer .explorer-search-*` (selection tint `--tone-brand-bg` / `--tone-brand-border`, `760 px` full-width panel, link hover color rules).
+
+## Consequences
+
+- Existing `graph search` callers and tests (`SR1`–`SR34`) stay unchanged while Explorer search evolves independently under `graph search-explorer`.
+- Prefix matching across node properties and separate `:NostrEventTag` nodes uses an `OR` Lucene clause in Neo4j followed by full multi-term intersection in JS up to `X.BOUND` (`5,000` nodes), which trades an upper bound for complete multi-field prefix coverage without modifying Neo4j index analyzers.
+- Tapestry-scoped search (`X11` and `X59` inside a tapestry tapestries story) will extend `search-explorer`, `SearchBox`, `SearchPanel`, and `SearchResultsPage` cleanly without altering the whole-graph contract established here.

@@ -118,14 +118,26 @@ test('SE-LIB-5: explorerWords carries all search word IDs verbatim from tapestry
   }
 });
 
-if (require.main === module) {
+async function run() {
+  let passed = 0;
   let failed = 0;
-  (async () => {
-    for (const t of tests) {
-      try { await t.fn(); console.log(`ok - ${t.name}`); }
-      catch (err) { failed += 1; console.error(`not ok - ${t.name}\n  ${err && err.stack ? err.stack : err}`); }
+  const failures = [];
+  for (const t of tests) {
+    try {
+      await t.fn();
+      console.log(`  PASS  ${t.name}`);
+      passed++;
+    } catch (err) {
+      console.log(`  FAIL  ${t.name}\n        ${err.message}`);
+      failures.push({ name: t.name, message: err.message });
+      failed++;
     }
-    process.exit(failed ? 1 : 0);
-  })();
+  }
+  console.log(`\ntapestry-explorer-search-lib: ${passed} passed, ${failed} failed`);
+  return { pass: passed, fail: failed, failures, skipped: 0 };
 }
-module.exports = { tests };
+
+if (require.main === module) {
+  run().then((r) => process.exit(r.fail ? 1 : 0));
+}
+module.exports = { run };
