@@ -97,7 +97,7 @@ const D1 = `${ADR} Decision 1`;
 const D2 = `${ADR} Decision 2`;
 const ANSWER_KEYS = ['concept', 'elements', 'pov', 'schemas'];
 const ENTRY_KEYS = ['built', 'builtAt', 'checks', 'element', 'json', 'node'];
-const CHECK_KEYS = ['cause', 'concept', 'findings', 'outcome', 'problem', 'schema'];
+const CHECK_KEYS = ['cause', 'concept', 'findings', 'olderWordSchema', 'outcome', 'problem', 'schema'];
 const FINDING_KEYS = ['keyword', 'params', 'path', 'schemaPath', 'words'];
 const INPUTS = ['concept', 'nodes', 'pov'];
 const SHARED = ['checkOf', 'findingOf', 'builtAtOf', 'FINDING', 'CHECK'];
@@ -570,7 +570,7 @@ test('CE13: _check.js exports checkOf, findingOf and builtAtOf as functions and 
   const p = sharedParts();
   const wrong = SHARED.filter((n) => p.types[n] !== (MOVED.includes(n) ? 'function' : 'object'));
   assert(wrong.length === 0, `_check.js exports the three functions and the two schemas (${D1}); got ${show(p.types)}`);
-  assert(p.CHECK && p.CHECK.type === 'object' && same(p.CHECK.required, ['schema', 'concept', 'outcome', 'cause', 'problem', 'findings']) && p.FINDING && p.FINDING.type === 'object', `CHECK requires schema, concept, outcome, cause, problem and findings, as check-node.js's did, and FINDING is an object schema; got ${show({ CHECK: p.CHECK && p.CHECK.required, FINDING: p.FINDING && p.FINDING.type })}`);
+  assert(p.CHECK && p.CHECK.type === 'object' && same(p.CHECK.required, ['schema', 'concept', 'outcome', 'cause', 'problem', 'findings', 'olderWordSchema']) && p.FINDING && p.FINDING.type === 'object', `CHECK requires schema, concept, outcome, cause, problem, findings and olderWordSchema, and FINDING is an object schema; got ${show({ CHECK: p.CHECK && p.CHECK.required, FINDING: p.FINDING && p.FINDING.type })}`);
   assert(same(p.items, p.CHECK), `check-node.js declares _check.js's CHECK as the items of its checks, so check-node's answer does not change (${D1}); got ${show(p.items).slice(0, 300)}`);
   const code = S.stripComments(fs.readFileSync(CHECK_NODE, 'utf8'));
   const defines = MOVED.filter((n) => new RegExp(`(?:^|[^\\w$.])(?:function\\s*\\*?\\s*${n}\\s*\\(|(?:const|let|var)\\s+${n}\\s*=)`, 'm').test(code));

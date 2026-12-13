@@ -141,6 +141,7 @@ const WORDS = {
   RS10: "The Explorer cannot read its JSON.",
   RS11: "The Explorer cannot use this JSON Schema.",
   RL1: "The Explorer only reads. An instance's owner builds words from the Dashboard.",
+  RL2: "An older JSON Schema of the concept **word** on this instance gives every word this reason. Nothing on this word needs changing. Reinstalling firmware fixes it.",
   RL4: "The Explorer could not check this word. Advanced shows its JSON as stored.",
   RL5: "The fault is in the JSON Schema. The Explorer can check no word against it.",
   RL6: "The Explorer only reads. It changes no word.",

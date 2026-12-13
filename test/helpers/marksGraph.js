@@ -128,7 +128,7 @@ function seedMarks({ owner = S.OWNER, ta = S.TA } = {}) {
   // ── the hand answers ──
   const ref = (id) => ({ tapestryKey: keys[id], name: names[id] });
   const conceptOf = (id, key) => ({ tapestryKey: keys[id], name: names[id], key });
-  const check = (schemaId, conceptId, key, outcome, findings = []) => ({ schema: ref(schemaId), concept: conceptOf(conceptId, key), outcome, cause: null, problem: null, findings });
+  const check = (schemaId, conceptId, key, outcome, findings = [], olderWordSchema = false) => ({ schema: ref(schemaId), concept: conceptOf(conceptId, key), outcome, cause: null, problem: null, olderWordSchema, findings });
   const CONTAINS = '#/properties/word/properties/wordTypes/contains';
   /** ontology's check of a word whose word types are WORD_TYPES: each item's const finding, then the contains finding. */
   const ontologyFails = () => check('ontology-schema', 'ontology', 'ontology', 'fails', [

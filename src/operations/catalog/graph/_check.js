@@ -29,6 +29,11 @@
  */
 
 const { readSchema, validatorOf } = require('./_schemas');
+const { carriedWordSchema } = require('../../../api/firmware/carried');
+
+const WORD_TYPES_PATH = 'word.wordTypes';
+const isWordTypesRs6 = (f) => f && (f.keyword === 'const' || f.keyword === 'enum')
+  && (f.path === WORD_TYPES_PATH || (typeof f.path === 'string' && f.path.startsWith(`${WORD_TYPES_PATH}.`)));
 
 /** The keywords whose findings carry `holds`, the value at the instance path. */
 const HOLDS = new Set(['const', 'enum', 'contains']);
@@ -92,9 +97,28 @@ function validatorFor(schema) {
   return v;
 }
 
+/**
+ * True when a failing check against the concept `word` has a const/enum finding on `word.wordTypes`, the instance
+ * carries firmware's `word` JSON Schema, and that firmware schema produces no such finding on the same `storedJson`
+ * (story tapestry-explorer-read #8, ADR 0008 Decision 3).
+ */
+function isOlderWordSchema(concept, findings, storedJson, opts) {
+  if (!concept || concept.key !== 'word' || !findings.some(isWordTypesRs6)) return false;
+  const raw = opts.carriedWordSchema !== undefined ? opts.carriedWordSchema : carriedWordSchema();
+  if (!raw) return false;
+  const fw = readSchema(typeof raw === 'string' ? raw : JSON.stringify(raw), 'carried firmware word schema');
+  if (fw.problem) return false;
+  const v = validatorFor(fw.schema);
+  if (v.problem) return false;
+  const r = v.check(storedJson);
+  if (r.fits) return true;
+  const fwFindings = r.errors.map((e, i) => findingOf(e, r.problems[i], fw.schema, storedJson));
+  return !fwFindings.some(isWordTypesRs6);
+}
+
 /** One check, by D59's four rules in order. `stored` is _word.js's storedJsonOf answer for the node. */
 function checkOf(s, concept, stored, opts = {}) {
-  const base = { schema: { tapestryKey: s.tapestryKey, name: s.name }, concept: { tapestryKey: concept.tapestryKey, name: concept.name, key: concept.key } };
+  const base = { schema: { tapestryKey: s.tapestryKey, name: s.name }, concept: { tapestryKey: concept.tapestryKey, name: concept.name, key: concept.key }, olderWordSchema: false };
   const label = `${concept.name ? `"${concept.name}"` : concept.tapestryKey}'s JSON schema node (${s.tapestryKey})`;
   const unusable = (problem) => ({ ...base, outcome: 'unchecked', cause: 'schema', problem, findings: [] });
   const read = readSchema(s.json, label);
@@ -108,7 +132,8 @@ function checkOf(s, concept, stored, opts = {}) {
   if (!stored.json) return { ...base, outcome: 'unchecked', cause: 'unreadable-json', problem: null, findings: [] };
   const r = v.check(stored.json);
   if (r.fits) return { ...base, outcome: 'passes', cause: null, problem: null, findings: [] };
-  return { ...base, outcome: 'fails', cause: null, problem: null, findings: r.errors.map((e, i) => findingOf(e, r.problems[i], read.schema, stored.json)) };
+  const findings = r.errors.map((e, i) => findingOf(e, r.problems[i], read.schema, stored.json));
+  return { ...base, outcome: 'fails', cause: null, problem: null, olderWordSchema: isOlderWordSchema(concept, findings, stored.json, opts), findings };
 }
 
 const REF = {
@@ -133,7 +158,7 @@ const FINDING = {
 
 const CHECK = {
   type: 'object',
-  required: ['schema', 'concept', 'outcome', 'cause', 'problem', 'findings'],
+  required: ['schema', 'concept', 'outcome', 'cause', 'problem', 'findings', 'olderWordSchema'],
   description: 'The node checked against one JSON Schema node of one of its concepts',
   properties: {
     schema: { type: 'object', required: ['tapestryKey', 'name'], properties: { ...REF }, description: 'The JSON Schema node' },
@@ -147,6 +172,7 @@ const CHECK = {
     cause: { type: 'string', nullable: true, enum: ['schema', 'no-json', 'no-document', 'unreadable-json', null], description: "schema: the JSON Schema can't be used; no-json: the store holds no Tapestry JSON for the node; no-document: relationship record holding no JSON document; unreadable-json: what it holds isn't an object, or can't be decoded; null when the check ran" },
     problem: { type: 'string', nullable: true, description: "With cause schema, why it can't be used, in _schemas.js's words; else null" },
     findings: { type: 'array', items: FINDING, description: 'With fails and no cause, one for each of ajv\'s errors, in its order; else empty' },
+    olderWordSchema: { type: 'boolean', description: "True when the check is against the concept word, fails with a const or enum finding on word.wordTypes, and the carried firmware's word JSON Schema does not produce that finding on the same Tapestry JSON; false otherwise or when no firmware files are carried" },
   },
 };
 

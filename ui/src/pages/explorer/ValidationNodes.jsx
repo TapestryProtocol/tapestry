@@ -56,7 +56,7 @@ function Reasons({ check, answer }) {
   return reasons.map((r, i) => (
     <div key={i} className="explorer-reason">
       <Reason reason={r} />
-      {lines[i] && <p className="body-small">{WORDS[lines[i]]}</p>}
+      {lines[i] && <p className="body-small"><Sentence of={sentenceOf({ id: lines[i], fills: {} }, WORDS)} /></p>}
     </div>
   ));
 }

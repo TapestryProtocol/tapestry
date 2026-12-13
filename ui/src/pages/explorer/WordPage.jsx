@@ -71,7 +71,7 @@ function Head({ data, fail, seen, onChooseSeen }) {
             <Mark mark="fails" />
             <span className="body-small"><Sentence of={sentenceOf(fail.reason, WORDS)} /></span>
           </p>
-          {fail.line && <p className="body-small">{WORDS[fail.line]}</p>}
+          {fail.line && <p className="body-small"><Sentence of={sentenceOf({ id: fail.line, fills: {} }, WORDS)} /></p>}
         </div>
       )}
     </>
