@@ -84,11 +84,14 @@ function UncheckedWord({ nodeKey, data, seen, keptFrom, onReadStatus }) {
 // The guard (ADR tapestry-explorer-connections/0004 Decision 2, as its Amendments 1 and 3 change it) reads the address
 // as it arrived, from the pathname rather than the router's param. One tapestryKey in another form moves to its short
 // address with replace, so Back skips what arrived; no key or two keys draw the not-found card with what the address
-// held, and send no read; what the routes take as they are opens the page, and its child routes take the rest.
+// held, and send no read. More path after a key written so moves to the word's address, or to its tab when the path
+// is that tab in other letters, keeping the query, before the page reads (Amendment 3, item 2, as review round 4
+// rewrote it). What the routes take as they are opens the page.
 export default function WordPage() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const at = nodeAddressOf(pathname);
   if (at && at.form === 'found') return <Navigate to={nodePath(at.key)} replace />;
+  if (at && at.form === 'more') return <Navigate to={`${nodePath(at.key, null, at.tab)}${search}`} replace />;
   if (at && at.form === 'none') return <NoNode tapestryKey={at.held} />;
   const key = at && at.form === 'open' ? at.key : null;
   return <OneWord key={key} nodeKey={key} />;
