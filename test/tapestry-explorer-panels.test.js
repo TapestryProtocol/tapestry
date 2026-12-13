@@ -281,12 +281,12 @@ function buildFixture() {
     },
     checks: {
       [rover]: {
-        tapestryKey: rover, element: true,
-        checks: [{ concept: dog, jsonSchema: dogSchema, conceptName: 'dog', built: true, json: 'present', outcome: 'fails', findings: [{ code: 'RS2', path: 'dog.breed' }] }],
+        node: rover, element: true,
+        checks: [{ concept: { tapestryKey: dog, name: 'dog' }, jsonSchema: { tapestryKey: dogSchema, name: 'JSON schema for dogs' }, outcome: 'fails', findings: [{ keyword: 'required', path: 'dog', missingProperty: 'breed' }] }],
       },
       [spot]: {
-        tapestryKey: spot, element: true,
-        checks: [{ concept: dog, jsonSchema: dogSchema, conceptName: 'dog', built: true, json: 'present', outcome: 'passes', findings: [] }],
+        node: spot, element: true,
+        checks: [{ concept: { tapestryKey: dog, name: 'dog' }, jsonSchema: { tapestryKey: dogSchema, name: 'JSON schema for dogs' }, outcome: 'fails', findings: [{ keyword: 'required', path: 'dog', missingProperty: 'coat' }] }],
       },
     },
     sets: {
@@ -297,7 +297,7 @@ function buildFixture() {
     },
     properties: {
       [dog]: [
-        { tapestryKey: propBreed, name: 'breed', primary: false, type: 'string', required: true, parents: [{ tapestryKey: dog, name: 'dog' }], valuesFrom: [{ tapestryKey: breed, name: 'dog breed' }] },
+        { tapestryKey: propBreed, name: 'breed', primary: false, type: 'string', required: true, parents: [{ tapestryKey: dog, name: 'dog' }], valuesFrom: [{ concept: { tapestryKey: breed, name: 'dog breed' } }] },
       ],
     },
     core: {
@@ -396,7 +396,7 @@ async function openApp(initialUrl, { windowWidth = 1280, holdEndpoint = null, fa
     }
     if (u.pathname === '/api/tapestry/graph/check-node') {
       const entry = fix.checks[nKey];
-      return jsonResp(200, { success: true, data: entry ? entry.checks : [] });
+      return jsonResp(200, { success: true, data: { built: true, json: 'present', checks: entry ? entry.checks : [] } });
     }
     if (u.pathname === '/api/tapestry/graph/list-validation-nodes') {
       return jsonResp(200, {

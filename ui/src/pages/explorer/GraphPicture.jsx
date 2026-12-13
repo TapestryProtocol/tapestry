@@ -15,6 +15,7 @@ import PictureCanvas from './PictureCanvas';
 import PictureCard from './PictureCard';
 import PictureFoot from './PictureFoot';
 import { FAILED, IN, READING, useReadOne } from './readAll';
+import { usePanels } from './PanelsContext';
 
 /**
  * The picture of a graph (story tapestry-explorer-search-tapestries/3; ADR tapestry-explorer-search-tapestries/0001
@@ -39,6 +40,7 @@ export default function GraphPicture({
   onReadStatus,
 }) {
   const read = useReadOne(PICTURE_API, { pov: 'everyone' }, pickPicture, onReadStatus);
+  const { openPreview, closePreview } = usePanels();
   const [filterText, setFilterText] = useState('');
   const [mode, setMode] = useState('reading');
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
@@ -49,36 +51,6 @@ export default function GraphPicture({
 
   const picture = read.state === IN && read.value ? read.value : EMPTY_DATA;
   const zoom = ZOOM_STEPS[zoomIndex];
-
-  const handleSelectConcept = useCallback((conceptKey) => {
-    setSelectedConcept((prev) => (prev === conceptKey ? null : conceptKey));
-    setSelectedOwnConcept(null);
-    setSelectedLineId(null);
-  }, []);
-
-  const handleSelectOwnConcept = useCallback((conceptKey) => {
-    setSelectedConcept(conceptKey);
-    setSelectedOwnConcept((prev) => (prev === conceptKey ? null : conceptKey));
-    setSelectedLineId(null);
-  }, []);
-
-  const handleSelectLine = useCallback((lineId) => {
-    setSelectedLineId((prev) => (prev === lineId ? null : lineId));
-    setSelectedOwnConcept(null);
-  }, []);
-
-  const handleToggleType = useCallback((type) => {
-    setPressedTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
-  }, []);
-
-  const handleModeChange = useCallback((nextMode) => {
-    setMode(nextMode);
-    setZoomIndex(DEFAULT_ZOOM_INDEX);
-  }, []);
-
-  const handleZoomStep = useCallback((delta) => {
-    setZoomIndex((idx) => stepZoom(idx, delta));
-  }, []);
 
   const layout = useMemo(() => layoutGraphPicture({
     pairs: picture.pairs,
@@ -92,6 +64,86 @@ export default function GraphPicture({
     WORDS,
     fill,
   }), [picture, pressedTypes, selectedConcept, filterText, cols, scope]);
+
+  const handleSelectConcept = useCallback((conceptKey) => {
+    setSelectedConcept((prev) => {
+      const next = prev === conceptKey ? null : conceptKey;
+      if (next) {
+        const pair = picture.pairs.find((p) => p.concept && p.concept.tapestryKey === conceptKey);
+        openPreview({ kind: 'concept', key: conceptKey, name: (pair && pair.concept && pair.concept.name) || WORDS.X84 });
+      } else {
+        closePreview();
+      }
+      return next;
+    });
+    setSelectedOwnConcept(null);
+    setSelectedLineId(null);
+  }, [picture.pairs, openPreview, closePreview]);
+
+  const handleSelectOwnConcept = useCallback((conceptKey) => {
+    setSelectedConcept(conceptKey);
+    setSelectedOwnConcept((prev) => {
+      const next = prev === conceptKey ? null : conceptKey;
+      if (next) {
+        const pair = picture.pairs.find((p) => p.concept && p.concept.tapestryKey === conceptKey);
+        const cName = (pair && pair.concept && pair.concept.name) || WORDS.X84;
+        const items = ((pair && pair.ownProperties) || []).map((p) => ({
+          key: p.tapestryKey,
+          name: p.name || WORDS.X84,
+          sentence: fill(WORDS.RT1, { property: p.name || WORDS.X84, concept: cName }),
+        }));
+        openPreview({ kind: 'own-properties', conceptKey, name: cName, items });
+      } else {
+        closePreview();
+      }
+      return next;
+    });
+    setSelectedLineId(null);
+  }, [picture.pairs, openPreview, closePreview]);
+
+  const handleSelectLine = useCallback((lineId) => {
+    setSelectedLineId((prev) => {
+      const next = prev === lineId ? null : lineId;
+      if (next) {
+        const line = layout.lines.find((l) => l.id === lineId);
+        if (line && line.kind === 'dashed') {
+          const items = (line.items || []).map((it) => ({
+            type: it.type,
+            fromKey: it.from && it.from.tapestryKey,
+            toKey: it.to && it.to.tapestryKey,
+            linkLabel: (it.to && it.to.name) || it.type,
+            sentence: line.accessibleName,
+            inTapestry: Boolean(it.inTapestry),
+          }));
+          openPreview({ kind: 'dashed-join', id: line.id, name: WORDS.L9, items, inTapestry: scope === 'tapestry' });
+        } else if (line) {
+          openPreview({
+            kind: 'relationship',
+            relationship: { type: line.type, from: line.from, to: line.to },
+            name: line.type,
+            sentence: line.accessibleName,
+          });
+        }
+      } else {
+        closePreview();
+      }
+      return next;
+    });
+    setSelectedOwnConcept(null);
+  }, [layout.lines, scope, openPreview, closePreview]);
+
+  const handleToggleType = useCallback((type) => {
+    setPressedTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
+  }, []);
+
+  const handleModeChange = useCallback((nextMode) => {
+    setMode(nextMode);
+    setZoomIndex(DEFAULT_ZOOM_INDEX);
+  }, []);
+
+  const handleZoomStep = useCallback((delta) => {
+    setZoomIndex((idx) => stepZoom(idx, delta));
+  }, []);
 
   const fit = useMemo(() => layoutFitAll({
     pairs: picture.pairs,

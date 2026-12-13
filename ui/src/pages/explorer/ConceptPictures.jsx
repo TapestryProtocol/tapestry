@@ -14,6 +14,7 @@ import { FAILED, READING, useReadAll } from './readAll';
 import PictureCard from './PictureCard';
 import PictureCanvas from './PictureCanvas';
 import PictureFoot from './PictureFoot';
+import { usePanels } from './PanelsContext';
 
 const VIEW_SPECS = {
   main: {
@@ -41,6 +42,7 @@ const VIEW_SPECS = {
 
 function PictureView({ conceptKey, conceptName, view, onReadStatus }) {
   const spec = VIEW_SPECS[view];
+  const { openPreview, closePreview } = usePanels();
   const query = useMemo(() => ({ concept: conceptKey, pov: 'everyone' }), [conceptKey]);
   const read = useReadAll(spec.endpoint, query, spec.field, onReadStatus);
 
@@ -127,12 +129,39 @@ function PictureView({ conceptKey, conceptName, view, onReadStatus }) {
           selectedOwnConcept={null}
           onSelectConcept={(k) => {
             setSelectedLineId(null);
-            setSelectedKey((cur) => (cur === k ? null : k));
+            setSelectedKey((cur) => {
+              const next = cur === k ? null : k;
+              if (next && built.layout) {
+                const card = built.layout.cards.find((c) => c.key === k);
+                const cName = (card && card.shownName) || WORDS.X84;
+                const kind = view === 'main' && k === conceptKey ? 'concept' : view === 'set-tree' ? 'set' : view === 'property-tree' && card && card.roleCaption !== WORDS.X183[2] ? 'property' : 'word';
+                openPreview({ kind, key: k, name: cName, conceptKey, roleCaption: card && card.roleCaption });
+              } else {
+                closePreview();
+              }
+              return next;
+            });
           }}
           onSelectOwnConcept={() => {}}
           onSelectLine={(id) => {
             setSelectedKey(null);
-            setSelectedLineId((cur) => (cur === id ? null : id));
+            setSelectedLineId((cur) => {
+              const next = cur === id ? null : id;
+              if (next && built.layout) {
+                const line = built.layout.lines.find((l) => l.id === id);
+                if (line) {
+                  openPreview({
+                    kind: 'relationship',
+                    name: line.type || WORDS.K20.kind,
+                    sentence: line.accessibleName,
+                    route: false,
+                  });
+                }
+              } else {
+                closePreview();
+              }
+              return next;
+            });
           }}
           onZoomStep={handleZoomStep}
         />

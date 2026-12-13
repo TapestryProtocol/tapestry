@@ -14,6 +14,7 @@ import Skeleton from './Skeleton';
 import FailurePanel from './FailurePanel';
 import NothingToShow from './NothingToShow';
 import { readAll } from './readAll';
+import { buildTableListSnapshot, usePanels } from './PanelsContext';
 
 /**
  * The Concepts table: every concept header of the whole graph, seen from everyone's point of view
@@ -52,6 +53,7 @@ const descriptionOf = (row) => (typeof row.description === 'string' && row.descr
 
 export default function ConceptsTable({ onReadStatus }) {
   const { link } = useTrailLinks();
+  const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const [names, setNames] = useState(NAMES.reading);
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState(COUNTS.pending);
@@ -184,9 +186,20 @@ export default function ConceptsTable({ onReadStatus }) {
       if (state === COUNTS.pending) return <span className="explorer-bar explorer-bar-sits" aria-hidden="true" />;
       return WORDS.X40[1];
     };
+    const choiceLabel = view.choice === 'all'
+      ? null
+      : fill(WORDS.X87[CHOICES.indexOf(view.choice)], { n: '' }).replace(/\*\*/g, '').trim();
+    const openConceptList = () => openListFromTable(buildTableListSnapshot({
+      table: 'concepts',
+      choiceLabel,
+      rows,
+      view,
+      spec,
+      mapRow: (r) => ({ rowKey: r.tapestryKey, name: nameOf(r) || WORDS.X84, lines: [nameOf(r) || WORDS.X84], target: { concept: r.tapestryKey } }),
+    }));
     const nameCell = (row) => {
       const name = nameOf(row) || <span className="caption">{WORDS.X84}</span>;
-      return <Link {...link({ concept: row.tapestryKey }, { table: 'concepts', name: nameOf(row) })} className="explorer-link">{name}</Link>;
+      return <Link {...link({ concept: row.tapestryKey }, { table: 'concepts', name: nameOf(row) })} onClick={openConceptList} className="explorer-link">{name}</Link>;
     };
     return [
       { key: 'name', term: WORDS.X86[0], width: '30%', cell: nameCell },
@@ -236,6 +249,9 @@ export default function ConceptsTable({ onReadStatus }) {
           : null}
         wide
         address={location.key}
+        selectedKey={selectedPreviewKey}
+        previewKey={(row) => `concept:${row.tapestryKey}`}
+        onPreview={(row) => openPreview({ kind: 'concept', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, hasSuperset: row.hasSuperset, row })}
       />
     );
   }

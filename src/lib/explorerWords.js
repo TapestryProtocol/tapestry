@@ -307,6 +307,21 @@ const WORDS = {
   X156: 'It lists {n} nodes and {m} relationships.',
   X157: 'Read this tapestry as the graph in view',
   X158: 'Open the concept **{concept}**',
+  // Story tapestry-explorer-finish #1 (ADR tapestry-explorer-finish/0001): the list panel and the preview panel.
+  X16: ['Show list', 'Hide list'],
+  X20: 'You are here',
+  X69: 'Preview',
+  X187: ["The tapestry's own list names this relationship.", "The tapestry's own list does not name this relationship."],
+  X191: '{concept} · {table} · {choice}',
+  X192: ['Previous 25', 'Next 25'],
+  X193: 'No row matches “{text}”.',
+  X194: ['Open', 'Close'],
+  X195: ['Reading {name}…', 'Reading the rows of {table}…'],
+  AN1: 'Preview {name}',
+  AN4: 'Open {name}',
+  AN5: 'Close the preview',
+  AN6: 'Close the list',
+  L13: 'List of the {table} of {concept}',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
