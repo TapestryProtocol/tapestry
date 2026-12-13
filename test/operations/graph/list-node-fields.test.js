@@ -62,7 +62,7 @@ const NODES = path.join(ROOT, 'src/operations/catalog/graph/_nodes.js');
 const STORE = path.join(ROOT, 'src/lib/tapestry-store.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const ADR = 'ADR tapestry-explorer-read/0006';
-const ANSWER_KEYS = ['concepts', 'header', 'json', 'node', 'pov', 'schemas', 'sections'];
+const ANSWER_KEYS = ['concepts', 'enumerated', 'header', 'json', 'node', 'pov', 'schemas', 'sections'];
 const CONCEPT_KEYS = ['key', 'name', 'tapestryKey'];
 const SCHEMA_KEYS = ['concept', 'fields', 'schema'];
 const INPUTS = ['node', 'pov'];
@@ -279,6 +279,7 @@ function compare(d, seed, id, want) {
   assert(same(d.sections, want.sections), `${id}: sections are the Tapestry JSON's members named word, conceptHeader or one of its concepts' keys, as stored, nothing else; {} with no Tapestry JSON or one it can't read (${ADR} Decision 1); got members ${show(Object.keys(d.sections))} ${canon(d.sections).slice(0, 600)}, want ${show(Object.keys(want.sections))} ${canon(want.sections).slice(0, 600)}`);
   for (const s of d.schemas) assert(s && same(Object.keys(s).sort(), SCHEMA_KEYS) && s.schema && same(Object.keys(s.schema).sort(), ['name', 'tapestryKey']) && s.concept && same(Object.keys(s.concept).sort(), CONCEPT_KEYS), `${id}: a schema is { schema: { tapestryKey, name }, concept: { tapestryKey, name, key }, fields } (${ADR} Decision 1); got ${show(s)}`);
   assert(same(d.schemas, want.schemas), `${id}: one for each JSON Schema node of its concepts, by concept name, then schema name, then the schema's tapestryKey, then the concept's, each with the fields its JSON Schema names in the concept's section, in the JSON Schema's order (null when it can't be used) (${ADR} Decisions 1 and 2); got ${show(brief(d.schemas))}, want ${show(brief(want.schemas))}`);
+  assert(same(d.enumerated, want.enumerated || []), `${id}: enumerated array matches; got ${show(d.enumerated)}`);
 }
 
 test('LF1: it is listed for an admin as a GET read for the owner and admins, with inputs node and pov alone and its refusals; /docs lists it; node is a required tapestryKey and pov is reads.js\'s; the catalog\'s §1 has its row after list-node-concepts, citing ADR tapestry-explorer-read/0006, and "At a glance" counts it among the graph reads', () => {
@@ -502,6 +503,50 @@ test('LF10: _word.js exports schemaOrder, check-node\'s order unchanged: concept
   for (const name of ['schemaOrder', 'fieldsNamed']) {
     assert(fromWord(lf, name) && !defines(lf, name), `${NAME}.js takes ${name} from ./_word and defines none of its own (${ADR} Decisions 2 and 3: one rule for both reads)`);
   }
+});
+
+test('LF11: enumerated lists top-level properties reached by ENUMERATES from a concept Superset, excluding ENUMERATES to JSONSchema or from an ordinary Set (story tapestry-explorer-connections #4)', () => {
+  needDecl();
+  const { emptyState, writeState } = require('../../helpers/graphFake');
+  const uk = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const s = emptyState();
+  const add = (n, labels, props = {}) => {
+    const node = { eid: s.nextEid++, labels, props: { tapestryKey: uk(n), ...props } };
+    s.nodes.push(node);
+    return node;
+  };
+  const link = (a, type, b) => { s.rels.push({ eid: s.nextEid++, type, from: a.eid, to: b.eid, props: {} }); };
+  const ta = S.TA;
+  const hDog = add(1, ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: `39998:${ta}:dog`, name: 'dog' });
+  const supDog = add(2, ['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: `39999:${ta}:dog-sup`, name: 'sup dog' });
+  const ppDog = add(3, ['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], { uuid: `39999:${ta}:dog-pp`, name: 'dog' });
+  const schDog = add(4, ['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], { uuid: `39999:${ta}:dog-sch`, name: 'dog schema' });
+  const pTerms = add(5, ['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], { uuid: `39999:${ta}:terms`, name: 'glossaryTerms' });
+  const pSetOnly = add(6, ['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], { uuid: `39999:${ta}:set-only`, name: 'setOnly' });
+  const hGlos = add(7, ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: `39998:${ta}:glos`, name: 'physics glossary entry' });
+  const supGlos = add(8, ['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: `39999:${ta}:glos-sup`, name: 'sup glos' });
+  const ordSet = add(9, ['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], { uuid: `39999:${ta}:ord-set`, name: 'ordinary set' });
+  const rover = add(10, ['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: `39999:${S.OWNER}:rover`, name: 'Rover' });
+  link(hDog, 'IS_THE_CONCEPT_FOR', supDog);
+  link(ppDog, 'IS_THE_PRIMARY_PROPERTY_FOR', hDog);
+  link(schDog, 'IS_THE_JSON_SCHEMA_FOR', hDog);
+  link(pTerms, 'IS_A_PROPERTY_OF', ppDog);
+  link(pSetOnly, 'IS_A_PROPERTY_OF', ppDog);
+  link(hGlos, 'IS_THE_CONCEPT_FOR', supGlos);
+  link(supDog, 'HAS_ELEMENT', rover);
+  link(supGlos, 'ENUMERATES', pTerms); // valid superset -> property
+  link(supGlos, 'ENUMERATES', schDog); // excluded: target is JSONSchema
+  link(ordSet, 'ENUMERATES', pSetOnly); // excluded: source is plain Set, not Superset
+
+  const dir = tmp(`${NAME}-enum-`);
+  const file = path.join(dir, 'graph.json');
+  writeState(file, s);
+  const res = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests: [
+    get('rover', { node: rover.props.tapestryKey, pov: 'everyone' }),
+  ] }] }, { dir }));
+  const data = ok(res, 'rover');
+  const want = [{ concept: hDog.props.tapestryKey, field: 'glossaryTerms', source: { tapestryKey: hGlos.props.tapestryKey, name: 'physics glossary entry' } }];
+  assert(same(data.enumerated, want), `LF11: enumerated mismatches; got ${show(data.enumerated)}, want ${show(want)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

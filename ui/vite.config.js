@@ -58,6 +58,8 @@ const explorerPictureCore = fileURLToPath(new URL('../src/lib/explorerPicture.js
 const explorerWordRelationshipsCore = fileURLToPath(new URL('../src/lib/explorerWordRelationships.js', import.meta.url))
 // A relationship's page rules, sentences and property formatting (ADR tapestry-explorer-connections/0003).
 const explorerRelationshipCore = fileURLToPath(new URL('../src/lib/explorerRelationship.js', import.meta.url))
+// Links by key parsing, accessible names and caption rules (ADR tapestry-explorer-connections/0004).
+const explorerLinksCore = fileURLToPath(new URL('../src/lib/explorerLinks.js', import.meta.url))
 
 export default defineConfig({
   plugins: [react()],
@@ -84,13 +86,14 @@ export default defineConfig({
       '@tapestry/explorerPicture': explorerPictureCore,
       '@tapestry/explorerWordRelationships': explorerWordRelationshipsCore,
       '@tapestry/explorerRelationship': explorerRelationshipCore,
+      '@tapestry/explorerLinks': explorerLinksCore,
     },
   },
   build: {
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /node_modules/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /node_modules/],
     },
   },
   server: {

@@ -14,9 +14,12 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
 const { readSchema, validatorOf } = require('./_schemas');
+const { rel } = require('./_concepts');
 // The walk up from a node, its refusal of a node no node has, the order of the schemas, the fields a JSON Schema names,
-// and the store's entry (ADR 0006 Decisions 1 to 3).
-const { wordOf, schemaOrder, fieldsNamed, storedJsonOf, UNKNOWN_NODE } = require('./_word');
+// and the store's entry (ADR 0006 Decisions 1 to 3; ADR connections/0004 Decision 1).
+const { wordOf, schemaOrder, fieldsNamed, storedJsonOf, sectionsOf, UNKNOWN_NODE } = require('./_word');
+
+const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The fields a JSON Schema node names in its concept's section, or null when the concept has no key or check-node can't use the JSON Schema. */
 function fieldsOf(s, concept) {
@@ -26,11 +29,40 @@ function fieldsOf(s, concept) {
   return fieldsNamed(read.schema, concept.key);
 }
 
-/** With the Tapestry JSON held, its members named word, conceptHeader or one of the concepts' keys, as stored; else {}. */
-function sectionsOf(stored, concepts) {
-  if (!stored.json) return {};
-  const names = new Set(['word', 'conceptHeader', ...concepts.map((c) => c.key).filter((k) => k !== null)]);
-  return Object.fromEntries(Object.keys(stored.json).filter((k) => names.has(k)).map((k) => [k, stored.json[k]]));
+/**
+ * Top-level properties under the node's concepts pointed to by ENUMERATES from a concept's Superset
+ * (excluding ENUMERATES to JSONSchema or starting from a non-superset Set).
+ */
+async function enumeratedOf(read, concepts) {
+  const keys = concepts.map((c) => c.tapestryKey).filter(Boolean);
+  if (!keys.length) return [];
+  const T = rel();
+  const rows = await read(
+    `MATCH (h:TapestryNode)
+     WHERE h.tapestryKey IN $keys AND (h:ConceptHeader OR h:ListHeader)
+     MATCH (h)<-[:${T.PRIMARY}]-(pp:Property)<-[:${T.MEMBER}]-(p:Property)<-[:${T.ENUM}]-(sup:Superset)<-[:${T.INIT}]-(src)
+     WHERE (src:ConceptHeader OR src:ListHeader) AND src.tapestryKey IS NOT NULL AND src.tapestryKey <> '{}'
+     RETURN DISTINCT h.tapestryKey AS concept, p.name AS field,
+            src.tapestryKey AS sourceKey, coalesce(src.tapestryValue, src.name) AS sourceName`,
+    { keys },
+  );
+  const out = [];
+  const seen = new Set();
+  for (const r of rows) {
+    if (typeof r.concept !== 'string' || typeof r.field !== 'string' || typeof r.sourceKey !== 'string') continue;
+    const id = `${r.concept}\0${r.field}\0${r.sourceKey}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      concept: r.concept,
+      field: r.field,
+      source: {
+        tapestryKey: r.sourceKey,
+        name: typeof r.sourceName === 'string' && r.sourceName !== '' ? r.sourceName : null,
+      },
+    });
+  }
+  return out.sort((a, b) => byCode(a.concept, b.concept) || byCode(a.field, b.field) || byCode(a.source.tapestryKey, b.source.tapestryKey));
 }
 
 const REF = {
@@ -53,7 +85,8 @@ module.exports = {
   description: [
     "For a node (`node`, its tapestryKey): `header` says whether it is labelled ConceptHeader or ListHeader. `json` says what the Tapestry LMDB holds for it, as `graph check-node` answers it: `held`, `missing` (no entry, or one with no data) or `unreadable` (data that isn't an object, or an entry the store can't decode). `concepts` lists its concepts as `graph list-node-concepts` does, by name, each as { tapestryKey, name, key }, without their sets.",
     "`sections` holds, when the Tapestry JSON is held, each of its top-level sections named word, conceptHeader or one of the concepts' keys, as stored. A section it lacks is absent, and nothing else is there. With no Tapestry JSON, or one that can't be read, it is {}.",
-    "`schemas` holds one for each JSON Schema node of its concepts, those `graph list-validation-nodes` lists, as { schema, concept, fields }, in `graph check-node`'s order: by concept name, then schema name, then the schema's tapestryKey. `fields` are the fields the JSON Schema names in its concept's section: the keys of its properties[key].properties, in its order, or none when its section names none that way. It follows no $ref and no allOf, as `graph describe-concept` doesn't. `fields` is null when the concept has no key, or when the JSON Schema can't be used (its json tag can't be read as the derive step reads it, or it doesn't compile).",
+    "`schemas` holds one for each JSON Schema node of its concepts, those `graph list-validation-nodes` lists, as schema, concept and fields, in `graph check-node`'s order: by concept name, then schema name, then the schema's tapestryKey. `fields` are the fields the JSON Schema names in its concept's section: the keys of its properties[key].properties, in its order, or none when its section names none that way. It follows no $ref and no allOf, as `graph describe-concept` doesn't. `fields` is null when the concept has no key, or when the JSON Schema can't be used (its json tag can't be read as the derive step reads it, or it doesn't compile).",
+    "`enumerated` lists each top-level property of the node's concepts whose incoming ENUMERATES edge starts at a concept's Superset (concept, field, and source tapestryKey and name).",
     "Read from a point of view, the owner's by default or `pov=everyone`: the point of view decides nothing here, and the answer says which it read from. No paging. Changes nothing, the store included.",
   ].join('\n\n'),
   inputs: {
@@ -61,10 +94,10 @@ module.exports = {
     pov: R.POV_INPUT,
   },
   result: {
-    description: 'The node, the point of view, whether it is a header, what the store holds for it, its concepts, the sections of its Tapestry JSON and each JSON Schema node with the fields it names',
+    description: 'The node, the point of view, whether it is a header, what the store holds for it, its concepts, the sections of its Tapestry JSON, each JSON Schema node with the fields it names, and enumerated field sources',
     schema: {
       type: 'object',
-      required: ['node', 'pov', 'header', 'json', 'concepts', 'sections', 'schemas'],
+      required: ['node', 'pov', 'header', 'json', 'concepts', 'sections', 'schemas', 'enumerated'],
       properties: {
         node: { type: 'string', description: 'The tapestryKey asked' },
         pov: R.POV,
@@ -85,6 +118,19 @@ module.exports = {
             },
           },
         },
+        enumerated: {
+          type: 'array',
+          description: 'Top-level properties of its concepts enumerated by a concept superset',
+          items: {
+            type: 'object',
+            required: ['concept', 'field', 'source'],
+            properties: {
+              concept: { type: 'string', description: 'The concept header tapestryKey holding the field' },
+              field: { type: 'string', description: 'The top-level property field name' },
+              source: { type: 'object', required: ['tapestryKey', 'name'], properties: { ...REF }, description: 'The concept header whose superset enumerates this field' },
+            },
+          },
+        },
       },
     },
   },
@@ -98,6 +144,7 @@ module.exports = {
     const concepts = word.concepts.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name, key: c.key }));
     const byKey = new Map(concepts.map((c) => [c.tapestryKey, c]));
     const stored = storedJsonOf(key);
+    const enumerated = await enumeratedOf(read, concepts);
     return {
       node: key,
       pov: { name: pov.name, observer: pov.observer, cutoff: pov.cutoff, scored: pov.scored },
@@ -109,6 +156,7 @@ module.exports = {
         const concept = byKey.get(s.concept);
         return { schema: { tapestryKey: s.tapestryKey, name: s.name }, concept, fields: fieldsOf(s, concept) };
       }).sort(schemaOrder),
+      enumerated,
     };
   },
 };

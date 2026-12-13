@@ -1432,3 +1432,31 @@
   width: var(--input-w);
   height: var(--skeleton-h);
 }
+
+/* Links by key in WordFields (tapestry-explorer-connections #4; ADR 0004). */
+.explorer .explorer-field-caption {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+}
+.explorer .explorer-text-link-wrap {
+  position: relative;
+  display: inline;
+}
+.explorer .explorer-link-hint {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: var(--space-1);
+  z-index: var(--z-hint);
+  max-width: var(--panel-w);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--text-body);
+  box-shadow: var(--shadow-lg);
+  white-space: normal;
+}
+:root[data-appearance="dark"] .explorer .explorer-link-hint {
+  border-color: var(--text-muted);
+}
