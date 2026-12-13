@@ -1,20 +1,23 @@
 import { NavLink } from 'react-router-dom';
 import { WORDS, fill } from '@tapestry/explorerWords';
-import { TABS, conceptPath } from '@tapestry/explorerAddress';
+import { TABS } from '@tapestry/explorerAddress';
+import { useTrailLinks } from './useTrail';
 
 /**
  * A concept's tabs (ADR tapestry-explorer-read/0003 Decision 5; ADR tapestry-explorer-read/0004 Decision 4; design
  * guide B24): X177's first six, one for each entry of TABS, each a router link to its own address, so a press adds an
  * entry to the browser's history. They stand in a nav named by L4 with the page's title. The tab in view carries
- * aria-current="page"; "Overview" matches its own address alone.
+ * aria-current="page"; "Overview" matches its own address alone. Each tab keeps the trail's route (rule g; ADR
+ * tapestry-explorer-connections/0001 Decision 6).
  */
 export default function Tabs({ conceptKey, title }) {
+  const { tab: tabAddress } = useTrailLinks();
   return (
     <nav className="explorer-tabs" aria-label={fill(WORDS.L4, { name: title })}>
       {TABS.map((tab, i) => (
         <NavLink
           key={tab}
-          to={conceptPath(conceptKey, tab)}
+          to={tabAddress(tab, conceptKey)}
           end
           className={({ isActive }) => (isActive ? 'explorer-tab explorer-tab-current body-small' : 'explorer-tab body-small')}
         >

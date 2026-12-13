@@ -159,7 +159,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 - The members of a concept or a set: `graph list-elements`. Give it a set to list only that set's elements.
 - A concept's parts, one kind at a time: `graph list-sets`, `graph list-properties` and `graph list-core-nodes`.
 - Relationships: `graph list-relationships` for one node's, in and out. `graph list-concept-relationships` for the ones a concept's graphs list. `graph walk` follows chosen types out from a node, step by step.
-- A node's concepts and what checks it: `graph list-validation-nodes` gives its concepts, most specific first, and each JSON Schema node of theirs. `graph list-node-concepts` gives each concept's key and the sets that hold the node, and the node's word types. `graph list-node-fields` gives the sections of its Tapestry JSON named word, conceptHeader or one of its concepts' keys, and the fields each JSON Schema node of its concepts names in its concept's section.
+- A node's concepts and what checks it: `graph list-validation-nodes` gives its concepts, most specific first, each JSON Schema node of theirs, and `place`, where the node sits: its role (concept header, a core node's wiring type, superset, set, property or element) and that concept. `graph list-node-concepts` gives each concept's key and the sets that hold the node, and the node's word types. `graph list-node-fields` gives the sections of its Tapestry JSON named word, conceptHeader or one of its concepts' keys, and the fields each JSON Schema node of its concepts names in its concept's section.
 
 ## Make
 

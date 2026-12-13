@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { conceptPath } from '@tapestry/explorerAddress';
 import {
   NAMES, COUNTS, namesDone, cellState, sitsState, stripShows, countText, mergeCounts, mergePlacement, choiceOf, choiceCounts,
   sitsUnderParts, sitsUnderText,
@@ -10,6 +9,7 @@ import { readView, withView } from '@tapestry/explorerTable';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import Parts from './Parts';
+import { useTrailLinks } from './useTrail';
 import Skeleton from './Skeleton';
 import FailurePanel from './FailurePanel';
 import NothingToShow from './NothingToShow';
@@ -51,6 +51,7 @@ const nameOf = (row) => (typeof row.name === 'string' && row.name !== '' ? row.n
 const descriptionOf = (row) => (typeof row.description === 'string' && row.description !== '' ? row.description : null);
 
 export default function ConceptsTable({ onReadStatus }) {
+  const { link } = useTrailLinks();
   const [names, setNames] = useState(NAMES.reading);
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState(COUNTS.pending);
@@ -179,20 +180,20 @@ export default function ConceptsTable({ onReadStatus }) {
     };
     const sitsCell = (row) => {
       const state = sitsState(row, placement);
-      if (state === COUNTS.in) return <Parts of={sitsUnderParts(row.placement, WORDS, word)} />;
+      if (state === COUNTS.in) return <Parts of={sitsUnderParts(row.placement, WORDS, word)} table="concepts" />;
       if (state === COUNTS.pending) return <span className="explorer-bar explorer-bar-sits" aria-hidden="true" />;
       return WORDS.X40[1];
     };
     const nameCell = (row) => {
       const name = nameOf(row) || <span className="caption">{WORDS.X84}</span>;
-      return row.hasSuperset === true ? <Link to={conceptPath(row.tapestryKey)} className="explorer-link">{name}</Link> : name;
+      return row.hasSuperset === true ? <Link {...link({ concept: row.tapestryKey }, { table: 'concepts', name: nameOf(row) })} className="explorer-link">{name}</Link> : name;
     };
     return [
       { key: 'name', term: WORDS.X86[0], width: '30%', cell: nameCell },
       ...COUNT_KEYS.map((k, i) => ({ key: k, term: WORDS.X86[i + 1], numeric: true, width: '11%', cell: countCell(k) })),
       { key: 'sits-under', term: WORDS.X86[4], width: '37%', oneLine: true, cell: sitsCell },
     ];
-  }, [counts, placement, word]);
+  }, [counts, placement, word, link]);
 
   const choices = CHOICES.map((key, i) => {
     let count = counted[key];
