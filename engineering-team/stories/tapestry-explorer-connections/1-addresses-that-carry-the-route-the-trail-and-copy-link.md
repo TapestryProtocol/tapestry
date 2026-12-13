@@ -1,6 +1,6 @@
 # Story 1: Addresses that carry the route, the trail, and "Copy link"
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-12
 **Type:** Feature
 

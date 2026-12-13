@@ -1,4 +1,4 @@
-# Review: Story 1, Addresses that carry the route, the trail, and "Copy link" (round 1)
+# Review: Story 1, Addresses that carry the route, the trail, and "Copy link" (rounds 1 and 2)
 
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-12
@@ -144,3 +144,86 @@
 2. A pressed trail opens again on a later page.
 
 The non-blocking findings are worth fixing in the same round. Amendment 1 waits for the owner's ratification, which can come with the amendment that Blocking 1 needs.
+
+## Round 2 (2026-12-12)
+
+**Diff:** `git diff 09b1db2c9..d6a94b6cc`, on top of round 1's review commits. Four commits:
+- `589851d81`: ADR Amendment 2, which settles how each finding is fixed.
+- `566f0f186`: the tests for round 1's findings, and the test plan's "Review round 1" part.
+  - In `test/tapestry-explorer-trail.test.js`: TR4, TR5, TR9 and TR13 gain checks, and TR15 is new.
+  - In `test/operations/graph/list-validation-nodes.test.js`: VN15 and VN16 are new, VN13 checks the declared result, and the header is corrected.
+- `f3ec1d637`: a correction to TR13's new check, recorded in the plan. Every key of the suite starts `00000000`, so a link shows a key exactly when its text is that.
+- `d6a94b6cc`: the fixes, in `useTrail.js`, `Trail.jsx`, `CopyLink.jsx`, `explorer.css` and `_word.js`.
+
+**Against:** round 1's two blocking and eight non-blocking findings, the story, the ADR with Amendments 1 and 2, the drawing R3-WordNoRoute, and the test plan.
+
+**Method.** As in round 1, an independent reviewer read the four commits with none of the Implementer's reasoning, read files only, and ran nothing. It checked each finding of round 1 as a fresh claim against the code. It also looked for faults the fixes bring in: the render-time resets, the callback-ref focus under React 19.2.4 and react-router-dom 7.13.1, and the `live` ref under StrictMode. I checked its findings against the cited lines, ran the gate myself, and ran the built page.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261212T234525Z-35055-a12d`** on `d6a94b6c`. `gate:status` reads: `FAIL, exit 1, 6121 passed, 1 failed, 179 skipped, 335/335 suites; failed: failure-answers-walk`.
+  - **The list** is derived again from `git diff f20db6b44..HEAD` by round 1's script (`tmp/explorer-connections-1/review-2/`, gitignored). It has the same 112 entries as round 1's.
+  - **`failure-answers-walk`** failed its one check that `~/.tapestry/lmdb` does not exist, as in round 1. Run alone with `HOME` set to a new empty folder, it passed 21 of 21 and left the folder empty.
+  - **The story's own suites**, passed and failed: `tapestry-explorer-trail` 16/0 and `operations/graph/list-validation-nodes` 16/0. Every other `tapestry-explorer-*` suite passes, 19 suites in all.
+  - **The stubs** refused `docker` seven times, each from a live case that then skips, and `curl` never.
+- [x] **The new tests fail on the old code**, each at its own finding (test plan, "Review round 1"):
+  - Before the fixes: `tapestry-explorer-trail` 11 passed, 5 failed (TR4, TR5, TR9, TR13, TR15); `list-validation-nodes` 15 passed, 1 failed (VN15, on its four keyed cases alone).
+  - **Code changed to break them on purpose.** With `first` in `_word.js` taking `keys[0]`, VN15 fails all four tie cases. With `mono` taken out of `Trail.jsx`, TR13 fails. Both files were restored.
+- [ ] **Full `npm test`:** not run here, for round 1's reason.
+- [x] **harness-lint:** clean on `d6a94b6cc`.
+- [x] **ESLint:** no error in `CopyLink.jsx`, `Trail.jsx` or `useTrail.js`.
+- [x] **Browser run** (`tmp/explorer-connections-1/browser/notes-2.md`, gitignored). It used a fresh build of `d6a94b6cc`, served by the fake that reaches no instance, in Dark at 1280 px, on Rover with a nine-item route.
+  - "Copy link" is 44 px high, with a 0 edge, a transparent ground, the accent and 8 px at each side. Every step's name is 44 px high. The row's gap is 8 px, the list's `0 4px`, a step's 4 px.
+  - The press of "… 4 more" moves focus to "word", the first step it shows.
+  - The step dog, then Back: the trail reads folded again, and focus stays where it was.
+  - A refused copy shows X15. It goes on another page and stays gone on Back.
+  - With the names held, the keys of word and written content read "00000000" in IBM Plex Mono, and the named steps in Figtree.
+
+### Round 1's findings
+
+- **Blocking 1, fixed.**
+  - "Copy link" is `<button className="explorer-text-control body-small">` (`CopyLink.jsx:51`). Its rule (`explorer.css:604-613`) is 44 px high, `--space-2` at each side, with no ground and no edge, in `--text-link`, as R3-WordNoRoute's line 37 has it.
+  - Every step's name carries `explorer-trail-name` (`Trail.jsx:43-46`), whose rule sets `min-height: var(--control-h)` (`explorer.css:312-316`).
+  - The gaps are `--space-2` for the row (`:288`), as B1 says, and `0 var(--space-1)` for the list (`:301`) and `--space-1` for a step (`:309`), as the drawing's lines 29 to 34 have them. TR9 and TR15 pin these.
+- **Blocking 2, fixed.**
+  - The press is kept as `{ on: foldKey, open }` and reset during render when the trail differs (`useTrail.js:146-150`). A tab change leaves the trail's text alone, so rule (g) keeps the press.
+  - TR5 goes from the pressed trail to Rover and Back, and finds it folded.
+- **Non-blocking 1, fixed.**
+  - The press notes the step's place in `pending`. The callback ref at that place in the next commit focuses the element and clears the note (`Trail.jsx:17-24`). A plain step takes `tabIndex={-1}` (`:46`).
+  - TR5 asserts one focus, on dog, and none after a change of tab.
+- **Non-blocking 2, fixed.** Rows 3 and 4 filter with `keyed` (`_word.js:176`, `:182`). VN15 covers `{}` and `''` in both rows.
+- **Non-blocking 3, fixed.**
+  - VN15's ties are fixed cases: the losing concept is read first and sorts first by key.
+  - VN16 pins the statement the other callers send.
+  - VN13 checks its answers against the declared result.
+  - The header's VN6 line and the EXPECTED NOW blocks are corrected.
+- **Non-blocking 4, fixed.** The refusal is forgotten on the first render at another address (`CopyLink.jsx:20-21`), and X15 reads both fields (`:52`). TR9 checks Back.
+- **Non-blocking 5, fixed.** `useTrail.js:160` marks `key` on the same condition `stepLabel` uses to show a key, and `Trail.jsx:43` adds `mono`. TR13 checks the page's key, a route key, and that named links carry no `mono`. The current step keeps its semibold weight over `mono`'s 500, since `explorer.css` loads after `explorer-tokens.css`.
+- **Non-blocking 6, fixed.** `explorer.css:318` sets `var(--font-weight-semibold)`.
+- **Non-blocking 7, fixed.** The `live` ref is set in the effect's setup and cleared in its cleanup (`CopyLink.jsx:24-29`), so StrictMode's mount, unmount and mount ends live. It is checked after `await` on both outcomes. There is no test, because React shows no difference; the plan says so.
+- **Non-blocking 8, fixed in words; the branch still needs staging.** Amendment 2, item 7, says what was asked. It cites staging's `1fba73886`, which this branch does not hold yet, so here `ledger/2026-12-12-production-items-lack-tapestrynode-label.md` still reads OPEN. Merging staging before the PR, as planned, closes the gap. The ADR and the ledger then agree.
+
+### Non-blocking
+
+1. **No test covers the plain step's path.**
+   - Removing `ref={grab}`, `tabIndex={-1}` or `explorer-trail-name` from `Trail.jsx:46` passes every test. TR4 checks links and the current step; TR5 reveals a link.
+   - In a trail cut at twelve steps, `keep` puts X18 third (`explorerTrail.js:143`). `fold` counts no marker as a step (`:57`), so X18 is the first step a press shows, and the press focuses it. That is what Amendment 2, item 3, intends, but nothing checks it.
+   - **Asked:** a case in TR11 that presses "… n more" on a trail of thirteen steps and finds focus on X18. Also, X18 carries `explorer-trail-name`.
+2. **The resets run more often than they need to.**
+   - `useTrail.js:147` resets whenever the trail changes, even with no press open, so ExplorerPage's body runs twice on nearly every navigation. `CopyLink.jsx:21` does the same on every address change.
+   - **Asked:** reset only when there is something to forget: `press.open && press.on !== foldKey`, and `refused.at !== null && refused.seen !== address`. Behaviour is the same, and the tests stay green.
+3. **Amendment 2 does not name Non-blocking 6.** The current step's weight token comes from the drawing, whose current step sets `font-weight: var(--font-weight-semibold)`. TR15 checks every weight in `explorer.css`. **Asked:** one clause in item 1.
+
+### Noted, no change asked
+
+1. **VN16 finds the callers line by line,** by `/conceptsOfProperty\(read\b/`. A call that names its reader otherwise, or puts `{ seek: true }` on the next line, would escape it. It is right for today's three calls (`describe-node.js:491`, `_properties.js:620`, `_word.js:182`).
+2. **TR15's weight check covers the whole file.** It is in line with the tokens suite's T8, which already checks the whole file for colour literals and motion. No tooling is added.
+3. **The tests pin class names the ADR does not spell,** `explorer-trail-name` and `mono`. Amendment 2 spells `explorer-text-control` and says "in `mono`". The suite already pins the Explorer's classes this way.
+4. **In theory, `pending` could outlive its press.** That needs the press to land in the same commit as a change of trail. A click is a sync update, so the unfolded commit comes first. The reviewer found no real sequence that reaches it.
+5. **"Copied" can show after the address changes,** when `writeText` resolves after a navigation. This is unchanged from round 1, and Decision 5 says nothing about it.
+
+### Verdict (round 2)
+
+**PASS.** Every finding of round 1 is fixed, and the two blocking ones are tested by cases that fail on the old code for their reason. The story's acceptance criteria hold as round 1 found them, now with the binding guide's context row. Nothing in the four commits breaks them. The gate's one failure is this machine's `~/.tapestry/lmdb`, and that suite passes with an empty `HOME`.
+
+Three non-blocking findings remain, plus the staging merge before the PR. The owner ratifies Amendments 1 and 2 at this gate.
