@@ -133,3 +133,37 @@ The check figures of criterion 1 come from the read-only reads that story 7's pl
 - ADR: [0005-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md](../../decisions/tapestry-explorer-connections/0005-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md)
 - Test plan: [2-opening-a-node-from-its-tapestrykey-and-not-found.test-plan.md](2-opening-a-node-from-its-tapestrykey-and-not-found.test-plan.md)
 - Review: [2-opening-a-node-from-its-tapestrykey-and-not-found.md](../../reviews/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md)
+
+## Evidence
+
+**On staging (2026-12-13, UTC).** The story merged into staging at 05:10:49 UTC as `597b3b459` (TapestryProtocol/tapestry#439), with `--match-head-commit` on the PR's head, `0838f5dca`. That head holds two merges of staging, which brought in this epic's stories 4, 5 and 7 and tapestry-explorer-nodes #2. It also holds ADR Amendment 3: the ADR's move to 0005, story 5's routes in place of this story's catch-all route, and the guard's move of more path after a key. The owner's yes to the merge ratifies that amendment.
+- **Before the merge:** CI passed on that head (`stack-free-part` and `stack-free`). The safe-to-merge check answered safe on its first attempt, at 05:10:43.
+- **The deploy:** run 49070313462 succeeded, its deploy job taking 1 minute 25 seconds.
+
+The smoke test passed signed out:
+- **Readiness:** staging was stable after three polls, and Neo4j answered after three more.
+- **Pages and public APIs:** `/`, `/explorer`, `/api/assistant/pubkey` and `get-user-counts` answered 200.
+- **The bundle:** staging serves `index-CJCMK-2s.js`. It holds the reader's new outcome, `more`, and the card's classes, `explorer-no-node`, `explorer-no-node-key` and `explorer-no-node-link`.
+- **The reads, signed out:** `list-validation-nodes` and `resolve` answer 401 to a request without cookies.
+
+A Chrome session already signed in on staging then ran Decision 6's checks, read-only. Its reads answered, so the session is the owner's or an admin's. Staging's Rover is `e1828fb7-f31e-4a88-aa04-baaf1af2019c` (`graph resolve` there).
+
+| Address | Lands on | Shows |
+|---|---|---|
+| Rover's short address | itself | Rover, the trail "Whole graph › Concepts › dog › Elements › Rover" |
+| dog's JSON schema, short | itself | the trail "… › dog › Core nodes › JSON schema … concept of dogs" |
+| dog's concept header, short | itself | the trail "… › dog › Core nodes › dog" |
+| Rover's key with a trailing `.` | the short address | Rover, the trail of rule (f); Back opens `/explorer/concepts` |
+| Rover's key in capital letters | the short address | the same; Back opens `/explorer/concepts` |
+| Rover's key, then `/x?route=concepts` | the short address with `?route=concepts` (Amendment 3) | the trail "Whole graph › Concepts › Rover"; Back opens `/explorer/concepts` |
+| Rover's key, then `/Relationships` | `…/relationships` (Amendment 3) | the Relationships tab, current; the trail of rule (f) |
+| the owner's Rover key `12173775-…` | itself | the card: X49, X50 with the key in IBM Plex Mono, X51's first string, "Go to Concepts" 44 px high; the trail "Whole graph"; "Copy link" |
+| `/explorer/node/hello` | itself | the card naming `hello`; the trail "Whole graph" |
+| a concept address whose key names nothing | itself | the card naming the key; the trail "Whole graph" |
+| the owner's Rover key, then `/more?route=concepts` | the short address with `?route=concepts` (Amendment 3) | the card; Back opens `/explorer/concepts` |
+
+- **Light and Dark:** each card was read in both. "Go to Concepts" is #a78bfa in Dark and #7237ff in Light. The title is #f3f3f1 on #0b0f19 in Dark, and #0b0f19 on #f3f3f1 in Light.
+- **Not run on staging:** X26, X27 and X28 on screen for a signed-out window. Seeing them needs a browser that isn't signed in, and the session's sign-in was left alone. NK2 holds them in the rendered tests, and the reads answer 401 signed out.
+
+Loom answered A11.8 "verified, weakly" on the merge: no teammate has reviewed it. Two follow-ups are in the ledger: OPEN.md rows `2026-12-13-change-entry-trailing-slash-skips-redirect` and `2026-12-13-parallel-stories-clash-on-adr-numbers`. The records are in the main checkout's `tmp/explorer-connections-2/`.
+
