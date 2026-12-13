@@ -1335,7 +1335,7 @@ test('NK5 [AC5]: one tapestryKey in a mangled node address opens the node at its
     await withExplorer({ at: '/explorer/concepts', graph: graphWithRex() }, async (p) => {
       p.router.go(`${prefix}${REX}`);
       await calm(p);
-      assert(here(p) === nodePath(REX), `${show(prefix)}: a key under a prefix in capitals moves to the short address, whose trail and "Copy link" read it (${ADR2} Amendment 2, item 2); at ${here(p)}`);
+      assert(here(p) === nodePath(REX), `${show(prefix)}: a key under a prefix written otherwise than explorer/node moves to the short address, whose trail and "Copy link" read it (${ADR2} Amendment 2, item 2); at ${here(p)}`);
       const last = p.router.navs[p.router.navs.length - 1];
       assert(last && last.replace === true, `${show(prefix)}: by a replace; navigations ${show(p.router.navs)}`);
       expectTrail(p, trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rex'), `${show(prefix)}: Rex opens with the trail of rule (f)`);

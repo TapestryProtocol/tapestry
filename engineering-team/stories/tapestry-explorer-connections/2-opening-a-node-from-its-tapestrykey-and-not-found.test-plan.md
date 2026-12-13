@@ -129,8 +129,9 @@ Round 2 found six non-blocking things, and the owner chose to fix them too. The 
 | 3. LK2's "person" passes on the title | LK2 scans the bullet without its bold title | passes: it guards text that holds |
 | 4. An NA9 case that passes on the old code | dropped (`%E0%A4%41/{key}`); the held case beside it stays | |
 | 5. Doc mismatches | none: the trail suite's notes, this plan's Coverage map, the harness comment | |
-| 6. A page key of another kind (item 6) | NK8: a node's address whose key is `concepts` or `c-{dog}`, while its read is held: the trail reads "Whole graph" alone | the trail shows "Concepts", or dog, while the page reads |
+| 6. A page key of another kind (item 6) | NK8: a node's address whose key is `concepts` or `c-{dog}`, while its read is held: the trail reads "Whole graph" alone | the trail shows the Concepts table's step, or a concept step for dog with its key cut to 8, while the page reads |
 | 6. The prefix, as decoded (item 7) | NA10 gains `/explor%65r/node/{key}` and `/explorer/n%6Fde/{key}` (found). NK5's prefix loop gains `/explor%65r/node/` | the reader answers null, and the word page opens with no key |
+| Round 3: the scan blanked a `%XX` that a `%25` wrote (item 4) | NA9 gains `%25{key}` (found) and `{key}/%25{other key}` (none) | `%25{key}` decodes to `%12…`, and the scan blanked `%12`, so the key was lost |
 | 6. This machine (item 8) | LK1 checks `127.0.0.1` and `[::1]` | the sentence names localhost only |
 
 ## Test infrastructure

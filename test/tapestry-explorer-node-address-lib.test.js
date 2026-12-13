@@ -27,7 +27,7 @@
  *        small letters
  *   NA7  the same key twice is one key: found
  *   NA8  two keys, or more than one segment and no key: none, with what the address held
- *   NA9  a segment that does not decode is kept as it arrived
+ *   NA9  an escape that does not decode is kept as it arrived, and a key beside it still counts
  *   NA10 the path's first two segments in either case, as the router matches them
  *   NA11 explorerAddress.js stays plain CommonJS with no require (CL1 holds it too) and exports nodeAddressOf
  *   LK1  the tapestry skill's section "A link to a node, for your person" (criterion 7; ADR Decision 5)
@@ -139,15 +139,17 @@ test('NA8: two keys, or more than one segment holding no key, answer none with t
   for (const [rest, held] of cases) expect(`${AT}${rest}`, { form: 'none', held }, 'no one node: the card names what the address held, with no read (Decision 1, "none"; Amendment 1; criterion 5)');
 });
 
-test('NA9: a segment that does not decode is kept as it arrived, and a key in it still counts', () => {
+test('NA9: an escape that does not decode is kept as it arrived, and a key beside it still counts; an escape that decodes, even to %, is read as what it decodes to (Amendment 2, item 4)', () => {
   expect(`${AT}%E0%A4%A`, { form: 'open', key: '%E0%A4%A' }, 'decodeURIComponent throws, so the raw segment stands (Decision 1, "The rest")');
   expect(`${AT}%E0%A4%A/x`, { form: 'none', held: '%E0%A4%A/x' }, 'and joins the held text as it arrived');
   expect(`${AT}%ZZ${K1}`, { form: 'found', key: K1 }, 'Z is no hex digit, so the key beside the raw %ZZ counts');
-  expect(`${AT}%3C${K1}%3E%`, { form: 'found', key: K1 }, 'each valid escape decodes on its own, so a stray % keeps no 3C against the key (Amendment 2, item 4)');
+  expect(`${AT}%3C${K1}%3E%`, { form: 'found', key: K1 }, 'a run of escapes decodes as one, and the stray % after it keeps no 3C against the key (Amendment 2, item 4)');
   expect(`${AT}a%20b%/x`, { form: 'none', held: 'a b%/x' }, 'the held text decodes each valid escape and keeps the stray % (Amendment 2, item 4)');
   expect(`${AT}%E0%A4%41/x`, { form: 'none', held: '%E0%A4A/x' }, 'a run that is not valid UTF-8 decodes character by character: %41 is A, %E0 and %A4 stay as they arrived (Amendment 2, item 4)');
   expect(`${AT}%A0${K1}`, { form: 'found', key: K1 }, 'an escape that stays as it arrived is a boundary when the reader looks for keys, so A0 is not read against the key (Amendment 2, item 4, round 2)');
   expect(`${AT}%E2%80%9C%E2${K1}`, { form: 'found', key: K1 }, 'a curly quotation mark and a stray byte in one run: the mark decodes, the byte stays and bounds the key (round 2)');
+  expect(`${AT}%25${K1}`, { form: 'found', key: K1 }, 'an escaped % decodes to %, which is a mark: only an escape kept as it arrived is a boundary, so the key beside it counts (round 3)');
+  expect(`${AT}${K1}/%25${K2}`, { form: 'none', held: `${K1}/%${K2}` }, 'and two keys stay two keys (round 3)');
   expect(`${AT}%E2%80%9C%E2/x`, { form: 'none', held: '\u201C%E2/x' }, 'the held text shows the mark decoded and the stray byte as it arrived (round 2)');
 });
 
