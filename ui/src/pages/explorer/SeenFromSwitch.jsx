@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { orderSeenFromConcepts } from '@tapestry/explorerTapestry';
 import { WORDS, fill } from '@tapestry/explorerWords';
+import { useGraph } from './GraphContext';
 
 /**
- * The "Seen from" switch in a multi-concept word's head (tapestry-explorer-connections #3,
- * ADR tapestry-explorer-connections/0006, design guide B10, B11, B35, R3-DecentralizedLists).
- * `W2` ("Seen from") stands as plain text until interactive hints ship (PRD D58).
+ * The "Seen from" switch in a multi-concept word's head (tapestry-explorer-connections #3 and
+ * tapestry-explorer-search-tapestries #5; ADRs tapestry-explorer-connections/0006 and
+ * tapestry-explorer-search-tapestries/0006; design guide B10, B11, B28, B35, R3-DecentralizedLists).
+ * Inside a tapestry, outside concepts sort last with caption `"outside {tapestry}"` (`X68`).
  */
 
 const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
@@ -12,6 +15,7 @@ const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.
 export default function SeenFromSwitch({ concepts, seen, onChoose }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
+  const { graphKey, tapestryName, heldConceptKeys } = useGraph();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -32,8 +36,10 @@ export default function SeenFromSwitch({ concepts, seen, onChoose }) {
     };
   }, [open]);
 
-  const active = (concepts || []).find((c) => c.tapestryKey === seen) || (concepts && concepts[0]);
+  const ordered = orderSeenFromConcepts(concepts, graphKey ? heldConceptKeys : null);
+  const active = ordered.find((c) => c.tapestryKey === seen) || ordered[0];
   const activeName = named(active && active.name);
+  const tapDisplay = graphKey ? (tapestryName || graphKey.slice(0, 8)) : null;
 
   return (
     <div ref={wrapRef} className="explorer-seen-switch">
@@ -51,7 +57,7 @@ export default function SeenFromSwitch({ concepts, seen, onChoose }) {
       {open && (
         <div className="explorer-seen-menu">
           <ul className="explorer-seen-list">
-            {(concepts || []).map((c) => {
+            {ordered.map((c) => {
               const label = named(c.name);
               const isCurrent = c.tapestryKey === seen;
               return (
@@ -67,7 +73,12 @@ export default function SeenFromSwitch({ concepts, seen, onChoose }) {
                       onChoose(c.tapestryKey);
                     }}
                   >
-                    {label}
+                    <span>{label}</span>
+                    {c.outside && tapDisplay && (
+                      <span className="caption explorer-seen-outside">
+                        {fill(WORDS.X68, { tapestry: tapDisplay })}
+                      </span>
+                    )}
                   </button>
                 </li>
               );

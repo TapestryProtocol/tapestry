@@ -19,6 +19,7 @@ import SearchBox from './SearchBox';
 import { SearchFocusContext } from './SearchFocusContext';
 import { GraphProvider, useGraph } from './GraphContext';
 import GraphPicker from './GraphPicker';
+import NoticeLine from './NoticeLine';
 
 /**
  * /explorer and every page under it: the Explorer, the whole graph in Neo4j for the instance's owner and its admins
@@ -156,8 +157,8 @@ function ExplorerPageBody() {
 
 function ExplorerPageWithGraph({ gate, opened, authUser, signIn, signedOut, tryAgain, readStatus, outletContext, open }) {
   const { state } = gate;
-  const { graphKey, tapestryName } = useGraph();
-  const trail = useTrail({ active: open, onReadStatus: readStatus, graphKey, tapestryName });
+  const { graphKey, tapestryName, leftTapestry, reportGone } = useGraph();
+  const trail = useTrail({ active: open, onReadStatus: readStatus, graphKey, tapestryName, leftTapestry, onGone: reportGone });
 
   const host = window.location.host;
   const signInButton = <Button variant="primary" onClick={signIn} disabled={gate.signIn !== 'none'}>{WORDS.X28}</Button>;
@@ -173,7 +174,12 @@ function ExplorerPageWithGraph({ gate, opened, authUser, signIn, signedOut, tryA
   } else if (state === 'signed-out-during-visit') {
     body = <Refusal title={WORDS.X29} lines={[]}>{signInButton}</Refusal>;
   } else if (state !== 'checking') {
-    body = <TrailContext.Provider value={trail.links}><Outlet key={opened} context={outletContext} /></TrailContext.Provider>;
+    body = (
+      <>
+        <NoticeLine nodeNames={trail.names} />
+        <TrailContext.Provider value={trail.links}><Outlet key={opened} context={outletContext} /></TrailContext.Provider>
+      </>
+    );
   }
 
   // The status region stands in the main area on X212 and while a check runs, since X212 is the one state that moves

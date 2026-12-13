@@ -2272,3 +2272,25 @@
 .explorer .explorer-search-whole {
   margin: 0;
 }
+
+/* Story tapestry-explorer-search-tapestries #5: edge-of-tapestry notice line and Seen from outside caption */
+.explorer .explorer-notice-line {
+  margin: 0;
+  color: var(--text-body);
+}
+.explorer a.explorer-notice-link {
+  color: var(--text-link);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+.explorer a.explorer-notice-link:hover {
+  color: var(--text-link);
+}
+.explorer .explorer-seen-item {
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.explorer .explorer-seen-outside {
+  color: var(--text-muted);
+  white-space: nowrap;
+}

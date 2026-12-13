@@ -5,9 +5,11 @@ import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { kindLine, orderChecks, seenFrom, sentenceOf, titleFail, wordOutcome } from '@tapestry/explorerWord';
 import { routeSeenFrom } from '@tapestry/explorerTrail';
 import { isNonWordKind } from '@tapestry/explorerNonWord';
+import { isOutsideTapestry } from '@tapestry/explorerTapestry';
 import { partHead } from '@tapestry/explorerPart';
 import { AdvancedShell } from './AdvancedPage';
 import FailurePanel from './FailurePanel';
+import { useGraph } from './GraphContext';
 import KindLine from './KindLine';
 import Mark from './Mark';
 import NoNode from './NoNode';
@@ -157,6 +159,7 @@ export default function WordPage() {
 function OneWord({ nodeKey }) {
   const { onReadStatus } = useOutletContext();
   const { here } = useTrailLinks();
+  const { graphKey, tapestryName, heldConceptKeys, leaveTapestry } = useGraph();
   const [search] = useSearchParams();
   const from = search.get('from');
   const navigate = useNavigate();
@@ -230,8 +233,24 @@ function OneWord({ nodeKey }) {
     if (!nextConcept || nextConcept === seen) return;
     const next = new URLSearchParams(query);
     next.set('from', nextConcept);
+    if (graphKey && isOutsideTapestry(heldConceptKeys, nextConcept)) {
+      const conceptObj = activePage.data && Array.isArray(activePage.data.concepts)
+        ? activePage.data.concepts.find((c) => c.tapestryKey === nextConcept)
+        : null;
+      const conceptTitle = (conceptObj && conceptObj.name) || nextConcept.slice(0, 8);
+      leaveTapestry({
+        tapestryKey: graphKey,
+        tapestryName,
+        nodeKey,
+        nodeName: conceptTitle,
+        backHref: `${pathname}${query}`,
+      });
+      next.delete('graph');
+      navigate(`${pathname}?${next}`, { replace: false, state });
+      return;
+    }
     navigate(`${pathname}?${next}`, { replace: false, state });
-  }, [seen, pathname, query, navigate, state]);
+  }, [seen, pathname, query, navigate, state, graphKey, tapestryName, heldConceptKeys, leaveTapestry, activePage.data, nodeKey]);
 
   const readAgain = useCallback(() => {
     setPage({ outcome: 'reading', key: nodeKey, data: null });
