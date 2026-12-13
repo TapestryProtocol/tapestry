@@ -122,10 +122,17 @@ async function readName(key, onReadStatus) {
   return { key, name: typeof c.name === 'string' && c.name !== '' ? c.name : null };
 }
 
-export function useTrail({ active, onReadStatus }) {
+export function useTrail({ active, onReadStatus, graphKey: givenGraph = null, tapestryName = null }) {
   const location = useLocation();
   const [cache, dispatch] = useReducer(cacheReducer, EMPTY);
   const page = useMemo(() => pageOf(location.pathname, location.search), [location.pathname, location.search]);
+  const graphKey = givenGraph || page.graph || null;
+
+  useEffect(() => {
+    if (graphKey && typeof tapestryName === 'string' && tapestryName !== '') {
+      dispatch({ type: 'names', names: { [graphKey]: tapestryName } });
+    }
+  }, [graphKey, tapestryName]);
 
   // A link's state brings the name it showed; it counts at once, and joins the cache.
   const brought = location.state && location.state.names && typeof location.state.names === 'object' ? location.state.names : null;
@@ -178,42 +185,44 @@ export function useTrail({ active, onReadStatus }) {
   // Rule (e): pressed open until the route or the page changes. The press is kept with the trail it was made on and
   // forgotten on the first render with another trail, as React's "storing information from previous renders" does.
   // With no press open there is nothing to forget, so a change of trail renders once.
-  const foldKey = `${trailText}|${ownGone}`;
+  const foldKey = `${graphKey || ''}|${trailText}|${ownGone}`;
   const [press, setPress] = useState({ on: foldKey, open: false });
   if (press.open && press.on !== foldKey) setPress({ on: foldKey, open: false });
   const onMore = useCallback(() => setPress({ on: foldKey, open: true }), [foldKey]);
 
   const open = press.on === foldKey && press.open;
   const items = useMemo(() => {
-    const steps = ownGone || !trail.length ? [{ graph: true }] : [{ graph: true }, ...trail];
-    const hrefs = steps.length === 1 ? [null] : stepLinks(trail, cache.seenByNode);
+    const graphStep = graphKey ? { graph: true, tapestry: graphKey } : { graph: true };
+    const steps = ownGone || !trail.length ? [graphStep] : [graphStep, ...trail];
+    const hrefs = steps.length === 1 ? [null] : stepLinks(trail, cache.seenByNode, graphKey);
     const all = steps.map((step, i) => {
-      const k = keyOf(step);
+      const k = step.graph ? (step.tapestry || null) : keyOf(step);
       const name = k && names.has(k) ? names.get(k) : null;
       const label = stepLabel(step, names, WORDS);
       const whole = typeof name === 'string' && cut(name) !== name ? name.trim() : null;
       // stepLabel shows the key cut to 8 while the cache lacks the step's name.
-      const key = !step.graph && !step.cut && !step.table && !!k && !names.has(k);
+      const key = !step.cut && !step.table && (step.graph ? !!step.tapestry && !names.has(step.tapestry) : !!k && !names.has(k));
       return { label, whole, href: hrefs[i] || null, current: i === steps.length - 1, cut: !!step.cut, key, mono: !!step.relationship };
     });
     return fold(all, open);
-  }, [trail, ownGone, names, open, cache.seenByNode]);
+  }, [trail, ownGone, names, open, cache.seenByNode, graphKey]);
 
   const link = useCallback((target, opts = {}) => {
-    const to = opts.route === false || !trail.length ? addressOf(target, []) : linkTo(trail, target, { table: opts.table });
+    const targetGraph = opts.graph !== undefined ? opts.graph : graphKey;
+    const to = opts.route === false || !trail.length ? addressOf(target, [], targetGraph) : linkTo(trail, target, { table: opts.table, graph: targetGraph });
     const key = target.concept || target.node;
     const state = key && Object.prototype.hasOwnProperty.call(opts, 'name') ? { names: { [key]: typeof opts.name === 'string' ? opts.name : null } } : undefined;
     return { to, state };
-  }, [trail]);
+  }, [trail, graphKey]);
   const tab = useCallback((t, conceptKey) => (page.kind === 'concept' && page.key === conceptKey
     ? tabTo(page, t)
-    : addressOf({ concept: conceptKey, tab: t }, [])), [page]);
+    : addressOf({ concept: conceptKey, tab: t }, [], graphKey)), [page, graphKey]);
   const nodeTab = useCallback((t, nodeKey, from) => (page.kind === 'node' && page.key === nodeKey
     ? tabTo({ ...page, from: typeof from === 'string' && from !== '' ? from : page.from }, t)
-    : addressOf({ node: nodeKey, from, tab: t }, [])), [page]);
+    : addressOf({ node: nodeKey, from, tab: t }, [], graphKey)), [page, graphKey]);
   const advanced = useCallback((nodeKey, from, t = ADVANCED_TABS[0]) => (page.kind === 'node' && page.key === nodeKey
-    ? addressOf({ node: nodeKey, from: typeof from === 'string' && from !== '' ? from : page.from, advanced: t }, page.route || [])
-    : addressOf({ node: nodeKey, from, advanced: t }, [])), [page]);
+    ? addressOf({ node: nodeKey, from: typeof from === 'string' && from !== '' ? from : page.from, advanced: t }, page.route || [], graphKey)
+    : addressOf({ node: nodeKey, from, advanced: t }, [], graphKey)), [page, graphKey]);
   const here = useCallback((report) => dispatch({ type: 'here', report }), []);
   const links = useMemo(() => ({ link, tab, nodeTab, advanced, here }), [link, tab, nodeTab, advanced, here]);
 

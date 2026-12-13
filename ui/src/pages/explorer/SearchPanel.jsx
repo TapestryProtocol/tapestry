@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
-import { nodePath, searchPath } from '@tapestry/explorerAddress';
+import { nodePath, searchPath, withGraph } from '@tapestry/explorerAddress';
 import { MIN_CHARS, PANEL_LIMIT } from '@tapestry/explorerSearch';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import FailurePanel from './FailurePanel';
+import { useGraph } from './GraphContext';
 import SearchResultRow from './SearchResultRow';
 
 /**
@@ -19,6 +20,7 @@ export default function SearchPanel({
   onTryAgain,
   onNavigate,
 }) {
+  const { graphKey } = useGraph();
   const label = fill(WORDS.L6, { words: trimmed });
   const visible = results.slice(0, PANEL_LIMIT);
   const offset = keyMatch ? 1 : 0;
@@ -39,7 +41,7 @@ export default function SearchPanel({
                   aria-selected={marked === 0 ? 'true' : undefined}
                 >
                   <Link
-                    to={nodePath(keyMatch)}
+                    to={withGraph(nodePath(keyMatch), graphKey)}
                     className="body explorer-search-row-name"
                     onClick={onNavigate}
                   >
@@ -88,7 +90,7 @@ export default function SearchPanel({
 
           {trimmed.length >= MIN_CHARS && !keyMatch && (
             <div className="explorer-search-foot">
-              <Link to={searchPath(trimmed)} className="body-small explorer-search-more" onClick={onNavigate}>
+              <Link to={searchPath(trimmed, 1, graphKey)} className="body-small explorer-search-more" onClick={onNavigate}>
                 {WORDS.X213}
               </Link>
             </div>

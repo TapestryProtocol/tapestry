@@ -86,6 +86,8 @@ function conceptPicturePath(key, view = 'main', search = '') {
   const base = conceptPath(key, 'pictures');
   const current = new URLSearchParams(search || '');
   const next = new URLSearchParams();
+  const g = graphOf(search);
+  if (g) next.set('graph', g);
   const route = current.get('route');
   if (route) next.set('route', route);
   if (view === 'property-tree' || view === 'set-tree') next.set('picture', view);
@@ -97,8 +99,32 @@ const NODES_PATH = '/explorer/nodes';
 const PICTURE_PATH = '/explorer/picture';
 const SEARCH_PATH = '/explorer/search';
 
-function searchPath(q, page = 1) {
+function graphOf(search) {
+  const raw = new URLSearchParams(search || '').get('graph');
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().toLowerCase();
+  return KEY.test(trimmed) ? trimmed : null;
+}
+
+function withGraph(url, graphKey) {
+  if (typeof graphKey !== 'string' || !KEY.test(graphKey.trim())) return url;
+  const key = graphKey.trim().toLowerCase();
+  const idx = url.indexOf('?');
+  const path = idx >= 0 ? url.slice(0, idx) : url;
+  const params = new URLSearchParams(idx >= 0 ? url.slice(idx + 1) : '');
+  params.set('graph', key);
+  const qs = params.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+const conceptsPath = (graphKey = null) => withGraph(CONCEPTS_PATH, graphKey);
+const nodesPath = (graphKey = null) => withGraph(NODES_PATH, graphKey);
+const picturePath = (graphKey = null) => withGraph(PICTURE_PATH, graphKey);
+
+function searchPath(q, page = 1, graphKey = null) {
   const params = new URLSearchParams();
+  const g = typeof graphKey === 'string' && KEY.test(graphKey.trim()) ? graphKey.trim().toLowerCase() : null;
+  if (g) params.set('graph', g);
   if (typeof q === 'string' && q !== '') params.set('q', q);
   if (Number.isInteger(page) && page > 1) params.set('page', String(page));
   const qs = params.toString();
@@ -185,7 +211,7 @@ function pageOf(pathname, search) {
     try { return decodeURIComponent(s); } catch { return s; }
   });
   const params = new URLSearchParams(search || '');
-  const page = { kind: null, key: null, tab: null, from: null, route: null };
+  const page = { kind: null, key: null, tab: null, from: null, route: null, graph: graphOf(search) };
   if (segs[0] !== 'explorer') return page;
   if (segs.length === 2 && segs[1] === 'concepts') return { ...page, kind: 'concepts' };
   if (segs.length === 2 && segs[1] === 'nodes') return { ...page, kind: 'nodes' };
@@ -290,4 +316,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, SEARCH_PATH, searchPath, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };

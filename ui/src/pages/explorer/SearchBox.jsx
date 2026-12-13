@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { nodePath, searchPath } from '@tapestry/explorerAddress';
+import { nodePath, searchPath, withGraph } from '@tapestry/explorerAddress';
 import { MIN_CHARS, PANEL_LIMIT, moveMark, parseKeyInput, resultHref, searchUrl } from '@tapestry/explorerSearch';
-import { WORDS } from '@tapestry/explorerWords';
+import { searchBoxLabel } from '@tapestry/explorerGraphPicker';
+import { WORDS, fill } from '@tapestry/explorerWords';
+import { useGraph } from './GraphContext';
 import { useSearchFocus } from './SearchFocusContext';
 import SearchPanel from './SearchPanel';
 
@@ -12,6 +14,7 @@ import SearchPanel from './SearchPanel';
  */
 export default function SearchBox({ onReadStatus }) {
   const navigate = useNavigate();
+  const { graphKey, tapestryName } = useGraph();
   const { inputRef, setClearSearch } = useSearchFocus();
   const boxRef = useRef(null);
   const reqRef = useRef(0);
@@ -105,10 +108,10 @@ export default function SearchBox({ onReadStatus }) {
 
   const navTargets = useMemo(() => {
     const list = [];
-    if (keyMatch) list.push(nodePath(keyMatch));
-    for (const r of results.slice(0, PANEL_LIMIT)) list.push(resultHref(r));
+    if (keyMatch) list.push(withGraph(nodePath(keyMatch), graphKey));
+    for (const r of results.slice(0, PANEL_LIMIT)) list.push(withGraph(resultHref(r), graphKey));
     return list;
-  }, [keyMatch, results]);
+  }, [keyMatch, results, graphKey]);
 
   const onChange = (e) => {
     const next = e.target.value;
@@ -141,13 +144,13 @@ export default function SearchBox({ onReadStatus }) {
       if (keyMatch) {
         setOpen(false);
         setMarked(-1);
-        navigate(nodePath(keyMatch));
+        navigate(withGraph(nodePath(keyMatch), graphKey));
         return;
       }
       if (trimmed.length >= MIN_CHARS) {
         setOpen(false);
         setMarked(-1);
-        navigate(searchPath(trimmed));
+        navigate(searchPath(trimmed, 1, graphKey));
       }
     }
   };
@@ -157,11 +160,13 @@ export default function SearchBox({ onReadStatus }) {
     setMarked(-1);
   }, []);
 
+  const label = searchBoxLabel(graphKey, tapestryName, WORDS, fill);
+
   return (
     <div ref={boxRef} className="explorer-search-wrap">
       <div className="explorer-search-field">
         <label htmlFor="explorer-search-input" className="body-small explorer-search-label">
-          {WORDS.X10}
+          {label}
         </label>
         <input
           ref={inputRef}
