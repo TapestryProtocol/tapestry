@@ -1,6 +1,6 @@
 # Story 1: The list panel and the preview panel
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-13
 **Type:** Feature
 
