@@ -10,7 +10,7 @@
 - every endpoint variable on a closed port;
 - the container variables unset.
 
-**Method.** The Implementer and the Reviewer are the same session here, as in story 1. An independent reviewer read the diff, the story, ADR 0004 with Amendment 1, the test plan, the binding guides and R3-NotFound, with none of the Implementer's reasoning. It read files only, ran nothing and wrote nothing. I checked each of its findings against the code. I ran the built page in a browser against a fake that reaches no instance. What holds is below.
+**Method.** The Implementer and the Reviewer are the same session here, as in story 1. An independent reviewer read the diff, the story, ADR 0005 with Amendment 1, the test plan, the binding guides and R3-NotFound, with none of the Implementer's reasoning. It read files only, ran nothing and wrote nothing. I checked each of its findings against the code. I ran the built page in a browser against a fake that reaches no instance. What holds is below.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -192,7 +192,7 @@ None.
 
 ## Verdict
 
-**PASS.** Round 1's two blocking findings are fixed, and each is tested by a case that fails on the old code for its reason. The five non-blocking findings are fixed or recorded. The story's acceptance criteria hold, and ADR 0004 with Amendments 1 and 2 matches the code. The gate's two failures are this machine's, and both suites pass alone in a clean setup. Round 2's six findings are non-blocking.
+**PASS.** Round 1's two blocking findings are fixed, and each is tested by a case that fails on the old code for its reason. The five non-blocking findings are fixed or recorded. The story's acceptance criteria hold, and ADR 0005 with Amendments 1 and 2 matches the code. The gate's two failures are this machine's, and both suites pass alone in a clean setup. Round 2's six findings are non-blocking.
 
 ---
 
@@ -261,7 +261,7 @@ None open.
 
 ## Verdict
 
-**PASS.** Round 2's six findings are fixed, and so is the one fault the fixes brought in. Each change is tested by a case that fails before it for its reason. The story's criteria hold, and ADR 0004 with Amendments 1 and 2 matches the code. The gate's two failures are this machine's. Story 2 stays Done.
+**PASS.** Round 2's six findings are fixed, and so is the one fault the fixes brought in. Each change is tested by a case that fails before it for its reason. The story's criteria hold, and ADR 0005 with Amendments 1 and 2 matches the code. The gate's two failures are this machine's. Story 2 stays Done.
 
 ---
 
