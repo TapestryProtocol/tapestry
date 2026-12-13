@@ -272,6 +272,7 @@ const WORDS = {
   NW8: 'This node is not a word. No concept reaches it, so nothing says what its data should be, and nothing checks it.',
   X101: 'This graph holds 1 of its 8 core nodes.',
   X178: ['Overview', 'Relationships'],
+  X179: ['Main', 'Property tree', 'Set tree'],
   X242: 'Open the concept header as a node',
   // Story tapestry-explorer-connections #6 (ADR tapestry-explorer-connections/0007): concept parts & tapestry as word.
   T5: "A named group of a concept's elements. A set can sit inside another set.",

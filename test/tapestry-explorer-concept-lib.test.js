@@ -325,11 +325,11 @@ test('CL1: src/lib/explorerAddress.js and explorerConcept.js are plain CommonJS:
 });
 
 // ── CA ──
-test('CA1: explorerAddress holds CONCEPTS_PATH /explorer/concepts and TABS overview, elements, sets, properties, core and relationships; conceptPath(key, tab) spells each tab\'s address; tabOf reads each tab back from its address, an empty segment as overview and an unknown one as null', () => {
+test('CA1: explorerAddress holds CONCEPTS_PATH /explorer/concepts and TABS overview, elements, sets, properties, core, relationships and pictures; conceptPath(key, tab) spells each tab\'s address; tabOf reads each tab back from its address, an empty segment as overview and an unknown one as null', () => {
   const A = lib('CA1', 'explorerAddress', 'conceptPath', 'tabOf');
   const k = key(1);
   const base = `/explorer/concept/${k}`;
-  const tabs = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships'];
+  const tabs = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures'];
   const wrong = [];
   if (A.CONCEPTS_PATH !== '/explorer/concepts') wrong.push(`CONCEPTS_PATH is ${show(A.CONCEPTS_PATH)}`);
   if (!same(A.TABS, tabs)) wrong.push(`TABS is ${show(A.TABS)}, want ${show(tabs)}`);
@@ -341,7 +341,7 @@ test('CA1: explorerAddress holds CONCEPTS_PATH /explorer/concepts and TABS overv
   const segments = [
     [undefined, 'overview'], ['', 'overview'], [null, 'overview'],
     ...tabs.slice(1).map((t) => [t, t]),
-    ['Properties', null], ['pictures', null], ['core-nodes', null], ['Elements', null], ['nope', null],
+    ['Properties', null], ['core-nodes', null], ['Elements', null], ['nope', null],
   ];
   for (const [seg, want] of segments) {
     const got = A.tabOf(seg);

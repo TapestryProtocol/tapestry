@@ -626,6 +626,9 @@ const suites = [
   // rendered in Node through test/helpers/jsxRender.js. The read graph picture has its own suite under test/operations/graph/.
   { file: 'tapestry-explorer-picture-lib.test.js' },
   { file: 'tapestry-explorer-picture.test.js' },
+  // tapestry-explorer-search-tapestries #6 (ADR tapestry-explorer-search-tapestries/0002): one concept's three pictures.
+  { file: 'tapestry-explorer-concept-pictures-lib.test.js' },
+  { file: 'tapestry-explorer-concept-pictures.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.
