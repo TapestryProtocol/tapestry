@@ -16,7 +16,7 @@
  * Stack-free. Every shown string comes from product-team/guides/tapestry-explorer-design-words.md, read at run time.
  *
  *   WRP1  tab row landmark L4 ("Tabs of {name}", X84 when unnamed), "Overview" and "Relationships" NavLinks with
- *         aria-current="page", plain-text "Advanced"; opening Overview leaves existing content untouched and sends zero
+ *         aria-current="page", the quiet link "Advanced" (story tapestry-explorer-nodes #4); opening Overview leaves existing content untouched and sends zero
  *         list-node-relationships reads
  *   WRP2  tab navigation pushes history, Back/Forward move between tabs, ?from= and ?route= preserved across tabs
  *         (rule g), invalid ?from= on /relationships preserves tab/route/type/outPage via replace, unknown sub-path
@@ -641,7 +641,7 @@ const choiceButtons = (tree) => all(tree, (x) => isNode(x) && x.type === 'button
 
 // ── WRP tests ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('WRP1: WordTabs renders L4 landmark, Overview/Relationships NavLinks and plain-text Advanced; Overview sends zero relationships reads', async () => {
+test('WRP1: WordTabs renders L4 landmark, Overview/Relationships NavLinks and the quiet link Advanced; Overview sends zero relationships reads', async () => {
   const w = W();
   await withPage({ at: `/explorer/node/${K.rover}?from=${K.dog}` }, async (p) => {
     const navs = tabsNav(p.env.tree);
@@ -651,8 +651,10 @@ test('WRP1: WordTabs renders L4 landmark, Overview/Relationships NavLinks and pl
     const rel = linksNamed(navs[0], w.X126[1])[0];
     assert(ov && rel, 'Overview and Relationships are links in the tab nav');
     assert(ov.props['aria-current'] === 'page' && !rel.props['aria-current'], 'Overview carries aria-current="page"');
-    const advLinks = all(navs[0], (x) => isNode(x) && (x.type === 'a' || x.type === 'button') && flat(text(x)).includes(w.X126[2]));
-    assert(advLinks.length === 0 && flat(text(navs[0])).includes(w.X126[2]), 'Advanced is quiet plain text, not a link or button');
+    const advLinks = all(navs[0], (x) => isNode(x) && (x.type === 'a' || x.type === 'button') && flat(text(x)) === w.X126[2]);
+    const advUrl = advLinks.length === 1 && advLinks[0].type === 'a' ? new URL(advLinks[0].props.href, 'https://explorer.test') : null;
+    assert(advUrl && advUrl.pathname === `/explorer/node/${K.rover}` && advUrl.searchParams.get('advanced') === 'properties' && advUrl.searchParams.get('from') === K.dog && !advLinks[0].props['aria-current'],
+      `Advanced is the quiet link at the end of the tab row, to the node's own address with from kept and advanced=properties (story tapestry-explorer-nodes #4, ADR tapestry-explorer-nodes/0004 Decision 8); got ${show(advLinks.map((a) => a.props.href))}`);
     assert(readsOf(p, 'list-node-relationships').length === 0, 'opening Overview sends zero list-node-relationships reads');
   });
 

@@ -117,5 +117,5 @@ Read-only calls to david.tapestry.ninja's public read endpoint on 2026-12-13:
 ## Linked artifacts
 
 - ADR: [`engineering-team/decisions/tapestry-explorer-nodes/0004-advanced-neo4j-properties.md`](../../decisions/tapestry-explorer-nodes/0004-advanced-neo4j-properties.md)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [`engineering-team/stories/tapestry-explorer-nodes/4-advanced-neo4j-properties.test-plan.md`](4-advanced-neo4j-properties.test-plan.md)
 - Review: (filled in after Review phase)
