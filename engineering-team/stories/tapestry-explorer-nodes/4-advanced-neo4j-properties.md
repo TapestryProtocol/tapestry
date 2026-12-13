@@ -68,9 +68,11 @@ Strings are verbatim from the words file, with their ids. "The owner's instance"
 
   | Node | Its raw properties | Neo4j id |
   |---|---|---|
-  | JSON Schema node of the concept written content | 8: created_at (1795110103, 19 Nov 2026, 17:41 UTC), kind, name, pubkey, tapestryJsonUpdatedAt (1797101930, 12 Dec 2026, 18:58 UTC), tapestryKey, tapestryValue, uuid | 5174 |
-  | name tag node of "The RHF probability interpretation" (`728c9b5a-…`) | 4: tapestryKey, type, uuid, value | 24593 |
+  | JSON Schema node of the concept written content | 8: created_at (1795110103, 19 Nov 2026, 17:41 UTC), kind, name, pubkey, tapestryJsonUpdatedAt (1797101930, 12 Dec 2026, 18:58 UTC), tapestryKey, tapestryValue, uuid | `4:48890623-5340-4776-a924-86eff079a7b4:5174` |
+  | name tag node of "The RHF probability interpretation" (`728c9b5a-…`) | 4: tapestryKey, type, uuid, value | `4:48890623-5340-4776-a924-86eff079a7b4:24593` |
   | json tag node of "installed firmware" (`964552a6-…`) | its value holds 409,029 characters | |
+
+  The Neo4j id is Neo4j's element id, whole: the owner chose it at Architecture on 2026-12-13 over the integer id the drawing shows (5174, 24593), which Neo4j 5 deprecates (ADR 0004, Decision 6).
 
 - [ ] **Every state, and "Copy key" and "Copy link" (B34, X14, X15).** While the Explorer reads, the page shows a skeleton under "Reading {name}…" (X85). When the read fails, the failure panel says "The Explorer could not read {name}." (X43) with "Try again" (X33), and "Try again" reads again. When the graph holds no node of that key, the page shows the not-found card of P14. "Copy key" and "Copy link" each read "Copied" (X14) for two seconds after a press, and "Could not copy. Select the text and copy it yourself." (X15) stands beside the button when the browser refuses. Each state shows in Light and in Dark. The refusal stands for a reader who is neither the instance's owner nor an admin, and Advanced reads nothing of the graph for that reader.
 
@@ -114,6 +116,6 @@ Read-only calls to david.tapestry.ninja's public read endpoint on 2026-12-13:
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: [`engineering-team/decisions/tapestry-explorer-nodes/0004-advanced-neo4j-properties.md`](../../decisions/tapestry-explorer-nodes/0004-advanced-neo4j-properties.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
