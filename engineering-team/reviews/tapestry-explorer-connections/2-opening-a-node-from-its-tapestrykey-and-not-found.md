@@ -1,4 +1,4 @@
-# Review: Story 2, Opening a node from its tapestryKey, and Not found (rounds 1 to 5)
+# Review: Story 2, Opening a node from its tapestryKey, and Not found (rounds 1 to 6)
 
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-12
@@ -517,3 +517,92 @@ None.
 - [x] **harness-lint:** clean (0 violations).
 
 **Verdict: PASS.** All three of round 5's non-blocking findings are fixed, and each new sentence says what the code does. The commit changes docs and comments only. This commit leaves the story file as it is (harness-lint L14), so story 2 stays Done.
+
+---
+
+## Round 6 (the second merge with staging)
+
+**Date:** 2026-12-12
+**Diff:** `git show --cc fa4696a8f`, and `git diff afc667a9c fa4696a8f` on this story's files. The merge brings in `origin/staging` at `daab8f02e` (merge base `8b9ea8cf5`). Two stories had landed there: this epic's story 4, links by key in a word (A11.10, ADR `0004-links-by-key-in-a-word`), and tapestry-explorer-nodes story 2, pages for nodes that are not words (A11.15, ADR `tapestry-explorer-nodes/0002`). Only `WordPage.jsx` conflicted. The merge renumbers this story's ADR to 0005 and rewrites Amendment 3 item 1. This round audits the resolution and the renumbering only.
+
+**Method.**
+- I did not make the merge. I compared each changed file both ways: staging against the merge, and round 5 (`afc667a9c`) against the merge. File by file, I also compared this story's diff from staging before the merge (`8b9ea8cf5..afc667a9c`) with its diff after it (`daab8f02e..fa4696a8f`).
+- I checked every citation of 0002, 0004 and 0005 across the tree.
+- To see staging's non-word pages behind the guard, I ran 19 probes on the non-word suite's own harness and fake graph. They ran in a scratch copy of `test/tapestry-explorer-non-word.test.js` that holds only the probes and logs each navigation (`make-r6-probe.js`, `r6-probe.log`, in the session's scratchpad). The copy ran through the safe wrapper, and no file in `test/` changed.
+- No independent checker was used this round.
+
+### Quality gates (gate run read, not trusted)
+
+- [x] **Scoped gate, run `20261213T044340Z-23530-a84c`.** The session that made the merge started it, and I was told not to start another. I read its record and its log (`tmp/explorer-connections-2/review/gate-merge2.log`) myself. `gate:status` reads: `20261213T044340Z-23530-a84c [a11-8-merge2] started 2026-12-13T04:43:40.285Z on fa4696a8 — FAIL, exit 1, 6512 passed, 9 failed, 194 skipped, 359/359 suites; failed: failure-answers-walk, safe-to-merge-check`. The record names commit `fa4696a8f` and a clean tree.
+  - **The list** has 128 entries, derived from the 20 files where the merge differs from staging (`changed-merge2.txt`). That is round 4's 124 plus four of staging's suites that name a changed file: `tapestry-explorer-links`, `-links-lib`, `-non-word` and `-non-word-lib`. The run holds those, plus the 231 suites under `test/operations/`, which include staging's three new ones.
+  - **The two failures** are the same as in rounds 1 to 5. `failure-answers-walk` fails only on `~/.tapestry/lmdb` (20 passed, 1 failed). `safe-to-merge-check` fails at the `curl` stub (9 passed, 8 failed). I ran both alone. `failure-answers-walk` passed 21 of 21 with `HOME` set to a new empty folder, and the folder stayed empty. `safe-to-merge-check` passed 17 of 17 with the real `curl` (`safe-run-nocurl.sh`).
+  - **This story's suites:** `tapestry-explorer-node-address-lib` 14/0/0 and `tapestry-explorer-trail` 26/0/0, the same as at round 5.
+  - **Staging's suites:**
+    - `tapestry-explorer-non-word` 10/0/0 and `-non-word-lib` 7/0/0;
+    - `tapestry-explorer-links` 10/0/0 and `-links-lib` 8/0/0;
+    - `operations/graph/describe-non-word`, `list-node-links`, `lookup-nodes` and `list-node-fields` show 0 failed.
+  - **Stories 5 and 7:** `tapestry-explorer-word-relationships` 10/0/0 and `tapestry-explorer-relationship` 11/0/0.
+  - **The rest:** all 29 `tapestry-explorer-*` suites on the list show 0 failed, and so do `external-cli` (55/0/0) and `operations/help-matches-answers` (24/0/0).
+- [x] **harness-lint:** clean (0 violations).
+- [x] **UI build and lint.** `vite build` of `fa4696a8f` succeeds. It was built into the scratchpad, and the tree stayed clean. ESLint reports the same three errors in `WordPage.jsx` as on staging (`daab8f02e`) and at round 5. They sit 17 lines lower than on staging, and none is on a merged line.
+- [ ] **Browser run:** none this round. The probes ran on the non-word suite's harness instead.
+
+### The merge
+
+- [x] **Nothing of staging's `WordPage.jsx` is lost.** Against staging, the merge removes four lines. This story replaces each one on purpose:
+  - the router import, now without `useParams`;
+  - the address import, now with `nodeAddressOf`;
+  - `useParams()` in `WordPage`, now the guard;
+  - the not-found body, which was staging's `NotFound` with X49 and X50 and is now `NoNode`. NWP8 wants X49 and X50 for a missing key, and it passes, because `NoNode` draws both.
+
+  Staging's `describe-non-word` read, `KEY_RE`, `isNonWordKind`, `NonWordHead`, `NonWordShell`, the non-word trail step, and the header citing `tapestry-explorer-nodes/0002` are all kept.
+- [x] **Nothing else of staging's is lost.** In every other file, the merge's diff from staging matches this story's diff from staging at round 5 line for line, apart from the 0004-to-0005 citations. Staging also changed the skill, the catalog and the registry, and in those files the merge removes no line of staging's.
+- [x] **The guard runs before any read, for words and non-words alike** (`ui/src/pages/explorer/WordPage.jsx:111-119`). It returns a `<Navigate replace>` or `NoNode` before `OneWord` mounts. Both reads come only from `OneWord`'s effect: `list-validation-nodes` (`:136`) and staging's `describe-non-word` (`:141`). In the probes:
+  - two keys (a tag node's, then a change entry's) and `hello/x` show the card, with no read of either kind (T6, T7);
+  - with `describe-non-word` held, a tag node opened at `/more` is already at its short address and reading (U1);
+  - with `list-validation-nodes` held, a change entry opened at `/Relationships` is already at `/relationships` (U2).
+- [x] **Staging's non-word pages work behind the guard.**
+  - **A change entry's `/relationships` redirect.**
+    - `{key}/relationships` reads once, and `NonWordShell` sends it to the Overview (S1, as NWP4).
+    - `{key}/Relationships` and `/RELATIONSHIPS` make two replaces: the guard's to `/relationships`, then `NonWordShell`'s to the Overview, with the query kept. Each read goes out once, because `OneWord` keeps its key (S2, S3).
+    - `/relationships/x` and `/more` go straight to the Overview (S4, S5).
+    - `%22{key}%22/relationships` is `found`, so it lands on the Overview with no query (S7).
+    - Non-blocking 2 is the one form that misses the redirect.
+  - **A non-word page at `{key}/more`.** Each of these moves to the short address first:
+    - a tag node with `?route=nodes`, which then shows its page with the query kept (T1);
+    - a person node, which then shows its page (T3);
+    - a key that names nothing, which then shows the not-found card (V1);
+    - a node outside every concept, which then shows the not-word page "Stray Item" (V2).
+  - **`{key}/Relationships`.** A tag node, a person node and a placeholder (at `/RELATIONSHIPS`) move to `{key}/relationships`. There the tab is current, and its read goes out once: `HAS_TAG`, `FOLLOWS` and `REFERENCES` respectively (T2, T4, T5).
+  - A word at `/more?route=nodes` behaves as it did at round 5 (W1).
+  - The trail reads rule F's "Whole graph › Nodes › {worked-out name}" on every non-word page that loaded. It reads "Whole graph › 00000000" while a page reads, and "Whole graph" on the card.
+- [ ] **Citations: right everywhere except the review's rounds 1 to 3 (Non-blocking 1).**
+  - Outside the review, every citation of this story's ADR says 0005. Its full name is cited in 14 files, including the catalog's bullet, which LK2 checks.
+  - Every `tapestry-explorer-connections/0004` left in the tree is story 4's. Every `tapestry-explorer-connections/0002` is story 5's, and every `tapestry-explorer-nodes/0002` is that epic's story 2's.
+  - Apart from this story's ADR and this review, only one line naming 0002 or 0004 differs from staging: this story's own test-plan row about the ADR's number. Every file citing story 4's, story 5's or the nodes ADR is identical to staging's, except this review, the catalog, the registry and `WordPage.jsx`. In the last three, the merge adds only this story's lines.
+  - The renamed ADR changes only its title, its Number line and Amendment 3 item 1. Item 1's timing holds: story 4 reached staging (#437, 23:11) between round 4's merge (22:57) and round 5's fixes (23:16).
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **ADR 0005 line 256, Amendment 3 item 1: rounds 1 to 3 of this review still say 0004.**
+   - The item says every citation of the ADR says 0005, "except the review's rounds 4 and 5". But lines 13, 195 and 264 of this file, in rounds 1, 2 and 3, still say "ADR 0004". The first merge moved them there from 0002, as round 4 recorded. 0004 now names story 4's ADR.
+   - **Optional improvement:** either move those three citations to 0005, as the first merge moved them to 0004, or have item 1 say that rounds 1 to 5 keep older numbers.
+2. **An observation about staging's code; no change asked here.** A change entry at `{key}/relationships/`, with a trailing slash, keeps its address and shows its head and "Advanced" over an empty body (S6).
+   - `NonWordShell` compares `location.pathname` with `nodePath(key, null, 'relationships')` exactly (`WordPage.jsx:90`).
+   - The guard answers `open` here, because empty segments drop (`explorerAddress.js:213, 231`).
+   - Going by the code, staging does the same: its `NonWordShell` is the merge's byte for byte, and its `useParams()` hands `OneWord` the same key. I did not run staging.
+   - **Optional improvement** (for tapestry-explorer-nodes #2, or an Architect call here): compare the path without a trailing slash, or have the guard answer `more` for a trailing slash after a key written so.
+
+#### Harness friction
+
+1. None new.
+
+### Verdict
+
+**PASS.** The merge loses nothing of staging's: the only lines of staging's `WordPage.jsx` it drops are the four this story replaces. The guard still runs before both reads, for words and non-words alike. Staging's change-entry redirect, its non-word pages at `{key}/more`, and `{key}/Relationships` all land where they should. In the tree, every citation of this story's ADR outside the review says 0005, and story 4's 0004, story 5's 0002 and the nodes epic's 0002 are untouched. The gate's two failures come from this machine, and both suites passed alone in a clean setup this round. The two findings above are non-blocking. This commit leaves the story file as it is (harness-lint L14), so story 2 stays Done.
