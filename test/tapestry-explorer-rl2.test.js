@@ -84,7 +84,12 @@ test('RL2-3: _check.js checkOf sets olderWordSchema true only when concept word 
   };
   const storedNoWordTypesFail = {
     missing: false,
-    json: { word: { slug: 'no-gc', wordTypes: ['word'] } }, // passes oldWordSchema wordTypes, only missing graphContext
+    json: { word: { slug: 'gc', name: 'gc', wordTypes: ['word'] } },
+  };
+  const noTypesSchemaNode = {
+    tapestryKey: '11111111-1111-4111-8111-111111111111',
+    name: 'word schema missing graphContext only',
+    json: JSON.stringify({ type: 'object', required: ['word', 'graphContext'] }),
   };
 
   delete require.cache[require.resolve(CHECK_JS)];
@@ -100,7 +105,7 @@ test('RL2-3: _check.js checkOf sets olderWordSchema true only when concept word 
   assert(nonWord.olderWordSchema === false, `non-word concept must be olderWordSchema=false; got ${show(nonWord)}`);
 
   // 3. Failure only on graphContext (not wordTypes) -> false
-  const nonTypes = checkOf(legacyWordSchemaNode, wordConcept, storedNoWordTypesFail);
+  const nonTypes = checkOf(noTypesSchemaNode, wordConcept, storedNoWordTypesFail);
   assert(nonTypes.outcome === 'fails' && nonTypes.olderWordSchema === false, `missing graphContext alone must be olderWordSchema=false; got ${show(nonTypes)}`);
 
   // 4. Passing check -> false
