@@ -1,6 +1,6 @@
 # Story 127: Each concept's Properties Set is a real set
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-12
 **Type:** Feature
 **Loom:** A10.86, drafted from P-213 (replaces P-157) by NosFabrica/loom#50. Builder: David.

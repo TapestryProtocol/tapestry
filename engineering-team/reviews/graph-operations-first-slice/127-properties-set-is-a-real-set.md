@@ -89,3 +89,64 @@ Each was checked against the diff, the code and ADR 0127. None weakens a judge.
 **CHANGES_REQUESTED**
 
 One blocking finding: the migration's cache refresh can delete LMDB content that exists nowhere else (finding 1). Everything else matches the story, the ADR as its rulings read and the test plan; the graph writes keep everything, firmware's target is untouched, and the seven test corrections are legitimate. The fix is one argument and one test.
+
+## Round 2
+
+**Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff.
+**Date:** 2026-12-12
+**Diff:** `git diff 0bbf65ac1..HEAD`: ADR 0127 Amendment 1 (`033724c5a`), failing tests for round 1's findings (`8f409a1da`), the fixes (`c8bee938f`). `git diff 4a3b204eb..HEAD` was skimmed again for regressions in the areas the fixes touched (`_migrations.js`, `_properties.js`, `_concepts.js`, `add-property.js`, `migrate.js`, the catalog doc).
+
+### Round 1's findings
+
+1. **Blocking, the cache refresh removing LMDB entries: resolved.** `_migrations.js:741` now calls `refreshCache({ json: [], records: done })`, and `_seed.js:728` removes an entry only for a key on `json`. The round-1 probe was run again: `json` mode still loses the description and `propertiesSet`, while `records` mode (what the migration now passes) keeps both. PM21 checks this end to end through `apply`, with cat's json tag `lmdb:<its own key>` and bird's entry holding a section only the store has. The test plan records PM21 failing against the old code, with the same symptom as the probe (`wordTypes: ["word","set"]`, description gone). It is a legitimate judge.
+2. **`commit` aligning another author's Properties Set: resolved.** `_properties.js:907` aligns only when `st.propertiesSet.author === inst.ta`. `author` is read from the node's `pubkey` (`:690`). create-concept writes its Properties Set with `pubkey: ta` (`create-concept.js:130`), so new concepts are still aligned (CC2, CC46, CC47 and AP16 to AP20 pass). AP21 sets up another author's set in today's shape and checks that it gets no label, no link and no element, and that `propertiesSet` is null. The catalog row, add-property's description and the `PROPERTIES_SET` schema description all say so. Amendment 1 item 2 matches the code.
+3. **The two paths counting extras differently: resolved.** Both batch statements now count only `(e:TapestryNode) WHERE NOT e:GraphChange` (`_concepts.js:924`, `:937`), as `HELD_STATEMENT` (`:957`) does. PM22 (migration) and AP22 (write path, a guard) use the same three kinds of element. Amendment 1 item 1 records the two forms. One small gap remains: nit N1.
+4. **Decision 7's text: resolved.** Amendment 1 item 6 records the deriver's rule. Its wording has a nit: N3.
+5. **Deadlock between a property write and a batch: resolved.** `writeBatch` (`_migrations.js:699-708`) retries only a `Neo.TransientError*` code, with a 500 ms × try backoff through `system.sleep` (the real system has it, `_system.js:114`), three tries in all (`:609`). Any other error, or the third try's, is thrown again. The real write is an auto-commit `session.run` (`neo4j-driver.js:112`), so a failed try is rolled back and the `MERGE`s are idempotent. PM23 (two batches, each deadlocked once, the run completes with the full counts) and PM24 (three tries then the run fails; a SyntaxError gets one try) are legitimate. migrate's description says "three tries in all". The ADR's wording is nit N2.
+6. **The unused `header` parameter: resolved.** It is dropped from the destructure along with the `eslint-disable-line` comment (`_concepts.js:969`). The doc comment says callers may pass it and it isn't read.
+7. **LS31: resolved.** LS31 now requires exactly two `IS_THE_PROPERTIES_SET_FOR` reads, one starting from set and one from parent. The test is stricter, not weaker.
+8. **`PS_HEADERS` reading every author's headers, and describe's first sentence: resolved.** `PS_HEADERS` filters `h.pubkey = $ta`, and `PS_OTHER_HEADERS` counts the rest in Cypher (`_migrations.js:652`). An own header with only another author's Properties Set still counts as `other-author` in the loop. The two groups don't overlap, and headers with no `tapestryKey` are still skipped on both sides. describe's first sentence counts `report.changed`, every set labelled, linked or given elements. PM25 checks that no row the plan reads names another author's header. PM26 checks the 14-versus-12 count.
+
+### The new tests
+
+PM21 to PM26 and AP21 to AP22 assert what Amendment 1 rules, and none loosens an earlier assertion. The fake system's `fail` option throws before the engine runs, so a failed try writes nothing, as a rolled-back transaction would. `mayCrash` applies only to PM23 and PM24, and PM23 still asserts `!out.crashed`. The only change to an existing test is LS31, which is now stricter.
+
+### Regressions, scope, house rules
+
+- `git diff --stat 4a3b204eb..HEAD -- src/operations/rules src/operations/brain-rules src/firmware firmware docs/GRAPH_RULES.md src/operations/catalog/lifecycle/_seed.js` is empty.
+- The diff adds no 64-hex literal, no `console.`, no `debugger`, no TODO and no task id under `src/`.
+- BIBLE §30: the fixes delete nothing in the graph, and the LMDB entry is now kept (finding 1).
+- The ACs and ADR decisions checked in round 1 still hold. The fixes change only the extras count, the author check, the plan's header read, the retry and the cache-refresh list. Each is covered above, and each suite the story changed passes.
+
+### New findings (all non-blocking)
+
+- **N1 (nit), `_concepts.js:924`, `:937`.** The batch statements count extras by relationship. `HELD_STATEMENT`'s caller counts distinct keys (a `Set`). Two `HAS_ELEMENT` edges from one Properties Set to the same extra, which an older import could leave, count 2 in the migration and 1 in a write. Amendment 1 item 1 says the two paths count alike. Optional: count `DISTINCT e` there.
+- **N2 (nit, for the owner's ratification), ADR 0127 line 251.** "retried on a transient error … up to three times" can be read as three *retries* (four tries). The code, migrate's description and PM24 all mean three tries in all. Suggested wording: "tried up to three times in all".
+- **N3 (nit), ADR 0127 line 256.** "keeps every entry in its order": `derivers/set.js:117` also puts `word` first and drops duplicates. A precise reading would say so.
+
+### Quality gates (run by the reviewer)
+
+- [ ] `npm test`: not run. The `tapestry` container on this Mac is a live instance, so there is no `npm run gate:status` line; the pull request's CI runs the full gate.
+- [x] **Batch:** round 1's 238-suite list, each suite alone through the safe wrapper (`…/a1086/runall.sh …/a1086/review2/b1`). The fixes' diff adds no suite that should join the list: every test file naming `refreshCache`, `PS_HEADERS`, the changed `_concepts`/`_properties` symbols, the catalog doc or the migration is already on it, or is a helper. **All 238 exited 0. The 234 that print a count: 3,822 passed, 0 failed, 30 skipped** (round 1 had 3,814; the difference is the 8 new tests). tapestry-explorer-concept-lib 24/0 and tapestry-explorer-concept 28/0 print their counts in another form. brains-launcher-repo 47/0 and tapestry-key-put-await 3/0 were run through their `run()` export.
+- [x] **Story-touched suites:** properties-sets-are-sets 29/0, add-property 22/0, link-set 33/0, unlink-set 22/0, loops 27/0, migrate 34/0, create-concept 48/0, describe-node 18/0.
+- [x] **`test/operations.test.js` alone** (`…/review2/b2`): 3,582 passed, 0 failed, 20 skipped, exit 0.
+- [x] No log has a `safebin:` line. None of the known Mac-only failures appeared.
+- [x] `bash scripts/harness-lint.sh`: clean, 0 violations, before this section was written. After it, one expected violation: L1, because the review now ends PASS while the story still reads `Approved`. Setting the story to Done clears it.
+- [x] The round-1 LMDB probe was run again in both modes (above).
+
+### Round 2 verdict
+
+**PASS**
+
+Every round-1 finding is resolved, the blocking one included. The fix is the one argument asked for, and an end-to-end test that failed against the old code now judges it. The new tests are legitimate, and the only change to an existing test makes it stricter. The scoped gate is green with no stub hits. The three new findings are wording or edge-case nits, none of which blocks the merge. N2 is worth fixing in the amendment's text before the owner ratifies it.
+
+### After round 2 (2026-12-12)
+
+The owner had the three nits fixed before the review closed:
+- **N2 and N3: fixed** in d3508a7b0, as wording in ADR 0127 Amendment 1. "Three tries in all" replaces "up to three times". The deriver line now says `word` goes first and duplicates are dropped.
+- **N1: fixed**, test first.
+  - PM27 (54fbd6be8) failed against the old statements: the plan counted 2.
+  - f0784239e counts distinct nodes in both `ALIGN_PROPERTIES_SETS` and `PROPERTIES_SETS_STATE`, with `reduce` over the list, as a property write counts them.
+  - Run alone through the safe wrapper, all pass with no `safebin:` line: properties-sets-are-sets 30/0, add-property 22/0, remove-property 11/0, update-property 14/0, create-concept 48/0, migrate 34/0, status 10/0, word-over-concepts 20/0, loops 27/0, link-set 33/0.
+
+The verdict stays **PASS**.
