@@ -32,9 +32,13 @@
  *   NA11 explorerAddress.js stays plain CommonJS with no require (CL1 holds it too) and exports nodeAddressOf
  *   LK1  the tapestry skill's section "A link to a node, for your person" (criterion 7; ADR Decision 5)
  *   LK2  the operations catalog's convention "A node's link, for a person" (criterion 7; ADR Decision 5)
- *   NA12 the word page's routes from story 5 (Amendment 3): the key written so, then more path holding no other key,
- *        is open; a segment holding no key, then "relationships", is open; a key written another way before
- *        "relationships" is found
+ *   NA12 the word page's routes from story 5 (Amendment 3): the key written so, alone or before "relationships"
+ *        written so, is open; then other path holding no other key is more, with its tab when that path is the tab
+ *        in other letters; a segment holding no key, then the tab in either case, is open; a key written another way
+ *        is found
+ *
+ * EXPECTED NOW (review round 4, before its fixes): NA12 FAILS at "{key}/more", which the merge's reader answers open,
+ * not more. With that fixed, it FAILS at "hello/Relationships", which it answers none.
  *
  * EXPECTED NOW (the merge with staging, Amendment 3): NA12 passes with the merge's reader; it would fail on the reader
  * of round 3, which answered found for more path after a key and none for a segment holding no key before
@@ -244,6 +248,25 @@ test('LK2 [AC7]: the operations catalog\'s conventions say the same in a bullet 
   assert(!missing.length, `the bullet says ${missing.join('; ')} (Decision 5)`);
 });
 
+test('NA12: the word page\'s routes from story 5: the key written so, alone or before "relationships" written so, is open; then other path holding no other key is more, which the guard moves at once with the query kept; a segment holding no key, then the tab in either case, is open (Amendment 3, item 2, rewritten at review round 4)', () => {
+  for (const rest of [`${K1}/relationships`, `${K1}/`]) {
+    expect(`${AT}${rest}`, { form: 'open', key: K1 }, 'the key first, as the short address writes it, alone or before its tab written so: the routes take it as it is (Amendment 3, item 2)');
+  }
+  for (const rest of [`${K1}/more`, `${K1}/x/y`, `${K1}/overview`, `${K1}/${K1}`, `${K1}/${K1.toUpperCase()}`, `${K1}/relationships/x`, `${K1}/Relationships/x`]) {
+    expect(`${AT}${rest}`, { form: 'more', key: K1, tab: null }, 'the key written so, then other path: more, to the word\'s own address, before the page reads (Amendment 3, item 2, review round 4)');
+  }
+  for (const rest of [`${K1}/Relationships`, `${K1}/RELATIONSHIPS`]) {
+    expect(`${AT}${rest}`, { form: 'more', key: K1, tab: 'relationships' }, 'the tab in other letters: more, to the tab written so (Amendment 3, item 2, review round 4)');
+  }
+  for (const tab of ['relationships', 'Relationships', 'RELATIONSHIPS']) {
+    expect(`${AT}hello/${tab}`, { form: 'open', key: 'hello' }, 'a segment holding no key, then a word\'s tab in either case, as the router matches it: the page reads the segment and the graph refuses it, as on its own (Amendment 3, item 2; Amendment 1)');
+  }
+  expect(`${AT}hello/overview`, { form: 'none', held: 'hello/overview' }, '"overview" is no path segment of a word\'s, so this is more than one segment with no key');
+  expect(`${AT}hello/relationships/x`, { form: 'none', held: 'hello/relationships/x' }, 'a tab and more after it hold no key: none');
+  expect(`${AT}${K1}/relationships/${K2}`, { form: 'none', held: `${K1}/relationships/${K2}` }, 'two keys stay two keys after a tab');
+  expect(`${AT}${K1.toUpperCase()}/Relationships`, { form: 'found', key: K1 }, 'a key written another way is found, to the short address with no query, whatever follows it');
+});
+
 // ── runner ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function run() {
@@ -269,13 +292,3 @@ async function run() {
 module.exports = { run };
 
 if (require.main === module) run().then((r) => process.exit(r.fail ? 1 : 0));
-
-test('NA12: the word page\'s routes from story 5: the key written so, then more path holding no other key, is open; a segment holding no key, then "relationships", is open (Amendment 3)', () => {
-  for (const rest of [`${K1}/relationships`, `${K1}/more`, `${K1}/x/y`, `${K1}/overview`, `${K1}/${K1}`, `${K1}/${K1.toUpperCase()}`, `${K1}/`]) {
-    expect(`${AT}${rest}`, { form: 'open', key: K1 }, 'the key first, as the short address writes it: the routes take the rest, its tab or its "Overview" with the query kept (Amendment 3, item 2)');
-  }
-  expect(`${AT}hello/relationships`, { form: 'open', key: 'hello' }, 'a segment holding no key, then a word\'s tab: the page reads it and the graph refuses it, as on its own (Amendment 3, item 2; Amendment 1)');
-  expect(`${AT}hello/overview`, { form: 'none', held: 'hello/overview' }, '"overview" is no path segment of a word\'s, so this is more than one segment with no key');
-  expect(`${AT}hello/relationships/x`, { form: 'none', held: 'hello/relationships/x' }, 'a tab and more after it hold no key: none');
-  expect(`${AT}${K1}/relationships/${K2}`, { form: 'none', held: `${K1}/relationships/${K2}` }, 'two keys stay two keys after a tab');
-});

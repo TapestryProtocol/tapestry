@@ -260,12 +260,15 @@ Round 2's other findings change tests and comments only.
 - `relationships` opens its Relationships tab;
 - `*` moves any other path under the word to its Overview, with the address's query kept (`ToWordOverview`; story 5's WRP2 pins this).
 
-So this story changes as follows:
-- **The route.** Decision 2's `node/:key/*` goes. Story 5's `*` child already brings more path after a key to `WordPage`, so its guard still reads every node address.
+So this story changes as follows (rewritten at review round 4, 2026-12-13: the move happens in the guard, before the page reads):
+- **The route.** Decision 2's `node/:key/*` goes. Story 5's children bring every path under `node/:key` to `WordPage`, so its guard still reads every node address first. The guard does the move itself, before the page reads. Story 5's `*` child only renders inside a word's view, which a key that names nothing, a read still running and a failed read never draw. That child stays as it is, and nothing this story opens reaches it.
 - **The change to Decision 1, as Amendments 1 and 2 change it.** `open` now means "the routes take it as they are". That is either of these:
-  - One segment holding no key (Amendment 1), alone or followed by `relationships`.
-  - The key first, written as the short address writes it, under `/explorer/node` written so, then anything that holds no other key. `{key}/relationships` is the word's Relationships tab. Any other path after the key goes to story 5's `*` child.
-- **`found`, `none` and `empty` are unchanged.** A key written another way, or with more path before it, moves to the short address with no query. No key, or two keys, shows the card. The one exception: a segment holding no key, followed by `relationships`, is `open`.
+  - one segment holding no key (Amendment 1), alone or followed by a word's tab, `relationships`, in either case, as the router matches it;
+  - the key first, written as the short address writes it, under `/explorer/node` written so, alone or followed by `relationships` written so.
+- **A new outcome, `more`.** This is the key written as the short address writes it, then more path that holds no other key and is not `relationships` written so. The guard moves it at once, with `replace`, keeping the address's query, as story 5's `*` child does:
+  - to the word's Relationships tab, when the more path is that tab in other letters, such as `/explorer/node/{key}/Relationships`;
+  - to the word's own address otherwise, such as `/explorer/node/{key}/more` or `/explorer/node/{key}/relationships/x`.
+- **`found`, `none` and `empty` are unchanged.** A key written another way, or with more path before it, moves to the short address with no query. No key, or two keys, shows the card. The one exception: a segment holding no key, followed by the tab, is `open`.
 - **`found` opens the Overview**, not a tab. `/explorer/node/{KEY}/relationships` moves to `/explorer/node/{key}`.
 - **One difference from criterion 5.** An address that has more path after a correctly written key and a route in its query, such as `/explorer/node/{key}/more?route=…`, now keeps its route. That is what story 5 does for any unknown path under a word. A key with something around it still loses its query.
 

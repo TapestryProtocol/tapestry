@@ -8,7 +8,7 @@
  * ADR:   engineering-team/decisions/tapestry-explorer-connections/0001-the-route-in-the-address-the-trail-in-the-frame-and-where-a-node-sits.md
  * Plan:  engineering-team/stories/tapestry-explorer-connections/1-addresses-that-carry-the-route-the-trail-and-copy-link.test-plan.md
  *
- * Story 2 (NK0 to NK6): engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md
+ * Story 2 (NK0 to NK9): engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.md
  * ADR:   engineering-team/decisions/tapestry-explorer-connections/0004-the-short-address-the-key-in-a-mangled-address-and-the-not-found-card.md
  * Plan:  engineering-team/stories/tapestry-explorer-connections/2-opening-a-node-from-its-tapestrykey-and-not-found.test-plan.md
  *
@@ -77,7 +77,7 @@
  * 8 px, it has no explorer-trail-name rule, and the current step's weight is 600. Every other test passes.
  *
  * Story tapestry-explorer-connections #2, opening a node from its tapestryKey and Not found (ADR 0004 with its
- * Amendment 1), adds NK0 to NK6, on the same harness. The pure reader of a node's address, nodeAddressOf, and the
+ * Amendment 1), adds NK0 to NK9, on the same harness. The pure reader of a node's address, nodeAddressOf, and the
  * skill's and the catalog's text are tested in test/tapestry-explorer-node-address-lib.test.js. Its graph adds Rex,
  * an element of dog whose key holds letters, since this suite's keys are digits only and a key in capital letters must
  * differ from its own.
@@ -100,7 +100,10 @@
  *   NK8  a node's key that reads back as a step of another kind, such as concepts or c-{key}, joins no step: the trail
  *        reads "Whole graph" while the page reads (Amendment 2, item 6)
  *   NK6  a short address's states: the top bar, "Whole graph" and the key cut to 8 in mono, the skeleton under
- *        "Reading this word…", X43 with "Try again"; the card is the nothing-to-show state (criterion 6)
+ *        "Reading this word…", X43 with "Try again"; the card is the nothing-to-show state (criterion 6); more path
+ *        after the key moves before the read, so the states stand at the short address (Amendment 3, round 4)
+ *   NK9  a word's tab in other letters after a key written so moves to the tab written so, its query kept, and the
+ *        trail is rule (f)'s; after a segment holding no key, the segment is read (Amendment 3, item 2, round 4)
  *
  * EXPECTED NOW (story 2, pre-implementation): NK0, NK1 and NK2 PASS, and must keep passing: story 7 and story 1
  * already give a short address its trail, its refusal and its sign-in, and story 2 pins them. NK3, NK4 and NK6 FAIL at
@@ -116,6 +119,12 @@
  * EXPECTED NOW (story 2, Review round 2, Amendment 2 items 4, 6, 7 and 8, before the fixes): NK5 FAILS at
  * "/explor%65r/node/{key}": the reader answers null, so the page never moves to the short address. NK8 FAILS at its
  * first key, "concepts": the trail shows the Concepts table's step while the page reads. Every other test passes.
+ *
+ * EXPECTED NOW (story 2, Review round 4, Amendment 3 item 2 as rewritten, before the fixes): NK5 FAILS at
+ * "{gone key}/more": the card shows and the address stays as it arrived, since only a word's view renders story 5's
+ * move. NK6 FAILS at "{key}/more" with its read held: the address stays, and the trail reads "Whole graph" alone. NK9
+ * FAILS at "{key}/Relationships": the tab opens, but the address keeps its capital and the trail reads "Whole graph"
+ * alone. Every other test passes.
  *
  * EXPECTED NOW (pre-implementation): TR0 PASSES, and must keep passing: it shows the fake graph's answers draw the
  * links the other tests press. TR1 to TR13 FAIL at their first check of the trail: no element nav named "Where you are"
@@ -1345,6 +1354,15 @@ test('NK5 [AC5]: one tapestryKey in a mangled node address opens the node at its
     assert(here(p) === nodePath(GONE2), `a mangled key that names nothing moves to its short address too; at ${here(p)}`);
     expectNoNodeCard(p, GONE2, 'a mangled key that names nothing (criterion 5: "The page names the key", in small letters)');
   });
+  for (const query of [{}, { route: 'concepts' }]) {
+    await withExplorer({ at: at(`/explorer/node/${GONE2}/more`, query) }, async (p) => {
+      const want = at(nodePath(GONE2), query);
+      assert(here(p) === want, `${show(at('{gone key}/more', query))}: more path after a key written so that names nothing moves to the short address, its query kept, as for a word (${ADR2} Amendment 3, item 2, review round 4); at ${here(p)}`);
+      const first = p.router.navs[0];
+      assert(first && first.replace === true && first.to === want, `the move is the first navigation, by a replace, so Back skips what arrived; navigations ${show(p.router.navs)}`);
+      expectNoNodeCard(p, GONE2, 'then the card names the key, and "Copy link" copies the short address');
+    });
+  }
   const held = [
     ['hello/world', 'hello/world'],
     [`${K.rover}/${K.dog}`, `${K.rover}/${K.dog}`],
@@ -1406,6 +1424,14 @@ test('NK6 [AC6]: a short address\'s states: while it reads, the top bar and the 
     assert(!anyText(p.env.tree, X2.reading()), 'once the read answers no node, the caption is gone: the card is the whole page\'s state (criterion 6)');
     expectNoNodeCard(p, SAMPLE, 'the nothing-to-show state');
   });
+  const held2 = hold();
+  await withExplorer({ at: `${nodePath(K.rover)}/more`, answers: { 'list-validation-nodes': () => held2 } }, async (p) => {
+    assert(here(p) === nodePath(K.rover), `more path after the key moves to the short address before the read answers (${ADR2} Amendment 3, item 2, review round 4); at ${here(p)}`);
+    expectTrail(p, trailOfNames(X.graph(), key8(K.rover)), 'more path after the key, while its read is held');
+    held2.release(R500);
+    await calm(p);
+    assert(here(p) === nodePath(K.rover) && textIn(mainOf(p.env.tree), X2.failed()), `after a failed read the address is the short address, under X43; at ${here(p)}`);
+  });
 });
 
 test('NK8 [AC5]: a node\'s key that reads back as a step of another kind joins no step: while the page reads, the trail is "Whole graph" alone (Amendment 2, item 6)', async () => {
@@ -1418,6 +1444,21 @@ test('NK8 [AC5]: a node\'s key that reads back as a step of another kind joins n
       await calm(p);
     });
   }
+});
+
+test('NK9 [AC5]: a word\'s tab in other letters after a key written so moves to the tab written so, its query kept, with the trail of rule (f); after a segment holding no key, the segment is read and the card names it (Amendment 3, item 2, review round 4)', async () => {
+  for (const [tab, query] of [['Relationships', {}], ['RELATIONSHIPS', { from: K.dog }]]) {
+    await withExplorer({ at: at(`${nodePath(K.rover)}/${tab}`, query) }, async (p) => {
+      const want = at(`${nodePath(K.rover)}/relationships`, query);
+      assert(here(p) === want, `${show(tab)}: the tab written so, its query kept (${ADR2} Amendment 3, item 2, review round 4); at ${here(p)}`);
+      const first = p.router.navs[0];
+      assert(first && first.replace === true && first.to === want, `${show(tab)}: by a replace, before anything else; navigations ${show(p.router.navs)}`);
+      expectTrail(p, trailOfNames(X.graph(), X.concepts(), 'dog', X.elements(), 'Rover'), `${show(tab)}: Rover's tab with the trail of rule (f)`);
+    });
+  }
+  await withExplorer({ at: '/explorer/node/hello/Relationships' }, async (p) => {
+    expectNoNodeCard(p, 'hello', 'a segment holding no key, then the tab in other letters: the segment is read, as with the tab written so (Amendment 3, item 2; Amendment 1)');
+  });
 });
 
 // ── runner ─────────────────────────────────────────────────────────────────────────────────────────────────────────

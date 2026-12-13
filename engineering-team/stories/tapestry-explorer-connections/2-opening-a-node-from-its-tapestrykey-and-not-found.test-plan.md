@@ -10,7 +10,7 @@
 Both suites are stack-free.
 
 - **New:** `test/tapestry-explorer-node-address-lib.test.js`, with NA1 to NA12 for the pure reader (NA12 from the merge with staging) and LK1 and LK2 for the skill's and the catalog's text.
-- **Gains tests:** `test/tapestry-explorer-trail.test.js`, the connections epic's rendered suite, gains NK0 to NK8 on its harness (NK7 from review round 1, NK8 from round 2). No suite in this repository requires another, and a copy of that harness would add some 600 lines, so the tests go into the suite itself.
+- **Gains tests:** `test/tapestry-explorer-trail.test.js`, the connections epic's rendered suite, gains NK0 to NK9 on its harness (NK7 from review round 1, NK8 from round 2, NK9 from round 4). No suite in this repository requires another, and a copy of that harness would add some 600 lines, so the tests go into the suite itself.
 
 | Criterion | Tests | Level |
 |---|---|---|
@@ -144,7 +144,19 @@ Stories 5 and 7 of this epic reached staging while this story was in review. Sto
 | A segment holding no key, then "relationships", is `open` (item 2) | NA12: `hello/relationships` is open with `hello`; `hello/overview`, `hello/relationships/x` and `{key}/relationships/{other key}` are none | the old reader answered none for it |
 | This ADR's number (item 1) | LK2 checks that the catalog's bullet cites `tapestry-explorer-connections/0004` | the bullet cited 0002, which is now story 5's ADR |
 
-Every rendered NK test passes unchanged: story 5's `*` route still brings `/explorer/node/{key}/x` to the short address with `replace`. Story 5's and story 7's own suites pass on the merged tree.
+Every rendered NK test passed unchanged on the merge: story 5's `*` route still brought `/explorer/node/{key}/x` to the short address with `replace`. Story 5's and story 7's own suites pass on the merged tree.
+
+### Review round 4 (Amendment 3, item 2, as rewritten)
+
+Round 4 found that story 5's `*` route only moves an address inside a word's view. A key that names nothing, a read still running and a failed read kept the mangled address. The owner chose option (a): the guard moves it before the page reads. The tests come first:
+
+| Finding | Tests | Fails before the fix because |
+|---|---|---|
+| Blocking 1: more path after a key written so moves only inside a word's view | NA12: `{key}/more`, `{key}/x/y`, `{key}/overview`, `{key}/{key}`, `{key}/{KEY}`, `{key}/relationships/x` and `{key}/Relationships/x` answer `more` with no tab. NK5: `{gone key}/more`, with and without a route, moves to the short address with its query by a first navigation that replaces, then shows the card. NK6: `{key}/more` with its read held stands at the short address with the trail "Whole graph" and the key cut to 8, and still there under X43 | the reader answers `open`, so the card shows at the address as it arrived, and the trail reads "Whole graph" alone while the page reads |
+| Non-blocking 1: a word's tab in capitals | NA12: `{key}/Relationships` and `{key}/RELATIONSHIPS` answer `more` with the tab; `hello/Relationships` and `hello/RELATIONSHIPS` answer `open` with `hello`. NK9: Rover's tab in capitals moves to the tab written so, its query kept, with the trail of rule (f); `hello/Relationships` reads `hello` and the card names it | the address keeps its capital and the trail reads "Whole graph" alone; `hello/Relationships` shows the card naming `hello/Relationships` with no read |
+| Non-blocking 2: NA12's place | NA12 moves before the runner | |
+| Non-blocking 3: "NK0 to NK6" | the trail suite's notes and the registry say NK0 to NK9 | |
+| Non-blocking 4: story 5's four navigations | none: option (a) moves `{key}/more?from={wrong}` once, then story 5's own rewrite of `from` | |
 
 ## Test infrastructure
 
