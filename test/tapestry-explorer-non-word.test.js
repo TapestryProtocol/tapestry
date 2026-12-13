@@ -640,7 +640,7 @@ test('NWP3: tag node Relationships tab reads HAS_TAG incoming via list-relations
   });
 });
 
-test('NWP4: change entry shows K22, NW3, standalone plain-text Advanced, X163 fields, X164 Who, X165 missing node, What changed table, and redirects /relationships', async () => {
+test('NWP4: change entry shows K22, NW3, a standalone link Advanced, X163 fields, X164 Who, X165 missing node, What changed table, and redirects /relationships', async () => {
   const w = W();
   await withPage({ at: `/explorer/node/${K.change}` }, async (p) => {
     const body = flat(text(p.env.tree));
@@ -648,8 +648,9 @@ test('NWP4: change entry shows K22, NW3, standalone plain-text Advanced, X163 fi
     assert(show(h1s(p.env.tree)) === show(['graph update-node · 8 Dec 2026, 20:14 UTC']), `NWP4: title ${show(h1s(p.env.tree))}`);
     assert(!navs(p.env.tree).some((n) => String(n.props['aria-label'] || '').startsWith('Tabs of')),
       'NWP4: change entry has NO tab row');
-    assert(body.includes(w.X126[2]) && linksNamed(p.env.tree, w.X126[2]).length === 0,
-      'NWP4: standalone plain-text Advanced');
+    const adv = linksNamed(p.env.tree, w.X126[2]);
+    assert(adv.length === 1 && adv[0].props.href === `/explorer/node/${K.change}?advanced=properties`,
+      `NWP4: a standalone link Advanced to the change entry's Advanced (story tapestry-explorer-nodes #4, ADR tapestry-explorer-nodes/0004 Decision 8); got ${show(adv.map((a) => a.props.href))}`);
     for (const lbl of w.X163) assert(body.includes(lbl), `NWP4: label ${lbl}`);
     assert(body.includes(w.X164[1]) && body.includes('graph update-node'), 'NWP4: Who=an admin & Operation');
     const roverLink = linksNamed(p.env.tree, 'Rover')[0];

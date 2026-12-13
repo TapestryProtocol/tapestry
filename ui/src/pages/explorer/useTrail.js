@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { pageOf, readRoute, writeRoute } from '@tapestry/explorerAddress';
+import { ADVANCED_TABS, pageOf, readRoute, writeRoute } from '@tapestry/explorerAddress';
 import { addressOf, cut, dropGone, fold, keep, linkTo, ruleF, stepLabel, stepLinks, tabTo } from '@tapestry/explorerTrail';
 import { WORDS } from '@tapestry/explorerWords';
 import { readAnswer } from './readAll';
@@ -24,6 +24,9 @@ import { readAnswer } from './readAll';
  *              route at all with route: false; state carries { names: { [key]: name } } when name is given, so the
  *              new step shows its name while its page reads
  *     tab(tab, conceptKey)  rule (g): the concept in view on another tab, its route kept
+ *     advanced(nodeKey, from, tab)  a node's Advanced on tab (ADVANCED_TABS[0] by default): the node's own path with
+ *              from, advanced and the route kept when it is the node in view, else with no route (ADR
+ *              tapestry-explorer-nodes/0004 Decision 1)
  *     here(report)  a page reports its own node once its read answers: { key, name, place } from a word page,
  *              { key, name } from a concept page, { key, gone: true } for X49
  *
@@ -208,8 +211,11 @@ export function useTrail({ active, onReadStatus }) {
   const nodeTab = useCallback((t, nodeKey, from) => (page.kind === 'node' && page.key === nodeKey
     ? tabTo({ ...page, from: typeof from === 'string' && from !== '' ? from : page.from }, t)
     : addressOf({ node: nodeKey, from, tab: t }, [])), [page]);
+  const advanced = useCallback((nodeKey, from, t = ADVANCED_TABS[0]) => (page.kind === 'node' && page.key === nodeKey
+    ? addressOf({ node: nodeKey, from: typeof from === 'string' && from !== '' ? from : page.from, advanced: t }, page.route || [])
+    : addressOf({ node: nodeKey, from, advanced: t }, [])), [page]);
   const here = useCallback((report) => dispatch({ type: 'here', report }), []);
-  const links = useMemo(() => ({ link, tab, nodeTab, here }), [link, tab, nodeTab, here]);
+  const links = useMemo(() => ({ link, tab, nodeTab, advanced, here }), [link, tab, nodeTab, advanced, here]);
 
   return { items, onMore, links };
 }
@@ -221,6 +227,7 @@ const PLAIN = {
   link: (target) => ({ to: addressOf(target, []), state: undefined }),
   tab: (t, conceptKey) => addressOf({ concept: conceptKey, tab: t }, []),
   nodeTab: (t, nodeKey, from) => addressOf({ node: nodeKey, from, tab: t }, []),
+  advanced: (nodeKey, from, t = ADVANCED_TABS[0]) => addressOf({ node: nodeKey, from, advanced: t }, []),
   here: () => {},
 };
 

@@ -149,10 +149,15 @@ function ownerKey() {
   return hexKey(getOwnerPubkey());
 }
 
+/** The instance's assistant's hex pubkey, read at runtime (it differs on every instance), or null when it has none. */
+function assistantKey() {
+  const { getOwnerAssistantPubkey } = require('../utils/assistantKeys');
+  return hexKey(getOwnerAssistantPubkey());
+}
+
 /** The instance's own pubkeys: its assistant's and its owner's, each as events carry it (a key that isn't one is left out). */
 function ownKeys() {
-  const { getOwnerAssistantPubkey } = require('../utils/assistantKeys');
-  return [...new Set([hexKey(getOwnerAssistantPubkey()), ownerKey()].filter((k) => k !== null))];
+  return [...new Set([assistantKey(), ownerKey()].filter((k) => k !== null))];
 }
 
 /**
@@ -273,7 +278,7 @@ module.exports = {
   INVALID_CURSOR, UNKNOWN_POV,
   NODE, POV, RELATIONSHIP,
   scopeOf, encodeCursor, decodeCursor, pageOf,
-  resolvePov, trust, trustParams, ownKeys, ownerKey,
+  resolvePov, trust, trustParams, ownKeys, ownerKey, assistantKey,
   nodeColumns, nodeOf,
   relationshipColumns, relationshipOf,
 };

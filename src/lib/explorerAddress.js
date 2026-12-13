@@ -31,7 +31,14 @@
  *   pageOf(pathname, search)  the page an address names: { kind, key, tab, from, route }, kind concepts, nodes,
  *                        picture, concept, node or null; tab a concept page's (overview when the path names none);
  *                        from a word page's; route read by readRoute. The graph's three tabs carry no route (picture:
- *                        ADR tapestry-explorer-connections/0001 Amendment 3).
+ *                        ADR tapestry-explorer-connections/0001 Amendment 3). A node page also carries
+ *                        advanced: advancedOf(search).
+ *
+ * Advanced (ADR tapestry-explorer-nodes/0004 Decision 1). A node's Advanced keeps the node's own path and adds the
+ * parameter advanced={tab}, so the routes, the address guard and the trail read it as the node's page.
+ *   ADVANCED_TABS        Advanced's tabs: properties ("Neo4j properties"); story 18 adds stored ("Stored JSON")
+ *   advancedOf(search)   null when the query has no advanced parameter; its value when that is one of ADVANCED_TABS;
+ *                        otherwise ADVANCED_TABS[0], so an address the Explorer cannot read opens what it names first
  *
  * A node's address as it arrives (ADR tapestry-explorer-connections/0005 Decision 1, as its Amendments 1 and 2 change
  * it). A link that a chat or a mail hands on can come with marks around its key, in capital letters, or with more path.
@@ -66,6 +73,7 @@ const CONCEPT_PATH = '/explorer/concept';
 const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures'];
 const NODE_PATH = '/explorer/node';
 const NODE_TABS = ['overview', 'relationships'];
+const ADVANCED_TABS = ['properties'];
 const CONCEPT_PICTURES = ['main', 'property-tree', 'set-tree'];
 
 function pictureViewOf(search) {
@@ -165,6 +173,13 @@ function writeRoute(steps) {
   return (steps || []).map(writeStep).join('.');
 }
 
+function advancedOf(search) {
+  const params = new URLSearchParams(search || '');
+  if (!params.has('advanced')) return null;
+  const tab = params.get('advanced');
+  return ADVANCED_TABS.includes(tab) ? tab : ADVANCED_TABS[0];
+}
+
 function pageOf(pathname, search) {
   const segs = String(pathname || '').split('/').filter(Boolean).map((s) => {
     try { return decodeURIComponent(s); } catch { return s; }
@@ -201,6 +216,7 @@ function pageOf(pathname, search) {
       tab: segs.length === 4 ? 'relationships' : null,
       from: typeof from === 'string' && from !== '' ? from : null,
       route,
+      advanced: advancedOf(search),
     };
   }
   if (segs[1] === 'relationship' && segs.length === 5) {
@@ -274,4 +290,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, SEARCH_PATH, searchPath, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, SEARCH_PATH, searchPath, TABLE_STEPS, readRoute, writeRoute, pageOf };

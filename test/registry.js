@@ -581,6 +581,12 @@ const suites = [
   // test/helpers/jsxRender.js. Stack-free.
   { file: 'tapestry-explorer-outside-lib.test.js' },
   { file: 'tapestry-explorer-outside.test.js' },
+  // tapestry-explorer-nodes #4 (ADR tapestry-explorer-nodes/0004): Advanced, "Neo4j properties". Its pure modules
+  // (the new words, advanced in explorerAddress.js and explorerTrail.js, explorerAdvanced.js) and AdvancedPage through
+  // explorerRoutes.jsx rendered in Node via test/helpers/jsxRender.js. The read graph describe-properties has its own
+  // suite under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-advanced-lib.test.js' },
+  { file: 'tapestry-explorer-advanced.test.js' },
   // tapestry-explorer-connections #1 (ADR tapestry-explorer-connections/0001): the route in every address, the trail
   // "Where you are" and "Copy link". Its pure modules (the route's spelling in explorerAddress.js, the trail's rules in
   // explorerTrail.js, the new words), and the Explorer through ExplorerPage and its routes, rendered in Node through
