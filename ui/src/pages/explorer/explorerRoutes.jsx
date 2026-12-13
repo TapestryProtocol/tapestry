@@ -10,6 +10,7 @@ import CoreNodesTable from './CoreNodesTable';
 import RelationshipsTable from './RelationshipsTable';
 import WordPage from './WordPage';
 import NodesPage from './NodesPage';
+import PicturePage from './PicturePage';
 
 /**
  * The Explorer's child routes (ADR tapestry-explorer-read/0003 Decision 5; ADR tapestry-explorer-read/0004 Decision 4;
@@ -20,6 +21,7 @@ import NodesPage from './NodesPage';
  *   /explorer                          the Concepts table, with replace
  *   /explorer/concepts                 the Concepts page: K1's head and the Concepts table
  *   /explorer/nodes                    the Nodes page: K1's head and the Nodes table
+ *   /explorer/picture                  the Picture page: K1's head and the whole graph's picture
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and
  *                                      /relationships open its tables
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
@@ -55,6 +57,7 @@ const explorerRoutes = [
   },
   { path: 'node/:key', element: <WordPage /> },
   { path: 'nodes', element: <NodesPage /> },
+  { path: 'picture', element: <PicturePage /> },
   { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },
 ];
 

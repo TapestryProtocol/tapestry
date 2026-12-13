@@ -193,6 +193,24 @@ const WORDS = {
   L17: ["No nodes yet.", "The nodes of {graph} will show here. You add nodes on the Dashboard, outside the Explorer, or an agent adds them."],
   W7: ["json tag node of {name}", "{type} tag node of {name}", "{operation} · {date}", "person {8 characters}…", "placeholder for {name}"],
   B27: ["every node", "tag nodes", "change entries", "items and elements", "person nodes", "nodes made from a signed record", "property nodes", "sets", "headers", "supersets", "this instance's concept headers", "JSON Schema nodes"],
+  // Story tapestry-explorer-search-tapestries/3 (ADR tapestry-explorer-search-tapestries/0001 Decision 5): the picture of a graph.
+  RT3: '{set B} sits inside {set A}.',
+  RT4: '{node} is directly in {set}.',
+  RT5: '{superset} is the superset of the concept **{concept}**.',
+  L8: 'Picture of {name}',
+  L9: 'Relationship types',
+  L10: '{a} and {b} are joined through a property or a set.',
+  L11: 'All {n} concepts of {name}, drawn small',
+  L24: '{words}, {concept}',
+  X45: ['The Explorer could not draw this picture. {table} holds the same content.', 'Open {table}'],
+  X180: ['Zoom in', 'Zoom out', 'Fit all', 'Reading size'],
+  X181: 'Drag to move. Scroll or use the buttons to zoom. Select a node or a line to read about it. Tab moves between nodes.',
+  X182: 'Solid line: a relationship the graph holds. Dashed line: two concepts joined through a property or a set.',
+  X184: ['Takes values from itself · {n} properties', 'Takes values from itself · 1 property'],
+  X185: 'Select a concept to see its lines to other concepts.',
+  X186: ['IS_THE_CONCEPT_FOR', 'IS_A_SUPERSET_OF', 'HAS_ELEMENT'],
+  X188: '{table} holds the same content as a table.',
+  X189: 'Drawing the picture of {name}…',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
@@ -233,6 +251,7 @@ const FILLS = {
   nodeThing: 'node',
   nodeThings: 'nodes',
   wordFields: "this word's fields",
+  theWholeGraph: 'the whole graph',
 };
 
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the
