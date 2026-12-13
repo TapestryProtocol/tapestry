@@ -1877,6 +1877,7 @@
 .explorer .explorer-cell-preview {
   white-space: nowrap;
   text-align: right;
+}
 
 /* A node's Advanced, "Neo4j properties" (tapestry-explorer-nodes #4; ADR tapestry-explorer-nodes/0004 Decisions 3 and
    4; R3-AdvancedNeo4j, R3-AdvancedTagNode). "Advanced" in a tab row is a plain .explorer-tab: no ground, no edge, the
