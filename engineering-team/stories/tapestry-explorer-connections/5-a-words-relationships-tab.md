@@ -1,6 +1,6 @@
 # Story 5: A word's Relationships tab
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-12
 **Type:** Feature
 
@@ -77,4 +77,4 @@ The Explorer reads these firmware concepts and writes none of them (PRD §7.5). 
 ## Linked artifacts
 - ADR: [0002-a-words-relationships-tab.md](../../decisions/tapestry-explorer-connections/0002-a-words-relationships-tab.md)
 - Test plan: [5-a-words-relationships-tab.test-plan.md](5-a-words-relationships-tab.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [5-a-words-relationships-tab.md](../../reviews/tapestry-explorer-connections/5-a-words-relationships-tab.md)
