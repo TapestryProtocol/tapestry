@@ -227,8 +227,8 @@ function totalText(line, noun) {
 
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
-  measure = overflows, address, paged = null, totalTail = '', choicesNote = null, holdChoice = false, onShown = null,
-  onPreview = null, selectedKey = null, previewKey = rowKey,
+  measure = overflows, address, paged = null, totalTail = '', totalOverride = null, choicesNote = null, holdChoice = false, onShown = null,
+  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey,
 }) {
   const filterId = useId();
   const filterInput = useRef(null);
@@ -387,14 +387,16 @@ export default function ExplorerTable({
                       ))}
                       {onPreview && (
                         <td className="body-small explorer-cell-control explorer-cell-preview">
-                          <button
-                            type="button"
-                            className="explorer-text-control body-small"
-                            aria-label={fill(WORDS.AN1, { name: rowName(row) })}
-                            onClick={() => onPreview(row)}
-                          >
-                            {WORDS.X69}
-                          </button>
+                          {(!canPreview || canPreview(row)) && (
+                            <button
+                              type="button"
+                              className="explorer-text-control body-small"
+                              aria-label={fill(WORDS.AN1, { name: rowName(row) })}
+                              onClick={() => onPreview(row)}
+                            >
+                              {WORDS.X69}
+                            </button>
+                          )}
                         </td>
                       )}
                     </tr>
@@ -404,7 +406,7 @@ export default function ExplorerTable({
             </table>
           </div>
           <div className="explorer-foot">
-            <p className="body-small explorer-total">{line ? `${totalText(line, noun)}${line.id === 'X77' ? '' : totalTail}` : null}</p>
+            <p className="body-small explorer-total">{totalOverride || (line ? `${totalText(line, noun)}${line.id === 'X77' ? '' : totalTail}` : null)}</p>
             {whole > PAGE_SIZE && (
               <span className="explorer-pager">
                 <button

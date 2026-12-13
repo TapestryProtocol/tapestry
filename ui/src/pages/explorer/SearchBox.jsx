@@ -69,7 +69,7 @@ export default function SearchBox({ onReadStatus }) {
     setError(false);
     (async () => {
       try {
-        const res = await fetch(searchUrl(trimmed, { limit: PANEL_LIMIT, offset: 0 }));
+        const res = await fetch(searchUrl(trimmed, { limit: PANEL_LIMIT, offset: 0, tapestry: graphKey || undefined }));
         if (!alive || id !== reqRef.current) return;
         if (res.status === 401 || res.status === 403) {
           if (onReadStatus) onReadStatus(res.status);
@@ -93,7 +93,7 @@ export default function SearchBox({ onReadStatus }) {
       }
     })();
     return () => { alive = false; };
-  }, [trimmed, keyMatch, retryTick, onReadStatus]);
+  }, [trimmed, keyMatch, graphKey, retryTick, onReadStatus]);
 
   useEffect(() => {
     const onDocDown = (e) => {

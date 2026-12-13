@@ -12,6 +12,8 @@ const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const X = require('./_search');
 const { types, conceptsOf, asCount } = require('./_walk');
+const { KEY_PATTERN } = require('./_nodes');
+const { UNKNOWN_TAPESTRY, readTapestryScope } = require('./_tapestry');
 const { placementGraph, conceptOrder, nameOrder } = require('./_conceptParts');
 const { INDEX_NAME, indexState } = require('../../../lib/graph-search-index');
 
@@ -204,11 +206,12 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'Explorer global search for concepts and words using whole-word and word-start prefix matching, Name -> Description -> Field ranking, and all matched places',
   description: [
-    'Searches the whole graph for concepts (`ConceptHeader`/`ListHeader`) and words whose name, description, or JSON fields hold every query word or word-start prefix, returning normalized query `words` and paged `results`.',
-    'Excludes tag nodes, change entries, person nodes, placeholders, and nodes outside every concept (`D53`). Ranks Name matches first, then Description matches, then field matches. Returns all matched `places`, a passage up to 200 characters, `concepts` ordered by B11 placement specificity, and total count with `offset`/`limit` paging.',
+    'Searches the whole graph — or a single tapestry when `tapestry` is passed — for concepts (`ConceptHeader`/`ListHeader`) and words whose name, description, or JSON fields hold every query word or word-start prefix, returning normalized query `words` and paged `results`.',
+    'Excludes tag nodes, change entries, person nodes, placeholders, and nodes outside every concept (`D53`). Inside a `tapestry`, only nodes the tapestry holds are searched and only the tapestry\'s listed member concept headers keep `kind: \'concept\'` (element-only headers become `kind: \'word\'`). Ranks Name matches first, then Description matches, then field matches. Returns all matched `places`, a passage up to 200 characters, `concepts` ordered by B11 placement specificity, and total count with `offset`/`limit` paging.',
   ].join('\n\n'),
   inputs: {
     q: { schema: { type: 'string', maxLength: X.MAX_Q }, required: true, description: 'Query text to search for (whole word or word-start prefix)' },
+    tapestry: { schema: { type: 'string', pattern: KEY_PATTERN }, description: 'Optional tapestry tapestryKey to scope the search to' },
     offset: { schema: { type: 'integer', minimum: 0, default: 0 }, description: 'Zero-based result offset' },
     limit: { schema: { type: 'integer', minimum: 1, maximum: 200, default: 25 }, description: 'Page size (1 to 200, default 25)' },
     pov: R.POV_INPUT,
@@ -231,7 +234,7 @@ module.exports = {
       },
     },
   },
-  refusals: [X.BAD_QUERY, SEARCH_NOT_READY, R.UNKNOWN_POV],
+  refusals: [X.BAD_QUERY, SEARCH_NOT_READY, UNKNOWN_TAPESTRY, R.UNKNOWN_POV],
 
   async run(inputs) {
     const read = (cypher, params) => graph.read(cypher, params);
@@ -239,6 +242,7 @@ module.exports = {
     const offset = Number.isInteger(inputs.offset) && inputs.offset >= 0 ? inputs.offset : 0;
     const limit = Number.isInteger(inputs.limit) && inputs.limit >= 1 ? inputs.limit : 25;
     const pov = await R.resolvePov(read, inputs.pov);
+    const tapScope = inputs.tapestry ? await readTapestryScope(read, inputs.tapestry, pov) : null;
 
     const state = await indexState(read);
     if (!state || state.state !== 'ONLINE') throw refusal(SEARCH_NOT_READY.code, notReady(state));
@@ -256,12 +260,14 @@ module.exports = {
     for (const row of best.slice(0, X.BOUND)) {
       if (row.counts !== true) continue;
       if (isPlaceholderRow(row)) continue;
+      if (tapScope && !tapScope.inByMap.has(row.tapestryKey)) continue;
       if (seenKeys.has(row.tapestryKey)) continue;
       const ev = evaluateRow(row, terms);
       if (!ev) continue;
       seenKeys.add(row.tapestryKey);
       const item = { row, ...ev };
-      if (row.isHeader) keptHeaders.push(item);
+      const isMemberConcept = tapScope ? tapScope.memberHeaderSet.has(row.tapestryKey) : row.isHeader;
+      if (isMemberConcept) keptHeaders.push(item);
       else keptNonHeaders.push(item);
     }
 

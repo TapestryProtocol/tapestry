@@ -1,25 +1,28 @@
 import { useOutletContext } from 'react-router-dom';
-import { WORDS } from '@tapestry/explorerWords';
 import ConceptsTable from './ConceptsTable';
+import { useGraph } from './GraphContext';
+import GraphHead from './GraphHead';
 import GraphTabs from './GraphTabs';
-import KindLine from './KindLine';
+import NoNode from './NoNode';
+import TapestryConceptsTable from './TapestryConceptsTable';
 
 /**
- * /explorer/concepts: K1's head and the Concepts table (tapestry-explorer-read #1 and #2; ADR
- * tapestry-explorer-read/0003 Decision 5, which moves both here out of ExplorerPage), with the whole graph's tabs under
- * the title (ADR tapestry-explorer-nodes/0001 Decision 7). The outlet's context passes onReadStatus, so a 401 or a 403
- * from the table's reads goes to the gate.
+ * /explorer/concepts (with optional `?graph={tapestryKey}`): renders GraphHead + GraphTabs and either the
+ * whole-graph ConceptsTable or TapestryConceptsTable (P4; ADR tapestry-explorer-search-tapestries/0005).
  */
 export default function ConceptsPage() {
   const { onReadStatus } = useOutletContext();
+  const { graphKey, tapestryData } = useGraph();
+
+  if (graphKey && tapestryData.status === 'not-found') {
+    return <NoNode tapestryKey={graphKey} />;
+  }
+
   return (
     <>
-      <div className="explorer-head">
-        <KindLine kind={WORDS.K1.kind} />
-        <h1 className="h2">{WORDS.K1.title}</h1>
-      </div>
+      <GraphHead />
       <GraphTabs />
-      <ConceptsTable onReadStatus={onReadStatus} />
+      {graphKey ? <TapestryConceptsTable /> : <ConceptsTable onReadStatus={onReadStatus} />}
     </>
   );
 }

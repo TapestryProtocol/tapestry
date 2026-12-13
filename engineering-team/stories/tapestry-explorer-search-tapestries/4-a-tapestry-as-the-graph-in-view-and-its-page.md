@@ -1,6 +1,6 @@
 # Story 4: A tapestry as the graph in view, and its page
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-13
 **Type:** Feature
 
