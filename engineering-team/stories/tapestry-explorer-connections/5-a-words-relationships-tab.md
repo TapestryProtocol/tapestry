@@ -76,5 +76,5 @@ The Explorer reads these firmware concepts and writes none of them (PRD §7.5). 
 
 ## Linked artifacts
 - ADR: [0002-a-words-relationships-tab.md](../../decisions/tapestry-explorer-connections/0002-a-words-relationships-tab.md)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [5-a-words-relationships-tab.test-plan.md](5-a-words-relationships-tab.test-plan.md)
 - Review: (filled in after Review phase)
