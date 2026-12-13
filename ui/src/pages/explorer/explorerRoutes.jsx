@@ -30,10 +30,11 @@ import RelationshipPage from './RelationshipPage';
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
  *   /explorer/node/{key}               one word's page on "Overview"; ?from={concept key} names the concept it is
  *                                      seen from; /relationships opens its Relationships tab
- *   /explorer/node/{key}/...           any other path under a word: the word page's guard reads it first and moves
- *                                      it to the word's "Overview", or its tab in other letters to the tab, with
- *                                      replace and the query kept (ADR tapestry-explorer-connections/0004 Decision
- *                                      2 and Amendment 3)
+ *   /explorer/node/{key}/...           any other path under a word: the word page's guard reads it first. With no
+ *                                      other key, it moves it to the word's "Overview", or its tab in other letters
+ *                                      to the tab, with replace and the query kept; a second key shows the
+ *                                      not-found card (ADR tapestry-explorer-connections/0004 Decision 2 and
+ *                                      Amendment 3)
  *   /explorer/...                      any other path: the Concepts table, with replace
  *
  * Every address comes from src/lib/explorerAddress.js; a redirect inside a splat route gives an absolute one.
@@ -75,8 +76,8 @@ const explorerRoutes = [
     children: [
       { index: true, element: <WordOverview /> },
       { path: 'relationships', element: <WordRelationships /> },
-      // Any other path: WordPage's guard reads it first and moves it before the page reads (ADR
-      // tapestry-explorer-connections/0004 Decision 2 and Amendment 3), so nothing this story opens reaches this child.
+      // Any other path: WordPage's guard reads it first and, before the page reads, moves it or shows the not-found card
+      // (ADR tapestry-explorer-connections/0004 Decision 2 and Amendment 3), so nothing this story opens reaches here.
       { path: '*', element: <ToWordOverview /> },
     ],
   },

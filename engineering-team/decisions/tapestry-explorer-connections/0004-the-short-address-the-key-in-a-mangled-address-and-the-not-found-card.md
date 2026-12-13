@@ -270,6 +270,6 @@ So this story changes as follows (rewritten at review round 4, 2026-12-13: the m
   - to the word's own address otherwise, such as `/explorer/node/{key}/more` or `/explorer/node/{key}/relationships/x`.
 - **`found`, `none` and `empty` are unchanged.** A key written another way, or with more path before it, moves to the short address with no query. No key, or two keys, shows the card. The one exception: a segment holding no key, followed by the tab, is `open`.
 - **`found` opens the Overview**, not a tab. `/explorer/node/{KEY}/relationships` moves to `/explorer/node/{key}`.
-- **One difference from criterion 5.** An address that has more path after a correctly written key and a route in its query, such as `/explorer/node/{key}/more?route=…`, now keeps its route. That is what story 5 does for any unknown path under a word. A key with something around it still loses its query.
+- **Two differences from criterion 5.** An address that has more path after a correctly written key and a route in its query, such as `/explorer/node/{key}/more?route=…`, now keeps its route. That is what story 5 does for any unknown path under a word. And a correctly written key followed by a word's tab in other letters, such as `/explorer/node/{key}/Relationships`, lands on that tab's address, `/explorer/node/{key}/relationships`, not on the short address. A key with something around it still loses its query and lands on the short address.
 
 **What stays.** Every other decision and amendment.
