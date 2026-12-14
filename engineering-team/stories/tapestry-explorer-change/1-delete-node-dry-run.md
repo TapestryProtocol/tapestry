@@ -41,6 +41,6 @@ None: this story changes one graph operation's inputs and answer. It reads the s
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0001-delete-node-dry-run.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
