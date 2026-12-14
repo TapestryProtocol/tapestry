@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rover, with its change controls</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ab094085b8ccddf7af5c9952bd6a76a0">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tc{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-2);background:transparent;border:0;color:rgb(var(--brand-link));cursor:pointer;font:500 14px/20px var(--font-sans);text-decoration:none}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius-2xl);box-shadow:var(--shadow-sm)}
+.f{border-collapse:separate;border-spacing:0;width:100%}
+.f th,.f td{border-top:1px solid hsl(var(--border));padding:var(--space-3) var(--space-4);text-align:left;vertical-align:top}
+.tag{display:inline-block;padding:0 var(--space-1);border:1px solid hsl(var(--border));border-radius:var(--radius-sm)}
+</style>
+</helmet>
+<div class="explorer" style="min-height: 100vh; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: 500;">
+<header style="box-sizing: border-box; min-height: 64px; display: flex; align-items: center; background: hsl(var(--card)); border-bottom: 1px solid hsl(var(--border));">
+<div style="flex: 1 1 auto; min-width: 0; max-width: var(--container-app); margin: 0 auto; padding: 0 var(--space-6); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);">
+<img src="/_blob/b9d74f29681bb36c859eacf9673f966e" alt="Brainstorm" style="height: 24px; width: auto;">
+<span class="body" style="font-weight: 600;">Explorer</span>
+<span class="mono">home.tapestry.example</span>
+<span class="body-small">Your instance</span>
+<span style="flex: 1 1 auto;"></span>
+<a class="tc" href="#top">Glossary of terms</a>
+<span aria-label="Account menu" style="display: block; box-sizing: border-box; width: 44px; height: 44px; border: 1px solid hsl(var(--muted-foreground)); border-radius: 9999px; background: hsl(var(--muted));"></span>
+</div>
+</header>
+<main style="box-sizing: border-box; max-width: var(--container-app); margin: 0 auto; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4);">
+<nav aria-label="Where you are" class="body-small" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1);">
+<a class="tc" href="#top" style="padding: 0;">Whole graph</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">Concepts</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">dog</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">Elements</a><span aria-hidden="true">›</span>
+<span aria-current="page" style="font-weight: 600;">Rover</span>
+</nav>
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<p class="body-small" style="margin: 0;"><span style="font-weight: 600;">Word</span> · an element of <span style="font-weight: 600;">dog</span> · made by you</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4);">
+<h1 class="h2" style="margin: 0;">Rover</h1>
+<button type="button" class="tc">Delete Rover…</button>
+</div>
+<p class="body-small" style="margin: 0; max-width: var(--container-prose);">A golden retriever who lives on the farm.</p>
+</div>
+<nav aria-label="Tabs of Rover" style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+<a class="body-small" href="#top" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 600; text-decoration: none;">Overview</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Relationships</a>
+<span style="flex: 1 1 auto;"></span>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Advanced</a>
+</nav>
+<section class="card" aria-labelledby="m-fields" style="max-width: var(--container-prose);">
+<div style="padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);">
+<h2 id="m-fields" class="h4" style="margin: 0;">Fields</h2>
+<button type="button" class="tc">Edit Rover's fields</button>
+</div>
+<table class="f">
+<tbody>
+<tr><th scope="row" class="mono" style="width: 30%; font-weight: 600;">slug</th><td class="body-small">rover</td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 600;">name</th><td class="body-small">Rover</td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 600;">description</th><td class="body-small">A golden retriever who lives on the farm.</td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 600;">breed</th><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">golden retriever</a></td></tr>
+</tbody>
+</table>
+</section>
+<section class="card" aria-labelledby="m-concepts" style="max-width: var(--container-prose); padding: var(--space-2) var(--space-2) var(--space-6) var(--space-6); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);">
+<h2 id="m-concepts" class="h4" style="margin: 0;">Concepts Rover is an element of</h2>
+<button type="button" class="tc">Add Rover to a concept</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-right: var(--space-4);">
+<p class="body-small" style="margin: 0; flex: 1 1 320px;">An element of the concept <a href="#top" style="color: rgb(var(--brand-link)); font-weight: 600;">dog</a>. Directly in: <a href="#top" style="color: rgb(var(--brand-link));">superset for the concept of dogs</a>.</p>
+<button type="button" class="tc">Remove Rover from dog</button>
+</div>
+<p class="body-small" style="margin: 0;">Word types, from this word's own JSON</p>
+<span style="display: flex; flex-wrap: wrap; gap: var(--space-1);"><span class="mono tag">word</span><span class="mono tag">dog</span></span>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

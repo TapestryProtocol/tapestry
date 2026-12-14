@@ -1,0 +1,131 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "ConfirmDelete.dc.html": {
+      "expand": "fill",
+      "h": 1250,
+      "title": "8 · Confirm before a delete",
+      "w": 1440,
+      "x": 1520,
+      "y": 3280
+    },
+    "DarkConfirm.dc.html": {
+      "expand": "fill",
+      "h": 1250,
+      "title": "9 · Confirm before a delete, Dark",
+      "w": 1440,
+      "x": 3040,
+      "y": 3280
+    },
+    "EditFields.dc.html": {
+      "expand": "fill",
+      "h": 1300,
+      "title": "4 · Editing Rover's fields in place, chooser open",
+      "w": 1440,
+      "x": 0,
+      "y": 1640
+    },
+    "FieldProblems.dc.html": {
+      "expand": "fill",
+      "h": 1400,
+      "title": "5 · Not saved: two fields need a change",
+      "w": 1440,
+      "x": 1520,
+      "y": 1640
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 1000,
+      "title": "1 · Where the change controls sit (Rover's page)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "NameTaken.dc.html": {
+      "expand": "fill",
+      "h": 1300,
+      "title": "3 · The name is taken: three equal choices (press Make a new Rover)",
+      "w": 1440,
+      "x": 3040,
+      "y": 0,
+      "is_interactive": true
+    },
+    "NarrowNewElement.dc.html": {
+      "expand": "fill",
+      "h": 1400,
+      "title": "10 · New element form at 760 px",
+      "w": 760,
+      "x": 4560,
+      "y": 0
+    },
+    "NewElement.dc.html": {
+      "expand": "fill",
+      "h": 1150,
+      "is_interactive": true,
+      "title": "2 · New element form, in dog's Elements card",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Refused.dc.html": {
+      "expand": "fill",
+      "h": 1100,
+      "title": "7 · Refused: Rover is still an element of dog",
+      "w": 1440,
+      "x": 0,
+      "y": 3280
+    },
+    "Saved.dc.html": {
+      "expand": "fill",
+      "h": 1100,
+      "title": "6 · Saved: the toast",
+      "w": 1440,
+      "x": 3040,
+      "y": 1640
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-14T15:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "title",
+    "rules"
+  ],
+  "notes": {
+    "rules": {
+      "fill": "blue",
+      "text": "Rules on every screen here\n\n1. A change control sits in the card or table it changes, as a text control in the card's head. Reading stays first.\n2. Forms open in place, inside that card. No modal.\n3. The page's one filled button is the button that saves or confirms. Everything else is a text control or a secondary button.\n4. Nothing is red but the failure panel. A field's problem is plain text under its input.\n5. A delete always shows what goes with it before it happens.",
+      "w": 480,
+      "x": -560,
+      "y": 0
+    },
+    "title": {
+      "kind": "title1",
+      "maxW": 5320,
+      "text": "Changing the graph: the pieces every change shares",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "NewElement.dc.html",
+    "NameTaken.dc.html",
+    "EditFields.dc.html",
+    "FieldProblems.dc.html",
+    "Saved.dc.html",
+    "Refused.dc.html",
+    "ConfirmDelete.dc.html",
+    "DarkConfirm.dc.html",
+    "NarrowNewElement.dc.html"
+  ],
+  "pages": [],
+  "title": "Tapestry Explorer: changing the graph, the shared pieces"
+}

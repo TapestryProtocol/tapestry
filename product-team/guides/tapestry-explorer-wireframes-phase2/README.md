@@ -1,0 +1,18 @@
+# Tapestry Explorer, Phase 2: the screens of the shared change pieces
+
+Each `.dc.html` file here is a copy of one screen on the design canvas "Tapestry Explorer: changing the graph, the shared pieces" (https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd), and `canvas.json` is the canvas's layout. The design guide's section "Changing the graph: the pieces every change shares" says what each screen shows. Loom task A12.1 made them.
+
+The screens load one stylesheet from the canvas: the Explorer's `explorer-tokens.css` and `explorer-own-tokens.css` joined, with `.explorer.dark` added beside the Dark selector so one screen can draw Dark. A copy opened outside the canvas lacks that stylesheet.
+
+| File | What it shows |
+|---|---|
+| `Main.dc.html` | Rover's page with every change control in its place |
+| `NewElement.dc.html` | the form of a new element, in dog's Elements card (press "Make Rover" for the saving state) |
+| `NameTaken.dc.html` | the same form when the name is taken |
+| `EditFields.dc.html` | editing another author's word in place, with the chooser open and a new field |
+| `FieldProblems.dc.html` | "Not saved": two fields need a change, with "Save anyway" |
+| `Saved.dc.html` | the notice line after a save |
+| `Refused.dc.html` | a refusal in the reader's words, with the two things the reader can do instead |
+| `ConfirmDelete.dc.html` | the confirm card before a delete |
+| `DarkConfirm.dc.html` | the same in Dark |
+| `NarrowNewElement.dc.html` | the form of a new element at 760 px |

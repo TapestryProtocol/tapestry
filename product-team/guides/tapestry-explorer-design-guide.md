@@ -5,7 +5,7 @@
 
 > Visual rules, design tokens and component patterns for the Tapestry Explorer, each with a screen to look at. Binding during engineering review. Honors the product team's design guardrails.
 
-The Tapestry Explorer is a page of the product. On it an instance's owner browses the knowledge graph in the instance's Neo4j database. An admin of the instance can open it too. The Explorer only reads: no screen creates, edits or deletes anything.
+The Tapestry Explorer is a page of the product. On it an instance's owner browses the knowledge graph in the instance's Neo4j database. An admin of the instance can open it too. In its first version the Explorer only reads: no screen creates, edits or deletes anything. Phase 2 adds changes, in the last section.
 
 This guide tells a builder how the Explorer looks and how it behaves. The first five sections say how the Explorer looks and which pieces make up a screen. The later sections say how a reader moves, what each page holds, which screens show it, how each part loads, how the page fits a narrow window, what accessibility asks, and what the owner has still to confirm.
 
@@ -26,6 +26,7 @@ This guide tells a builder how the Explorer looks and how it behaves. The first 
 13. [What the canvas cannot show](#what-the-canvas-cannot-show)
 14. [Real data and samples](#real-data-and-samples)
 15. [The product team's calls](#the-product-teams-calls)
+16. [Changing the graph: the pieces every change shares](#changing-the-graph-the-pieces-every-change-shares) (Phase 2, draft)
 
 **Where the screens are.** The design step drew 111 screens in its third round. They stand on one page of the design canvas: https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#page-round3. The canvas itself opens at https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm. A screen has a canvas name, such as R3-Concepts, and this guide links a screen by that name: https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Concepts. A link of the form https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#play-R3-Concepts plays a journey from that screen. The section "Screen inventory" links every screen.
 
@@ -35,7 +36,7 @@ This guide tells a builder how the Explorer looks and how it behaves. The first 
 
 **Handles.** The later sections define the page types P1 to P15 and the behaviors B1 to B35. Each behavior stands once, in full, under its number, and a builder builds from these. The entries below cite them by those handles. The section "Visual identity" defines the visual decisions V1 to V25.
 
-**The terms panel and the hints wait for a later phase (PRD D58).** The owner moved them out of the first version on 2026-12-11. Wherever this guide names the link "What the terms mean" (X4), the terms panel, a hint or a term button, the first version builds none of it. A label that would carry a hint stands as plain text, and a column heading holds its words, then the sort button. The guide keeps those parts as drawn, for that later phase. When they come, the terms live in each instance's graph, as elements of a concept, and not in the words file.
+**The terms panel and the hints wait for a later phase (PRD D58).** The owner moved them out of the first version on 2026-12-11. Wherever this guide names the link "Glossary of terms" (X4), the terms panel, a hint or a term button, the first version builds none of it. A label that would carry a hint stands as plain text, and a column heading holds its words, then the sort button. The guide keeps those parts as drawn, for that later phase. When they come, the terms live in each instance's graph, as elements of a concept, and not in the words file.
 
 **Terms of this guide.**
 
@@ -55,7 +56,7 @@ This guide tells a builder how the Explorer looks and how it behaves. The first 
 
 Each principle binds every screen and every piece, and a reviewer can check each one. Each ends with its reason or its source.
 
-1. **The Explorer only reads.** No control adds, edits, deletes, connects, saves or publishes anything. The theme of the first version is "Read the graph", and every change to the graph belongs to a later phase. Advanced says so under its title (X196). In a later phase the terms panel says so too, in a standing line (X7, PRD D58).
+1. **The Explorer only reads.** (Phase 2 rewrites this principle: see "Changing the graph: the pieces every change shares".) No control adds, edits, deletes, connects, saves or publishes anything. The theme of the first version is "Read the graph", and every change to the graph belongs to a later phase. Advanced says so under its title (X196). In a later phase the terms panel says so too, in a standing line (X7, PRD D58).
 
 2. **The graph decides.** The Explorer reads what a word belongs to from the graph alone. A count equals the number of rows in the table it stands for. The owner's answer on membership was "Follow the graph", and the approved discovery brief sets the rule for counts.
 
@@ -113,7 +114,7 @@ The product team made each call below, and the owner kept each one at the review
 | 18 | The marks read "Passes", "Fails" and "Could not be checked". | The brief says "marked pass or fail". The owner chose three marks. The forms "Passes" and "Fails" are the product team's. |
 | 21 | The Explorer works a mark out when the reader opens the page, and it keeps none. | Keep marks, and show when the Explorer worked each out. |
 | 22 | Only the three marks are pills. A Fails mark is solid. What a stored place holds is plain text. | Show what a stored place holds as a pill too. |
-| 25 | The top bar gains four things: the page's name, the instance's web address, a role line and the link "What the terms mean". | The brief asks for the wordmark at the left and the account menu at the right. |
+| 25 | The top bar gains four things: the page's name, the instance's web address, a role line and the link "Glossary of terms". | The brief asks for the wordmark at the left and the account menu at the right. |
 | 26 | The account menu gains one entry, "Explorer". On the screens words stand where the menu's pictograms are, and "House" stands for the name of the house point of view. | Another place in the menu, or another way into the Explorer. |
 | 27 | "Searching as" in the account menu changes nothing in the Explorer. | This is the product team's reading of an approved decision. The choice could change what the Explorer lists. |
 | 28 | A table row is no control. Its name is the link. | The brief says that each row opens. |
@@ -973,8 +974,8 @@ Each panel of this group is a floating card. One floating thing is open at a tim
 - **Status:** a later phase (PRD D58). The first version builds no terms panel and no link to it.
 - **Source:** hand-built from tokens.
 - **Screen:** [R3-Terms](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Terms)
-- **Visual:** A floating card at the top right of the page's content, 720 px wide, with `--space-6` of padding and the stacking order 30. It holds the title "What the terms mean" (X4) in the class `h4`, the text control "Close" with the accessible name "Close what the terms mean" (L5), the standing line X7, and then the terms in two columns. A term is its name, its definition in `body-small` and its example in `caption`. Under the entry of Word a block spans both columns, with a title and four lines. The panel never scrolls. At 760 px it takes the full width of the content.
-- **Behavior:** The link "What the terms mean" in the top bar opens the panel (B1). "Close" or Esc closes it. The panel lists every term of the Explorer in a fixed order, and the T strings hold the words.
+- **Visual:** A floating card at the top right of the page's content, 720 px wide, with `--space-6` of padding and the stacking order 30. It holds the title "Glossary of terms" (X4) in the class `h4`, the text control "Close" with the accessible name "Close what the terms mean" (L5), the standing line X7, and then the terms in two columns. A term is its name, its definition in `body-small` and its example in `caption`. Under the entry of Word a block spans both columns, with a title and four lines. The panel never scrolls. At 760 px it takes the full width of the content.
+- **Behavior:** The link "Glossary of terms" in the top bar opens the panel (B1). "Close" or Esc closes it. The panel lists every term of the Explorer in a fixed order, and the T strings hold the words.
 - **Empty / loading / error:** None, because its words are fixed. A term whose example this graph does not hold shows "None in this graph yet." (T-none) in the example's place.
 
 #### Search panel and result rows
@@ -1186,7 +1187,7 @@ A builder makes each of these four parts once, and every page that needs one mou
   3. the instance's web address in `mono`. Every screen shows the sample host home.tapestry.example;
   4. the role line: "Your instance" (X2) for an instance's owner, "You are an admin here" (X3) for an admin;
   5. a spacer;
-  6. the link "What the terms mean" (X4);
+  6. the link "Glossary of terms" (X4);
   7. the account button: a plain disc of 44 px in `--surface-muted` with a 1 px `--text-muted` edge and the accessible name "Account menu" (X5). While the menu is open the disc has the selected outline.
 
   The bar holds no alert, no search box and no key. On the public canvas it holds no person's name, no picture of a person and no host but the sample host. Its settings are the reader's role (owner, admin or none), the menu (closed or open), the appearance (light or dark) and the layout (wide or narrow). The plain disc is the canvas's stand-in, because the canvas is public. In the product the account button is the product's own, as on its other pages. A button that shows initials must pass contrast in Dark, which the design system's Avatar with initials does not. The owner confirmed this reading on 2026-12-11 (call 89).
@@ -1345,7 +1346,7 @@ The top bar is one shared part. Every page mounts it. Left to right it holds:
 2. the page's name, "Explorer" (X1);
 3. the instance's web address as plain text. Every screen shows the sample home.tapestry.example;
 4. the role line: "Your instance" (X2) for an instance's owner, "You are an admin here" (X3) for an admin. While the Explorer reads the reader's role, the line is absent;
-5. the link "What the terms mean" (X4), which opens the terms panel, in a later phase (PRD D58);
+5. the link "Glossary of terms" (X4), which opens the terms panel, in a later phase (PRD D58);
 6. the account button, a plain disc on the canvas, with the accessible name "Account menu" (X5). It opens the account menu.
 
 No alert sits in the top bar. A failure shows in the page.
@@ -1938,7 +1939,7 @@ Overview, top to bottom:
    - The description shown is the one in the section of the concept the word is seen from. Where that section has none, the page shows the word's own.
    - A word that lacks the section of the concept it is seen from shows X129 in the card: "This word's JSON holds no section named {concept key}, so no field of the concept **{concept}** shows here.";
 4. the card "Validation nodes" with its caption "What the Explorer checks this word against." (X130). One row for each JSON Schema of the concepts the graph joins the word to: the JSON Schema node's name as a link, the concept, the mark, every reason and its line. The row of the concept the word is seen from carries the tag "seen from here" (X131). Rows follow the order of B11;
-5. the card "Which concepts it belongs to" (X134). One row for each concept the graph joins the word to (X135): "An element of the concept **{concept}**. Directly in: {sets}.", with every set of that concept that holds the word itself, each a link. A concept's row names only its own sets. Where no read gives a concept's sets, its row reads "An element of the concept **{concept}**." (L19), with no "Directly in". Then the label "Word types, from this word's own JSON" (X136) with the word types as stored. Then the note X137 when the word types name more than the graph does, as on Rover: "Its word types also name word and goldenRetriever. The graph joins this word to none of them."
+5. the card "Concepts {name} is an element of" (X134). One row for each concept the graph joins the word to (X135): "An element of the concept **{concept}**. Directly in: {sets}.", with every set of that concept that holds the word itself, each a link. A concept's row names only its own sets. Where no read gives a concept's sets, its row reads "An element of the concept **{concept}**." (L19), with no "Directly in". Then the label "Word types, from this word's own JSON" (X136) with the word types as stored. Then the note X137 when the word types name more than the graph does, as on Rover: "Its word types also name word and goldenRetriever. The graph joins this word to none of them."
 
 While the mark for the concept seen from has not arrived, the tier line reads TL6 and the fields card shows name and description over skeleton rows. If the check does not run, the page stays on name and description, and the tier line reads TL7. The card "Validation nodes" then holds the failure "The Explorer could not work out the marks." (X36) with "Try again".
 
@@ -2136,7 +2137,7 @@ Each screen carries its canvas name. The purpose line says what the screen shows
 | R3-TopBarAdmin | The top bar for an admin on another person's instance. The role line reads "You are an admin here". | [R3-TopBarAdmin](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-TopBarAdmin) |
 | R3-Refused | The refusal for a reader who is signed in and is neither the instance's owner nor an admin. It names the account by a cut sample key. | [R3-Refused](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Refused) |
 | R3-RefusedSignedOut | The refusal for a reader who is signed out, with the button "Sign in". | [R3-RefusedSignedOut](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-RefusedSignedOut) |
-| R3-Terms | The terms panel "What the terms mean" open over the Concepts table, with every term and its example. | [R3-Terms](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Terms) |
+| R3-Terms | The terms panel "Glossary of terms" open over the Concepts table, with every term and its example. | [R3-Terms](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Terms) |
 | R3-Hint | Rover's page with the hint on "Seen from" open. | [R3-Hint](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Hint) |
 
 ### Row B1 · Browse · the whole graph (8 screens)
@@ -2239,7 +2240,7 @@ Each screen carries its canvas name. The purpose line says what the screen shows
 
 | Screen | Purpose | Wireframe |
 |---|---|---|
-| R3-WordFails | A word that fails: the concept header physics glossary entry seen from the concept word, Tier 1, with the mark Fails under the title. "Which concepts it belongs to" holds two rows, concept header and word. Out of date since 2026-12-11: it draws the old words of RL2, and the words file binds (PRD D57). | [R3-WordFails](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordFails) |
+| R3-WordFails | A word that fails: the concept header physics glossary entry seen from the concept word, Tier 1, with the mark Fails under the title. "Concepts {name} is an element of" holds two rows, concept header and word. Out of date since 2026-12-11: it draws the old words of RL2, and the words file binds (PRD D57). | [R3-WordFails](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordFails) |
 | R3-WordMixed | A word with mixed marks: the tapestry named tapestry protocol passes one JSON Schema and fails two. Out of date since 2026-12-11: it draws the old words of RL2, and the words file binds (PRD D57). | [R3-WordMixed](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordMixed) |
 | R3-WordLinksText | Links by key inside a text, on a physics stub inside the tapestry physics. The two links in the description name their words and then their target for assistive technology (AN9). The three links in the motivation carry their words alone: one because its words equal its target's name, capitals aside, and two because no read holds their targets. One link in the summary, "outcome counting", names a node the graph does not hold: a declared sample. The mark and the tier are samples. | [R3-WordLinksText](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordLinksText) |
 | R3-WordLinkValues | Links by key as field values, on a physics manuscript inside the tapestry physics, seen from physics manuscript with the switch closed. The glossaryTerms link names Observer and opens it, from a read. The manuscript's title is a declared sample. The link of the first related manuscript opens its target, whose title is a declared sample. The states of the other two related manuscripts and of the author link are samples. | [R3-WordLinkValues](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordLinkValues) |
@@ -2524,7 +2525,7 @@ The change comes at 1024 px. The owner confirmed this width on 2026-12-11 (call 
 
 These rules hold in every window under 1024 px wide. The screens draw them at 760.
 
-- The top bar keeps the wordmark, "Explorer", the role line and the account button. The web address and "What the terms mean" move into the account menu.
+- The top bar keeps the wordmark, "Explorer", the role line and the account button. The web address and "Glossary of terms" move into the account menu.
 - The context row wraps to two lines. The trail shows its first step and its last two, with the button "… {n} more" (X17) between them when steps hide.
 - Tabs wrap to a second line.
 - The switch, or the line that stands in its place, takes its own line under the title.
@@ -2723,7 +2724,7 @@ The canvas is a set of stills. A still shows one state of one page. Nobody shoul
 - A control that leads to a screen of the canvas is a link to that screen. A control with no screen behind it stays on its own screen. A reviewer meets these first: "Advanced" on R3-Rover, because no screen draws Rover's "Neo4j properties"; the close control and the other rows of the list panel; the tabs of the tapestry bot team; "Back to physics" on R3-PhysicsOutside.
 - No link leads into 46 of the page screens. The section "Screen inventory" links every screen.
 - A Dark screen leads to Light screens wherever the next screen has no Dark twin.
-- On the three refusal screens the top bar still draws the account button and the link "What the terms mean", and both lead to screens that show the graph. B2 binds: a refusal shows nothing of the graph. On R3-TopBarAdmin the account button leads to the account menu of an instance's owner. No screen draws the menu of an admin.
+- On the three refusal screens the top bar still draws the account button and the link "Glossary of terms", and both lead to screens that show the graph. B2 binds: a refusal shows nothing of the graph. On R3-TopBarAdmin the account button leads to the account menu of an instance's owner. No screen draws the menu of an admin.
 
 ### States and looks with no screen
 
@@ -2877,7 +2878,7 @@ The owner has settled one point, and it stands here so that the record is whole:
 
 | No. | What the screens assume | What the owner could choose instead |
 |---|---|---|
-| 25 | The top bar gains four things: the page's name, the instance's web address, a role line and the link "What the terms mean". The brief asks for the wordmark at the left and the account menu at the right. | Keep the top bar to the wordmark and the account menu, and move the four things into the page. |
+| 25 | The top bar gains four things: the page's name, the instance's web address, a role line and the link "Glossary of terms". The brief asks for the wordmark at the left and the account menu at the right. | Keep the top bar to the wordmark and the account menu, and move the four things into the page. |
 | 26 | The account menu gains one entry, "Explorer". It sits after "Tapestry Dashboard", and only an instance's owner or an admin sees it. On the canvas words stand where the menu's pictograms are, and "House" stands for the name of the house point of view. | Another place in the menu, or another way into the Explorer. |
 | 27 | "Searching as" changes nothing in the Explorer. Every list shows everything the graph holds, from everyone's point of view. That is the product team's reading of decision 3 of the discovery brief. | Let the choice under "Searching as" change what the Explorer lists. |
 | 28 | A row of a table is not clickable. Its name is the link. The brief says each row opens. | Make the whole row open the page, as the brief says. |
@@ -3009,3 +3010,214 @@ The owner has settled one point, and it stands here so that the record is whole:
 | 94 | No screen draws the caption X143, on a link that names a node outside the source concept. The screens hold no such link. This guide keeps X143 in words (B12). | A screen that draws X143 on a declared sample link. Or no such caption. |
 | 95 | A concept header opened as a word reads its concept's name twice in the trail, as in "tag › Core nodes › tag" on R3-StoredTwoTags. The trail follows rule (f) of B13: the first step is the concept, and the last is its header node. | Another last step for the header node, such as its role. Or a trail that names the concept once. |
 | 96 | The caption X202 stands under "Author on record" whatever the value, "No author recorded" included. | The caption only where an author is on record. |
+
+## Changing the graph: the pieces every change shares
+
+**Status:** draft for review, 2026-12-14. Loom task A12.1, the design round of the roadmap block A12 ("Tapestry Explorer: change the graph", from proposal P-214). The tasks A12.5 to A12.14 build the screens that change the graph, and each builds from this section.
+
+This section adds to the guide. It changes nothing above it except principle 1 and the four strings named under "Strings that change". Every rule above still binds a screen that changes the graph: one accent, no icon kit, 44 px targets, the 2 px focus outline, Light and Dark, no motion, tokens only.
+
+**Where the screens are.** Ten screens stand on their own canvas, "Tapestry Explorer: changing the graph, the shared pieces": https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd. The folder [tapestry-explorer-wireframes-phase2](./tapestry-explorer-wireframes-phase2/) beside this guide holds a copy of each screen's file. The screens use the Explorer's own token files, `explorer-tokens.css` and `explorer-own-tokens.css`, as the built Explorer does.
+
+**Where the words are.** The new strings stand in the words file under the family CH (section 4.9 there). This section cites them by id.
+
+**What the operations decide.** Every change goes through one of the graph's operations (`src/operations/catalog/graph/`). The operation checks it and answers. The Explorer adds no rule of its own: it shows what the operation will do, sends the change, and shows the answer. Where this section says what an operation does, it reads the operation's own description on staging at 2b2b1d3cd.
+
+### The new principle 1
+
+Principle 1 reads, from Phase 2:
+
+> **The Explorer reads first.** A page opens on what the graph holds, and a change control never stands in the way of reading it. A control that changes the graph sits in the card or table it changes, and only a reader the operations let write sees one: the instance's owner and its admins. Every change goes through the graph's operations, which check it, and the Explorer shows their answer in their own terms.
+
+The first version's rule, "The Explorer only reads", holds for the first version's screens and for any reader the operations do not let write.
+
+**Who sees a change control.** The operations' web route lets the owner and the admins write (`owner-and-admins`). So the owner and an admin see the change controls, and nobody else sees one. A reader who may not write sees no disabled control either. An admin's change to a concept the owner protects is held by the operations (`src/operations/protected.js`). The Explorer shows the controls all the same, and a held change comes back as a refusal (CH47). Decision 3 at the end of this section asks whether to hide those controls from an admin.
+
+### Where a change control sits
+
+A change control is a text control (the look above: 44 px, `body-small`, `--text-link`, no ground, no edge). It sits at the right end of the head of the card or table it changes. The card's title stays at the left, so the head reads "what this is" first and "what you can do to it" second. A page-wide change, such as a delete, sits at the right end of the title row.
+
+| What changes | Page | Where the control sits | Its words | Operation | Task |
+|---|---|---|---|---|---|
+| A new element | P5, a concept | head of the Elements table card | CH1 | `create-element` | A12.5 |
+| A new concept | P1, Concepts | head of the Concepts table card | CH2 | `create-concept` | A12.6 |
+| A word's fields | P7, a word | head of the Fields card | CH3 | `update-node` | A12.8 |
+| A new field | P7, in the edit form | the foot of the form | CH4 | `add-property` | A12.8 |
+| Concepts {name} is an element of | P7, a word | head of that card, and one control beside each concept | CH5, CH6 | `add-to-concept`, `remove-from-concept` | A12.7 |
+| A concept's properties | P5, Properties tab | head of the Properties card | CH7 | `add-property`, `update-property`, `remove-property` | A12.9 |
+| Relationships | P7 or P5, Relationships tab | head of the table card, and one control at the end of each row | CH8, CH9 | `add-relationship`, `remove-relationship` | A12.10 |
+| Sets | P5, Sets tab | head of the Sets card | CH10 | `create-set`, `delete-set` | A12.11 |
+| Moving an element | P7, a word | beside the set in "Concepts {name} is an element of" | CH11 | `move-element` | A12.12 |
+| Renaming or deleting a concept | P5, a concept | right end of the title row | CH12, CH13 | `update-concept`, `delete-concept` | A12.13 |
+| Deleting a node | P7, a word | right end of the title row | CH14 | `delete-node` | A12.14 |
+
+Screen: [Main](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-Main), Rover's page with its controls.
+
+- **Reason.** Reading stays first (principle 1). A control beside what it changes needs no words to say what it acts on, and the reader finds it where they are already looking.
+- **A delete names its node and ends with "…"**: "Delete Rover…". The dots say that a question comes before anything happens.
+- **A control whose change the operation would refuse every time does not show.** A word's page for another author's word shows no "Delete" (`delete-node` deletes only the instance's own elements), and the name of another author's word is plain text in the edit form (only its author renames it, CH22).
+
+### The edit form
+
+A form opens in place, inside the card whose control opened it. There is no modal and no other page.
+
+- **A new thing** opens its form at the top of the card, above the table, in a box with a 1 px hairline and `--radius-lg`. The table stays under it, so the reader sees what is already there.
+- **An edit** turns the card's own rows into inputs. Each row keeps its field name at the left in mono, as the card shows it when reading.
+- **Labels.** Each input has a visible label above it or, in an edit, the field name at the left. No placeholder. A required field says so in words after its label (CH16), never with an asterisk. The words come from the concept's JSON Schema: a field the schema requires is required.
+- **Inputs.** 44 px high, a 1 px `--text-muted` edge, `--radius-md`, the card ground. A long text field, such as a description, is a text area of two or three lines.
+- **What a field holds decides its input.**
+
+| The field holds | Its input |
+|---|---|
+| text | a text input; a text area for a description |
+| a number | a text input that takes digits |
+| a date | a text input, with the form it takes in the line under it (CH28) |
+| yes or no | two radio buttons, "Yes" and "No" |
+| one of a concept's elements (an enumerated field) | a secondary button that opens a chooser (below) |
+| a link by key | a secondary button that opens a chooser over the whole graph in view |
+
+- **The slug** has no input. The operation makes it from the name. The form says what it will be (CH17).
+- **A required description.** Vinney ruled on 2026-12-14 that an element needs no description of its own. A concept's JSON Schema may still ask for one: the starter schema of `create-concept` does until task A12.4 changes it. Where it does, the line CH18 stands under the description, with the text control CH19. Pressing it asks once, in place (CH20), and then takes `description` out of the concept's required fields. This is the one change in the form that is not to the element.
+- **Another author's word.** `update-node` stores a change to another author's node in this graph only, in the instance's own sections for that node (the node property `tapestryOwnSections`). When the graph reads the node, those sections are laid over the JSON the author published (`overlaySections`: a section of the instance's replaces the author's section of the same name, and adds the ones the author lacks), and the author's JSON itself does not change. The form says so under its title, in the reader's words: "Your changes extend the JSON that {public key} published" (CH21). Its name is plain text with CH22.
+- **A new field.** "Add a field to {concept}" (CH4) adds a row with a field name input and a choice of what it holds (CH23, CH24). The line under it (CH25) says the field becomes a property of the concept, so every element can hold it. This is `add-property`, and the change follows the owner's rule that an ontology grows with use.
+- **Buttons.** The filled button comes first and says what it does with the node's name (CH26). "Cancel" (CH27) is a text control after it. While a form is open its filled button is the page's one filled button.
+- **Nothing about signing or sending.** `create-element` signs nothing and sends nothing, but the form does not say so: signing and sharing belong to the sharing screens of a later phase. CH29 is retired.
+
+Screens: [NewElement](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-NewElement) (press "Make Rover" to see the saving state), [EditFields](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-EditFields), [NarrowNewElement](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-NarrowNewElement).
+
+#### The chooser
+
+An enumerated field or a link by key opens a chooser: a floating card under its button, 400 px wide or the width of the cell if that is less.
+
+- At its top, a filter box with the visible label CH30.
+- Then one row for each choice, 44 px high: the choice's name, and its tapestryKey cut to 8 characters in mono at the right. Two choices with one name differ by their keys.
+- The current choice has the muted ground and the body color, in semibold. The other choices take the accent.
+- Under the rows, the caption CH31 says where the choices come from. How the word's JSON stores the choice (a link by key: "tapestry:" and the key) stays out of the form.
+- Esc closes it and returns focus to its button. Choosing closes it too.
+
+### Saving, and saved
+
+- **Saving.** The filled button reads CH32 ("Saving Rover…", "Making Rover…"), and every control of the form is disabled. No spinner and no motion (principle 10).
+- **Saved.** The form closes, the card shows what the graph now holds, and a toast stands at the foot of the window: "**Saved.** Your change to {name} was saved." (CH33), with the links "See the change" (CH34) and "Close" (CH64). "See the change" opens the change entry that the operation recorded (P10).
+- **A new element saved** adds its row to the table, and the toast reads CH35 with "Open {name}" (CH36). The reader stays on the table, so making several elements in a row takes no trip back.
+- **Nothing to save.** When the operation answers that nothing changed (`unchanged`, `already-exists`), the toast says so (CH37). It is not a failure.
+
+#### The toast
+
+- **Source:** hand-built from tokens. The Brainstorm design system has no toast. The product already has one, on its map page (`.bsd-tm-toast` in `ui/src/styles.css`): a dark box centered at the foot of the window. The Explorer's toast follows it, with three changes for this guide's principles: a rectangle with `--radius-lg` (only a mark is a pill, principle 5), no motion (principle 10), and controls in it.
+- **Visual:** fixed, centered, `--space-6` above the foot of the window, at most 560 px wide. The ground is the body color, `hsl(var(--foreground))`, and the text is the page ground, so the toast stands apart from every card on both appearances. A 16 px hand-drawn tick leads, in the text color. "Saved." is semibold, then the sentence in `body-small`. The two controls are 44 px text controls in the accent of the opposite appearance: the Dark link `#a78bfa` on the Light toast, and the Light accent `#7237ff` on the Dark toast, so each passes 4.5:1 on its ground. `--shadow-lg`.
+- **Behavior:** it has the role `status`, inside a live region, so assistive technology reads it once. It stays until the reader presses "Close", makes another change, or leaves the page. It does not time out, because it holds a link a reader may need time to reach. One toast at a time: a new change replaces it.
+- **Screen:** [Saved](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-Saved).
+
+### The name is taken
+
+The commonest mistake an agent made with the brain tool was making a node that already existed under the same name. So the form of a new element and of a new concept looks the name up while the reader types.
+
+- **When.** After the reader leaves the Name input, or stops typing for a moment, the Explorer looks for nodes of the graph in view with the same name, case aside (`lookup-nodes`).
+- **What shows.** A box under the Name input, linked to it by `aria-describedby`. Its first line counts the matches (CH38). One row for each, on a two-column grid: at the left, the name in semibold over one line with the kind, who made it and the tapestryKey cut to 8 characters; at the right, one text control, right-aligned and centered on the row, so every row's control lines up at the same edge whatever the text's length. Rows have `--space-2` above and below and a 1 px rule between them. The new row has no key:
+  - "Open this {name}" (CH39) for a node already in this concept;
+  - "Add this {name} to {concept}" (CH40) for a node in another concept. That is `add-to-concept`, and the form closes when it is done.
+- **Making a new one is the third choice, with the same weight.** The last row of the box is "A new {name}" (CH41), laid out like the rows above it, with the text control "Make a new {name}". Until the reader chooses it, the rest of the form (the slug line, the other fields and the filled button) stays hidden, and only "Cancel" shows under the box. Choosing it shows the rest of the form, as the next step, and its control turns to the body color and reads "Making a new {name}"; pressing it again hides the rest. A name in use never blocks a new node: anyone may publish anything (invariant 2), and two authors' Rovers are two nodes. (Vinney's review, 2026-12-14: as a plain line under the list, the way to a new node did not read as leading to the fields below.)
+- **One case the operation decides.** When one of the instance's own elements of this concept already has the name, `create-element` makes nothing and answers with that element (`already-exists`). So the box says so (CH42), that element's row offers "Open this {name}" (CH39), and the box has no third choice: a new element of this concept with this name cannot be made.
+
+Screen: [NameTaken](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-NameTaken). Press "Make a new Rover" on it to see the next step.
+
+### Fields that need a change
+
+When the JSON a change would leave does not fit the concept's JSON Schema, the operation refuses it and names every problem (`invalid-fields`, `value-not-allowed`).
+
+- A failure panel stands at the top of the form: the title CH43, the sentence CH44 with the count.
+- Each problem stands under its own input, starting with "Needs a change:" in semibold (CH45). It says what the JSON Schema of the concept requires, in the JSON Schema's own terms. The input takes a 2 px body-color edge, `aria-invalid`, and `aria-describedby` naming its problem line.
+- Nothing here is red but the panel (principle 5). The words and the heavier edge carry the problem, so a reader who cannot see color still finds it.
+- **Save anyway.** `update-node` takes `tolerate`: the owner's principle that a node may be saved with problems and fixed a step at a time. So the panel of an edit offers the secondary button "Save anyway" (CH46). The word then shows its Fails mark until the problems are fixed. `create-element` takes no `tolerate`, so the form of a new element offers no "Save anyway".
+- Focus moves to the first input with a problem.
+
+Screen: [FieldProblems](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-FieldProblems).
+
+#### How the Explorer words a problem
+
+The Explorer builds each "Needs a change" line by rule, from what the JSON Schema check reports for the problem: the JSON Schema keyword that failed (`required`, `type`, `enum`, `format` and so on), the field's path, and the keyword's own values. It writes no sentence by hand for one concept. The marks already work this way: the reason sentences RS2 and RS6 are built from the same three things.
+
+| Keyword that failed | The line (CH45) | Where the hint comes from |
+|---|---|---|
+| `required` | "the JSON Schema of the concept **{concept}** requires {field}." | the keyword alone |
+| `type` | "… requires {a number · text · yes or no · a list} here." | the keyword's type, in the words of CH24 |
+| `enum`, `const` | "… requires one of: {values}." For an enumerated field: "{value} is not one of the elements of {concept}. Choose an element of {concept}." | the keyword's values, or the concept the field takes its elements from |
+| `format` | "… requires {a date · a date and time · an email address · a web address} here, in the form {example}." | a fixed table in the Explorer, one example for each format that the JSON Schema standard defines: `date` 2021-04-02, `date-time` 2021-04-02T09:30:00Z, `email` name@example.com, `uri` https://example.com |
+| `pattern`, `minLength`, `maximum` and the other limits | "… requires {what the limit says, in words} here." | the keyword's value |
+| any keyword | after the line, the field's own `examples` or `description` from the JSON Schema, when its author wrote one: "For example: {first example}." | the JSON Schema itself, so a concept's author can give any field a hint |
+| a keyword the Explorer has no rule for | "The JSON Schema reports a problem with {field} that the Explorer has no sentence for." with "Show the technical details" (CH53) | the problem's keyword and path |
+
+So a hint never needs inferring: it comes from a table the JSON Schema standard fixes, or from words the concept's author put in the JSON Schema.
+
+**What the operations must give.** Today a refusal `invalid-fields` lists each problem as a field path and an English message only (`_schemas.js`, `problemsOf`). `check-node` already reports the keyword and its values for each finding (`_check.js`). Task A12.5 needs `create-element` and `update-node` to report the same with each problem. Until they do, the Explorer shows the operation's message under the field.
+
+### A refusal
+
+Any other refusal sits in the look of the failure panel, inside the card that was changing. The rest of the page stays as it was.
+
+- **The title says what did not happen, in the reader's words:** "Rover is still an element of dog", "dog is not deleted". Where the Explorer has no words for a refusal, the title is "Not saved" (CH43).
+- **The first sentence says why, the second what to do.** The Explorer translates each refusal code that the tasks A12.5 to A12.14 meet. The words file lists them under CH47 to CH52, one for each code, and a task that meets another code adds its words there.
+- **The way on is a control.** When the operation names a way on, such as "add it to another concept first", the panel carries it as a text control: "Add Rover to a concept".
+- **No command-line words.** The operations word their messages for agents and the command line: they name rules by design number ("design D9"), the reserved concept **word**, and commands such as `graph add-to-concept`. None of that reaches a page. A refusal the Explorer has words for shows only its title, its sentence and its controls, each control the Explorer's own ("Add Rover to a concept", "Delete Rover…"). A refusal with no words of the Explorer's shows CH54 and "Show the technical details" (CH53), which opens only the refusal's code in mono, for the reader to pass to an admin. The operation's message stays in the change entry and the server log (Vinney's review, 2026-12-14).
+- **"Try again"** (X33) stands only where trying again could work: the Explorer could not reach the graph, the graph answered with an error of its own, or another change came first. A refusal by a rule offers no "Try again": the same change would be refused the same way.
+
+Screen: [Refused](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-Refused). The message on it is `remove-from-concept`'s own, refused by the rule `node-has-a-concept`.
+
+### Confirm before a destructive change
+
+A change asks first when it deletes a node, a set or a concept, or when it would take more with it than the one thing the reader pressed. Removing one relationship, or taking a word out of one concept, asks nothing: the operation records each in a change entry, and the reader sees at once what changed.
+
+- **Where.** A card in place: under the title row for a page-wide delete, under the row for a row's delete. Its control takes the body color and semibold while the card is open, so the reader sees what opened it.
+- **What it says.** The title CH55 asks the question with the node's name. The sentence CH56 leads a list of everything that goes with it, one row each: each relationship as "Rover `LIVES_ON` the farm", each tag. The list comes from the operation's dry run (`dryRun: true`), so it lists exactly what the operation will take. `delete-node` gains its dry run in task A12.2. Past 10 rows, the list ends "and {n} more" (CH57).
+- **What stays.** One fixed sentence, "Nothing else is deleted." (CH58). The list above it is the whole of what goes, so the page never builds a sentence about the rest of the graph. `delete-node` records the node as it was in its change entry, so a mistaken delete can be undone from there; the confirmation does not say so until the Explorer has a way to undo.
+- **The buttons.** The filled button reads "Delete Rover" (CH59); the list above it says what else goes. It is the page's one filled button. "Keep Rover" (CH60) is a text control after it. Esc keeps.
+- **No red.** Principle 5 keeps red for a Fails mark and a failure panel. The confirm card is a card, and its exact words and counts do the work.
+- **When the dry run finds something in the way** (`blocked`), the card becomes a failure panel that lists each thing in the way with its way on, and it has no delete button.
+- Focus moves to the card's title when it opens and returns to the control that opened it when it closes.
+
+Screens: [ConfirmDelete](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-ConfirmDelete), [DarkConfirm](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-DarkConfirm).
+
+### Keyboard, focus and names
+
+- A form's first input takes focus when the form opens. On Cancel or a save, focus returns to the control that opened the form.
+- Enter in a one-line input presses the form's filled button. Enter in a text area starts a new line.
+- Esc closes an open chooser. With no chooser open, Esc in a confirm card keeps the node. Esc does not close a form, so a reader cannot lose typed text by one key.
+- Cancel throws the form's changes away at once and asks nothing. Decision 4 asks whether it should ask when the form holds changes.
+- The failure panel has the role `alert`. The toast has the role `status`.
+- Each problem line is named by `aria-describedby` on its input.
+
+### A narrow window
+
+Under 1024 px the edit form's rows stack: the field name above its input, each input the full width of the card. Buttons wrap. The chooser takes the width of its cell. At 760 px nothing scrolls sideways. Screen: [NarrowNewElement](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-NarrowNewElement).
+
+### Strings that change
+
+Four strings of the first version say that the Explorer only reads. From Phase 2, for a reader who sees change controls, each takes a new form in the words file. One more, X134, changes for every reader: a card title names the node instead of saying "it".
+
+| Id | First version | Phase 2 |
+|---|---|---|
+| X7 | the terms panel's line that the Explorer only reads | CH61 |
+| X97 | "… The Explorer cannot change this." | CH62 |
+| X108 | elements are added on the Dashboard, outside the Explorer | CH63 |
+| X196 | Advanced only reads | unchanged. Advanced stays read-only in Phase 2. |
+| X134 | "Which concepts it belongs to" | "Concepts {name} is an element of", for every reader, from now on. The built card (`ui/src/pages/explorer/WordConcepts.jsx`) changes with task A12.7. |
+
+### What this round does not design
+
+- Editing a word's raw JSON. P-214 left it out.
+- Renaming a set. No operation renames one yet.
+- Undo. The change entry keeps what a change took, and a later task may offer to put it back.
+- Seeing who else changed a node while the form was open. The operations do not report it, and a refusal (CH54) covers it until they do.
+
+### Decisions for review
+
+1. **Principle 1's new words.** Recommended: take them as written above. They keep reading first and show change controls only to the readers the operations already let write.
+2. **"Save anyway" on an edit.** Recommended: offer it. `tolerate` is the owner's principle, and the Fails mark already tells a reader that a word does not fit.
+3. **Change controls on a protected concept, for an admin.** Recommended: show them, and let the operation's refusal (CH47) explain. Hiding them needs the Explorer to read the protected state on every page, and the refusal already says what happened.
+4. **Cancel with changes in the form.** Recommended: Cancel throws them away without asking. A form holds one card's fields, so little is lost, and a question on every Cancel slows the commonest way out.
+5. **No red on a confirm.** Recommended: keep red for a failure only, and let the list of what goes and the button "Delete {name}" carry the weight.
+6. **The toast stays until it is closed.** Recommended: no time-out. It holds "See the change", and a reader on a keyboard or a screen reader may need time to reach it.
+7. **A refusal with no words of the Explorer's shows only its code.** Recommended: CH54 with the code under "Show the technical details", never the operation's message, which is written for agents and the command line.
+8. **No word of undo on the delete confirmation.** Recommended: say nothing until the Explorer can undo a delete from its change entry.
+9. **What a field problem reports.** Recommended: task A12.5 makes `create-element` and `update-node` report each problem's JSON Schema keyword and values, as `check-node` already does, so the Explorer can word it by rule ("How the Explorer words a problem").
