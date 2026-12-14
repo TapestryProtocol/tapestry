@@ -455,7 +455,7 @@ async function peerClaim(read, parentNode, setNode) {
 async function ownLetters(read, parentNode, setNode) {
   if (!ownKeys().includes(setNode.pubkey)) return [];
   if (!(await letterNames(read, parentNode, setNode))) return [];
-  return [{ address: setNode.uuid, says: `its s tag still names ${parentNode.uuid} as a parent, which the graph no longer has it under; export nostr (A10.34) is what sends a letter that matches` }];
+  return [{ address: setNode.uuid, says: `its s tag still names ${parentNode.uuid} as a parent, which the graph no longer has it under; export nostr is what sends a letter that matches` }];
 }
 
 // ── making a set (ADR graph-operations-first-slice/0027) ──

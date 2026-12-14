@@ -2,7 +2,7 @@
 /**
  * A node with no event (story graph-operations-first-slice #16, ADR graph-operations-first-slice/0016 Decision 1):
  * the node the nostr import would make of the letter its write would sign, recorded without signing. Every write that
- * makes a node uses it: graph create-concept now, graph create-set (A10.27) and create-element (A10.20) next.
+ * makes a node uses it: graph create-concept, graph create-set and create-element among them.
  *
  * The node has the letter's address (`uuid`), kind, would-be author (the assistant, `pubkey`), name, and the time it was
  * made; its tapestryValue is its name (design D11); and keyNode gives it the shared label and a random tapestryKey (ADR

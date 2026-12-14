@@ -610,8 +610,8 @@ test('UN24: a node another operation changes is refused made-elsewhere, naming t
   const cases = [
     ['me-header', /update-concept/, 'a concept header, by its label'], ['me-superset', /update-concept/, 'a superset'],
     ['me-primary', /update-concept/, 'a primary property, by its concept before its label'], ['me-schema', /set-schema/, 'a JSON schema'],
-    ['me-property', /update-property/, 'a property'], ['me-set', /A10\.21\.a/, 'a set of the set concept'],
-    ['me-set-label', /A10\.21\.a/, 'a set, by its label'], ['me-rule', /rulebook|GRAPH_RULES/, 'a graph rule'],
+    ['me-property', /update-property/, 'a property'], ['me-set', /doesn't change sets yet/, 'a set of the set concept'],
+    ['me-set-label', /doesn't change sets yet/, 'a set, by its label'], ['me-rule', /rulebook|GRAPH_RULES/, 'a graph rule'],
   ];
   for (const [id, op, what] of cases) {
     const body = await refused(id, 409, 'made-elsewhere');

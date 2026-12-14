@@ -1,7 +1,7 @@
 'use strict';
 /**
  * What an export sends, and in what order (story graph-operations-first-slice #34, AC1 and AC5; ADR
- * graph-operations-first-slice/0034 Decision 2, and story amendment 5). Written to be shared with export file (A10.35),
+ * graph-operations-first-slice/0034 Decision 2, and story amendment 5). Written to be shared with export file,
  * which takes the same scope (D12).
  *
  *   isGraphElement(read, key)       whether the node is a graph element: one the class thread of this instance's graph

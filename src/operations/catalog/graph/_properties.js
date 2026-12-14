@@ -184,8 +184,8 @@ const ELEMENTS = Object.freeze({
   },
 });
 const FILLED_IN = Object.freeze({ type: 'array', items: { type: 'string', enum: ['$schema', 'type', 'required', 'definitions'] }, description: "What the write filled in at the schema's top level, which the json-schema concept requires and it lacked: $schema (draft 2020-12), type object, an empty required list and empty definitions (Decision 3)" });
-const LETTER = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node that has a letter (a schema node, a primary property, a property tree graph or a property node that came from an event), which now differs from it until export nostr (A10.34) sends a new one' });
-const CACHE = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (A10.36)' });
+const LETTER = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node that has a letter (a schema node, a primary property, a property tree graph or a property node that came from an event), which now differs from it until export nostr sends a new one' });
+const CACHE = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)' });
 /** The concept's Properties Set, as the write left it (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127 Decision 3). */
 const PROPERTIES_SET = Object.freeze({
   type: 'object',
@@ -664,7 +664,7 @@ async function load(read, concept, { inst, setSchema = false, missing = null } =
   }
   const h = facts.header;
   if (h.author !== inst.ta) throw refusal(NOT_OWN_CONCEPT.code, `${conceptLabel(h)} isn't this instance's own: its author is ${h.author || 'unknown'}, not the instance's assistant, so its properties are that author's claim (design D4). Nothing changed.`, { input: 'concept' });
-  if (K.isFirmware(h.uuid)) throw refusal(FIRMWARE_CONCEPT.code, `${conceptLabel(h)} is a firmware concept, which a firmware reinstall rebuilds from its definition: lifecycle seed-firmware (A10.37) is how its properties change. Nothing changed.`, { input: 'concept' });
+  if (K.isFirmware(h.uuid)) throw refusal(FIRMWARE_CONCEPT.code, `${conceptLabel(h)} is a firmware concept, which a firmware reinstall rebuilds from its definition: lifecycle seed-firmware is how its properties change. Nothing changed.`, { input: 'concept' });
   const oKey = h.oKey;
   if (!oKey) throw refusal(setSchema ? NOT_WRAPPED_GIVEN.code : UNREADABLE_SCHEMA.code, `${conceptLabel(h)} has no key, the one its elements keep their fields under, so no schema can be wrapped under it. Nothing changed.`, { input: 'concept' });
 

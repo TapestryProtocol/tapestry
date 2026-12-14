@@ -1,7 +1,7 @@
 'use strict';
 /**
  * The read conventions (story graph-operations-first-slice #11, ADR graph-operations-first-slice/0011 Decision 1):
- * what every read shares, defined once, so the reads after graph list-elements (A10.7–A10.14) page, filter and answer a
+ * what every read shares, defined once, so the reads after graph list-elements page, filter and answer a
  * node the same way. C5 and C6 (story #13, ADR graph-operations-first-slice/0013 Decision 1) do the same for a
  * relationship, so graph list-relationships and the relationship reads after it (graph walk, graph describe-node) answer
  * and judge one the same way. C4, where reads sit, is ADR 0011's and has no code here.

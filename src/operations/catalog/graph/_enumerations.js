@@ -787,7 +787,7 @@ const VALUES = Object.freeze({
 const LETTERS_ENUM = Object.freeze({
   type: 'object',
   required: ['addresses', 'searched'],
-  description: "The instance's own letters that still claim a link this call took out: the relationship events that today's POST /api/normalize/enumerate, a route only the owner can call, signs. Nothing makes a link again from one; export nostr (A10.34) is what takes a letter back",
+  description: "The instance's own letters that still claim a link this call took out: the relationship events that today's POST /api/normalize/enumerate, a route only the owner can call, signs. Nothing makes a link again from one; export retract (to come) is what takes a letter back",
   properties: {
     addresses: { type: 'array', items: { type: 'string' }, description: "Each such letter's address" },
     searched: { type: 'string', description: 'What the search covered, in words' },

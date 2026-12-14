@@ -1,9 +1,9 @@
 'use strict';
 /**
  * What the element writes share (story graph-operations-first-slice #20; ADR graph-operations-first-slice/0020
- * Implementation notes): graph create-element now, and graph update-node (A10.21) and graph add-to-concept (A10.22)
- * when they are built. An element is the node the nostr import would make of the letter its write would sign, made
- * with no event (_eventless.js), and its fields are held to its concept's schema by _schemas.js.
+ * Implementation notes): graph create-element, graph update-node and graph add-to-concept. An element is the node the
+ * nostr import would make of the letter its write would sign, made with no event (_eventless.js), and its fields are
+ * held to its concept's schema by _schemas.js.
  *
  *   FIELDS_INPUT, parseFields(value, { name, slug })  the fields input: an object or its JSON text (Decisions 1 and 2)
  *   cleanName(raw)                                    the name, cleaned and checked as create-concept checks one (Decision 5)
@@ -116,7 +116,7 @@ const CHANGED_ELSEWHERE = Object.freeze([
   ['core-nodes-graph', 'graph update-concept', "a concept's core nodes graph"],
   ['json-schema', 'graph set-schema', "a concept's JSON schema"],
   ['property', 'graph update-property', 'a property'],
-  ['set', 'A10.21.a', 'a set'],
+  ['set', 'no operation yet', 'a set'],
   ['graph-rule', 'the rulebook', 'a graph rule'],
 ]);
 /** The role labels that make a node one of those, in order, and the slug each stands for (Amendment 1, item 1). */
@@ -205,7 +205,7 @@ const say = {
   },
   /** graph update-node's made-elsewhere (ADR 0021 Decision 4): `label` names the node, `hit` is changedElsewhere's. */
   changedElsewhere(label, { slug, operation, what }) {
-    if (slug === 'set') return `${label} is ${what}. update-node doesn't change sets yet: A10.21.a teaches it, once graph create-set (A10.27) has landed, since a set's name is checked among its siblings under its parent, not among all sets. Nothing changed.`;
+    if (slug === 'set') return `${label} is ${what}. update-node doesn't change sets yet, since a set's name is checked among its siblings under its parent, not among all sets. Nothing changed.`;
     if (slug === 'graph-rule') return `${label} is ${what}, made from the rulebook, docs/GRAPH_RULES.md, and each rule's code by node src/firmware/graph-rules.js, and installed by firmware: a rule is changed in the rulebook, never in the graph. Nothing changed.`;
     if (slug === 'json-schema') return `${label} is ${what}. A concept's schema changes through its properties, with ${operation} or the other property operations, so that its property tree and its schema stay one. Nothing changed.`;
     if (slug === 'property') return `${label} is ${what}, which ${operation} changes, with the property tree it hangs in and the schema made from it. Nothing changed.`;
