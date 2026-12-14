@@ -10,7 +10,8 @@
  * (ADR graph-operations-first-slice/0009 Decision 5 and Amendment 1); and, for a node that is not the kind asked for,
  * the `concepts` to ask for instead, a list of tapestryKeys (ADR graph-operations-first-slice/0065 Decision 5), or,
  * for protected-concept, the protected concepts the write would have changed, by their headers' tapestryKeys (ADR
- * graph-operations-first-slice/0100 Decision 4); and,
+ * graph-operations-first-slice/0100 Decision 4); and, for invalid-fields and value-not-allowed from an element write, the
+ * `problems`, each with its field, JSON Schema keyword and values (ADR tapestry-explorer-change/0001 Decision 7); and,
  * for a refusal of graph batch about one of its steps, the `step`: { index, op, as }, with index a whole number from
  * 0, op the step's kind as text, or null when it gave none as text, and as its label, or null (ADR
  * graph-operations-first-slice/0079 Decision 6 and Amendment 2). A step of any other shape is left out.
@@ -39,6 +40,7 @@ class Refusal extends Error {
     if (extra && Array.isArray(extra.candidates)) this.extra.candidates = extra.candidates;
     if (extra && typeof extra.more === 'boolean') this.extra.more = extra.more;
     if (extra && Array.isArray(extra.concepts)) this.extra.concepts = extra.concepts;
+    if (extra && Array.isArray(extra.problems)) this.extra.problems = extra.problems;
     const step = extra ? stepOf(extra.step) : null;
     if (step) this.extra.step = step;
   }

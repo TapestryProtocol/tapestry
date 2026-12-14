@@ -142,7 +142,13 @@ const ADDRESSES = [
   '/api/tapestry/graph/list-graphs',
   // Story tapestry-explorer-search-tapestries #4 (ADR tapestry-explorer-search-tapestries/0005 Decision 1): tapestry page.
   '/api/tapestry/graph/describe-tapestry',
+  // Story tapestry-explorer-change #1 (ADR tapestry-explorer-change/0001 Decisions 3 and 6): the new-element form's read,
+  // and the Explorer's first write, create-element, sent by useChange.js alone (WRITER).
+  '/api/tapestry/graph/describe-concept', '/api/tapestry/graph/create-element',
 ];
+// Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #1, ADR tapestry-explorer-change/0001
+// Decision 6): one file sends every change, as a POST, and no other file names a method but GET.
+const WRITER = 'ui/src/pages/explorer/useChange.js';
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
 const CODE_FILE = /\.(jsx?|mjs|cjs|tsx?)$/;
 const NL = String.fromCharCode(10);
@@ -463,7 +469,7 @@ function requestFindings(file) {
     }
     // A request's method can only be named through a `method` key or member, so a bare word such as 'Delete' (a key's
     // name) or 'Post' (a label) is no method. GET alone may be written.
-    const isGet = (i) => isStringy(i) && /^get$/i.test(i.text);
+    const isGet = (i) => isStringy(i) && (/^get$/i.test(i.text) || (rel(file) === WRITER && i.text === 'POST'));
     if (ts().isPropertyAssignment(n) && propName(n) === 'method' && !isGet(n.initializer)) out.push(`${at(n)} sets method: ${flat(n.initializer.getText())}`);
     if (ts().isShorthandPropertyAssignment(n) && n.name.text === 'method') out.push(`${at(n)} sets a method`);
     if (ts().isBinaryExpression(n) && n.operatorToken.kind === ts().SyntaxKind.EqualsToken) {

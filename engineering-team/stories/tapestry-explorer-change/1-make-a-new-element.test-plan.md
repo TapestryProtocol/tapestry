@@ -124,3 +124,14 @@ Their counts: W2 1, CW2 1, CG12 1, WL20 1, WP10 and WP15 2, WF1 to WF12 12, MK13
 The registry guard (`test/stack-free-npm-test.test.js`) passes with the new suites registered.
 
 **The full gate on this machine is not a clean baseline.** `npm test` ran past 10 minutes and was cut off at 693 of 696 suites. Its failures include suites that need the live stack or a publish policy (profile-tags, the tl-* local-only guards and others). I did not compare each of those against staging on this machine. The suites this story touches were compared one by one, above. The honest full-gate reading is CI's on the pull request. Staging's last merged pull request, #463, was green there.
+
+## Corrections made during Implementation
+
+Six test edits were made in Phase 4. Each fixes a test the test-design phase got wrong, or an older suite this story's purpose changes. None weakens what a test checks. Each is listed here for the Reviewer.
+
+1. **`test/tapestry-explorer-word.test.js`, `cardRegion`**: the X134 re-aim missed this helper, which compared the card's heading with the unfilled template. A title holding `{name}` now matches any name there. `wordCard` has already found the card by the page's own name.
+2. **`test/tapestry-explorer-new-element.test.js`, NE11**: the test pressed the first "Show the technical details" in the form, which is the panel's (the word-block problem, which has no rule either). It now presses the one inside weight's own lines, as its message says.
+3. **NE14, the input's height**: an `.explorer-input` rule already exists, 44 px through the token `--control-h`. The check accepted only a literal `44px`, so it now takes the token too. The build adds no second `.explorer-input` rule, which would have restyled every Explorer input.
+4. **NE14, the toast's link colours**: `explorer.css` may hold no colour literal (T8, `test/tapestry-explorer-tokens.test.js`). The guide's `#a78bfa` and `#7237ff` are the existing tokens `--link` and `--aurora-purple`, so the check now reads those, in the toast-link rule and in its Dark form.
+5. **`test/tapestry-explorer-wiring.test.js`, S4**: the first version's rule that the Explorer sends GET alone. This story adds the reads `describe-concept` and `create-element` to its address list, as each story has added its reads. `useChange.js` (`WRITER`) is the one file that may send POST. Any other method, or a POST from any other file, still fails.
+6. **Not a test edit, recorded for P16** (`test/tapestry-explorer-page.test.js`): the Explorer leaves no empty element outside aria-hidden. So the toast's live region stands only while a toast does, rather than empty in the page as the ADR's Decision 9 put it. The toast still has the role `status`, polite and atomic.

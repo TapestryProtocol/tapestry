@@ -1,0 +1,30 @@
+import { Link } from 'react-router-dom';
+import { WORDS, fill } from '@tapestry/explorerWords';
+
+/**
+ * The toast itself (ADR tapestry-explorer-change/0001 Decision 9; design guide, "The toast"): a hand-drawn tick, the
+ * words with "Saved." in bold, then "Open {name}", "See the change" when the operation recorded an entry, and "Close",
+ * whose accessible name says what it closes (CH64). Hand-built from tokens; the product's own toast on the map page
+ * (.bsd-tm-toast) is its model, with a rectangle, no motion and controls in it.
+ */
+
+const bold = (s) => String(s).split('**').map((text, i) => (i % 2 === 1 ? <strong key={i}>{text}</strong> : <span key={i}>{text}</span>));
+
+export default function Toast({ toast, onClose }) {
+  const { template, name, open, change } = toast;
+  return (
+    <div className="explorer-toast">
+      <svg className="explorer-toast-tick" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <p className="explorer-toast-text body-small">{bold(fill(template, { name }))}</p>
+      <div className="explorer-toast-actions">
+        {open ? <Link {...open} className="explorer-toast-link body-small">{fill(WORDS.CH36, { name })}</Link> : null}
+        {change ? <Link {...change} className="explorer-toast-link body-small">{WORDS.CH34}</Link> : null}
+        <button type="button" className="explorer-toast-link body-small" aria-label={fill(WORDS.CH64[1], { name })} onClick={onClose}>
+          {WORDS.CH64[0]}
+        </button>
+      </div>
+    </div>
+  );
+}

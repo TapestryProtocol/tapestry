@@ -741,7 +741,10 @@ function heldBack(p, caption, from = 0) {
 function cardRegion(card, title) {
   const regions = all(card, (x) => isNode(x) && x.props.role === 'status');
   const kids = (card.children || []).filter(isNode);
-  const afterTitle = kids.length > 1 && /^h[1-6]$/.test(kids[0].type) && flat(text(kids[0])) === title && kids[1].props.role === 'status';
+  // A title with {name} (X134) matches with any name: wordCard has already found the card by the page's own name.
+  const [before, after] = String(title).split('{name}');
+  const isTitle = (s) => (after === undefined ? s === title : s.startsWith(before) && s.endsWith(after) && s.length > before.length + after.length);
+  const afterTitle = kids.length > 1 && /^h[1-6]$/.test(kids[0].type) && isTitle(flat(text(kids[0]))) && kids[1].props.role === 'status';
   return { count: regions.length, afterTitle, words: regions.length ? flat(text(regions[0])) : null };
 }
 const regionWrong = (r, want) => (r.count === 1 && r.afterTitle && r.words === want ? null : `one status region right after the title, reading ${show(want)}; got ${r.count} region(s)${r.count ? `, ${r.afterTitle ? 'after the title' : 'not right after the title'}, reading ${show(r.words)}` : ''}`);

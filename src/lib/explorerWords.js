@@ -89,7 +89,7 @@ const WORDS = {
   X100: "This concept header has no superset in this graph, so it has no sets, properties or elements here.",
   X102: ["Name", "Directly in these sets", "Checked against the JSON Schema of **{concept}**"],
   X107: "No elements yet.",
-  X108: "The words that belong to the concept **{concept}** will show here. You add elements on the Dashboard, outside the Explorer, or an agent adds them.",
+  X108: "The elements of the concept **{concept}** will show here. You add elements on the Dashboard, outside the Explorer, or an agent adds them.",
   X121: ["Name", "Sits inside", "Elements directly in it"],
   X148: "No set",
   X177: ["Overview", "Elements", "Sets", "Properties", "Core nodes", "Relationships", "Pictures"],
@@ -128,7 +128,7 @@ const WORDS = {
   X99: "Open the concept header as a word",
   X131: "seen from here",
   X133: "Nothing checks this word.",
-  X134: "Which concepts it belongs to",
+  X134: "Concepts {name} is an element of",
   X135: "An element of the concept **{concept}**. Directly in: {sets}.",
   X136: "Word types, from this word's own JSON",
   L19: "An element of the concept **{concept}**.",
@@ -411,10 +411,48 @@ const WORDS = {
   X34: 'The graph took too long to answer. Try again.',
   X48: 'The Explorer did not compare the places, because it could not read one of them.',
   AN10: 'Show details of this failure',
+  // Story tapestry-explorer-change #1 (ADR tapestry-explorer-change/0001 Decision 10): the shared change pieces, each
+  // as the words file holds it (section 4.9). CH44one is the words gap the ADR names (Decision 7): CH44's form for a new
+  // element, said of one field, approved at the design gate.
+  CH1: "New element",
+  CH15: ["New element of {concept}", "Editing {name}'s fields", "New concept"],
+  CH16: "· required",
+  CH17: ["Its slug will be {slug}, made from the name.", "· made from the name"],
+  CH26: ["Make {name}", "Make a new {name}", "Save {name}", "Make {concept}"],
+  CH27: "Cancel",
+  CH28: "Written like 2021-04-02.",
+  CH30: "Filter the choices",
+  CH31: "The elements of the concept **{concept}**.",
+  CH32: ["Saving {name}…", "Making {name}…"],
+  CH34: "See the change",
+  CH35: "**Saved.** {name} was made.",
+  CH36: "Open {name}",
+  CH37: "Nothing changed. {name} already has these field values.",
+  CH43: "Not saved",
+  CH44: ["{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and save again, or save {name} now anyway and fix the {n} fields later.", "{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and make {name} again."],
+  CH45: "**Needs a change:** {what the JSON Schema requires}",
+  CH47: ["The owner protects the concept **{concept}**, so an admin's change to it waits for the owner. Ask the owner to make it, or to make a ruling that opens it."],
+  CH52: ["The Explorer could not reach the graph. Nothing changed."],
+  CH53: ["Show the technical details", "Hide the technical details"],
+  CH54: "The graph refused this change. Nothing changed. An admin of this graph can see why in its change log.",
+  CH63: "The elements of the concept **{concept}** will show here. Press “New element” to make the first one.",
+  CH64: ["Close", "Close the notice that {name} was saved"],
+  CH44one: "1 field does not fit the JSON Schema of the concept **{concept}**. Under that field is what the JSON Schema requires. Change the field and make {name} again.",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
 const SHOW_DETAILS = 'Show details';
+
+// The design guide's table "How the Explorer words a problem" (ADR tapestry-explorer-change/0001 Decision 7): each
+// line CH45 builds by rule. They stand beside WORDS, as SHOW_DETAILS does, because the words file has no rows for them;
+// src/lib/explorerChange.js builds the lines from the same sentences, and test/tapestry-explorer-change-lib.test.js
+// holds both to the guide (CL8, CW3).
+const PROBLEM_LINES = {
+  required: 'the JSON Schema of the concept **{concept}** requires {field}.',
+  enumerated: '{value} is not one of the elements of {concept}. Choose an element of {concept}.',
+  example: 'For example: {first example}.',
+  fallback: 'The JSON Schema reports a problem with {field} that the Explorer has no sentence for.',
+};
 
 // The values that fill the slots these stories fill: {name} in X43 for the table and for its counts (B34), {graph}
 // in L16, {thing} in X80 and {things} in X73. Story 3 adds {name} for the concept page's reads, in X43 and X85's
@@ -490,4 +528,4 @@ function within(template, slot, inner) {
   return String(template).split(`{${slot}}`).join(String(inner));
 }
 
-module.exports = { WORDS, FILLS, SHOW_DETAILS, MONTHS, fill, parts, within };
+module.exports = { WORDS, FILLS, SHOW_DETAILS, PROBLEM_LINES, MONTHS, fill, parts, within };

@@ -1,0 +1,47 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import Toast from './Toast';
+
+/**
+ * The Explorer's one toast (tapestry-explorer-change #1; ADR tapestry-explorer-change/0001 Decision 9; design guide,
+ * "The toast"). ExplorerPage wraps its outlet in ToastProvider, so every change screen shows its answer the same way:
+ * useToast() gives { show(toast), clear() }. One toast at a time: a new one replaces it. It never times out; it goes on
+ * "Close", when the next change starts (useChange clears it), or when the reader leaves the page (the path changes).
+ *
+ * The toast stands in its own live region, role status, polite and atomic, so assistive technology reads it once when
+ * it arrives. The region stands only while a toast does: the Explorer leaves no empty element outside aria-hidden
+ * (tapestry-explorer-read #1's page suite, P16).
+ * A toast is { template, name, open, change }: the words (CH35 or CH37), the node's name, and the link props of
+ * "Open {name}" and "See the change", which the screen that changed builds through its trail links.
+ */
+
+const ToastContext = createContext(null);
+const NONE = { show: () => {}, clear: () => {} };
+
+export function ToastProvider({ children }) {
+  const [toast, setToast] = useState(null);
+  const { pathname } = useLocation();
+  const shownAt = useRef(pathname);
+  useEffect(() => {
+    if (shownAt.current !== pathname) { shownAt.current = pathname; setToast(null); }
+  }, [pathname]);
+  const show = useCallback((t) => setToast(t), []);
+  const clear = useCallback(() => setToast(null), []);
+  const value = useMemo(() => ({ show, clear }), [show, clear]);
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      {toast ? (
+        <div className="explorer-toast-region" role="status" aria-live="polite" aria-atomic="true">
+          <Toast toast={toast} onClose={clear} />
+        </div>
+      ) : null}
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast() {
+  return useContext(ToastContext) || NONE;
+}
+
+export default ToastContext;

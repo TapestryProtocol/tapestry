@@ -1113,7 +1113,7 @@ test('NE11: a problem with no rule reads the fallback line and "Show the technic
     const weight = fieldNamed(form, 'weight');
     const line = weight && visibleAll(form, (x) => x.props.id && x.props.id === weight.props['aria-describedby'])[0];
     assert(line && flat(vtext(line)).includes('The JSON Schema reports a problem with dog.weight that the Explorer has no sentence for.'), `NE11: the guide's fallback line under weight; got ${show(line && flat(vtext(line)))}`);
-    const show1 = buttonsIn(form).find((b) => flat(vtext(b)) === w.CH53[0]);
+    const show1 = line && buttonsIn(line).find((b) => flat(vtext(b)) === w.CH53[0]);
     assert(show1, `NE11: "${w.CH53[0]}" (CH53) stands with it`);
     await press(p, show1, `"${w.CH53[0]}"`);
     const mono = monoTexts(formOf(p.env.tree)).join(' ');
@@ -1204,12 +1204,13 @@ test('NE14: ExplorerPage passes the role and holds the toast; ConceptPage passes
     if (!/var\(--radius-lg\)/.test(toast)) wrong.push('.explorer-toast takes --radius-lg');
     if (!/hsl\(var\(--foreground\)\)/.test(toast)) wrong.push('.explorer-toast\'s ground is hsl(var(--foreground))');
   }
-  if (!/#a78bfa/i.test(css) || !/#7237ff/i.test(css)) wrong.push('the toast\'s links take #a78bfa on Light and #7237ff on Dark');
+  // The guide's #a78bfa and #7237ff are the tokens --link and --aurora-purple; explorer.css holds no colour literal (T8).
+  if (!/explorer-toast-link[^{]*\{[^}]*var\(--link\)/.test(css) || !/data-appearance="dark"\][^{]*explorer-toast-link[^{]*\{[^}]*var\(--aurora-purple\)/.test(css)) wrong.push('the toast\'s links take --link (#a78bfa) on Light and --aurora-purple (#7237ff) on Dark');
   const toastCss = css.split('\n').filter((l) => /explorer-toast/.test(l)).join('\n');
   if (/transition|animation/.test(toastCss) || /transition|animation/.test(toast)) wrong.push('the toast has no motion');
   if (!/\.explorer-input-invalid\b/.test(css)) wrong.push('explorer.css has no .explorer-input-invalid (the 2 px body-color edge)');
   const input = block('.explorer-input {') || block('.explorer-input{');
-  if (!input || !/(min-)?height:\s*44px/.test(input)) wrong.push('.explorer-input is 44 px high');
+  if (!input || !/(min-)?height:\s*(44px|var\(--control-h\))/.test(input)) wrong.push('.explorer-input is 44 px high');
   if (!/@media[^{]*max-width:\s*1023px[^{]*\{[\s\S]*explorer-change/.test(css)) wrong.push('explorer.css stacks the form\'s rows under 1024 px (a max-width: 1023px media rule for .explorer-change-*)');
   assert(wrong.length === 0, `NE14 (${ADR} Decisions 1, 9 and 11; Implementation notes): ${wrong.join('; ')}`);
 });

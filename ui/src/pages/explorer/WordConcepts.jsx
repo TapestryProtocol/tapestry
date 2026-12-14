@@ -10,7 +10,7 @@ import { FAILED, IN, READING, useReadOne } from './readAll';
 import { useTrailLinks } from './useTrail';
 
 /**
- * The card "Which concepts it belongs to" on a word's page (tapestry-explorer-read #5; ADR tapestry-explorer-read/0005
+ * The card "Concepts {name} is an element of" (X134, with the word's name since tapestry-explorer-change #1) on a word's page (tapestry-explorer-read #5; ADR tapestry-explorer-read/0005
  * Decisions 4 and 7). Its own read, graph list-node-concepts, starts once the page read has answered. A row for each
  * concept in B11's order, the page read's, matched by tapestryKey though the read answers by name: X135 with the concept
  * in bold and the sets that hold the word itself as plain text, or L19 where the read gives no sets. Then X136 with
@@ -75,7 +75,7 @@ function Rows({ order, data }) {
   );
 }
 
-export default function WordConcepts({ nodeKey, order, onReadStatus }) {
+export default function WordConcepts({ nodeKey, name, order, onReadStatus }) {
   const read = useReadOne(CONCEPTS, { node: nodeKey, pov: 'everyone' }, (data) => (Array.isArray(data.concepts) ? data : null), onReadStatus);
   let body;
   if (read.state === IN) body = <Rows order={order} data={read.value} />;
@@ -83,7 +83,7 @@ export default function WordConcepts({ nodeKey, order, onReadStatus }) {
   else body = <Bars />;
   return (
     <Card className="explorer-mounted-card">
-      <h2 className="h4">{WORDS.X134}</h2>
+      <h2 className="h4">{fill(WORDS.X134, { name: named(name) })}</h2>
       <Status caption={read.state === READING ? fill(WORDS.X85[3], { name: FILLS.wordConcepts }) : null} />
       {body}
     </Card>
