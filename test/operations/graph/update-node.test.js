@@ -299,12 +299,12 @@ test('UN6: letters and the cache: a lettered node\'s letter is out of date, the 
   const rover = await ok('rover');
   assert(rover.outcome === 'updated' && rover.letterOutOfDate === true && rover.node.hasLetter === true && rover.node.own === true,
     `rover, lettered by the assistant: changed, and its letter now differs from it (Decision 15); got ${show(rover)}`);
-  assert(/export nostr|A10\.34/.test(String(rover.note)), `the note says export nostr sends a new letter; got ${show(rover.note)}`);
+  assert(/export nostr/.test(String(rover.note)), `the note says export nostr sends a new letter; got ${show(rover.note)}`);
   const patch = await ok('patch');
   assert(patch.outcome === 'updated' && patch.node.own === true && patch.node.author === OWNER && patch.letterOutOfDate === true,
     `patch, lettered by the owner, is the instance's own (the owner's answer, open question 3), and its letter is out of date; got ${show(patch)}`);
   const st = await ok('stamped');
-  assert(st.outcome === 'updated' && st.cacheOutOfDate === true && /cache/i.test(String(st.note)) && /A10\.36|cache rebuild/.test(String(st.note)),
+  assert(st.outcome === 'updated' && st.cacheOutOfDate === true && /cache/i.test(String(st.note)) && /cache rebuild/.test(String(st.note)),
     `a node the derive step cached: its cached copy may be out of date until cache rebuild (Decision 16; the owner's answer, open question 4); got ${show(st)}`);
   const { k } = await main();
   const g = await graph();
@@ -597,7 +597,7 @@ test('UN23: someone else\'s node is refused not-own-node: another author\'s lett
     const body = await refused(id, 409, 'not-own-node');
     const address = C.node(g, key).props.uuid;
     assert(body.input === 'node' && err(body).includes(author) && err(body).includes(address), `${id}: names the input, its author and its address (Decision 3); got ${show(body)}`);
-    assert(/copy-node/.test(err(body)) && /A10\.24/.test(err(body)), `${id}: says graph copy-node (A10.24) makes a copy of one's own (D8); got ${err(body)}`);
+    assert(/copy-node/.test(err(body)) && /to come/.test(err(body)), `${id}: says graph copy-node (A10.24) makes a copy of one's own (D8); got ${err(body)}`);
     assert(letter ? /event|letter/i.test(err(body)) : /recorded author|records/i.test(err(body)), `${id}: says whether it came from an event or only records the author; got ${err(body)}`);
   }
 });
@@ -622,13 +622,13 @@ test('UN24: a node another operation changes is refused made-elsewhere, naming t
 test('UN25: firmware\'s own element is refused firmware-node, naming the installed-firmware list', async () => {
   // Story graph-operations-first-slice #110: what firmware made is read from the list, not from its element file.
   const body = await refused('fw-rover', 409, 'firmware-node');
-  assert(err(body).includes(`the installed-firmware list (${LIST}) names`) && /seed-firmware|A10\.37|reinstall/i.test(err(body)), `names the list and how firmware changes (Decision 4); got ${show(body)}`);
+  assert(err(body).includes(`the installed-firmware list (${LIST}) names`) && /seed-firmware|reinstall/i.test(err(body)), `names the list and how firmware changes (Decision 4); got ${show(body)}`);
 });
 
 test('UN26: a node no concept but word reaches is refused not-an-element', async () => {
   for (const id of ['ne-loner', 'ne-word']) {
     const body = await refused(id, 409, 'not-an-element');
-    assert(body.input === 'node' && /add-to-concept|A10\.22/.test(err(body)), `${id}: names graph add-to-concept (A10.22) (Decision 4); got ${show(body)}`);
+    assert(body.input === 'node' && /add-to-concept/.test(err(body)), `${id}: names graph add-to-concept (A10.22) (Decision 4); got ${show(body)}`);
   }
 });
 
@@ -657,7 +657,7 @@ test('UN29: fields with no concept for a node of two concepts is concept-needed;
     assert(err(body).includes(k.dog) && err(body).includes(k.pet), `${id}: lists each concept the node belongs to, dog's and pet's (Decision 6); got ${show(body)}`);
   }
   const ns = await refused('no-section', 409, 'no-section');
-  assert(/pet/.test(err(ns)) && /add-to-concept|A10\.22/.test(err(ns)), `no-section names the section and graph add-to-concept (A10.22); got ${show(ns)}`);
+  assert(/pet/.test(err(ns)) && /add-to-concept/.test(err(ns)), `no-section names the section and graph add-to-concept (A10.22); got ${show(ns)}`);
 });
 
 test('UN30: JSON that can\'t be read is refused unreadable-json', async () => {

@@ -43,7 +43,7 @@ async function prunesMessage(read, setNode, parentNode, links) {
       ? `make a link straight from ${await named(l.parent)} to a set already below it through another set`
       : `leave the earlier link from ${await named(l.parent)} to ${await named(l.set)} redundant, since that set would then be below it through another set too`);
   }
-  return `${S.describe(setNode)} under ${S.describe(parentNode)} would ${what.join(', and ')}. A firmware reinstall takes out a direct link from a firmware concept's superset to a set that is also below it through another set, so the link wouldn't last; the set's elements belong to that concept either way. Nothing changed. Firmware's own class threads change through lifecycle seed-firmware (A10.37).`;
+  return `${S.describe(setNode)} under ${S.describe(parentNode)} would ${what.join(', and ')}. A firmware reinstall takes out a direct link from a firmware concept's superset to a set that is also below it through another set, so the link wouldn't last; the set's elements belong to that concept either way. Nothing changed. Firmware's own class threads change through lifecycle seed-firmware.`;
 }
 
 /** What firmware-prunes says of a loop through a superset the prune covers, or several (ADR 0102 Decision 6). */
