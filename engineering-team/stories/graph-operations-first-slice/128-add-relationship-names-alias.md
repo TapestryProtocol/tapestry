@@ -28,11 +28,13 @@ As an owner or admin agent, I want `graph add-relationship`'s help and its `unde
 
 ## Decisions
 
-The refusal reads the header's tapestryKey. `graph create-element` takes the concept as its header's tapestryKey; the rule held only the header's address. The rule's header read now returns the header's tapestryKey too, and the message puts it in the call. A header with no tapestryKey (a node the import left without one) gets the call with a placeholder naming `graph resolve` on the address, since there is no key to fill in.
+The refusal reads the header's tapestryKey. `graph create-element` takes the concept as its header's tapestryKey; the rule held only the header's address. The rule's header read now returns the header's tapestryKey too, and the message puts it in the call. Only a key of a tapestryKey's shape counts. A header with no tapestryKey, or only the `'{}'` placeholder an older import left, can't be named to `graph create-element`, and `graph resolve` never lists such a node, so its call says in place of the key that the header has none yet and that the owner's `lifecycle migrate --migration tapestry-keys` gives it one (review round 1, finding 1).
+
+The same message reaches two other callers. `graph remove-relationship` has the same guard, so its refusal gives the same call, with the old words "then add relationships of it". `graph adopt`'s set-up check puts the message inside its own `not-set-up` refusal, which now holds the call too. Neither needs a change: the call is right for both.
 
 The call's name is the type's words in lower case. `MENTIONS` gets `--name 'mentions'`, `PART_OF_2` gets `--name 'part of 2'`. The rule never reads the name, so any name works; this one reads as firmware's own elements' names do. Name and fields are quoted for a shell.
 
-A Decisions section, no ADR. No status, code, route, schema or earlier decision changes. This touches `src/operations/rules/`, which changes only with the repo owner's word; the book of work this story belongs to was approved with this change in it.
+This story records its decisions here rather than in an ADR, since it changes no status, code, route, schema or earlier decision. This touches `src/operations/rules/`, which changes only with the repo owner's word; the book of work this story belongs to was approved with this change in it.
 
 ## Concepts touched
 

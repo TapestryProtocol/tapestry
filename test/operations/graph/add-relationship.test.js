@@ -251,7 +251,6 @@ test('AR13: a node deleted just before the link is made is refused unknown-node,
   }
 });
 
-module.exports = { run };
 test('AR14: its description says a type is declared by an element whose alias holds its name, never its name or slug, with the call', () => {
   needDecl();
   const text = String(require(DECL).description);
@@ -325,4 +324,5 @@ test('AR15: the call an undeclared-type refusal ends with, run as written, decla
   });
 });
 
+module.exports = { run };
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
