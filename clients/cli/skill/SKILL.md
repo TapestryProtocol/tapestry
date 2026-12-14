@@ -239,7 +239,7 @@ To check one node, `graph describe-node` lists its `concepts`, each with `fits`:
 
 Each delete takes `dryRun`. Run it first: its answer lists what the delete would take with it and anything in its way.
 
-- An element: `graph delete-node`, with its relationships and tags.
+- An element: `graph delete-node`, with its relationships and tags. Its `dryRun` answers `would-delete` with each relationship that would go, its tags' included, and how many tags, or `blocked` with `reasons` when other nodes are elements through it.
 - A set: `graph delete-set`, once nothing is in it.
 - A concept: `graph delete-concept`, with its core nodes and properties, once nothing depends on it.
 - A node out of one concept or set, the node kept: `graph remove-from-concept`.
