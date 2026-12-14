@@ -28,7 +28,7 @@
  *        name `violations`                                                                                 [AC1]
  *   HM5  graph describe-concept names `links` as each set's element count                                  [AC1]
  *   HM6  graph create-concept's help gives the schema conceptNodes makes: the section and its key, every required
- *        field in one clause, each unique one, that create-element's fields must give a description, and the
+ *        field in one clause, each unique one, that create-element makes an element from its name alone, and the
  *        writes that change it                                                                             [AC4]
  *   HM7  rules check-brain's description: paragraphs of at most 200 words; what it takes, naming each input;
  *        what it answers, naming each key; the rules, each id a whole word; a paragraph of its own for each
@@ -362,7 +362,7 @@ test('HM6: graph create-concept\'s help gives the schema conceptNodes makes, and
   const section = schema.properties[key];
   const required = section.required;
   const unique = (section['x-tapestry'] && section['x-tapestry'].unique) || [];
-  assert(show(required) === show(['name', 'slug', 'description']) && show(unique) === show(['name', 'slug']), `today's schema: name, slug and description required, name and slug unique; got ${show({ required, unique })}`);
+  assert(show(required) === show(['name', 'slug']) && show(unique) === show(['name', 'slug']), `today's schema: name and slug required and unique (ADR tapestry-explorer-change/0003); got ${show({ required, unique })}`);
   const para = o.description.split('\n\n').find((p) => /schema/i.test(p) && /required/.test(p)) || '';
   assert(para, `a paragraph of the description gives the schema; got ${show(o.description)}`);
   assert(/under (the|its) concept's key/.test(para), `it says the section is under the concept's key; got ${show(para)}`);
@@ -373,7 +373,7 @@ test('HM6: graph create-concept\'s help gives the schema conceptNodes makes, and
   assert(para.includes(`(\`${key}\` for a concept named ${NAME})`), `its example of the concept's key is the key the schema has, \`${key}\` for ${NAME}; got ${show(para)}`);
   assert(/unique/.test(para) && unique.every((f) => para.includes(`\`${f}\``)), `it names the unique ones; got ${show(para)}`);
   assert(/x-tapestry/.test(para), `it names the mark, x-tapestry.unique; got ${show(para)}`);
-  assert(/graph create-element/.test(para) && para.includes('its `fields` must give a `description`'), `it says graph create-element's fields must give a description; got ${show(para)}`);
+  assert(/graph create-element/.test(para) && para.includes('an element can be made from its name alone'), `it says graph create-element makes an element from its name alone (ADR tapestry-explorer-change/0003); got ${show(para)}`);
   assert(/graph add-property/.test(help) && /graph set-schema/.test(help), `it names the writes that change the schema; got ${show(para)}`);
 });
 

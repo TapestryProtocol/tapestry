@@ -7,7 +7,7 @@
 
 ## Context
 
-`conceptNodes(names, …)` builds the nodes `graph create-concept` writes. Two of them carry the required list for an element's section:
+`conceptNodes(names, …)` builds the nodes `graph create-concept` writes. Two of them hold the required list for an element's section:
 
 - the JSON schema word's `jsonSchema.properties.<key>.required`: `['name', 'slug', 'description']`, with `properties` `name`, `slug` and `description`, each `{ type: 'string', … }`, and `x-tapestry.unique: ['name', 'slug']`;
 - the primary property word's `property.required`: the same list, with `properties` of the same three fields.
