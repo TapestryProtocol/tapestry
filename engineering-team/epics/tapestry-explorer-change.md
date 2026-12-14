@@ -18,6 +18,7 @@ Three of the Loom tasks change graph operations and draw no screen: A12.2 (`dele
 `stories/tapestry-explorer-change/`, numbered within this epic from 1 in the order they are planned.
 
 1. **`delete-node` says first what a delete would take: `dryRun`** (Loom A12.2).
+2. **`batch` takes `remove-relationship` steps** (Loom A12.3).
 
 ## ADRs
 

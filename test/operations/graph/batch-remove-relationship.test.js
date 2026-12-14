@@ -111,6 +111,8 @@ function main() {
       batch('again', moveSteps),
       // a reference in from and to (BR4)
       batch('chain', [ce({ concept: k.beagle, name: 'Muffin', fields: { description: 'made, linked and unlinked' } }, 'm'), ar(owns(ref('m'), k.rover)), rr(owns(ref('m'), k.rover))]),
+      // removed and added again in one batch (review: the add after a removal makes it anew)
+      batch('readd', [ce({ concept: k.beagle, name: 'Pickle', fields: { description: 'linked, unlinked, linked' } }, 'p'), ar(owns(ref('p'), k.rover)), rr(owns(ref('p'), k.rover)), ar(owns(ref('p'), k.rover))]),
     ]);
     return { a, k, file, before, after: S.readState(file) };
   })();
@@ -181,6 +183,9 @@ test('BR4: a removal step\'s from and to take a reference to a node an earlier s
   const [, add, remove] = x.body.data.steps;
   assert(add.data.change && remove.data.outcome === 'removed' && remove.data.relationship.from === m && remove.data.relationship.to === k.rover, `the removal's from is m's key; got ${show(remove.data)}`);
   assert(named(after, 'Muffin') && !linked(after, m, k.rover, 'OWNS'), 'Muffin stays, with no OWNS to rover');
+  const y = a.req('readd');
+  assert(y.status === 200 && same(y.body.data.steps.map((st) => st.data.outcome || 'made'), ['created', 'added', 'removed', 'added']) && y.body.data.counts.changed === 4, `added, removed and added again, each recorded; got ${show(y.body.data && y.body.data.steps.map((st) => st.data.outcome))}`);
+  assert(linked(after, y.body.data.labels.p, k.rover, 'OWNS') && after.rels.filter((r) => r.type === 'OWNS' && r.from === eidOf(after, y.body.data.labels.p)).length === 1, 'Pickle owns rover once');
 });
 
 test('BR5: as on a removal step is refused bad-label, naming the step', async () => {
@@ -232,9 +237,9 @@ test('BR8: a removal of nothing is already-gone, no entry, counted unchanged; th
 test('BR9: the refused batches wrote nothing', async () => {
   const { a, before, after } = await main();
   for (const id of ['label', 'unknown', 'undeclared', 'reserved', 'move-refused']) assert(a.req(id).body.data === undefined, `${id} answers no data`);
-  // three batches changed the graph after them: nothing else may have
+  // the batches after them: only their changed steps may have recorded entries
   const recorded = entryNodes(after).length - entryNodes(before).length;
-  const want = ['nothing', 'move', 'again', 'chain'].reduce((n, id) => n + a.req(id).body.data.counts.changed, 0);
+  const want = ['nothing', 'move', 'again', 'chain', 'readd'].reduce((n, id) => n + a.req(id).body.data.counts.changed, 0);
   assert(recorded === want, `the entries recorded are the changed steps', ${want}; got ${recorded}`);
 });
 
@@ -249,7 +254,7 @@ test('BR10: the table, the words, the catalog\'s row and the CLI skill\'s line n
   assert(unknown && unknown.status === 404 && /remove-relationship/.test(unknown.when), `unknown-node's when names remove-relationship; got ${show(unknown)}`);
   assert(/create-element, add-relationship and remove-relationship steps/.test(d.summary), `the summary; got ${show(d.summary)}`);
   assert(/remove-relationship/.test(d.description.split('\n\n')[0]) && /remove-relationship/.test(d.result.schema.properties.steps.items.properties.data.description), 'the description\'s first paragraph and the result\'s data name it');
-  const all = JSON.stringify({ summary: d.summary, description: d.description, result: d.result, when: B.OWN_REFUSALS.map((r) => r.when) });
+  const all = JSON.stringify({ summary: d.summary, description: d.description, result: d.result, refusals: d.refusals.map((r) => r.when) });
   assert(!/\b[A-Z]\d+\.\d+\b/.test(all) && !/\bP-\d+\b/.test(all), 'no task id in the words');
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `batch` |')) || '';
   assert(row.includes('`remove-relationship`') && /move/.test(row), `the catalog's batch row names remove-relationship steps and the move; got ${show(row.slice(0, 300))}`);

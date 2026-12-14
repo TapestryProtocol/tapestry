@@ -30,6 +30,7 @@ AC → handles: AC1 → BR1 · AC2 → BR2, BR3, BR9 · AC3 → BR4, BR5 · AC4 
 
 - [x] The move's addition names a node made in the same batch, by a reference (BR2): the removal and the addition sit between a `create-element` and its use.
 - [x] A batch that adds and then removes the same relationship (BR4) leaves the graph without it, with an entry for each step.
+- [x] Added at review: a batch that adds, removes and adds the same relationship again (BR4) leaves it there once, with an entry for each step.
 - [x] The refused move (BR3) comes before the move that succeeds in the same run, so BR2's removal answering `removed` shows the refused one kept nothing.
 - [x] The batch's own `ruling` stands for a removal step that cites none (BR7), as ADR graph-operations-first-slice/0100 says of every step.
 - Not covered: a removal step's transient error or EntityNotFound. The batch's retry is the same for every kind (GB32 to GB34, GB40, GB51) and runs no kind-specific code.
