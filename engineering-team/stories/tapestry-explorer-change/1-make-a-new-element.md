@@ -61,6 +61,6 @@ The Explorer writes through `create-element`, which makes an element of the name
 - None for the owner. For the Architect: how a page sends a change as the signed-in reader through the operations' web route, and what a concept with no usable JSON Schema shows in the form (its properties alone, with nothing marked required, is the guide's reading).
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0001-make-a-new-element-and-the-shared-change-pieces.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
