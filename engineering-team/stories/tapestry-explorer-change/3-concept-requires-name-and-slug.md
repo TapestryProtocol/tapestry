@@ -31,7 +31,7 @@ None of firmware's. The change is to the schema and primary property a new conce
 
 - **Lifting the requirement from a concept made before.** A12.5 offers it on its "New element" form (through `update-property`), and A12.9 edits a property; this story changes no concept that exists.
 - **The older concept route,** `POST /api/normalize/create-concept`, which publishes a signed record and makes its schema by its own code. The Explorer and the graph operations use `graph create-concept`; the older route is left as it is.
-- **Firmware's concepts.** Their schemas come with the firmware.
+- **Firmware's concepts.** The firmware target builds them with the same code; they keep today's list, so `lifecycle seed-firmware` writes nothing new (ADR Decision 5).
 
 ## Open questions
 

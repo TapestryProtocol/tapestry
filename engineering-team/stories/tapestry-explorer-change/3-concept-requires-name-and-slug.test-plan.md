@@ -16,16 +16,20 @@ The new handles are in `test/operations/graph/concept-requires-name-and-slug.tes
 | AC2 | CN2 its primary property records the same required list | concept-requires-name-and-slug | integration |
 | AC3 | CN3 an element from its name alone fits; with a description it keeps it; a description that isn't text is refused | concept-requires-name-and-slug | integration |
 | AC4 | CN4 beagle, made before, still requires a description | concept-requires-name-and-slug | integration |
+| AC4 | CN6 firmware's concepts keep today's list: conceptNodes without `requires`, as the firmware target calls it | concept-requires-name-and-slug | unit |
+| AC1, AC4 | CC2 what create-concept makes is the older route's, but for the two required lists (ADR Decision 5) | create-concept | integration |
 | AC5 | CN5 create-concept's description and the CLI skill's line | concept-requires-name-and-slug | unit (docs) |
 | AC5 | HM6 the paragraph says create-element makes an element from its name alone | help-matches-answers | unit |
 
-AC → handles: AC1 → CN1, HM6, AP1 · AC2 → CN2 · AC3 → CN3 · AC4 → CN4 · AC5 → CN5, HM6.
+AC → handles: AC1 → CN1, HM6, AP1 · AC2 → CN2 · AC3 → CN3 · AC4 → CN4, CN6, CC2 · AC5 → CN5, HM6, HM17.
 
 ## Edge cases
 
 - [x] A description of the wrong type is still checked (CN3): the property stays in the schema.
 - [x] Regression guard: CN4 passes before the code and must still pass after it. beagle's schema comes from the older route (`POST /api/normalize/create-concept`), which this story leaves alone.
 - Not covered: a concept whose schema `update-property` or `set-schema` has since changed. Neither reads `conceptNodes`.
+- Fixtures whose misfit was a missing description now misfit on its type (`description: 7`): `test/helpers/propertyGraph.js`'s oolong (add-property AP6, update-property, remove-property) and add-to-concept-tolerate TT14's Grace. Each keeps the misfit its test is about.
+- Found at implementation: changing the older route as well broke about 45 tests in 27 suites built on the seed's beagle, and the firmware target builds firmware's concepts with `conceptNodes`. Hence `requires` (ADR Decision 5) and CN6.
 
 ## Test infrastructure
 

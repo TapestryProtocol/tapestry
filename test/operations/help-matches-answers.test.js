@@ -117,7 +117,7 @@ function loaded() {
     // coverageOf names the retired ones with RETIRED.
     const ran = X.rulesAsked().map((r) => r.name);
     const names = deriveAllNames(${show(NAME)}, ${show(PLURAL)});
-    const built = K.conceptNodes({ names, d: 'coffee-house', ta: process.env.TA_PUBKEY });
+    const built = K.conceptNodes({ names, d: 'coffee-house', ta: process.env.TA_PUBKEY, requires: K.NEW_CONCEPT_REQUIRES }); // as graph create-concept calls it
     const tag = built.nodes.jsonSchema.tags.find((t) => t[0] === 'json');
     const out = {
       problems,
@@ -814,7 +814,7 @@ test('HM17: the skill has "A node in more than one concept", and it gives the st
   assert(items[0].includes(ticked('graph list-misfits')), `the first step runs \`graph list-misfits\`; got ${show(items[0])}`);
   assert(['graph add-to-concept', 'node', 'concept', 'fields'].every((s) => items[1].includes(ticked(s))), `the second step gives each misfit its section with \`graph add-to-concept\`, \`node\`, \`concept\` and \`fields\`; got ${show(items[1])}`);
   assert(items[0].includes("A concept whose schema is missing or can't be used is refused `no-schema`, and the refusal says why."), `the first step says when \`no-schema\` is the refusal; got ${show(items[0])}`);
-  assert(items[1].includes("The section must fit the concept's schema, which `graph describe-concept` gives; a concept made by `graph create-concept` asks for a description.") && items[1].includes('It adds no second link'), `the second step says the section must fit the schema, and that it adds no second link; got ${show(items[1])}`);
+  assert(items[1].includes("The section must fit the concept's schema, which `graph describe-concept` gives; a concept made by `graph create-concept` asks only for a name and a slug, which `graph create-element` fills from the name.") && items[1].includes('It adds no second link'), `the second step says the section must fit the schema, and that it adds no second link; got ${show(items[1])}`);
   assert(items[2] && items[2].includes('when `misfits` is 0'), `the third step is done when \`misfits\` is 0; got ${show(items[2])}`);
   const later = paras.find((p) => /made later/.test(p));
   assert(later && later.includes(ticked('graph create-element')) && later.includes(ticked('graph add-to-concept')), `one paragraph says an element made later with \`graph create-element\` needs \`graph add-to-concept\`; got ${show(later)}`);

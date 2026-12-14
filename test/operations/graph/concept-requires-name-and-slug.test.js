@@ -15,6 +15,7 @@
  *        text is refused invalid-fields
  *   CN4  beagle, made before, still requires a description: an element of it with none is refused invalid-fields
  *   CN5  create-concept's description and the CLI skill's line say what is required
+ *   CN6  firmware's concepts keep today's list: conceptNodes without requires, as src/firmware/target.js calls it
  */
 
 const fs = require('fs');
@@ -98,7 +99,22 @@ test('CN5: create-concept\'s description and the CLI skill\'s line say what is r
   assert(para.includes('`name` and `slug` are required, each text') && /`description` may be given/.test(para), `the paragraph says name and slug are required and description may be given; got ${show(para)}`);
   assert(!para.includes('must give a `description`'), 'it no longer says create-element\'s fields must give a description');
   const skill = fs.readFileSync(path.join(ROOT, 'clients/cli/skill/SKILL.md'), 'utf8');
-  assert(!/a concept made by `graph create-concept` asks for a description/.test(skill) && /a concept made by `graph create-concept` asks for a `name` and a `slug`/.test(skill), 'the CLI skill says a new concept asks for a name and a slug');
+  assert(!/a concept made by `graph create-concept` asks for a description/.test(skill) && /a concept made by `graph create-concept` asks only for a name and a slug/.test(skill), 'the CLI skill says a new concept asks for a name and a slug');
+});
+
+test('CN6: firmware\'s concepts keep today\'s list: conceptNodes left without requires, as the firmware target calls it, requires a description', () => {
+  const K = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));
+  const CN = require(path.join(ROOT, 'src/lib/conceptNames.js'));
+  assert(show(K.ROUTE_REQUIRES) === show(['name', 'slug', 'description']) && show(K.NEW_CONCEPT_REQUIRES) === show(['name', 'slug']), `the two lists; got ${show({ route: K.ROUTE_REQUIRES, now: K.NEW_CONCEPT_REQUIRES })}`);
+  const quiet = [console.log, console.warn];
+  let built;
+  try { console.log = () => {}; console.warn = () => {}; built = K.conceptNodes({ names: CN.deriveAllNames('gizmo', 'gizmos'), d: 'gizmo', ta: 'a'.repeat(64) }); } finally { [console.log, console.warn] = quiet; }
+  const schema = built.nodes.jsonSchema.json.jsonSchema;
+  assert(show(schema.properties[schema.required[0]].required) === show(['name', 'slug', 'description']), `left out, the section requires a description; got ${show(schema.properties[schema.required[0]].required)}`);
+  assert(show(built.nodes.primaryProperty.json.property.required) === show(['name', 'slug', 'description']), 'and so does the primary property');
+  const target = fs.readFileSync(path.join(ROOT, 'src/firmware/target.js'), 'utf8');
+  const call = (target.match(/K\.conceptNodes\(\{[^}]*\}\)/) || [''])[0];
+  assert(call && !/requires/.test(call), `the firmware target calls conceptNodes without requires; got ${show(call)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

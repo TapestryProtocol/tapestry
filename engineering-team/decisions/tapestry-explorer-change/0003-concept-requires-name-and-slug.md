@@ -16,6 +16,8 @@
 
 Vinney's ruling (2026-12-14, on Loom A12.4): a concept has its own description; each element need not.
 
+`conceptNodes` has two other callers. `src/firmware/target.js` builds firmware's own concepts with it, the nodes `lifecycle seed-firmware` writes and compares against what an instance holds. `renameRows` builds a concept's nodes under its old and new names to see what a rename changes. And test/operations/graph/create-concept.test.js CC2 holds what `graph create-concept` makes to what the older route `POST /api/normalize/create-concept` makes, JSON text and all; that route also makes the seed's beagle, which about 45 tests in 27 suites rely on requiring a description.
+
 ## Options considered
 
 **A. Drop `description` from the required list; keep it a property (chosen).** An element may give a description, checked as text, and need not.
@@ -26,13 +28,15 @@ Vinney's ruling (2026-12-14, on Loom A12.4): a concept has its own description; 
 
 ## Decision
 
-**1. The schema.** In `conceptNodes`, the section's `required` becomes `['name', 'slug']`. Its `properties` keep `name`, `slug` and `description` as they are; `x-tapestry.unique` stays `['name', 'slug']`.
+**1. The schema.** `conceptNodes` takes `requires`, the fields an element's section must hold. Left out, it is `ROUTE_REQUIRES`, `['name', 'slug', 'description']`, today's list. `graph create-concept` passes `NEW_CONCEPT_REQUIRES`, `['name', 'slug']`. The section's `properties` keep `name`, `slug` and `description` as they are; `x-tapestry.unique` stays `['name', 'slug']`.
 
-**2. The primary property.** Its `property.required` becomes `['name', 'slug']`, its `properties` unchanged.
+**2. The primary property.** Its `property.required` is the same `requires`, its `properties` unchanged.
 
-**3. The words.** `create-concept.js`'s description paragraph on the schema reads: in the section, `name` and `slug` are required, each text, and `description` may be given, as text; `name` and `slug` are marked unique; `graph create-element` fills `name` and `slug` from the name it is given, so an element can be made from its name alone. The CLI skill's sentence "a concept made by `graph create-concept` asks for a description" becomes "a concept made by `graph create-concept` asks for a `name` and a `slug`, which `graph create-element` fills from the name".
+**3. The words.** `create-concept.js`'s description paragraph on the schema reads: in the section, `name` and `slug` are required, each text, and `description` may be given, as text; `name` and `slug` are marked unique; `graph create-element` fills `name` and `slug` from the name it is given, so an element can be made from its name alone. The CLI skill's sentence "a concept made by `graph create-concept` asks for a description" becomes "a concept made by `graph create-concept` asks only for a name and a slug, which `graph create-element` fills from the name" (no backticks on the two fields: help-matches-answers HM19 wants a table row for every backticked span in that section).
 
 **4. Nothing else changes.** No schema in a graph is rewritten; `graph create-element`, `add-to-concept` and `list-misfits` read each concept's own schema, so a concept made before still requires its description.
+
+**5. Firmware's concepts and the older route keep today's list.** The firmware target calls `conceptNodes` without `requires`, so firmware 1.0.0's concepts are built as before and `lifecycle seed-firmware` finds nothing new to write. The older route is left as it is. CC2 applies the one difference, the two required lists, to the route's JSON before it compares, and holds everything else to the route as before. Changing the route too was tried and dropped: its beagle feeds about 45 tests that need a required description, and the route is out of this story's scope.
 
 ## Consequences
 
@@ -41,10 +45,10 @@ Vinney's ruling (2026-12-14, on Loom A12.4): a concept has its own description; 
 
 ## Implementation notes
 
-- `src/operations/catalog/graph/_concepts.js`: the two required lists.
+- `src/operations/catalog/graph/_concepts.js`: `ROUTE_REQUIRES`, `NEW_CONCEPT_REQUIRES` and `conceptNodes`'s `requires`; `create-concept.js` passes the new list.
 - `src/operations/catalog/graph/create-concept.js`: the description paragraph.
 - `clients/cli/skill/SKILL.md`: the one sentence.
-- Tests: a new suite, `test/operations/graph/concept-requires-name-and-slug.test.js`. `test/operations/help-matches-answers.test.js` HM6 and `test/operations/graph/add-property.test.js`'s required-list check (AP7, line 178) read the new list.
+- Tests: a new suite, `test/operations/graph/concept-requires-name-and-slug.test.js` (CN1 to CN6). Existing checks that read the new list: help-matches-answers HM6 (its `conceptNodes` call passes the new list, as create-concept does) and HM17, add-property AP1, create-concept CC2 (Decision 5). Two fixtures whose misfit was a missing description now give a description that isn't text, so they keep misfitting: `test/helpers/propertyGraph.js`'s oolong (add-property AP6, update-property, remove-property) and add-to-concept-tolerate TT14's Grace.
 
 ## Out of scope
 
