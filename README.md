@@ -99,7 +99,7 @@ docker compose exec tapestry strfry sync wss://dcosl.brainstorm.world \
 ```
 
 > **Note:** The sync fills your instance's own relay. The graph operation `import nostr` records those events in Neo4j; `docker compose exec tapestry tapestry import nostr --filter '{"kinds":[9998,9999,39998,39999]}'` runs it from the `tapestry` command inside the container. With no `--relay` it reads the instance's own relay. One call reads at most 1,000 events: when its answer has `next.until`, run it again with that value as `until` in the filter.  
-> If you hit limits, try doing each kind separately and/or adding a limit:
+> If the sync hits limits, try doing each kind separately and/or adding a limit:
 
 ```bash
 docker compose exec tapestry strfry sync wss://dcosl.brainstorm.world \

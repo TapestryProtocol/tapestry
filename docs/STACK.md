@@ -30,7 +30,7 @@ The firmware agreed in December keeps the rules R0 to R11, plus three rules of t
 
 - One file per operation in `src/operations/catalog/<group>/<name>.js`. From each declaration, `src/operations/index.js` makes the route (`http.js`), its access entry (`routeTable.js`), its `/docs` entry (`openapi.js`), a command of the internal CLI (`cli.js`), and a line in `GET /api/tapestry/operations`.
 - 82 operations are built: graph 64, rules 4, import 2, export 2, lifecycle 10. [GRAPH_OPERATIONS_CATALOG.md](GRAPH_OPERATIONS_CATALOG.md) plans 101.
-- A write's guards run inside its transaction (`src/operations/write.js`), from four rule files of the earlier rulebook still in `src/operations/rules/`: `element-fits-schema`, `enumerated-value-allowed`, `relationship-type-allowed` and `node-has-a-concept`. No write refuses by the five rules of the earlier rulebook that the firmware's rules dropped (ADRs graph-operations-first-slice/0101 to 0106). The set writes judge the firmware's R6 themselves (`catalog/graph/_sets.js`): `unlink-set` refuses `not-empty`, and `create-element`, `create-set`, `add-to-concept` and `link-set` refuse `unreached-parent`. `create-concept` puts the new concept's superset under word's superset, as R10 asks. `import nostr` checks no rule: it records other authors' claims as they wrote them.
+- A write's guards run inside its transaction (`src/operations/write.js`), from four of the earlier rulebook's rule files in `src/operations/rules/`: `element-fits-schema`, `enumerated-value-allowed`, `relationship-type-allowed` and `node-has-a-concept`. None of the five rule files whose rules the firmware's rules dropped is a guard on any write (ADRs graph-operations-first-slice/0101 to 0106); `mark-field` keeps `field-mark-allowed`'s eight refusals as its own input checks, and the property writes refuse a property tree that isn't a tree (`tangled-tree`). The set writes judge the firmware's R6 themselves (`catalog/graph/_sets.js`): `unlink-set` refuses `not-empty`, and `create-set` and `link-set` refuse `unreached-parent`. `create-concept` puts the new concept's superset under word's superset, as R10 asks. `import nostr` checks no rule: it records other authors' claims as they wrote them.
 - `rules check-brain` reports what breaks the firmware's rules, from `src/operations/brain-rules/`: R0 to R9 and the three kept rules are built, and R10 and R11 are not. `rules check` runs the earlier rulebook's rules that have a scan and aren't retired, which today is `word-types-hold-concept-keys` alone, and names the five dropped rules as `retired`. Both report only.
 - A caller is `local` (loopback, the internal CLI), the `owner`, or an `admin` (`http.js`, `callerOf`). Every built operation is open to the owner and admins, except six whose declaration says `access: 'owner-only'`: `lifecycle restore`, `migrate`, `seed-firmware`, `upload-backup` and `download-backup`, and `import file`. An admin's list leaves those six out. Sign-in is a signed challenge that returns a session cookie.
 
@@ -60,13 +60,13 @@ The firmware agreed in December keeps the rules R0 to R11, plus three rules of t
 A new operation lands as one pull request. `graph list-misfits` (#267) is the pattern:
 
 - the declaration, `src/operations/catalog/graph/list-misfits.js`, and its helpers: that file alone gives the route, both CLI commands, the `/docs` entry and the listing;
-- its test suite, registered in `test/registry.js`, plus a test that drives the external CLI with an admin's own key against the real list (`test/operations/graph/list-misfits-agent-through-cli.test.js`);
+- its test suite, plus a test that drives the external CLI with an admin's own key against the real list (`test/operations/graph/list-misfits-agent-through-cli.test.js`);
 - its row in the catalog, and the BIBLE where the protocol changes;
 - its line in the skill: the operation in the jobs table's row for its job, and in that job's section;
 - the graph-rule firmware elements and `docs/GRAPH_RULES.md`, regenerated when a rule changes;
 - the story, test plan, ADR, review and ledger entry.
 
-So `SKILL.md` changes with every new operation. The newest, `graph describe-stored-json`, landed in one commit with its declaration, its suite and the suite's line in `test/registry.js`, its row in the catalog and its line in the skill.
+So `SKILL.md` changes with every new operation. The newest, `graph describe-stored-json`, landed in one commit with its declaration, its suite, its row in the catalog and its line in the skill.
 
 ## Words
 
