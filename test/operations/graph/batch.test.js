@@ -26,7 +26,7 @@
  *   GB1  declared once: the loader, the list, the command's help, /docs; 401, 403 and 415 write nothing
  *   GB2  the same steps given four ways, and through the command two ways, answer alike; no inputs is missing-input
  *   GB3  the table of kinds: each a loaded graph write with apply and the batch's access, never afterAnswer
- *   GB4  any other op is step-not-allowed, naming both kinds
+ *   GB4  any other op is step-not-allowed, naming every kind
  *   GB5  a step answers and writes what the single call does
  *   GB6  writeStep is write.js's, attempt calls it; batch.js and _batch.js hold no Cypher, call no rule or helper
  *   GB7  writeStep runs each step, in order, with the loaded operation, the checked inputs and the one transaction
@@ -643,12 +643,12 @@ test('GB2: the same three steps given four ways, and through the command two way
   assert(caps.req('no-inputs').body.input === 'concept', `the checker names the first input missing; got ${show(caps.req('no-inputs').body)}`);
 });
 
-test('GB3: the table of kinds: create-element and add-relationship, each a loaded graph write with apply and the batch\'s access', () => {
+test('GB3: the table of kinds: create-element, add-relationship and remove-relationship (ADR tapestry-explorer-change/0002), each a loaded graph write with apply and the batch\'s access', () => {
   needBatch();
   const B = need(HELPERS, 'ADR 0079 Implementation notes');
   const { findOperation } = require(INDEX);
   const kinds = Object.keys(B.KINDS || {}).sort();
-  assert(show(kinds) === show(['add-relationship', 'create-element']), `the kinds; got ${show(kinds)}`);
+  assert(show(kinds) === show(['add-relationship', 'create-element', 'remove-relationship']), `the kinds; got ${show(kinds)}`);
   const me = findOperation('graph', 'batch');
   for (const kind of kinds) {
     const op = findOperation('graph', kind);
@@ -656,15 +656,15 @@ test('GB3: the table of kinds: create-element and add-relationship, each a loade
     const text = fs.readFileSync(path.join(ROOT, 'src/operations/catalog', op.file), 'utf8');
     assert(!/afterAnswer/.test(text), `${kind} leaves no work for after the answer`);
   }
-  assert(typeof B.KINDS['create-element'].made === 'function' && !B.KINDS['add-relationship'].made, 'create-element reads the node it makes; add-relationship makes none');
+  assert(typeof B.KINDS['create-element'].made === 'function' && !B.KINDS['add-relationship'].made && !B.KINDS['remove-relationship'].made, 'create-element reads the node it makes; add-relationship and remove-relationship make none');
 });
 
-test('GB4: any other op is refused step-not-allowed (400), naming both kinds; nothing written', async () => {
+test('GB4: any other op is refused step-not-allowed (400), naming every kind; nothing written', async () => {
   needBatch();
   const { a } = await capsRun();
   for (const [id, op] of [['sna-delete', 'delete-node'], ['sna-spaced', 'graph create-element'], ['sna-missing', null], ['sna-number', null]]) {
     const b = refusedWith(a.req(id), 400, 'step-not-allowed', { index: 1, op, as: null });
-    assert(b.input === 'steps' && /create-element/.test(b.error) && /add-relationship/.test(b.error), `${id}: input steps, both kinds named; got ${show(b)}`);
+    assert(b.input === 'steps' && /create-element/.test(b.error) && /add-relationship/.test(b.error) && /remove-relationship/.test(b.error), `${id}: input steps, every kind named; got ${show(b)}`);
   }
 });
 
@@ -859,7 +859,7 @@ test('GB18: the batch lists every code the step kinds and their rules list, at t
   const mine = of('batch').refusals;
   const codes = mine.map((r) => r.code);
   assert(new Set(codes).size === codes.length, `no code twice; got ${show(codes)}`);
-  for (const kind of ['create-element', 'add-relationship']) {
+  for (const kind of ['create-element', 'add-relationship', 'remove-relationship']) {
     for (const r of of(kind).refusals) {
       const m = mine.find((x) => x.code === r.code);
       assert(m && m.status === r.status, `${kind}'s ${r.code} (${r.status}) is the batch's at the same status; got ${show(m)}`);
@@ -869,7 +869,7 @@ test('GB18: the batch lists every code the step kinds and their rules list, at t
     assert(mine.some((r) => r.code === code && r.status === status), `its own ${code} (${status})`);
   }
   const shared = mine.find((r) => r.code === 'unknown-node');
-  assert(shared && /create-element/.test(shared.when) && /add-relationship/.test(shared.when), `a shared code's when names both operations; got ${show(shared)}`);
+  assert(shared && /create-element/.test(shared.when) && /add-relationship/.test(shared.when) && /remove-relationship/.test(shared.when), `a shared code's when names each operation that gives it; got ${show(shared)}`);
 });
 
 test('GB19: steps-too-large (413), with the cap shrunk: one character over is refused, giving the cap and the size; at the cap is not', async () => {

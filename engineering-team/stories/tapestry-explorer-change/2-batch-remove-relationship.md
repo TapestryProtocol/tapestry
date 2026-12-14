@@ -42,5 +42,5 @@ None.
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0002-batch-remove-relationship.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-change/2-batch-remove-relationship.test-plan.md`
 - Review: (filled in after Review phase)
