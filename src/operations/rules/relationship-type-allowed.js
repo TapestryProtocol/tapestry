@@ -97,12 +97,16 @@ function aliasOf(raw) {
   return rt && typeof rt.alias === 'string' && rt.alias ? rt.alias : null;
 }
 
-/** { found: boolean, aliases: Set } — the types the graph declares, read through `read`. */
+/**
+ * { found: boolean, aliases: Set, key } — the types the graph declares, read through `read`, and the tapestryKey of the
+ * concept's header (null when it has none), which the refusal's create-element call names.
+ */
 async function declaredTypes(read, handle) {
-  if (!handle) return { found: false, aliases: new Set() };
+  if (!handle) return { found: false, aliases: new Set(), key: null };
   const { INIT, PROP, TERM } = require('../../lib/installedFirmware').rel();
-  const header = await read('MATCH (h:NostrEvent|TapestryNode {uuid: $handle}) WHERE h:ConceptHeader RETURN h.uuid AS uuid', { handle });
-  if (!header.length) return { found: false, aliases: new Set() };
+  const header = await read('MATCH (h:NostrEvent|TapestryNode {uuid: $handle}) WHERE h:ConceptHeader RETURN h.uuid AS uuid, h.tapestryKey AS key', { handle });
+  if (!header.length) return { found: false, aliases: new Set(), key: null };
+  const key = header.map((h) => h.key).find((k) => typeof k === 'string' && k) || null;
   const rows = await read(
     `MATCH (h:NostrEvent|TapestryNode {uuid: $handle}) WHERE h:ConceptHeader
      MATCH (h)-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e)
@@ -116,7 +120,18 @@ async function declaredTypes(read, handle) {
     const alias = aliasOf(r.json);
     if (alias) aliases.add(alias);
   }
-  return { found: true, aliases };
+  return { found: true, aliases, key };
+}
+
+/**
+ * The graph create-element call that declares `type` (story graph-operations-first-slice #128): an element of the
+ * concept whose fields hold alias, the one field the rule reads. Its name is the type's words in lower case; the rule
+ * never reads it. `type` matched TYPE_PATTERN, so it needs no escaping inside the quotes.
+ */
+function declareCall(type, handle, key) {
+  const concept = key || `<its header's tapestryKey: graph resolve --ref ${handle} gives it>`;
+  const name = type.toLowerCase().replace(/_/g, ' ');
+  return `graph create-element --concept ${concept} --name '${name}' --fields '{"alias":"${type}"}'`;
 }
 
 module.exports = {
@@ -145,7 +160,7 @@ module.exports = {
         item,
         code: 'undeclared-type',
         message: declared.found
-          ? `${type} isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (${handle}), then add relationships of it.`
+          ? `${type} isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (${handle}) with relationshipType.alias ${type} in its json, then add relationships of it: ${declareCall(type, handle, declared.key)}`
           : `${type} isn't declared: this instance's relationship type concept${handle ? ` (${handle})` : ''} isn't in the graph, so it declares no types. Install the firmware first with lifecycle seed-firmware.`,
       });
     }

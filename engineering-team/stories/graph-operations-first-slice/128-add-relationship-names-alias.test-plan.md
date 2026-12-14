@@ -19,7 +19,7 @@ with `<HANDLE>` the concept's address and `<KEY>` its header's tapestryKey, as t
 
 R13 (new, edge case) A type in mixed case with a digit, `Part_Of_2`, answers the call with `--name 'part of 2'` and `--fields '{"alias":"Part_Of_2"}'`: the alias is the type as given, and only the name is lowered.
 
-R14 (new, edge case) When the concept's header has no tapestryKey, the message still names `relationshipType.alias` and the address, and its `--concept` is `<its header's tapestryKey: graph resolve <HANDLE> gives it>`, never `undefined` or `null`.
+R14 (new, edge case) When the concept's header has no tapestryKey, the message still names `relationshipType.alias` and the address, and its `--concept` is `<its header's tapestryKey: graph resolve --ref <HANDLE> gives it>`, never `undefined` or `null`.
 
 R6, R12 (unchanged) The message for a graph with no relationship type concept, with and without the assistant key, held whole as before.
 
@@ -50,6 +50,14 @@ graph-rule-firmware (unchanged suite) The generated graph-rule elements still ma
 ## Failing first
 
 Committed before the code changes: R11, R13, R14, AR14 and AR15 fail (the message and the description don't name `alias`, and the message has no call). R6, R12, HM2 and graph-rule-firmware pass from the start: they hold what the story keeps.
+
+Confirmed on 2026-12-14 at commit 6a7a3cbc9, through the book's wrapper:
+
+```
+operations: rule relationship-type-allowed: 11 passed, 3 failed, 0 skipped   (R11, R13, R14)
+operations: graph add-relationship: 13 passed, 2 failed, 0 skipped           (AR14, AR15)
+operations: help matches answers: 24 passed, 0 failed, 0 skipped
+```
 
 ## Runs
 
