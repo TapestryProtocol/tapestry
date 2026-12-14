@@ -85,6 +85,12 @@
  *        word block of a concept whose key begins the word block's (review finding 1 and 5); none for a section that
  *        doesn't take a name or a slug, `fields` for one that doesn't take a field fields gave, and `name` for a schema
  *        that asks the name to be an object (second read, Left 7 and 9)
+ *
+ *   Story tapestry-explorer-change #1 (ADR tapestry-explorer-change/0001 Decision 7; its test plan):
+ *   CE62 invalid-fields carries every problem with its field, keyword, schemaPath, params and holds, beside today's path and
+ *        message, each naming its concept
+ *   CE63 value-not-allowed carries its one problem: the field, no keyword, the values
+ *   CE64 a refusal with no field problems carries no problems; the routes' refusal schema documents them
  */
 
 const fs = require('fs');
@@ -1061,6 +1067,63 @@ test('CE61 [story 67 AC3, review finding 1 and 5]: on schemas that ask more of n
   const { problemOf } = require('../../../src/operations/catalog/graph/_schemas');
   const forbidden = problemOf({ keyword: 'additionalProperties', instancePath: '/prb', params: { additionalProperty: 'name' } });
   assert(show(Object.keys(forbidden)) === show(['path', 'message']) && forbidden.path === 'prb', `a problem holds path and message alone, its path the section's; got ${show(forbidden)}`);
+});
+
+
+// ── tapestry-explorer-change #1 (ADR tapestry-explorer-change/0001 Decision 7): each problem carries its keyword ──
+
+/** Each problem as the refusal now carries it: today's path and message, and the finding's keyword and values. */
+function problemsOf(body, what) {
+  assert(Array.isArray(body.problems) && body.problems.length > 0, `${what}: the refusal carries \`problems\`, one for each problem, as check-node reports a finding (story tapestry-explorer-change #1, AC6); got ${show(body).slice(0, 600)}`);
+  for (const p of body.problems) {
+    for (const k of ['concept', 'path', 'message', 'field', 'keyword', 'schemaPath', 'params']) assert(k in p, `${what}: each problem has ${k}; got ${show(p)}`);
+    assert(String(body.error).includes(p.message), `${what}: each problem's message is the one the refusal's words already name, so the command line reads what it read; ${show(p.message)} is not in ${show(body.error)}`);
+  }
+  return body.problems;
+}
+const problemAt = (ps, field, keyword) => ps.find((p) => p.field === field && p.keyword === keyword);
+
+test('CE62 [tapestry-explorer-change #1 AC6]: invalid-fields carries every problem with its field, JSON Schema keyword and values, beside today\'s path and message', async () => {
+  const { k } = await ref();
+  const many = await refused('gadget-many', 400, 'invalid-fields');
+  const ps = problemsOf(many, 'gadget-many');
+  assert(ps.length === 3, `gadget-many has three problems: size's type, color's enum and weight not taken; got ${show(ps)}`);
+  const size = problemAt(ps, 'gadget.size', 'type');
+  assert(size && size.params.type === 'integer' && size.path === 'gadget.size', `the wrong type: field gadget.size, keyword type, params.type integer, path as today; got ${show(size)}`);
+  const color = problemAt(ps, 'gadget.color', 'enum');
+  assert(color && Array.isArray(color.params.allowedValues) && color.params.allowedValues.includes('red') && color.params.allowedValues.includes('green') && color.holds === 'blue',
+    `a value not allowed: keyword enum, the allowed values, and holds the value given, as check-node's finding does; got ${show(color)}`);
+  const weight = problemAt(ps, 'gadget.weight', 'additionalProperties');
+  assert(weight && weight.params.additionalProperty === 'weight' && weight.path === 'gadget', `a field not taken: its field is the field itself, its path the object's, as today; got ${show(weight)}`);
+  assert(ps.every((p) => p.concept === k.gadget), `each problem names the concept whose JSON Schema found it; got ${show(ps.map((p) => p.concept))}, want ${k.gadget}`);
+  assert(ps.every((p) => typeof p.schemaPath === 'string' && p.schemaPath.startsWith('#/')), `each problem carries ajv's schemaPath; got ${show(ps.map((p) => p.schemaPath))}`);
+  const missing = problemsOf(await refused('gadget-missing', 400, 'invalid-fields'), 'gadget-missing');
+  const req = problemAt(missing, 'gadget.size', 'required');
+  assert(req && req.params.missingProperty === 'size', `a required field left out: keyword required, params.missingProperty size, field gadget.size; got ${show(missing)}`);
+  const rex = problemsOf(await refused('rex', 400, 'invalid-fields'), 'rex');
+  assert(rex.some((p) => p.field === 'dog.breed' && p.holds === 'poodle'), `rex: dog.breed's problem holds poodle; got ${show(rex)}`);
+});
+
+test('CE63 [tapestry-explorer-change #1 AC6]: value-not-allowed carries its one problem: the field, no JSON Schema keyword, the values', async () => {
+  const { refusedRun } = await enumRuns();
+  const body = refusedByRule10(refusedRun, 'name', 'bot.project', 'Infinite Harness');
+  const ps = problemsOf(body, 'value-not-allowed');
+  assert(ps.length === 1, `one problem for the one field; got ${show(ps)}`);
+  const [p] = ps;
+  assert(p.field === 'bot.project' && p.path === 'bot.project' && p.keyword === null && p.schemaPath === null, `the field, and no keyword: the rule is the link, not the JSON Schema (the refusal's rule says which); got ${show(p)}`);
+  assert(Array.isArray(p.params.values) && p.params.values.includes('Infinite Harness'), `params.values holds the value the link doesn't allow; got ${show(p.params)}`);
+  const nested = problemsOf(refusedByRule10(refusedRun, 'nested', 'bot.team.lead', 'Ada'), 'nested');
+  assert(nested[0].field === 'bot.team.lead', `a nested field keeps its whole place; got ${show(nested)}`);
+});
+
+test('CE64 [tapestry-explorer-change #1 AC6]: a refusal with no field problems carries no problems, and the routes\' refusal schema documents them', async () => {
+  for (const [id, status, code] of [['n-blank', 400, 'bad-name'], ['no-superset', 409, 'no-superset'], ['uc-random', 404, 'unknown-concept']]) {
+    const body = await refused(id, status, code);
+    assert(!('problems' in body), `${id}: ${code} names no field problems, so it carries no \`problems\`; got ${show(body)}`);
+  }
+  const openapi = fs.readFileSync(path.join(ROOT, 'src/operations/openapi.js'), 'utf8');
+  const schema = openapi.slice(openapi.indexOf('REFUSAL_SCHEMA'), openapi.indexOf('refusalResponse'));
+  assert(/\bproblems\s*:/.test(schema), 'src/operations/openapi.js\'s REFUSAL_SCHEMA documents `problems` (ADR tapestry-explorer-change/0001, Implementation notes, Server)');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

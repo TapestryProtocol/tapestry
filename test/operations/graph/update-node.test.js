@@ -76,6 +76,8 @@
  *   UN52 every finding is named: three fields that break the rule, in one refusal
  *   UN53 an element written before the link: a change to another field of its section is refused for the value it
  *        holds; changing that value to a reference is the way on
+ *   UN54 (tapestry-explorer-change #1, ADR tapestry-explorer-change/0001 Decision 7) invalid-fields carries every problem of
+ *        every finding, each with its concept, field, keyword and values
  */
 
 const fs = require('fs');
@@ -965,6 +967,27 @@ test('UN53 [story 19 AC3]: an element written before the link: a change to anoth
   const x = madeRun.req('fix');
   assert(x.status === 200 && x.body.data.outcome === 'updated' && sectionOf(S.readState(file), ctx.el.grokOne, 'bot').project === EG.ref(ctx.el.infiniteHarness),
     `giving its project the reference is updated, as the refusal suggests; got ${x.status} ${show(x.body).slice(0, 400)}`);
+});
+
+
+// ── tapestry-explorer-change #1 (ADR tapestry-explorer-change/0001 Decision 7): each problem carries its keyword ──
+
+test('UN54 [tapestry-explorer-change #1 AC6]: invalid-fields carries every problem of every finding, each with its concept, field, keyword and values', async () => {
+  const big = await refused('size-big', 400, 'invalid-fields');
+  assert(Array.isArray(big.problems) && big.problems.length === 1, `size-big carries its one problem in \`problems\`; got ${show(big)}`);
+  const [p] = big.problems;
+  assert(p.field === 'gadget.size' && p.keyword === 'type' && p.params && p.params.type === 'integer' && err(big).includes(p.message),
+    `field gadget.size, keyword type, params.type integer, and today's message, which the refusal's words already hold; got ${show(p)}`);
+  const blue = await refused('color-blue', 400, 'invalid-fields');
+  const c = (blue.problems || []).find((x) => x.keyword === 'enum');
+  assert(c && c.field === 'gadget.color' && c.holds === 'blue', `color-blue: keyword enum, holds blue; got ${show(blue.problems)}`);
+  const two = await refused('two-faced', 400, 'invalid-fields');
+  const ps = two.problems || [];
+  assert(ps.some((x) => x.field === 'pet.description' && x.keyword === 'required') && ps.some((x) => x.field === 'gadget.size'),
+    `two-faced: every finding's problems, pet's and gadget's, in one list; got ${show(ps)}`);
+  assert(new Set(ps.map((x) => x.concept)).size === 2 && ps.every((x) => typeof x.concept === 'string' && x.concept),
+    `each problem names the concept whose JSON Schema found it, two concepts here; got ${show(ps.map((x) => x.concept))}`);
+  for (const x of ps) assert(err(two).includes(x.message), `the refusal's words are as before: ${show(x.message)} is in them`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

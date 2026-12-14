@@ -778,8 +778,12 @@ function monoTexts(scope) {
 }
 const isSemibold = (x) => x.type === 'strong' || x.type === 'b' || hasClass(x, 'explorer-name') || /semibold/.test(String(x.props.className || ''));
 /** The design system's Card that holds a heading reading `title`. */
+/** A card by its title. A title with {name} (X134 since the design round of tapestry-explorer-change: "Concepts {name} is an
+ *  element of") is filled with the page's own title, the word's name, so the card must name the word it stands on. */
+const titled = (tree, title) => (String(title).includes('{name}') ? fill(title, { name: h1s(tree)[0] }) : title);
 function wordCard(tree, title) {
-  const hits = cardsIn(tree).filter((c) => visibleAll(c, (x) => /^h[1-6]$/.test(x.type) && flat(vtext(x)) === title).length > 0);
+  const want = titled(tree, title);
+  const hits = cardsIn(tree).filter((c) => visibleAll(c, (x) => /^h[1-6]$/.test(x.type) && flat(vtext(x)) === want).length > 0);
   return hits.find((c) => !hits.some((d) => d !== c && contains(c, d))) || null;
 }
 /** The rows of "Validation nodes": the outermost list items of its card (design guide, Mark row: "It is a list"). */
@@ -915,7 +919,7 @@ test('WP3: a node no concept reaches renders its outside-every-concept page with
     await onWord({ at }, 'WP3', async (p) => {
       const tree = p.env.tree;
       assert(show(h1s(tree)) === show(['a tag node']), `WP3 (${at}): the title reads the node's name; got ${show(h1s(tree))}`);
-      const said = [w.T2, w.X130[0], w.X134, w.X49, w.X133].filter((s) => hasText(tree, s));
+      const said = [w.T2, w.X130[0], titled(tree, w.X134), w.X49, w.X133].filter((s) => hasText(tree, s));
       assert(!flat(vtext(tree)).includes(kindStart) && said.length === 0, `WP3 (${at}): no word kind line, no T2, no word cards; got ${show(said)}`);
       assert(reads(p, 'check').length === 0, `WP3 (${at}): no check-node read; got ${reads(p, 'check').length}`);
       assert(p.router.here() === at && p.router.navs.length === 0, `WP3 (${at}): no rewrite of the address; navigations ${show(p.router.navs)}`);

@@ -936,7 +936,7 @@ See [R3-Rover](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Rov
 | X131 | that card, tag on the row of the concept seen from | "seen from here" | none |
 | X132 | retired: a node that no concept reaches is not a word (PRD D53). NW8 serves it | none | none |
 | X133 | that card, an element of a concept with no JSON Schema and no other concept (sample) | "Nothing checks this word." | none |
-| X134 | card title | "Concepts {name} is an element of" (changed 2026-12-14: the title names the node, with the strict verb "is an element of") | {name}: the node's name. Real: Rover |
+| X134 | card title | "Concepts {name} is an element of" (changed 2026-12-14: the title names the node, with the strict verb *is an element of*) | {name}: the node's name. Real: Rover |
 | X135 | that card, one row for each concept | "An element of the concept **{concept}**. Directly in: {sets}." | {sets}: every set of that concept, each a link. A concept's row names only its own sets |
 | L19 | that card, the row of a concept whose sets no read gives: X135 with no "Directly in" | "An element of the concept **{concept}**." | {concept}: its name, semibold. No screen draws it: every concept row on the screens has a set |
 | X136 | that card, label of the word types | "Word types, from this word's own JSON" | values in mono, as stored |

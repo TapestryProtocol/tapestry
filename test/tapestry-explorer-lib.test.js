@@ -272,6 +272,12 @@ test('W2: every string anywhere in WORDS appears among the quoted strings of its
   const GAPS = {
     // ADR tapestry-explorer-read/0004 Decision 10, case 5: X119's singular form, which the book's close sends back.
     X119one: () => quoted(wordsFile().rows.get('X119').cells['Exact text'])[0].replace('{n} fields that have', '1 field that has'),
+    // ADR tapestry-explorer-change/0001 Decision 7, approved at its design gate: CH44's form for a new element, said of
+    // one field (test/tapestry-explorer-change-lib.test.js CW2 derives it the same way).
+    CH44one: () => quoted(wordsFile().rows.get('CH44').cells['Exact text'])[1]
+      .replace('{n} fields do not fit', '1 field does not fit')
+      .replace('Under each of those fields is', 'Under that field is')
+      .replace('Change the {n} fields', 'Change the field'),
   };
   for (const id of ids) {
     if (GAPS[id]) {

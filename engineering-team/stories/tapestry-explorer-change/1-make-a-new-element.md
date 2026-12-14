@@ -62,5 +62,5 @@ The Explorer writes through `create-element`, which makes an element of the name
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0001-make-a-new-element-and-the-shared-change-pieces.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.test-plan.md`
 - Review: (filled in after Review phase)

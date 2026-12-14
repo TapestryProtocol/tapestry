@@ -564,6 +564,12 @@ const suites = [
   // stand-in router and a fake graph. Its pure functions are in tapestry-explorer-concept-lib.test.js; the read graph
   // check-elements has its own suite under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-marks.test.js' },
+  // tapestry-explorer-change #1 (ADR tapestry-explorer-change/0001): the rules every change in the Explorer shares
+  // (src/lib/explorerChange.js) and the story's words; then making a new element from a concept's Elements tab, rendered in
+  // Node through test/helpers/jsxRender.js with a stand-in router and a fake graph. The operations' new problem details
+  // are in test/operations/graph/create-element.test.js (CE62 to CE64) and update-node.test.js (UN54). Stack-free.
+  { file: 'tapestry-explorer-change-lib.test.js' },
+  { file: 'tapestry-explorer-new-element.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under
