@@ -209,7 +209,7 @@ async function violations(items, read) {
   return out.sort((a, b) => byKey(a.node.tapestryKey, b.node.tapestryKey));
 }
 
-const NO_OPERATION_YET = "No operation takes one of its links out yet: the property writes, graph remove-property among them, refuse its concept (tangled-tree). A10.31's later repairs, or the owner, decide which link stays.";
+const NO_OPERATION_YET = "No operation takes one of its links out yet: the property writes, graph remove-property among them, refuse its concept (tangled-tree). A later repair, or the owner, decides which link stays.";
 
 /** Why a finding has no fix, and how to go on (Decision 3). */
 function choiceFor(f, parents, concepts, nameOfConcept) {
@@ -229,7 +229,7 @@ function choiceFor(f, parents, concepts, nameOfConcept) {
     }
     return {
       why: `its only parent is ${p.name || p.tapestryKey}, which is neither a property nor a JSON schema node`,
-      wayOn: "No operation moves it yet: A10.31's later repairs, or the owner, decide.",
+      wayOn: "No operation moves it yet: a later repair, or the owner, decides.",
     };
   }
   if (concepts.length > 1) {
