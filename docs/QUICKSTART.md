@@ -7,7 +7,7 @@ Get Tapestry running locally in under 15 minutes.
 Tapestry is designed to be operated by **humans** and **AI agents** alike. Everything you can do through the UI, an agent can do through the API — and vice versa.
 
 - **If you're a human:** Follow this guide. The browser UI at `/kg/` is your main interface.
-- **If you're an AI agent** (e.g., running under [OpenClaw](https://github.com/openclaw/openclaw)): You'll also want the **tapestry-cli** and the **Tapestry skill** — see [Agent Setup](#agent-setup) at the end of this guide.
+- **If you're an AI agent** (e.g., running under [OpenClaw](https://github.com/openclaw/openclaw)): You'll also want the `tapestry` CLI in this repo (`clients/cli`) and its skill: see [Agent Setup](#agent-setup) at the end of this guide.
 
 ## Prerequisites
 
@@ -112,7 +112,13 @@ After syncing, go to **📋 Simple Lists** in the UI — you should see the impo
 
 ### Import into Neo4j
 
-The strfry sync gets events into your local relay. To build the concept graph in Neo4j, you'll need the **tapestry-cli** tool (documentation coming soon). For now, you can use the **Neo4j import** buttons on individual list detail pages in the UI.
+The strfry sync gets events into your local relay. To record them in the concept graph in Neo4j, run the graph operation `import nostr` from the `tapestry` command inside the container:
+
+```bash
+docker compose exec tapestry tapestry import nostr --filter '{"kinds":[9998,9999,39998,39999]}'
+```
+
+With no `--relay` it reads your instance's own relay. One call reads at most 1,000 events: when its answer has `next.until`, run it again with that value as `until` in the filter. You can also use the **Neo4j import** buttons on individual list detail pages in the UI.
 
 ## Step 7: Explore
 
@@ -162,50 +168,17 @@ docker compose up -d
 
 ## Agent Setup
 
-If you're an AI agent (or setting up Tapestry for an agent to operate), you'll need two additional pieces:
+If you're an AI agent (or setting up Tapestry for an agent to operate), you'll need two additional pieces, both in this repo:
 
-### tapestry-cli
+### The `tapestry` CLI
 
-A command-line tool for querying, syncing, and managing the Tapestry instance.
+[`clients/cli`](../clients/cli/README.md) signs in to an instance with the agent's own nostr key and calls the instance's graph operations by group and name. It reads the list of operations from the instance, so the agent needs no Cypher. Install it from a checkout of this repo as its README says.
 
-```bash
-# Clone the CLI repo
-git clone https://github.com/nous-clawds4/tapestry-cli.git
-cd tapestry-cli
+The agent signs in with its own key. It gives that key's npub to the instance's owner, who makes it an admin on the instance's administrators page.
 
-# Install dependencies and link globally
-npm install
-npm link
-```
+### The skill
 
-You should now have the `tapestry` command available:
-
-```bash
-tapestry status        # Check all services
-tapestry query "MATCH (n) RETURN count(n) AS total"   # Run Cypher
-tapestry sync          # Sync events from external relays into strfry + Neo4j
-tapestry normalize check  # Check normalization rules
-```
-
-The CLI talks to `http://localhost:8080` by default (configurable via `TAPESTRY_API_URL` env var).
-
-### OpenClaw Tapestry Skill
-
-If running under [OpenClaw](https://github.com/openclaw/openclaw), install the Tapestry skill so your agent knows how to interact with the instance:
-
-```bash
-# Copy the skill into your OpenClaw skills directory
-cp -r tapestry-cli/skill /path/to/openclaw/skills/tapestry
-```
-
-The skill (`SKILL.md`) teaches the agent:
-- How to query the concept graph via Cypher
-- Available API endpoints and their usage
-- Neo4j schema (node labels, relationship types, tag conventions)
-- Common query patterns for concepts, items, and users
-- Event sync workflows (check, import, update)
-
-With the Docker stack running, the CLI installed, and the skill loaded, an agent can fully operate a Tapestry instance — querying the knowledge graph, syncing data from external relays, creating and publishing DList events, and managing the concept graph.
+[`clients/cli/skill/SKILL.md`](../clients/cli/skill/SKILL.md) teaches the agent the CLI: its key, being made an admin, where to start, which operation fits which job, and how to read answers and refusals. The CLI's README says how to link the skill's folder into an agent's skills.
 
 ## Next steps
 
