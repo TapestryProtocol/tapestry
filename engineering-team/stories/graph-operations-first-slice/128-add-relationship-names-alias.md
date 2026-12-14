@@ -1,6 +1,6 @@
 # Story 128: add-relationship's help and refusal say the type is read from `alias`
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-14
 **Type:** Bug
 
