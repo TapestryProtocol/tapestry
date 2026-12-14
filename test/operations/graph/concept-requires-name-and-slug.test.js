@@ -76,13 +76,16 @@ test('CN2: its primary property records the same required list', async () => {
 });
 
 test('CN3: an element made from its name alone fits; one with a description keeps it; a description that isn\'t text is refused', async () => {
-  const { a, concept } = await main();
+  const { a, concept, state } = await main();
   const bare = a.req('bare');
   assert(bare.status === 200 && bare.body.data.outcome === 'created', `Leaf and Cup is made from its name alone; got ${bare.status} ${show(bare.body).slice(0, 400)}`);
   const fit = bare.body.data.concepts.find((c) => c.concept === concept.conceptHeader);
   assert(fit && fit.fits === true, `and fits tea house's schema; got ${show(bare.body.data.concepts)}`);
   const described = a.req('described');
-  assert(described.status === 200 && described.body.data.outcome === 'created' && described.body.data.concepts[0].fits === true, `The Kettle, with a description, is made and fits; got ${described.status} ${show(described.body).slice(0, 300)}`);
+  const kettle = described.status === 200 ? described.body.data.concepts.find((c) => c.concept === concept.conceptHeader) : null;
+  assert(described.body.data && described.body.data.outcome === 'created' && kettle && kettle.fits === true, `The Kettle, with a description, is made and fits; got ${described.status} ${show(described.body).slice(0, 300)}`);
+  const held = C.json(state, described.body.data.element.tapestryKey);
+  assert(held && held.teaHouse && held.teaHouse.description === 'By the station.', `its section holds the description; got ${show(held && held.teaHouse)}`);
   const notText = a.req('not-text');
   assert(notText.status === 400 && notText.body.code === 'invalid-fields' && /description/.test(err(notText)), `a description of 5 is refused invalid-fields, naming description; got ${notText.status} ${show(notText.body).slice(0, 300)}`);
 });
@@ -99,7 +102,7 @@ test('CN5: create-concept\'s description and the CLI skill\'s line say what is r
   assert(para.includes('`name` and `slug` are required, each text') && /`description` may be given/.test(para), `the paragraph says name and slug are required and description may be given; got ${show(para)}`);
   assert(!para.includes('must give a `description`'), 'it no longer says create-element\'s fields must give a description');
   const skill = fs.readFileSync(path.join(ROOT, 'clients/cli/skill/SKILL.md'), 'utf8');
-  assert(!/a concept made by `graph create-concept` asks for a description/.test(skill) && /a concept made by `graph create-concept` asks only for a name and a slug/.test(skill), 'the CLI skill says a new concept asks for a name and a slug');
+  assert(!/a concept made by `graph create-concept` asks for a description/.test(skill) && /a concept made by `graph create-concept` asks only for a name and a slug, which it fills from the node's name/.test(skill), 'the CLI skill says a new concept asks for a name and a slug');
 });
 
 test('CN6: firmware\'s concepts keep today\'s list: conceptNodes left without requires, as the firmware target calls it, requires a description', () => {

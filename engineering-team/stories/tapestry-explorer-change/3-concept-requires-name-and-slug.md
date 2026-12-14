@@ -1,6 +1,6 @@
 # Story 3: A new concept requires only an element's name and slug
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-14
 **Type:** Feature
 **Loom:** A12.4 (https://loom.brainstorm.world/t/A12.4)
@@ -41,4 +41,4 @@ None.
 
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0003-concept-requires-name-and-slug.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/3-concept-requires-name-and-slug.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-change/3-concept-requires-name-and-slug.md`

@@ -1127,6 +1127,8 @@ const HEADER_OWN_SECTIONS = Object.freeze(['word', 'conceptHeader', 'graphContex
 function renameRows(facts, d, ta, oldNames, newNames) {
   const identity = identityOf(facts.header, oldNames);
   const titles = (n) => ({ singular: CN.toTitleName(n.singular), plural: CN.toTitleName(n.plural) });
+  // Both builds take the default requires on purpose: the required list doesn't depend on the names, so it never
+  // differs between them and a rename never writes it (ADR tapestry-explorer-change/0003).
   const build = (n) => conceptNodes({ names: { oNames: { singular: n.singular, plural: n.plural }, oTitles: titles(n), ...identity }, d, ta, description: null }).nodes;
   const was = build(oldNames);
   const now = build(newNames);
