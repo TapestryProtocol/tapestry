@@ -20,6 +20,9 @@
  *   R10 the rules document holds the rule's entry and the tapestryKey rule's, and design §7 points to it
  *   R11 the undeclared-type message for a graph that has the concept, and the reserved-type message, are held whole
  *   R12 with no assistant key, the message for a graph with no relationship type concept is held whole, without the route
+ *   R13 a type in mixed case with a digit gets the call with its words lowered for the name, and itself as the alias
+ *   R14 with a header that has no tapestryKey, the call says where to get the key
+ *   (Story graph-operations-first-slice #128: R11, R13 and R14 hold the call the undeclared-type message ends with.)
  */
 
 const fs = require('fs');
@@ -95,7 +98,10 @@ const out = {};
     out.cases = {};
     for (const [name, c] of Object.entries(cases)) {
       const seed = S.seedGraph({ lmdbKey: c.seed && c.seed.lmdb ? lmdbKey : null, noConcept: !!(c.seed && c.seed.noConcept) });
-      try { out.cases[name] = { violations: await rule.violations(c.items, readerOver(seed.state)) }; }
+      const header = seed.state.nodes.find((n) => n.props.uuid === S.HANDLE) || null;
+      if (header && c.seed && c.seed.noHeaderKey) delete header.props.tapestryKey;
+      const headerKey = header && header.props.tapestryKey ? header.props.tapestryKey : null;
+      try { out.cases[name] = { violations: await rule.violations(c.items, readerOver(seed.state)), headerKey }; }
       catch (e) { out.cases[name] = { error: String((e && e.message) || e) }; }
     }
     ${extra}
@@ -124,6 +130,8 @@ const only = (out, name) => {
   assert(c && !c.error, `case ${name} must run; got ${show(c)}`);
   return c.violations;
 };
+/** The tapestryKey of the relationship type concept's header in a case's graph, or null. */
+const headerKeyOf = (out, name) => out.cases[name].headerKey;
 
 // The firmware's declared types, read from its files as the test's own record of them.
 function firmwareAliases() {
@@ -172,6 +180,8 @@ function main() {
     lmdb: { items: [item('RELIES_ON')], seed: { lmdb: true } },
     noConcept: { items: [item('CITES')], seed: { noConcept: true } },
     many: { items: [item('CITES'), item('HAS_ELEMENT'), item('MENTIONS'), item('DEPENDS_ON')] },
+    mixed: { items: [item('Part_Of_2')] },
+    noHeaderKey: { items: [item('MENTIONS')], seed: { noHeaderKey: true } },
   };
   for (const t of reservedTypes) cases[`reserved:${t}`] = { items: [item(t)] };
   for (const t of firmwareAliases()) cases[`firmware:${t}`] = { items: [item(t)] };
@@ -270,7 +280,11 @@ test('R10: the rules document holds the rule\'s entry and the tapestryKey rule\'
 test('R11: the undeclared-type message for a graph that has the concept, and the reserved-type message, are held whole', () => {
   const out = main();
   const undeclared = only(out, 'undeclared');
-  const wantUndeclared = `MENTIONS isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (${HANDLE}), then add relationships of it.`;
+  // Story graph-operations-first-slice #128 (AC2): the message names relationshipType.alias and ends with the call that
+  // declares the type, this instance's concept and the type filled in.
+  const key = headerKeyOf(out, 'undeclared');
+  assert(typeof key === 'string' && key, `the seeded header has a tapestryKey; got ${show(key)}`);
+  const wantUndeclared = `MENTIONS isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (${HANDLE}) with relationshipType.alias MENTIONS in its json, then add relationships of it: graph create-element --concept ${key} --name 'mentions' --fields '{"alias":"MENTIONS"}'`;
   assert(undeclared.length === 1 && undeclared[0].message === wantUndeclared, `MENTIONS's message is, character for character, ${show(wantUndeclared)}; got ${show(undeclared)}`);
   const reserved = only(out, 'reserved:HAS_ELEMENT');
   const wantReserved = 'HAS_ELEMENT is reserved: it is made by graph add-to-concept, remove-from-concept, move-element and create-element, with the checks it needs. graph add-relationship and remove-relationship take only a relationship type an owner or admin declares.';
@@ -287,6 +301,23 @@ test('R12: with no assistant key, the message for a graph with no relationship t
     assert(v.length === 1 && v[0].code === 'undeclared-type' && v[0].message === want, `${name}, with no assistant key: one undeclared-type whose message is, character for character, ${show(want)}; got ${show(v)}`);
     assert(!String(v[0].message).includes('/api/firmware/install'), `${name}: the message doesn't name /api/firmware/install; got ${show(v[0].message)}`);
   }
+});
+
+test('R13: a type in mixed case with a digit gets its words lowered for the name, and itself, as given, for the alias', () => {
+  const out = main();
+  const v = only(out, 'mixed');
+  const key = headerKeyOf(out, 'mixed');
+  const want = `Part_Of_2 isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (${HANDLE}) with relationshipType.alias Part_Of_2 in its json, then add relationships of it: graph create-element --concept ${key} --name 'part of 2' --fields '{"alias":"Part_Of_2"}'`;
+  assert(v.length === 1 && v[0].code === 'undeclared-type' && v[0].message === want, `Part_Of_2's message is, character for character, ${show(want)}; got ${show(v)}`);
+});
+
+test('R14: with a header that has no tapestryKey, the call says where to get the key, and names no undefined or null', () => {
+  const out = main();
+  assert(headerKeyOf(out, 'noHeaderKey') === null, 'the case\'s header has no tapestryKey');
+  const v = only(out, 'noHeaderKey');
+  const want = `MENTIONS isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (${HANDLE}) with relationshipType.alias MENTIONS in its json, then add relationships of it: graph create-element --concept <its header's tapestryKey: graph resolve --ref ${HANDLE} gives it> --name 'mentions' --fields '{"alias":"MENTIONS"}'`;
+  assert(v.length === 1 && v[0].code === 'undeclared-type' && v[0].message === want, `the message is, character for character, ${show(want)}; got ${show(v)}`);
+  assert(!/undefined|null/.test(v[0].message), `the message names no undefined or null; got ${show(v[0].message)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

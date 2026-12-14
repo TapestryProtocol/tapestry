@@ -219,10 +219,11 @@ function shapeOf(group) {
   return keys.length ? { read: true, keys } : { read: false };
 }
 /**
- * Brace groups in a help that are code, not shapes: JSON Schema examples, a Cypher map and the empty object. Any other
+ * Brace groups in a help that are code, not shapes: JSON Schema examples, a Cypher map, the empty object, and the
+ * fields of graph add-relationship's example create-element call (story graph-operations-first-slice #128). Any other
  * group the reader can't read as a shape fails HM2.
  */
-const CODE = Object.freeze(["{source: 'b-tag'}", '{"enum": ["a", "b"]}', '{"items": {"type": "integer"}}', '{}']);
+const CODE = Object.freeze(["{source: 'b-tag'}", '{"enum": ["a", "b"]}', '{"items": {"type": "integer"}}', '{}', '{"alias": "HAS_BREED", "description": "a pet to its breed"}']);
 /** Every key a shape names, nested shapes too. */
 const shapeKeys = (shape, out = new Set()) => { for (const { key, shape: s } of shape.keys) { out.add(key); if (s) shapeKeys(s, out); } return out; };
 /** The keys every shape a text gives names, at any depth. */

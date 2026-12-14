@@ -22,6 +22,10 @@
  *   AR13 a node deleted just before the link is made is refused unknown-node, naming which (story
  *        graph-operations-first-slice #52); nothing changes
  *   AR12 it is listed for an admin with its guard, repeatKey and refusals, and has its /docs entry
+ *   AR14 its description says a type is declared by an element whose alias holds its name, never its name or slug, and
+ *        gives the graph create-element call (story graph-operations-first-slice #128, AC1)
+ *   AR15 the call an undeclared-type refusal ends with, run through the command line as written over firmware v1.0.0's
+ *        relationship type schema, declares the type, and the same add-relationship then adds it (story #128, AC3)
  */
 
 const path = require('path');
@@ -29,6 +33,8 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const G = require('../../helpers/graphFake');
+const E = require('../../helpers/createElementGraph');
+const C = require('../../helpers/conceptGraph');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph add-relationship');
@@ -246,4 +252,77 @@ test('AR13: a node deleted just before the link is made is refused unknown-node,
 });
 
 module.exports = { run };
+test('AR14: its description says a type is declared by an element whose alias holds its name, never its name or slug, with the call', () => {
+  needDecl();
+  const text = String(require(DECL).description);
+  assert(/`alias`/.test(text) && /relationshipType\.alias/.test(text), `the description names the field alias, and relationshipType.alias; got ${show(text)}`);
+  const call = /`graph create-element ([^`]+)`/.exec(text);
+  assert(call, `the description gives a graph create-element call in backticks; got ${show(text)}`);
+  for (const flag of ['--concept', '--name', '--fields']) assert(call[1].includes(`${flag} `), `the call gives ${flag}; got ${show(call[1])}`);
+  assert(/--fields '\{"alias": ?"[A-Z_]+"/.test(call[1]), `the call's fields hold alias with a type's name; got ${show(call[1])}`);
+  assert(/never from the element's name or slug/.test(text), `the description says the type is never read from the element's name or slug; got ${show(text)}`);
+});
+
+/** A command line's words, split as a shell splits them: at spaces outside single quotes, the quotes taken off. */
+function shellWords(line) {
+  const words = [];
+  let word = null;
+  let quoted = false;
+  for (const ch of line) {
+    if (quoted) { if (ch === "'") quoted = false; else word += ch; continue; }
+    if (ch === "'") { quoted = true; word = word === null ? '' : word; continue; }
+    if (/\s/.test(ch)) { if (word !== null) { words.push(word); word = null; } continue; }
+    word = (word === null ? '' : word) + ch;
+  }
+  assert(!quoted, `the call closes every quote it opens; got ${show(line)}`);
+  if (word !== null) words.push(word);
+  return words;
+}
+
+test('AR15: the call an undeclared-type refusal ends with, run as written, declares the type, and the same add-relationship then adds it', async () => {
+  needDecl();
+  const seed = await E.seedCreateElement();
+  // Firmware v1.0.0's own relationship type schema, which has no alias property, in place of the seed's.
+  const s = seed.state;
+  const schema = s.nodes.find((n) => n.props.uuid === `39999:${S.TA}:relationship-type-json-schema`);
+  const tagOf = (node) => s.rels.filter((r) => r.from === node.eid && r.type === 'HAS_TAG').map((r) => s.nodes.find((x) => x.eid === r.to)).find((x) => x && x.props.type === 'json');
+  assert(schema && tagOf(schema), 'the seed has the relationship type concept\'s JSON schema node, with its json tag');
+  tagOf(schema).props.value = require('fs').readFileSync(path.join(ROOT, 'firmware/versions/v1.0.0/concepts/relationship-type/json-schema.json'), 'utf8');
+  const k = seed.keys;
+  assert(k.rover && k.lucky, 'the seed names rover and lucky');
+  const dir = tmp('add-rel-declare-');
+  const file = seed.file(dir);
+  const types = ['MENTIONS', 'Part_Of_2'];
+  const add = (id, type) => ({ id, argv: ['graph', 'add-relationship', '--from', k.rover, '--to', k.lucky, '--type', type] });
+  const runCli = (cli) => S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [], cli }] }, { dir }));
+
+  const refused = runCli(types.map((t) => add(`refused-${t}`, t)));
+  const calls = types.map((t) => {
+    const c = refused.cmd(`refused-${t}`);
+    const b = JSON.parse(c.stdout);
+    assert(c.code === 1 && b.code === 'undeclared-type', `${t}: the command exits 1, refused undeclared-type; got ${c.code} ${c.stdout}`);
+    const at = String(b.error).indexOf('graph create-element ');
+    assert(at >= 0, `${t}: the refusal ends with a graph create-element call; got ${show(b.error)}`);
+    return shellWords(b.error.slice(at));
+  });
+
+  const second = runCli([
+    ...calls.map((argv, i) => ({ id: `declare-${types[i]}`, argv })),
+    ...types.map((t) => add(`again-${t}`, t)),
+  ]);
+  const g = S.readState(file);
+  types.forEach((t, i) => {
+    const d = second.cmd(`declare-${t}`);
+    assert(d.code === 0, `${t}: the call, as written (${show(calls[i])}), exits 0; got ${d.code} ${d.stdout} ${d.stderr}`);
+    const made = JSON.parse(d.stdout).data;
+    assert(made.outcome === 'created', `${t}: the call makes the element; got ${show(made)}`);
+    const j = C.json(g, made.element.tapestryKey);
+    assert(j && j.relationshipType && j.relationshipType.alias === t, `${t}: the element's relationshipType.alias is ${t}; got ${show(j)}`);
+    const again = second.cmd(`again-${t}`);
+    assert(again.code === 0 && JSON.parse(again.stdout).data.outcome === 'added', `${t}: the same add-relationship then adds it; got ${again.code} ${again.stdout}`);
+    const rels = S.relsOf(g, t).filter((x) => x.from === k.rover && x.to === k.lucky);
+    assert(rels.length === 1, `${t}: the graph holds one from rover to lucky; got ${show(S.relsOf(g, t))}`);
+  });
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
