@@ -166,6 +166,8 @@ test('DR2: the delete after a dry run removes the relationships and tags the dry
   const got = real.body.data.relationships.map(relLine).sort();
   assert(show(got) === show(want), `the same relationships, each once; dry ${want.length}, real ${got.length}`);
   assert(real.body.data.tags === dryD.body.data.tags, `the same number of tags; dry ${dryD.body.data.tags}, real ${real.body.data.tags}`);
+  assert(real.body.data.letterRemains === dryD.body.data.letterRemains && real.body.data.cacheRemains === dryD.body.data.cacheRemains,
+    `the same letterRemains and cacheRemains; dry ${show([dryD.body.data.letterRemains, dryD.body.data.cacheRemains])}, real ${show([real.body.data.letterRemains, real.body.data.cacheRemains])}`);
   const again = a.req('again-dry');
   assert(again.status === 200 && again.body.data.outcome === 'already-gone' && again.body.data.change === null, `a dry run after the delete answers already-gone; got ${again.status} ${show(again.body).slice(0, 300)}`);
 });
@@ -179,6 +181,13 @@ test('DR3: a dry run takes no lock and writes nothing: its transaction holds rea
   const writes = dryT.steps.filter((x) => x.call === 'tx.run');
   assert(writes.length === 0, `the dry run runs no write statement, no lock among them (ADR Decision 2); got ${show(writes)}`);
   assert(realT.steps.some((x) => x.call === 'tx.run' && x.kind === 'copies'), 'and the delete after it still takes its locks');
+  // the blocked path too: DRY's first three calls are rich's, gizmo's and holder's dry runs
+  const d = await dry();
+  const dryTxns = transactions(d.after.log, d.from).slice(0, 3);
+  assert(d.a.req('holder').body.data.outcome === 'blocked' && dryTxns.length === 3, `the blocked path under test ran; got ${show(d.a.req('holder').body).slice(0, 200)}`);
+  for (const [i, t] of dryTxns.entries()) {
+    assert(t.steps.some((x) => x.call === 'tx.read') && !t.steps.some((x) => x.call === 'tx.run'), `dry run ${i + 1} of rich, gizmo and holder runs no write statement; got ${show(t.steps.filter((x) => x.call === 'tx.run'))}`);
+  }
 });
 
 test('DR4: holder and holder7 answer blocked, with one holds-elements reason naming how many, the first nodes and the way on', async () => {

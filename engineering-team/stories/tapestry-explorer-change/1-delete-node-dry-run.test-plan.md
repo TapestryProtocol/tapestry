@@ -35,16 +35,18 @@ AC → handles: AC1 → DR1, DR3, DR8 · AC2 → DR2 · AC3 → DR4, DR0 · AC4 
 - [x] `dryRun: "yes"` is refused `invalid-input`, naming `dryRun` (DR10). Not in an AC: the input check is the operations module's, and this holds that the input is declared a boolean.
 - [x] A dry run after the delete answers `already-gone`, with no change entry (DR2). Not in an AC.
 - [x] An admin's dry run answers as the owner's (DR1). Not in an AC: the operation's access is `owner-and-admins`, and a dry run must not narrow it.
-- [x] At the cap: a node of exactly 10,000 relationships would go, listing all 10,000, while 10,001 is refused (DR7).
+- [x] At the cap: a node of 10,000 relationships, the cap itself, would go, listing all 10,000, while 10,001 is refused (DR7).
 - [x] The message of a blocked reason names the first five of seven nodes and not the other two, as the refusal does, while its `nodes` lists all seven (DR4).
 - [x] Regression sentinel: the delete right after a dry run is never `already-gone` (DR2), which would show the dry run had deleted, or recorded a deletion.
+- [x] Added at review: the blocked dry run takes no lock either (DR3), and the dry run's `letterRemains` and `cacheRemains` are the delete's (DR2).
 - Not covered: a dry run racing a delete of the same node in another transaction. A dry run takes no lock by design (ADR 0001 Decision 2), so it reads either the node or its absence, and either answer is right; DN17 covers the delete's own race.
+- Not covered: more than 10,000 nodes below, where `count` is 10,001 and the message says "More than 10,000" (ADR 0001 Decision 3). A seed of 10,001 nodes below one node is costly for one branch of a message; the refusal's own wording for it is DN28's, and the code shares its count with the refusal.
 - Not covered: the live Neo4j run of the new `D2`. The fake runs the statement (DR0); `R.nodeColumns` is the read conventions' own fragment, which every read operation already sends to Neo4j.
 
 ## Test infrastructure
 
 - Node's built-in runner through the suite helpers (`test/helpers/graphOpsSuite.js`). A run's result is read per [Running and reading the test gate](../../README.md#running-and-reading-the-test-gate).
-- No live stack: both suites run over the fake graph. No firmware install; each seed carries its installed-firmware list (`addSeedList`), as `delete-node.test.js` gives it.
+- No live stack: both suites run over the fake graph. No firmware install; each seed has its installed-firmware list (`addSeedList`), as `delete-node.test.js` gives it.
 - Fixtures: `D.seedDeleteNode` (rich, gizmo, holder, holder7, snowy, taUser, ePlaceholder, beagle, firmware's rover, loner, goneKey, lucky) and `D.seedCrowded` (crowded, full).
 
 ## How to run
