@@ -1,6 +1,6 @@
 # Story 1: `delete-node` says first what a delete would take: `dryRun`
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-14
 **Type:** Feature
 **Loom:** A12.2 (https://loom.brainstorm.world/t/A12.2)
