@@ -43,4 +43,4 @@ None: this story changes one graph operation's inputs and answer. It reads the s
 
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0001-delete-node-dry-run.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/1-delete-node-dry-run.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-change/1-delete-node-dry-run.md`

@@ -1,6 +1,6 @@
 # Story 2: `batch` takes `remove-relationship` steps
 
-**Status:** Draft
+**Status:** Approved
 **Created:** 2026-12-14
 **Type:** Feature
 **Loom:** A12.3 (https://loom.brainstorm.world/t/A12.3)
@@ -41,6 +41,6 @@ None.
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0002-batch-remove-relationship.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
