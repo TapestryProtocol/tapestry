@@ -1,12 +1,12 @@
 'use strict';
 /**
- * tapestry-explorer-change #7: make a concept. The rules the new-concept form shares with nothing else, from the outside:
+ * tapestry-explorer-change #15: make a concept. The rules the new-concept form shares with nothing else, from the outside:
  * src/lib/explorerChange.js (what is sent, the box, a row's line, the toast, where a refusal stands, the bad-name line,
  * and answerOf's two new fields) and the story's words in src/lib/explorerWords.js.
  *
- * Story: engineering-team/stories/tapestry-explorer-change/7-make-a-concept.md
- * ADR:   engineering-team/decisions/tapestry-explorer-change/0007-make-a-concept.md
- * Plan:  engineering-team/stories/tapestry-explorer-change/7-make-a-concept.test-plan.md
+ * Story: engineering-team/stories/tapestry-explorer-change/15-make-a-concept.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-change/0015-make-a-concept.md
+ * Plan:  engineering-team/stories/tapestry-explorer-change/15-make-a-concept.test-plan.md
  *
  * Stack-free. Every expected string is read at run time from product-team/guides/tapestry-explorer-design-words.md; the
  * rows' lines and the toast's sentence are also held to the drawing,
@@ -19,22 +19,22 @@
  *   badNameLine(input, reason, n, WORDS) gives the line, as a string or as { line, known }.
  *
  *   NL1  conceptInputs: the name cleaned; Plural and Description sent only when not blank once trimmed
- *   NL2  conceptLine: CH39line's frame, its kind CH78 with that concept's own plural, "Concept" alone with no plural
- *        (owner decision 4); who is "the firmware" (CH78), "you", or the author cut to 8 in mono; the key cut to 8 in
+ *   NL2  conceptLine: CH39line's frame, its kind CH148 with that concept's own plural, "Concept" alone with no plural
+ *        (owner decision 4); who is "the firmware" (CH148), "you", or the author cut to 8 in mono; the key cut to 8 in
  *        mono; the drawing's three row lines, word for word
- *   NL3  conceptBox: null with nothing to show; CH77 for one match or several; rows by name by code point, then key;
- *        each row's name the concept's own singular, its control "open" with CH79; the new row CH80 with the typed name;
+ *   NL3  conceptBox: null with nothing to show; CH147 for one match or several; rows by name by code point, then key;
+ *        each row's name the concept's own singular, its control "open" with CH149; the new row CH150 with the typed name;
  *        more past the rows
- *   NL4  conceptBox when taken: CH81 (own) or CH81's firmware form, the repeat first, no new row, the repeat counted once
+ *   NL4  conceptBox when taken: CH151 (own) or CH151's firmware form, the repeat first, no new row, the repeat counted once
  *   NL5  conceptToast on created: CH35 with the stored singular, See the change, no Open, the tick
- *   NL6  conceptToast on already-exists: CH82's first or firmware sentence, then CH82's "not saved" sentence for plural,
- *        description, or both, nothing for a name; Close alone, its name CH83; no See the change; no tick (owner
+ *   NL6  conceptToast on already-exists: CH152's first or firmware sentence, then CH152's "not saved" sentence for plural,
+ *        description, or both, nothing for a name; Close alone, its name CH153; no See the change; no tick (owner
  *        decision 3); the drawing's toast word for word
  *   NL7  conceptRefusalPlace: bad-name under the input it names; bad-description under Description; the rest in the panel
- *   NL8  badNameLine: CH84's five forms by reason, with {input} and {n}
+ *   NL8  badNameLine: CH154's five forms by reason, with {input} and {n}
  *   NL9  answerOf passes a refused answer's input and holder, never its error; every other kind is as before; the
- *        header lists story 7's functions
- *   NW1  WORDS holds CH2 and CH74 to CH88 as the words file gives them, a row of several strings as a list in its order
+ *        header lists story 15's functions
+ *   NW1  WORDS holds CH2 and CH144 to CH158 as the words file gives them, a row of several strings as a list in its order
  *
  * EXPECTED at Test Design: NL1 to NL8 fail at the first function explorerChange.js does not export yet; NL9 at the
  * missing input on a refused answer; NW1 at the first id WORDS lacks (CH2).
@@ -48,7 +48,7 @@ const LIB = path.join(ROOT, 'src/lib/explorerChange.js');
 const WORDS_JS = path.join(ROOT, 'src/lib/explorerWords.js');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/NewConcept.dc.html');
-const ADR = 'ADR tapestry-explorer-change/0007';
+const ADR = 'ADR tapestry-explorer-change/0015';
 const NL = String.fromCharCode(10);
 
 const tests = [];
@@ -144,7 +144,7 @@ test('NL1: conceptInputs sends the name cleaned, and Plural and Description only
 test('NL2: conceptLine fills the row line\'s frame: Concept · {plural} (plural), "Concept" alone with no plural; who made it; the key cut to 8; the drawing\'s three lines', () => {
   const conceptLine = fn('conceptLine', 'NL2');
   const { WORDS } = wordsModule();
-  const [kind, firmwareWho] = words('CH78');
+  const [kind, firmwareWho] = words('CH148');
   const k = (plural) => fill(kind, { plural });
   const cases = [
     ['another author\'s dog', concept(K_DOG, 'dog', 'dogs', { author: OTHER }), fill(FRAME, { kind: k('dogs'), who: cut(OTHER), key: cut(K_DOG) }), [cut(OTHER), cut(K_DOG)]],
@@ -177,12 +177,12 @@ test('NL2: conceptLine fills the row line\'s frame: Concept · {plural} (plural)
 
 // ── NL3 and NL4 ──
 
-test('NL3: conceptBox: nothing to show is null; CH77 for one or several; rows by name then key, each "Open the concept {name}"; the new row CH80; more', () => {
+test('NL3: conceptBox: nothing to show is null; CH147 for one or several; rows by name then key, each "Open the concept {name}"; the new row CH150; more', () => {
   const conceptBox = fn('conceptBox', 'NL3');
   const conceptLine = fn('conceptLine', 'NL3');
   const { WORDS } = wordsModule();
-  const ch77 = words('CH77');
-  const ch80 = words('CH80');
+  const ch77 = words('CH147');
+  const ch80 = words('CH150');
   const wrong = [];
   for (const [what, a] of [['no answer', null], ['no match', answer({ name: 'cat', total: 0, matches: [] })]]) {
     const got = conceptBox(a, { typed: 'cat' }, WORDS);
@@ -195,24 +195,24 @@ test('NL3: conceptBox: nothing to show is null; CH77 for one or several; rows by
   else {
     if (one.taken !== false) wrong.push(`one match: not taken; got ${show(one.taken)}`);
     const first = fill(ch77[1], { name: 'dogs' });
-    if (md(one.first) !== first) wrong.push(`one match: first reads ${show(first)} (CH77, one); got ${show(md(one.first))}`);
+    if (md(one.first) !== first) wrong.push(`one match: first reads ${show(first)} (CH147, one); got ${show(md(one.first))}`);
     if (!drawn().includes(plain(first))) wrong.push(`the drawing's state 4 no longer reads ${show(first)}`);
     const r = (one.rows || [])[0] || {};
-    if (one.rows.length !== 1 || r.key !== K_DOG || r.name !== 'dog' || r.control !== 'open' || r.controlText !== fill(ONE('CH79'), { name: 'dog' })) {
-      wrong.push(`one match: one row, the concept's own name dog (not the typed dogs), "${fill(ONE('CH79'), { name: 'dog' })}" (CH79); got ${show(r)}`);
+    if (one.rows.length !== 1 || r.key !== K_DOG || r.name !== 'dog' || r.control !== 'open' || r.controlText !== fill(ONE('CH149'), { name: 'dog' })) {
+      wrong.push(`one match: one row, the concept's own name dog (not the typed dogs), "${fill(ONE('CH149'), { name: 'dog' })}" (CH149); got ${show(r)}`);
     }
     if (md(r.line) !== md(conceptLine(dog, WORDS))) wrong.push(`one match: a row's line is conceptLine's; got ${show(md(r.line))}`);
     const n = one.newRow || {};
     const want = { title: fill(ch80[0], { name: 'dogs' }), line: ch80[1], control: fill(ch80[2], { name: 'dogs' }), chosen: fill(ch80[3], { name: 'dogs' }) };
     const got = { title: md(n.title), line: md(n.line), control: md(n.control), chosen: md(n.chosen) };
-    if (show(got) !== show(want)) wrong.push(`one match: newRow is CH80's { title, line, control, chosen } with the typed name; want ${show(want)}, got ${show(got)}`);
+    if (show(got) !== show(want)) wrong.push(`one match: newRow is CH150's { title, line, control, chosen } with the typed name; want ${show(want)}, got ${show(got)}`);
     if (one.more !== 0) wrong.push(`one match: nothing more; got ${show(one.more)}`);
   }
   // Typed dog, two concepts dog (the drawing's state 3), given out of order.
   const dog2 = concept(K_DOG2, 'dog', 'dogs', { author: SECOND });
   const two = conceptBox(answer({ name: 'dog', total: 2, matches: [dog2, dog] }), { typed: '  dog ' }, WORDS);
   const first2 = fill(ch77[0], { n: 2, name: 'dog' });
-  if (!two || md(two.first) !== first2) wrong.push(`two matches: first reads ${show(first2)} (CH77, several), the typed name cleaned; got ${show(two && md(two.first))}`);
+  if (!two || md(two.first) !== first2) wrong.push(`two matches: first reads ${show(first2)} (CH147, several), the typed name cleaned; got ${show(two && md(two.first))}`);
   if (two && show(two.rows.map((x) => x.key)) !== show([K_DOG, K_DOG2])) wrong.push(`two matches: by name, then by key; got ${show(two.rows.map((x) => x.key))}`);
   if (!drawn().includes(plain(first2))) wrong.push(`the drawing's state 3 no longer reads ${show(first2)}`);
   // By name by code point: Dog before dog before dogs.
@@ -221,14 +221,14 @@ test('NL3: conceptBox: nothing to show is null; CH77 for one or several; rows by
   if (!order || show(order.rows.map((x) => x.key)) !== show([k(1), k(2), k(3)])) wrong.push(`order: by name by code point (Dog, dog, dogs); got ${show(order && order.rows.map((x) => x.key))}`);
   const many = conceptBox(answer({ name: 'widget', total: 52, matches: Array.from({ length: 50 }, (_, i) => concept(`00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, 'widget', 'widgets', { author: OTHER })) }), { typed: 'widget' }, WORDS);
   if (!many || many.rows.length !== 50 || many.more !== 2) wrong.push(`52 matches, 50 on the page: 50 rows and 2 more; got ${show(many && { rows: many.rows.length, more: many.more })}`);
-  if (many && md(many.first) !== fill(ch77[0], { n: 52, name: 'widget' })) wrong.push(`52 matches: CH77 counts the total; got ${show(md(many.first))}`);
+  if (many && md(many.first) !== fill(ch77[0], { n: 52, name: 'widget' })) wrong.push(`52 matches: CH147 counts the total; got ${show(md(many.first))}`);
   assert(wrong.length === 0, `NL3 (${ADR} Decision 7, conceptBox): ${wrong.join('; ')}`);
 });
 
-test('NL4: conceptBox when taken: CH81 or its firmware form, the repeat first, no new row, the repeat counted once', () => {
+test('NL4: conceptBox when taken: CH151 or its firmware form, the repeat first, no new row, the repeat counted once', () => {
   const conceptBox = fn('conceptBox', 'NL4');
   const { WORDS } = wordsModule();
-  const ch81 = words('CH81');
+  const ch81 = words('CH151');
   const wrong = [];
   const mine = concept(K_MINE, 'dog', 'dogs');
   const other = concept(K_DOG, 'dog', 'dogs', { author: OTHER });
@@ -237,7 +237,7 @@ test('NL4: conceptBox when taken: CH81 or its firmware form, the repeat first, n
   if (!t) wrong.push('taken: a box');
   else {
     if (t.taken !== true) wrong.push(`taken is true; got ${show(t.taken)}`);
-    if (md(t.first) !== own) wrong.push(`first reads ${show(own)} (CH81), with the concept's own name dog, not the typed DOG; got ${show(md(t.first))}`);
+    if (md(t.first) !== own) wrong.push(`first reads ${show(own)} (CH151), with the concept's own name dog, not the typed DOG; got ${show(md(t.first))}`);
     if (show(t.rows.map((r) => r.key)) !== show([K_MINE, K_DOG])) wrong.push(`the repeat first, listed once, the rest after; got ${show(t.rows.map((r) => r.key))}`);
     if (t.rows.some((r) => r.control !== 'open')) wrong.push('every row offers Open');
     if (t.newRow !== null) wrong.push(`no third choice: newRow is null; got ${show(t.newRow)}`);
@@ -248,7 +248,7 @@ test('NL4: conceptBox when taken: CH81 or its firmware form, the repeat first, n
   const fw = conceptBox(answer({ name: 'set', total: 0, matches: [], repeat: set }), { typed: 'set' }, WORDS);
   const fwFirst = fill(ch81[1], { concept: 'set' });
   if (!fw || fw.taken !== true || md(fw.first) !== fwFirst || fw.rows.length !== 1 || fw.rows[0].key !== K_SET || fw.more !== 0 || fw.newRow !== null) {
-    wrong.push(`firmware's set, a repeat no match holds: CH81's firmware form ${show(fwFirst)}, its one row, nothing more, no new row; got ${show(fw && { taken: fw.taken, first: md(fw.first), rows: fw.rows.map((r) => r.key), more: fw.more })}`);
+    wrong.push(`firmware's set, a repeat no match holds: CH151's firmware form ${show(fwFirst)}, its one row, nothing more, no new row; got ${show(fw && { taken: fw.taken, first: md(fw.first), rows: fw.rows.map((r) => r.key), more: fw.more })}`);
   }
   if (!drawn().includes(plain(fwFirst))) wrong.push(`the drawing's state 6 no longer reads ${show(plain(fwFirst))}`);
   assert(wrong.length === 0, `NL4 (${ADR} Decision 7; story AC "Already made here"): ${wrong.join('; ')}`);
@@ -273,10 +273,10 @@ test('NL5: conceptToast on created: CH35 with the stored singular, "See the chan
   assert(!t.closeLabel || t.closeLabel === fill(words('CH64')[1], { name: 'cat' }), `NL5: Close's accessible name is CH64's; got ${show(t.closeLabel)}`);
 });
 
-test('NL6: conceptToast on already-exists: CH82\'s sentences by firmware and by what differs, Close alone named CH83, no tick', () => {
+test('NL6: conceptToast on already-exists: CH152\'s sentences by firmware and by what differs, Close alone named CH153, no tick', () => {
   const conceptToast = fn('conceptToast', 'NL6');
   const { WORDS } = wordsModule();
-  const ch82 = words('CH82');
+  const ch82 = words('CH152');
   const wrong = [];
   const cases = [
     ['nothing differs', existing([]), ch82[0]],
@@ -294,7 +294,7 @@ test('NL6: conceptToast on already-exists: CH82\'s sentences by firmware and by 
     const want = fill(template, { concept: 'dog' });
     if (!t || sentence(t) !== want) { wrong.push(`${what}: ${show(want)}; got ${show(t && sentence(t))}`); continue; }
     if (t.change || t.open) wrong.push(`${what}: Close alone, no "See the change" and no "Open"; got ${show({ change: t.change, open: t.open })}`);
-    if (t.closeLabel !== fill(ONE('CH83'), { concept: 'dog' })) wrong.push(`${what}: Close's accessible name is CH83, ${show(fill(ONE('CH83'), { concept: 'dog' }))}; got ${show(t.closeLabel)}`);
+    if (t.closeLabel !== fill(ONE('CH153'), { concept: 'dog' })) wrong.push(`${what}: Close's accessible name is CH153, ${show(fill(ONE('CH153'), { concept: 'dog' }))}; got ${show(t.closeLabel)}`);
     if (t.tick !== false) wrong.push(`${what}: no tick, as the drawing's state 10 draws none (owner decision 3); got ${show(t.tick)}`);
   }
   const drawnLate = 'Nothing changed. You already made the concept dog. The description you gave was not saved: the concept dog keeps its own.';
@@ -323,10 +323,10 @@ test('NL7: conceptRefusalPlace puts bad-name under the input it names, bad-descr
   assert(wrong.length === 0, `NL7 (${ADR} Decision 9): ${wrong.join('; ')}`);
 });
 
-test('NL8: badNameLine gives CH84\'s line for the reason the operation\'s own check finds, with {input} and {n}', () => {
+test('NL8: badNameLine gives CH154\'s line for the reason the operation\'s own check finds, with {input} and {n}', () => {
   const badNameLine = fn('badNameLine', 'NL8');
   const { WORDS } = wordsModule();
-  const ch84 = words('CH84');
+  const ch84 = words('CH154');
   const cases = [
     ['name', 'empty', 0, ch84[0]],
     ['name', 'no-slug', 3, fill(ch84[1], { input: 'name' })],
@@ -345,13 +345,13 @@ test('NL8: badNameLine gives CH84\'s line for the reason the operation\'s own ch
     try { got = lineOf(badNameLine(input, reason, n, WORDS)); } catch (err) { got = `threw ${err.message}`; }
     if (got !== want) wrong.push(`(${input}, ${reason}, ${n}): want ${show(want)}; got ${show(got)}`);
   }
-  if (!drawn().includes(plain(fill(ch84[1], { input: 'plural' })))) wrong.push('the drawing\'s state 7 no longer reads CH84\'s no-slug line for the plural');
+  if (!drawn().includes(plain(fill(ch84[1], { input: 'plural' })))) wrong.push('the drawing\'s state 7 no longer reads CH154\'s no-slug line for the plural');
   assert(wrong.length === 0, `NL8 (${ADR} Decision 9, the table of reasons): ${wrong.join('; ')}`);
 });
 
 // ── NL9: answerOf ──
 
-test('NL9: answerOf passes a refused answer\'s input and holder, never its error; the other kinds are as they were; the header lists story 7', () => {
+test('NL9: answerOf passes a refused answer\'s input and holder, never its error; the other kinds are as they were; the header lists story 15', () => {
   const answerOf = fn('answerOf', 'NL9');
   const SECRET = 'The key dogHouse, which elements\' JSON is filed under, belongs to kennel (39998:x:kennel)';
   const holder = { tapestryKey: 'tk-kennel', name: 'kennel', key: 'dogHouse' };
@@ -374,15 +374,15 @@ test('NL9: answerOf passes a refused answer\'s input and holder, never its error
   for (const [got, want] of kinds) if (show(got) !== show(want)) wrong.push(`the other kinds are as before: ${show(want)}; got ${show(got)}`);
   const header = fs.readFileSync(LIB, 'utf8');
   const head = header.slice(0, header.indexOf('*/'));
-  if (!/Story tapestry-explorer-change #7/.test(head) || !['conceptInputs', 'conceptBox', 'conceptLine', 'conceptToast', 'conceptRefusalPlace', 'badNameLine'].every((f) => head.includes(f))) wrong.push('the header lists conceptInputs, conceptBox, conceptLine, conceptToast, conceptRefusalPlace and badNameLine under "Story tapestry-explorer-change #7"');
+  if (!/Story tapestry-explorer-change #15/.test(head) || !['conceptInputs', 'conceptBox', 'conceptLine', 'conceptToast', 'conceptRefusalPlace', 'badNameLine'].every((f) => head.includes(f))) wrong.push('the header lists conceptInputs, conceptBox, conceptLine, conceptToast, conceptRefusalPlace and badNameLine under "Story tapestry-explorer-change #15"');
   assert(wrong.length === 0, `NL9 (${ADR} Decision 4, "answerOf passes on two named fields"): ${wrong.join('; ')}`);
 });
 
 // ── NW1: the words ──
 
-test('NW1: WORDS holds CH2 and CH74 to CH88 as the words file gives them, a row of several strings as a list', () => {
+test('NW1: WORDS holds CH2 and CH144 to CH158 as the words file gives them, a row of several strings as a list', () => {
   const { WORDS } = wordsModule();
-  const ids = ['CH2', ...Array.from({ length: 15 }, (_, i) => `CH${74 + i}`)];
+  const ids = ['CH2', ...Array.from({ length: 15 }, (_, i) => `CH${144 + i}`)];
   const wrong = [];
   for (const id of ids) {
     const all = words(id);
@@ -390,8 +390,8 @@ test('NW1: WORDS holds CH2 and CH74 to CH88 as the words file gives them, a row 
     if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
     if (show(WORDS[id]) !== show(want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
   }
-  // The rows the ADR names as lists, and CH78, whose second string ("the firmware") the row line needs (plan).
-  const lists = { CH77: 2, CH78: 2, CH80: 4, CH81: 2, CH82: 4, CH84: 5, CH86: 3 };
+  // The rows the ADR names as lists, and CH148, whose second string ("the firmware") the row line needs (plan).
+  const lists = { CH147: 2, CH148: 2, CH150: 4, CH151: 2, CH152: 4, CH154: 5, CH156: 3 };
   for (const [id, n] of Object.entries(lists)) if (words(id).length !== n) wrong.push(`the words file's ${id} holds ${n} strings; it holds ${words(id).length}`);
   for (const [id, want] of [['CH15', 'New concept'], ['CH26', 'Make {concept}'], ['CH32', 'Making {name}…']]) {
     if (!Array.isArray(WORDS[id]) || !WORDS[id].includes(want)) wrong.push(`WORDS.${id} already holds the concept form ${show(want)}; got ${show(WORDS[id])}`);
@@ -404,7 +404,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-change #7: the rules of the new-concept form${NL}`);
+  console.log(`${NL}tapestry-explorer-change #15: the rules of the new-concept form${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

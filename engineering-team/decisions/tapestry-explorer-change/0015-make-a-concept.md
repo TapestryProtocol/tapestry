@@ -1,14 +1,14 @@
-# ADR 0007: Make a concept
+# ADR 0015: Make a concept
 
 **Status:** Accepted
 **Date:** 2026-12-15
-**Story:** `engineering-team/stories/tapestry-explorer-change/7-make-a-concept.md`
+**Story:** `engineering-team/stories/tapestry-explorer-change/15-make-a-concept.md`
 
 ## Context
 
 Stories 4 to 6 built the change pieces (ADRs 0004 to 0006). This story puts a "New concept" control on the whole graph's Concepts page. Its form sends `create-concept`, guards the name with story 5's box, and lands the reader on the new concept's Elements tab, ready for "New element".
 
-**What binds.** The story's nine criteria. The design guide's subsection "Making a concept" (decisions 13 to 15, approved 2026-12-15). Words CH2, CH15, CH16, CH17, CH26, CH27, CH32 to CH35, CH47, CH52 to CH54, CH63, CH64, CH74 to CH88, X127 and L16. The drawing `product-team/guides/tapestry-explorer-wireframes-phase2/NewConcept.dc.html`, eleven states, Light, Dark and 760 px. Every look in this ADR points at that drawing's CSS rather than restating it (ledger `2026-12-15-restated-design-loses-details`).
+**What binds.** The story's nine criteria. The design guide's subsection "Making a concept" (decisions 22 to 24, approved 2026-12-15). Words CH2, CH15, CH16, CH17, CH26, CH27, CH32 to CH35, CH47, CH52 to CH54, CH63, CH64, CH144 to CH158, X127 and L16. The drawing `product-team/guides/tapestry-explorer-wireframes-phase2/NewConcept.dc.html`, eleven states, Light, Dark and 760 px. Every look in this ADR points at that drawing's CSS rather than restating it (ledger `2026-12-15-restated-design-loses-details`).
 
 **What `create-concept` does** (`src/operations/catalog/graph/create-concept.js`, `_concepts.js`, `src/lib/conceptNames.js`):
 
@@ -41,7 +41,7 @@ Stories 4 to 6 built the change pieces (ADRs 0004 to 0006). This story puts a "N
 - Its `repeat` is `create-element`'s.
 
 **Where the control goes.**
-- `ConceptsPage.jsx` renders `ConceptsTable` for the whole graph and `TapestryConceptsTable` inside a tapestry. So putting the control and CH88 in `ConceptsTable` alone gives "only on the whole graph" by construction.
+- `ConceptsPage.jsx` renders `ConceptsTable` for the whole graph and `TapestryConceptsTable` inside a tapestry. So putting the control and CH158 in `ConceptsTable` alone gives "only on the whole graph" by construction.
 - `ConceptsTable` takes no `role` today. `ExplorerPage` already puts `role` in the outlet context (ADR 0004 Decision 1).
 - The head is a bare `<p className="explorer-table-head">`. The Elements card's `.explorer-change-head` row is the drawing's `.nc-head`, value for value.
 
@@ -72,7 +72,7 @@ No concept's definition changes.
 - **For it.**
   - One rule for every value the form previews, with no copy to drift.
   - The box's "already made" is exact by construction.
-  - CH86 names the holder from the operation's own finding.
+  - CH156 names the holder from the operation's own finding.
 - **Against it.** Four small server changes:
   - a file split so `conceptNames` loads in a browser;
   - two moved defaults;
@@ -94,10 +94,10 @@ No concept's definition changes.
 - **What it is.** `list-concepts` gives every header's `names`, `author`, `own` and `address`. Filter them on the page as the reader types.
 - **For it.** No server change, and no wait.
 - **Against it.**
-  - The made slug and the assistant key aren't in those rows, so CH81 (the repeat) can't be exact. `own` also counts the owner's key. This is the same failure as ADR 0005's Option C.
+  - The made slug and the assistant key aren't in those rows, so CH151 (the repeat) can't be exact. `own` also counts the owner's key. This is the same failure as ADR 0005's Option C.
   - No `firmware` flag.
   - The box would depend on the table's read having finished and succeeded.
-  - CH86 still couldn't name the holder.
+  - CH156 still couldn't name the holder.
 
 ### Option D (for `key-in-use` alone): the existing `concepts` extra, then a `lookup-nodes` read for the name
 
@@ -108,7 +108,7 @@ No concept's definition changes.
 
 ## Decision
 
-We chose **Option A**. It is the only option in which the slug, the default plural, the default description and "already made" all come from `create-concept`'s own functions, and CH86 names the holder from the operation's own finding. What we trade away is a handful of small server edits, each a refactor or an additive field, with every existing answer unchanged.
+We chose **Option A**. It is the only option in which the slug, the default plural, the default description and "already made" all come from `create-concept`'s own functions, and CH156 names the holder from the operation's own finding. What we trade away is a handful of small server edits, each a refactor or an additive field, with every existing answer unchanged.
 
 ### Decision 1: one set of name rules, run by the operation and by the page
 
@@ -180,7 +180,7 @@ We chose **Option A**. It is the only option in which the slug, the default plur
 
 - `K.repeatOf(own, name, ta)` gives `standingAt(own, name, ta, CN.toSlugName(name))`.
 - `create-concept` step "existing" calls it in place of its own `standingAt(..., names.oSlugs.singular)`. It is the same slug, so this is a refactor with no change in behaviour.
-- `lookup-name`'s concept mode calls the same function. CH81 then shows exactly when `create-concept` would answer `already-exists`.
+- `lookup-name`'s concept mode calls the same function. CH151 then shows exactly when `create-concept` would answer `already-exists`.
 
 ### Decision 4: `key-in-use` carries its holder
 
@@ -218,11 +218,11 @@ We chose **Option A**. It is the only option in which the slug, the default plur
 
 **The rows**, in the drawing's order (states 2 and 7):
 1. Name: X127[0] with CH16. Under it, CH17 with `previewOf(name).slug` in mono. Then the box.
-2. Plural: CH74. Under it, CH75 with `previewOf(name).plural` in bold.
-3. Description: X127[1], a three-line text area. Under it, CH76 with `previewOf(name).description`'s `{Name}`. Fill CH76 from the preview's `description`, not by title-casing on the page.
+2. Plural: CH144. Under it, CH145 with `previewOf(name).plural` in bold.
+3. Description: X127[1], a three-line text area. Under it, CH146 with `previewOf(name).description`'s `{Name}`. Fill CH146 from the preview's `description`, not by title-casing on the page.
 
 **The lines.**
-- Each line under an input (CH17, CH75, CH76, and a problem line) is a `<p className="body-small explorer-field-note">`. That is the guide's "look of CH18's line" and the drawing's `.nc-line`.
+- Each line under an input (CH17, CH145, CH146, and a problem line) is a `<p className="body-small explorer-field-note">`. That is the guide's "look of CH18's line" and the drawing's `.nc-line`.
 - `.explorer-field-note` is margin 0, prose width, body color. The Word page's padded variant is scoped to `.explorer-fields`, which this card is not.
 - Story 4's slug line (`caption explorer-field-hint`, muted) is not this look.
 - The lines follow the Name as it is typed. They stay whatever Plural and Description hold.
@@ -230,7 +230,7 @@ We chose **Option A**. It is the only option in which the slug, the default plur
 **Why not `FieldInput`.** These three rows are drawn in the form with the shared classes (`explorer-change-row`, `explorer-field-label`, `explorer-change-control`, `explorer-input`, `explorer-textarea`), not through `FieldInput`.
 - `FieldInput`'s problem lines are CH45's ("Needs a change: {what the JSON Schema requires}").
 - Its `note` gives way when a problem stands.
-- The drawing's state 7 keeps both: the problem line, then the input's own line. CH84 and CH85 are whole sentences.
+- The drawing's state 7 keeps both: the problem line, then the input's own line. CH154 and CH155 are whole sentences.
 
 **What is sent** (`explorerChange.conceptInputs(values)`):
 - `name` as cleaned;
@@ -239,7 +239,7 @@ We chose **Option A**. It is the only option in which the slug, the default plur
 
 A blank Plural is sent as left out, because `create-concept` refuses an empty plural.
 
-**An empty Name pressed.** CH84[0] stands under Name with no call, and focus goes to Name. This is story 4's `noName` path.
+**An empty Name pressed.** CH154[0] stands under Name with no call, and focus goes to Name. This is story 4's `noName` path.
 
 ### Decision 7: the box
 
@@ -250,17 +250,17 @@ A blank Plural is sent as left out, because `create-concept` refuses an empty pl
 **The model: `explorerChange.conceptBox(answer, { typed }, WORDS)`.** It returns null when there are no matches and no repeat. Otherwise it returns `nameBox`'s shape, so `NameTaken` draws it unchanged:
 - **`taken`** when `repeat` is set.
 - **`first`:**
-  - CH81[1] when the repeat is firmware's, else CH81[0], with `{concept}` the repeat's own singular;
-  - otherwise CH77 in the form for one match or for several. `{n}` is `total`, plus one when the repeat is not among the matches, as `nameBox` counts it.
+  - CH151[1] when the repeat is firmware's, else CH151[0], with `{concept}` the repeat's own singular;
+  - otherwise CH147 in the form for one match or for several. `{n}` is `total`, plus one when the repeat is not among the matches, as `nameBox` counts it.
 - **`rows`:**
   - the repeat first, then the rest by name by code point, then by key;
-  - every row is `control: 'open'`, `controlText` CH79 with that concept's own singular;
+  - every row is `control: 'open'`, `controlText` CH149 with that concept's own singular;
   - `line` is `conceptLine(match, WORDS)`.
 - **`more`**, as `nameBox` counts it.
-- **`newRow`** is CH80's four parts, or null when taken.
+- **`newRow`** is CH150's four parts, or null when taken.
 
 **`conceptLine(match, WORDS)`** fills the `CH39line` frame:
-- `{kind}` is CH78's "Concept · {plural} (plural)" with that concept's own plural. A concept that holds no plural reads "Concept" alone (owner decision 4).
+- `{kind}` is CH148's "Concept · {plural} (plural)" with that concept's own plural. A concept that holds no plural reads "Concept" alone (owner decision 4).
 - `{who}`:
   - "the firmware" when `firmware`;
   - else "you" when `own`;
@@ -299,10 +299,10 @@ A blank Plural is sent as left out, because `create-concept` refuses an empty pl
   - "Close" with CH64's accessible name;
   - no "Open {name}".
 - **`already-exists`:**
-  - CH82[1] when `concept.firmware`, else CH82[0];
-  - then, from `differs`, keeping `plural` and `description` only: CH82[2] with `{input}` for one, CH82[3] for both, nothing for none. A `name` entry adds nothing;
+  - CH152[1] when `concept.firmware`, else CH152[0];
+  - then, from `differs`, keeping `plural` and `description` only: CH152[2] with `{input}` for one, CH152[3] for both, nothing for none. A `name` entry adds nothing;
   - `{concept}` is the stored singular;
-  - "Close" alone, its accessible name CH83;
+  - "Close" alone, its accessible name CH153;
   - no "See the change";
   - `tick: false`, as the drawing's state 10 draws no tick (owner decision 3). `Toast.jsx` gains `tick` (default true).
 - The drawing's two toasts set the sentence's flex basis differently (`1 1 200px` against `1 1 320px`). The Implementer copies those from the drawing.
@@ -323,27 +323,27 @@ A blank Plural is sent as left out, because `create-concept` refuses an empty pl
 
 | Reason | Line |
 |---|---|
-| `empty` | CH84[0], under Name only |
-| `no-slug` | CH84[1] |
-| `too-long` | CH84[2] with `{n}` |
-| `control`, `direction` or `invisible` | CH84[3] |
-| null, or no `input` | CH84[4] with CH53 opening the code |
+| `empty` | CH154[0], under Name only |
+| `no-slug` | CH154[1] |
+| `too-long` | CH154[2] with `{n}` |
+| `control`, `direction` or `invisible` | CH154[3] |
+| null, or no `input` | CH154[4] with CH53 opening the code |
 
 - The line is `<div class="explorer-problems"><p class="explorer-problem body-small">` with an id, before the input's own line.
 - The input takes `explorer-input-invalid` and `aria-invalid`. Its `aria-describedby` names the problem line first, then its own line, then the box when one stands (drawing state 7: `nc-plural-problem nc-plural-h`).
 - Focus goes to it. No panel.
 - When the refused input is Plural, that region is open, since Make was pressed from it.
 
-**`bad-description`.** CH85, in the same way, under Description.
+**`bad-description`.** CH155, in the same way, under Description.
 
 **`key-in-use`.**
-- `ChangeFailure` with `title` CH86[0] (filled with the typed name) and a sentence:
-  - CH86[1] with `{holder}` (`answer.holder.name`) and `{key}` (`answer.holder.key`, mono);
-  - CH86[2] when no holder came, with `{key}` from `previewOf(name).key`.
+- `ChangeFailure` with `title` CH156[0] (filled with the typed name) and a sentence:
+  - CH156[1] with `{holder}` (`answer.holder.name`) and `{key}` (`answer.holder.key`, mono);
+  - CH156[2] when no holder came, with `{key}` from `previewOf(name).key`.
 - No control. Focus goes to Name.
 - `ChangeFailure` gains `sentence` (default null). Given with a `refused` answer, it takes CH54's place and the CH53 disclosure is dropped.
 
-**`not-installed`.** The same panel with CH86[0] and CH87. No control.
+**`not-installed`.** The same panel with CH156[0] and CH157. No control.
 
 **`protected-concept`.** CH47, with `{concept}` the typed name (owner decision 2).
 
@@ -355,7 +355,7 @@ A blank Plural is sent as left out, because `create-concept` refuses an empty pl
 
 When the names read answers no concept, the body is `NothingToShow`:
 - title L16's;
-- body CH88 when `canChange('owner-and-admins', role)`, else L16's body.
+- body CH158 when `canChange('owner-and-admins', role)`, else L16's body.
 
 CH2 stays in the head (drawing state 11). `TapestryConceptsTable` keeps L16 for everyone.
 
@@ -363,7 +363,7 @@ CH2 stays in the head (drawing state 11). `TapestryConceptsTable` keeps L16 for 
 
 `src/lib/explorerWords.js` gains these rows, quoted from the words file:
 - CH2;
-- CH74 to CH88, with CH77, CH80, CH81, CH82, CH84 and CH86 as arrays in the words file's order.
+- CH144 to CH158, with CH147, CH150, CH151, CH152, CH154 and CH156 as arrays in the words file's order.
 
 CH15, CH26 and CH32 already hold the concept forms. `test/tapestry-explorer-lib.test.js`'s words check takes the new rows (Phase 3).
 
@@ -450,18 +450,18 @@ It compares the result with each state in Light, Dark and at 760 px before handi
   - the `of` input;
   - the concept-mode branch in `run` (Decision 2);
   - `names` and `firmware` as optional properties of `MATCH_SCHEMA`;
-  - its description and header name story 7 and this ADR.
+  - its description and header name story 15 and this ADR.
 - `docs/GRAPH_OPERATIONS_CATALOG.md`: `lookup-name`'s row gains `of`. The counts don't change.
 - `clients/cli/skill/SKILL.md`, "Before you make a concept": one sentence to run `graph lookup-name --name <word> --of concepts` first.
 
 **Shared rules** (`src/lib/explorerChange.js`, still with zero requires):
 - `conceptInputs`, `conceptBox`, `conceptLine`, `conceptToast`, `conceptRefusalPlace` and `badNameLine`;
 - `answerOf` passes `input` and `holder` on `refused`;
-- the header lists them under "Story tapestry-explorer-change #7".
+- the header lists them under "Story tapestry-explorer-change #15".
 
 **Page** (`ui/src/pages/explorer/`):
 - `NewConceptForm.jsx`, new.
-- `ConceptsTable.jsx`: `role`, the head row, the form, `focusBack`, CH88.
+- `ConceptsTable.jsx`: `role`, the head row, the form, `focusBack`, CH158.
 - `ConceptsPage.jsx`: pass `role`.
 - `ChangeForm.jsx`: `className`.
 - `ChangeFailure.jsx`: `sentence`.
@@ -485,7 +485,7 @@ It compares the result with each state in Light, Dark and at 760 px before handi
 - `create-concept`: `holder` on `key-in-use`. The `repeatOf` refactor gives the same answers.
 - Lib tests: `conceptBox`, `conceptLine`, `conceptToast`, `badNameLine`, `conceptInputs`, `answerOf`'s `input` and `holder`.
 - The words check.
-- A page suite: the drawing's eleven states, focus, the toast surviving the navigation, CH88 against L16, and no control inside a tapestry.
+- A page suite: the drawing's eleven states, focus, the toast surviving the navigation, CH158 against L16, and no control inside a tapestry.
 - `loops-sweep` and catalog guards as they apply.
 
 **Branch.** Only `staging`, through `A12.6-make-a-concept`. No other long-lived branch serves the Explorer.

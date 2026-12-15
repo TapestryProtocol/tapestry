@@ -1,14 +1,14 @@
 'use strict';
 /**
- * tapestry-explorer-change #7: make a concept from the whole graph's Concepts page, rendered in Node from the outside.
- * The control "New concept" (CH2) and who sees it, the form (CH15, CH16, CH17, CH74 to CH76, CH26, CH27), the box under
- * Name in its concept forms (CH77 to CH81), sending create-concept (CH32), landing on the new concept's Elements tab with
- * focus on "New element" and the toast (CH35, CH34, CH64), already-exists found at the end (CH82, CH83), the refusals
- * (CH84 to CH87, CH47, CH52 to CH54), the empty Concepts table for a writer (CH88 against L16), and the files and looks.
+ * tapestry-explorer-change #15: make a concept from the whole graph's Concepts page, rendered in Node from the outside.
+ * The control "New concept" (CH2) and who sees it, the form (CH15, CH16, CH17, CH144 to CH146, CH26, CH27), the box under
+ * Name in its concept forms (CH147 to CH151), sending create-concept (CH32), landing on the new concept's Elements tab with
+ * focus on "New element" and the toast (CH35, CH34, CH64), already-exists found at the end (CH152, CH153), the refusals
+ * (CH154 to CH157, CH47, CH52 to CH54), the empty Concepts table for a writer (CH158 against L16), and the files and looks.
  *
- * Story: engineering-team/stories/tapestry-explorer-change/7-make-a-concept.md
- * ADR:   engineering-team/decisions/tapestry-explorer-change/0007-make-a-concept.md
- * Plan:  engineering-team/stories/tapestry-explorer-change/7-make-a-concept.test-plan.md
+ * Story: engineering-team/stories/tapestry-explorer-change/15-make-a-concept.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-change/0015-make-a-concept.md
+ * Plan:  engineering-team/stories/tapestry-explorer-change/15-make-a-concept.test-plan.md
  * Drawing: product-team/guides/tapestry-explorer-wireframes-phase2/NewConcept.dc.html (eleven states)
  *
  * Stack-free. The harness is test/tapestry-explorer-name-taken.test.js's (story 5's), copied as each page suite copies
@@ -20,8 +20,8 @@
  * element, Rover), pet (tk-pet) and firmware's set (tk-set). Its lookups, by the name lowercased (the drawing's):
  *   dogs  one concept: another author's dog, found by its plural (state 4)
  *   dog   two concepts named dog, each another author's (state 3)
- *   pet   the instance's own pet, the repeat (CH81, state 5)
- *   set   firmware's set, the repeat (CH81's firmware form, state 6)
+ *   pet   the instance's own pet, the repeat (CH151, state 5)
+ *   set   firmware's set, the repeat (CH151's firmware form, state 6)
  * Any other name has no match; a name with no letter a–z or digit is refused bad-name, as lookup-name refuses it.
  * create-concept makes the concept (tk-made-1, …) as the operation does: the stored names lowercased, the plural the name
  * with an s when none is given, the description "{Title} is a concept." when none is given.
@@ -30,17 +30,17 @@
  *        beside CP1; another reader sees no such control, not even a disabled one; inside a tapestry, nobody does
  *   NC2  the form: at the top of the card, above the table; its title CH15 "New concept" (an h3 in the body type,
  *        owner decision 1); focus in Name; CH2 gone while it is open; Name with CH16; no slug input; CH17 with the slug
- *        create-concept makes ("C++" gives c++), Plural (CH74) with CH75, Description with CH76 filled from the
+ *        create-concept makes ("C++" gives c++), Plural (CH144) with CH145, Description with CH146 filled from the
  *        operation's own rule (iPhone gives "Iphone is a concept."); each line under its input named by its
  *        aria-describedby; "Make {concept}" with the name as typed, then Cancel
  *   NC3  Cancel closes the form at once, sends nothing, and focus returns to "New concept"
  *   NC4  Enter in Name or Plural presses "Make {concept}"; Enter in Description does not
  *   NC5  the lookup: once the reader stops typing, or leaves Name, one lookup-name read with { name, of: concepts, pov:
  *        everyone, limit: 50 } and no concept; no match, no box
- *   NC6  the box: named by Name's aria-describedby; CH77 (one or several); each concept's row, its name and CH78's line,
- *        "Open the concept {name}" (CH79) to that concept's page; the new row CH80; until it is chosen the slug line,
+ *   NC6  the box: named by Name's aria-describedby; CH147 (one or several); each concept's row, its name and CH148's line,
+ *        "Open the concept {name}" (CH149) to that concept's page; the new row CH150; until it is chosen the slug line,
  *        Plural, Description and the filled button are hidden, only Cancel shows, and Enter sends nothing
- *   NC7  already made here: CH81 for the instance's own, CH81's firmware form and "made by the firmware" for set; the
+ *   NC7  already made here: CH151 for the instance's own, CH151's firmware form and "made by the firmware" for set; the
  *        row's "Open the concept {name}"; no third choice and nothing to send
  *   NC8  making: "Making {name}…" with every control disabled; one JSON POST of { name }, Plural and Description sent
  *        only when not blank
@@ -48,19 +48,19 @@
  *        on it; the toast CH35 with the stored name, "See the change", Close (CH64), no "Open {name}", the tick; the
  *        Overview shows the names and description given; back on Concepts the table lists the new concept
  *   NC10 the toast keeps the page it was shown for across the navigation, and goes when the reader leaves that page
- *   NC11 already-exists found only at the end: that concept's Elements tab with focus on "New element", the toast CH82
- *        by what differs and by firmware, Close alone named CH83, no "See the change", no tick
- *   NC12 bad-name: CH84 under the input the refusal names, by the reason the operation's own check finds, before the
+ *   NC11 already-exists found only at the end: that concept's Elements tab with focus on "New element", the toast CH152
+ *        by what differs and by firmware, Close alone named CH153, no "See the change", no tick
+ *   NC12 bad-name: CH154 under the input the refusal names, by the reason the operation's own check finds, before the
  *        input's own line; aria-invalid, the 2 px edge class, aria-describedby naming the problem first; focus there;
- *        no panel; an empty Name sends nothing and reads CH84's first form; the next Make clears the line
- *   NC13 bad-description: CH85 under Description, in the same way
- *   NC14 key-in-use: the alert at the top of the form, CH86's title with the typed name and its sentence naming the
+ *        no panel; an empty Name sends nothing and reads CH154's first form; the next Make clears the line
+ *   NC13 bad-description: CH155 under Description, in the same way
+ *   NC14 key-in-use: the alert at the top of the form, CH156's title with the typed name and its sentence naming the
  *        holder and the key in mono, or its third form with the key create-concept gives; no control; focus on Name
- *   NC15 not-installed: CH86's title and CH87, no control
+ *   NC15 not-installed: CH156's title and CH157, no control
  *   NC16 the other refusals: protected-concept CH47 with the typed concept; unreached CH52 with "Try again" sending the
  *        same inputs; any other CH43, CH54 and CH53 opening the code alone; everything typed stays; no operation's words,
  *        design numbers or command names
- *   NC17 an empty Concepts table: L16's title and CH88 for the owner and an admin, "New concept" still in the head; L16
+ *   NC17 an empty Concepts table: L16's title and CH158 for the owner and an admin, "New concept" still in the head; L16
  *        for any other reader
  *   NC18 the files and the looks: ConceptsPage passes role to ConceptsTable alone; NewConceptForm reuses the shared
  *        pieces and not slugOf; the shared form's rules fixed once to the drawing's values (owner decision 1: input up to
@@ -68,8 +68,8 @@
  *        side margins on the failure panel in a change form); the concept form's block; the two toasts' flex bases;
  *        no motion, nothing red outside the panel
  *
- * EXPECTED at Test Design: NC1 to NC17 fail at the first thing story 7 adds that the page lacks: the "New concept"
- * control (NC1 to NC16), or CH88 for a writer (NC17). NC18 at the missing ui/src/pages/explorer/NewConceptForm.jsx and
+ * EXPECTED at Test Design: NC1 to NC17 fail at the first thing story 15 adds that the page lacks: the "New concept"
+ * control (NC1 to NC16), or CH158 for a writer (NC17). NC18 at the missing ui/src/pages/explorer/NewConceptForm.jsx and
  * the first shared rule that still holds the old value.
  */
 
@@ -84,7 +84,7 @@ const TOAST_CONTEXT = path.join(EXPLORER, 'ToastContext.jsx');
 const GRAPH_CONTEXT = path.join(EXPLORER, 'GraphContext.jsx');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/NewConcept.dc.html');
-const ADR = 'ADR tapestry-explorer-change/0007';
+const ADR = 'ADR tapestry-explorer-change/0015';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -135,9 +135,9 @@ function W() {
     CH1: one('CH1'), CH2: one('CH2'), CH15: words('CH15'), CH16: one('CH16'), CH17: words('CH17'), CH26: words('CH26'), CH27: one('CH27'),
     CH32: words('CH32'), CH34: one('CH34'), CH35: one('CH35'), CH36: one('CH36'), CH43: one('CH43'), CH47: one('CH47'), CH52: one('CH52'),
     CH53: words('CH53'), CH54: one('CH54'), CH63: one('CH63'), CH64: words('CH64'),
-    CH74: one('CH74'), CH75: one('CH75'), CH76: one('CH76'), CH77: words('CH77'), CH78: words('CH78'), CH79: one('CH79'), CH80: words('CH80'),
-    CH81: words('CH81'), CH82: words('CH82'), CH83: one('CH83'), CH84: words('CH84'), CH85: one('CH85'), CH86: words('CH86'), CH87: one('CH87'),
-    CH88: one('CH88'), L16: words('L16'), X33: words('X33'), X107: one('X107'), X127: words('X127'), CP1: words('CP1', 'Caption')[0],
+    CH144: one('CH144'), CH145: one('CH145'), CH146: one('CH146'), CH147: words('CH147'), CH148: words('CH148'), CH149: one('CH149'), CH150: words('CH150'),
+    CH151: words('CH151'), CH152: words('CH152'), CH153: one('CH153'), CH154: words('CH154'), CH155: one('CH155'), CH156: words('CH156'), CH157: one('CH157'),
+    CH158: one('CH158'), L16: words('L16'), X33: words('X33'), X107: one('X107'), X127: words('X127'), CP1: words('CP1', 'Caption')[0],
   };
   return wCache;
 }
@@ -741,7 +741,7 @@ async function openForm(p) {
 }
 const NAME = () => W().X127[0];
 const nameInput = (p) => fieldNamed(formOf(p.env.tree), NAME());
-const pluralInput = (p) => fieldNamed(formOf(p.env.tree), W().CH74);
+const pluralInput = (p) => fieldNamed(formOf(p.env.tree), W().CH144);
 const descriptionInput = (p) => fieldNamed(formOf(p.env.tree), W().X127[1]);
 async function typeIn(p, which, value) {
   const c = which(p);
@@ -825,7 +825,7 @@ test('NC2: the form: at the top of the card, its title, focus in Name, no slug i
     assert(name.props.autoFocus === true || (lastFocus(p) && lastFocus(p).props.id === name.props.id && lastFocus(p).type === 'input'), `NC2: focus goes to Name when the form opens; got ${show(lastFocus(p) && lastFocus(p).props.id)}`);
     const plural = pluralInput(p);
     const desc = descriptionInput(p);
-    assert(plural && plural.type === 'input' && labelOf(form, plural) === w.CH74, `NC2: a Plural input labelled "${w.CH74}" (CH74), with no "${w.CH16}"; got ${show(plural && labelOf(form, plural))}`);
+    assert(plural && plural.type === 'input' && labelOf(form, plural) === w.CH144, `NC2: a Plural input labelled "${w.CH144}" (CH144), with no "${w.CH16}"; got ${show(plural && labelOf(form, plural))}`);
     assert(desc && desc.type === 'textarea' && labelOf(form, desc) === W().X127[1], `NC2: a Description text area labelled "${W().X127[1]}", not required; got ${show(desc && labelOf(form, desc))}`);
     const fields = visibleAll(form, isField);
     assert(fields.length === 3, `NC2: three inputs and no slug input: Name, Plural, Description (story AC "The form"); got ${fields.length}: ${show(fields.map((f) => labelOf(form, f)))}`);
@@ -836,11 +836,11 @@ test('NC2: the form: at the top of the card, its title, focus in Name, no slug i
       const slugLine = lineReading(f, plain(fill(w.CH17[0], { slug })));
       assert(slugLine, `NC2: typed ${show(typed)}, the line under Name reads "${plain(fill(w.CH17[0], { slug }))}" (CH17), the slug create-concept makes${typed === 'C++' ? ', not story 4\'s element slug c' : ''}; the form reads ${show(flat(vtext(f)).slice(0, 300))}`);
       assert(monoTexts(slugLine).includes(slug), `NC2: the slug ${slug} is in mono; got ${show(monoTexts(slugLine))}`);
-      const pluralLine = lineReading(f, plain(fill(w.CH75, { plural: pluralWord })));
-      assert(pluralLine && bolds(pluralLine).includes(pluralWord), `NC2: under Plural, "${plain(fill(w.CH75, { plural: pluralWord }))}" (CH75), the plural in bold`);
-      const descLine = lineReading(f, fill(w.CH76, { Name: Title }));
-      assert(descLine, `NC2: under Description, "${fill(w.CH76, { Name: Title })}" (CH76), filled from the operation's own rule, not title-cased on the page (${ADR} Decision 6)`);
-      for (const [input, line, what] of [[nameInput(p), slugLine, 'Name names CH17'], [pluralInput(p), pluralLine, 'Plural names CH75'], [descriptionInput(p), descLine, 'Description names CH76']]) {
+      const pluralLine = lineReading(f, plain(fill(w.CH145, { plural: pluralWord })));
+      assert(pluralLine && bolds(pluralLine).includes(pluralWord), `NC2: under Plural, "${plain(fill(w.CH145, { plural: pluralWord }))}" (CH145), the plural in bold`);
+      const descLine = lineReading(f, fill(w.CH146, { Name: Title }));
+      assert(descLine, `NC2: under Description, "${fill(w.CH146, { Name: Title })}" (CH146), filled from the operation's own rule, not title-cased on the page (${ADR} Decision 6)`);
+      for (const [input, line, what] of [[nameInput(p), slugLine, 'Name names CH17'], [pluralInput(p), pluralLine, 'Plural names CH145'], [descriptionInput(p), descLine, 'Description names CH146']]) {
         assert(describedBy(p.env.tree, input).includes(line), `NC2: ${what} through aria-describedby; it names ${show(input && input.props['aria-describedby'])}`);
         assert(classesOf(line).includes('body-small') && classesOf(line).includes('explorer-field-note'), `NC2: ${what.split(' ')[0]}'s line is a <p class="body-small explorer-field-note"> (${ADR} Decision 6, "The lines"; .nc-line); got ${show(classesOf(line))}`);
       }
@@ -850,7 +850,7 @@ test('NC2: the form: at the top of the card, its title, focus in Name, no slug i
     await typeIn(p, descriptionInput, 'A small animal.');
     await typeIn(p, nameInput, 'Cat');
     const f = formOf(p.env.tree);
-    assert(lineReading(f, plain(fill(w.CH75, { plural: 'cats' }))) && lineReading(f, fill(w.CH76, { Name: 'Cat' })), 'NC2: CH75 and CH76 follow the Name, and stand while Plural and Description hold text');
+    assert(lineReading(f, plain(fill(w.CH145, { plural: 'cats' }))) && lineReading(f, fill(w.CH146, { Name: 'Cat' })), 'NC2: CH145 and CH146 follow the Name, and stand while Plural and Description hold text');
     const make = makeButton(p, 'Cat');
     const cancel = buttonNamed(f, w.CH27);
     assert(make && make.props['data-ds'] === 'Button' && make.props['data-variant'] === 'primary', `NC2: the filled button reads "${fill(w.CH26[3], { concept: 'Cat' })}" (CH26) with the name as typed`);
@@ -904,55 +904,55 @@ test('NC5: the Explorer looks the name up once the reader stops typing, or leave
   });
 });
 
-test('NC6: matches show the box under Name: CH77, a row for each concept with CH78\'s line and "Open the concept {name}", the new row CH80; until it is chosen only Cancel shows under the box', async () => {
+test('NC6: matches show the box under Name: CH147, a row for each concept with CH148\'s line and "Open the concept {name}", the new row CH150; until it is chosen only Cancel shows under the box', async () => {
   const w = W();
   await withPage({}, async (p) => {
     await named(p, 'dogs');
-    const first = fill(w.CH77[1], { name: 'dogs' });
+    const first = fill(w.CH147[1], { name: 'dogs' });
     const box = boxOf(p, first);
-    assert(box, `NC6: Name's aria-describedby names a box whose first line reads "${first}" (CH77, one; NewConcept.dc.html state 4); Name's aria-describedby is ${show(nameInput(p) && nameInput(p).props['aria-describedby'])}`);
+    assert(box, `NC6: Name's aria-describedby names a box whose first line reads "${first}" (CH147, one; NewConcept.dc.html state 4); Name's aria-describedby is ${show(nameInput(p) && nameInput(p).props['aria-describedby'])}`);
     const form = formOf(p.env.tree);
     assert(before(form, nameInput(p), box), 'NC6: the box stands under Name');
-    const line = fill(FRAME, { kind: fill(w.CH78[0], { plural: 'dogs' }), who: cut8(OTHER), key: cut8(K_DOG) });
-    assert(hasText(box, line), `NC6: the row's line reads "${line}" (CH78 in the row line's frame)`);
+    const line = fill(FRAME, { kind: fill(w.CH148[0], { plural: 'dogs' }), who: cut8(OTHER), key: cut8(K_DOG) });
+    assert(hasText(box, line), `NC6: the row's line reads "${line}" (CH148 in the row line's frame)`);
     assert(visibleAll(box, (x) => flat(vtext(x)) === 'dog' && hasClass(x, 'explorer-name-taken-name')).length === 1, 'NC6: the row shows the concept\'s own name, dog, over its line');
-    const open = linkNamed(box, fill(w.CH79, { name: 'dog' }));
-    assert(open && new RegExp(`/explorer/concept/${K_DOG}(\\?|$)`).test(open.props.href), `NC6: "${fill(w.CH79, { name: 'dog' })}" (CH79) is a link to that concept's page; got ${show(open && open.props.href)}`);
-    const newRow = buttonNamed(box, fill(w.CH80[2], { name: 'dogs' }));
-    assert(newRow && newRow.props['aria-expanded'] === false, `NC6: the last row offers "${fill(w.CH80[2], { name: 'dogs' })}" (CH80), a toggle not yet chosen`);
-    assert(hasText(box, fill(w.CH80[0], { name: 'dogs' })) && hasText(box, plain(w.CH80[1])) && bolds(box).includes('word'), `NC6: the new row reads "${fill(w.CH80[0], { name: 'dogs' })}" over "${plain(w.CH80[1])}", word in bold`);
+    const open = linkNamed(box, fill(w.CH149, { name: 'dog' }));
+    assert(open && new RegExp(`/explorer/concept/${K_DOG}(\\?|$)`).test(open.props.href), `NC6: "${fill(w.CH149, { name: 'dog' })}" (CH149) is a link to that concept's page; got ${show(open && open.props.href)}`);
+    const newRow = buttonNamed(box, fill(w.CH150[2], { name: 'dogs' }));
+    assert(newRow && newRow.props['aria-expanded'] === false, `NC6: the last row offers "${fill(w.CH150[2], { name: 'dogs' })}" (CH150), a toggle not yet chosen`);
+    assert(hasText(box, fill(w.CH150[0], { name: 'dogs' })) && hasText(box, plain(w.CH150[1])) && bolds(box).includes('word'), `NC6: the new row reads "${fill(w.CH150[0], { name: 'dogs' })}" over "${plain(w.CH150[1])}", word in bold`);
     assert(!lineReading(form, plain(fill(w.CH17[0], { slug: 'dogs' }))) && !pluralInput(p) && !descriptionInput(p) && !makeButton(p, 'dogs'), 'NC6: until it is chosen, the slug line, Plural, Description and the filled button are hidden');
     assert(buttonNamed(form, w.CH27), 'NC6: only Cancel shows under the box');
     await key(p, nameInput(p), 'Enter', 'Name');
     assert(makes(p).length === 0, 'NC6: Enter sends nothing while the box waits for a choice');
-    await press(p, newRow, `"${fill(w.CH80[2], { name: 'dogs' })}"`);
-    const chosen = buttonNamed(formOf(p.env.tree), fill(w.CH80[3], { name: 'dogs' }));
-    assert(chosen && chosen.props['aria-expanded'] === true, `NC6: chosen, it reads "${fill(w.CH80[3], { name: 'dogs' })}"`);
-    assert(pluralInput(p) && descriptionInput(p) && makeButton(p, 'dogs') && lineReading(formOf(p.env.tree), plain(fill(w.CH75, { plural: 'dogss' }))), 'NC6: chosen, the rest shows, CH75 saying the plural left empty would be dogss');
+    await press(p, newRow, `"${fill(w.CH150[2], { name: 'dogs' })}"`);
+    const chosen = buttonNamed(formOf(p.env.tree), fill(w.CH150[3], { name: 'dogs' }));
+    assert(chosen && chosen.props['aria-expanded'] === true, `NC6: chosen, it reads "${fill(w.CH150[3], { name: 'dogs' })}"`);
+    assert(pluralInput(p) && descriptionInput(p) && makeButton(p, 'dogs') && lineReading(formOf(p.env.tree), plain(fill(w.CH145, { plural: 'dogss' }))), 'NC6: chosen, the rest shows, CH145 saying the plural left empty would be dogss');
     await press(p, chosen, 'the chosen new row');
     assert(!pluralInput(p) && !makeButton(p, 'dogs'), 'NC6: pressed again, the rest hides');
   });
   await withPage({}, async (p) => {
     await named(p, 'dog');
-    const box = boxOf(p, fill(w.CH77[0], { n: 2, name: 'dog' }));
-    assert(box, `NC6: two concepts named dog: "${fill(w.CH77[0], { n: 2, name: 'dog' })}" (CH77, several; state 3)`);
-    const opens = linksIn(box).filter((a) => flat(vtext(a)) === fill(w.CH79, { name: 'dog' }));
+    const box = boxOf(p, fill(w.CH147[0], { n: 2, name: 'dog' }));
+    assert(box, `NC6: two concepts named dog: "${fill(w.CH147[0], { n: 2, name: 'dog' })}" (CH147, several; state 3)`);
+    const opens = linksIn(box).filter((a) => flat(vtext(a)) === fill(w.CH149, { name: 'dog' }));
     assert(opens.length === 2 && new RegExp(K_DOG).test(opens[0].props.href), `NC6: a row for each, by name then key; got ${show(opens.map((a) => a.props.href))}`);
   });
 });
 
-test('NC7: already made here: CH81 for the instance\'s own, its firmware form for set; the row\'s "Open the concept {name}"; no third choice, nothing to send', async () => {
+test('NC7: already made here: CH151 for the instance\'s own, its firmware form for set; the row\'s "Open the concept {name}"; no third choice, nothing to send', async () => {
   const w = W();
-  for (const [name, form, who, key] of [['pet', 0, 'you', K_PET], ['set', 1, w.CH78[1], K_SET]]) {
+  for (const [name, form, who, key] of [['pet', 0, 'you', K_PET], ['set', 1, w.CH148[1], K_SET]]) {
     await withPage({}, async (p) => {
       await named(p, name);
-      const first = fill(w.CH81[form], { concept: name });
+      const first = fill(w.CH151[form], { concept: name });
       const box = boxOf(p, first);
-      assert(box, `NC7: ${name}: the box reads "${plain(first)}" (CH81${form ? ', firmware' : ''})`);
+      assert(box, `NC7: ${name}: the box reads "${plain(first)}" (CH151${form ? ', firmware' : ''})`);
       assert(bolds(box).includes(name), `NC7: ${name} is bold in it`);
-      assert(hasText(box, fill(FRAME, { kind: fill(w.CH78[0], { plural: `${name}s` }), who, key: cut8(key) })), `NC7: the row reads "made by ${who}"`);
-      assert(linkNamed(box, fill(w.CH79, { name })), `NC7: the row offers "${fill(w.CH79, { name })}"`);
-      assert(!buttonsIn(box).some((b) => flat(vtext(b)).startsWith(plain(w.CH80[2]).split('{name}')[0].trim())), 'NC7: no third choice');
+      assert(hasText(box, fill(FRAME, { kind: fill(w.CH148[0], { plural: `${name}s` }), who, key: cut8(key) })), `NC7: the row reads "made by ${who}"`);
+      assert(linkNamed(box, fill(w.CH149, { name })), `NC7: the row offers "${fill(w.CH149, { name })}"`);
+      assert(!buttonsIn(box).some((b) => flat(vtext(b)).startsWith(plain(w.CH150[2]).split('{name}')[0].trim())), 'NC7: no third choice');
       assert(!pluralInput(p) && !makeButton(p, name), 'NC7: no Plural, no filled button');
       await key(p, nameInput(p), 'Enter', 'Name');
       assert(makes(p).length === 0, 'NC7: Enter sends nothing');
@@ -1041,13 +1041,13 @@ test('NC10: the toast keeps the page it was shown for across the navigation, and
   });
 });
 
-test('NC11: already-exists found only at the end: that concept\'s Elements tab with focus on "New element"; CH82 by what differs and by firmware; Close alone, named CH83; no tick', async () => {
+test('NC11: already-exists found only at the end: that concept\'s Elements tab with focus on "New element"; CH152 by what differs and by firmware; Close alone, named CH153; no tick', async () => {
   const w = W();
   const cases = [
-    ['nothing differs', existing('tk-dog'), 'dog', w.CH82[0]],
-    ['the description differs', existing('tk-dog', ['description']), 'dog', `${w.CH82[0]} ${fill(w.CH82[2], { input: 'description' })}`],
-    ['both differ', existing('tk-dog', ['plural', 'description']), 'dog', `${w.CH82[0]} ${w.CH82[3]}`],
-    ['firmware\'s set', existing('tk-set', [], true), 'set', w.CH82[1]],
+    ['nothing differs', existing('tk-dog'), 'dog', w.CH152[0]],
+    ['the description differs', existing('tk-dog', ['description']), 'dog', `${w.CH152[0]} ${fill(w.CH152[2], { input: 'description' })}`],
+    ['both differ', existing('tk-dog', ['plural', 'description']), 'dog', `${w.CH152[0]} ${w.CH152[3]}`],
+    ['firmware\'s set', existing('tk-set', [], true), 'set', w.CH152[1]],
   ];
   for (const [what, answer, concept, template] of cases) {
     // The box did not show it: the lookup found nothing (the concept was made while the form was open).
@@ -1059,11 +1059,11 @@ test('NC11: already-exists found only at the end: that concept\'s Elements tab w
       assert(lastFocus(p) && flat(vtext(lastFocus(p))) === w.CH1, `NC11 (${what}): focus is on "${w.CH1}"`);
       const t = toastOf(p.env.tree);
       const want = plain(fill(template, { concept }));
-      assert(t && flat(vtext(t)).startsWith(want), `NC11 (${what}): the toast reads "${want}" (CH82); got ${show(t && flat(vtext(t)))}`);
+      assert(t && flat(vtext(t)).startsWith(want), `NC11 (${what}): the toast reads "${want}" (CH152); got ${show(t && flat(vtext(t)))}`);
       assert(bolds(t).includes(concept), `NC11 (${what}): ${concept} is bold`);
       assert(!linkNamed(t, w.CH34) && linksIn(t).length === 0, `NC11 (${what}): no "${w.CH34}" and no other link: no change was recorded`);
       const close = buttonsIn(t);
-      assert(close.length === 1 && flat(vtext(close[0])) === w.CH64[0] && close[0].props['aria-label'] === fill(w.CH83, { concept }), `NC11 (${what}): "${w.CH64[0]}" alone, named "${fill(w.CH83, { concept })}" (CH83)`);
+      assert(close.length === 1 && flat(vtext(close[0])) === w.CH64[0] && close[0].props['aria-label'] === fill(w.CH153, { concept }), `NC11 (${what}): "${w.CH64[0]}" alone, named "${fill(w.CH153, { concept })}" (CH153)`);
       assert(all(t, (x) => x.type === 'svg').length === 0, `NC11 (${what}): no tick, as the drawing's state 10 draws none (owner decision 3)`);
     });
   }
@@ -1071,15 +1071,15 @@ test('NC11: already-exists found only at the end: that concept\'s Elements tab w
 
 // ── NC12 to NC16: refused ────────────────────────────────────────────────────────────────────────────────────────
 
-test('NC12: bad-name: CH84 under the input the refusal names, by the operation\'s own reason, before its own line; aria-invalid and aria-describedby; focus there; no panel', async () => {
+test('NC12: bad-name: CH154 under the input the refusal names, by the operation\'s own reason, before its own line; aria-invalid and aria-describedby; focus there; no panel', async () => {
   const w = W();
   const badName = (input) => refused(400, 'bad-name', { input });
   const cases = [
-    ['no slug, Name', { name: '!!!' }, 'name', fill(w.CH84[1], { input: 'name' }), plain(fill(w.CH17[0], { slug: '!!!' }))],
-    ['too long, Name', { name: 'x'.repeat(201) }, 'name', fill(w.CH84[2], { input: 'name', n: 201 }), null],
-    ['an invisible character, Name', { name: 'bea​gle' }, 'name', fill(w.CH84[3], { input: 'name' }), null],
-    ['no slug, Plural', { name: 'Owl', plural: '!!!' }, 'plural', fill(w.CH84[1], { input: 'plural' }), plain(fill(w.CH75, { plural: 'owls' }))],
-    ['a reason the Explorer can\'t tell', { name: 'Owl' }, 'name', fill(w.CH84[4], { input: 'name' }), null],
+    ['no slug, Name', { name: '!!!' }, 'name', fill(w.CH154[1], { input: 'name' }), plain(fill(w.CH17[0], { slug: '!!!' }))],
+    ['too long, Name', { name: 'x'.repeat(201) }, 'name', fill(w.CH154[2], { input: 'name', n: 201 }), null],
+    ['an invisible character, Name', { name: 'bea​gle' }, 'name', fill(w.CH154[3], { input: 'name' }), null],
+    ['no slug, Plural', { name: 'Owl', plural: '!!!' }, 'plural', fill(w.CH154[1], { input: 'plural' }), plain(fill(w.CH145, { plural: 'owls' }))],
+    ['a reason the Explorer can\'t tell', { name: 'Owl' }, 'name', fill(w.CH154[4], { input: 'name' }), null],
   ];
   for (const [what, typed, input, line, ownLine] of cases) {
     await withPage({ answers: { make: badName(input) } }, async (p) => {
@@ -1089,7 +1089,7 @@ test('NC12: bad-name: CH84 under the input the refusal names, by the operation\'
       const field = input === 'name' ? nameInput(p) : pluralInput(p);
       const form = formOf(p.env.tree);
       const problem = visibleAll(form, (x) => x.type === 'p' && hasClass(x, 'explorer-problem') && flat(vtext(x)).startsWith(plain(line)))[0];
-      assert(problem, `NC12 (${what}): "${plain(line)}" (CH84) stands under ${input} in a p.explorer-problem; the form reads ${show(flat(vtext(form)).slice(0, 300))}`);
+      assert(problem, `NC12 (${what}): "${plain(line)}" (CH154) stands under ${input} in a p.explorer-problem; the form reads ${show(flat(vtext(form)).slice(0, 300))}`);
       assert(bolds(problem).includes(boldParts(line)[0]), `NC12 (${what}): "${boldParts(line)[0]}" in bold`);
       if (ownLine) {
         const own = lineReading(form, ownLine);
@@ -1111,13 +1111,13 @@ test('NC12: bad-name: CH84 under the input the refusal names, by the operation\'
       assert(leaks(p.env.tree).length === 0, `NC12 (${what}): no page shows ${leaks(p.env.tree).join(', ')}`);
     });
   }
-  // An empty Name: CH84's first form, with no call.
+  // An empty Name: CH154's first form, with no call.
   await withPage({}, async (p) => {
     await openForm(p);
     await makeIt(p, '');
     const form = formOf(p.env.tree);
     assert(makes(p).length === 0, 'NC12: an empty Name sends nothing (story 4\'s noName path)');
-    assert(visibleAll(form, (x) => hasClass(x, 'explorer-problem') && flat(vtext(x)) === plain(w.CH84[0])).length === 1, `NC12: "${plain(w.CH84[0])}" (CH84) under Name`);
+    assert(visibleAll(form, (x) => hasClass(x, 'explorer-problem') && flat(vtext(x)) === plain(w.CH154[0])).length === 1, `NC12: "${plain(w.CH154[0])}" (CH154) under Name`);
     assert(lastFocus(p) && lastFocus(p).props.id === nameInput(p).props.id, 'NC12: focus goes to Name');
   });
   // The next Make clears the line.
@@ -1130,7 +1130,7 @@ test('NC12: bad-name: CH84 under the input the refusal names, by the operation\'
   });
 });
 
-test('NC13: bad-description: CH85 under Description, aria-invalid, named first by its aria-describedby, focus there', async () => {
+test('NC13: bad-description: CH155 under Description, aria-invalid, named first by its aria-describedby, focus there', async () => {
   const w = W();
   await withPage({ answers: { make: refused(400, 'bad-description', { input: 'description' }) } }, async (p) => {
     await named(p, 'Owl');
@@ -1138,9 +1138,9 @@ test('NC13: bad-description: CH85 under Description, aria-invalid, named first b
     await makeIt(p, 'Owl');
     const form = formOf(p.env.tree);
     const field = descriptionInput(p);
-    const problem = visibleAll(form, (x) => x.type === 'p' && hasClass(x, 'explorer-problem') && flat(vtext(x)) === plain(w.CH85))[0];
-    assert(problem, `NC13: "${plain(w.CH85)}" (CH85) under Description`);
-    assert(before(form, problem, lineReading(form, fill(w.CH76, { Name: 'Owl' }))), 'NC13: before Description\'s own line');
+    const problem = visibleAll(form, (x) => x.type === 'p' && hasClass(x, 'explorer-problem') && flat(vtext(x)) === plain(w.CH155))[0];
+    assert(problem, `NC13: "${plain(w.CH155)}" (CH155) under Description`);
+    assert(before(form, problem, lineReading(form, fill(w.CH146, { Name: 'Owl' }))), 'NC13: before Description\'s own line');
     assert(field.props['aria-invalid'] === true || field.props['aria-invalid'] === 'true', 'NC13: Description is aria-invalid');
     const named1 = describedBy(p.env.tree, field)[0];
     assert(named1 && (named1 === problem || contains(named1, problem)), 'NC13: its aria-describedby names the problem first');
@@ -1152,8 +1152,8 @@ test('NC13: bad-description: CH85 under Description, aria-invalid, named first b
 test('NC14: key-in-use: the alert at the top of the form names the concept that holds the key, or says another does; no control; focus on Name', async () => {
   const w = W();
   for (const [what, extra, sentence] of [
-    ['with its holder', { holder: HOLDER }, fill(w.CH86[1], { holder: 'kennel', key: 'dogHouse', name: 'dog house' })],
-    ['with no holder', {}, fill(w.CH86[2], { key: 'dogHouse', name: 'dog house' })],
+    ['with its holder', { holder: HOLDER }, fill(w.CH156[1], { holder: 'kennel', key: 'dogHouse', name: 'dog house' })],
+    ['with no holder', {}, fill(w.CH156[2], { key: 'dogHouse', name: 'dog house' })],
   ]) {
     await withPage({ answers: { make: refused(409, 'key-in-use', extra) } }, async (p) => {
       await named(p, 'dog house');
@@ -1163,7 +1163,7 @@ test('NC14: key-in-use: the alert at the top of the form names the concept that 
       assert(a, `NC14 (${what}): a failure panel with the role alert`);
       assert(before(form, a, nameInput(p)), `NC14 (${what}): at the top of the form, above Name`);
       const t = flat(vtext(a));
-      assert(t.startsWith(fill(w.CH86[0], { name: 'dog house' })), `NC14 (${what}): its title reads "${fill(w.CH86[0], { name: 'dog house' })}" (CH86) with the typed name; got ${show(t)}`);
+      assert(t.startsWith(fill(w.CH156[0], { name: 'dog house' })), `NC14 (${what}): its title reads "${fill(w.CH156[0], { name: 'dog house' })}" (CH156) with the typed name; got ${show(t)}`);
       assert(t.includes(plain(sentence)), `NC14 (${what}): then "${plain(sentence)}"; got ${show(t)}`);
       assert(monoTexts(a).includes('dogHouse'), `NC14 (${what}): the key in mono`);
       if (extra.holder) assert(bolds(a).includes('kennel'), 'NC14: the holder in bold');
@@ -1175,14 +1175,14 @@ test('NC14: key-in-use: the alert at the top of the form names the concept that 
   }
 });
 
-test('NC15: not-installed: CH86\'s title and CH87, no control', async () => {
+test('NC15: not-installed: CH156\'s title and CH157, no control', async () => {
   const w = W();
   await withPage({ answers: { make: refused(409, 'not-installed') } }, async (p) => {
     await named(p, 'Owl');
     await makeIt(p, 'Owl');
     const a = alertOf(formOf(p.env.tree));
     const t = a ? flat(vtext(a)) : '';
-    assert(t.startsWith(fill(w.CH86[0], { name: 'Owl' })) && t.includes(fill(w.CH87, { name: 'Owl' })), `NC15: the panel reads "${fill(w.CH86[0], { name: 'Owl' })}" then "${fill(w.CH87, { name: 'Owl' })}"; got ${show(t)}`);
+    assert(t.startsWith(fill(w.CH156[0], { name: 'Owl' })) && t.includes(fill(w.CH157, { name: 'Owl' })), `NC15: the panel reads "${fill(w.CH156[0], { name: 'Owl' })}" then "${fill(w.CH157, { name: 'Owl' })}"; got ${show(t)}`);
     assert(buttonsIn(a).length === 0, 'NC15: no "Try again": the same press is refused until the firmware is installed');
   });
 });
@@ -1234,19 +1234,19 @@ test('NC16: the other refusals: CH47 for a held change; CH52 with "Try again" fo
 
 // ── NC17: an empty Concepts table ────────────────────────────────────────────────────────────────────────────────
 
-test('NC17: an empty Concepts table reads L16\'s title and CH88 for the owner and an admin, "New concept" still in the head; L16 for any other reader', async () => {
+test('NC17: an empty Concepts table reads L16\'s title and CH158 for the owner and an admin, "New concept" still in the head; L16 for any other reader', async () => {
   const w = W();
   const empty = (G) => { G.concepts.clear(); };
   await withPage({ role: 'signed-in', mutate: empty }, async (p) => {
     const card = tableCard(p.env.tree);
     assert(card && hasText(card, w.L16[0]) && hasText(card, fill(w.L16[1], { graph: 'this graph' })), `NC17: any other reader reads L16: "${w.L16[0]}" and "${fill(w.L16[1], { graph: 'this graph' })}"`);
-    assert(!flat(vtext(card)).includes(plain(w.CH88)) && !newConcept(p), 'NC17: not CH88, and no control');
+    assert(!flat(vtext(card)).includes(plain(w.CH158)) && !newConcept(p), 'NC17: not CH158, and no control');
   });
   for (const role of ['owner', 'admin']) {
     await withPage({ role, mutate: empty }, async (p) => {
       const card = tableCard(p.env.tree);
       assert(card && hasText(card, w.L16[0]), `NC17 (${role}): (the path under test) the empty table reads L16's title "${w.L16[0]}"`);
-      assert(hasText(card, plain(w.CH88)), `NC17 (${role}): its body reads "${plain(w.CH88)}" (CH88; drawing state 11) in place of L16's`);
+      assert(hasText(card, plain(w.CH158)), `NC17 (${role}): its body reads "${plain(w.CH158)}" (CH158; drawing state 11) in place of L16's`);
       assert(!flat(vtext(card)).includes(fill(w.L16[1], { graph: 'this graph' })), `NC17 (${role}): not L16's body, which sends the reader to the Dashboard`);
       assert(newConcept(p), `NC17 (${role}): "${w.CH2}" still stands in the head`);
     });
@@ -1301,7 +1301,7 @@ test('NC18: the files and the looks: the control in ConceptsTable alone; NewConc
   if (!/<ConceptsTable[^>]*\brole\b/.test(page)) wrong.push('ConceptsPage.jsx reads role from the outlet context and passes it to ConceptsTable');
   if (/<TapestryConceptsTable[^>]*\brole\b/.test(page)) wrong.push('TapestryConceptsTable gets no role');
   const tap = code('TapestryConceptsTable.jsx');
-  if (/CH2\b|NewConceptForm|CH88/.test(tap)) wrong.push('TapestryConceptsTable.jsx holds no "New concept", no form and no CH88');
+  if (/CH2\b|NewConceptForm|CH158/.test(tap)) wrong.push('TapestryConceptsTable.jsx holds no "New concept", no form and no CH158');
   if (!/className/.test((code('ChangeForm.jsx').match(/function ChangeForm\(\{[^}]*\}/) || [''])[0])) wrong.push('ChangeForm takes an optional className');
   if (!/\bsentence\b/.test((code('ChangeFailure.jsx').match(/function ChangeFailure\(\{[^}]*\}/) || [''])[0])) wrong.push('ChangeFailure takes sentence');
   if (!/function Toast\(\{[^}]*\btick\b/.test(code('Toast.jsx'))) wrong.push('Toast takes tick (default true), and draws no tick when it is false');
@@ -1353,7 +1353,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-change #7: make a concept${NL}`);
+  console.log(`${NL}tapestry-explorer-change #15: make a concept${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

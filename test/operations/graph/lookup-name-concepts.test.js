@@ -2,10 +2,10 @@
 /**
  * graph lookup-name with of=concepts: the concepts of the graph whose singular or plural name is a name, case aside, and
  * the concept create-concept would answer already-exists with — its own suite, run by test/operations.test.js.
- *   Story: engineering-team/stories/tapestry-explorer-change/7-make-a-concept.md (AC "The name is taken", "Already made
+ *   Story: engineering-team/stories/tapestry-explorer-change/15-make-a-concept.md (AC "The name is taken", "Already made
  *          here")
- *   ADR:   engineering-team/decisions/tapestry-explorer-change/0007-make-a-concept.md (Decisions 2 and 3)
- *   Plan:  engineering-team/stories/tapestry-explorer-change/7-make-a-concept.test-plan.md (LC1 to LC10)
+ *   ADR:   engineering-team/decisions/tapestry-explorer-change/0015-make-a-concept.md (Decisions 2 and 3)
+ *   Plan:  engineering-team/stories/tapestry-explorer-change/15-make-a-concept.test-plan.md (LC1 to LC10)
  *
  * Stack-free. Runs through test/helpers/operationsHarness.js over test/helpers/cypherGraphFake.js (engine 'cypher', as
  * lookup-name's own suite runs), on test/helpers/conceptGraph.js's seed ("own" = the assistant's, TA):
@@ -60,7 +60,7 @@ const CONCEPTS = path.join(ROOT, 'src/operations/catalog/graph/_concepts.js');
 const CREATE_DECL = path.join(ROOT, 'src/operations/catalog/graph/create-concept.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const SKILL = path.join(ROOT, 'clients/cli/skill/SKILL.md');
-const ADR = 'ADR tapestry-explorer-change/0007';
+const ADR = 'ADR tapestry-explorer-change/0015';
 
 const qs = (params) => {
   const u = new URLSearchParams();
@@ -168,7 +168,7 @@ test('LC1: lookup-name takes `of` (nodes or concepts); a match\'s names and firm
   assert(typeof K.repeatOf === 'function', `LC1: _concepts.js exports repeatOf(own, name, ta) (${ADR} Decision 3); it exports ${show(Object.keys(K).filter((n) => /repeat|standing/i.test(n)))}`);
   const strip = (f) => S.stripComments(fs.readFileSync(f, 'utf8'));
   assert(/repeatOf\s*\(/.test(strip(CREATE_DECL)), 'LC1: create-concept finds its repeat through K.repeatOf (a refactor with no change in behaviour)');
-  assert(/repeatOf\s*\(/.test(strip(DECL)), 'LC1: lookup-name\'s concept mode finds the repeat through K.repeatOf, so CH81 shows exactly when create-concept would answer already-exists');
+  assert(/repeatOf\s*\(/.test(strip(DECL)), 'LC1: lookup-name\'s concept mode finds the repeat through K.repeatOf, so CH151 shows exactly when create-concept would answer already-exists');
 });
 
 // ── LC2 to LC4 ──

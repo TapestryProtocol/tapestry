@@ -2,10 +2,10 @@
 /**
  * One set of name rules, run by graph create-concept and by the Explorer's new-concept form — its own suite, run by
  * test/operations.test.js.
- *   Story: engineering-team/stories/tapestry-explorer-change/7-make-a-concept.md (AC "The form": the slug line, the line
+ *   Story: engineering-team/stories/tapestry-explorer-change/15-make-a-concept.md (AC "The form": the slug line, the line
  *          under Plural; the design addition's line under Description)
- *   ADR:   engineering-team/decisions/tapestry-explorer-change/0007-make-a-concept.md (Decision 1)
- *   Plan:  engineering-team/stories/tapestry-explorer-change/7-make-a-concept.test-plan.md (NR1 to NR6)
+ *   ADR:   engineering-team/decisions/tapestry-explorer-change/0015-make-a-concept.md (Decision 1)
+ *   Plan:  engineering-team/stories/tapestry-explorer-change/15-make-a-concept.test-plan.md (NR1 to NR6)
  *
  * Stack-free. NR4 runs graph create-concept through test/helpers/operationsHarness.js over test/helpers/graphFake.js on
  * test/helpers/conceptGraph.js's seed, so the preview is held to what the operation makes, not to a copy of it.
@@ -36,7 +36,7 @@ const C = require('../../helpers/conceptGraph');
 const { ROOT, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: one set of concept name rules');
 
-const ADR = 'ADR tapestry-explorer-change/0007';
+const ADR = 'ADR tapestry-explorer-change/0015';
 const SLUG = path.join(ROOT, 'src/lib/slug.js');
 const DTAG = path.join(ROOT, 'src/lib/dtag.js');
 const NAMES = path.join(ROOT, 'src/lib/conceptNames.js');
@@ -126,7 +126,7 @@ test('NR4: previewOf gives the slug, plural, description and key create-concept 
   assert(previewOf('C++').slug === 'c++', `NR4: "C++" previews the slug c++ (CN.toSlugName), the concept's own; got ${show(previewOf('C++').slug)}`);
   const { slugOf } = fresh(CHANGE);
   assert(slugOf('C++') === 'c' && previewOf('C++').slug !== slugOf('C++'), 'NR4: and not story 4\'s element slug, explorerChange.slugOf, which gives c: the new-concept form must not reuse slugOf');
-  assert(previewOf('dogs').plural === 'dogss', `NR4: typed dogs, the plural left empty reads dogss (CH75's reason to be); got ${show(previewOf('dogs').plural)}`);
+  assert(previewOf('dogs').plural === 'dogss', `NR4: typed dogs, the plural left empty reads dogss (CH145's reason to be); got ${show(previewOf('dogs').plural)}`);
   for (const blank of ['', '   ']) {
     const p = previewOf(blank);
     assert(p && p.slug === '' && p.plural === '' && p.description === '' && p.key === '', `NR4: previewOf(${show(blank)}) gives '' for every value, as the drawing's script does; got ${show(p)}`);

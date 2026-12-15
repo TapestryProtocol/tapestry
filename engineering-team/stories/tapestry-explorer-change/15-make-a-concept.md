@@ -1,10 +1,10 @@
-# Story 7: Make a concept
+# Story 15: Make a concept
 
 **Status:** Approved
 **Created:** 2026-12-15
 **Type:** Feature
 
-**Epic:** `tapestry-explorer-change` (#7), `engineering-team/epics/tapestry-explorer-change.md`
+**Epic:** `tapestry-explorer-change` (#15), `engineering-team/epics/tapestry-explorer-change.md`
 **Book:** `engineering-team/audits/tapestry-explorer-change-the-graph/book.md` (PRD-backed)
 **Loom:** A12.6 (https://loom.brainstorm.world/t/A12.6).
 **Depends on:** this epic's story 3, "A new concept requires only an element's name and slug" (Loom A12.4), Done. Story 4, "Make a new element, and the pieces every change shares" (the change control, the form, sending a change, the toast, the refusal panel), Done. Story 5, "The name is taken" (the box under Name and the read that looks a name up), Done. A short design addition for the new-concept form, not yet written (see "What is not yet designed").
@@ -86,6 +86,6 @@ The design round (Loom A12.1) gave this task its control, its place and three st
 - **Placement and focus.** Which tab the reader lands on, and where focus goes there (Open question 3).
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/tapestry-explorer-change/0007-make-a-concept.md`
-- Test plan: `engineering-team/stories/tapestry-explorer-change/7-make-a-concept.test-plan.md`
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0015-make-a-concept.md`
+- Test plan: `engineering-team/stories/tapestry-explorer-change/15-make-a-concept.test-plan.md`
 - Review: (filled in after Review phase)

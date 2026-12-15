@@ -2,10 +2,10 @@
 /**
  * graph create-concept's key-in-use carries the concept that holds the key, and its repeat is found by one rule shared
  * with lookup-name — its own suite, run by test/operations.test.js.
- *   Story: engineering-team/stories/tapestry-explorer-change/7-make-a-concept.md (AC "Refused": key-in-use "names the
+ *   Story: engineering-team/stories/tapestry-explorer-change/15-make-a-concept.md (AC "Refused": key-in-use "names the
  *          concept that holds the key")
- *   ADR:   engineering-team/decisions/tapestry-explorer-change/0007-make-a-concept.md (Decisions 3 and 4)
- *   Plan:  engineering-team/stories/tapestry-explorer-change/7-make-a-concept.test-plan.md (KH1 to KH4)
+ *   ADR:   engineering-team/decisions/tapestry-explorer-change/0015-make-a-concept.md (Decisions 3 and 4)
+ *   Plan:  engineering-team/stories/tapestry-explorer-change/15-make-a-concept.test-plan.md (KH1 to KH4)
  *
  * Stack-free. KH1 runs graph create-concept through test/helpers/operationsHarness.js over test/helpers/graphFake.js on
  * test/helpers/conceptGraph.js's seed: web3 is made, then web 3, whose key web3 is web3's. KH2 to KH4 load the modules.
@@ -30,7 +30,7 @@ const C = require('../../helpers/conceptGraph');
 const { ROOT, TA, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph create-concept, key-in-use\'s holder and the repeat rule');
 
-const ADR = 'ADR tapestry-explorer-change/0007';
+const ADR = 'ADR tapestry-explorer-change/0015';
 const ROUTE = '/api/tapestry/graph/create-concept';
 const REFUSAL = path.join(ROOT, 'src/operations/refusal.js');
 const OPENAPI = path.join(ROOT, 'src/operations/openapi.js');

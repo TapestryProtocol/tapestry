@@ -1,8 +1,8 @@
-# Test Plan: Story 7 — Make a concept
+# Test Plan: Story 15 — Make a concept
 
-**Story:** `engineering-team/stories/tapestry-explorer-change/7-make-a-concept.md`
-**ADR:** `engineering-team/decisions/tapestry-explorer-change/0007-make-a-concept.md`
-**Design:** the design guide's subsection "Making a concept"; words CH2 and CH74 to CH88 (words file, section 4.9); drawing `product-team/guides/tapestry-explorer-wireframes-phase2/NewConcept.dc.html` (eleven states)
+**Story:** `engineering-team/stories/tapestry-explorer-change/15-make-a-concept.md`
+**ADR:** `engineering-team/decisions/tapestry-explorer-change/0015-make-a-concept.md`
+**Design:** the design guide's subsection "Making a concept"; words CH2 and CH144 to CH158 (words file, section 4.9); drawing `product-team/guides/tapestry-explorer-wireframes-phase2/NewConcept.dc.html` (eleven states)
 **Date:** 2026-12-15
 
 Five new suites, 48 tests, all stack-free. Three run against the operations layer through the house graph-ops harness (`test/helpers/graphOpsSuite.js`, the Cypher engine over `test/helpers/conceptGraph.js`'s seed). Two render the Explorer in Node through `test/helpers/jsxRender.js`, as every Explorer page suite does.
@@ -22,26 +22,26 @@ The operation suites are found by `test/operations.test.js` on their own. The tw
 | Criterion | Tests | File | Level |
 |---|---|---|---|
 | **Who sees the control**: owner and admin see "New concept" (CH2) at the right end of the card's head; any other reader sees none; none inside a tapestry | NC1 (the other reader and the tapestry first, each with its own positive, then owner and admin: `div.explorer-change-head`, after the CP1 caption, `explorer-text-control`) | page | rendered |
-| **The form**: at the top of the card, above the table; title CH15; focus in Name; Name with CH16; CH17 with no slug input; Plural (CH74) with CH75; Description with CH76; "Make {concept}" then Cancel | NC2 | page | rendered |
+| **The form**: at the top of the card, above the table; title CH15; focus in Name; Name with CH16; CH17 with no slug input; Plural (CH144) with CH145; Description with CH146; "Make {concept}" then Cancel | NC2 | page | rendered |
 | | the slug, plural, description and key the operation makes, the same on the page and in the operation ("C++" gives `c++`, not story 4's element slug `c`) | NR1 to NR6 | unit |
 | | what is sent: Plural and Description only when not blank | NL1, NC8 | unit, rendered |
 | **The form**: Enter presses the filled button; Cancel closes at once, asks nothing, focus returns | NC3, NC4 | page | rendered |
-| **The name is taken**: on a pause or on leaving Name, the Explorer looks up concepts by singular or plural, case aside; no box when none; the box names CH77, a row per concept (name, CH78's line, CH79 to the concept's page), the new row CH80; until chosen only Cancel shows | NC5, NC6 | page | rendered |
+| **The name is taken**: on a pause or on leaving Name, the Explorer looks up concepts by singular or plural, case aside; no box when none; the box names CH147, a row per concept (name, CH148's line, CH149 to the concept's page), the new row CH150; until chosen only Cancel shows | NC5, NC6 | page | rendered |
 | | the rows, the counts and the order | NL2, NL3 | unit |
 | | lookup-name's concept mode: matches by singular or plural, case aside; names and firmware on each match; node mode unchanged; the point of view; paging; the CLI; writes nothing | LC1 to LC10 | integration |
-| **Already made here**: CH81, or its firmware form; the row's "Open the concept {name}"; no third choice | NC7, NL4 | rendered, unit |
+| **Already made here**: CH151, or its firmware form; the row's "Open the concept {name}"; no third choice | NC7, NL4 | rendered, unit |
 | | one repeat rule shared by create-concept and lookup-name (`K.repeatOf`) | LC1, LC5, KH4 | integration, unit |
 | **Made**: "Making {name}…" (CH32) with every control disabled; the Elements tab of the new concept with CH63 and focus on "New element" (CH1); the toast CH35 with "See the change" (CH34) and Close (CH64), no "Open {name}"; the page shows the names and description; the Concepts table lists it | NC8, NC9 | page | rendered |
 | | the toast survives the navigation and leaves with its page (`at`) | NC10 | rendered |
 | | the toast's sentence, links and tick | NL5 | unit |
-| **Already made, found only at the end**: that concept's Elements tab; CH82 by what differs and by firmware; Close alone named CH83; no tick (owner decision 3) | NC11, NL6 | rendered, unit |
-| **Refused**: `bad-name` under the input it names, CH84 by reason; `bad-description` CH85; `key-in-use` CH86 naming the holder; `not-installed` CH87; `protected-concept` CH47 with the typed concept (owner decision 2); unreached CH52 with "Try again"; any other CH43, CH54, CH53 with the code alone; everything typed stays; no operation's words, design number or command name | NC12 to NC16 | page | rendered |
-| | where each refusal stands; CH84's five forms | NL7, NL8 | unit |
+| **Already made, found only at the end**: that concept's Elements tab; CH152 by what differs and by firmware; Close alone named CH153; no tick (owner decision 3) | NC11, NL6 | rendered, unit |
+| **Refused**: `bad-name` under the input it names, CH154 by reason; `bad-description` CH155; `key-in-use` CH156 naming the holder; `not-installed` CH157; `protected-concept` CH47 with the typed concept (owner decision 2); unreached CH52 with "Try again"; any other CH43, CH54, CH53 with the code alone; everything typed stays; no operation's words, design number or command name | NC12 to NC16 | page | rendered |
+| | where each refusal stands; CH154's five forms | NL7, NL8 | unit |
 | | `key-in-use` carries its holder; `Refusal` copies it; the schema documents it; `answerOf` passes `input` and `holder`, never `error` | KH1 to KH3, NL9 | integration, unit |
-| | the reason codes behind CH84 (`nameReason`) | NR5 | unit |
-| **An empty Concepts table, for a writer**: CH88 for the owner and an admin, "New concept" still in the head; L16 for any other reader | NC17 | page | rendered |
+| | the reason codes behind CH154 (`nameReason`) | NR5 | unit |
+| **An empty Concepts table, for a writer**: CH158 for the owner and an admin, "New concept" still in the head; L16 for any other reader | NC17 | page | rendered |
 | **Looks and reach**: input up to 480px and the card's width under 1024px; 16px between rows; the title an h3 in the body type at weight 600; the text area at prose width; no side margins on the failure panel in a change form (owner decision 1); the concept form's block with no motion and nothing red; the toasts' flex bases; the toast's role `status` and the panel's role `alert` | NC18 (CSS and files), NC9 to NC16 (roles), NC12 (the 2px edge class) | page | static, rendered |
-| **Words**: CH2 and CH74 to CH88 held to the words file | NW1 (and the existing W2 in `tapestry-explorer-lib.test.js`, which holds every WORDS id) | lib | unit |
+| **Words**: CH2 and CH144 to CH158 held to the words file | NW1 (and the existing W2 in `tapestry-explorer-lib.test.js`, which holds every WORDS id) | lib | unit |
 
 **Counts per criterion** (a test counted under each criterion it covers): who sees the control 1; the form 11 (NC2 to NC4, NC8, NL1, NR1 to NR6); the name is taken 14 (NC5, NC6, NL2, NL3, LC1 to LC10); already made here 4 (NC7, NL4, KH4, plus LC5); made 4 (NC8, NC9, NC10, NL5); found only at the end 2 (NC11, NL6); refused 13 (NC12 to NC16, NL7 to NL9, KH1 to KH3, NR5); empty table for a writer 1 (NC17); looks and reach 1 (NC18, plus role and edge checks inside NC9 to NC16); words 1 (NW1).
 
@@ -62,7 +62,7 @@ The looks are pinned to `NewConcept.dc.html` by line, and NC18 checks that the d
 
 Every other drawing in the folder uses `1 1 320px` for a toast's sentence; today's shared rule holds `240px`. NC18 asks only that both bases exist, and does not say which toasts take which. That choice is left to the Implementer, per ADR Decision 8's note that the two are copied from the drawing.
 
-The rows' lines and toasts are held word for word to the drawing as well. NL2 checks the three row lines at lines 132, 176 and 186, and NL6 checks the toast at line 320. NL3 and NL4 check the box's first lines, NL8 the plural problem line, NC14 the key-in-use panel, and NC17 the CH88 body.
+The rows' lines and toasts are held word for word to the drawing as well. NL2 checks the three row lines at lines 132, 176 and 186, and NL6 checks the toast at line 320. NL3 and NL4 check the box's first lines, NL8 the plural problem line, NC14 the key-in-use panel, and NC17 the CH158 body.
 
 ## Function shapes the plan pins
 
@@ -75,7 +75,7 @@ The ADR names each function and what it holds. These tests also pin the followin
 - `conceptToast(data, WORDS)` returns `{ template, name, values, change, closeLabel, tick }`. Its sentence is `fill(template, { ...values, name })`, as `Toast` fills it. `change` is truthy when "See the change" shows, `open` is never set, and `tick` is false for `already-exists` (NL5, NL6).
 - `conceptRefusalPlace(answer)` returns `name`, `plural`, `description` or `panel` (NL7).
 - `badNameLine(input, reason, n, WORDS)` returns the line as a string, or `{ line }` (NL8).
-- In WORDS, a words-file row of several strings is a list in its order. That includes CH78, `["Concept · {plural} (plural)", "the firmware"]`, which the ADR's list of arrays left out (NW1).
+- In WORDS, a words-file row of several strings is a list in its order. That includes CH148, `["Concept · {plural} (plural)", "the firmware"]`, which the ADR's list of arrays left out (NW1).
 - After a save, the navigation carries `{ focus: 'new-element' }` in its state, and the toast keeps the pathname it was shown for (NC9, NC10).
 
 ## Owner decision 1 and the existing tests
@@ -84,7 +84,7 @@ Owner decision 1 fixes the shared form's looks once. No existing story 4 to 6 te
 
 ## Edge cases
 
-- [x] Empty name: no call; CH84's first form; focus on Name (NC12). `previewOf('')` and blank names give `''` (NR4).
+- [x] Empty name: no call; CH154's first form; focus on Name (NC12). `previewOf('')` and blank names give `''` (NR4).
 - [x] A name the slug keeps only in part ("C++" gives `c++`, `!!!` gives no slug) (NR4, NC2, NC12).
 - [x] A name that is already plural ("dogs" gives plural `dogss`, and finds the concept dog by its plural) (NR4, LC2, NC6).
 - [x] Case and padding in the typed name (`'  mOUSE  '`, `CATS`) (LC2, NC6).
@@ -92,7 +92,7 @@ Owner decision 1 fixes the shared form's looks once. No existing story 4 to 6 te
 - [x] A concept made under one slug and renamed (avian to bird); firmware's concepts as repeats (LC5, KH4, NC7).
 - [x] More matches than fit on one page: paging by tapestryKey, and `more` counted past the rows (LC7, NL3).
 - [x] A cursor from one mode refused in the other (LC7).
-- [x] `key-in-use` without a holder, from an older operation: CH86's third form (NC14).
+- [x] `key-in-use` without a holder, from an older operation: CH156's third form (NC14).
 - [x] A holder of the wrong shape is dropped (KH2, NL9).
 - [x] `already-exists` with only the name differing (in case): no "not saved" sentence (NL6).
 - [x] A concept with no plural reads "Concept" alone (owner decision 4) (NL2).
@@ -145,11 +145,11 @@ npm run test:playwright
 
 ## Verification
 
-The new tests fail with the current code. Confirmed on 2026-12-15 at commit `176c5d490` (branch `A12.6-make-a-concept`), with the tests uncommitted. Each fails at what story 7 adds and nothing else. No test fails from a typo, an import error or a harness fault. The other-reader and tapestry cases in NC1, and the other-reader case in NC17, pass their own checks before the owner case fails. A throwaway probe, since deleted, confirmed that the fake graph serves a concept's Elements and Overview tabs in full.
+The new tests fail with the current code. Confirmed on 2026-12-15 at commit `176c5d490` (branch `A12.6-make-a-concept`), with the tests uncommitted. Each fails at what story 15 adds and nothing else. No test fails from a typo, an import error or a harness fault. The other-reader and tapestry cases in NC1, and the other-reader case in NC17, pass their own checks before the owner case fails. A throwaway probe, since deleted, confirmed that the fake graph serves a concept's Elements and Overview tabs in full.
 
 ```
 operations: one set of concept name rules: 0 passed, 6 failed, 0 skipped
-  FAIL NR1: src/lib/slug.js does not exist yet: slug moves out of dtag.js into a pure file of its own (ADR tapestry-explorer-change/0007 Decision 1)
+  FAIL NR1: src/lib/slug.js does not exist yet: slug moves out of dtag.js into a pure file of its own (ADR tapestry-explorer-change/0015 Decision 1)
   FAIL NR2: conceptNames.js requires ./slug alone, not ./dtag, whose hash8 needs Node's crypto (...); it requires ["./dtag"]
   FAIL NR3: conceptNames.js exports no function defaultPlural yet (...); it exports ["MAX_NAME","toSlugName","toKeyName",...]
   FAIL NR4: conceptNames.js exports no function previewOf yet (...)
@@ -157,7 +157,7 @@ operations: one set of concept name rules: 0 passed, 6 failed, 0 skipped
   FAIL NR6: ui/vite.config.js aliases @tapestry/conceptNames to src/lib/conceptNames.js (...)
 
 operations: graph lookup-name of=concepts: 0 passed, 10 failed, 0 skipped
-  FAIL LC1: lookup-name takes an input `of` (ADR tapestry-explorer-change/0007 Decision 2) ...
+  FAIL LC1: lookup-name takes an input `of` (ADR tapestry-explorer-change/0015 Decision 2) ...
   FAIL LC2-LC8, LC10: mice must answer 200; got 400 {"success":false,"error":"'of' is not an input of graph lookup-name. Its inputs: name, concept, pov, limit, cursor.","code":"unknown-input","input":"of"}
   FAIL LC9: the command exits 0; got 1
 
@@ -165,17 +165,17 @@ operations: graph create-concept, key-in-use's holder and the repeat rule: 0 pas
   FAIL KH1: the refusal carries holder {"tapestryKey":"…","name":"web3","key":"web3"}: got undefined
   FAIL KH2: a plain object with a string tapestryKey is copied, with only tapestryKey, name and key (...); got undefined
   FAIL KH3: src/operations/openapi.js's REFUSAL_SCHEMA documents holder (...)
-  FAIL KH4: _concepts.js exports repeatOf (ADR tapestry-explorer-change/0007 Decision 3); it exports ["standingAt"]
+  FAIL KH4: _concepts.js exports repeatOf (ADR tapestry-explorer-change/0015 Decision 3); it exports ["standingAt"]
 
-tapestry-explorer-change #7: the rules of the new-concept form — 0 passed, 10 failed
+tapestry-explorer-change #15: the rules of the new-concept form — 0 passed, 10 failed
   FAIL NL1-NL8: explorerChange.js exports no function conceptInputs | conceptLine | conceptBox | conceptToast | conceptRefusalPlace | badNameLine yet (...)
   FAIL NL9: bad-name keeps its input: { kind: refused, code: bad-name, input: plural }; got {"kind":"refused","code":"bad-name"}; key-in-use keeps its holder; got {"kind":"refused","code":"key-in-use"}; the header lists ...
-  FAIL NW1: WORDS has no CH2; WORDS has no CH74; ... WORDS has no CH88
+  FAIL NW1: WORDS has no CH2; WORDS has no CH144; ... WORDS has no CH158
 
-tapestry-explorer-change #7: make a concept — 0 passed, 18 failed
+tapestry-explorer-change #15: make a concept — 0 passed, 18 failed
   FAIL NC1: the owner sees "New concept" (CH2) in the Concepts card (story AC "Who sees the control")
   FAIL NC2-NC16: the Concepts card's head holds "New concept" (CH2) for the owner on the whole graph (story AC "Who sees the control"); the card's text reads "A concept is a category of words. ..."
-  FAIL NC17 (owner): its body reads "The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, ..." (CH88; drawing state 11) in place of L16's
+  FAIL NC17 (owner): its body reads "The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, ..." (CH158; drawing state 11) in place of L16's
   FAIL NC18: ui/src/pages/explorer/NewConceptForm.jsx does not exist; ConceptsPage.jsx reads role from the outlet context and passes it to ConceptsTable; ChangeForm takes an optional className; ChangeFailure takes sentence; Toast takes tick (default true) ...; ToastContext stores the page a toast is for (at); useNameLookup takes a fourth argument, extra; ElementsTable focuses "New element" from location.state.focus; .explorer .explorer-change-form .explorer-input { width: 100% } ...; got "var(--input-wide-w)"; ... { max-width: 480px }; got "100%"; ... .explorer .explorer-change-fields { gap: var(--space-4) }; got "var(--space-3)"; ... a toast's sentence takes flex: 1 1 200px ...; the toast rules hold ["240"] ...
 ```
 
