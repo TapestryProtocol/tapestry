@@ -70,6 +70,23 @@
  *   CW5  WORDS holds CH18 (its 2026-12-15 wording), CH19 and CH65 to CH71 equal to the words file, and no CH20
  * EXPECTED at Test Design for story 6: CL16 to CL20 fail at the first function explorerChange.js does not export yet
  * (descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder); CW5 at the first id WORDS lacks (CH18).
+ *
+ * Story tapestry-explorer-change #7, "Delete a node, saying first what goes with it" (ADR tapestry-explorer-change/0007
+ * Decisions 1 and 3 to 7; plan engineering-team/stories/tapestry-explorer-change/7-delete-a-node.test-plan.md) adds:
+ *   CL21 deleteAsks: true only for a writer on an own word whose place is an element; every other case false
+ *   CL22 deleteShown: true only for a done answer of would-delete or blocked
+ *   CL23 deleteRows: each relationship in order, its ends by direction (the word, a node by name and key, a tag by its
+ *        type), then the tags row; past DELETE_ROWS_SHOWN (10) rows the rest is counted in `more`
+ *   CL24 blockedFills: for one node, its name alone for CH137's first form; for more, "{n} nodes" and the first two
+ *        nodes' names joined by " and ", for its second; a key cut to 8 for a node with no name
+ *   CL25 deleteOutcome: confirm, blocked, deleted (with the first concept, letterRemains and change), gone, gate, held,
+ *        unreached and refused, never the operation's own words
+ *   CL26 answerOf keeps a protected-concept refusal's concepts on held, and gives { kind: 'held' } as before without them
+ *   CW6  WORDS holds CH14, CH50, CH55 to CH60, CH137 (both its forms) to CH140 and CH142 (its two forms without the
+ *        tags' names) equal to the words file
+ * EXPECTED at Test Design for story 7: CL21 to CL25 fail at the first function explorerChange.js does not export yet
+ * (deleteAsks, deleteShown, deleteRows, blockedFills, deleteOutcome); CL26 at held carrying no concepts; CW6 at the first
+ * id WORDS lacks (CH14).
  */
 
 const fs = require('fs');
@@ -799,6 +816,160 @@ test('CW5: WORDS holds CH18, CH19 and CH65 to CH71 as the words file gives them,
   if (ONE('CH18').startsWith('The concept **')) wrong.push('the words file\'s CH18 no longer leads with its 2026-12-15 wording');
   if ('CH20' in WORDS) wrong.push(`WORDS holds CH20, which is retired (${ADR6} Decision 8)`);
   assert(wrong.length === 0, `CW5 (${ADR6} Decision 8): ${wrong.join('; ')}`);
+});
+
+
+// ── CL21 to CL26 and CW6: deleting a node (story tapestry-explorer-change #7; ADR tapestry-explorer-change/0007) ──
+
+const ADR7 = 'ADR tapestry-explorer-change/0007';
+const SECRET = 'Rover is still an element of dog per design D9: run graph delete-node --with-links';
+const ownWord = (o = {}) => ({
+  node: { tapestryKey: 'tk-rover', name: 'Rover', address: 'a', author: 'x', own: true, ...(o.node || {}) },
+  concepts: [{ tapestryKey: 'tk-dog', name: 'dog' }],
+  place: o.place === undefined ? { as: 'element', concept: { tapestryKey: 'tk-dog', name: 'dog' } } : o.place,
+});
+
+test('CL21: deleteAsks is true only for a writer on one of the instance\'s own words whose place is an element', () => {
+  const deleteAsks = fn(lib('CL21'), 'deleteAsks', 'CL21', ADR7);
+  const wrong = [];
+  for (const role of ['owner', 'admin']) if (deleteAsks(role, ownWord()) !== true) wrong.push(`${role} on an own element: true`);
+  for (const role of ['signed-in', 'refused', null, undefined, 'guest']) if (deleteAsks(role, ownWord()) !== false) wrong.push(`role ${show(role)}: false`);
+  if (deleteAsks('owner', ownWord({ node: { own: false } })) !== false) wrong.push('another author\'s word: false');
+  for (const as of ['conceptHeader', 'jsonSchema', 'primaryProperty', 'properties', 'propertyTreeGraph', 'coreNodesGraph', 'conceptGraph', 'superset', 'set', 'property']) {
+    if (deleteAsks('owner', ownWord({ place: { as, concept: { tapestryKey: 'tk-dog', name: 'dog' } } })) !== false) wrong.push(`place ${as}: false`);
+  }
+  if (deleteAsks('owner', ownWord({ place: null })) !== false) wrong.push('no place: false');
+  if (deleteAsks('owner', null) !== false || deleteAsks('owner', {}) !== false) wrong.push('no answer: false');
+  assert(wrong.length === 0, `CL21 (${ADR7} Decision 1): ${wrong.join('; ')}`);
+});
+
+test('CL22: deleteShown is true only for a done answer whose outcome is would-delete or blocked', () => {
+  const deleteShown = fn(lib('CL22'), 'deleteShown', 'CL22', ADR7);
+  const wrong = [];
+  for (const outcome of ['would-delete', 'blocked']) if (deleteShown({ kind: 'done', data: { outcome } }) !== true) wrong.push(`${outcome}: true`);
+  for (const outcome of ['already-gone', 'deleted', undefined]) if (deleteShown({ kind: 'done', data: { outcome } }) !== false) wrong.push(`${show(outcome)}: false`);
+  for (const a of [{ kind: 'refused', code: 'firmware-node' }, { kind: 'held' }, { kind: 'unreached' }, { kind: 'gate', status: 401 }, { kind: 'done', data: null }, null]) {
+    if (deleteShown(a) !== false) wrong.push(`${show(a)}: false`);
+  }
+  assert(wrong.length === 0, `CL22 (${ADR7} Decision 1): ${wrong.join('; ')}`);
+});
+
+const rel = (type, direction, node, tag = null) => ({ type, direction, from: 'f', to: 't', node, properties: {}, tag });
+const nd = (key, name) => ({ tapestryKey: key, name, address: null, author: null, own: true });
+
+test('CL23: deleteRows lists each relationship by its ends in the answer\'s order, then the tags row, ten at most with the rest counted', () => {
+  const m = lib('CL23');
+  const deleteRows = fn(m, 'deleteRows', 'CL23', ADR7);
+  const wrong = [];
+  if (m.DELETE_ROWS_SHOWN !== 10) wrong.push(`DELETE_ROWS_SHOWN is 10 (the guide: "Past 10 rows"); got ${show(m.DELETE_ROWS_SHOWN)}`);
+  const data = {
+    outcome: 'would-delete',
+    relationships: [
+      rel('LIVES_ON', 'out', nd('tk-farm', 'the farm')),
+      rel('FRIEND_OF', 'in', nd('tk-max', 'Max')),
+      rel('REFERENCES', 'out', nd('tk-far-away-0000', null), { key: 'tk-tag-a', type: 'a' }),
+      rel('REFERENCES', 'in', nd('tk-citer', 'Citer'), { key: 'tk-tag-e', type: 'e' }),
+    ],
+    tags: 6,
+  };
+  const got = deleteRows(data);
+  const want = {
+    rows: [
+      { kind: 'relationship', from: { self: true }, type: 'LIVES_ON', to: { name: 'the farm', key: 'tk-farm' } },
+      { kind: 'relationship', from: { name: 'Max', key: 'tk-max' }, type: 'FRIEND_OF', to: { self: true } },
+      { kind: 'relationship', from: { tag: 'a' }, type: 'REFERENCES', to: { name: null, key: 'tk-far-away-0000' } },
+      { kind: 'relationship', from: { name: 'Citer', key: 'tk-citer' }, type: 'REFERENCES', to: { tag: 'e' } },
+      { kind: 'tags', n: 6 },
+    ],
+    more: 0,
+  };
+  if (show(got) !== show(want)) wrong.push(`the rows: want ${show(want)}, got ${show(got)}`);
+  const none = deleteRows({ outcome: 'would-delete', relationships: [], tags: 0 });
+  if (show(none) !== show({ rows: [], more: 0 })) wrong.push(`nothing goes with it: no rows, and no tags row for 0 tags; got ${show(none)}`);
+  const many = deleteRows({ outcome: 'would-delete', relationships: Array.from({ length: 12 }, (_, i) => rel('CITES', 'out', nd(`tk-n${i}`, `N${i}`))), tags: 2 });
+  if (!many || !Array.isArray(many.rows) || many.rows.length !== 10 || many.more !== 3) wrong.push(`13 rows: the first 10, and 3 more; got ${show(many && { n: many.rows && many.rows.length, more: many.more })}`);
+  if (many && many.rows && many.rows[9] && many.rows[9].to && many.rows[9].to.name !== 'N9') wrong.push(`the first 10 in the answer's order; got ${show(many.rows[9])}`);
+  const exact = deleteRows({ outcome: 'would-delete', relationships: Array.from({ length: 9 }, (_, i) => rel('CITES', 'out', nd(`tk-n${i}`, `N${i}`))), tags: 1 });
+  if (!exact || exact.rows.length !== 10 || exact.more !== 0 || show(exact.rows[9]) !== show({ kind: 'tags', n: 1 })) wrong.push(`10 rows exactly: all of them, the tags row last, no more; got ${show(exact)}`);
+  const self = deleteRows({ outcome: 'would-delete', relationships: [rel('RELATED_TO', 'out', nd('tk-rover', 'Rover'))], tags: 0, node: { tapestryKey: 'tk-rover' } });
+  if (show(self.rows[0]) !== show({ kind: 'relationship', from: { self: true }, type: 'RELATED_TO', to: { name: 'Rover', key: 'tk-rover' } })) wrong.push(`a relationship to itself runs from the word to the node it names; got ${show(self.rows[0])}`);
+  assert(wrong.length === 0, `CL23 (${ADR7} Decision 3): ${wrong.join('; ')}`);
+});
+
+test('CL24: blockedFills names the one node, or counts the nodes and names the first two joined by "and"; a key cut to 8 for no name', () => {
+  const blockedFills = fn(lib('CL24'), 'blockedFills', 'CL24', ADR7);
+  const reason = (count, nodes) => ({ code: 'holds-elements', kind: 'elements-through', count, nodes, message: SECRET, clearedByWithLinks: false });
+  const wrong = [];
+  const three = blockedFills(reason(3, [nd('tk-max', 'Max'), nd('tk-bella', 'Bella'), nd('tk-spot', 'Spot')]));
+  if (show(three) !== show({ one: false, count: '3 nodes', first: 'Max and Bella' })) wrong.push(`three: CH137's second form, "3 nodes", "Max and Bella"; got ${show(three)}`);
+  const one = blockedFills(reason(1, [nd('tk-max', 'Max')]));
+  if (show(one) !== show({ one: true, count: null, first: 'Max' })) wrong.push(`one: CH137's first form, its name "Max" and no count; got ${show(one)}`);
+  const oneKeyed = blockedFills(reason(1, [nd('0a1b2c3d-0000-4000-8000-000000000001', null)]));
+  if (show(oneKeyed) !== show({ one: true, count: null, first: '0a1b2c3d…' })) wrong.push(`one node with no name: its key cut to 8; got ${show(oneKeyed)}`);
+  const keyed = blockedFills(reason(2, [nd('0a1b2c3d-0000-4000-8000-000000000001', null), nd('tk-bella', 'Bella')]));
+  if (show(keyed) !== show({ one: false, count: '2 nodes', first: '0a1b2c3d… and Bella' })) wrong.push(`a node with no name: its key cut to 8; got ${show(keyed)}`);
+  const big = blockedFills(reason(1234, [nd('tk-max', 'Max'), nd('tk-bella', 'Bella')]));
+  if (big.count !== '1,234 nodes') wrong.push(`the count in en-US digits; got ${show(big.count)}`);
+  if (JSON.stringify([three, one, oneKeyed, keyed, big]).includes(SECRET)) wrong.push('the reason\'s message never reaches the fills');
+  assert(wrong.length === 0, `CL24 (${ADR7} Decision 4): ${wrong.join('; ')}`);
+});
+
+test('CL25: deleteOutcome sorts the dry run\'s and the delete\'s answers, never carrying the operation\'s words', () => {
+  const deleteOutcome = fn(lib('CL25'), 'deleteOutcome', 'CL25', ADR7);
+  const concepts = [{ concept: 'tk-dog', name: 'dog', address: 'x' }, { concept: 'tk-pet', name: 'pet', address: 'y' }];
+  const reason = { code: 'holds-elements', kind: 'elements-through', count: 1, nodes: [nd('tk-max', 'Max')], message: SECRET, clearedByWithLinks: false };
+  const change = { id: 'tk-change-1', at: 't', by: { role: 'owner' }, operation: 'graph delete-node', changes: [] };
+  const wrong = [];
+  const cases = [
+    [{ kind: 'done', data: { outcome: 'would-delete', concepts, relationships: [], tags: 0, note: SECRET } }, (o) => o.kind === 'confirm' && o.data && o.data.outcome === 'would-delete'],
+    [{ kind: 'done', data: { outcome: 'blocked', concepts, reasons: [reason], note: SECRET } }, (o) => o.kind === 'blocked' && o.reason && o.reason.code === 'holds-elements'],
+    [{ kind: 'done', data: { outcome: 'deleted', concepts, letterRemains: true, change, note: SECRET } }, (o) => o.kind === 'deleted' && show(o.concept) === show({ concept: 'tk-dog', name: 'dog' }) && o.letterRemains === true && o.change && o.change.id === 'tk-change-1'],
+    [{ kind: 'done', data: { outcome: 'deleted', concepts: [], letterRemains: false, change, note: SECRET } }, (o) => o.kind === 'deleted' && o.concept === null && o.letterRemains === false],
+    [{ kind: 'done', data: { outcome: 'already-gone', concepts, note: SECRET } }, (o) => o.kind === 'gone' && show(o.concept) === show({ concept: 'tk-dog', name: 'dog' })],
+    [{ kind: 'gate', status: 403 }, (o) => o.kind === 'gate' && o.status === 403],
+    [{ kind: 'held', concepts: ['tk-pet'] }, (o) => o.kind === 'held' && show(o.concepts) === show(['tk-pet'])],
+    [{ kind: 'unreached' }, (o) => o.kind === 'unreached'],
+    [{ kind: 'refused', code: 'firmware-node' }, (o) => o.kind === 'refused' && o.code === 'firmware-node'],
+    [{ kind: 'done', data: { outcome: 'something-new' } }, (o) => o.kind === 'refused'],
+  ];
+  for (const [a, ok] of cases) {
+    const o = deleteOutcome(a);
+    if (!o || !ok(o)) wrong.push(`${show(a).slice(0, 80)} → got ${show(o)}`);
+    else if (o.kind !== 'confirm' && o.kind !== 'blocked' && JSON.stringify(o).includes(SECRET)) wrong.push(`${o.kind} carries the operation's note`);
+  }
+  assert(wrong.length === 0, `CL25 (${ADR7} Decision 5): ${wrong.join('; ')}`);
+});
+
+test('CL26: answerOf keeps a protected-concept refusal\'s concepts on held, and gives { kind: \'held\' } without them as before', () => {
+  const answerOf = fn(lib('CL26'), 'answerOf', 'CL26');
+  const wrong = [];
+  const withList = answerOf(403, { success: false, error: SECRET, code: 'protected-concept', concepts: ['tk-dog'] }, null);
+  if (show(withList) !== show({ kind: 'held', concepts: ['tk-dog'] })) wrong.push(`with concepts: { kind: 'held', concepts }; got ${show(withList)}`);
+  const without = answerOf(403, { success: false, error: SECRET, code: 'protected-concept' }, null);
+  if (show(without) !== show({ kind: 'held' })) wrong.push(`without: { kind: 'held' }, as CL7 has it; got ${show(without)}`);
+  const notList = answerOf(403, { success: false, error: SECRET, code: 'protected-concept', concepts: 'tk-dog' }, null);
+  if (show(notList) !== show({ kind: 'held' })) wrong.push(`concepts that are no list are left out; got ${show(notList)}`);
+  assert(wrong.length === 0, `CL26 (${ADR7} Decision 5): ${wrong.join('; ')}`);
+});
+
+test('CW6: WORDS holds CH14, CH50, CH55 to CH60, CH137 to CH140 and CH142 as the words file gives them', () => {
+  const { WORDS } = wordsModule();
+  const want = {
+    CH14: ONE('CH14'), CH50: words('CH50'), CH55: ONE('CH55'), CH56: ONE('CH56'), CH57: ONE('CH57'), CH58: ONE('CH58'),
+    CH59: ONE('CH59'), CH60: ONE('CH60'), CH137: words('CH137'), CH138: ONE('CH138'), CH139: ONE('CH139'), CH140: ONE('CH140'),
+    // CH142's row also quotes the row with the tags' names ("1 tag: pet"); the dry run gives none, so the two forms alone.
+    CH142: words('CH142').slice(0, 2),
+  };
+  const wrong = [];
+  if (words('CH50').length !== 2) wrong.push(`the words file's CH50 holds a title and a sentence; got ${show(words('CH50'))}`);
+  if (words('CH137').length !== 2) wrong.push(`the words file's CH137 holds a form for one node and one for more; got ${show(words('CH137'))}`);
+  if (show(words('CH142').slice(0, 2)) !== show(['1 tag', '{n} tags'])) wrong.push(`the words file's CH142 leads with "1 tag" and "{n} tags"; got ${show(words('CH142'))}`);
+  for (const [id, w] of Object.entries(want)) {
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], w)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(w)} (words file line ${wordsRows().get(id).line})`);
+  }
+  if ('CH56tags' in WORDS) wrong.push('WORDS holds CH56tags, the gap CH142 replaced');
+  assert(wrong.length === 0, `CW6 (${ADR7} Decision 7): ${wrong.join('; ')}`);
 });
 
 // ── runner ──
