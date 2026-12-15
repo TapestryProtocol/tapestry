@@ -30,7 +30,7 @@
  *   AT13 a section the view already holds is merged into, own or beside
  *   AT14 name-in-use isn't checked for a node kept beside; another author's element of the name is no clash
  *   AT15 a JSON held in the store is written back inline; a node with no json tag gets one
- *   AT16 cacheOutOfDate and letterOutOfDate
+ *   AT16 cacheOutOfDate and letterOutOfDate, as apply answers them (the refresh after the commit is RW10's, story tapestry-explorer-change #10)
  *   AT17 the marks follow in the same write, recorded as copies, and a beside node's copies come from its owner's section
  *   AT18 nothing is signed; the command adds one too, fields as JSON text, recorded as the command's
  *   AT19 it is listed with its guard, repeatKey, inputs and every refusal, and has its /docs entry
@@ -119,9 +119,9 @@ const get = (id, url) => ({ id, method: 'GET', url, caller: 'owner' });
 /** Whether a run wrote nothing: the two states' nodes and links, but the installed-firmware list the harness adds (story 110). */
 const sameGraph = (after, before) => { const [x, y] = [M.withoutList(after), M.withoutList(before)]; return show(x.nodes) === show(y.nodes) && show(x.rels) === show(y.rels); };
 /** One harness run over a state file; { r, a }. */
-function runOn(file, requests, { cli = [], spy = false, env = null } = {}) {
+function runOn(file, requests, { cli = [], spy = false, env = null, refreshStub = undefined } = {}) {
   const dir = path.dirname(file);
-  const r = S.runHarness({ spy, firmwareList: M.firmwareListOf(S.readState(file)), scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
+  const r = S.runHarness({ spy, refreshStub, firmwareList: M.firmwareListOf(S.readState(file)), scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
   return { r, a: S.answered(r) };
 }
 /** A fresh seed in a directory of its own; { file, dir, k, u, seed }. `mutate(state, keys)` changes it first. */
@@ -197,6 +197,10 @@ function main() {
       { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' },
     ], {
       spy: true,
+      // AT16 checks apply's own cacheOutOfDate. Since tapestry-explorer-change #10 the after-commit refresh answers in its
+      // place when it runs (ADR tapestry-explorer-change/0010 Decision 1's table; RW10 holds that). For the stamped node
+      // the refresh stand-in answers none, "no deriver for its labels", which leaves apply's value as the answer.
+      refreshStub: { byKey: { [k.stamped]: 'none' } },
       cli: [{ id: 'cli', argv: ['graph', 'add-to-concept', '--node', k.commandBeagle, '--concept', k.pet, '--fields', '{"description":"from the command"}'] }],
     });
     return { a, k, u, file, before, seed };
@@ -454,7 +458,7 @@ test('AT15 [Decision 9]: a JSON held in the store is written back inline; a node
 
 test('AT16 [Decision 13]: cacheOutOfDate holds for a node the derive step had cached; neither holds for a node made here and never cached', async () => {
   const c = await ok('cached');
-  assert(c.outcome === 'added' && c.cacheOutOfDate === true && c.letterOutOfDate === false, `stamped, cached by the derive step: its cached copy is out of date; it has no letter; got ${show(c).slice(0, 300)}`);
+  assert(c.outcome === 'added' && c.cacheOutOfDate === true && c.letterOutOfDate === false, `stamped, cached by the derive step, with no refresh to bring it in line (the stand-in answers none): apply's cacheOutOfDate says its cached copy is out of date; it has no letter; got ${show(c).slice(0, 300)}`);
   const w = await ok('ac1');
   assert(w.cacheOutOfDate === false && w.letterOutOfDate === false, 'Whiskers has neither');
 });

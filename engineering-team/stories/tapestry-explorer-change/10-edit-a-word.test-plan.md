@@ -174,6 +174,41 @@ node test/tapestry-explorer-edit-word.test.js
 | `@media (max-width: 1023px)`: the pair in a column, stretched | `EditWord.dc.html:40–45` |
 | the block: tokens only, no motion, no rule on story 15's four classes | ADR Decision 9; guide decision 38 |
 
+## Changed during implementation
+
+On 2026-12-15, after the build (d93598f8f, on top of the staging merge 27dacbb69), the Implementer reported four test-side faults and left the tests alone. The Tester judged each against ADR 0010 and the story. All four were in the tests, so all four were fixed in the tests, and the code is unchanged. Each fix keeps its test's intent, and none weakens an assertion.
+
+1. **`test/tapestry-explorer-delete-node.test.js`, every page test but DN12.**
+   - What failed: since story 10, an owner's word page reads `graph describe-section` (ADR 0010 Decision 4; EP1 holds it). This suite's fake server had no answer for it, so the fetch threw "the test's fetch serves no address".
+   - The fix: the fake now answers that read. A missing node gets 404 unknown-node, as the server does. Every other word gets `fields: 'no-section'`, with `whose: 'own'`, `keptIn: 'json-tag'` and `rename: 'yes'`.
+   - Why no-section: it is the honest answer for this fake, whose fields read gives every word `sections: {}`. It shows no edit control and no reason line, so the delete's title row and card read as before.
+   - Rejected: the Implementer proposed not-own-node. That answer would put CH250's line ("… made Rover …") in the Fields card, and it contradicts the fake's own words, which are the instance's own.
+   - The new route is listed in the suite's header.
+2. **`test/tapestry-explorer-wiring.test.js` S4.** `/api/tapestry/graph/describe-section` and `/api/tapestry/graph/update-node` join the addresses an Explorer file may name (ADR 0010 Decisions 3, 4 and 6), as create-concept did for story 15. The write still goes through `useChange.js` alone, and the rule that only `useChange.js` names a method other than GET is unchanged.
+3. **`test/operations/graph/add-to-concept.test.js` AT16.**
+   - What it checks: apply's own `cacheOutOfDate` for a node the derive step had cached (add-to-concept's Decision 13).
+   - Why it failed: since owner decision 5, add-to-concept refreshes after the commit. With the refresh stand-in at its default, `refreshed`, ADR 0010 Decision 1's table answers false, and RW10 holds that table.
+   - The fix: the suite's main run now has the stand-in answer `none` ("no deriver for its labels") for the stamped node alone. Per the table, none leaves apply's value as the answer, so AT16 again sees apply's `true`. Its message and the header line say so.
+   - Nothing else in the main run is affected. The refreshed and kept cases stay RW10's.
+4. **`test/operations/graph/refresh-after-write.test.js` RW4.**
+   - What was wrong: RW4 expected invalid-fields to be refused with 422. Neither ADR 0010 nor the story names that status. The rule element-fits-schema declares invalid-fields as 400, and update-node's UN20 pins 400.
+   - The fix: RW4 now expects 400. What RW4 is about, that a refusal never refreshes, is unchanged.
+   - The same slip was in `test/tapestry-explorer-edit-word.test.js`, whose fake answered invalid-fields with 422 in three places. Those are now 400, so the fake answers as the server does. That suite passed either way, because the page decides by the refusal's code, not its status.
+
+None of the four touched `src/` or `ui/src`. Results after them, on 2026-12-15, over d93598f8f:
+
+| Suite | Result |
+|---|---|
+| all 66 `test/tapestry-explorer-*.test.js` | exit 0 each (delete-node 15/15, wiring 11/11, edit-word 18/18, edit-word-lib 11/11, change-lib 44/44) |
+| write-path-after-commit | 8/8 |
+| refresh-from-graph | 10/10 |
+| refresh-after-write | 10/10 |
+| describe-section | 9/9 |
+| update-node | 47/47 |
+| add-to-concept | 60/60 |
+| create-element | 44/44 |
+| `bash scripts/harness-lint.sh` | clean (0 violations) |
+
 ## Verification
 
 The new tests fail with the current code. Confirmed on 2026-12-15 at commit `4e734edee` (branch `A12.8-edit-a-word`), the tests uncommitted in the working tree:

@@ -22,6 +22,7 @@
  *   - 'conceptPage'  GET  list-concepts?concept=…   dog's row, on the concept's page after the delete
  *   - 'elements'     GET  list-elements             dog's elements: Rover goes once it is deleted
  *   - 'marks'        GET  check-elements            no JSON Schema node, so no marks
+ *   - 'section'      GET  describe-section          no-section: this fake's words hold no sections (tapestry-explorer-change #10)
  *   - 'dry'          POST delete-node, dryRun true  would-delete with what the fake holds, or any answer a test gives
  *   - 'delete'       POST delete-node, no dryRun    deleted, or any answer a test gives
  *
@@ -224,6 +225,17 @@ function defaultAnswer(G, call) {
     return ok({ concept: 'tk-dog', set: null, direct: false, pov: POV, kept: elements.length, leftOut: 0, elements, cursor: null });
   }
   if (call.kind === 'marks') return ok({ concept: q.get('concept'), pov: POV, schemas: [], elements: [] });
+  // graph describe-section, which an owner's word page reads since tapestry-explorer-change #10 (ADR
+  // tapestry-explorer-change/0010 Decision 4). This fake's words hold no sections (the fields read above answers
+  // sections {}), so its honest answer is no-section: no edit control and no reason line, leaving the delete's card alone.
+  if (call.kind === 'section') {
+    const k = q.get('node');
+    const wd = G.words.get(k);
+    if (!wd || G.gone.has(k)) return refused(404, 'unknown-node');
+    const c = wd.concepts.find((x) => x.tapestryKey === q.get('concept'));
+    if (!c) return refused(404, 'unknown-concept');
+    return ok({ node: wd.node, concept: { tapestryKey: c.tapestryKey, name: c.name, key: c.name }, keptIn: 'json-tag', whose: 'own', fields: 'no-section', rename: 'yes', section: null });
+  }
   if (call.kind === 'dry' || call.kind === 'delete') return deleteAnswer(G, call);
   return R500;
 }
@@ -235,6 +247,7 @@ function kindOf(op, q, method, body) {
   return {
     'list-validation-nodes': 'word', 'list-node-concepts': 'nodeConcepts', 'list-node-fields': 'fields', 'describe-non-word': 'nonWord',
     'describe-properties': 'advanced', 'describe-part': 'part', 'list-elements': 'elements', 'check-elements': 'marks',
+    'describe-section': 'section',
   }[op] || null;
 }
 

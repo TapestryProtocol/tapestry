@@ -322,7 +322,7 @@ function update(G, call) {
     const problems = [];
     if (next.weight !== undefined && typeof next.weight !== 'number') problems.push(problem('type', `${c.key}.weight`, { type: 'number' }));
     if (next.weight === undefined && c === DOG) problems.push(problem('required', `${c.key}.weight`, { missingProperty: 'weight' }));
-    if (problems.length) return refused(422, 'invalid-fields', { rule: 'element-fits-schema', problems });
+    if (problems.length) return refused(400, 'invalid-fields', { rule: 'element-fits-schema', problems });
   }
   wd.graph[c.key] = next;
   wd.name = name;
@@ -1344,7 +1344,7 @@ test('EP10: CH258 when the stored copy could not be built: its two forms, betwee
 
 test('EP11 [story 15]: fields that need a change: CH43, CH44 (edit form), CH46; lines under inputs; "Save anyway" resends with tolerate, then CH33 and the Fails mark', async () => {
   const w = W();
-  const two = refused(422, 'invalid-fields', { rule: 'element-fits-schema', problems: [problem('type', 'dog.weight', { type: 'number' }), problem('format', 'dog.birthday', { format: 'date' })] });
+  const two = refused(400, 'invalid-fields', { rule: 'element-fits-schema', problems: [problem('type', 'dog.weight', { type: 'number' }), problem('format', 'dog.birthday', { format: 'date' })] });
   await withPage({ answers: { update: [two, null] } }, async (p) => {
     let form = await openEdit(p, 'Rover', 'EP11');
     await type(p, controlFor(form, 'weight'), 'about 30', 'weight');
@@ -1376,7 +1376,7 @@ test('EP11 [story 15]: fields that need a change: CH43, CH44 (edit form), CH46; 
     assert(t && plain(flat(vtext(t))).includes(plain(fill(w.CH33, { name: 'Rover' }))), 'EP11: the toast reads CH33');
     assert(visibleAll(p.env.tree, (x) => hasClass(x, 'explorer-title-fail')).length === 1, 'EP11 (story AC6): the word shows its Fails mark for dog, judged on the saved JSON');
   });
-  const one = refused(422, 'invalid-fields', { rule: 'element-fits-schema', problems: [problem('type', 'dog.weight', { type: 'number' })] });
+  const one = refused(400, 'invalid-fields', { rule: 'element-fits-schema', problems: [problem('type', 'dog.weight', { type: 'number' })] });
   await withPage({ answers: { update: one } }, async (p) => {
     const form = await openEdit(p, 'Rover', 'EP11');
     await type(p, controlFor(form, 'weight'), 'about 30', 'weight');

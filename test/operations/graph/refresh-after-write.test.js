@@ -158,7 +158,8 @@ test('RW4: unchanged refreshes too; a refusal never does', async () => {
   assert(d.outcome === 'unchanged', `RW4: the same change again is unchanged; got ${show(d.outcome)}`);
   assert(callsFor(r, k.rover).length === 2, `RW4 (${ADR} Decision 1: "It runs on updated and on unchanged, never on a refusal"): rover is refreshed after its update and again after the unchanged call; got ${callsFor(r, k.rover).length} call(s)`);
   assert(d.cacheOutOfDate === false, `RW4: unchanged and refreshed: cacheOutOfDate false; got ${show(d.cacheOutOfDate)}`);
-  const refusedKeys = [[NOBODY, 'rw4-unknown', 404, 'unknown-node'], [k.gizmo, 'rw4-invalid', 422, 'invalid-fields'], [k.handy, 'rw7-niu', 409, 'name-in-use']];
+  // invalid-fields is 400, as the rule element-fits-schema declares it and update-node's UN20 pins it.
+  const refusedKeys = [[NOBODY, 'rw4-unknown', 404, 'unknown-node'], [k.gizmo, 'rw4-invalid', 400, 'invalid-fields'], [k.handy, 'rw7-niu', 409, 'name-in-use']];
   for (const [key, id, status, code] of refusedKeys) {
     const x = a.req(id);
     assert(x.status === status && x.body.code === code, `RW4: ${id} is refused ${status} ${code}; got ${x.status} ${show(x.body).slice(0, 300)}`);
