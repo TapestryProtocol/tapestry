@@ -54,6 +54,6 @@ Each handle takes the instance's assistant key, which code resolves at runtime a
 - For the Architect: a concept whose JSON Schema requires `description` but has no description property to change, if the graph holds one.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0006-make-a-required-description-optional.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
