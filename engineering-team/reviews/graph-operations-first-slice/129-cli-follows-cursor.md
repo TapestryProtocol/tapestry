@@ -155,3 +155,101 @@ None.
 ## On PASS (same commit)
 - [x] Story `**Status:**` is `Done`, set in round 1's commit and left as it is.
 - [ ] Completion detection: left to the caller, recorded outside this file.
+
+---
+
+# Round 3
+
+**Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff and none of rounds 1 and 2.
+**Date:** 2026-12-14
+**Diff:** `git diff origin/staging...HEAD` on the story's branch (merge base `0e685ff3d`, the tip of origin/staging, which the branch merged in `0251cfc8c`; HEAD `b39cb64c7`). Since round 2's HEAD, `e53f59f63`: `1cf00fc43` adds round 2; `588c5b820` changes the README's `--all-pages` example; `0251cfc8c` merges origin/staging; `37be0e7a4` extends SK3; `e6b193fda` adds the flags to the skill; `9b74aacbd` brings the story, ADR, test plan and task note in line with that, and rewords how rounds 1 and 2 name the wrapper (their findings and verdicts are as they were); `b39cb64c7` adds a row to the table HM19 and HM20 read. Fourteen files in all: round 2's twelve, `clients/cli/skill/SKILL.md` and `test/operations/help-matches-answers.test.js`.
+
+This round reads the whole diff at HEAD again. The CLI's code is unchanged since round 2 (`git diff e53f59f63 HEAD -- clients/cli/src` prints nothing), so the new work is in the skill, the two tests, the README and the spec documents, and each of their claims was checked against the code and the tests.
+
+## Quality gates (run by the reviewer, not trusted)
+
+- [ ] `npm test`: not run, for the reason round 1 gives. No `npm run gate:status` line exists for this round.
+- [x] **The scoped gate at HEAD,** through a wrapper that stubs `docker` and `curl` (a conf path that names no file, `TAPESTRY_CONTAINER` unset), two at a time, over 38 suites: the nine of this story and its neighbours (external-cli, all-pages-agent-through-cli, list-misfits-whole-graph, list-misfits-agent-through-cli, help-matches-answers, named-profiles-agent-through-cli, input-from-a-file-agent-through-cli, local-trust-agent-through-cli, harness-lint), and the 29 others that `git grep -l SKILL.md -- test` lists, all but `test/safe-to-merge-check.test.js`. **`SUITES 38  FAILED 0`**. external-cli 66 passed, 0 failed, 0 skipped; all-pages-agent-through-cli 1/0/0 (XA1); help-matches-answers 24/0/0 (HM19, HM20 among them); list-misfits-whole-graph 33/0/0; list-misfits-agent-through-cli 1/0/0; named-profiles-agent-through-cli 20/0/0; input-from-a-file-agent-through-cli 32/0/0; local-trust-agent-through-cli 4/0/0. No suite failed a test. Two skip what needs a live stack: container-apt-refresh skips L1 to L4 (a Docker build), operational-direction skips 10 (H1 and the others that call a running instance). `test/harness-lint.test.js` again exits 0 with an empty log under the wrapper; its `run()`, called under the same stubs: 85 passed, 0 failed.
+- [x] `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`, exit 0, before this round was written.
+- [x] `git diff --stat origin/staging...HEAD -- src bin` prints nothing (AC10).
+- [x] **The README's example, run.** `tapestry --all-pages rules check --limit 200`, from `clients/cli/README.md:51`, run with an admin's key against `test/helpers/externalCliServer.js` serving the real catalog over the misfits graph (stack-free, as XA1 runs): exit 1, stdout `{ "success": false, "error": "'scope' is required by rules check.", "code": "missing-input", "input": "scope" }`, stderr `--all-pages: that was page 1 of rules check; no page was read before it.` The same line with `--scope graph` exits 0 with `pages: 1`. Blocking 1.
+- _Lint, typecheck, build: not configured._
+
+## Spec and ADR
+
+Rounds 1 and 2 hold for AC1 to AC8 and AC10: the code they read is the code at HEAD, and PG1 to PG10 and XA1 pass. AC9 is wider now, and is checked here:
+
+- The help, the set-up page and a paged operation's `--help` name both flags (PG11, unchanged).
+- The README names both (PG11 reads it).
+- The skill names `--all-pages` and `--max-pages <n>` in "Answers, refusals and exit codes" (`clients/cli/skill/SKILL.md:133`) and in the Check line on `graph list-misfits` (`:257`), and names `--all-pages` in step 3 of "A node in more than one concept" (`:223`).
+- SK3 holds the skill to `PAGING`: `test/external-cli.test.js:1295` to `:1298` require `--all-pages` and `--max-pages <n>`; `:1304` admits both as known flags; `:1309` to `:1313` step over `--all-pages` with no value and `--max-pages` with one before the command; `:1350` makes the check for a filled-in command line step over `--all-pages` too. Run by hand, the old pattern finds no operation in `tapestry --all-pages graph list-misfits`, and the new one finds `graph list-misfits`, so SK3 would now catch such a line.
+- HM19 and HM20: the span `--all-pages` in "A node in more than one concept" has its row (`test/operations/help-matches-answers.test.js:667`), and the kind `flag` (`:741`) holds it to `PAGING.all` or `PAGING.max`. A misspelt span fails HM19, and a row that names a flag outside the table fails HM20.
+
+ADR 0129 at HEAD: Decision 8, the Consequences line on the skill, and the implementation note for `SKILL.md` match what the skill and SK3 do; the out-of-scope line on the skill is gone, as it should be. The story's AC9 and its Out of scope match the ADR. The test plan's two new rows name SK3, HM19 and HM20, as the tests do. The branch's task note says the skill names the flags in "Answers, refusals and exit codes" and its Check lines, which holds; it doesn't mention step 3, which is no error.
+
+The merge brought origin/staging's change to step 2 of "A node in more than one concept" (another story's, held by HM17). The three-dot diff doesn't show it, so the branch adds nothing to that step.
+
+No secrets, debug output or commented-out code; no new dependency; no concept, schema or firmware file.
+
+## The diff's claims about `--all-pages`, against the code and tests
+
+| Where | Claim | Checked against | Matches? |
+|---|---|---|---|
+| `clients/cli/README.md:36` | `tapestry --all-pages <group> <operation> …` for an operation that takes a cursor, every page in one answer | `main.js:243`, `:261`; PG1, PG4 | Yes |
+| `README.md:44` | stdout holds the instance's answer, or with `--all-pages` one document that holds each page's `data` | `main.js:219` | Yes |
+| `README.md:48` | one call a page, in order; `{ success, pages, data }`, each page's `data` as given; no merge; for `rules check` the last element holds the totals | `main.js:188` to `:220`; PG1; `src/operations/catalog/rules/check.js:48` (counts so far, totals on the last page) | Yes |
+| `README.md:51` | `tapestry --all-pages rules check --limit 200` as the example | `rules check` requires `scope` (`src/operations/catalog/rules/_rules.js:47` to `:49`); run, it is refused `missing-input` on page 1 | **No** (blocking 1) |
+| `README.md:54` | `--max-pages <n>` stops after `<n>` pages, 1000 by default; a cursor still to follow fails, exit 3, nothing on stdout | `main.js:215`; `commands.js` `PAGING.maxDefault`; PG8, PG11 | Yes |
+| `README.md:55` | a refused or failing page is printed as a single call prints it, with its exit code; stderr names the page and the count before it; earlier pages not printed | `main.js:206` to `:210`; PG6 | Yes |
+| `README.md:56` | a repeated cursor fails, exit 3, nothing on stdout | `main.js:214`; PG7 | Yes |
+| `README.md:57` | with an operation that takes no `cursor`, or one of the CLI's own commands, a usage error, exit 2; a `--cursor` given is where the loop starts | `main.js:243`, `:269`; PG3, PG4, PG5 | Yes |
+| `SKILL.md:133` | an operation that takes `cursor` answers a page a call, `data.cursor` for the next, null on the last | `src/operations/reads.js` `CURSOR_INPUT`; ADR Context 1 | Yes |
+| `SKILL.md:133` | `tapestry --all-pages <group> <operation> …` follows it to the last page and answers `{ success, pages, data }`, each page's `data` in order, so the last element holds any totals | `main.js:188` to `:220`; PG1; XA1 | Yes |
+| `SKILL.md:133` | `--max-pages <n>` bounds the pages, 1000 by default | `main.js:215`; PG8 | The default, yes. "Bounds" leaves open whether the CLI stops and answers `<n>` pages or fails; it fails, with nothing on stdout (non-blocking 1) |
+| `SKILL.md:133` | the exit codes above hold for the page that stops it | `main.js:206` to `:210`, `:214`, `:215` | For a refused or failing page, yes. A bound or a repeated cursor stops the call with no page at fault: exit 3 and nothing on stdout, and the table's exit-3 advice ("A read may be tried once more") won't get past the bound. The pages read before a stopping page aren't printed, which the sentence doesn't say (non-blocking 1) |
+| `SKILL.md:223` | follow `cursor` to the last page, or put `--all-pages` before it; done when `misfits` is 0 | `graph list-misfits` counts `misfits` up to the end of each page, totals on the last (`src/operations/catalog/graph/list-misfits.js:92`); with `--all-pages` that is the last element, as `:133` says | Yes |
+| `SKILL.md:257` | follow `cursor` to the last page, or run it once with `--all-pages`; the counts run on and the last page holds the totals | the same; XA1 | Yes |
+
+## The README's sentence on SK3
+
+`clients/cli/README.md:134` is as round 2 read it. SK3 has changed under it, so it was read against SK3 at HEAD:
+
+| Clause | What SK3 holds at HEAD | Matches? |
+|---|---|---|
+| No `tapestry <group> <operation>` command line but `tapestry lifecycle status` | `test/external-cli.test.js:1314` to `:1316`, and `:1350` to `:1352`, now stepping over `--all-pages` as well as flags with a value. The skill shows five lines that begin with the placeholders: `SKILL.md:80` to `:82`, `:98`, and now `:133`, `tapestry --all-pages <group> <operation> …` | In substance. Round 2's point stands: word for word, the backticked pattern is the form those five lines take |
+| SK3 holds it | SK3 alone | Yes |
+| Each command in the tables is in the skill | `:1291` | Yes |
+| Each `GLOBAL_FLAGS` entry is in the skill | `:1292` | Yes |
+| Each `ENV` variable is in the skill | `:1299` | Yes |
+| Each exit code there is in the skill | `:1344` to `:1346`, with `EXIT_CODES` held to the four at `:1342` | Yes |
+| (not in the sentence) The paging flags | `:1297` and `:1298` require `--all-pages` and `--max-pages <n>` from `PAGING`, a table in `src/commands.js` | The sentence's list leaves out the table SK3 now holds the skill to (non-blocking 2) |
+| The skill shows none the tables lack | `:1303` (variables, against `ENV` and `INSTANCE_SETTINGS`); `:1304`, whose known flags are the tables' (`PAGING`'s two now among them) plus `--help`, `-h` and `--version` added by hand | Round 2's point stands for those three |
+
+## Round 2's findings
+
+- Non-blocking 1 (two loose points in the SK3 sentence): not taken up. Both stand, and the sentence now also leaves out `PAGING` (non-blocking 2 below).
+- Non-blocking 2 (that sentence is outside the ADR's implementation notes): stands as noted. Not blocking.
+- Non-blocking 3 (no test for an instance that can't be reached mid-loop, or for an empty-string cursor): not taken up. Stands; not blocking.
+
+## Findings
+
+### Blocking
+
+1. **`clients/cli/README.md:51`: the README's one example of `--all-pages` is refused.** `588c5b820` changed it from `graph list-misfits` to `rules check` and left out `rules check`'s required input `scope`. Run as written, page 1 is refused `missing-input`, exit 1 (see Quality gates). A reader who copies the example gets a refusal, and the skill's own Check line (`SKILL.md:258`) says to set `scope`. Asked change: `tapestry --all-pages rules check --scope graph --limit 200`, which exits 0 against the real catalog. Nothing in `clients/cli` then names `graph list-misfits` outside the skill, as `588c5b820` meant.
+
+### Non-blocking
+
+1. **`clients/cli/skill/SKILL.md:133`: the last clause leaves out how a bound or a repeated cursor ends the call.** "`--max-pages <n>` bounds the pages" can be read as "answers the first `<n>` pages", and "the exit codes above hold for the page that stops it" covers a refused or failing page but not a call stopped by the bound or a repeated cursor, which fails with exit 3 and nothing on stdout. Stderr then says to raise `--max-pages`, and the table says to read stderr on exit 3, so an agent can recover. Optional wording: "…; with `--max-pages <n>` (1000 by default), a call that would need more pages fails, exit 3, with nothing on stdout, and so does a cursor the instance repeats. A page that is refused or fails is printed as a single call prints it, with its exit code, and the pages before it are not." A later round checks that wording against `main.js` as a claim of its own.
+2. **`clients/cli/README.md:134`: the SK3 sentence.** Round 2's two loose points stand (the backticked pattern, and the three flags SK3 admits by hand), and its list of what SK3 requires now leaves out `PAGING`'s flags. Optional wording: "The skill shows no command line that names a group and an operation but `tapestry lifecycle status`. SK3 in `test/external-cli.test.js` holds it to that, and keeps the skill and the CLI's own tables in `src/commands.js` in step: each command, `GLOBAL_FLAGS` entry, `PAGING` flag, `ENV` variable and exit code there is in the skill, and the skill shows none the tables lack but `--help`, `-h` and `--version`." A later round checks it against SK3.
+3. Round 1's non-blocking 2, unchanged: the SK3 sentence is outside the ADR's implementation notes.
+4. Round 1's non-blocking 3, unchanged: Decision 5's unreachable instance mid-loop (`main.js:203`) and an empty-string cursor (the `next === ''` arm of `:213`) have no test.
+
+### Harness friction
+
+1. Still open from round 1: under the wrapper, which runs each suite as `node <file>`, `test/harness-lint.test.js` runs no test and exits 0 with an empty log, since it exports `run()` and has no `require.main` block. It was run through `run()` here. The gate's registry calls `run()`, so the gate is unaffected.
+
+## Verdict
+**CHANGES_REQUESTED**
+
+## The story's Status
+- [x] Set back from `Done`, which round 1 set, to `In Progress`, its value before round 1, since this round's verdict is CHANGES_REQUESTED. The next PASS sets it to `Done` again.
