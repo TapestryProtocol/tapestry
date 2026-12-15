@@ -158,6 +158,9 @@ const ADDRESSES = [
   // Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 1 and 4): the offer under a required
   // Description sends update-property, through useChange.js (WRITER); its author read, describe-properties, is listed above.
   '/api/tapestry/graph/update-property',
+  // Story tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007 Decisions 1 and 5): a word's page asks
+  // delete-node's dry run whether "Delete {name}…" shows, and the confirm card sends it, both through useChange.js (WRITER).
+  '/api/tapestry/graph/delete-node',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.
