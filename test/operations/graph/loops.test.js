@@ -55,8 +55,8 @@ const JDT_SET = `fw:json-data-type/sets/${CT.firmwareDefinition().bySlug['json-d
  */
 const FIRMWARE_LIST = Object.freeze({ nodes: [`39998:${S.TA}:nostr-relay`, `39998:${S.TA}:json-data-type`] });
 const PROPERTY = 'fw:property/superset';
-// src/operations/rules/class-thread-acyclic.js at this story's base, with one comment since reworded: the story changes nothing in it (AC1, AC17).
-const RULE_FILE_SHA256 = 'b3e246bae2dc8530724521351dc1cd5ef5a4e0ced39ee8dd210bda122261ae71';
+// src/operations/rules/class-thread-acyclic.js at this story's base, with its comment since reworded: the story changes nothing in it (AC1, AC17).
+const RULE_FILE_SHA256 = '27dbf5778d7b3633392518b15454322dcc61cd409dc5f3c57f6ed0402b51c264';
 
 // ── the seed, once: every run starts from the same loopGraph(), with the same keys ──
 let SEED = null;
@@ -550,7 +550,7 @@ test('LP19 [AC1]: link-set\'s declaration has no guard and no cycle, and its fil
   }
 });
 
-test('LP20 [AC1, AC17]: src/operations/rules/class-thread-acyclic.js is the file at this story\'s base   [guard]', () => {
+test('LP20 [AC1, AC17]: src/operations/rules/class-thread-acyclic.js is the file at this story\'s base, its comment aside   [guard]', () => {
   const sum = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'src/operations/rules/class-thread-acyclic.js'))).digest('hex');
   assert(sum === RULE_FILE_SHA256, `the rule's file is unchanged; its sha256 is ${sum}`);
 });
