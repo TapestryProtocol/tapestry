@@ -54,6 +54,6 @@ The Explorer writes through `delete-node`, first with `dryRun: true`. Each handl
 - None for the owner. For the Architect: how the page knows each case of "Who sees the control" from what the word page already reads, and the smallest honest read for any case it cannot know.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0007-delete-a-node.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
