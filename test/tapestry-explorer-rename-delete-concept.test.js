@@ -46,7 +46,8 @@
  *        CH282's third form disabled, then Cancel; focus in Name; the control open
  *   RD4  typing: CH282's first form for a new name, its second for a new plural alone, disabled again with neither;
  *        the key line does not change
- *   RD5  Cancel and Esc close the form, send nothing, drop what was typed, and focus returns to "Rename cat"
+ *   RD5  Cancel closes the form, sends nothing, drops what was typed, and focus returns to "Rename cat"; Esc does
+ *        not close it (design guide: "Esc does not close the form")
  *   RD6  the form and the card never stand together: opening one closes the other
  *   RD7  a concept whose slug follows its name: CH281's second form
  *   RD8  a concept whose JSON holds no concept key: CH303 over Plural, named by its aria-describedby; no Name, no CH281;
@@ -958,14 +959,24 @@ test('RD4: the filled button reads CH282 by what differs, and the key line stays
   });
 });
 
-test('RD5: Cancel and Esc close the form, send nothing and drop what was typed; focus returns to "Rename cat"', async () => {
+test('RD5: Cancel closes the form, sends nothing and drops what was typed, and focus returns to "Rename cat"; Esc does not close the form', async () => {
   const wrong = [];
-  for (const how of ['Cancel', 'Esc']) {
+  // Esc does not close a form, so a reader cannot lose typed text by one key (design guide, the keyboard rule, and
+  // "Renaming and deleting a concept": "Esc does not close the form; in the confirm card it keeps the concept").
+  // Corrected at Implementation: the first form of RD5 asked Esc to close it.
+  await withPage({}, async (p) => {
+    await openRename(p, 'cat', 'RD5');
+    await type(p, nameInput(p), 'barn cat');
+    await key(p, nameInput(p), 'Escape', 'Name');
+    if (!formOf(p.env.tree)) wrong.push('Esc: the form stays open');
+    else if (!nameInput(p) || nameInput(p).props.value !== 'barn cat') wrong.push('Esc: what was typed stays');
+    if (writes(p).length) wrong.push('Esc: nothing is sent');
+  });
+  for (const how of ['Cancel']) {
     await withPage({}, async (p) => {
       await openRename(p, 'cat', 'RD5');
       await type(p, nameInput(p), 'barn cat');
-      if (how === 'Cancel') await press(p, cancelOf(p), `"${one('CH27')}"`);
-      else await key(p, nameInput(p), 'Escape', 'Name');
+      await press(p, cancelOf(p), `"${one('CH27')}"`);
       if (formOf(p.env.tree)) wrong.push(`${how}: the form closes`);
       if (!focusedOn(p, (f) => f.type === 'button' && nameOf(f) === fill(one('CH12'), { concept: 'cat' }))) wrong.push(`${how}: focus returns to "Rename cat"`);
       const rn = renameControl(p.env.tree);
@@ -975,7 +986,7 @@ test('RD5: Cancel and Esc close the form, send nothing and drop what was typed; 
       if (writes(p).length) wrong.push(`${how}: nothing is sent`);
     });
   }
-  assert(wrong.length === 0, `RD5 (${ADR} Decision 4: "Cancel closes it and returns focus"): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `RD5 (${ADR} Decision 4: "Cancel closes it and returns focus to Rename {concept}"; design guide: "Esc does not close the form"): ${wrong.join('; ')}`);
 });
 
 test('RD6: the rename form and the confirm card never stand together; opening one closes the other and drops what was typed', async () => {
@@ -1177,7 +1188,9 @@ test('RD12: a new plural alone reads CH284\'s second form; an out-of-date letter
 });
 
 test('RD13: unchanged reads CH286 with Close alone and no tick; focus returns to the control', async () => {
-  const answer = (G) => ok({ outcome: 'unchanged', concept: answerConcept(G.concepts.get('tk-cat')), changed: [], letterOutOfDate: false, change: null });
+  // A route's answer is called with the call; a function it returns is then called with (G, call) (makeFetch).
+  // Corrected at Implementation: the first form took the graph as its first argument and threw.
+  const answer = () => (G) => ok({ outcome: 'unchanged', concept: answerConcept(G.concepts.get('tk-cat')), changed: [], letterOutOfDate: false, change: null });
   await withPage({ answers: { update: answer } }, async (p) => {
     const wrong = [];
     await rename(p, 'Barn Cat', undefined, 'RD13');
@@ -1407,8 +1420,11 @@ test('RD21: past 10 rows the first 10 and CH57; a doubled role two rows, a missi
       row(4, 'the set of properties for the concept of cats'), row(6, 'concept graph for the concept of cats'), row(6, `${UNNAMED.slice(0, 8)}…`),
       row(7, 'core nodes graph for the concept of cats'), 'cat KNOWS Pup 1', 'cat KNOWS Pup 2', 'cat KNOWS Pup 3',
     ];
-    if (!card || show(rowsOf(card)) !== show(want)) wrong.push(`the first ten rows: want ${show(want)}; got ${show(card && rowsOf(card))}`);
     const more = fill(one('CH57'), { n: 5 });
+    // Story 7's CH57 line stands as the list's last li (ADR 0011 Decision 8 keeps the card's frame as it stands), so it
+    // is read apart from the rows. Corrected at Implementation: the first form counted it as an eleventh row.
+    const rows = card ? rowsOf(card).filter((r) => r !== more) : null;
+    if (!card || show(rows) !== show(want)) wrong.push(`the first ten rows: want ${show(want)}; got ${show(rows)}`);
     if (!card || !hasText(card, more)) wrong.push(`"${more}" (CH57): three more relationships, the property and the tags`);
     if (card && !monoTexts(card).includes(`${UNNAMED.slice(0, 8)}…`)) wrong.push('the key cut to 8 in mono');
     assert(wrong.length === 0, `RD21 (${ADR} Decision 8, conceptDeleteRows): ${wrong.join('; ')}`);

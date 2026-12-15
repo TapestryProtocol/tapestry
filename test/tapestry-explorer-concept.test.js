@@ -1684,7 +1684,8 @@ test('CG11: each read sends the query its ADR fixes, with pov=everyone, by GET, 
       await press(p, tab, W().X177[i]);
     }
     const want = {
-      page: { concept: dog, pov: 'everyone' },
+      // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decision 1): the page always asks identity.
+      page: { concept: dog, pov: 'everyone', identity: 'true' },
       counts: { concept: dog, counts: 'true', pov: 'everyone' },
       placement: { concept: dog, placement: 'true', pov: 'everyone' },
       tapestries: { lists: dog, pov: 'everyone', limit: '200' },
