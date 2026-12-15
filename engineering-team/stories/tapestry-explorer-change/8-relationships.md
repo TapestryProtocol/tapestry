@@ -1,6 +1,6 @@
 # Story 8: Add and remove a relationship, and move one of its ends
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 

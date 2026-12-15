@@ -7,7 +7,7 @@
 **ADR:** `engineering-team/decisions/tapestry-explorer-change/0008-relationships.md` (Accepted)
 **Test plan:** `engineering-team/stories/tapestry-explorer-change/8-relationships.test-plan.md`
 **Binding design:** `product-team/guides/tapestry-explorer-design-guide.md`, "Changing the graph: the pieces every change shares" ("Where a change control sits", "The edit form", "The chooser", "Saving, and saved", "The toast", "A refusal", "Confirm before a destructive change", "Keyboard, focus and names", "A narrow window") and "Relationships, sets and moving an element" (its opening, "The chooser over the whole graph", "Relationships (A12.10)", "Keyboard, focus, narrow width, Light and Dark"), decisions 13 to 16; words file section 4.9 (CH1, CH8, CH9, CH27, CH30, CH34, CH43, CH47, CH52 to CH54, CH64, CH74 to CH102, CH141, X33); drawing `product-team/guides/tapestry-explorer-wireframes-phase2/Relationships.dc.html`, read as markup.
-**Verdict:** CHANGES_REQUESTED
+**Verdict:** PASS after round 2 (see "Round 2" at the bottom; round 1 was CHANGES_REQUESTED)
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -123,5 +123,63 @@ All runs were made in the worktree `/Users/avinashburra/Developer/tapestry-relat
 The screen is close to the design and well tested: who sees the controls, the form and both choosers, the toasts, the refusals by code, the one-batch move, focus after each outcome, and the words all follow the guide and ADR 0008, and the shared pieces leave stories 4 to 7 as they were. Three items block. The new read offers types its two operations refuse whenever an alias falls outside their input pattern, which this story's own "New element" way on makes easy to reach. The narrow layout AC7 asks for is missing. A refused move keeps its form where AC6 and the drawing make it a panel, with no Deviation saying so.
 
 ## On PASS (same commit)
-- [ ] Story `**Status:**` flipped to `Done`. (Not applicable: CHANGES_REQUESTED.)
-- [ ] Completion detection. (Not applicable: CHANGES_REQUESTED.)
+- [ ] Story `**Status:**` flipped to `Done`. (Not applicable in round 1: CHANGES_REQUESTED. See round 2.)
+- [ ] Completion detection. (Not applicable in round 1. See round 2.)
+
+## Round 2 (2026-12-15): PASS
+
+**Diff:** `git diff 125292b44..07136e945`, one commit, "impl: fix review 1 of relationships". It touches `list-relationship-types.js` and its catalog row, `WordRelationships.jsx`, `MoveRelationship.jsx`, `ChangeFailure.jsx` (a `children` slot), `Chooser.jsx` (`name` and `aria-labelledby`), `GraphChooser.jsx`, `NewRelationshipForm.jsx`, `ElementsTable.jsx`, `explorer.css`, the operation suite (LT8), the page suite (RC5, RC15, RC16, RC17), the story's Deviations ("Fixed after review 1") and the test plan. The implementer's full gate run `20261215T200833Z-11988-1203` (12802 passed, 3 failed, all `router-stream-limit-on-connect`) stands for the rest; I did not run it again, since nothing outside these files changed and the suites below cover them.
+
+### Gates (run by reviewer on `07136e945`)
+
+- The story's suites: `list-relationship-types` 8, `tapestry-explorer-change-lib` 44, `tapestry-explorer-relationships-change` 17, `tapestry-explorer-wiring` 11, `tapestry-explorer-lib` 8, each with 0 failed.
+- Every `test/tapestry-explorer*.test.js`, one by one: 62 suites, 745 passed, 0 failed (story connections #5's `tapestry-explorer-word-relationships` among them).
+- Every `test/operations/graph/*relationship*` suite as in round 1 (list-relationship-types now 8), and `help-matches-answers` 24, each with 0 failed.
+- `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`.
+- The UI build (`npm ci`, then `npx vite build` to a scratch dir outside the repo): built in 10.51 s.
+- My round 1 repro, `/private/tmp/claude-501/s/050996282270/scratchpad/repro8/types-truth.test.js`, now passes: the read answers `types: ["CITES","DEPENDS_ON"]`, and `has breed` and `PART-OF` are in neither list.
+- **The new tests pin the fixes.** In a scratch worktree with round 1's nine code files put back under round 2's tests (removed afterwards), LT2 and LT8 fail, and RC5, RC15, RC16 and RC17 fail; RC17 names NB1 (all three choosers), NB3 (after an add and after a move), NB5 (the head row in one place), NB6 and NB8, and Blocking 2's table class.
+
+### Blocking 1: the read and the operations' input pattern: fixed
+
+- `list-relationship-types.js:88` keeps an alias only when it matches `TYPE_PATTERN`, imported from `_nodes.js`, so the read and the two operations share one pattern. The description and the catalog row now say that such an alias is in neither list and is refused `invalid-input`, and that any other type in neither list is `undeclared-type`. Both sentences are true of the code.
+- A row of such a type gets no control and no CH74 (`takes` and `reserved` are both false), which fits: CH74's words are about firmware and the other operations.
+- LT8 holds the read and `add-relationship` to each other for both aliases, and checks every listed type against the pattern.
+
+### Blocking 2: the narrow layout: fixed in source
+
+- `explorer.css:2975-3005`: under 1024 px a writer's table (`explorer-rel-change-table`) and its sections are blocks, each row a four-column grid, and the controls cell takes a line of its own (`grid-column: 1 / -1`, `justify-self: start`, left-aligned). The heading row hides the empty controls heading, so it keeps the same four columns. The move row's one cell spans the grid. No rule touches the controls' height, so they stay 44 px. A reader's table has no class and is unchanged.
+- RC16 checks the rules and RC17 the class.
+
+### Blocking 3: a refused move: fixed, with one deviation, accepted
+
+- `MoveRelationship.jsx:89`: on a refusal the section holds the CH101 panel alone, with no title, form, filled button or Cancel, as the drawing's "Move refused" has it. The section takes `tabIndex` -1 and focus (`:36-39`), since the button pressed is gone. "Move" again closes it.
+- **The deviation:** for `unknown-node` in the add step, the panel keeps a CH97 chooser at its end (`:78-81`, through `ChangeFailure`'s new `children`), and choosing a node turns the panel back into the card with that node chosen and CH97 focused (`chooseAgain`, `:68`). The drawing has no state for this code. I accept it: CH90's own words are "Choose another node", the guide's "A refusal" says the panel carries the way on as a control when there is one, and the add form's CH90 likewise leaves the reader a chooser. The Deviations record it. RC15 pins both shapes and the focus.
+- `ChangeFailure`'s `children` default to null, so stories 4 to 7's panels draw as before.
+
+### The non-blocking items
+
+- **NB1:** `ChooserFrame` takes `name`; once chosen, the button is named by its words and then the choice through `aria-labelledby` and a hidden span. CH82, CH85 and CH97 pass it; story 4's chooser passes none, so it is unchanged.
+- **NB2:** `setRemoving(null)` now follows the `null` check.
+- **NB3:** `added` and `moved` clear `removal`.
+- **NB4:** CH74 reads only the rows a card draws (`drawn`, `:471`, by `tableState`'s `rows` mode).
+- **NB5, looked at hard.** The empty view and the tables' view are now one tree: the status line, the filter row or a null, the head row, CH74, the form, the strip, then the empty card or the two direction cards, each slot a value or a null. React matches children by place, so the head row stands at the same place in both views and keeps its DOM node, and the focus in it, across a re-read that moves between them. The `reading` and `failed` early returns are unchanged and are reached only with no answer, which a re-read after a change never meets (`hasAnswer` keeps `status` at `in`). Focus is set by `focusTo` in an effect after the render that draws its target, which also fixes CH8 not being drawn while the form is open. The filter row's guard keeps the empty view as it was, X141 and the foot note included; story connections #5's suite (`tapestry-explorer-word-relationships`) passes unchanged. The stand-in renderer cannot show a host element being replaced, which the test plan now says, so RC17 reads the source for the one `{headRow}`.
+- **The row key, looked at hard.** Rows are keyed by type, ends and a count among equal ones (`:133`), in place of their index. Keys stay unique inside each table, since the count separates any repeat; the move card's `moving` state is keyed by the same relationship (`keyOf`), so an open card stays with its row when a row above it goes, which is the point. The preview selection keys by relationship as before. I found no screen that relied on the index.
+- **NB6:** the move card takes `removing`; its filled button stays disabled and its submit and "Try again" do nothing while a removal goes.
+- **NB7:** `ElementsTable` replaces its history entry once, with the same address and the state less `open`, so `focus` and any other key survive. The table's filter box follows a new `location.key` only when the address's filter changes, so the replace leaves it as it was.
+- **NB8:** CH74 takes `--text-body`; CH8 is not drawn while the form is open, and Cancel draws it again with focus.
+
+### Round 2 non-blocking
+
+1. **`explorer.css:2975-3005`: setting a table, its sections and its rows to `display: block` and `grid`** can drop the table's roles for some browser and screen-reader pairs (WebKit has done so). If the browser check shows it, `role="table"`, `row`, `columnheader`, `rowheader` and `cell` on the elements bring them back.
+2. **A row with no control keeps an empty controls cell**, which under 1024 px takes a line of its own with its padding, so reserved and undeclared rows get a thin empty band. `td.explorer-rel-controls:empty { display: none; }` inside the media rule would remove it.
+3. **Still no browser check.** Light and Dark, 1024 px, 760 px, the 2 px outline on the head row and on the refused move's section, and the focus across the empty and tables' views were read from source and the page suite, not seen. Look at them on the local stack before merging.
+
+### Verdict
+
+**PASS.** The three blocking findings are fixed, each with a test that fails on round 1's code, and the eight non-blocking ones are answered. The unknown-node chooser in a refused move's panel is a recorded deviation that follows CH90 and the guide's "way on" rule. The NB5 restructure and the row-key change hold up: the head row keeps its place, earlier suites pass, and I found no regression.
+
+### On PASS (same commit)
+
+- [x] Story `**Status:**` flipped to `Done`; its Linked artifacts already name this review.
+- [x] Completion detection: reported in the chat, not here.
