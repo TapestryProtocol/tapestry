@@ -7,7 +7,7 @@
 **ADR:** `engineering-team/decisions/tapestry-explorer-change/0005-the-name-is-taken.md`
 **Test plan:** `engineering-team/stories/tapestry-explorer-change/5-the-name-is-taken.test-plan.md`
 **Binding design:** `product-team/guides/tapestry-explorer-design-guide.md` "The name is taken"; words file CH38 to CH42, CH72, CH73; drawing `product-team/guides/tapestry-explorer-wireframes-phase2/NameTaken.dc.html`.
-**Verdict:** CHANGES_REQUESTED
+**Verdict:** CHANGES_REQUESTED (round 1); PASS (round 2, below)
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -125,3 +125,91 @@ All runs were made in a detached worktree at 0a0e0e755 that has no `.env` (its `
 **CHANGES_REQUESTED**
 
 The behavior is right and well tested. The read is exact, CH42 is decided by create-element's own function, and the page's states, focus and announcements are correct. The gate shows no failure from this diff. The three blocking items are all in the box's looks, against AC6 and the binding drawing: the first line's 16 px indent from a leaked rule, the missing frame and its 640 px width, and rows that do not stack at 760 px. Each is a CSS change and a look in the browser.
+
+# Round 2
+
+**Reviewer:** Claude (acting as Reviewer). Every claim below was re-derived from commands, screenshots or the source; none is taken from the fix's own account.
+**Date:** 2026-12-15
+**Diff:** `git diff 37891464f 93fcc40b6`, attributed commit by commit:
+- `03048a89a`: a `meta` ledger row (`ledger/2026-12-15-restated-design-loses-details.md`, round 1's harness friction) and one sentence in story 6's Deviations. Docs only; story 6's line is not reviewed here.
+- `93fcc40b6`: the fix. `src/lib/explorerChange.js`, `ui/src/pages/explorer/NameTaken.jsx`, `NewElementForm.jsx`, `explorer.css`; the Tester's changes to `test/tapestry-explorer-change-lib.test.js` and `test/tapestry-explorer-name-taken.test.js`; the story's "Changes made after Review 1" and the test plan's "Corrections made after Review 1".
+
+Story 6's implementation (`aecbff02b`) sits under both commits and is reviewed separately; here it is judged only for whether the fix broke its tests.
+
+**Owner decisions since round 1:** CH42 names the existing element by its own stored name; all three blocking items and non-blocking 1 to 4 are to be fixed.
+
+## Quality gates (run by reviewer, not trusted)
+
+All runs were made in a detached worktree at `93fcc40b6` with no `.env` (its only untracked entry is the `node_modules` symlink).
+
+- [x] **The story's suites and every `test/tapestry-explorer-*.test.js`, one by one** (`node <file>`), at `93fcc40b6`. All 64 pass, 802 tests, 0 failed:
+
+  | Suites | Count | Passed | Failed |
+  |---|---|---|---|
+  | `test/tapestry-explorer-*.test.js` (every one, the story's `change-lib` 25, `name-taken` 10, `new-element` 14, `wiring` 11, `lib` 8, `appearance-a11y` 7 and story 6's `description-optional` 16 among them) | 60 | 694 | 0 |
+  | `test/operations/graph/lookup-name.test.js`, `loops-sweep.test.js`, `test/operations/catalog-counts.test.js`, `test/operations/graph/create-element.test.js` | 4 | 108 (9, 40, 15, 44) | 0 |
+
+  Round 1's counts for the same story suites were 19 (`change-lib`) and 10 (`name-taken`); `change-lib` now holds 25 because story 6's tests (`aecbff02b`) sit under the fix.
+- [x] **The six test changes are red on the code before the fix.** I extracted `37891464f` (`git archive`) into a scratch directory, put the two test files from `93fcc40b6` over it, and ran them: `tapestry-explorer-change-lib` 23 passed, 2 failed (CL13, CL15); `tapestry-explorer-name-taken` 6 passed, 4 failed (NT2, NT5, NT9, NT10). These are exactly the six the test plan's "Corrections made after Review 1" names. At `93fcc40b6` all of them pass.
+- [x] **Story 6 is not broken by the fix:** `tapestry-explorer-description-optional` passes (16 passed, 0 failed) in the run above, and so does `tapestry-explorer-new-element` (story 4).
+- [x] `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`.
+- [x] UI build: `vite build` of `ui/` at `93fcc40b6` into a scratch directory (not `dist/`) succeeds (`✓ built in 48.65s`).
+- [ ] **`npm test`, the full gate: not run this round.** Round 1 compared the full gate at head and base and found no failure from this story. The fix touches one shared-rules file (`explorerChange.js`, two functions), three Explorer page files and two of this story's suites; every suite that imports any of them is among the Explorer and story suites above, and all pass. No `gate:status` line is quoted for this round for that reason.
+- [x] **Browser smoke test (the main session's, reads only, checked by eye here).** Headless Chromium on the brain-fresh stack, screenshots in `/tmp/claude-1000/s/600391402919/scratchpad/smoke5b/`. I read `light-1280-Dante.png`, `light-1280-make-new.png`, `dark-1280-seneca.png`, `light-760-make-new.png` and `light-760-Thomas_Nagel.png`, and compared them with `NameTaken.dc.html`'s values.
+- [ ] Pressing "Add this {name} to {concept}" in a browser: still not exercised (it writes). NT5 and NT6 cover it in the stack-free page suite.
+- [ ] `npm run test:playwright`: not run; the page behavior is covered by the stack-free page suite.
+- [ ] _Lint, typecheck, build: not configured — skipped._
+
+## Round 1's findings, each re-derived as a fresh claim
+
+| Finding | Re-derived by | Result |
+|---|---|---|
+| **Blocking 1**, the first line indented 16 px | `NameTaken.jsx:25` no longer carries `explorer-status`; grepping `explorer.css` for any padding rule naming `body-small` or `explorer-name-taken-first` finds none (NT10 now checks this). In `light-1280-Dante.png` the first line ("This graph already has a word named Dante…") and the rows' names both start at x≈75; in `light-760-Thomas_Nagel.png` likewise. The empty case still leaves the flow: with no model the wrapper is `.explorer-name-taken-none` (`position: absolute`), so the empty status region needs no `explorer-status`. | **Fixed.** |
+| **Blocking 2**, the box is not the drawing's box | `explorer.css:2817-2828` against `NameTaken.dc.html` line 65: `max-width: 640px`, `margin-top: var(--space-1)`, `padding: var(--space-3) var(--space-4)`, a 1 px `--border` edge (`--line-1`), `--radius-lg`. The first line is semibold (`:2833-2837`). In `light-1280-Dante.png` the box runs x≈58 to x≈698, 640 px, and "Add this Dante to philosopher" sits at its right edge, beside the name it acts on. Dark (`dark-1280-seneca.png`) draws the same frame in the dark border colour. The story's Deviations record the frame as a correction to ADR 0005 Decision 4, as asked. | **Fixed.** |
+| **Blocking 3**, the rows do not stack at 760 px | `explorer.css:2886`, `@media (max-width: 1023px)`. My first suggestion (`max-width: 760px`) would have broken the appearance suite: AA2 (`test/tapestry-explorer-appearance-a11y.test.js:514-542`) holds the Explorer to a 760 px floor and refuses any narrow rule split onto `@media (max-width: 760px)`. The Implementer took the second option, which fires at 760 px. In `light-760-make-new.png` and `light-760-Thomas_Nagel.png` each control stands under its row's text, and the box does not scroll sideways. NT10 now asks for a rule of 760 px or more that gives the row one column. | **Fixed.** |
+| **Non-blocking 1**, CH42 shows the typed spelling | `explorerChange.js:395` fills CH42's `{name}` with `repeat.name`, falling back to the typed name only if the repeat has none (lookup-name's `repeat` carries the match schema, so it has one). `dark-1280-seneca.png` reads "You already made Seneca in the concept **philosopher**. Making Seneca again changes nothing." over the "Seneca" row, for the typed "seneca". CL15 pins the case where the two differ ("Rover!" for "Rover"). Both of CH42's `{name}` slots take the stored name; the story's Deviations say so, and that is the owner's decision as worded. CH38 and CH41 keep the typed name. | **Fixed**, as the owner decided. |
+| **Non-blocking 2**, smaller differences from the drawing | `explorerChange.js:333-337` marks the author cut to 8 and the key `mono` ("you" is not); `NameTaken.jsx:18` renders them with the class `mono`; the row name is `body-small` (`:33`, `:48`); every row, the first too, has `border-top` (`explorer.css:2844`); the chosen control is semibold (`:2869-2872`); the text gap is `--space-0-5` (the drawing's 2 px, a token that exists in `explorer-tokens.css`). All visible in the screenshots (`52a98778…` in mono, the rule above "Dante"). One drawing value is left: the row's line stays `--text-muted` where the drawing leaves it in the body colour; the story's Deviations record it, and round 1 did not list it. | **Fixed**, one logged difference left. |
+| **Non-blocking 3**, no re-read on `already-element` | `NewElementForm.jsx:211`, `onClose({ made: true })` for both outcomes of an add. NT5 checks the extra Elements read. The make path (`:182`) is unchanged, which is right: story 4's `already-exists` is a different case. | **Fixed.** |
+| **Non-blocking 4**, the submit guard sends a stale name | `NewElementForm.jsx:100-101` keeps the latest name and values in a ref; after the guard's await, `:236` sends nothing when the name's key is no longer the one looked up, and `:239` sends the name and the field values as they stand. A change of case or spacing (same key) sends the new spelling, which the lookup's answer still covers. An empty name has an empty key, so it too sends nothing. NT9's new case holds the lookup, types "Rexa" during it, and checks that nothing goes, that "Rexa" is looked up in its turn, and that the next "Make Rexa" sends "Rexa". | **Fixed.** |
+| Non-blocking 5 and 6 | Not asked to change. | Stand as logged. |
+| **Harness friction 1** | `ledger/2026-12-15-restated-design-loses-details.md`, a `meta` row, OPEN. | **Filed.** |
+
+**ADR and story adherence of the fix:**
+- The fix touches only the files ADR 0005 already names for the box and the form, and the two suites. No new dependency, no route, no operation change.
+- `matchLine`'s parts gained a third field, `mono`. The test plan's function shape is updated to `{ text, bold, mono }`, and the change is recorded in the story's Deviations.
+- Each new value in `explorer.css` is a token except `640px`, which is the drawing's literal; story 4's chooser width (400 px) set the precedent, and the Deviations say so.
+- The 1023 px rule is the Explorer's single narrow breakpoint (story 4's change form uses it, `explorer.css:2801`), so this is the house rule and not a new one.
+
+## Concept-graph integrity
+- [x] No handle, no concept definition, no firmware change. No 64-hex literal in the fix (`git diff 37891464f 93fcc40b6 -- src ui`).
+
+## Things tests can't catch
+- [x] No secrets, no `console.`, `debugger`, TODO or commented-out code in the fix.
+- [x] The guard's new early return leaves the form quiet (no box, nothing sent) until the new name's own lookup answers after the pause; the reader then presses Make again. The story's Deviations record this. It cannot send a name that was not looked up.
+
+## Findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+1. **`ui/src/pages/explorer/explorer.css:2886-2894`: stacked controls sit 8 px in from their row's text.** Under 1024 px each control moves under its text with `justify-self: start`, but keeps `.explorer-text-control`'s side padding (`explorer.css:610`, `--space-2`), so "Add this Dante to philosopher" and "Open this Thomas Nagel" start at x≈83 against the row text at x≈75 (`light-760-make-new.png`, `light-760-Thomas_Nagel.png`). The drawing has no narrow screen, so this is not a drawing deviation, and the 44 px target and focus outline are intact. The Explorer aligns such controls elsewhere (`.explorer-mark-cell .explorer-text-control`'s negative margin at `:931`; story 6's `explorer-field-offer`). Optional: the same negative start margin inside the narrow rule.
+2. **The row's line stays `--text-muted`** where the drawing leaves it in the body colour (story Deviations). Acceptable as the Explorer's usual secondary text; the owner may ask for the drawing's colour.
+3. **Outside this story:** at 760 px the Elements table under the form is clipped at its right edge ("Previe…" in every 760 px screenshot, round 1's as well), and story 6's description line is indented 16 px by `.explorer .explorer-field-note`'s padding (the story's Deviations hand it to story 6's review). Neither comes from this fix.
+4. Round 1's non-blocking 5 (a repeat counted twice past 50 matches) and 6 (`add-to-concept`'s `name-in-use` gap) stand as logged.
+
+### Harness friction
+
+1. **Round 1's first asked change for Blocking 3 (`max-width: 760px`) would have failed the appearance suite's AA2.** I suggested it without checking the Explorer's breakpoint rules; the Implementer caught it and took the second option. The lesson is the same as the ledger row `2026-12-15-restated-design-loses-details`, from the other side: a reviewer's asked change is a claim too, and a CSS suggestion should be checked against the suites that govern that stylesheet. No new row; it belongs with that one.
+
+## Verdict
+
+**PASS**
+
+All three blocking items and the four non-blocking items the owner took are fixed and visible in the screenshots, each test change was red before the fix and is green after it, story 4's and story 6's suites still pass, and harness-lint is clean. The full `npm test` was not re-run this round; pressing "Add" in a browser is still unexercised.
+
+## On PASS (same commit)
+- [x] Story `**Status:**` flipped to `Done` in place.
+- [ ] Completion detection: reported in the chat, not here.

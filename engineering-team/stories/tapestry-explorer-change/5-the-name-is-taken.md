@@ -1,6 +1,6 @@
 # Story 5: The name is taken
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
