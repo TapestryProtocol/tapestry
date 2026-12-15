@@ -7,7 +7,7 @@
 **ADR:** `engineering-team/decisions/tapestry-explorer-change/0007-delete-a-node.md` (Accepted)
 **Test plan:** `engineering-team/stories/tapestry-explorer-change/7-delete-a-node.test-plan.md`
 **Binding design:** `product-team/guides/tapestry-explorer-design-guide.md`, "Changing the graph: the pieces every change shares" ("Where a change control sits", "Saving, and saved", "The toast", "A refusal", "Confirm before a destructive change", "Deleting a node (A12.14)" and its "Keyboard, focus, narrow width, Light and Dark", "Keyboard, focus and names", "A narrow window") and decision 21; words file section 4.9 (CH14, CH34, CH43, CH47, CH50, CH52 to CH60, CH64, CH137 to CH140, CH142, X33); drawing `product-team/guides/tapestry-explorer-wireframes-phase2/ConfirmDelete.dc.html`, read as markup.
-**Verdict:** CHANGES_REQUESTED (round 1)
+**Verdict:** PASS after round 2 (see "Round 2" at the bottom; round 1 was CHANGES_REQUESTED)
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -105,3 +105,61 @@ All runs were made in the worktree `/Users/avinashburra/Developer/tapestry-delet
 **CHANGES_REQUESTED**
 
 The screen follows the design closely and is well tested: who sees the control, the card's list, the blocked and refused panels, the delete with its toast across the move, focus, and the words, all as the guide and ADR 0007 say, with no operation changed and the shared `answerOf` change inert for stories 4 to 6. One blocking item: a reopened card can read a call already out as "could not reach the graph", a false failure on a delete. The fix is small and belongs with a page test that holds the first dry run.
+
+## On PASS (same commit)
+- [ ] Story `**Status:**` flipped to `Done`. (Not applicable in round 1: CHANGES_REQUESTED. See round 2.)
+
+## Round 2 (2026-12-15) — PASS
+
+**Diff:** `git diff 406fae2b7..8c9c68146`, one commit, "impl: fix review 1 of delete-a-node". It touches `useDeleteWord.js`, `WordPage.jsx` (one line), `useChange.js` (its doc comment), `src/lib/explorerWords.js` (a comment moved), `test/tapestry-explorer-delete-node.test.js` (DN14, DN15), the story's Deviations and the test plan. Nothing outside `ui/` and `src/lib/explorer*` changes code, so the full gate was not run again; round 1's run `20261215T181814Z-76636-4957` stands for the rest.
+
+### Gates (run by reviewer on `8c9c68146`)
+
+- `test/tapestry-explorer-delete-node.test.js`: 15 passed, 0 failed. With round 1's `useDeleteWord.js` and `WordPage.jsx` put back for one run, DN14 and DN15 fail and DN1 to DN13 pass, so both new tests pin the fixes.
+- `test/tapestry-explorer-change-lib.test.js` 32, `test/tapestry-explorer-wiring.test.js` 11, `test/tapestry-explorer-lib.test.js` 8, each with 0 failed.
+- Every `test/tapestry-explorer*.test.js`, one by one: 61 suites, 716 passed, 0 failed.
+- `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`.
+- The UI build (`npx vite build` to a scratch dir outside the repo): built in 10.5 s.
+- My round 1 repro, rebuilt on the new suite (`/private/tmp/claude-501/s/050996282270/scratchpad/repro/race2.test.js`), with five more cases:
+
+  | Case | What the page does now |
+  |---|---|
+  | R1, round 1's: open, close, open with the first press's dry run held | bars, no panel, no third dry run; the four rows once it answers |
+  | R2: five presses on the control while held | the same: one press's dry run, then the list |
+  | R3: a 500, "Try again" with its dry run held, Esc, open again | CH52 first (true), then bars, then the list; one dry run per real call |
+  | R4: "Delete Rover" pressed twice in the same tick | one delete; the move to dog's Elements tab and CH138 |
+  | R5: the reader leaves while the press's dry run is out | the answer is dropped; no move, no error |
+  | R6: the reader leaves while the delete is out, and it answers `already-gone` | no move; CH140 where the reader is |
+
+### Blocking 1: a reopened card read as "could not reach the graph": fixed
+
+- `settle` returns on `null` (`useDeleteWord.js:123`), so a call already out is never read as an answer.
+- `runDry` keeps the dry run that is out in `dryOut` (`:145-150`), and a press or "Try again" made while it is out awaits that same call. `run` still makes every earlier wait stale, so only the latest press settles. `dryOut` clears itself when its call settles, before any waiter runs, so the next press after an answer sends a fresh dry run, as ADR Option A asks.
+- `confirm` returns while `delOut` is set (`:155`), so a second "Delete {name}" does nothing, even inside one frame (R4).
+- `useChange.js:11-13` now says what `null` means and names both ways of handling it (the harness friction note).
+
+### Non-blocking 1: an answer after the reader left: fixed, with the toast kept
+
+- `settle` checks `mounted` (`:125-128`). A late dry run or refusal is dropped. A late `deleted` or `already-gone` from the delete shows its toast through `show(toast)` with no path, so it stands on the page the reader went to and goes when they leave it, and there is no navigation and no focus move (DN15, R6).
+- **Judgement on the toast:** acceptable. The delete happened, and the toast is the one place the reader learns of it and reaches the change entry. It interrupts nothing, takes no focus and never moves the page. A refusal that lands after the reader left is dropped, and that is also acceptable: the word is still there, and its page will offer the control again. The story's Deviations (fix 2) record both.
+
+### Non-blocking 2: the card when the control goes: fixed, untested by design
+
+- `closeCard` (`:66-72`) raises `run` and clears the pending focus move. It runs when the check answers that the control no longer shows (`:81`), when the check's effect is cleaned up after a role change (`:84`), and when a dry run answers once the control is gone (`:131`). Each case skips a delete that is out, whose answer still decides. The hook returns `open && shown`, and `WordPage.jsx:92` draws on that.
+- The Deviations' reason for no page test holds: a re-read sets the page to `reading` (`WordPage.jsx:281`), which unmounts the word's head, so the hook starts fresh. Only a role change reaches the effect's cleanup while it stays mounted. The code paths are small and read correctly.
+
+### Anything new
+
+- No new behaviour beyond the fixes, no new dependency, no debug code, no secrets. No operation or CLI change.
+- The effect's cleanup also runs on unmount and calls `closeCard`, which sets state on an unmounted hook. That is harmless in React 18 and drops no delete, because it skips the `sending` phase.
+- Round 1's Non-blocking 3, 4, 5 and 8 are unchanged and still optional (Try again after a lost delete answer reads CH140; the card after the whole head; the press's dry run clears a standing toast; CH140's Close label). Non-blocking 6 is fixed.
+- Non-blocking 7 stands: nobody has looked at this screen in a browser yet. Before merge, check Light and Dark, 1024 px, 760 px and the focus outline on the local stack.
+
+### Verdict
+
+**PASS.** The blocking race is gone. A reopened card, a repeated press and a "Try again" each wait for the call already out and list its answer, and no path reads `null` as a failure. Both new tests fail on the round 1 code for the stated reasons. The late-answer handling is sound, and its one toast after the reader leaves is a fair call that the story records.
+
+### On PASS (same commit)
+- [x] Story `**Status:**` set to `Done` in place, with this review linked (`engineering-team/stories/tapestry-explorer-change/7-delete-a-node.md`). No files moved; the epic is still in flight.
+- [x] Completion detection: the book `tapestry-explorer-change-the-graph` does not look complete. A12.6 to A12.13 are not built, so no close is offered.
+

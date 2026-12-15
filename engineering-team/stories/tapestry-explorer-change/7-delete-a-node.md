@@ -1,6 +1,6 @@
 # Story 7: Delete a node, saying first what goes with it
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
@@ -56,7 +56,7 @@ The Explorer writes through `delete-node`, first with `dryRun: true`. Each handl
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0007-delete-a-node.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/7-delete-a-node.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-change/7-delete-a-node.md`
 
 ## Deviations
 
