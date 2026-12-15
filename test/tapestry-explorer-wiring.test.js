@@ -76,6 +76,10 @@
  * Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2 and 6) adds the box's read,
  * lookup-name, and the add's write, add-to-concept, to S4's addresses. EXPECTED NOW (change #5, pre-implementation):
  * S4's address test fails and names those two addresses, which no Explorer file names yet; the other tests pass.
+ * Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 1 and 4) adds the offer's write,
+ * update-property, to S4's addresses (its read, describe-properties, Advanced already sends). EXPECTED NOW (change #6,
+ * pre-implementation): S4's address test fails and names /api/tapestry/graph/update-property, which no Explorer file
+ * names yet; the other tests pass.
  */
 
 const fs = require('fs');
@@ -151,6 +155,9 @@ const ADDRESSES = [
   // Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2 and 6): the box under Name reads
   // lookup-name; "Add this {name} to {concept}" sends add-to-concept, through useChange.js (WRITER) as every change is.
   '/api/tapestry/graph/lookup-name', '/api/tapestry/graph/add-to-concept',
+  // Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 1 and 4): the offer under a required
+  // Description sends update-property, through useChange.js (WRITER); its author read, describe-properties, is listed above.
+  '/api/tapestry/graph/update-property',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.

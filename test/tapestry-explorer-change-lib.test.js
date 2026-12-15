@@ -56,6 +56,20 @@
  *        one], equal to the words file, and CH39line, the row line's frame quoted from the NameTaken drawing
  * EXPECTED at Test Design for story 5: CL11 to CL15 fail at the first function explorerChange.js does not export yet
  * (LOOKUP_PAUSE, nameKey, matchLine, nameBox); CW4 at the first id WORDS lacks (CH38). CL1 to CW3 pass as before.
+ *
+ * Story tapestry-explorer-change #6, "Make a required description optional" (ADR tapestry-explorer-change/0006
+ * Decisions 1, 2, 5 and 8; plan engineering-team/stories/tapestry-explorer-change/6-make-a-required-description-optional.test-plan.md)
+ * adds:
+ *   CL16 descriptionOffer: null with no required Description entry (not required, no description property node);
+ *        then, in update-property's order, gone, the author (unknown or none: alone; owner or another: not-own),
+ *        firmware, no key (alone), else offer with the top-level description property's tapestryKey
+ *   CL17 authorWords: "The instance's owner" (X201's second value with a capital), or the key cut by cutPubkey
+ *   CL18 notRequired: a copy with the field out of the section's required list; the answer given untouched
+ *   CL19 withoutRequired: only the section's required problem on description goes; nothing given is changed
+ *   CL20 keepOrder: the order the form opened with; a new field last; a field gone stays gone
+ *   CW5  WORDS holds CH18 (its 2026-12-15 wording), CH19 and CH65 to CH71 equal to the words file, and no CH20
+ * EXPECTED at Test Design for story 6: CL16 to CL20 fail at the first function explorerChange.js does not export yet
+ * (descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder); CW5 at the first id WORDS lacks (CH18).
  */
 
 const fs = require('fs');
@@ -616,6 +630,167 @@ test('CW4: WORDS holds CH38 to CH42, CH72 and CH73 as the words file gives them,
   const drawn = fs.readFileSync(DRAWING, 'utf8').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
   if (!drawn.includes('· made by 9a410c3d… · 0a1b2c3d…')) wrong.push('the NameTaken drawing no longer writes a row line as "{kind} · made by {who} · {key}"');
   assert(wrong.length === 0, `CW4 (${ADR5} Decision 3, "The new words", and Decision 7): ${wrong.join('; ')}`);
+});
+
+// ── CL16 to CL20 and CW5: a required description, made optional (story 6) ────────────────────────────────────────
+
+const ADR6 = 'ADR tapestry-explorer-change/0006';
+const clone = (x) => JSON.parse(JSON.stringify(x));
+// dog's JSON Schema as a concept made before the owner's ruling has it: description required, with weight and breed.
+const DOG_SCHEMA_REQ = (() => { const s = clone(DOG_SCHEMA); s.properties.dog.required = ['name', 'slug', 'weight', 'breed', 'description']; return s; })();
+const DOG_PROPS_REQ = DOG_PROPS.map((p) => (p.name === 'description' ? { ...p, required: true } : p));
+const AUTHOR_AS = (as) => ({ as, pubkey: { assistant: OWN_AUTHOR, owner: `5d${'5d'.repeat(31)}`, another: OTHER_AUTHOR, none: null }[as] });
+
+test('CL16: descriptionOffer follows update-property\'s order: null with no required Description entry; then gone, the author (unknown, none, owner, another), firmware and the key; else the offer with the property', () => {
+  const m = lib('CL16');
+  const descriptionOffer = fn(m, 'descriptionOffer', 'CL16', ADR6);
+  const formFields = fn(m, 'formFields', 'CL16');
+  const required = formFields(DOG_PROPS_REQ, DOG_SCHEMA_REQ, 'dog');
+  assert(required.some((e) => e.field === 'description' && e.required), 'CL16: the fixture\'s description entry is required');
+  const facts = (o = {}) => ({ entries: required, properties: DOG_PROPS_REQ, firmware: false, author: AUTHOR_AS('assistant'), gone: false, ...o });
+  const showOf = (o) => { const r = descriptionOffer(facts(o)); return r && r.show; };
+  const wrong = [];
+  // null: the form shows no line at all.
+  const notRequired = formFields(DOG_PROPS, DOG_SCHEMA, 'dog');
+  const noProp = DOG_PROPS_REQ.filter((p) => p.name !== 'description');
+  for (const [what, o] of [
+    ['a description that is not required', { entries: notRequired, properties: DOG_PROPS }],
+    ['no description property node, so no Description input (Decision 3)', { entries: formFields(noProp, DOG_SCHEMA_REQ, 'dog'), properties: noProp }],
+    ['no entries', { entries: [] }],
+  ]) {
+    const got = descriptionOffer(facts(o));
+    if (got !== null) wrong.push(`${what}: null; got ${show(got)}`);
+  }
+  // The order of Decision 2, which is update-property's: gone, then the author, then firmware, then the key.
+  const cases = [
+    ['the offer', {}, 'offer'],
+    ['author not known yet', { author: null }, 'alone'],
+    ['author undefined', { author: undefined }, 'alone'],
+    ['no author recorded (as none)', { author: AUTHOR_AS('none') }, 'alone'],
+    ['made with the owner\'s own key (design decision 12)', { author: AUTHOR_AS('owner') }, 'not-own'],
+    ['another author', { author: AUTHOR_AS('another') }, 'not-own'],
+    ['firmware, made by the assistant', { firmware: true }, 'firmware'],
+    ['firmware, made by another author: the author is checked first', { firmware: true, author: AUTHOR_AS('another') }, 'not-own'],
+    ['firmware, made with the owner\'s key: the author first', { firmware: true, author: AUTHOR_AS('owner') }, 'not-own'],
+    ['no tapestryKey on the description property', { properties: DOG_PROPS_REQ.map((p) => (p.name === 'description' ? { ...p, property: null } : p)) }, 'alone'],
+    ['gone (a refusal by a rule came)', { gone: true }, 'alone'],
+    ['gone wins over another author', { gone: true, author: AUTHOR_AS('another') }, 'alone'],
+    ['gone wins over firmware', { gone: true, firmware: true }, 'alone'],
+  ];
+  for (const [what, o, want] of cases) {
+    let got;
+    try { got = showOf(o); } catch (err) { got = `threw ${err.message}`; }
+    if (got !== want) wrong.push(`${what}: show ${show(want)}; got ${show(got)}`);
+  }
+  const offer = descriptionOffer(facts());
+  if (!offer || offer.property !== 'tk-p-description') wrong.push(`the offer carries the description property's tapestryKey, which update-property takes; got ${show(offer)}`);
+  // Only a top-level description property counts (Decision 1: path length 1).
+  const nested = DOG_PROPS_REQ.map((p) => (p.name === 'description' ? { ...p, property: 'tk-p-nested', path: ['address', 'description'] } : p)).concat([{ ...DOG_PROPS_REQ.find((p) => p.name === 'description') }]);
+  const fromTop = descriptionOffer(facts({ properties: nested }));
+  if (!fromTop || fromTop.property !== 'tk-p-description') wrong.push(`the key is the top-level description property's, not a nested one's; got ${show(fromTop)}`);
+  assert(wrong.length === 0, `CL16 (${ADR6} Decisions 1 to 3, descriptionOffer): ${wrong.join('; ')}`);
+});
+
+test('CL17: authorWords gives CH70\'s {author}: "The instance\'s owner" for the owner, the key cut to 8 and "…" for another author', () => {
+  const authorWords = fn(lib('CL17'), 'authorWords', 'CL17', ADR6);
+  const { WORDS } = wordsModule();
+  const nonWord = require(path.join(ROOT, 'src/lib/explorerNonWord.js'));
+  const x201 = words('X201');
+  const owner = x201[1].charAt(0).toUpperCase() + x201[1].slice(1);
+  const wrong = [];
+  const o = authorWords(AUTHOR_AS('owner'), WORDS);
+  if (o !== owner) wrong.push(`the owner: ${show(owner)}, X201's second value with a capital, since it opens CH70; got ${show(o)}`);
+  if (owner !== 'The instance\'s owner') wrong.push(`the words file's X201 no longer reads "the instance's owner" second; got ${show(x201)}`);
+  const a = authorWords(AUTHOR_AS('another'), WORDS);
+  if (a !== nonWord.cutPubkey(OTHER_AUTHOR) || a !== '9a410c3d…') wrong.push(`another author: the key cut as explorerNonWord.cutPubkey cuts it, "9a410c3d…"; got ${show(a)}`);
+  assert(wrong.length === 0, `CL17 (${ADR6} Decision 2, authorWords): ${wrong.join('; ')}`);
+});
+
+test('CL18: notRequired takes the field out of the section\'s required list in a copy, never touching the answer it was given', () => {
+  const m = lib('CL18');
+  const notRequired = fn(m, 'notRequired', 'CL18', ADR6);
+  const formFields = fn(m, 'formFields', 'CL18');
+  const data = { concept: { tapestryKey: 'tk-dog', name: 'dog', key: 'dog' }, schema: { node: 'tk-dog-schema', document: clone(DOG_SCHEMA_REQ), problem: null }, properties: clone(DOG_PROPS_REQ), problems: [] };
+  const before = JSON.stringify(data);
+  const out = notRequired(data, 'dog', 'description');
+  const wrong = [];
+  if (JSON.stringify(data) !== before) wrong.push('the answer given was changed: notRequired must return a copy');
+  if (!out || out === data) wrong.push(`a new object; got ${out === data ? 'the same object' : show(out)}`);
+  else {
+    const req = out.schema && out.schema.document && out.schema.document.properties.dog.required;
+    if (show(req) !== show(['name', 'slug', 'weight', 'breed'])) wrong.push(`the section's required list loses description and keeps the rest in order; got ${show(req)}`);
+    if (show(out.schema.document.required) !== show(['dog'])) wrong.push(`the wrapper's own required list stays; got ${show(out.schema.document.required)}`);
+    const e = formFields(out.properties, out.schema.document, 'dog');
+    const by = Object.fromEntries(e.map((x) => [x.field, x.required]));
+    if (by.description !== false || by.weight !== true || by.breed !== true) wrong.push(`the form drawn from the copy has description not required, weight and breed still required; got ${show(by)}`);
+    if (out.concept.name !== 'dog' || (out.properties || []).length !== DOG_PROPS_REQ.length) wrong.push('everything else in the answer stays');
+  }
+  let odd;
+  try { odd = notRequired({ ...data, schema: { node: null, document: null, problem: 'no-schema' } }, 'dog', 'description'); } catch (err) { odd = `threw ${err.message}`; }
+  if (!odd || typeof odd !== 'object') wrong.push(`an answer with no JSON Schema comes back as it is, without throwing; got ${show(odd)}`);
+  assert(wrong.length === 0, `CL18 (${ADR6} Decision 5, notRequired): ${wrong.join('; ')}`);
+});
+
+test('CL19: withoutRequired drops only the description\'s required problem in the section, and changes nothing it was given', () => {
+  const withoutRequired = fn(lib('CL19'), 'withoutRequired', 'CL19', ADR6);
+  const drop = P('required', 'dog.description', { missingProperty: 'description' });
+  const keep = [
+    P('required', 'dog.weight', { missingProperty: 'weight' }),
+    P('type', 'dog.description', { type: 'string' }),
+    P('required', 'word.description', { missingProperty: 'description' }),
+    P('minLength', 'dog.description', { limit: 3 }),
+  ];
+  const given = [keep[0], drop, keep[1], keep[2], keep[3]];
+  const before = JSON.stringify(given);
+  const out = withoutRequired(given, 'dog', 'description');
+  const wrong = [];
+  if (JSON.stringify(given) !== before) wrong.push('the list given was changed');
+  if (!Array.isArray(out) || out.length !== 4 || out.some((p, i) => JSON.stringify(p) !== JSON.stringify(keep[i]))) wrong.push(`only dog.description's required problem goes; the rest stay in order; got ${show(out && out.map((p) => `${p.keyword} ${p.field}`))}`);
+  const none = withoutRequired([drop], 'dog', 'description');
+  if (!Array.isArray(none) || none.length !== 0) wrong.push(`with only that problem, nothing is left; got ${show(none)}`);
+  const empty = withoutRequired([], 'dog', 'description');
+  if (!Array.isArray(empty) || empty.length !== 0) wrong.push(`no problems give none; got ${show(empty)}`);
+  assert(wrong.length === 0, `CL19 (${ADR6} Decision 5, withoutRequired): ${wrong.join('; ')}`);
+});
+
+test('CL20: keepOrder orders the new entries by the order the form opened with, a field not seen before last', () => {
+  const m = lib('CL20');
+  const keepOrder = fn(m, 'keepOrder', 'CL20', ADR6);
+  const formFields = fn(m, 'formFields', 'CL20');
+  const first = formFields(DOG_PROPS_REQ, DOG_SCHEMA_REQ, 'dog');
+  const next = formFields(DOG_PROPS, DOG_SCHEMA, 'dog');
+  const fields = (es) => (es || []).map((e) => e.field);
+  const wrong = [];
+  if (show(fields(first).slice(0, 3)) !== show(['description', 'breed', 'weight']) || fields(next)[0] !== 'breed') wrong.push(`the fixture: required first, so description leads while required and moves down after; got ${show(fields(first))} and ${show(fields(next))}`);
+  const nextBefore = JSON.stringify(next);
+  const kept = keepOrder(first, next);
+  if (show(fields(kept)) !== show(fields(first))) wrong.push(`the fields keep the order the form opened with; want ${show(fields(first))}, got ${show(fields(kept))}`);
+  const d = (kept || []).find((e) => e.field === 'description');
+  if (!d || d.required !== false) wrong.push(`each entry is the new one: description is no longer required; got ${show(d)}`);
+  if (JSON.stringify(next) !== nextBefore) wrong.push('the entries given were changed');
+  const extra = { ...next[0], field: 'size', label: 'size' };
+  const withNew = keepOrder(first, [next[0], extra, ...next.slice(1)]);
+  if (show(fields(withNew)) !== show([...fields(first), 'size'])) wrong.push(`a field not seen before goes last; got ${show(fields(withNew))}`);
+  const fewer = keepOrder(first, next.filter((e) => e.field !== 'born'));
+  if (show(fields(fewer)) !== show(fields(first).filter((f) => f !== 'born'))) wrong.push(`a field that went is not put back; got ${show(fields(fewer))}`);
+  const fresh = keepOrder([], next);
+  if (show(fields(fresh)) !== show(fields(next))) wrong.push(`with no earlier order, the entries stay as given; got ${show(fields(fresh))}`);
+  assert(wrong.length === 0, `CL20 (${ADR6} Decision 5, keepOrder; approved by the owner 2026-12-15): ${wrong.join('; ')}`);
+});
+
+test('CW5: WORDS holds CH18, CH19 and CH65 to CH71 as the words file gives them, and no CH20, which is retired', () => {
+  const { WORDS } = wordsModule();
+  const ids = ['CH18', 'CH19', 'CH65', 'CH66', 'CH67', 'CH68', 'CH69', 'CH70', 'CH71'];
+  const wrong = [];
+  for (const id of ids) {
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    // CH18's row also quotes the wording it replaced; the string the page shows is the first, of 2026-12-15.
+    const want = ONE(id);
+    if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
+  }
+  if (ONE('CH18').startsWith('The concept **')) wrong.push('the words file\'s CH18 no longer leads with its 2026-12-15 wording');
+  if ('CH20' in WORDS) wrong.push(`WORDS holds CH20, which is retired (${ADR6} Decision 8)`);
+  assert(wrong.length === 0, `CW5 (${ADR6} Decision 8): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

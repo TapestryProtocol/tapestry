@@ -55,5 +55,5 @@ Each handle takes the instance's assistant key, which code resolves at runtime a
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0006-make-a-required-description-optional.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-change/6-make-a-required-description-optional.test-plan.md`
 - Review: (filled in after Review phase)
