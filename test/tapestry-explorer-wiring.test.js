@@ -73,6 +73,13 @@
  * the trail's rules, to S2's aliases. Its reads are ones S4 already lists (list-validation-nodes, now with place, and
  * resolve). EXPECTED NOW (connections #1, pre-implementation): S2 fails on the missing alias '@tapestry/explorerTrail'
  * and its CommonJS include; the other tests pass.
+ * Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2 and 6) adds the box's read,
+ * lookup-name, and the add's write, add-to-concept, to S4's addresses. EXPECTED NOW (change #5, pre-implementation):
+ * S4's address test fails and names those two addresses, which no Explorer file names yet; the other tests pass.
+ * Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 1 and 4) adds the offer's write,
+ * update-property, to S4's addresses (its read, describe-properties, Advanced already sends). EXPECTED NOW (change #6,
+ * pre-implementation): S4's address test fails and names /api/tapestry/graph/update-property, which no Explorer file
+ * names yet; the other tests pass.
  */
 
 const fs = require('fs');
@@ -142,7 +149,19 @@ const ADDRESSES = [
   '/api/tapestry/graph/list-graphs',
   // Story tapestry-explorer-search-tapestries #4 (ADR tapestry-explorer-search-tapestries/0005 Decision 1): tapestry page.
   '/api/tapestry/graph/describe-tapestry',
+  // Story tapestry-explorer-change #4 (ADR tapestry-explorer-change/0004 Decisions 3 and 6): the new-element form's read,
+  // and the Explorer's first write, create-element, sent by useChange.js alone (WRITER).
+  '/api/tapestry/graph/describe-concept', '/api/tapestry/graph/create-element',
+  // Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2 and 6): the box under Name reads
+  // lookup-name; "Add this {name} to {concept}" sends add-to-concept, through useChange.js (WRITER) as every change is.
+  '/api/tapestry/graph/lookup-name', '/api/tapestry/graph/add-to-concept',
+  // Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 1 and 4): the offer under a required
+  // Description sends update-property, through useChange.js (WRITER); its author read, describe-properties, is listed above.
+  '/api/tapestry/graph/update-property',
 ];
+// Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
+// Decision 6): one file sends every change, as a POST, and no other file names a method but GET.
+const WRITER = 'ui/src/pages/explorer/useChange.js';
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
 const CODE_FILE = /\.(jsx?|mjs|cjs|tsx?)$/;
 const NL = String.fromCharCode(10);
@@ -463,7 +482,7 @@ function requestFindings(file) {
     }
     // A request's method can only be named through a `method` key or member, so a bare word such as 'Delete' (a key's
     // name) or 'Post' (a label) is no method. GET alone may be written.
-    const isGet = (i) => isStringy(i) && /^get$/i.test(i.text);
+    const isGet = (i) => isStringy(i) && (/^get$/i.test(i.text) || (rel(file) === WRITER && i.text === 'POST'));
     if (ts().isPropertyAssignment(n) && propName(n) === 'method' && !isGet(n.initializer)) out.push(`${at(n)} sets method: ${flat(n.initializer.getText())}`);
     if (ts().isShorthandPropertyAssignment(n) && n.name.text === 'method') out.push(`${at(n)} sets a method`);
     if (ts().isBinaryExpression(n) && n.operatorToken.kind === ts().SyntaxKind.EqualsToken) {

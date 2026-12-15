@@ -272,6 +272,20 @@ test('W2: every string anywhere in WORDS appears among the quoted strings of its
   const GAPS = {
     // ADR tapestry-explorer-read/0004 Decision 10, case 5: X119's singular form, which the book's close sends back.
     X119one: () => quoted(wordsFile().rows.get('X119').cells['Exact text'])[0].replace('{n} fields that have', '1 field that has'),
+    // ADR tapestry-explorer-change/0004 Decision 7, approved at its design gate: CH44's form for a new element, said of
+    // one field (test/tapestry-explorer-change-lib.test.js CW2 derives it the same way).
+    CH44one: () => quoted(wordsFile().rows.get('CH44').cells['Exact text'])[1]
+      .replace('{n} fields do not fit', '1 field does not fit')
+      .replace('Under each of those fields is', 'Under that field is')
+      .replace('Change the {n} fields', 'Change the field'),
+    // ADR tapestry-explorer-change/0005 Decision 3: the frame of a row's line in the box under Name, which has no id in
+    // the words file, quoted from the NameTaken drawing ("Word · an element of dog · made by 9a410c3d… · 0a1b2c3d…").
+    // test/tapestry-explorer-change-lib.test.js CW4 holds it the same way.
+    CH39line: () => {
+      const drawn = fs.readFileSync(path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/NameTaken.dc.html'), 'utf8')
+        .replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+      return drawn.includes('· made by 9a410c3d… · 0a1b2c3d…') ? '{kind} · made by {who} · {key}' : 'the NameTaken drawing no longer writes a row line so';
+    },
   };
   for (const id of ids) {
     if (GAPS[id]) {

@@ -35,6 +35,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X243 | 5 |
+| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH73 | 4.9 |
 | L | twenty-five more strings, numbered on their own: eleven accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L25 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
@@ -185,7 +186,7 @@ The brief's terms stand in labels, exactly. The Explorer explains each term in t
 
 1. **The kind line and the sentence under the title** say on every page what the thing is (section 4.1).
 2. **A hint.** A term with a hint is a button that shows the term with a dotted underline. Pressing it or pointing at it opens the hint. Esc closes it. The hint holds the term's sentence from the table below, then "Example: " (X19) and the example where the row has one. In a column heading the term and the sort are two buttons: the term first, then the sort button. The screen [R3-Hint](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Hint) shows one hint open.
-3. **The panel.** The top bar link X4 opens the panel "What the terms mean". The panel lists every row of the table below, in the table's order. Its first line is X7. The screen [R3-Terms](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Terms) shows the panel open.
+3. **The panel.** The top bar link X4 opens the panel "Glossary of terms". The panel lists every row of the table below, in the table's order. Its first line is X7. The screen [R3-Terms](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Terms) shows the panel open.
 
 Hints stand on these labels:
 
@@ -211,7 +212,7 @@ Each sentence agrees with the domain document and the owner's answers. The panel
 | T1 | Node | "One thing the graph stores, with one or more labels and a set of properties. Every word is a node, and some nodes are not words." | "Rover is a node. So is each of its tag nodes." |
 | T2 | Word | "A node whose data is expected to be JSON." | "Rover" |
 | T3 | Concept | "A category of words." | "dog" |
-| T4 | Element | "A word that belongs to a concept." | "Rover is an element of the concept **dog**." |
+| T4 | Element | "A word that is an element of a concept." | "Rover is an element of the concept **dog**." |
 | T5 | Set | "A named group of a concept's elements. A set can sit inside another set." | "established physics glossary entries" |
 | T6 | Superset | "The set that holds every element of a concept." | "superset for the concept of dogs" |
 | T7 | Property | "A node that stands for one field of a concept's elements." | "reportsTo, a property of the concept **grok bot**" |
@@ -227,8 +228,8 @@ Each sentence agrees with the domain document and the owner's answers. The panel
 | T17 | Outside the concept word | "A concept that does not sit under the concept **word**, directly or through other concepts." | "dog" |
 | T18 | Directly in | "A word is directly in a set when a HAS_ELEMENT relationship runs from the set to the word." | "Rover is directly in superset for the concept of dogs." |
 | T19 | Seen from | "A word can be an element of several concepts. Each concept can have its own section in the word's JSON. “Seen from” says which concept's section, JSON Schema and mark the page shows." | "Decentralized Lists, seen from the concept **custom nip**." |
-| T20 | Word types | "The concepts a word's own JSON says it belongs to. The graph decides what a word belongs to, and the two can differ." | "Rover's own JSON lists the word types word, dog and goldenRetriever. The graph joins Rover to the concept **dog** only." |
-| T21 | Section | "A named block at the top of a word's JSON. One section is about the word itself. Each concept the word belongs to can have one more, named by its concept key." | "Rover's JSON holds the sections word and dog." |
+| T20 | Word types | "The concepts a word's own JSON names as its concepts. The graph decides which concepts a word is an element of, and the two can differ." | "Rover's own JSON lists the word types word, dog and goldenRetriever. The graph joins Rover to the concept **dog** only." |
+| T21 | Section | "A named block at the top of a word's JSON. One section is about the word itself. Each concept the word is an element of can have one more, named by its concept key." | "Rover's JSON holds the sections word and dog." |
 | T22 | Field | "A name inside a section, with its value." | "breed, in the section dog of Rover." |
 | T23 | Concept key | "The name of a concept's section in a word's JSON." | "dog" |
 | T24 | Takes its values from | "A property takes its values from a concept when an ENUMERATES relationship runs from that concept's superset to the property. Each value should then be a link to one element of that concept." | "reportsTo takes its values from the concept **grok bot**." |
@@ -558,6 +559,135 @@ A control whose visible word repeats on a page has an accessible name with its o
 - A solid line in a picture has no L id. Its accessible name is the RT sentence of its type (section 4.5), with the names filled in and no bold. No picture of the first version draws a solid line whose type has no RT sentence.
 - The visible word "Close" has one row, X194, for the preview panel. The same word stands on the close control of the list panel (AN6) and of the terms panel (L5).
 
+
+### 4.9 Changing the graph (CH)
+
+These strings belong to Phase 2, when the Explorer changes the graph (Loom block A12, design round A12.1). The design guide's section "Changing the graph: the pieces every change shares" says where each stands. The screens are on the canvas https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd. Rover, dog, breed and the keys on those screens are samples, cut to 8 characters as section 1.3 asks.
+
+Every rule of section 2 holds. Three more hold here:
+
+- A control that changes the graph names what it changes: "Delete Rover…", never "Delete".
+- A filled button says exactly what it does, with the counts.
+- A refusal's title says what did not happen, in the reader's words. The operations' own messages are written for agents and the command line, so they never appear: no design numbers ("D9"), no command names ("add-to-concept", "delete-node"). A control names what the reader can do on this page.
+- Each relation takes its one strict verb, from the treatise "Tapestry from First Principles": a word **is an element of** a concept or a set, never "belongs to" or "is in". A word is a "word" (T2), and "node" stands only for what is not a word, or for a rule that covers every node (Vinney, 2026-12-14).
+- Requirements are stated in the technical terms: "the JSON Schema of the concept **dog** requires", never "dog asks for" (Vinney, 2026-12-14).
+- A string names the node, the concept or the field by name. "It" never stands in for a name the page already has: "Concepts Rover is an element of", "Make the description optional for dog". The rule came from Vinney's review on 2026-12-14, and it applies to X134 too.
+
+**The controls**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH1 | head of a concept's Elements table card | "New element" | none |
+| CH2 | head of the Concepts table card | "New concept" | none |
+| CH3 | head of a word's Fields card | "Edit {name}'s fields" | {name}: the word's name. Real: Rover |
+| CH4 | foot of the edit form | "Add a field to {concept}" | {concept}: the concept the page is seen from |
+| CH5 | head of "Concepts {name} is an element of" | "Add {name} to a concept" | {name}: the node's name |
+| CH6 | beside each concept in "Concepts {name} is an element of" | "Remove {name} from {concept}" | as above |
+| CH7 | head of a concept's Properties card | "Add a property" | none |
+| CH8 | head of a Relationships table card | "Add a relationship" | none |
+| CH9 | end of each row of a Relationships table | "Remove". Its accessible name: "Remove {from} {type} {to}" | {type} as stored |
+| CH10 | head of a concept's Sets card | "New set" | none |
+| CH11 | beside the set in "Concepts {name} is an element of" | "Move {name} to another set" | {name}: the word's name |
+| CH12 | right end of a concept's title row | "Rename {concept}" | {concept}: the concept's name |
+| CH13 | right end of a concept's title row | "Delete {concept}…" | as above |
+| CH14 | right end of a word's title row | "Delete {name}…" | {name}: the word's name |
+
+**The form**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH15 | the form's title | "New element of {concept}" · "Editing {name}'s fields" · "New concept" | as above |
+| CH16 | after the label of a required field | "· required" (in an edit, the caption "required" under the field name) | none |
+| CH17 | in place of a slug input | "Its slug will be {slug}, made from the name." In an edit, after the slug: "· made from the name" | {slug} in mono |
+| CH18 | under a description the concept's JSON Schema requires, in the new-element form | "The JSON Schema of the concept **{concept}** requires that each element have a description." Reworded 2026-12-15 from "The concept **{concept}** requires that each element have a description.", to state the requirement in the technical terms, as CH45 does (design guide, "A required description, made optional") | as above |
+| CH19 | after CH18 on the same line; after a refusal, after the problem line CH45 under the Description input | "Make the description optional for {concept}" | as above |
+| CH20 | retired 2026-12-15 | no string. The offer CH19 asks nothing first, and the sentence this question held moves into the toast CH66, after the change (design guide, "A required description, made optional", decision 10) | none |
+| CH21 | under the title of an edit of another author's word | "{name} was made by {public key}. Your changes extend the JSON that {public key} published, in this graph only. Their published JSON does not change." | {public key}: its first 8 characters and "…" |
+| CH22 | under the name of another author's word, in an edit | "Only {public key}, who made {name}, can rename {name}." | as CH21 |
+| CH23 | label of a new field's name | "New field" | none |
+| CH24 | label of a new field's choice, and its options | "Holds" · "text" · "a number" · "a date" · "yes or no" · "a link by key" | none |
+| CH25 | under a new field's row | "A new field becomes a property of the concept **{concept}**, so every element of **{concept}** can hold {field}." | {field}: the new field's name |
+| CH26 | the form's filled button | "Make {name}" · "Make a new {name}" · "Save {name}" · "Make {concept}" | the name as typed, or the node's name |
+| CH27 | after the filled button | "Cancel" | none |
+| CH28 | under a date input | "Written like 2021-04-02." | none |
+| CH29 | retired 2026-12-14 | no string. Whether a new element is signed or sent belongs to the sharing screens of a later phase (Vinney's review). | none |
+| CH30 | the chooser's filter label | "Filter the choices" | none |
+| CH31 | the chooser's caption | "The elements of the concept **{concept}**." | {concept}: the concept whose elements the field allows |
+
+**Saving and saved**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH32 | the filled button while it saves | "Saving {name}…" · "Making {name}…" | as above |
+| CH33 | the toast after an edit | "**Saved.** Your change to {name} was saved." | as above |
+| CH34 | after CH33 or CH35 | "See the change" | none |
+| CH35 | the toast after a new element | "**Saved.** {name} was made." | as above |
+| CH36 | after CH35 | "Open {name}" | as above |
+| CH37 | the toast when nothing changed | "Nothing changed. {name} already has these field values." | as above |
+| CH64 | the last control of the toast | "Close". Its accessible name: "Close the notice that {name} was saved" | as above |
+
+**The name is taken**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH38 | first line of the box under Name | "This graph already has {n} {words} named {name}. Use an existing {name}, or make a new {name}." ({words}: "words" when every match is a word, "nodes" otherwise) · for one: "This graph already has a {word} named {name}. Use that {name}, or make a new {name}." | {n}: the count |
+| CH39 | a row's control, for a node already in this concept | "Open this {name}" | as above |
+| CH40 | a row's control, for a node in another concept | "Add this {name} to {concept}" | as above |
+| CH41 | the last choice in the box, a row like the others | "A new {name}" · "Word · a new element of **{concept}** · made by you" · its control "Make a new {name}", and once chosen, in the body color: "Making a new {name}" | as above |
+| CH42 | the box, when one of your own elements of this concept has the name | "You already made {name} in the concept **{concept}**. Making {name} again changes nothing." | as above |
+| CH72 | the toast after "Add this {name} to {concept}" (CH40) added the node, followed by "Open {name}" (CH36), "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} is now an element of **{concept}**." | as above. Approved by the owner, 2026-12-15 (story 5 of the change epic) |
+
+**Problems and refusals**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH43 | title of a failure panel with no words of its own | "Not saved" | none |
+| CH44 | the panel over fields that need a change | an edit: "{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and save again, or save {name} now anyway and fix the {n} fields later." · a new element: "{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and make {name} again." | {n}: the count |
+| CH73 | the panel over fields that need a change, when "Add this {name} to {concept}" (CH40) was refused for fields that do not fit | "{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and add {name} to **{concept}** again." · for one field: "1 field does not fit the JSON Schema of the concept **{concept}**. Under that field is what the JSON Schema requires. Change the field and add {name} to **{concept}** again." | {n}: the count. Approved by the owner, 2026-12-15 (story 5 of the change epic) |
+| CH45 | under an input with a problem | "**Needs a change:** {what the JSON Schema requires}", built by rule from the failed keyword (design guide, "How the Explorer words a problem") | the operation's problem, in plain words: "the JSON Schema of the concept dog requires a date here, in the form 2021-04-02." · "golden is not one of the elements of breed. Choose an element of breed." |
+| CH46 | in CH44's panel, an edit only | "Save anyway" | none |
+| CH47 | `protected-concept` | title CH43 · "The owner protects the concept **{concept}**, so an admin's change to it waits for the owner. Ask the owner to make it, or to make a ruling that opens it." | as above |
+| CH48 | `last-concept` (rule `node-has-a-concept`) | title "{name} is still an element of {concept}" · "{concept} is the only concept {name} is an element of, and every {kind} must be an element of at least one concept. Add {name} to another concept first, or delete {name}." Controls: "Add {name} to a concept" (CH5) · "Delete {name}…" (CH14), which opens the confirmation; the second only for the graph's own element {kind}: the term for what {name} is, "word" for a word (T2), "node" otherwise | as above |
+| CH49 | `name-in-use` | title "{name} keeps its name" · "Another element of **{concept}** is already named {new name}. Choose another name." | as above |
+| CH50 | a dry run answers `blocked` | title "{name} is not deleted" · "Each item below blocks deleting {name}, and says how to clear that block." | as above |
+| CH51 | `not-own-node` | title CH43 · "{name} was made by {public key}. Only {public key} can change {name}." | as above |
+| CH52 | the Explorer could not reach the graph, or the graph answered with an error | title CH43 · "The Explorer could not reach the graph. Nothing changed." · X33 | none |
+| CH53 | the disclosure in a refusal with no words of its own (CH54) | "Show the technical details" · "Hide the technical details". It opens the refusal's code only, such as `protected-concept` | none |
+| CH54 | a refusal with no words of its own | "The graph refused this change. Nothing changed. An admin of this graph can see why in its change log." | none |
+
+A task that meets a refusal code with no row here adds its row, in the form of CH48: a title that says what did not happen, why, and what to do.
+
+**Confirm before a delete**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH55 | the confirm card's title | "Delete {name}?" | as above |
+| CH56 | over the list of what goes | "Deleting {name} also deletes:" | as above |
+| CH57 | the last row past 10 | "and {n} more" | {n}: the count left |
+| CH58 | under the list | "Nothing else is deleted." | none. A fixed sentence: the list above already names everything that goes (Vinney's review, 2026-12-14) |
+| CH59 | the filled button | "Delete {name}" | as above |
+| CH60 | after CH59 | "Keep {name}" | as above |
+
+**A required description, made optional** (2026-12-15, story 6 of the change epic, Loom A12.5). The design guide's subsection "A required description, made optional" says where each stands. CH18 and CH19 above hold the line and the offer.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH65 | CH19 while its change goes, in the muted text color | "Making the description optional for {concept}…" | {concept}: the concept the form makes an element of. Real: dog |
+| CH66 | the toast after the description is made optional, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** The JSON Schema of the concept **{concept}** no longer requires a description. Each element of **{concept}** may leave its description empty." | as above |
+| CH67 | the accessible name of "Close" (CH64) in the toasts CH66 and CH68 | "Close the notice about the JSON Schema of {concept}" | as above |
+| CH68 | the toast when the description was already optional (`unchanged`), followed by "Close" (CH64) alone | "Nothing changed. The JSON Schema of the concept **{concept}** already lets each element leave its description empty." | as above |
+| CH69 | the title of the failure panel at the top of the form when the offer is refused. The sentence under it: CH47 for `protected-concept`, CH52 when the Explorer could not reach the graph, CH54 for any other | "The JSON Schema of the concept **{concept}** still requires a description" | as above |
+| CH70 | in CH19's place, for a concept this instance did not make | "{author} made the concept **{concept}**, so the Explorer cannot change what the JSON Schema of the concept **{concept}** requires." | {author}: who made the concept, in the words of the concept's kind line: its public key cut to 8 characters and "…", or "The instance's owner" (X201) |
+| CH71 | in CH19's place, for a concept that comes with the firmware | "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes what the JSON Schema of the concept **{concept}** requires." | as above |
+
+**First-version strings in Phase 2.** For a reader who sees change controls, three strings take these forms.
+
+| Id | Replaces | Exact text | Fill slots |
+|---|---|---|---|
+| CH61 | X7 | "The Explorer reads first. Where you may change the graph, each change sits in the card it changes." | none |
+| CH62 | X97 | "The concept **{concept}** is outside the concept **word**. The JSON Schema of the concept **word** does not check its elements." | real: dog |
+| CH63 | X108 | "The elements of the concept **{concept}** will show here. Press “New element” to make the first one." | real: image |
+
 ## 5. The strings table (X, L)
 
 One row for each string, or for each small group of labels that sit together. "Where it stands" says where the string shows. A string with no fill slot has "none".
@@ -596,7 +726,7 @@ See [R3-TopBarMenu](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R
 | X1 | top bar, the page's name | "Explorer" | none |
 | X2 | top bar, role line, for an instance's owner | "Your instance" | none |
 | X3 | top bar, role line, for an admin | "You are an admin here" | none |
-| X4 | top bar link, and the title of the terms panel, in a later phase (PRD D58) | "What the terms mean" | none |
+| X4 | top bar link, and the title of the terms panel, in a later phase (PRD D58) | "Glossary of terms" (changed 2026-12-14 from a sentence fragment, Vinney's review) | none |
 | X5 | the account button's accessible name | "Account menu" | none |
 | X6 | account menu, under "Searching as" | "The Explorer shows everything this graph holds, whichever you choose." | none |
 | X7 | first line of the terms panel, in a later phase (PRD D58) | "The Explorer only reads. It changes nothing in the graph. You change your graph on the product's other pages, or an agent does." | none |
@@ -771,7 +901,7 @@ See [R3-DogElements](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-
 | X243 | the sort button of the marks column on the sorted column: after the first press, then after the next (PRD D56) | "Fails first" · "Passes first" | accessible name: AN3, as in "Sort by Checked against the JSON Schema of dog, Fails first" |
 | X106 | under the first reason of a Fails | "and 1 more reason" · "and {n} more reasons" | none |
 | X107 | a concept with no elements, title | "No elements yet." | none |
-| X108 | the same, body | "The words that belong to the concept **{concept}** will show here. You add elements on the Dashboard, outside the Explorer, or an agent adds them." | real: image |
+| X108 | the same, body | "The elements of the concept **{concept}** will show here. You add elements on the Dashboard, outside the Explorer, or an agent adds them." | real: image |
 | L16 | the Concepts table when the graph in view holds no concept: the title, then the body | "No concepts yet." · "The concepts of {graph} will show here. You add concepts on the Dashboard, outside the Explorer, or an agent adds them." | {graph}: "this graph" or "the tapestry {tapestry}" |
 | L17 | the Nodes table when the graph in view holds no node: the title, then the body | "No nodes yet." · "The nodes of {graph} will show here. You add nodes on the Dashboard, outside the Explorer, or an agent adds them." | {graph} as L16 |
 | X109 | a set with no elements | "No element is directly in this set yet." | none |
@@ -820,7 +950,7 @@ See [R3-Rover](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Rov
 | X131 | that card, tag on the row of the concept seen from | "seen from here" | none |
 | X132 | retired: a node that no concept reaches is not a word (PRD D53). NW8 serves it | none | none |
 | X133 | that card, an element of a concept with no JSON Schema and no other concept (sample) | "Nothing checks this word." | none |
-| X134 | card title | "Which concepts it belongs to" | none |
+| X134 | card title | "Concepts {name} is an element of" (changed 2026-12-14: the title names the node, with the strict verb *is an element of*) | {name}: the node's name. Real: Rover |
 | X135 | that card, one row for each concept | "An element of the concept **{concept}**. Directly in: {sets}." | {sets}: every set of that concept, each a link. A concept's row names only its own sets |
 | L19 | that card, the row of a concept whose sets no read gives: X135 with no "Directly in" | "An element of the concept **{concept}**." | {concept}: its name, semibold. No screen draws it: every concept row on the screens has a set |
 | X136 | that card, label of the word types | "Word types, from this word's own JSON" | values in mono, as stored |

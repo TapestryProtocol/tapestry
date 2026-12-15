@@ -331,6 +331,8 @@ module.exports = {
   BAD_REF, UNKNOWN_REF, AMBIGUOUS_REF,
   READING, CANDIDATE,
   readingsOf, candidatesOf, candidateOf, kindOf, resolveOne, refOf,
+  // graph lookup-name reads "a node whose name it is" by the same fragments (ADR tapestry-explorer-change/0005 Decision 1).
+  VISIBLE, KEYED, NAMED,
   // export nostr quotes the refs and relays its other refusals name with it.
   quoted,
 };

@@ -20,6 +20,11 @@ const REFUSAL_SCHEMA = Object.freeze({
     error: { type: 'string', description: 'What was wrong, in words' },
     code: { type: 'string', description: 'The refusal, as a code a program can act on' },
     input: { type: 'string', description: 'The input the refusal is about, when it is about one' },
+    problems: {
+      type: 'array',
+      description: "For invalid-fields and value-not-allowed: each problem with the fields, as check-node reports a finding: concept, path, message, field, keyword (null for value-not-allowed), schemaPath, params, and holds for const, enum and contains",
+      items: { type: 'object' },
+    },
   },
 });
 const refusalResponse = (description) => ({ description, content: { 'application/json': { schema: REFUSAL_SCHEMA } } });

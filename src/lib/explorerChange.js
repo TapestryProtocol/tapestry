@@ -1,0 +1,477 @@
+/**
+ * The rules every change in the Explorer shares (story tapestry-explorer-change #4; ADR tapestry-explorer-change/0004
+ * Decisions 1, 3 and 5 to 7). Nothing here knows about elements: the forms of later changes (a concept, a property, a
+ * relationship, a set, a word's fields) use the same rules.
+ *
+ *   canChange(access, role)                     whether a reader of `role` sees a control for an operation of `access`
+ *   formFields(properties, schema, sectionKey)  one entry for each input a form shows: { field, label, input,
+ *                                               required, description, examples, enumerates }
+ *   slugOf(name)                                the slug create-element makes of a name, as src/lib/dtag.js's slug
+ *                                               makes it after the name is trimmed and its white space folded
+ *   fieldsOf(entries, values)                   the `fields` a form sends: what was given, nothing made up
+ *   answerOf(status, body, networkError)        what an operation's answer means: done, gate, fields, held,
+ *                                               unreached or refused (never the operation's own words)
+ *   problemLine(problem, ctx)                   a problem's "Needs a change" words, by the design guide's rule
+ *                                               ("How the Explorer words a problem"): { line, known }
+ *   problemTargets(problems, entries, key)      where each problem stands: { fields, name, panel }
+ *
+ * Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2 and 3) adds the box under Name:
+ *   LOOKUP_PAUSE                                the pause after the last keystroke before a lookup, the Nodes filter's
+ *   nameKey(name)                               the name a lookup is keyed by: cleaned, lowercased; null when empty
+ *   matchLine(match, ctx, WORDS)                a row's line in parts: its kind, who made it, its key cut to 8
+ *   nameBox(answer, ctx, WORDS)                 the box from graph lookup-name's answer, or null: { taken, first,
+ *                                               rows, more, newRow }
+ *
+ * Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 2 and 5) adds the offer under a
+ * required Description:
+ *   descriptionOffer({ entries, properties,     null, or { property, show }: show is offer, not-own, firmware or
+ *     firmware, author, gone })                 alone, in update-property's order of refusals
+ *   authorWords(author, WORDS)                  CH70's {author}: "The instance's owner", or the key cut to 8
+ *   notRequired(data, sectionKey, field)        a copy of describe-concept's answer with the field not required
+ *   withoutRequired(problems, sectionKey, field) the problems without the field's required problem
+ *   keepOrder(previous, entries)                the entries in the order the form opened with
+ *
+ * The problem lines are the design guide's table. src/lib/explorerWords.js holds the same sentences as PROBLEM_LINES for
+ * the words test; both are held to the guide by test/tapestry-explorer-change-lib.test.js (CL8, CW3). The limit words,
+ * which the guide leaves "in words", are the test plan's, accepted at its gate.
+ *
+ * Pure CJS, zero requires. Imported by the browser through the `@tapestry/explorerChange` alias in ui/vite.config.js.
+ */
+
+'use strict';
+
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const fill = (template, values) => Object.entries(values).reduce((t, [slot, v]) => t.split(`{${slot}}`).join(String(v)), template);
+
+// ── who sees a change control (Decision 1) ──
+
+/** owner-and-admins for the owner and an admin; owner-only for the owner alone; nothing else for anyone. */
+function canChange(access, role) {
+  if (access === 'owner-and-admins') return role === 'owner' || role === 'admin';
+  if (access === 'owner-only') return role === 'owner';
+  return false;
+}
+
+// ── the form's fields (Decision 3) ──
+
+/** The section of a wrapped JSON Schema the concept's key names, or null when the schema can't be read that way. */
+function sectionOf(schema, sectionKey) {
+  if (!isObject(schema) || !isObject(schema.properties)) return null;
+  const s = schema.properties[sectionKey];
+  return isObject(s) ? s : null;
+}
+
+/** The fields a form fills from the name input, and never shows inputs of their own. */
+const FROM_NAME = ['name', 'slug'];
+
+function inputOf(prop, fieldSchema) {
+  if (prop.enumerates && typeof prop.enumerates.concept === 'string' && prop.enumerates.concept) return 'chooser';
+  switch (prop.type) {
+    case 'object':
+    case 'array':
+      return null;
+    case 'boolean': return 'yesno';
+    case 'number': return 'number';
+    case 'integer': return 'integer';
+    case 'string':
+      if (prop.name === 'description') return 'textarea';
+      if (fieldSchema.format === 'date') return 'date';
+      return 'text';
+    default:
+      return prop.name === 'description' ? 'textarea' : 'text';
+  }
+}
+
+/**
+ * One entry for each top-level field of `properties` (describe-concept's), but name and slug, with the input what it
+ * holds gives it; none for an object or a list. Required is the section's `required` list; with no usable JSON Schema,
+ * nothing is. Required fields come first, then the rest, each in the properties' order.
+ */
+function formFields(properties, schema, sectionKey) {
+  const section = sectionOf(schema, sectionKey);
+  const required = new Set(section && Array.isArray(section.required) ? section.required : []);
+  const fieldSchemas = section && isObject(section.properties) ? section.properties : {};
+  const out = [];
+  for (const prop of Array.isArray(properties) ? properties : []) {
+    if (!prop || typeof prop.name !== 'string' || !Array.isArray(prop.path) || prop.path.length !== 1) continue;
+    if (FROM_NAME.includes(prop.name)) continue;
+    const fieldSchema = isObject(fieldSchemas[prop.name]) ? fieldSchemas[prop.name] : {};
+    const input = inputOf(prop, fieldSchema);
+    if (!input) continue;
+    out.push({
+      field: prop.name,
+      label: prop.name,
+      input,
+      required: required.has(prop.name),
+      description: typeof fieldSchema.description === 'string' && fieldSchema.description ? fieldSchema.description : (typeof prop.description === 'string' && prop.description ? prop.description : null),
+      examples: Array.isArray(fieldSchema.examples) && fieldSchema.examples.length ? fieldSchema.examples : null,
+      enumerates: input === 'chooser' ? prop.enumerates : null,
+    });
+  }
+  return [...out.filter((e) => e.required), ...out.filter((e) => !e.required)];
+}
+
+// ── the name, the slug and the fields sent (Decision 5) ──
+
+/** src/lib/dtag.js's slug, after the name is cleaned as create-element cleans it: trimmed, white space folded. */
+function slugOf(name) {
+  return String(name === undefined || name === null ? '' : name)
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+
+/**
+ * The `fields` of a change: an empty or blank input is left out; a number input's text is a number when it is a finite
+ * number in full, else it is sent as text, so the operation's type problem words it; Yes and No are true and false, and
+ * no answer is left out; a chooser's value is sent as given. Nothing is made up for a field left empty.
+ */
+function fieldsOf(entries, values) {
+  const given = isObject(values) ? values : {};
+  const out = {};
+  for (const e of Array.isArray(entries) ? entries : []) {
+    const v = given[e.field];
+    if (v === undefined || v === null) continue;
+    if (e.input === 'yesno') {
+      if (v === true || v === 'yes') out[e.field] = true;
+      else if (v === false || v === 'no') out[e.field] = false;
+      continue;
+    }
+    if (e.input === 'chooser') {
+      if (typeof v === 'string' && v) out[e.field] = v;
+      continue;
+    }
+    const text = String(v).trim();
+    if (!text) continue;
+    if ((e.input === 'number' || e.input === 'integer') && NUMBER.test(text) && Number.isFinite(Number(text))) {
+      out[e.field] = Number(text);
+      continue;
+    }
+    out[e.field] = text;
+  }
+  return out;
+}
+
+// ── what an answer means (Decision 6) ──
+
+const FIELD_CODES = ['invalid-fields', 'value-not-allowed'];
+const GATE_CODES = ['sign-in-required', 'not-allowed'];
+
+/**
+ * { kind: 'done', data } | { kind: 'gate', status } | { kind: 'fields', code, problems } | { kind: 'held' } |
+ * { kind: 'unreached' } | { kind: 'refused', code }. No kind carries the operation's error text.
+ */
+function answerOf(status, body, networkError) {
+  const b = isObject(body) ? body : null;
+  const code = b && typeof b.code === 'string' ? b.code : null;
+  if (status >= 200 && status <= 299 && b && b.success === true) return { kind: 'done', data: b.data === undefined ? null : b.data };
+  if (code === 'protected-concept') return { kind: 'held' };
+  if ((status === 401 || status === 403) && (!code || GATE_CODES.includes(code))) return { kind: 'gate', status };
+  if (code && FIELD_CODES.includes(code) && b && Array.isArray(b.problems) && b.problems.length) {
+    return { kind: 'fields', code, problems: b.problems.filter(isObject) };
+  }
+  if (!status || status >= 500 || status === 408 || networkError) return { kind: 'unreached' };
+  return { kind: 'refused', code };
+}
+
+// ── each problem's words (Decision 7; the design guide's table) ──
+
+const LINES = {
+  required: 'the JSON Schema of the concept **{concept}** requires {field}.',
+  requires: 'the JSON Schema of the concept **{concept}** requires {what} here.',
+  oneOf: 'the JSON Schema of the concept **{concept}** requires one of: {values}.',
+  format: 'the JSON Schema of the concept **{concept}** requires {what} here, in the form {example}.',
+  enumerated: '{value} is not one of the elements of {concept}. Choose an element of {concept}.',
+  example: 'For example: {first example}.',
+  fallback: 'The JSON Schema reports a problem with {field} that the Explorer has no sentence for.',
+};
+// CH24's words for what a field holds.
+const TYPE_WORDS = { number: 'a number', integer: 'a number', string: 'text', boolean: 'yes or no', array: 'a list' };
+// The fixed table of the formats the JSON Schema standard defines that the Explorer words.
+const FORMATS = {
+  date: ['a date', '2021-04-02'],
+  'date-time': ['a date and time', '2021-04-02T09:30:00Z'],
+  email: ['an email address', 'name@example.com'],
+  uri: ['a web address', 'https://example.com'],
+};
+const count = (n, one, many) => `${n} ${Number(n) === 1 ? one : many}`;
+// The limits, in words (the test plan's, accepted at its gate).
+const LIMITS = {
+  minLength: (p) => `at least ${count(p.limit, 'character', 'characters')}`,
+  maxLength: (p) => `at most ${count(p.limit, 'character', 'characters')}`,
+  minimum: (p) => `a number of at least ${p.limit}`,
+  maximum: (p) => `a number of at most ${p.limit}`,
+  exclusiveMinimum: (p) => `a number above ${p.limit}`,
+  exclusiveMaximum: (p) => `a number below ${p.limit}`,
+  multipleOf: (p) => `a multiple of ${p.multipleOf}`,
+  pattern: (p) => `text that matches the pattern ${p.pattern}`,
+  minItems: (p) => `at least ${count(p.limit, 'item', 'items')}`,
+  maxItems: (p) => `at most ${count(p.limit, 'item', 'items')}`,
+};
+const valueText = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
+const firstType = (t) => (Array.isArray(t) ? t : String(t).split(',')).map((x) => String(x).trim()).find((x) => x && x !== 'null') || null;
+
+/** The rule's words for a problem, or null when the Explorer has no rule for it. */
+function ruled(problem, ctx) {
+  const p = isObject(problem.params) ? problem.params : {};
+  const concept = ctx.concept;
+  if (problem.keyword === null || problem.keyword === undefined) {
+    // A value an enumerated field does not allow (value-not-allowed): named by the concept its values come from.
+    if (!Array.isArray(p.values)) return null;
+    const source = ctx.source || (isObject(p.source) && typeof p.source.name === 'string' ? p.source.name : null);
+    if (!source) return null;
+    return fill(LINES.enumerated, { value: p.values.map(valueText).join(', '), concept: source });
+  }
+  switch (problem.keyword) {
+    case 'required':
+      return typeof p.missingProperty === 'string' ? fill(LINES.required, { concept, field: p.missingProperty }) : null;
+    case 'type': {
+      const what = TYPE_WORDS[firstType(p.type)];
+      return what ? fill(LINES.requires, { concept, what }) : null;
+    }
+    case 'enum':
+      return Array.isArray(p.allowedValues) ? fill(LINES.oneOf, { concept, values: p.allowedValues.map(valueText).join(', ') }) : null;
+    case 'const':
+      return 'allowedValue' in p ? fill(LINES.oneOf, { concept, values: valueText(p.allowedValue) }) : null;
+    case 'format': {
+      const f = FORMATS[p.format];
+      return f ? fill(LINES.format, { concept, what: f[0], example: f[1] }) : null;
+    }
+    default: {
+      const words = LIMITS[problem.keyword];
+      if (!words) return null;
+      const what = words(p);
+      return /undefined/.test(what) ? null : fill(LINES.requires, { concept, what });
+    }
+  }
+}
+
+/**
+ * The words under an input with a problem (CH45's {what the JSON Schema requires}): the rule's line, then the field's
+ * own first example, else its description, when its author wrote one. A keyword with no rule gives the guide's fallback
+ * line, and `known` false, so the page adds "Show the technical details". ctx: { concept, entry, sectionKey, source }.
+ */
+function problemLine(problem, ctx = {}) {
+  const pr = isObject(problem) ? problem : {};
+  const c = isObject(ctx) ? ctx : {};
+  const rule = ruled(pr, c);
+  const line = rule || fill(LINES.fallback, { field: typeof pr.field === 'string' ? pr.field : String(pr.path || '') });
+  const entry = isObject(c.entry) ? c.entry : null;
+  let hint = '';
+  if (entry && Array.isArray(entry.examples) && entry.examples.length) hint = ` ${fill(LINES.example, { 'first example': valueText(entry.examples[0]) })}`;
+  else if (entry && typeof entry.description === 'string' && entry.description) hint = ` ${entry.description}`;
+  return { line: `${line}${hint}`, known: Boolean(rule) };
+}
+
+/**
+ * Where each problem stands: under its field's input (`fields`, by field), under Name for the section's name or slug,
+ * which the name gives (`name`), or in the panel, for a field with no input or a problem outside the section (`panel`).
+ */
+function problemTargets(problems, entries, sectionKey) {
+  const inputs = new Set((Array.isArray(entries) ? entries : []).map((e) => e.field));
+  const out = { fields: {}, name: [], panel: [] };
+  const lead = `${sectionKey}.`;
+  for (const p of Array.isArray(problems) ? problems : []) {
+    const field = isObject(p) && typeof p.field === 'string' ? p.field : '';
+    const top = field.startsWith(lead) ? field.slice(lead.length).split('.')[0] : null;
+    if (top && FROM_NAME.includes(top)) out.name.push(p);
+    else if (top && inputs.has(top)) (out.fields[top] = out.fields[top] || []).push(p);
+    else out.panel.push(p);
+  }
+  return out;
+}
+
+// ── the name is taken (story tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decisions 2 and 3) ──
+
+/** How long the Explorer waits after the last keystroke before it looks a name up: the Nodes filter's pause. */
+const LOOKUP_PAUSE = 300;
+
+/** The name as a lookup is keyed: trimmed, its white space folded as create-element's cleanName folds it, lowercased. */
+function nameKey(name) {
+  if (name === undefined || name === null) return null;
+  const k = String(name).replace(/\s+/g, ' ').trim().toLowerCase();
+  return k || null;
+}
+
+/** A key or a pubkey cut to its first 8 characters and "…", as explorerNonWord.cutPubkey cuts one. */
+const cut8 = (s) => (typeof s === 'string' && s ? `${s.slice(0, 8)}…` : '');
+
+/** A template's parts [{ text, bold }], its slots filled, bold between "**". */
+function boldParts(template, values) {
+  return String(template).split('**').map((seg, i) => ({ text: fill(seg, values), bold: i % 2 === 1 })).filter((p) => p.text !== '');
+}
+
+const conceptsOfMatch = (m) => (Array.isArray(m && m.concepts) ? m.concepts : []);
+const inThis = (m, conceptKey) => m.inConcept === true || conceptsOfMatch(m).some((c) => c && c.tapestryKey === conceptKey);
+
+/**
+ * A row's second line in parts [{ text, bold, mono }]: '{kind} · made by {who} · {key}' (CH39line). The kind is K5
+ * with this concept's name for a node in it; else K5 or K6 over its concepts other than the concept word; K24 for a
+ * placeholder, K27 for a node outside every concept. Who is "you" for the instance's own node, else its author cut to 8.
+ * The author cut to 8 and the key are `mono`.
+ */
+function matchLine(match, ctx, WORDS) {
+  const m = isObject(match) ? match : {};
+  const c = isObject(ctx) ? ctx : {};
+  let kind;
+  if (m.kind === 'placeholder') kind = [{ text: WORDS.K24, bold: false }];
+  else if (m.kind === 'outside') kind = [{ text: WORDS.K27, bold: false }];
+  else if (inThis(m, c.conceptKey)) kind = boldParts(WORDS.K5, { concept: c.conceptName || WORDS.X84 });
+  else {
+    const all = conceptsOfMatch(m);
+    const others = all.filter((x) => x && x.tapestryKey !== c.wordKey);
+    const list = others.length ? others : all;
+    kind = list.length === 1 ? boldParts(WORDS.K5, { concept: list[0].name || WORDS.X84 }) : boldParts(WORDS.K6, { n: list.length });
+  }
+  const who = m.own === true ? 'you' : cut8(m.author);
+  const [before, after] = String(WORDS.CH39line).split('{kind}');
+  const tail = String(after).split(/(\{who\}|\{key\})/).flatMap((seg) => {
+    if (seg === '{who}') return [{ text: who, bold: false, mono: m.own !== true }];
+    if (seg === '{key}') return [{ text: cut8(m.tapestryKey), bold: false, mono: true }];
+    return boldParts(seg, {});
+  }).filter((p) => p.text !== '');
+  return [
+    ...boldParts(before, {}),
+    ...kind,
+    ...tail,
+  ];
+}
+
+const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The box under Name, from graph lookup-name's answer: null when there is nothing to show, else { taken, first, rows,
+ * more, newRow }. `taken` when the answer has a repeat: first is then CH42, the repeat's row comes first and there is no
+ * new row. Otherwise first is CH38, for one match or several. Rows in this concept offer Open (CH39), the rest Add
+ * (CH40); each group runs by name by code point, then by key, no key twice. `more` counts the matches past the page.
+ */
+function nameBox(answer, ctx, WORDS) {
+  if (!isObject(answer)) return null;
+  const c = isObject(ctx) ? ctx : {};
+  const matches = (Array.isArray(answer.matches) ? answer.matches : []).filter((m) => isObject(m) && typeof m.tapestryKey === 'string');
+  const repeat = isObject(answer.repeat) && typeof answer.repeat.tapestryKey === 'string' ? answer.repeat : null;
+  if (!matches.length && !repeat) return null;
+  const typed = String(c.typed === undefined || c.typed === null ? '' : c.typed).replace(/\s+/g, ' ').trim() || answer.name || '';
+  const conceptName = c.conceptName || WORDS.X84;
+  const lineCtx = { conceptKey: c.conceptKey, conceptName, wordKey: answer.wordKey };
+
+  const seen = new Set(repeat ? [repeat.tapestryKey] : []);
+  const rest = [];
+  for (const m of matches) {
+    if (seen.has(m.tapestryKey)) continue;
+    seen.add(m.tapestryKey);
+    rest.push(m);
+  }
+  const sort = (list) => list.slice().sort((a, b) => byCodePoint(a.name || '', b.name || '') || byCodePoint(a.tapestryKey, b.tapestryKey));
+  const ordered = [
+    ...(repeat ? [repeat] : []),
+    ...sort(rest.filter((m) => inThis(m, c.conceptKey))),
+    ...sort(rest.filter((m) => !inThis(m, c.conceptKey))),
+  ];
+  const rows = ordered.map((m) => {
+    const open = m === repeat || inThis(m, c.conceptKey);
+    const name = m.name || typed;
+    return {
+      key: m.tapestryKey,
+      name,
+      line: matchLine(m, lineCtx, WORDS),
+      control: open ? 'open' : 'add',
+      controlText: open ? fill(WORDS.CH39, { name }) : fill(WORDS.CH40, { name, concept: conceptName }),
+    };
+  });
+
+  const total = Number.isFinite(answer.total) ? answer.total : matches.length;
+  const n = total + (repeat && !matches.some((m) => m.tapestryKey === repeat.tapestryKey) ? 1 : 0);
+  const more = Math.max(0, n - rows.length);
+  const taken = !!repeat;
+  let first;
+  // CH42 names the element already made by its own name, which may differ from the typed spelling (owner's decision,
+  // review 1 of story #5); CH38 and CH41 keep the typed name.
+  if (taken) first = fill(WORDS.CH42, { name: repeat.name || typed, concept: conceptName });
+  else {
+    const words = ordered.every((m) => m.kind === 'word');
+    first = n === 1
+      ? fill(WORDS.CH38[1], { word: words ? 'word' : 'node', name: typed })
+      : fill(WORDS.CH38[0], { n, words: words ? 'words' : 'nodes', name: typed });
+  }
+  const newRow = taken ? null : {
+    title: fill(WORDS.CH41[0], { name: typed }),
+    line: fill(WORDS.CH41[1], { concept: conceptName }),
+    control: fill(WORDS.CH41[2], { name: typed }),
+    chosen: fill(WORDS.CH41[3], { name: typed }),
+  };
+  return { taken, first, rows, more, newRow };
+}
+
+// ── a required description, made optional (story tapestry-explorer-change #6; ADR tapestry-explorer-change/0006
+//    Decisions 2 and 5) ──
+
+/**
+ * The offer under a required Description input, or null when the form shows no such input (no description entry, or
+ * one that isn't required). `show` follows update-property's own order of refusals: `alone` once a refusal by a rule
+ * came (`gone`) or while the author is unknown or none is recorded; `not-own` (CH70) for the owner's key or another
+ * author's; `firmware` (CH71); `alone` with no description property key; else `offer` (CH19), with `property`, the
+ * top-level description property's tapestryKey, which update-property takes.
+ */
+function descriptionOffer({ entries, properties, firmware, author, gone } = {}) {
+  const entry = (Array.isArray(entries) ? entries : []).find((e) => e && e.field === 'description');
+  if (!entry || !entry.required) return null;
+  const top = (Array.isArray(properties) ? properties : []).find((p) => isObject(p) && p.name === 'description' && Array.isArray(p.path) && p.path.length === 1);
+  const property = top && typeof top.property === 'string' && top.property ? top.property : null;
+  const as = isObject(author) ? author.as : null;
+  if (gone) return { property, show: 'alone' };
+  if (as === 'owner' || as === 'another') return { property, show: 'not-own' };
+  if (as !== 'assistant') return { property, show: 'alone' };
+  if (firmware) return { property, show: 'firmware' };
+  if (!property) return { property, show: 'alone' };
+  return { property, show: 'offer' };
+}
+
+/** CH70's {author}: "The instance's owner" (X201's second value, with a capital, since it opens the sentence), or the
+ *  author's key cut to 8 and "…", as explorerNonWord.cutPubkey cuts it. */
+function authorWords(author, WORDS) {
+  if (!isObject(author)) return '';
+  if (author.as === 'owner') {
+    const s = String(WORDS.X201[1]);
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  return cut8(author.pubkey);
+}
+
+/** A copy of describe-concept's answer with `field` out of the section's required list (and its top-level property not
+ *  required), for when the re-read after update-property fails. The answer given is never changed. */
+function notRequired(data, sectionKey, field) {
+  if (!isObject(data)) return data;
+  const properties = Array.isArray(data.properties)
+    ? data.properties.map((p) => (isObject(p) && p.name === field && Array.isArray(p.path) && p.path.length === 1 ? { ...p, required: false } : p))
+    : data.properties;
+  const doc = isObject(data.schema) ? data.schema.document : null;
+  const section = sectionOf(doc, sectionKey);
+  if (!section || !Array.isArray(section.required)) return { ...data, properties };
+  const nextSection = { ...section, required: section.required.filter((f) => f !== field) };
+  return { ...data, properties, schema: { ...data.schema, document: { ...doc, properties: { ...doc.properties, [sectionKey]: nextSection } } } };
+}
+
+/** The problems without the section's `required` problem on `field`; a new list, the one given unchanged. */
+function withoutRequired(problems, sectionKey, field) {
+  return (Array.isArray(problems) ? problems : []).filter((p) => !(isObject(p) && p.keyword === 'required'
+    && isObject(p.params) && p.params.missingProperty === field && p.field === `${sectionKey}.${field}`));
+}
+
+/** The entries in the order the form opened with (`previous`), a field not seen before last; a field gone stays gone. */
+function keepOrder(previous, entries) {
+  const list = Array.isArray(entries) ? entries : [];
+  const order = (Array.isArray(previous) ? previous : []).map((e) => e && e.field);
+  const known = order.map((f) => list.find((e) => e.field === f)).filter(Boolean);
+  return [...known, ...list.filter((e) => !order.includes(e.field))];
+}
+
+module.exports = {
+  canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
+  descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
+};

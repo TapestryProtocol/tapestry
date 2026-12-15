@@ -1040,7 +1040,7 @@
 .explorer .explorer-fields .explorer-status {
   padding: 0 var(--space-4);
 }
-.explorer .explorer-field-note {
+.explorer .explorer-fields .explorer-field-note {
   padding: 0 var(--space-4) var(--space-4);
 }
 .explorer .explorer-fields .explorer-failure {
@@ -2510,4 +2510,385 @@
   margin: 0;
   font-weight: var(--font-weight-body);
   color: var(--text-muted);
+}
+
+/* ── Changing the graph: the pieces every change shares (tapestry-explorer-change #4; ADR tapestry-explorer-change/0004
+   Decision 11; design guide, "Changing the graph: the pieces every change shares"). No motion anywhere here. ── */
+
+/* A card's head with its change control at the right end: the caption keeps the left, the control the right. */
+.explorer .explorer-change-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-right: var(--space-2);
+}
+.explorer .explorer-change-head .explorer-table-head {
+  flex: 1 1 auto;
+}
+
+/* The form of a new thing: a box with a hairline at the top of the card, above the table. */
+.explorer .explorer-change-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0 var(--space-4) var(--space-4);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+}
+.explorer .explorer-change-title {
+  margin: 0;
+}
+.explorer .explorer-change-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* Each row: the label above its input; under 1024 px nothing changes but the width, which is the card's. */
+.explorer .explorer-change-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.explorer .explorer-field-label {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-body);
+  padding: 0;
+}
+.explorer .explorer-field-required {
+  font-weight: var(--font-weight-body);
+}
+.explorer .explorer-change-control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.explorer .explorer-field-hint {
+  margin: 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-change-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Inputs are the Explorer's own (.explorer-input: 44 px, a 1 px muted edge, --radius-md); in a change form they take the
+   card ground and a wider width, and a text area grows to the card's width. */
+.explorer .explorer-change-form .explorer-input {
+  width: var(--input-wide-w);
+  max-width: 100%;
+  background: var(--surface-card);
+  font: inherit;
+}
+.explorer .explorer-change-form .explorer-textarea {
+  height: auto;
+  min-height: var(--control-h);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+}
+.explorer .explorer-input:disabled,
+.explorer .explorer-chooser-button:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+/* An input with a problem: a 2 px edge in the body color. Nothing here is red but the panel (principle 5). */
+.explorer .explorer-input-invalid,
+.explorer .explorer-chooser-button.explorer-input-invalid {
+  border: var(--line-2) solid var(--text-body);
+}
+.explorer .explorer-change-radios {
+  display: flex;
+  gap: var(--space-4);
+}
+.explorer .explorer-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-h);
+}
+.explorer .explorer-change-yesno legend {
+  margin-bottom: var(--space-1);
+}
+
+/* The lines of a problem, under its input: "Needs a change:" in semibold, then what the JSON Schema requires. */
+.explorer .explorer-problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: var(--container-prose);
+}
+.explorer .explorer-problem {
+  margin: 0;
+  color: var(--text-body);
+}
+.explorer .explorer-problem strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* A note under an input, in the body color, not red (tapestry-explorer-change #6; ADR tapestry-explorer-change/0006
+   Decision 9): CH18 under a required Description. The offer after it, or after a problem line, is a text control that
+   stands inline and wraps under the sentence at its left edge; under 1024 px it takes a line of its own. No motion. */
+.explorer .explorer-field-note {
+  margin: 0;
+  max-width: var(--container-prose);
+  color: var(--text-body);
+}
+.explorer .explorer-field-note strong {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-text-control.explorer-field-offer {
+  padding: 0;
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-field-note .explorer-field-offer,
+  .explorer .explorer-problem .explorer-field-offer {
+    display: flex;
+  }
+}
+.explorer .explorer-change-code {
+  display: block;
+  margin-top: var(--space-1);
+}
+.explorer .explorer-change-failure {
+  max-width: none;
+}
+
+/* The chooser: a secondary button, and the floating card under it, 400 px wide or the width of the cell. */
+.explorer .explorer-chooser-wrap {
+  position: relative;
+  max-width: 100%;
+}
+.explorer .explorer-chooser-button {
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: var(--line-2) solid var(--text-link);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--text-link);
+  font: inherit;
+  cursor: pointer;
+}
+.explorer .explorer-chooser {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: var(--z-float);
+  box-sizing: border-box;
+  width: 400px;
+  max-width: 100%;
+  padding: var(--space-3);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-lg);
+}
+.explorer .explorer-chooser .explorer-input {
+  width: 100%;
+}
+.explorer .explorer-chooser-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-chooser-rows {
+  list-style: none;
+  margin: var(--space-2) 0;
+  padding: 0;
+  max-height: 264px;
+  overflow: auto;
+}
+.explorer .explorer-chooser-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--text-link);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.explorer .explorer-chooser-row-current {
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-chooser-key {
+  color: var(--text-muted);
+}
+.explorer .explorer-chooser-caption {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* The toast: fixed and centered, --space-6 above the foot of the window, at most 560 px wide; the body color as its
+   ground and the page ground as its text, so it stands apart on both appearances; links in the accent of the opposite
+   appearance, so each passes 4.5:1 (design guide, "The toast"): --link (#a78bfa) on Light, --aurora-purple (#7237ff)
+   on Dark. It never moves. */
+.explorer .explorer-toast-region:empty {
+  display: none;
+}
+.explorer .explorer-toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-6);
+  z-index: var(--z-float);
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--space-4));
+  max-width: 560px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  box-shadow: var(--shadow-lg);
+}
+.explorer .explorer-toast-text {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.explorer .explorer-toast-text strong {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-toast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.explorer .explorer-toast-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.explorer .explorer-toast-link:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+:root[data-appearance="dark"] .explorer .explorer-toast-link,
+:root[data-appearance="dark"] .explorer .explorer-toast-link:hover {
+  color: var(--aurora-purple);
+}
+.explorer .explorer-toast-link:focus-visible {
+  outline: var(--line-2) solid currentColor;
+  outline-offset: var(--line-2);
+}
+
+@media (max-width: 1023px) {
+  .explorer .explorer-change-form .explorer-input {
+    width: 100%;
+  }
+  .explorer .explorer-change-control,
+  .explorer .explorer-chooser-wrap {
+    width: 100%;
+  }
+}
+
+/* ── The name is taken (tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decision 4; design guide, "The
+   name is taken"): the box under a name input, framed as the NameTaken drawing frames it (a 1 px --border edge,
+   --radius-lg, at most 640 px wide). Its first line in semibold, then a row for each node of that name: the name in
+   semibold over its line, its author and key in mono, and one text control at the right edge, every row's at the same
+   edge; a 1 px rule above each row. Tokens only, no motion, no error colour. In the Explorer's narrow layout, under
+   1024 px and so at 760 px, each row stacks, its control under its text. ── */
+.explorer .explorer-name-taken {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  min-width: 0;
+  margin-top: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-1) solid hsl(var(--border));
+  border-radius: var(--radius-lg);
+}
+/* With nothing to show, only the empty status region stands, out of the flow. */
+.explorer .explorer-name-taken-none {
+  position: absolute;
+}
+.explorer .explorer-name-taken-first {
+  margin: 0 0 var(--space-2);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-name-taken-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: var(--line-1) solid hsl(var(--border));
+}
+.explorer .explorer-name-taken-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.explorer .explorer-name-taken-name {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-name-taken-line {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-name-taken-line strong {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-name-taken-control {
+  justify-self: end;
+  text-align: right;
+}
+/* "Making a new {name}", once chosen, in the body color and semibold. */
+.explorer .explorer-text-control.explorer-name-taken-chosen {
+  color: hsl(var(--foreground));
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-name-taken-more {
+  margin: 0;
+  padding: var(--space-2) 0;
+  color: var(--text-muted);
+}
+/* The region "Make a new {name}" shows: its fields stand in the form's column as they did; hidden, it takes no room. */
+.explorer .explorer-name-taken-fields {
+  display: contents;
+}
+.explorer .explorer-name-taken-fields[hidden] {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .explorer .explorer-name-taken-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-name-taken-control {
+    justify-self: start;
+    text-align: left;
+  }
 }

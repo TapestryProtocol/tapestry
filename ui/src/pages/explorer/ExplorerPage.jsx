@@ -20,6 +20,7 @@ import { SearchFocusContext } from './SearchFocusContext';
 import { GraphProvider, useGraph } from './GraphContext';
 import GraphPicker from './GraphPicker';
 import NoticeLine from './NoticeLine';
+import { ToastProvider } from './ToastContext';
 
 /**
  * /explorer and every page under it: the Explorer, the whole graph in Neo4j for the instance's owner and its admins
@@ -37,7 +38,8 @@ import NoticeLine from './NoticeLine';
  * While the gate is open, the owner's or an admin's, the context row stands under the top bar: the trail "Where you
  * are" and "Copy link" (tapestry-explorer-connections #1; ADR tapestry-explorer-connections/0001 Decision 5). useTrail
  * keeps the trail's names for the whole visit, and TrailContext wraps the outlet, so every page builds its links with
- * useTrailLinks().
+ * useTrailLinks(). ToastProvider wraps them both: the one toast a change shows (ADR tapestry-explorer-change/0004
+ * Decision 9), and the outlet's context carries the reader's role beside onReadStatus (Decision 1).
  */
 
 const CHECK = '/api/auth/user-classification';
@@ -135,7 +137,9 @@ function ExplorerPageBody() {
   const signedOut = useCallback(() => dispatch({ type: 'trigger', reason: 'sign-out' }), []);
   const tryAgain = useCallback(() => dispatch({ type: 'trigger', reason: 'try-again' }), []);
   const readStatus = useCallback((status) => dispatch({ type: 'read-status', status }), []);
-  const outletContext = useMemo(() => ({ onReadStatus: readStatus }), [readStatus]);
+  // role is the gate's state, owner or admin whenever the pages render: a page shows a change control by it
+  // (ADR tapestry-explorer-change/0004 Decision 1).
+  const outletContext = useMemo(() => ({ onReadStatus: readStatus, role: state }), [readStatus, state]);
   const open = OPEN.includes(state);
 
   return (
@@ -177,7 +181,9 @@ function ExplorerPageWithGraph({ gate, opened, authUser, signIn, signedOut, tryA
     body = (
       <>
         <NoticeLine nodeNames={trail.names} />
-        <TrailContext.Provider value={trail.links}><Outlet key={opened} context={outletContext} /></TrailContext.Provider>
+        <ToastProvider>
+          <TrailContext.Provider value={trail.links}><Outlet key={opened} context={outletContext} /></TrailContext.Provider>
+        </ToastProvider>
       </>
     );
   }

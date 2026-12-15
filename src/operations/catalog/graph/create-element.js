@@ -134,7 +134,7 @@ module.exports = {
     const headers = new Map([[concept.key, header], ...(await K.headersByKey(read, otherKeys)).map((h) => [h.key, h])]);
 
     // 5. The repeat (Decision 6).
-    const plain = `39999:${ta}:${dtag.childDTag(name, concept.uuid)}`;
+    const plain = X.plainAddress(name, concept.uuid, ta);
     const repeat = await X.findRepeat(read, { concept: concept.key, name, ta, address: plain });
     if (repeat) {
       const { json } = F.readJson(repeat.json);

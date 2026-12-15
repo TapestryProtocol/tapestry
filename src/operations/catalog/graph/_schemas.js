@@ -28,6 +28,8 @@
  *   readSchema(value, label)      one schema node's json tag read as schemaOf reads it → { schema }, or { problem } naming
  *                                 label (ADR tapestry-explorer-read/0005 Decision 3); schemaOf calls it
  *   problemsOf(schema, json)      { problems: [{ path, message }] }, or { problem } when the schema doesn't compile
+ *   problemDetail(problem, concept, json)  a problem as a refusal's `problems` carries it: { concept, path, message,
+ *                                 field, keyword, schemaPath, params, holds? } (ADR tapestry-explorer-change/0004 Decision 7)
  *   fits(read, concept, json, { record })  a write's check: { fits: true | false | null, problems, problem, waiting };
  *                                 null with no schema to check against, or when the JSON misses only its graphContext
  *                                 (waiting); record names the install record's sections the node carries, set aside
@@ -197,10 +199,12 @@ const typeText = (t) => {
 };
 
 /**
- * What each problem is about, beside it and never in it: { keyword, field }, ajv's keyword and the field the problem
- * names, as dots. A problem's path is where ajv found it, so a field left out or not taken has its object's path; its
- * field is the field itself. Only aboutOf reads it, for checkElements' inputOf (story graph-operations-first-slice #67,
- * second read, Left 7); a problem stays { path, message } wherever it is answered.
+ * What each problem is about, beside it and never in it: { keyword, field, schemaPath, params, instancePath }, ajv's
+ * keyword, the field the problem names, as dots, and ajv's own schemaPath, params and instance path. A problem's path is
+ * where ajv found it, so a field left out or not taken has its object's path; its field is the field itself. aboutOf
+ * reads it, for checkElements' inputOf (story graph-operations-first-slice #67, second read, Left 7) and for
+ * problemDetail. A problem stays { path, message } in every answer; only a refusal's `problems` carries the rest
+ * (ADR tapestry-explorer-change/0004 Decision 7).
  */
 const ABOUT = new WeakMap();
 const aboutOf = (problem) => (problem && typeof problem === 'object' && ABOUT.get(problem)) || null;
@@ -212,8 +216,58 @@ function problemOf(err) {
   const p = err.params || {};
   const named = err.keyword === 'required' ? p.missingProperty : err.keyword === 'additionalProperties' ? p.additionalProperty : null;
   const field = named === null || named === undefined ? at : (at ? `${at}.${named}` : String(named));
-  ABOUT.set(problem, { keyword: err.keyword, field: field || TOP });
+  const params = err.params && typeof err.params === 'object' && !Array.isArray(err.params) ? err.params : {};
+  ABOUT.set(problem, { keyword: err.keyword, field: field || TOP, schemaPath: typeof err.schemaPath === 'string' ? err.schemaPath : null, params, instancePath: String(err.instancePath || '') });
   return problem;
+}
+
+/** The keywords whose problems carry `holds`, the value at the instance path, as _check.js's findings do. */
+const HOLDS = new Set(['const', 'enum', 'contains']);
+/** The value at a JSON pointer in `json`, or undefined. */
+function valueAt(json, pointer) {
+  let x = json;
+  for (const step of String(pointer || '').split('/').slice(1).map((s) => s.replace(/~1/g, '/').replace(/~0/g, '~'))) {
+    if (x === null || typeof x !== 'object' || !Object.prototype.hasOwnProperty.call(x, step)) return undefined;
+    x = x[step];
+  }
+  return x;
+}
+
+/**
+ * A problem as a refusal carries it (story tapestry-explorer-change #4, AC6; ADR tapestry-explorer-change/0004
+ * Decision 7): today's path and message, the concept whose schema found it, and what ajv reported, as check-node
+ * reports a finding: the field the problem names, the keyword, its schemaPath and params, and `holds` for const,
+ * enum and contains, read from `json`, the JSON that was judged.
+ */
+function problemDetail(problem, concept, json) {
+  const about = aboutOf(problem) || {};
+  const out = {
+    concept: typeof concept === 'string' ? concept : null,
+    path: problem.path,
+    message: problem.message,
+    field: typeof about.field === 'string' ? about.field : problem.path,
+    keyword: typeof about.keyword === 'string' ? about.keyword : null,
+    schemaPath: typeof about.schemaPath === 'string' ? about.schemaPath : null,
+    params: about.params || {},
+  };
+  if (out.keyword && HOLDS.has(out.keyword) && typeof about.instancePath === 'string') {
+    const holds = valueAt(json, about.instancePath);
+    out.holds = holds === undefined ? null : holds;
+  }
+  return out;
+}
+
+/**
+ * A finding's problems as a refusal carries them: element-fits-schema's each through problemDetail;
+ * enumerated-value-allowed's one, its field and values, with no JSON Schema keyword (its rule is the link).
+ */
+function detailsOf(f) {
+  if (f && f.code === 'value-not-allowed') {
+    const field = typeof f.field === 'string' ? f.field : null;
+    return [{ concept: f.concept || null, path: field, message: f.message, field, keyword: null, schemaPath: null, params: { values: Array.isArray(f.values) ? f.values : [], reasons: Array.isArray(f.reasons) ? f.reasons : [], ...(f.source ? { source: f.source } : {}) } }];
+  }
+  const json = f && f.item && typeof f.item === 'object' ? f.item.json : undefined;
+  return (f && Array.isArray(f.problems) ? f.problems : []).filter((p) => p && typeof p === 'object').map((p) => problemDetail(p, f.concept, json));
 }
 function problemWords(err) {
   const at = dotted(err.instancePath);
@@ -495,7 +549,8 @@ const TOLERATED_ITEM = Object.freeze({
 /**
  * Throw `found`'s first finding, or with `every` one refusal joining every finding's message, its code the first's.
  * `wayOn`, a sentence, ends the refusal when every finding it names is one tolerate lets through, so it never names
- * tolerate for a refusal tolerate wouldn't save (ADR dlist-watchlist/0002 Decision 6).
+ * tolerate for a refusal tolerate wouldn't save (ADR dlist-watchlist/0002 Decision 6). The refusal carries every problem of the
+ * findings it names as `problems` (detailsOf; ADR tapestry-explorer-change/0004 Decision 7).
  */
 function throwFindings(found, every, wayOn, inputOf = null) {
   if (!found.length) return;
@@ -505,7 +560,8 @@ function throwFindings(found, every, wayOn, inputOf = null) {
   const way = typeof wayOn === 'string' && wayOn && named.every((x) => TOLERABLE.includes(x.code)) ? ` ${wayOn}` : '';
   const abouts = Array.isArray(found[0].problems) ? found[0].problems.map(aboutOf) : [];
   const input = typeof inputOf === 'function' ? inputOf(found[0], abouts) : null;
-  throw refusal(found[0].code, `${message}${way}`, { rule: found[0].rule, ...(typeof input === 'string' && input ? { input } : {}) });
+  const problems = named.flatMap(detailsOf);
+  throw refusal(found[0].code, `${message}${way}`, { rule: found[0].rule, ...(typeof input === 'string' && input ? { input } : {}), ...(problems.length ? { problems } : {}) });
 }
 
 /**
@@ -534,6 +590,6 @@ async function checkRule(read, name, items, { every = false, wayOn = null } = {}
 }
 
 module.exports = {
-  MAX_LISTED, TOP, schemaOf, readSchema, problemsOf, problemOf, listProblems, judge, sharing, sharedOf, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried,
+  MAX_LISTED, TOP, schemaOf, readSchema, problemsOf, problemOf, problemDetail, listProblems, judge, sharing, sharedOf, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried,
   TOLERABLE, toleratedOf, tolerateFindings, TOLERATED_ITEM,
 };

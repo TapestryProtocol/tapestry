@@ -564,6 +564,24 @@ const suites = [
   // stand-in router and a fake graph. Its pure functions are in tapestry-explorer-concept-lib.test.js; the read graph
   // check-elements has its own suite under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-marks.test.js' },
+  // tapestry-explorer-change #4 (ADR tapestry-explorer-change/0004): the rules every change in the Explorer shares
+  // (src/lib/explorerChange.js) and the story's words; then making a new element from a concept's Elements tab, rendered in
+  // Node through test/helpers/jsxRender.js with a stand-in router and a fake graph. The operations' new problem details
+  // are in test/operations/graph/create-element.test.js (CE62 to CE64) and update-node.test.js (UN54). Stack-free.
+  { file: 'tapestry-explorer-change-lib.test.js' },
+  { file: 'tapestry-explorer-new-element.test.js' },
+  // tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005): the name is taken. The box under a new element's
+  // Name (lookup-name's matches, CH38 to CH42, "Add this {name} to {concept}" through add-to-concept, the toast CH72),
+  // rendered in Node through test/helpers/jsxRender.js with a stand-in router and a fake graph. Its pure rules (nameKey,
+  // matchLine, nameBox) are in tapestry-explorer-change-lib.test.js (CL11 to CL15, CW4); the read graph lookup-name has
+  // its own suite under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-name-taken.test.js' },
+  // tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006): make a required description optional. The line
+  // under a required Description input (CH18, then CH19, CH70 or CH71), update-property { required: false }, the
+  // redraw and the toasts CH66 and CH68, and the refusal panel CH69, rendered in Node through test/helpers/jsxRender.js
+  // with a stand-in router and a fake graph. Its pure rules (descriptionOffer, authorWords, notRequired,
+  // withoutRequired, keepOrder) are in tapestry-explorer-change-lib.test.js (CL16 to CL20, CW5). Stack-free.
+  { file: 'tapestry-explorer-description-optional.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under

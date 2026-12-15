@@ -1,0 +1,827 @@
+'use strict';
+/**
+ * tapestry-explorer-change #4: the rules every change in the Explorer shares, from the outside. src/lib/explorerChange.js
+ * (who sees a change control, the form's fields, the slug, the fields sent, what an operation's answer means, each
+ * problem's "Needs a change" line and where it stands) and the story's words in src/lib/explorerWords.js.
+ *
+ * Story: engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-change/0004-make-a-new-element-and-the-shared-change-pieces.md
+ * Plan:  engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.test-plan.md
+ *
+ * Stack-free. Every expected string is read at run time from product-team/guides/tapestry-explorer-design-words.md or,
+ * for the problem lines, from the guide's table "How the Explorer words a problem"
+ * (product-team/guides/tapestry-explorer-design-guide.md); the limit words the guide leaves to "in words" are the plan's
+ * (section "Words the plan pins").
+ *
+ *   CL1  explorerChange.js is plain CommonJS with no require, exports the ADR's functions, and the alias
+ *        @tapestry/explorerChange stands in ui/vite.config.js
+ *   CL2  canChange: owner-and-admins for the owner and an admin; owner-only for the owner alone; nobody else, and
+ *        nothing for an access it does not know
+ *   CL3  slugOf equals src/lib/dtag.js's slug after the name is trimmed and its white space folded, for every name tried
+ *   CL4  formFields: one entry per top-level field but name and slug; the input each type gives; required from the
+ *        section's required list; required fields first, then path order; no input for an object or a list; a field
+ *        whose values are a concept's elements is a chooser; description and first example from the field's schema
+ *   CL5  formFields with no usable JSON Schema: the properties alone, none required
+ *   CL6  fieldsOf: an empty input is left out; a number in full becomes a number, else stays text; Yes and No are true
+ *        and false, no answer left out; a chooser's value is sent as given
+ *   CL7  answerOf: done, gate, fields, held, unreached and refused, as the ADR's table sorts them; no kind carries the
+ *        operation's error text
+ *   CL8  problemLine for required, type, enum and const, format, the limits, and a value an enumerated field does not
+ *        allow, each the guide's sentence with the concept in bold
+ *   CL9  problemLine adds the field's first example, else its description; a keyword with no rule gives the guide's
+ *        fallback line and says it has no rule
+ *   CL10 problemTargets: each problem under its field's input; name and slug under Name; a field with no input, or a
+ *        problem outside the section, in the panel
+ *   CW1  WORDS holds every CH string the story shows, equal to the words file's, with X127's "Name" and X118's Yes and
+ *        No already there
+ *   CW2  CH44one is CH44's form for a new element, said of one field (ADR 0001 Decision 7)
+ *   CW3  the problem lines stand beside WORDS as PROBLEM_LINES, each equal to the guide's table, so the words test W2
+ *        holds every WORDS id to the words file (ADR 0001 Decision 7, as the plan places it)
+ *
+ * EXPECTED at Test Design: every test fails. CL1 to CL10 at the missing src/lib/explorerChange.js; CW1 to CW3 at the
+ * first CH id WORDS lacks.
+ *
+ * Story tapestry-explorer-change #5, "The name is taken" (ADR tapestry-explorer-change/0005 Decisions 2, 3 and 7; plan
+ * engineering-team/stories/tapestry-explorer-change/5-the-name-is-taken.test-plan.md) adds:
+ *   CL11 LOOKUP_PAUSE is 300 ms, the Nodes filter's FILTER_PAUSE, so the Explorer has one feel for "stops typing"
+ *   CL12 nameKey: the name trimmed, white space folded as cleanName folds it, lowercased; null when empty
+ *   CL13 matchLine: a row's second line, '{kind} · made by {who} · {key}': K5 with this concept's name for a node in
+ *        it, else K5 or K6 over its concepts other than word; K24 for a placeholder, K27 for an outside node; "you"
+ *        when it is the instance's own, else the author cut to 8 and "…"; the key cut to 8 and "…"
+ *   CL14 nameBox: null with nothing to show; CH38 for one match or several, "words" or "nodes", "word" or "node";
+ *        rows in this concept first, then the rest, each by name then key, no key twice; Open (CH39) and Add (CH40);
+ *        the new row (CH41); more past the rows
+ *   CL15 nameBox when taken: CH42, the repeat first with Open, no new row, and the repeat counted once
+ *   CW4  WORDS holds CH38 [many, one], CH39, CH40, CH41 [title, line, control, chosen], CH42, CH72 and CH73 [many,
+ *        one], equal to the words file, and CH39line, the row line's frame quoted from the NameTaken drawing
+ * EXPECTED at Test Design for story 5: CL11 to CL15 fail at the first function explorerChange.js does not export yet
+ * (LOOKUP_PAUSE, nameKey, matchLine, nameBox); CW4 at the first id WORDS lacks (CH38). CL1 to CW3 pass as before.
+ *
+ * Story tapestry-explorer-change #6, "Make a required description optional" (ADR tapestry-explorer-change/0006
+ * Decisions 1, 2, 5 and 8; plan engineering-team/stories/tapestry-explorer-change/6-make-a-required-description-optional.test-plan.md)
+ * adds:
+ *   CL16 descriptionOffer: null with no required Description entry (not required, no description property node);
+ *        then, in update-property's order, gone, the author (unknown or none: alone; owner or another: not-own),
+ *        firmware, no key (alone), else offer with the top-level description property's tapestryKey
+ *   CL17 authorWords: "The instance's owner" (X201's second value with a capital), or the key cut by cutPubkey
+ *   CL18 notRequired: a copy with the field out of the section's required list; the answer given untouched
+ *   CL19 withoutRequired: only the section's required problem on description goes; nothing given is changed
+ *   CL20 keepOrder: the order the form opened with; a new field last; a field gone stays gone
+ *   CW5  WORDS holds CH18 (its 2026-12-15 wording), CH19 and CH65 to CH71 equal to the words file, and no CH20
+ * EXPECTED at Test Design for story 6: CL16 to CL20 fail at the first function explorerChange.js does not export yet
+ * (descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder); CW5 at the first id WORDS lacks (CH18).
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const LIB = path.join(ROOT, 'src/lib/explorerChange.js');
+const WORDS_JS = path.join(ROOT, 'src/lib/explorerWords.js');
+const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
+const GUIDE_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-guide.md');
+const VITE = path.join(ROOT, 'ui/vite.config.js');
+const ADR = 'ADR tapestry-explorer-change/0004';
+const NL = String.fromCharCode(10);
+
+const tests = [];
+function test(name, fn) { tests.push({ name, fn }); }
+function assert(cond, msg) { if (!cond) throw new Error(msg); }
+const show = (v) => JSON.stringify(v);
+
+function lib(what) {
+  assert(fs.existsSync(LIB), `${what}: src/lib/explorerChange.js does not exist yet (${ADR}, Implementation notes, "Shared rules")`);
+  delete require.cache[require.resolve(LIB)];
+  return require(LIB);
+}
+function fn(mod, name, what, adr = ADR) {
+  assert(typeof mod[name] === 'function', `${what}: explorerChange.js exports no function ${name} (${adr})`);
+  return mod[name];
+}
+function wordsModule() {
+  delete require.cache[require.resolve(WORDS_JS)];
+  return require(WORDS_JS);
+}
+
+// ── the words file and the guide, read at run time ───────────────────────────────────────────────────────────────
+
+let rowsCache = null;
+function wordsRows() {
+  if (rowsCache) return rowsCache;
+  const rows = new Map();
+  let header = null;
+  fs.readFileSync(WORDS_MD, 'utf8').split(NL).forEach((line, i) => {
+    if (!line.startsWith('|')) { header = null; return; }
+    const cells = line.split('|').slice(1, -1).map((s) => s.trim());
+    if (cells[0] === 'Id') { header = cells; return; }
+    if (!header || /^-+$/.test(cells[0])) return;
+    rows.set(cells[0], { line: i + 1, cells: Object.fromEntries(header.map((h, k) => [h, cells[k]])) });
+  });
+  rowsCache = rows;
+  return rows;
+}
+const quoted = (cell) => (String(cell).match(/"[^"]*"/g) || []).map((s) => s.slice(1, -1));
+function words(id, column = 'Exact text') {
+  const r = wordsRows().get(id);
+  assert(r, `the words file has no row ${id}`);
+  const q = quoted(r.cells[column]);
+  assert(q.length, `the words file's row ${id} holds no quoted string in "${column}"`);
+  return q;
+}
+
+/** The guide's table "How the Explorer words a problem": its rows, keyword cell to line cell. */
+function guideTable() {
+  const md = fs.readFileSync(GUIDE_MD, 'utf8');
+  const at = md.indexOf('#### How the Explorer words a problem');
+  assert(at >= 0, 'the design guide has the section "How the Explorer words a problem"');
+  const rows = [];
+  for (const line of md.slice(at).split(NL).slice(1)) {
+    if (line.startsWith('#')) break;
+    if (!line.startsWith('|')) continue;
+    const cells = line.split('|').slice(1, -1).map((s) => s.trim());
+    if (/^-+$/.test(cells[0]) || cells[0] === 'Keyword that failed') continue;
+    rows.push({ keyword: cells[0], line: cells[1], from: cells[2] });
+  }
+  return rows;
+}
+const guideRow = (re) => { const r = guideTable().find((x) => re.test(x.keyword)); assert(r, `the guide's table has a row for ${re}`); return r; };
+
+// The guide writes each line after its first with "…", standing for "the JSON Schema of the concept **{concept}**".
+const LEAD = 'the JSON Schema of the concept **{concept}**';
+const fill = (t, v) => Object.entries(v).reduce((s, [k, x]) => s.split(`{${k}}`).join(String(x)), t);
+
+// ── the fixtures ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+const prop = (name, type, o = {}) => ({
+  property: `tk-p-${name}`, name, path: o.path || [name], type, required: !!o.required, description: o.description || null, marked: null,
+  enumerates: o.enumerates || null,
+});
+// dog's properties, in path order as describe-concept gives them, and its wrapped JSON Schema.
+const DOG_PROPS = [
+  prop('name', 'string'), prop('slug', 'string'), prop('description', 'string'),
+  prop('breed', 'string', { enumerates: { superset: 'tk-breed-superset', concept: 'tk-breed' } }),
+  prop('born', 'string'), prop('weight', 'number'), prop('legs', 'integer'), prop('goodBoy', 'boolean'),
+  prop('address', 'object'), prop('city', 'string', { path: ['address', 'city'] }), prop('toys', 'array'),
+  prop('color', 'string'), prop('home', 'string', { enumerates: { superset: 'tk-kennels', concept: null } }),
+];
+const DOG_SCHEMA = {
+  type: 'object',
+  required: ['dog'],
+  properties: {
+    dog: {
+      type: 'object',
+      required: ['name', 'slug', 'weight', 'breed'],
+      properties: {
+        name: { type: 'string' }, slug: { type: 'string' }, description: { type: 'string' },
+        breed: { type: 'string', description: 'Which breed the dog is.' },
+        born: { type: 'string', format: 'date' },
+        weight: { type: 'number', examples: [30, 12.5], description: 'In kilograms.' },
+        legs: { type: 'integer' }, goodBoy: { type: 'boolean' },
+        address: { type: 'object', properties: { city: { type: 'string' } } },
+        toys: { type: 'array', items: { type: 'string' } },
+        color: { type: 'string', enum: ['black', 'brown'] },
+        home: { type: 'string' },
+      },
+    },
+  },
+};
+
+// ── CL1 to CL10 ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+const EXPORTS = ['canChange', 'formFields', 'slugOf', 'fieldsOf', 'answerOf', 'problemLine', 'problemTargets'];
+
+test('CL1: explorerChange.js is plain CommonJS with no require, exports the ADR\'s functions, and the alias @tapestry/explorerChange stands in ui/vite.config.js', () => {
+  const m = lib('CL1');
+  const missing = EXPORTS.filter((k) => typeof m[k] !== 'function');
+  assert(missing.length === 0, `CL1: explorerChange.js exports ${show(missing)} as functions (${ADR}, Implementation notes); got ${show(Object.keys(m))}`);
+  const code = fs.readFileSync(LIB, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert(/\bmodule\.exports\b/.test(code), 'CL1: explorerChange.js uses module.exports');
+  assert(!/\brequire\s*\(/.test(code), 'CL1: explorerChange.js holds no require(): it is pure, as every src/lib/explorer*.js is');
+  assert(!/^\s*(export|import)\b/m.test(code), 'CL1: explorerChange.js holds no ES import or export');
+  const vite = fs.readFileSync(VITE, 'utf8');
+  assert(/'@tapestry\/explorerChange'\s*:/.test(vite) && /src\/lib\/explorerChange\.js/.test(vite), `CL1: ui/vite.config.js aliases @tapestry/explorerChange to src/lib/explorerChange.js (${ADR}, Implementation notes)`);
+});
+
+test('CL2: canChange: owner-and-admins for the owner and an admin; owner-only for the owner alone; nobody else', () => {
+  const canChange = fn(lib('CL2'), 'canChange', 'CL2');
+  const cases = [
+    ['owner-and-admins', 'owner', true], ['owner-and-admins', 'admin', true],
+    ['owner-and-admins', 'signed-in', false], ['owner-and-admins', 'refused', false], ['owner-and-admins', null, false], ['owner-and-admins', undefined, false],
+    ['owner-only', 'owner', true], ['owner-only', 'admin', false], ['owner-only', 'signed-in', false],
+    ['anyone', 'owner', false], [undefined, 'owner', false],
+  ];
+  const wrong = cases.filter(([a, r, want]) => canChange(a, r) !== want).map(([a, r, want]) => `canChange(${show(a)}, ${show(r)}) should be ${want}`);
+  assert(wrong.length === 0, `CL2 (${ADR} Decision 1): ${wrong.join('; ')}`);
+});
+
+test('CL3: slugOf equals dtag.slug after the name is trimmed and its white space folded, for every name tried', () => {
+  const slugOf = fn(lib('CL3'), 'slugOf', 'CL3');
+  const dtag = require(path.join(ROOT, 'src/lib/dtag.js'));
+  const names = ['Rover', 'Big Rover', '  Big   Rover  ', 'Crème Brûlée', 'R2-D2', 'Ünïcödé dog', 'a\tb\nc', '', '!!!', 'Mr. Bigglesworth III', 'ÅNGSTRÖM_Unit', '42'];
+  const wrong = [];
+  for (const n of names) {
+    const want = dtag.slug(n.trim().replace(/\s+/g, ' '));
+    if (slugOf(n) !== want) wrong.push(`slugOf(${show(n)}) is ${show(slugOf(n))}, want ${show(want)}`);
+  }
+  assert(wrong.length === 0, `CL3: the form's slug line must show the slug create-element will make (${ADR} Decision 5): ${wrong.join('; ')}`);
+});
+
+test('CL4: formFields gives one entry per top-level field but name and slug, its input, required and order, chooser and hints', () => {
+  const formFields = fn(lib('CL4'), 'formFields', 'CL4');
+  const got = formFields(DOG_PROPS, DOG_SCHEMA, 'dog');
+  assert(Array.isArray(got), `CL4: formFields gives a list; got ${show(got)}`);
+  const by = Object.fromEntries(got.map((e) => [e.field, e]));
+  const fields = got.map((e) => e.field);
+  // Required fields first (weight and breed, in path order: breed before weight), then the rest in path order.
+  const want = ['breed', 'weight', 'description', 'born', 'legs', 'goodBoy', 'color', 'home'];
+  assert(show(fields) === show(want), `CL4: the fields, required first then path order, with no name, slug, object, list or nested field (${ADR} Decision 3); want ${show(want)}, got ${show(fields)}`);
+  const inputs = { breed: 'chooser', weight: 'number', description: 'textarea', born: 'date', legs: 'integer', goodBoy: 'yesno', color: 'text', home: 'text' };
+  const wrongInput = Object.entries(inputs).filter(([f, i]) => !by[f] || by[f].input !== i).map(([f, i]) => `${f} should be ${i}, got ${show(by[f] && by[f].input)}`);
+  assert(wrongInput.length === 0, `CL4: each field's input follows what it holds (guide, "The edit form"): ${wrongInput.join('; ')}`);
+  const req = Object.fromEntries(got.map((e) => [e.field, e.required]));
+  assert(req.breed === true && req.weight === true && req.description === false && req.born === false, `CL4: required comes from the section's required list; got ${show(req)}`);
+  assert(by.breed.enumerates && by.breed.enumerates.concept === 'tk-breed', `CL4: the chooser knows the concept whose elements it lists; got ${show(by.breed.enumerates)}`);
+  assert(by.home.input === 'text', 'CL4: a field whose values come from a set, not a concept, gets a text input (Decision 4)');
+  assert(by.weight.examples && by.weight.examples[0] === 30 && by.weight.description === 'In kilograms.', `CL4: a field's description and examples come from its JSON Schema entry; got ${show(by.weight)}`);
+  assert(by.breed.description === 'Which breed the dog is.', `CL4: breed's description; got ${show(by.breed.description)}`);
+  assert(got.every((e) => e.label === e.field), `CL4: each input's label is its field's name; got ${show(got.map((e) => e.label))}`);
+});
+
+test('CL5: formFields with no usable JSON Schema gives the properties alone, none required', () => {
+  const formFields = fn(lib('CL5'), 'formFields', 'CL5');
+  for (const schema of [null, undefined, 'not a schema', { type: 'object' }, { type: 'object', properties: { cat: { type: 'object' } } }]) {
+    const got = formFields(DOG_PROPS, schema, 'dog');
+    assert(Array.isArray(got) && got.length === 8, `CL5: with the schema ${show(schema)}, the eight top-level fields still show; got ${show(got && got.map((e) => e.field))}`);
+    assert(got.every((e) => e.required === false), `CL5: with the schema ${show(schema)}, nothing is marked required (story, open question; guide's reading); got ${show(got.filter((e) => e.required).map((e) => e.field))}`);
+    const born = got.find((e) => e.field === 'born');
+    assert(born && born.input === 'text', `CL5: with no schema there is no format, so born is a text input; got ${show(born)}`);
+  }
+});
+
+test('CL6: fieldsOf leaves an empty input out, sends numbers and yes or no as values, keeps a chooser\'s value', () => {
+  const m = lib('CL6');
+  const entries = fn(m, 'formFields', 'CL6')(DOG_PROPS, DOG_SCHEMA, 'dog');
+  const fieldsOf = fn(m, 'fieldsOf', 'CL6');
+  const sent = fieldsOf(entries, { breed: 'tapestry:tk-beagle', weight: '30.5', legs: '4', description: '', born: '   ', goodBoy: 'yes', color: 'black' });
+  const want = { breed: 'tapestry:tk-beagle', weight: 30.5, legs: 4, goodBoy: true, color: 'black' };
+  assert(show(sent) === show(want), `CL6: ${show(sent)} should be ${show(want)}: empty and blank inputs left out, nothing made up (${ADR} Decision 5)`);
+  const text = fieldsOf(entries, { weight: 'heavy', legs: '4 legs', goodBoy: 'no' });
+  assert(text.weight === 'heavy' && text.legs === '4 legs' && text.goodBoy === false, `CL6: text that is not a number in full is sent as text, so the operation's type problem words it; No is false; got ${show(text)}`);
+  const none = fieldsOf(entries, {});
+  assert(show(none) === '{}', `CL6: no answer to Yes or No, and nothing typed, sends no field; got ${show(none)}`);
+  const inf = fieldsOf(entries, { weight: 'Infinity', legs: '1e3' });
+  assert(inf.weight === 'Infinity' && inf.legs === 1000, `CL6: only a finite number becomes a number; got ${show(inf)}`);
+});
+
+test('CL7: answerOf sorts an answer into done, gate, fields, held, unreached or refused, never carrying the error text', () => {
+  const answerOf = fn(lib('CL7'), 'answerOf', 'CL7');
+  const SECRET = 'Rover is still an element of dog per design D9: run graph add-to-concept';
+  const problems = [{ concept: 'tk-dog', path: 'dog', message: '`dog.weight` is required', field: 'dog.weight', keyword: 'required', schemaPath: '#/properties/dog/required', params: { missingProperty: 'weight' } }];
+  const cases = [
+    [200, { success: true, data: { outcome: 'created' } }, null, { kind: 'done' }],
+    [401, { success: false, error: SECRET, code: 'sign-in-required' }, null, { kind: 'gate', status: 401 }],
+    [403, { success: false, error: SECRET, code: 'not-allowed' }, null, { kind: 'gate', status: 403 }],
+    [400, { success: false, error: SECRET, code: 'invalid-fields', rule: 'element-fits-schema', problems }, null, { kind: 'fields', code: 'invalid-fields' }],
+    [400, { success: false, error: SECRET, code: 'value-not-allowed', rule: 'enumerated-value-allowed', problems }, null, { kind: 'fields', code: 'value-not-allowed' }],
+    [400, { success: false, error: SECRET, code: 'invalid-fields' }, null, { kind: 'refused', code: 'invalid-fields' }],
+    [403, { success: false, error: SECRET, code: 'protected-concept' }, null, { kind: 'held' }],
+    [0, null, 'Failed to fetch', { kind: 'unreached' }],
+    [500, { success: false, error: SECRET, code: 'failed' }, null, { kind: 'unreached' }],
+    [502, null, null, { kind: 'unreached' }],
+    [504, { success: false, error: 'timeout' }, null, { kind: 'unreached' }],
+    [409, { success: false, error: SECRET, code: 'no-superset' }, null, { kind: 'refused', code: 'no-superset' }],
+    [400, { success: false, error: SECRET, code: 'bad-name', input: 'name' }, null, { kind: 'refused', code: 'bad-name' }],
+  ];
+  const wrong = [];
+  for (const [status, body, net, want] of cases) {
+    const got = answerOf(status, body, net);
+    for (const [k, v] of Object.entries(want)) if (!got || got[k] !== v) wrong.push(`answerOf(${status}, ${body ? body.code || 'success' : 'none'}) should have ${k} ${show(v)}; got ${show(got)}`);
+    if (got && JSON.stringify(got).includes(SECRET)) wrong.push(`answerOf(${status}, ${body && body.code}) carries the operation's error text, which no page shows`);
+  }
+  const done = answerOf(200, { success: true, data: { outcome: 'created', element: { name: 'Rover' } } }, null);
+  if (!done || !done.data || done.data.outcome !== 'created') wrong.push(`done carries the answer's data; got ${show(done)}`);
+  const fields = answerOf(400, { success: false, error: SECRET, code: 'invalid-fields', problems }, null);
+  if (!fields || !Array.isArray(fields.problems) || fields.problems.length !== 1 || fields.problems[0].keyword !== 'required') wrong.push(`fields carries the problems; got ${show(fields)}`);
+  assert(wrong.length === 0, `CL7 (${ADR} Decision 6): ${wrong.join('; ')}`);
+});
+
+// A problem as the operations now report it (ADR 0001 Decision 7).
+const P = (keyword, field, params, extra = {}) => ({ concept: 'tk-dog', path: field.split('.').slice(0, -1).join('.') || field, message: 'the operation\'s words', field, keyword, schemaPath: `#/properties/${field.split('.').join('/properties/')}/${keyword}`, params, ...extra });
+const ctxFor = (entries, field, o = {}) => ({ concept: 'dog', entry: entries.find((e) => e.field === field) || null, sectionKey: 'dog', ...o });
+const noHint = (e) => (e ? { ...e, examples: null, description: null } : e);
+
+test('CL8: problemLine words required, type, enum, const, format, the limits and a value not allowed by the guide\'s rule', () => {
+  const m = lib('CL8');
+  const problemLine = fn(m, 'problemLine', 'CL8');
+  const entries = fn(m, 'formFields', 'CL8')(DOG_PROPS, DOG_SCHEMA, 'dog').map(noHint);
+  const lead = (rest) => `${fill(LEAD, { concept: 'dog' })} ${rest}`;
+  const requiredLine = fill(guideRow(/`required`/).line.match(/"([^"]+)"/)[1], { concept: 'dog', field: 'weight' });
+  const cases = [
+    [P('required', 'dog.weight', { missingProperty: 'weight' }), 'weight', requiredLine],
+    [P('type', 'dog.weight', { type: 'number' }), 'weight', lead('requires a number here.')],
+    [P('type', 'dog.legs', { type: 'integer' }), 'legs', lead('requires a number here.')],
+    [P('type', 'dog.color', { type: 'string' }), 'color', lead('requires text here.')],
+    [P('type', 'dog.goodBoy', { type: 'boolean' }), 'goodBoy', lead('requires yes or no here.')],
+    [P('type', 'dog.color', { type: 'array' }), 'color', lead('requires a list here.')],
+    [P('enum', 'dog.color', { allowedValues: ['black', 'brown'] }, { holds: 'blue' }), 'color', lead('requires one of: black, brown.')],
+    [P('const', 'dog.color', { allowedValue: 'black' }, { holds: 'blue' }), 'color', lead('requires one of: black.')],
+    [P('format', 'dog.born', { format: 'date' }), 'born', lead('requires a date here, in the form 2021-04-02.')],
+    [P('format', 'dog.born', { format: 'date-time' }), 'born', lead('requires a date and time here, in the form 2021-04-02T09:30:00Z.')],
+    [P('format', 'dog.color', { format: 'email' }), 'color', lead('requires an email address here, in the form name@example.com.')],
+    [P('format', 'dog.color', { format: 'uri' }), 'color', lead('requires a web address here, in the form https://example.com.')],
+    [P('minLength', 'dog.color', { limit: 3 }), 'color', lead('requires at least 3 characters here.')],
+    [P('maxLength', 'dog.color', { limit: 1 }), 'color', lead('requires at most 1 character here.')],
+    [P('minimum', 'dog.weight', { comparison: '>=', limit: 0 }), 'weight', lead('requires a number of at least 0 here.')],
+    [P('maximum', 'dog.weight', { comparison: '<=', limit: 90 }), 'weight', lead('requires a number of at most 90 here.')],
+    [P('exclusiveMinimum', 'dog.weight', { comparison: '>', limit: 0 }), 'weight', lead('requires a number above 0 here.')],
+    [P('exclusiveMaximum', 'dog.weight', { comparison: '<', limit: 90 }), 'weight', lead('requires a number below 90 here.')],
+    [P('multipleOf', 'dog.legs', { multipleOf: 2 }), 'legs', lead('requires a multiple of 2 here.')],
+    [P('pattern', 'dog.color', { pattern: '^[a-z]+$' }), 'color', lead('requires text that matches the pattern ^[a-z]+$ here.')],
+    [P('minItems', 'dog.color', { limit: 2 }), 'color', lead('requires at least 2 items here.')],
+    [P('maxItems', 'dog.color', { limit: 1 }), 'color', lead('requires at most 1 item here.')],
+  ];
+  const wrong = [];
+  for (const [problem, field, want] of cases) {
+    const got = problemLine(problem, ctxFor(entries, field));
+    if (!got || got.known !== true || got.line !== want) wrong.push(`${problem.keyword} ${show(problem.params)}: want ${show(want)} (known), got ${show(got)}`);
+  }
+  // A value an enumerated field does not allow: the guide's second form of the enum row, named by the source concept.
+  const enumLine = guideRow(/`enum`/).line.match(/"([^"]+)"[^"]*"([^"]+)"/);
+  assert(enumLine, 'CL8: the guide\'s enum row holds its two sentences');
+  const vna = problemLine({ concept: 'tk-dog', path: 'dog.breed', message: 'x', field: 'dog.breed', keyword: null, schemaPath: null, params: { values: ['golden'], reasons: ['not-a-reference'] } }, ctxFor(entries, 'breed', { source: 'breed' }));
+  const wantVna = fill(enumLine[2], { value: 'golden', concept: 'breed' });
+  if (!vna || vna.known !== true || vna.line !== wantVna) wrong.push(`a value not allowed: want ${show(wantVna)}, got ${show(vna)}`);
+  assert(wrong.length === 0, `CL8 (${ADR} Decision 7; guide, "How the Explorer words a problem"; plan, "Words the plan pins"): ${wrong.join('; ')}`);
+});
+
+test('CL9: problemLine adds the first example, else the description; a keyword with no rule gives the guide\'s fallback line', () => {
+  const m = lib('CL9');
+  const problemLine = fn(m, 'problemLine', 'CL9');
+  const entries = fn(m, 'formFields', 'CL9')(DOG_PROPS, DOG_SCHEMA, 'dog');
+  const typeLine = `${fill(LEAD, { concept: 'dog' })} requires a number here.`;
+  const ex = problemLine(P('type', 'dog.weight', { type: 'number' }), ctxFor(entries, 'weight'));
+  assert(ex && ex.line === `${typeLine} For example: 30.`, `CL9: weight's first example follows the line, "For example: {first example}." (guide's table, "any keyword"); got ${show(ex)}`);
+  const desc = problemLine(P('required', 'dog.breed', { missingProperty: 'breed' }), ctxFor(entries, 'breed'));
+  assert(desc && desc.line.endsWith(' Which breed the dog is.'), `CL9: with no example, the field's own description follows the line; got ${show(desc)}`);
+  const fallback = guideTable().find((r) => /no rule for/.test(r.keyword));
+  assert(fallback, 'CL9: the guide\'s table has the row for a keyword the Explorer has no rule for');
+  const want = fill(fallback.line.match(/"([^"]+)"/)[1], { field: 'dog.color' });
+  const odd = problemLine(P('propertyNames', 'dog.color', { propertyName: 'X' }), ctxFor(entries.map(noHint), 'color'));
+  assert(odd && odd.known === false && odd.line === want, `CL9: an unruled keyword reads ${show(want)} and says it has no rule (known false), so the page adds "Show the technical details"; got ${show(odd)}`);
+  const fmt = problemLine(P('format', 'dog.color', { format: 'ipv4' }), ctxFor(entries.map(noHint), 'color'));
+  assert(fmt && fmt.known === false, `CL9: a format outside the fixed table has no rule either; got ${show(fmt)}`);
+});
+
+test('CL10: problemTargets puts each problem under its input, name and slug under Name, the rest in the panel', () => {
+  const m = lib('CL10');
+  const entries = fn(m, 'formFields', 'CL10')(DOG_PROPS, DOG_SCHEMA, 'dog');
+  const problemTargets = fn(m, 'problemTargets', 'CL10');
+  const ps = [
+    P('type', 'dog.weight', { type: 'number' }),
+    P('required', 'dog.breed', { missingProperty: 'breed' }),
+    P('type', 'dog.weight', { type: 'number' }, { message: 'second' }),
+    P('pattern', 'dog.slug', { pattern: '^x' }),
+    P('type', 'dog.name', { type: 'string' }),
+    P('type', 'dog.address', { type: 'object' }),
+    P('contains', 'word.wordTypes', { minContains: 1 }),
+  ];
+  const t = problemTargets(ps, entries, 'dog');
+  assert(t && t.fields && Array.isArray(t.name) && Array.isArray(t.panel), `CL10: problemTargets gives { fields, name, panel }; got ${show(t)}`);
+  assert((t.fields.weight || []).length === 2 && (t.fields.breed || []).length === 1, `CL10: weight's two problems and breed's one stand under their inputs; got ${show(Object.fromEntries(Object.entries(t.fields).map(([k, v]) => [k, v.length])))}`);
+  assert(t.name.length === 2, `CL10: problems at dog.name and dog.slug stand under Name, which the name gives; got ${t.name.length}`);
+  assert(t.panel.length === 2 && t.panel.some((p) => p.field === 'dog.address') && t.panel.some((p) => p.field === 'word.wordTypes'), `CL10: a field with no input and a problem outside the section stand in the panel; got ${show(t.panel.map((p) => p.field))}`);
+});
+
+// ── CW1 to CW3: the words ────────────────────────────────────────────────────────────────────────────────────────
+
+const ONE = (id) => words(id)[0];
+const CH_WANT = () => ({
+  CH1: ONE('CH1'), CH15: words('CH15'), CH16: ONE('CH16'), CH17: words('CH17'), CH26: words('CH26'), CH27: ONE('CH27'),
+  CH28: ONE('CH28'), CH30: ONE('CH30'), CH31: ONE('CH31'), CH32: words('CH32'), CH34: ONE('CH34'), CH35: ONE('CH35'),
+  CH36: ONE('CH36'), CH37: ONE('CH37'), CH43: ONE('CH43'), CH44: words('CH44'), CH45: ONE('CH45'), CH47: words('CH47'),
+  CH52: words('CH52'), CH53: words('CH53'), CH54: ONE('CH54'), CH63: ONE('CH63'), CH64: words('CH64'),
+});
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+test('CW1: WORDS holds every CH string the story shows, equal to the words file\'s, with X127\'s "Name" and X118\'s Yes and No', () => {
+  const { WORDS } = wordsModule();
+  const wrong = [];
+  for (const [id, want] of Object.entries(CH_WANT())) {
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
+  }
+  assert(WORDS.X127 && WORDS.X127[0] === 'Name', `CW1: the Name input's label is X127's "Name"; got ${show(WORDS.X127)}`);
+  assert(WORDS.X118 && WORDS.X118[0] === 'Yes' && WORDS.X118[1] === 'No', `CW1: the radio buttons read X118's "Yes" and "No"; got ${show(WORDS.X118)}`);
+  assert(wrong.length === 0, `CW1 (${ADR} Decision 10): ${wrong.join('; ')}`);
+});
+
+test('CW2: CH44one is CH44\'s form for a new element, said of one field', () => {
+  const { WORDS } = wordsModule();
+  const many = words('CH44')[1];
+  const want = many
+    .replace('{n} fields do not fit', '1 field does not fit')
+    .replace('Under each of those fields is', 'Under that field is')
+    .replace('Change the {n} fields', 'Change the field');
+  assert(want !== many && !want.includes('{n}'), `CW2: the derivation found CH44's new-element form; it reads ${show(many)}`);
+  assert(WORDS.CH44one === want, `CW2: WORDS.CH44one reads ${show(want)} (${ADR} Decision 7, approved at the design gate); got ${show(WORDS.CH44one)}`);
+});
+
+test('CW3: the problem lines stand beside WORDS as PROBLEM_LINES, each equal to the guide\'s table', () => {
+  const W = wordsModule();
+  assert(W.PROBLEM_LINES && typeof W.PROBLEM_LINES === 'object', `CW3: explorerWords.js exports PROBLEM_LINES beside WORDS, as SHOW_DETAILS stands beside it, so the words test W2 holds every WORDS id to the words file; got ${show(Object.keys(W))}`);
+  const L = W.PROBLEM_LINES;
+  const lineOf = (re) => guideRow(re).line.match(/"([^"]+)"/g).map((s) => s.slice(1, -1));
+  const wrong = [];
+  if (L.required !== lineOf(/`required`/)[0]) wrong.push(`required is ${show(L.required)}, want ${show(lineOf(/`required`/)[0])}`);
+  const enumLines = lineOf(/`enum`/);
+  if (L.enumerated !== enumLines[1]) wrong.push(`enumerated is ${show(L.enumerated)}, want ${show(enumLines[1])}`);
+  const fb = guideTable().find((r) => /no rule for/.test(r.keyword)).line.match(/"([^"]+)"/)[1];
+  if (L.fallback !== fb) wrong.push(`fallback is ${show(L.fallback)}, want ${show(fb)}`);
+  const ex = guideTable().find((r) => /^any keyword/.test(r.keyword)).line.match(/"([^"]+)"/)[1];
+  if (L.example !== ex) wrong.push(`example is ${show(L.example)}, want ${show(ex)}`);
+  assert(wrong.length === 0, `CW3: ${wrong.join('; ')}`);
+});
+
+// ── CL11 to CL15 and CW4: the name is taken (story 5) ────────────────────────────────────────────────────────────
+
+const ADR5 = 'ADR tapestry-explorer-change/0005';
+const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/NameTaken.dc.html');
+/** Parts [{ text, bold }] (or a string) as one string, bold between "**", so words and bold are compared at once. */
+const md = (x) => {
+  if (typeof x === 'string') return x;
+  if (!Array.isArray(x)) return show(x);
+  return x.map((p) => (p && p.bold ? `**${p.text}**` : String(p && p.text))).join('').split('****').join('');
+};
+const OTHER_AUTHOR = `9a410c3d${'0'.repeat(56)}`;
+const OWN_AUTHOR = `3c${'3c'.repeat(31)}`;
+const KEY_DOG_ROVER = '0a1b2c3d-0000-4000-8000-000000000001';
+const KEY_PET_ROVER = '5e6f7a8b-0000-4000-8000-000000000002';
+const C_DOG = { tapestryKey: 'tk-dog', name: 'dog' };
+const C_PET = { tapestryKey: 'tk-pet', name: 'pet' };
+const C_CAT = { tapestryKey: 'tk-cat', name: 'cat' };
+const C_WORD = { tapestryKey: 'tk-word', name: 'word' };
+const CTX = { conceptKey: 'tk-dog', conceptName: 'dog', wordKey: 'tk-word' };
+const match = (key, name, o = {}) => ({
+  tapestryKey: key, name, address: `39999:${o.own === false ? OTHER_AUTHOR : OWN_AUTHOR}:${name.toLowerCase()}`,
+  author: o.own === false ? OTHER_AUTHOR : OWN_AUTHOR, own: o.own !== false, kind: o.kind || 'word',
+  concepts: o.concepts || [], inConcept: o.inConcept === undefined ? o.concepts && o.concepts.some((c) => c.tapestryKey === 'tk-dog') : o.inConcept,
+});
+const answerOf5 = (o) => ({ pov: { name: 'everyone' }, name: o.name || 'Rover', concept: 'tk-dog', wordKey: 'tk-word', total: o.total, matches: o.matches, repeat: o.repeat || null, cursor: null });
+const cut = (s) => `${s.slice(0, 8)}…`;
+// The row line's frame (ADR 0005 Decision 3): it has no id in the words file, so it is quoted from the drawing.
+const FRAME = '{kind} · made by {who} · {key}';
+const lineWant = (kind, who, key) => fill(FRAME, { kind, who, key: cut(key) });
+const W5 = () => {
+  const k5 = words('K5', 'Kind line')[0];
+  const ch38 = words('CH38');
+  return { K5: k5, K6: words('K6', 'Kind line')[0], K24: words('K24', 'Kind line')[0], K27: words('K27', 'Kind line')[0], CH38many: ch38[0], CH38one: ch38[ch38.length - 1], CH39: ONE('CH39'), CH40: ONE('CH40'), CH41: words('CH41'), CH42: ONE('CH42') };
+};
+
+test('CL11: LOOKUP_PAUSE is 300 ms, the Nodes filter\'s pause', () => {
+  const m = lib('CL11');
+  const nodes = require(path.join(ROOT, 'src/lib/explorerNodes.js'));
+  assert(m.LOOKUP_PAUSE === 300 && m.LOOKUP_PAUSE === nodes.FILTER_PAUSE, `CL11: explorerChange.LOOKUP_PAUSE is ${nodes.FILTER_PAUSE} ms, explorerNodes.FILTER_PAUSE, so the Explorer has one feel for "stops typing" (${ADR5} Decision 2); got ${show(m.LOOKUP_PAUSE)}`);
+});
+
+test('CL12: nameKey trims, folds white space as cleanName folds it, lowercases, and is null when empty', () => {
+  const nameKey = fn(lib('CL12'), 'nameKey', 'CL12', ADR5);
+  const cases = [['Rover', 'rover'], ['  Rover  ', 'rover'], ['Big   Rover', 'big rover'], ['ROVER\t', 'rover'], ['a\tb\nc', 'a b c'], ['Crème Brûlée', 'crème brûlée'], ['', null], ['   ', null], [undefined, null], [null, null]];
+  const wrong = cases.filter(([n, want]) => nameKey(n) !== want).map(([n, want]) => `nameKey(${show(n)}) is ${show(nameKey(n))}, want ${show(want)}`);
+  assert(wrong.length === 0, `CL12 (${ADR5} Decision 2): ${wrong.join('; ')}`);
+});
+
+test('CL13: matchLine gives a row\'s line: its kind seen from this concept, who made it, its key cut to 8', () => {
+  const matchLine = fn(lib('CL13'), 'matchLine', 'CL13', ADR5);
+  const { WORDS } = wordsModule();
+  const w = W5();
+  const cases = [
+    ['a word in this concept, made by another author', match(KEY_DOG_ROVER, 'Rover', { own: false, concepts: [C_DOG] }),
+      lineWant(fill(w.K5, { concept: 'dog' }), cut(OTHER_AUTHOR), KEY_DOG_ROVER)],
+    ['a word in this concept and another: seen from this one', match(KEY_DOG_ROVER, 'Rover', { concepts: [C_PET, C_DOG] }),
+      lineWant(fill(w.K5, { concept: 'dog' }), 'you', KEY_DOG_ROVER)],
+    ['a word in one other concept, the instance\'s own', match(KEY_PET_ROVER, 'Rover', { concepts: [C_PET] }),
+      lineWant(fill(w.K5, { concept: 'pet' }), 'you', KEY_PET_ROVER)],
+    ['a word in another concept and in word: word is left out', match(KEY_PET_ROVER, 'Rover', { concepts: [C_WORD, C_PET] }),
+      lineWant(fill(w.K5, { concept: 'pet' }), 'you', KEY_PET_ROVER)],
+    ['a word in two other concepts and in word', match(KEY_PET_ROVER, 'Rover', { own: false, concepts: [C_WORD, C_PET, C_CAT] }),
+      lineWant(fill(w.K6, { n: 2 }), cut(OTHER_AUTHOR), KEY_PET_ROVER)],
+    ['a placeholder', match(KEY_PET_ROVER, 'Rover', { kind: 'placeholder', own: false }),
+      lineWant(w.K24, cut(OTHER_AUTHOR), KEY_PET_ROVER)],
+    ['a node outside every concept', match(KEY_PET_ROVER, 'Rover', { kind: 'outside' }),
+      lineWant(w.K27, 'you', KEY_PET_ROVER)],
+  ];
+  const wrong = [];
+  for (const [what, m, want] of cases) {
+    let got;
+    try { got = md(matchLine(m, CTX, WORDS)); } catch (err) { got = `threw ${err.message}`; }
+    if (got !== want) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+  }
+  // The drawing's own row, read from the drawing (NameTaken: "Word · an element of dog · made by 9a410c3d… · 0a1b2c3d…").
+  const drawn = fs.readFileSync(DRAWING, 'utf8').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+  const first = md(matchLine(match(KEY_DOG_ROVER, 'Rover', { own: false, concepts: [C_DOG] }), CTX, WORDS)).split('**').join('');
+  if (!drawn.includes(first)) wrong.push(`the drawing's first row reads ${show(first)}; the drawing does not hold it`);
+  // The drawing sets the author cut to 8 and the key in mono; "you" stays in the line's type (review 1 of story 5).
+  const monos = (m) => { try { return matchLine(m, CTX, WORDS).filter((x) => x && x.mono).map((x) => x.text); } catch (err) { return `threw ${err.message}`; } };
+  const otherMono = monos(match(KEY_DOG_ROVER, 'Rover', { own: false, concepts: [C_DOG] }));
+  if (show(otherMono) !== show([cut(OTHER_AUTHOR), cut(KEY_DOG_ROVER)])) wrong.push(`another author's line: the parts marked mono are its author and key, ${show([cut(OTHER_AUTHOR), cut(KEY_DOG_ROVER)])}; got ${show(otherMono)}`);
+  const ownMono = monos(match(KEY_PET_ROVER, 'Rover', { concepts: [C_PET] }));
+  if (show(ownMono) !== show([cut(KEY_PET_ROVER)])) wrong.push(`the instance's own line: only the key is mono, "you" is not; got ${show(ownMono)}`);
+  assert(wrong.length === 0, `CL13 (${ADR5} Decision 3, matchLine; bold between "**"): ${wrong.join('; ')}`);
+});
+
+test('CL14: nameBox: nothing to show is null; CH38 for one or several; rows in this concept first, by name then key; Open, Add, the new row, and more', () => {
+  const m = lib('CL14');
+  const nameBox = fn(m, 'nameBox', 'CL14', ADR5);
+  const matchLine = fn(m, 'matchLine', 'CL14', ADR5);
+  const { WORDS } = wordsModule();
+  const w = W5();
+  const box = (a, typed = 'Rover') => nameBox(a, { conceptKey: 'tk-dog', conceptName: 'dog', typed }, WORDS);
+  const wrong = [];
+  for (const [what, a] of [['no answer', null], ['no match', answerOf5({ total: 0, matches: [] })]]) {
+    const got = box(a);
+    if (got !== null) wrong.push(`${what}: null, so the form stays as story 4 has it; got ${show(got)}`);
+  }
+  // Two words, as the NameTaken drawing has them: another author's Rover in dog, and the owner's in pet.
+  const dogRover = match(KEY_DOG_ROVER, 'Rover', { own: false, concepts: [C_DOG] });
+  const petRover = match(KEY_PET_ROVER, 'Rover', { concepts: [C_PET] });
+  const two = box(answerOf5({ total: 2, matches: [petRover, dogRover] }));
+  if (!two) wrong.push('two words: a box');
+  else {
+    if (two.taken !== false) wrong.push(`two words: not taken; got ${show(two.taken)}`);
+    const first = fill(w.CH38many, { n: 2, words: 'words', name: 'Rover' });
+    if (md(two.first) !== first) wrong.push(`two words: first reads ${show(first)} (CH38); got ${show(md(two.first))}`);
+    const rows = two.rows || [];
+    if (show(rows.map((r) => r.key)) !== show([KEY_DOG_ROVER, KEY_PET_ROVER])) wrong.push(`two words: the row in this concept comes first; got ${show(rows.map((r) => r.key))}`);
+    const [r0, r1] = rows;
+    if (!r0 || r0.control !== 'open' || r0.controlText !== fill(w.CH39, { name: 'Rover' }) || r0.name !== 'Rover') wrong.push(`two words: dog's Rover offers "${fill(w.CH39, { name: 'Rover' })}" (CH39); got ${show(r0)}`);
+    if (!r1 || r1.control !== 'add' || r1.controlText !== fill(w.CH40, { name: 'Rover', concept: 'dog' })) wrong.push(`two words: pet's Rover offers "${fill(w.CH40, { name: 'Rover', concept: 'dog' })}" (CH40); got ${show(r1)}`);
+    if (r0 && md(r0.line) !== md(matchLine(dogRover, CTX, WORDS))) wrong.push(`two words: a row's line is matchLine's; got ${show(md(r0.line))}`);
+    if (two.more !== 0) wrong.push(`two words: nothing more; got ${show(two.more)}`);
+    const n = two.newRow || {};
+    const want = { title: fill(w.CH41[0], { name: 'Rover' }), line: fill(w.CH41[1], { concept: 'dog' }), control: fill(w.CH41[2], { name: 'Rover' }), chosen: fill(w.CH41[3], { name: 'Rover' }) };
+    const gotNew = { title: md(n.title), line: md(n.line), control: md(n.control), chosen: md(n.chosen) };
+    if (show(gotNew) !== show(want)) wrong.push(`two words: newRow is CH41's { title, line, control, chosen } (plan, "Function shapes"); want ${show(want)}, got ${show(gotNew)}`);
+  }
+  const one = (kind, word) => {
+    const b = box(answerOf5({ total: 1, matches: [match(KEY_PET_ROVER, 'Rover', { kind, concepts: kind === 'word' ? [C_PET] : [] })] }));
+    const want = fill(w.CH38one, { word, name: 'Rover' });
+    if (!b || md(b.first) !== want) wrong.push(`one ${kind}: first reads ${show(want)} (CH38, one); got ${show(b && md(b.first))}`);
+  };
+  one('word', 'word');
+  one('outside', 'node');
+  one('placeholder', 'node');
+  const mixed = box(answerOf5({ total: 2, matches: [petRover, match(KEY_DOG_ROVER, 'Rover', { kind: 'placeholder' })] }));
+  const mixedWant = fill(w.CH38many, { n: 2, words: 'nodes', name: 'Rover' });
+  if (!mixed || md(mixed.first) !== mixedWant) wrong.push(`a word and a placeholder: "nodes"; want ${show(mixedWant)}, got ${show(mixed && md(mixed.first))}`);
+  // Order: in this concept first, then the rest; each group by name by code point, then by key; no key twice.
+  const k = (n) => `00000000-0000-4000-8000-00000000000${n}`;
+  const order = box(answerOf5({ total: 5, matches: [
+    match(k(5), 'rover', { concepts: [C_PET] }), match(k(4), 'Rover', { concepts: [C_PET] }),
+    match(k(3), 'rover', { concepts: [C_DOG] }), match(k(2), 'Rover', { concepts: [C_DOG] }), match(k(1), 'Rover', { concepts: [C_DOG] }),
+    match(k(1), 'Rover', { concepts: [C_DOG] }),
+  ] }));
+  const wantOrder = [k(1), k(2), k(3), k(4), k(5)];
+  if (!order || show(order.rows.map((r) => r.key)) !== show(wantOrder)) wrong.push(`order: in this concept first (Rover then rover by code point, then by key), then the rest the same way, no key twice; want ${show(wantOrder)}, got ${show(order && order.rows.map((r) => r.key))}`);
+  const many = box(answerOf5({ total: 52, matches: Array.from({ length: 50 }, (_, i) => match(`00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, 'Rover', { concepts: [C_PET] })) }));
+  if (!many || many.more !== 2 || many.rows.length !== 50) wrong.push(`52 matches, 50 on the page: 50 rows and 2 more (X82); got ${show(many && { rows: many.rows.length, more: many.more })}`);
+  if (many && md(many.first) !== fill(w.CH38many, { n: 52, words: 'words', name: 'Rover' })) wrong.push(`52 matches: CH38 counts the total; got ${show(md(many.first))}`);
+  assert(wrong.length === 0, `CL14 (${ADR5} Decision 3, nameBox): ${wrong.join('; ')}`);
+});
+
+test('CL15: nameBox when taken: CH42, the repeat first with Open, no new row, and the repeat counted once', () => {
+  const nameBox = fn(lib('CL15'), 'nameBox', 'CL15', ADR5);
+  const { WORDS } = wordsModule();
+  const w = W5();
+  const box = (a) => nameBox(a, { conceptKey: 'tk-dog', conceptName: 'dog', typed: 'Rover' }, WORDS);
+  const own = match('ffffffff-0000-4000-8000-000000000009', 'Rover', { concepts: [C_DOG] });
+  const pet = match(KEY_PET_ROVER, 'Rover', { concepts: [C_PET] });
+  const wrong = [];
+  const t = box(answerOf5({ total: 2, matches: [pet, own], repeat: own }));
+  const ch42 = fill(w.CH42, { name: 'Rover', concept: 'dog' });
+  if (!t) wrong.push('taken: a box');
+  else {
+    if (t.taken !== true) wrong.push(`taken is true; got ${show(t.taken)}`);
+    if (md(t.first) !== ch42) wrong.push(`first reads ${show(ch42)} (CH42), dog in bold; got ${show(md(t.first))}`);
+    if (!t.rows.length || t.rows[0].key !== own.tapestryKey || t.rows[0].control !== 'open' || t.rows[0].controlText !== fill(w.CH39, { name: 'Rover' })) wrong.push(`the repeat's row comes first and offers "${fill(w.CH39, { name: 'Rover' })}" (CH39); got ${show(t.rows[0])}`);
+    if (show(t.rows.map((r) => r.key)) !== show([own.tapestryKey, KEY_PET_ROVER])) wrong.push(`the repeat is listed once, the rest after it; got ${show(t.rows.map((r) => r.key))}`);
+    if (t.rows[1] && t.rows[1].control !== 'add') wrong.push(`the other Rover still offers Add; got ${show(t.rows[1])}`);
+    if (t.newRow !== null) wrong.push(`no third choice: newRow is null; got ${show(t.newRow)}`);
+    if (t.more !== 0) wrong.push(`nothing more; got ${show(t.more)}`);
+  }
+  // The repeat at the address the name gives, under another name: no match is named Rover, yet the box shows it.
+  // CH42 names it by its own name, "Rover!", not the typed one (owner's decision at review 1 of story 5).
+  const odie = match('ffffffff-0000-4000-8000-00000000000a', 'Rover!', { concepts: [C_DOG] });
+  const alone = box(answerOf5({ total: 0, matches: [], repeat: odie }));
+  const ch42own = fill(w.CH42, { name: 'Rover!', concept: 'dog' });
+  if (!alone || alone.taken !== true || md(alone.first) !== ch42own || alone.rows.length !== 1 || alone.rows[0].key !== odie.tapestryKey || alone.more !== 0) {
+    wrong.push(`a repeat that no match holds: taken, CH42 with the repeat's own name (${show(ch42own)}), its one row, nothing more; got ${show(alone && { taken: alone.taken, first: md(alone.first), rows: alone.rows.map((r) => r.key), more: alone.more })}`);
+  }
+  // The repeat outside the matches the point of view kept: it is counted, so more stays right.
+  const beside = box(answerOf5({ total: 1, matches: [pet], repeat: odie }));
+  if (!beside || beside.rows.length !== 2 || beside.more !== 0) wrong.push(`a repeat beside one match: two rows, nothing more ({n} is total plus one); got ${show(beside && { rows: beside.rows.map((r) => r.key), more: beside.more })}`);
+  assert(wrong.length === 0, `CL15 (${ADR5} Decisions 3 and 5; story AC5): ${wrong.join('; ')}`);
+});
+
+test('CW4: WORDS holds CH38 to CH42, CH72 and CH73 as the words file gives them, and CH39line as the drawing gives it', () => {
+  const { WORDS } = wordsModule();
+  const ch38 = words('CH38');
+  const want = {
+    CH38: [ch38[0], ch38[ch38.length - 1]], CH39: ONE('CH39'), CH40: ONE('CH40'), CH41: words('CH41'), CH42: ONE('CH42'),
+    CH72: ONE('CH72'), CH73: words('CH73'), CH39line: FRAME,
+  };
+  const wrong = [];
+  for (const [id, v] of Object.entries(want)) {
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], v)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(v)}`);
+  }
+  if (want.CH41.length !== 4 || want.CH73.length !== 2) wrong.push(`the words file's CH41 holds four strings and CH73 two; got ${want.CH41.length} and ${want.CH73.length}`);
+  const drawn = fs.readFileSync(DRAWING, 'utf8').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+  if (!drawn.includes('· made by 9a410c3d… · 0a1b2c3d…')) wrong.push('the NameTaken drawing no longer writes a row line as "{kind} · made by {who} · {key}"');
+  assert(wrong.length === 0, `CW4 (${ADR5} Decision 3, "The new words", and Decision 7): ${wrong.join('; ')}`);
+});
+
+// ── CL16 to CL20 and CW5: a required description, made optional (story 6) ────────────────────────────────────────
+
+const ADR6 = 'ADR tapestry-explorer-change/0006';
+const clone = (x) => JSON.parse(JSON.stringify(x));
+// dog's JSON Schema as a concept made before the owner's ruling has it: description required, with weight and breed.
+const DOG_SCHEMA_REQ = (() => { const s = clone(DOG_SCHEMA); s.properties.dog.required = ['name', 'slug', 'weight', 'breed', 'description']; return s; })();
+const DOG_PROPS_REQ = DOG_PROPS.map((p) => (p.name === 'description' ? { ...p, required: true } : p));
+const AUTHOR_AS = (as) => ({ as, pubkey: { assistant: OWN_AUTHOR, owner: `5d${'5d'.repeat(31)}`, another: OTHER_AUTHOR, none: null }[as] });
+
+test('CL16: descriptionOffer follows update-property\'s order: null with no required Description entry; then gone, the author (unknown, none, owner, another), firmware and the key; else the offer with the property', () => {
+  const m = lib('CL16');
+  const descriptionOffer = fn(m, 'descriptionOffer', 'CL16', ADR6);
+  const formFields = fn(m, 'formFields', 'CL16');
+  const required = formFields(DOG_PROPS_REQ, DOG_SCHEMA_REQ, 'dog');
+  assert(required.some((e) => e.field === 'description' && e.required), 'CL16: the fixture\'s description entry is required');
+  const facts = (o = {}) => ({ entries: required, properties: DOG_PROPS_REQ, firmware: false, author: AUTHOR_AS('assistant'), gone: false, ...o });
+  const showOf = (o) => { const r = descriptionOffer(facts(o)); return r && r.show; };
+  const wrong = [];
+  // null: the form shows no line at all.
+  const notRequired = formFields(DOG_PROPS, DOG_SCHEMA, 'dog');
+  const noProp = DOG_PROPS_REQ.filter((p) => p.name !== 'description');
+  for (const [what, o] of [
+    ['a description that is not required', { entries: notRequired, properties: DOG_PROPS }],
+    ['no description property node, so no Description input (Decision 3)', { entries: formFields(noProp, DOG_SCHEMA_REQ, 'dog'), properties: noProp }],
+    ['no entries', { entries: [] }],
+  ]) {
+    const got = descriptionOffer(facts(o));
+    if (got !== null) wrong.push(`${what}: null; got ${show(got)}`);
+  }
+  // The order of Decision 2, which is update-property's: gone, then the author, then firmware, then the key.
+  const cases = [
+    ['the offer', {}, 'offer'],
+    ['author not known yet', { author: null }, 'alone'],
+    ['author undefined', { author: undefined }, 'alone'],
+    ['no author recorded (as none)', { author: AUTHOR_AS('none') }, 'alone'],
+    ['made with the owner\'s own key (design decision 12)', { author: AUTHOR_AS('owner') }, 'not-own'],
+    ['another author', { author: AUTHOR_AS('another') }, 'not-own'],
+    ['firmware, made by the assistant', { firmware: true }, 'firmware'],
+    ['firmware, made by another author: the author is checked first', { firmware: true, author: AUTHOR_AS('another') }, 'not-own'],
+    ['firmware, made with the owner\'s key: the author first', { firmware: true, author: AUTHOR_AS('owner') }, 'not-own'],
+    ['no tapestryKey on the description property', { properties: DOG_PROPS_REQ.map((p) => (p.name === 'description' ? { ...p, property: null } : p)) }, 'alone'],
+    ['gone (a refusal by a rule came)', { gone: true }, 'alone'],
+    ['gone wins over another author', { gone: true, author: AUTHOR_AS('another') }, 'alone'],
+    ['gone wins over firmware', { gone: true, firmware: true }, 'alone'],
+  ];
+  for (const [what, o, want] of cases) {
+    let got;
+    try { got = showOf(o); } catch (err) { got = `threw ${err.message}`; }
+    if (got !== want) wrong.push(`${what}: show ${show(want)}; got ${show(got)}`);
+  }
+  const offer = descriptionOffer(facts());
+  if (!offer || offer.property !== 'tk-p-description') wrong.push(`the offer carries the description property's tapestryKey, which update-property takes; got ${show(offer)}`);
+  // Only a top-level description property counts (Decision 1: path length 1).
+  const nested = DOG_PROPS_REQ.map((p) => (p.name === 'description' ? { ...p, property: 'tk-p-nested', path: ['address', 'description'] } : p)).concat([{ ...DOG_PROPS_REQ.find((p) => p.name === 'description') }]);
+  const fromTop = descriptionOffer(facts({ properties: nested }));
+  if (!fromTop || fromTop.property !== 'tk-p-description') wrong.push(`the key is the top-level description property's, not a nested one's; got ${show(fromTop)}`);
+  assert(wrong.length === 0, `CL16 (${ADR6} Decisions 1 to 3, descriptionOffer): ${wrong.join('; ')}`);
+});
+
+test('CL17: authorWords gives CH70\'s {author}: "The instance\'s owner" for the owner, the key cut to 8 and "…" for another author', () => {
+  const authorWords = fn(lib('CL17'), 'authorWords', 'CL17', ADR6);
+  const { WORDS } = wordsModule();
+  const nonWord = require(path.join(ROOT, 'src/lib/explorerNonWord.js'));
+  const x201 = words('X201');
+  const owner = x201[1].charAt(0).toUpperCase() + x201[1].slice(1);
+  const wrong = [];
+  const o = authorWords(AUTHOR_AS('owner'), WORDS);
+  if (o !== owner) wrong.push(`the owner: ${show(owner)}, X201's second value with a capital, since it opens CH70; got ${show(o)}`);
+  if (owner !== 'The instance\'s owner') wrong.push(`the words file's X201 no longer reads "the instance's owner" second; got ${show(x201)}`);
+  const a = authorWords(AUTHOR_AS('another'), WORDS);
+  if (a !== nonWord.cutPubkey(OTHER_AUTHOR) || a !== '9a410c3d…') wrong.push(`another author: the key cut as explorerNonWord.cutPubkey cuts it, "9a410c3d…"; got ${show(a)}`);
+  assert(wrong.length === 0, `CL17 (${ADR6} Decision 2, authorWords): ${wrong.join('; ')}`);
+});
+
+test('CL18: notRequired takes the field out of the section\'s required list in a copy, never touching the answer it was given', () => {
+  const m = lib('CL18');
+  const notRequired = fn(m, 'notRequired', 'CL18', ADR6);
+  const formFields = fn(m, 'formFields', 'CL18');
+  const data = { concept: { tapestryKey: 'tk-dog', name: 'dog', key: 'dog' }, schema: { node: 'tk-dog-schema', document: clone(DOG_SCHEMA_REQ), problem: null }, properties: clone(DOG_PROPS_REQ), problems: [] };
+  const before = JSON.stringify(data);
+  const out = notRequired(data, 'dog', 'description');
+  const wrong = [];
+  if (JSON.stringify(data) !== before) wrong.push('the answer given was changed: notRequired must return a copy');
+  if (!out || out === data) wrong.push(`a new object; got ${out === data ? 'the same object' : show(out)}`);
+  else {
+    const req = out.schema && out.schema.document && out.schema.document.properties.dog.required;
+    if (show(req) !== show(['name', 'slug', 'weight', 'breed'])) wrong.push(`the section's required list loses description and keeps the rest in order; got ${show(req)}`);
+    if (show(out.schema.document.required) !== show(['dog'])) wrong.push(`the wrapper's own required list stays; got ${show(out.schema.document.required)}`);
+    const e = formFields(out.properties, out.schema.document, 'dog');
+    const by = Object.fromEntries(e.map((x) => [x.field, x.required]));
+    if (by.description !== false || by.weight !== true || by.breed !== true) wrong.push(`the form drawn from the copy has description not required, weight and breed still required; got ${show(by)}`);
+    if (out.concept.name !== 'dog' || (out.properties || []).length !== DOG_PROPS_REQ.length) wrong.push('everything else in the answer stays');
+  }
+  let odd;
+  try { odd = notRequired({ ...data, schema: { node: null, document: null, problem: 'no-schema' } }, 'dog', 'description'); } catch (err) { odd = `threw ${err.message}`; }
+  if (!odd || typeof odd !== 'object') wrong.push(`an answer with no JSON Schema comes back as it is, without throwing; got ${show(odd)}`);
+  assert(wrong.length === 0, `CL18 (${ADR6} Decision 5, notRequired): ${wrong.join('; ')}`);
+});
+
+test('CL19: withoutRequired drops only the description\'s required problem in the section, and changes nothing it was given', () => {
+  const withoutRequired = fn(lib('CL19'), 'withoutRequired', 'CL19', ADR6);
+  const drop = P('required', 'dog.description', { missingProperty: 'description' });
+  const keep = [
+    P('required', 'dog.weight', { missingProperty: 'weight' }),
+    P('type', 'dog.description', { type: 'string' }),
+    P('required', 'word.description', { missingProperty: 'description' }),
+    P('minLength', 'dog.description', { limit: 3 }),
+  ];
+  const given = [keep[0], drop, keep[1], keep[2], keep[3]];
+  const before = JSON.stringify(given);
+  const out = withoutRequired(given, 'dog', 'description');
+  const wrong = [];
+  if (JSON.stringify(given) !== before) wrong.push('the list given was changed');
+  if (!Array.isArray(out) || out.length !== 4 || out.some((p, i) => JSON.stringify(p) !== JSON.stringify(keep[i]))) wrong.push(`only dog.description's required problem goes; the rest stay in order; got ${show(out && out.map((p) => `${p.keyword} ${p.field}`))}`);
+  const none = withoutRequired([drop], 'dog', 'description');
+  if (!Array.isArray(none) || none.length !== 0) wrong.push(`with only that problem, nothing is left; got ${show(none)}`);
+  const empty = withoutRequired([], 'dog', 'description');
+  if (!Array.isArray(empty) || empty.length !== 0) wrong.push(`no problems give none; got ${show(empty)}`);
+  assert(wrong.length === 0, `CL19 (${ADR6} Decision 5, withoutRequired): ${wrong.join('; ')}`);
+});
+
+test('CL20: keepOrder orders the new entries by the order the form opened with, a field not seen before last', () => {
+  const m = lib('CL20');
+  const keepOrder = fn(m, 'keepOrder', 'CL20', ADR6);
+  const formFields = fn(m, 'formFields', 'CL20');
+  const first = formFields(DOG_PROPS_REQ, DOG_SCHEMA_REQ, 'dog');
+  const next = formFields(DOG_PROPS, DOG_SCHEMA, 'dog');
+  const fields = (es) => (es || []).map((e) => e.field);
+  const wrong = [];
+  if (show(fields(first).slice(0, 3)) !== show(['description', 'breed', 'weight']) || fields(next)[0] !== 'breed') wrong.push(`the fixture: required first, so description leads while required and moves down after; got ${show(fields(first))} and ${show(fields(next))}`);
+  const nextBefore = JSON.stringify(next);
+  const kept = keepOrder(first, next);
+  if (show(fields(kept)) !== show(fields(first))) wrong.push(`the fields keep the order the form opened with; want ${show(fields(first))}, got ${show(fields(kept))}`);
+  const d = (kept || []).find((e) => e.field === 'description');
+  if (!d || d.required !== false) wrong.push(`each entry is the new one: description is no longer required; got ${show(d)}`);
+  if (JSON.stringify(next) !== nextBefore) wrong.push('the entries given were changed');
+  const extra = { ...next[0], field: 'size', label: 'size' };
+  const withNew = keepOrder(first, [next[0], extra, ...next.slice(1)]);
+  if (show(fields(withNew)) !== show([...fields(first), 'size'])) wrong.push(`a field not seen before goes last; got ${show(fields(withNew))}`);
+  const fewer = keepOrder(first, next.filter((e) => e.field !== 'born'));
+  if (show(fields(fewer)) !== show(fields(first).filter((f) => f !== 'born'))) wrong.push(`a field that went is not put back; got ${show(fields(fewer))}`);
+  const fresh = keepOrder([], next);
+  if (show(fields(fresh)) !== show(fields(next))) wrong.push(`with no earlier order, the entries stay as given; got ${show(fields(fresh))}`);
+  assert(wrong.length === 0, `CL20 (${ADR6} Decision 5, keepOrder; approved by the owner 2026-12-15): ${wrong.join('; ')}`);
+});
+
+test('CW5: WORDS holds CH18, CH19 and CH65 to CH71 as the words file gives them, and no CH20, which is retired', () => {
+  const { WORDS } = wordsModule();
+  const ids = ['CH18', 'CH19', 'CH65', 'CH66', 'CH67', 'CH68', 'CH69', 'CH70', 'CH71'];
+  const wrong = [];
+  for (const id of ids) {
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    // CH18's row also quotes the wording it replaced; the string the page shows is the first, of 2026-12-15.
+    const want = ONE(id);
+    if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
+  }
+  if (ONE('CH18').startsWith('The concept **')) wrong.push('the words file\'s CH18 no longer leads with its 2026-12-15 wording');
+  if ('CH20' in WORDS) wrong.push(`WORDS holds CH20, which is retired (${ADR6} Decision 8)`);
+  assert(wrong.length === 0, `CW5 (${ADR6} Decision 8): ${wrong.join('; ')}`);
+});
+
+// ── runner ──
+async function run() {
+  let pass = 0;
+  let fail = 0;
+  const failures = [];
+  console.log(`${NL}tapestry-explorer-change #4: the rules every change shares${NL}`);
+  for (const t of tests) {
+    try {
+      await t.fn();
+      pass++;
+      console.log(`  PASS  ${t.name}`);
+    } catch (err) {
+      fail++;
+      failures.push({ name: t.name, message: err.message });
+      console.log(`  FAIL  ${t.name}${NL}        ${err.message}`);
+    }
+  }
+  console.log(`${NL}  ${pass} passed, ${fail} failed${NL}`);
+  return { pass, fail, skipped: 0, failures };
+}
+
+module.exports = { run };
+
+if (require.main === module) run().then((r) => process.exit(r.fail ? 1 : 0));
