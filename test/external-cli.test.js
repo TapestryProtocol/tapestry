@@ -18,8 +18,9 @@
  *            K13 a value from a file, the same in both commands (story graph-operations-first-slice #115)   [AC3, AC5; ADR 0006 Decisions 1, 4, 6]
  *   I1–I16   the key, the instance, and who the agent is there; I16 the signer's process group [AC4]
  *   SK1–SK5  the skill; SK5 a value from a file (story graph-operations-first-slice #115)    [AC6]
- *   PG1–PG11 --all-pages follows an operation's cursor and prints every page (story graph-operations-first-slice
- *            #129, ADR graph-operations-first-slice/0129), against the instance PAGES and its operation graph pages
+ *   PG1–PG14 --all-pages follows an operation's cursor and prints every page (story graph-operations-first-slice
+ *            #129, ADR graph-operations-first-slice/0129), against the instance PAGES and its operation graph pages;
+ *            PG13 against LOST, which serves the same catalog and is lost partway through the loop
  *   P1–P5    the package, the version banner, the README, and staying out of the image    [ADR 0006 Decisions 1, 2, 9, 10]
  *   A1–A3    only the sign-in and /api/tapestry/, nothing signed but the challenge        [AC5] — last, over every request
  *
@@ -178,9 +179,10 @@ const ADDED_LATER = { 'graph/added-later.js': declSource({ ...BASE, group: 'grap
  * A read that pages by a fixed plan (story graph-operations-first-slice #129). Page k answers { page, given, plan,
  * cursor }: `given` is the cursor it was called with, and `cursor` is c<k> or null. three: c1, c2, null; one: null;
  * refuse2 and fail2: page 2 is its declared refusal, or an error; repeat: c1, then c1 again; endless: c1, c2, … without
- * end. A cursor that isn't c<k> is refused invalid-cursor.
+ * end; empty: one page whose cursor is the empty string; lose2: page 2 ends the instance's process before it answers,
+ * so run it only on an instance of its own. A cursor that isn't c<k> is refused invalid-cursor.
  */
-const PLANS = ['three', 'one', 'refuse2', 'fail2', 'repeat', 'endless'];
+const PLANS = ['three', 'one', 'refuse2', 'fail2', 'repeat', 'endless', 'empty', 'lose2'];
 const PAGED = {
   'graph/pages.js': declSource({
     ...BASE, group: 'graph', name: 'pages', summary: 'Answer pages by a fixed plan',
@@ -201,9 +203,11 @@ const PAGED = {
     const page = given === null ? 1 : Number(given.slice(1)) + 1;
     if (inputs.plan === 'refuse2' && page === 2) throw refusal('not-found', 'There is no page 2.');
     if (inputs.plan === 'fail2' && page === 2) throw new Error('page 2 broke on purpose');
-    const last = { three: 3, one: 1, refuse2: 3, fail2: 3 }[inputs.plan] || Infinity;
+    if (inputs.plan === 'lose2' && page === 2) process.exit(0);
+    const last = { three: 3, one: 1, refuse2: 3, fail2: 3, empty: 1, lose2: 3 }[inputs.plan] || Infinity;
     let cursor = page < last ? 'c' + page : null;
     if (inputs.plan === 'repeat' && page >= 2) cursor = 'c1';
+    if (inputs.plan === 'empty') cursor = '';
     return { page, given, plan: inputs.plan, cursor };
   }`,
   }),
@@ -303,6 +307,7 @@ let HTML = null; // answers HTML: not an instance
 let TRAP = null; // where REDIRECT points; nothing may reach it
 let REDIRECT = null; // answers 302 to TRAP
 let PAGES = null; // the fixture catalog and graph pages, an operation that pages (story 129)
+let LOST = null; // the same catalog as PAGES; its process ends on page 2 of the plan lose2 (PG13)
 let A = null; // the admin agent: its own home, its key file, INST
 let PA = null; // the admin agent on PAGES
 let OWN = null; // the owner, the same way
@@ -315,6 +320,7 @@ async function setup() {
   TRAP = await startInstance('trap', { mode: 'html' });
   REDIRECT = await startInstance('redirect', { mode: 'redirect', redirectTo: `${TRAP.url}/trap` });
   PAGES = await startInstance('pages', { files: catalog(PAGED) });
+  LOST = await startInstance('lost', { files: catalog(PAGED) });
   A = agent(INST, ADMIN);
   PA = agent(PAGES, ADMIN);
   OWN = agent(INST, OWNER);
@@ -1024,6 +1030,30 @@ test('PG11: help, the set-up page, a paged operation\'s --help and the README na
   assert(readme.includes('--all-pages') && readme.includes('--max-pages <n>'), 'the README names --all-pages and --max-pages <n>');
 });
 
+test('PG12: --max-pages 1 with a second page waiting exits 3 with nothing on stdout, and stderr counts "1 page", not "1 pages" (ADR 0129 Decision 7)', async () => {
+  const m = PAGES.mark();
+  const r = await cli(['--all-pages', '--max-pages', '1', 'graph', 'pages', '--plan', 'three'], PA);
+  assert(r.code === 3 && r.stdout === '' && /--max-pages/.test(r.stderr), `exit 3, nothing on stdout, --max-pages on stderr; ${said(r)}`);
+  assert(/\bread 1 page\b/.test(r.stderr) && !/\b1 pages\b/.test(r.stderr), `stderr says it read 1 page, in the singular; got ${show(r.stderr)}`);
+  assert(pageCalls(PAGES.since(m)).length === 1, `one request, no second; got ${show(pageCalls(PAGES.since(m)))}`);
+});
+
+test('PG13: an instance lost partway through the loop, with page 2 sent and no answer, exits 3 with nothing on stdout; stderr says it couldn\'t reach the instance, then names page 2 and the 1 page read before it (ADR 0129 Decision 5)', async () => {
+  const r = await cli(['--all-pages', 'graph', 'pages', '--plan', 'lose2'], agent(LOST, ADMIN));
+  assert(r.code === 3 && r.stdout === '', `exit 3, nothing on stdout; ${said(r)}`);
+  assert(/Couldn't reach/.test(r.stderr) && /page 2 of graph pages/.test(r.stderr) && /\b1 page was read before it and is not printed\b/.test(r.stderr),
+    `stderr says the instance couldn't be reached, then names page 2 and the 1 page read before it; got ${show(r.stderr)}`);
+  assert(same(pageCalls(LOST.requests()).map((c) => c.cursor), [null, 'c1']), `page 1, then page 2 sent with c1, which got no answer; got ${show(pageCalls(LOST.requests()))}`);
+});
+
+test('PG14: a page whose cursor is the empty string is the last: exit 0, pages 1, that page\'s data with its empty cursor, and no second request (ADR 0129 Decision 3)', async () => {
+  const m = PAGES.mark();
+  const r = await cli(['--all-pages', 'graph', 'pages', '--plan', 'empty'], PA);
+  const j = json(r.stdout);
+  assert(r.code === 0 && same(j, { success: true, pages: 1, data: [pageOf(1, null, 'empty', '')] }), `one page, its empty cursor kept as the instance gave it; ${said(r)}`);
+  assert(same(pageCalls(PAGES.since(m)).map((c) => c.cursor), [null]), `one request, and no cursor sent after it; got ${show(pageCalls(PAGES.since(m)))}`);
+});
+
 // ── I: the key, the instance, and who the agent is there (AC4) ───────────────────────────────────────────────────
 
 test('I1: `tapestry key new` makes a key only its user can read, prints its npub and hex but not the secret, and never overwrites one (AC4)', async () => {
@@ -1429,7 +1459,7 @@ test('P5: the README says how to install from a checkout, and to check for anoth
 // ── A: only the sign-in and /api/tapestry/, nothing signed but the challenge (AC5) — over every request above ─────
 
 test('A1: across this suite, the CLI reached instances only through the sign-in and /api/tapestry/, every time with its User-Agent (AC5)', () => {
-  const all = [INST, INST2, PAGES].flatMap((i) => i.requests());
+  const all = [INST, INST2, PAGES, LOST].flatMap((i) => i.requests());
   assert(all.length >= 30, `the suite's calls must have reached the instances; got ${all.length} requests`);
   const allowed = (x) => (x.method === 'POST' && SIGN_IN.includes(x.path)) || x.path.startsWith('/api/tapestry/');
   const other = all.filter((x) => !allowed(x));
@@ -1439,7 +1469,7 @@ test('A1: across this suite, the CLI reached instances only through the sign-in 
 });
 
 test('A2: the only signed events the CLI sent were sign-in events, and no request anywhere carried a secret key (AC5, AC1)', () => {
-  const all = [INST, INST2, HTML, REDIRECT, TRAP, PAGES].flatMap((i) => i.requests());
+  const all = [INST, INST2, HTML, REDIRECT, TRAP, PAGES, LOST].flatMap((i) => i.requests());
   const withEvent = all.filter((x) => x.body && typeof x.body === 'object' && x.body.event);
   assert(withEvent.length >= 5, `the suite must have signed in several times; got ${withEvent.length}`);
   for (const x of withEvent) assert(x.path === '/api/auth/login-user' && x.body.event.kind === 22242, `a signed event went to ${x.method} ${x.path}, kind ${x.body.event.kind}`);
