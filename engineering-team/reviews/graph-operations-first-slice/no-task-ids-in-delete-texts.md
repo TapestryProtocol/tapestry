@@ -17,7 +17,7 @@ The doc lane fits. The two source files change only in words that agents read: r
 
 ## Quality gates (run by reviewer, not trusted)
 
-Every suite ran stack-free, one process each, two at a time, through the book's private runner (outside the repo). That runner stubs `docker` and `curl`, unsets the container variable and points the server's config at a file that doesn't exist, so a suite that wants a live stack skips, as it does in CI. Logs went to a scratch folder outside the repo. `test/operations.test.js` ran on its own, after the other runs had finished.
+Every suite ran stack-free, one process each, two at a time, through a local runner (outside the repo). That runner stubs `docker` and `curl`, unsets the container variable and points the server's config at a file that doesn't exist, so a suite that wants a live stack skips, as it does in CI. Logs went to a scratch folder outside the repo. `test/operations.test.js` ran on its own, after the other runs had finished.
 
 - [x] **The changed suites and their neighbours** (8 files: `delete-node`, `delete-node-dry-run`, `delete-node-agent-through-cli`, `delete-set`, `delete-concept`, `delete-concept-agent-through-cli` under `test/operations/graph/`, and `no-task-ids-in-operation-texts`, `help-matches-answers` under `test/operations/`): last line `SUITES 8  FAILED 0`.
   - `operations: graph delete-node: 40 passed, 0 failed, 0 skipped`

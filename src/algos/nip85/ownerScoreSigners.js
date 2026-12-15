@@ -1,6 +1,6 @@
 'use strict';
 /**
- * The keys the owner's kind-30382 scores are signed with this run (owner-assistant #3, Loom G5.9.c, ADR
+ * The keys the owner's kind-30382 scores are signed with this run (owner-assistant #3, ADR
  * owner-assistant/0006 decision 2, the publishers' side).
  *
  * The score run asks the control panel first: POST /api/owner-scores/hand-over on loopback decides, and runs the SBA's

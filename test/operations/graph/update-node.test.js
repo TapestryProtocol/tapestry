@@ -305,6 +305,8 @@ test('UN6: letters and the cache: a lettered node\'s letter is out of date, the 
   const patch = await ok('patch');
   assert(patch.outcome === 'updated' && patch.node.own === true && patch.node.author === OWNER && patch.letterOutOfDate === true,
     `patch, lettered by the owner, is the instance's own (the owner's answer, open question 3), and its letter is out of date; got ${show(patch)}`);
+  assert(/owner-signed/.test(String(patch.note)) && !/until export nostr sends a new one/.test(String(patch.note)),
+    `the note says export nostr answers owner-signed for the owner's letter, and doesn't promise a new one; got ${show(patch.note)}`);
   const st = await ok('stamped');
   assert(st.outcome === 'updated' && st.cacheOutOfDate === true && /cache/i.test(String(st.note)) && /cache rebuild/.test(String(st.note)),
     `a node the derive step cached: its cached copy may be out of date until cache rebuild (Decision 16; the owner's answer, open question 4); got ${show(st)}`);
@@ -599,7 +601,7 @@ test('UN23: someone else\'s node is refused not-own-node: another author\'s lett
     const body = await refused(id, 409, 'not-own-node');
     const address = C.node(g, key).props.uuid;
     assert(body.input === 'node' && err(body).includes(author) && err(body).includes(address), `${id}: names the input, its author and its address (Decision 3); got ${show(body)}`);
-    assert(/copy-node/.test(err(body)) && /to come/.test(err(body)), `${id}: says graph copy-node (A10.24) makes a copy of one's own (D8); got ${err(body)}`);
+    assert(/copy-node/.test(err(body)) && /to come/.test(err(body)), `${id}: says graph copy-node makes a copy of one's own (D8); got ${err(body)}`);
     assert(letter ? /event|letter/i.test(err(body)) : /recorded author|records/i.test(err(body)), `${id}: says whether it came from an event or only records the author; got ${err(body)}`);
   }
 });
@@ -630,7 +632,7 @@ test('UN25: firmware\'s own element is refused firmware-node, naming the install
 test('UN26: a node no concept but word reaches is refused not-an-element', async () => {
   for (const id of ['ne-loner', 'ne-word']) {
     const body = await refused(id, 409, 'not-an-element');
-    assert(body.input === 'node' && /add-to-concept/.test(err(body)), `${id}: names graph add-to-concept (A10.22) (Decision 4); got ${show(body)}`);
+    assert(body.input === 'node' && /add-to-concept/.test(err(body)), `${id}: names graph add-to-concept (Decision 4); got ${show(body)}`);
   }
 });
 
@@ -659,7 +661,7 @@ test('UN29: fields with no concept for a node of two concepts is concept-needed;
     assert(err(body).includes(k.dog) && err(body).includes(k.pet), `${id}: lists each concept the node belongs to, dog's and pet's (Decision 6); got ${show(body)}`);
   }
   const ns = await refused('no-section', 409, 'no-section');
-  assert(/pet/.test(err(ns)) && /add-to-concept/.test(err(ns)), `no-section names the section and graph add-to-concept (A10.22); got ${show(ns)}`);
+  assert(/pet/.test(err(ns)) && /add-to-concept/.test(err(ns)), `no-section names the section and graph add-to-concept; got ${show(ns)}`);
 });
 
 test('UN30: JSON that can\'t be read is refused unreadable-json', async () => {

@@ -10,7 +10,7 @@
 ## Quality gates (run by reviewer, not trusted)
 
 - [x] `git diff --check origin/staging...HEAD`: no output, exit 0. One file, 1 insertion.
-- [x] **The suites that read a `SKILL.md`**, the 33 `.test.js` files `git grep -l "SKILL.md" -- test` lists, `test/operations.test.js` not among them, each run as its own process by the book's guarded runner (docker and curl stubbed to fail, no container, no server conf), two at a time. Result: `SUITES 33  FAILED 1`. 32 suites exit 0, `test/external-cli.test.js` among them, the suite whose SK tests read `clients/cli/skill/SKILL.md` (`test/external-cli.test.js:41`).
+- [x] **The suites that read a `SKILL.md`**, the 33 `.test.js` files `git grep -l "SKILL.md" -- test` lists, `test/operations.test.js` not among them, each run as its own process by a local guarded runner (docker and curl stubbed to fail, no container, no server conf), two at a time. Result: `SUITES 33  FAILED 1`. 32 suites exit 0, `test/external-cli.test.js` among them, the suite whose SK tests read `clients/cli/skill/SKILL.md` (`test/external-cli.test.js:41`).
 - [x] **The one failure is the runner's, not the diff's.** `test/safe-to-merge-check.test.js` ends `9 passed, 8 failed`. All eight failures are its B tests, which run `scripts/check-safe-to-merge.sh` against a fake server. That script fetches its answer with `curl` (`scripts/check-safe-to-merge.sh:69`), which the runner stubs to fail, so every attempt reads as unusable and the script exits 2 where a test expects 0 (B1 says `got 2`), or runs out its default bound and times out (B9). The suite reads only `.claude/skills/cycle-staging/`, `cycle-prod/` and `cycle-full/SKILL.md` (`test/safe-to-merge-check.test.js:55-57`), never the file this diff changes, and its seven C tests, which read those docs, all pass. No test can change outcome on a one-line change to `clients/cli/skill/SKILL.md` other than through `external-cli`, which passes.
 - [ ] `npm test`: **not run, on purpose.** The brief rules out a bare `npm test` on this machine, so there is no gate run and no `npm run gate:status` line to quote. CI's stack-free job runs it on the pull request.
 - [x] `bash scripts/harness-lint.sh`, before this file was written: last line `harness-lint: clean (0 violations)`, exit 0. With this file in place: the same, exit 0.
@@ -70,7 +70,7 @@ None.
 
 ### Harness friction
 
-1. The book's guarded runner stubs `curl`, and `test/safe-to-merge-check.test.js`'s B tests need `scripts/check-safe-to-merge.sh` to reach their local fake server with `curl`, so that suite fails 8 of 17 under the runner on any diff. It is one of the suites `git grep -l "SKILL.md" -- test` lists only because it reads the cycle skills. A suite list built from that grep should leave it out, or the runner should let curl reach loopback.
+1. The local guarded runner stubs `curl`, and `test/safe-to-merge-check.test.js`'s B tests need `scripts/check-safe-to-merge.sh` to reach their local fake server with `curl`, so that suite fails 8 of 17 under the runner on any diff. It is one of the suites `git grep -l "SKILL.md" -- test` lists only because it reads the cycle skills. A suite list built from that grep should leave it out, or the runner should let curl reach loopback.
 
 ## Verdict
 **PASS**

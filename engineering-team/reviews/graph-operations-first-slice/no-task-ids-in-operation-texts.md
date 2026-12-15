@@ -17,7 +17,7 @@ The doc lane fits. Every change is to words that agents read: operations' descri
 
 ## Quality gates (run by reviewer, not trusted)
 
-Every suite ran stack-free, one process each, two at a time, through the book's private runner (outside the repo). That runner stubs `docker` and `curl`, unsets the container variable and points the server's config at a file that doesn't exist, so a suite that wants a live stack skips, as it does in CI. Logs went to a scratch folder outside the repo. `test/operations.test.js` ran on its own, never beside the suites under `test/operations/`.
+Every suite ran stack-free, one process each, two at a time, through a local runner (outside the repo). That runner stubs `docker` and `curl`, unsets the container variable and points the server's config at a file that doesn't exist, so a suite that wants a live stack skips, as it does in CI. Logs went to a scratch folder outside the repo. `test/operations.test.js` ran on its own, never beside the suites under `test/operations/`.
 
 - [x] **Suites under `test/operations/`** (239 files, `find test/operations -name '*.test.js' | sort`): last line `SUITES 239  FAILED 0`. Every suite exited 0. The changed and new suites:
   - `operations: no task-board ids in the operations' texts: 3 passed, 0 failed, 0 skipped`

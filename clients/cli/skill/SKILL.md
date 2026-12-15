@@ -130,7 +130,7 @@ stdout carries only the instance's JSON answer: `{ "success": true, "data": … 
 | 2 | usage | the command line is wrong, or something isn't set up: read stderr |
 | 3 | failed | the instance failed, couldn't be reached, timed out (`TAPESTRY_TIMEOUT`, in seconds, 300 by default) or answered something that isn't its JSON: read stderr. A read may be tried once more. A write may have run before it failed, so read back what it would have changed before you try it again |
 
-An operation that takes `cursor` answers one page a call, with `data.cursor` for the next page, null on the last. `tapestry --all-pages <group> <operation> …` follows it to the last page and answers `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` in order, so the last element holds any totals. A page that is refused or fails ends the call with that page's answer and its exit code, and the pages before it are not printed. A cursor the instance repeats, or more pages than `--max-pages <n>` allows (1000 by default), fails the call, exit 3, with nothing on stdout: read stderr.
+An operation that takes `cursor` answers one page a call, with `data.cursor` for the next page, null on the last. `tapestry --all-pages <group> <operation> …` follows it to the last page and answers `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` in order, so the last element holds any totals. A page that is refused or fails ends the call with that page's answer and its exit code. A page that gets no answer, because the instance couldn't be reached or timed out, ends it with exit 3 and nothing on stdout. Either way the pages before it are not printed, and stderr says which page it was. A cursor the instance repeats, or more pages than `--max-pages <n>` allows (1000 by default), fails the call, exit 3, with nothing on stdout: read stderr.
 
 ## The operations, by job
 
@@ -157,7 +157,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 
 ## Find
 
-- You have a name, a slug, an address or a key: `graph resolve`. It answers every node the reference names. A name can name more than one node, so read each answer's concepts before you pick one.
+- You have a name, a slug, an address or a key: `graph resolve`. It answers every node the reference names, each with its name, address, author and kind, but not its concepts. A name can name more than one node, so read each candidate's concepts with `graph describe-node` before you pick one.
 - You have some words, not a name: `graph search`. It finds concepts and elements whose names and fields hold the words, best first. `graph search-explorer` adds word-start prefix matching, Name -> Description -> Field ranking, all matched `places`, and D53 non-concept exclusions for the Explorer.
 - You want the concepts there are: `graph list-concepts`, every concept header with its names, its description and its tapestryKey. Look here before you make a concept, to see whether one like it is already there.
 - You want every node there is, of any kind: `graph list-nodes`, a page at a time, each with its kind, its labels, its concepts and, for a node with no name of its own, the name the Explorer works out for it. Narrow it by label and by name. `graph list-labels` counts the nodes that carry each label.

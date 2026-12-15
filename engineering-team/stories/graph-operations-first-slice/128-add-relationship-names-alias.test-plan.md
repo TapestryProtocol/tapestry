@@ -51,7 +51,7 @@ graph-rule-firmware (unchanged suite) The generated graph-rule elements still ma
 
 Committed before the code changes: R11, R13, R14, AR14 and AR15 fail (the message and the description don't name `alias`, and the message has no call). R6, R12, HM2 and graph-rule-firmware pass from the start: they hold what the story keeps.
 
-Confirmed on 2026-12-14 at commit 6a7a3cbc9, through the book's wrapper:
+Confirmed on 2026-12-14 at commit 6a7a3cbc9, through a local runner that stubs `docker` and `curl`:
 
 ```
 operations: rule relationship-type-allowed: 11 passed, 3 failed, 0 skipped   (R11, R13, R14)
@@ -61,4 +61,4 @@ operations: help matches answers: 24 passed, 0 failed, 0 skipped
 
 ## Runs
 
-Through the book's wrapper, which stubs `docker` and `curl` and points the conf at nothing: the rule's suite, add-relationship's, rules-agent-through-cli, help-matches-answers, graph-rule-firmware and harness-lint together, then `test/operations.test.js` alone. `node src/firmware/graph-rules.js --check`. `bash scripts/harness-lint.sh`. The whole gate runs in CI.
+Through a local runner, which stubs `docker` and `curl` and points the conf at nothing: the rule's suite, add-relationship's, rules-agent-through-cli, help-matches-answers, graph-rule-firmware and harness-lint together, then `test/operations.test.js` alone. `node src/firmware/graph-rules.js --check`. `bash scripts/harness-lint.sh`. The whole gate runs in CI.
