@@ -19,7 +19,23 @@ import { Button } from './ds/Button';
  * `title` (default CH43) heads the panel, its bold marks as strong, such as CH69 when the offer under a required
  * Description is refused; ProblemLines' `tail` ends its last line (story tapestry-explorer-change #6; ADR
  * tapestry-explorer-change/0006 Decisions 6 and 7).
+ *
+ * Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008 Decision 9): `title` may be runs, such as CH94
+ * with its type in mono, and `sentence`, when given, stands in the panel's sentence's place with nothing after it, such
+ * as CH90 when the node chosen as the other end is no longer in the graph.
  */
+
+/**
+ * Runs of words ({ text, bold, mono }, explorerChange.fillRuns), each bold run in strong and each mono run in code: a
+ * relationship's type stands in mono wherever its words name it (story tapestry-explorer-change #8; ADR
+ * tapestry-explorer-change/0008 Decision 9).
+ */
+export function Runs({ of }) {
+  return (of || []).map((r, i) => {
+    const t = r.mono ? <code className="mono">{r.text}</code> : r.text;
+    return r.bold ? <strong key={i}>{t}</strong> : <span key={i}>{t}</span>;
+  });
+}
 
 /** A string's words with its bold marks as strong, nothing filled: a line built by rule may hold any text. */
 export const boldWords = (s) => String(s).split('**').map((text, i) => (i % 2 === 1 ? <strong key={i}>{text}</strong> : <span key={i}>{text}</span>));
@@ -57,11 +73,13 @@ export function ProblemLines({ id, lines, tail = null }) {
   );
 }
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43 }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null }) {
   if (!answer) return null;
   let sentence = null;
   let more = null;
-  if (answer.kind === 'fields') {
+  if (given !== null) {
+    sentence = given;
+  } else if (answer.kind === 'fields') {
     const [many, one] = fieldsWords || [WORDS.CH44[1], WORDS.CH44one];
     const template = count === 1 ? one : many;
     sentence = boldWords(fill(template, { n: count, concept, name }));
@@ -77,7 +95,7 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
   }
   return (
     <div role="alert" className="explorer-failure explorer-change-failure">
-      <p className="explorer-failure-title body">{boldWords(title)}</p>
+      <p className="explorer-failure-title body">{Array.isArray(title) ? <Runs of={title} /> : boldWords(title)}</p>
       <p className="body-small">{sentence}</p>
       {more}
     </div>

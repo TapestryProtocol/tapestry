@@ -41,6 +41,20 @@
  *   deleteOutcome(answer)                       what a dry run's or a delete's answer means: confirm, blocked, deleted,
  *                                               gone, gate, held, unreached or refused (never the operation's words)
  *
+ * Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008 Decisions 2 and 4 to 9) adds relationships:
+ *   relationshipControls(answer)                which rows take "Move" and "Remove": { takes, reserved, types, conceptKey }
+ *   endName(node)                               a node's name in a relationship's words
+ *   relationshipEnds(row, wordName)             a row's ends in words: { from, to, other }
+ *   newRelationship(direction, word, type, other) the add's inputs { from, to, type } and the ends' names
+ *   moveSteps(row, wordKey, newKey)             a move's two batch steps, the word keeping its end
+ *   moveChange(data)                            the change a move's toast opens
+ *   relationshipOutcome(answer)                 added, there, removed, gone, moved, gate, held, unreached or refused
+ *   lostEnd(answer, end)                        whether a refusal says the chosen end is no longer in the graph
+ *   heldConcept(held, known)                    the protected concept's name, when the page knows it
+ *   propertyNames(properties)                   a relationship's property names, A to Z
+ *   graphChoices(answer, words)                 the chooser over the whole graph: { rows, more, none }
+ *   fillRuns(template, values, monoSlots)       a template as runs { text, bold, mono }
+ *
  * The problem lines are the design guide's table. src/lib/explorerWords.js holds the same sentences as PROBLEM_LINES for
  * the words test; both are held to the guide by test/tapestry-explorer-change-lib.test.js (CL8, CW3). The limit words,
  * which the guide leaves "in words", are the test plan's, accepted at its gate.
@@ -187,7 +201,12 @@ function answerOf(status, body, networkError) {
     return { kind: 'fields', code, problems: b.problems.filter(isObject) };
   }
   if (!status || status >= 500 || status === 408 || networkError) return { kind: 'unreached' };
-  return { kind: 'refused', code };
+  // A refusal keeps the input it names and, in a batch, the step it stopped at as { index, op } (ADR 0008 Decision 6):
+  // a relationship's form says "no longer in the graph" only for the end the reader chose.
+  const refused = { kind: 'refused', code };
+  if (b && typeof b.input === 'string') refused.input = b.input;
+  if (b && isObject(b.step) && Number.isInteger(b.step.index) && typeof b.step.op === 'string') refused.step = { index: b.step.index, op: b.step.op };
+  return refused;
 }
 
 // ── each problem's words (Decision 7; the design guide's table) ──
@@ -565,8 +584,157 @@ function deleteOutcome(answer) {
   return { kind: 'refused', code: null };
 }
 
+// ── relationships (story tapestry-explorer-change #8; ADR tapestry-explorer-change/0008) ──
+
+/**
+ * Which rows of a word's Relationships tab take "Move" and "Remove", from graph list-relationship-types' answer
+ * (Decision 2): { takes(type), reserved(type), types, conceptKey }, or null for an answer with no lists.
+ */
+function relationshipControls(answer) {
+  if (!isObject(answer) || !Array.isArray(answer.types) || !Array.isArray(answer.reserved)) return null;
+  const types = answer.types.filter(isObject);
+  const taken = new Set(types.map((t) => t.type).filter((t) => typeof t === 'string' && t));
+  const reserved = new Set(answer.reserved.filter((t) => typeof t === 'string'));
+  const c = isObject(answer.concept) ? answer.concept : {};
+  return {
+    takes: (type) => taken.has(type),
+    reserved: (type) => reserved.has(type),
+    types,
+    conceptKey: typeof c.tapestryKey === 'string' && c.tapestryKey ? c.tapestryKey : null,
+  };
+}
+
+/** A node's name for a relationship's words: its name, its worked-out name, or its key cut to 8 and "…". */
+function endName(node) {
+  if (!isObject(node)) return '';
+  if (typeof node.name === 'string' && node.name !== '') return node.name;
+  if (typeof node.workedOutName === 'string' && node.workedOutName !== '') return node.workedOutName;
+  return cut8(node.tapestryKey);
+}
+
+/** A row's ends in words (Decision 9): { from, to, other }, the word's name at its end. */
+function relationshipEnds(row, wordName) {
+  const other = endName(row && row.node);
+  const out = row && row.direction !== 'in';
+  return { from: out ? wordName : other, to: out ? other : wordName, other };
+}
+
+/** The add of the form of a new relationship (Decision 4): its inputs { from, to, type } alone, and the ends' names. */
+function newRelationship(direction, word, type, other) {
+  const w = { key: word && word.tapestryKey, name: endName(word) };
+  const o = { key: other && other.tapestryKey, name: endName(other) };
+  const [from, to] = direction === 'in' ? [o, w] : [w, o];
+  return { inputs: { from: from.key, to: to.key, type }, from: from.name, to: to.name };
+}
+
+/** A move's batch steps (Decision 8): the row's removal, then its addition with the other end moved. */
+function moveSteps(row, wordKey, newKey) {
+  const atFrom = row.from === wordKey;
+  const added = atFrom ? { from: row.from, to: newKey } : { from: newKey, to: row.to };
+  return [
+    { op: 'remove-relationship', inputs: { from: row.from, to: row.to, type: row.type } },
+    { op: 'add-relationship', inputs: { ...added, type: row.type } },
+  ];
+}
+
+const changeOf = (d) => (isObject(d) && isObject(d.change) && typeof d.change.id === 'string' ? { id: d.change.id } : null);
+
+/** The change a move's toast opens (Decision 8): the add step's change, else the remove step's, else null. */
+function moveChange(data) {
+  if (!isObject(data) || !Array.isArray(data.steps)) return null;
+  const of = (op) => changeOf((data.steps.find((x) => isObject(x) && x.op === op) || {}).data);
+  return of('add-relationship') || of('remove-relationship');
+}
+
+/**
+ * What an add's, a remove's or a move's answer means (Decisions 6 to 8), from answerOf's reading: added, there, removed,
+ * gone, moved, gate, held, unreached or refused, never the operation's own words.
+ */
+function relationshipOutcome(answer) {
+  const a = isObject(answer) ? answer : { kind: 'unreached' };
+  if (a.kind === 'gate') return { kind: 'gate', status: a.status };
+  if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
+  if (a.kind === 'unreached') return { kind: 'unreached' };
+  if (a.kind !== 'done') {
+    const r = { kind: 'refused', code: typeof a.code === 'string' ? a.code : null };
+    if (typeof a.input === 'string') r.input = a.input;
+    if (isObject(a.step)) r.step = { index: a.step.index, op: a.step.op };
+    return r;
+  }
+  const d = isObject(a.data) ? a.data : {};
+  if (Array.isArray(d.steps)) return { kind: 'moved', change: moveChange(d) };
+  if (d.outcome === 'added') return { kind: 'added', change: changeOf(d) };
+  if (d.outcome === 'already-there') return { kind: 'there' };
+  if (d.outcome === 'removed') return { kind: 'removed', change: changeOf(d) };
+  if (d.outcome === 'already-gone') return { kind: 'gone' };
+  return { kind: 'refused', code: null };
+}
+
+/** Whether a refusal says the end the reader chose is gone (Decision 6): unknown-node for that end, in a batch its add. */
+function lostEnd(answer, end) {
+  if (!isObject(answer) || answer.kind !== 'refused' || answer.code !== 'unknown-node' || answer.input !== end) return false;
+  return !isObject(answer.step) || answer.step.index === 1;
+}
+
+/** The name of the first protected concept a held change names that the page knows, else null (Decision 9). */
+function heldConcept(held, known) {
+  if (!isObject(held) || !Array.isArray(held.concepts) || !Array.isArray(known)) return null;
+  for (const key of held.concepts) {
+    const k = known.find((c) => isObject(c) && c.tapestryKey === key && typeof c.name === 'string' && c.name !== '');
+    if (k) return k.name;
+  }
+  return null;
+}
+
+/** A relationship's property names, A to Z (Decision 8). */
+function propertyNames(properties) {
+  return isObject(properties) ? Object.keys(properties).sort(byCodePoint) : [];
+}
+
+const GRAPH_CHOICES = 10;
+
+/** The chooser over the whole graph's rows from search-explorer's answer (Decision 5): { rows, more, none }. */
+function graphChoices(answer, words) {
+  if (!isObject(answer) || !Array.isArray(answer.results)) return { rows: [], more: 0, none: false };
+  const rows = answer.results.filter(isObject).slice(0, GRAPH_CHOICES);
+  const total = Number.isInteger(answer.total) ? answer.total : answer.results.length;
+  return { rows, more: Math.max(0, total - rows.length), none: total === 0 && rows.length === 0 };
+}
+
+/**
+ * A template filled into runs { text, bold, mono } (Decision 9): its ** marks bold, its backticks mono, and the values
+ * of the slots in `monoSlots` mono, a list joined by plain " and ". Values go in after the marks are read, so marks in a
+ * value stay as text.
+ */
+function fillRuns(template, values = {}, monoSlots = []) {
+  const runs = [];
+  const push = (text, bold, mono) => {
+    if (text === '') return;
+    const last = runs[runs.length - 1];
+    if (last && last.bold === bold && last.mono === mono) last.text += text;
+    else runs.push({ text, bold, mono });
+  };
+  String(template).split('**').forEach((boldPart, bi) => {
+    const bold = bi % 2 === 1;
+    boldPart.split('`').forEach((codePart, ci) => {
+      const code = ci % 2 === 1;
+      codePart.split(/(\{[^{}]+\})/).forEach((piece) => {
+        const m = /^\{([^{}]+)\}$/.exec(piece);
+        if (!m || !(m[1] in values)) { push(piece, bold, code); return; }
+        const mono = code || monoSlots.includes(m[1]);
+        const v = values[m[1]];
+        if (Array.isArray(v)) v.forEach((x, i) => { if (i) push(' and ', bold, code); push(String(x), bold, mono); });
+        else push(String(v), bold, mono);
+      });
+    });
+  });
+  return runs;
+}
+
 module.exports = {
   canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
   descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
   deleteAsks, deleteShown, deleteRows, DELETE_ROWS_SHOWN, blockedFills, deleteOutcome,
+  relationshipControls, endName, relationshipEnds, newRelationship, moveSteps, moveChange, relationshipOutcome, lostEnd, heldConcept,
+  propertyNames, graphChoices, GRAPH_CHOICES, fillRuns,
 };

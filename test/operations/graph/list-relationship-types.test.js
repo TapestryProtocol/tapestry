@@ -76,17 +76,19 @@ function main() {
   G.writeState(bareFile, bare.state);
   const before = fs.readFileSync(file, 'utf8');
   const get = (id, caller = 'owner') => ({ id, method: 'GET', url: ROUTE, caller });
+  // One harness run installs one graph fake, so the graph with no relationship type concept has a run of its own.
   const r = S.runHarness({
-    scenarios: [
-      {
-        graphFake: { stateFile: file },
-        requests: [get('owner'), get('admin', 'admin'), get('visitor', 'visitor'), get('stranger', 'stranger'), { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' }],
-        cli: [{ id: 'cli', argv: ['graph', NAME] }],
-      },
-      { graphFake: { stateFile: bareFile }, requests: [get('bare')], cli: [] },
-    ],
+    scenarios: [{
+      graphFake: { stateFile: file },
+      requests: [get('owner'), get('admin', 'admin'), get('visitor', 'visitor'), get('stranger', 'stranger'), { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' }],
+      cli: [{ id: 'cli', argv: ['graph', NAME] }],
+    }],
   }, { dir });
-  MAIN = { r, a: S.answered(r), seed, file, before };
+  const bareDir = tmp('list-rel-types-bare-');
+  const rb = S.runHarness({ scenarios: [{ graphFake: { stateFile: bareFile }, requests: [get('bare')], cli: [] }] }, { dir: bareDir });
+  const a = S.answered(r);
+  const b = S.answered(rb);
+  MAIN = { r, a: { req: (id) => (id === 'bare' ? b.req(id) : a.req(id)), cmd: (id) => a.cmd(id) }, seed, file, before };
   return MAIN;
 }
 function ok(id) {
@@ -106,9 +108,11 @@ function element(slug) {
 }
 
 /** The rule module's exports and its judgments, read in a child with the suite's environment (TA set). */
-let RULED = null;
+const RULED_BY = new Map();
 function ruled(types) {
-  if (RULED) return RULED;
+  const at = JSON.stringify(types);
+  if (RULED_BY.has(at)) return RULED_BY.get(at);
+  let RULED;
   const dir = tmp('list-rel-types-rule-');
   const stateFile = path.join(dir, 'graph.json');
   G.writeState(stateFile, main().seed.state);
@@ -138,6 +142,7 @@ function ruled(types) {
   assert(line, `the rule's child must answer: ${(child.stderr || '').slice(-600)}`);
   RULED = JSON.parse(line);
   assert(!RULED.error, `the rule's child failed: ${String(RULED.error).split('\n').slice(0, 3).join(' | ')}`);
+  RULED_BY.set(at, RULED);
   return RULED;
 }
 

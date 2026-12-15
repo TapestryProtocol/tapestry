@@ -60,3 +60,15 @@ The Explorer writes through `add-relationship`, `remove-relationship` and `batch
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0008-relationships.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/8-relationships.test-plan.md`
 - Review: `engineering-team/reviews/tapestry-explorer-change/8-relationships.md`
+
+## Deviations
+
+- `ChangeFailure` takes one `sentence`, not `sentences`. Given, it replaces the panel's sentence and nothing follows it, as CH90 needs.
+- `useRelationshipTypes(enabled, onReadStatus)` takes whether the tab may change, so the hook is called on every render and reads only for a writer.
+- `relationshipFailure.js` is new. It holds the held-concept step of Decision 9 that the form, the removal and the move card share: a concept the page knows, else one `lookup-nodes` read, else CH54 with the code `protected-concept` under "Show the technical details".
+- `Chooser.jsx` exports `ChooserFrame` beside `ChooserShell`: the button, its card, one floating card at a time, and focus back on the button. Focus now returns in an effect once the card has closed, so the focused button is the one that reads the choice. The default chooser of story 4 is built on both and acts as before.
+- `ChangeForm` takes `ready`, which the ADR allowed: the filled button stands disabled, and the form's submit does nothing, until the change has what it needs.
+- `explorerChange.js` also exports `endName`, the name rule `relationshipEnds` uses, so the page names the word as its rows do.
+- While a removal or a move goes, every row's "Move" and "Remove" are `aria-disabled`, not only that row's. The tab has one call of each kind at a time, so a press on another row could not go.
+- The filled buttons of the form and the move card keep their words while the change goes. The words file has no "Adding…" or "Moving…", and the ADR names none.
+- One fix to this story's page suite, made before it had run against the built page: the copied harness lacked `order()`, which RC11 uses to say the panel stands above the table. It is added, with no change to what RC11 asks.

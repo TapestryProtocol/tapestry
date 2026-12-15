@@ -19,59 +19,51 @@ const LIST = '/api/tapestry/graph/list-elements';
 const article = (w) => (/^[aeiou]/i.test(String(w)) ? 'an' : 'a');
 const nameOf = (row) => (typeof row.name === 'string' && row.name !== '' ? row.name : WORDS.X84);
 
-function Choices({ conceptKey, conceptName, current, onChoose, onClose, onReadStatus }) {
-  const read = useReadAll(LIST, { concept: conceptKey, pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
-  const [filter, setFilter] = useState('');
+/**
+ * The floating card every chooser shares (story tapestry-explorer-change #8; ADR tapestry-explorer-change/0008 Decision
+ * 5): the filter box (CH30), what the chooser lists, and its caption. Esc closes it and goes no further, so a form
+ * around it stays open; Enter in the filter box only filters, since a browser would otherwise submit the form around it
+ * (review 1 of story #4, blocking 1).
+ */
+export function ChooserShell({ filter, onFilter, onClose, caption = null, children }) {
   const filterId = useId();
-  const rows = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    return read.rows.filter((r) => !q || nameOf(r).toLowerCase().includes(q));
-  }, [read.rows, filter]);
   const onKeyDown = (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
   };
-  // Enter in the filter box only filters: a browser would otherwise submit the form around it and make the element with
-  // this field still empty (review 1 of story #4, blocking 1).
   const onFilterKeyDown = (e) => {
     if (e.key === 'Enter') e.preventDefault();
   };
   return (
     <div className="explorer-chooser" onKeyDown={onKeyDown}>
       <label htmlFor={filterId} className="body-small explorer-chooser-label">{WORDS.CH30}</label>
-      <input id={filterId} className="explorer-input" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={onFilterKeyDown} autoComplete="off" />
-      {read.state === IN ? (
-        <ul className="explorer-chooser-rows">
-          {rows.map((r) => (
-            <li key={r.tapestryKey}>
-              <button
-                type="button"
-                className={r.tapestryKey === current ? 'explorer-chooser-row explorer-chooser-row-current body-small' : 'explorer-chooser-row body-small'}
-                onClick={() => onChoose(r)}
-              >
-                <span>{nameOf(r)}</span>
-                <span className="mono explorer-chooser-key">{String(r.tapestryKey).slice(0, 8)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : read.state === FAILED ? (
-        <p className="body-small">{fill(WORDS.X43, { name: conceptName })}</p>
-      ) : <Skeleton />}
-      <p className="caption explorer-chooser-caption">{boldWords(fill(WORDS.CH31, { concept: conceptName }))}</p>
+      <input id={filterId} className="explorer-input" value={filter} onChange={(e) => onFilter(e.target.value)} onKeyDown={onFilterKeyDown} autoComplete="off" />
+      {children}
+      {caption !== null ? <p className="caption explorer-chooser-caption">{caption}</p> : null}
     </div>
   );
 }
 
-export default function Chooser({ entry, conceptName, value, valueName, onChange, disabled, buttonProps, onReadStatus }) {
+/**
+ * A chooser's button and its card, one floating thing open at a time (src/lib/explorerFloating.js). `label` is what the
+ * button reads; `card(close)` draws the card, and close() shuts it with focus back on the button, as a choice and Esc
+ * both do.
+ */
+export function ChooserFrame({ label, disabled, buttonProps, card }) {
   const [open, setOpen] = useState(false);
+  const [focusBack, setFocusBack] = useState(false);
   const id = useId();
   const button = useRef(null);
   useEffect(() => onOtherFloatingOpen(`chooser-${id}`, () => setOpen(false)), [id]);
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
-  const current = typeof value === 'string' && value.startsWith('tapestry:') ? value.slice('tapestry:'.length) : null;
+  // Focus returns once the card has closed and the button reads the choice, so the button focused is the one drawn.
+  useEffect(() => {
+    if (!focusBack) return;
+    setFocusBack(false);
+    if (button.current) button.current.focus();
+  }, [focusBack]);
   const close = () => {
     setOpen(false);
-    if (button.current) button.current.focus();
+    setFocusBack(true);
   };
   const toggle = () => {
     if (!open) announceFloatingOpen(`chooser-${id}`);
@@ -94,9 +86,52 @@ export default function Chooser({ entry, conceptName, value, valueName, onChange
         ref={setRef}
         {...rest}
       >
-        {valueName || `Choose ${article(conceptName)} ${conceptName}`}
+        {label}
       </button>
-      {open ? (
+      {open ? card(close) : null}
+    </div>
+  );
+}
+
+function Choices({ conceptKey, conceptName, current, onChoose, onClose, onReadStatus }) {
+  const read = useReadAll(LIST, { concept: conceptKey, pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
+  const [filter, setFilter] = useState('');
+  const rows = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return read.rows.filter((r) => !q || nameOf(r).toLowerCase().includes(q));
+  }, [read.rows, filter]);
+  return (
+    <ChooserShell filter={filter} onFilter={setFilter} onClose={onClose} caption={boldWords(fill(WORDS.CH31, { concept: conceptName }))}>
+      {read.state === IN ? (
+        <ul className="explorer-chooser-rows">
+          {rows.map((r) => (
+            <li key={r.tapestryKey}>
+              <button
+                type="button"
+                className={r.tapestryKey === current ? 'explorer-chooser-row explorer-chooser-row-current body-small' : 'explorer-chooser-row body-small'}
+                onClick={() => onChoose(r)}
+              >
+                <span>{nameOf(r)}</span>
+                <span className="mono explorer-chooser-key">{String(r.tapestryKey).slice(0, 8)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : read.state === FAILED ? (
+        <p className="body-small">{fill(WORDS.X43, { name: conceptName })}</p>
+      ) : <Skeleton />}
+    </ChooserShell>
+  );
+}
+
+export default function Chooser({ entry, conceptName, value, valueName, onChange, disabled, buttonProps, onReadStatus }) {
+  const current = typeof value === 'string' && value.startsWith('tapestry:') ? value.slice('tapestry:'.length) : null;
+  return (
+    <ChooserFrame
+      label={valueName || `Choose ${article(conceptName)} ${conceptName}`}
+      disabled={disabled}
+      buttonProps={buttonProps}
+      card={(close) => (
         <Choices
           conceptKey={entry.enumerates.concept}
           conceptName={conceptName}
@@ -105,7 +140,7 @@ export default function Chooser({ entry, conceptName, value, valueName, onChange
           onReadStatus={onReadStatus}
           onChoose={(r) => { onChange(`tapestry:${r.tapestryKey}`, nameOf(r)); close(); }}
         />
-      ) : null}
-    </div>
+      )}
+    />
   );
 }

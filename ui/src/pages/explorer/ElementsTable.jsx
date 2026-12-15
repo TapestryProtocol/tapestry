@@ -62,11 +62,14 @@ const plainText = (list) => list.map((p) => p.text).join('');
 export default function ElementsTable() {
   const { concept, onReadStatus, role } = useOutletContext();
   const canWrite = canChange('owner-and-admins', role);
-  const [formOpen, setFormOpen] = useState(false);
+  const location = useLocation();
+  // A relationship's form sends a reader here to declare a type with { open: 'new-element' } in the location's state,
+  // and the form of a new element opens at once for a reader who may write (story tapestry-explorer-change #8; ADR
+  // tapestry-explorer-change/0008 Decision 4).
+  const [formOpen, setFormOpen] = useState(() => canWrite && !!location.state && location.state.open === 'new-element');
   const [focusBack, setFocusBack] = useState(false);
   const newControl = useRef(null);
   const head = useRef(null);
-  const location = useLocation();
   const focusHead = !!location.state && location.state.focus === 'elements-head';
   const headFocused = useRef(false);
   useEffect(() => {

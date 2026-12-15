@@ -133,3 +133,8 @@ tapestry-explorer-lib: 8 passed, 0 failed
 ```
 
 RC2's reader cases pass now and are guards. Its other cases fail until the tab shows CH8.
+
+## Corrections made at Implementation
+
+1. **`order()`**. RC11 compares where the refused removal's panel and the table stand, but the harness copied from story 7 has no `order()`. It is added beside the tree readers: a node's place in a depth-first walk. RC11 asks what it asked before.
+2. **`test/operations/graph/list-relationship-types.test.js`**. Two defects of the suite's own setup, fixed before the read existed: one harness run installs one graph fake, so the graph with no relationship type concept runs alone; and the rule's child was cached across calls with different types, so LT4 read the first call's empty judgments. Neither changes what a test asks.

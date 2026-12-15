@@ -670,6 +670,18 @@ const regionWrong = (r, want) => (r.count === 1 && r.afterTitle && r.words === w
 /** A card's title element: the heading whose words are `title`. */
 const titleIn = (scope, title) => visibleAll(scope, (x) => /^h[1-6]$/.test(x.type) && flat(vtext(x)) === title)[0] || null;
 const hasClass = (x, name) => !!x && new RegExp(`(^|\\s)${name}(\\s|$)`).test(String(x.props.className || ''));
+/** A node's place in the tree, depth first: an earlier node stands higher on the page. -1 when it is not there. */
+function order(tree, target) {
+  let i = 0;
+  let at = -1;
+  (function go(x) {
+    if (at >= 0 || !x || typeof x !== 'object') return;
+    if (x === target) { at = i; return; }
+    i += 1;
+    for (const c of x.children || []) go(c);
+  })(tree);
+  return at;
+}
 const cardsIn = (scope) => all(scope, (x) => !!x && typeof x === 'object' && !!x.props && x.props['data-ds'] === 'Card');
 
 /** The alert that reads `sentence`, and its Try again. */
