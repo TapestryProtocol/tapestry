@@ -155,7 +155,7 @@ const STOPS = Object.freeze([
   ['pea', 'in-use', 'enumerates', (p) => [p.prop.maker], /unenumerate/],
   ['map', 'in-use', 'listed', (p) => [p.node.mapTapestry], /graph [a-z]+-[a-z-]+|raw [a-z-]+/],
   ['dream', 'in-use', 'field-value', (p) => [p.node.nook], /update-node/],
-  ['king', 'claimed', 'letters', (p) => [p.node.kingLetter], /raw delete-node|A10\.30|graph [a-z]+-[a-z-]+/],
+  ['king', 'claimed', 'letters', (p) => [p.node.kingLetter], /raw delete-node|graph [a-z]+-[a-z-]+/],
   ['moss', 'still-linked', 'links', (p) => [p.made.oak.conceptHeader], /withLinks/],
 ]);
 let REF = null;

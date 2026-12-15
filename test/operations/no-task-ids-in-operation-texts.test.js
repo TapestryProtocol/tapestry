@@ -26,12 +26,6 @@ const { test, run } = S.makeSuite('operations: no task-board ids in the operatio
 const ROOTS = ['src/operations', 'clients/cli/src'];
 const PATTERNS = [/\b[A-Z]\d{1,2}\.\d+(\.[a-z])?\b/g, /\bP-\d+\b/g];
 
-// Files not cleaned yet: other work is changing them now. A later change cleans each and takes it off this list.
-const EXEMPT = [
-  'src/operations/catalog/graph/delete-node.js',
-  'src/operations/catalog/graph/_removal.js',
-];
-
 // Files that keep an id because the line is copied into the graph-rule firmware files by src/firmware/graph-rules.js,
 // and changing it would change firmware. Each names the ids it keeps; it stays here until firmware changes with it.
 const FEEDS_FIRMWARE = {
@@ -80,7 +74,6 @@ test('T2 no .js file under src/operations/ or clients/cli/src/ holds an id outsi
   assert(files.length > 50, `found only ${files.length} files under ${ROOTS.join(' and ')}`);
   const problems = [];
   for (const rel of files) {
-    if (EXEMPT.includes(rel)) continue;
     const keeps = FEEDS_FIRMWARE[rel] || [];
     for (const f of idsIn(fs.readFileSync(path.join(ROOT, rel), 'utf8'))) {
       if (!keeps.includes(f.id)) problems.push(`${rel}:${f.line}: ${f.id}: ${f.text.slice(0, 120)}`);
@@ -90,7 +83,7 @@ test('T2 no .js file under src/operations/ or clients/cli/src/ holds an id outsi
 });
 
 test('T3 every file listed still exists, and a FEEDS_FIRMWARE file holds no id but the ones it keeps', () => {
-  const listed = [...EXEMPT, ...Object.keys(FEEDS_FIRMWARE)];
+  const listed = Object.keys(FEEDS_FIRMWARE);
   const missing = listed.filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
   assert(!missing.length, `listed but gone, take them off the list: ${missing.join(', ')}`);
   const stale = [];

@@ -329,15 +329,15 @@ async function remove(tx, { keys, tags }, seen, label) {
 
 // ── what is in the way (Decisions 5 and 6) ──
 const KINDS = Object.freeze({
-  elements: { code: 'not-empty', way: 'graph remove-from-concept, move-element or delete-node takes an element out', theirs: "another author's element stays while its author's letter claims it: raw delete-node (A10.30, to come) is the owner's way" },
+  elements: { code: 'not-empty', way: 'graph remove-from-concept, move-element or delete-node takes an element out', theirs: "another author's element stays while its author's letter claims it: raw delete-node (to come) is the owner's way" },
   sets: { code: 'not-empty', way: 'graph delete-set deletes an empty set, and unlink-set takes one out from under a parent' },
   concepts: { code: 'not-empty', way: "graph unlink-set takes another concept's superset out from under it, and graph delete-concept deletes that concept" },
   enumerates: { code: 'in-use', way: 'graph unenumerate takes the link out' },
-  'shared-definition': { code: 'in-use', way: "deleting that concept (graph delete-concept) ends it: no operation takes a b pointer out yet (A10.44.a)" },
+  'shared-definition': { code: 'in-use', way: "deleting that concept (graph delete-concept) ends it: no operation takes a b pointer out yet" },
   listed: { code: 'in-use', way: "graph update-node takes it out of that element's JSON" },
   'field-value': { code: 'in-use', way: "graph update-node gives the field another value, and graph unenumerate takes the field's link out" },
   'not-checked': { code: 'in-use', way: 'whether one of them names it is not known, so it stays' },
-  letters: { code: 'claimed', way: "it is their author's to take back; raw delete-node (A10.30, to come) is the owner's way" },
+  letters: { code: 'claimed', way: "it is their author's to take back; raw delete-node (to come) is the owner's way" },
   links: { code: 'still-linked', way: 'withLinks: true takes them with it, and graph remove-relationship takes one out' },
 });
 const WHAT = Object.freeze({
@@ -533,7 +533,7 @@ async function lettersOf(read, { parts, facts }) {
   const out = [];
   for (const { key, role } of parts) {
     const f = facts.get(key);
-    if (f && f.hasLetter && f.uuid) out.push({ address: f.uuid, says: `the ${ROLE_WORDS[role]}'s letter stays wherever it was sent, this instance's relay among them; importing it makes the node again, with a new tapestryKey, until export retract (A10.34.a, to come) takes it back` });
+    if (f && f.hasLetter && f.uuid) out.push({ address: f.uuid, says: `the ${ROLE_WORDS[role]}'s letter stays wherever it was sent, this instance's relay among them; importing it makes the node again, with a new tapestryKey, until export retract (to come) takes it back` });
   }
   const addresses = uniq(parts.map((p) => facts.get(p.key) && facts.get(p.key).uuid).filter(text));
   const relationship = K.firmwareUuid('relationship');
@@ -567,7 +567,7 @@ function noteOf({ dryRun, reasons, letters, caches, what }) {
   const notes = [dryRun ? `Nothing changed: a dry run. The same call without dryRun deletes ${what.charAt(0).toLowerCase()}${what.slice(1)}.` : `Deleted from this instance's graph only: nothing was signed or sent anywhere.`];
   if (letters.length) notes.push(`${count(letters.length)} letter${letters.length === 1 ? '' : 's'} in letters ${dryRun ? 'would stay' : 'stay'}.`);
   else notes.push('It had no letter, so nothing of it was sent anywhere.');
-  if (caches.length) notes.push("The store keeps the cached copy of each node in caches until cache rebuild (A10.36) drops it.");
+  if (caches.length) notes.push("The store keeps the cached copy of each node in caches until cache rebuild (to come) drops it.");
   notes.push(dryRun ? 'The change entry would keep each node whole.' : 'Its change entry keeps each node whole, and no operation puts them back yet: a backup does, or a call for each part, by hand.');
   return notes.join(' ');
 }
@@ -635,7 +635,7 @@ const RESULT = Object.freeze({
   counts: COUNTS,
   reasons: { type: 'array', items: REASON, description: 'Everything in its way, for a dry run that answers blocked; else empty' },
   letters: LETTERS,
-  caches: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of the nodes whose JSON the store keeps a copy of, until cache rebuild (A10.36): readers of the cache may still show it" },
+  caches: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of the nodes whose JSON the store keeps a copy of, until cache rebuild (to come): readers of the cache may still show it" },
   deletion: DELETION,
   note: { type: 'string', description: 'In words: what went, and what stays' },
   change: CHANGE_ENTRY,
