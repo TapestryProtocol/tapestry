@@ -4,8 +4,8 @@
  * comes back to it (story graph-operations-first-slice #28, AC3 and AC7; ADR graph-operations-first-slice/0028
  * Decision 3). Its entry in the rules document is docs/GRAPH_RULES.md.
  *
- * Its items are { set, parent }: a link about to be made (graph link-set's guard, and its re-check after the write) or
- * one that is there (rules check, A10.31). For each:
+ * Its items are { set, parent }: a link about to be made or one that is there. Nothing runs it today: graph link-set
+ * has no guard (ADR 0102), and rules check doesn't run a retired rule (ADR 0106 Decision 1). For each:
  *   - an item whose set or parent names no node, whose set isn't a set or a superset, or whose parent isn't a superset
  *     or a set, isn't this rule's to judge: no finding, and the declaration refuses it. A node with no address, such as
  *     one of the trust pipeline's card sets, is neither (_sets.js's kindOf; ADR 0028 Amendment 3);
@@ -13,7 +13,7 @@
  *   - otherwise the class thread above the parent is walked, one level per read (_sets.js's ancestors). When the set
  *     is in it, the link is on a cycle, and the finding names the chain from the set down to the parent: at most
  *     twelve nodes, then how many more.
- * Walking up from the parent never uses the link itself, so the guard and the check are one definition. The walk
+ * Walking up from the parent never uses the link itself, so a guard and a check would be one definition. The walk
  * follows class-thread links only, so the class thread anomaly (BIBLE §10, rule 9), an element, breaks nothing.
  */
 

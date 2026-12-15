@@ -734,7 +734,7 @@ test('DN25: a node another operation looks after is refused made-elsewhere, nami
 test('DN26: firmware\'s own element is refused firmware-node, naming the installed-firmware list', async () => {
   // Story graph-operations-first-slice #110: what firmware made is read from the list, not from its element file.
   const body = await refused('fw-rover', 409, 'firmware-node');
-  assert(err(body).includes(`the installed-firmware list (${LIST}) names`) && /seed-firmware|A10\.37/.test(err(body)), `names the list and lifecycle seed-firmware (Decision 5); got ${show(body)}`);
+  assert(err(body).includes(`the installed-firmware list (${LIST}) names`) && /seed-firmware/.test(err(body)), `names the list and lifecycle seed-firmware (Decision 5); got ${show(body)}`);
 });
 
 test('DN27: a node no concept\'s class thread reaches is refused not-an-element, naming raw delete-node', async () => {

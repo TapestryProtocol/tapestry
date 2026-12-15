@@ -16,7 +16,7 @@ Round 1 asked for one change (blocking finding 1) and made three non-blocking no
 ## Quality gates (run by the reviewer, not trusted)
 
 - [ ] `npm test`: not run. A live instance runs beside the checkout on this machine, so the full gate isn't run here; the pull request's CI runs it. No `npm run gate:status` line exists for this review.
-- [x] A scoped gate through the book's safe wrapper (stubbed `curl` and `docker` first on PATH, a conf path that names no file, `TAPESTRY_CONTAINER` unset), two at a time. **Run 1, six suites: `SUITES 6  FAILED 0`.** The rule's suite 14 passed, 0 failed, 0 skipped; add-relationship 15/0/0; rules-agent-through-cli 2/0/0; help-matches-answers 24/0/0; graph-rule-firmware 13 passed, 0 failed, 4 skipped (the live checks, with no container). `test/harness-lint.test.js` exits 0 under the wrapper with an empty log, as round 1 found; run again through its `run()` under the same guards: `{"pass":85,"fail":0}`.
+- [x] A scoped gate through a local safe wrapper (stubbed `curl` and `docker` first on PATH, a conf path that names no file, `TAPESTRY_CONTAINER` unset), two at a time. **Run 1, six suites: `SUITES 6  FAILED 0`.** The rule's suite 14 passed, 0 failed, 0 skipped; add-relationship 15/0/0; rules-agent-through-cli 2/0/0; help-matches-answers 24/0/0; graph-rule-firmware 13 passed, 0 failed, 4 skipped (the live checks, with no container). `test/harness-lint.test.js` exits 0 under the wrapper with an empty log, as round 1 found; run again through its `run()` under the same guards: `{"pass":85,"fail":0}`.
 - [x] **Run 2, `test/operations.test.js` alone**, never beside the suites under `test/operations/`: `SUITES 1  FAILED 0`, and its last line, **`operations: 3705 passed, 0 failed, 20 skipped`**, over 239 suite blocks. Among them add-relationship 15/0/0, the rule's suite 14/0/0, remove-relationship 7/0/0 and graph adopt 69/0/0, the two other callers of the message. The log has no line from the stubbed `curl` or `docker`.
 - [x] `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`, exit 0, before this file was written.
 - [x] `node src/firmware/graph-rules.js --check`: "the 12 items in firmware/active/concepts/graph-rule/elements are current", exit 0.
@@ -69,7 +69,7 @@ None.
 
 ### Harness friction
 
-1. As in round 1: the book's safe wrapper runs each suite as `node <file>`, and `test/harness-lint.test.js` exports only `run()` with no `require.main` block, so under the wrapper it runs no test and exits 0 with an empty log. It was run again through `run()` here. CI runs it through `run()`, so the gate is unaffected.
+1. As in round 1: the local safe wrapper runs each suite as `node <file>`, and `test/harness-lint.test.js` exports only `run()` with no `require.main` block, so under the wrapper it runs no test and exits 0 with an empty log. It was run again through `run()` here. CI runs it through `run()`, so the gate is unaffected.
 
 ## Verdict
 **PASS**
