@@ -34,7 +34,7 @@ const WORD_LINK = Object.freeze({ code: 'word-link', status: 409, when: "The lin
 
 const LETTERS = Object.freeze({
   type: 'array',
-  description: "The instance's own letters that still name the parent: the set's event, signed by this instance's assistant or owner, whose s tag names it. export nostr (A10.34) is what sends one that matches",
+  description: "The instance's own letters that still name the parent: the set's event, signed by this instance's assistant or owner, whose s tag names it. export nostr is what sends one that matches",
   items: {
     type: 'object',
     required: ['address', 'says'],

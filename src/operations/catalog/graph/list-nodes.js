@@ -27,7 +27,7 @@
  *                `matched` agree
  *   concepts     when the page holds a row of none of the first four kinds: _walk.js's conceptsOf over those rows, which
  *                tells a word from an outside row; then placementGraph and conceptOrder for a row with two concepts or
- *                more (B11's order, A11.4's)
+ *                more (B11's order)
  *   descriptions when the page holds rows: their description tags, then headersByKey for the header rows with none
  *
  * The worked-out names are built in the page statement from W7's five forms and MONTHS, as src/lib/explorerWords.js

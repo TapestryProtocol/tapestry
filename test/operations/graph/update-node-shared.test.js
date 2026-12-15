@@ -270,7 +270,7 @@ test('SN9: refuseUnlessOwn refuses person-node, then placeholder-node, then not-
       bUuid: seed.uuids.bPlaceholder,
     });
   `, DELETE_SEED);
-  assert(r.ta.refusal && r.ta.code === 'person-node' && r.ta.extra && r.ta.extra.input === 'merge' && r.ta.message.includes(TA) && /A10\.30|raw delete-node/.test(r.ta.message),
+  assert(r.ta.refusal && r.ta.code === 'person-node' && r.ta.extra && r.ta.extra.input === 'merge' && r.ta.message.includes(TA) && /raw delete-node/.test(r.ta.message),
     `the assistant's person node: person-node, naming the input, the person's key and raw delete-node; got ${show(r.ta)}`);
   assert(r.element.code === 'person-node', `a person node that is an element is a person node still; got ${show(r.element)}`);
   assert(r.e.refusal && r.e.code === 'placeholder-node' && r.e.extra.input === 'node' && r.e.message.includes(D.E_ID) && /import/i.test(r.e.message),

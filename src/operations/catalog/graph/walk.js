@@ -2,9 +2,9 @@
 /**
  * graph walk — follow chosen relationship types out from one or more nodes, up to a depth (catalog §1; story
  * graph-operations-first-slice #14; ADR graph-operations-first-slice/0014 Decision 2). A read: it opens no write
- * transaction and writes nothing. The walk itself is src/operations/walk.js's (Decision 1), which graph search (A10.8)
- * calls too; this file pages it. Its paging and its point of view are the read conventions of src/operations/reads.js
- * (C1, C2); a node is answered as C3, and each step of a path as C5, judged as C6.
+ * transaction and writes nothing. The walk itself is src/operations/walk.js's (Decision 1); this file pages it. Its
+ * paging and its point of view are the read conventions of src/operations/reads.js (C1, C2); a node is answered as
+ * C3, and each step of a path as C5, judged as C6.
  *
  * Every page walks again from the start, since the counts are across the whole walk and nothing is stored; the bound
  * caps what one walk reads. The nodes reached come nearest first, by steps and then by tapestryKey: the one read whose

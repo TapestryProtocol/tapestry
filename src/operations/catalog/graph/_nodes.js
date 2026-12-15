@@ -7,8 +7,8 @@
  *
  * It also holds the one test of whose node a node is (story graph-operations-first-slice #21, AC5; ADR
  * graph-operations-first-slice/0021 Decision 3 and Amendment 1), for every write that must leave someone else's node
- * as its author wrote it (design D4): graph update-node and delete-node (A10.26) now, and merge-nodes (A10.25) and
- * copy-node (A10.24) when they are built.
+ * as its author wrote it (design D4): graph update-node and delete-node now, and merge-nodes and copy-node when
+ * they are built.
  *
  *   linkFound(rows), requireLink(tx, rows, wanted)  whether a link's MERGE found its nodes, and unknown-node for the one
  *                                     that went meanwhile (story graph-operations-first-slice #52)
@@ -67,9 +67,9 @@ const RELATIONSHIP = Object.freeze({
   },
 });
 
-const NOT_OWN_NODE = Object.freeze({ code: 'not-own-node', status: 409, when: "A node that came from an event another author signed, or that records another author: its author isn't the instance's assistant or its owner, so it is that author's claim, which no operation changes (design D4); graph copy-node (A10.24) makes a copy of one's own. A person node or a placeholder is refused person-node or placeholder-node instead" });
-const PERSON_NODE = Object.freeze({ code: 'person-node', status: 409, when: "A person node (NostrUser), which stands for the person whose key it carries: the import makes one for each author whose events it reads, and the instance's Web of Trust is computed from them, so an operation leaves it as the import made it; raw delete-node (A10.30, the owner's) removes any node" });
-const PLACEHOLDER_NODE = Object.freeze({ code: 'placeholder-node', status: 409, when: "A placeholder the import made for an event the graph doesn't hold (a NostrEvent with no created_at): it stands for that event, so an operation leaves it as the import made it; importing the event fills it in, and raw delete-node (A10.30, the owner's) removes any node" });
+const NOT_OWN_NODE = Object.freeze({ code: 'not-own-node', status: 409, when: "A node that came from an event another author signed, or that records another author: its author isn't the instance's assistant or its owner, so it is that author's claim, which no operation changes (design D4); graph copy-node (to come) makes a copy of one's own. A person node or a placeholder is refused person-node or placeholder-node instead" });
+const PERSON_NODE = Object.freeze({ code: 'person-node', status: 409, when: "A person node (NostrUser), which stands for the person whose key it carries: the import makes one for each author whose events it reads, and the instance's Web of Trust is computed from them, so an operation leaves it as the import made it; raw delete-node (the owner's, to come) removes any node" });
+const PLACEHOLDER_NODE = Object.freeze({ code: 'placeholder-node', status: 409, when: "A placeholder the import made for an event the graph doesn't hold (a NostrEvent with no created_at): it stands for that event, so an operation leaves it as the import made it; importing the event fills it in, and raw delete-node (the owner's, to come) removes any node" });
 
 /** Refuse unknown-node, naming the input, unless each of [input, tapestryKey] names a node of the graph. */
 async function requireNodes(tx, wanted) {
@@ -147,13 +147,13 @@ const whoseOf = (facts) => (facts.hasLetter
  */
 function refuseUnlessOwn(facts, { input = 'node' } = {}) {
   if (facts.person) {
-    throw refusal(PERSON_NODE.code, `${labelOf(facts)} is a person node: it stands for the person whose key it carries, ${facts.author}, not for anything an author wrote. The import makes one for each author whose events it reads, and this instance's Web of Trust is computed from them, so an operation leaves it as the import made it. Nothing changed. raw delete-node (A10.30, to come) is the owner's way to remove any node.`, { input });
+    throw refusal(PERSON_NODE.code, `${labelOf(facts)} is a person node: it stands for the person whose key it carries, ${facts.author}, not for anything an author wrote. The import makes one for each author whose events it reads, and this instance's Web of Trust is computed from them, so an operation leaves it as the import made it. Nothing changed. raw delete-node (to come) is the owner's way to remove any node.`, { input });
   }
   if (facts.placeholder) {
-    throw refusal(PLACEHOLDER_NODE.code, `${labelOf(facts)} is a placeholder: the import made it for an event the graph doesn't hold, ${facts.uuid || facts.key}, when another node's event referred to it. It stands for that event, so an operation leaves it as the import made it. Nothing changed. Importing the event fills it in; raw delete-node (A10.30, to come) is the owner's way to remove any node.`, { input });
+    throw refusal(PLACEHOLDER_NODE.code, `${labelOf(facts)} is a placeholder: the import made it for an event the graph doesn't hold, ${facts.uuid || facts.key}, when another node's event referred to it. It stands for that event, so an operation leaves it as the import made it. Nothing changed. Importing the event fills it in; raw delete-node (to come) is the owner's way to remove any node.`, { input });
   }
   if (facts.own) return facts;
-  throw refusal(NOT_OWN_NODE.code, `${whoseOf(facts)}, and that recorded author isn't one of this instance's own keys, its assistant's or its owner's. So the node is that author's claim, which an operation never changes: each point of view weighs it when it reads the graph (design D4). Nothing changed. graph copy-node (A10.24, to come) makes a copy of your own, linked to theirs (D8).`, { input });
+  throw refusal(NOT_OWN_NODE.code, `${whoseOf(facts)}, and that recorded author isn't one of this instance's own keys, its assistant's or its owner's. So the node is that author's claim, which an operation never changes: each point of view weighs it when it reads the graph (design D4). Nothing changed. graph copy-node (to come) makes a copy of your own, linked to theirs (D8).`, { input });
 }
 
 /**

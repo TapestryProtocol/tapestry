@@ -2,8 +2,8 @@
 /**
  * The one check of an element's JSON against its concept's JSON Schema (story graph-operations-first-slice #20, AC3 and
  * AC7; ADR graph-operations-first-slice/0020 Decision 11). The rule element-fits-schema is defined with it, and every
- * element write calls it: graph create-element now, and graph update-node (A10.21), graph add-to-concept (A10.22) and
- * the property operations (A10.18) when they are built (Decision 16).
+ * element write calls it: graph create-element, graph update-node, graph add-to-concept and the property operations
+ * (Decision 16).
  *
  * It reads a schema as the derive step always has, and the derive step now reads it here (src/lib/derivers/
  * schema-verdicts.js): the schema node's json tag, inline or an LMDB reference; its jsonSchema section, else the object
