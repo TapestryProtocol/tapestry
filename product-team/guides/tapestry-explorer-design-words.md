@@ -35,7 +35,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X243 | 5 |
-| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH64 | 4.9 |
+| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH73 | 4.9 |
 | L | twenty-five more strings, numbered on their own: eleven accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L25 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
@@ -599,9 +599,9 @@ Every rule of section 2 holds. Three more hold here:
 | CH15 | the form's title | "New element of {concept}" · "Editing {name}'s fields" · "New concept" | as above |
 | CH16 | after the label of a required field | "· required" (in an edit, the caption "required" under the field name) | none |
 | CH17 | in place of a slug input | "Its slug will be {slug}, made from the name." In an edit, after the slug: "· made from the name" | {slug} in mono |
-| CH18 | under a description the concept requires | "The concept **{concept}** requires that each element have a description." | as above |
-| CH19 | beside CH18 | "Make the description optional for {concept}" | as above |
-| CH20 | the question after CH19, in place | "Every element of **{concept}** will be able to leave its description empty." · button "Make the description optional" | as above |
+| CH18 | under a description the concept's JSON Schema requires, in the new-element form | "The JSON Schema of the concept **{concept}** requires that each element have a description." Reworded 2026-12-15 from "The concept **{concept}** requires that each element have a description.", to state the requirement in the technical terms, as CH45 does (design guide, "A required description, made optional") | as above |
+| CH19 | after CH18 on the same line; after a refusal, after the problem line CH45 under the Description input | "Make the description optional for {concept}" | as above |
+| CH20 | retired 2026-12-15 | no string. The offer CH19 asks nothing first, and the sentence this question held moves into the toast CH66, after the change (design guide, "A required description, made optional", decision 10) | none |
 | CH21 | under the title of an edit of another author's word | "{name} was made by {public key}. Your changes extend the JSON that {public key} published, in this graph only. Their published JSON does not change." | {public key}: its first 8 characters and "…" |
 | CH22 | under the name of another author's word, in an edit | "Only {public key}, who made {name}, can rename {name}." | as CH21 |
 | CH23 | label of a new field's name | "New field" | none |
@@ -635,6 +635,7 @@ Every rule of section 2 holds. Three more hold here:
 | CH40 | a row's control, for a node in another concept | "Add this {name} to {concept}" | as above |
 | CH41 | the last choice in the box, a row like the others | "A new {name}" · "Word · a new element of **{concept}** · made by you" · its control "Make a new {name}", and once chosen, in the body color: "Making a new {name}" | as above |
 | CH42 | the box, when one of your own elements of this concept has the name | "You already made {name} in the concept **{concept}**. Making {name} again changes nothing." | as above |
+| CH72 | the toast after "Add this {name} to {concept}" (CH40) added the node, followed by "Open {name}" (CH36), "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} is now an element of **{concept}**." | as above. Approved by the owner, 2026-12-15 (story 5 of the change epic) |
 
 **Problems and refusals**
 
@@ -642,6 +643,7 @@ Every rule of section 2 holds. Three more hold here:
 |---|---|---|---|
 | CH43 | title of a failure panel with no words of its own | "Not saved" | none |
 | CH44 | the panel over fields that need a change | an edit: "{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and save again, or save {name} now anyway and fix the {n} fields later." · a new element: "{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and make {name} again." | {n}: the count |
+| CH73 | the panel over fields that need a change, when "Add this {name} to {concept}" (CH40) was refused for fields that do not fit | "{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and add {name} to **{concept}** again." · for one field: "1 field does not fit the JSON Schema of the concept **{concept}**. Under that field is what the JSON Schema requires. Change the field and add {name} to **{concept}** again." | {n}: the count. Approved by the owner, 2026-12-15 (story 5 of the change epic) |
 | CH45 | under an input with a problem | "**Needs a change:** {what the JSON Schema requires}", built by rule from the failed keyword (design guide, "How the Explorer words a problem") | the operation's problem, in plain words: "the JSON Schema of the concept dog requires a date here, in the form 2021-04-02." · "golden is not one of the elements of breed. Choose an element of breed." |
 | CH46 | in CH44's panel, an edit only | "Save anyway" | none |
 | CH47 | `protected-concept` | title CH43 · "The owner protects the concept **{concept}**, so an admin's change to it waits for the owner. Ask the owner to make it, or to make a ruling that opens it." | as above |
@@ -665,6 +667,18 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH58 | under the list | "Nothing else is deleted." | none. A fixed sentence: the list above already names everything that goes (Vinney's review, 2026-12-14) |
 | CH59 | the filled button | "Delete {name}" | as above |
 | CH60 | after CH59 | "Keep {name}" | as above |
+
+**A required description, made optional** (2026-12-15, story 6 of the change epic, Loom A12.5). The design guide's subsection "A required description, made optional" says where each stands. CH18 and CH19 above hold the line and the offer.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH65 | CH19 while its change goes, in the muted text color | "Making the description optional for {concept}…" | {concept}: the concept the form makes an element of. Real: dog |
+| CH66 | the toast after the description is made optional, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** The JSON Schema of the concept **{concept}** no longer requires a description. Each element of **{concept}** may leave its description empty." | as above |
+| CH67 | the accessible name of "Close" (CH64) in the toasts CH66 and CH68 | "Close the notice about the JSON Schema of {concept}" | as above |
+| CH68 | the toast when the description was already optional (`unchanged`), followed by "Close" (CH64) alone | "Nothing changed. The JSON Schema of the concept **{concept}** already lets each element leave its description empty." | as above |
+| CH69 | the title of the failure panel at the top of the form when the offer is refused. The sentence under it: CH47 for `protected-concept`, CH52 when the Explorer could not reach the graph, CH54 for any other | "The JSON Schema of the concept **{concept}** still requires a description" | as above |
+| CH70 | in CH19's place, for a concept this instance did not make | "{author} made the concept **{concept}**, so the Explorer cannot change what the JSON Schema of the concept **{concept}** requires." | {author}: who made the concept, in the words of the concept's kind line: its public key cut to 8 characters and "…", or "The instance's owner" (X201) |
+| CH71 | in CH19's place, for a concept that comes with the firmware | "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes what the JSON Schema of the concept **{concept}** requires." | as above |
 
 **First-version strings in Phase 2.** For a reader who sees change controls, three strings take these forms.
 

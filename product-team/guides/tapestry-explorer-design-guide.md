@@ -3017,7 +3017,7 @@ The owner has settled one point, and it stands here so that the record is whole:
 
 This section adds to the guide. It changes nothing above it except principle 1 and the four strings named under "Strings that change". Every rule above still binds a screen that changes the graph: one accent, no icon kit, 44 px targets, the 2 px focus outline, Light and Dark, no motion, tokens only.
 
-**Where the screens are.** Ten screens stand on their own canvas, "Tapestry Explorer: changing the graph, the shared pieces": https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd. The folder [tapestry-explorer-wireframes-phase2](./tapestry-explorer-wireframes-phase2/) beside this guide holds a copy of each screen's file. The screens use the Explorer's own token files, `explorer-tokens.css` and `explorer-own-tokens.css`, as the built Explorer does.
+**Where the screens are.** Ten screens stand on their own canvas, "Tapestry Explorer: changing the graph, the shared pieces": https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd. The folder [tapestry-explorer-wireframes-phase2](./tapestry-explorer-wireframes-phase2/) beside this guide holds a copy of each screen's file. The screens use the Explorer's own token files, `explorer-tokens.css` and `explorer-own-tokens.css`, as the built Explorer does. An eleventh screen, [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionOptional.dc.html), came with the design addition of 2026-12-15 ("A required description, made optional"). It stands in the folder and is not yet on the canvas.
 
 **Where the words are.** The new strings stand in the words file under the family CH (section 4.9 there). This section cites them by id.
 
@@ -3077,7 +3077,7 @@ A form opens in place, inside the card whose control opened it. There is no moda
 | a link by key | a secondary button that opens a chooser over the whole graph in view |
 
 - **The slug** has no input. The operation makes it from the name. The form says what it will be (CH17).
-- **A required description.** Vinney ruled on 2026-12-14 that an element needs no description of its own. A concept's JSON Schema may still ask for one: the starter schema of `create-concept` does until task A12.4 changes it. Where it does, the line CH18 stands under the description, with the text control CH19. Pressing it asks once, in place (CH20), and then takes `description` out of the concept's required fields. This is the one change in the form that is not to the element.
+- **A required description.** Vinney ruled on 2026-12-14 that an element needs no description of its own. A concept's JSON Schema may still require one: the starter schema of `create-concept` did until task A12.4 changed it, and a concept made before keeps it. Where it does, the line CH18 stands under the description, with the text control CH19. Pressing it takes `description` out of the concept's required fields at once, with no question first. This is the one change in the form that is not to the element. The subsection "A required description, made optional" below designs it whole (design addition, 2026-12-15). It retires the question CH20 of this round's sketch (decision 10).
 - **Another author's word.** `update-node` stores a change to another author's node in this graph only, in the instance's own sections for that node (the node property `tapestryOwnSections`). When the graph reads the node, those sections are laid over the JSON the author published (`overlaySections`: a section of the instance's replaces the author's section of the same name, and adds the ones the author lacks), and the author's JSON itself does not change. The form says so under its title, in the reader's words: "Your changes extend the JSON that {public key} published" (CH21). Its name is plain text with CH22.
 - **A new field.** "Add a field to {concept}" (CH4) adds a row with a field name input and a choice of what it holds (CH23, CH24). The line under it (CH25) says the field becomes a property of the concept, so every element can hold it. This is `add-property`, and the change follows the owner's rule that an ontology grows with use.
 - **Buttons.** The filled button comes first and says what it does with the node's name (CH26). "Cancel" (CH27) is a text control after it. While a form is open its filled button is the page's one filled button.
@@ -3113,10 +3113,10 @@ An enumerated field or a link by key opens a chooser: a floating card under its 
 
 The commonest mistake an agent made with the brain tool was making a node that already existed under the same name. So the form of a new element and of a new concept looks the name up while the reader types.
 
-- **When.** After the reader leaves the Name input, or stops typing for a moment, the Explorer looks for nodes of the graph in view with the same name, case aside (`lookup-nodes`).
+- **When.** After the reader leaves the Name input, or stops typing for a moment, the Explorer looks for nodes of the graph in view with the same name, case aside (`lookup-name`, a read added for this box: `lookup-nodes` looks nodes up by tapestryKey, not by name).
 - **What shows.** A box under the Name input, linked to it by `aria-describedby`. Its first line counts the matches (CH38). One row for each, on a two-column grid: at the left, the name in semibold over one line with the kind, who made it and the tapestryKey cut to 8 characters; at the right, one text control, right-aligned and centered on the row, so every row's control lines up at the same edge whatever the text's length. Rows have `--space-2` above and below and a 1 px rule between them. The new row has no key:
   - "Open this {name}" (CH39) for a node already in this concept;
-  - "Add this {name} to {concept}" (CH40) for a node in another concept. That is `add-to-concept`, and the form closes when it is done.
+  - "Add this {name} to {concept}" (CH40) for a node in another concept. That is `add-to-concept`, and the form closes when it is done, with the toast CH72.
 - **Making a new one is the third choice, with the same weight.** The last row of the box is "A new {name}" (CH41), laid out like the rows above it, with the text control "Make a new {name}". Until the reader chooses it, the rest of the form (the slug line, the other fields and the filled button) stays hidden, and only "Cancel" shows under the box. Choosing it shows the rest of the form, as the next step, and its control turns to the body color and reads "Making a new {name}"; pressing it again hides the rest. A name in use never blocks a new node: anyone may publish anything (invariant 2), and two authors' Rovers are two nodes. (Vinney's review, 2026-12-14: as a plain line under the list, the way to a new node did not read as leading to the fields below.)
 - **One case the operation decides.** When one of the instance's own elements of this concept already has the name, `create-element` makes nothing and answers with that element (`already-exists`). So the box says so (CH42), that element's row offers "Open this {name}" (CH39), and the box has no third choice: a new element of this concept with this name cannot be made.
 
@@ -3178,6 +3178,90 @@ A change asks first when it deletes a node, a set or a concept, or when it would
 
 Screens: [ConfirmDelete](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-ConfirmDelete), [DarkConfirm](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-DarkConfirm).
 
+### A required description, made optional
+
+**Status:** design addition for review, 2026-12-15. Story 6 of the change epic, "Make a required description optional" (`engineering-team/stories/tapestry-explorer-change/6-make-a-required-description-optional.md`, Loom A12.5, part 3 of 3). It completes the sketch under "The edit form" above and changes one call of that sketch: the offer no longer asks first (decision 10). The words are CH18, CH19 and CH65 to CH71 in the words file, section 4.9.
+
+**The need.** Vinney ruled on 2026-12-14 that a concept has its own description and each element need not have one. A concept made from now on requires only a name and a slug (A12.4). A concept made before keeps a JSON Schema that requires a description of each element, so its new-element form refuses a blank description (`invalid-fields`). The form offers to change that rule for that concept, where the reader meets it.
+
+**What the offer changes.** The concept, never the element. The Explorer calls `update-property` on the concept's description property with `required: false`. The operation rebuilds the concept's JSON Schema from its properties in the same write, signs nothing, and records a change entry. Every later element of the concept may then leave its description empty. An element already made loses nothing: a JSON Schema that requires less turns no element that fitted into one that does not.
+
+#### Where the offer stands
+
+- **Before a refusal.** In the line under the Description input, the line that input names by `aria-describedby`: CH18 ("The JSON Schema of the concept **dog** requires that each element have a description."), then the text control CH19 ("Make the description optional for dog") on the same line. When the line is full, the control wraps under the sentence, at its left edge. Reason: the reader decides whether to write a description while looking at that input. The offer stands where the decision is made, and the sentence before it says why the field is required, so the control needs no more words.
+- **After a refusal.** When the reader made the element with the description blank and `create-element` answered `invalid-fields`, the problem line CH45 ("**Needs a change:** the JSON Schema of the concept **dog** requires `description`.") takes CH18's place, and CH19 follows it on the same line. CH18 goes: the problem line already says what the JSON Schema requires, and one fact said twice under one input is noise. The failure panel at the top of the form reads as story 4 sets it: "Not saved" (CH43) and CH44 with the count.
+- **No offer for a concept that does not require a description.** No line shows.
+- **No offer where `update-property` would refuse every time.** The guide's rule holds: a control whose change the operation would refuse every time does not show ("Where a change control sits"). `update-property` changes only this instance's own concepts, firmware's aside. So two cases show CH18 (or CH45, after a refusal) with a sentence in CH19's place and no control:
+  - a concept this instance did not make (`not-own-concept`; the operation counts a concept made with the owner's own key here too): CH70, naming who made the concept in the words of its kind line;
+  - a concept that comes with the firmware (`firmware-concept`): CH71.
+
+  The reader then knows that the description must be written, and why the Explorer offers no way round it. Decision 12 puts the owner's-key case to the owner.
+- **Only in the form of a new element.** Editing a word's fields (CH3) offers nothing: the story's scope is the new-element form, and an edit already has "Save anyway" (CH46).
+
+#### The control
+
+A text control, the look of every change control: 44 px high, `body-small`, `--text-link`, no ground, no edge. Its words name the field and the concept, so it needs no accessible name of its own.
+
+- **Reason for a text control.** It changes the graph but makes nothing in the form, so it must not compete with the form's one filled button, "Make Rover" (CH26). A secondary button would weigh it like the chooser buttons beside it, which set an element's value. A text control inside the sentence that explains it reads as a way round the rule, which is what it is.
+
+#### It asks nothing first
+
+Pressing CH19 sends the change at once. The A12.1 sketch asked first, in place (CH20). This addition retires CH20 and moves its sentence into the toast (CH66). Reasons:
+
+1. This guide asks first only before a change that deletes, or that takes more than the one thing the reader pressed ("Confirm before a destructive change"). This change deletes nothing. It takes one field name out of a required list, and every element that fitted still fits.
+2. The control already says the whole change, with the field and the concept by name. A question would say it again.
+3. The operation records the change in a change entry, and the toast links to it ("See the change").
+4. The sentence the question held, that each element of **dog** may now leave its description empty, still reaches the reader: in the toast, after the change, when it is true.
+
+What the reader cannot yet do in the Explorer is make the description required again. That is out of the story's scope, and the Properties card of task A12.9 changes a property's required flag. Decision 10 puts this call to the owner.
+
+#### While the change goes
+
+- The control reads CH65 ("Making the description optional for dog…") in `--text-muted` and ignores presses. It carries `aria-disabled="true"`, not the `disabled` attribute, so focus stays on it: some browsers drop focus from a control that becomes disabled.
+- The form's filled button and "Cancel" are disabled until the answer, because an element made now would be checked against a JSON Schema that is changing.
+- The inputs stay open to typing. The change touches the concept, and nothing the reader typed.
+- No spinner and no motion (principle 20).
+
+#### Made optional
+
+On `updated`, the form reads the concept again and redraws its fields from the new JSON Schema, at once:
+
+- The Description label loses "· required" (CH16).
+- The line under the Description input goes: CH18 and the control before a refusal, the problem line and the control after one.
+- After a refusal, the panel counts again. The problem `required` on `description` is gone by definition, so the count drops by one, and CH44 takes its form for one field when one is left. When none is left, the panel goes. The other problem lines stay as the operation reported them until the next "Make".
+- Everything typed stays: the name, a description already begun, every other field. The form re-reads the concept's JSON Schema, never the reader's values.
+- Focus moves to the Description input: the control that held focus is gone, and that input is what changed. A screen reader then reads its label without "required".
+- The toast ("The toast", above) reads CH66, "**Saved.** The JSON Schema of the concept **dog** no longer requires a description. Each element of **dog** may leave its description empty.", with "See the change" (CH34), which opens the change entry that `update-property` recorded, and "Close" (CH64) with the accessible name CH67. When the reader then makes the element, CH35 replaces it, one toast at a time. The change entry stays in the change log.
+- On `unchanged` (another reader made the description optional while the form was open), the form re-reads the concept all the same, and the toast reads CH68 with "Close" alone. It is not a failure.
+
+#### Refused
+
+A refusal of the offer leaves the description required and the form as it was. The failure panel at the top of the form, the place story 4 gives every failure of the form, says why.
+
+- **Its title is CH69**, "The JSON Schema of the concept **dog** still requires a description". It says what did not happen, in the reader's words ("A refusal", above). "Not saved" (CH43) would mislead here: the element was not being made.
+- **Its sentence follows the code.** `protected-concept`, an admin's change to a concept the owner protects, reads CH47. The Explorer could not reach the graph: CH52 with "Try again" (X33), which sends the offer again. Any other code: CH54 with "Show the technical details" (CH53).
+- **After a refusal by a rule**, such as `protected-concept`, the control goes, and CH18 stands alone under the input, because the same press would be refused the same way. After CH52 the control stays, because trying again could work.
+- **One panel to a form.** When a panel of fields that need a change already shows, the refusal's panel replaces it. The problem lines under the inputs stay, so the reader loses nothing they need.
+- **Focus** moves to the Description input, as on success. The panel has the role `alert`, so assistive technology reads it once.
+
+#### Keyboard, focus, narrow width, Light and Dark
+
+- CH19 stands in the tab order right after the Description input. Enter and Space press it. Its focus shows the 2 px accent outline, 2 px off the control (principle 18).
+- The line that holds CH18 or CH45 and the control is the input's description (`aria-describedby`), so a screen reader says why the field is required when the reader reaches the input.
+- The toast keeps the role `status` inside a live region.
+- **Under 1024 px** the sentence takes the full width of the card and the control falls under it, at its left edge, still 44 px high. At 760 px nothing scrolls sideways, and the toast wraps its sentence over its two controls, as on [Saved](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-Saved).
+- **Light and Dark** draw the same states with the same words. No new color and no new token: the control takes `--text-link` of each appearance, its saving words `--text-muted`, the panel the failure tokens of each appearance, and the toast the body color as its ground with the accent of the opposite appearance on its links, as every toast does. Nothing is red but the failure panel (principle 5).
+
+#### What the Explorer needs to know
+
+For Architecture, not for the page:
+
+- Whether the concept's JSON Schema requires `description`: the form reads that JSON Schema already.
+- The tapestryKey of the concept's description property, which `update-property` takes. Story 6 leaves the Architect one question: a concept whose JSON Schema requires `description` but that has no description property. Where the Explorer cannot name the property, the offer does not show, and CH18 stands alone.
+- Who made the concept, and whether it comes with the firmware, to choose between CH19, CH70 and CH71. The concept's page shows who made it already.
+
+Screen: [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionOptional.dc.html). The strip at its top switches between six states and between Light and Dark: the offer; making optional; made optional, with its toast; after a blank description; refused, because the owner protects **dog**; and a concept another author made. Pressing the offer in the first or the fourth state shows the second. The strip is not part of the page.
+
 ### Keyboard, focus and names
 
 - A form's first input takes focus when the form opens. On Cancel or a save, focus returns to the control that opened the form.
@@ -3209,6 +3293,7 @@ Four strings of the first version say that the Explorer only reads. From Phase 2
 - Renaming a set. No operation renames one yet.
 - Undo. The change entry keeps what a change took, and a later task may offer to put it back.
 - Seeing who else changed a node while the form was open. The operations do not report it, and a refusal (CH54) covers it until they do.
+- Making a description required again, and the offer of CH19 in an edit of a word's fields. Story 6 leaves both out. A concept's Properties card (task A12.9) changes a property's required flag.
 
 ### Decisions for review
 
@@ -3221,3 +3306,6 @@ Four strings of the first version say that the Explorer only reads. From Phase 2
 7. **A refusal with no words of the Explorer's shows only its code.** Recommended: CH54 with the code under "Show the technical details", never the operation's message, which is written for agents and the command line.
 8. **No word of undo on the delete confirmation.** Recommended: say nothing until the Explorer can undo a delete from its change entry.
 9. **What a field problem reports.** Recommended: task A12.5 makes `create-element` and `update-node` report each problem's JSON Schema keyword and values, as `check-node` already does, so the Explorer can word it by rule ("How the Explorer words a problem").
+10. **The offer to make a description optional asks nothing first** (design addition, 2026-12-15). Recommended: no question, so CH20 retires and its sentence moves into the toast (CH66). The change deletes nothing and turns no element into one that does not fit, the control names the field and the concept, and the change entry records it. This reverses the A12.1 sketch, which asked in place. The alternative is that question, CH20, back in place: one more press for a change that cannot yet be undone in the Explorer, only from the Properties card of task A12.9 or from the command line.
+11. **CH18 in the technical terms** (design addition, 2026-12-15). Recommended: "The JSON Schema of the concept **dog** requires that each element have a description." in place of "The concept **dog** requires…", by Vinney's rule of 2026-12-14 that a requirement is stated as the JSON Schema's. It also matches the problem line CH45 that replaces it after a refusal. The drawings NewElement and NameTaken in the folder take the new words; the canvas copies still show the old ones.
+12. **No offer on a concept this instance did not make, with a sentence that says why** (design addition, 2026-12-15). Recommended: CH70 or CH71 in the control's place, by the rule that a control the operation would refuse every time does not show. One case may surprise the owner: `update-property` treats a concept made with the owner's own key as another author's, so the owner reads "The instance's owner made the concept **dog**, so the Explorer cannot change what the JSON Schema of the concept **dog** requires." The words are true to the operation. Whether the operation should change concepts made with the owner's own key is a question for the owner, outside this design.

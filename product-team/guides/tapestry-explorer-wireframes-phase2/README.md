@@ -16,3 +16,4 @@ The screens load one stylesheet from the canvas: the Explorer's `explorer-tokens
 | `ConfirmDelete.dc.html` | the confirm card before a delete |
 | `DarkConfirm.dc.html` | the same in Dark |
 | `NarrowNewElement.dc.html` | the form of a new element at 760 px |
+| `DescriptionOptional.dc.html` | the offer to make a required description optional, in dog's new-element form: six states (the offer, making optional, made optional with its toast, after a blank description, refused because the owner protects dog, another author's concept) and a Light and Dark switch, from the strip at its top. Added 2026-12-15 for story 6 of the change epic (Loom A12.5); not yet on the canvas |

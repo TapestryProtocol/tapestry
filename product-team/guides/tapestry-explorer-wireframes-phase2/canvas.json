@@ -18,6 +18,15 @@
       "x": 3040,
       "y": 3280
     },
+    "DescriptionOptional.dc.html": {
+      "expand": "fill",
+      "h": 1250,
+      "is_interactive": true,
+      "title": "11 · Make the description optional for dog (six states, Light and Dark)",
+      "w": 1440,
+      "x": 4560,
+      "y": 1640
+    },
     "EditFields.dc.html": {
       "expand": "fill",
       "h": 1300,
@@ -124,7 +133,8 @@
     "Refused.dc.html",
     "ConfirmDelete.dc.html",
     "DarkConfirm.dc.html",
-    "NarrowNewElement.dc.html"
+    "NarrowNewElement.dc.html",
+    "DescriptionOptional.dc.html"
   ],
   "pages": [],
   "title": "Tapestry Explorer: changing the graph, the shared pieces"
