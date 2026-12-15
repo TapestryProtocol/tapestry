@@ -281,7 +281,10 @@ test('UL6: the instance\'s own lettered set reports its letter, which still name
     const [letter] = d.letters;
     assert(letter.address === g.uuids[set], `the letter's address is ${set}'s uuid, ${g.uuids[set]}; got ${show(letter)}`);
     assert(typeof letter.says === 'string' && letter.says.includes(g.uuids.Felines), `it says the letter's s tag still names Felines, ${g.uuids.Felines}; got ${show(letter)}`);
+    assert(/export nostr/.test(letter.says) && /owner-signed/.test(letter.says), `it says export nostr sends one that matches for a letter the assistant signed, and answers owner-signed for one the owner signed; got ${show(letter)}`);
   }
+  const desc = String(require(DECL).result.schema.properties.letters.description);
+  assert(/export nostr/.test(desc) && /owner-signed/.test(desc), `letters' description says the same; got ${show(desc)}`);
 });
 
 test('UL7: an event-less set whose would-be s tag names the parent reports no letter', () => {
