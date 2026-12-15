@@ -85,6 +85,15 @@
       "x": 0,
       "y": 3280
     },
+    "RenameDeleteConcept.dc.html": {
+      "expand": "fill",
+      "h": 1300,
+      "is_interactive": true,
+      "title": "A12.13 · Rename a concept, and delete one (ten states, Light, Dark and 760 px)",
+      "w": 1440,
+      "x": 4560,
+      "y": 3280
+    },
     "Saved.dc.html": {
       "expand": "fill",
       "h": 1100,
@@ -134,7 +143,8 @@
     "ConfirmDelete.dc.html",
     "DarkConfirm.dc.html",
     "NarrowNewElement.dc.html",
-    "DescriptionOptional.dc.html"
+    "DescriptionOptional.dc.html",
+    "RenameDeleteConcept.dc.html"
   ],
   "pages": [],
   "title": "Tapestry Explorer: changing the graph, the shared pieces"

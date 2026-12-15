@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rename a concept, and delete one: the title row, the rename form, the confirm card, the blocked panel and the landing</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ab094085b8ccddf7af5c9952bd6a76a0">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+/* Shared with the other drawings in this folder: .tc text control, .card, .inp input, .btn1 filled button, .t table, .strip. */
+.tc{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-2);background:transparent;border:0;color:rgb(var(--brand-link));cursor:pointer;font:500 14px/20px var(--font-sans);text-decoration:none}
+.tc:disabled{color:hsl(var(--muted-foreground));cursor:default}
+.tc[aria-pressed="true"]{color:hsl(var(--foreground));font-weight:600}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius-2xl);box-shadow:var(--shadow-sm)}
+.inp{box-sizing:border-box;width:100%;max-width:480px;min-height:44px;padding:0 var(--space-3);border:1px solid hsl(var(--muted-foreground));border-radius:var(--radius-md);background:hsl(var(--card));color:hsl(var(--foreground));font:500 14px/20px var(--font-sans)}
+.btn1{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-4);border:0;border-radius:var(--radius-lg);background:rgb(var(--brand-primary));color:#fff;font:600 14px/20px var(--font-sans);cursor:pointer}
+.btn1:disabled{opacity:.6;cursor:default}
+.t{border-collapse:separate;border-spacing:0;width:100%}
+.t th,.t td{border-top:1px solid hsl(var(--border));padding:0 var(--space-4);height:48px;text-align:left}
+.tl-on-light{color:#a78bfa}
+.tl-on-dark{color:#7237ff}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-1);padding:var(--space-2) var(--space-6);border-bottom:1px dashed hsl(var(--muted-foreground));background:hsl(var(--muted))}
+/* This drawing's own classes, each prefixed rdc- (rename and delete a concept). None of them is a class of
+   ui/src/pages/explorer/explorer.css, on staging or on the branch of Loom A12.14. */
+.rdc-frame{box-sizing:border-box;width:100%}
+.rdc-narrow .rdc-frame{max-width:760px;margin:0 auto;border-left:1px dashed hsl(var(--muted-foreground));border-right:1px dashed hsl(var(--muted-foreground))}
+/* The title row: the name at the left, the two controls at the right end, "Rename" first. */
+.rdc-titlerow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4)}
+.rdc-titlerow > h1{margin:0;min-width:0;overflow-wrap:anywhere}
+.rdc-ctls{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2);margin-inline-start:auto}
+.rdc-open{color:hsl(var(--foreground));font-weight:600}
+/* The rename form and the confirm card stand in the same place, under the title block, in the same card: the card
+   ground, a 1 px edge, --radius-2xl, 24 px padding, no wider than prose. The form keeps 16 px between its items. */
+.rdc-place{box-sizing:border-box;max-width:var(--container-prose);padding:var(--space-6);display:flex;flex-direction:column}
+.rdc-form{gap:var(--space-4)}
+.rdc-confirm{gap:var(--space-3)}
+.rdc-place h2{margin:0}
+.rdc-place p{margin:0}
+.rdc-group{display:flex;flex-direction:column;gap:var(--space-1)}
+.rdc-line{margin:0;max-width:var(--container-prose)}
+/* The name box of story 5, in its concept form (story 15). */
+.rdc-box{box-sizing:border-box;max-width:640px;margin-top:var(--space-1);padding:var(--space-3) var(--space-4);border:1px solid hsl(var(--border));border-radius:var(--radius-lg);display:flex;flex-direction:column;gap:var(--space-2)}
+.rdc-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.rdc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 var(--space-4);padding:var(--space-2) 0;border-top:1px solid hsl(var(--border))}
+.rdc-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rdc-ctl{justify-self:end;text-align:right}
+.rdc-invalid{border:2px solid hsl(var(--foreground))}
+.rdc-focus{outline:2px solid rgb(var(--brand-link));outline-offset:2px}
+.rdc-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+/* The confirm card's list: 44 px rows with a hairline between them, as on the card of Loom A12.14. */
+.rdc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.rdc-list > li{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2);min-height:44px;border-top:1px solid hsl(var(--border));overflow-wrap:anywhere}
+.rdc-list > li:last-child{border-bottom:1px solid hsl(var(--border))}
+/* The failure panel: the only red on the page. Its rows keep the 44 px height and take the red edge as their rule. */
+.rdc-panel{box-sizing:border-box;max-width:var(--container-prose);padding:var(--space-4);background:var(--tone-red-bg);border:1px solid var(--tone-red-border);border-radius:var(--radius-lg);display:flex;flex-direction:column;gap:var(--space-2)}
+.rdc-panel p{margin:0}
+.rdc-panel-title{font-weight:600;color:var(--tone-red-text)}
+.rdc-reasons{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.rdc-reasons > li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 var(--space-4);min-height:44px;padding:var(--space-1) 0;border-top:1px solid var(--tone-red-border)}
+.rdc-link{color:rgb(var(--brand-link))}
+.rdc-field{display:grid;grid-template-columns:160px minmax(0,1fr);gap:var(--space-4);padding:var(--space-3) var(--space-4);border-top:1px solid hsl(var(--border))}
+.rdc-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding-right:var(--space-2)}
+.rdc-head > p{flex:1 1 auto;margin:0;padding:var(--space-4)}
+.rdc-scroll{overflow-x:auto}
+/* The Explorer's one narrow rule, under 1024 px: the two controls fall under the title at its left edge, the text of
+   the first in line with the title; every input takes the card's width; a row's control falls under its text. The
+   strip's 760 px switch draws the same rules on the canvas, which is 1440 px wide. */
+@media (max-width: 1023px){
+.rdc-titlerow{flex-direction:column;align-items:flex-start}
+.rdc-ctls{margin-inline-start:calc(-1 * var(--space-2))}
+.rdc-place .inp{max-width:none}
+.rdc-row,.rdc-reasons > li,.rdc-field{grid-template-columns:minmax(0,1fr)}
+.rdc-ctl{justify-self:start;text-align:left}
+}
+.rdc-narrow .rdc-titlerow{flex-direction:column;align-items:flex-start}
+.rdc-narrow .rdc-ctls{margin-inline-start:calc(-1 * var(--space-2))}
+.rdc-narrow .rdc-place .inp{max-width:none}
+.rdc-narrow .rdc-row,.rdc-narrow .rdc-reasons > li,.rdc-narrow .rdc-field{grid-template-columns:minmax(0,1fr)}
+.rdc-narrow .rdc-ctl{justify-self:start;text-align:left}
+</style>
+</helmet>
+<div class="{{ rootClass }}" style="min-height: 100vh; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: 500;">
+<div class="strip" aria-label="Wireframe states, not part of the page">
+<span class="caption" style="font-weight: 600; margin-right: var(--space-2);">Wireframe states, not part of the page:</span>
+<button type="button" class="tc" aria-pressed="{{ isTitle }}" onClick="{{ goTitle }}">1 Rename and Delete</button>
+<button type="button" class="tc" aria-pressed="{{ isFirmware }}" onClick="{{ goFirmware }}">2 set comes with the firmware</button>
+<button type="button" class="tc" aria-pressed="{{ isForm }}" onClick="{{ goForm }}">3 The rename form</button>
+<button type="button" class="tc" aria-pressed="{{ isBox }}" onClick="{{ goBox }}">4 pet is a concept already</button>
+<button type="button" class="tc" aria-pressed="{{ isBadPlural }}" onClick="{{ goBadPlural }}">5 Refused: no plural</button>
+<button type="button" class="tc" aria-pressed="{{ isKeyInUse }}" onClick="{{ goKeyInUse }}">6 Refused: the concept key</button>
+<button type="button" class="tc" aria-pressed="{{ isRenamed }}" onClick="{{ goRenamed }}">7 Renamed</button>
+<button type="button" class="tc" aria-pressed="{{ isConfirm }}" onClick="{{ goConfirm }}">8 Delete cat?</button>
+<button type="button" class="tc" aria-pressed="{{ isBlocked }}" onClick="{{ goBlocked }}">9 Delete blocked</button>
+<button type="button" class="tc" aria-pressed="{{ isDeleted }}" onClick="{{ goDeleted }}">10 Deleted: the Concepts page</button>
+<span style="flex: 1 1 auto;"></span>
+<button type="button" class="tc" aria-pressed="{{ isLight }}" onClick="{{ goLight }}">Light</button>
+<button type="button" class="tc" aria-pressed="{{ dark }}" onClick="{{ goDark }}">Dark</button>
+<button type="button" class="tc" aria-pressed="{{ narrow }}" onClick="{{ toggleNarrow }}">760 px</button>
+</div>
+<div class="rdc-frame">
+<header style="box-sizing: border-box; min-height: 64px; display: flex; align-items: center; background: hsl(var(--card)); border-bottom: 1px solid hsl(var(--border));">
+<div style="flex: 1 1 auto; min-width: 0; max-width: var(--container-app); margin: 0 auto; padding: 0 var(--space-6); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);">
+<img src="{{ wordmark }}" alt="Brainstorm" style="height: 24px; width: auto;">
+<span class="body" style="font-weight: 600;">Explorer</span>
+<span class="mono">home.tapestry.example</span>
+<span style="flex: 1 1 auto;"></span>
+<span aria-label="Account menu" style="display: block; box-sizing: border-box; width: 44px; height: 44px; border: 1px solid hsl(var(--muted-foreground)); border-radius: 9999px; background: hsl(var(--muted));"></span>
+</div>
+</header>
+
+<sc-if value="{{ onConcept }}" hint-placeholder-val="{{ true }}">
+<main style="box-sizing: border-box; max-width: var(--container-app); margin: 0 auto; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4);">
+<nav aria-label="Where you are" class="body-small" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1);">
+<a class="tc" href="#top" style="padding: 0;">Whole graph</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">Concepts</a><span aria-hidden="true">›</span>
+<span aria-current="page" style="font-weight: 600;">{{ name }}</span>
+</nav>
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<p class="body-small" style="margin: 0;"><span style="font-weight: 600;">Concept</span> · a category of words</p>
+<div class="rdc-titlerow">
+<h1 class="h2">{{ name }}</h1>
+<sc-if value="{{ hasControls }}" hint-placeholder-val="{{ true }}">
+<div class="rdc-ctls">
+<button type="button" class="{{ renameClass }}" aria-expanded="{{ renameOpen }}" onClick="{{ goForm }}">Rename {{ name }}</button>
+<button type="button" class="{{ deleteClass }}" aria-expanded="{{ deleteOpen }}" onClick="{{ goConfirm }}">Delete {{ name }}…</button>
+</div>
+</sc-if>
+</div>
+<p class="body-small" style="margin: 0; max-width: var(--container-prose);">Its elements are the words that belong to it. Its sets are named groups of those elements. Its properties are the fields those elements have.</p>
+</div>
+
+<sc-if value="{{ formOpen }}" hint-placeholder-val="{{ false }}">
+<form aria-labelledby="rdc-form-t" class="card rdc-place rdc-form">
+<h2 id="rdc-form-t" class="h4">Rename the concept cat</h2>
+
+<sc-if value="{{ isKeyInUse }}" hint-placeholder-val="{{ false }}">
+<div role="alert" aria-labelledby="rdc-kt" class="rdc-panel">
+<p id="rdc-kt" class="body rdc-panel-title">The concept cat keeps its name</p>
+<p class="body-small">The concept <span style="font-weight: 600;">kennel</span> already has the concept key <span class="mono">dogHouse</span>, which the name dog house gives too. The concept <span style="font-weight: 600;">cat</span> takes its concept key from its name, so choose another name.</p>
+</div>
+</sc-if>
+
+<div class="rdc-group">
+<label for="rdc-name" class="body-small" style="font-weight: 600;">Name <span style="font-weight: 500;">· required</span></label>
+<input id="rdc-name" class="{{ nameClass }}" value="{{ typedName }}" autocomplete="off" aria-describedby="{{ nameDescribedBy }}" disabled="{{ saving }}">
+<sc-if value="{{ isBox }}" hint-placeholder-val="{{ false }}">
+<div role="region" aria-labelledby="rdc-box-first" class="rdc-box" id="rdc-box">
+<p id="rdc-box-first" class="body-small" style="margin: 0; font-weight: 600;">Another concept of this graph is named pet, in the singular or the plural. You may still rename cat to pet: the two concepts differ by their concept keys.</p>
+<ul class="rdc-rows">
+<li class="rdc-row">
+<div class="rdc-text"><span class="body-small" style="font-weight: 600;">pet</span><span class="body-small">Concept · pets (plural) · made by you · <span class="mono">5b7e19c4…</span></span></div>
+<a class="tc rdc-ctl" href="#top">Open the concept pet</a>
+</li>
+</ul>
+</div>
+</sc-if>
+</div>
+
+<div class="rdc-group">
+<label for="rdc-plural" class="body-small" style="font-weight: 600;">Plural <span style="font-weight: 500;">· required</span></label>
+<input id="rdc-plural" class="{{ pluralClass }}" value="{{ typedPlural }}" autocomplete="off" aria-invalid="{{ pluralInvalid }}" aria-describedby="{{ pluralDescribedBy }}" disabled="{{ saving }}">
+<sc-if value="{{ isBadPlural }}" hint-placeholder-val="{{ false }}"><p id="rdc-plural-problem" class="body-small rdc-line"><span style="font-weight: 600;">Needs a change:</span> a concept needs a plural.</p></sc-if>
+<sc-if value="{{ keyStays }}" hint-placeholder-val="{{ true }}"><p id="rdc-keys" class="body-small rdc-line">The slug <span class="mono">cat</span> and the concept key <span class="mono">cat</span> stay as they are, so the elements of <span style="font-weight: 600;">cat</span> and the JSON Schema of <span style="font-weight: 600;">cat</span> go on working.</p></sc-if>
+<sc-if value="{{ isKeyInUse }}" hint-placeholder-val="{{ false }}"><p id="rdc-keys" class="body-small rdc-line">The JSON of the concept <span style="font-weight: 600;">cat</span> holds no concept key, so renaming <span style="font-weight: 600;">cat</span> to dog house changes the concept key from <span class="mono">cat</span> to <span class="mono">dogHouse</span>.</p></sc-if>
+</div>
+
+<div class="rdc-buttons">
+<button type="button" class="btn1" onClick="{{ save }}" disabled="{{ saveDisabled }}">{{ saveLabel }}</button>
+<button type="button" class="tc" onClick="{{ goTitle }}" disabled="{{ saving }}">Cancel</button>
+</div>
+</form>
+</sc-if>
+
+<sc-if value="{{ isConfirm }}" hint-placeholder-val="{{ false }}">
+<section aria-labelledby="rdc-cd-t" class="card rdc-place rdc-confirm">
+<h2 id="rdc-cd-t" tabindex="-1" class="h4 rdc-focus">Delete cat?</h2>
+<p class="body-small">Deleting cat also deletes:</p>
+<ul class="rdc-list">
+<li class="body-small">Superset: superset for the concept of cats</li>
+<li class="body-small">JSON Schema: JSON schema for the concept of cats</li>
+<li class="body-small">Primary property: primary property for the concept of cats</li>
+<li class="body-small">Set of properties: the set of properties for the concept of cats</li>
+<li class="body-small">Property tree graph: property tree graph for the concept of cats</li>
+<li class="body-small">Concept graph: concept graph for the concept of cats</li>
+<li class="body-small">Core nodes graph: core nodes graph for the concept of cats</li>
+<li class="body-small">superset for the concept of words <span class="mono">IS_A_SUPERSET_OF</span> superset for the concept of cats</li>
+<li class="body-small">Property: colour</li>
+<li class="body-small">31 tags</li>
+</ul>
+<p class="body-small">Nothing else is deleted.</p>
+<div class="rdc-buttons">
+<button type="button" class="btn1" onClick="{{ goDeleted }}">Delete cat</button>
+<button type="button" class="tc" onClick="{{ goTitle }}">Keep cat</button>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isBlocked }}" hint-placeholder-val="{{ false }}">
+<div role="alert" aria-labelledby="rdc-bk-t" class="rdc-panel">
+<p id="rdc-bk-t" tabindex="-1" class="body rdc-panel-title rdc-focus">cat is not deleted</p>
+<p class="body-small">Each item below blocks deleting cat, and says how to clear that block.</p>
+<ul class="rdc-reasons">
+<li>
+<p class="body-small">The concept <span style="font-weight: 600;">cat</span> has 3 elements, among them <a class="rdc-link" href="#top">Tom</a> and <a class="rdc-link" href="#top">Felix</a>. Take them out of <span style="font-weight: 600;">cat</span>, or delete them, first.</p>
+<a class="tc rdc-ctl" href="#top">Open the Elements tab of cat</a>
+</li>
+<li>
+<p class="body-small">1 graph element lists a node of <span style="font-weight: 600;">cat</span>: <a class="rdc-link" href="#top">the farm</a>. Take <span style="font-weight: 600;">cat</span> out of that list first.</p>
+<span></span>
+</li>
+<li>
+<p class="body-small">The nodes of <span style="font-weight: 600;">cat</span> have 2 other relationships to other nodes, among them <a class="rdc-link" href="#top">the barn</a>. Remove those relationships first.</p>
+<span></span>
+</li>
+</ul>
+</div>
+</sc-if>
+
+<nav aria-label="{{ tabsLabel }}" style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+<a class="body-small" href="#top" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 600; text-decoration: none;">Overview</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Elements</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Sets</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Properties</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Core nodes</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Relationships</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Pictures</a>
+</nav>
+<section class="card" aria-label="{{ overviewLabel }}" style="max-width: var(--container-prose); overflow: hidden;">
+<div class="rdc-field" style="border-top: 0;"><span class="body-small" style="font-weight: 600;">Names</span><span class="body-small">{{ name }} (singular) · {{ plural }} (plural)</span></div>
+<div class="rdc-field"><span class="body-small" style="font-weight: 600;">Description</span><span class="body-small">{{ description }}</span></div>
+<div class="rdc-field"><span class="body-small" style="font-weight: 600;">Counts</span><span class="body-small"><a class="rdc-link" href="#top">{{ setCount }}</a> · <a class="rdc-link" href="#top">{{ propertyCount }}</a> · <a class="rdc-link" href="#top">{{ elementCount }}</a></span></div>
+</section>
+</main>
+</sc-if>
+
+<sc-if value="{{ isDeleted }}" hint-placeholder-val="{{ false }}">
+<main style="box-sizing: border-box; max-width: var(--container-app); margin: 0 auto; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4);">
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<p class="body-small" style="margin: 0;"><span style="font-weight: 600;">Graph</span> · everything this instance holds</p>
+<h1 class="h2" style="margin: 0;">Whole graph</h1>
+</div>
+<nav aria-label="Tabs of the whole graph" style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+<a class="body-small" href="#top" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 600; text-decoration: none;">Concepts</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Nodes</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Picture</a>
+</nav>
+<section class="card" style="overflow: hidden;">
+<div class="rdc-head rdc-focus" tabindex="-1">
+<p class="body-small">A concept is a category of words. Its elements are the words that belong to it.</p>
+<button type="button" class="tc">New concept</button>
+</div>
+<p class="body-small" style="margin: 0; padding: 0 var(--space-4) var(--space-3);">1 to 3 of 3</p>
+<div class="rdc-scroll">
+<table class="t">
+<thead><tr><th scope="col" class="body-small" style="font-weight: 600;">Name</th><th scope="col" class="body-small" style="font-weight: 600;">Sets</th><th scope="col" class="body-small" style="font-weight: 600;">Properties</th><th scope="col" class="body-small" style="font-weight: 600;">Elements</th><th scope="col" class="body-small" style="font-weight: 600;">Sits under</th></tr></thead>
+<tbody>
+<tr><td class="body-small"><a class="rdc-link" href="#top">dog</a></td><td class="body-small">1</td><td class="body-small">1</td><td class="body-small">3</td><td class="body-small">Under <a class="rdc-link" href="#top" style="font-weight: 600;">word</a></td></tr>
+<tr><td class="body-small"><a class="rdc-link" href="#top">pet</a></td><td class="body-small">1</td><td class="body-small">1</td><td class="body-small">1</td><td class="body-small">Under <a class="rdc-link" href="#top" style="font-weight: 600;">word</a></td></tr>
+<tr><td class="body-small"><a class="rdc-link" href="#top">word</a></td><td class="body-small">2</td><td class="body-small">4</td><td class="body-small">6</td><td class="body-small">This is the concept <span style="font-weight: 600;">word</span></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</sc-if>
+</div>
+
+<sc-if value="{{ showToast }}" hint-placeholder-val="{{ false }}">
+<div aria-live="polite" style="position: fixed; left: 0; right: 0; bottom: var(--space-6); z-index: 50; display: flex; justify-content: center; padding: 0 var(--space-4); pointer-events: none;">
+<div role="status" style="pointer-events: auto; box-sizing: border-box; max-width: 560px; padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); background: hsl(var(--foreground)); color: hsl(var(--background)); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex: none;"><path d="M3 8.5 L6.5 12 L13 4.5" style="fill: none; stroke: currentColor; stroke-width: 2;"></path></svg>
+<sc-if value="{{ isRenamed }}" hint-placeholder-val="{{ false }}"><p class="body-small" style="margin: 0; flex: 1 1 320px;"><span style="font-weight: 600;">Saved.</span> The concept <span style="font-weight: 600;">cat</span> is now the concept <span style="font-weight: 600;">barn cat</span>, plural barn cats.</p></sc-if>
+<sc-if value="{{ isDeleted }}" hint-placeholder-val="{{ false }}"><p class="body-small" style="margin: 0; flex: 1 1 320px;"><span style="font-weight: 600;">Saved.</span> The concept <span style="font-weight: 600;">cat</span> was deleted.</p></sc-if>
+<a class="{{ toastLinkClass }}" href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); font-weight: 600;">See the change</a>
+<button type="button" class="{{ toastLinkClass }}" aria-label="{{ closeLabel }}" onClick="{{ closeToast }}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; cursor: pointer;">Close</button>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"step":{"editor":"enum","options":["title","firmware","form","box","badPlural","keyInUse","renamed","confirm","blocked","deleted"],"default":"title"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const step = s.step || this.props.step || 'title';
+const dark = s.dark !== undefined ? s.dark : (this.props.appearance ?? 'light') === 'dark';
+const narrow = !!s.narrow;
+const is = (x) => step === x;
+const any = (...xs) => xs.indexOf(step) !== -1;
+const go = (x) => () => this.setState({ step: x, saving: false, toastClosed: false });
+const saving = !!s.saving && is('form');
+const formOpen = any('form', 'box', 'badPlural', 'keyInUse');
+// The concept on the page: cat (made by you); set (comes with the firmware); barn cat once renamed.
+const name = is('firmware') ? 'set' : is('renamed') ? 'barn cat' : 'cat';
+const plural = is('firmware') ? 'sets' : is('renamed') ? 'barn cats' : 'cats';
+const TYPED = { form: ['barn cat', 'barn cats'], box: ['pet', 'pets'], badPlural: ['barn cat', ''], keyInUse: ['dog house', 'dog houses'] };
+const typed = TYPED[step] || ['cat', 'cats'];
+const SAVE = { form: 'Rename cat to barn cat', box: 'Rename cat to pet', badPlural: 'Rename cat to barn cat', keyInUse: 'Rename cat to dog house' };
+const keyLine = 'rdc-keys';
+return {
+rootClass: 'explorer' + (dark ? ' dark' : '') + (narrow ? ' rdc-narrow' : ''),
+wordmark: dark ? '/_blob/3bf593f8371ee79185a763061f8a7aa8' : '/_blob/b9d74f29681bb36c859eacf9673f966e',
+toastLinkClass: dark ? 'body-small tl-on-dark' : 'body-small tl-on-light',
+dark: dark,
+isLight: !dark,
+narrow: narrow,
+isTitle: is('title'),
+isFirmware: is('firmware'),
+isForm: is('form'),
+isBox: is('box'),
+isBadPlural: is('badPlural'),
+isKeyInUse: is('keyInUse'),
+isRenamed: is('renamed'),
+isConfirm: is('confirm'),
+isBlocked: is('blocked'),
+isDeleted: is('deleted'),
+onConcept: !is('deleted'),
+hasControls: !is('firmware'),
+name: name,
+plural: plural,
+description: is('firmware') ? 'A set is a named group of the elements of a concept.' : 'Cats on the farm.',
+setCount: '0 sets',
+propertyCount: is('firmware') ? '4 properties' : '2 properties',
+elementCount: is('blocked') ? '3 elements' : '0 elements',
+tabsLabel: 'Tabs of ' + name,
+overviewLabel: 'Overview of ' + name,
+formOpen: formOpen,
+renameOpen: formOpen ? 'true' : 'false',
+deleteOpen: any('confirm', 'blocked') ? 'true' : 'false',
+renameClass: formOpen ? 'tc rdc-open' : is('renamed') ? 'tc rdc-focus' : 'tc',
+deleteClass: any('confirm', 'blocked') ? 'tc rdc-open' : 'tc',
+typedName: typed[0],
+typedPlural: typed[1],
+nameClass: is('keyInUse') ? 'inp rdc-focus' : is('form') && !saving ? 'inp rdc-focus' : 'inp',
+nameDescribedBy: is('box') ? 'rdc-box-first' : '',
+pluralClass: is('badPlural') ? 'inp rdc-invalid rdc-focus' : 'inp',
+pluralInvalid: is('badPlural') ? 'true' : 'false',
+pluralDescribedBy: is('badPlural') ? 'rdc-plural-problem ' + keyLine : keyLine,
+keyStays: any('form', 'box', 'badPlural'),
+saving: saving,
+saveDisabled: saving,
+saveLabel: saving ? 'Saving cat…' : (SAVE[step] || 'Rename cat'),
+save: () => this.setState({ saving: true }),
+showToast: any('renamed', 'deleted') && !s.toastClosed,
+closeLabel: is('renamed') ? 'Close the notice about the concept barn cat' : 'Close the notice about the concept cat',
+closeToast: () => this.setState({ toastClosed: true }),
+goTitle: go('title'),
+goFirmware: go('firmware'),
+goForm: go('form'),
+goBox: go('box'),
+goBadPlural: go('badPlural'),
+goKeyInUse: go('keyInUse'),
+goRenamed: go('renamed'),
+goConfirm: go('confirm'),
+goBlocked: go('blocked'),
+goDeleted: go('deleted'),
+goLight: () => this.setState({ dark: false }),
+goDark: () => this.setState({ dark: true }),
+toggleNarrow: () => this.setState({ narrow: !narrow })
+};
+}
+}
+</script>
+</body>
+</html>
