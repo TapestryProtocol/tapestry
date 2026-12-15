@@ -86,6 +86,6 @@ The design round (Loom A12.1) gave this task its control, its place and one stri
 - **Placement.** Where a row's controls stand among B9's five columns, and how a row opens for change in a table whose rows nest.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0008-a-concepts-properties.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
