@@ -64,9 +64,9 @@
  *        for any other reader
  *   NC18 the files and the looks: ConceptsPage passes role to ConceptsTable alone; NewConceptForm reuses the shared
  *        pieces and not slugOf; the shared form's rules fixed once to the drawing's values (owner decision 1: input up to
- *        480 px and the card's width under 1024 px, 16 px row gap, the title semibold, the text area at prose width, no
- *        side margins on the failure panel in a change form); the concept form's block; the two toasts' flex bases;
- *        no motion, nothing red outside the panel
+ *        480 px and the card's width under 1024 px, 16 px row gap, the title semibold, the text area at prose width at
+ *        every width, its narrow rule after the input's, no side margins on the failure panel in a change form); no motion
+ *        and nothing red outside the panel in those rules; the two toasts' flex bases
  *
  * EXPECTED at Test Design: NC1 to NC17 fail at the first thing story 15 adds that the page lacks: the "New concept"
  * control (NC1 to NC16), or CH158 for a writer (NC17). NC18 at the missing ui/src/pages/explorer/NewConceptForm.jsx and
@@ -1285,7 +1285,7 @@ function valueOf(rules, selector, prop, media = null) {
   return v;
 }
 
-test('NC18: the files and the looks: the control in ConceptsTable alone; NewConceptForm on the shared pieces; the shared form\'s rules fixed once to the drawing\'s values (owner decision 1); the concept form\'s block; the toasts', () => {
+test('NC18: the files and the looks: the control in ConceptsTable alone; NewConceptForm on the shared pieces; the shared form\'s rules fixed once to the drawing\'s values (owner decision 1), the text area at prose width under 1024 px among them; no motion and nothing red in them; the toasts', () => {
   const src = (f) => fs.readFileSync(path.join(EXPLORER, f), 'utf8');
   const code = (f) => src(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   const wrong = [];
@@ -1296,7 +1296,6 @@ test('NC18: the files and the looks: the control in ConceptsTable alone; NewConc
     if (!/@tapestry\/conceptNames/.test(form) || !/previewOf/.test(form)) wrong.push('NewConceptForm.jsx previews through @tapestry/conceptNames\'s previewOf');
     if (!/useNameLookup\(\s*null\s*,[^)]*\{\s*of:\s*['"]concepts['"]\s*\}\s*\)/.test(form)) wrong.push('NewConceptForm.jsx calls useNameLookup(null, typed, onReadStatus, { of: \'concepts\' })');
     for (const piece of ['ChangeForm', 'ChangeFailure', 'NameTaken', 'useChange', 'conceptBox', 'conceptToast', 'conceptInputs']) if (!form.includes(piece)) wrong.push(`NewConceptForm.jsx uses ${piece}`);
-    if (!/explorer-concept-form/.test(form)) wrong.push('NewConceptForm.jsx passes className explorer-concept-form to ChangeForm');
   }
   const page = code('ConceptsPage.jsx');
   if (!/<ConceptsTable[^>]*\brole\b/.test(page)) wrong.push('ConceptsPage.jsx reads role from the outlet context and passes it to ConceptsTable');
@@ -1318,6 +1317,7 @@ test('NC18: the files and the looks: the control in ConceptsTable alone; NewConc
     ['.explorer .explorer-change-form .explorer-input', 'max-width', '480px', null, 'line 20 (.inp: max-width 480px)'],
     ['.explorer .explorer-change-form .explorer-input', 'max-width', 'none', 'max-width: 1023px', 'line 61 (under 1024 px, .nc-form .inp: max-width none)'],
     ['.explorer .explorer-change-form .explorer-textarea', 'max-width', 'var(--container-prose)', null, 'line 208 (the text area at prose width)'],
+    ['.explorer .explorer-change-form .explorer-textarea', 'max-width', 'var(--container-prose)', 'max-width: 1023px', 'line 208 (the text area keeps prose width under 1024 px: its max-width is set on the element itself, which line 61\'s .inp rule does not reach)'],
     ['.explorer .explorer-change-fields', 'gap', 'var(--space-4)', null, 'lines 35 and 199 (16 px between items)'],
     ['.explorer .explorer-change-title', 'font-weight', 'var(--font-weight-semibold)', null, 'line 117 (the title at weight 600)'],
   ];
@@ -1332,13 +1332,22 @@ test('NC18: the files and the looks: the control in ConceptsTable alone; NewConc
   const flush = rules.filter((r, i) => !r.media && /margin\s*:\s*0\s*(;|$)/.test(r.body.trim() + ';') && selectorsOf(r).some((s) => /explorer-change-form/.test(s) && /explorer-(change-)?failure/.test(s)
     && (specificity(s) > specificity('.explorer .explorer-table-card .explorer-failure') || (specificity(s) === specificity('.explorer .explorer-table-card .explorer-failure') && i > cardAt))));
   if (!flush.length) wrong.push('the failure panel inside a change form has no side margins (margin: 0), by a rule that beats .explorer .explorer-table-card .explorer-failure, as NewConcept.dc.html line 50 (.nc-panel has no margin) draws it');
-  // The concept form's own block, and the toasts' sentence bases (lines 309 and 320).
-  const own = rules.filter((r) => /explorer-concept-form/.test(r.sel));
-  if (!own.length) wrong.push('explorer.css has a .explorer-concept-form block (ADR Implementation notes)');
-  const motion = own.filter((r) => /transition|animation/.test(r.body));
-  if (motion.length) wrong.push('no motion in the concept form');
-  const red = own.filter((r) => /destructive|tone-red|#[0-9a-f]{3,6}\b|rgb\(/i.test(r.body));
-  if (red.length) wrong.push(`nothing red and no colour literal in the concept form: ${red.map((r) => r.sel).join(', ')}`);
+  // Under 1024 px a text area carries .explorer-input too, and the two shared rules have equal specificity, so the text
+  // area's rule must come after the input's max-width: none in the 1023px block, or the text area loses prose width.
+  const narrowAt = (sel, value) => rules.map((r, i) => (r.media && r.media.includes('max-width: 1023px') && selectorsOf(r).includes(sel)
+    && ((r.body.match(/(?:^|;)\s*max-width\s*:\s*([^;]+)/) || [])[1] || '').trim() === value ? i : -1)).filter((i) => i >= 0);
+  const inputNone = narrowAt('.explorer .explorer-change-form .explorer-input', 'none');
+  const textareaProse = narrowAt('.explorer .explorer-change-form .explorer-textarea', 'var(--container-prose)');
+  if (!inputNone.length || !textareaProse.length || Math.max(...textareaProse) < Math.max(...inputNone)) wrong.push(`under 1024 px the shared .explorer .explorer-change-form .explorer-textarea { max-width: var(--container-prose) } comes after .explorer .explorer-change-form .explorer-input { max-width: none } (equal specificity: the later rule wins); rule positions: input ${show(inputNone)}, text area ${show(textareaProse)}`);
+  // No motion, and nothing red but the failure panel, in the shared change form's rules (story AC "Looks and reach"). The
+  // concept form has no block of its own: owner decision 1 draws it with the shared rules alone (review round 1, blocking 1).
+  const shared = rules.filter((r) => selectorsOf(r).some((x) => /explorer-change-(form|fields|title)/.test(x)));
+  const motion = shared.filter((r) => /transition|animation/.test(r.body));
+  if (motion.length) wrong.push(`no motion in the change form: ${motion.map((r) => r.sel).join(', ')}`);
+  const red = shared.filter((r) => !/failure/.test(r.sel) && /destructive|tone-red|#[0-9a-f]{3,6}\b|rgb\(/i.test(r.body));
+  if (red.length) wrong.push(`nothing red and no colour literal in the change form outside its failure panel: ${red.map((r) => r.sel).join(', ')}`);
+  if (!shared.length) wrong.push('explorer.css holds the shared change form\'s rules');
+  // The toasts' sentence bases (lines 310 and 320).
   const toastBases = rules.filter((r) => /explorer-toast/.test(r.sel)).map((r) => (r.body.match(/flex\s*:\s*1 1 (\d+)px/) || [])[1]).filter(Boolean);
   for (const basis of ['200', '320']) if (!toastBases.includes(basis)) wrong.push(`a toast's sentence takes flex: 1 1 ${basis}px, as NewConcept.dc.html line ${basis === '200' ? 310 : 320} draws it; the toast rules hold ${show(toastBases)}`);
   // The drawing still draws what these values are read from.

@@ -40,7 +40,7 @@ The operation suites are found by `test/operations.test.js` on their own. The tw
 | | `key-in-use` carries its holder; `Refusal` copies it; the schema documents it; `answerOf` passes `input` and `holder`, never `error` | KH1 to KH3, NL9 | integration, unit |
 | | the reason codes behind CH154 (`nameReason`) | NR5 | unit |
 | **An empty Concepts table, for a writer**: CH158 for the owner and an admin, "New concept" still in the head; L16 for any other reader | NC17 | page | rendered |
-| **Looks and reach**: input up to 480px and the card's width under 1024px; 16px between rows; the title an h3 in the body type at weight 600; the text area at prose width; no side margins on the failure panel in a change form (owner decision 1); the concept form's block with no motion and nothing red; the toasts' flex bases; the toast's role `status` and the panel's role `alert` | NC18 (CSS and files), NC9 to NC16 (roles), NC12 (the 2px edge class) | page | static, rendered |
+| **Looks and reach**: input up to 480px and the card's width under 1024px; 16px between rows; the title an h3 in the body type at weight 600; the text area at prose width at every width; no side margins on the failure panel in a change form (owner decision 1); no motion and nothing red but the failure panel in the shared change form's rules; the toasts' flex bases; the toast's role `status` and the panel's role `alert` | NC18 (CSS and files), NC9 to NC16 (roles), NC12 (the 2px edge class) | page | static, rendered |
 | **Words**: CH2 and CH144 to CH158 held to the words file | NW1 (and the existing W2 in `tapestry-explorer-lib.test.js`, which holds every WORDS id) | lib | unit |
 
 **Counts per criterion** (a test counted under each criterion it covers): who sees the control 1; the form 11 (NC2 to NC4, NC8, NL1, NR1 to NR6); the name is taken 14 (NC5, NC6, NL2, NL3, LC1 to LC10); already made here 4 (NC7, NL4, KH4, plus LC5); made 4 (NC8, NC9, NC10, NL5); found only at the end 2 (NC11, NL6); refused 13 (NC12 to NC16, NL7 to NL9, KH1 to KH3, NR5); empty table for a writer 1 (NC17); looks and reach 1 (NC18, plus role and edge checks inside NC9 to NC16); words 1 (NW1).
@@ -56,7 +56,7 @@ The looks are pinned to `NewConcept.dc.html` by line, and NC18 checks that the d
 | failure panel with no margin | 50 (`.nc-panel`) | a rule over a failure panel inside `.explorer-change-form` with `margin: 0`, more specific than (or later than, at equal specificity) `.explorer .explorer-table-card .explorer-failure` |
 | under 1024px, input `max-width: none` | 58 to 61 | the same selector `{ max-width: none }` inside `@media (max-width: 1023px)` |
 | the title `class="body"`, weight 600 | 117 | the title an `h3` with class `body` (NC2); `.explorer .explorer-change-title { font-weight: var(--font-weight-semibold) }` |
-| the text area at prose width | 208 | `.explorer .explorer-change-form .explorer-textarea { max-width: var(--container-prose) }` |
+| the text area at prose width | 208 | `.explorer .explorer-change-form .explorer-textarea { max-width: var(--container-prose) }`, outside and inside `@media (max-width: 1023px)`, the narrow one after the input's `max-width: none` (change 9 below) |
 | the made toast's sentence `flex: 1 1 200px`, its tick | 310, 309 | a toast rule with `flex: 1 1 200px`; NC9 counts the tick |
 | the "Nothing changed" toast's sentence `flex: 1 1 320px`, no tick | 320 | a toast rule with `flex: 1 1 320px`; NC11 counts no tick |
 
@@ -164,6 +164,15 @@ In older suites:
    - The command line, under a new row kind, `call`. HM20 holds a `call` row to its operation: each flag must be an input of that operation, and each written-out value must be in that input's enum. A throwaway copy with `--kind <x> --of elements` failed HM20 on both counts, so the check is real.
 
 Owner decision 1 still changes no existing test. Changes 5 to 7 come from the control, the write and CH158, not from the shared form's looks.
+
+Review round 1 (`engineering-team/reviews/tapestry-explorer-change/15-make-a-concept.md`, blocking 1) applied owner decision 1 fully. In dd18a66f9, the text area's prose width under 1024px moved into the shared change-form rules, and the empty `.explorer-concept-form` block was removed. NC18 still required that block, so it was re-aimed:
+
+9. **NC18, re-aimed at the shared rules.**
+   - **Added:** inside `@media (max-width: 1023px)`, `.explorer .explorer-change-form .explorer-textarea { max-width: var(--container-prose) }`. It must stand after `.explorer .explorer-change-form .explorer-input { max-width: none }`, because both have equal specificity and a text area carries both classes, so the later rule wins. A throwaway copy of `explorer.css` with the two rules swapped failed NC18 with that message, so the order check is real.
+   - **Dropped:** the check that `explorer.css` has a `.explorer-concept-form` block. Owner decision 1 draws the concept form with the shared rules alone, so there is no such block to require.
+   - **Dropped:** the check that `NewConceptForm.jsx` passes `className="explorer-concept-form"`. No rule styles that class any more, so the check pinned nothing a reader sees. The check that `ChangeForm` takes an optional `className` stays, since `ChangeForm`'s props are shared.
+   - **Re-aimed, not dropped:** "no motion" and "nothing red" used to read only the concept form's block. They now read every shared rule whose selector names `.explorer-change-form`, `.explorer-change-fields` or `.explorer-change-title`, with the failure panel allowed its red. This keeps the story's "Looks and reach" criterion checked. None of those rules has motion or red today.
+   - The test's name and the suite's header describe NC18 that way now.
 
 ## Verification
 
