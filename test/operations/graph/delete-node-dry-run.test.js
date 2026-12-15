@@ -152,6 +152,8 @@ test('DR1: a dry run of rich answers would-delete, with what the delete would ta
   assert(Array.isArray(d.reasons) && d.reasons.length === 0, `reasons empty; got ${show(d.reasons)}`);
   assert(d.deletion === null && d.change === null, `no deletion, and no change entry; got ${show({ deletion: d.deletion, change: d.change })}`);
   assert(/^Nothing changed: a dry run\./.test(String(d.note)) && /would stay/.test(String(d.note)), `the note says nothing changed, and what would stay; got ${show(d.note)}`);
+  assert(d.cacheRemains === true && /export retract/.test(String(d.note)) && /cache rebuild/.test(String(d.note)),
+    `the note names export retract, which takes the letter back, and cache rebuild, which drops the cached copy, as the delete's note does; got ${show({ c: d.cacheRemains, note: d.note })}`);
   const a = await dryOk('admin');
   assert(a.outcome === 'would-delete' && a.node.tapestryKey === k.gizmo, `an admin's dry run answers too; got ${show(a).slice(0, 300)}`);
 });
