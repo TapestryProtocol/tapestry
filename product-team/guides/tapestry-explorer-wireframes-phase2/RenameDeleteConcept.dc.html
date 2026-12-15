@@ -97,6 +97,7 @@ body{margin:0}
 <button type="button" class="tc" aria-pressed="{{ isConfirm }}" onClick="{{ goConfirm }}">8 Delete cat?</button>
 <button type="button" class="tc" aria-pressed="{{ isBlocked }}" onClick="{{ goBlocked }}">9 Delete blocked</button>
 <button type="button" class="tc" aria-pressed="{{ isDeleted }}" onClick="{{ goDeleted }}">10 Deleted: the Concepts page</button>
+<button type="button" class="tc" aria-pressed="{{ isPluralOnly }}" onClick="{{ goPluralOnly }}">11 No concept key in the JSON: the plural alone</button>
 <span style="flex: 1 1 auto;"></span>
 <button type="button" class="tc" aria-pressed="{{ isLight }}" onClick="{{ goLight }}">Light</button>
 <button type="button" class="tc" aria-pressed="{{ dark }}" onClick="{{ goDark }}">Dark</button>
@@ -138,6 +139,10 @@ body{margin:0}
 <form aria-labelledby="rdc-form-t" class="card rdc-place rdc-form">
 <h2 id="rdc-form-t" class="h4">Rename the concept cat</h2>
 
+<sc-if value="{{ isPluralOnly }}" hint-placeholder-val="{{ false }}">
+<p id="rdc-why" class="body-small rdc-line">Only the plural of the concept <span style="font-weight: 600;">cat</span> can change here. Its JSON holds no concept key, so the concept key <span class="mono">cat</span> comes from its name. Its elements keep their fields under <span class="mono">cat</span>. A new name would give <span style="font-weight: 600;">cat</span> a new concept key, and those fields would stop showing. Each element's JSON would still hold them.</p>
+</sc-if>
+
 <sc-if value="{{ isKeyInUse }}" hint-placeholder-val="{{ false }}">
 <div role="alert" aria-labelledby="rdc-kt" class="rdc-panel">
 <p id="rdc-kt" class="body rdc-panel-title">The concept cat keeps its name</p>
@@ -145,6 +150,7 @@ body{margin:0}
 </div>
 </sc-if>
 
+<sc-if value="{{ hasName }}" hint-placeholder-val="{{ true }}">
 <div class="rdc-group">
 <label for="rdc-name" class="body-small" style="font-weight: 600;">Name <span style="font-weight: 500;">· required</span></label>
 <input id="rdc-name" class="{{ nameClass }}" value="{{ typedName }}" autocomplete="off" aria-describedby="{{ nameDescribedBy }}" disabled="{{ saving }}">
@@ -160,13 +166,13 @@ body{margin:0}
 </div>
 </sc-if>
 </div>
+</sc-if>
 
 <div class="rdc-group">
 <label for="rdc-plural" class="body-small" style="font-weight: 600;">Plural <span style="font-weight: 500;">· required</span></label>
 <input id="rdc-plural" class="{{ pluralClass }}" value="{{ typedPlural }}" autocomplete="off" aria-invalid="{{ pluralInvalid }}" aria-describedby="{{ pluralDescribedBy }}" disabled="{{ saving }}">
 <sc-if value="{{ isBadPlural }}" hint-placeholder-val="{{ false }}"><p id="rdc-plural-problem" class="body-small rdc-line"><span style="font-weight: 600;">Needs a change:</span> a concept needs a plural.</p></sc-if>
 <sc-if value="{{ keyStays }}" hint-placeholder-val="{{ true }}"><p id="rdc-keys" class="body-small rdc-line">The slug <span class="mono">cat</span> and the concept key <span class="mono">cat</span> stay as they are, so the elements of <span style="font-weight: 600;">cat</span> and the JSON Schema of <span style="font-weight: 600;">cat</span> go on working.</p></sc-if>
-<sc-if value="{{ isKeyInUse }}" hint-placeholder-val="{{ false }}"><p id="rdc-keys" class="body-small rdc-line">The JSON of the concept <span style="font-weight: 600;">cat</span> holds no concept key, so renaming <span style="font-weight: 600;">cat</span> to dog house changes the concept key from <span class="mono">cat</span> to <span class="mono">dogHouse</span>.</p></sc-if>
 </div>
 
 <div class="rdc-buttons">
@@ -283,7 +289,7 @@ body{margin:0}
 </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"step":{"editor":"enum","options":["title","firmware","form","box","badPlural","keyInUse","renamed","confirm","blocked","deleted"],"default":"title"},"$preview":{"width":1440,"height":1300}}'>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"step":{"editor":"enum","options":["title","firmware","form","box","badPlural","keyInUse","renamed","confirm","blocked","deleted","pluralOnly"],"default":"title"},"$preview":{"width":1440,"height":1300}}'>
 class Component extends DCLogic {
 renderVals() {
 const s = this.state || {};
@@ -294,14 +300,16 @@ const is = (x) => step === x;
 const any = (...xs) => xs.indexOf(step) !== -1;
 const go = (x) => () => this.setState({ step: x, saving: false, toastClosed: false });
 const saving = !!s.saving && is('form');
-const formOpen = any('form', 'box', 'badPlural', 'keyInUse');
+const formOpen = any('form', 'box', 'badPlural', 'keyInUse', 'pluralOnly');
+// State 11: cat's JSON holds no concept key, so the form offers the Plural alone, with CH303 over it (ADR 0011, owner
+// decision 1). The Plural is as the page read it, so the filled button stands disabled.
 // The concept on the page: cat (made by you); set (comes with the firmware); barn cat once renamed.
 const name = is('firmware') ? 'set' : is('renamed') ? 'barn cat' : 'cat';
 const plural = is('firmware') ? 'sets' : is('renamed') ? 'barn cats' : 'cats';
 const TYPED = { form: ['barn cat', 'barn cats'], box: ['pet', 'pets'], badPlural: ['barn cat', ''], keyInUse: ['dog house', 'dog houses'] };
 const typed = TYPED[step] || ['cat', 'cats'];
 const SAVE = { form: 'Rename cat to barn cat', box: 'Rename cat to pet', badPlural: 'Rename cat to barn cat', keyInUse: 'Rename cat to dog house' };
-const keyLine = 'rdc-keys';
+const keyLine = is('pluralOnly') ? 'rdc-why' : 'rdc-keys';
 return {
 rootClass: 'explorer' + (dark ? ' dark' : '') + (narrow ? ' rdc-narrow' : ''),
 wordmark: dark ? '/_blob/3bf593f8371ee79185a763061f8a7aa8' : '/_blob/b9d74f29681bb36c859eacf9673f966e',
@@ -319,6 +327,8 @@ isRenamed: is('renamed'),
 isConfirm: is('confirm'),
 isBlocked: is('blocked'),
 isDeleted: is('deleted'),
+isPluralOnly: is('pluralOnly'),
+hasName: !is('pluralOnly'),
 onConcept: !is('deleted'),
 hasControls: !is('firmware'),
 name: name,
@@ -338,12 +348,14 @@ typedName: typed[0],
 typedPlural: typed[1],
 nameClass: is('keyInUse') ? 'inp rdc-focus' : is('form') && !saving ? 'inp rdc-focus' : 'inp',
 nameDescribedBy: is('box') ? 'rdc-box-first' : '',
-pluralClass: is('badPlural') ? 'inp rdc-invalid rdc-focus' : 'inp',
+pluralClass: is('badPlural') ? 'inp rdc-invalid rdc-focus' : is('pluralOnly') ? 'inp rdc-focus' : 'inp',
 pluralInvalid: is('badPlural') ? 'true' : 'false',
 pluralDescribedBy: is('badPlural') ? 'rdc-plural-problem ' + keyLine : keyLine,
-keyStays: any('form', 'box', 'badPlural'),
+// CH281's first form. In state 6 it still reads as the page read the concept: key-in-use comes only when the JSON
+// lost its concept key after that read, and the panel says what the server found.
+keyStays: any('form', 'box', 'badPlural', 'keyInUse'),
 saving: saving,
-saveDisabled: saving,
+saveDisabled: saving || is('pluralOnly'),
 saveLabel: saving ? 'Saving cat…' : (SAVE[step] || 'Rename cat'),
 save: () => this.setState({ saving: true }),
 showToast: any('renamed', 'deleted') && !s.toastClosed,
@@ -359,6 +371,7 @@ goRenamed: go('renamed'),
 goConfirm: go('confirm'),
 goBlocked: go('blocked'),
 goDeleted: go('deleted'),
+goPluralOnly: go('pluralOnly'),
 goLight: () => this.setState({ dark: false }),
 goDark: () => this.setState({ dark: true }),
 toggleNarrow: () => this.setState({ narrow: !narrow })

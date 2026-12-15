@@ -14,7 +14,7 @@ Story 11 (Loom A12.13) puts "Rename {concept}" (CH12) and "Delete {concept}…" 
 - The story's ten criteria.
 - The design guide's subsection "Renaming and deleting a concept (A12.13)", decisions 44 to 48 (approved 2026-12-15).
 - Words CH12, CH13, CH16, CH27, CH32, CH34, CH43, CH47, CH50, CH52 to CH60, CH64, CH122 to CH125, CH142, CH280 to CH302, X33, and story 15's CH144, CH148, CH149, CH153, CH154.
-- The drawing `product-team/guides/tapestry-explorer-wireframes-phase2/RenameDeleteConcept.dc.html`, ten states, Light, Dark and 760 px.
+- The drawing `product-team/guides/tapestry-explorer-wireframes-phase2/RenameDeleteConcept.dc.html`, eleven states, Light, Dark and 760 px.
 
 Every look in this ADR points at that drawing's CSS and does not restate it (ledger `2026-12-15-restated-design-loses-details`).
 
@@ -384,7 +384,7 @@ The drawing is the reference. The Implementer builds to `RenameDeleteConcept.dc.
 - `.rdc-panel`, `.rdc-reasons`;
 - its `@media (max-width: 1023px)` block, the Explorer's narrow rule.
 
-The Implementer compares each of the ten states in Light, Dark and at 760 px before handing over.
+The Implementer compares each of the eleven states in Light, Dark and at 760 px before handing over.
 
 | Shared class | Drawing |
 |---|---|
