@@ -80,6 +80,9 @@
  * update-property, to S4's addresses (its read, describe-properties, Advanced already sends). EXPECTED NOW (change #6,
  * pre-implementation): S4's address test fails and names /api/tapestry/graph/update-property, which no Explorer file
  * names yet; the other tests pass.
+ * Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008) adds list-relationship-types, add-relationship,
+ * remove-relationship and batch to S4's addresses. EXPECTED NOW (change #8, pre-implementation): S4's address test
+ * fails and names those four, which no Explorer file names yet; the other tests pass.
  */
 
 const fs = require('fs');
@@ -161,6 +164,12 @@ const ADDRESSES = [
   // Story tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007 Decisions 1 and 5): a word's page asks
   // delete-node's dry run whether "Delete {name}…" shows, and the confirm card sends it, both through useChange.js (WRITER).
   '/api/tapestry/graph/delete-node',
+  // Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008 Decisions 1 and 5 to 8): a word's Relationships
+  // tab reads list-relationship-types for which rows take a control, the chooser over the whole graph reads
+  // search-explorer (listed above), and the tab sends add-relationship, remove-relationship and a move's batch through
+  // useChange.js (WRITER).
+  '/api/tapestry/graph/list-relationship-types', '/api/tapestry/graph/add-relationship', '/api/tapestry/graph/remove-relationship',
+  '/api/tapestry/graph/batch',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.
