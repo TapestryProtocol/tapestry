@@ -733,9 +733,9 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH120 | its sentence, for `firmware-link` | "Firmware puts {name} in {parent}, and reinstalling firmware would put it back. Only a change to the firmware moves it." | as CH113 |
 | CH121 | its sentence, for `peer-link` | "{author} put {name} in {parent}, so the next read of their sets would put it back." | {author}: in the words of the kind line: a public key cut to 8 characters and "…" |
 | CH122 | a row of the blocked delete card of a set, for `not-empty` | "{name} holds {count}. Move them out, or delete them, first." | as CH119 |
-| CH123 | the same, for `in-use` | "{count} fields take their values from {name}, or name it. Change those fields first." | {count}: the count `delete-set` reports |
+| CH123 | the same, for `in-use`. Two forms: for one field, then for more | "1 field takes its values from {name}, or names it. Change that field first." · "{count} fields take their values from {name}, or name it. Change those fields first." | {count}: the count `delete-set` reports |
 | CH124 | the same, for `claimed` | "Another author's letter points at {name}, so the next read of their letters would bring it back." | none |
-| CH125 | the same, for `still-linked` | "{name} has {count} other relationships. Remove them on its Relationships tab first." | {count}: as above |
+| CH125 | the same, for `still-linked`. Two forms: for one relationship, then for more | "{name} has 1 other relationship. Remove it on its Relationships tab first." · "{name} has {count} other relationships. Remove them on its Relationships tab first." | {count}: as above |
 | CH126 | the toast after a set was deleted, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** The set {name} was deleted." | as CH110 |
 | CH127 | the accessible name of "Move {name} to another set" (CH11) | "Move {name} out of {set} to another set" | {set}: the set it leaves |
 | CH128 | the title of the move card on a word's page | "Move {name} out of {set}" | as above |
@@ -754,6 +754,8 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH141 | CH87 before all three parts are chosen, disabled | "Add the relationship" | none |
 | CH142 | the row of a delete confirm card that counts the tags that go | "1 tag" · "{n} tags", followed by the tags' names when the dry run gives them: "1 tag: pet" | {n}: the tag count |
 | CH143 | the caption of the chooser of a concept's superset and sets (CH104, CH114, CH129) | "The sets of the concept **{concept}**, and its superset." | {concept}: the concept |
+| CH144 | the toast when the set already sat in the set chosen (`already-linked`), followed by "Close" (CH64) | "Nothing changed. {name} already sits in {parent}." | as CH115 |
+| CH145 | the toast when the set was already out of that set (`already-unlinked`), followed by "Close" (CH64) | "Nothing changed. {name} no longer sat in {parent}." | as CH116 |
 
 **First-version strings in Phase 2.** For a reader who sees change controls, three strings take these forms.
 
