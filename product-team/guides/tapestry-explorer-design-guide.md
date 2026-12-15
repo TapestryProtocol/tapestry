@@ -3017,7 +3017,7 @@ The owner has settled one point, and it stands here so that the record is whole:
 
 This section adds to the guide. It changes nothing above it except principle 1 and the four strings named under "Strings that change". Every rule above still binds a screen that changes the graph: one accent, no icon kit, 44 px targets, the 2 px focus outline, Light and Dark, no motion, tokens only.
 
-**Where the screens are.** Ten screens stand on their own canvas, "Tapestry Explorer: changing the graph, the shared pieces": https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd. The folder [tapestry-explorer-wireframes-phase2](./tapestry-explorer-wireframes-phase2/) beside this guide holds a copy of each screen's file. The screens use the Explorer's own token files, `explorer-tokens.css` and `explorer-own-tokens.css`, as the built Explorer does. An eleventh screen, [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionOptional.dc.html), came with the design addition of 2026-12-15 ("A required description, made optional"). It stands in the folder and is not yet on the canvas.
+**Where the screens are.** Ten screens stand on their own canvas, "Tapestry Explorer: changing the graph, the shared pieces": https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd. The folder [tapestry-explorer-wireframes-phase2](./tapestry-explorer-wireframes-phase2/) beside this guide holds a copy of each screen's file. The screens use the Explorer's own token files, `explorer-tokens.css` and `explorer-own-tokens.css`, as the built Explorer does. An eleventh screen, [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionOptional.dc.html), came with the design addition of 2026-12-15 ("A required description, made optional"). It stands in the folder and is not yet on the canvas. Three more, [Relationships](./tapestry-explorer-wireframes-phase2/Relationships.dc.html), [Sets](./tapestry-explorer-wireframes-phase2/Sets.dc.html) and [MoveElement](./tapestry-explorer-wireframes-phase2/MoveElement.dc.html), came with the design addition of the same day for relationships, sets and moving an element, and stand there too.
 
 **Where the words are.** The new strings stand in the words file under the family CH (section 4.9 there). This section cites them by id.
 
@@ -3045,8 +3045,8 @@ A change control is a text control (the look above: 44 px, `body-small`, `--text
 | A new field | P7, in the edit form | the foot of the form | CH4 | `add-property` | A12.8 |
 | Concepts {name} is an element of | P7, a word | head of that card, and one control beside each concept | CH5, CH6 | `add-to-concept`, `remove-from-concept` | A12.7 |
 | A concept's properties | P5, Properties tab | head of the Properties card | CH7 | `add-property`, `update-property`, `remove-property` | A12.9 |
-| Relationships | P7 or P5, Relationships tab | head of the table card, and one control at the end of each row | CH8, CH9 | `add-relationship`, `remove-relationship` | A12.10 |
-| Sets | P5, Sets tab | head of the Sets card | CH10 | `create-set`, `delete-set` | A12.11 |
+| Relationships | P7, a word's Relationships tab | head of the table card, and two controls at the end of each row | CH8, CH95, CH9 | `add-relationship`, `remove-relationship`, `batch` | A12.10 |
+| Sets | P5, Sets tab | head of the Sets card, and two controls at the end of each row but the superset's | CH10, CH110, CH111 | `create-set`, `link-set`, `unlink-set`, `delete-set` | A12.11 |
 | Moving an element | P7, a word | beside the set in "Concepts {name} is an element of" | CH11 | `move-element` | A12.12 |
 | Renaming or deleting a concept | P5, a concept | right end of the title row | CH12, CH13 | `update-concept`, `delete-concept` | A12.13 |
 | Deleting a node | P7, a word | right end of the title row | CH14 | `delete-node` | A12.14 |
@@ -3262,6 +3262,126 @@ For Architecture, not for the page:
 
 Screen: [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionOptional.dc.html). The strip at its top switches between six states and between Light and Dark: the offer; making optional; made optional, with its toast; after a blank description; refused, because the owner protects **dog**; and a concept another author made. Pressing the offer in the first or the fourth state shows the second. The strip is not part of the page.
 
+### Relationships, sets and moving an element
+
+**Status:** design addition, 2026-12-15, for the Loom tasks A12.10 (relationships), A12.11 (sets) and A12.12 (moving an element), with what deleting a node (A12.14) still needed beyond "Confirm before a destructive change". The owner asked for it to be built on its recommendations without waiting for review, as with decisions 1 to 12. David and Vinney may still comment, and a change they ask for becomes a follow-up. Decisions 13 to 20 below list its calls.
+
+The pieces above do most of the work: the control at the right end of a card's head or a row, the form in place, the chooser, the toast, the failure panel and the refusal in the reader's words. This addition says what each of the three tasks shows with them, and adds one piece they need: a chooser over the whole graph. The strings are CH74 to CH143 in the words file. Screens: [Relationships](./tapestry-explorer-wireframes-phase2/Relationships.dc.html), [Sets](./tapestry-explorer-wireframes-phase2/Sets.dc.html) and [MoveElement](./tapestry-explorer-wireframes-phase2/MoveElement.dc.html), in the folder and not yet on the canvas. Each has a strip at its top that switches between its states and between Light and Dark.
+
+#### The chooser over the whole graph
+
+The chooser of "The chooser" above lists one concept's elements. Adding a relationship and moving one of its ends need a node from anywhere in the graph, so this chooser looks the reader's words up instead of listing.
+
+- **The same card.** A floating card under its button, 400 px wide or the width of the cell if that is less, with the filter box at its top (CH30) and 44 px rows.
+- **It lists nothing until the reader types.** After a short pause in the typing, it looks the words up with `search-explorer`, the read the Explorer's search box already uses, and shows its first 10 results. Each row has the node's name, one line with its kind and the concept it is an element of, and its tapestryKey cut to 8 characters in mono at the right. Past 10 results the last line reads CH76, so the reader types more instead of scrolling.
+- **Its caption** is CH75 while the box is empty, and CH77 when nothing matches.
+- **What it cannot find.** `search-explorer` finds concepts and words, and leaves out tag nodes, person nodes, placeholders and nodes outside every concept. The caption says so (CH75), and those nodes stay reachable from the command line.
+- Esc closes it and returns focus to its button. Choosing closes it too, and the button then reads the chosen node's name.
+
+#### Relationships (A12.10)
+
+The controls stand on a word's Relationships tab (P7), whose table lists the relationships that start or end at the word, with the columns "Relationship type", "The other node" and "Its kind". A concept's Relationships tab (P5) lists the relationships of the concept's own graphs and class thread, which firmware and the concept operations make, so it shows no change control.
+
+**Which rows take a control.** `add-relationship` and `remove-relationship` take only a type the graph declares, as an element of the concept **relationship type**, and never a type reserved for another operation or the nostr import: every type firmware declares (the rule `relationship-type-allowed`). A row of a reserved type shows no control, by the rule that a control the operation would refuse every time does not show. When the table holds such a row, the line CH74 stands under the card's caption, so a reader who finds no control on a row knows why.
+
+**Add a relationship** (CH8, at the right end of the card's head) opens a form at the top of the card, titled CH78, with three parts in this order:
+
+1. **Which way it runs.** Two radio buttons under the label CH79: CH80 and CH81. CH80 is chosen when the form opens.
+2. **Its type.** A secondary button CH82 opens the chooser of "The chooser" above, over the elements of the concept **relationship type** whose types the operations take. Each row shows the element's name, and its type in mono at the right, as the table writes it. Its caption is CH83. When the graph declares no such type, the button does not show: the line CH84 stands in its place, with the text control "New element" (CH1), which opens the concept **relationship type** on its Elements tab with the form of a new element open.
+3. **The other node.** A secondary button CH85 opens the chooser over the whole graph.
+
+Once all three are chosen, the line CH86 says the relationship the form will add, with its type in mono. The filled button reads CH87; until all three are chosen it reads CH141, disabled, and the line is not there. "Cancel" (CH27) follows it.
+
+- **Added.** The form closes, the table reads the graph again, and the toast reads CH88 with "See the change" (CH34) and "Close" (CH64).
+- **Already there** (`already-there`): the toast reads CH89. It is not a failure.
+- **Refused.** The failure panel at the top of the form, titled "Not saved" (CH43). For `unknown-node`, the node the reader chose has left the graph since the chooser read it: CH90, and the reader chooses again. For `protected-concept`, CH47. When the Explorer could not reach the graph, CH52 with "Try again". For any other code, `undeclared-type` and `reserved-type` among them when another reader changed the types while the form was open, CH54 with "Show the technical details".
+- A relationship carries no reason and no properties here: `add-relationship` takes only its two ends and its type.
+
+**Remove** (CH9) stands at the end of each row that takes a control. It asks nothing first ("Confirm before a destructive change": the operation records the removal in a change entry, and the reader sees at once what changed).
+
+- **While it goes,** the control reads CH91 in `--text-muted` with `aria-disabled="true"`, so focus stays on it, and the row's other control ignores presses.
+- **Removed.** The table reads the graph again and the toast reads CH92. Focus moves to the card's head, since the row is gone.
+- **Already gone** (`already-gone`): the toast reads CH93, and the table reads the graph again.
+- **Refused.** A failure panel stands at the top of the card, above the table, titled CH94, with the sentence by code as above.
+
+**Move** (CH95) stands before "Remove" at the end of the same rows. It moves the row's other end, the node in "The other node", and keeps the word whose page this is at its end: a relationship moved off this word would leave this page, so the way to move the word's own end is from the other node's page.
+
+- Pressing it opens a card in place under the row, the place a row's confirm card takes. Its title is CH96, and the control takes the body color and semibold while the card is open.
+- In the card, a secondary button CH97 opens the chooser over the whole graph. Once a node is chosen, the line CH98 says the relationship it becomes. The filled button reads CH99, then "Cancel" (CH27). Esc closes the chooser; with no chooser open, Esc does nothing, as in a form.
+- **One write.** The Explorer sends one `batch` of two steps: `remove-relationship` of the row, then `add-relationship` of the moved one. The batch runs both or neither, so no reader sees the relationship at both nodes, or at neither (task A12.3 added the removal step).
+- **Moved.** The card closes, the table reads the graph again, and the toast reads CH100.
+- **Refused.** The card becomes a failure panel titled CH101, with the sentence by code as above, and the relationship stays where it was.
+- **Properties are not carried.** The moved relationship is a new one, and `add-relationship` gives it no properties. A relationship made by `add-relationship` has none to lose. When the row's relationship holds properties, the card says so under its title (CH102), naming them, before the reader moves it.
+
+Screen: [Relationships](./tapestry-explorer-wireframes-phase2/Relationships.dc.html).
+
+#### Sets (A12.11)
+
+The controls stand on a concept's Sets tab (P5), whose table lists every set the concept's class thread reaches, its superset first, with the columns "Name", "Sits inside" and "Elements directly in it".
+
+**New set** (CH10, at the right end of the card's head) opens a form at the top of the card, titled CH103:
+
+- Name, required (CH16), and the line "Its slug will be {slug}, made from the name." (CH17).
+- Description, a text area, not required.
+- "Put it directly in" (CH104): a secondary button that opens the chooser over the concept's superset and its sets, the rows of the table, with the caption CH143. The superset is chosen when the form opens, and its row in the chooser carries the caption "superset" (X183).
+- The filled button CH105, then "Cancel".
+- **Made.** The form closes, the table reads the graph again, and the toast reads CH106 with "Open {name}" (CH36), "See the change" and "Close".
+- **Already made** (`already-exists`, this instance's own set of that name directly in the chosen parent): the toast reads CH107 with "Open {name}" opening that set.
+- **A name that does not work** (`bad-name`) stands under the Name input as a field that needs a change, CH108, with the input's `aria-invalid` and `aria-describedby`, and focus moves to it. A description with a control character (`bad-description`) does the same with CH109. Any other refusal takes the panel at the top of the form, as for a new element.
+
+**A row's controls.** Each row but the superset's ends with two text controls: CH110, then CH111. The superset's row has none: a concept's superset is placed and deleted with its concept (task A12.13).
+
+**Change where {name} sits** (CH110) opens a card in place under the row, titled CH112. It lists each set the row's set sits directly in, one row each, with the control CH113 at its right end. Under the list, the secondary button CH114 opens the chooser over the concept's superset and sets, leaving out the set itself and the sets it already sits in, with the caption CH143. When the set sits in no set, the list reads "No set" (X148). Choosing one sends the change at once: the button names where it goes, and nothing else changes.
+
+- Each change goes as soon as it is pressed and asks nothing first. Neither deletes anything, and each is recorded in a change entry. Putting a set in another set is `link-set`. Taking it out is `unlink-set`.
+- **Put in.** The card reads the graph again and stays open, and the toast reads CH115.
+- **Taken out.** The card reads the graph again and stays open, and the toast reads CH116. When the set now sits in no set and holds nothing (`unlink-set` answers `reached: false`), the toast reads CH117 with the control "Delete {name}…" (CH111), which opens the delete confirmation on its row.
+- **Refused.** The card becomes a failure panel titled CH118. For `not-empty`, the set's last set may not go while it holds something: CH119, with the control CH114 as the way on. For a link firmware made (`firmware-link`) or one another author's letter claims (`peer-link`), CH120 or CH121, and the row of that link shows no control from then on, since the same press would be refused the same way. Otherwise the sentence by code as above.
+- **Only this concept's sets.** The chooser lists the concept's own superset and sets. Putting a set in another concept's set brings every element below it into that concept, and each must then fit that concept's JSON Schema. That change belongs with the work on a node in more than one concept, and this design leaves it out.
+
+**Delete {name}…** (CH111) stands on rows of this instance's own sets, and not on firmware's sets or another author's (`delete-set` refuses each every time). It opens the confirm card of "Confirm before a destructive change" under the row, from `delete-set`'s dry run:
+
+- **Would delete:** CH55 as its title, CH56 over the list of what goes (each link to a set it sits in, and its tags, CH142), CH58, then the filled button "Delete {name}" (CH59) and "Keep {name}" (CH60).
+- **Blocked:** the card becomes a failure panel titled CH50, one row for each reason with its count and its way on, and no delete button. The reasons and their words: elements, sets or concepts in it (`not-empty`, CH122); a field whose values are its elements, or that names it (`in-use`, CH123); another author's letter that points at it (`claimed`, CH124); and a relationship of another type between it and another node (`still-linked`, CH125). The Explorer does not send `withLinks`: a set's other relationships are removed one at a time, from its own Relationships tab.
+- **Deleted.** The card closes, the table reads the graph again, and the toast reads CH126 with "See the change" and "Close". Focus moves to the card's head, since the row is gone.
+
+Screen: [Sets](./tapestry-explorer-wireframes-phase2/Sets.dc.html).
+
+#### Moving an element (A12.12)
+
+The control stands on a word's page (P7), in the card "Concepts {name} is an element of", whose line for each concept says "An element of the concept **{concept}**. Directly in: {sets}." (X135).
+
+- **One control for each set the word is directly in,** after the set's name in that line: "Move {name} to another set" (CH11), whose accessible name names the set it leaves (CH127). A word directly in the concept's superset alone has one control, after the superset.
+- **It opens a card in place,** under that concept's line, titled CH128. Its secondary button CH129 opens the chooser over the concept's superset and its sets, leaving out the set the word leaves, with the caption CH143. The superset's row carries the caption "superset" (X183), so moving a word back up to the superset is one choice among the rest.
+- Once a set is chosen, the line CH130 says the move, the filled button reads CH131, then "Cancel" (CH27).
+- **One write.** `move-element` takes the word out of the one set and puts it in the other in one write, so no reader sees it in both, or in neither. The word stays an element of the same concepts, with the same fields.
+- **Moved.** The card closes, the card "Concepts {name} is an element of" reads the graph again, and the toast reads CH132 with "See the change" and "Close".
+- **Already moved** (`already-moved`): the toast reads CH133.
+- **Refused.** The card becomes a failure panel titled CH134. For a membership firmware made (`firmware-membership`), CH135. For one another author's letter claims (`author-claim`), CH136. Otherwise the sentence by code as above. After either of the two, the control of that set no longer shows, since the same press would be refused the same way.
+- **Across concepts.** `move-element` moves a word between the sets of one concept. A word that should be an element of another concept is added to it (task A12.7) and taken out of the first.
+
+Screen: [MoveElement](./tapestry-explorer-wireframes-phase2/MoveElement.dc.html).
+
+#### Deleting a node (A12.14)
+
+"Confirm before a destructive change" above designs the confirm card, from `delete-node`'s dry run (task A12.2). This part adds what comes before and after it.
+
+- **Who sees "Delete {name}…"** (CH14). It stands at the right end of the title row of the instance's own words only: not on another author's word, a person node, a placeholder, or one of firmware's own elements, and not on a concept header, a set, a property or a JSON Schema, each of which another operation deletes (`delete-node` refuses each every time).
+- **Blocked** (`holds-elements`): other nodes are elements of a concept through this word, as through a set. The failure panel CH50 has one row, CH137, with the first of them by name, and no delete button.
+- **Deleted.** The word's page is gone, so the Explorer opens the page of the first concept the word was an element of, as the dry run named it, on its Elements tab, and the toast reads CH138 with "See the change" (CH34) and "Close" (CH64). When the word's letter stays where it was sent (`letterRemains`), CH139 follows in the toast's sentence. Focus moves to the Elements card's head.
+- **Already gone** (`already-gone`): another reader deleted it first. The Explorer opens the same concept page, and the toast reads CH140 with "Close" alone.
+- **Any other refusal** takes the failure panel in the confirm card's place, titled "{name} is not deleted" (CH50's title), with the sentence by code as in "A refusal".
+
+#### Keyboard, focus, narrow width, Light and Dark
+
+Everything in "Keyboard, focus and names" and "A narrow window" holds here. In particular:
+
+- A form's or card's first control takes focus when it opens, and focus returns to the control that opened it when it closes. When the row that opened it is gone, focus moves to the card's head.
+- A row's controls stand in the tab order after the row's link, "Move" before "Remove", and "Change where {name} sits" before "Delete {name}…".
+- Each control's accessible name names what it acts on in full (CH9, CH95, CH127), since a screen reader reaching "Remove" alone cannot see its row.
+- Under 1024 px a row's controls fall under the row's text, at its left edge, still 44 px high. At 760 px nothing scrolls sideways.
+- Light and Dark draw the same states with the same words. No new color and no new token.
+
 ### Keyboard, focus and names
 
 - A form's first input takes focus when the form opens. On Cancel or a save, focus returns to the control that opened the form.
@@ -3311,3 +3431,15 @@ Four strings of the first version say that the Explorer only reads. From Phase 2
 10. **The offer to make a description optional asks nothing first** (design addition, 2026-12-15). Recommended: no question, so CH20 retires and its sentence moves into the toast (CH66). The change deletes nothing and turns no element into one that does not fit, the control names the field and the concept, and the change entry records it. This reverses the A12.1 sketch, which asked in place. The alternative is that question, CH20, back in place: one more press for a change that cannot yet be undone in the Explorer, only from the Properties card of task A12.9 or from the command line.
 11. **CH18 in the technical terms** (design addition, 2026-12-15). Recommended: "The JSON Schema of the concept **dog** requires that each element have a description." in place of "The concept **dog** requires…", by Vinney's rule of 2026-12-14 that a requirement is stated as the JSON Schema's. It also matches the problem line CH45 that replaces it after a refusal. The drawings NewElement and NameTaken in the folder take the new words; the canvas copies still show the old ones.
 12. **No offer on a concept this instance did not make, with a sentence that says why** (design addition, 2026-12-15). Recommended: CH70 or CH71 in the control's place, by the rule that a control the operation would refuse every time does not show. One case may surprise the owner: `update-property` treats a concept made with the owner's own key as another author's, so the owner reads "The instance's owner made the concept **dog**, so the Explorer cannot change what the JSON Schema of the concept **dog** requires." The words are true to the operation. Whether the operation should change concepts made with the owner's own key is a question for the owner, outside this design.
+
+**The design addition of 2026-12-15 for relationships, sets and moving an element** (Loom A12.10 to A12.12). The owner asked for it to be built on these recommendations without waiting, as with 1 to 12. David and Vinney may still comment; a change they ask for becomes a follow-up.
+
+13. **A chooser over the whole graph that looks up, not lists.** Recommended: it lists nothing until the reader types, then shows the first 10 of `search-explorer`'s results, the read the Explorer's search box uses. A graph holds too many nodes to list, and a name is how a reader thinks of a node. The cost: tag nodes, person nodes, placeholders and nodes outside every concept cannot be chosen here.
+14. **"Move" moves the other end.** Recommended: the row's other node moves, and the word whose page this is stays at its end. A relationship moved off the word would vanish from the page the reader is on. The word's own end moves from the other node's page.
+15. **Remove and Move ask nothing first.** Recommended: neither deletes a node, each is one relationship, the change entry records it, and the table shows the result at once, as "Confirm before a destructive change" already says for removing one relationship.
+16. **Rows of a reserved type show no control, with one line saying why** (CH74). Recommended: the operations refuse every such row, so a control on it would only lead to a refusal; the line keeps the bare rows from looking like a fault.
+17. **Putting a set in another set, or taking it out, goes at once.** Recommended: neither deletes anything, each is one link recorded in a change entry, and the card shows where the set now sits. Taking a set out of its last set is refused while it holds something, so nothing is lost.
+18. **Sets move only within their concept.** Recommended: the chooser lists the concept's own superset and sets. Putting a set in another concept's set makes every element below it an element of that concept, each needing to fit its JSON Schema; that belongs with the work on a node in more than one concept, not here.
+19. **Deleting a set never takes its other relationships with it.** Recommended: the Explorer sends no `withLinks`, and the blocked card names them (CH125), to be removed from the set's Relationships tab. A delete that takes relationships the reader has not seen breaks principle 1's "the Explorer shows what the operation will do".
+20. **One "Move {name} to another set" for each set the word is directly in.** Recommended: `move-element` names the set it leaves, so the control stands beside it. Moving a word to another concept stays with "Concepts {name} is an element of" (task A12.7): add it to the new concept, then take it out of the old.
+21. **After a delete, the concept's page.** Recommended: the Explorer opens the Elements tab of the first concept the word was an element of, where the reader sees the word gone, and the toast links the change entry. The alternative, the whole graph's Concepts table, loses the reader's place.
