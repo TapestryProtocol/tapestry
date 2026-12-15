@@ -755,7 +755,7 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH142 | the row of a delete confirm card that counts the tags that go | "1 tag" · "{n} tags", followed by the tags' names when the dry run gives them: "1 tag: pet" | {n}: the tag count |
 | CH143 | the caption of the chooser of a concept's superset and sets (CH104, CH114, CH129) | "The sets of the concept **{concept}**, and its superset." | {concept}: the concept |
 
-**Making a concept** (2026-12-15, story 15 of the change epic, Loom A12.6). Design addition for review: the owner approves these words before Architecture. The design guide's subsection "Making a concept" says where each stands. The form of a new concept also takes, as they stand, CH2, CH15's "New concept", CH16, CH17, CH26's "Make {concept}", CH27, CH32, CH34, CH35, CH47, CH52 to CH54 and CH64, and X127's "Name" and "Description" as the labels of those two inputs. CH149 and CH150 take the place of CH39 and CH41 in the box of this form only, and CH151 the place of CH42 (decision 22 of the design guide).
+**Making a concept** (2026-12-15, story 15 of the change epic, Loom A12.6). Design addition, approved by the owner 2026-12-15. The design guide's subsection "Making a concept" says where each stands. The form of a new concept also takes, as they stand, CH2, CH15's "New concept", CH16, CH17, CH26's "Make {concept}", CH27, CH32, CH34, CH35, CH47, CH52 to CH54 and CH64, and X127's "Name" and "Description" as the labels of those two inputs. CH149 and CH150 take the place of CH39 and CH41 in the box of this form only, and CH151 the place of CH42 (decision 22 of the design guide).
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
