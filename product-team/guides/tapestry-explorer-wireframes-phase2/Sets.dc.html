@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The sets of dog</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ab094085b8ccddf7af5c9952bd6a76a0">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tc{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-2);background:transparent;border:0;color:rgb(var(--brand-link));cursor:pointer;font:500 14px/20px var(--font-sans);text-decoration:none}
+.tc:disabled,.tc[aria-disabled="true"]{color:hsl(var(--muted-foreground));cursor:default}
+.tc[aria-pressed="true"]{color:hsl(var(--foreground));font-weight:600}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius-2xl);box-shadow:var(--shadow-sm)}
+.inp{box-sizing:border-box;width:100%;max-width:480px;min-height:44px;padding:0 var(--space-3);border:1px solid hsl(var(--muted-foreground));border-radius:var(--radius-md);background:hsl(var(--card));color:hsl(var(--foreground));font:500 14px/20px var(--font-sans)}
+.btn1{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-4);border:0;border-radius:var(--radius-lg);background:rgb(var(--brand-primary));color:#fff;font:600 14px/20px var(--font-sans);cursor:pointer}
+.btn1:disabled{opacity:.6;cursor:default}
+.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-4);border:2px solid rgb(var(--brand-link));border-radius:var(--radius-lg);background:transparent;color:rgb(var(--brand-link));font:500 14px/20px var(--font-sans);cursor:pointer}
+.t{border-collapse:separate;border-spacing:0;width:100%}
+.t th,.t td{border-top:1px solid hsl(var(--border));padding:0 var(--space-4);height:48px;text-align:left}
+.ln{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2);max-width:var(--container-prose)}
+.ln p{margin:0}
+.tl-on-light{color:#a78bfa}
+.tl-on-dark{color:#7237ff}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-1);padding:var(--space-2) var(--space-6);border-bottom:1px dashed hsl(var(--muted-foreground));background:hsl(var(--muted))}
+</style>
+</helmet>
+<div class="{{ rootClass }}" style="min-height: 100vh; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: 500;">
+<div class="strip" aria-label="Wireframe states, not part of the page">
+<span class="caption" style="font-weight: 600; margin-right: var(--space-2);">Wireframe states, not part of the page:</span>
+<button type="button" class="tc" aria-pressed="{{ isTable }}" onClick="{{ goTable }}">1 The table</button>
+<button type="button" class="tc" aria-pressed="{{ isForm }}" onClick="{{ goForm }}">2 A new set</button>
+<button type="button" class="tc" aria-pressed="{{ isMade }}" onClick="{{ goMade }}">3 Made</button>
+<button type="button" class="tc" aria-pressed="{{ isWhere }}" onClick="{{ goWhere }}">4 Where puppies sits</button>
+<button type="button" class="tc" aria-pressed="{{ isTakenOut }}" onClick="{{ goTakenOut }}">5 Taken out, now in no set</button>
+<button type="button" class="tc" aria-pressed="{{ isRefused }}" onClick="{{ goRefused }}">6 Take-out refused</button>
+<button type="button" class="tc" aria-pressed="{{ isConfirm }}" onClick="{{ goConfirm }}">7 Delete working dogs?</button>
+<button type="button" class="tc" aria-pressed="{{ isBlocked }}" onClick="{{ goBlocked }}">8 Delete blocked</button>
+<span style="flex: 1 1 auto;"></span>
+<button type="button" class="tc" aria-pressed="{{ isLight }}" onClick="{{ goLight }}">Light</button>
+<button type="button" class="tc" aria-pressed="{{ dark }}" onClick="{{ goDark }}">Dark</button>
+</div>
+<header style="box-sizing: border-box; min-height: 64px; display: flex; align-items: center; background: hsl(var(--card)); border-bottom: 1px solid hsl(var(--border));">
+<div style="flex: 1 1 auto; min-width: 0; max-width: var(--container-app); margin: 0 auto; padding: 0 var(--space-6); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);">
+<img src="{{ wordmark }}" alt="Brainstorm" style="height: 24px; width: auto;">
+<span class="body" style="font-weight: 600;">Explorer</span>
+<span class="mono">home.tapestry.example</span>
+<span style="flex: 1 1 auto;"></span>
+<span aria-label="Account menu" style="display: block; box-sizing: border-box; width: 44px; height: 44px; border: 1px solid hsl(var(--muted-foreground)); border-radius: 9999px; background: hsl(var(--muted));"></span>
+</div>
+</header>
+<main style="box-sizing: border-box; max-width: var(--container-app); margin: 0 auto; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4);">
+<nav aria-label="Where you are" class="body-small" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1);">
+<a class="tc" href="#top" style="padding: 0;">Whole graph</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">Concepts</a><span aria-hidden="true">›</span>
+<span aria-current="page" style="font-weight: 600;">dog</span>
+</nav>
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<p class="body-small" style="margin: 0;"><span style="font-weight: 600;">Concept</span> · made by you</p>
+<h1 class="h2" style="margin: 0;">dog</h1>
+<p class="body-small" style="margin: 0;">Dogs on the farm.</p>
+</div>
+<nav aria-label="Tabs of dog" style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Overview</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Elements</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Properties</a>
+<a class="body-small" href="#top" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 600; text-decoration: none;">Sets</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Relationships</a>
+</nav>
+
+<section class="card" aria-labelledby="st-cap" style="padding-bottom: var(--space-2);">
+<div id="st-head" tabindex="-1" style="padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);">
+<p id="st-cap" class="body-small" style="margin: 0;">Named groups of the elements of the concept <span style="font-weight: 600;">dog</span>. The superset holds them all.</p>
+<sc-if value="{{ newClosed }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" onClick="{{ goForm }}">New set</button></sc-if>
+</div>
+
+<sc-if value="{{ isForm }}" hint-placeholder-val="{{ false }}">
+<form aria-labelledby="st-form" style="margin: 0 var(--space-4) var(--space-4); padding: var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-4);">
+<h3 id="st-form" class="body" style="margin: 0; font-weight: 600;">New set of dog</h3>
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<label for="st-name" class="body-small" style="font-weight: 600;">Name <span style="font-weight: 500;">· required</span></label>
+<input id="st-name" class="inp" value="herding dogs">
+</div>
+<p class="body-small" style="margin: 0;">Its slug will be <span class="mono">herding-dogs</span>, made from the name.</p>
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<label for="st-desc" class="body-small" style="font-weight: 600;">Description</label>
+<textarea id="st-desc" class="inp" rows="3" style="padding: var(--space-2) var(--space-3); max-width: var(--container-prose);"></textarea>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<span id="st-in" class="body-small" style="font-weight: 600;">Put it directly in</span>
+<div><button type="button" class="btn2" aria-expanded="false" aria-labelledby="st-in st-in-v"><span id="st-in-v">superset for the concept of dogs</span></button></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<button type="button" class="btn1" onClick="{{ goMade }}">Make the set herding dogs</button>
+<button type="button" class="tc" onClick="{{ goTable }}">Cancel</button>
+</div>
+</form>
+</sc-if>
+
+<table class="t">
+<thead><tr><th scope="col" class="body-small" style="font-weight: 600; width: 30%;">Name</th><th scope="col" class="body-small" style="font-weight: 600; width: 25%;">Sits inside</th><th scope="col" class="body-small" style="font-weight: 600; width: 15%; text-align: right;">Elements directly in it</th><th scope="col" style="width: 30%;"></th></tr></thead>
+<tbody>
+<tr><th scope="row" class="body-small" style="font-weight: 500; height: 56px;"><span style="display: flex; flex-direction: column;"><a href="#top" style="color: rgb(var(--brand-link));">superset for the concept of dogs</a><span class="caption">superset</span></span></th><td class="body-small">No set</td><td class="body-small" style="text-align: right;">2</td><td></td></tr>
+
+<sc-if value="{{ showHerding }}" hint-placeholder-val="{{ false }}">
+<tr><th scope="row" class="body-small" style="font-weight: 500;"><a href="#top" style="color: rgb(var(--brand-link));">herding dogs</a></th><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">superset for the concept of dogs</a></td><td class="body-small" style="text-align: right;">0</td><td style="padding-right: var(--space-2); text-align: right; white-space: nowrap;"><button type="button" class="tc" aria-expanded="false">Change where herding dogs sits</button><button type="button" class="tc" aria-expanded="false">Delete herding dogs…</button></td></tr>
+</sc-if>
+
+<tr><th scope="row" class="body-small" style="font-weight: 500;"><a href="#top" style="color: rgb(var(--brand-link));">puppies</a></th><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">show dogs</a></td><td class="body-small" style="text-align: right;">3</td><td style="padding-right: var(--space-2); text-align: right; white-space: nowrap;">
+<sc-if value="{{ pupWhereShut }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" aria-expanded="false" onClick="{{ goWhere }}">Change where puppies sits</button></sc-if>
+<sc-if value="{{ pupWhereOpen }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc" aria-expanded="true" onClick="{{ goTable }}" style="color: hsl(var(--foreground)); font-weight: 600;">Change where puppies sits</button></sc-if>
+<sc-if value="{{ pupDeleteShut }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" aria-expanded="false" onClick="{{ goBlocked }}">Delete puppies…</button></sc-if>
+<sc-if value="{{ pupDeleteOpen }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc" aria-expanded="true" onClick="{{ goTable }}" style="color: hsl(var(--foreground)); font-weight: 600;">Delete puppies…</button></sc-if>
+</td></tr>
+<sc-if value="{{ isWhere }}" hint-placeholder-val="{{ false }}">
+<tr><td colspan="4" style="height: auto; padding: var(--space-2) var(--space-4) var(--space-4);">
+<section aria-labelledby="st-wp-t" style="box-sizing: border-box; max-width: var(--container-prose); padding: var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-3);">
+<h4 id="st-wp-t" tabindex="-1" class="body" style="margin: 0; font-weight: 600;">Where puppies sits</h4>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li class="body-small" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); min-height: 44px; border-top: 1px solid hsl(var(--border)); border-bottom: 1px solid hsl(var(--border));"><a href="#top" style="color: rgb(var(--brand-link));">show dogs</a><button type="button" class="tc" onClick="{{ goRefused }}">Take puppies out of show dogs</button></li>
+</ul>
+<div><button type="button" class="btn2" aria-expanded="false">Put puppies in another set</button></div>
+</section>
+</td></tr>
+</sc-if>
+<sc-if value="{{ isRefused }}" hint-placeholder-val="{{ false }}">
+<tr><td colspan="4" style="height: auto; padding: var(--space-2) var(--space-4) var(--space-4);">
+<div role="alert" aria-labelledby="st-rf-t" style="box-sizing: border-box; max-width: var(--container-prose); padding: var(--space-4); background: var(--tone-red-bg); border: 1px solid var(--tone-red-border); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-1);">
+<p id="st-rf-t" class="body" style="margin: 0; font-weight: 600; color: var(--tone-red-text);">Where puppies sits is unchanged</p>
+<p class="body-small" style="margin: 0;">show dogs is the only set puppies sits in, and puppies holds 3 elements. Put puppies in another set first, or empty it.</p>
+<div style="display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1);">
+<button type="button" class="tc" aria-expanded="false" style="padding: 0;">Put puppies in another set</button>
+</div>
+</div>
+</td></tr>
+</sc-if>
+<sc-if value="{{ isBlocked }}" hint-placeholder-val="{{ false }}">
+<tr><td colspan="4" style="height: auto; padding: var(--space-2) var(--space-4) var(--space-4);">
+<div role="alert" aria-labelledby="st-bk-t" style="box-sizing: border-box; max-width: var(--container-prose); padding: var(--space-4); background: var(--tone-red-bg); border: 1px solid var(--tone-red-border); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-2);">
+<p id="st-bk-t" tabindex="-1" class="body" style="margin: 0; font-weight: 600; color: var(--tone-red-text);">puppies is not deleted</p>
+<p class="body-small" style="margin: 0;">Each item below blocks deleting puppies, and says how to clear that block.</p>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li class="body-small" style="display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--tone-red-border);">puppies holds 3 elements. Move them out, or delete them, first.</li>
+<li class="body-small" style="display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--tone-red-border);">puppies has 2 other relationships. Remove them on its Relationships tab first.</li>
+</ul>
+</div>
+</td></tr>
+</sc-if>
+
+<tr><th scope="row" class="body-small" style="font-weight: 500;"><a href="#top" style="color: rgb(var(--brand-link));">show dogs</a></th><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">superset for the concept of dogs</a></td><td class="body-small" style="text-align: right;">4</td><td style="padding-right: var(--space-2); text-align: right; white-space: nowrap;"><button type="button" class="tc" aria-expanded="false">Change where show dogs sits</button><button type="button" class="tc" aria-expanded="false">Delete show dogs…</button></td></tr>
+
+<tr><th scope="row" class="body-small" style="font-weight: 500;"><a href="#top" style="color: rgb(var(--brand-link));">working dogs</a></th>
+<sc-if value="{{ workInSuperset }}" hint-placeholder-val="{{ true }}"><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">superset for the concept of dogs</a></td></sc-if>
+<sc-if value="{{ isTakenOut }}" hint-placeholder-val="{{ false }}"><td class="body-small">No set</td></sc-if>
+<td class="body-small" style="text-align: right;">0</td><td style="padding-right: var(--space-2); text-align: right; white-space: nowrap;">
+<sc-if value="{{ workWhereShut }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" aria-expanded="false">Change where working dogs sits</button></sc-if>
+<sc-if value="{{ isTakenOut }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc" aria-expanded="true" onClick="{{ goTable }}" style="color: hsl(var(--foreground)); font-weight: 600;">Change where working dogs sits</button></sc-if>
+<sc-if value="{{ workDeleteShut }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" aria-expanded="false" onClick="{{ goConfirm }}">Delete working dogs…</button></sc-if>
+<sc-if value="{{ isConfirm }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc" aria-expanded="true" onClick="{{ goTable }}" style="color: hsl(var(--foreground)); font-weight: 600;">Delete working dogs…</button></sc-if>
+</td></tr>
+<sc-if value="{{ isTakenOut }}" hint-placeholder-val="{{ false }}">
+<tr><td colspan="4" style="height: auto; padding: var(--space-2) var(--space-4) var(--space-4);">
+<section aria-labelledby="st-ww-t" style="box-sizing: border-box; max-width: var(--container-prose); padding: var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-3);">
+<h4 id="st-ww-t" tabindex="-1" class="body" style="margin: 0; font-weight: 600;">Where working dogs sits</h4>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li class="body-small" style="display: flex; align-items: center; min-height: 44px; border-top: 1px solid hsl(var(--border)); border-bottom: 1px solid hsl(var(--border));">No set</li>
+</ul>
+<div><button type="button" class="btn2" aria-expanded="false">Put working dogs in another set</button></div>
+</section>
+</td></tr>
+</sc-if>
+<sc-if value="{{ isConfirm }}" hint-placeholder-val="{{ false }}">
+<tr><td colspan="4" style="height: auto; padding: var(--space-2) var(--space-4) var(--space-4);">
+<section aria-labelledby="st-cd-t" style="box-sizing: border-box; max-width: var(--container-prose); padding: var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-3);">
+<h4 id="st-cd-t" tabindex="-1" class="h4" style="margin: 0;">Delete working dogs?</h4>
+<p class="body-small" style="margin: 0;">Deleting working dogs also deletes:</p>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li class="body-small" style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); min-height: 44px; border-top: 1px solid hsl(var(--border));">superset for the concept of dogs <span class="mono">IS_A_SUPERSET_OF</span> working dogs</li>
+<li class="body-small" style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); min-height: 44px; border-top: 1px solid hsl(var(--border)); border-bottom: 1px solid hsl(var(--border));">3 tags</li>
+</ul>
+<p class="body-small" style="margin: 0;">Nothing else is deleted.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<button type="button" class="btn1">Delete working dogs</button>
+<button type="button" class="tc" onClick="{{ goTable }}">Keep working dogs</button>
+</div>
+</section>
+</td></tr>
+</sc-if>
+</tbody>
+</table>
+</section>
+</main>
+
+<sc-if value="{{ showToast }}" hint-placeholder-val="{{ false }}">
+<div aria-live="polite" style="position: fixed; left: 0; right: 0; bottom: var(--space-6); z-index: 50; display: flex; justify-content: center; padding: 0 var(--space-4); pointer-events: none;">
+<div role="status" style="pointer-events: auto; box-sizing: border-box; max-width: 560px; padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); background: hsl(var(--foreground)); color: hsl(var(--background)); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex: none;"><path d="M3 8.5 L6.5 12 L13 4.5" style="fill: none; stroke: currentColor; stroke-width: 2;"></path></svg>
+<sc-if value="{{ toastMade }}" hint-placeholder-val="{{ false }}"><p class="body-small" style="margin: 0; flex: 1 1 320px;"><span style="font-weight: 600;">Saved.</span> The set herding dogs was made in superset for the concept of dogs.</p></sc-if>
+<sc-if value="{{ toastMade }}" hint-placeholder-val="{{ false }}"><a class="{{ toastLinkClass }}" href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); font-weight: 600;">Open herding dogs</a></sc-if>
+<sc-if value="{{ toastTakenOut }}" hint-placeholder-val="{{ false }}"><p class="body-small" style="margin: 0; flex: 1 1 320px;"><span style="font-weight: 600;">Saved.</span> working dogs no longer sits in superset for the concept of dogs, and now sits in no set. Delete working dogs, or put it in another set.</p></sc-if>
+<sc-if value="{{ toastTakenOut }}" hint-placeholder-val="{{ false }}"><button type="button" class="{{ toastLinkClass }}" onClick="{{ goConfirm }}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; cursor: pointer; font-weight: 600;">Delete working dogs…</button></sc-if>
+<a class="{{ toastLinkClass }}" href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); font-weight: 600;">See the change</a>
+<button type="button" class="{{ toastLinkClass }}" aria-label="{{ toastCloseLabel }}" onClick="{{ closeToast }}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; cursor: pointer;">Close</button>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"step":{"editor":"enum","options":["table","form","made","where","takenOut","refused","confirm","blocked"],"default":"table"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const step = s.step || this.props.step || 'table';
+const dark = s.dark !== undefined ? s.dark : (this.props.appearance ?? 'light') === 'dark';
+const is = (x) => step === x;
+const go = (x) => () => this.setState({ step: x, toastClosed: false });
+const pupWhere = is('where') || is('refused');
+return {
+rootClass: dark ? 'explorer dark' : 'explorer',
+wordmark: dark ? '/_blob/3bf593f8371ee79185a763061f8a7aa8' : '/_blob/b9d74f29681bb36c859eacf9673f966e',
+toastLinkClass: dark ? 'body-small tl-on-dark' : 'body-small tl-on-light',
+dark: dark,
+isLight: !dark,
+isTable: is('table'),
+isForm: is('form'),
+isMade: is('made'),
+isWhere: is('where'),
+isTakenOut: is('takenOut'),
+isRefused: is('refused'),
+isConfirm: is('confirm'),
+isBlocked: is('blocked'),
+newClosed: !is('form'),
+showHerding: is('made'),
+pupWhereShut: !pupWhere,
+pupWhereOpen: pupWhere,
+pupDeleteShut: !is('blocked'),
+pupDeleteOpen: is('blocked'),
+workInSuperset: !is('takenOut'),
+workWhereShut: !is('takenOut'),
+workDeleteShut: !is('confirm'),
+showToast: (is('made') || is('takenOut')) && !s.toastClosed,
+toastMade: is('made'),
+toastTakenOut: is('takenOut'),
+toastCloseLabel: is('made') ? 'Close the notice that herding dogs was saved' : 'Close the notice that working dogs was saved',
+closeToast: () => this.setState({ toastClosed: true }),
+goTable: go('table'),
+goForm: go('form'),
+goMade: go('made'),
+goWhere: go('where'),
+goTakenOut: go('takenOut'),
+goRefused: go('refused'),
+goConfirm: go('confirm'),
+goBlocked: go('blocked'),
+goLight: () => this.setState({ dark: false }),
+goDark: () => this.setState({ dark: true })
+};
+}
+}
+</script>
+</body>
+</html>

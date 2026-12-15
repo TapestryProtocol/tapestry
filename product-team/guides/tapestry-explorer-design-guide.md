@@ -3266,7 +3266,7 @@ Screen: [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionO
 
 **Status:** design addition, 2026-12-15, for the Loom tasks A12.10 (relationships), A12.11 (sets) and A12.12 (moving an element), with what deleting a node (A12.14) still needed beyond "Confirm before a destructive change". The owner asked for it to be built on its recommendations without waiting for review, as with decisions 1 to 12. David and Vinney may still comment, and a change they ask for becomes a follow-up. Decisions 13 to 20 below list its calls.
 
-The pieces above do most of the work: the control at the right end of a card's head or a row, the form in place, the chooser, the toast, the failure panel and the refusal in the reader's words. This addition says what each of the three tasks shows with them, and adds one piece they need: a chooser over the whole graph. The strings are CH74 to CH140 in the words file. Screens: [Relationships](./tapestry-explorer-wireframes-phase2/Relationships.dc.html), [Sets](./tapestry-explorer-wireframes-phase2/Sets.dc.html) and [MoveElement](./tapestry-explorer-wireframes-phase2/MoveElement.dc.html), in the folder and not yet on the canvas. Each has a strip at its top that switches between its states and between Light and Dark.
+The pieces above do most of the work: the control at the right end of a card's head or a row, the form in place, the chooser, the toast, the failure panel and the refusal in the reader's words. This addition says what each of the three tasks shows with them, and adds one piece they need: a chooser over the whole graph. The strings are CH74 to CH143 in the words file. Screens: [Relationships](./tapestry-explorer-wireframes-phase2/Relationships.dc.html), [Sets](./tapestry-explorer-wireframes-phase2/Sets.dc.html) and [MoveElement](./tapestry-explorer-wireframes-phase2/MoveElement.dc.html), in the folder and not yet on the canvas. Each has a strip at its top that switches between its states and between Light and Dark.
 
 #### The chooser over the whole graph
 
@@ -3290,7 +3290,7 @@ The controls stand on a word's Relationships tab (P7), whose table lists the rel
 2. **Its type.** A secondary button CH82 opens the chooser of "The chooser" above, over the elements of the concept **relationship type** whose types the operations take. Each row shows the element's name, and its type in mono at the right, as the table writes it. Its caption is CH83. When the graph declares no such type, the button does not show: the line CH84 stands in its place, with the text control "New element" (CH1), which opens the concept **relationship type** on its Elements tab with the form of a new element open.
 3. **The other node.** A secondary button CH85 opens the chooser over the whole graph.
 
-Once all three are chosen, the line CH86 says the relationship the form will add, with its type in mono. The filled button reads CH87; until all three are chosen it is disabled and the line is not there. "Cancel" (CH27) follows it.
+Once all three are chosen, the line CH86 says the relationship the form will add, with its type in mono. The filled button reads CH87; until all three are chosen it reads CH141, disabled, and the line is not there. "Cancel" (CH27) follows it.
 
 - **Added.** The form closes, the table reads the graph again, and the toast reads CH88 with "See the change" (CH34) and "Close" (CH64).
 - **Already there** (`already-there`): the toast reads CH89. It is not a failure.
@@ -3323,7 +3323,7 @@ The controls stand on a concept's Sets tab (P5), whose table lists every set the
 
 - Name, required (CH16), and the line "Its slug will be {slug}, made from the name." (CH17).
 - Description, a text area, not required.
-- "Put it directly in" (CH104): a secondary button that opens the chooser over the concept's superset and its sets, the rows of the table. The superset is chosen when the form opens, and its row in the chooser carries the caption "superset" (X183).
+- "Put it directly in" (CH104): a secondary button that opens the chooser over the concept's superset and its sets, the rows of the table, with the caption CH143. The superset is chosen when the form opens, and its row in the chooser carries the caption "superset" (X183).
 - The filled button CH105, then "Cancel".
 - **Made.** The form closes, the table reads the graph again, and the toast reads CH106 with "Open {name}" (CH36), "See the change" and "Close".
 - **Already made** (`already-exists`, this instance's own set of that name directly in the chosen parent): the toast reads CH107 with "Open {name}" opening that set.
@@ -3331,7 +3331,7 @@ The controls stand on a concept's Sets tab (P5), whose table lists every set the
 
 **A row's controls.** Each row but the superset's ends with two text controls: CH110, then CH111. The superset's row has none: a concept's superset is placed and deleted with its concept (task A12.13).
 
-**Change where {name} sits** (CH110) opens a card in place under the row, titled CH112. It lists each set the row's set sits directly in, one row each, with the control CH113 at its right end. Under the list, the secondary button CH114 opens the chooser over the concept's superset and sets, leaving out the set itself and the sets it already sits in. Choosing one sends the change at once: the button names where it goes, and nothing else changes.
+**Change where {name} sits** (CH110) opens a card in place under the row, titled CH112. It lists each set the row's set sits directly in, one row each, with the control CH113 at its right end. Under the list, the secondary button CH114 opens the chooser over the concept's superset and sets, leaving out the set itself and the sets it already sits in, with the caption CH143. When the set sits in no set, the list reads "No set" (X148). Choosing one sends the change at once: the button names where it goes, and nothing else changes.
 
 - Each change goes as soon as it is pressed and asks nothing first. Neither deletes anything, and each is recorded in a change entry. Putting a set in another set is `link-set`. Taking it out is `unlink-set`.
 - **Put in.** The card reads the graph again and stays open, and the toast reads CH115.
@@ -3341,7 +3341,7 @@ The controls stand on a concept's Sets tab (P5), whose table lists every set the
 
 **Delete {name}…** (CH111) stands on rows of this instance's own sets, and not on firmware's sets or another author's (`delete-set` refuses each every time). It opens the confirm card of "Confirm before a destructive change" under the row, from `delete-set`'s dry run:
 
-- **Would delete:** CH55 as its title, CH56 over the list of what goes (each link to a set it sits in, and its tag count), CH58, then the filled button "Delete {name}" (CH59) and "Keep {name}" (CH60).
+- **Would delete:** CH55 as its title, CH56 over the list of what goes (each link to a set it sits in, and its tags, CH142), CH58, then the filled button "Delete {name}" (CH59) and "Keep {name}" (CH60).
 - **Blocked:** the card becomes a failure panel titled CH50, one row for each reason with its count and its way on, and no delete button. The reasons and their words: elements, sets or concepts in it (`not-empty`, CH122); a field whose values are its elements, or that names it (`in-use`, CH123); another author's letter that points at it (`claimed`, CH124); and a relationship of another type between it and another node (`still-linked`, CH125). The Explorer does not send `withLinks`: a set's other relationships are removed one at a time, from its own Relationships tab.
 - **Deleted.** The card closes, the table reads the graph again, and the toast reads CH126 with "See the change" and "Close". Focus moves to the card's head, since the row is gone.
 
@@ -3352,7 +3352,7 @@ Screen: [Sets](./tapestry-explorer-wireframes-phase2/Sets.dc.html).
 The control stands on a word's page (P7), in the card "Concepts {name} is an element of", whose line for each concept says "An element of the concept **{concept}**. Directly in: {sets}." (X135).
 
 - **One control for each set the word is directly in,** after the set's name in that line: "Move {name} to another set" (CH11), whose accessible name names the set it leaves (CH127). A word directly in the concept's superset alone has one control, after the superset.
-- **It opens a card in place,** under that concept's line, titled CH128. Its secondary button CH129 opens the chooser over the concept's superset and its sets, leaving out the set the word leaves. The superset's row carries the caption "superset" (X183), so moving a word back up to the superset is one choice among the rest.
+- **It opens a card in place,** under that concept's line, titled CH128. Its secondary button CH129 opens the chooser over the concept's superset and its sets, leaving out the set the word leaves, with the caption CH143. The superset's row carries the caption "superset" (X183), so moving a word back up to the superset is one choice among the rest.
 - Once a set is chosen, the line CH130 says the move, the filled button reads CH131, then "Cancel" (CH27).
 - **One write.** `move-element` takes the word out of the one set and puts it in the other in one write, so no reader sees it in both, or in neither. The word stays an element of the same concepts, with the same fields.
 - **Moved.** The card closes, the card "Concepts {name} is an element of" reads the graph again, and the toast reads CH132 with "See the change" and "Close".
