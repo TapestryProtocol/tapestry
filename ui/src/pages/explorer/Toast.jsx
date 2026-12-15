@@ -10,7 +10,9 @@ import { Runs } from './ChangeFailure';
  * such as {concept} in CH72 (story tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decision 6).
  * `closeLabel` replaces "Close"'s accessible name, such as CH67 (story tapestry-explorer-change #6; ADR
  * tapestry-explorer-change/0006 Decision 7). `runs`, when given, are the words as runs, such as CH88 with its type in mono
- * (story tapestry-explorer-change #8; ADR tapestry-explorer-change/0008 Decision 9).
+ * (story tapestry-explorer-change #8; ADR tapestry-explorer-change/0008 Decision 9). `action`, { label, onPress }, is a
+ * control that stands before "See the change", such as "Delete {name}…" for a set an unlink left in no set (story
+ * tapestry-explorer-change #9; ADR tapestry-explorer-change/0009 Decision 7).
  * `tick` (default true) is false for a toast that draws no tick, such as "Nothing changed." after making a concept that
  * was already made; the toast's `className` is added to its own, so that toast's sentence takes its drawing's basis
  * (story tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 8 and owner decision 3).
@@ -19,7 +21,7 @@ import { Runs } from './ChangeFailure';
 const bold = (s) => String(s).split('**').map((text, i) => (i % 2 === 1 ? <strong key={i}>{text}</strong> : <span key={i}>{text}</span>));
 
 export default function Toast({ toast, onClose, tick = true }) {
-  const { template, name, open, change, values, closeLabel, className, runs } = toast;
+  const { template, name, open, change, values, closeLabel, className, runs, action } = toast;
   return (
     <div className={className ? `explorer-toast ${className}` : 'explorer-toast'}>
       {tick ? (
@@ -30,6 +32,7 @@ export default function Toast({ toast, onClose, tick = true }) {
       <p className="explorer-toast-text body-small">{runs ? <Runs of={runs} /> : bold(fill(template, { ...(values || {}), name }))}</p>
       <div className="explorer-toast-actions">
         {open ? <Link {...open} className="explorer-toast-link body-small">{fill(WORDS.CH36, { name })}</Link> : null}
+        {action ? <button type="button" className="explorer-toast-link body-small" onClick={action.onPress}>{action.label}</button> : null}
         {change ? <Link {...change} className="explorer-toast-link body-small">{WORDS.CH34}</Link> : null}
         <button type="button" className="explorer-toast-link body-small" aria-label={closeLabel || fill(WORDS.CH64[1], { name })} onClick={onClose}>
           {WORDS.CH64[0]}

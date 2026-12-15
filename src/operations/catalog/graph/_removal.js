@@ -190,6 +190,18 @@ async function countOf(read, keys) {
   return asCount((rows[0] || {}).n);
 }
 
+/**
+ * countOf for each key on its own, in one read → Map(key → count): the count carryOut weighs against CAP first, for a
+ * delete of that node alone. graph list-set-links reads it to say which sets delete-set refuses too-many-relationships.
+ */
+async function countsOf(read, keys) {
+  const out = new Map(keys.map((k) => [k, 0]));
+  if (!keys.length) return out;
+  const rows = await read('MATCH (x:TapestryNode)-[r]-() WHERE x.tapestryKey IN $keys AND NOT x:GraphChange RETURN x.tapestryKey AS key, count(DISTINCT r) AS n', { keys });
+  for (const r of rows) if (out.has(r.key)) out.set(r.key, asCount(r.n));
+  return out;
+}
+
 /** The nodes keyed `keys`, whole → Map(key → node). */
 async function nodesWhole(read, keys) {
   if (!keys.length) return new Map();
@@ -721,7 +733,7 @@ function factsFor(parts, whole) {
 }
 
 module.exports = {
-  INPUTS, RESULT,
+  INPUTS, RESULT, CAP,
   NOT_INSTALLED, SHARED_PART, NO_SUPERSET, NOT_EMPTY, IN_USE, CLAIMED, STILL_LINKED, TOO_MANY,
-  requireInstalled, lockNodes, conceptParts, sharedPart, nodesWhole, recordsOf, carryOut, goneAnswer, conceptsFor, factsFor,
+  requireInstalled, lockNodes, conceptParts, sharedPart, nodesWhole, countsOf, recordsOf, carryOut, goneAnswer, conceptsFor, factsFor,
 };
