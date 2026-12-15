@@ -43,9 +43,10 @@ body{margin:0}
 .pc-add .pc-panel{margin-right:0}
 .pc-tag{display:inline-block;padding:0 var(--space-1);border:1px solid hsl(var(--border));border-radius:var(--radius-sm)}
 .pc-narrow .pc-line{flex-direction:column;align-items:flex-start}
+.pc-narrow .pc-text{flex:none;width:100%}
 .pc-narrow .pc-say{flex:none;width:100%}
 .pc-narrow .pc-line > .tc,.pc-narrow .pc-text > .tc{padding-left:0}
-@media (max-width:1023px){.pc-line{flex-direction:column;align-items:flex-start}.pc-say{flex:none;width:100%}.pc-line > .tc,.pc-text > .tc{padding-left:0}}
+@media (max-width:1023px){.pc-line{flex-direction:column;align-items:flex-start}.pc-text{flex:none;width:100%}.pc-say{flex:none;width:100%}.pc-line > .tc,.pc-text > .tc{padding-left:0}}
 </style>
 </helmet>
 <div class="{{ rootClass }}" style="min-height: 100vh; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: 500;">

@@ -331,6 +331,7 @@ CH14 arrives with staging. CH72, CH73, X183, X85, X43 and X33 are there already.
   - CH235 and CH239 pass `tick: false`, following ADR 0015's owner decision 3 that a "Nothing changed" toast has no tick.
   - No toast here moves the page, so plain `show(t)` serves under both staging's `{ path }` and story 15's `at`.
 - **Kept rules.** 44 px targets, the 2 px focus outline, no motion, no new token or colour. Nothing is red but a failure panel. The toast has the role `status`, the panel `alert`.
+- **Narrow width (design fix found 2026-12-15).** The `max-width: 1023px` block also sets `.explorer-place-text { flex: none; width: 100% }`: once the line becomes a column, the text block's `flex: 1 1 320px` would otherwise make it 320 px tall. PlaceInConcept's `<style>` carries the same rule.
 
 ### Decision 14: redrawing Main, MoveElement and Refused (owner's follow-up)
 
