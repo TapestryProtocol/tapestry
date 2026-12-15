@@ -22,7 +22,8 @@ import { Button } from './ds/Button';
  *
  * Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008 Decision 9): `title` may be runs, such as CH94
  * with its type in mono, and `sentence`, when given, stands in the panel's sentence's place with nothing after it, such
- * as CH90 when the node chosen as the other end is no longer in the graph.
+ * as CH90 when the node chosen as the other end is no longer in the graph. `children` stand at the panel's end, such as
+ * the chooser a refused move keeps so the reader can choose another node (review 1, Blocking 3).
  */
 
 /**
@@ -73,7 +74,7 @@ export function ProblemLines({ id, lines, tail = null }) {
   );
 }
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, children = null }) {
   if (!answer) return null;
   let sentence = null;
   let more = null;
@@ -98,6 +99,7 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
       <p className="explorer-failure-title body">{Array.isArray(title) ? <Runs of={title} /> : boldWords(title)}</p>
       <p className="body-small">{sentence}</p>
       {more}
+      {children}
     </div>
   );
 }

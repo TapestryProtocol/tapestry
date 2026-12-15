@@ -107,10 +107,11 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
     const rows = Array.isArray(bucket && bucket.relationships) ? bucket.relationships : [];
     const prevOff = reading || state.page <= 1;
     const nextOff = reading || state.page >= state.pages;
+    const seen = new Map();
     body = (
       <>
         <div className="explorer-scroll">
-          <table className="explorer-table">
+          <table className={change ? 'explorer-table explorer-rel-change-table' : 'explorer-table'}>
             <thead>
               <tr>
                 <th className="body-small" style={{ width: '30%' }}>{WORDS.X138[2]}</th>
@@ -121,10 +122,15 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, idx) => {
+              {rows.map((row) => {
                 const selected = selectedPreviewKey === `rel:${row.type}:${row.from}:${row.to}`;
+                // A row's key is its relationship and, for a second one of the same type and ends, its count among
+                // them, not its place: a row that goes from above keeps an open move card's state (review 1, NB6).
+                const id = `${row.type}-${row.from}-${row.to}`;
+                const nth = (seen.get(id) || 0) + 1;
+                seen.set(id, nth);
                 return (
-                  <Fragment key={`${row.type}-${row.from}-${row.to}-${idx}`}>
+                  <Fragment key={`${id}-${nth}`}>
                     <tr className={selected ? 'explorer-row-selected' : undefined}>
                     <th scope="row" className="body-small"><Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } }, { table: 'relationships' })} className="explorer-link mono">{row.type}</Link></th>
                     <td className="body-small"><OtherNodeCell node={row.node} link={link} /></td>
@@ -215,6 +221,16 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
   const head = useRef(null);
   const addControl = useRef(null);
   const moveControls = useRef(new Map());
+  // Where focus goes after a change, given once the page has drawn it (review 1, NB5 and NB8): 'add' for CH8, which
+  // is not drawn while the form is open, and 'head' for the head row. The head row keeps its place in the tree in the
+  // empty view and in the tables' view alike, so a re-read that moves between them keeps the focus it was given.
+  const [focusTo, setFocusTo] = useState(null);
+  useEffect(() => {
+    if (!focusTo) return;
+    const r = focusTo === 'add' ? addControl : head;
+    if (r.current) r.current.focus();
+    setFocusTo(null);
+  }, [focusTo]);
   const [search, setSearch] = useSearchParams();
   const location = useLocation();
   const view = useMemo(() => readRelView(search), [search]);
@@ -281,7 +297,6 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
   }, []);
 
   // ── the changes (story tapestry-explorer-change #8) ──
-  const focusOn = (r) => { if (r && r.current) r.current.focus(); };
   const changeToast = (template, ends, values, o, closeEnds) => toast.show({
     runs: fillRuns(template, { ...ends, ...values }, ['type']),
     open: null,
@@ -289,25 +304,26 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
     closeLabel: fill(WORDS.CH64[1], { name: endsText(closeEnds || ends) }),
   });
   const rowBusy = removing !== null || batch.sending;
-  const closeForm = () => { setFormOpen(false); focusOn(addControl); };
+  const closeForm = () => { setFormOpen(false); setFocusTo('add'); };
   const added = (o, these) => {
     setFormOpen(false);
+    setRemoval(null);
     retry();
     changeToast(o.kind === 'added' ? WORDS.CH88 : WORDS.CH89, these.ends, {}, o);
-    focusOn(addControl);
+    setFocusTo('add');
   };
   const sendRemove = async (inputs, these) => {
     setRemoving(these.key);
     const answer = await remove.send(inputs);
-    setRemoving(null);
     if (answer === null) return;
+    setRemoving(null);
     const o = relationshipOutcome(answer);
     if (o.kind === 'gate') { onReadStatus(o.status); return; }
     if (o.kind === 'removed' || o.kind === 'gone') {
       setRemoval(null);
       retry();
       changeToast(o.kind === 'removed' ? WORDS.CH92 : WORDS.CH93, these.ends, {}, o);
-      focusOn(head);
+      setFocusTo('head');
       return;
     }
     setRemoval({ ...these, inputs, shown: await failureOf(o, known) });
@@ -329,9 +345,10 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
   };
   const moved = (o, these) => {
     setMoving(null);
+    setRemoval(null);
     retry();
     changeToast(WORDS.CH100, { from: wordName, type: these.moved.type }, { old: these.old, new: these.newName }, o, these.moved);
-    focusOn(head);
+    setFocusTo('head');
   };
   const rowChange = change ? {
     controls: (row) => {
@@ -375,6 +392,7 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
         known={known}
         colSpan={colSpan}
         batch={batch}
+        removing={removing !== null}
         onDone={moved}
         onCancel={() => cancelMove(row)}
         onReadStatus={onReadStatus}
@@ -392,15 +410,17 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
   const headRow = change ? (
     <div className="explorer-change-head explorer-word-rel-change-head" tabIndex={-1} ref={head}>
       <p className="body-small explorer-word-rel-caption">{WORDS.CP8}</p>
-      <button
-        type="button"
-        className="explorer-text-control body-small"
-        aria-expanded={formOpen}
-        ref={addControl}
-        onClick={() => (formOpen ? closeForm() : setFormOpen(true))}
-      >
-        {WORDS.CH8}
-      </button>
+      {formOpen ? null : (
+        <button
+          type="button"
+          className="explorer-text-control body-small"
+          aria-expanded={false}
+          ref={addControl}
+          onClick={() => setFormOpen(true)}
+        >
+          {WORDS.CH8}
+        </button>
+      )}
     </div>
   ) : <p className="body-small explorer-word-rel-caption">{WORDS.CP8}</p>;
   const form = change && formOpen ? (
@@ -446,32 +466,19 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
   const totalAll = (answer.out.total || 0) + (answer.in.total || 0);
   const footerLines = tagFooterLines(answer.tagCount, answer.hasAuthor, WORDS);
 
-  if (totalAll === 0) {
-    return (
-      <div className="explorer-word-rel">
-        <p role="status" className="explorer-status body-small">{null}</p>
-        {headRow}
-        {form}
-        <Card className="explorer-table-card">
-          <div className="explorer-nothing">
-            <p className="body-small">{WORDS.X141}</p>
-          </div>
-        </Card>
-        <div className="explorer-word-rel-foot-note">
-          {footerLines.map((line, i) => <p key={i} className="body-small">{line}</p>)}
-        </div>
-      </div>
-    );
-  }
-
-  const shownRows = [...(answer.out.relationships || []), ...(answer.in.relationships || [])];
+  const empty = totalAll === 0;
+  // CH74 stands while a row of a reserved type is drawn: rows a card shows, not the last answer's (review 1, NB4).
+  const drawn = (direction, bucket) => (tableState(direction, bucket, view, state.reading, state.asked, WORDS).mode === 'rows'
+    ? (bucket.relationships || []) : []);
+  const shownRows = empty ? [] : [...drawn('out', answer.out), ...drawn('in', answer.in)];
   const reservedShown = !!controls && shownRows.some((r) => controls.reserved(r.type));
-  const allTypeNames = answer.types.map((t) => t.type);
+  const allTypeNames = (answer.types || []).map((t) => t.type);
   const chosenSet = new Set(view.types === null ? allTypeNames : view.types);
 
   return (
     <div className="explorer-word-rel">
       <p role="status" className="explorer-status body-small">{null}</p>
+      {empty ? null : (
       <div className="explorer-filter-row">
         <span className="explorer-choices">
           {answer.types.map((t) => (
@@ -489,15 +496,24 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
           ))}
         </span>
       </div>
+      )}
       {headRow}
       {reservedShown ? <p className="body-small explorer-word-rel-reserved">{WORDS.CH74}</p> : null}
       {form}
-      {state.failedLater && (
+      {!empty && state.failedLater && (
         <div role="alert" className="explorer-failure explorer-strip">
           <span className="body-small">{WORDS.X35}</span>
           <button type="button" className="explorer-text-control body-small" onClick={retry}>{WORDS.X33}</button>
         </div>
       )}
+      {empty ? (
+        <Card className="explorer-table-card">
+          <div className="explorer-nothing">
+            <p className="body-small">{WORDS.X141}</p>
+          </div>
+        </Card>
+      ) : null}
+      {empty ? null : (
       <DirectionCard
         direction="out"
         title={WORDS.X138[0]}
@@ -509,6 +525,8 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
         link={link}
         change={rowChange}
       />
+      )}
+      {empty ? null : (
       <DirectionCard
         direction="in"
         title={WORDS.X138[1]}
@@ -520,6 +538,7 @@ export function WordRelationshipsView({ nodeKey: propNodeKey, onReadStatus: prop
         link={link}
         change={rowChange}
       />
+      )}
       <div className="explorer-word-rel-foot-note">
         {footerLines.map((line, i) => <p key={i} className="body-small">{line}</p>)}
       </div>

@@ -70,6 +70,7 @@ function TypePart({ types, type, onType, disabled }) {
   return (
     <ChooserFrame
       label={type ? <code className="mono">{type}</code> : WORDS.CH82}
+      name={type ? WORDS.CH82 : null}
       disabled={disabled}
       card={(close) => <TypeChoices types={list} current={type} onClose={close} onChoose={(t) => { onType(t.type); close(); }} />}
     />

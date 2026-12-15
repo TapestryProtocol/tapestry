@@ -46,12 +46,16 @@ export function ChooserShell({ filter, onFilter, onClose, caption = null, childr
 /**
  * A chooser's button and its card, one floating thing open at a time (src/lib/explorerFloating.js). `label` is what the
  * button reads; `card(close)` draws the card, and close() shuts it with focus back on the button, as a choice and Esc
- * both do.
+ * both do. `name`, given once a choice is made, is the button's own words: its accessible name is then `name` followed
+ * by the choice, through aria-labelledby (story tapestry-explorer-change #8; ADR tapestry-explorer-change/0008
+ * Decision 4; review 1, NB1).
  */
-export function ChooserFrame({ label, disabled, buttonProps, card }) {
+export function ChooserFrame({ label, name = null, disabled, buttonProps, card }) {
   const [open, setOpen] = useState(false);
   const [focusBack, setFocusBack] = useState(false);
   const id = useId();
+  const nameId = `${id}-name`;
+  const valueId = `${id}-value`;
   const button = useRef(null);
   useEffect(() => onOtherFloatingOpen(`chooser-${id}`, () => setOpen(false)), [id]);
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
@@ -77,16 +81,18 @@ export function ChooserFrame({ label, disabled, buttonProps, card }) {
   };
   return (
     <div className="explorer-chooser-wrap">
+      {name !== null ? <span id={nameId} hidden>{name}</span> : null}
       <button
         type="button"
         className="explorer-chooser-button body-small"
         aria-expanded={open}
+        aria-labelledby={name !== null ? `${nameId} ${valueId}` : undefined}
         disabled={disabled}
         onClick={toggle}
         ref={setRef}
         {...rest}
       >
-        {label}
+        {name !== null ? <span id={valueId}>{label}</span> : label}
       </button>
       {open ? card(close) : null}
     </div>

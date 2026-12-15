@@ -8,14 +8,18 @@
  *
  * A read: it opens no write transaction and writes nothing. It asks the rule's own question through the rule module's
  * exports (declarations, reservedTypes, conceptHandle), so a type it lists meets no violation of the rule and a type it
- * reserves meets reserved-type. Like the rule, it reads every element of the concept's class thread, whoever wrote it,
+ * reserves meets reserved-type. A declared alias the two operations' `type` input refuses (its pattern, TYPE_PATTERN,
+ * which _nodes.js holds) is in neither list, since they refuse it as invalid-input before the rule runs. Like the rule, it reads every element of the concept's class thread, whoever wrote it,
  * so it takes no point of view. It is not paged: a graph declares tens of types.
  */
 
 const graph = require('../../graph');
 const R = require('../../reads');
 const rule = require('../../rules/relationship-type-allowed');
+// The pattern the two operations' `type` input takes, so a type listed here is one they accept as input.
+const { TYPE_PATTERN } = require('./_nodes');
 
+const TYPE = new RegExp(TYPE_PATTERN);
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const lower = (s) => (typeof s === 'string' ? s.toLowerCase() : '');
 
@@ -30,8 +34,8 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'The relationship types graph add-relationship and remove-relationship take, each with the element that declares it, and the types reserved for other operations',
   description: [
-    "The relationship types graph add-relationship and remove-relationship take: each type an element of this instance's relationship type concept declares with `alias` in its json, apart from the reserved ones. `types` holds one entry for each such element, `{ type, element: { tapestryKey, name } }`, from A to Z by the element's name without case, then by type, then by key. Two elements that declare one type are two entries.",
-    '`reserved` holds every type the two operations refuse as reserved-type, from A to Z: the types the installed firmware declares and the ones the instance\'s own code writes, which other operations and the nostr import make with the checks they need. A type in neither list is one the graph does not declare, which the two operations refuse as undeclared-type.',
+    "The relationship types graph add-relationship and remove-relationship take: each type an element of this instance's relationship type concept declares with `alias` in its json, apart from the reserved ones and any alias their `type` input refuses (it takes a letter, then up to 63 letters, digits and underscores). `types` holds one entry for each such element, `{ type, element: { tapestryKey, name } }`, from A to Z by the element's name without case, then by type, then by key. Two elements that declare one type are two entries.",
+    '`reserved` holds every type the two operations refuse as reserved-type, from A to Z: the types the installed firmware declares and the ones the instance\'s own code writes, which other operations and the nostr import make with the checks they need. A declared alias outside that form is in neither list: the two operations refuse it as invalid-input. Any other type in neither list is one the graph does not declare, which they refuse as undeclared-type.',
     "`concept` names the relationship type concept: its header's tapestryKey (null when it has none), its address, and `found`, false when the graph holds no such concept, so it declares no types. Every element of the concept's class thread counts, whoever wrote it, as the two operations judge them, so there is no point of view. Not paged: a graph declares tens of types. To declare one, make an element of the concept with graph create-element and `alias` in its fields.",
   ].join('\n\n'),
   inputs: {},
@@ -81,7 +85,7 @@ module.exports = {
     const reserved = rule.reservedTypes();
     const taken = new Set(reserved);
     const d = await rule.declarations(read, handle);
-    const declared = d.elements.filter((e) => typeof e.alias === 'string' && e.alias && !taken.has(e.alias));
+    const declared = d.elements.filter((e) => typeof e.alias === 'string' && TYPE.test(e.alias) && !taken.has(e.alias));
     const keys = [...new Set(declared.map((e) => e.key).filter((k) => typeof k === 'string' && k))];
     const names = new Map();
     if (keys.length) {

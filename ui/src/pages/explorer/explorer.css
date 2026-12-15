@@ -2967,6 +2967,39 @@
   text-align: right;
 }
 
+/* Under 1024 px a row's controls fall under the row's text, at its left edge, still 44 px high (ADR
+   tapestry-explorer-change/0008 Decision 11; design guide, "Relationships"): each row lays its cells out on a grid
+   whose first line is the row's text, and the controls cell takes a line of its own across the row. The cell's side
+   padding and the controls' own put the first control's words 16 px in, where the row's text starts. The heading row
+   keeps the same columns, without the controls column's empty heading. */
+@media (max-width: 1023px) {
+  .explorer .explorer-rel-change-table,
+  .explorer .explorer-rel-change-table > thead,
+  .explorer .explorer-rel-change-table > tbody {
+    display: block;
+  }
+  .explorer .explorer-rel-change-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 4.5fr) minmax(0, 2.5fr) auto;
+    align-items: center;
+  }
+  .explorer .explorer-rel-change-table > tbody > tr {
+    height: auto;
+  }
+  .explorer .explorer-rel-change-table > thead th.explorer-col-controls {
+    display: none;
+  }
+  .explorer .explorer-rel-change-table td.explorer-rel-controls {
+    grid-column: 1 / -1;
+    justify-self: start;
+    text-align: left;
+    padding-top: 0;
+  }
+  .explorer .explorer-rel-change-table .explorer-rel-move-row > td {
+    grid-column: 1 / -1;
+  }
+}
+
 /* "Removing…" while its change goes: muted, and still focusable. */
 .explorer .explorer-text-control-going {
   color: var(--text-muted);
@@ -3006,8 +3039,13 @@
   align-items: flex-start;
   gap: var(--space-2);
 }
-.explorer .explorer-rel-no-type > p,
-.explorer .explorer-word-rel-reserved {
+.explorer .explorer-rel-no-type > p {
   margin: 0;
   color: var(--text-muted);
+}
+/* CH74 under the head row, in the body colour as the drawing has it (review 1, NB8). */
+.explorer .explorer-word-rel-reserved {
+  margin: 0;
+  max-width: var(--container-prose);
+  color: var(--text-body);
 }

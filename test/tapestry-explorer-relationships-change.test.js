@@ -41,7 +41,8 @@
  *   RC4  the chooser of types: CH30's filter, one row per type (the element's name, the type in mono), CH83; the filter
  *        by name or type; choosing closes it and the button reads the type; Esc closes it; focus back on the button
  *   RC5  no type to add: CH84 in CH82's place and "New element" (CH1), which opens the relationship type concept's
- *        Elements tab with its form open; the types read failed: X43 with "this graph" and Try again
+ *        Elements tab with its form open, once: the state then leaves the history entry (review 1, NB7); the types
+ *        read failed: X43 with "this graph" and Try again
  *   RC6  the chooser over the whole graph: CH75 while empty, nothing read; after the pause one search-explorer read of
  *        { q, limit 10, offset 0, pov everyone }; each row a name, its kind line, its key cut to 8; CH76 past 10; CH77
  *        for none and for bad-query; X43 with "the whole graph" for a failure; a 401 to the gate; a late answer dropped
@@ -63,14 +64,21 @@
  *        with "this relationship" and Try again
  *   RC14 moving: CH98 and CH99; one POST of the batch's two steps, the word keeping its end; then the card closes, the
  *        tables read again, the toast CH100 with the word's end first and the add step's change, focus on the head row
- *   RC15 a refused move: CH101 over CH90 for unknown-node in the add step, CH54 in the remove step, CH47, CH52 with
- *        Try again
- *   RC16 the files: explorer.css holds the head row, the controls cell, the muted removing, the move card, with no
- *        color of its own and no motion; Chooser.jsx exports ChooserShell; GraphChooser.jsx exists; the concept's
- *        Relationships tab passes no change to the view
+ *   RC15 a refused move turns the card into the panel alone, which takes focus: CH101 over CH90 for unknown-node in
+ *        the add step, with the chooser CH97 kept so the reader can choose again, CH54 in the remove step, CH47, CH52
+ *        with Try again (review 1, Blocking 3)
+ *   RC16 the files: explorer.css holds the head row, the controls cell, the muted removing, the move card, CH74 in the
+ *        body color, and under 1024 px the controls on a line of their own at the row's start, 44 px high (review 1,
+ *        Blocking 2 and NB8), with no color of its own and no motion; Chooser.jsx exports ChooserShell;
+ *        GraphChooser.jsx exists; the concept's Relationships tab passes no change to the view
+ *   RC17 review 1's other fixes: a chosen chooser named by its words then the choice (NB1); CH8 not drawn while the
+ *        form is open (NB8); CH74 only over rows a card draws (NB4); the table's class for the narrow rule; focus kept
+ *        after the first add and the last removal (NB5); a refused removal's CH94 gone after an add or a move (NB3); a
+ *        move card's filled button waiting on a removal, its choice kept when another row goes (NB6)
  *
  * EXPECTED at Test Design: RC1 to RC15 fail at the first missing control ("Add a relationship" is not on the page, or a
- * row has no "Move"), RC2's reader cases pass as guards; RC16 at the first missing CSS rule or file.
+ * row has no "Move"), RC2's reader cases pass as guards; RC16 at the first missing CSS rule or file. Added at review 1:
+ * RC5's NB7 lines, RC15's shape, RC16's narrow rule and RC17 failed on the round-1 code (4 failed, 13 passed).
  */
 
 const fs = require('fs');
@@ -136,7 +144,7 @@ function W() {
     CH1: one('CH1'), CH8: one('CH8'), CH9: words('CH9'), CH27: one('CH27'), CH30: one('CH30'), CH34: one('CH34'), CH43: one('CH43'),
     CH47: one('CH47'), CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH64: words('CH64'),
     CH95: [one('CH95'), words('CH95', 'Where it stands').slice(-1)[0]], CH141: one('CH141'),
-    CP8: words('CP8', 'Caption')[0], X33: words('X33'), X43: one('X43'), X138: words('X138'), X177: words('X177'), K5: words('K5', 'Kind line')[0],
+    CP8: words('CP8', 'Caption')[0], X33: words('X33'), X43: one('X43'), X138: words('X138'), X141: one('X141'), X177: words('X177'), K5: words('K5', 'Kind line')[0],
   };
   for (let n = 74; n <= 102; n++) if (n !== 95) wCache[`CH${n}`] = one(`CH${n}`);
   return wCache;
@@ -1098,10 +1106,17 @@ test('RC5: with no type to add, CH84 and "New element" (CH1) to the relationship
     if (!a) { wrong.push(`"${W().CH1}" (CH1) follows CH84`); return; }
     if (a.props.href !== conceptPath('tk-rt', 'elements')) wrong.push(`CH1 goes to ${conceptPath('tk-rt', 'elements')}; got ${show(a.props.href)}`);
     await press(p, a, `"${W().CH1}"`);
-    const nav = p.router.navs[p.router.navs.length - 1];
-    if (!nav || nav.to !== conceptPath('tk-rt', 'elements') || !nav.state || nav.state.open !== 'new-element') wrong.push(`the move carries the state { open: 'new-element' }; got ${show(nav)}`);
+    const nav = p.router.navs.find((n) => !n.replace && n.to === conceptPath('tk-rt', 'elements'));
+    if (!nav || !nav.state || nav.state.open !== 'new-element') wrong.push(`the move carries the state { open: 'new-element' }; got ${show(p.router.navs)}`);
     const opened = visibleAll(p.env.tree, (x) => x.type === 'form' && hasClass(x, 'explorer-change-form'))[0];
     if (!opened || !flat(vtext(opened)).includes('relationship type')) wrong.push(`the Elements tab opens its form of a new element of relationship type; the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`);
+    // Review 1, NB7: the form opens once; the state is then taken off the entry in place, so Back to it or a reload
+    // does not open the form again.
+    const last = p.router.navs[p.router.navs.length - 1];
+    if (!last || !last.replace || last.to !== conceptPath('tk-rt', 'elements') || (last.state && last.state.open)) wrong.push(`then the entry is replaced in place without { open }; got ${show(last)}`);
+    const entry = p.router.entries[p.router.at];
+    if (entry.state && entry.state.open) wrong.push(`the entry's state no longer holds open; got ${show(entry.state)}`);
+    if (!visibleAll(p.env.tree, (x) => x.type === 'form' && hasClass(x, 'explorer-change-form'))[0]) wrong.push('and the form stays open');
   });
   await withPage({ answers: { types: [R500, null] } }, async (p) => {
     const form = await openForm(p, 'RC5');
@@ -1497,15 +1512,15 @@ test('RC14: moving: CH98 and CH99, one POST of the two steps, the word keeping i
   assert(wrong.length === 0, `RC14 (${ADR} Decision 8): ${wrong.join('; ')}`);
 });
 
-test('RC15: a refused move: CH101 over CH90 for the add step\'s unknown-node, CH54 for the remove step\'s, CH47, and CH52 with Try again', async () => {
+test('RC15: a refused move turns the card into the panel alone: CH101 over CH90 for the add step\'s unknown-node (its chooser kept), CH54 for the remove step\'s, CH47, and CH52 with Try again', async () => {
   const wrong = [];
   const step = (index, op) => ({ step: { index, op, as: null } });
   const title = fill(W().CH101, ends(E.lives));
-  for (const [what, answer, sentence, retry] of [
-    ['unknown-node in the add step', refused(404, 'unknown-node', { input: 'to', ...step(1, 'add-relationship') }), fill(W().CH90, { name: 'the barn' }), false],
-    ['unknown-node in the remove step', refused(404, 'unknown-node', { input: 'to', ...step(0, 'remove-relationship') }), W().CH54, false],
-    ['held', refused(403, 'protected-concept', { concepts: ['tk-dog'], ...step(0, 'remove-relationship') }), plain(fill(W().CH47, { concept: 'dog' })), false],
-    ['a 500', [R500, null], W().CH52, true],
+  for (const [what, answer, sentence, retry, again] of [
+    ['unknown-node in the add step', refused(404, 'unknown-node', { input: 'to', ...step(1, 'add-relationship') }), fill(W().CH90, { name: 'the barn' }), false, true],
+    ['unknown-node in the remove step', refused(404, 'unknown-node', { input: 'to', ...step(0, 'remove-relationship') }), W().CH54, false, false],
+    ['held', refused(403, 'protected-concept', { concepts: ['tk-dog'], ...step(0, 'remove-relationship') }), plain(fill(W().CH47, { concept: 'dog' })), false, false],
+    ['a 500', [R500, null], W().CH52, true, false],
   ]) {
     await withPage({ answers: { batch: answer } }, async (p) => {
       await openMove(p, E.lives, 'RC15');
@@ -1517,6 +1532,23 @@ test('RC15: a refused move: CH101 over CH90 for the add step\'s unknown-node, CH
       if (panel.title !== title) wrong.push(`${what}: titled "${title}" (CH101); got ${show(panel.title)}`);
       if (!panel.words.includes(sentence)) wrong.push(`${what}: reads "${sentence}"; got ${show(panel.words)}`);
       if (!rowOf(p.env.tree, E.lives)) wrong.push(`${what}: the row stays where it is`);
+      // Review 1, Blocking 3 (AC6; Decision 8; the drawing's "Move refused"): the card's body is the panel alone.
+      const kids = (card.children || []).filter((c) => typeof c !== 'string');
+      if (kids.length !== 1 || kids[0] !== panel.alert) wrong.push(`${what}: the card holds the panel alone; got ${show(kids.map((c) => c.type + (c.props.className ? `.${c.props.className}` : '')))}`);
+      if (formOf(card) || filled(card).length || buttonNamed(card, W().CH27) || hasText(card, plain(fill(W().CH96, ends(E.lives))))) wrong.push(`${what}: no title CH96, no filled button and no Cancel under the panel`);
+      if (!focusedOn(p, (x) => hasClass(x, 'explorer-rel-move'))) wrong.push(`${what}: the panel's card takes focus, since the button pressed is gone`);
+      const kept = chooserButtons(panel.alert);
+      if (again) {
+        if (kept.length !== 1 || flat(vtext(kept[0])) !== W().CH97) wrong.push(`${what}: the panel keeps the chooser "${W().CH97}" (CH97) to choose another node; got ${show(kept.map((b) => flat(vtext(b))))}`);
+        else {
+          await chooseNode(p, kept[0], 'barn', 'the barn', `RC15 ${what}`);
+          const back = moveCard(p.env.tree);
+          const f = back ? filled(back) : [];
+          const want = fill(W().CH99, { new: 'the barn' });
+          if (!back || alertOf(back) || f.length !== 1 || flat(vtext(f[0])) !== want) wrong.push(`${what}: choosing again turns the panel back into the card, its filled button "${want}"; got ${show(back && flat(vtext(back)))}`);
+          if (!focusedOn(p, (x) => isButton(x) && hasClass(x, 'explorer-chooser-button') && flat(vtext(x)) === 'the barn')) wrong.push(`${what}: focus on the card's chooser, which reads the node chosen`);
+        }
+      } else if (kept.length) wrong.push(`${what}: no chooser in the panel`);
       if (retry) {
         await press(p, buttonNamed(panel.alert, W().X33[0]), '"Try again"');
         const b = kinds(p, 'batch');
@@ -1530,6 +1562,103 @@ test('RC15: a refused move: CH101 over CH90 for the add step\'s unknown-node, CH
     });
   }
   assert(wrong.length === 0, `RC15 (${ADR} Decisions 6 and 8): ${wrong.join('; ')}`);
+});
+
+// ── RC17: review 1's fixes ────────────────────────────────────────────────────────────────────────────────────
+
+test('RC17: review 1: chosen choosers named by their words then the choice; CH8 hidden while the form is open; CH74 only over drawn rows; the narrow table; focus kept across the empty view; a stale CH94 cleared; a move waits on a removal', async () => {
+  const wrong = [];
+  const textOf = (tree, id) => { const n = all(tree, (x) => x.props && x.props.id === id)[0]; return n ? flat(text(n)) : null; };
+  const names = (tree, b) => String((b && b.props['aria-labelledby']) || '').split(/\s+/).filter(Boolean).map((id) => textOf(tree, id));
+  await withPage({}, async (p) => {
+    // NB8: CH8 is not drawn while the form is open; the head row stands; Cancel brings it back with focus.
+    await openForm(p, 'RC17');
+    if (!headRow(p.env.tree)) wrong.push('NB8: the head row stands while the form is open');
+    if (addControl(p.env.tree)) wrong.push(`NB8: "${W().CH8}" is not drawn while the form is open, as the drawing has it`);
+    // NB1: once chosen, each chooser's button is named by its words, then the choice.
+    await chooseType(p, 'lives on', 'RC17');
+    await chooseNode(p, chooserButtons(formOf(p.env.tree))[1], 'barn', 'the barn', 'RC17');
+    const ready = formOf(p.env.tree);
+    if (ready) {
+      const [typeB, nodeB] = chooserButtons(ready);
+      if (show(names(p.env.tree, typeB)) !== show([W().CH82, 'LIVES_ON'])) wrong.push(`NB1: the chosen type's button is named "${W().CH82}" then LIVES_ON through aria-labelledby; got ${show(names(p.env.tree, typeB))}`);
+      if (show(names(p.env.tree, nodeB)) !== show([W().CH85, 'the barn'])) wrong.push(`NB1: the chosen node's button is named "${W().CH85}" then the barn; got ${show(names(p.env.tree, nodeB))}`);
+      await press(p, buttonNamed(formOf(p.env.tree), W().CH27), 'Cancel');
+      if (!addControl(p.env.tree) || !focusedOn(p, isCH8)) wrong.push(`NB8: Cancel draws "${W().CH8}" again and gives it focus`);
+    }
+    // Decision 11 and Blocking 2: the table that holds the controls takes the class the narrow rule is written for.
+    const t = visibleAll(dirCard(p.env.tree, 0), (x) => x.type === 'table')[0];
+    if (!t || !hasClass(t, 'explorer-rel-change-table')) wrong.push('Blocking 2: the table with the controls takes explorer-rel-change-table');
+    // NB1 in the move card.
+    await openMove(p, E.lives, 'RC17');
+    await chooseNode(p, chooserButtons(moveCard(p.env.tree))[0], 'barn', 'the barn', 'RC17');
+    const mb = chooserButtons(moveCard(p.env.tree))[0];
+    if (show(names(p.env.tree, mb)) !== show([W().CH97, 'the barn'])) wrong.push(`NB1: the move card's chosen button is named "${W().CH97}" then the barn; got ${show(names(p.env.tree, mb))}`);
+  });
+  await withPage({ answers: { types: ok(TYPES) } }, async (p) => {
+    // NB4: with every type filter off, no row is drawn, so CH74 does not stand.
+    if (!hasText(p.env.tree, W().CH74)) wrong.push('NB4: CH74 stands at first, since HAS_ELEMENT shows');
+    for (let i = 0; i < 20; i += 1) {
+      const on = visibleAll(p.env.tree, (x) => hasClass(x, 'explorer-filter-row'))
+        .flatMap((r) => buttonsIn(r)).find((b) => String(b.props['aria-pressed']) === 'true');
+      if (!on) break;
+      await press(p, on, 'a type filter');
+    }
+    if (hasText(p.env.tree, W().CH74)) wrong.push('NB4: with every type filter off, CH74 does not stand');
+  });
+  // NB5: the head row stands in one place of the tab's tree, so focus survives the move between the empty view and the
+  // tables'. The stand-in renderer does not model remounting, so the source is read as well.
+  const src = fs.readFileSync(path.join(EXPLORER, 'WordRelationships.jsx'), 'utf8');
+  if ((src.match(/\{headRow\}/g) || []).length !== 1) wrong.push('NB5: WordRelationships.jsx draws {headRow} in one place');
+  await withPage({ at: `${nodePath('tk-barn')}/relationships` }, async (p) => {
+    if (!hasText(p.env.tree, W().X141)) { wrong.push(`NB5: the barn has no relationship, so X141 stands; got ${show(flat(vtext(p.env.tree)).slice(150, 900))}`); return; }
+    await openForm(p, 'RC17 barn');
+    await chooseType(p, 'lives on', 'RC17 barn');
+    await chooseNode(p, chooserButtons(formOf(p.env.tree))[1], 'farm', 'the farm', 'RC17 barn');
+    await press(p, filled(formOf(p.env.tree))[0], 'CH87');
+    if (hasText(p.env.tree, W().X141) || !rowOf(p.env.tree, ['the barn', 'LIVES_ON', 'the farm', 'the farm'])) wrong.push('NB5: the first relationship shows in the tables');
+    if (!focusedOn(p, isCH8)) wrong.push(`NB5: after the first add, focus is on "${W().CH8}"`);
+  });
+  await withPage({ at: `${nodePath('tk-bella')}/relationships` }, async (p) => {
+    const child = ['Rover', 'CHILD_OF', 'Bella', 'Rover'];
+    const rm = removeOf(p.env.tree, child);
+    if (!rm) { wrong.push(`NB5: Bella's one row ends with "Remove"; got ${show(buttonsIn(p.env.tree).map(nameOf))}`); return; }
+    await press(p, rm, '"Remove"');
+    if (!hasText(p.env.tree, W().X141)) wrong.push('NB5: after removing the last, X141 stands');
+    if (!focusedOn(p, isHead)) wrong.push('NB5: after removing the last, focus is on the head row');
+  });
+  // NB3: a refused removal's CH94 panel goes when a later add succeeds, and when a later move does.
+  for (const later of ['add', 'move']) {
+    await withPage({ answers: { remove: refused(409, 'undeclared-type') } }, async (p) => {
+      await press(p, removeOf(p.env.tree, E.lives), '"Remove"');
+      if (!alertOf(dirCard(p.env.tree, 0))) { wrong.push(`NB3 (${later}): the refused removal shows CH94`); return; }
+      if (later === 'add') {
+        await readyForm(p, 'RC17 NB3');
+        await press(p, filled(formOf(p.env.tree))[0], 'CH87');
+      } else {
+        await openMove(p, E.child, 'RC17 NB3');
+        await chooseNode(p, chooserButtons(moveCard(p.env.tree))[0], 'barn', 'the barn', 'RC17 NB3');
+        await press(p, filled(moveCard(p.env.tree))[0], 'CH99');
+      }
+      if (visibleAll(p.env.tree, (x) => x.props.role === 'alert').some((a) => flat(vtext(a)).startsWith(plain(fill(W().CH94, ends(E.lives)))))) wrong.push(`NB3: after a ${later} succeeds, CH94 is gone`);
+    });
+  }
+  // NB6: an open move card's filled button waits on a removal that goes.
+  const h = hold();
+  await withPage({ answers: { remove: h } }, async (p) => {
+    await openMove(p, E.lives, 'RC17 NB6');
+    await chooseNode(p, chooserButtons(moveCard(p.env.tree))[0], 'barn', 'the barn', 'RC17 NB6');
+    await press(p, removeOf(p.env.tree, E.child), '"Remove" Bella');
+    const f = filled(moveCard(p.env.tree))[0];
+    if (!f || !isOff(f)) wrong.push('NB6: while a removal goes, the move card\'s filled button is disabled');
+    if (f) await press(p, f, 'CH99 while a removal goes');
+    if (kinds(p, 'batch').length) wrong.push('NB6: no batch is sent while a removal goes');
+    h.release(null);
+    await calm(p);
+    const g = moveCard(p.env.tree) && filled(moveCard(p.env.tree))[0];
+    if (!g || isOff(g)) wrong.push(`NB6: once the removal is done, the card keeps the node chosen and its filled button is enabled again; got ${show(moveCard(p.env.tree) && flat(vtext(moveCard(p.env.tree))))}`);
+  });
+  assert(wrong.length === 0, `RC17 (${ADR} Decisions 4, 7, 8 and 11; review 1): ${wrong.join('; ')}`);
 });
 
 // ── RC16: the files ────────────────────────────────────────────────────────────────────────────────────────────
@@ -1547,11 +1676,35 @@ test('RC16: explorer.css holds the head row, the controls cell, the muted removi
     ['.explorer .explorer-rel-controls', /white-space:\s*nowrap/],
     ['.explorer .explorer-text-control-going', /color:\s*var\(--text-muted\)/],
     ['.explorer .explorer-rel-move', /max-width:\s*var\(--container-prose\)/],
+    ['.explorer .explorer-word-rel-reserved', /color:\s*var\(--text-body\)/],
   ]) {
     const r = rule(sel);
     if (r === null) wrong.push(`explorer.css has no rule for ${sel}`);
     else if (!re.test(r)) wrong.push(`${sel}: ${re}; got ${show(r)}`);
   }
+  // Review 1, Blocking 2 (AC7; Decision 11): under 1024 px a row's controls fall under its text at its left edge, 44 px
+  // high: the controls cell takes a line of its own across the row, at its start, inside the 1023 px media rule.
+  const narrow = (sel) => {
+    const at = css.indexOf(`${sel} {`);
+    if (at < 0) return null;
+    const media = css.lastIndexOf('@media (max-width: 1023px) {', at);
+    if (media < 0) return null;
+    const between = css.slice(media, at);
+    const depth = (between.match(/\{/g) || []).length - (between.match(/\}/g) || []).length;
+    return depth === 1 ? css.slice(at, css.indexOf('}', at)) : null;
+  };
+  for (const [sel, res] of [
+    ['.explorer .explorer-rel-change-table tr', [/display:\s*grid/]],
+    ['.explorer .explorer-rel-change-table td.explorer-rel-controls', [/grid-column:\s*1\s*\/\s*-1/, /justify-self:\s*start/, /text-align:\s*left/]],
+    ['.explorer .explorer-rel-change-table .explorer-rel-move-row > td', [/grid-column:\s*1\s*\/\s*-1/]],
+  ]) {
+    const r = narrow(sel);
+    if (r === null) wrong.push(`explorer.css has a rule for ${sel} under @media (max-width: 1023px)`);
+    else for (const re of res) if (!re.test(r)) wrong.push(`${sel} under 1024 px: ${re}; got ${show(r)}`);
+    if (r && /height/.test(r)) wrong.push(`${sel} under 1024 px leaves the controls' 44 px (--control-h) alone`);
+  }
+  const tc = rule('.explorer .explorer-text-control');
+  if (!tc || !/height:\s*var\(--control-h\)/.test(tc)) wrong.push('the text controls stand var(--control-h) high');
   const at = css.indexOf('.explorer .explorer-word-rel-change-head {');
   const block = at < 0 ? '' : css.slice(at);
   const colors = block.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\((?!var\()/g) || [];

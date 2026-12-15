@@ -78,6 +78,7 @@ export default function GraphChooser({ label, chosen, onChoose, disabled, button
   return (
     <ChooserFrame
       label={chosen ? nameOf(chosen) : label}
+      name={chosen ? label : null}
       disabled={disabled}
       buttonProps={buttonProps}
       card={(close) => (

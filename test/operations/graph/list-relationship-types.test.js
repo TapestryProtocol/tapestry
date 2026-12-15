@@ -14,6 +14,8 @@
  *   CITES_TOO   'also cites', alias CITES: a second element that declares one type
  *   FOLLOWS_D   'follows', alias FOLLOWS: a type the instance's own code makes, declared all the same
  *   LIVES_ON    'Lives on', alias LIVES_ON: a capital, so the order is by name without case
+ *   HAS_BREED_SP 'has breed', alias "has breed", and DASHED 'part of', alias "PART-OF": aliases the two operations'
+ *               `type` input refuses (its pattern, TYPE_PATTERN), added at review 1 (Blocking 1)
  * and a second seed with no relationship type concept at all.
  *
  *   LT1  the declaration: graph list-relationship-types, a read for the owner and admins with no inputs; the catalog's
@@ -30,6 +32,8 @@
  *        and reserved as before
  *   LT6  a visitor is refused 401 and a stranger 403; an admin reads the same answer as the owner
  *   LT7  the command answers as the route does; it writes nothing: the graph as it was and no change entry
+ *   LT8  an alias outside TYPE_PATTERN is in neither list, and add-relationship refuses it invalid-input (review 1,
+ *        Blocking 1)
  *
  * EXPECTED at Test Design: LT1 to LT7 fail at the missing src/operations/catalog/graph/list-relationship-types.js (each
  * test asks for it before reading an answer); LT1 and LT4 also at the rule module's missing exports.
@@ -62,6 +66,9 @@ const EXTRA = [
   { slug: 'CITES_TOO', name: 'also cites', alias: 'CITES' },
   { slug: 'FOLLOWS_D', name: 'follows', alias: 'FOLLOWS' },
   { slug: 'LIVES_ON', name: 'Lives on', alias: 'LIVES_ON' },
+  // Review 1, Blocking 1: aliases add-relationship's and remove-relationship's `type` input refuses (TYPE_PATTERN).
+  { slug: 'HAS_BREED_SP', name: 'has breed', alias: 'has breed' },
+  { slug: 'DASHED', name: 'part of', alias: 'PART-OF' },
 ];
 
 let MAIN = null;
@@ -80,7 +87,10 @@ function main() {
   const r = S.runHarness({
     scenarios: [{
       graphFake: { stateFile: file },
-      requests: [get('owner'), get('admin', 'admin'), get('visitor', 'visitor'), get('stranger', 'stranger'), { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' }],
+      requests: [
+        get('owner'), get('admin', 'admin'), get('visitor', 'visitor'), get('stranger', 'stranger'), { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' },
+        ...['has breed', 'PART-OF'].map((type, i) => ({ id: `bad${i}`, method: 'POST', url: '/api/tapestry/graph/add-relationship', caller: 'owner', body: { from: seed.keys.A, to: seed.keys.B, type } })),
+      ],
       cli: [{ id: 'cli', argv: ['graph', NAME] }],
     }],
   }, { dir });
@@ -240,6 +250,21 @@ test('LT7: the command answers as the route does, and the read writes nothing', 
   assert(changes.length === 1, `LT7: no change entry is made (the seed's one stands alone); got ${changes.length}`);
   assert(S.relsOf(JSON.parse(after), 'CITES').length === S.relsOf(JSON.parse(main().before), 'CITES').length, 'LT7: no relationship is added');
   assert(JSON.parse(after).nodes.length === JSON.parse(main().before).nodes.length, 'LT7: no node is added');
+});
+
+test('LT8: a declared alias the operations\' type input refuses is in neither list, and add-relationship refuses it', () => {
+  const d = ok('owner');
+  const { TYPE_PATTERN } = require(path.join(ROOT, 'src/operations/catalog/graph/_nodes.js'));
+  const wrong = [];
+  for (const [i, type] of ['has breed', 'PART-OF'].entries()) {
+    if (new RegExp(TYPE_PATTERN).test(type)) wrong.push(`${type} does not match TYPE_PATTERN`);
+    if (d.types.some((t) => t.type === type)) wrong.push(`${show(type)} is not among the types`);
+    if (d.reserved.includes(type)) wrong.push(`${show(type)} is not reserved`);
+    const add = main().a.req(`bad${i}`);
+    if (add.status !== 400 || !add.body || add.body.code !== 'invalid-input') wrong.push(`add-relationship refuses ${show(type)} 400 invalid-input; got ${add.status} ${show(add.body && add.body.code)}`);
+  }
+  for (const t of d.types) if (!new RegExp(TYPE_PATTERN).test(t.type)) wrong.push(`${show(t.type)} in types matches TYPE_PATTERN`);
+  assert(wrong.length === 0, `LT8 (${ADR} Decision 1, review 1 Blocking 1): ${wrong.join('; ')}`);
 });
 
 module.exports = { run };
