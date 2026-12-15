@@ -35,7 +35,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X243 | 5 |
-| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH143; CH160 to CH194 (a concept's properties, story 8) and CH200 to CH218 (a property's values from a concept, story 16), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories | 4.9 |
+| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH160 to CH194 (a concept's properties, story 8) and CH200 to CH218 (a property's values from a concept, story 16), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories | 4.9 |
 | L | twenty-five more strings, numbered on their own: eleven accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L25 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
@@ -819,13 +819,33 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH142 | the row of a delete confirm card that counts the tags that go | "1 tag" · "{n} tags", followed by the tags' names when the dry run gives them: "1 tag: pet" | {n}: the tag count |
 | CH143 | the caption of the chooser of a concept's superset and sets (CH104, CH114, CH129) | "The sets of the concept **{concept}**, and its superset." | {concept}: the concept |
 
-**First-version strings in Phase 2.** For a reader who sees change controls, three strings take these forms.
+**Making a concept** (2026-12-15, story 15 of the change epic, Loom A12.6). Design addition, approved by the owner 2026-12-15. The design guide's subsection "Making a concept" says where each stands. The form of a new concept also takes, as they stand, CH2, CH15's "New concept", CH16, CH17, CH26's "Make {concept}", CH27, CH32, CH34, CH35, CH47, CH52 to CH54 and CH64, and X127's "Name" and "Description" as the labels of those two inputs. CH149 and CH150 take the place of CH39 and CH41 in the box of this form only, and CH151 the place of CH42 (decision 22 of the design guide).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH144 | the label of the Plural input in the form of a new concept | "Plural" | none. The input is not required, so the label has no CH16 |
+| CH145 | under the Plural input, flush with its left edge | "Left empty, the plural will be **{plural}**." | {plural}: the name as typed with an s added, as `create-concept` makes the plural when none is given. Real: cats. Typed dogs, it reads dogss, which is the reason for the line |
+| CH146 | under the Description text area of the form of a new concept, flush with its left edge | "Left empty, the description will be “{Name} is a concept.”" | {Name}: the name as `create-concept` writes it in that sentence, each word with a capital. Real: Cat, Dog House |
+| CH147 | first line of the box under Name, in the form of a new concept | "This graph already has {n} concepts named {name}, in the singular or the plural. Open an existing concept, or make a new concept {name}." · for one: "This graph already has a concept named {name}, in the singular or the plural. Open that concept, or make a new concept {name}." | {n}: the count. {name}: the name as typed |
+| CH148 | the line of a concept's row in that box, in the frame of a row's line, {kind} · made by {who} · {key} | {kind}: "Concept · {plural} (plural)" · {who} for a concept that comes with the firmware: "the firmware" | {plural}: that concept's own plural, which says why a plural typed matches. {who} otherwise as in the box of a new element: you, or the public key cut to 8 characters and an ellipsis. Real: Concept · dogs (plural) · made by 9a410c3d… · 0a1b2c3d… |
+| CH149 | a concept row's control in that box, in CH39's place | "Open the concept {name}" | {name}: that concept's own name. Real: Open the concept dog |
+| CH150 | the last choice in that box, a row like the others, in CH41's place | "A new concept {name}" · "Concept · under **word** · made by you" · its control "Make a new concept {name}", and once chosen, in the body color: "Making a new concept {name}" | {name}: the name as typed. The line says where the new concept sits, in the words of X89 |
+| CH151 | the box, in CH42's place, when one of this instance's own concepts was made with the name; then, for a concept that comes with the firmware | "You already made the concept **{concept}**. Making the concept **{concept}** again changes nothing." · "The concept **{concept}** comes with the firmware. Making the concept **{concept}** again changes nothing." | {concept}: that concept's own name, as CH42 names an element by its own name. Real: dog · set |
+| CH152 | the toast when `create-concept` answers `already-exists`, on that concept's page, followed by "Close" (CH64) alone: one of the first two sentences, then, when the plural or the description given differs from what that concept holds, one of the last two | "Nothing changed. You already made the concept **{concept}**." · "Nothing changed. The concept **{concept}** comes with the firmware." · "The {input} you gave was not saved: the concept **{concept}** keeps its own." · "The plural and the description you gave were not saved: the concept **{concept}** keeps its own." | {concept} as CH151. {input}: plural, or description. A name that differs only in case says nothing more: the page shows the concept's own name |
+| CH153 | the accessible name of "Close" (CH64) in the toast CH152 | "Close the notice about the concept {concept}" | as above |
+| CH154 | under the Name or the Plural input, for `bad-name`, built from the refusal's input and its reason | "**Needs a change:** a concept needs a name." · "**Needs a change:** the {input} of a concept needs a letter a–z or a digit 0–9: a slug keeps only those." · "**Needs a change:** the {input} of a concept has at most 200 characters. This {input} has {n}." · "**Needs a change:** the {input} holds a character that does not show on the page, which the {input} of a concept cannot hold. Type the {input} again rather than pasting." · when the Explorer cannot tell the reason: "**Needs a change:** the graph cannot use this {input} as the {input} of a concept." with CH53 | {input}: name, or plural. {n}: the count of characters. The first stands only under Name, for a name empty once trimmed |
+| CH155 | under the Description text area, for `bad-description` | "**Needs a change:** the description holds a character that does not show on the page, other than a line break or a tab. Type the description again rather than pasting." | none |
+| CH156 | the failure panel at the top of the form of a new concept, for `key-in-use`: its title, then its sentence, then the sentence when the Explorer cannot name the concept that has the key | "The concept {name} was not made" · "The concept **{holder}** already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name." · "Another concept of this graph already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name." | {name}: the name as typed. {holder}: the name of the concept that has the key. {key} in mono. Sample: dog house, kennel, dogHouse |
+| CH157 | the same panel, for `not-installed`: CH156's title, then | "A new concept needs the concepts that come with the firmware, and this graph lacks them. Install the firmware, outside the Explorer, then make {name} again." | as above |
+
+**First-version strings in Phase 2.** For a reader who sees change controls, four strings take these forms.
 
 | Id | Replaces | Exact text | Fill slots |
 |---|---|---|---|
 | CH61 | X7 | "The Explorer reads first. Where you may change the graph, each change sits in the card it changes." | none |
 | CH62 | X97 | "The concept **{concept}** is outside the concept **word**. The JSON Schema of the concept **word** does not check its elements." | real: dog |
 | CH63 | X108 | "The elements of the concept **{concept}** will show here. Press “New element” to make the first one." | real: image |
+| CH158 | L16's body, on the whole graph; L16's title stays | "The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, so install the firmware first, outside the Explorer. Then press “New concept” to make a concept of your own." | none. Inside a tapestry no reader sees "New concept", so L16 stands for every reader there. Approved by the owner (design guide, decision 23) |
 
 ## 5. The strings table (X, L)
 
@@ -1029,7 +1049,7 @@ See [R3-Concepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-
 
 ### 5.10 Elements table, and a Concepts or Nodes table with no row
 
-See [R3-DogElements](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DogElements), [R3-ElementsChecking](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-ElementsChecking) and [R3-EmptyConcept](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-EmptyConcept). No screen draws the states of L16 and L17.
+See [R3-DogElements](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DogElements), [R3-ElementsChecking](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-ElementsChecking) and [R3-EmptyConcept](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-EmptyConcept). No screen draws the states of L16 and L17. NewConcept, in the folder of the change screens, draws CH158, the form L16 takes for the owner or an admin.
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
@@ -1048,7 +1068,7 @@ See [R3-DogElements](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-
 | X111 | caption while the Explorer works out the marks of one page | "Checking {n} words…" | none |
 
 - X243 names the mark on top. "Fails first" orders the rows Fails, then Could not be checked, then Passes. "Passes first" is the reverse. Within each mark the rows keep name order, and a row that reads "No mark" (X39) comes last either way (design guide B7). On a column that is not sorted the button reads "Sort" (X78). No screen draws the column sorted.
-- L16 serves a graph in view that holds no concept: a tapestry that lists none, or the whole graph of a new instance before Tapestry's own concepts are installed. The picture of such a tapestry reads X190.
+- L16 serves a graph in view that holds no concept: a tapestry that lists none, or the whole graph of a new instance before Tapestry's own concepts are installed. The picture of such a tapestry reads X190. On the whole graph, the owner and an admin read CH158 in place of L16's body (section 4.9).
 - L17 serves a graph in view that holds no node, as with a tapestry that lists none.
 - No screen draws either state. Each follows the form of X107 and X108: the title says that nothing is there yet, and the body says what will show and where a person adds it.
 

@@ -589,6 +589,21 @@ const suites = [
   // deleteRows, blockedFills, deleteOutcome) are in tapestry-explorer-change-lib.test.js (CL21 to CL26, CW6); the
   // operation's dry run has its own suite, test/operations/graph/delete-node-dry-run.test.js. Stack-free.
   { file: 'tapestry-explorer-delete-node.test.js' },
+  // tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008): add and remove a relationship, and move one of its
+  // ends, from a word's Relationships tab: who sees the controls, the form of a new relationship and its two choosers,
+  // the toasts and the refusals, rendered in Node through test/helpers/jsxRender.js with a stand-in router and a fake
+  // graph. Its pure rules are in tapestry-explorer-change-lib.test.js (CL27 to CL37, CW7); the read
+  // list-relationship-types has its own suite, test/operations/graph/list-relationship-types.test.js. Stack-free.
+  { file: 'tapestry-explorer-relationships-change.test.js' },
+  // tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015): make a concept. The form's own rules in
+  // src/lib/explorerChange.js (conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine, the
+  // refused answer's input and holder) and the words CH2 and CH144 to CH158; then "New concept" on the whole graph's
+  // Concepts table, the form and its box, landing on the new concept's Elements tab with the toast, the refusals, CH158,
+  // and the shared form's looks, rendered in Node through test/helpers/jsxRender.js with a stand-in router and a fake
+  // graph. The shared name rules, lookup-name's concept mode and key-in-use's holder have their own suites under
+  // test/operations/graph/ (concept-names-preview, lookup-name-concepts, create-concept-holder). Stack-free.
+  { file: 'tapestry-explorer-new-concept-lib.test.js' },
+  { file: 'tapestry-explorer-new-concept.test.js' },
   // tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008): a concept's properties, add, change and remove one.
   // The page suite renders dog's Properties tab in Node through test/helpers/jsxRender.js with a stand-in router and a
   // fake graph: who sees the controls (CH7, CH160 to CH165), the form of a new property, a row's change card, the confirm
