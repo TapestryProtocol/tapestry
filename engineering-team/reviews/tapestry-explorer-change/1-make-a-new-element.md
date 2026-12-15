@@ -6,6 +6,7 @@
 **Story:** `engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.md`
 **ADR:** `engineering-team/decisions/tapestry-explorer-change/0001-make-a-new-element-and-the-shared-change-pieces.md`
 **Test plan:** `engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.test-plan.md`
+**Verdict:** PASS after re-review (see "Re-review" at the bottom; the first verdict was CHANGES_REQUESTED)
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -143,3 +144,78 @@ Two blocking issues, both small and both in the page layer: Enter in the chooser
 ## On PASS (same commit)
 - [ ] Story `**Status:**` flipped to `Done` in place. (Not applicable: CHANGES_REQUESTED. The story stays Approved.)
 - [ ] Completion detection: not applicable until a PASS. The book `tapestry-explorer-change` has eight acceptance bullets and this story covers only part of the first, so it will not look complete after this story in any case.
+
+## Re-review (2026-12-15) — PASS
+
+**Diff:** `git diff e817177ad..59f0e944a`. Nothing else changed since the first review: `git log e817177ad..HEAD` holds only 59f0e944a, which touches four files: `Chooser.jsx`, `NewElementForm.jsx`, `test/tapestry-explorer-new-element.test.js` and the test plan. The two untracked files (`.envrc`, `sample-tl-list-items.json`) are still outside the diff.
+
+### Gates (run by reviewer on HEAD 59f0e944a)
+
+- `node test/tapestry-explorer-new-element.test.js`: 14 passed, 0 failed.
+- `node test/tapestry-explorer-change-lib.test.js`: 13 passed, 0 failed.
+- Every `test/tapestry-explorer-*.test.js`, each run alone: 58 of 58 files exit 0, each with 0 failed (656 tests passed in all).
+- `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`.
+- Full `npm test`: not re-run, as the caller allowed. The fix is two page files and one test file. The first review's full-gate comparison (two `gate:status` lines above) stands for the rest of the diff.
+
+### Blocking 1: Enter in the chooser's filter box: fixed
+
+- **The fix.** `ui/src/pages/explorer/Chooser.jsx:35-37,41`: the filter input has its own `onKeyDown`, which calls `preventDefault` on Enter. The outer card's Esc handler (`:30-32`) is unchanged. The chooser's rows and its button are `type="button"` (`:47`, `:89`), so neither is a submit button.
+- **Checked in real browsers, not only in the test helper.** I bundled the real `ChangeForm` and `Chooser`, from HEAD and from 0f7d0455f, into a scratch page with esbuild, and stubbed `list-elements` to return Beagle and Golden Retriever. I opened the chooser, typed "gold", pressed Enter in the filter, then pressed Enter in a one-line input that belongs to the form. Results from Playwright:
+
+  | Browser | Code | Sends after Enter in the filter | Chooser still open | Sends after Enter in the form's own input |
+  |---|---|---|---|---|
+  | Chromium | 0f7d0455f | 1 | yes | 2 |
+  | Chromium | HEAD | 0 | yes | 1 |
+  | Firefox | 0f7d0455f | 1 | yes | 2 |
+  | Firefox | HEAD | 0 | yes | 1 |
+
+  So React's `preventDefault` on keydown stops the browser's implicit submission. Enter in the form's own inputs still sends, and sends once (the story's "Enter in a one-line input presses the filled button").
+- **The test is meaningful.** In NE4 (`test/tapestry-explorer-new-element.test.js:932,945-947`), a name is now typed first, so the form would really send. The test then presses Enter in the filter and checks that nothing is sent and the chooser stays open. The `key` helper (`:790-810`) bubbles the key through each listening ancestor and, if nothing prevented it, submits the form around a one-line input. That matches the browser rows above. I ran HEAD's test file against 0f7d0455f's source (a detached worktree): NE4 fails with "Enter in the filter box makes nothing (review 1, blocking 1); got 1 create-element call(s)".
+
+### Blocking 2: the CH44 count: fixed
+
+- **The fix.** `ui/src/pages/explorer/NewElementForm.jsx:94,173`: `placesWithProblems` counts the following, and CH44 now gets that number instead of `answer.problems.length`:
+  - Name once, if it has any line;
+  - each field with an input that has a problem, once (the keys of `problemTargets(...).fields`);
+  - each line in the panel.
+- **Checked on the real schema check's output, not hand-made problems.** I ran real ajv problems (`problemsOf` and `problemDetail` from `_schemas.js`) through `problemTargets` and this count:
+
+  | Case | Problems | CH44 count |
+  |---|---|---|
+  | size: a number given to an enumerated text field (type + enum) | 2 | 1 |
+  | nick: "ABCDEFG" under maxLength 3 and pattern (maxLength + pattern) | 2 | 1 |
+  | both of the above together | 4 | 2 |
+  | two fields the schema doesn't take (go to the panel) | 2 | 2 |
+  | name wrong type, and weight below its minimum | 2 | 2 |
+
+  These are the two cases the first review reproduced. Both now read CH44one.
+- **The test is meaningful.** NE10's new block (`test/tapestry-explorer-new-element.test.js:1104-1117`) sends two problems on weight and expects CH44one. Against 0f7d0455f's source it fails with "got … 2 fields do not fit …".
+- **One case it still counts by line, not by field: not blocking.** Two problems on one field that has no input would show two panel lines and count 2. Only object- and array-valued fields have no input, and the form never sends a value for them. So the only problem they can carry is one `required`, and the case is out of reach today. If a later story gives such fields an input or sends their values, count the panel by distinct `field` too.
+
+### The test plan's new section
+
+`1-make-a-new-element.test-plan.md`, "Corrections made after Review 1". I checked each claim against the code and the test runs:
+- "Each has a test that failed first": true, as shown above.
+- "Before, the test had no name typed, so a blank name stopped the form": true. `submit()` stops on an empty name (`NewElementForm.jsx:128`).
+- "The JSON Schema check reports every error": true. `allErrors: true` (`_schemas.js:184`), and the table above.
+- The line 24 edit ("the Loom task A12.2" in place of a person's name) resolves the first review's Non-blocking 6.
+
+### Anything new
+
+- No new behavior beyond the two fixes, no new dependency, no debug code, no secrets.
+- The two comments cite "review 1 of story #1". That is fine.
+- The first review's Non-blocking 1 to 5 are unchanged and still optional:
+  1. the toast's live region, against ADR Decision 9;
+  2. the hint's fallback to the property's description;
+  3. `params.source` is not described in `openapi.js`;
+  4. the diacritic range written as literal characters;
+  5. the product-guide edit.
+- The `.env` harness-friction note also still stands.
+
+### Verdict
+
+**PASS.** Both blocking findings are fixed, in real Chromium and Firefox and not only in the test helper's model of a browser. Each new test fails on the pre-fix code for the stated reason. The commit changes nothing else.
+
+### On PASS (same commit)
+- [x] Story `**Status:**` set to `Done` in place (`engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.md:3`). No files moved; the epic is still in flight.
+- [x] Completion detection: the book `tapestry-explorer-change` (`engineering-team/audits/tapestry-explorer-change/book.md`) does not look complete. Its first bullet also asks for a warning when the name is taken, which this story leaves out. Its other seven bullets (A12.6 to A12.14) are not built. No close is offered.

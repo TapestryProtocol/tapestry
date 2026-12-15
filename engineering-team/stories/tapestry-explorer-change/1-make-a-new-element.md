@@ -1,6 +1,6 @@
 # Story 1: Make a new element, and the pieces every change shares
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-14
 **Type:** Feature
 
