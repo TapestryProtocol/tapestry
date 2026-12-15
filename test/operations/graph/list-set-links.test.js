@@ -25,7 +25,7 @@
  *   LK1  the declaration: a GET read for the owner and admins with the inputs concept, cursor and limit (no pov), its
  *        refusals, /docs; its description names no story, task or ADR
  *   LK2  the rows: for each concept, exactly list-sets' rows, in the same tapestryKey order, with the same total
- *   LK3  a row is { tapestryKey, kind, core, deleteRefused, links }, each link { parent, firmware, peer }; the links'
+ *   LK3  a row is { tapestryKey, kind, core, deleteRefused, links }, each link { parent, firmware, peer, parentRefused }; the links'
  *        parents are the keys of list-sets' `inside`, each once, in tapestryKey order with a holder that has no key last
  *   LK4  kind and core, by hand: Indoor pets a set, not core; Card set A other; Wolves a superset, core
  *   LK5  firmware links, by hand: firmware's superset ─▶ organization-by-monetization and organization-by-monetization ─▶
@@ -36,7 +36,8 @@
  *        organization-by-monetization firmware-node
  *   LK8  the operations' own answers: delete-set's dry run refuses each row with its deleteRefused code, and takes each
  *        row whose deleteRefused is null; unlink-set refuses each firmware link firmware-link and each peer link
- *        peer-link, and no other link with either; each row whose kind is other is refused not-a-set
+ *        peer-link, and no other link with either; each row whose kind is other is refused not-a-set; each link whose
+ *        parentRefused is set is refused that code, and no other link not-a-parent or properties-set (review 1, NB9)
  *   LK9  pages of 2, followed to the end, give every row once, as one page of 200 gives them
  *   LK10 refusals: missing-input, unknown-node, not-a-concept, invalid-input, invalid-cursor (and a cursor from another
  *        concept), unknown-input (pov), 401 and 403; an admin reads what the owner reads
@@ -44,6 +45,9 @@
  *   LK12 one source: list-set-links.js takes setsWalk from ./_conceptParts and targetRefusal from ./_setTarget;
  *        delete-set.js takes its target check from ./_setTarget and defines no wiredAsCore of its own; the catalog's
  *        row, "At a glance", and the skill
+ *   LK13 a set with more than 10,000 relationships of its own reads deleteRefused too-many-relationships, as delete-set's
+ *        dry run refuses it, and one under the bound reads as before (review 1, NB6); a link from a card set, which only an
+ *        import makes, reads parentRefused not-a-parent, as unlink-set refuses it (review 1, NB9)
  *
  * EXPECTED at Test Design: every test fails at the missing src/operations/catalog/graph/list-set-links.js (each asks
  * for it before reading an answer); LK12 also at the missing ./_setTarget.js.
@@ -73,7 +77,7 @@ const PEER = 'ee'.repeat(32);
 const PROP = CT.PROP;
 const CONCEPTS = ['pet', 'mammal', 'fw:nostr-relay', 'collection', 'garden'];
 const ROW_KEYS = ['core', 'deleteRefused', 'kind', 'links', 'tapestryKey'];
-const LINK_KEYS = ['firmware', 'parent', 'peer'];
+const LINK_KEYS = ['firmware', 'parent', 'parentRefused', 'peer'];
 const ANSWER_KEYS = ['concept', 'cursor', 'sets', 'total'];
 const OBM = 'fw:nostr-relay/sets/organization-by-monetization';
 const FREE = 'fw:nostr-relay/sets/free-relays';
@@ -356,6 +360,8 @@ test('LK8: the operations\' own answers: delete-set\'s dry run refuses each row 
     } else {
       const what = `unlink-set of ${name(x.row.tapestryKey)} from ${name(x.link.parent)}`;
       if (x.row.kind === 'other') { if (code !== 'not-a-set') wrong.push(`${what} should refuse not-a-set; got ${show(code)}`); continue; }
+      if (x.link.parentRefused) { if (code !== x.link.parentRefused) wrong.push(`${what} should refuse ${x.link.parentRefused}; got ${show(code)}`); continue; }
+      if (code === 'not-a-parent' || code === 'properties-set') { wrong.push(`${what} takes the holder as a parent by the read, and was refused ${code}`); continue; }
       if (x.link.firmware) { if (code !== 'firmware-link') wrong.push(`${what} should refuse firmware-link; got ${show(code)}`); continue; }
       if (x.link.peer) { if (code !== 'peer-link') wrong.push(`${what} should refuse peer-link; got ${show(code)}`); continue; }
       if (code === 'firmware-link' || code === 'peer-link') wrong.push(`${what} is neither firmware's nor a peer's by the read, and was refused ${code}`);
@@ -434,6 +440,43 @@ test('LK12: one source: list-set-links.js takes setsWalk from ./_conceptParts an
   const counted = OC.countedProblems(catalog, 'Graph reads', [NAME]);
   assert(counted.length === 0, `"At a glance" counts ${NAME} among the graph reads; ${counted.join('; ')}`);
   assert(fs.readFileSync(SKILL, 'utf8').includes(`graph ${NAME}`), `clients/cli/skill/SKILL.md names graph ${NAME}`);
+});
+
+test('LK13: a set with more than 10,000 relationships of its own reads too-many-relationships, as delete-set\'s dry run refuses it, and one under the bound reads as before; a holder that is no set reads parentRefused not-a-parent, as unlink-set refuses it', () => {
+  needDecl();
+  const crowded = (n) => {
+    const g = seedGraph();
+    const by = (name) => g.state.nodes.find((x) => x.props.tapestryKey === g.keys[name]);
+    for (let i = 0; i < n; i += 1) g.state.rels.push({ eid: g.state.nextEid++, type: 'CITES', from: by('Card set C').eid, to: by('Outdoor pets').eid, props: {} });
+    // Only an import could make this link: graph link-set refuses a card set as a parent.
+    g.state.rels.push({ eid: g.state.nextEid++, type: CT.PROP, from: by('Card set A').eid, to: by('Indoor pets').eid, props: {} });
+    return g;
+  };
+  const wrong = [];
+  for (const [n, want] of [[10001, 'too-many-relationships'], [9000, null]]) {
+    const g = crowded(n);
+    const x = harness(g, tmp('list-set-links-crowded-'), [
+      get('links', { concept: g.keys.pet, limit: 200 }),
+      { id: 'dry', method: 'POST', url: '/api/tapestry/graph/delete-set', caller: 'owner', body: { set: g.keys['Outdoor pets'], dryRun: true } },
+      { id: 'unlink', method: 'POST', url: '/api/tapestry/graph/unlink-set', caller: 'owner', body: { set: g.keys['Indoor pets'], parent: g.keys['Card set A'] } },
+    ]);
+    const d = x.a.req('links');
+    const rows = d.status === 200 ? d.body.data.sets : [];
+    const row = rows.find((r) => r.tapestryKey === g.keys['Outdoor pets']);
+    if (!row) { wrong.push(`${n}: the read lists Outdoor pets; got ${d.status} ${show(d.body).slice(0, 300)}`); continue; }
+    if (row.deleteRefused !== want) wrong.push(`${n} relationships: deleteRefused ${show(want)}; got ${show(row.deleteRefused)}`);
+    const code = codeOf(x.a.req('dry').body);
+    if (want && code !== want) wrong.push(`${n} relationships: the dry run refuses ${want}; got ${show(code)}`);
+    if (!want && code === 'too-many-relationships') wrong.push(`${n} relationships: the dry run takes it`);
+    const indoor = rows.find((r) => r.tapestryKey === g.keys['Indoor pets']);
+    const card = indoor && indoor.links.find((l) => l.parent === g.keys['Card set A']);
+    const pets = indoor && indoor.links.find((l) => l.parent === g.keys.Pets);
+    if (!card || card.parentRefused !== 'not-a-parent') wrong.push(`Indoor pets' link from Card set A reads parentRefused not-a-parent; got ${show(card)}`);
+    if (!pets || pets.parentRefused !== null) wrong.push(`Indoor pets' link from Pets reads parentRefused null; got ${show(pets)}`);
+    const u = codeOf(x.a.req('unlink').body);
+    if (u !== 'not-a-parent') wrong.push(`unlink-set of Indoor pets from Card set A refuses not-a-parent; got ${show(u)}`);
+  }
+  assert(wrong.length === 0, `LK13 (${ADR} Decision 1, the same answer; review 1, Non-blocking 6 and 9): ${wrong.join('; ')}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

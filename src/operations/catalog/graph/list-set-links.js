@@ -8,7 +8,10 @@
  * Each row says what kind of node the set is (_sets.js kindOf), whether it is wired as a core node and what graph
  * delete-set's check of its target refuses it with (_setTarget.js, the check delete-set itself runs), and for each link
  * from a holder whether firmware made it (isFirmwareLink, as graph unlink-set asks) and whether a peer's letter claims
- * it (peerClaim, as graph unlink-set asks). No point of view: these are facts of structure.
+ * it (peerClaim, as graph unlink-set asks), and whether unlink-set refuses the holder itself as no parent or as a
+ * concept's Properties Set (the checks requireEnds runs on a parent). A set delete-set's target check takes is weighed
+ * against the count carryOut weighs first (_removal.js countsOf and CAP), so a set past that bound reads
+ * too-many-relationships. No point of view: these are facts of structure.
  */
 
 const graph = require('../../graph');
@@ -20,6 +23,7 @@ const D = require('./_removal');
 const { types, asCount } = require('./_walk');
 const { setsWalk, conceptNode, UNKNOWN_NODE, NOT_A_CONCEPT } = require('./_conceptParts');
 const { targetRefusal, wiredAsCore } = require('./_setTarget');
+const { isPropertiesSet } = require('./_concepts');
 
 const READ = 'graph list-set-links';
 const KEY = new RegExp(KEY_PATTERN);
@@ -47,6 +51,16 @@ const holdersOf = (T) => `MATCH (s:TapestryNode)
      MATCH (p)-[:${T.PROP}]->(s)
      RETURN DISTINCT s.tapestryKey AS key, elementId(p) AS id, p.tapestryKey AS tapestryKey, p.uuid AS uuid`;
 
+/** What graph unlink-set refuses a holder with as its parent (_sets.js requireEnds, in its order): not-a-parent, then
+ *  properties-set; null for a holder it takes, and for a holder with no key. */
+async function parentRefusal(read, parent) {
+  if (!parent) return null;
+  const node = await S.nodeOf(read, parent);
+  if (!node) return null;
+  if (S.kindOf(node) === 'other') return S.NOT_A_PARENT.code;
+  return (await isPropertiesSet(read, parent)) ? S.PROPERTIES_SET.code : null;
+}
+
 const keyOf = (k) => (typeof k === 'string' && k !== '' && k !== '{}' ? k : null);
 /** Links by the holder's tapestryKey, a holder with no key last, then by the holder's element id. */
 const linkOrder = (a, b) => {
@@ -57,11 +71,12 @@ const linkOrder = (a, b) => {
 
 const LINK_ROW = {
   type: 'object',
-  required: ['parent', 'firmware', 'peer'],
+  required: ['parent', 'firmware', 'peer', 'parentRefused'],
   properties: {
     parent: { type: 'string', nullable: true, description: "The holder's tapestryKey; null when it has none or the placeholder {}" },
     firmware: { type: 'boolean', description: 'Whether firmware made the link, or may have, as graph unlink-set judges it: unlink-set refuses it firmware-link' },
     peer: { type: 'string', nullable: true, description: "The pubkey of the peer whose letter for the set names the holder as its parent, as graph unlink-set judges it: unlink-set refuses the link peer-link; null when no peer's letter claims it" },
+    parentRefused: { type: 'string', nullable: true, enum: ['not-a-parent', 'properties-set', null], description: "What graph unlink-set refuses the holder with as its parent before it looks at the link: not-a-parent for a node that is neither a superset nor a set, properties-set for a concept's Properties Set; null otherwise, and for a holder with no key" },
   },
 };
 
@@ -73,7 +88,7 @@ const SET_ROW = {
     tapestryKey: { type: 'string', description: "The set's tapestryKey" },
     kind: { type: 'string', enum: ['set', 'superset', 'other'], description: 'set, a node labelled Set with an address; superset, one labelled Superset with an address; other for any other node, which graph link-set and graph unlink-set refuse not-a-set' },
     core: { type: 'boolean', description: "Whether it is wired to a concept header as one of its core nodes, as a concept's superset is" },
-    deleteRefused: { type: 'string', nullable: true, enum: ['not-a-set', 'person-node', 'placeholder-node', 'not-own-node', 'firmware-node', null], description: "What graph delete-set refuses the set with before it looks at what the set holds; null for one of this instance's own sets, which a dry run answers would-delete or blocked" },
+    deleteRefused: { type: 'string', nullable: true, enum: ['not-a-set', 'person-node', 'placeholder-node', 'not-own-node', 'firmware-node', 'too-many-relationships', null], description: "What graph delete-set refuses the set with before it looks at what the set holds: its check of its target, then too-many-relationships when the set's own relationships pass the bound one call removes; null for one of this instance's own sets under that bound, whose dry run answers would-delete or blocked unless its tags' relationships take the count past the bound" },
     links: { type: 'array', items: LINK_ROW, description: "One for each node that holds the set directly through the class thread, once, by the holder's tapestryKey, a holder with no key last" },
   },
 };
@@ -86,8 +101,8 @@ module.exports = {
   summary: "For each of a concept's sets, what kind of node it is, what graph delete-set refuses it with, and which of its links firmware or a peer made",
   description: [
     "The sets of a concept (`concept`, its header's tapestryKey), the rows graph list-sets answers, in the same tapestryKey order, each with what the set writes would say of it before they look at what it holds. A page that changes sets reads it to show a control only where the operation would take it.",
-    "`sets` holds the page, each row as { tapestryKey, kind, core, deleteRefused, links }. `kind` is set, superset or other, as the set writes sort a node. `core` says whether the node is wired to a concept header as a core node. `deleteRefused` is the code graph delete-set refuses the node with after reading it: not-a-set, person-node, placeholder-node, not-own-node or firmware-node; null for one of this instance's own sets, whose dry run answers would-delete or blocked.",
-    "`links` has one entry for each node that holds the set directly through the class thread, as list-sets' `inside` lists them, in the holder's tapestryKey order, a holder with no key last as a null parent. `firmware` is true when graph unlink-set would refuse the link firmware-link: firmware made it, or may have when no installed-firmware list says. `peer` is the pubkey of the peer whose letter for the set names the holder, when graph unlink-set would refuse the link peer-link; else null.",
+    "`sets` holds the page, each row as { tapestryKey, kind, core, deleteRefused, links }. `kind` is set, superset or other, as the set writes sort a node. `core` says whether the node is wired to a concept header as a core node. `deleteRefused` is the code graph delete-set refuses the node with after reading it: not-a-set, person-node, placeholder-node, not-own-node or firmware-node, then too-many-relationships when the set's own relationships number more than the 10,000 one call removes. It is null for one of this instance's own sets under that bound, whose dry run answers would-delete or blocked; the dry run can still refuse too-many-relationships when the relationships of the set's tags take the count past the bound, which this read does not weigh.",
+    "`links` has one entry for each node that holds the set directly through the class thread, as list-sets' `inside` lists them, in the holder's tapestryKey order, a holder with no key last as a null parent. `firmware` is true when graph unlink-set would refuse the link firmware-link: firmware made it, or may have when no installed-firmware list says. `peer` is the pubkey of the peer whose letter for the set names the holder, when graph unlink-set would refuse the link peer-link; else null. `parentRefused` is not-a-parent when the holder is neither a superset nor a set, properties-set when it is a concept's Properties Set, as graph unlink-set refuses such a parent before it looks at the link; else null.",
     "Up to `limit` sets a page; `total` counts every row across the whole list. Pass the answer's `cursor` to get the next page; it is null on the last. A cursor works only with the `concept` that gave it.",
   ].join('\n\n'),
   inputs: {
@@ -136,22 +151,26 @@ module.exports = {
       }
     }
 
+    // The count carryOut weighs first, for the sets delete-set's target check takes.
+    const counts = await D.countsOf(read, keys);
+
     const sets = [];
     for (const key of keys) {
       const n = whole.get(key);
       const facts = n ? N.factsOf(key, n) : null;
       const kind = facts ? S.kindOf({ uuid: facts.uuid, labels: facts.labels }) : 'other';
       const core = !!(await wiredAsCore(read, key));
-      const refused = facts ? await targetRefusal(read, key, facts, concepts.addresses.get(key) || []) : null;
+      const target = facts ? await targetRefusal(read, key, facts, concepts.addresses.get(key) || []) : null;
+      const refused = target ? target.code : (facts && counts.get(key) > D.CAP ? D.TOO_MANY.code : null);
       const setNode = await S.nodeOf(read, key);
       const links = [];
       for (const h of holders.get(key).sort(linkOrder)) {
         const parentNode = { key: h.parent, uuid: h.uuid };
         const firmware = !!(setNode && (await S.isFirmwareLink(read, parentNode, setNode)));
         const claim = setNode && h.parent ? await S.peerClaim(read, parentNode, setNode) : null;
-        links.push({ parent: h.parent, firmware, peer: claim ? claim.author : null });
+        links.push({ parent: h.parent, firmware, peer: claim ? claim.author : null, parentRefused: await parentRefusal(read, h.parent) });
       }
-      sets.push({ tapestryKey: key, kind, core, deleteRefused: refused ? refused.code : null, links });
+      sets.push({ tapestryKey: key, kind, core, deleteRefused: refused, links });
     }
     return {
       concept,

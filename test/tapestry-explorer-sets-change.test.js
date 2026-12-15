@@ -52,10 +52,12 @@
  *        pack's lines with none; CH114; CH110 again closes it and focus returns; one row card at a time
  *   ST8  CH114's chooser leaves out the set and its holders; a choice sends link-set { set, parent } at once; while it
  *        goes the card's controls are aria-disabled and a second press sends nothing; linked: both reads again, the
- *        card stays open with the new line, CH115 with "See the change" and "Close"; already-linked: no toast
+ *        card stays open with the new line, CH115 with "See the change" and "Close", focus still on CH114, which was
+ *        never disabled; already-linked: CH144 with "Close" alone
  *   ST9  CH113 sends unlink-set { set, parent } at once; unlinked and reached: CH116; unlinked and not reached: CH117
  *        with "Delete {name}…" before "See the change", the row stays with X148 and its controls, and the toast's
- *        control opens the delete confirm; already-unlinked: no toast
+ *        control opens the delete confirm; focus on the card's title after each take-out; the card reads X148 for a set
+ *        in no set, open or opened again; already-unlinked: CH145 with "Close" alone
  *   ST10 refused, the card is the panel alone (role alert, focused), CH118: not-empty CH119 with "3 elements and 3 sets"
  *        and CH114; firmware-link CH120 and peer-link CH121, after which that line has no CH113; held CH47; a 500
  *        CH52 with Try again; another code CH54; a 401 to the gate; a later success takes the panel away
@@ -63,15 +65,18 @@
  *        CH111 open; CH56, the parent link and CH142; past 10 rows CH57; CH58; CH59 and CH60; CH60 and Esc close it
  *        and focus returns to CH111
  *   ST12 blocked: the panel titled CH50 with its sentence, one line per code in order, counts added up (CH122 to
- *        CH125), no delete button
+ *        CH125, each in its form for more than one, and for one), no delete button
  *   ST13 CH59 sends { set } alone; deleted: the card closes, both reads again, the row is gone, CH126 with "See the
  *        change" and "Close", focus on the head row; already-gone: CH140 with "Close" alone; refused: CH50's title
  *        over CH54, CH52 with Try again, or CH47
- *   ST14 explorer.css's rules for the head row, the controls cell, the where card and the narrow rule, tokens only and
- *        no motion; the four new files; ExplorerTable draws no extra cell or row for a table that passes neither
+ *   ST14 explorer.css's rules for the head row, the controls cell, the where card (a hairline border, --radius-lg,
+ *        gap --space-3, lines of 44 px between hairlines) and the narrow rule (the controls cell across the row from
+ *        its start, an empty one not drawn), tokens only and no motion; the four new files; ExplorerTable draws no extra cell or row for a table that passes neither
  *        rowEnd nor rowAfter
  *   ST15 the table's class for the narrow rule; the controls after the row's links and "Preview" in the tab order;
  *        focus kept on the head row when the tab reads again; a refused panel gone once its card closes
+ *   ST16 a second CH111 while a dry run is out: nothing more is sent until the first answers, then the second row's
+ *        dry run goes and its card reads its own answer (review 1)
  *
  * EXPECTED at Test Design: ST1 and ST3 to ST13 fail at the first missing control ("New set" is not on the page, or a
  * row has no "Change where {name} sits"); ST2's reader cases pass as guards and its writer cases fail; ST14 and ST15
@@ -145,6 +150,8 @@ function W() {
     X148: one('X148'), X183: words('X183'),
   };
   for (let n = 103; n <= 126; n++) wCache[`CH${n}`] = one(`CH${n}`);
+  wCache.CH144 = one('CH144');
+  wCache.CH145 = one('CH145');
   return wCache;
 }
 const fill = (template, values) => Object.entries(values).reduce((t, [slot, v]) => t.split(`{${slot}}`).join(String(v)), template);
@@ -1238,7 +1245,7 @@ test('ST7: the where card: a row of its own under the row, CH112 an h3 with focu
   });
 });
 
-test('ST8: putting a set in another set: CH114\'s chooser, one link-set at once, the card\'s controls off while it goes, CH115; already-linked shows no toast', async () => {
+test('ST8: putting a set in another set: CH114\'s chooser, one link-set at once, the card\'s controls off while it goes, focus kept, CH115; already-linked CH144', async () => {
   const wrong = [];
   const h = hold();
   await withPage({ at: SETS, answers: { link: h } }, async (p) => {
@@ -1257,6 +1264,10 @@ test('ST8: putting a set in another set: CH114\'s chooser, one link-set at once,
     const c2 = whereCard(p.env.tree);
     const live = c2 ? [...buttonsIn(c2)].filter((b) => !(b.props.disabled === true || String(b.props['aria-disabled']) === 'true')) : [];
     if (!c2 || live.length) wrong.push(`while it goes every control of the card is aria-disabled; got ${show(live.map(nameOf))}`);
+    const putNow = c2 && buttonNamed(c2, fill(W().CH114, { name: 'herding dogs' }));
+    if (!putNow || putNow.props.disabled === true || String(putNow.props['aria-disabled']) !== 'true') wrong.push(`while it goes CH114 is aria-disabled, not disabled, so it keeps focus; got ${show(putNow && { disabled: putNow.props.disabled, aria: putNow.props['aria-disabled'] })}`);
+    if (!focusedOn(p, (f) => isButton(f) && hasClass(f, 'explorer-chooser-button') && nameOf(f) === fill(W().CH114, { name: 'herding dogs' }))) wrong.push(`the choice puts focus back on CH114; got ${show(lastFocus(p) && flat(vtext(lastFocus(p))))}`);
+    const focusCalls = p.focused.length;
     const again = c2 && takeOut(p.env.tree, 'herding dogs', 'working dogs');
     if (again) await press(p, again, 'CH113 while the link goes');
     if (kinds(p, 'unlink').length) wrong.push('a second press while a change goes sends nothing');
@@ -1269,18 +1280,22 @@ test('ST8: putting a set in another set: CH114\'s chooser, one link-set at once,
     if (toastWords(p.env.tree) !== want) wrong.push(`linked: the toast reads "${want}"; got ${show(toastWords(p.env.tree))}`);
     const tb = toastButtons(p.env.tree) || [];
     if (!tb.includes(W().CH34) || !tb.some((n) => n === W().CH64[0] || n.startsWith(W().CH64[0]))) wrong.push(`linked: "See the change" and "Close"; got ${show(tb)}`);
+    if (p.focused.length !== focusCalls) wrong.push(`linked: focus stays on CH114, moved by nothing; got ${show(p.focused.slice(focusCalls).map((f) => flat(vtext(f))))}`);
   });
   await withPage({ at: SETS, answers: { link: ok({ link: { set: 'tk-herding', parent: 'tk-show' }, outcome: 'already-linked', concepts: [], loop: null, note: null, change: null }) } }, async (p) => {
     const card = await openWhere(p, 'herding dogs', 'ST8');
     await press(p, buttonNamed(card, fill(W().CH114, { name: 'herding dogs' })), 'CH114');
     await press(p, chooserRows(floatingCard(p.env.tree)).find((r) => strings(r)[0] === 'show dogs'), 'the row show dogs');
-    if (toastOf(p.env.tree)) wrong.push('already-linked: no toast');
+    const want = plain(fill(W().CH144, { name: 'herding dogs', parent: 'show dogs' }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`already-linked: the toast reads "${want}" (CH144); got ${show(toastWords(p.env.tree))}`);
+    const tb = toastButtons(p.env.tree) || [];
+    if (tb.length !== 1 || !tb[0].startsWith(W().CH64[0])) wrong.push(`already-linked: "Close" alone; got ${show(tb)}`);
     if (kinds(p, 'sets').length < 2) wrong.push('already-linked: the tab reads again');
   });
   assert(wrong.length === 0, `ST8 (${ADR} Decision 4): ${wrong.join('; ')}`);
 });
 
-test('ST9: taking a set out: one unlink-set at once; CH116; CH117 with "Delete {name}…" for a set left in no set, which stays as a stray', async () => {
+test('ST9: taking a set out: one unlink-set at once; CH116; CH117 with "Delete {name}…" for a set left in no set, which stays as a stray and whose card reads X148; focus on the title; already-unlinked CH145', async () => {
   const wrong = [];
   await withPage({ at: SETS }, async (p) => {
     await openWhere(p, 'show dogs', 'ST9');
@@ -1291,6 +1306,8 @@ test('ST9: taking a set out: one unlink-set at once; CH116; CH117 with "Delete {
     if (toastWords(p.env.tree) !== want) wrong.push(`reached: the toast reads "${want}"; got ${show(toastWords(p.env.tree))}`);
     const c = whereCard(p.env.tree);
     if (!c || linkNamed(c, 'working dogs')) wrong.push('the card stays open without the line taken out');
+    const title = fill(W().CH112, { name: 'show dogs' });
+    if (!focusedOn(p, (f) => f.type === 'h3' && flat(vtext(f)) === title)) wrong.push(`after the take-out focus is on the card's title "${title}", the line it was on gone; got ${show(lastFocus(p) && flat(vtext(lastFocus(p))))}`);
   });
   await withPage({ at: SETS }, async (p) => {
     await openWhere(p, 'herding dogs', 'ST9');
@@ -1302,11 +1319,19 @@ test('ST9: taking a set out: one unlink-set at once; CH116; CH117 with "Delete {
     const see = t && [...buttonsIn(t), ...linksIn(t)].find((x) => nameOf(x) === W().CH34);
     if (!del) wrong.push(`the toast holds "${fill(W().CH111, { name: 'herding dogs' })}"`);
     else if (see && order(t, del) > order(t, see)) wrong.push('"Delete {name}…" comes before "See the change"');
+    const lines = (tree) => { const c = whereCard(tree); return c ? visibleAll(c, (x) => x.type === 'li').map((li) => flat(vtext(li))) : null; };
+    if (show(lines(p.env.tree)) !== show([W().X148])) wrong.push(`the card, open, has one line "${W().X148}" (X148); got ${show(lines(p.env.tree))}`);
+    if (!focusedOn(p, (f) => f.type === 'h3' && flat(vtext(f)) === fill(W().CH112, { name: 'herding dogs' }))) wrong.push('after the take-out focus is on the card\'s title');
     const r = rowNamed(p.env.tree, 'herding dogs');
     if (!r) wrong.push('the row stays, though list-sets lists it no more');
     else {
       if (!r.text.includes(W().X148)) wrong.push(`its "Sits inside" reads "${W().X148}"; got ${show(r.text)}`);
       if (!whereOf(p.env.tree, 'herding dogs') || !deleteOf(p.env.tree, 'herding dogs')) wrong.push('the stray keeps its controls');
+    }
+    if (whereOf(p.env.tree, 'herding dogs')) {
+      await press(p, whereOf(p.env.tree, 'herding dogs'), 'CH110, closing');
+      await press(p, whereOf(p.env.tree, 'herding dogs'), 'CH110, opening again');
+      if (show(lines(p.env.tree)) !== show([W().X148])) wrong.push(`the card opened again on the stray has one line "${W().X148}"; got ${show(lines(p.env.tree))}`);
     }
     if (del) {
       await press(p, del, 'the toast\'s CH111');
@@ -1318,7 +1343,10 @@ test('ST9: taking a set out: one unlink-set at once; CH116; CH117 with "Delete {
   await withPage({ at: SETS, answers: { unlink: ok({ link: { set: 'tk-show', parent: 'tk-dogs' }, outcome: 'already-unlinked', reached: true, wordLink: null, note: null, letters: [] }) } }, async (p) => {
     await openWhere(p, 'show dogs', 'ST9');
     await press(p, takeOut(p.env.tree, 'show dogs', 'dogs'), 'CH113');
-    if (toastOf(p.env.tree)) wrong.push('already-unlinked: no toast');
+    const want = plain(fill(W().CH145, { name: 'show dogs', parent: 'dogs' }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`already-unlinked: the toast reads "${want}" (CH145); got ${show(toastWords(p.env.tree))}`);
+    const tb = toastButtons(p.env.tree) || [];
+    if (tb.length !== 1 || !tb[0].startsWith(W().CH64[0])) wrong.push(`already-unlinked: "Close" alone; got ${show(tb)}`);
   });
   assert(wrong.length === 0, `ST9 (${ADR} Decisions 4 and 7): ${wrong.join('; ')}`);
 });
@@ -1448,14 +1476,24 @@ test('ST12: a blocked delete lists one line per code, in order, its counts added
     const items = visibleAll(panel.alert, (x) => x.type === 'li').map((li) => flat(vtext(li)));
     const want = [
       fill(W().CH122, { name, count: `${fill(W().X94[2], { n: 2 })} and ${W().W6[0]}` }),
-      fill(W().CH123, { name, count: 2 }),
+      fill(words('CH123')[1], { name, count: 2 }),
       fill(W().CH124, { name }),
-      fill(W().CH125, { name, count: 3 }),
+      fill(words('CH125')[1], { name, count: 3 }),
     ];
     if (show(items) !== show(want)) wrong.push(`the lines: ${show(want)}; got ${show(items)}`);
     if (buttonsIn(p.env.tree).some((b) => flat(vtext(b)) === fill(W().CH59, { name }))) wrong.push('no delete button');
     if (secretShown(p.env.tree)) wrong.push('none of the operation\'s words');
     assert(wrong.length === 0, `ST12 (${ADR} Decisions 8 and 9): ${wrong.join('; ')}`);
+  });
+  // One field and one relationship: CH123's and CH125's forms for one (review 1).
+  const ones = [R('in-use', 'field-value', 1), R('still-linked', 'links', 1)];
+  await withPage({ at: SETS, answers: { dry: ok({ set: { tapestryKey: 'tk-herding' }, outcome: 'blocked', reasons: ones }) } }, async (p) => {
+    await openDelete(p, 'herding dogs', 'ST12');
+    const panel = panelOf(p.env.tree);
+    const name = 'herding dogs';
+    const items = panel ? visibleAll(panel.alert, (x) => x.type === 'li').map((li) => flat(vtext(li))) : null;
+    const want = [fill(words('CH123')[0], { name }), fill(words('CH125')[0], { name })];
+    assert(show(items) === show(want), `ST12 (${ADR} Decision 8): a count of one reads ${show(want)}; got ${show(items)}`);
   });
 });
 
@@ -1535,6 +1573,22 @@ test('ST14: explorer.css holds the head row, the controls cell, the where card a
   if (!narrow.length) wrong.push('under 1024 px, in .explorer-sets-change-table, a rule moves the controls cell under the row\'s text');
   const where = rulesFor(css, '.explorer-set-where');
   if (!where.some((r) => /max-width:\s*var\(--container-prose\)/.test(r.body))) wrong.push('.explorer-set-where keeps to max-width: var(--container-prose)');
+  // The card as the drawing has it (states 4 and 5; review 1): a hairline border, --radius-lg, gap --space-3, lines of
+  // 44 px between hairlines.
+  const card = where.filter((r) => !r.media && /^\.explorer \.explorer-set-where$/.test(r.sel));
+  const cardBody = card.map((r) => r.body).join(';');
+  if (!/border:\s*var\(--line-1\)\s+solid\s+var\(--border-hairline\)/.test(cardBody)) wrong.push('.explorer-set-where has a hairline border (var(--line-1) solid var(--border-hairline))');
+  if (!/border-radius:\s*var\(--radius-lg\)/.test(cardBody)) wrong.push('.explorer-set-where has border-radius: var(--radius-lg)');
+  if (!/(^|[;\s])gap:\s*var\(--space-3\)/.test(cardBody)) wrong.push('.explorer-set-where has gap: var(--space-3)');
+  if (!/padding:\s*var\(--space-4\)/.test(cardBody)) wrong.push('.explorer-set-where has padding: var(--space-4)');
+  const line = rulesFor(css, '.explorer-set-where-line').filter((r) => !r.media && /^\.explorer \.explorer-set-where-line$/.test(r.sel)).map((r) => r.body).join(';');
+  if (!/min-height:\s*var\(--control-h\)/.test(line)) wrong.push('.explorer-set-where-line is at least 44 px high (min-height: var(--control-h))');
+  if (!/border-bottom:\s*var\(--line-1\)\s+solid\s+var\(--border-hairline\)/.test(line)) wrong.push('.explorer-set-where-line has a hairline under it');
+  if (!rulesFor(css, '.explorer-set-where-line:first-child').some((r) => /border-top:\s*var\(--line-1\)\s+solid\s+var\(--border-hairline\)/.test(r.body))) wrong.push('the first line has a hairline over it');
+  // The narrow rule's contents (review 1): the controls cell across the row from its start; an empty one not drawn.
+  const narrowCell = narrow.filter((r) => /td\.explorer-set-controls$/.test(r.sel)).map((r) => r.body).join(';');
+  if (!/grid-column:\s*1\s*\/\s*-1/.test(narrowCell) || !/justify-self:\s*start/.test(narrowCell)) wrong.push(`under 1024 px the controls cell spans the row (grid-column: 1 / -1) from its start (justify-self: start); got ${show(narrowCell)}`);
+  if (!narrow.some((r) => /td\.explorer-set-controls:empty$/.test(r.sel) && /display:\s*none/.test(r.body))) wrong.push('under 1024 px an empty controls cell is not drawn (td.explorer-set-controls:empty { display: none })');
   const ours = [...head, ...ctl, ...where, ...rulesFor(css, '.explorer-sets-change-table')];
   for (const r of ours) {
     if (/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(r.body)) wrong.push(`${r.sel}: no color of its own (tokens only)`);
@@ -1575,6 +1629,26 @@ test('ST15: the table\'s class for the narrow rule; the controls after the links
 });
 
 // ── runner ──
+test('ST16: a second CH111 while a dry run is out sends nothing more until the first answers, then the second row\'s dry run goes and its card reads its own answer', async () => {
+  const wrong = [];
+  const h = hold();
+  await withPage({ at: SETS, answers: { dry: [h, null] } }, async (p) => {
+    await openDelete(p, 'show dogs', 'ST16');
+    await openDelete(p, 'herding dogs', 'ST16');
+    const held = kinds(p, 'dry').map((c) => c.body.set);
+    if (show(held) !== show(['tk-show'])) wrong.push(`while the first dry run is out nothing more is sent; got ${show(held)}`);
+    h.release(ok({ set: { tapestryKey: 'tk-show' }, outcome: 'blocked', reasons: [{ code: 'not-empty', kind: 'elements', count: 1, nodes: [], message: SECRET, clearedByWithLinks: false }] }));
+    await wait(p, 20);
+    const sent = kinds(p, 'dry').map((c) => c.body.set);
+    if (show(sent) !== show(['tk-show', 'tk-herding'])) wrong.push(`once it answers, herding dogs' dry run goes; got ${show(sent)}`);
+    const card = confirmCard(p.env.tree);
+    const text = card ? flat(vtext(card)) : '';
+    if (!text.includes(W().CH56.replace('{name}', 'herding dogs'))) wrong.push(`herding dogs' card reads its own answer, "${fill(W().CH56, { name: 'herding dogs' })}"; got ${show(text)}`);
+    if (panelOf(p.env.tree)) wrong.push('show dogs\' answer, come late, shows no panel');
+  });
+  assert(wrong.length === 0, `ST16 (${ADR} Decision 9; review 1): ${wrong.join('; ')}`);
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;

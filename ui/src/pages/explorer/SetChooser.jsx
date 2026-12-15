@@ -11,7 +11,8 @@ import { boldWords } from './ChangeFailure';
  * back on the button, and hands the choice to onChoose.
  *
  * `label` is what the button reads; `name`, when given, names the button before it, as "Put it directly in" (CH104)
- * does in the form of a new set.
+ * does in the form of a new set. `off` holds the button aria-disabled while a call goes: a press opens nothing, and
+ * focus stays on it, as it would not on a disabled button.
  */
 
 const nameOf = (c) => c.name || WORDS.X84;
@@ -43,13 +44,16 @@ function Choices({ choices, conceptName, current, onChoose, onClose }) {
   );
 }
 
-export default function SetChooser({ label, name = null, choices, conceptName, current = null, onChoose, disabled = false, buttonProps }) {
+const NOTHING = () => {};
+
+export default function SetChooser({ label, name = null, choices, conceptName, current = null, onChoose, disabled = false, off = false, buttonProps }) {
+  const props = off ? { ...(buttonProps || {}), 'aria-disabled': true, onClick: NOTHING } : buttonProps;
   return (
     <ChooserFrame
       label={label}
       name={name}
       disabled={disabled}
-      buttonProps={buttonProps}
+      buttonProps={props}
       card={(close) => (
         <Choices
           choices={choices}

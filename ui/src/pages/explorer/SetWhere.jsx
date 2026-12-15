@@ -17,9 +17,11 @@ import { useTrailLinks } from './useTrail';
  * another set" (CH114), the set chooser less the set itself and the sets it sits in.
  *
  * Each sends at once, asking nothing: CH113 unlink-set { set, parent }, a choice link-set { set, parent }. While one
- * goes every control of the card is off, and a press sends nothing. Linked, CH115; taken out, CH116, or CH117 when the
- * set now sits in no set (onLeft keeps its row); already linked or already taken out, no toast. Each reads the tab
- * again (onChanged) and keeps the card open. A refusal turns the card into the panel alone, titled CH118, which takes
+ * goes every control of the card is aria-disabled, keeping focus, and a press sends nothing. Linked, CH115; taken out,
+ * CH116, or CH117 when the set now sits in no set (onLeft keeps its row); already linked, CH144, and already taken
+ * out, CH145, each with Close alone. Each reads the tab again (onChanged) and keeps the card open; after a take-out
+ * focus moves to the card's title, since the line it was on goes. A set that sits in no set has one line, "No set"
+ * (X148). A refusal turns the card into the panel alone, titled CH118, which takes
  * focus: CH119 with what the set holds and CH114 as its way on for not-empty, CH120 for firmware-link, CH121 for
  * peer-link (both then leave that line without CH113, onRefusedLink), CH47 for a held change, CH52 with "Try again"
  * when the graph was not reached, and CH54 with the code otherwise. A 401 or a 403 goes to the gate.
@@ -72,8 +74,11 @@ export default function SetWhere({
     const parentName = holderName(parent);
     if (['linked', 'unlinked', 'left', 'same'].includes(o.kind)) {
       setPanel(null);
+      // A take-out's line goes once the tab is read again, so focus moves to the card's title; a put-in's button stays.
+      if (kind === 'unlink') setFocusTo('title');
       if (o.kind === 'linked') changeToast(WORDS.CH115, parentName, o);
       if (o.kind === 'unlinked') changeToast(WORDS.CH116, parentName, o);
+      if (o.kind === 'same') changeToast(kind === 'link' ? WORDS.CH144 : WORDS.CH145, parentName, o);
       if (o.kind === 'left') {
         onLeft(parent);
         changeToast(WORDS.CH117, parentName, o, deleteShown ? { label: fill(WORDS.CH111, { name }), onPress: onDelete } : null);
@@ -93,7 +98,7 @@ export default function SetWhere({
       label={fill(WORDS.CH114, { name })}
       choices={choices.filter((c) => c.tapestryKey !== row.tapestryKey && !holders.some((h) => h.tapestryKey === c.tapestryKey))}
       conceptName={conceptName}
-      disabled={busy}
+      off={busy}
       onChoose={(c) => send('link', c.tapestryKey)}
     />
   );
@@ -118,6 +123,7 @@ export default function SetWhere({
       <>
         <h3 ref={titleRef} tabIndex={-1} className="h4 explorer-set-where-title">{fill(WORDS.CH112, { name })}</h3>
         <ul className="explorer-set-where-list">
+          {holders.length === 0 ? <li className="body-small explorer-set-where-line">{WORDS.X148}</li> : null}
           {holders.map((h) => (
             <li key={h.tapestryKey || h.name} className="body-small explorer-set-where-line">
               {h.tapestryKey ? <Link {...link({ node: h.tapestryKey }, { name: h.name })} className="explorer-link">{h.name || WORDS.X84}</Link> : <span>{h.name || WORDS.X84}</span>}

@@ -752,7 +752,7 @@ const fillIn = (t, v) => Object.entries(v).reduce((s, [k, x]) => s.split(`{${k}}
  * or null with no links answer. A row is the concept's own set when its kind is set, it is not core, and a walk down
  * from the superset reaches it through the rows' `inside`, passing only through the concept's own sets; a stray
  * (Decision 7) keeps its place by its facts. outOf lists the holders whose link CH113 may take out: keyed, and made by
- * neither firmware nor a peer.
+ * neither firmware nor a peer, and taken by unlink-set as a parent (no parentRefused).
  */
 function setPlaces(rows, links, superset) {
   if (!Array.isArray(rows) || !Array.isArray(links)) return null;
@@ -783,7 +783,7 @@ function setPlaces(rows, links, superset) {
     const m = mine.has(k);
     const f = facts.get(k);
     const ls = m && Array.isArray(f.links) ? f.links.filter(isObject) : [];
-    out[k] = { mine: m, change: m, remove: m && f.deleteRefused === null, outOf: ls.filter((l) => typeof l.parent === 'string' && l.parent && l.firmware !== true && !l.peer).map((l) => l.parent) };
+    out[k] = { mine: m, change: m, remove: m && f.deleteRefused === null, outOf: ls.filter((l) => typeof l.parent === 'string' && l.parent && l.firmware !== true && !l.peer && !l.parentRefused).map((l) => l.parent) };
   }
   return out;
 }
@@ -825,9 +825,13 @@ function setBlockedLines(reasons, name, WORDS) {
     if (code === 'not-empty') {
       const holds = holdsWords(count((r) => r.code === code && r.kind === 'elements'), count((r) => r.code === code && (r.kind === 'sets' || r.kind === 'concepts')), WORDS);
       if (holds) lines.push(fillIn(WORDS.CH122, { name, count: holds }));
-    } else if (code === 'in-use') lines.push(fillIn(WORDS.CH123, { name, count: count((r) => r.code === code).toLocaleString('en-US') }));
-    else if (code === 'claimed') lines.push(fillIn(WORDS.CH124, { name }));
-    else lines.push(fillIn(WORDS.CH125, { name, count: count((r) => r.code === code).toLocaleString('en-US') }));
+    } else if (code === 'claimed') lines.push(fillIn(WORDS.CH124, { name }));
+    else {
+      // CH123 and CH125 are [one, more].
+      const n = count((r) => r.code === code);
+      const forms = code === 'in-use' ? WORDS.CH123 : WORDS.CH125;
+      lines.push(fillIn(n === 1 ? forms[0] : forms[1], { name, count: n.toLocaleString('en-US') }));
+    }
   }
   return lines;
 }

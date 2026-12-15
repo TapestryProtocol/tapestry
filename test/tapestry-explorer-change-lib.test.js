@@ -123,7 +123,8 @@
  *   CL42 setBlockedLines: one line a code, in the order not-empty, in-use, claimed, still-linked, counts added up
  *   CL43 setOutcome over delete-set's answers; setDeleteRows: deleteRows over the relationships and counts.tags
  *   CL44 strayRows: a set the read lists no more kept, less the parent it left; let go once the read lists it again
- *   CW8  WORDS holds CH10, CH103 to CH126 and CH143 equal to the words file
+ *   CW8  WORDS holds CH10, CH103 to CH126, CH143, CH144 and CH145 equal to the words file (CH144 and CH145, and
+ *        CH123's and CH125's forms for one, came with review 1)
  * EXPECTED at Test Design for story 9: CL38 to CL44 fail at the first function explorerChange.js does not export yet
  * (setPlaces, setChoices, setOutcome, holdsWords, setBlockedLines, setDeleteRows, strayRows); CW8 at the first id
  * WORDS lacks (CH10).
@@ -1263,7 +1264,7 @@ const PEER9 = 'ee'.repeat(32);
 const ref = (k, name) => ({ tapestryKey: k, name });
 const setRow = (k, name, inside, o = {}) => ({ tapestryKey: k, name, address: `39999:ab:${k}`, author: o.author || 'ab', own: o.own !== false, superset: o.superset === true, inside, elements: o.elements || 0 });
 const linkRow = (k, links, o = {}) => ({ tapestryKey: k, kind: o.kind || 'set', core: o.core === true, deleteRefused: o.deleteRefused === undefined ? null : o.deleteRefused, links });
-const L = (parent, o = {}) => ({ parent, firmware: o.firmware === true, peer: o.peer || null });
+const L = (parent, o = {}) => ({ parent, firmware: o.firmware === true, peer: o.peer || null, parentRefused: o.parentRefused || null });
 // dog: dogs (its superset) holds working dogs, show dogs, firmware breeds, peer pack and a card set; working dogs holds
 // herding dogs, show dogs and puppy's superset, which holds tiny dogs.
 const SETS9 = [
@@ -1316,6 +1317,9 @@ test('CL38: setPlaces gives each row its controls from list-set-links\' facts: t
   // A set reached through its own concept's set and through another concept's superset alike is the concept's.
   const both = setPlaces([...SETS9.slice(0, 8), setRow('tk-tiny', 'tiny dogs', [ref('tk-puppies', 'puppies'), ref('tk-herding', 'herding dogs')])], [...LINKS9.slice(0, 8), linkRow('tk-tiny', [L('tk-herding'), L('tk-puppies')])], 'tk-dogs');
   if (!both || !both['tk-tiny'].mine) wrong.push(`tiny dogs under herding dogs too is the concept's own set; got ${show(both && both['tk-tiny'])}`);
+  // A holder unlink-set refuses as a parent, a card set or a Properties Set, gives no line (review 1, NB9).
+  const refusedHolder = setPlaces([SETS9[0], setRow('tk-odd', 'odd', [ref('tk-dogs', 'dogs'), ref('tk-card', null)])], [LINKS9[0], linkRow('tk-odd', [L('tk-card', { parentRefused: 'not-a-parent' }), L('tk-dogs')])], 'tk-dogs');
+  if (!refusedHolder || !same(refusedHolder['tk-odd'].outOf, ['tk-dogs'])) wrong.push(`a holder with parentRefused gives no take-out line; got ${show(refusedHolder && refusedHolder['tk-odd'])}`);
   // A holder with no key gives no line.
   const keyless = setPlaces([SETS9[0], setRow('tk-odd', 'odd', [ref('tk-dogs', 'dogs'), ref(null, null)])], [LINKS9[0], linkRow('tk-odd', [L('tk-dogs'), L(null)])], 'tk-dogs');
   if (!keyless || !same(keyless['tk-odd'].outOf, ['tk-dogs'])) wrong.push(`a holder with no key gives no take-out line; got ${show(keyless && keyless['tk-odd'])}`);
@@ -1403,12 +1407,16 @@ test('CL42: setBlockedLines words a blocked dry run: one line a code, in the ord
   const name = 'working dogs';
   const want = [
     fill(ONE('CH122'), { name, count: `${fill(WORDS.X94[2], { n: 2 })} and ${WORDS.W6[0]}` }),
-    fill(ONE('CH123'), { name, count: 2 }),
+    fill(words('CH123')[1], { name, count: 2 }),
     fill(ONE('CH124'), { name }),
-    fill(ONE('CH125'), { name, count: 3 }),
+    fill(words('CH125')[1], { name, count: 3 }),
   ];
   const got = setBlockedLines(reasons, name, WORDS);
   if (!same(got, want)) wrong.push(`the lines read ${show(got)}, want ${show(want)}`);
+  // CH123 and CH125 have a form for one (review 1, NB4).
+  const ones = setBlockedLines([R('in-use', 'field-value', 1), R('still-linked', 'links', 1)], name, WORDS);
+  const wantOnes = [fill(words('CH123')[0], { name }), fill(words('CH125')[0], { name })];
+  if (!same(ones, wantOnes)) wrong.push(`a count of one reads ${show(wantOnes)}; got ${show(ones)}`);
   const concepts = setBlockedLines([R('not-empty', 'concepts', 1), R('not-empty', 'sets', 1)], name, WORDS);
   if (!same(concepts, [fill(ONE('CH122'), { name, count: fill(WORDS.X94[0], { n: 2 }) })])) wrong.push(`a concept's superset in it counts as a set; got ${show(concepts)}`);
   for (const bad of [[], null, [R('other-code', 'x', 1)]]) if (!same(setBlockedLines(bad, name, WORDS), [])) wrong.push(`${show(bad)} gives no line; got ${show(setBlockedLines(bad, name, WORDS))}`);
@@ -1475,9 +1483,9 @@ test('CL44: strayRows keeps a set the read lists no more, less the parent it lef
   assert(wrong.length === 0, `CL44 (${ADR9} Decision 7): ${wrong.join('; ')}`);
 });
 
-test('CW8: WORDS holds CH10, CH103 to CH126 and CH143 equal to the words file', () => {
+test('CW8: WORDS holds CH10, CH103 to CH126, CH143, CH144 and CH145 equal to the words file', () => {
   const { WORDS } = wordsModule();
-  const ids = ['CH10', ...Array.from({ length: 24 }, (_, i) => `CH${103 + i}`), 'CH143'];
+  const ids = ['CH10', ...Array.from({ length: 24 }, (_, i) => `CH${103 + i}`), 'CH143', 'CH144', 'CH145'];
   const wrong = [];
   for (const id of ids) {
     const w = words(id);

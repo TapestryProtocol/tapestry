@@ -512,7 +512,8 @@ const WORDS = {
   CH102: "The moved relationship starts with no properties. This one holds {properties}, and they go with it.",
   CH141: "Add the relationship",
   // Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009 Decision 10): making a set, putting it under
-  // another set, taking it out, and deleting an empty one, as the words file holds them (section 4.9).
+  // another set, taking it out, and deleting an empty one, as the words file holds them (section 4.9). CH123 and
+  // CH125 are [one, more]; CH144 and CH145 came with review 1.
   CH10: "New set",
   CH103: "New set of {concept}",
   CH104: "Put it directly in",
@@ -534,11 +535,13 @@ const WORDS = {
   CH120: "Firmware puts {name} in {parent}, and reinstalling firmware would put it back. Only a change to the firmware moves it.",
   CH121: "{author} put {name} in {parent}, so the next read of their sets would put it back.",
   CH122: "{name} holds {count}. Move them out, or delete them, first.",
-  CH123: "{count} fields take their values from {name}, or name it. Change those fields first.",
+  CH123: ["1 field takes its values from {name}, or names it. Change that field first.", "{count} fields take their values from {name}, or name it. Change those fields first."],
   CH124: "Another author's letter points at {name}, so the next read of their letters would bring it back.",
-  CH125: "{name} has {count} other relationships. Remove them on its Relationships tab first.",
+  CH125: ["{name} has 1 other relationship. Remove it on its Relationships tab first.", "{name} has {count} other relationships. Remove them on its Relationships tab first."],
   CH126: "**Saved.** The set {name} was deleted.",
   CH143: "The sets of the concept **{concept}**, and its superset.",
+  CH144: "Nothing changed. {name} already sits in {parent}.",
+  CH145: "Nothing changed. {name} no longer sat in {parent}.",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

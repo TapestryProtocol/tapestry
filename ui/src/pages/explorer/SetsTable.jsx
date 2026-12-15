@@ -112,6 +112,7 @@ export default function SetsTable() {
   const [held, setHeld] = useState(null);
   const run = useRef(0);
   const last = useRef(null);
+  const dryOut = useRef(null);
   const known = useMemo(() => [{ tapestryKey: concept.key, name }], [concept.key, name]);
   const closeCard = () => { run.current += 1; setOpen(CLOSED); setOutcomeState(null); setPhase('reading'); };
   const deleted = (row, o) => {
@@ -137,13 +138,20 @@ export default function SetsTable() {
     setPhase('failed');
     setFocus('place');
   };
+  // useChange answers null to a send made while its call is out, so a dry run waits for the one already out (another
+  // row's, whose answer is then dropped) before it sends its own, as useDeleteWord's dryOut does.
   const runDry = async (row) => {
     run.current += 1;
     const mine = run.current;
     last.current = 'dry';
     setPhase('reading');
     setOutcomeState(null);
-    settle(row, await dry.send({ set: row.tapestryKey, dryRun: true }), mine);
+    while (dryOut.current) await dryOut.current; // eslint-disable-line no-await-in-loop
+    if (mine !== run.current) return;
+    const out = dry.send({ set: row.tapestryKey, dryRun: true });
+    dryOut.current = out;
+    out.then(() => { if (dryOut.current === out) dryOut.current = null; });
+    settle(row, await out, mine);
   };
   const confirmDelete = async (row) => {
     if (del.sending) return;
