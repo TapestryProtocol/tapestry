@@ -71,7 +71,7 @@ module.exports = {
         left: { ...M.CONCEPT_KEYS, description: 'Each concept the node left, by tapestryKey' },
         concepts: { ...M.CONCEPT_KEYS, description: 'Each concept it is still an element of, by tapestryKey' },
         letters: M.LETTERS,
-        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it until export nostr sends a new one" },
+        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did" },
         cacheOutOfDate: { type: 'boolean', description: 'Whether this call changed a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)' },
         copies: { type: 'array', items: { type: 'string' }, description: "The node properties taken off: the marked fields of the concepts it left, such as dog_breed" },
         note: { type: 'string', description: 'When it changed: where the change is kept, and what its letters and cached copy now say' },

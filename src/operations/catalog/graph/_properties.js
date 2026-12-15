@@ -184,7 +184,7 @@ const ELEMENTS = Object.freeze({
   },
 });
 const FILLED_IN = Object.freeze({ type: 'array', items: { type: 'string', enum: ['$schema', 'type', 'required', 'definitions'] }, description: "What the write filled in at the schema's top level, which the json-schema concept requires and it lacked: $schema (draft 2020-12), type object, an empty required list and empty definitions (Decision 3)" });
-const LETTER = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node that has a letter (a schema node, a primary property, a property tree graph or a property node that came from an event), which now differs from it until export nostr sends a new one' });
+const LETTER = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node that has a letter (a schema node, a primary property, a property tree graph or a property node that came from an event), which now differs from it. For one still in the graph, export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did; for one taken out, export retract (to come) is what takes its letter back' });
 const CACHE = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)' });
 /** The concept's Properties Set, as the write left it (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127 Decision 3). */
 const PROPERTIES_SET = Object.freeze({
