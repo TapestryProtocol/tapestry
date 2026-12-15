@@ -93,7 +93,7 @@ module.exports = {
         },
         copies: { type: 'array', items: { type: 'string' }, description: "The node properties this call set for its concepts' marked fields, such as dog_breed" },
         skipped: F.SKIPPED,
-        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it until export nostr sends a new one" },
+        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did" },
         cacheOutOfDate: { type: 'boolean', description: 'Whether this call changed a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)' },
         note: { type: 'string', description: 'When it changed: where the change is kept, and what its letter and cached copy now say' },
         change: CHANGE_ENTRY,
@@ -284,7 +284,7 @@ module.exports = {
     const cacheOutOfDate = json.cached;
     const notes = ["Changed in this instance's graph only: nothing was signed or sent anywhere."];
     if (kept === 'beside') notes.push(M.say.keptBeside(facts));
-    if (letterOutOfDate) notes.push(`Its letter, ${facts.uuid}, now differs from it, until export nostr sends a new one.`);
+    if (letterOutOfDate) notes.push(`Its letter, ${facts.uuid}, now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did.`);
     if (tolerated.length) notes.push(M.say.toleratedNote(concept));
     if (cacheOutOfDate) notes.push("The derive step made a cached copy of its JSON before this change (tapestryJsonUpdatedAt), so readers of the cache, such as the node's JSON page, may see the old one until cache rebuild (to come).");
     const { TERM } = S.aliases();

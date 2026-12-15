@@ -303,6 +303,8 @@ test('UN6: letters and the cache: a lettered node\'s letter is out of date, the 
   const patch = await ok('patch');
   assert(patch.outcome === 'updated' && patch.node.own === true && patch.node.author === OWNER && patch.letterOutOfDate === true,
     `patch, lettered by the owner, is the instance's own (the owner's answer, open question 3), and its letter is out of date; got ${show(patch)}`);
+  assert(/owner-signed/.test(String(patch.note)) && !/until export nostr sends a new one/.test(String(patch.note)),
+    `the note says export nostr answers owner-signed for the owner's letter, and doesn't promise a new one; got ${show(patch.note)}`);
   const st = await ok('stamped');
   assert(st.outcome === 'updated' && st.cacheOutOfDate === true && /cache/i.test(String(st.note)) && /cache rebuild/.test(String(st.note)),
     `a node the derive step cached: its cached copy may be out of date until cache rebuild (Decision 16; the owner's answer, open question 4); got ${show(st)}`);

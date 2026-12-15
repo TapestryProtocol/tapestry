@@ -178,7 +178,7 @@ module.exports = {
         },
         copies: { type: 'array', items: { type: 'string' }, description: "The node properties it now carries for its concepts' marked fields, such as dog_breed; empty when nothing changed" },
         skipped: F.SKIPPED,
-        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it until export nostr sends a new one; false for a node kept beside, whose letter it never changes" },
+        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did; false for a node kept beside, whose letter it never changes" },
         cacheOutOfDate: { type: 'boolean', description: "Whether this call changed a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)" },
         note: { type: 'string', description: 'When it changed: where the change is kept, and what its letter and cached copy now say' },
         change: CHANGE_ENTRY,
@@ -435,7 +435,7 @@ module.exports = {
     const cacheOutOfDate = node.cached !== null && node.cached !== undefined;
     const notes = ["Changed in this instance's graph only: nothing was signed or sent anywhere."];
     if (beside) notes.push(M.say.keptBeside(facts));
-    if (letterOutOfDate) notes.push(`Its letter, ${facts.uuid}, now differs from it, until export nostr sends a new one.`);
+    if (letterOutOfDate) notes.push(`Its letter, ${facts.uuid}, now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did.`);
     if (tolerated.length) {
       const about = [...new Set(tolerated.map((t) => t.concept))].map((c) => byKey.get(c) || { key: c });
       notes.push(M.say.toleratedNote(about, 'saved'));

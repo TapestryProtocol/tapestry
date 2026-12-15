@@ -385,6 +385,7 @@ test('AT10 [AC5]: an admin\'s letter and a stranger\'s node with no letter are s
   assert(drifter.outcome === 'added' && drifter.kept === 'beside', `a stranger's node with no letter is someone else's too; got ${show(drifter).slice(0, 300)}`);
   const patch = await ok('owner-letter');
   assert(patch.outcome === 'added' && patch.kept === 'json-tag' && patch.letterOutOfDate === true, `the owner's letter is the instance's own: its json tag gains the section, and its letter is out of date (Decision 13); got ${show(patch).slice(0, 300)}`);
+  assert(/owner-signed/.test(String(patch.note)) && !/until export nostr sends a new one/.test(String(patch.note)), `the note says export nostr answers owner-signed for the owner's letter, and doesn't promise a new one; got ${show(patch.note)}`);
   assert(show(C.json(g, k.patch).graph) === show({ name: 'Patch', slug: 'patch' }), `patch's JSON gains graph's section; got ${show(C.json(g, k.patch))}`);
 });
 
