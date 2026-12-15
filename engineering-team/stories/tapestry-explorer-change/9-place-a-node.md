@@ -88,6 +88,6 @@ The design round (Loom A12.1) gave this task its place, its two controls (CH5, C
 - **A stale line in the guide.** "Strings that change" says X134 changes with A12.7; the built card already reads "Concepts {name} is an element of", from story 4.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0009-place-a-node.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
