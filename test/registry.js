@@ -582,6 +582,13 @@ const suites = [
   // with a stand-in router and a fake graph. Its pure rules (descriptionOffer, authorWords, notRequired,
   // withoutRequired, keepOrder) are in tapestry-explorer-change-lib.test.js (CL16 to CL20, CW5). Stack-free.
   { file: 'tapestry-explorer-description-optional.test.js' },
+  // tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007): delete a node. "Delete {name}…" on a word's page,
+  // shown by delete-node's own dry run; the confirm card (CH55 to CH60), the blocked panel (CH50, CH137), the delete and
+  // dog's Elements tab after it with its toast (CH138 to CH140), and the other refusals, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router and a fake graph. Its pure rules (deleteAsks, deleteShown,
+  // deleteRows, blockedFills, deleteOutcome) are in tapestry-explorer-change-lib.test.js (CL21 to CL26, CW6); the
+  // operation's dry run has its own suite, test/operations/graph/delete-node-dry-run.test.js. Stack-free.
+  { file: 'tapestry-explorer-delete-node.test.js' },
   // tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007): make a concept. The form's own rules in
   // src/lib/explorerChange.js (conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine, the
   // refused answer's input and holder) and the words CH2 and CH74 to CH88; then "New concept" on the whole graph's

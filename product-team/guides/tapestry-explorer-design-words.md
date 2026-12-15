@@ -680,6 +680,81 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH70 | in CH19's place, for a concept this instance did not make | "{author} made the concept **{concept}**, so the Explorer cannot change what the JSON Schema of the concept **{concept}** requires." | {author}: who made the concept, in the words of the concept's kind line: its public key cut to 8 characters and "…", or "The instance's owner" (X201) |
 | CH71 | in CH19's place, for a concept that comes with the firmware | "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes what the JSON Schema of the concept **{concept}** requires." | as above |
 
+**Relationships, sets, moving an element and deleting a node** (2026-12-15, the design addition for Loom A12.10, A12.11, A12.12 and A12.14). The design guide's subsection "Relationships, sets and moving an element" says where each stands. CH8, CH9, CH10 and CH11 above are the controls that open them. {type} is written as the graph stores it, in mono.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH74 | under the caption of a word's Relationships card, when a row of a reserved type shows no control | "Firmware and the other operations make some of these relationships, so those rows have no Move or Remove." | none |
+| CH75 | the caption of the chooser over the whole graph, while its filter box is empty | "Type a name to look for it among the concepts and words of this graph." | none |
+| CH76 | the last line of the chooser over the whole graph, past 10 results | "{n} more match. Type more of the name to find it." | {n}: the count past the first 10 |
+| CH77 | the caption of the chooser over the whole graph, when nothing matches | "No concept or word of this graph has a name that matches {words}." | {words}: what the reader typed |
+| CH78 | the title of the form of a new relationship | "New relationship of {name}" | {name}: the word whose page this is. Real: Rover |
+| CH79 | the label of the two radio buttons for which way it runs | "Which way it runs" | none |
+| CH80 | the first radio button | "It starts at {name}" | as above |
+| CH81 | the second radio button | "It ends at {name}" | as above |
+| CH82 | the button that opens the chooser of types, and its accessible name | "Choose a relationship type" | none. Once chosen, the button reads the type in mono |
+| CH83 | the caption of the chooser of types | "The relationship types the graph declares, as elements of the concept **relationship type**. Firmware's own types are made by other changes, so they are not here." | none |
+| CH84 | in CH82's place, when the graph declares no type the operations take, followed by "New element" (CH1) | "The graph declares no relationship type you can add. A type is an element of the concept **relationship type**, with its type in the field `alias`." | none |
+| CH85 | the button that opens the chooser over the whole graph, in the form of a new relationship | "Choose the other node" | none. Once chosen, the button reads the node's name |
+| CH86 | the line that says the relationship the form will add | "It adds {from} {type} {to}." | {from}, {to}: the ends' names, the word's name at its end. Real: Rover `LIVES_ON` the farm |
+| CH87 | the filled button of the form of a new relationship | "Add {from} {type} {to}" | as above |
+| CH88 | the toast after a relationship was added, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {from} {type} {to} was added." | as above |
+| CH89 | the toast when it was already there (`already-there`), followed by "Close" (CH64) | "Nothing changed. {from} {type} {to} is already there." | as above |
+| CH90 | the sentence of the failure panel of the form of a new relationship, for `unknown-node` | "{name} is no longer in the graph. Choose another node." | {name}: the node chosen as the other end |
+| CH91 | "Remove" (CH9) while its change goes, in the muted text color | "Removing…" | none |
+| CH92 | the toast after a relationship was removed, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {from} {type} {to} was removed." | as CH86 |
+| CH93 | the toast when it was already gone (`already-gone`), followed by "Close" (CH64) | "Nothing changed. {from} {type} {to} was already gone." | as CH86 |
+| CH94 | the title of the failure panel over the Relationships table, when a removal is refused | "{from} {type} {to} is still there" | as CH86 |
+| CH95 | before "Remove" at the end of each row that takes a control. Its accessible name: "Move the end {other} of {from} {type} {to}" | "Move" | {other}: the row's other node |
+| CH96 | the title of a row's move card | "Move the end {other} of {from} {type} {to}" | as above |
+| CH97 | the button in the move card that opens the chooser over the whole graph | "Choose the node it moves to" | none. Once chosen, the button reads the node's name |
+| CH98 | the line that says the relationship the move makes | "It becomes {from} {type} {to}." | {from}, {to}: the ends after the move |
+| CH99 | the filled button of the move card | "Move it to {new}" | {new}: the chosen node's name |
+| CH100 | the toast after a move, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {from} {type} {old} is now {from} {type} {new}." | {old}: the end it left. Written with the word's end first, whichever way it runs |
+| CH101 | the title of the move card's failure panel | "{from} {type} {to} stays where it is" | as CH86 |
+| CH102 | under the move card's title, when the row's relationship holds properties | "The moved relationship starts with no properties. This one holds {properties}, and they go with it." | {properties}: the property names in mono, joined by "and" |
+| CH103 | the title of the form of a new set | "New set of {concept}" | {concept}: the concept whose page this is. Real: dog |
+| CH104 | the label of the chooser button in the form of a new set | "Put it directly in" | none. The button reads the chosen set's name, at first the superset's |
+| CH105 | the filled button of the form of a new set | "Make the set {name}" | {name}: the name typed |
+| CH106 | the toast after a set was made, followed by "Open {name}" (CH36), "See the change" (CH34) and "Close" (CH64) | "**Saved.** The set {name} was made in {parent}." | {parent}: the set or superset it went in |
+| CH107 | the toast when that set was already made (`already-exists`), followed by "Open {name}" (CH36) and "Close" (CH64) | "Nothing changed. {parent} already holds a set of yours named {name}." | as above |
+| CH108 | under the Name input of the form of a new set, for `bad-name` | "**Needs a change:** a set's name needs a letter or digit, at most 200 characters, and no control character or character that draws nothing." | none |
+| CH109 | under the Description input of the form of a new set, for `bad-description` | "**Needs a change:** a description may hold line breaks and tabs, and no other control character." | none |
+| CH110 | at the end of each row of the Sets table but the superset's | "Change where {name} sits" | {name}: the row's set |
+| CH111 | after CH110, on rows of this instance's own sets | "Delete {name}…" | as above |
+| CH112 | the title of a row's card for where its set sits | "Where {name} sits" | as above |
+| CH113 | at the right end of each set the row's set sits directly in, in that card | "Take {name} out of {parent}" | {parent}: the set or superset it sits in |
+| CH114 | under that list, the button that opens the chooser | "Put {name} in another set" | as CH110 |
+| CH115 | the toast after a set was put in another, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} now sits in {parent} too." | {parent}: where it went |
+| CH116 | the toast after a set was taken out, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} no longer sits in {parent}." | {parent}: what it left |
+| CH117 | in CH116's place, when the set now sits in no set and holds nothing, followed by "Delete {name}…" (CH111), "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} no longer sits in {parent}, and now sits in no set. Delete {name}, or put it in another set." | as above |
+| CH118 | the title of the failure panel of that card | "Where {name} sits is unchanged" | as CH110 |
+| CH119 | its sentence, for `not-empty` | "{parent} is the only set {name} sits in, and {name} holds {count}. Put {name} in another set first, or empty it." | {count}: what it holds, in the words of W6 and X94: "3 elements", "1 set" |
+| CH120 | its sentence, for `firmware-link` | "Firmware puts {name} in {parent}, and reinstalling firmware would put it back. Only a change to the firmware moves it." | as CH113 |
+| CH121 | its sentence, for `peer-link` | "{author} put {name} in {parent}, so the next read of their sets would put it back." | {author}: in the words of the kind line: a public key cut to 8 characters and "…" |
+| CH122 | a row of the blocked delete card of a set, for `not-empty` | "{name} holds {count}. Move them out, or delete them, first." | as CH119 |
+| CH123 | the same, for `in-use` | "{count} fields take their values from {name}, or name it. Change those fields first." | {count}: the count `delete-set` reports |
+| CH124 | the same, for `claimed` | "Another author's letter points at {name}, so the next read of their letters would bring it back." | none |
+| CH125 | the same, for `still-linked` | "{name} has {count} other relationships. Remove them on its Relationships tab first." | {count}: as above |
+| CH126 | the toast after a set was deleted, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** The set {name} was deleted." | as CH110 |
+| CH127 | the accessible name of "Move {name} to another set" (CH11) | "Move {name} out of {set} to another set" | {set}: the set it leaves |
+| CH128 | the title of the move card on a word's page | "Move {name} out of {set}" | as above |
+| CH129 | the button in that card that opens the chooser | "Choose the set it moves to" | none. Once chosen, the button reads the set's name |
+| CH130 | the line that says the move | "{name} leaves {set} and goes directly in {to}. It stays an element of {concept}." | {to}: the set chosen; {concept}: the concept whose line this is |
+| CH131 | the filled button of that card | "Move {name} to {to}" | as above |
+| CH132 | the toast after a move, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} moved from {set} to {to}." | as above |
+| CH133 | the toast when it was already moved (`already-moved`), followed by "Close" (CH64) | "Nothing changed. {name} is already directly in {to}." | as above |
+| CH134 | the title of the failure panel of that card | "{name} stays in {set}" | as above |
+| CH135 | its sentence, for `firmware-membership` | "Firmware puts {name} in {set}, and reinstalling firmware would put it back. Only a change to the firmware moves it." | as above |
+| CH136 | its sentence, for `author-claim` | "{author} put {name} in {set}, so the next read of their sets would put it back." | as CH121 |
+| CH137 | the one row of the blocked delete card of a word, for `holds-elements`. Two forms: for one node, then for more | "{first} is an element of a concept through {name}. Move it out of {name} first, or delete it." · "{count} are elements of a concept through {name}, among them {first}. Move them out of {name} first, or delete them." | {count}: "3 nodes"; {first}: the one node's name, or the first two names the dry run gives, joined by "and" |
+| CH138 | the toast after a word was deleted, on its concept's page, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} was deleted." | {name}: the word's name |
+| CH139 | after CH138's sentence, when the word's letter stays where it was sent | "Its letter stays where it was sent, so importing that letter again would make {name} again." | as above |
+| CH140 | the toast when the word was already deleted (`already-gone`), followed by "Close" (CH64) | "Nothing changed. {name} was already deleted." | as above |
+| CH141 | CH87 before all three parts are chosen, disabled | "Add the relationship" | none |
+| CH142 | the row of a delete confirm card that counts the tags that go | "1 tag" · "{n} tags", followed by the tags' names when the dry run gives them: "1 tag: pet" | {n}: the tag count |
+| CH143 | the caption of the chooser of a concept's superset and sets (CH104, CH114, CH129) | "The sets of the concept **{concept}**, and its superset." | {concept}: the concept |
+
 **Making a concept** (2026-12-15, story 7 of the change epic, Loom A12.6). Design addition for review: the owner approves these words before Architecture. The design guide's subsection "Making a concept" says where each stands. The form of a new concept also takes, as they stand, CH2, CH15's "New concept", CH16, CH17, CH26's "Make {concept}", CH27, CH32, CH34, CH35, CH47, CH52 to CH54 and CH64, and X127's "Name" and "Description" as the labels of those two inputs. CH79 and CH80 take the place of CH39 and CH41 in the box of this form only, and CH81 the place of CH42 (decision 13 of the design guide).
 
 | Id | Where it stands | Exact text | Fill slots |
