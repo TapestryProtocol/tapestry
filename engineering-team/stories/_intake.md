@@ -3308,3 +3308,13 @@ They run on a test host against brains made for the test. The sweep's rules do n
 
 **Classification:** docs, Lightweight.
 
+
+## 2026-12-15 — The Explorer's set preview says 0 elements and 0 sets inside (bug)
+
+**Raw request:** none as such. Found while the owner tried `tapestry-explorer-change` #4 on a test instance: the concept person's Sets table showed "superset for the concept of philosophers" with 3 elements directly in it, and its preview panel beside the table said 0 elements directly in it and 0 sets inside it.
+
+**What was found:** `ui/src/pages/explorer/PreviewPanel.jsx:313-315` reads a set's counts as `elementsDirect` and `setsInside`. `graph list-sets` answers each set with `elements` (`src/operations/catalog/graph/list-sets.js:84-90`), and no count of the sets inside it. So the preview shows 0 for both whatever the set holds. Written with the preview panel in `e07d17184` (2026-12-13, Explorer read epic).
+
+**Likely shape.** Read `elements` for "Elements directly in it". For "Sets inside it", count the rows of the same `list-sets` answer whose `inside` names the set, or drop the line if the design allows. Add a page test that fails on today's field names.
+
+**Classification:** bug, Lightweight (Architecture skippable: the fix is obvious).
