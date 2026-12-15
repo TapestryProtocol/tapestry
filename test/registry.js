@@ -582,6 +582,13 @@ const suites = [
   // with a stand-in router and a fake graph. Its pure rules (descriptionOffer, authorWords, notRequired,
   // withoutRequired, keepOrder) are in tapestry-explorer-change-lib.test.js (CL16 to CL20, CW5). Stack-free.
   { file: 'tapestry-explorer-description-optional.test.js' },
+  // tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007): delete a node. "Delete {name}…" on a word's page,
+  // shown by delete-node's own dry run; the confirm card (CH55 to CH60), the blocked panel (CH50, CH137), the delete and
+  // dog's Elements tab after it with its toast (CH138 to CH140), and the other refusals, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router and a fake graph. Its pure rules (deleteAsks, deleteShown,
+  // deleteRows, blockedFills, deleteOutcome) are in tapestry-explorer-change-lib.test.js (CL21 to CL26, CW6); the
+  // operation's dry run has its own suite, test/operations/graph/delete-node-dry-run.test.js. Stack-free.
+  { file: 'tapestry-explorer-delete-node.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under
