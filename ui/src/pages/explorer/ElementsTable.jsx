@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useLocation, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords, cellCheck, markRank, markCounts, stripLine } from '@tapestry/explorerConcept';
 import { canChange } from '@tapestry/explorerChange';
@@ -43,6 +43,9 @@ import useTableView from './useTableView';
  * Pressed, the form (NewElementForm) opens at the top of the card, above the table, and the control hides until it
  * closes; focus then returns to it, and when an element was made the table reads the graph again. An empty concept reads
  * CH63 in X108's place for that reader; any other reader keeps X108.
+ *
+ * After a delete (tapestry-explorer-change #7; ADR tapestry-explorer-change/0007 Decision 6) the Explorer opens this
+ * tab with { focus: 'elements-head' } in the location's state: the card's head takes focus once, when it mounts.
  */
 
 const LIST = '/api/tapestry/graph/list-elements';
@@ -62,6 +65,15 @@ export default function ElementsTable() {
   const [formOpen, setFormOpen] = useState(false);
   const [focusBack, setFocusBack] = useState(false);
   const newControl = useRef(null);
+  const head = useRef(null);
+  const location = useLocation();
+  const focusHead = !!location.state && location.state.focus === 'elements-head';
+  const headFocused = useRef(false);
+  useEffect(() => {
+    if (!focusHead || headFocused.current || !head.current) return;
+    headFocused.current = true;
+    head.current.focus();
+  }, [focusHead]);
   const { link } = useTrailLinks();
   const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
@@ -230,7 +242,7 @@ export default function ElementsTable() {
 
   return (
     <Card className="explorer-table-card">
-      <div className="explorer-change-head">
+      <div ref={head} tabIndex={-1} className="explorer-change-head">
         <p className="explorer-table-head body-small"><Parts of={parts(none ? WORDS.X110 : WORDS.CP3, { concept: name })} /></p>
         {canWrite && !formOpen ? (
           <button ref={newControl} type="button" className="explorer-text-control body-small" onClick={() => setFormOpen(true)}>{WORDS.CH1}</button>
