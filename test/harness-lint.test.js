@@ -1000,3 +1000,5 @@ async function run() {
 }
 
 module.exports = { run };
+
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
