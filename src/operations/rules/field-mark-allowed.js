@@ -19,7 +19,7 @@
  *                     the same name
  *   property-in-use   a current element of the concept carries <key>_<field>, though the field isn't marked
  * The last two skip the field's own mark, so a repeat on a marked field passes. As a guard it runs before
- * graph mark-field writes; as a check (rules check, A10.31) it runs over every current mark, and reports one whose
+ * graph mark-field writes; as a check (rules check) it runs over every current mark, and reports one whose
  * field has changed type, lost its property node, or now collides.
  */
 

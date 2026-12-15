@@ -3,7 +3,7 @@
 `tapestry` signs in to a Tapestry instance with your own nostr key, made an admin there by the instance's owner. It reads the instance's own list of operations (`GET /api/tapestry/operations`) and calls them by group and name. It defines no operations, so it works with whatever operations each instance has, the day they land.
 
 - **Design:** ADR [`graph-operations-foundation/0006`](../../engineering-team/decisions/graph-operations-foundation/0006-external-cli-made-from-the-operations-list.md).
-- **Story:** [`graph-operations-foundation` #6](../../engineering-team/stories/graph-operations-foundation/6-external-cli-and-agent-skill.md), Loom A10.6.
+- **Story:** [`graph-operations-foundation` #6](../../engineering-team/stories/graph-operations-foundation/6-external-cli-and-agent-skill.md).
 - **The design doc's D14:** a thin client, made from the instance's declarations.
 
 ## Install, from a checkout of this repo

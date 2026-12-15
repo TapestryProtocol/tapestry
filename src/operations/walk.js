@@ -2,7 +2,7 @@
 /**
  * The walk (story graph-operations-first-slice #14, ADR graph-operations-first-slice/0014 Decision 1): following chosen
  * relationship types out from one or more nodes, up to a depth, defined once, so graph walk answers it a page at a time
- * and graph search (A10.8) calls it from code (Decision 3).
+ * and other code can call it (Decision 3).
  *
  * A walk takes one step at a time. A step is one directed statement for each direction asked for, out before in, from
  * every node the walk is at (the frontier) to the nodes it hasn't met: so each node is met first at its least number of

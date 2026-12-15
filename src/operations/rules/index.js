@@ -10,7 +10,7 @@
  *   refuses     true for a guard that refuses a write; false for one that only reports (design §5, question 3)
  *   refusals    [{ code, status (4xx), when }]: what a write that breaks it is refused with
  *   violations  async (items, read) => [{ item, code, message }] — the rule's one definition. The write path calls it
- *               as a guard, with the write's items and its transaction's read; rules check (A10.31) calls it as a
+ *               as a guard, with the write's items and its transaction's read; rules check calls it as a
  *               check, with a read session and the items its scan lists. A finding may carry more than these three.
  * and, optionally (story graph-operations-first-slice #45, ADR graph-operations-first-slice/0045 Decision 2):
  *   scan        async (read, scope, page) => items — the items a check over `scope` judges: { kind: 'graph' },

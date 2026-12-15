@@ -416,7 +416,7 @@ test('UB11 [AC2, Decision 6]: without tolerate, a refusal that also names a conc
 test('UB12 [AC3, Decision 2]: a new name for a node kept beside is refused by its kind, naming the node, saying the name is its author\'s', async () => {
   const dutch = await refused('dutch-rename', 409, 'not-own-node');
   assert(dutch.input === 'node' && err(dutch).includes(OTHER) && err(dutch).includes(DUTCH_UUID), `names the input node, its author and its address; got ${show(dutch)}`);
-  assert(/\bname\b/i.test(err(dutch)) && /copy-node/.test(err(dutch)) && /A10\.24/.test(err(dutch)), `says its name is the author's, and that graph copy-node (A10.24) makes a copy of one's own; got ${err(dutch)}`);
+  assert(/\bname\b/i.test(err(dutch)) && /copy-node/.test(err(dutch)) && /to come/.test(err(dutch)), `says its name is the author's, and that graph copy-node (A10.24) makes a copy of one's own; got ${err(dutch)}`);
   assert(/\bsection\b/i.test(err(dutch)) && /\bbeside\b/i.test(err(dutch)), `and that update-node changes the owner's own section kept beside it (Decision 2); got ${err(dutch)}`);
   for (const [id, code] of [['person-rename', 'person-node'], ['ph-rename', 'placeholder-node'], ['fw-rename', 'firmware-node']]) {
     const body = await refused(id, 409, code);
