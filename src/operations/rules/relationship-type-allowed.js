@@ -100,14 +100,17 @@ function aliasOf(raw) {
 }
 
 /**
- * { found: boolean, aliases: Set, key } — the types the graph declares, read through `read`, and the tapestryKey of the
- * concept's header (null when it has none, or only the '{}' placeholder), which the refusal's create-element call names.
+ * { found: boolean, key, elements: [{ key, alias }] } — each element in the class thread of the relationship type
+ * concept, with the relationship type its json names (null when it names none), read through `read`; and the
+ * tapestryKey of the concept's header (null when it has none, or only the '{}' placeholder), which the refusal's
+ * create-element call names. graph list-relationship-types reads the same walk (story tapestry-explorer-change #8, ADR
+ * tapestry-explorer-change/0008 Decision 1).
  */
-async function declaredTypes(read, handle) {
-  if (!handle) return { found: false, aliases: new Set(), key: null };
+async function declarations(read, handle) {
+  if (!handle) return { found: false, key: null, elements: [] };
   const { INIT, PROP, TERM } = require('../../lib/installedFirmware').rel();
   const header = await read('MATCH (h:NostrEvent|TapestryNode {uuid: $handle}) WHERE h:ConceptHeader RETURN h.uuid AS uuid, h.tapestryKey AS key', { handle });
-  if (!header.length) return { found: false, aliases: new Set(), key: null };
+  if (!header.length) return { found: false, key: null, elements: [] };
   const key = header.map((h) => h.key).find((k) => typeof k === 'string' && KEY.test(k)) || null;
   const rows = await read(
     `MATCH (h:NostrEvent|TapestryNode {uuid: $handle}) WHERE h:ConceptHeader
@@ -117,12 +120,18 @@ async function declaredTypes(read, handle) {
      RETURN e.tapestryKey AS key, t.value AS json`,
     { handle },
   );
-  const aliases = new Set();
-  for (const r of rows) {
-    const alias = aliasOf(r.json);
-    if (alias) aliases.add(alias);
-  }
-  return { found: true, aliases, key };
+  return { found: true, key, elements: rows.map((r) => ({ key: r.key === undefined ? null : r.key, alias: aliasOf(r.json) })) };
+}
+
+/** { found: boolean, aliases: Set, key } — the types the graph declares, from declarations(). */
+async function declaredTypes(read, handle) {
+  const d = await declarations(read, handle);
+  return { found: d.found, aliases: new Set(d.elements.map((e) => e.alias).filter(Boolean)), key: d.key };
+}
+
+/** Every type the rule reserves, A to Z with no repeat: CODE_MADE's and the installed firmware's. */
+function reservedTypes() {
+  return [...new Set([...Object.keys(CODE_MADE), ...Object.keys(firmwareTypes())])].sort();
 }
 
 /**
@@ -138,6 +147,12 @@ function declareCall(type, key) {
 }
 
 module.exports = {
+  // Beside the rule's own keys, the pieces graph list-relationship-types reads, so its answer is the rule's judgment
+  // (ADR tapestry-explorer-change/0008 Decision 1). The rules loader reads only the rule's keys.
+  reservedTypes,
+  reservedBy,
+  conceptHandle,
+  declarations,
   name: NAME,
   summary: 'A relationship the owner or an admin adds or removes has a type the graph declares, and not one reserved for another operation or the nostr import.',
   refuses: true,
