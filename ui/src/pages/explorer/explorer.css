@@ -3072,3 +3072,115 @@
   max-width: var(--container-prose);
   color: var(--text-body);
 }
+
+/* ── Placing a word in a concept, and taking it out (tapestry-explorer-change #9; ADR tapestry-explorer-change/0009
+   Decision 13): PlaceInConcept.dc.html's <style>, lines 15 to 49, as built. A line's text block, then its control or the
+   last concept's sentence with its two controls; the add card in a 1 px box under the card's head; the choosers' lists
+   scroll at 352 px with their keys in the body colour. Tokens only, no motion, nothing red but the failure panel. ── */
+.explorer .explorer-place-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  padding-right: var(--space-4);
+}
+.explorer .explorer-place-text {
+  margin: 0;
+  flex: 1 1 320px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+.explorer .explorer-place-text p {
+  margin: 0;
+}
+.explorer .explorer-place-say {
+  flex: 1 1 100%;
+  max-width: var(--container-prose);
+  margin-top: var(--space-1);
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-place-say p {
+  margin: 0;
+}
+.explorer .explorer-place-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+.explorer .explorer-place-ways .explorer-text-control:first-child,
+.explorer .explorer-place-form .explorer-failure-actions > .explorer-text-control:first-child,
+.explorer .explorer-place-panel .explorer-failure-actions > .explorer-text-control:first-child {
+  padding-left: 0;
+}
+/* The last concept's line: its sentence stands under its text at every width. The drawing's card is prose wide, so its
+   .pc-say (flex-basis 100%, at most prose wide) wraps there; the built card is as wide as the page's other cards. */
+.explorer .explorer-place-line-last {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.explorer .explorer-place-line-last > .explorer-place-text {
+  flex: none;
+  width: 100%;
+}
+/* The control that opened the add card, while it is open: the body colour and semibold (the drawing's
+   .tc[aria-pressed="true"]). */
+.explorer .explorer-text-control.explorer-place-opener[aria-expanded="true"] {
+  color: hsl(var(--foreground));
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-place-form {
+  box-sizing: border-box;
+  margin: 0;
+  margin-right: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-lg);
+  background: none;
+  gap: var(--space-4);
+}
+.explorer .explorer-place-pick {
+  position: relative;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+/* The chooser card stands against the whole pick, as the drawing's .chooser does inside .pc-pick, so it is 400 px wide
+   (or the pick's width) and not the button's. */
+.explorer .explorer-place-pick .explorer-chooser-wrap {
+  position: static;
+}
+.explorer .explorer-place-pick .explorer-chooser-rows {
+  max-height: 352px;
+}
+.explorer .explorer-place-pick .explorer-chooser-key {
+  color: hsl(var(--foreground));
+}
+/* The take-out's panel under the lines keeps the lines' right edge (the drawing's .pc-panel). */
+.explorer .explorer-place-panel {
+  margin-right: var(--space-4);
+}
+
+@media (max-width: 1023px) {
+  .explorer .explorer-place-line {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .explorer .explorer-place-text {
+    flex: none;
+    width: 100%;
+  }
+  .explorer .explorer-place-say {
+    flex: none;
+    width: 100%;
+  }
+  .explorer .explorer-place-line > .explorer-text-control,
+  .explorer .explorer-place-text > .explorer-text-control {
+    padding-left: 0;
+  }
+}

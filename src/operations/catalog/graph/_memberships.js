@@ -12,6 +12,9 @@
  *                                        refuses unknown-node, tag-node, made-elsewhere (ADR 0049 Decision 1)
  *   lockOrder(read, key, concept)        the two locks' order: a concept header's in tapestryKey order, any other node's
  *                                        node first (ADR 0049 Decision 5)
+ *   memberRefusal(facts, hit)            why the two operations refuse the node as their node: tag-node, made-elsewhere
+ *                                        or null; theNode and list-node-concepts' takesMemberships both choose by it
+ *                                        (ADR tapestry-explorer-change/0009 Decision 2)
  *   lookedAfterElsewhere(read, facts)    whether another operation looks after the node (X.changedElsewhere), which
  *                                        theNode refuses and the rule's guard leaves to it (Amendment 2, item 3)
  *   theConcept(read, key, { add, nodeIsHeader })  the concept, its header, key and superset; refuses unknown-concept,
@@ -259,11 +262,22 @@ const keysOf = (rows) => [...new Set(rows.map((r) => r.concept).filter((c) => ty
 async function theNode(read, key) {
   const facts = await N.whoseNode(read, key);
   if (!facts) throw refusal(UNKNOWN_NODE.code, say.unknownNode(key), { input: 'node' });
-  if (facts.labels.includes('NostrEventTag')) throw refusal(TAG_NODE.code, say.tagNode(facts), { input: 'node' });
+  if (memberRefusal(facts, null) === TAG_NODE.code) throw refusal(TAG_NODE.code, say.tagNode(facts), { input: 'node' });
   const { hit, conceptKeys, headers } = await lookedAfterElsewhere(read, facts);
   const isHeader = isHeaderHit(hit);
-  if (hit && !isHeader) throw refusal(MADE_ELSEWHERE_REMOVE.code, say.madeElsewhere(labelOf(facts), hit), { input: 'node' });
+  if (memberRefusal(facts, hit) === MADE_ELSEWHERE_REMOVE.code) throw refusal(MADE_ELSEWHERE_REMOVE.code, say.madeElsewhere(labelOf(facts), hit), { input: 'node' });
   return { facts, conceptKeys, headers, isHeader };
+}
+
+/**
+ * Why add-to-concept and remove-from-concept refuse the node as their node → 'tag-node', 'made-elsewhere' or null (ADR
+ * tapestry-explorer-change/0009 Decision 2): whoseNode's facts, and lookedAfterElsewhere's hit, or null. A tag comes
+ * first, before any hit; a concept header's hit is taken.
+ */
+function memberRefusal(facts, hit) {
+  if (facts && Array.isArray(facts.labels) && facts.labels.includes('NostrEventTag')) return TAG_NODE.code;
+  if (hit && !isHeaderHit(hit)) return MADE_ELSEWHERE_REMOVE.code;
+  return null;
 }
 
 /** Whether changedElsewhere's hit says the node is a concept header, by its concepts or its labels (ADR 0049 Decision 1). */
@@ -310,12 +324,14 @@ async function theConcept(read, key, { add = false, nodeIsHeader = false } = {})
   if (!concept) throw refusal(F.UNKNOWN_CONCEPT.code, F.say.unknownConcept(key), { input: 'concept' });
   const [header] = await K.headersByKey(read, [concept.key]);
   const oKey = keyOf(header, concept);
-  if (X.RESERVED_KEYS.includes(oKey)) throw refusal(X.RESERVED_KEY.code, add ? X.say.reservedKey(concept, oKey) : say.reservedKey(concept, oKey), { input: 'concept' });
+  // One definition serves the write and list-concepts' takes (ADR tapestry-explorer-change/0009 Decision 3).
+  if (X.addRefusalOf({ oKey, uuid: concept.uuid, hasSuperset: true }) === X.RESERVED_KEY.code) throw refusal(X.RESERVED_KEY.code, add ? X.say.reservedKey(concept, oKey) : say.reservedKey(concept, oKey), { input: 'concept' });
   const superset = await S.supersetOf(read, concept.key);
-  if (!superset) throw refusal((add ? NO_SUPERSET_ADD : NO_SUPERSET_REMOVE).code, say.noSuperset(concept, { add }), { input: 'concept' });
-  if (add || nodeIsHeader) {
+  const why = X.addRefusalOf({ oKey, uuid: concept.uuid, hasSuperset: !!superset });
+  if (why === NO_SUPERSET_ADD.code) throw refusal((add ? NO_SUPERSET_ADD : NO_SUPERSET_REMOVE).code, say.noSuperset(concept, { add }), { input: 'concept' });
+  if (why === MADE_ELSEWHERE_ADD.code && add) throw refusal(MADE_ELSEWHERE_ADD.code, X.say.madeElsewhere(concept, X.madeElsewhere(concept.uuid)), { input: 'concept' });
+  if (nodeIsHeader && !add) {
     const elsewhere = X.madeElsewhere(concept.uuid);
-    if (elsewhere && add) throw refusal(MADE_ELSEWHERE_ADD.code, X.say.madeElsewhere(concept, elsewhere), { input: 'concept' });
     if (elsewhere) throw refusal(MADE_ELSEWHERE_FROM_CONCEPT.code, say.madeElsewhereFromConcept(concept, elsewhere), { input: 'concept' });
   }
   if (!oKey) throw new Error(`the concept header ${concept.key} has no key, so a node's JSON has no section to file under it`);
@@ -657,6 +673,6 @@ module.exports = {
   UNKNOWN_NODE, TAG_NODE, MADE_ELSEWHERE_ADD, MADE_ELSEWHERE_REMOVE, MADE_ELSEWHERE_FROM_CONCEPT, UNREADABLE_JSON, NAME_IN_USE, FIRMWARE_MEMBERSHIP, AUTHOR_CLAIM, OTHER_CONCEPT,
   NOT_INSTALLED_ADD, NOT_INSTALLED_REMOVE, NO_SUPERSET_ADD, NO_SUPERSET_REMOVE,
   NODE, CONCEPT_KEYS, LETTERS, MENDS,
-  say, nodeOf, keysOf, keptIn, theNode, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, readNode, tagsOf, jsonOf, jsonFrom, jsonRead, nodesWithJson,
+  say, nodeOf, keysOf, keptIn, theNode, memberRefusal, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, readNode, tagsOf, jsonOf, jsonFrom, jsonRead, nodesWithJson,
   isElementLink, waysIn, reaches, firmwareMembership, authorClaim, relationshipEvents, ownLetters,
 };

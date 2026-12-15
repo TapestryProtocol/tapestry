@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { advancedOf, nodeAddressOf, nodePath, readRoute } from '@tapestry/explorerAddress';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
@@ -116,7 +116,7 @@ function Head({ data, fail, seen, onChooseSeen, del = null }) {
 }
 
 // A word with a row: the check read runs for both the head's title-fail block and Overview's marks.
-function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role }) {
+function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role, placing, refresh }) {
   const check = useReadOne(CHECK, { node: nodeKey, pov: 'everyone' }, (answer) => (Array.isArray(answer.checks) ? answer : null), onReadStatus);
   const answer = check.state === IN ? check.value : null;
   const rows = answer ? orderChecks(data.validationNodes, answer.checks).map((c, i) => ({ node: data.validationNodes[i], check: c })) : [];
@@ -127,20 +127,20 @@ function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus
     <>
       <Head data={data} fail={fail} seen={seen} onChooseSeen={onChooseSeen} del={del} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
-      <Outlet context={{ nodeKey, data, seen, check, onReadStatus, role }} />
+      <Outlet context={{ nodeKey, data, seen, check, onReadStatus, role, placing, refresh, deleteWord: { shown: del.shown, press: del.press } }} />
     </>
   );
 }
 
 // A word with no row: nothing checks it, and the check read is not sent.
-function UncheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role }) {
+function UncheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role, placing, refresh }) {
   const title = named(data.node && data.node.name);
   const del = useDeleteWord({ nodeKey, data, role, name: title, onReadStatus });
   return (
     <>
       <Head data={data} fail={null} seen={seen} onChooseSeen={onChooseSeen} del={del} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
-      <Outlet context={{ nodeKey, data, seen, check: null, onReadStatus, role }} />
+      <Outlet context={{ nodeKey, data, seen, check: null, onReadStatus, role, placing, refresh, deleteWord: { shown: del.shown, press: del.press } }} />
     </>
   );
 }
@@ -181,6 +181,20 @@ export default function WordPage() {
   return <OneWord key={key} nodeKey={key} />;
 }
 
+/**
+ * What the card "Concepts {name} is an element of" keeps for the word's visit (story tapestry-explorer-change #9; ADR
+ * tapestry-explorer-change/0009 Decisions 1 and 5): the concepts whose take-out was refused for a firmware or an
+ * author's membership, whose lines show no "Remove {name} from {concept}" till the page loads again, and where focus
+ * goes once the card has read again. OneWord is keyed by the node, so each word has its own; it outlives the Overview
+ * remounting when a re-read moves the word between CheckedWord and UncheckedWord.
+ */
+function usePlacingMemory() {
+  const [refused, setRefused] = useState(() => new Set());
+  const focus = useRef(null);
+  const refuse = useCallback((key) => setRefused((s) => new Set(s).add(key)), []);
+  return useMemo(() => ({ refused, refuse, focus }), [refused, refuse]);
+}
+
 function OneWord({ nodeKey }) {
   const { onReadStatus, role } = useOutletContext();
   const { here } = useTrailLinks();
@@ -193,14 +207,24 @@ function OneWord({ nodeKey }) {
   const [run, setRun] = useState(1);
   const [captionOn, setCaptionOn] = useState(false);
   useEffect(() => { setCaptionOn(true); }, []);
+  const placing = usePlacingMemory();
+  // A re-read after a change keeps the page drawn: the data swaps once the answer lands, and a failure keeps the old
+  // data (ADR tapestry-explorer-change/0009 Decision 5).
+  const quiet = useRef(false);
 
   useEffect(() => {
     let live = true;
-    setPage({ outcome: 'reading', key: nodeKey, data: null, failure: null });
+    const keep = quiet.current;
+    quiet.current = false;
+    if (!keep) setPage({ outcome: 'reading', key: nodeKey, data: null, failure: null });
     (async () => {
       const { status, body, error } = await readAnswer(PAGE, { node: nodeKey, pov: 'everyone' });
       if (!live) return;
       let outcome = wordOutcome(status, body);
+      if (keep) {
+        if (outcome === 'word' && Array.isArray(body.data.validationNodes)) setPage({ outcome, key: nodeKey, data: body.data, failure: null });
+        return;
+      }
       if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, key: nodeKey, data: null, failure: null }); return; }
       if (outcome === 'not-word' || (outcome === 'not-found' && KEY_RE.test(nodeKey))) {
         const nw = await readAnswer(NON_WORD, { node: nodeKey, pov: 'everyone' });
@@ -282,6 +306,10 @@ function OneWord({ nodeKey }) {
     setPage({ outcome: 'reading', key: nodeKey, data: null });
     setRun((n) => n + 1);
   }, [nodeKey]);
+  const refresh = useCallback(() => {
+    quiet.current = true;
+    setRun((n) => n + 1);
+  }, []);
 
   const keptFrom = typeof from === 'string' && from !== '' ? seen : null;
   const advTab = advancedOf(location.search);
@@ -314,7 +342,7 @@ function OneWord({ nodeKey }) {
     body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word tab={advTab} from={keptFrom} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'word') {
     const Word = activePage.data.validationNodes.length ? CheckedWord : UncheckedWord;
-    body = <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} role={role} />;
+    body = <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} role={role} placing={placing} refresh={refresh} />;
   }
 
   return (

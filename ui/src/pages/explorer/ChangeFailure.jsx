@@ -28,6 +28,10 @@ import { Button } from './ds/Button';
  * The form of a new concept gives `sentence` with a `refused` answer, so it takes CH54's place and drops the CH53 disclosure, such as
  * CH156 for key-in-use (story tapestry-explorer-change #15; ADR
  * tapestry-explorer-change/0015 Decision 9).
+ *
+ * `ways`, the controls a panel with words of its own offers, stand in a row under its sentence, such as "Open the other
+ * {name}" (CH234); `titleRef` makes the title take focus (story tapestry-explorer-change #9; ADR
+ * tapestry-explorer-change/0009 Decisions 8 and 10).
  */
 
 /**
@@ -78,7 +82,7 @@ export function ProblemLines({ id, lines, tail = null }) {
   );
 }
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, children = null }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, ways = null, titleRef = null, children = null }) {
   if (!answer) return null;
   let sentence = null;
   let more = null;
@@ -100,9 +104,10 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
   }
   return (
     <div role="alert" className="explorer-failure explorer-change-failure">
-      <p className="explorer-failure-title body">{Array.isArray(title) ? <Runs of={title} /> : boldWords(title)}</p>
+      <p className="explorer-failure-title body" ref={titleRef} tabIndex={titleRef ? -1 : undefined}>{Array.isArray(title) ? <Runs of={title} /> : boldWords(title)}</p>
       <p className="body-small">{sentence}</p>
       {more}
+      {ways && ways.length ? <div className="explorer-failure-actions">{ways}</div> : null}
       {children}
     </div>
   );

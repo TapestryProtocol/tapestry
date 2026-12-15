@@ -91,3 +91,21 @@ The design round (Loom A12.1) gave this task its place, its two controls (CH5, C
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0009-place-a-node.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/9-place-a-node.test-plan.md`
 - Review: (filled in after Review phase)
+
+## Deviations
+
+Recorded at Implementation (Phase 4).
+
+1. **The story's words in `explorerChange.js` are copies.** The lib tests call `addLine`, `addToast`, `takeOutToast`, `takeOutRefusal` and `addRefusal` with no words passed in, and test/tapestry-explorer-change-lib.test.js (CL1) holds `explorerChange.js` to having no `require()`. So the 15 sentences those rules give are copied into `PLACE_WORDS`, as `LINES` already copies the problem lines; the lib tests hold every copy to the words file. The page itself reads every other string from `explorerWords.js`.
+2. **A way on is data, not words.** `takeOutRefusal` and `addRefusal` give each way as `{ do }` (`take-out`, `add`, `delete`, `open`, `try-again`, `details`), and the page words and wires it. `takeOutRefusal` takes `deleteShown` in its context, so CH14 shows only where the title row shows it (Decision 11).
+3. **`author-claim` without an author, and `other-concept` without `via`,** fall back to the shared panel (CH43, CH54, CH53), as Decision 10 has `other-concept` without `other` do. The operation always sends both.
+4. **The toast's mono field names** go through the toast's existing `runs` (story 8's `fillRuns`), not a new mono rule in `Toast.jsx`; Toast.jsx is unchanged.
+5. **`ChooserCard` takes `readingCaption`** besides the props Decision 6 lists, for X85's caption over the bars while the list reads. `Chooser` passes none, so story 4's field chooser is unchanged.
+6. **CH228 waits for the sets.** While list-sets reads, the set button shows still bars and the filled button is enabled, as Decision 6 says; the line CH228 stands once the superset's name is known.
+7. **`NewElementForm.jsx` exports `useSourceNames`,** so the add card's fields name an enumerated field's source concept as the new-element form does. The form itself is unchanged (Decision 7, Option D).
+8. **The last concept's line stacks at every width** (`.explorer-place-line-last`): its text, then CH241 and its two controls under it. The drawing's card is prose wide, so its `.pc-say` (flex-basis 100%, at most prose wide) wraps under the text; the built card is as wide as the page's other cards, where the same rule left CH241 beside the text at 1280 px.
+9. **The panels' first way loses its left padding** inside the add card and under the lines, as the drawing's `.pc-ways .tc:first-child` has it.
+10. **The take-out panel stands in `.explorer-place-panel`,** a wrapper that gives it the drawing's right margin; `ChangeFailure` keeps its own class.
+11. **The merge of staging** renumbered this story's board in `canvas.json` from "12 · Add Rover…" to "13 · Add Rover…", since staging's new-concept board is also number 12.
+12. **Docs.** `docs/GRAPH_OPERATIONS_CATALOG.md` and `clients/cli/skill/SKILL.md` name `takesMemberships`, `takes` and the refusals' `holder`, `author`, `other` and `via`, as the ADR's implementation notes ask.
+13. **The add card's chooser stands against the whole pick** (`.explorer-place-pick .explorer-chooser-wrap { position: static }`), so its list is the pick's 400 px wide, as the drawing's `.chooser` inside `.pc-pick` is. Without it the list was as narrow as the "Choose a concept" button and wrapped "cat breed" over two lines.
