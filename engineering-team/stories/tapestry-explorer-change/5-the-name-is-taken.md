@@ -1,0 +1,60 @@
+# Story 5: The name is taken
+
+**Status:** Approved
+**Created:** 2026-12-15
+**Type:** Feature
+
+**Epic:** `tapestry-explorer-change` (#5), `engineering-team/epics/tapestry-explorer-change.md`
+**Book:** `engineering-team/audits/tapestry-explorer-change-the-graph/book.md` (PRD-backed)
+**Loom:** A12.5 (https://loom.brainstorm.world/t/A12.5), part 2 of 3.
+**Depends on:** this epic's story 4, "Make a new element, and the pieces every change shares" (the form, sending a change, the toast, the refusal panel). The design round A12.1, pull request #465.
+**Guides (binding at review):** `product-team/guides/tapestry-explorer-design-guide.md`, section "Changing the graph: the pieces every change shares": "The name is taken", and every part story 4 already binds. Its words file, section 4.9, the strings CH38 to CH42.
+**Drawings:** the canvas "Tapestry Explorer: changing the graph, the shared pieces", copies in `product-team/guides/tapestry-explorer-wireframes-phase2/`. Screen NameTaken, and its next step ("Make a new Rover" pressed).
+**Open design decisions it builds on:** the same as story 4 (1, 3, 4, 6, 7, 9), built on their recommendations by the owner's choice of 2026-12-14.
+
+## Background
+
+The commonest mistake an agent made with the brain tool was making a node that already existed under the same name. Story 4 lets the owner or an admin make a new element from a concept's page, and a name already in use makes a second node.
+
+This story looks the name up while the reader types, and offers three choices with the same weight: open a node already in this concept, add a node from another concept to this one, or make a new one. A name in use never blocks a new node: anyone may publish anything (invariant 2), and two authors' Rovers are two nodes. The one case the operation itself decides is the instance's own element of this concept with the same name: `create-element` makes nothing then, so the box says so and offers no new one.
+
+## User-facing description
+
+As an instance's owner or one of its admins making a new element, I want to see, while I type its name, the nodes of the graph that already have that name, so that I use or add the one that exists instead of making a duplicate, and make a new one only when I mean to.
+
+## Acceptance criteria
+
+Strings are verbatim from the words file, with their ids. Bold in a string is bold on the page.
+
+- [ ] **When the Explorer looks.** Given the new-element form open, when the reader leaves the Name input or stops typing for a moment, then the Explorer looks for nodes of the graph in view whose name is the typed name, case aside. A name with no match shows no box, and the form stays as story 1 has it.
+- [ ] **The box.** Given one or more matches, then a box stands under the Name input, named by it through `aria-describedby`. Its first line is CH38, in its form for one match or for several ("words" when every match is a word, "nodes" otherwise). Each match is a row: the name in semibold, over one line with its kind, who made it and its tapestryKey cut to 8 characters; at the right, one text control, every row's control at the same edge. A node already in this concept offers "Open this {name}" (CH39), which opens it. A node in another concept offers "Add this {name} to {concept}" (CH40).
+- [ ] **A new one is the third choice.** Given the box, then its last row is "A new {name}" with "Word · a new element of **{concept}** · made by you" and the control "Make a new {name}" (CH41). Until the reader chooses it, the slug line, the other fields and the filled button stay hidden, and only "Cancel" shows under the box. Choosing it shows them, and the control reads "Making a new {name}" in the body color; pressing it again hides them. From there, making the element is story 4's.
+- [ ] **Add one from another concept.** Given a row's "Add this {name} to {concept}" pressed, then that node is made an element of this concept (`add-to-concept`). On `added` or `already-element`, the form closes, the Elements table reads the graph again and shows the node's row, and the toast reports it as story 4's toast does. A refusal shows in the form's panel by story 4's rules: fields that need a change under their inputs, any other refusal in its own words.
+- [ ] **Already made, by you.** Given that one of the instance's own elements of this concept has the name, then the box reads CH42, that element's row offers "Open this {name}" (CH39), and the box has no third choice.
+- [ ] **Looks and reach.** Given each state above, then it matches the NameTaken screen in Light and in Dark: 44 px targets, the 2 px focus outline, no motion, nothing red. A screen reader hears the box's first line when it appears. At 760 px the rows stack and nothing scrolls sideways.
+
+## Concepts touched
+
+- `39998:<SBA>:concept-header`: the concept the element is made in or added to.
+- `39998:<SBA>:superset`: a node added from another concept goes directly under this concept's superset.
+- `39998:<SBA>:word`: the rows' kind.
+
+Each handle takes the instance's assistant key, which code resolves at runtime and never hardcodes (house rule).
+
+## Out of scope
+
+- The same box on the form of a new concept (Loom A12.6). This story keeps the box general so that task can reuse it.
+- Adding a node from another concept directly into a set. It goes under the concept's superset.
+- "Save anyway" on an add. `add-to-concept` takes `tolerate`, but the guide offers "Save anyway" on an edit only.
+- Merging two nodes with the same name.
+
+## Open questions
+
+- **Decided by the owner, 2026-12-15: whose nodes count as a match.** The same point of view the page already reads from, the owner's by default, so a stranger's spam Rover does not crowd the box (invariant 1). Not every author's nodes (`pov=everyone`). The one case `create-element` decides itself, the instance's own element of this concept with the name, shows whatever the point of view.
+- **For the Architect: the guide names the read `lookup-nodes`, which looks nodes up by tapestryKey, not by name.** The Architect picks the read that finds nodes by name. `list-nodes` filters by part of a name and works through at most 50,000 nodes, and `search` finds by whole words. If none fits, the Architect may propose a small change to an operation, which this story would then carry, as story 4 carried decision 9.
+- For the Architect: what "stops typing for a moment" is, and how a look-up still running is dropped when the name changes again.
+
+## Linked artifacts
+- ADR: (filled in after Architecture phase)
+- Test plan: (filled in after Test Design phase)
+- Review: (filled in after Review phase)
