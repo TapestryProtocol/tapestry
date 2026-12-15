@@ -87,6 +87,14 @@
  * EXPECTED at Test Design for story 7: CL21 to CL25 fail at the first function explorerChange.js does not export yet
  * (deleteAsks, deleteShown, deleteRows, blockedFills, deleteOutcome); CL26 at held carrying no concepts; CW6 at the first
  * id WORDS lacks (CH14).
+ *
+ * Story tapestry-explorer-change #8, "A concept's properties: add, change and remove one" (ADR
+ * tapestry-explorer-change/0008 Decision 13; plan engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.test-plan.md)
+ * adds:
+ *   CW7  WORDS holds CH160 to CH194 equal to the words file: CH160, CH161, CH164, CH171, CH172, CH178, CH183 and CH187
+ *        as lists of their forms in its order, every other row as its one string
+ * Its functions are tested in test/tapestry-explorer-properties-lib.test.js (PL1 to PL12).
+ * EXPECTED at Test Design for story 8: CW7 at the first id WORDS lacks (CH160).
  */
 
 const fs = require('fs');
@@ -970,6 +978,30 @@ test('CW6: WORDS holds CH14, CH50, CH55 to CH60, CH137 to CH140 and CH142 as the
   }
   if ('CH56tags' in WORDS) wrong.push('WORDS holds CH56tags, the gap CH142 replaced');
   assert(wrong.length === 0, `CW6 (${ADR7} Decision 7): ${wrong.join('; ')}`);
+});
+
+// ── Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008 Decision 13) ──
+
+const ADR8 = 'ADR tapestry-explorer-change/0008';
+// The rows with several forms are lists in the words file's order; every other row of CH160 to CH194 is its one string.
+const MANY_FORMS = ['CH160', 'CH161', 'CH164', 'CH171', 'CH172', 'CH178', 'CH183', 'CH187'];
+
+test('CW7: WORDS holds CH160 to CH194 as the words file gives them: a list for each row with several forms, in its order, else the one string', () => {
+  const { WORDS } = wordsModule();
+  const wrong = [];
+  for (let n = 160; n <= 194; n++) {
+    const id = `CH${n}`;
+    const q = words(id);
+    const many = MANY_FORMS.includes(id);
+    if (!many && q.length !== 1) { wrong.push(`the words file's ${id} holds ${q.length} strings where this plan reads one: ${show(q)}`); continue; }
+    const want = many ? q : q[0];
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
+  }
+  // The words file's counts of forms, so a change to it shows here rather than as a page that reads wrong.
+  const counts = { CH160: 2, CH161: 2, CH164: 2, CH171: 3, CH172: 2, CH178: 2, CH183: 3, CH187: 3 };
+  for (const [id, c] of Object.entries(counts)) if (words(id).length !== c) wrong.push(`the words file's ${id} holds ${c} forms; got ${show(words(id))}`);
+  assert(wrong.length === 0, `CW7 (${ADR8} Decision 13): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

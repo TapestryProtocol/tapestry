@@ -87,5 +87,5 @@ The design round (Loom A12.1) gave this task its control, its place and one stri
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0008-a-concepts-properties.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.test-plan.md`
 - Review: (filled in after Review phase)
