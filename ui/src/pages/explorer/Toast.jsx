@@ -10,13 +10,15 @@ import { Runs } from './ChangeFailure';
  * such as {concept} in CH72 (story tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decision 6).
  * `closeLabel` replaces "Close"'s accessible name, such as CH67 (story tapestry-explorer-change #6; ADR
  * tapestry-explorer-change/0006 Decision 7). `runs`, when given, are the words as runs, such as CH88 with its type in mono
- * (story tapestry-explorer-change #8; ADR tapestry-explorer-change/0008 Decision 9).
+ * (story tapestry-explorer-change #8; ADR tapestry-explorer-change/0008 Decision 9). `action`, { label, onPress }, is a
+ * control that stands before "See the change", such as "Delete {name}…" for a set an unlink left in no set (story
+ * tapestry-explorer-change #9; ADR tapestry-explorer-change/0009 Decision 7).
  */
 
 const bold = (s) => String(s).split('**').map((text, i) => (i % 2 === 1 ? <strong key={i}>{text}</strong> : <span key={i}>{text}</span>));
 
 export default function Toast({ toast, onClose }) {
-  const { template, name, open, change, values, closeLabel, runs } = toast;
+  const { template, name, open, change, values, closeLabel, runs, action } = toast;
   return (
     <div className="explorer-toast">
       <svg className="explorer-toast-tick" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -25,6 +27,7 @@ export default function Toast({ toast, onClose }) {
       <p className="explorer-toast-text body-small">{runs ? <Runs of={runs} /> : bold(fill(template, { ...(values || {}), name }))}</p>
       <div className="explorer-toast-actions">
         {open ? <Link {...open} className="explorer-toast-link body-small">{fill(WORDS.CH36, { name })}</Link> : null}
+        {action ? <button type="button" className="explorer-toast-link body-small" onClick={action.onPress}>{action.label}</button> : null}
         {change ? <Link {...change} className="explorer-toast-link body-small">{WORDS.CH34}</Link> : null}
         <button type="button" className="explorer-toast-link body-small" aria-label={closeLabel || fill(WORDS.CH64[1], { name })} onClick={onClose}>
           {WORDS.CH64[0]}

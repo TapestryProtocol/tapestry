@@ -55,6 +55,17 @@
  *   graphChoices(answer, words)                 the chooser over the whole graph: { rows, more, none }
  *   fillRuns(template, values, monoSlots)       a template as runs { text, bold, mono }
  *
+ * Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009 Decisions 2 and 4 to 9) adds sets:
+ *   setPlaces(rows, links, superset)            which rows of a Sets tab take a control: { [key]: { mine, change,
+ *                                               remove, outOf } }, or null with no list-set-links answer
+ *   setChoices(rows, places, leaveOut)          the set chooser's choices: the superset, then the concept's own sets
+ *   holdsWords(elements, sets, WORDS)           what a set holds in words: "3 elements and 1 set", or null
+ *   setBlockedLines(reasons, name, WORDS)       a blocked delete's lines, one a code (CH122 to CH125)
+ *   setOutcome(answer)                          created, exists, linked, unlinked, left, same, confirm, blocked,
+ *                                               deleted, gone, gate, held, unreached or refused
+ *   setDeleteRows(data)                         a would-delete answer as the confirm's rows (deleteRows)
+ *   strayRows(rows, links, strays)              the rows and facts with each set an unlink left in no set kept
+ *
  * The problem lines are the design guide's table. src/lib/explorerWords.js holds the same sentences as PROBLEM_LINES for
  * the words test; both are held to the guide by test/tapestry-explorer-change-lib.test.js (CL8, CW3). The limit words,
  * which the guide leaves "in words", are the test plan's, accepted at its gate.
@@ -731,10 +742,154 @@ function fillRuns(template, values = {}, monoSlots = []) {
   return runs;
 }
 
+// ── sets (story tapestry-explorer-change #9; ADR tapestry-explorer-change/0009) ──
+
+const fillIn = (t, v) => Object.entries(v).reduce((s, [k, x]) => s.split(`{${k}}`).join(String(x)), String(t));
+
+/**
+ * Which rows of a concept's Sets tab take a control (Decision 2): rows are list-sets' rows, links list-set-links'
+ * answer's sets, superset the concept's superset's tapestryKey. → { [tapestryKey]: { mine, change, remove, outOf } },
+ * or null with no links answer. A row is the concept's own set when its kind is set, it is not core, and a walk down
+ * from the superset reaches it through the rows' `inside`, passing only through the concept's own sets; a stray
+ * (Decision 7) keeps its place by its facts. outOf lists the holders whose link CH113 may take out: keyed, and made by
+ * neither firmware nor a peer.
+ */
+function setPlaces(rows, links, superset) {
+  if (!Array.isArray(rows) || !Array.isArray(links)) return null;
+  const facts = new Map(links.filter((l) => isObject(l) && typeof l.tapestryKey === 'string').map((l) => [l.tapestryKey, l]));
+  const ownSet = (k) => { const f = facts.get(k); return !!f && f.kind === 'set' && f.core === false; };
+  const kids = new Map();
+  for (const r of rows.filter(isObject)) {
+    for (const h of Array.isArray(r.inside) ? r.inside : []) {
+      if (!isObject(h) || typeof h.tapestryKey !== 'string' || !h.tapestryKey) continue;
+      if (!kids.has(h.tapestryKey)) kids.set(h.tapestryKey, []);
+      kids.get(h.tapestryKey).push(r.tapestryKey);
+    }
+  }
+  const mine = new Set();
+  const seen = new Set([superset]);
+  const queue = [superset];
+  while (queue.length) {
+    for (const c of kids.get(queue.shift()) || []) {
+      if (seen.has(c)) continue;
+      seen.add(c);
+      if (ownSet(c)) { mine.add(c); queue.push(c); }
+    }
+  }
+  for (const r of rows) if (isObject(r) && r.stray === true && ownSet(r.tapestryKey)) mine.add(r.tapestryKey);
+  const out = {};
+  for (const r of rows.filter(isObject)) {
+    const k = r.tapestryKey;
+    const m = mine.has(k);
+    const f = facts.get(k);
+    const ls = m && Array.isArray(f.links) ? f.links.filter(isObject) : [];
+    out[k] = { mine: m, change: m, remove: m && f.deleteRefused === null, outOf: ls.filter((l) => typeof l.parent === 'string' && l.parent && l.firmware !== true && !l.peer).map((l) => l.parent) };
+  }
+  return out;
+}
+
+/** The set chooser's choices (Decision 6): the superset first, then the concept's own sets by name, less leaveOut and strays. */
+function setChoices(rows, places, leaveOut) {
+  const out = new Set(Array.isArray(leaveOut) ? leaveOut : []);
+  const list = Array.isArray(rows) ? rows.filter(isObject) : [];
+  const nameOf = (r) => (typeof r.name === 'string' && r.name !== '' ? r.name : null);
+  const choice = (r, superset) => ({ tapestryKey: r.tapestryKey, name: nameOf(r), superset });
+  const top = list.find((r) => r.superset === true);
+  const own = list.filter((r) => r.superset !== true && r.stray !== true && !out.has(r.tapestryKey) && places && places[r.tapestryKey] && places[r.tapestryKey].mine)
+    .sort((a, b) => {
+      const x = nameOf(a);
+      const y = nameOf(b);
+      if (x === null || y === null) return (x === null) - (y === null);
+      return x.localeCompare(y, 'en', { sensitivity: 'base' }) || (x < y ? -1 : x > y ? 1 : 0);
+    });
+  return [...(top && !out.has(top.tapestryKey) ? [choice(top, true)] : []), ...own.map((r) => choice(r, false))];
+}
+
+/** What a set holds in W6 and X94's words, the elements first: "3 elements and 1 set"; null when it holds nothing. */
+function holdsWords(elements, sets, WORDS) {
+  const one = (n, i) => (n === 1 ? WORDS.W6[i] : fillIn(WORDS.X94[i], { n: n.toLocaleString('en-US') }));
+  const parts = [];
+  if (Number.isInteger(elements) && elements > 0) parts.push(one(elements, 2));
+  if (Number.isInteger(sets) && sets > 0) parts.push(one(sets, 0));
+  return parts.length ? parts.join(' and ') : null;
+}
+
+const BLOCK_ORDER = ['not-empty', 'in-use', 'claimed', 'still-linked'];
+/** A blocked dry run's lines (Decision 8): one a code, in BLOCK_ORDER, each code's counts added up. */
+function setBlockedLines(reasons, name, WORDS) {
+  const list = Array.isArray(reasons) ? reasons.filter(isObject) : [];
+  const count = (pred) => list.filter(pred).reduce((n, r) => n + (Number.isInteger(r.count) && r.count > 0 ? r.count : 0), 0);
+  const lines = [];
+  for (const code of BLOCK_ORDER) {
+    if (!list.some((r) => r.code === code)) continue;
+    if (code === 'not-empty') {
+      const holds = holdsWords(count((r) => r.code === code && r.kind === 'elements'), count((r) => r.code === code && (r.kind === 'sets' || r.kind === 'concepts')), WORDS);
+      if (holds) lines.push(fillIn(WORDS.CH122, { name, count: holds }));
+    } else if (code === 'in-use') lines.push(fillIn(WORDS.CH123, { name, count: count((r) => r.code === code).toLocaleString('en-US') }));
+    else if (code === 'claimed') lines.push(fillIn(WORDS.CH124, { name }));
+    else lines.push(fillIn(WORDS.CH125, { name, count: count((r) => r.code === code).toLocaleString('en-US') }));
+  }
+  return lines;
+}
+
+/** What a set write's answer means (Decisions 4, 5 and 9), from answerOf's reading; never the operation's words. */
+function setOutcome(answer) {
+  const a = isObject(answer) ? answer : null;
+  if (!a || a.kind === 'unreached') return { kind: 'unreached' };
+  if (a.kind === 'gate') return { kind: 'gate', status: a.status };
+  if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
+  if (a.kind === 'fields') return { kind: 'refused', code: a.code };
+  if (a.kind === 'refused') {
+    const r = { kind: 'refused', code: a.code };
+    if (typeof a.input === 'string') r.input = a.input;
+    return r;
+  }
+  const d = a.kind === 'done' && isObject(a.data) ? a.data : null;
+  if (!d) return { kind: 'refused', code: null };
+  const change = isObject(d.change) && typeof d.change.id === 'string' ? { id: d.change.id } : null;
+  const setOf = (s) => ({ tapestryKey: isObject(s) && typeof s.tapestryKey === 'string' ? s.tapestryKey : null, name: isObject(s) && typeof s.name === 'string' && s.name !== '' ? s.name : null });
+  switch (d.outcome) {
+    case 'created': return { kind: 'created', set: setOf(d.set), change };
+    case 'already-exists': return { kind: 'exists', set: setOf(d.set) };
+    case 'linked': return { kind: 'linked', change };
+    case 'unlinked': return { kind: d.reached === false ? 'left' : 'unlinked', change };
+    case 'already-linked':
+    case 'already-unlinked': return { kind: 'same' };
+    case 'would-delete': return { kind: 'confirm', data: d };
+    case 'blocked': return Array.isArray(d.reasons) && d.reasons.length ? { kind: 'blocked', reasons: d.reasons } : { kind: 'refused', code: null };
+    case 'deleted': return { kind: 'deleted', change };
+    case 'already-gone': return { kind: 'gone' };
+    default: return { kind: 'refused', code: null };
+  }
+}
+
+/** delete-set's would-delete answer as the confirm's rows: deleteRows over its relationships, the tags from counts.tags. */
+function setDeleteRows(data) {
+  const d = isObject(data) ? data : {};
+  return deleteRows({ relationships: d.relationships, tags: isObject(d.counts) ? d.counts.tags : 0 });
+}
+
+/**
+ * The rows and facts the tab draws (Decision 7): a stray, { row, link, parent }, is a set an unlink left in no set, as
+ * its row and facts stood before, and the parent it left. Each stray the read does not list is kept, less that parent,
+ * and drawn with stray: true; one the read lists again goes. → { rows, links, strays }.
+ */
+function strayRows(rows, links, strays) {
+  const base = Array.isArray(rows) ? rows : [];
+  const listed = new Set(base.filter(isObject).map((r) => r.tapestryKey));
+  const kept = (Array.isArray(strays) ? strays : []).filter((s) => isObject(s) && isObject(s.row) && !listed.has(s.row.tapestryKey));
+  const outRows = [...base, ...kept.map((s) => ({ ...s.row, inside: (Array.isArray(s.row.inside) ? s.row.inside : []).filter((h) => !isObject(h) || h.tapestryKey !== s.parent), stray: true }))];
+  const outLinks = Array.isArray(links)
+    ? [...links, ...kept.filter((s) => isObject(s.link)).map((s) => ({ ...s.link, links: (Array.isArray(s.link.links) ? s.link.links : []).filter((l) => !isObject(l) || l.parent !== s.parent) }))]
+    : null;
+  return { rows: outRows, links: outLinks, strays: kept };
+}
+
 module.exports = {
   canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
   descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
   deleteAsks, deleteShown, deleteRows, DELETE_ROWS_SHOWN, blockedFills, deleteOutcome,
   relationshipControls, endName, relationshipEnds, newRelationship, moveSteps, moveChange, relationshipOutcome, lostEnd, heldConcept,
   propertyNames, graphChoices, GRAPH_CHOICES, fillRuns,
+  setPlaces, setChoices, holdsWords, setBlockedLines, setOutcome, setDeleteRows, strayRows,
 };

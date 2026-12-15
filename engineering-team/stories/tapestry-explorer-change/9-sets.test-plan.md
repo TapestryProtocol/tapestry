@@ -77,3 +77,8 @@ The owner may change any of these at this gate.
 - ST14 and ST15 fail at the first missing CSS rule or file.
 - CL38 to CL44 fail at the missing functions; CW8 at the first missing word.
 - S4 fails and names the five addresses.
+
+## Corrections made at Implementation
+
+1. LK8's second run built a fresh seed, and the seed draws new keys each time it is built, so every dry run named keys the graph did not hold and was refused `unknown-node`. It now writes `main()`'s seed to a fresh state file. LK8 asks what it asked before.
+2. In ST3 and ST4, a chosen chooser is named through `aria-labelledby`, its words and then the choice (`ChooserFrame`, story 8, review 1, NB1). The two checks now read that name and the button's own words apart. ST4 also reads each row's key cut to 8 with no "…", as every chooser shows it. Neither changes what is asked.

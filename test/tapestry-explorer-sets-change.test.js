@@ -859,6 +859,12 @@ const chooserButtons = (scope) => visibleAll(scope, (x) => isButton(x) && hasCla
 const floatingCard = (tree) => visibleAll(tree, (x) => hasClass(x, 'explorer-chooser'))[0] || null;
 const chooserRows = (card) => visibleAll(card, (x) => isButton(x) && hasClass(x, 'explorer-chooser-row'));
 const filterOf = (card) => inputLabelled(card, W().CH30);
+/** A chooser button's accessible name: its aria-labelledby parts joined (ChooserFrame's), else its own words. */
+const chooserName = (tree, b) => {
+  const ids = String((b && b.props['aria-labelledby']) || '').split(/\s+/).filter(Boolean);
+  if (!ids.length) return b ? nameOf(b) : null;
+  return ids.map((id) => { const n = all(tree, (x) => x.props && x.props.id === id)[0]; return n ? flat(text(n)) : ''; }).join(' ');
+};
 const filled = (scope) => visibleAll(scope, (x) => x.props['data-ds'] === 'Button' && x.props['data-variant'] === 'primary');
 const secretShown = (tree) => flat(vtext(tree)).includes(SECRET) || /graph (create|link|unlink|delete)-set/.test(flat(vtext(tree)));
 const focusedOn = (p, pred) => { const f = lastFocus(p); return !!f && pred(f); };
@@ -1029,7 +1035,7 @@ test('ST3: the form of a new set: under the head, CH103, focus in Name, CH16, CH
     if (!hasText(f2, slugLine)) wrong.push(`CH17 reads "${slugLine}"`);
     if (!monoTexts(f2).includes('guard-dogs')) wrong.push(`the slug stands in mono; got ${show(monoTexts(f2))}`);
     const chooser = chooserButtons(f2)[0];
-    if (!chooser || nameOf(chooser) !== `${W().CH104} dogs`) wrong.push(`the chooser "${W().CH104}" reads the superset, dogs, as its accessible name too; got ${show(chooser && nameOf(chooser))}`);
+    if (!chooser || flat(vtext(chooser)) !== 'dogs' || chooserName(p.env.tree, chooser) !== `${W().CH104} dogs`) wrong.push(`the chooser reads the superset, dogs, and is named "${W().CH104} dogs"; got ${show(chooser && [flat(vtext(chooser)), chooserName(p.env.tree, chooser)])}`);
     const make = filled(f2);
     if (make.length !== 1 || flat(vtext(make[0])) !== fill(W().CH105, { name: 'Guard dogs' })) wrong.push(`the filled button reads "${fill(W().CH105, { name: 'Guard dogs' })}" (CH105); got ${show(make.map((b) => flat(vtext(b))))}`);
     const cancel = buttonNamed(f2, W().CH27);
@@ -1061,7 +1067,7 @@ test('ST4: the set chooser: CH30, dogs first with "superset", the concept\'s own
     if (show(names) !== show(want)) wrong.push(`the rows: the superset, then the concept's own sets by name; got ${show(names)}`);
     if (rows[0] && !strings(rows[0]).includes(W().X183[1])) wrong.push(`the superset's row carries "${W().X183[1]}" (X183)`);
     const working = rows.find((r) => strings(r)[0] === 'working dogs');
-    if (working && !monoTexts(working).includes(cut8('tk-working'))) wrong.push(`each row shows its key cut to 8 in mono; got ${show(monoTexts(working))}`);
+    if (working && !monoTexts(working).includes('tk-working'.slice(0, 8))) wrong.push(`each row shows its key cut to 8 in mono, as every chooser does; got ${show(monoTexts(working))}`);
     if (!flat(vtext(card)).includes(plain(fill(W().CH143, { concept: 'dog' })))) wrong.push('CH143 names the concept');
     if (!bolds(card).includes('dog')) wrong.push('CH143 sets the concept in bold');
     await type(p, filterOf(card), 'Dogs');
@@ -1071,7 +1077,7 @@ test('ST4: the set chooser: CH30, dogs first with "superset", the concept\'s own
     await press(p, herding, 'the row herding dogs');
     if (floatingCard(p.env.tree)) wrong.push('a choice closes the chooser');
     const b2 = chooserButtons(formOf(p.env.tree))[0];
-    if (!b2 || nameOf(b2) !== `${W().CH104} herding dogs`) wrong.push(`the button reads and is named "${W().CH104} herding dogs"; got ${show(b2 && nameOf(b2))}`);
+    if (!b2 || flat(vtext(b2)) !== 'herding dogs' || chooserName(p.env.tree, b2) !== `${W().CH104} herding dogs`) wrong.push(`the button reads herding dogs and is named "${W().CH104} herding dogs"; got ${show(b2 && [flat(vtext(b2)), chooserName(p.env.tree, b2)])}`);
     if (!focusedOn(p, (f) => f === b2 || hasClass(f, 'explorer-chooser-button'))) wrong.push('focus returns to the chooser\'s button');
     await press(p, b2, 'the set chooser again');
     await key(p, filterOf(floatingCard(p.env.tree)), 'Escape', 'the filter box');

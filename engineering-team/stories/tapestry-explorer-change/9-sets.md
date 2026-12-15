@@ -59,3 +59,14 @@ The Explorer writes through `create-set`, `link-set`, `unlink-set` and `delete-s
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0009-sets.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/9-sets.test-plan.md`
 - Review: `engineering-team/reviews/tapestry-explorer-change/9-sets.md`
+
+## Deviations
+
+- `useReadAll` also returns `refresh`, which reads again and keeps the rows shown until the new ones are in. A change on the tab reads it again with `refresh`, so an open card stays open; `retry` is as before.
+- `list-set-links` is read by `useSetLinks(conceptKey, writes, onReadStatus)`, which reads only for a writer and gives null while it reads or after it failed.
+- The form of a new set opens once `list-sets` is in, since its chooser starts on the superset that read names. "New set" shows before that, as ST2 asks.
+- An empty name stands as CH108 under Name. The words file has no line of its own for it, and CH108 says what a name needs.
+- A stray leaves the page's list only when it is deleted, or when it is left in no set again. A read that lists it again draws it from that read (`strayRows`), so the read before the unlink's own re-read, which still lists it, does not drop it.
+- The empty heading over the controls column takes `explorer-col-controls`, the class story 8's table gives the same heading.
+- The toast's `action` stands after "Open {name}" and before "See the change". CH117 has no "Open {name}", so it comes first.
+- The refusals the operation gives for a firmware link or a peer's link are kept for as long as the page is open, so the line shows no "Take {name} out of {parent}" after the card closes and opens again.

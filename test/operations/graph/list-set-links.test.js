@@ -195,7 +195,9 @@ function ops() {
   if (OPS) return OPS;
   const rows = new Map();
   for (const c of CONCEPTS) for (const r of ok(c).sets) rows.set(r.tapestryKey, r);
-  const g = seedGraph();
+  // The same seed as main()'s, written to a fresh state file: its keys are the rows' keys (the seed draws new keys
+  // each time it is built), and the main run's changes are not in it.
+  const g = main().g;
   const requests = [];
   const asked = [];
   let i = 0;
