@@ -7,7 +7,8 @@ import { Button } from './ds/Button';
  * tapestry-explorer-change/0004 Decisions 7 and 8): the failure panel's look, inside the form, with the role alert.
  *
  *   fields     "Not saved" (CH43), then CH44 for a new element with the count (CH44one for one), then each problem that
- *              stands under no input, by its line
+ *              stands under no input, by its line. `fieldsWords` [many, one] replaces CH44's, such as CH73 for an add
+ *              (story tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decision 6)
  *   held       CH43, then CH47 with the concept
  *   unreached  CH43, then CH52 and "Try again" (X33), which sends the same change again
  *   refused    CH43, then CH54 and "Show the technical details" (CH53), which opens the refusal's code alone
@@ -51,12 +52,13 @@ export function ProblemLines({ id, lines }) {
   );
 }
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null }) {
   if (!answer) return null;
   let sentence = null;
   let more = null;
   if (answer.kind === 'fields') {
-    const template = count === 1 ? WORDS.CH44one : WORDS.CH44[1];
+    const [many, one] = fieldsWords || [WORDS.CH44[1], WORDS.CH44one];
+    const template = count === 1 ? one : many;
     sentence = boldWords(fill(template, { n: count, concept, name }));
     more = <ProblemLines lines={panelLines} />;
   } else if (answer.kind === 'held') {

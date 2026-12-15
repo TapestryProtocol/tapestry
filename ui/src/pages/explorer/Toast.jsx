@@ -5,19 +5,20 @@ import { WORDS, fill } from '@tapestry/explorerWords';
  * The toast itself (ADR tapestry-explorer-change/0004 Decision 9; design guide, "The toast"): a hand-drawn tick, the
  * words with "Saved." in bold, then "Open {name}", "See the change" when the operation recorded an entry, and "Close",
  * whose accessible name says what it closes (CH64). Hand-built from tokens; the product's own toast on the map page
- * (.bsd-tm-toast) is its model, with a rectangle, no motion and controls in it.
+ * (.bsd-tm-toast) is its model, with a rectangle, no motion and controls in it. `values` fills the words' other slots,
+ * such as {concept} in CH72 (story tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decision 6).
  */
 
 const bold = (s) => String(s).split('**').map((text, i) => (i % 2 === 1 ? <strong key={i}>{text}</strong> : <span key={i}>{text}</span>));
 
 export default function Toast({ toast, onClose }) {
-  const { template, name, open, change } = toast;
+  const { template, name, open, change, values } = toast;
   return (
     <div className="explorer-toast">
       <svg className="explorer-toast-tick" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
         <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <p className="explorer-toast-text body-small">{bold(fill(template, { name }))}</p>
+      <p className="explorer-toast-text body-small">{bold(fill(template, { ...(values || {}), name }))}</p>
       <div className="explorer-toast-actions">
         {open ? <Link {...open} className="explorer-toast-link body-small">{fill(WORDS.CH36, { name })}</Link> : null}
         {change ? <Link {...change} className="explorer-toast-link body-small">{WORDS.CH34}</Link> : null}

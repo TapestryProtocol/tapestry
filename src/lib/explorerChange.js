@@ -15,6 +15,13 @@
  *                                               ("How the Explorer words a problem"): { line, known }
  *   problemTargets(problems, entries, key)      where each problem stands: { fields, name, panel }
  *
+ * Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2 and 3) adds the box under Name:
+ *   LOOKUP_PAUSE                                the pause after the last keystroke before a lookup, the Nodes filter's
+ *   nameKey(name)                               the name a lookup is keyed by: cleaned, lowercased; null when empty
+ *   matchLine(match, ctx, WORDS)                a row's line in parts: its kind, who made it, its key cut to 8
+ *   nameBox(answer, ctx, WORDS)                 the box from graph lookup-name's answer, or null: { taken, first,
+ *                                               rows, more, newRow }
+ *
  * The problem lines are the design guide's table. src/lib/explorerWords.js holds the same sentences as PROBLEM_LINES for
  * the words test; both are held to the guide by test/tapestry-explorer-change-lib.test.js (CL8, CW3). The limit words,
  * which the guide leaves "in words", are the test plan's, accepted at its gate.
@@ -270,4 +277,118 @@ function problemTargets(problems, entries, sectionKey) {
   return out;
 }
 
-module.exports = { canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES };
+// ── the name is taken (story tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decisions 2 and 3) ──
+
+/** How long the Explorer waits after the last keystroke before it looks a name up: the Nodes filter's pause. */
+const LOOKUP_PAUSE = 300;
+
+/** The name as a lookup is keyed: trimmed, its white space folded as create-element's cleanName folds it, lowercased. */
+function nameKey(name) {
+  if (name === undefined || name === null) return null;
+  const k = String(name).replace(/\s+/g, ' ').trim().toLowerCase();
+  return k || null;
+}
+
+/** A key or a pubkey cut to its first 8 characters and "…", as explorerNonWord.cutPubkey cuts one. */
+const cut8 = (s) => (typeof s === 'string' && s ? `${s.slice(0, 8)}…` : '');
+
+/** A template's parts [{ text, bold }], its slots filled, bold between "**". */
+function boldParts(template, values) {
+  return String(template).split('**').map((seg, i) => ({ text: fill(seg, values), bold: i % 2 === 1 })).filter((p) => p.text !== '');
+}
+
+const conceptsOfMatch = (m) => (Array.isArray(m && m.concepts) ? m.concepts : []);
+const inThis = (m, conceptKey) => m.inConcept === true || conceptsOfMatch(m).some((c) => c && c.tapestryKey === conceptKey);
+
+/**
+ * A row's second line in parts [{ text, bold }]: '{kind} · made by {who} · {key}' (CH39line). The kind is K5 with this
+ * concept's name for a node in it; else K5 or K6 over its concepts other than the concept word; K24 for a placeholder,
+ * K27 for a node outside every concept. Who is "you" for the instance's own node, else its author cut to 8.
+ */
+function matchLine(match, ctx, WORDS) {
+  const m = isObject(match) ? match : {};
+  const c = isObject(ctx) ? ctx : {};
+  let kind;
+  if (m.kind === 'placeholder') kind = [{ text: WORDS.K24, bold: false }];
+  else if (m.kind === 'outside') kind = [{ text: WORDS.K27, bold: false }];
+  else if (inThis(m, c.conceptKey)) kind = boldParts(WORDS.K5, { concept: c.conceptName || WORDS.X84 });
+  else {
+    const all = conceptsOfMatch(m);
+    const others = all.filter((x) => x && x.tapestryKey !== c.wordKey);
+    const list = others.length ? others : all;
+    kind = list.length === 1 ? boldParts(WORDS.K5, { concept: list[0].name || WORDS.X84 }) : boldParts(WORDS.K6, { n: list.length });
+  }
+  const who = m.own === true ? 'you' : cut8(m.author);
+  const [before, after] = String(WORDS.CH39line).split('{kind}');
+  return [
+    ...boldParts(before, {}),
+    ...kind,
+    ...boldParts(after, { who, key: cut8(m.tapestryKey) }),
+  ];
+}
+
+const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The box under Name, from graph lookup-name's answer: null when there is nothing to show, else { taken, first, rows,
+ * more, newRow }. `taken` when the answer has a repeat: first is then CH42, the repeat's row comes first and there is no
+ * new row. Otherwise first is CH38, for one match or several. Rows in this concept offer Open (CH39), the rest Add
+ * (CH40); each group runs by name by code point, then by key, no key twice. `more` counts the matches past the page.
+ */
+function nameBox(answer, ctx, WORDS) {
+  if (!isObject(answer)) return null;
+  const c = isObject(ctx) ? ctx : {};
+  const matches = (Array.isArray(answer.matches) ? answer.matches : []).filter((m) => isObject(m) && typeof m.tapestryKey === 'string');
+  const repeat = isObject(answer.repeat) && typeof answer.repeat.tapestryKey === 'string' ? answer.repeat : null;
+  if (!matches.length && !repeat) return null;
+  const typed = String(c.typed === undefined || c.typed === null ? '' : c.typed).replace(/\s+/g, ' ').trim() || answer.name || '';
+  const conceptName = c.conceptName || WORDS.X84;
+  const lineCtx = { conceptKey: c.conceptKey, conceptName, wordKey: answer.wordKey };
+
+  const seen = new Set(repeat ? [repeat.tapestryKey] : []);
+  const rest = [];
+  for (const m of matches) {
+    if (seen.has(m.tapestryKey)) continue;
+    seen.add(m.tapestryKey);
+    rest.push(m);
+  }
+  const sort = (list) => list.slice().sort((a, b) => byCodePoint(a.name || '', b.name || '') || byCodePoint(a.tapestryKey, b.tapestryKey));
+  const ordered = [
+    ...(repeat ? [repeat] : []),
+    ...sort(rest.filter((m) => inThis(m, c.conceptKey))),
+    ...sort(rest.filter((m) => !inThis(m, c.conceptKey))),
+  ];
+  const rows = ordered.map((m) => {
+    const open = m === repeat || inThis(m, c.conceptKey);
+    const name = m.name || typed;
+    return {
+      key: m.tapestryKey,
+      name,
+      line: matchLine(m, lineCtx, WORDS),
+      control: open ? 'open' : 'add',
+      controlText: open ? fill(WORDS.CH39, { name }) : fill(WORDS.CH40, { name, concept: conceptName }),
+    };
+  });
+
+  const total = Number.isFinite(answer.total) ? answer.total : matches.length;
+  const n = total + (repeat && !matches.some((m) => m.tapestryKey === repeat.tapestryKey) ? 1 : 0);
+  const more = Math.max(0, n - rows.length);
+  const taken = !!repeat;
+  let first;
+  if (taken) first = fill(WORDS.CH42, { name: typed, concept: conceptName });
+  else {
+    const words = ordered.every((m) => m.kind === 'word');
+    first = n === 1
+      ? fill(WORDS.CH38[1], { word: words ? 'word' : 'node', name: typed })
+      : fill(WORDS.CH38[0], { n, words: words ? 'words' : 'nodes', name: typed });
+  }
+  const newRow = taken ? null : {
+    title: fill(WORDS.CH41[0], { name: typed }),
+    line: fill(WORDS.CH41[1], { concept: conceptName }),
+    control: fill(WORDS.CH41[2], { name: typed }),
+    chosen: fill(WORDS.CH41[3], { name: typed }),
+  };
+  return { taken, first, rows, more, newRow };
+}
+
+module.exports = { canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox };

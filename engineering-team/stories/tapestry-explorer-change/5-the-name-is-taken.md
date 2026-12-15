@@ -58,3 +58,13 @@ Each handle takes the instance's assistant key, which code resolves at runtime a
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0005-the-name-is-taken.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/5-the-name-is-taken.test-plan.md`
 - Review: (filled in after Review phase)
+
+## Deviations
+
+- The fields region is a `div` with `display: contents` and a `[hidden] { display: none }` rule, so the `hidden` attribute still hides it; `aria-controls` names it. The slug line sits apart, under Name, hidden on its own.
+- An add refused for its fields shows the fields but not the slug line or "Make {name}", which belong to making a new element. Name and slug problems go to the panel and count in CH73.
+- Row controls ("Open this {name}", "Add this {name} to {concept}") and the add toast use the node's own name; CH38, CH41 and CH42 use the typed name.
+- The Elements table reads the graph again after `added`, not after `already-element`, as create-element treats created and already-exists. The form closes and the toast shows in both.
+- `ChangeFailure` gained a `fieldsWords` prop so an add shows CH73 instead of CH44; ADR 0005's file list did not name it.
+- A repeat not among the page's matches adds one to the count; with more than 50 matches it could be counted twice. Left as is.
+- The CLI skill names `graph lookup-name` in its Read section (the help suite's HM23 requires it), and its paragraph on looking a name up before `create-element` now points at `lookup-name` instead of `resolve`.

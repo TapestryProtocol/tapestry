@@ -12,6 +12,9 @@
  *   RESERVED_KEYS                                     the top-level keys an element's JSON keeps for itself (Amendment 1)
  *   whereTo(read, { concept, superset, set })         where the element goes, and the concepts that reach it (Decision 3)
  *   findRepeat(read, { concept, name, ta, address })  this instance's own element the call repeats, or null (Decision 6)
+ *   plainAddress(name, conceptUuid, ta)               the address the name gives, with no nonce: what findRepeat is
+ *                                                     given, by graph create-element and graph lookup-name alike
+ *                                                     (ADR tapestry-explorer-change/0005 Decision 1)
  *   differsOf(repeat, { name, set, fields, oKey })    each input given that differs from what the element holds
  *   freeAddress(read, { name, header, ta })           the first address the name gives that no node holds (Decision 5)
  *   elementJson({ header, name, slug, fields, others }) the element's word-wrapper JSON (Decision 8)
@@ -298,6 +301,11 @@ async function whereTo(read, { concept, superset, set }) {
 }
 
 // ── the repeat (Decision 6) ──
+/** The address the name gives an element of the concept at `conceptUuid`, by the assistant `ta`, with no nonce. */
+function plainAddress(name, conceptUuid, ta) {
+  return `39999:${ta}:${dtag.childDTag(name, conceptUuid)}`;
+}
+
 /**
  * E3: this instance's own element of the concept, anywhere in its class thread, that the call repeats: one whose name,
  * lowercased, is the name lowercased, or that sits at the address the name gives, with or without a nonce. Of several,
@@ -540,7 +548,7 @@ const CONCEPTS = Object.freeze({
 module.exports = {
   MAX_JSON, MAX_NONCE, FIELDS_INPUT, MADE_ELSEWHERE, RESERVED_KEYS, ELEMENT, PROBLEM,
   BAD_NAME, BAD_FIELDS, MADE_ELSEWHERE_REFUSAL, NO_SUPERSET, NOT_INSTALLED, UNKNOWN_SET, NOT_A_SET, NOT_IN_CLASS_THREAD, NO_FREE_ADDRESS, RESERVED_KEY,
-  say, conceptLabel, cleanName, parseFields, madeElsewhere, conceptsReaching, whereTo, findRepeat, differsOf, freeAddress,
+  say, conceptLabel, cleanName, parseFields, madeElsewhere, conceptsReaching, whereTo, findRepeat, plainAddress, differsOf, freeAddress,
   elementJson, elementTags, describeElement, link,
   CHANGED_ELSEWHERE, CHANGED_BY_LABEL, CONCEPTS, changedElsewhere, firmwareElementOf, repeatsOf, mergeSection, renamedJson,
   // lifecycle seed-firmware's builder names each element file as install does (ADR graph-operations-first-slice/0037 Decision 4).

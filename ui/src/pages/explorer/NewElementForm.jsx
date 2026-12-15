@@ -1,14 +1,16 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { fieldsOf, formFields, problemLine, problemTargets, slugOf } from '@tapestry/explorerChange';
+import { fieldsOf, formFields, nameBox, nameKey, problemLine, problemTargets, slugOf } from '@tapestry/explorerChange';
 import ChangeFailure, { ProblemLines } from './ChangeFailure';
 import ChangeForm from './ChangeForm';
 import FailurePanel from './FailurePanel';
 import FieldInput from './FieldInput';
+import NameTaken from './NameTaken';
 import Skeleton from './Skeleton';
 import { readAnswer, useReadOne, FAILED, IN } from './readAll';
 import { useToast } from './ToastContext';
 import useChange from './useChange';
+import useNameLookup from './useNameLookup';
 import { useTrailLinks } from './useTrail';
 
 /**
@@ -22,10 +24,18 @@ import { useTrailLinks } from './useTrail';
  * toast says "Saved. {name} was made." with "Open {name}" and "See the change", on already-exists "Nothing changed."
  * (CH37), and the form closes (onClose tells the table whether to read again). Fields that need a change stand under
  * their inputs, the first takes focus; any other answer shows its panel; a 401 or a 403 goes to the gate.
+ *
+ * Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2, 5 and 6) looks the typed name up
+ * (useNameLookup) and, when the graph has nodes of that name, shows the box under Name (NameTaken): "Open this {name}"
+ * for a node in this concept, "Add this {name} to {concept}" for one in another (add-to-concept; the toast CH72), and
+ * "Make a new {name}". Until that last is chosen for the name, the slug line, the fields and the filled button are
+ * hidden, not unmounted, so their values stay. When this instance's own element of the concept has the name (CH42),
+ * there is no new one. A make sent before an answer for the name looks first, and sends nothing when there are matches.
  */
 
 const DESCRIBE = '/api/tapestry/graph/describe-concept';
 const CREATE = '/api/tapestry/graph/create-element';
+const ADD = '/api/tapestry/graph/add-to-concept';
 const CONCEPT_ROW = '/api/tapestry/graph/list-concepts';
 
 const pick = (d) => (d && typeof d === 'object' ? d : null);
@@ -64,19 +74,36 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
   const [chosen, setChosen] = useState({});
   const [answer, setAnswer] = useState(null);
   const [noName, setNoName] = useState(false);
+  // The name key "Make a new {name}" was chosen for, and the add refused for its fields: { key, node } (ADR 0005
+  // Decisions 5 and 6). Each holds only while the name keeps that key.
+  const [chosenFor, setChosenFor] = useState(null);
+  const [addFor, setAddFor] = useState(null);
   const last = useRef(null);
   const refs = useRef({});
   const nameRef = useRef(null);
   const baseId = useId();
-  const { send, sending } = useChange(CREATE);
+  const create = useChange(CREATE);
+  const add = useChange(ADD);
+  const elementSending = create.sending || add.sending;
   const toast = useToast();
   const { link } = useTrailLinks();
   const typed = clean(name);
+  const key = nameKey(name);
+  const lookup = useNameLookup(concept.key, typed, onReadStatus);
+  const box = nameBox(lookup.answer, { conceptKey: concept.key, conceptName, typed }, WORDS);
+  const newChosen = !!box && !box.taken && chosenFor === key;
+  const adding = !!addFor && addFor.key === key;
+  // The slug line and the filled button show with no box, or once "Make a new {name}" is chosen; the fields too, and
+  // for an add refused for its fields.
+  const makeShown = !box || newChosen;
+  const fieldsShown = makeShown || adding;
 
   // Focus goes to Name, the form's first input, when the form opens.
   useEffect(() => { if (nameRef.current) nameRef.current.focus(); }, []);
 
-  const targets = answer && answer.kind === 'fields' ? problemTargets(answer.problems, entries, sectionKey) : null;
+  let targets = answer && answer.kind === 'fields' ? problemTargets(answer.problems, entries, sectionKey) : null;
+  // An add's name and slug problems belong to the node being added, not to the Name input: they stand in the panel.
+  if (targets && answer.via === 'add') targets = { fields: targets.fields, name: [], panel: [...targets.panel, ...targets.name] };
   const entryOf = (p) => {
     const field = typeof p.field === 'string' && sectionKey && p.field.startsWith(`${sectionKey}.`) ? p.field.slice(sectionKey.length + 1).split('.')[0] : null;
     return entries.find((e) => e.field === field) || null;
@@ -103,9 +130,9 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
   }, [answer, noName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function sendChange(inputs) {
-    last.current = inputs;
+    last.current = { via: 'make', inputs };
     setNoName(false);
-    const a = await send(inputs);
+    const a = await create.send(inputs);
     if (!a) return;
     if (a.kind === 'done') {
       const d = a.data || {};
@@ -121,12 +148,58 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
       return;
     }
     if (a.kind === 'gate') { onReadStatus(a.status); return; }
-    setAnswer(a);
+    setAnswer({ ...a, via: 'make' });
   }
 
-  function submit() {
+  /** "Add this {name} to {concept}": add-to-concept, with the fields once that row's add was refused for them. */
+  async function sendAdd(inputs, shownName) {
+    last.current = { via: 'add', inputs, name: shownName };
+    setNoName(false);
+    const a = await add.send(inputs);
+    if (!a) return;
+    if (a.kind === 'done') {
+      const d = a.data || {};
+      const node = d.node || {};
+      const shown = node.name || shownName;
+      const nodeKey = node.tapestryKey || inputs.node;
+      toast.show({
+        template: d.outcome === 'already-element' ? WORDS.CH37 : WORDS.CH72,
+        name: shown,
+        values: { concept: conceptName },
+        open: link({ node: nodeKey, from: concept.key }, { name: shown }),
+        change: d.change && d.change.id ? link({ node: d.change.id }, { name: WORDS.CH34 }) : null,
+      });
+      onClose({ made: d.outcome === 'added' });
+      return;
+    }
+    if (a.kind === 'gate') { onReadStatus(a.status); return; }
+    if (a.kind === 'fields') setAddFor({ key, node: inputs.node });
+    setAnswer({ ...a, via: 'add', name: shownName });
+  }
+
+  function addRow(row) {
+    const inputs = { node: row.key, concept: concept.key };
+    if (adding && addFor.node === row.key) inputs.fields = fieldsOf(entries, values);
+    sendAdd(inputs, row.name);
+  }
+
+  async function submit() {
     if (!typed) { setAnswer(null); setNoName(true); return; }
+    // The submit guard: with no answer yet for this name, look first; matches show the box and send nothing.
+    if (!lookup.answered && chosenFor !== key) {
+      const found = await lookup.lookNow();
+      if (!found) return; // a 401 or a 403, which went to the gate
+      const d = found.data;
+      if (d && ((Array.isArray(d.matches) && d.matches.length) || d.repeat)) return;
+    }
     sendChange({ concept: concept.key, name: typed, fields: fieldsOf(entries, values) });
+  }
+
+  function retry() {
+    const l = last.current;
+    if (!l) return;
+    if (l.via === 'add') sendAdd(l.inputs, l.name);
+    else sendChange(l.inputs);
   }
 
   let fields;
@@ -143,7 +216,7 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
         value={values[e.field]}
         valueName={chosen[e.field]}
         conceptName={sourceName(e)}
-        disabled={sending}
+        disabled={elementSending}
         onReadStatus={onReadStatus}
         inputRef={(node) => { refs.current[e.field] = node; }}
         lines={((targets && targets.fields[e.field]) || []).map(lineOf)}
@@ -157,10 +230,15 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
 
   const nameId = `${baseId}-name`;
   const nameLinesId = `${nameId}-problems`;
+  const boxId = `${nameId}-box`;
+  const regionId = `${baseId}-fields`;
+  const describedBy = [nameLines.length ? nameLinesId : null, box ? boxId : null].filter(Boolean).join(' ');
+  const failureName = answer && answer.via === 'add' ? answer.name : typed;
   return (
     <ChangeForm
       title={fill(WORDS.CH15[0], { concept: conceptName })}
-      busy={sending}
+      busy={elementSending}
+      submitShown={makeShown}
       submitLabel={fill(WORDS.CH26[0], { name: typed })}
       busyLabel={fill(WORDS.CH32[1], { name: typed })}
       onSubmit={submit}
@@ -169,10 +247,11 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
         <ChangeFailure
           answer={answer}
           concept={conceptName}
-          name={typed}
+          name={failureName}
           count={answer.kind === 'fields' ? placesWithProblems : 0}
           panelLines={panelLines}
-          onTryAgain={() => { if (last.current) sendChange(last.current); }}
+          fieldsWords={answer.via === 'add' ? WORDS.CH73 : null}
+          onTryAgain={retry}
         />
       ) : null}
     >
@@ -186,19 +265,33 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
             type="text"
             className={nameLines.length ? 'explorer-input explorer-input-invalid' : 'explorer-input'}
             value={name}
-            disabled={sending}
+            disabled={elementSending}
             autoComplete="off"
             onChange={(ev) => setName(ev.target.value)}
+            onBlur={() => { lookup.lookNow(); }}
             ref={nameRef}
-            {...(nameLines.length ? { 'aria-invalid': 'true', 'aria-describedby': nameLinesId } : {})}
+            {...(nameLines.length ? { 'aria-invalid': 'true' } : {})}
+            {...(describedBy ? { 'aria-describedby': describedBy } : {})}
           />
-          <p className="caption explorer-field-hint">
+          <p className="caption explorer-field-hint" hidden={!makeShown}>
             {WORDS.CH17[0].split('{slug}')[0]}<span className="mono">{slugOf(name)}</span>{WORDS.CH17[0].split('{slug}')[1]}
           </p>
           <ProblemLines id={nameLinesId} lines={nameLines} />
+          <NameTaken
+            id={boxId}
+            model={box}
+            onOpen={(row) => link({ node: row.key, from: concept.key }, { name: row.name })}
+            onAdd={addRow}
+            chosen={newChosen}
+            onToggleNew={() => setChosenFor(newChosen ? null : key)}
+            controls={regionId}
+            busy={elementSending}
+          />
         </div>
       </div>
-      {fields}
+      <div id={regionId} className="explorer-name-taken-fields" hidden={!fieldsShown}>
+        {fields}
+      </div>
     </ChangeForm>
   );
 }

@@ -438,6 +438,17 @@ const WORDS = {
   CH63: "The elements of the concept **{concept}** will show here. Press “New element” to make the first one.",
   CH64: ["Close", "Close the notice that {name} was saved"],
   CH44one: "1 field does not fit the JSON Schema of the concept **{concept}**. Under that field is what the JSON Schema requires. Change the field and make {name} again.",
+  // Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decision 3): the box under Name. CH38 is
+  // [many, one], its fill words ("words", "nodes") left out; CH41 is [title, line, control, chosen]. CH39line, a row's
+  // line, has no id in the words file: it is quoted from the NameTaken drawing.
+  CH38: ["This graph already has {n} {words} named {name}. Use an existing {name}, or make a new {name}.", "This graph already has a {word} named {name}. Use that {name}, or make a new {name}."],
+  CH39: "Open this {name}",
+  CH40: "Add this {name} to {concept}",
+  CH41: ["A new {name}", "Word · a new element of **{concept}** · made by you", "Make a new {name}", "Making a new {name}"],
+  CH42: "You already made {name} in the concept **{concept}**. Making {name} again changes nothing.",
+  CH72: "**Saved.** {name} is now an element of **{concept}**.",
+  CH73: ["{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and add {name} to **{concept}** again.", "1 field does not fit the JSON Schema of the concept **{concept}**. Under that field is what the JSON Schema requires. Change the field and add {name} to **{concept}** again."],
+  CH39line: '{kind} · made by {who} · {key}',
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

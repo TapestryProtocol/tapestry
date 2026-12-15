@@ -12,21 +12,25 @@ import { Button } from './ds/Button';
  * The filled button submits on its click and prevents the form's own submit, so a press and Enter (which a browser
  * turns into a click on it) each send once. Nothing here knows what is being changed: each change screen gives its
  * title, fields and words.
+ *
+ * `submitShown` (default true) is false while the box under a name waits for a choice (story tapestry-explorer-change #5;
+ * ADR tapestry-explorer-change/0005 Decision 5): the filled button is not drawn, and the form's submit, Enter included,
+ * does nothing, so only "Cancel" stands under the box.
  */
-export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel }) {
+export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true }) {
   const titleId = useId();
   return (
     <form
       className="explorer-change-form"
       aria-labelledby={titleId}
       noValidate
-      onSubmit={(e) => { if (e && e.preventDefault) e.preventDefault(); if (!busy) onSubmit(); }}
+      onSubmit={(e) => { if (e && e.preventDefault) e.preventDefault(); if (!busy && submitShown) onSubmit(); }}
     >
       <h3 id={titleId} className="h4 explorer-change-title">{title}</h3>
       {failure}
       <div className="explorer-change-fields">{children}</div>
       <div className="explorer-change-buttons">
-        <Button type="submit" variant="primary" disabled={busy} onClick={(e) => { if (e && e.preventDefault) e.preventDefault(); if (!busy) onSubmit(); }}>{busy ? busyLabel : submitLabel}</Button>
+        {submitShown ? <Button type="submit" variant="primary" disabled={busy} onClick={(e) => { if (e && e.preventDefault) e.preventDefault(); if (!busy) onSubmit(); }}>{busy ? busyLabel : submitLabel}</Button> : null}
         <button type="button" className="explorer-text-control body-small" disabled={busy} onClick={onCancel}>{WORDS.CH27}</button>
       </div>
     </form>

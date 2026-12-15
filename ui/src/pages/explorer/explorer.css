@@ -2786,3 +2786,79 @@
     width: 100%;
   }
 }
+
+/* ── The name is taken (tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decision 4; design guide, "The
+   name is taken"): the box under a name input. Its first line, then a row for each node of that name: the name in
+   semibold over its line, and one text control at the right edge, every row's at the same edge; a 1 px rule between
+   rows. Tokens only, no motion, no error colour. Under 760 px each row stacks, its control under its text. ── */
+.explorer .explorer-name-taken {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+/* With nothing to show, only the empty status region stands, out of the flow. */
+.explorer .explorer-name-taken-none {
+  position: absolute;
+}
+.explorer .explorer-name-taken-first {
+  margin: 0 0 var(--space-1);
+  color: var(--text-body);
+}
+.explorer .explorer-name-taken-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
+.explorer .explorer-name-taken-row ~ .explorer-name-taken-row {
+  border-top: var(--line-1) solid hsl(var(--border));
+}
+.explorer .explorer-name-taken-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.explorer .explorer-name-taken-name {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-name-taken-line {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-name-taken-line strong {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-name-taken-control {
+  justify-self: end;
+  text-align: right;
+}
+/* "Making a new {name}", once chosen, in the body color. */
+.explorer .explorer-text-control.explorer-name-taken-chosen {
+  color: hsl(var(--foreground));
+}
+.explorer .explorer-name-taken-more {
+  margin: 0;
+  padding: var(--space-2) 0;
+  color: var(--text-muted);
+}
+/* The region "Make a new {name}" shows: its fields stand in the form's column as they did; hidden, it takes no room. */
+.explorer .explorer-name-taken-fields {
+  display: contents;
+}
+.explorer .explorer-name-taken-fields[hidden] {
+  display: none;
+}
+
+@media (max-width: 759px) {
+  .explorer .explorer-name-taken-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-name-taken-control {
+    justify-self: start;
+    text-align: left;
+  }
+}
