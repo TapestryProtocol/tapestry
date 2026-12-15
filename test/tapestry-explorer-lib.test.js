@@ -286,11 +286,19 @@ test('W2: every string anywhere in WORDS appears among the quoted strings of its
         .replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
       return drawn.includes('· made by 9a410c3d… · 0a1b2c3d…') ? '{kind} · made by {who} · {key}' : 'the NameTaken drawing no longer writes a row line so';
     },
+    // ADR tapestry-explorer-change/0007 Decision 3: the confirm card's tags row, which has no id in the words file, quoted
+    // from the ConfirmDelete drawing's "1 tag: pet" without the value the dry run does not give.
+    // test/tapestry-explorer-change-lib.test.js CW6 holds it the same way.
+    CH56tags: () => {
+      const drawn = fs.readFileSync(path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/ConfirmDelete.dc.html'), 'utf8')
+        .replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+      return drawn.includes('1 tag: pet') ? ['{n} tags', '1 tag'] : 'the ConfirmDelete drawing no longer writes a tags row so';
+    },
   };
   for (const id of ids) {
     if (GAPS[id]) {
       const want = GAPS[id]();
-      if (WORDS[id] !== want) wrong.push(`WORDS.${id} is the words gap an ADR names, so it reads ${show(want)}; got ${show(WORDS[id])}`);
+      if (JSON.stringify(WORDS[id]) !== JSON.stringify(want)) wrong.push(`WORDS.${id} is the words gap an ADR names, so it reads ${show(want)}; got ${show(WORDS[id])}`);
       continue;
     }
     const r = wordsFile().rows.get(id);
