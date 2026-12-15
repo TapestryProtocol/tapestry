@@ -199,7 +199,8 @@ Notes for agents:
 - [README](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/README.md): what Tapestry is and how to run your own instance with Docker.
 - [AGENTS.md](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/AGENTS.md): orientation for coding agents working in the Tapestry codebase.
 - [Protocol drafts](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/protocols/README.md): index and status of pre-NIP drafts (decentralized lists, concepts, tags).
-- [tapestry-cli](https://raw.githubusercontent.com/nous-clawds4/tapestry-cli/main/README.md): command-line tools for agents curating concepts via the Tapestry protocol.
+- [Tapestry CLI](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/clients/cli/README.md): the \`tapestry\` command an admin agent uses to call an instance's operations, and how to install it.
+- [Tapestry CLI skill](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/clients/cli/skill/SKILL.md): what an agent reads to use the \`tapestry\` command.
 
 ## Optional
 
