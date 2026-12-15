@@ -68,6 +68,15 @@
       "x": 4560,
       "y": 0
     },
+    "NewConcept.dc.html": {
+      "expand": "fill",
+      "h": 1300,
+      "is_interactive": true,
+      "title": "12 · New concept (eleven states, Light, Dark and 760 px)",
+      "w": 1440,
+      "x": 6080,
+      "y": 1640
+    },
     "NewElement.dc.html": {
       "expand": "fill",
       "h": 1150,
@@ -97,7 +106,7 @@
       "expand": "fill",
       "h": 1250,
       "is_interactive": true,
-      "title": "12 · Add Rover to a concept, remove Rover from one (twelve states, Light and Dark, three widths)",
+      "title": "13 · Add Rover to a concept, remove Rover from one (twelve states, Light and Dark, three widths)",
       "w": 1440,
       "x": 0,
       "y": 4920
@@ -144,6 +153,7 @@
     "DarkConfirm.dc.html",
     "NarrowNewElement.dc.html",
     "DescriptionOptional.dc.html",
+    "NewConcept.dc.html",
     "PlaceInConcept.dc.html"
   ],
   "pages": [],

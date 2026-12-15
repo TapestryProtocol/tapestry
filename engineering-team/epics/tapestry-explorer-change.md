@@ -24,6 +24,8 @@ Three of the Loom tasks change graph operations and draw no screen: A12.2 (`dele
 5. **The name is taken** (Loom A12.5, part 2 of 3).
 6. **Make a required description optional** (Loom A12.5, part 3 of 3). Waits on a short design addition for its words and placement.
 7. **Delete a node, saying first what goes with it** (Loom A12.14). Builds on story 1's dry run and story 4's shared pieces.
+8. **Add and remove a relationship, and move one of its ends** (Loom A12.10).
+15. **Make a concept** (Loom A12.6). Design addition approved 2026-12-15 (guide subsection "Making a concept", wireframe NewConcept); built, in review.
 
 The owner split A12.5 into three stories at planning on 2026-12-14. Later Loom tasks each get their stories when they are picked up.
 
