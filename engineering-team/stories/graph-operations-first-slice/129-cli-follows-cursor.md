@@ -1,6 +1,6 @@
 # Story 129: the external CLI follows `cursor` with `--all-pages`
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-14
 **Type:** Feature
 
