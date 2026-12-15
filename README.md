@@ -98,8 +98,8 @@ docker compose exec tapestry strfry sync wss://dcosl.brainstorm.world \
   --dir down
 ```
 
-> **Note:** A more streamlined import workflow is coming soon. For now, you can also use the **tapestry-cli** tool to sync and normalize data into Neo4j.  
-> If you hit limits, try doing each kind separately and/or adding a limit:
+> **Note:** The sync fills your instance's own relay. The graph operation `import nostr` records those events in Neo4j; `docker compose exec tapestry tapestry import nostr --filter '{"kinds":[9998,9999,39998,39999]}'` runs it from the `tapestry` command inside the container. With no `--relay` it reads the instance's own relay. One call reads at most 1,000 events: when its answer has `next.until`, run it again with that value as `until` in the filter.  
+> If the sync hits limits, try doing each kind separately and/or adding a limit:
 
 ```bash
 docker compose exec tapestry strfry sync wss://dcosl.brainstorm.world \
@@ -253,8 +253,10 @@ Changes to relay lists take effect immediately. Changes to concept UUIDs or syst
 
 Tapestry can be operated by AI agents (e.g., under [OpenClaw](https://github.com/openclaw/openclaw)). In addition to the Docker stack, agents need:
 
-1. **[tapestry-cli](https://github.com/nous-clawds4/tapestry-cli)** — command-line tool for querying, syncing, and managing the instance
-2. **Tapestry skill** — teaches the agent the API, schema, and workflows
+1. **The `tapestry` CLI in this repo, [`clients/cli`](clients/cli/README.md)**: signs in with the agent's own nostr key and calls the instance's graph operations; install it as its README says
+2. **Its skill, [`clients/cli/skill/SKILL.md`](clients/cli/skill/SKILL.md)**: tells the agent which operation fits which job, and how to read answers and refusals
+
+The agent signs in with its own key, and the instance's owner makes that key an admin.
 
 See [Agent Setup](docs/QUICKSTART.md#agent-setup) in the Quickstart guide for installation instructions.
 
