@@ -14,7 +14,7 @@
 const Ajv = require('ajv');
 const { authed } = require('./signin');
 const { Refused, Failed, messageOf } = require('./errors');
-const { COMMANDS, RESERVED, GLOBAL_FLAGS, FLAG_VALUES, INSTANCE_SETTINGS, FILE_FORM } = require('./commands');
+const { COMMANDS, RESERVED, GLOBAL_FLAGS, FLAG_VALUES, PAGING, INSTANCE_SETTINGS, FILE_FORM } = require('./commands');
 
 const LIST_ROUTE = '/api/tapestry/operations';
 const PREFIX = '/api/tapestry/';
@@ -22,6 +22,8 @@ const ADMIN_PAGE = '/pages/manage/manage-administrators.html';
 const typer = new Ajv({ allErrors: true, strict: false, coerceTypes: 'array', useDefaults: false });
 /** The help's line on the file form, after an operation's inputs (ADR graph-operations-first-slice/0115 Decision 15). */
 const FILE_FORM_LINE = `  Any input's value can come from a file: --<input>${FILE_FORM.suffix} <path>, or --<input>${FILE_FORM.suffix} ${FILE_FORM.stdin} for standard input.`;
+/** The help's line on the paging flags (ADR graph-operations-first-slice/0129 Decision 8). */
+const PAGING_LINE = `For an operation that takes a cursor, also before the command: ${PAGING.all} follows the cursor to the last page, one call a page, and prints every page's data as one answer; ${PAGING.max} <${PAGING.maxValue}> fails the call when there are more than <${PAGING.maxValue}> pages (default ${PAGING.maxDefault}).`;
 
 function notOwnerOrAdmin(ctx) {
   return `${ctx.identity.npub} is signed in to ${ctx.origin}, but the instance treats it as neither its owner nor an admin. The owner can make this key an admin on the instance's administrators page (${ADMIN_PAGE}).`;
@@ -74,6 +76,7 @@ function ownCommands() {
     ...COMMANDS.map((c) => `  ${c.usage.padEnd(width)}  ${c.summary}`),
     '',
     `Before the command: ${GLOBAL_FLAGS.map((f) => `${f} <${FLAG_VALUES[f]}>`).join(', ')}. Also: tapestry --version.`,
+    PAGING_LINE,
     '',
   ].join('\n');
 }
@@ -98,6 +101,11 @@ function typeOf(schema) {
   return schema.type || 'value';
 }
 
+/** Whether an operation pages: its list entry has an input named cursor (ADR graph-operations-first-slice/0129 Decision 2). */
+function pages(op) {
+  return !!(op.inputs && Object.prototype.hasOwnProperty.call(op.inputs, 'cursor'));
+}
+
 /** An operation's help, from its list entry, laid out as the command inside the instance lays it out. */
 function helpFor(op, data) {
   const who = op.access === 'owner-only' ? 'the owner only' : 'the owner and admins';
@@ -114,6 +122,7 @@ function helpFor(op, data) {
     lines.push(`  --${name} <${typeOf(input.schema)}>  ${notes.join(', ')}${input.description ? ` — ${input.description}` : ''}`);
   }
   if (inputs.length) lines.push(FILE_FORM_LINE);
+  if (pages(op)) lines.push(`  It pages by cursor: tapestry ${PAGING.all} ${op.group} ${op.name} … follows it and gives every page in one answer (${PAGING.max} <${PAGING.maxValue}>, default ${PAGING.maxDefault}, bounds the pages).`);
   lines.push('', `Result: ${(op.result && op.result.description) || "see the route's /docs entry"}`, '', 'Refusals:');
   for (const r of op.refusals || []) lines.push(`  ${r.status} ${r.code} — ${r.when}`);
   return `${lines.join('\n')}\n`;
@@ -162,4 +171,4 @@ async function callOperation(ctx, op, inputs) {
   throw new Failed(`${ctx.origin} lists ${op.group} ${op.name} with the method ${JSON.stringify(op.method)}, which this CLI doesn't use.`);
 }
 
-module.exports = { fetchList, listFor, listing, ownCommands, operationsPage, helpFor, callOperation, queryOf, bodyOf, notOwnerOrAdmin, localNote, ADMIN_PAGE, FILE_FORM_LINE };
+module.exports = { fetchList, listFor, listing, ownCommands, operationsPage, helpFor, pages, callOperation, queryOf, bodyOf, notOwnerOrAdmin, localNote, ADMIN_PAGE, FILE_FORM_LINE };

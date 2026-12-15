@@ -33,6 +33,7 @@ tapestry                             # every operation you may call here
 tapestry <group> <operation> --help
 tapestry <group> <operation> --name value
 tapestry <group> <operation> --name-file <path>   # the value from a file; --name-file - for standard input
+tapestry --all-pages <group> <operation> …         # an operation that takes a cursor: every page in one answer
 ```
 
 The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAPESTRY_SECRET_KEY`, or from a signer command of your own (`TAPESTRY_SIGNER` with `TAPESTRY_PUBKEY`), which gets the unsigned sign-in event on stdin and prints the signed one. The key signs only the instance's sign-in challenge, and the CLI never stores, prints or sends it. If a run picks a profile, with `--profile` or `TAPESTRY_PROFILE`, the profile is its only key source, and `tapestry key new` makes `keys/<name>` for it.
@@ -40,7 +41,20 @@ The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAP
 - **Exit codes,** as with the internal command: 0 answered, 1 refused, 2 usage, 3 failed.
 - **A concept the owner protects.** A write refused `protected-concept` would have changed a concept the owner protects. Stop, ask the owner for a ruling that names the concepts in the refusal's `concepts`, then run the same command again with `--ruling <key>`. `import nostr` and `export nostr` hold only the items that would change one: each answers outcome `protected`, with its `concepts`, and the rest of the call goes on. The skill (`skill/SKILL.md`) says more.
 - **An operation that is the owner's only.** `lifecycle restore`, `migrate`, `seed-firmware`, `upload-backup` and `download-backup`, and `import file`, are the owner's alone: an admin's list leaves them out, and a call is refused 403, `Only the owner can do this.`, with nothing run. Stop, tell the owner what you meant to run and why, and leave it to them.
-- **Output:** stdout carries only the instance's JSON answer.
+- **Output:** stdout holds only the instance's JSON answer, or, with `--all-pages`, one document that holds each page's `data`.
+
+## Every page in one call
+
+An operation that takes a `cursor` input answers one page per call, with `data.cursor` for the next page, or null on the last. `--all-pages`, before the command, follows it: the CLI calls the operation again with each cursor, one call a page, in order, and prints one answer, `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` as the instance gave it. The CLI doesn't merge the pages. For an operation whose counts run on from page to page, such as `rules check`, the last element of `data` holds the totals.
+
+```
+tapestry --all-pages rules check --scope graph --limit 200
+```
+
+- **The bound.** `--max-pages <n>` stops after `<n>` pages, 1000 when it is left out. A cursor still to follow then fails the call, exit 3, with nothing on stdout.
+- **A page that is refused or fails** is printed as a single call prints it, with its exit code, and stderr says which page it was and how many were read before it. The pages before it are not printed.
+- **A repeated cursor** fails the call, exit 3, with nothing on stdout.
+- **Only an operation that pages.** With an operation that takes no `cursor`, or with one of the CLI's own commands, `--all-pages` is a usage error, exit 2. A `--cursor` given with it is where the loop starts.
 
 ## A value from a file
 
@@ -117,7 +131,7 @@ For each profile's writes to name its own key, start an instance run from a chec
 - **Claude Code:** `ln -s "$PWD/skill" ~/.claude/skills/tapestry-operations`
 - **OpenClaw:** `ln -s "$PWD/skill" ~/.openclaw/workspace/skills/tapestry-operations`
 
-The skill names no operation but `lifecycle status`, because the CLI lists them. A test (`test/external-cli.test.js`, SK1–SK4) keeps the skill and the CLI's own command table, `src/commands.js`, in step.
+The skill shows no command line that names a group and an operation but `tapestry lifecycle status`. SK3 in `test/external-cli.test.js` holds it to that, and keeps the skill and the CLI's own tables in `src/commands.js` in step: each command, `GLOBAL_FLAGS` entry, `PAGING` flag, `ENV` variable and exit code there is in the skill, and the skill shows none the tables lack but `--help`, `-h` and `--version`.
 
 ## Tests
 

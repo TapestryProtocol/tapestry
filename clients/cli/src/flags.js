@@ -20,7 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const tty = require('tty');
-const { GLOBAL_FLAGS, FLAG_VALUES, FILE_FORM } = require('./commands');
+const { GLOBAL_FLAGS, FLAG_VALUES, PAGING, FILE_FORM } = require('./commands');
 
 /** The flags after `<group> <operation>`: { inputs, help } or { usage } for a stray word. */
 function parseFlags(args) {
@@ -350,11 +350,14 @@ async function resolveValues(inputs, opts) {
 }
 
 /**
- * The global flags at the front of argv: { instance, keyFile, profile, version, help, words } or { usage }.
- * `--version`, `--help` and `-h` count there too.
+ * The global flags at the front of argv: { instance, keyFile, profile, allPages, maxPages, version, help, words } or
+ * { usage }. `--version`, `--help` and `-h` count there too, and so do the paging flags (ADR
+ * graph-operations-first-slice/0129 Decision 1): `--all-pages` takes no value, and `--max-pages <n>`, a whole number
+ * from 1, goes only with it; maxPages is PAGING.maxDefault when it is left out.
  */
 function parseGlobal(argv) {
-  const out = { instance: undefined, keyFile: undefined, profile: undefined, version: false, help: false, words: [] };
+  const out = { instance: undefined, keyFile: undefined, profile: undefined, allPages: false, maxPages: undefined, version: false, help: false, words: [] };
+  const maxUsage = `${PAGING.max} needs a whole number from 1: ${PAGING.max} <${PAGING.maxValue}>.`;
   let i = 0;
   for (; i < argv.length; i++) {
     const a = argv[i];
@@ -362,10 +365,21 @@ function parseGlobal(argv) {
     if (a === '--help' || a === '-h') { out.help = true; continue; }
     const eq = a.indexOf('=');
     const name = eq >= 0 ? a.slice(0, eq) : a;
-    if (!GLOBAL_FLAGS.includes(name)) break;
+    if (name === PAGING.all) {
+      if (eq >= 0) return { usage: `${PAGING.all} takes no value: give it alone, before the command.` };
+      out.allPages = true;
+      continue;
+    }
+    if (!GLOBAL_FLAGS.includes(name) && name !== PAGING.max) break;
     let value;
     if (eq >= 0) value = a.slice(eq + 1);
     else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) value = argv[++i];
+    if (name === PAGING.max) {
+      if (!value || !/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(Number(value))) return { usage: maxUsage };
+      if (out.maxPages !== undefined && out.maxPages !== Number(value)) return { usage: `${PAGING.max} is given twice, as ${out.maxPages} and ${value}. Give one.` };
+      out.maxPages = Number(value);
+      continue;
+    }
     if (!value) return { usage: `${name} needs a value: ${name} <${FLAG_VALUES[name]}>.` };
     if (name === '--instance') out.instance = value;
     else if (name === '--profile') {
@@ -375,6 +389,8 @@ function parseGlobal(argv) {
     }
     else out.keyFile = value;
   }
+  if (out.maxPages !== undefined && !out.allPages) return { usage: `${PAGING.max} goes with ${PAGING.all}: give both before the command, or neither.` };
+  if (out.maxPages === undefined) out.maxPages = PAGING.maxDefault;
   out.words = argv.slice(i);
   return out;
 }

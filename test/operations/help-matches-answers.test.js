@@ -663,6 +663,8 @@ const CITED_SECOND = Object.freeze([
   { span: 'wordLink', kind: 'result', ops: [['graph', 'unlink-set']], path: 'wordLink' },
   { span: 'restored', kind: 'enum', ops: [['graph', 'unlink-set']], path: 'wordLink' },
   { span: 'tapestry lifecycle status', kind: 'cli' },
+  // Story graph-operations-first-slice #129: the third step may follow cursor with the CLI's own --all-pages.
+  { span: '--all-pages', kind: 'flag' },
   ...['pet', 'pet dog', 'pet cat'].map((s) => ({ span: s, kind: 'example' })),
 ]);
 const SECTIONS = Object.freeze([[FIRST, CITED_FIRST], [SECOND, CITED_SECOND]]);
@@ -734,6 +736,12 @@ function rowProblems(row) {
       if (row.span !== 'tapestry lifecycle status') out.push('the one command shown is tapestry lifecycle status');
       if (!o) out.push('the catalog declares no lifecycle status');
       else if (!resultAt(o, 'firmware.installedVersion')) out.push("lifecycle status's result has no firmware.installedVersion");
+      break;
+    }
+    case 'flag': {
+      // A flag of the CLI's own, from its paging table (ADR graph-operations-first-slice/0129 Decision 1).
+      const { PAGING } = require(path.join(ROOT, 'clients/cli/src/commands.js'));
+      if (!PAGING || ![PAGING.all, PAGING.max].includes(row.span)) out.push("it is no flag of the CLI's paging table");
       break;
     }
     case 'example': {

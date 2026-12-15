@@ -130,6 +130,8 @@ stdout carries only the instance's JSON answer: `{ "success": true, "data": … 
 | 2 | usage | the command line is wrong, or something isn't set up: read stderr |
 | 3 | failed | the instance failed, couldn't be reached, timed out (`TAPESTRY_TIMEOUT`, in seconds, 300 by default) or answered something that isn't its JSON: read stderr. A read may be tried once more. A write may have run before it failed, so read back what it would have changed before you try it again |
 
+An operation that takes `cursor` answers one page a call, with `data.cursor` for the next page, null on the last. `tapestry --all-pages <group> <operation> …` follows it to the last page and answers `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` in order, so the last element holds any totals. A page that is refused or fails ends the call with that page's answer and its exit code, and the pages before it are not printed. A cursor the instance repeats, or more pages than `--max-pages <n>` allows (1000 by default), fails the call, exit 3, with nothing on stdout: read stderr.
+
 ## The operations, by job
 
 Each operation does one of six jobs: find, read, make, change, remove or check. A few more share the graph or look after the instance. The sections below name the operations of each job and say when to use which. An operation's `--help` still has the last word on its inputs, its answer and its refusals, so read it before your first call. This instance may offer an operation that isn't named here, or lack one that is: `tapestry` lists what it has.
@@ -218,7 +220,7 @@ To put one concept under a broader one, link its superset under the broader conc
 
 1. For each concept named, run `graph list-misfits` with it as `concept`. It lists the elements that don't fit, each with what is wrong. A concept whose schema is missing or can't be used is refused `no-schema`, and the refusal says why.
 2. Give each misfit its section with `graph add-to-concept`: the element as `node`, the concept as `concept`, and the section's values as `fields`. The section must fit the concept's schema, which `graph describe-concept` gives; a concept made by `graph create-concept` asks only for a name and a slug, which it fills from the node's name. It adds no second link.
-3. Run `graph list-misfits` again, and follow `cursor` to the last page. You are done when `misfits` is 0.
+3. Run `graph list-misfits` again, and follow `cursor` to the last page, or put `--all-pages` before it to have every page in one answer. You are done when `misfits` is 0.
 
 So with `pet dog` and `pet cat` both under `pet`, each dog and each cat needs a `pet` section beside its own.
 
@@ -252,7 +254,7 @@ Each delete takes `dryRun`. Run it first: its answer lists what the delete would
 
 Run these before your first write and again after your last, and compare.
 
-- Elements that don't fit their concepts' schemas: `graph list-misfits`, over one concept or, with no `concept`, over the whole graph. Follow `cursor` to the last page. The counts on each page run on from the page before, and the last page holds the totals.
+- Elements that don't fit their concepts' schemas: `graph list-misfits`, over one concept or, with no `concept`, over the whole graph. Follow `cursor` to the last page, or run it once with `--all-pages`. The counts on each page run on from the page before, and the last page holds the totals.
 - The rulebook's rules: `rules check`, with `scope` set to `graph` for the whole graph, or to one node's key. Each violation comes with `fix`, what `rules repair` would do about it, or with `choice`, why nothing is planned. `rules list-rules` gives the rules.
 - The firmware's rules over the whole graph: `rules check-brain`, with `scope` set to `graph`.
 - One node: `graph describe-node` says which of its concepts it fits. `graph check-node` checks it against each JSON Schema node of its concepts, with its Tapestry JSON whole and nothing set aside, so it can fail where `graph describe-node` says it fits. `graph check-elements` checks up to 100 nodes the same way at once, against one concept's JSON Schema nodes.
