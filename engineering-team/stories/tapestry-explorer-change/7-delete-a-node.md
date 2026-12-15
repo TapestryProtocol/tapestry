@@ -1,0 +1,59 @@
+# Story 7: Delete a node, saying first what goes with it
+
+**Status:** Approved
+**Created:** 2026-12-15
+**Type:** Feature
+
+**Epic:** `tapestry-explorer-change` (#7), `engineering-team/epics/tapestry-explorer-change.md`
+**Book:** `engineering-team/audits/tapestry-explorer-change-the-graph/book.md` (PRD-backed)
+**Loom:** A12.14 (https://loom.brainstorm.world/t/A12.14).
+**Depends on:** this epic's story 1, "`delete-node` says first what a delete would take: `dryRun`" (Loom A12.2), and story 4, "Make a new element, and the pieces every change shares" (sending a change, the failure panel, the toast). The design addition "Relationships, sets and moving an element" of 2026-12-15 (commit `a0b1fd27a`, not yet merged), which this branch is built on.
+**Guides (binding at review):** `product-team/guides/tapestry-explorer-design-guide.md`, section "Changing the graph: the pieces every change shares": "Where a change control sits", "A refusal", "Confirm before a destructive change", "Saving, and saved", "The toast", "Keyboard, focus and names", "A narrow window", and inside "Relationships, sets and moving an element" the parts "Deleting a node (A12.14)" and its "Keyboard, focus, narrow width, Light and Dark". Decision 21 at the section's end. Its words file, section 4.9: CH14, CH34, CH43, CH47, CH50, CH52 to CH60, CH64, CH137 to CH140, and X33.
+**Drawings:** `product-team/guides/tapestry-explorer-wireframes-phase2/ConfirmDelete.dc.html` and `DarkConfirm.dc.html`.
+**Design decisions it builds on** (the guide's "Decisions for review", built on their recommendations by the owner's choice): 3 (an admin sees the controls on a protected concept), 5 (no red on a confirm), 6 (the toast stays until closed), 7 (an unworded refusal shows only its code), 8 (no word of undo on the delete confirmation), 21 (after a delete, the concept's page).
+
+## Background
+
+The Explorer can now make an element. It cannot take one away: a word made by mistake, or one the graph no longer needs, is deleted from the command line with `graph delete-node`. That operation takes the word with every relationship it has and its tags, and records the whole node in its change entry.
+
+A delete is the one change the Explorer asks about first. Story 1 gave `delete-node` a dry run, which answers what a delete would take (`would-delete`) or what is in its way (`blocked`) and changes nothing. This story puts "Delete {name}…" on a word's page, opens a card that lists exactly what the dry run returns, and deletes on the reader's word. After the delete the word's page is gone, so the Explorer opens the page of the concept the word was an element of.
+
+## User-facing description
+
+As an instance's owner or one of its admins, on the page of one of my instance's own words, I want to delete it after seeing everything that goes with it, so that I can take a word out of my graph without the command line and without surprises.
+
+## Acceptance criteria
+
+Strings are verbatim from the words file, with their ids. Bold in a string is bold on the page.
+
+- [ ] **Who sees the control.** Given the owner or an admin on a word's page, when `delete-node` would take the word (its dry run answers `would-delete` or `blocked`), then the right end of the title row holds the text control "Delete {name}…" (CH14). Given a word another author made, a concept header, one of a concept's core nodes or its JSON Schema, a set, a property, a person node, a placeholder, one of firmware's own elements, or any other node whose dry run is refused, then no control shows. A reader the operations do not let write sees none either, not even a disabled one. A node's Advanced shows none.
+- [ ] **The confirm card.** Given the control pressed, then a card opens in place under the title row, and the control takes the body color and semibold and reads as expanded. The card's title "Delete {name}?" (CH55) takes focus. Under it, "Deleting {name} also deletes:" (CH56) leads a list of exactly what the dry run returns: one row for each relationship, as "Rover `LIVES_ON` the farm" with its type in mono, and one row for the tags. Past 10 rows the list ends "and {n} more" (CH57). Then "Nothing else is deleted." (CH58), the filled button "Delete {name}" (CH59) and the text control "Keep {name}" (CH60). "Keep {name}" or Esc closes the card and focus returns to the control. The card uses no red.
+- [ ] **Blocked.** Given a word other nodes are elements of a concept through (the dry run answers `blocked` with `holds-elements`), then the card is a failure panel titled "{name} is not deleted" with "Each item below blocks deleting {name}, and says how to clear that block." (CH50), one row "{count} are elements of a concept through {name}, among them {first}. Move them out of {name} first, or delete them." (CH137), and no delete button.
+- [ ] **Deleted.** Given "Delete {name}" pressed, then every control of the card is disabled until the answer. On `deleted`, the Explorer opens the Elements tab of the first concept the answer names, and the toast reads "**Saved.** {name} was deleted." (CH138) with "See the change" (CH34), which opens the change entry the operation recorded, and "Close" (CH64). When the word's letter stays where it was sent (`letterRemains`), CH139 follows in the toast's sentence. Focus moves to the Elements card's head.
+- [ ] **Already gone.** Given another reader deleted the word first (`already-gone`, from the dry run or from the delete), then the Explorer opens the same concept page and the toast reads "Nothing changed. {name} was already deleted." (CH140) with "Close" alone.
+- [ ] **Any other refusal.** Given the dry run or the delete refused, then a failure panel stands in the card's place, titled "{name} is not deleted" (CH50's title). Its sentence is CH47 for a held change to a protected concept, CH52 with "Try again" (X33) when the Explorer could not reach the graph, and CH54 with "Show the technical details" (CH53), which opens only the refusal's code, for any other. A 401 or a 403 goes to the gate. No page shows an operation's own message, a design number or a command name.
+- [ ] **Looks and reach.** Given each state above, then it follows the guide's rules in Light and in Dark: 44 px targets, the 2 px focus outline, no motion, nothing red but a failure panel. Under 1024 px the control falls under the title at its left edge, and at 760 px nothing scrolls sideways.
+
+## Concepts touched
+
+The Explorer writes through `delete-node`, first with `dryRun: true`. Each handle takes the instance's assistant key, which code resolves at runtime and never hardcodes (house rule).
+
+- `39998:<SBA>:word`: the node deleted is a word, an element of a concept.
+- `39998:<SBA>:concept-header`: the concept whose Elements tab opens after the delete.
+
+## Out of scope
+
+- Deleting a set (Loom A12.11) or a concept (A12.13), which reuse the confirm card.
+- Undo. The change entry keeps the whole node, and a later task may offer to put it back (design decision 8).
+- Clearing a block from the card: moving the nodes that are elements through the word, or deleting them.
+- The control on a node that is not a word (a tag node, a change entry, a person node, a placeholder, a node outside every concept). `delete-node` refuses each.
+- CH48's "Delete {name}…" inside a refusal of `remove-from-concept` (Loom A12.7).
+
+## Open questions
+
+- None for the owner. For the Architect: how the page knows each case of "Who sees the control" from what the word page already reads, and the smallest honest read for any case it cannot know.
+
+## Linked artifacts
+- ADR: (filled in after Architecture phase)
+- Test plan: (filled in after Test Design phase)
+- Review: (filled in after Review phase)
