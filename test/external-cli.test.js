@@ -18,7 +18,7 @@
  *            K13 a value from a file, the same in both commands (story graph-operations-first-slice #115)   [AC3, AC5; ADR 0006 Decisions 1, 4, 6]
  *   I1–I16   the key, the instance, and who the agent is there; I16 the signer's process group [AC4]
  *   SK1–SK5  the skill; SK5 a value from a file (story graph-operations-first-slice #115)    [AC6]
- *   PG1–PG11 --all-pages follows an operation's cursor and prints every page (story graph-operations-first-slice
+ *   PG1–PG12 --all-pages follows an operation's cursor and prints every page (story graph-operations-first-slice
  *            #129, ADR graph-operations-first-slice/0129), against the instance PAGES and its operation graph pages
  *   P1–P5    the package, the version banner, the README, and staying out of the image    [ADR 0006 Decisions 1, 2, 9, 10]
  *   A1–A3    only the sign-in and /api/tapestry/, nothing signed but the challenge        [AC5] — last, over every request
@@ -1022,6 +1022,14 @@ test('PG11: help, the set-up page, a paged operation\'s --help and the README na
   assert(pageCalls(PAGES.since(m)).length === 0, 'help calls nothing');
   const readme = fs.readFileSync(README, 'utf8');
   assert(readme.includes('--all-pages') && readme.includes('--max-pages <n>'), 'the README names --all-pages and --max-pages <n>');
+});
+
+test('PG12: --max-pages 1 with a second page waiting exits 3 with nothing on stdout, and stderr counts "1 page", not "1 pages" (ADR 0129 Decision 7)', async () => {
+  const m = PAGES.mark();
+  const r = await cli(['--all-pages', '--max-pages', '1', 'graph', 'pages', '--plan', 'three'], PA);
+  assert(r.code === 3 && r.stdout === '' && /--max-pages/.test(r.stderr), `exit 3, nothing on stdout, --max-pages on stderr; ${said(r)}`);
+  assert(/\bread 1 page\b/.test(r.stderr) && !/\b1 pages\b/.test(r.stderr), `stderr says it read 1 page, in the singular; got ${show(r.stderr)}`);
+  assert(pageCalls(PAGES.since(m)).length === 1, `one request, no second; got ${show(pageCalls(PAGES.since(m)))}`);
 });
 
 // ── I: the key, the instance, and who the agent is there (AC4) ───────────────────────────────────────────────────
