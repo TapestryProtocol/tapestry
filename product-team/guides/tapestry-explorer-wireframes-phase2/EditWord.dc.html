@@ -53,6 +53,7 @@ body{margin:0}
 <button type="button" class="tc" aria-pressed="{{ s3 }}" onClick="{{ go3 }}">3 A name the graph cannot use</button>
 <button type="button" class="tc" aria-pressed="{{ s4 }}" onClick="{{ go4 }}">4 Another author's section</button>
 <button type="button" class="tc" aria-pressed="{{ s5 }}" onClick="{{ go5 }}">5 Another author's word and concept</button>
+<button type="button" class="tc" aria-pressed="{{ s10 }}" onClick="{{ go10 }}">10 Saved, Rover not built</button>
 <span class="caption" style="font-weight: 600; margin: 0 var(--space-2);">Story 17:</span>
 <button type="button" class="tc" aria-pressed="{{ s6 }}" onClick="{{ go6 }}">6 A new field</button>
 <button type="button" class="tc" aria-pressed="{{ s7 }}" onClick="{{ go7 }}">7 Saved</button>
@@ -94,8 +95,10 @@ body{margin:0}
 <div style="padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2);">
 <h2 id="ew-fields" class="h4" style="margin: var(--space-2) 0;">Fields</h2>
 <sc-if value="{{ s7 }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc">Edit Rover's fields</button></sc-if>
+<sc-if value="{{ s10 }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc ew-focus" aria-describedby="ew-unbuilt" onClick="{{ go1 }}">Edit Rover's fields</button></sc-if>
 </div>
 <sc-if value="{{ s4 }}" hint-placeholder-val="{{ false }}"><p class="body-small" style="margin: 0; padding: 0 var(--space-4) var(--space-3);"><span class="mono">9a410c3d…</span> made Rover and published the section <span class="mono">dog</span> in Rover's JSON. Only <span class="mono">9a410c3d…</span> can change the fields in the section <span class="mono">dog</span>.</p></sc-if>
+<sc-if value="{{ s10 }}" hint-placeholder-val="{{ false }}"><p id="ew-unbuilt" class="body-small" style="margin: 0; padding: 0 var(--space-4) var(--space-3);">Your change to Rover is saved in the graph. The Explorer could not build Rover after the save. Until Rover is built again, this card and the mark read Rover's Tapestry JSON from before the change. “Edit Rover's fields” opens with the saved values.</p></sc-if>
 <table class="f">
 <tbody>
 <tr><th scope="row" class="mono" style="font-weight: 600;">slug</th><td class="body-small">rover</td></tr>
@@ -190,11 +193,12 @@ body{margin:0}
 </section>
 </main>
 
-<sc-if value="{{ s7 }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
 <div class="ew-toastbox" aria-live="polite">
 <div role="status" style="pointer-events: auto; box-sizing: border-box; max-width: 560px; padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); background: hsl(var(--foreground)); color: hsl(var(--background)); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex: none;"><path d="M3 8.5 L6.5 12 L13 4.5" style="fill: none; stroke: currentColor; stroke-width: 2;"></path></svg>
-<p class="body-small" style="margin: 0; flex: 1 1 320px;"><span style="font-weight: 600;">Saved.</span> adopted is now a property of the concept <span style="font-weight: 600;">dog</span>, and your change to Rover was saved.</p>
+<sc-if value="{{ s7 }}" hint-placeholder-val="{{ false }}"><p class="body-small" style="margin: 0; flex: 1 1 320px;"><span style="font-weight: 600;">Saved.</span> adopted is now a property of the concept <span style="font-weight: 600;">dog</span>, and your change to Rover was saved.</p></sc-if>
+<sc-if value="{{ s10 }}" hint-placeholder-val="{{ false }}"><p class="body-small" style="margin: 0; flex: 1 1 320px;"><span style="font-weight: 600;">Saved.</span> Your change to Rover was saved.</p></sc-if>
 <a class="{{ toastLinkClass }}" href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); font-weight: 600;">See the change</a>
 <button type="button" class="{{ toastLinkClass }}" aria-label="Close the notice that Rover was saved" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; cursor: pointer;">Close</button>
 </div>
@@ -203,7 +207,7 @@ body{margin:0}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"width":{"editor":"enum","options":["1440","760"],"default":"1440"},"step":{"editor":"enum","options":["1","2","3","4","5","6","7","8","9"],"default":"1"},"$preview":{"width":1440,"height":1400}}'>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"width":{"editor":"enum","options":["1440","760"],"default":"1440"},"step":{"editor":"enum","options":["1","2","3","4","5","6","7","8","9","10"],"default":"1"},"$preview":{"width":1440,"height":1400}}'>
 class Component extends DCLogic {
 renderVals() {
 const s = this.state || {};
@@ -212,14 +216,15 @@ const dark = s.dark !== undefined ? s.dark : (this.props.appearance ?? 'light') 
 const narrow = s.narrow !== undefined ? s.narrow : (this.props.width ?? '1440') === '760';
 const is = (x) => step === x;
 const go = (x) => () => this.setState({ step: x });
-const reading = is('4') || is('7');
+const reading = is('4') || is('7') || is('10');
 return {
 rootClass: dark ? 'explorer dark' : 'explorer',
 frameClass: narrow ? 'ew-root ew-narrow' : 'ew-root',
 wordmark: dark ? '/_blob/3bf593f8371ee79185a763061f8a7aa8' : '/_blob/b9d74f29681bb36c859eacf9673f966e',
 toastLinkClass: dark ? 'body-small tl-on-dark' : 'body-small tl-on-light',
 dark: dark, isLight: !dark, narrow: narrow, wide: !narrow,
-s1: is('1'), s2: is('2'), s3: is('3'), s4: is('4'), s5: is('5'), s6: is('6'), s7: is('7'), s8: is('8'), s9: is('9'),
+s1: is('1'), s2: is('2'), s3: is('3'), s4: is('4'), s5: is('5'), s6: is('6'), s7: is('7'), s8: is('8'), s9: is('9'), s10: is('10'),
+toast: is('7') || is('10'),
 reading: reading,
 editing: !reading,
 own: !is('4') && !is('5'),
@@ -232,7 +237,7 @@ newRow: is('6') || is('8'),
 newName: is('8') ? 'birthday' : 'adopted',
 showAdd: !is('5') && !is('6') && !is('8'),
 goSave: go(is('6') ? '7' : is('3') ? '3' : '1'),
-go1: go('1'), go2: go('2'), go3: go('3'), go4: go('4'), go5: go('5'), go6: go('6'), go7: go('7'), go8: go('8'), go9: go('9'),
+go1: go('1'), go2: go('2'), go3: go('3'), go4: go('4'), go5: go('5'), go6: go('6'), go7: go('7'), go8: go('8'), go9: go('9'), go10: go('10'),
 goLight: () => this.setState({ dark: false }),
 goDark: () => this.setState({ dark: true }),
 goWide: () => this.setState({ narrow: false }),
