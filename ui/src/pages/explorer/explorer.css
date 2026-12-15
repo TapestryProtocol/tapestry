@@ -2892,3 +2892,57 @@
     text-align: left;
   }
 }
+
+/* Deleting a word (tapestry-explorer-change #7; ADR tapestry-explorer-change/0007 Decision 9; design guide, "Confirm
+   before a destructive change" and "Deleting a node"). "Delete {name}…" stands at the right end of the word's title
+   row, and under 1024 px under the title at its left edge. While its card is open it takes the body color and semibold.
+   The confirm card stands in place under the head, no wider than prose: its title, the list of what goes (44 px rows
+   with a hairline between them), "Nothing else is deleted.", then the filled button and "Keep {name}". No red: only
+   the failure panel that takes the card's place when the delete is blocked or refused has the red tokens. */
+.explorer .explorer-title-row > .explorer-delete-control {
+  margin-inline-start: auto;
+}
+.explorer .explorer-text-control.explorer-control-open {
+  color: hsl(var(--foreground));
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-confirm-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: var(--container-prose);
+  padding: var(--space-6);
+}
+.explorer .explorer-confirm-card p,
+.explorer .explorer-confirm-card h2 {
+  margin: 0;
+}
+.explorer .explorer-confirm-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-confirm-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-height: var(--control-h);
+  border-top: var(--line-1) solid hsl(var(--border));
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-confirm-list li:last-child {
+  border-bottom: var(--line-1) solid hsl(var(--border));
+}
+.explorer .explorer-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 1023px) {
+  .explorer .explorer-title-row > .explorer-delete-control {
+    margin-inline-start: calc(-1 * var(--space-2));
+  }
+}
