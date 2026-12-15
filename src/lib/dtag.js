@@ -15,18 +15,8 @@
  */
 
 const crypto = require('crypto');
-
-/**
- * Canonical slug derivation. Must match the client-side version exactly.
- * Strips diacritics, lowercases, replaces non-alphanumeric with hyphens.
- */
-function slug(name) {
-  return name
-    .toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')  // strip diacritics
-    .replace(/[^a-z0-9]+/g, '-')                        // non-alphanumeric → hyphen
-    .replace(/^-|-$/g, '');                              // trim leading/trailing
-}
+// The canonical slug lives in its own pure file, so the browser can load it (ADR tapestry-explorer-change/0015).
+const { slug } = require('./slug');
 
 /**
  * 8-character hash of a string (first 8 hex chars of SHA-256).

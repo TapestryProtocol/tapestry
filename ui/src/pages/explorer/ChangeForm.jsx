@@ -20,18 +20,22 @@ import { Button } from './ds/Button';
  * `locked` (default false) disables the filled button and "Cancel" while another change of the form goes, such as the
  * offer under a required Description (story tapestry-explorer-change #6; ADR tapestry-explorer-change/0006 Decision 4):
  * the button keeps its label, since it is not sending, and the inputs stay open.
+ *
+ * `className` (optional) is added to the form's own, such as explorer-concept-form for the form of a new concept (story
+ * tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 6). The title is an h3 in the body type at
+ * weight 600, as the drawings set it (that ADR's owner decision 1).
  */
-export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false }) {
+export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false, className = null }) {
   const titleId = useId();
   const off = busy || locked;
   return (
     <form
-      className="explorer-change-form"
+      className={className ? `explorer-change-form ${className}` : 'explorer-change-form'}
       aria-labelledby={titleId}
       noValidate
       onSubmit={(e) => { if (e && e.preventDefault) e.preventDefault(); if (!off && submitShown) onSubmit(); }}
     >
-      <h3 id={titleId} className="h4 explorer-change-title">{title}</h3>
+      <h3 id={titleId} className="body explorer-change-title">{title}</h3>
       {failure}
       <div className="explorer-change-fields">{children}</div>
       <div className="explorer-change-buttons">

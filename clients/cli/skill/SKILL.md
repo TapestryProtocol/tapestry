@@ -193,6 +193,8 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 
 Firmware is the set of concepts every instance is installed with, such as `set`, `list` and `image`. A person's word may be close to one of them. You may make elements and sets under a firmware concept. Its schema, its properties and its names are closed: a write to them is refused `firmware-concept`.
 
+First run `graph lookup-name --name <word> --of concepts`: it lists the concepts whose singular or plural is the word, and its `repeat` is the concept `graph create-concept` would answer `already-exists` with.
+
 Call `graph create-concept` with the person's word, in the singular, and read its answer before you write anything else:
 
 - `outcome` is `already-exists` and `concept.firmware` is true. The name is firmware's own, and nothing was made.

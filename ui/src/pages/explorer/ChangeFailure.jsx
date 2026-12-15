@@ -19,6 +19,10 @@ import { Button } from './ds/Button';
  * `title` (default CH43) heads the panel, its bold marks as strong, such as CH69 when the offer under a required
  * Description is refused; ProblemLines' `tail` ends its last line (story tapestry-explorer-change #6; ADR
  * tapestry-explorer-change/0006 Decisions 6 and 7).
+ *
+ * `sentence` (default null), given with a `refused` answer, takes CH54's place and drops the CH53 disclosure, such as
+ * CH156 for key-in-use in the form of a new concept (story tapestry-explorer-change #15; ADR
+ * tapestry-explorer-change/0015 Decision 9).
  */
 
 /** A string's words with its bold marks as strong, nothing filled: a line built by rule may hold any text. */
@@ -57,7 +61,7 @@ export function ProblemLines({ id, lines, tail = null }) {
   );
 }
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43 }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null }) {
   if (!answer) return null;
   let sentence = null;
   let more = null;
@@ -71,6 +75,8 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
   } else if (answer.kind === 'unreached') {
     sentence = WORDS.CH52[0];
     more = <Button variant="secondary" type="button" onClick={onTryAgain}>{WORDS.X33}</Button>;
+  } else if (given !== null) {
+    sentence = given;
   } else {
     sentence = WORDS.CH54;
     more = <TechnicalDetails detail={answer.code || 'unknown'} />;

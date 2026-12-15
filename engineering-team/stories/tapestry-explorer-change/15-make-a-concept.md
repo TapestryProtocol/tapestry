@@ -85,6 +85,18 @@ The design round (Loom A12.1) gave this task its control, its place and three st
 - **Words.** The labels of the Plural and Description inputs, and the line under Plural; the box's concept forms of CH38, CH41's line and CH42, and its firmware form; the toast for `already-exists`, with its "not saved" and firmware forms (CH37 speaks of field values); the problem lines for `bad-name` and `bad-description`; the panel for `key-in-use` (a new row in CH48's form); and L16's form for a reader who may write.
 - **Placement and focus.** Which tab the reader lands on, and where focus goes there (Open question 3).
 
+## Deviations
+
+Small judgment calls made in Implementation (ADR 0015), one line each:
+
+- **The toast's page.** Story 7's delete build (PR #485), merged into this branch from staging before the build, already gave `show(toast, { path })` and a path effect that keeps a toast on the page it names. Decision 8's `at` is taken as the same thing: `show` uses `t.at` when no `path` is given, and the form passes `at`. No second mechanism.
+- **The two toast bases.** The form's toasts carry a `className` (`explorer-concept-toast-made`, 200 px; `explorer-concept-toast-same`, 320 px), which `Toast` adds to its own, so only these toasts take the drawing's bases. Every other toast keeps the shared 240 px.
+- **`.explorer-concept-form` holds one rule.** Once owner decision 1 fixed the shared rules, the drawing matches them everywhere but one place: under 1024 px the shared input rule (`max-width: none`) would also widen the Description, which carries `explorer-input`. The block keeps it at prose width there, as the drawing's text area does.
+- **CH146 is filled whole from the preview.** "{Name} is a concept." in CH146 is replaced by `previewOf(name).description`, so the quoted sentence is the operation's own, with no title-casing on the page.
+- **`not-installed` moves no focus.** Decision 9 names a focus move for `key-in-use` alone; the not-installed panel leaves focus where it was.
+- **`bad-name` with no `input`** stands under Name with CH154's last form and "Show the technical details", per Decision 9's table ("null, or no input").
+- **lookup-name's concept mode** reads every keyed header the point of view keeps (tapestryKey not `''` and not `'{}'`), then their names through `K.headersByKey`, and matches, counts and pages in JS, as Decision 2 says.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0015-make-a-concept.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/15-make-a-concept.test-plan.md`

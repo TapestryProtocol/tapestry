@@ -2538,13 +2538,16 @@
   border-radius: var(--radius-lg);
   background: var(--surface-card);
 }
+/* The title in the body type at weight 600, and 16 px between the form's items, as the drawings set them
+   (NewConcept.dc.html; owner decision 1 of ADR tapestry-explorer-change/0015: fixed once, here, for every change form). */
 .explorer .explorer-change-title {
   margin: 0;
+  font-weight: var(--font-weight-semibold);
 }
 .explorer .explorer-change-fields {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 /* Each row: the label above its input; under 1024 px nothing changes but the width, which is the card's. */
 .explorer .explorer-change-row {
@@ -2583,10 +2586,11 @@
 }
 
 /* Inputs are the Explorer's own (.explorer-input: 44 px, a 1 px muted edge, --radius-md); in a change form they take the
-   card ground and a wider width, and a text area grows to the card's width. */
+   card ground, the card's width up to 480 px (under 1024 px, the card's width), and a text area the card's width up to
+   prose width (NewConcept.dc.html's .inp and text area; owner decision 1 of ADR tapestry-explorer-change/0015). */
 .explorer .explorer-change-form .explorer-input {
-  width: var(--input-wide-w);
-  max-width: 100%;
+  width: 100%;
+  max-width: 480px;
   background: var(--surface-card);
   font: inherit;
 }
@@ -2594,6 +2598,7 @@
   height: auto;
   min-height: var(--control-h);
   width: 100%;
+  max-width: var(--container-prose);
   padding: var(--space-2) var(--space-3);
   resize: vertical;
 }
@@ -2662,6 +2667,11 @@
 }
 .explorer .explorer-change-failure {
   max-width: none;
+}
+/* In a change form the failure panel stands flush in the form's column: no margins of a table card's panel
+   (NewConcept.dc.html's .nc-panel; owner decision 1 of ADR tapestry-explorer-change/0015). */
+.explorer .explorer-change-form .explorer-change-failure {
+  margin: 0;
 }
 
 /* The chooser: a secondary button, and the floating card under it, 400 px wide or the width of the cell. */
@@ -2769,6 +2779,14 @@
 .explorer .explorer-toast-text strong {
   font-weight: var(--font-weight-semibold);
 }
+/* The new-concept form's two toasts set their sentence's basis as NewConcept.dc.html draws them: 200 px beside the tick
+   of "Saved.", 320 px for "Nothing changed.", which has no tick (ADR tapestry-explorer-change/0015 Decision 8). */
+.explorer .explorer-concept-toast-made .explorer-toast-text {
+  flex: 1 1 200px;
+}
+.explorer .explorer-concept-toast-same .explorer-toast-text {
+  flex: 1 1 320px;
+}
 .explorer .explorer-toast-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2800,11 +2818,20 @@
 
 @media (max-width: 1023px) {
   .explorer .explorer-change-form .explorer-input {
-    width: 100%;
+    max-width: none;
   }
   .explorer .explorer-change-control,
   .explorer .explorer-chooser-wrap {
     width: 100%;
+  }
+}
+
+/* The form of a new concept (tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 12;
+   NewConcept.dc.html): the shared form's rules draw it. Under 1024 px its Description keeps prose width, as the
+   drawing's text area keeps its own max-width there. No motion, nothing red. */
+@media (max-width: 1023px) {
+  .explorer .explorer-concept-form .explorer-textarea {
+    max-width: var(--container-prose);
   }
 }
 

@@ -12,6 +12,9 @@
  *                                                 with (madeSlug) and key (Decision 4)
  *   standingAt(own, name, ta, slug)               the own concept a create of `name` repeats, or null (ADR 0103
  *                                                 Decision 3)
+ *   repeatOf(own, name, ta)                       standingAt with the slug the name gives: the one repeat rule
+ *                                                 create-concept and lookup-name's concept mode share (ADR
+ *                                                 tapestry-explorer-change/0015 Decision 3)
  *   derivedOf(json, singular, slugTagValue)       a header's slug, made slug and key, from its JSON or its name
  *   keyHolder(own, key, { except, ending })       the own concept that holds a key, with key-in-use's message, or null
  *                                                 (ADR 0103 Decisions 2 and 6)
@@ -235,7 +238,7 @@ function cleanInputs(inputs, { create = false } = {}) {
     if (why) throw refusal(BAD_DESCRIPTION.code, `That description can't be a concept's: ${why}.`, { input: 'description' });
     out.description = value;
   }
-  if (create && !out.plural) out.plural = `${out.name}s`;
+  if (create && !out.plural) out.plural = CN.defaultPlural(out.name);
   return out;
 }
 
@@ -295,7 +298,7 @@ function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null,
       wordTypes: ['word', 'conceptHeader'],
     },
     conceptHeader: {
-      description: description || `${names.oTitles.singular} is a concept.`,
+      description: description || CN.defaultDescription(names),
       oNames: names.oNames,
       oSlugs: names.oSlugs,
       oKeys: names.oKeys,
@@ -695,6 +698,12 @@ function standingAt(own, name, ta, slug) {
     if (c) return c;
   }
   return null;
+}
+
+/** The own concept a create of `name` repeats: standingAt at the slug the name gives (ADR tapestry-explorer-change/0015 Decision 3). */
+function repeatOf(own, name, ta) {
+  if (typeof name !== 'string') return null;
+  return standingAt(own, name, ta, CN.toSlugName(name));
 }
 
 /** How key-in-use's message ends for create-concept (ADR graph-operations-first-slice/0103 Decision 2). */
@@ -1225,7 +1234,7 @@ module.exports = {
   KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,
   rel, assistant, firmwareUuid, isFirmware, wordSuperset, owedWordLink, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,
-  ROUTE_REQUIRES, NEW_CONCEPT_REQUIRES, conceptNodes, readJson, derivedOf, headerOf, ownConcepts, standingAt, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
+  ROUTE_REQUIRES, NEW_CONCEPT_REQUIRES, conceptNodes, readJson, derivedOf, headerOf, ownConcepts, standingAt, repeatOf, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, headersAt,
   // A concept's Properties Set (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127).

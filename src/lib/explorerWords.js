@@ -476,6 +476,26 @@ const WORDS = {
   CH139: "Its letter stays where it was sent, so importing that letter again would make {name} again.",
   CH140: "Nothing changed. {name} was already deleted.",
   CH142: ["1 tag", "{n} tags"],
+  // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decision 11): making a concept, as the words
+  // file holds it (section 4.9). CH147 is [many, one]; CH148 is [kind, the firmware's who]; CH150 is [title, line,
+  // control, chosen]; CH151 is [own, firmware]; CH152 is [own, firmware, one not saved, both not saved]; CH154 is [empty,
+  // no slug, too long, a character that does not show, unknown]; CH156 is [title, holder, no holder].
+  CH2: "New concept",
+  CH144: "Plural",
+  CH145: "Left empty, the plural will be **{plural}**.",
+  CH146: "Left empty, the description will be “{Name} is a concept.”",
+  CH147: ["This graph already has {n} concepts named {name}, in the singular or the plural. Open an existing concept, or make a new concept {name}.", "This graph already has a concept named {name}, in the singular or the plural. Open that concept, or make a new concept {name}."],
+  CH148: ["Concept · {plural} (plural)", "the firmware"],
+  CH149: "Open the concept {name}",
+  CH150: ["A new concept {name}", "Concept · under **word** · made by you", "Make a new concept {name}", "Making a new concept {name}"],
+  CH151: ["You already made the concept **{concept}**. Making the concept **{concept}** again changes nothing.", "The concept **{concept}** comes with the firmware. Making the concept **{concept}** again changes nothing."],
+  CH152: ["Nothing changed. You already made the concept **{concept}**.", "Nothing changed. The concept **{concept}** comes with the firmware.", "The {input} you gave was not saved: the concept **{concept}** keeps its own.", "The plural and the description you gave were not saved: the concept **{concept}** keeps its own."],
+  CH153: "Close the notice about the concept {concept}",
+  CH154: ["**Needs a change:** a concept needs a name.", "**Needs a change:** the {input} of a concept needs a letter a–z or a digit 0–9: a slug keeps only those.", "**Needs a change:** the {input} of a concept has at most 200 characters. This {input} has {n}.", "**Needs a change:** the {input} holds a character that does not show on the page, which the {input} of a concept cannot hold. Type the {input} again rather than pasting.", "**Needs a change:** the graph cannot use this {input} as the {input} of a concept."],
+  CH155: "**Needs a change:** the description holds a character that does not show on the page, other than a line break or a tab. Type the description again rather than pasting.",
+  CH156: ["The concept {name} was not made", "The concept **{holder}** already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name.", "Another concept of this graph already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name."],
+  CH157: "A new concept needs the concepts that come with the firmware, and this graph lacks them. Install the firmware, outside the Explorer, then make {name} again.",
+  CH158: "The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, so install the firmware first, outside the Explorer. Then press “New concept” to make a concept of your own.",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

@@ -13,6 +13,9 @@ import { readAnswer } from './readAll';
  * name has that key too, so an older lookup's late answer is dropped, and a new name withdraws the box at once. No abort
  * is sent. Any failure but the gate's shows no box: the lookup is an aid, and create-element decides its own repeat.
  *
+ * `extra` (optional) is a query merged into the read, such as { of: 'concepts' } for the box under a new concept's Name
+ * (story tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 7).
+ *
  * → { answer, answered, lookNow }: `answer` the lookup-name data for the current name, or null; `answered` whether a
  * lookup for the current name has come back.
  */
@@ -20,7 +23,7 @@ import { readAnswer } from './readAll';
 const LOOKUP = '/api/tapestry/graph/lookup-name';
 const LIMIT = 50;
 
-export default function useNameLookup(conceptKey, name, onReadStatus) {
+export default function useNameLookup(conceptKey, name, onReadStatus, extra = null) {
   const key = nameKey(name);
   const [result, setResult] = useState(null);
   const latest = useRef({ key, name });
@@ -30,8 +33,8 @@ export default function useNameLookup(conceptKey, name, onReadStatus) {
   const live = useRef(true);
   // The concept and the gate are read through refs, so a parent that passes a new onReadStatus each render reschedules
   // nothing: the pause runs from the last change of the name alone.
-  const given = useRef({ conceptKey, onReadStatus });
-  given.current = { conceptKey, onReadStatus };
+  const given = useRef({ conceptKey, onReadStatus, extra });
+  given.current = { conceptKey, onReadStatus, extra };
   useEffect(() => () => { live.current = false; }, []);
 
   const look = useCallback((k, text) => {
@@ -39,6 +42,7 @@ export default function useNameLookup(conceptKey, name, onReadStatus) {
     const promise = (async () => {
       const query = { name: text, pov: 'everyone', limit: LIMIT };
       if (given.current.conceptKey) query.concept = given.current.conceptKey;
+      if (given.current.extra) Object.assign(query, given.current.extra);
       const { status, body } = await readAnswer(LOOKUP, query);
       if (pending.current && pending.current.key === k) pending.current = null;
       if (status === 401 || status === 403) { given.current.onReadStatus(status); return null; }
