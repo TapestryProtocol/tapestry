@@ -19,6 +19,7 @@ module.exports = {
   description: [
     'Adds one relationship of `type` from the node `from` to the node `to`, each named by its tapestryKey. Called again with the same three, it adds nothing, records nothing and answers `already-there`.',
     '`type` must be a relationship type the graph declares, as an element of its relationship type concept (`39998:<TA>:relationship-type`), and not one reserved for another operation or the nostr import: the class threads, a concept\'s core-node wiring, the property tree, and what the import and the instance\'s pipelines make (today, every type firmware makes). Declare a type before adding relationships of it.',
+    'A type is declared by an element of the relationship type concept whose `alias` field holds the type\'s name, made with `graph create-element`, such as `graph create-element --concept <the concept\'s header\'s tapestryKey> --name \'has breed\' --fields \'{"alias": "HAS_BREED", "description": "a pet to its breed"}\'`. The type is read from the element\'s `relationshipType.alias` alone, never from the element\'s name or slug. `graph resolve` finds the concept\'s header, and the `undeclared-type` refusal gives the call with its tapestryKey and the refused type filled in.',
   ].join('\n\n'),
   inputs: {
     from: N.keyInput('The tapestryKey of the node the relationship runs from'),
