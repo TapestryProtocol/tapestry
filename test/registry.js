@@ -589,6 +589,12 @@ const suites = [
   // deleteRows, blockedFills, deleteOutcome) are in tapestry-explorer-change-lib.test.js (CL21 to CL26, CW6); the
   // operation's dry run has its own suite, test/operations/graph/delete-node-dry-run.test.js. Stack-free.
   { file: 'tapestry-explorer-delete-node.test.js' },
+  // tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008): add and remove a relationship, and move one of its
+  // ends, from a word's Relationships tab: who sees the controls, the form of a new relationship and its two choosers,
+  // the toasts and the refusals, rendered in Node through test/helpers/jsxRender.js with a stand-in router and a fake
+  // graph. Its pure rules are in tapestry-explorer-change-lib.test.js (CL27 to CL37, CW7); the read
+  // list-relationship-types has its own suite, test/operations/graph/list-relationship-types.test.js. Stack-free.
+  { file: 'tapestry-explorer-relationships-change.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under

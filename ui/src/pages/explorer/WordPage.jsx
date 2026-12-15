@@ -127,7 +127,7 @@ function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus
     <>
       <Head data={data} fail={fail} seen={seen} onChooseSeen={onChooseSeen} del={del} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
-      <Outlet context={{ nodeKey, data, seen, check, onReadStatus }} />
+      <Outlet context={{ nodeKey, data, seen, check, onReadStatus, role }} />
     </>
   );
 }
@@ -140,7 +140,7 @@ function UncheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStat
     <>
       <Head data={data} fail={null} seen={seen} onChooseSeen={onChooseSeen} del={del} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
-      <Outlet context={{ nodeKey, data, seen, check: null, onReadStatus }} />
+      <Outlet context={{ nodeKey, data, seen, check: null, onReadStatus, role }} />
     </>
   );
 }

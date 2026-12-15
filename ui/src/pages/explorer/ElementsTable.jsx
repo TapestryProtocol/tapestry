@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useOutletContext } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords, cellCheck, markRank, markCounts, stripLine } from '@tapestry/explorerConcept';
 import { canChange } from '@tapestry/explorerChange';
@@ -62,11 +62,23 @@ const plainText = (list) => list.map((p) => p.text).join('');
 export default function ElementsTable() {
   const { concept, onReadStatus, role } = useOutletContext();
   const canWrite = canChange('owner-and-admins', role);
-  const [formOpen, setFormOpen] = useState(false);
+  const location = useLocation();
+  // A relationship's form sends a reader here to declare a type with { open: 'new-element' } in the location's state,
+  // and the form of a new element opens at once for a reader who may write (story tapestry-explorer-change #8; ADR
+  // tapestry-explorer-change/0008 Decision 4). It opens once: the state is then taken off the history entry in place, so
+  // Back to this entry or a reload does not open the form again (review 1, NB7).
+  const [formOpen, setFormOpen] = useState(() => canWrite && !!location.state && location.state.open === 'new-element');
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!location.state || location.state.open !== 'new-element') return;
+    const { open, ...kept } = location.state;
+    navigate(`${location.pathname}${location.search}${location.hash || ''}`, { replace: true, state: Object.keys(kept).length ? kept : null });
+    // Once, on the state the tab was opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [focusBack, setFocusBack] = useState(false);
   const newControl = useRef(null);
   const head = useRef(null);
-  const location = useLocation();
   const focusHead = !!location.state && location.state.focus === 'elements-head';
   const headFocused = useRef(false);
   useEffect(() => {
