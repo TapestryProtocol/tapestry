@@ -13,7 +13,8 @@
  * When one does, it locks the nodes between the set and that superset and reads again, until a read's path holds no node
  * it hasn't locked, so no other call takes a link of that path before this one commits (story graph-operations-first-slice
  * #102, ADR graph-operations-first-slice/0102 Decisions 8 to 10).
- * When the set's own letter still names the parent, its answer says so: export nostr is what sends a new one (D2).
+ * When the set's own letter still names the parent, its answer says so: export nostr sends a new one for a letter the
+ * assistant signed, and answers owner-signed for the owner's (D2).
  * The link from word's superset to the superset of a concept owed it, which the firmware's R10 asks for, it refuses to
  * take out (word-link), and when the set is such a superset and the call leaves no link from word's superset to it, it
  * merges one (`wordLink`), so its elements stay instances of word (story graph-operations-first-slice #104, ADR
@@ -34,7 +35,7 @@ const WORD_LINK = Object.freeze({ code: 'word-link', status: 409, when: "The lin
 
 const LETTERS = Object.freeze({
   type: 'array',
-  description: "The instance's own letters that still name the parent: the set's event, signed by this instance's assistant or owner, whose s tag names it. export nostr is what sends one that matches",
+  description: "The instance's own letters that still name the parent: the set's event, signed by this instance's assistant or owner, whose s tag names it. export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did",
   items: {
     type: 'object',
     required: ['address', 'says'],

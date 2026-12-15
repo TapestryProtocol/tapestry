@@ -218,7 +218,7 @@ module.exports = {
     for (const p of off) copies.removed[p] = [...new Set([...(copies.removed[p] || []), key])];
     const notes = ["Changed in this instance's graph only: nothing was signed or sent anywhere."];
     if (kept === 'beside') notes.push(`The node's own JSON${facts.hasLetter ? `, its letter ${facts.uuid},` : ''} is left as it is: only this instance's sections, kept beside it in its ${PROPERTY} property, were taken out.`);
-    if (letters.length) notes.push(`${letters.length === 1 ? 'One of this instance\'s own letters still states' : `${letters.length} of this instance's own letters still state`} the membership, until export nostr sends ${letters.length === 1 ? 'one that matches' : 'ones that match'}: ${letters.map((l) => l.address).join(', ')}.`);
+    if (letters.length) notes.push(`${letters.length === 1 ? 'One of this instance\'s own letters still states' : `${letters.length} of this instance's own letters still state`} the membership: ${letters.map((l) => l.address).join(', ')}. ${M.MENDS}`);
     if (cacheOutOfDate) notes.push("The derive step made a cached copy of its JSON before this change (tapestryJsonUpdatedAt), so readers of the cache, such as the node's JSON page, may see the old one until cache rebuild (to come).");
     notes.push(`Its change entry keeps each section it took out whole, so graph add-to-concept with a section's fields puts the node back.`);
     const changes = [
