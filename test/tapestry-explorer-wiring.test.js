@@ -161,6 +161,9 @@ const ADDRESSES = [
   // Story tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007 Decisions 1 and 5): a word's page asks
   // delete-node's dry run whether "Delete {name}…" shows, and the confirm card sends it, both through useChange.js (WRITER).
   '/api/tapestry/graph/delete-node',
+  // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decisions 6 and 8): a concept's rename form sends
+  // update-concept, and its confirm card delete-concept's dry run and delete, through useChange.js (WRITER).
+  '/api/tapestry/graph/update-concept', '/api/tapestry/graph/delete-concept',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.

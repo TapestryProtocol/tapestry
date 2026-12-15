@@ -105,5 +105,5 @@ The design round (Loom A12.1) gave this task its two controls, their place and t
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0011-rename-and-delete-a-concept.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-change/11-rename-and-delete-a-concept.test-plan.md`
 - Review: (filled in after Review phase)

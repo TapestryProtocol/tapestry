@@ -589,6 +589,15 @@ const suites = [
   // deleteRows, blockedFills, deleteOutcome) are in tapestry-explorer-change-lib.test.js (CL21 to CL26, CW6); the
   // operation's dry run has its own suite, test/operations/graph/delete-node-dry-run.test.js. Stack-free.
   { file: 'tapestry-explorer-delete-node.test.js' },
+  // tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011): rename a concept, and delete one, from its page.
+  // The pure rules (conceptControls, renameDiff, renameLabel, keyLine, renameBox, renameToast, renameRefusalPlace,
+  // conceptDeleteOutcome, conceptDeleteRows, conceptBlockedRows) and the words CH12, CH13, CH124 and CH280 to CH303;
+  // then the page: the two controls and who sees which, the rename form and its answers, the confirm card, the blocked
+  // panel, the landing on the Concepts page and the refusals, and the looks, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router and a fake graph. The operations' parts (list-concepts' identity,
+  // update-concept's holder) have their own suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-rename-delete-concept-lib.test.js' },
+  { file: 'tapestry-explorer-rename-delete-concept.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under
