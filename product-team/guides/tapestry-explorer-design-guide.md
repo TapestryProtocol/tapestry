@@ -3297,6 +3297,8 @@ Four strings of the first version say that the Explorer only reads. From Phase 2
 
 ### Decisions for review
 
+**Decided by the owner, 2026-12-15:** decisions 1 to 9 as recommended, and 10 to 12 as recommended (approved earlier the same day). The design round (Loom A12.1) asked David to review them; the owner, who holds A12.1, approved them himself so the editing work is not blocked. David may still comment, and a change he asks for becomes a follow-up.
+
 1. **Principle 1's new words.** Recommended: take them as written above. They keep reading first and show change controls only to the readers the operations already let write.
 2. **"Save anyway" on an edit.** Recommended: offer it. `tolerate` is the owner's principle, and the Fails mark already tells a reader that a word does not fit.
 3. **Change controls on a protected concept, for an admin.** Recommended: show them, and let the operation's refusal (CH47) explain. Hiding them needs the Explorer to read the protected state on every page, and the refusal already says what happened.
