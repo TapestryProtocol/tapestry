@@ -21,10 +21,12 @@ import Parts from './Parts';
 import { Bars } from './Reading';
 import SeenFromSwitch from './SeenFromSwitch';
 import { Card } from './ds/Card';
+import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
 import { Sentence } from './ValidationNodes';
 import WordTabs from './WordTabs';
 import { IN, failureOf, readAnswer, useReadOne } from './readAll';
 import { useTrailLinks } from './useTrail';
+import useDeleteWord from './useDeleteWord';
 
 /**
  * /explorer/node/{key}: one word's or non-word node's page shell (tapestry-explorer-read #5, #6;
@@ -38,6 +40,10 @@ import { useTrailLinks } from './useTrail';
  * With ?advanced in its address (advancedOf; ADR tapestry-explorer-nodes/0004 Decision 3) the page is the node's
  * Advanced: once the head reads, AdvancedShell stands in place of the word's or non-word node's shell, with the same
  * kind line and title, and no check read, no tab of the node page and no switch.
+ *
+ * Deleting the word (tapestry-explorer-change #7; ADR tapestry-explorer-change/0007 Decisions 1 and 2): a word's head
+ * (CheckedWord, UncheckedWord) holds "Delete {name}…" at the right end of its title row when useDeleteWord shows it,
+ * and its confirm card under the head, over the tabs. A non-word node and Advanced hold neither.
  */
 
 const PAGE = '/api/tapestry/graph/list-validation-nodes';
@@ -63,9 +69,10 @@ function wordHeadOf(data) {
   return { kind, sentence };
 }
 
-function Head({ data, fail, seen, onChooseSeen }) {
+function Head({ data, fail, seen, onChooseSeen, del = null }) {
   const concepts = Array.isArray(data.concepts) ? data.concepts : [];
   const { kind: kindValue, sentence: sentenceValue } = wordHeadOf(data);
+  const name = named(data.node && data.node.name);
   return (
     <>
       <div className="explorer-head">
@@ -73,6 +80,7 @@ function Head({ data, fail, seen, onChooseSeen }) {
         <div className="explorer-title-row">
           <h1 className="h2">{named(data.node && data.node.name)}</h1>
           {concepts.length > 1 && <SeenFromSwitch concepts={concepts} seen={seen} onChoose={onChooseSeen} />}
+          {del && del.shown ? <DeleteControl name={name} open={del.open} onPress={del.press} controlRef={del.controlRef} /> : null}
         </div>
         <p className="body-small explorer-sentence">{sentenceValue}</p>
         {concepts.length === 1 && (
@@ -81,6 +89,19 @@ function Head({ data, fail, seen, onChooseSeen }) {
           </p>
         )}
       </div>
+      {del && del.shown && del.open ? (
+        <ConfirmDelete
+          name={name}
+          phase={del.phase}
+          outcome={del.outcome}
+          heldConcept={del.heldConcept}
+          titleRef={del.titleRef}
+          placeRef={del.placeRef}
+          onDelete={del.confirm}
+          onKeep={del.keep}
+          onTryAgain={del.retry}
+        />
+      ) : null}
       {fail && (
         <div className="explorer-title-fail">
           <p className="explorer-title-fail-reason">
@@ -95,15 +116,16 @@ function Head({ data, fail, seen, onChooseSeen }) {
 }
 
 // A word with a row: the check read runs for both the head's title-fail block and Overview's marks.
-function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus }) {
+function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role }) {
   const check = useReadOne(CHECK, { node: nodeKey, pov: 'everyone' }, (answer) => (Array.isArray(answer.checks) ? answer : null), onReadStatus);
   const answer = check.state === IN ? check.value : null;
   const rows = answer ? orderChecks(data.validationNodes, answer.checks).map((c, i) => ({ node: data.validationNodes[i], check: c })) : [];
   const fail = answer ? titleFail(rows, seen, answer, WORDS) : null;
   const title = named(data.node && data.node.name);
+  const del = useDeleteWord({ nodeKey, data, role, name: title, onReadStatus });
   return (
     <>
-      <Head data={data} fail={fail} seen={seen} onChooseSeen={onChooseSeen} />
+      <Head data={data} fail={fail} seen={seen} onChooseSeen={onChooseSeen} del={del} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
       <Outlet context={{ nodeKey, data, seen, check, onReadStatus }} />
     </>
@@ -111,11 +133,12 @@ function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus
 }
 
 // A word with no row: nothing checks it, and the check read is not sent.
-function UncheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus }) {
+function UncheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role }) {
   const title = named(data.node && data.node.name);
+  const del = useDeleteWord({ nodeKey, data, role, name: title, onReadStatus });
   return (
     <>
-      <Head data={data} fail={null} seen={seen} onChooseSeen={onChooseSeen} />
+      <Head data={data} fail={null} seen={seen} onChooseSeen={onChooseSeen} del={del} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
       <Outlet context={{ nodeKey, data, seen, check: null, onReadStatus }} />
     </>
@@ -159,7 +182,7 @@ export default function WordPage() {
 }
 
 function OneWord({ nodeKey }) {
-  const { onReadStatus } = useOutletContext();
+  const { onReadStatus, role } = useOutletContext();
   const { here } = useTrailLinks();
   const { graphKey, tapestryName, heldConceptKeys, leaveTapestry } = useGraph();
   const [search] = useSearchParams();
@@ -291,7 +314,7 @@ function OneWord({ nodeKey }) {
     body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word tab={advTab} from={keptFrom} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'word') {
     const Word = activePage.data.validationNodes.length ? CheckedWord : UncheckedWord;
-    body = <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} />;
+    body = <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} role={role} />;
   }
 
   return (

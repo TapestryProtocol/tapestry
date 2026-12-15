@@ -115,3 +115,11 @@ tapestry-explorer-lib: 8 passed, 0 failed
 ```
 
 DN2's cases that ask for no call pass now and are guards. Its cases that ask for one dry run fail until the page sends it.
+
+## Corrections made at Implementation
+
+Three fixes to the copied harness in `test/tapestry-explorer-delete-node.test.js`, made before any of its tests had run against the built page. None changes what a test asks.
+
+1. **`failure()`** looked "Try again" up by X33's whole row, a list, so it never found the button. It now uses the row's first string, as story 4's tests do inline.
+2. **DN3 and DN4** compared the focused element by identity, but each commit gives the tree new nodes. They now compare its type and its words, as story 4's suite does.
+3. **`panelOf`** read a panel's title only from a heading. It now reads `.explorer-failure-title` first, the line `ChangeFailure` draws. So the plan's line above, that each failure stands "as a role `alert` with a heading", reads: a role `alert` with its title in `.explorer-failure-title`.

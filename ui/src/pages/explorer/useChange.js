@@ -7,8 +7,11 @@ import { useToast } from './ToastContext';
  * body and the session's cookie, as src/operations/http.js requires. One call at a time. Starting a change takes the
  * toast away (design guide, "The toast": the next change). send resolves to explorerChange.answerOf's reading of the
  * answer, which never carries the operation's own words.
+ *
+ * With { keepToast: true } the call is a check, not a change (ADR tapestry-explorer-change/0007 Decision 8): a word's
+ * page asks delete-node's dry run whether "Delete {name}…" shows, and that leaves the toast as it is.
  */
-export default function useChange(path) {
+export default function useChange(path, { keepToast = false } = {}) {
   const [state, setState] = useState('idle');
   const busy = useRef(false);
   const live = useRef(true);
@@ -17,7 +20,7 @@ export default function useChange(path) {
   const send = useCallback(async (inputs) => {
     if (busy.current) return null;
     busy.current = true;
-    clear();
+    if (!keepToast) clear();
     setState('sending');
     let status = 0;
     let body = null;
@@ -37,6 +40,6 @@ export default function useChange(path) {
     busy.current = false;
     if (live.current) setState('idle');
     return answerOf(status, body, failed);
-  }, [path, clear]);
+  }, [path, clear, keepToast]);
   return { state, sending: state === 'sending', send };
 }

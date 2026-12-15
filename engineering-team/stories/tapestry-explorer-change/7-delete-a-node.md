@@ -57,3 +57,14 @@ The Explorer writes through `delete-node`, first with `dryRun: true`. Each handl
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0007-delete-a-node.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/7-delete-a-node.test-plan.md`
 - Review: (filled in after Review phase)
+
+## Deviations
+
+- `useDeleteWord` returns `{ shown, open, press, keep, phase, outcome, retry, confirm, titleRef, controlRef, placeRef, heldConcept }`, not the names ADR 0007's Implementation notes list. `phase` is reading, confirm, sending or failed; `heldConcept` is CH47's concept, chosen as Decision 5 rules.
+- When the blocked panel or a refusal takes the card's place, focus moves to that panel's wrapper (`.explorer-confirm-place`, `tabIndex` -1), because the card's title it was on is gone. Esc there closes it, as Decision 2 says. The guide names focus only for the card's title and the control.
+- The blocked panel and every refusal stand outside the `Card`, in its place, with `ChangeFailure`'s look; their title is ChangeFailure's `.explorer-failure-title` line, not a heading.
+- The check keeps its last answer while the page reads the word again, so a re-read leaves the control as it was until the new dry run answers. With no answer yet, there is no control (DN1).
+- Three fixes to this story's own page suite, made before any of its tests had run against the built page, each a defect of the copied harness and not a change to what it asks:
+  1. `failure()` looked "Try again" up by X33's whole row, a list, so it never found it; it now uses the row's first string, as story 4's tests do inline.
+  2. DN3 and DN4 compared the focused element by identity, but each commit gives the tree new nodes; they now compare its type and words, as story 4's suite does.
+  3. `panelOf` read a panel's title from a heading; it now reads `.explorer-failure-title` first, the line `ChangeFailure` draws.

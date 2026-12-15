@@ -31,6 +31,16 @@
  *   withoutRequired(problems, sectionKey, field) the problems without the field's required problem
  *   keepOrder(previous, entries)                the entries in the order the form opened with
  *
+ * Story tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007 Decisions 1 and 3 to 5) adds deleting a node:
+ *   deleteAsks(role, data)                      whether a word's page asks delete-node's dry run if it may show
+ *                                               "Delete {name}…": a writer, one of the instance's own words, an element
+ *   deleteShown(answer)                         whether that dry run's answer shows the control: would-delete or blocked
+ *   deleteRows(data)                            the confirm card's list: { rows, more }, ten rows at most
+ *   DELETE_ROWS_SHOWN                           those ten
+ *   blockedFills(reason)                        CH137's { count, first } from a holds-elements reason
+ *   deleteOutcome(answer)                       what a dry run's or a delete's answer means: confirm, blocked, deleted,
+ *                                               gone, gate, held, unreached or refused (never the operation's words)
+ *
  * The problem lines are the design guide's table. src/lib/explorerWords.js holds the same sentences as PROBLEM_LINES for
  * the words test; both are held to the guide by test/tapestry-explorer-change-lib.test.js (CL8, CW3). The limit words,
  * which the guide leaves "in words", are the test plan's, accepted at its gate.
@@ -170,7 +180,8 @@ function answerOf(status, body, networkError) {
   const b = isObject(body) ? body : null;
   const code = b && typeof b.code === 'string' ? b.code : null;
   if (status >= 200 && status <= 299 && b && b.success === true) return { kind: 'done', data: b.data === undefined ? null : b.data };
-  if (code === 'protected-concept') return { kind: 'held' };
+  // A held change keeps the protected concepts the refusal names, when it names them as a list (ADR 0007 Decision 5).
+  if (code === 'protected-concept') return Array.isArray(b.concepts) ? { kind: 'held', concepts: b.concepts.filter((c) => typeof c === 'string') } : { kind: 'held' };
   if ((status === 401 || status === 403) && (!code || GATE_CODES.includes(code))) return { kind: 'gate', status };
   if (code && FIELD_CODES.includes(code) && b && Array.isArray(b.problems) && b.problems.length) {
     return { kind: 'fields', code, problems: b.problems.filter(isObject) };
@@ -471,7 +482,87 @@ function keepOrder(previous, entries) {
   return [...known, ...list.filter((e) => !order.includes(e.field))];
 }
 
+// ── deleting a node (story tapestry-explorer-change #7; ADR tapestry-explorer-change/0007) ──
+
+/** The places a node may take on a word's page; only an element is one delete-node may take (Decision 1). */
+const DELETABLE_PLACE = 'element';
+const DELETE_ROWS_SHOWN = 10;
+
+/** Whether the page asks delete-node's dry run: a writer, the instance's own word, its place an element (Decision 1). */
+function deleteAsks(role, data) {
+  if (!canChange('owner-and-admins', role) || !isObject(data)) return false;
+  const own = isObject(data.node) && data.node.own === true;
+  return own && isObject(data.place) && data.place.as === DELETABLE_PLACE;
+}
+
+/** Whether the dry run's answer shows "Delete {name}…": the operation would take the word, or names what blocks it. */
+function deleteShown(answer) {
+  if (!isObject(answer) || answer.kind !== 'done' || !isObject(answer.data)) return false;
+  return answer.data.outcome === 'would-delete' || answer.data.outcome === 'blocked';
+}
+
+/** A node end of a row: its name, and its key for a node with none (the page cuts it to 8). */
+const endOf = (node) => ({ name: isObject(node) && typeof node.name === 'string' && node.name !== '' ? node.name : null, key: isObject(node) && typeof node.tapestryKey === 'string' ? node.tapestryKey : null });
+
+/**
+ * The confirm card's list (Decision 3): one row for each relationship in the answer's order, its ends by its direction,
+ * then the tags row when there are tags. A tag's relationship runs from or to the tag, which stands by its type. Past
+ * DELETE_ROWS_SHOWN rows, the rest is counted in `more`.
+ */
+function deleteRows(data) {
+  const d = isObject(data) ? data : {};
+  const rows = (Array.isArray(d.relationships) ? d.relationships : []).filter(isObject).map((r) => {
+    const near = isObject(r.tag) ? { tag: typeof r.tag.type === 'string' ? r.tag.type : '' } : { self: true };
+    const far = endOf(r.node);
+    const out = r.direction !== 'in';
+    return { kind: 'relationship', from: out ? near : far, type: typeof r.type === 'string' ? r.type : '', to: out ? far : near };
+  });
+  const tags = Number.isInteger(d.tags) && d.tags > 0 ? d.tags : 0;
+  if (tags) rows.push({ kind: 'tags', n: tags });
+  return { rows: rows.slice(0, DELETE_ROWS_SHOWN), more: Math.max(0, rows.length - DELETE_ROWS_SHOWN) };
+}
+
+/** CH137's fills from a holds-elements reason (Decision 4): "1 node" or "{n} nodes", and the first two names. */
+function blockedFills(reason) {
+  const r = isObject(reason) ? reason : {};
+  const n = Number.isInteger(r.count) && r.count > 0 ? r.count : 0;
+  const count = n === 1 ? '1 node' : `${n.toLocaleString('en-US')} nodes`;
+  const names = (Array.isArray(r.nodes) ? r.nodes : []).filter(isObject).slice(0, 2).map((x) => {
+    const e = endOf(x);
+    return e.name !== null ? e.name : cut8(e.key);
+  });
+  return { count, first: names.join(' and ') };
+}
+
+/** The first concept an answer names, as { concept, name }, or null. */
+function firstConcept(data) {
+  const c = (Array.isArray(data.concepts) ? data.concepts : []).find((x) => isObject(x) && typeof x.concept === 'string');
+  return c ? { concept: c.concept, name: typeof c.name === 'string' ? c.name : null } : null;
+}
+
+/** What a dry run's or a delete's answer means (Decision 5), from answerOf's reading; never the operation's words. */
+function deleteOutcome(answer) {
+  const a = isObject(answer) ? answer : { kind: 'unreached' };
+  if (a.kind === 'gate') return { kind: 'gate', status: a.status };
+  if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
+  if (a.kind === 'unreached') return { kind: 'unreached' };
+  if (a.kind !== 'done') return { kind: 'refused', code: typeof a.code === 'string' ? a.code : null };
+  const d = isObject(a.data) ? a.data : {};
+  if (d.outcome === 'would-delete') return { kind: 'confirm', data: d };
+  if (d.outcome === 'blocked') {
+    const reason = (Array.isArray(d.reasons) ? d.reasons : []).find((x) => isObject(x) && x.code === 'holds-elements');
+    return reason ? { kind: 'blocked', reason } : { kind: 'refused', code: null };
+  }
+  if (d.outcome === 'deleted') {
+    const change = isObject(d.change) && typeof d.change.id === 'string' ? { id: d.change.id } : null;
+    return { kind: 'deleted', concept: firstConcept(d), letterRemains: d.letterRemains === true, change };
+  }
+  if (d.outcome === 'already-gone') return { kind: 'gone', concept: firstConcept(d) };
+  return { kind: 'refused', code: null };
+}
+
 module.exports = {
   canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
   descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
+  deleteAsks, deleteShown, deleteRows, DELETE_ROWS_SHOWN, blockedFills, deleteOutcome,
 };

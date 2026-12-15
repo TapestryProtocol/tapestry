@@ -602,7 +602,7 @@ const cardsIn = (scope) => all(scope, (x) => !!x && typeof x === 'object' && !!x
 function failure(tree, sentence) {
   const alerts = visibleAll(tree, (x) => x.props.role === 'alert' && flat(vtext(x)).includes(sentence));
   const a = alerts.find((x) => !alerts.some((y) => y !== x && contains(x, y))) || null;
-  return { alert: a, retry: a ? buttonNamed(a, W().X33) : null };
+  return { alert: a, retry: a ? buttonNamed(a, W().X33[0]) : null };
 }
 function bodyRows(tree) {
   return visibleAll(tree, isRow).filter((r) => all(r, isDataCell).length > 0).map((r) => {
@@ -760,12 +760,14 @@ const deletes = (p) => p.f.calls.filter((c) => c.kind === 'delete');
 const deleteCalls = (p) => p.f.calls.filter((c) => c.op === 'delete-node');
 const rowsOf = (scope) => visibleAll(scope, (x) => x.type === 'li').map((li) => flat(vtext(li)));
 const order = (tree, x) => all(tree, () => true).indexOf(x);
+// Focus is read by what the focused element is, as story 4's suite reads it: each commit gives the tree new nodes.
+const focusedOn = (p, type, words) => { const f = lastFocus(p); return !!f && f.type === type && flat(vtext(f)) === words; };
 const secretShown = (tree) => flat(vtext(tree)).includes(SECRET) || flat(vtext(tree)).includes('delete-node');
-/** The alert in the card's place, with its heading. */
+/** The alert in the card's place, with its title: ChangeFailure's `.explorer-failure-title`, or a heading. */
 function panelOf(tree) {
   const a = alertOf(tree);
   if (!a) return null;
-  const h = visibleAll(a, (x) => /^h[1-6]$/.test(x.type))[0] || null;
+  const h = visibleAll(a, (x) => hasClass(x, 'explorer-failure-title') || /^h[1-6]$/.test(x.type))[0] || null;
   return { alert: a, title: h ? flat(vtext(h)) : null, words: flat(vtext(a)) };
 }
 async function openCard(p, name = 'Rover', what = 'DN') {
@@ -855,7 +857,7 @@ test('DN3: the confirm card lists what a fresh dry run returns, under its focuse
     else {
       if (title.type !== 'h2') wrong.push(`the title is an h2; got ${title.type}`);
       if (title.props.tabIndex !== -1) wrong.push('the title takes focus (tabIndex -1)');
-      if (lastFocus(p) !== title) wrong.push('focus goes to the card\'s title');
+      if (!focusedOn(p, 'h2', fill(W().CH55, { name: 'Rover' }))) wrong.push('focus goes to the card\'s title');
     }
     if (!hasText(card, fill(W().CH56, { name: 'Rover' }))) wrong.push(`"${fill(W().CH56, { name: 'Rover' })}" (CH56) leads the list`);
     const want = ['Rover LIVES_ON the farm', 'Rover CHILD_OF Bella', 'Max FRIEND_OF Rover', '1 tag'];
@@ -898,7 +900,7 @@ test('DN4: Keep, Esc and the control again each close the card, send nothing, an
       else {
         if (String(c.props['aria-expanded']) !== 'false') wrong.push(`${how}: the control reads as closed`);
         if (hasClass(c, 'explorer-control-open')) wrong.push(`${how}: the control loses its open look`);
-        if (lastFocus(p) !== c) wrong.push(`${how}: focus returns to the control`);
+        if (!focusedOn(p, 'button', fill(W().CH14, { name: 'Rover' }))) wrong.push(`${how}: focus returns to the control`);
       }
       if (p.f.calls.length !== before) wrong.push(`${how} sends nothing; got ${show(p.f.calls.slice(before).map((x) => x.kind))}`);
     });
