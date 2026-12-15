@@ -38,7 +38,7 @@ We chose **Option A** because it needs no knowledge of any operation, keeps ever
 5. **A page refused or failing.** Stdout holds that page's answer as a single call prints it, the exit code is the single call's (1 refused, 3 failed), and stderr has the single call's lines and then one that names the page and how many pages were read before it. The same holds when the call doesn't reach the instance (it can't be reached, or times out): the CLI's message for that, then the page line. The pages already read are not printed.
 6. **A repeated cursor.** A cursor the loop has already sent, the one given with `--cursor` included, ends the call as a failure: exit 3, nothing on stdout, and stderr says the instance repeated a cursor on that page.
 7. **The bound.** Reading `--max-pages` pages with a cursor still to follow ends the call as a failure: exit 3, nothing on stdout, and stderr gives the count and says to raise `--max-pages`. The CLI holds the pages in memory until it prints them, so the bound also bounds that.
-8. **The help.** The help of `tapestry` and the set-up page give both flags on a line of their own, after "Before the command". An operation's `--help` gives a line on `--all-pages` when the operation takes a cursor. The README names both.
+8. **The help.** The help of `tapestry` and the set-up page give both flags on a line of their own, after "Before the command". An operation's `--help` gives a line on `--all-pages` when the operation takes a cursor. The README and the skill name both.
 9. **Not changed.** The server, its page limits, every operation and declaration, the command inside the instance (`src/operations/cli.js`, `bin/tapestry.js`), and `parseFlags` and `resolveValues` in `clients/cli/src/flags.js`. A run without `--all-pages` sends and prints what it did before.
 
 ## Consequences
@@ -46,7 +46,7 @@ We chose **Option A** because it needs no knowledge of any operation, keeps ever
 - An agent gets every page of a paged operation in one call, and reads the totals from the last element of `data`.
 - The answer's shape differs from a single call's: `data` is a list of pages, not one page. An agent that passes `--all-pages` reads it that way; one that doesn't sees no change.
 - A long walk is one long run. Each page waits for the last, as an agent's own loop would, so a call over many pages takes as long as those many calls.
-- The skill does not name the flags yet. SK3 holds the skill to `GLOBAL_FLAGS` and not to `PAGING`; the change that adds the skill's sentence on the flag also adds `PAGING` to SK3, and SK3's step over global flags in a shown command learns that `--all-pages` takes no value.
+- The skill names both flags, in "Answers, refusals and exit codes" and in its Check lines on following `cursor`. SK3 holds it to `PAGING` as it does to `GLOBAL_FLAGS`, and steps over `--all-pages`, which takes no value, in a command the skill shows.
 - Option C stays open: a hint from the server could later let the CLI merge, beside this list.
 - **Firmware reinstall required?** No: no concept changes.
 
@@ -57,11 +57,11 @@ We chose **Option A** because it needs no knowledge of any operation, keeps ever
 - `clients/cli/src/main.js`: `run` refuses `--all-pages` for the CLI's own commands. `operation` refuses it for a group's listing and for an operation with no `cursor` input (after help, before `resolveValues`). The single call's answer handling moves into one function, used by the single call and by each page of the loop, which sits beside it in `operation`.
 - `clients/cli/src/operations.js`: `ownCommands` gives the paging line; `helpFor` gives the `--all-pages` line for an operation with a `cursor` input.
 - `clients/cli/README.md`: the flags under "Use", and "Output" says what stdout holds with `--all-pages`.
+- `clients/cli/skill/SKILL.md`: a sentence in "Answers, refusals and exit codes", and a clause in each Check line that says to follow `cursor`; SK3 in `test/external-cli.test.js` learns `PAGING`.
 - Tests: `test/external-cli.test.js` against the stand-in server, with a fixture operation that pages; `test/operations/all-pages-agent-through-cli.test.js` against the real catalog over the misfits graph.
 
 ## Out of scope
 
 - Merging pages, by shape or by a hint (Options B and C).
-- The skill's sentence on the flag, and SK3's check of `PAGING` (Consequences).
 - The command inside the instance gaining the flag.
 - Fetching pages in parallel, and resuming a loop that stopped.

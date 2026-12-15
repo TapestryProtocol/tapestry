@@ -28,7 +28,7 @@ As an owner or admin agent, I want to put `--all-pages` before a paged operation
 - [ ] AC6. A bound on pages. `--max-pages <n>` goes with `--all-pages`; it is a whole number from 1, and 1000 when it is left out. When the loop has read `<n>` pages and a cursor is still to follow, the call ends as a failure: exit 3, nothing on stdout, and stderr gives the count and says to raise `--max-pages`. A value that isn't a whole number from 1, `--max-pages` with no value, `--max-pages` without `--all-pages`, and `--all-pages` with a value, each exit 2 and send nothing to the operation's route.
 - [ ] AC7. Nothing else changes. Without `--all-pages`, a paged operation's call sends one request, and stdout is the instance's answer as it came, its `cursor` included.
 - [ ] AC8. The whole graph's misfits in one call. Over a graph whose whole-graph `graph list-misfits` takes more than one page at a small `limit`, served by the real catalog, one CLI call with `--all-pages` returns every page, and its last element's counts equal those a loop of single calls reaches; each page equals that loop's page.
-- [ ] AC9. The help names the flags. `tapestry help`, and the set-up page it shows before a key or an instance is set, name `--all-pages` and `--max-pages <n>`. An operation's `--help` names `--all-pages` when the operation takes a cursor. The CLI's README names both flags.
+- [ ] AC9. The help names the flags. `tapestry help`, and the set-up page it shows before a key or an instance is set, name `--all-pages` and `--max-pages <n>`. An operation's `--help` names `--all-pages` when the operation takes a cursor. The CLI's README names both flags, and so does the skill (`clients/cli/skill/SKILL.md`): in "Answers, refusals and exit codes", and where its Check lines tell an agent to follow `cursor`. SK3 holds the skill to the paging flags.
 - [ ] AC10. The server stays as it is. Nothing under `src/` or `bin/` changes: no operation, route or page limit, and not the command inside the instance. `parseFlags` and `resolveValues` in `clients/cli/src/flags.js` stay as they are, so tests K10 and K13 still hold them to the internal command's copies.
 
 ## Concepts touched
@@ -40,7 +40,6 @@ None. The CLI reads each operation's entry in the instance's list (`GET /api/tap
 - Merging the pages by each answer's shape (`elements` joined, counts taken from the last). The CLI knows no answer's shape (ADR graph-operations-foundation/0006); ADR graph-operations-first-slice/0129 says why.
 - Fetching pages in parallel, or resuming a loop that stopped partway. A loop that stops prints the answer of the page that stopped it, so the agent can go on by hand from the last cursor it holds.
 - The command inside the instance (`src/operations/cli.js`) gaining the same flag.
-- The skill's sentence on the flag (`clients/cli/skill/SKILL.md`, "Answers, refusals and exit codes" and the Check section's lines on `graph list-misfits`). Another open change edits the same file, so the sentence comes in a change of its own after that one merges. SK3 in `test/external-cli.test.js` holds the skill to the CLI's global flags; it gains the paging flags with that change.
 
 ## Open questions
 

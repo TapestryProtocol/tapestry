@@ -7,7 +7,7 @@
 ## Quality gates (run by the reviewer, not trusted)
 
 - [ ] `npm test`: not run. A live instance runs beside the checkout on this machine, so the full gate isn't run here; the pull request's CI runs it. No `npm run gate:status` line exists for this review.
-- [x] **Run 1, the scoped gate at HEAD,** through the book's safe wrapper (stubbed `curl` and `docker` first on PATH, a conf path that names no file, `TAPESTRY_CONTAINER` unset), two at a time, over eight suites: **`SUITES 8  FAILED 0`**. external-cli 66 passed, 0 failed, 0 skipped (PG1 to PG11, K10, K13 and SK1 to SK5 among them); all-pages-agent-through-cli 1/0/0 (XA1); list-misfits-agent-through-cli 1/0/0; help-matches-answers 24/0/0; named-profiles-agent-through-cli 20/0/0; input-from-a-file-agent-through-cli 32/0/0; local-trust-agent-through-cli 4/0/0. `test/harness-lint.test.js` exits 0 under the wrapper with an empty log (see Harness friction); run through its `run()` under the same guards: 85 passed, 0 failed.
+- [x] **Run 1, the scoped gate at HEAD,** through a wrapper (stubbed `curl` and `docker` first on PATH, a conf path that names no file, `TAPESTRY_CONTAINER` unset), two at a time, over eight suites: **`SUITES 8  FAILED 0`**. external-cli 66 passed, 0 failed, 0 skipped (PG1 to PG11, K10, K13 and SK1 to SK5 among them); all-pages-agent-through-cli 1/0/0 (XA1); list-misfits-agent-through-cli 1/0/0; help-matches-answers 24/0/0; named-profiles-agent-through-cli 20/0/0; input-from-a-file-agent-through-cli 32/0/0; local-trust-agent-through-cli 4/0/0. `test/harness-lint.test.js` exits 0 under the wrapper with an empty log (see Harness friction); run through its `run()` under the same guards: 85 passed, 0 failed.
 - [x] **Run 2, the two new suites at the tests-only commit `8cf20bade`,** from an export of that commit's tree outside the checkout, through the same wrapper: **`SUITES 2  FAILED 2`**. external-cli 56 passed, 10 failed: PG1 to PG9 and PG11 fail, and PG10, which holds the old single-call behaviour, passes. XA1 fails. This is the run the test plan's Verification section asks the review to record.
 - [x] `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`, exit 0, before this file was written.
 - [x] `git diff --stat origin/staging...HEAD -- src bin` prints nothing (AC10).
@@ -79,7 +79,7 @@ None.
 
 ### Harness friction
 
-1. As in earlier reviews this book: the safe wrapper runs each suite as `node <file>`, and `test/harness-lint.test.js` exports only `run()` with no `require.main` block, so under the wrapper it runs no test and exits 0 with an empty log. It was run through `run()` here. The gate's registry runs it through `run()`, so the gate is unaffected.
+1. As in earlier reviews: the wrapper runs each suite as `node <file>`, and `test/harness-lint.test.js` exports only `run()` with no `require.main` block, so under the wrapper it runs no test and exits 0 with an empty log. It was run through `run()` here. The gate's registry runs it through `run()`, so the gate is unaffected.
 
 ## Verdict
 **PASS**
@@ -101,7 +101,7 @@ This round reads the whole diff again, not only the two lines `e53f59f63` change
 ## Quality gates (run by the reviewer, not trusted)
 
 - [ ] `npm test`: not run, for the reason round 1 gives. No `npm run gate:status` line exists for this round.
-- [x] **The scoped gate at HEAD,** through the book's safe wrapper (stubbed `curl` and `docker`, a conf path that names no file, `TAPESTRY_CONTAINER` unset), two at a time, the same eight suites: **`SUITES 8  FAILED 0`**. external-cli 66 passed, 0 failed, 0 skipped; all-pages-agent-through-cli 1/0/0; list-misfits-agent-through-cli 1/0/0; help-matches-answers 24/0/0; named-profiles-agent-through-cli 20/0/0; input-from-a-file-agent-through-cli 32/0/0; local-trust-agent-through-cli 4/0/0. `test/harness-lint.test.js` again exits 0 with an empty log under the wrapper; its `run()`, called under the same stubs: 85 passed, 0 failed.
+- [x] **The scoped gate at HEAD,** through a wrapper (stubbed `curl` and `docker`, a conf path that names no file, `TAPESTRY_CONTAINER` unset), two at a time, the same eight suites: **`SUITES 8  FAILED 0`**. external-cli 66 passed, 0 failed, 0 skipped; all-pages-agent-through-cli 1/0/0; list-misfits-agent-through-cli 1/0/0; help-matches-answers 24/0/0; named-profiles-agent-through-cli 20/0/0; input-from-a-file-agent-through-cli 32/0/0; local-trust-agent-through-cli 4/0/0. `test/harness-lint.test.js` again exits 0 with an empty log under the wrapper; its `run()`, called under the same stubs: 85 passed, 0 failed.
 - [x] `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`, exit 0, before this round was written.
 - [x] `git diff --stat origin/staging...HEAD -- src bin` prints nothing (AC10). `parseFlags` and `resolveValues` appear in the diff only as hunk context.
 - _Lint, typecheck, build: not configured._
@@ -147,7 +147,7 @@ None.
 
 ### Harness friction
 
-1. Still open from round 1: under the safe wrapper, which runs each suite as `node <file>`, `test/harness-lint.test.js` runs no test and exits 0 with an empty log, since it exports `run()` and has no `require.main` block. It was run through `run()` here. The gate's registry calls `run()`, so the gate is unaffected.
+1. Still open from round 1: under the wrapper, which runs each suite as `node <file>`, `test/harness-lint.test.js` runs no test and exits 0 with an empty log, since it exports `run()` and has no `require.main` block. It was run through `run()` here. The gate's registry calls `run()`, so the gate is unaffected.
 
 ## Verdict
 **PASS**
