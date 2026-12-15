@@ -420,7 +420,7 @@ It compares the result with each state in Light, Dark and at 760 px before handi
 - CH47's `{concept}` is the typed name, even when the protected concept the refusal names is another.
 - `update-concept`'s `key-in-use` doesn't carry `holder` yet.
 - The box lists at most 50 rows and counts the rest, as story 5's does.
-- The element form's own differences from its drawing (Decision 12's table) remain unless the owner chooses otherwise.
+- The element form's own differences from its drawing (Decision 12's table) were removed by owner decision 1: the shared change-form rules now follow both drawings, including the prose-width Description box under 1024 px (review 1, fixed in dd18a66f9).
 
 **Firmware reinstall required?** No. No concept definition changes.
 
@@ -469,7 +469,7 @@ It compares the result with each state in Light, Dark and at 760 px before handi
 - `ToastContext.jsx`: `at`.
 - `Toast.jsx`: `tick`.
 - `ElementsTable.jsx`: focus from `location.state`.
-- `explorer.css`: the `.explorer-concept-form` block (Decision 12).
+- `explorer.css`: no `.explorer-concept-form` block; the shared change-form rules serve both forms (Decision 12, as changed by owner decision 1 and review 1).
 - `ui/vite.config.js`: the alias and the includes.
 
 **Tests** belong to Phase 3. The Tester will want:

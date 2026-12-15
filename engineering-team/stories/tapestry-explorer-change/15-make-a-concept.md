@@ -1,6 +1,6 @@
 # Story 15: Make a concept
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
@@ -100,4 +100,4 @@ Small judgment calls made in Implementation (ADR 0015), one line each:
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0015-make-a-concept.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/15-make-a-concept.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-change/15-make-a-concept.md`

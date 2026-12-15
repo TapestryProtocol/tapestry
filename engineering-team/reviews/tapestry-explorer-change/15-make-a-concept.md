@@ -7,7 +7,7 @@
 **ADR:** `engineering-team/decisions/tapestry-explorer-change/0015-make-a-concept.md` (Accepted; owner decisions 1 to 4)
 **Test plan:** `engineering-team/stories/tapestry-explorer-change/15-make-a-concept.test-plan.md` (with "Changed during implementation")
 **Binding design:** `product-team/guides/tapestry-explorer-design-guide.md`, subsection "Making a concept" and decisions 22 to 24; words file section 4.9 (CH2, CH15 to CH17, CH26, CH27, CH32 to CH35, CH47, CH52 to CH54, CH63, CH64, CH144 to CH158, X127, L16); drawing `product-team/guides/tapestry-explorer-wireframes-phase2/NewConcept.dc.html`, read as CSS and markup, and its siblings `NewElement.dc.html` and `NameTaken.dc.html` for owner decision 1.
-**Verdict:** CHANGES_REQUESTED
+**Verdict:** CHANGES_REQUESTED in round 1; PASS in round 2 (below)
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -143,3 +143,95 @@ Two blocking issues, both small: the narrow text-area rule belongs to the shared
 ## On PASS (same commit)
 - [ ] Story `**Status:**` flipped to `Done` in place. (Not applicable: CHANGES_REQUESTED.)
 - [ ] Completion detection. (Not applicable.)
+
+## Round 2
+
+**Date:** 2026-12-15
+**Diff:** `git diff 370a35e19..a31ad0456`. The fix is `dd18a66f9` (`slug.js`, `NewConceptForm.jsx`, `explorer.css`, the story's Deviation). The Tester re-aimed NC18 in `a31ad0456` (test and test plan only). `8e57581dd` and `321ee8ba7` update stale wording (round-1 non-blocking 4). Two ledger rows arrived in the same range: `ledger/2026-12-15-live-suites-trust-any-7778.md` (round-1 harness friction 1) and `ledger/2026-12-15-name-box-second-line-muted.md` (round-1 non-blocking 3).
+**Verdict:** PASS
+
+All runs were made in a detached worktree (`/tmp/claude-1000/s/600391402919/scratchpad/review15b`), first at `dd18a66f9` and then at `a31ad0456`. `node_modules` and `ui/node_modules` were symlinked from the main checkout.
+
+### Round-1 items
+
+| Round-1 item | Asked | Result |
+|---|---|---|
+| Blocking 1, the narrow text-area rule | Move it into the shared change form | **Fixed.** `explorer.css:2823-2827` now has `.explorer .explorer-change-form .explorer-textarea { max-width: var(--container-prose) }` inside the `max-width: 1023px` block. It comes after the input's `max-width: none` (`:2820-2822`). These two rules have equal specificity, so order decides which wins. The `.explorer-concept-form` block is gone. No rule in `explorer.css` names `explorer-concept-form` now: `NewConceptForm.jsx:192` still passes the class, and nothing styles it. Only `NewElementForm.jsx` and `NewConceptForm.jsx` render a `ChangeForm`, so the rule reaches exactly the two forms owner decision 1 names. Measured in a browser (below). |
+| Blocking 2, `slug.js` escapes | Make the line byte-for-byte equal to `dtag.js`'s | **Fixed.** The `normalize('NFD')` line in `src/lib/slug.js` (line 15) has the same sha256 as `dtag.js:26` at `88d68a728` (`06e5f642…`), and `od -c` shows `̀-ͯ`. The whole `slug` function diffs clean against the old one, and the file has no non-ASCII bytes. |
+| Blocking 1's follow-on, NC18 | If the block empties, the Tester changes NC18 and records it in the test plan | **Done, in `a31ad0456`** (assessed below). At `dd18a66f9` alone, NC18 failed (17 of 18) on "explorer.css has a .explorer-concept-form block". That was a test-side fault, not a product fault. |
+| Non-blocking 2, the panel's name | Fill it from the name sent | **Fixed.** `NewConceptForm.jsx:158-159` gives `sentName = cleanName(last.current.name)` whenever a panel answer stands, and `sentKey = previewOf(sentName).key`. `sendChange` sets `last.current` before every send and clears `answer`, so a standing answer always belongs to `last.current`. All three panels and the retry panel use `sentName`. `previewOf(x).key` equals `previewOf(cleanName(x)).key` for padded, accented and `C++` names. Seen in the browser (below). |
+| Non-blocking 4, stale words | Update three lines | **Fixed** in `8e57581dd` and `321ee8ba7`: the epic line, the words-file header and CH158 no longer say "pending". |
+| Non-blocking 1, two ways to name a toast's page (`at` and `path`) | Optional | Not taken. Still non-blocking. |
+| Non-blocking 3 and harness friction 1 | `OPEN.md` / ledger rows | Filed as the two ledger rows above. |
+
+**The corrected Deviation** (`15-make-a-concept.md:94`) is accurate. No `.explorer-concept-form` block exists. The shared narrow block holds the text area at prose width. The class is passed but no rule names it. The three drawing lines it cites (`NewElement.dc.html:69`, `NameTaken.dc.html:100`, `NewConcept.dc.html:208`) are each the form's `<textarea class="inp">`, with an inline `max-width: var(--container-prose)`. An inline style beats the drawings' narrow `.nc-form .inp { max-width: none }` (`NewConcept.dc.html:61`), so in the drawings the text area keeps prose width under 1024 px.
+
+**The fix added nothing else.** `dd18a66f9` changes four lines of CSS, one line of `slug.js`, the panel's name in `NewConceptForm.jsx`, and the Deviation. Nothing else in `src/` or `ui/` changed. It adds no `console.log`, no commented-out code, no literal key and no new dependency.
+
+### NC18 after `a31ad0456`
+
+NC18 still guards the "Looks and reach" criterion, and it is stronger than before:
+- **Added:** the narrow-block value check for the text area, plus an order check that the text area's rule comes after the input's `max-width: none`. Round 1's bug would have failed it.
+- **Dropped:** the `.explorer-concept-form` block check, because owner decision 1 leaves no such block. Also dropped: the check that `NewConceptForm.jsx` passes that class, because no rule styles the class any more. The check that `ChangeForm` takes `className` stays.
+- **Widened:** "no motion" and "nothing red" used to read only the concept form's block. They now read every rule naming `explorer-change-form`, `-fields` or `-title`, and exempt only the failure panel.
+- **Recorded:** the change is change 9 in the test plan's "Changed during implementation", and the coverage row and the drawing-line row are updated to match.
+
+I broke `explorer.css` five ways in the worktree, ran NC18 against each version, and restored the file each time:
+
+| Broken version | NC18 |
+|---|---|
+| M1: the narrow text-area rule removed | fails: the text area's rule is missing from `@media (max-width: 1023px)` |
+| M2: the text-area rule moved before the input's rule | fails: the order check |
+| M3: `explorer.css` as at `370a35e19` (the round-1 bug) | fails: the text area's rule is missing from `@media (max-width: 1023px)` |
+| M4: a `transition` on `.explorer .explorer-change-form` | fails: "no motion in the change form" |
+| M5: `color: #ff0000` on `.explorer .explorer-change-title` | fails: "nothing red and no colour literal…" |
+
+With the file restored, NC18 passes and the suite passes 18 of 18.
+
+### Quality gates (run by reviewer)
+
+- [x] **Every `test/tapestry-explorer-*.test.js` suite** (63 suites) at `dd18a66f9`: 743 passed, 1 failed (NC18, above). At `a31ad0456`, which changes only the new-concept suite, that suite passes 18 of 18, so the 63 suites total **744 passed, 0 failed**. That is the same count as round 1.
+- [x] **The five new suites:** `concept-names-preview` 6/0, `lookup-name-concepts` 10/0, `create-concept-holder` 4/0, `tapestry-explorer-new-concept-lib` 10/0, `tapestry-explorer-new-concept` 18/0 (at `a31ad0456`).
+- [x] **The other named suites:** `lookup-name` 9/0, `create-concept` 48/0, `concept-names` 5/0, `help-matches-answers` 24/0.
+- [x] `bash scripts/harness-lint.sh` at `a31ad0456`: `harness-lint: clean (0 violations)`.
+- [ ] **The full `npm test` gate was not re-run this round.** Round 1's stack-free run (`20261215T210733Z-3144578-3e35`, label `reviewer-s15-stackfree`) traced all 45 of its failing suites to this machine, not to the diff. Since then, the code has changed in three files (`slug.js`, `NewConceptForm.jsx`, `explorer.css`) and the tests in one. Every suite that reads those files is in the runs above.
+- [x] **The UI build:** `npx vite build` of `dd18a66f9`'s `ui/` into a scratch directory produced `index-BVOO4PA0.js` and `index-BjLZflKd.css`, the same file names brain-fresh serves. So the browser check saw exactly this commit's page. (`a31ad0456` does not touch `ui/`.)
+
+### Browser check on brain-fresh, read-only
+
+The script is `/tmp/claude-1000/s/600391402919/scratchpad/rev15b-browser/check2.cjs`, the round-1 script with new measurements. Every GET was proxied to the container's loopback. Every non-GET was answered by the script and never reached the instance. The page sent three POSTs to `create-concept` (`{"name":"Gnu Herd"}` three times), and the script answered all three. brain-tapestry was not touched.
+
+The table shows each Description box's width with its computed max-width in brackets, then the Name box's width, all in px. "Card" is the card's width.
+
+| Window | Card | New-concept Description | New-element Description | Name, both forms | Side scroll |
+|---|---|---|---|---|---|
+| 1280 | 1232 | 768 (768) | 768 (768) | 480 (480) | 0 |
+| 1023 | 975 | 768 (768) | 768 (768) | 907 (none) | 0 |
+| 900 | 852 | 768 (768) | 768 (768) | 784 (none) | 0 |
+| 760 | 712 | 644 (768) | 644 (768) | 644 (none) | 0 |
+
+At 900 px in round 1, the new-element Description was 784 px wide with `max-width: none`. It is now 768 px, the same as the new-concept form and the drawings.
+
+**The failure panel's name** was checked by answering a send of "Gnu Herd" with a refusal, then typing "Wildebeest" into Name. For `key-in-use` with a holder, `key-in-use` without one, and `not-installed`, the panel still reads "The concept Gnu Herd was not made". Its sentence still names Gnu Herd and, for `key-in-use`, the key `dogHouse` (the holder's) or `gnuHerd` (the sent name's).
+
+**Not seen this round:** Dark mode, and a real write. The same gaps as round 1.
+
+### Findings
+
+**Blocking:** none.
+
+**Non-blocking:**
+1. **`engineering-team/decisions/tapestry-explorer-change/0015-make-a-concept.md:472`** (Implementation notes) still lists "`explorer.css`: the `.explorer-concept-form` block (Decision 12)". **`:423`** (Debt) still says "The element form's own differences from its drawing … remain unless the owner chooses otherwise", but owner decision 1 removed them. The story's Deviation records the first. Optional: a one-line note on each.
+2. **`ui/src/pages/explorer/NewConceptForm.jsx:192`** passes `className="explorer-concept-form"`, which no rule styles now. It is harmless, and useful as a hook, so leave it or drop it.
+3. Round-1 non-blocking 1 (the toast takes its page as `at` or as `path`) stands as before.
+
+**Harness friction:** none new.
+
+### Verdict
+**PASS**
+
+Both round-1 blocking items are fixed as asked. The panel now names the name that was sent. The re-aimed NC18 checks the shared rule and its order, and it fails on the round-1 bug. Every named suite passes at `a31ad0456`. In a browser, both forms' Description boxes stay at prose width at every width.
+
+### On PASS
+- [x] Story `**Status:**` set to `Done` in place, and its Linked artifacts Review line filled.
+- [ ] Completion detection: done and reported in the chat, as the template asks.
