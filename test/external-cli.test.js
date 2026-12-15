@@ -18,6 +18,8 @@
  *            K13 a value from a file, the same in both commands (story graph-operations-first-slice #115)   [AC3, AC5; ADR 0006 Decisions 1, 4, 6]
  *   I1–I16   the key, the instance, and who the agent is there; I16 the signer's process group [AC4]
  *   SK1–SK5  the skill; SK5 a value from a file (story graph-operations-first-slice #115)    [AC6]
+ *   PG1–PG11 --all-pages follows an operation's cursor and prints every page (story graph-operations-first-slice
+ *            #129, ADR graph-operations-first-slice/0129), against the instance PAGES and its operation graph pages
  *   P1–P5    the package, the version banner, the README, and staying out of the image    [ADR 0006 Decisions 1, 2, 9, 10]
  *   A1–A3    only the sign-in and /api/tapestry/, nothing signed but the challenge        [AC5] — last, over every request
  *
@@ -172,6 +174,41 @@ function catalog(extra = {}) {
 }
 const ADDED_LATER = { 'graph/added-later.js': declSource({ ...BASE, group: 'graph', name: 'added-later', summary: 'Added to one instance only' }) };
 
+/**
+ * A read that pages by a fixed plan (story graph-operations-first-slice #129). Page k answers { page, given, plan,
+ * cursor }: `given` is the cursor it was called with, and `cursor` is c<k> or null. three: c1, c2, null; one: null;
+ * refuse2 and fail2: page 2 is its declared refusal, or an error; repeat: c1, then c1 again; endless: c1, c2, … without
+ * end. A cursor that isn't c<k> is refused invalid-cursor.
+ */
+const PLANS = ['three', 'one', 'refuse2', 'fail2', 'repeat', 'endless'];
+const PAGED = {
+  'graph/pages.js': declSource({
+    ...BASE, group: 'graph', name: 'pages', summary: 'Answer pages by a fixed plan',
+    inputs: {
+      plan: { schema: { type: 'string', enum: PLANS }, required: true, description: 'Which pages to answer' },
+      cursor: { schema: { type: 'string' }, required: false, description: 'The cursor the last page answered' },
+    },
+    refusals: [
+      { code: 'not-found', status: 404, when: 'Page 2 of the plan refuse2' },
+      { code: 'invalid-cursor', status: 400, when: 'A cursor this read did not give' },
+    ],
+  }, {
+    head: `const { refusal } = require(${show(REFUSAL)});`,
+    run: `async run(inputs) {
+    ${COUNT('graph pages')}
+    const given = inputs.cursor === undefined ? null : inputs.cursor;
+    if (given !== null && !/^c[1-9][0-9]*$/.test(given)) throw refusal('invalid-cursor', 'That cursor is not one this read gave.');
+    const page = given === null ? 1 : Number(given.slice(1)) + 1;
+    if (inputs.plan === 'refuse2' && page === 2) throw refusal('not-found', 'There is no page 2.');
+    if (inputs.plan === 'fail2' && page === 2) throw new Error('page 2 broke on purpose');
+    const last = { three: 3, one: 1, refuse2: 3, fail2: 3 }[inputs.plan] || Infinity;
+    let cursor = page < last ? 'c' + page : null;
+    if (inputs.plan === 'repeat' && page >= 2) cursor = 'c1';
+    return { page, given, plan: inputs.plan, cursor };
+  }`,
+  }),
+};
+
 // ── Instances ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const children = [];
@@ -265,7 +302,9 @@ let INST2 = null; // a second instance, whose catalog has one more operation
 let HTML = null; // answers HTML: not an instance
 let TRAP = null; // where REDIRECT points; nothing may reach it
 let REDIRECT = null; // answers 302 to TRAP
+let PAGES = null; // the fixture catalog and graph pages, an operation that pages (story 129)
 let A = null; // the admin agent: its own home, its key file, INST
+let PA = null; // the admin agent on PAGES
 let OWN = null; // the owner, the same way
 let STR = null; // a key that signs in but is neither owner nor admin
 
@@ -275,7 +314,9 @@ async function setup() {
   HTML = await startInstance('html', { mode: 'html' });
   TRAP = await startInstance('trap', { mode: 'html' });
   REDIRECT = await startInstance('redirect', { mode: 'redirect', redirectTo: `${TRAP.url}/trap` });
+  PAGES = await startInstance('pages', { files: catalog(PAGED) });
   A = agent(INST, ADMIN);
+  PA = agent(PAGES, ADMIN);
   OWN = agent(INST, OWNER);
   STR = agent(INST, STRANGER);
 }
@@ -840,6 +881,149 @@ test('K12: an operation\'s own declared 403 is its refusal, not a sign that the 
   assert(!/neither its owner nor an admin|owner's only/i.test(r.stderr), `stderr must not say the key isn't allowed, when the operation itself refused; got ${show(tail(r.stderr))}`);
 });
 
+// ── PG: --all-pages follows an operation's cursor (story graph-operations-first-slice #129) ─────────────────────────
+
+const PAGES_ROUTE = '/api/tapestry/graph/pages';
+/** The requests a run sent to graph pages, each with its query's plan and cursor. */
+const pageCalls = (since) => since.filter((x) => x.path === PAGES_ROUTE).map((x) => {
+  const q = new URL(x.url, 'http://x').searchParams;
+  return { method: x.method, plan: q.get('plan'), cursor: q.get('cursor') };
+});
+const pageOf = (page, given, plan, cursor) => ({ page, given, plan, cursor });
+
+test('PG1: --all-pages follows three pages: one document with pages 3 and each page\'s data in order, exit 0, and the requests sent no cursor, then c1, then c2, one after another (story 129, AC1)', async () => {
+  const m = PAGES.mark();
+  const r = await cli(['--all-pages', 'graph', 'pages', '--plan', 'three'], PA);
+  assert(r.code === 0, `--all-pages over three pages exits 0; ${said(r)}`);
+  const j = json(r.stdout);
+  assert(j && r.stdout === `${JSON.stringify(j, null, 2)}${NL}`, `stdout is one JSON document, indented two spaces, alone; got ${show(tail(r.stdout, 300))}`);
+  const want = { success: true, pages: 3, data: [pageOf(1, null, 'three', 'c1'), pageOf(2, 'c1', 'three', 'c2'), pageOf(3, 'c2', 'three', null)] };
+  assert(same(j, want), `the three pages' data, whole and in order; got ${show(j)}`);
+  const calls = pageCalls(PAGES.since(m));
+  assert(same(calls, [{ method: 'GET', plan: 'three', cursor: null }, { method: 'GET', plan: 'three', cursor: 'c1' }, { method: 'GET', plan: 'three', cursor: 'c2' }]),
+    `one request a page, the same inputs each time, the cursors in turn; got ${show(calls)}`);
+});
+
+test('PG2: an operation that answers one page gives pages 1 (story 129, AC1)', async () => {
+  const m = PAGES.mark();
+  const r = await cli(['--all-pages', 'graph', 'pages', '--plan', 'one'], PA);
+  const j = json(r.stdout);
+  assert(r.code === 0 && same(j, { success: true, pages: 1, data: [pageOf(1, null, 'one', null)] }), `one page: pages 1, its data alone in the list; ${said(r)}`);
+  assert(pageCalls(PAGES.since(m)).length === 1, `one request; got ${show(pageCalls(PAGES.since(m)))}`);
+});
+
+test('PG3: --cursor with --all-pages starts from that cursor (story 129, AC2)', async () => {
+  const m = PAGES.mark();
+  const r = await cli(['--all-pages', 'graph', 'pages', '--plan', 'three', '--cursor', 'c1'], PA);
+  const j = json(r.stdout);
+  assert(r.code === 0 && same(j, { success: true, pages: 2, data: [pageOf(2, 'c1', 'three', 'c2'), pageOf(3, 'c2', 'three', null)] }), `from c1: pages 2 and 3; ${said(r)}`);
+  assert(same(pageCalls(PAGES.since(m)).map((c) => c.cursor), ['c1', 'c2']), `the first request sends the cursor given; got ${show(pageCalls(PAGES.since(m)))}`);
+});
+
+test('PG4: --all-pages with an operation that takes no cursor exits 2, says it does not page, and sends nothing to its route (story 129, AC3)', async () => {
+  const m = PAGES.mark();
+  const before = await runsOf(PAGES, 'graph echo-inputs');
+  for (const argv of [['--all-pages', 'graph', 'echo-inputs', '--text', 'hi'], ['--all-pages', 'graph', 'echo-inputs', '--text-file', path.join(tmp('xcli-nofile-'), 'missing.txt')]]) {
+    const r = await cli(argv, PA);
+    assert(r.code === 2 && /does not page/.test(r.stderr) && /graph echo-inputs/.test(r.stderr) && r.stdout === '', `${argv.join(' ')}: exit 2, saying graph echo-inputs does not page, before any file is read; ${said(r)}`);
+  }
+  assert(PAGES.since(m).every((x) => x.path !== '/api/tapestry/graph/echo-inputs'), 'nothing was sent to the operation\'s route');
+  assert((await runsOf(PAGES, 'graph echo-inputs')) === before, 'the operation never ran');
+});
+
+test('PG5: --all-pages with one of the CLI\'s own commands, or a group\'s listing, exits 2 (story 129, AC3)', async () => {
+  const cases = [[], ['help'], ['--help'], ['--version'], ['whoami'], ['login'], ['logout'], ['use', PAGES.url], ['key', 'show'], ['key', 'list'], ['key', 'new'], ['graph']];
+  for (const words of cases) {
+    const home = newHome();
+    const r = await cli(['--all-pages', ...words], { home, env: PA.env });
+    assert(r.code === 2 && /--all-pages/.test(r.stderr) && r.stdout === '', `tapestry --all-pages ${words.join(' ')}: exit 2, naming --all-pages; ${said(r)}`);
+    assert(!fs.existsSync(home), `tapestry --all-pages ${words.join(' ')}: nothing was written to the home`);
+  }
+});
+
+test('PG6: a refusal on page 2 prints that refusal as a single call would, exits 1, and stderr names page 2 and the one page read before it; a failure on page 2 exits 3 the same way (story 129, AC4)', async () => {
+  const r = await cli(['--all-pages', 'graph', 'pages', '--plan', 'refuse2'], PA);
+  const single = await cli(['graph', 'pages', '--plan', 'refuse2', '--cursor', 'c1'], PA);
+  assert(single.code === 1, `the single call of page 2 is refused; ${said(single)}`);
+  assert(r.code === 1 && r.stdout === single.stdout && json(r.stdout).code === 'not-found', `exit 1, stdout page 2's refusal as the single call prints it; ${said(r)}`);
+  assert(/page 2\b/.test(r.stderr) && /\b1 page\b/.test(r.stderr), `stderr names page 2 and the 1 page read before it; got ${show(r.stderr)}`);
+  const f = await cli(['--all-pages', 'graph', 'pages', '--plan', 'fail2'], PA);
+  const fs1 = await cli(['graph', 'pages', '--plan', 'fail2', '--cursor', 'c1'], PA);
+  assert(f.code === 3 && fs1.code === 3 && f.stdout === fs1.stdout && json(f.stdout).code === 'failed', `a failure on page 2: exit 3, its answer as the single call prints it; ${said(f)}`);
+  assert(f.stderr.startsWith(fs1.stderr) && /page 2\b/.test(f.stderr), `stderr has the single call's line, then names page 2; got ${show(f.stderr)}`);
+  const first = await cli(['--all-pages', 'graph', 'pages', '--plan', 'three', '--cursor', 'bogus'], PA);
+  assert(first.code === 1 && json(first.stdout).code === 'invalid-cursor' && /page 1\b/.test(first.stderr) && /no page/i.test(first.stderr),
+    `a refusal on page 1: exit 1, its answer, and stderr says no page was read before it; ${said(first)}`);
+});
+
+test('PG7: a cursor the instance repeats ends the call: exit 3, nothing on stdout, stderr says it repeated a cursor (story 129, AC5)', async () => {
+  const m = PAGES.mark();
+  const r = await cli(['--all-pages', 'graph', 'pages', '--plan', 'repeat'], PA);
+  assert(r.code === 3 && r.stdout === '' && /repeat/i.test(r.stderr) && /cursor/.test(r.stderr), `exit 3, nothing on stdout, saying the instance repeated a cursor; ${said(r)}`);
+  assert(pageCalls(PAGES.since(m)).length === 2, `the repeated cursor is not sent again; got ${show(pageCalls(PAGES.since(m)))}`);
+  const g = await cli(['--all-pages', 'graph', 'pages', '--plan', 'repeat', '--cursor', 'c1'], PA);
+  assert(g.code === 3 && g.stdout === '' && /repeat/i.test(g.stderr), `the cursor given with --cursor counts as sent; ${said(g)}`);
+});
+
+test('PG8: --max-pages 2 with a third page waiting exits 3 with nothing on stdout, gives the count and says to raise it; --max-pages 3 over three pages answers (story 129, AC6)', async () => {
+  const m = PAGES.mark();
+  const r = await cli(['--all-pages', '--max-pages', '2', 'graph', 'pages', '--plan', 'endless'], PA);
+  assert(r.code === 3 && r.stdout === '' && /\b2 pages\b/.test(r.stderr) && /--max-pages/.test(r.stderr), `exit 3, nothing on stdout, the count and --max-pages on stderr; ${said(r)}`);
+  assert(pageCalls(PAGES.since(m)).length === 2, `two requests, no third; got ${show(pageCalls(PAGES.since(m)))}`);
+  const ok = await cli(['--all-pages', '--max-pages=3', 'graph', 'pages', '--plan', 'three'], PA);
+  assert(ok.code === 0 && json(ok.stdout).pages === 3, `three pages fit a bound of 3; ${said(ok)}`);
+});
+
+test('PG9: --max-pages 0, a word, no value, without --all-pages, twice with two values, and --all-pages with a value each exit 2 and send nothing to the route (story 129, AC6)', async () => {
+  const op = ['graph', 'pages', '--plan', 'three'];
+  const cases = [
+    ['--all-pages', '--max-pages', '0', ...op],
+    ['--all-pages', '--max-pages', 'two', ...op],
+    ['--all-pages', '--max-pages', '1.5', ...op],
+    ['--all-pages', '--max-pages', '-1', ...op],
+    ['--all-pages', '--max-pages=', ...op],
+    ['--all-pages', '--max-pages', '--instance', PAGES.url, ...op],
+    ['--all-pages', '--max-pages'],
+    ['--max-pages', '2', ...op],
+    ['--all-pages', '--max-pages', '2', '--max-pages', '3', ...op],
+    ['--all-pages=yes', ...op],
+  ];
+  const m = PAGES.mark();
+  for (const argv of cases) {
+    const r = await cli(argv, PA);
+    assert(r.code === 2 && /--(all|max)-pages/.test(r.stderr) && !/isn't among the operations/.test(r.stderr) && r.stdout === '', `${argv.join(' ')}: exit 2, naming the flag as the CLI's own; ${said(r)}`);
+  }
+  assert(pageCalls(PAGES.since(m)).length === 0, `nothing reached the route; got ${show(pageCalls(PAGES.since(m)))}`);
+});
+
+test('PG10: without --all-pages a paged operation sends one request and prints the instance\'s answer as it came, its cursor included (story 129, AC7)', async () => {
+  const m = PAGES.mark();
+  const r = await cli(['graph', 'pages', '--plan', 'three'], PA);
+  const j = json(r.stdout);
+  assert(r.code === 0 && same(j, { success: true, data: pageOf(1, null, 'three', 'c1') }) && r.stdout === `${JSON.stringify(j, null, 2)}${NL}`, `the first page as it came; ${said(r)}`);
+  assert(pageCalls(PAGES.since(m)).length === 1, `one request; got ${show(pageCalls(PAGES.since(m)))}`);
+});
+
+test('PG11: help, the set-up page, a paged operation\'s --help and the README name --all-pages and --max-pages; the paging table\'s default is 1000 (story 129, AC9)', async () => {
+  const t = tables();
+  assert(t.PAGING && t.PAGING.all === '--all-pages' && t.PAGING.max === '--max-pages' && t.PAGING.maxDefault === 1000,
+    `clients/cli/src/commands.js exports PAGING { all: '--all-pages', max: '--max-pages', maxDefault: 1000 }; got ${show(t.PAGING)}`);
+  const h = await cli(['help'], PA);
+  assert(h.code === 0 && h.stdout.includes('--all-pages') && h.stdout.includes('--max-pages <n>') && h.stdout.includes('1000'), `help names --all-pages and --max-pages <n>, default 1000; got ${show(tail(h.stdout, 600))}`);
+  const s = await cli(['help'], { home: newHome() });
+  assert(s.code === 0 && /To set up/.test(s.stdout) && s.stdout.includes('--all-pages') && s.stdout.includes('--max-pages <n>'), `the set-up page names both; got ${show(tail(s.stdout, 600))}`);
+  const m = PAGES.mark();
+  const p = await cli(['graph', 'pages', '--help'], PA);
+  assert(p.code === 0 && p.stdout.includes('--all-pages'), `a paged operation's --help names --all-pages; got ${show(tail(p.stdout, 600))}`);
+  const e = await cli(['graph', 'echo-inputs', '--help'], PA);
+  assert(e.code === 0 && !e.stdout.includes('--all-pages'), `an operation with no cursor doesn't; got ${show(tail(e.stdout, 600))}`);
+  const both = await cli(['--all-pages', 'graph', 'pages', '--help'], PA);
+  assert(both.code === 0 && both.stdout === p.stdout, `--all-pages with an operation's --help prints its help; ${said(both)}`);
+  assert(pageCalls(PAGES.since(m)).length === 0, 'help calls nothing');
+  const readme = fs.readFileSync(README, 'utf8');
+  assert(readme.includes('--all-pages') && readme.includes('--max-pages <n>'), 'the README names --all-pages and --max-pages <n>');
+});
+
 // ── I: the key, the instance, and who the agent is there (AC4) ───────────────────────────────────────────────────
 
 test('I1: `tapestry key new` makes a key only its user can read, prints its npub and hex but not the secret, and never overwrites one (AC4)', async () => {
@@ -1230,7 +1414,7 @@ test('P5: the README says how to install from a checkout, and to check for anoth
 // ── A: only the sign-in and /api/tapestry/, nothing signed but the challenge (AC5) — over every request above ─────
 
 test('A1: across this suite, the CLI reached instances only through the sign-in and /api/tapestry/, every time with its User-Agent (AC5)', () => {
-  const all = [INST, INST2].flatMap((i) => i.requests());
+  const all = [INST, INST2, PAGES].flatMap((i) => i.requests());
   assert(all.length >= 30, `the suite's calls must have reached the instances; got ${all.length} requests`);
   const allowed = (x) => (x.method === 'POST' && SIGN_IN.includes(x.path)) || x.path.startsWith('/api/tapestry/');
   const other = all.filter((x) => !allowed(x));
@@ -1240,7 +1424,7 @@ test('A1: across this suite, the CLI reached instances only through the sign-in 
 });
 
 test('A2: the only signed events the CLI sent were sign-in events, and no request anywhere carried a secret key (AC5, AC1)', () => {
-  const all = [INST, INST2, HTML, REDIRECT, TRAP].flatMap((i) => i.requests());
+  const all = [INST, INST2, HTML, REDIRECT, TRAP, PAGES].flatMap((i) => i.requests());
   const withEvent = all.filter((x) => x.body && typeof x.body === 'object' && x.body.event);
   assert(withEvent.length >= 5, `the suite must have signed in several times; got ${withEvent.length}`);
   for (const x of withEvent) assert(x.path === '/api/auth/login-user' && x.body.event.kind === 22242, `a signed event went to ${x.method} ${x.path}, kind ${x.body.event.kind}`);
