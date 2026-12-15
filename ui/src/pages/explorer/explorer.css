@@ -2809,36 +2809,44 @@
 }
 
 /* ── The name is taken (tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decision 4; design guide, "The
-   name is taken"): the box under a name input. Its first line, then a row for each node of that name: the name in
-   semibold over its line, and one text control at the right edge, every row's at the same edge; a 1 px rule between
-   rows. Tokens only, no motion, no error colour. Under 760 px each row stacks, its control under its text. ── */
+   name is taken"): the box under a name input, framed as the NameTaken drawing frames it (a 1 px --border edge,
+   --radius-lg, at most 640 px wide). Its first line in semibold, then a row for each node of that name: the name in
+   semibold over its line, its author and key in mono, and one text control at the right edge, every row's at the same
+   edge; a 1 px rule above each row. Tokens only, no motion, no error colour. In the Explorer's narrow layout, under
+   1024 px and so at 760 px, each row stacks, its control under its text. ── */
 .explorer .explorer-name-taken {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   width: 100%;
+  max-width: 640px;
   min-width: 0;
+  margin-top: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-1) solid hsl(var(--border));
+  border-radius: var(--radius-lg);
 }
 /* With nothing to show, only the empty status region stands, out of the flow. */
 .explorer .explorer-name-taken-none {
   position: absolute;
 }
 .explorer .explorer-name-taken-first {
-  margin: 0 0 var(--space-1);
+  margin: 0 0 var(--space-2);
   color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
 }
 .explorer .explorer-name-taken-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0 var(--space-4);
   padding: var(--space-2) 0;
-}
-.explorer .explorer-name-taken-row ~ .explorer-name-taken-row {
   border-top: var(--line-1) solid hsl(var(--border));
 }
 .explorer .explorer-name-taken-text {
   display: flex;
   flex-direction: column;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 .explorer .explorer-name-taken-name {
@@ -2857,9 +2865,10 @@
   justify-self: end;
   text-align: right;
 }
-/* "Making a new {name}", once chosen, in the body color. */
+/* "Making a new {name}", once chosen, in the body color and semibold. */
 .explorer .explorer-text-control.explorer-name-taken-chosen {
   color: hsl(var(--foreground));
+  font-weight: var(--font-weight-semibold);
 }
 .explorer .explorer-name-taken-more {
   margin: 0;
@@ -2874,7 +2883,7 @@
   display: none;
 }
 
-@media (max-width: 759px) {
+@media (max-width: 1023px) {
   .explorer .explorer-name-taken-row {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -310,9 +310,10 @@ const conceptsOfMatch = (m) => (Array.isArray(m && m.concepts) ? m.concepts : []
 const inThis = (m, conceptKey) => m.inConcept === true || conceptsOfMatch(m).some((c) => c && c.tapestryKey === conceptKey);
 
 /**
- * A row's second line in parts [{ text, bold }]: '{kind} · made by {who} · {key}' (CH39line). The kind is K5 with this
- * concept's name for a node in it; else K5 or K6 over its concepts other than the concept word; K24 for a placeholder,
- * K27 for a node outside every concept. Who is "you" for the instance's own node, else its author cut to 8.
+ * A row's second line in parts [{ text, bold, mono }]: '{kind} · made by {who} · {key}' (CH39line). The kind is K5
+ * with this concept's name for a node in it; else K5 or K6 over its concepts other than the concept word; K24 for a
+ * placeholder, K27 for a node outside every concept. Who is "you" for the instance's own node, else its author cut to 8.
+ * The author cut to 8 and the key are `mono`.
  */
 function matchLine(match, ctx, WORDS) {
   const m = isObject(match) ? match : {};
@@ -329,10 +330,15 @@ function matchLine(match, ctx, WORDS) {
   }
   const who = m.own === true ? 'you' : cut8(m.author);
   const [before, after] = String(WORDS.CH39line).split('{kind}');
+  const tail = String(after).split(/(\{who\}|\{key\})/).flatMap((seg) => {
+    if (seg === '{who}') return [{ text: who, bold: false, mono: m.own !== true }];
+    if (seg === '{key}') return [{ text: cut8(m.tapestryKey), bold: false, mono: true }];
+    return boldParts(seg, {});
+  }).filter((p) => p.text !== '');
   return [
     ...boldParts(before, {}),
     ...kind,
-    ...boldParts(after, { who, key: cut8(m.tapestryKey) }),
+    ...tail,
   ];
 }
 
@@ -384,7 +390,9 @@ function nameBox(answer, ctx, WORDS) {
   const more = Math.max(0, n - rows.length);
   const taken = !!repeat;
   let first;
-  if (taken) first = fill(WORDS.CH42, { name: typed, concept: conceptName });
+  // CH42 names the element already made by its own name, which may differ from the typed spelling (owner's decision,
+  // review 1 of story #5); CH38 and CH41 keep the typed name.
+  if (taken) first = fill(WORDS.CH42, { name: repeat.name || typed, concept: conceptName });
   else {
     const words = ordered.every((m) => m.kind === 'word');
     first = n === 1

@@ -63,8 +63,20 @@ Each handle takes the instance's assistant key, which code resolves at runtime a
 
 - The fields region is a `div` with `display: contents` and a `[hidden] { display: none }` rule, so the `hidden` attribute still hides it; `aria-controls` names it. The slug line sits apart, under Name, hidden on its own.
 - An add refused for its fields shows the fields but not the slug line or "Make {name}", which belong to making a new element. Name and slug problems go to the panel and count in CH73.
-- Row controls ("Open this {name}", "Add this {name} to {concept}") and the add toast use the node's own name; CH38, CH41 and CH42 use the typed name.
-- The Elements table reads the graph again after `added`, not after `already-element`, as create-element treats created and already-exists. The form closes and the toast shows in both.
+- Row controls ("Open this {name}", "Add this {name} to {concept}") and the add toast use the node's own name; CH38, CH41 and CH42 use the typed name. *Superseded at review 1 for CH42, below.*
+- The Elements table reads the graph again after `added`, not after `already-element`, as create-element treats created and already-exists. The form closes and the toast shows in both. *Superseded at review 1, below.*
 - `ChangeFailure` gained a `fieldsWords` prop so an add shows CH73 instead of CH44; ADR 0005's file list did not name it.
 - A repeat not among the page's matches adds one to the count; with more than 50 matches it could be counted twice. Left as is.
 - The CLI skill names `graph lookup-name` in its Read section (the help suite's HM23 requires it), and its paragraph on looking a name up before `create-element` now points at `lookup-name` instead of `resolve`.
+
+### Changes made after Review 1
+
+- **ADR 0005 Decision 4 left out the drawing's frame.** The box now takes it from `NameTaken.dc.html`: a 1 px `--border` edge, `--radius-lg`, padding `--space-3` `--space-4`, `margin-top: --space-1` and `max-width: 640px`. The 640 px is a literal, as story 4's chooser width (400 px) is; the own-tokens file names no width for it.
+- **The rows stack at 760 px**, as AC6 says, not only under it as Decision 4 restated it. The rule is the Explorer's narrow rule, `max-width: 1023px`, not the `max-width: 760px` first asked for: the appearance suite's AA2 (B23) refuses any `@media (max-width: 760px)` rule in the Explorer, because every narrow rule sits at under 1024 px. So the rows stack from 1023 px down, as story 4's form rows do. The review named this as its second option.
+- **The first line no longer carries `explorer-status`.** That class drew `.explorer-table-card .explorer-status`'s 16 px side padding. The empty-status behavior does not need it: with nothing to show, the whole box is `.explorer-name-taken-none`, which is already out of the flow.
+- **The rest of the drawing's values**, also absent from Decision 4: the first line semibold; a rule above every row, the first too; the row name in `body-small`; the gap between a row's text and its control `--space-4`, and between its name and line `--space-0-5` (the drawing's 2 px); "Making a new {name}" semibold. A row's author and key are mono: `matchLine` now marks those parts `mono: true`, a third field beside `text` and `bold` that the plan's function shape did not name.
+- **CH42 names the element by its own stored name** (owner's decision at review 1), in both its slots: "You already made Seneca… Making Seneca again changes nothing." CH38 and CH41 keep the typed name.
+- **The Elements table reads the graph again after `already-element` too** (AC4, "the same").
+- **The submit guard reads the name and the field values after its lookup's wait, not before.** If the name changed to another key during the wait, it sends nothing: that name has not been looked up, its own lookup follows after the pause, and the reader presses Make again. If the key is the same (a change of case or spacing), it sends the name as it now stands. The field values are read the same way, since they were stale in the same way.
+- Not changed: a row's line keeps `--text-muted`, where the drawing leaves it in the body color. The review did not list it, and the muted line is the Explorer's usual secondary text.
+- Story 6's offer line (`.explorer-field-note`, CH18) is indented by another rule: `.explorer .explorer-field-note { padding: 0 var(--space-4) var(--space-4) }` (`explorer.css`, the fields card's note rule, not scoped to that card). This fix does not touch it; story 6's review takes it.

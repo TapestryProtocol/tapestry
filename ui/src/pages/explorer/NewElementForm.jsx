@@ -31,7 +31,8 @@ import { useTrailLinks } from './useTrail';
  * for a node in this concept, "Add this {name} to {concept}" for one in another (add-to-concept; the toast CH72), and
  * "Make a new {name}". Until that last is chosen for the name, the slug line, the fields and the filled button are
  * hidden, not unmounted, so their values stay. When this instance's own element of the concept has the name (CH42),
- * there is no new one. A make sent before an answer for the name looks first, and sends nothing when there are matches.
+ * there is no new one. A make sent before an answer for the name looks first, and sends nothing when there are matches
+ * or when the name changed to another during the wait.
  *
  * Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 4 to 7 and 10) puts the offer under a
  * required Description (useDescriptionOffer): CH18 with CH19, CH70 or CH71 after it, or after the problem line CH45.
@@ -95,6 +96,9 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
   const [chosenFor, setChosenFor] = useState(null);
   const [addFor, setAddFor] = useState(null);
   const last = useRef(null);
+  // The name and the values as they stand now, for the submit guard, which reads them after its lookup's wait.
+  const now = useRef({ name, values });
+  now.current = { name, values };
   const refs = useRef({});
   const nameRef = useRef(null);
   const baseId = useId();
@@ -202,7 +206,9 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
         open: link({ node: nodeKey, from: concept.key }, { name: shown }),
         change: d.change && d.change.id ? link({ node: d.change.id }, { name: WORDS.CH34 }) : null,
       });
-      onClose({ made: d.outcome === 'added' });
+      // On already-element too the table reads again: the box offered Add, so the table was likely stale (review 1 of
+      // story #5, non-blocking 3).
+      onClose({ made: true });
       return;
     }
     if (a.kind === 'gate') { onReadStatus(a.status); return; }
@@ -225,8 +231,12 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
       if (!found) return; // a 401 or a 403, which went to the gate
       const d = found.data;
       if (d && ((Array.isArray(d.matches) && d.matches.length) || d.repeat)) return;
+      // Name stays editable during the wait. A name changed to another key has not been looked up: send nothing, and
+      // its own lookup follows (review 1 of story #5, non-blocking 4).
+      if (nameKey(now.current.name) !== found.key) return;
     }
-    sendChange({ concept: concept.key, name: typed, fields: fieldsOf(entries, values) });
+    // The name and the values as they stand when it sends, not as they stood before the wait.
+    sendChange({ concept: concept.key, name: clean(now.current.name), fields: fieldsOf(entries, now.current.values) });
   }
 
   function retry() {

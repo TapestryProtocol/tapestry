@@ -520,6 +520,12 @@ test('CL13: matchLine gives a row\'s line: its kind seen from this concept, who 
   const drawn = fs.readFileSync(DRAWING, 'utf8').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
   const first = md(matchLine(match(KEY_DOG_ROVER, 'Rover', { own: false, concepts: [C_DOG] }), CTX, WORDS)).split('**').join('');
   if (!drawn.includes(first)) wrong.push(`the drawing's first row reads ${show(first)}; the drawing does not hold it`);
+  // The drawing sets the author cut to 8 and the key in mono; "you" stays in the line's type (review 1 of story 5).
+  const monos = (m) => { try { return matchLine(m, CTX, WORDS).filter((x) => x && x.mono).map((x) => x.text); } catch (err) { return `threw ${err.message}`; } };
+  const otherMono = monos(match(KEY_DOG_ROVER, 'Rover', { own: false, concepts: [C_DOG] }));
+  if (show(otherMono) !== show([cut(OTHER_AUTHOR), cut(KEY_DOG_ROVER)])) wrong.push(`another author's line: the parts marked mono are its author and key, ${show([cut(OTHER_AUTHOR), cut(KEY_DOG_ROVER)])}; got ${show(otherMono)}`);
+  const ownMono = monos(match(KEY_PET_ROVER, 'Rover', { concepts: [C_PET] }));
+  if (show(ownMono) !== show([cut(KEY_PET_ROVER)])) wrong.push(`the instance's own line: only the key is mono, "you" is not; got ${show(ownMono)}`);
   assert(wrong.length === 0, `CL13 (${ADR5} Decision 3, matchLine; bold between "**"): ${wrong.join('; ')}`);
 });
 
@@ -603,10 +609,12 @@ test('CL15: nameBox when taken: CH42, the repeat first with Open, no new row, an
     if (t.more !== 0) wrong.push(`nothing more; got ${show(t.more)}`);
   }
   // The repeat at the address the name gives, under another name: no match is named Rover, yet the box shows it.
+  // CH42 names it by its own name, "Rover!", not the typed one (owner's decision at review 1 of story 5).
   const odie = match('ffffffff-0000-4000-8000-00000000000a', 'Rover!', { concepts: [C_DOG] });
   const alone = box(answerOf5({ total: 0, matches: [], repeat: odie }));
-  if (!alone || alone.taken !== true || md(alone.first) !== ch42 || alone.rows.length !== 1 || alone.rows[0].key !== odie.tapestryKey || alone.more !== 0) {
-    wrong.push(`a repeat that no match holds: taken, CH42, its one row, nothing more; got ${show(alone && { taken: alone.taken, first: md(alone.first), rows: alone.rows.map((r) => r.key), more: alone.more })}`);
+  const ch42own = fill(w.CH42, { name: 'Rover!', concept: 'dog' });
+  if (!alone || alone.taken !== true || md(alone.first) !== ch42own || alone.rows.length !== 1 || alone.rows[0].key !== odie.tapestryKey || alone.more !== 0) {
+    wrong.push(`a repeat that no match holds: taken, CH42 with the repeat's own name (${show(ch42own)}), its one row, nothing more; got ${show(alone && { taken: alone.taken, first: md(alone.first), rows: alone.rows.map((r) => r.key), more: alone.more })}`);
   }
   // The repeat outside the matches the point of view kept: it is counted, so more stays right.
   const beside = box(answerOf5({ total: 1, matches: [pet], repeat: odie }));

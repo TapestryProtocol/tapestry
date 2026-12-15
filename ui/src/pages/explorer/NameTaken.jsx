@@ -15,14 +15,14 @@ import { WORDS, fill } from '@tapestry/explorerWords';
 /** Words with their bold marks as strong: parts [{ text, bold }], or a string with "**" around bold text. */
 function Bold({ of }) {
   const parts = Array.isArray(of) ? of : String(of).split('**').map((text, i) => ({ text, bold: i % 2 === 1 }));
-  return parts.map((p, i) => (p.bold ? <strong key={i}>{p.text}</strong> : <span key={i}>{p.text}</span>));
+  return parts.map((p, i) => (p.bold ? <strong key={i}>{p.text}</strong> : <span key={i} className={p.mono ? 'mono' : undefined}>{p.text}</span>));
 }
 
 export default function NameTaken({ id, model, onOpen, onAdd, chosen, onToggleNew, controls, busy }) {
   const control = 'explorer-text-control body-small explorer-name-taken-control';
   return (
     <div id={id} className={model ? 'explorer-name-taken' : 'explorer-name-taken-none'}>
-      <p role="status" className="explorer-status body-small explorer-name-taken-first">{model ? <Bold of={model.first} /> : null}</p>
+      <p role="status" className="body-small explorer-name-taken-first">{model ? <Bold of={model.first} /> : null}</p>
       {model ? (
         <>
           {model.rows.map((row, i) => {
@@ -30,7 +30,7 @@ export default function NameTaken({ id, model, onOpen, onAdd, chosen, onToggleNe
             return (
               <div key={row.key} className="explorer-name-taken-row">
                 <div className="explorer-name-taken-text">
-                  <span className="body explorer-name-taken-name">{row.name}</span>
+                  <span className="body-small explorer-name-taken-name">{row.name}</span>
                   <span id={lineId} className="body-small explorer-name-taken-line"><Bold of={row.line} /></span>
                 </div>
                 {row.control === 'open' ? (
@@ -45,7 +45,7 @@ export default function NameTaken({ id, model, onOpen, onAdd, chosen, onToggleNe
           {model.newRow ? (
             <div className="explorer-name-taken-row">
               <div className="explorer-name-taken-text">
-                <span className="body explorer-name-taken-name">{model.newRow.title}</span>
+                <span className="body-small explorer-name-taken-name">{model.newRow.title}</span>
                 <span id={`${id}-line-new`} className="body-small explorer-name-taken-line"><Bold of={model.newRow.line} /></span>
               </div>
               <button

@@ -36,7 +36,7 @@ None of these has a row of its own in the words file. The owner may change any o
 ## Where the plan places what the ADR leaves open
 
 - **Function shapes.** The tests call these as follows:
-  - `matchLine(match, { conceptKey, conceptName, wordKey }, WORDS)` gives parts `[{ text, bold }]`. A string with `**` around bold text is also accepted.
+  - `matchLine(match, { conceptKey, conceptName, wordKey }, WORDS)` gives parts `[{ text, bold }]` (since review 1, `{ text, bold, mono }`). A string with `**` around bold text is also accepted.
   - `nameBox(answer, { conceptKey, conceptName, typed }, WORDS)` gives `null` or `{ taken, first, rows, more, newRow }`.
   - Each row is `{ key, name, line, control: 'open' | 'add', controlText }`.
   - `newRow` is `{ title, line, control, chosen }`, CH41's four strings filled. It is `null` when taken.
@@ -51,7 +51,7 @@ None of these has a row of its own in the words file. The owner may change any o
   - A name over 200 characters is `bad-name`, in create-element's own words.
 - **Hidden means unseen.** The fields region is a wrapper with the `hidden` attribute. The page harness treats such an element as unseen, as it treats an `aria-hidden` one.
 - **The chosen control's body color.** Some `.explorer-name-taken` rule whose selector names `aria-expanded="true"` or a `chosen` class sets `color: hsl(var(--foreground))`.
-- **The narrow rule** is a `max-width: 759px` (or `760px`) media rule over `.explorer-name-taken*`.
+- **The narrow rule** is a `max-width: 759px` (or `760px`) media rule over `.explorer-name-taken*`. *Corrected after review 1: a rule that fires at 760 px (see the last section).*
 - **Semibold.** The name's weight is checked in source: `semibold` or `font-weight: 600` in `NameTaken.jsx` or the box's CSS.
 
 ## The earlier suites this story changes
@@ -160,3 +160,14 @@ The test code past each guard was checked in three ways:
 | `bash scripts/harness-lint.sh` | clean, 0 violations |
 
 The full `npm test` was not run. A gitignored `.env` in this checkout makes about 104 suites report "left process.env changed", which is environmental. CI's run on the pull request is the full-gate reading.
+
+## Corrections made after Review 1
+
+Review 1 (`engineering-team/reviews/tapestry-explorer-change/5-the-name-is-taken.md`) asked for three blocking fixes and the owner took four of the non-blocking ones. Each test change below was run against the code before the fix and failed there for the reason it names.
+
+1. **NT10 did not pin the drawing's box (Blocking 1 and 2).** It now checks, from `NameTaken.dc.html`: on `.explorer-name-taken`, a 1 px `--border` edge, `--radius-lg`, padding `--space-3` `--space-4` and `max-width: 640px`; the first line semibold; a `border-top` on `.explorer-name-taken-row` itself, so the first row has its rule too; the chosen control semibold; the row name `body-small`. For the indent, it reads the first line's classes in `NameTaken.jsx` and fails if any rule in `explorer.css` gives one of them padding. Before the fix that named `.explorer .explorer-table-card .explorer-status`.
+2. **NT10 accepted `max-width: 759px` (Blocking 3).** AC6 says "At 760 px the rows stack", and a 759 px rule does not fire at 760 px. NT10 now asks for a `max-width` media rule of 760 px or more that gives `.explorer-name-taken-row` one column. A rule of exactly 760 px is not possible: the appearance suite's AA2 (B23) refuses any `@media (max-width: 760px)` rule in the Explorer, so the build uses the narrow layout's `max-width: 1023px`. The plan's "The narrow rule" line above is replaced by this.
+3. **CL15, CH42's name (Non-blocking 1, owner's decision).** The repeat stored as "Rover!" for the typed "Rover" now reads CH42 with "Rover!". The main case, where the two agree, is unchanged.
+4. **CL13 and NT2, mono (Non-blocking 2).** CL13 checks that `matchLine` marks the author cut to 8 and the key `mono: true`, and not "you". NT2 checks that the rendered line holds them in the class `mono`. The plan's function shape for a part is now `{ text, bold, mono }`.
+5. **NT5, the re-read after `already-element` (Non-blocking 3).** It now checks that the Elements table reads the graph again, as on `added`.
+6. **NT9, a name changed during the guard's wait (Non-blocking 4).** The lookup for "Rex" is held, Name becomes "Rexa", then the lookup answers. Nothing is sent. Before the fix, create-element went out with "Rex". Then "Rexa" is looked up in its turn, and the next "Make Rexa" sends "Rexa".

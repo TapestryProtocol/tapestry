@@ -23,7 +23,8 @@
  *        { name, concept, pov: everyone, limit: 50 }; no match leaves the form as story 4 has it
  *   NT2  the box: named by Name's aria-describedby, under Name; CH38 in a status region that stood empty before, focus
  *        left in Name; dog's Buddy first with "Open this Buddy" (a link to the node), pet's with "Add this Buddy to
- *        dog"; each control's aria-describedby names its row's line (kind, who made it, key cut to 8), the concept bold
+ *        dog"; each control's aria-describedby names its row's line (kind, who made it, key cut to 8), the concept bold,
+ *        the author and key mono
  *   NT3  CH38's one-match form, "node" or "word"; X82 past the page's rows
  *   NT4  the third choice: "A new {name}", its line and "Make a new {name}" as the last row, a toggle with
  *        aria-expanded and aria-controls; until chosen the slug line, the fields and the filled button are hidden, only
@@ -31,7 +32,7 @@
  *        pressed again, it hides them; from there, making is story 4's
  *   NT5  "Add this Buddy to dog": one JSON POST of { node, concept }, every control disabled while it sends; on added
  *        the form closes, the table reads again with the node, focus returns to "New element", and the toast reads CH72
- *        with "Open Buddy", "See the change" and Close; on already-element, CH37
+ *        with "Open Buddy", "See the change" and Close; on already-element, CH37, and the table reads again
  *   NT6  an add refused for its fields: the fields show, CH43 and CH73 in the panel, a problem at the section's name in
  *        the panel and not under Name, focus on the first input with a problem, no "Save anyway"; the next press sends
  *        the fields; CH73's one-field form; name-in-use reads CH54 with CH53; an unreachable graph CH52 with "Try
@@ -41,10 +42,13 @@
  *   NT8  a different name withdraws the box at once; an older lookup's late answer is dropped; a failed lookup shows no
  *        box; a 401 goes to the gate
  *   NT9  the submit guard: Enter before any answer looks first, and with matches shows the box and sends nothing; with
- *        no match, or a failed lookup, "Make {name}" sends create-element after the lookup
+ *        no match, or a failed lookup, "Make {name}" sends create-element after the lookup; a name changed during the
+ *        guard's wait sends nothing until it is looked up in its turn
  *   NT10 the files and the rules: useNameLookup.js and NameTaken.jsx (general, its controls explorer-text-control),
  *        ChangeForm's submitShown, and explorer.css's .explorer-name-taken rules (grid, --border, --space-2, the name
- *        semibold, the chosen control in the body color, no motion, nothing red, rows stacked under 760 px)
+ *        semibold, the chosen control in the body color, no motion, nothing red, rows stacked at 760 px); since review
+ *        1, the drawing's frame, a semibold first line flush with the rows, a rule above the first row, a semibold
+ *        chosen control and a body-small name
  *
  * EXPECTED at Test Design: NT1 to NT9 fail at the first thing story 5 adds that the page lacks: NT1 at its first
  * lookup (the form reads none), NT2 to NT9 where they wait for the box, the add or the lookup. NT10 at the missing
@@ -1020,6 +1024,10 @@ test('NT2: matches show a box under Name, named by its aria-describedby: CH38 an
     const petLine = rowLine(plain(fill(w.K5, { concept: 'pet' })), 'you', K_PET_BUDDY);
     assert(cs[0].line === dogLine && cs[1].line === petLine, `NT2: each control's aria-describedby names its row's line, "${dogLine}" and "${petLine}" (the kind, who made it, the key cut to 8), so two like controls are told apart; got ${show([cs[0].line, cs[1].line])}`);
     assert(bolds(cs[0].lineEl).includes('dog'), 'NT2: the concept in a row\'s line is bold (K5)');
+    // The drawing sets the author cut to 8 and the key in the type class mono (review 1, non-blocking 2).
+    const monoIn = (el) => visibleAll(el, (x) => String(x.props.className || '').split(/\s+/).includes('mono')).map((x) => flat(vtext(x)));
+    const monos = [monoIn(cs[0].lineEl), monoIn(cs[1].lineEl)];
+    assert(show(monos) === show([[cut8(OTHER), cut8(K_DOG_BUDDY)], [cut8(K_PET_BUDDY)]]), `NT2: in a row's line the author and the key are mono, "you" is not, as the NameTaken drawing has them; got ${show(monos)}`);
     assert(visibleAll(box, (x) => flat(vtext(x)) === 'Buddy').length >= 2, 'NT2: each row shows the node\'s name above its line');
   });
 });
@@ -1156,10 +1164,12 @@ test('NT5: "Add this {name} to {concept}" sends add-to-concept; on added the for
   const G = makeGraph();
   await withPage({ graph: G, answers: { add: (call) => alreadyElement(G, call) } }, async (p) => {
     const w = W();
+    const before = reads(p, 'elements').length;
     await addBuddy(p);
     const t = toastOf(p.env.tree);
     assert(t && flat(vtext(t)).startsWith(fill(w.CH37, { name: 'Buddy' })), `NT5: already-element: the toast reads "${fill(w.CH37, { name: 'Buddy' })}" (CH37); got ${show(t && flat(vtext(t)))}`);
     assert(!formOf(p.env.tree), 'NT5: already-element: the form closes, as on added');
+    assert(reads(p, 'elements').length > before, 'NT5: already-element: the Elements table reads the graph again, as on added (story AC4, "the same"; review 1, non-blocking 3)');
   });
 });
 
@@ -1301,11 +1311,31 @@ test('NT9: a make sent before an answer for the name looks first: matches show t
       assert(made > first && posts(p).length === 1 && posts(p)[0].body.name === 'Rex', `NT9 (${what}): then sends create-element, as story 4 does; got ${show(p.f.calls.map((c) => c.kind))}`);
     });
   }
+  // Name stays editable while the guard's lookup runs. A name changed to another during that wait has not been looked
+  // up, so nothing is sent for the old name or the new; the new name's own lookup follows (review 1, non-blocking 4).
+  const held = hold();
+  await withPage({ answers: { lookup: [held, null] } }, async (p) => {
+    await openForm(p);
+    await fillDog(p, 'Rex');
+    const pressing = press(p, makeButton(p, 'Rex'), '"Make Rex"');
+    await calm(p);
+    assert(lookups(p).length === 1, `NT9 (changed during the wait): "Make Rex" looks Rex up first; got ${show(lookups(p).map((c) => c.query.get('name')))}`);
+    await typeName(p, 'Rexa');
+    held.release(null);
+    await pressing;
+    await calm(p);
+    await calm(p);
+    assert(posts(p).length === 0, `NT9 (changed during the wait): Rex's answer came after the name became Rexa, so nothing is sent, not Rex and not an unlooked-up Rexa; got ${show(posts(p).map((c) => c.body && c.body.name))}`);
+    await pause(p);
+    assert(lookups(p).some((c) => c.query.get('name') === 'Rexa'), 'NT9 (changed during the wait): Rexa is looked up in its turn');
+    await press(p, makeButton(p, 'Rexa'), '"Make Rexa"');
+    assert(posts(p).length === 1 && posts(p)[0].body.name === 'Rexa', `NT9 (changed during the wait): the next "Make Rexa" sends the name as it stands; got ${show(posts(p).map((c) => c.body && c.body.name))}`);
+  });
 });
 
 // ── NT10: the files and the rules the guide sets ─────────────────────────────────────────────────────────────────
 
-test('NT10: the box is its own general part, ChangeForm takes submitShown, and explorer.css holds the box\'s rules: a grid, tokens, 44 px controls, rows stacked under 760 px, no motion, nothing red', () => {
+test('NT10: the box is its own general part, ChangeForm takes submitShown, and explorer.css holds the box\'s rules: a grid, tokens, 44 px controls, the frame, rows stacked at 760 px, no motion, nothing red', () => {
   const src = (f) => fs.readFileSync(path.join(EXPLORER, f), 'utf8');
   const wrong = [];
   for (const f of ['useNameLookup.js', 'NameTaken.jsx']) if (!fs.existsSync(path.join(EXPLORER, f))) wrong.push(`ui/src/pages/explorer/${f} does not exist`);
@@ -1334,7 +1364,43 @@ test('NT10: the box is its own general part, ChangeForm takes submitShown, and e
     if (/transition|animation/.test(allText)) wrong.push('the box has no motion');
     if (/destructive|\bred\b|#[0-9a-f]{3,6}\b/i.test(allText)) wrong.push('nothing in the box is red (no --destructive, no colour literal)');
   }
-  if (!/@media[^{]*max-width:\s*7(59|60)px[^{]*\{[\s\S]*?explorer-name-taken/.test(css)) wrong.push('explorer.css stacks each row under 760 px (a max-width: 759px media rule for .explorer-name-taken*), so nothing scrolls sideways');
+  // Review 1 of story 5: the drawing's values NT10 had not pinned. The box's frame, its first line, the rule above the
+  // first row, the chosen control's weight, the row name's type, and rows that stack at 760 px itself.
+  if (rules.length) {
+    const own = (cls) => rules.filter((r) => r.sel.split(',').some((s) => new RegExp(`\\.${cls}$`).test(s.trim())));
+    const box = own('explorer-name-taken').map((r) => r.body).join('\n');
+    for (const [what, re] of [
+      ['a 1 px --border edge', /border:\s*var\(--line-1\)\s+solid\s+hsl\(var\(--border\)\)/],
+      ['--radius-lg', /border-radius:\s*var\(--radius-lg\)/],
+      ['padding --space-3 --space-4', /padding:\s*var\(--space-3\)\s+var\(--space-4\)/],
+      ['at most 640 px wide', /max-width:\s*640px/],
+    ]) if (!re.test(box)) wrong.push(`the box is framed as the NameTaken drawing frames it: ${what} on .explorer-name-taken (story AC6)`);
+    if (!/font-weight:\s*(600|var\(--font-weight-semibold\))/.test(own('explorer-name-taken-first').map((r) => r.body).join('\n'))) wrong.push('the box\'s first line is semibold, as the drawing has it');
+    if (!/border-top:/.test(own('explorer-name-taken-row').map((r) => r.body).join('\n'))) wrong.push('every row, the first too, has the 1 px rule above it (a border-top on .explorer-name-taken-row itself, not only between rows)');
+    if (!rules.some((r) => /(aria-expanded="true"|chosen)/.test(r.sel) && /font-weight:\s*(600|var\(--font-weight-semibold\))/.test(r.body))) wrong.push('the chosen "Making a new {name}" is semibold, as the drawing has it');
+  }
+  if (fs.existsSync(path.join(EXPLORER, 'NameTaken.jsx'))) {
+    const box = src('NameTaken.jsx');
+    if (!/body-small explorer-name-taken-name/.test(box) || /"body explorer-name-taken-name/.test(box)) wrong.push('each row\'s name is body-small, as the drawing has it');
+    // The first line stands flush with the rows: none of its classes may take padding from a rule elsewhere in
+    // explorer.css (review 1 found .explorer-table-card .explorer-status padding it by --space-4).
+    const firstClasses = ((box.match(/<p[^>]*explorer-name-taken-first[^>]*>/) || [''])[0].match(/className="([^"]*)"/) || ['', ''])[1].split(/\s+/).filter(Boolean);
+    const padded = [];
+    css.replace(/([^{}]+)\{([^{}]*)\}/g, (m, sel, body) => {
+      if (/padding/.test(body)) for (const c of firstClasses) if (new RegExp(`\\.${c}(?![\\w-])`).test(sel)) padded.push(`${sel.trim()} pads .${c}`);
+      return m;
+    });
+    if (!firstClasses.includes('explorer-name-taken-first')) wrong.push('the box\'s first line is a <p> with the class explorer-name-taken-first');
+    if (padded.length) wrong.push(`the box's first line stands flush with the rows, with no padding from another rule: ${padded.join('; ')}`);
+  }
+  // Story AC6: "At 760 px the rows stack". A max-width rule fires at 760 px when its width is 760 px or more; the
+  // Explorer's narrow rules all sit at max-width: 1023px (AA2, B23, forbids a 760 px one). The rule must stack the row.
+  const stacks = [];
+  css.replace(/@media[^{]*max-width:\s*(\d+)px[^{]*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g, (m, w, inner) => {
+    if (Number(w) >= 760 && /\.explorer-name-taken-row\s*\{[^{}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/.test(inner)) stacks.push(Number(w));
+    return m;
+  });
+  if (!stacks.length) wrong.push('explorer.css stacks each row at 760 px (story AC6: "At 760 px the rows stack"): a max-width media rule of 760 px or more, such as the narrow layout\'s 1023px, giving .explorer-name-taken-row one column, so nothing scrolls sideways');
   assert(wrong.length === 0, `NT10 (${ADR5} Decision 4; story AC6): ${wrong.join('; ')}`);
 });
 
