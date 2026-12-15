@@ -103,6 +103,22 @@ The design round (Loom A12.1) gave this task its two controls, their place and t
 - **Words** (ids CH280 to CH309 are set aside for them in the words file, section 4.9). The rename form's title, its Plural label, the line that says the slug and concept key stay (and its form when the key moves), its filled button and its saving state; the name box's first line for a rename; the toasts for renamed, unchanged, and a letter now out of date; the problem lines for `bad-name` and `name-keyed` in a rename; the panels for `key-in-use` and `unknown-concept` in a rename; the confirm card's node row; the concept forms of CH122, CH123 and CH125; the toasts after a concept is deleted, with its letters' sentence, and when it was already deleted; the sentences for `shared-part`, `no-superset` and `too-many-relationships`.
 - **Placement and focus.** Where the rename form opens and where focus goes after a rename; the landing after a delete (Open question 7).
 
+## Deviations
+
+Small judgment calls made in Implementation (ADR 0011), one line each:
+
+- **`renameBox` takes `{ typed, self, concept }`.** Decision 5 names `{ typed, self }`; CH283 fills `{concept}`, the name of the concept being renamed, so the rule takes it too (the owner's choice, 2026-12-15).
+- **`keyLine` returns null for a concept whose JSON holds no concept key.** Owner decision 1 offers that concept its Plural alone; the form shows CH303 over Plural (named by Plural's `aria-describedby`) and sends `{ concept, plural }` with no name. CH281 keeps its two forms, for the slug stored and for the slug that follows the name.
+- **CH303 is in the words module,** generated with CH12, CH13, CH124 and CH280 to CH302 from the words file, verbatim.
+- **`holderOf` is shared.** `_concepts.js` gains `holderOf(held)` (`{ tapestryKey, name, key }`), which `update-concept`'s `key-in-use` refusal carries as `holder` (Decision 7); `create-concept` now builds its own `holder` through it, with the same three fields as before.
+- **`authorAs` moved to `reads.js`.** `describe-properties` already told the assistant's key, the owner's and another's apart; `list-concepts`' `identity` needs the same answer, so the rule moved to `reads.js` (`authorAs(pubkey, isPerson)`) and both call it. `describe-properties` answers as before.
+- **The cursor scope adds `identity` only when it is asked,** so a cursor of a read without it stays byte for byte what it was.
+- **`conceptDeleteOutcome` keeps each blocked reason's `code`, `kind`, `count` and `nodes`,** never its `message`, so no operation words reach the page.
+- **useConfirmDelete takes `{ path, input, outcomeOf, shown, after, onReadStatus }`.** The state machine moved out of `useDeleteWord` unchanged; the word's check (its dry run as the page opens) stays in `useDeleteWord`, since a concept's control shows from the page read's facts and sends no check.
+- **The blocked panel's list fills the panel, and the panel is no wider than prose** (`.explorer-blocked-panel`, the drawing's `.rdc-panel`). Story 7's word panels, and a concept's other refusal panels, keep story 7's `max-width: none`.
+- **Renamed, the page reads again quietly:** the head stays drawn, only a concept's answer replaces the row, and a failed re-read changes nothing (Decision 6, step 3). Nothing changed (`unchanged`) reads nothing again.
+- **"Open the concepts of this graph" (CH291) is a link** to the Concepts page of the graph in view, and takes focus when the panel stands.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0011-rename-and-delete-a-concept.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/11-rename-and-delete-a-concept.test-plan.md`

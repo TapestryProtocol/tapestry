@@ -28,11 +28,15 @@ import { Button } from './ds/Button';
  * `className` (optional) is added to the form's own, such as explorer-concept-form for the form of a new concept (story
  * tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 6). The title is an h3 in the body type at
  * weight 600, as the drawings set it (that ADR's owner decision 1).
+ *
+ * `titleAs` and `titleClassName` (optional) replace the title's element and class, such as the rename form's h2 in h4;
+ * `submitDisabled` (default false) disables the filled button alone, such as "Rename {concept}" while no name differs
+ * (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011 Decision 4).
  */
-export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false, ready = true, className = null }) {
+export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false, ready = true, className = null, titleAs: Title = 'h3', titleClassName = 'body explorer-change-title', submitDisabled = false }) {
   const titleId = useId();
   const off = busy || locked;
-  const go = () => { if (!off && submitShown && ready) onSubmit(); };
+  const go = () => { if (!off && submitShown && ready && !submitDisabled) onSubmit(); };
   return (
     <form
       className={className ? `explorer-change-form ${className}` : 'explorer-change-form'}
@@ -40,11 +44,11 @@ export default function ChangeForm({ title, failure, children, submitLabel, busy
       noValidate
       onSubmit={(e) => { if (e && e.preventDefault) e.preventDefault(); go(); }}
     >
-      <h3 id={titleId} className="body explorer-change-title">{title}</h3>
+      <Title id={titleId} className={titleClassName}>{title}</Title>
       {failure}
       <div className="explorer-change-fields">{children}</div>
       <div className="explorer-change-buttons">
-        {submitShown ? <Button type="submit" variant="primary" disabled={off || !ready} onClick={(e) => { if (e && e.preventDefault) e.preventDefault(); go(); }}>{busy ? busyLabel : submitLabel}</Button> : null}
+        {submitShown ? <Button type="submit" variant="primary" disabled={off || !ready || submitDisabled} onClick={(e) => { if (e && e.preventDefault) e.preventDefault(); go(); }}>{busy ? busyLabel : submitLabel}</Button> : null}
         <button type="button" className="explorer-text-control body-small" disabled={off} onClick={onCancel}>{WORDS.CH27}</button>
       </div>
     </form>

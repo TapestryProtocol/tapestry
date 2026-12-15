@@ -16,11 +16,16 @@ import { Card } from './ds/Card';
  *                   the filled "Delete {name}" (CH59) and "Keep {name}" (CH60); the tags row is CH142. Blocked: a
  *                   failure panel, CH50 with one CH137 row in its form for one node or for more, and no delete
  *                   button. Refused: ChangeFailure under CH50's title. Esc keeps the node.
+ *
+ * A concept's delete (tapestry-explorer-change #11; ADR tapestry-explorer-change/0011 Decision 8) gives DeleteControl
+ * its `label` (CH13), and ConfirmDelete `rows` (conceptDeleteRows, whose node rows read CH292 "{role}: {name}"),
+ * `blocked` (the rows drawn in the blocked panel in place of CH137's) and `refusedSentence` (ChangeFailure's sentence
+ * for a refusal it words). A word's page gives none of them.
  */
 
 const cut8 = (s) => `${String(s || '').slice(0, 8)}…`;
 
-export function DeleteControl({ name, open, onPress, controlRef }) {
+export function DeleteControl({ name, open, onPress, controlRef, label = null }) {
   return (
     <button
       ref={controlRef}
@@ -29,7 +34,7 @@ export function DeleteControl({ name, open, onPress, controlRef }) {
       aria-expanded={open}
       onClick={onPress}
     >
-      {fill(WORDS.CH14, { name })}
+      {label === null ? fill(WORDS.CH14, { name }) : label}
     </button>
   );
 }
@@ -42,7 +47,15 @@ function End({ end, name }) {
   return <span className="mono">{cut8(end.key)}</span>;
 }
 
+/** CH292's role words, by the dry run's role. */
+const ROLE_WORDS = { superset: 1, jsonSchema: 2, primaryProperty: 3, properties: 4, propertyTreeGraph: 5, conceptGraph: 6, coreNodesGraph: 7, property: 8 };
+
 function Row({ row, name }) {
+  if (row.kind === 'node') {
+    const role = ROLE_WORDS[row.role] ? WORDS.CH292[ROLE_WORDS[row.role]] : row.role;
+    const [before, after] = WORDS.CH292[0].split('{name}');
+    return <li className="body-small">{fill(before, { role })}{row.name !== null ? row.name : <span className="mono">{cut8(row.key)}</span>}{after}</li>;
+  }
   if (row.kind === 'tags') return <li className="body-small">{row.n === 1 ? WORDS.CH142[0] : fill(WORDS.CH142[1], { n: row.n.toLocaleString('en-US') })}</li>;
   return (
     <li className="body-small">
@@ -55,12 +68,23 @@ function Row({ row, name }) {
   );
 }
 
-export default function ConfirmDelete({ name, phase, outcome, heldConcept, titleRef, placeRef, onDelete, onKeep, onTryAgain }) {
+export default function ConfirmDelete({ name, phase, outcome, heldConcept, titleRef, placeRef, onDelete, onKeep, onTryAgain, rows: rowsOf = deleteRows, blocked = null, refusedSentence = null }) {
   const onKeyDown = (e) => {
     if (e.key !== 'Escape') return;
     e.stopPropagation();
     onKeep();
   };
+  if (phase === 'failed' && outcome && outcome.kind === 'blocked' && blocked) {
+    return (
+      <div ref={placeRef} tabIndex={-1} className="explorer-confirm-place" onKeyDown={onKeyDown}>
+        <div role="alert" className="explorer-failure explorer-change-failure explorer-blocked-panel">
+          <p className="explorer-failure-title body">{fill(WORDS.CH50[0], { name })}</p>
+          <p className="body-small">{fill(WORDS.CH50[1], { name })}</p>
+          {blocked}
+        </div>
+      </div>
+    );
+  }
   if (phase === 'failed' && outcome && outcome.kind === 'blocked') {
     const fills = blockedFills(outcome.reason);
     return (
@@ -78,13 +102,13 @@ export default function ConfirmDelete({ name, phase, outcome, heldConcept, title
   if (phase === 'failed' && outcome) {
     return (
       <div ref={placeRef} tabIndex={-1} className="explorer-confirm-place" onKeyDown={onKeyDown}>
-        <ChangeFailure answer={outcome} concept={heldConcept} name={name} onTryAgain={onTryAgain} title={fill(WORDS.CH50[0], { name })} />
+        <ChangeFailure answer={outcome} concept={heldConcept} name={name} onTryAgain={onTryAgain} title={fill(WORDS.CH50[0], { name })} sentence={refusedSentence} />
       </div>
     );
   }
   const sending = phase === 'sending';
   const listed = (phase === 'confirm' || sending) && outcome && outcome.kind === 'confirm';
-  const { rows, more } = listed ? deleteRows(outcome.data) : { rows: [], more: 0 };
+  const { rows, more } = listed ? rowsOf(outcome.data) : { rows: [], more: 0 };
   return (
     <Card className="explorer-confirm-card" onKeyDown={sending ? undefined : onKeyDown}>
       <h2 ref={titleRef} tabIndex={-1} className="h4">{fill(WORDS.CH55, { name })}</h2>

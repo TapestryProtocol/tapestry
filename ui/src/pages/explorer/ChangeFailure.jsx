@@ -28,6 +28,10 @@ import { Button } from './ds/Button';
  * The form of a new concept gives `sentence` with a `refused` answer, so it takes CH54's place and drops the CH53 disclosure, such as
  * CH156 for key-in-use (story tapestry-explorer-change #15; ADR
  * tapestry-explorer-change/0015 Decision 9).
+ *
+ * `action` (a node, default null) stands after the sentence, such as CH291 when a concept was deleted after its rename
+ * form opened; a given `sentence` may be a node, such as one with a key in mono (story tapestry-explorer-change #11; ADR
+ * tapestry-explorer-change/0011 Decision 6).
  */
 
 /**
@@ -78,7 +82,7 @@ export function ProblemLines({ id, lines, tail = null }) {
   );
 }
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, children = null }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, children = null }) {
   if (!answer) return null;
   let sentence = null;
   let more = null;
@@ -102,6 +106,7 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
     <div role="alert" className="explorer-failure explorer-change-failure">
       <p className="explorer-failure-title body">{Array.isArray(title) ? <Runs of={title} /> : boldWords(title)}</p>
       <p className="body-small">{sentence}</p>
+      {action}
       {more}
       {children}
     </div>
