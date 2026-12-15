@@ -1,6 +1,6 @@
 'use strict';
 /**
- * The owner's scores and their own Tapestry Assistant (owner-assistant #3, Loom G5.9.c, ADR owner-assistant/0006).
+ * The owner's scores and their own Tapestry Assistant (owner-assistant #3, ADR owner-assistant/0006).
  *
  * One state, derived on every read and stored nowhere (decision 1; CLAUDE.md invariant 3):
  *   - asked: the owner has asked for a Tapestry Assistant of their own (ADR 0003);
