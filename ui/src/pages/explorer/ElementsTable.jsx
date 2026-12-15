@@ -46,6 +46,9 @@ import useTableView from './useTableView';
  *
  * After a delete (tapestry-explorer-change #7; ADR tapestry-explorer-change/0007 Decision 6) the Explorer opens this
  * tab with { focus: 'elements-head' } in the location's state: the card's head takes focus once, when it mounts.
+ *
+ * After a concept is made (tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 8) the Explorer
+ * opens this tab with { focus: 'new-element' }: "New element" takes focus once for that location, for a reader who sees it.
  */
 
 const LIST = '/api/tapestry/graph/list-elements';
@@ -86,6 +89,13 @@ export default function ElementsTable() {
     headFocused.current = true;
     head.current.focus();
   }, [focusHead]);
+  const focusNew = canWrite && !!location.state && location.state.focus === 'new-element';
+  const newFocusedFor = useRef(null);
+  useEffect(() => {
+    if (!focusNew || newFocusedFor.current === location.key || !newControl.current) return;
+    newFocusedFor.current = location.key;
+    newControl.current.focus();
+  }, [focusNew, location.key]);
   const { link } = useTrailLinks();
   const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;

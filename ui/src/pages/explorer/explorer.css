@@ -2538,13 +2538,16 @@
   border-radius: var(--radius-lg);
   background: var(--surface-card);
 }
+/* The title in the body type at weight 600, and 16 px between the form's items, as the drawings set them
+   (NewConcept.dc.html; owner decision 1 of ADR tapestry-explorer-change/0015: fixed once, here, for every change form). */
 .explorer .explorer-change-title {
   margin: 0;
+  font-weight: var(--font-weight-semibold);
 }
 .explorer .explorer-change-fields {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 /* Each row: the label above its input; under 1024 px nothing changes but the width, which is the card's. */
 .explorer .explorer-change-row {
@@ -2583,10 +2586,11 @@
 }
 
 /* Inputs are the Explorer's own (.explorer-input: 44 px, a 1 px muted edge, --radius-md); in a change form they take the
-   card ground and a wider width, and a text area grows to the card's width. */
+   card ground, the card's width up to 480 px (under 1024 px, the card's width), and a text area the card's width up to
+   prose width (NewConcept.dc.html's .inp and text area; owner decision 1 of ADR tapestry-explorer-change/0015). */
 .explorer .explorer-change-form .explorer-input {
-  width: var(--input-wide-w);
-  max-width: 100%;
+  width: 100%;
+  max-width: 480px;
   background: var(--surface-card);
   font: inherit;
 }
@@ -2594,6 +2598,7 @@
   height: auto;
   min-height: var(--control-h);
   width: 100%;
+  max-width: var(--container-prose);
   padding: var(--space-2) var(--space-3);
   resize: vertical;
 }
@@ -2662,6 +2667,11 @@
 }
 .explorer .explorer-change-failure {
   max-width: none;
+}
+/* In a change form the failure panel stands flush in the form's column: no margins of a table card's panel
+   (NewConcept.dc.html's .nc-panel; owner decision 1 of ADR tapestry-explorer-change/0015). */
+.explorer .explorer-change-form .explorer-change-failure {
+  margin: 0;
 }
 
 /* The chooser: a secondary button, and the floating card under it, 400 px wide or the width of the cell. */
@@ -2769,6 +2779,14 @@
 .explorer .explorer-toast-text strong {
   font-weight: var(--font-weight-semibold);
 }
+/* The new-concept form's two toasts set their sentence's basis as NewConcept.dc.html draws them: 200 px beside the tick
+   of "Saved.", 320 px for "Nothing changed.", which has no tick (ADR tapestry-explorer-change/0015 Decision 8). */
+.explorer .explorer-concept-toast-made .explorer-toast-text {
+  flex: 1 1 200px;
+}
+.explorer .explorer-concept-toast-same .explorer-toast-text {
+  flex: 1 1 320px;
+}
 .explorer .explorer-toast-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2800,7 +2818,12 @@
 
 @media (max-width: 1023px) {
   .explorer .explorer-change-form .explorer-input {
-    width: 100%;
+    max-width: none;
+  }
+  /* A text area carries .explorer-input too; it keeps prose width here, as every change form's drawing keeps it
+     (NewElement.dc.html:69, NameTaken.dc.html:100, NewConcept.dc.html:208). */
+  .explorer .explorer-change-form .explorer-textarea {
+    max-width: var(--container-prose);
   }
   .explorer .explorer-change-control,
   .explorer .explorer-chooser-wrap {
@@ -3048,4 +3071,109 @@
   margin: 0;
   max-width: var(--container-prose);
   color: var(--text-body);
+}
+
+/* ── A concept's sets: make one, put it under another, take it out, delete an empty one (tapestry-explorer-change #9;
+   ADR tapestry-explorer-change/0009 Decisions 3, 4 and 11). Tokens only, no motion. ── */
+
+/* The caption line as the head row, "New set" at its right end. */
+.explorer .explorer-sets-change-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-right: 0;
+}
+.explorer .explorer-sets-change-head > .explorer-text-control {
+  margin-inline-start: auto;
+}
+
+/* "Change where {name} sits" and "Delete {name}…" at a row's end, after "Preview", kept on one line. */
+.explorer .explorer-set-controls {
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* Under 1024 px a row's controls fall under the row's text, at its left edge, as a relationship's do: each row lays its
+   cells out on a grid whose first line is the row's text and "Preview", and the controls cell takes a line of its own
+   across the row. The heading row keeps the same columns, without the controls column's empty heading. */
+@media (max-width: 1023px) {
+  .explorer .explorer-sets-change-table,
+  .explorer .explorer-sets-change-table > thead,
+  .explorer .explorer-sets-change-table > tbody {
+    display: block;
+  }
+  .explorer .explorer-sets-change-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 2fr) auto;
+    align-items: center;
+  }
+  .explorer .explorer-sets-change-table > tbody > tr {
+    height: auto;
+  }
+  .explorer .explorer-sets-change-table > thead th.explorer-col-controls {
+    display: none;
+  }
+  .explorer .explorer-sets-change-table td.explorer-set-controls {
+    grid-column: 1 / -1;
+    justify-self: start;
+    text-align: left;
+    padding-top: 0;
+  }
+  /* A row with no control takes no line for its empty cell. */
+  .explorer .explorer-sets-change-table td.explorer-set-controls:empty {
+    display: none;
+  }
+  .explorer .explorer-sets-change-table .explorer-set-where-row > td,
+  .explorer .explorer-sets-change-table .explorer-set-confirm-row > td {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The card "Where {name} sits" in the row under its row, as wide as a form reads: its lines, each holder's name and
+   "Take {name} out of {parent}", then "Put {name} in another set". */
+.explorer .explorer-set-where {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: var(--container-prose);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-set-where-title {
+  margin: 0;
+}
+.explorer .explorer-set-where-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  align-self: stretch;
+}
+/* Each line at least 44 px high, between hairline rules, as the drawing's states 4 and 5 have them. */
+.explorer .explorer-set-where-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  min-height: var(--control-h);
+  border-bottom: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-set-where-line:first-child {
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-set-where-line > .explorer-text-control {
+  margin-inline-start: auto;
+}
+.explorer .explorer-set-where .explorer-change-failure {
+  align-self: stretch;
+}
+/* A set's delete confirm stands in the row under its row, its title an h3. */
+.explorer .explorer-set-confirm-row .explorer-confirm-card h3 {
+  margin: 0;
 }

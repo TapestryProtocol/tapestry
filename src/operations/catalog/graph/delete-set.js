@@ -15,10 +15,10 @@ const S = require('./_sets');
 const X = require('./_elements');
 const N = require('./_nodes');
 const D = require('./_removal');
+// The check of its target, shared with graph list-set-links (ADR tapestry-explorer-change/0009 Decision 1).
+const { targetRefusal, labelOf, NOT_A_SET, FIRMWARE_NODE } = require('./_setTarget');
 
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A set that names no node of the graph (a change entry is not one), and whose deletion no change entry records' });
-const NOT_A_SET = Object.freeze({ code: 'not-a-set', status: 409, when: "A set that isn't one: an element, a concept header, a concept's superset or properties set (graph delete-concept), a node with no address, such as one of the trust pipeline's card sets, or any other node" });
-const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own sets, which the installed-firmware list names and a firmware reinstall would make again, the set of marked fields among them; the refusal names the list" });
 
 const SET = Object.freeze({
   type: 'object',
@@ -31,7 +31,6 @@ const SET = Object.freeze({
   },
 });
 
-const labelOf = (name, at) => (name ? `The set "${name}" (${at})` : `The set ${at}`);
 
 /** No node has the key: already-gone, from the entry that records the deletion of a set, or unknown-node (Decision 8). */
 async function repeatOf(read, key) {
@@ -45,18 +44,6 @@ async function repeatOf(read, key) {
   const name = typeof props.tapestryValue === 'string' && props.tapestryValue ? props.tapestryValue : typeof props.name === 'string' && props.name ? props.name : null;
   const address = typeof props.uuid === 'string' ? props.uuid : null;
   return { data: { set: { tapestryKey: key, name, address, parents: [] }, ...D.goneAnswer(found, labelOf(name, address || key)) }, changes: [] };
-}
-
-/** Refuse not-a-set, saying what the node is and which operation deletes it. */
-function notASet(facts, hit) {
-  const label = N.labelOf(facts);
-  let why = `${label} is neither a set nor a part of a concept: it is an element, or a node of another kind. graph delete-node deletes an element`;
-  if (hit && hit.slug === 'concept-header') why = `${label} is a concept header. graph delete-concept deletes its concept, with its core nodes`;
-  else if (hit && hit.slug === 'property') why = `${label} is ${hit.what}. graph remove-property takes it out of its concept`;
-  else if (hit && hit.slug === 'graph-rule') why = `${label} is ${hit.what}, which firmware installs from the rulebook`;
-  else if (hit && hit.slug !== 'set') why = `${label} is ${hit.what}, which goes with its concept: graph delete-concept deletes it with the rest`;
-  else if (hit || !facts.uuid) why = `${label} has no address, so it isn't a set of the concept graph, as the trust pipeline's card sets aren't`;
-  return refusal(NOT_A_SET.code, `${why}. Nothing changed.`, { input: 'set' });
 }
 
 module.exports = {
@@ -107,14 +94,9 @@ module.exports = {
     const facts = D.factsFor(parts, whole);
     const f = facts.get(key);
     const concepts = await D.conceptsFor(read, [key]);
-    const hit = X.changedElsewhere({ conceptUuids: concepts.addresses.get(key) || [], labels: f.labels, uuid: f.uuid });
-    const isSet = !!hit && hit.slug === 'set' && S.kindOf({ uuid: f.uuid, labels: f.labels }) === 'set';
-    const wired = isSet ? await wiredAsCore(read, key) : null;
-    if (!isSet || wired) throw notASet(f, wired ? { slug: 'core', what: wired === K.rel().INIT ? "wired as a concept's superset" : `wired to a concept header by ${wired}, as a core node is` } : hit);
-    N.refuseUnlessOwn(f, { input: 'set' });
-    const file = S.firmwareSetOf(f.uuid);
+    const refused = await targetRefusal(read, key, f, concepts.addresses.get(key) || []);
+    if (refused) throw refused;
     const label = labelOf(f.name, f.uuid || key);
-    if (file) throw refusal(FIRMWARE_NODE.code, `${label} is one of firmware's own sets, which the installed-firmware list (${file}) names: a firmware reinstall would make it again, so it changes in firmware's definition, through lifecycle seed-firmware, never here. Nothing changed.`, { input: 'set' });
 
     // 5 to 8.
     const parents = [...new Set((await S.parentsOf(read, [key])).map((p) => p.parent))].sort();
@@ -123,12 +105,3 @@ module.exports = {
   },
 };
 
-/** The type by which a node is wired to a concept header as one of its core nodes, as an imported properties set or superset labelled Set is; or null. */
-async function wiredAsCore(read, key) {
-  const T = K.rel();
-  const rows = await read(
-    `MATCH (n:TapestryNode {tapestryKey: $key})-[r:${[T.INIT, T.SCHEMA, T.PRIMARY, T.PROPERTIES, T.TREE, T.CORE, T.GRAPH].join('|')}]-(h) RETURN type(r) AS type LIMIT 1`,
-    { key },
-  );
-  return rows.length ? rows[0].type : null;
-}

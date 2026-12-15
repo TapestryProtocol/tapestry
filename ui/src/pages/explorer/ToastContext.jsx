@@ -12,6 +12,8 @@ import Toast from './Toast';
  * The toast stands in its own live region, role status, polite and atomic, so assistive technology reads it once when
  * it arrives. The region stands only while a toast does: the Explorer leaves no empty element outside aria-hidden
  * (tapestry-explorer-read #1's page suite, P16).
+ * A toast may also name its page as `at`, which `path` names when given (story tapestry-explorer-change #15; ADR
+ * tapestry-explorer-change/0015 Decision 8), and `tick: false` draws it without its tick.
  * A toast is { template, name, open, change, values, closeLabel }: the words (CH35, CH37, CH72, CH66 or CH68), the node's
  * name, the words' other slots (values, such as { concept }), the link props of "Open {name}" and "See the change", which
  * the screen that changed builds through its trail links, and "Close"'s accessible name when not CH64's (CH67).
@@ -30,7 +32,8 @@ export function ToastProvider({ children }) {
   // A toast shown as the screen moves to another page names that page's path, so the move keeps it (ADR
   // tapestry-explorer-change/0007 Decision 6: after a delete, the concept's page shows the toast).
   const show = useCallback((t, { path } = {}) => {
-    if (typeof path === 'string' && path !== '') shownAt.current = path;
+    const at = typeof path === 'string' && path !== '' ? path : t && typeof t.at === 'string' && t.at !== '' ? t.at : null;
+    if (at) shownAt.current = at;
     setToast(t);
   }, []);
   const clear = useCallback(() => setToast(null), []);
@@ -40,7 +43,7 @@ export function ToastProvider({ children }) {
       {children}
       {toast ? (
         <div className="explorer-toast-region" role="status" aria-live="polite" aria-atomic="true">
-          <Toast toast={toast} onClose={clear} />
+          <Toast toast={toast} onClose={clear} tick={toast.tick !== false} />
         </div>
       ) : null}
     </ToastContext.Provider>
