@@ -104,6 +104,6 @@ The design round (Loom A12.1) gave this task its two controls, their place and t
 - **Placement and focus.** Where the rename form opens and where focus goes after a rename; the landing after a delete (Open question 7).
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0011-rename-and-delete-a-concept.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
