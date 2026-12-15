@@ -6,11 +6,11 @@
 
 **Epic:** `tapestry-explorer-change` (#16), `engineering-team/epics/tapestry-explorer-change.md`
 **Book:** `engineering-team/audits/tapestry-explorer-change-the-graph/book.md` (PRD-backed)
-**Loom:** A12.9 (https://loom.brainstorm.world/t/A12.9), part 2 of 2. Story 8, "A concept's properties: add, change and remove one", is part 1. Loom's own page could not be read at planning (it asks for sign-in), so the story works from the design guide's row for the task and the PRD.
-**Depends on:** this epic's story 8 (the Properties card's controls, its rows, its toasts and refusals), which this story extends. Story 4 (the chooser, the toast, the refusal panel), Done. Story 15, "Make a concept" (ADR 0015), for the shared form's looks. A design addition, not yet written (see "What is not yet designed").
+**Loom:** A12.9 (https://loom.brainstorm.world/t/A12.9), part 2 of 2. Story 18, "A concept's properties: add, change and remove one", is part 1. Loom's own page could not be read at planning (it asks for sign-in), so the story works from the design guide's row for the task and the PRD.
+**Depends on:** this epic's story 18 (the Properties card's controls, its rows, its toasts and refusals), which this story extends. Story 4 (the chooser, the toast, the refusal panel), Done. Story 15, "Make a concept" (ADR 0015), for the shared form's looks. A design addition, not yet written (see "What is not yet designed").
 **Guides (binding at review):** `product-team/guides/tapestry-explorer-design-guide.md`, section "Changing the graph: the pieces every change shares": "Who sees a change control", "Where a change control sits", "The chooser", "Saving, and saved", "The toast", "A refusal", "Keyboard, focus and names", "A narrow window"; and the page section P5 with B9, the Properties table, its column "Takes its values from". Its words file: section 4.9, CH30, CH34, CH43, CH47, CH52 to CH54, CH64; and X116, whose "Takes its values from" reads "No concept" when empty.
 **Drawings:** none yet.
-**Design decisions it builds on** (the guide's "Decisions for review", approved by the owner 2026-12-15): 1, 3, 6 and 7, as story 8.
+**Design decisions it builds on** (the guide's "Decisions for review", approved by the owner 2026-12-15): 1, 3, 6 and 7, as story 18.
 
 ## Background
 
@@ -26,7 +26,7 @@ As an instance's owner or one of its admins, on a concept's Properties tab, I wa
 
 Strings are verbatim from the words file, with their ids. Bold in a string is bold on the page. A string marked *(design addition)* is not yet worded: it comes from the design addition this story waits on, and binds at review once the owner approves it.
 
-- [ ] **1. Who sees the controls.** The same readers and rows as story 8: the owner or an admin, on the Properties tab of one of this instance's own concepts, on any row but the primary property's and a row whose property node another author made. Given any other reader, concept or row, then none shows, not even a disabled one.
+- [ ] **1. Who sees the controls.** The same readers and rows as story 18: the owner or an admin, on the Properties tab of one of this instance's own concepts, on any row but the primary property's and a row whose property node another author made. Given any other reader, concept or row, then none shows, not even a disabled one.
 - [ ] **2. Choose where its values come from.** Given a row whose property holds text or a list of text and takes its values from no concept, then it has a control to choose a concept *(design addition)*, which opens a chooser over the graph's concepts with "Filter the choices" (CH30) and a caption *(design addition)*. It lists only concepts the operation takes: not **word**, not the concept keyed `graphContext`, and not a concept with no superset or more than one. Choosing one sends the change at once, asking nothing. On `enumerated`, "Takes its values from" names the chosen concept as a link, and the toast says so *(design addition)*, with "See the change" (CH34) and "Close" (CH64). On `already-enumerated`, the toast says nothing changed *(design addition)*. A row whose property holds anything else has no such control.
 - [ ] **3. Values the link does not allow.** Given a new source under which some of the concept's elements hold a value that names no element of that concept, then the toast says how many, with a way to the concept's Elements tab *(design addition)*. Given none, it says nothing about them. No element changes.
 - [ ] **4. Stop taking its values from a concept.** Given a row whose property takes its values from a concept, then it has a control naming that concept *(design addition)*. Pressing it sends the change at once, asking nothing. On `unenumerated`, "Takes its values from" reads "No concept", and the toast says so *(design addition)*, with "See the change" and "Close"; on `not-enumerated`, the toast says nothing changed. Choosing another concept is these two changes, one after the other.
@@ -43,8 +43,8 @@ The Explorer writes through `enumerate` and `unenumerate`. Each handle takes the
 
 ## Out of scope
 
-- Adding, changing and removing a property. Story 8.
-- Choosing a source on the add form: the reader adds the property first, then chooses its source on its row (story 8, owner's decision 5).
+- Adding, changing and removing a property. Story 18.
+- Choosing a source on the add form: the reader adds the property first, then chooses its source on its row (story 18, owner's decision 5).
 - Swapping one source for another in one write. No operation does it, and `batch` takes no such steps.
 - Taking a property's values from an ordinary set (PRD open question 42): `enumerate` takes a concept's superset only.
 - The second shape of ENUMERATES that firmware writes, to a concept's JSON Schema node: the operations do not read it.
@@ -54,7 +54,7 @@ The Explorer writes through `enumerate` and `unenumerate`. Each handle takes the
 
 **Decided by the owner, 2026-12-15:**
 
-1. **A story of its own.** Loom A12.9 splits in two; this is its second part, after story 8.
+1. **A story of its own.** Loom A12.9 splits in two; this is its second part, after story 18.
 2. **No question before choosing or stopping.** Neither deletes anything, each is recorded in a change entry, and the other control undoes it. The toast counts the elements whose values the new source does not allow.
 3. **Not on the add form.** The source is chosen on the property's row, after the property is made.
 4. **Changing the source is stop, then choose.** Two presses, each a write the reader sees answered; no new operation.
@@ -63,7 +63,7 @@ The Explorer writes through `enumerate` and `unenumerate`. Each handle takes the
 For the Architect:
 
 - Which concepts the chooser can know the operation would refuse as a source before it is sent (`reserved-source`, `no-superset`).
-- What `update-property` (story 8) does to a property with a source when its type becomes one that cannot hold a reference, and so whether a row's choose control must follow its type after a change.
+- What `update-property` (story 18) does to a property with a source when its type becomes one that cannot hold a reference, and so whether a row's choose control must follow its type after a change.
 
 ## What is not yet designed
 
@@ -71,7 +71,7 @@ No string and no drawing exist for this story. The design addition's new strings
 
 - **Drawings.** A row's choose and stop controls; the concept chooser, with its caption; a refusal; each toast; narrow width; Dark.
 - **Words.** Each control and its accessible name; the chooser's caption; every toast (values from a concept, values from no concept, each "nothing changed"), with the count of elements whose values the source does not allow; the panel titles; the sentences for `refuses-references`, `enumerated-elsewhere`, `not-enumerable`, `reserved-source` and `no-superset`.
-- **Placement.** Where the two controls stand on a row beside story 8's, in or after the column "Takes its values from".
+- **Placement.** Where the two controls stand on a row beside story 18's, in or after the column "Takes its values from".
 
 ## Linked artifacts
 - ADR: (filled in after Architecture phase)

@@ -1,15 +1,15 @@
 'use strict';
 /**
- * tapestry-explorer-change #8: a concept's properties: add, change and remove one, on a concept's Properties tab,
+ * tapestry-explorer-change #18: a concept's properties: add, change and remove one, on a concept's Properties tab,
  * rendered in Node from the outside. Who sees the controls ("Add a property" CH7, "Change {property}" CH160, "Delete
  * {property}…" CH161, the lines CH162 to CH165), the form of a new property (CH166 to CH173), a row's change card
  * (CH176 to CH179, CH26, CH32), the confirm card from remove-property's dry run (CH55 to CH60, CH182 to CH184), the toasts
  * (CH174, CH175, CH180, CH181, CH185 to CH188, CH34, CH64), the refusals (CH189 to CH194, CH109, CH43, CH47, CH50 to
  * CH54, X33), one card at a time, focus, the narrow controls, and the files and looks.
  *
- * Story:   engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.md
- * ADR:     engineering-team/decisions/tapestry-explorer-change/0008-a-concepts-properties.md
- * Plan:    engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.test-plan.md
+ * Story:   engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.md
+ * ADR:     engineering-team/decisions/tapestry-explorer-change/0018-a-concepts-properties.md
+ * Plan:    engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.test-plan.md
  * Drawing: product-team/guides/tapestry-explorer-wireframes-phase2/Properties.dc.html (states 1 to 13 are this story's)
  *
  * Stack-free. The harness is test/tapestry-explorer-delete-node.test.js's (the stand-in router keeping a navigation's
@@ -101,7 +101,7 @@
  *
  * EXPECTED at Test Design: PP1 fails at the missing "Add a property", row controls, CH165, CH164 and the two reads; PP2
  * at the missing line under the caption; PP4 at the describe-concept read the page never makes; PP5 to PP26 at the
- * first control story 8 adds ("Add a property" or a row's control); PP27 at the missing files, props and CSS rules
+ * first control story 18 adds ("Add a property" or a row's control); PP27 at the missing files, props and CSS rules
  * (the drawing's cited lines all hold). PP3 passes today and stays a guard: it fails only if the build shows a writer's
  * piece to any other reader, or drops the reader's inline widths.
  */
@@ -117,7 +117,7 @@ const TOAST_CONTEXT = path.join(EXPLORER, 'ToastContext.jsx');
 const CSS = path.join(EXPLORER, 'explorer.css');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/Properties.dc.html');
-const ADR = 'ADR tapestry-explorer-change/0008';
+const ADR = 'ADR tapestry-explorer-change/0018';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -2028,7 +2028,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-change #8: a concept's properties${NL}`);
+  console.log(`${NL}tapestry-explorer-change #18: a concept's properties${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

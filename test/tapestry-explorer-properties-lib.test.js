@@ -1,13 +1,13 @@
 'use strict';
 /**
- * tapestry-explorer-change #8: a concept's properties, the pure rules, from the outside. src/lib/explorerChange.js's
+ * tapestry-explorer-change #18: a concept's properties, the pure rules, from the outside. src/lib/explorerChange.js's
  * functions for who sees what on the Properties card (propertiesWriter, propertyRows, theirsLine), what a change sends
  * (addInputs, changeInputs), the confirm card's rows (confirmRows), the address of CH188 (failsAddress), and answerOf
  * passing on the node a refusal names.
  *
- * Story: engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.md
- * ADR:   engineering-team/decisions/tapestry-explorer-change/0008-a-concepts-properties.md (Decisions 3, 5, 7 to 9, 11)
- * Plan:  engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.test-plan.md ("Names this plan fixes")
+ * Story: engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-change/0018-a-concepts-properties.md (Decisions 3, 5, 7 to 9, 11)
+ * Plan:  engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.test-plan.md ("Names this plan fixes")
  *
  * Stack-free. The fixtures are dog's properties as list-properties gives its rows and describe-concept its facts, with
  * each case of Decision 5: the primary property, another author's node (microchip), a row outside the writes' tree
@@ -48,7 +48,7 @@ const ROOT = path.resolve(__dirname, '..');
 const LIB = path.join(ROOT, 'src/lib/explorerChange.js');
 const WORDS_JS = path.join(ROOT, 'src/lib/explorerWords.js');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
-const ADR = 'ADR tapestry-explorer-change/0008';
+const ADR = 'ADR tapestry-explorer-change/0018';
 const NL = String.fromCharCode(10);
 const OTHER = `9a410c3d${'0'.repeat(56)}`;
 const OTHER2 = `7c22aa01${'1'.repeat(56)}`;
@@ -197,7 +197,7 @@ test('PL1: explorerChange.js stays plain CommonJS with no require, and exports t
   const missing = EXPORTS.filter((n) => typeof mod[n] !== 'function');
   assert(missing.length === 0, `PL1: explorerChange.js exports no function ${missing.join(', ')} (${ADR}, Implementation notes, "Shared rules")`);
   const header = fs.readFileSync(LIB, 'utf8').split('*/')[0];
-  assert(/tapestry-explorer-change #8/.test(header) && EXPORTS.slice(0, 9).every((n) => header.includes(n)), `PL1: its header lists them under "Story tapestry-explorer-change #8"`);
+  assert(/tapestry-explorer-change #18/.test(header) && EXPORTS.slice(0, 9).every((n) => header.includes(n)), `PL1: its header lists them under "Story tapestry-explorer-change #18"`);
 });
 
 // ── PL2 to PL6: who sees what (Decision 5) ───────────────────────────────────────────────────────────────────────
@@ -401,7 +401,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-change #8: a concept's properties, the pure rules${NL}`);
+  console.log(`${NL}tapestry-explorer-change #18: a concept's properties, the pure rules${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

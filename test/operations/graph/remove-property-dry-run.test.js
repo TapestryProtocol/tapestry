@@ -2,9 +2,9 @@
 /**
  * graph remove-property's dry run, and the node a property write's refusal names — its own suite, run by
  * test/operations.test.js.
- *   Story: engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.md (AC5, AC7)
- *   ADR:   engineering-team/decisions/tapestry-explorer-change/0008-a-concepts-properties.md (Decisions 1 to 3)
- *   Plan:  engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.test-plan.md
+ *   Story: engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.md (AC5, AC7)
+ *   ADR:   engineering-team/decisions/tapestry-explorer-change/0018-a-concepts-properties.md (Decisions 1 to 3)
+ *   Plan:  engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.test-plan.md
  *
  * Stack-free, over test/helpers/propertyGraph.js's seed, as test/operations/graph/remove-property.test.js runs it. The
  * setup adds, as that suite does, tea house's address (a group) with city and street under it, opened and tags, and
@@ -58,7 +58,7 @@ const W = require('../../helpers/protectedGraph');
 
 const { ROOT, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph remove-property, dry run');
-const ADR = 'ADR tapestry-explorer-change/0008';
+const ADR = 'ADR tapestry-explorer-change/0018';
 const add = P.post('add');
 const upd = P.post('update');
 const rem = P.post('remove');
@@ -307,7 +307,7 @@ test('RD10: the declaration takes dryRun, names would-remove, a nullable propert
   const paras = String(decl.description).split('\n\n');
   if (!(paras[1] && /dryRun: true/.test(paras[1]) && /would-remove/.test(paras[1]) && /elements\.stillHold/.test(paras[1]))) wrong.push(`the description's second paragraph says to call it with dryRun: true first, answering would-remove with removed and elements.stillHold; got ${show(paras[1]).slice(0, 300)}`);
   const header = fs.readFileSync(path.join(ROOT, 'src/operations/catalog/graph/remove-property.js'), 'utf8').split('*/')[0];
-  if (!/tapestry-explorer-change\/0008/.test(header)) wrong.push('remove-property.js\'s header comment names ADR tapestry-explorer-change/0008');
+  if (!/tapestry-explorer-change\/0018/.test(header)) wrong.push('remove-property.js\'s header comment names ADR tapestry-explorer-change/0018');
   const ph = fs.readFileSync(path.join(ROOT, 'src/operations/catalog/graph/_properties.js'), 'utf8').split('*/')[0];
   const commitLine = ph.split('\n').find((l) => /commit\(tx, read, state, change\)/.test(l)) || '';
   if (!/dryRun/.test(ph.slice(ph.indexOf(commitLine), ph.indexOf(commitLine) + 400))) wrong.push(`_properties.js's header says commit, with dryRun, plans and checks and writes nothing; got ${show(commitLine)}`);
@@ -318,7 +318,7 @@ test('RD11: the catalog\'s §2 row and the CLI skill\'s Remove section say what 
   const lines = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n');
   const row = lines.find((l) => l.startsWith('| `remove-property` |')) || '';
   const wrong = [];
-  for (const word of ['`dryRun?`', '`would-remove`', 'tapestry-explorer-change/0008']) if (!row.includes(word)) wrong.push(`remove-property's §2 row names ${word}`);
+  for (const word of ['`dryRun?`', '`would-remove`', 'tapestry-explorer-change/0018']) if (!row.includes(word)) wrong.push(`remove-property's §2 row names ${word}`);
   const skill = fs.readFileSync(path.join(ROOT, 'clients/cli/skill/SKILL.md'), 'utf8');
   const remove = (skill.split('\n## Remove')[1] || '').split('\n## ')[0];
   const bullet = remove.split('\n').find((l) => /`graph remove-property`/.test(l)) || '';

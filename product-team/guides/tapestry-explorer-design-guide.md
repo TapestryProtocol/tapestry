@@ -3264,13 +3264,13 @@ Screen: [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionO
 
 ### A concept's properties, and where a property's values come from
 
-**Status:** design addition for review, 2026-12-15. Story 8 of the change epic, "A concept's properties: add, change and remove one", and story 16, "A property's values from a concept" (`engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.md` and `16-a-propertys-values-from-a-concept.md`, Loom A12.9, parts 1 and 2). It reuses this section's pieces as they stand: the change control, the form in place, saving, the toast, the refusal, the field that needs a change and the confirm card. Its forms take the shared form's looks as story 15 sets them: a one-line input at most 480 px wide, 16 px between rows, a 16 px semibold title, and the lines under an input in `body-small`, 4 px under it. The words are CH160 to CH194 (story 8) and CH200 to CH218 (story 16) in the words file, section 4.9. Decisions 25 to 32 at the end of this section list its calls.
+**Status:** design addition for review, 2026-12-15. Story 18 of the change epic, "A concept's properties: add, change and remove one", and story 16, "A property's values from a concept" (`engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.md` and `16-a-propertys-values-from-a-concept.md`, Loom A12.9, parts 1 and 2). It reuses this section's pieces as they stand: the change control, the form in place, saving, the toast, the refusal, the field that needs a change and the confirm card. Its forms take the shared form's looks as story 15 sets them: a one-line input at most 480 px wide, 16 px between rows, a 16 px semibold title, and the lines under an input in `body-small`, 4 px under it. The words are CH160 to CH194 (story 18) and CH200 to CH218 (story 16) in the words file, section 4.9. Decisions 25 to 32 at the end of this section list its calls.
 
 **The need.** An ontology grows with use: a concept gains its properties as its elements need them. Today the reader reads a concept's properties on its Properties tab (B9) and leaves the Explorer to change one. The operations decide everything below: `add-property`, `update-property` and `remove-property` change a property and rebuild the concept's JSON Schema in the same write; `enumerate` and `unenumerate` link a property to the concept its values come from and take the link out. Each records a change entry, signs nothing, changes only this instance's own concepts, firmware's aside, and reports how the concept's elements fare after the write without letting that report stop it.
 
 #### Who sees what on the Properties card
 
-- **A writer on this instance's own concept** (the owner or an admin; principle 1): "Add a property" (CH7) at the right end of the card's head, after the caption CP5, laid out as the Elements card's head. Each row ends with "Change {property}" (CH160), then "Delete {property}…" (CH161), each with an accessible name that names the property and the concept in full. Story 16 adds "Choose a concept" (CH200) or "Stop taking values from {source}" (CH201) in the column "Takes its values from" (below). A build of story 8 alone draws the table without those two.
+- **A writer on this instance's own concept** (the owner or an admin; principle 1): "Add a property" (CH7) at the right end of the card's head, after the caption CP5, laid out as the Elements card's head. Each row ends with "Change {property}" (CH160), then "Delete {property}…" (CH161), each with an accessible name that names the property and the concept in full. Story 16 adds "Choose a concept" (CH200) or "Stop taking values from {source}" (CH201) in the column "Takes its values from" (below). A build of story 18 alone draws the table without those two.
 - **Rows with no control.** The primary property's row, which no operation changes, carries the caption "primary property" (CH165) under its name, as the superset's row carries "superset" on the Sets tab. A row whose property node another author made has no control, and the line CH164 under the caption names it. A marked field, whose values the graph copies onto its elements' nodes, has "Change {property}" and no "Delete {property}…": `remove-property` refuses it every time.
 - **A concept the operations will not change.** No control anywhere on the card, and one line under the caption says why: CH162 for a concept that comes with the firmware, CH163 for one this instance did not make, in the form of CH71 and CH70.
 - **Any other reader** sees the Phase 1 table, with no control, not even a disabled one, and no caption under the primary property.
@@ -3289,7 +3289,7 @@ Screen: [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionO
 6. **Where the property goes** (CH171): "At the top level of **dog**", chosen, then one "Under {group}" for each group (object) property of the concept. Shown only when the concept has a group property; otherwise the top level is the only place, and the form does not ask.
 7. The filled button CH172, "Add coat to dog", then "Cancel" (CH27). Until a name is typed it reads "Add a property to dog", disabled, as CH141 does.
 
-The form does not ask where the values come from (story 8, owner's decision 5): the reader adds the property, then chooses on its row.
+The form does not ask where the values come from (story 18, owner's decision 5): the reader adds the property, then chooses on its row.
 
 - **Saving.** The button reads CH173, "Adding coat to dog…", and every control of the form is disabled. No motion.
 - **Added** (`added`). The form closes, the table reads the graph again with the new row, focus returns to "Add a property", and the toast reads CH174 with "See the change" (CH34) and "Close" (CH64).
@@ -3306,7 +3306,7 @@ The form does not ask where the values come from (story 8, owner's decision 5): 
 
 #### Delete a property
 
-"Delete {property}…" (decision 27) opens the confirm card of "Confirm before a destructive change" under the row, built from `remove-property`'s dry run (story 8 adds it):
+"Delete {property}…" (decision 27) opens the confirm card of "Confirm before a destructive change" under the row, built from `remove-property`'s dry run (story 18 adds it):
 
 - CH55, "Delete owner?". When properties are under it: CH56, "Deleting owner also deletes:", then one row each in the form of CH182, "the property phone, under owner", and CH57 past 10.
 - CH183: how many of the concept's elements hold a value at that place, and that each keeps it, or that none does. The elements' JSON stays as it is; the line says so because "delete" alone could read as taking the values.
@@ -3354,7 +3354,7 @@ For Architecture, not for the page:
 
 - For each row: whether this instance's own key made its property node, whether its field is marked, how many properties are under it, and whether its type holds text or a list of text.
 - Who made the concept and whether it comes with the firmware, to choose between the controls, CH162 and CH163.
-- `remove-property`'s dry run: the properties it would take, each with its parent, and the count of elements that hold a value at that place (story 8, criterion 5).
+- `remove-property`'s dry run: the properties it would take, each with its parent, and the count of elements that hold a value at that place (story 18, criterion 5).
 - The concepts `enumerate` takes as a source, to list in the chooser (story 16 asks which of `reserved-source` and `no-superset` can be known before a send).
 - What `update-property` does to a property with a source when its type becomes one that cannot hold a reference. The change card draws no line for it until the Architect answers.
 
@@ -3633,7 +3633,7 @@ Five strings of the first version say that the Explorer only reads. From Phase 2
 23. **An empty Concepts table points to the firmware first** (design addition, 2026-12-15). Recommended: CH158 in place of L16's body for the owner and an admin, and CH157 to word `not-installed`. A whole graph with no concept has no firmware installed, and there `create-concept` refuses every new concept. The alternative is the story's form, "The concepts of this graph will show here. Press “New concept” to make the first one.", which leads to that refusal every time.
 24. **A "Left empty" line under Description too** (design addition, 2026-12-15). Recommended: CH146, for the same reason as the Plural's line, so the reader sees what is stored, and both inputs that are not required read alike. The alternative is the Plural's line only, as story 15 lists.
 
-**The design addition of 2026-12-15 for a concept's properties and where a property's values come from** (stories 8 and 16, Loom A12.9). For review: the owner approves these before Architecture (story 8, owner's decision 7; story 16, owner's decision 5).
+**The design addition of 2026-12-15 for a concept's properties and where a property's values come from** (stories 18 and 16, Loom A12.9). For review: the owner approves these before Architecture (story 18, owner's decision 7; story 16, owner's decision 5).
 
 25. **A row's controls in a sixth column, under the field name when narrow.** Recommended: "Change {property}" and "Delete {property}…" at the end of each row, as on the Sets and Relationships tabs, and under the field name below 1024 px, so the five columns keep 664 px and "Parent property" stays in view at 760 px. The primary property's row says "primary property" instead of showing nothing, so its bare row does not look like a fault.
 26. **A row opens for change as a card under the row, not as inputs in its cells.** Recommended: the card of a row's move or confirm, holding the three things that change. The cells are 10 to 18% of the table, too narrow for seven radio buttons and a text area, the description has no cell of its own, and the table stays readable above and below. The alternative, inputs in the cells, reads closer to the story's "opens for editing in place" but breaks at 760 px.

@@ -1,7 +1,7 @@
-# Test Plan: Story 8 — A concept's properties: add, change and remove one
+# Test Plan: Story 18 — A concept's properties: add, change and remove one
 
-**Story:** `engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.md`
-**ADR:** `engineering-team/decisions/tapestry-explorer-change/0008-a-concepts-properties.md`
+**Story:** `engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.md`
+**ADR:** `engineering-team/decisions/tapestry-explorer-change/0018-a-concepts-properties.md`
 **Date:** 2026-12-15
 
 Four suites, 56 tests, all stack-free. Three are new; one existing suite gains one test.
@@ -11,7 +11,7 @@ Four suites, 56 tests, all stack-free. Three are new; one existing suite gains o
 | `test/operations/graph/remove-property-dry-run.test.js` (new) | 16: RD1–RD12, RN1–RN4 | `remove-property`'s dry run (criterion 5) and the `node` a refusal carries (ADR Decision 3) | auto: `operations.test.js` expands `test/operations/**` |
 | `test/tapestry-explorer-properties-lib.test.js` (new) | 12: PL1–PL12 | the pure rules in `src/lib/explorerChange.js` | `test/registry.js`, after story 7 |
 | `test/tapestry-explorer-properties.test.js` (new) | 27: PP1–PP27 | dog's Properties tab rendered in Node: every control, form, card, toast, refusal, focus, narrow window, files and looks | `test/registry.js`, after story 7 |
-| `test/tapestry-explorer-change-lib.test.js` (existing) | 1 new: CW7 | the words CH160 to CH194 in `explorerWords.js` equal the words file | already registered |
+| `test/tapestry-explorer-change-lib.test.js` (existing) | 1 new: CW8 | the words CH160 to CH194 in `explorerWords.js` equal the words file | already registered |
 
 ## Coverage map
 
@@ -82,7 +82,7 @@ Every acceptance criterion has tests; the count per criterion is in the heading 
 | AC8 | PP25: inside a tapestry the controls show, and CH188 keeps the Elements tab's address with choice=fails | same | page |
 | AC8 | PP27: the files and props the ADR names, and explorer.css drawn to Properties.dc.html's CSS and the guide's decision 25 | same | files and CSS |
 | AC8 | PL1: explorerChange.js stays plain CommonJS with no require, and exports the story's functions | `test/tapestry-explorer-properties-lib.test.js` | unit |
-| AC8 | CW7: WORDS holds CH160 to CH194 as the words file gives them: a list for each row with several forms, in its order, else the one string | `test/tapestry-explorer-change-lib.test.js` | unit |
+| AC8 | CW8: WORDS holds CH160 to CH194 as the words file gives them: a list for each row with several forms, in its order, else the one string | `test/tapestry-explorer-change-lib.test.js` | unit |
 
 ### The owner's six decisions at the ADR gate
 
@@ -110,7 +110,7 @@ Every acceptance criterion has tests; the count per criterion is in the heading 
 | 10, `propertyFailure` | PP20–PP22, PP26 |
 | 11, `propertyToast`, CH187, CH188, `failsAddress`, `Toast`'s `more` | PP9, PP11, PP12, PP17, PP18, PP25, PL11, PP27 |
 | 12, looks | PP27 |
-| 13, words | CW7 |
+| 13, words | CW8 |
 | 14, story 7 and story 15 pieces | marked [S15] below |
 
 ### Tests that depend on story 15 ([S15])
@@ -212,7 +212,7 @@ $ node test/operations/graph/remove-property-dry-run.test.js
   FAIL  RD4: after the whole dry-run run the graph is as it began, and no change entry was recorded
         the path under test ran: dry-address answered would-remove; got 400 {"success":false,"error":"'dryRun' is not an input of graph remove-property. Its inputs: property, ruling.","code":"unknown-
   FAIL  RD5: each refusal is the same with dryRun as without: marked-field, not-own-node, tangled-tree, unknown-property
-        marked with dryRun is refused as without, word for word (ADR tapestry-explorer-change/0008 Decision 1, "Its refusals"); dry 400 {"success":false,"error":"'dryRun' is not an input of graph remo
+        marked with dryRun is refused as without, word for word (ADR tapestry-explorer-change/0018 Decision 1, "Its refusals"); dry 400 {"success":false,"error":"'dryRun' is not an input of graph remo
   FAIL  RD6: with dryRun, a property whose removal an entry records is already-gone, naming that entry
         again-dry must answer 200; got 400 {"success":false,"error":"'dryRun' is not an input of graph remove-property. Its inputs: property, ruling.","code":"unknown-input","input":"dryRun"}
   FAIL  RD7: a dry run on a concept whose tree catches up: caughtUp as the removal gives it, and the node catching up would make has property null
@@ -220,63 +220,63 @@ $ node test/operations/graph/remove-property-dry-run.test.js
   FAIL  RD8: without dryRun, and with dryRun false, it removes as before; dryRun "yes" is refused invalid-input
         false: removed, its entry recorded; got 400 {"success":false,"error":"'dryRun' is not an input of graph remove-property. Its inputs: property, ruling.","code":"unknown-input","input":"dryRun"}
   FAIL  RD9: an admin's dry run on a concept the owner protects answers would-remove; the removal is then held, protected-concept
-        an admin's dry run on lamp answers would-remove, as delete-node's does (owner decision 1; ADR tapestry-explorer-change/0008 Decision 1); got 400 {"success":false,"error":"'dryRun' is not an in
+        an admin's dry run on lamp answers would-remove, as delete-node's does (owner decision 1; ADR tapestry-explorer-change/0018 Decision 1); got 400 {"success":false,"error":"'dryRun' is not an in
   FAIL  RD10: the declaration takes dryRun, names would-remove, a nullable property, and says what a dry run answers
-        RD10 (ADR tapestry-explorer-change/0008 Decisions 1 and 2, Implementation notes): dryRun: an optional boolean; got undefined; outcome's enum is removed, already-gone, would-remove; got ["remov
+        RD10 (ADR tapestry-explorer-change/0018 Decisions 1 and 2, Implementation notes): dryRun: an optional boolean; got undefined; outcome's enum is removed, already-gone, would-remove; got ["remov
   FAIL  RD11: the catalog's §2 row and the CLI skill's Remove section say what remove-property's dry run does
-        RD11 (ADR tapestry-explorer-change/0008 Implementation notes, Server): remove-property's §2 row names `dryRun?`; remove-property's §2 row names `would-remove`; remove-property's §2 row name
+        RD11 (ADR tapestry-explorer-change/0018 Implementation notes, Server): remove-property's §2 row names `dryRun?`; remove-property's §2 row names `would-remove`; remove-property's §2 row name
   FAIL  RD12: the command takes --dryRun true, and its answer is the route's
         the command exits 0; got 1 {
   FAIL  RN1: not-own-node from add-property, update-property and remove-property carries node: its tapestryKey, field name and author
-        RN1 (ADR tapestry-explorer-change/0008 Decision 3): add-not-own's refusal carries node {"tapestryKey":"a09f5831-573d-4bdc-a8ff-db18a499273f","name":"name","author":"eeeeeeeeeeeeeeeeeeeeeeeeeee
+        RN1 (ADR tapestry-explorer-change/0018 Decision 3): add-not-own's refusal carries node {"tapestryKey":"a09f5831-573d-4bdc-a8ff-db18a499273f","name":"name","author":"eeeeeeeeeeeeeeeeeeeeeeeeeee
   FAIL  RN2: marked-field from update-property and remove-property, with dryRun too, carries node: the field's tapestryKey and name, author null
-        RN2 (ADR tapestry-explorer-change/0008 Decision 3): upd-marked's refusal carries node {"tapestryKey":"39a461f4-b891-43e6-8ec0-31ea4bb99006","name":"wattage","author":null}; got undefined; real
+        RN2 (ADR tapestry-explorer-change/0018 Decision 3): upd-marked's refusal carries node {"tapestryKey":"39a461f4-b891-43e6-8ec0-31ea4bb99006","name":"wattage","author":null}; got undefined; real
   FAIL  RN3: Refusal keeps node only as { tapestryKey, name, author }, and drops a node with no string tapestryKey
-        RN3 (ADR tapestry-explorer-change/0008 Decision 3): a node is kept as its three fields alone; got undefined; name and author missing are null; got undefined; a name or author that is not a str
+        RN3 (ADR tapestry-explorer-change/0018 Decision 3): a node is kept as its three fields alone; got undefined; name and author missing are null; got undefined; a name or author that is not a str
   FAIL  RN4: /docs documents node on a refusal
-        the refusal schema documents node: an object with tapestryKey, name and author (ADR tapestry-explorer-change/0008 Decision 3: REFUSAL_SCHEMA.node); got null 
+        the refusal schema documents node: an object with tapestryKey, name and author (ADR tapestry-explorer-change/0018 Decision 3: REFUSAL_SCHEMA.node); got null 
 operations: graph remove-property, dry run: 0 passed, 16 failed, 0 skipped
 
 $ node test/tapestry-explorer-properties-lib.test.js
   FAIL  PL1: explorerChange.js stays plain CommonJS with no require, and exports the story's functions
         PL1: explorerChange.js exports no function propertiesWriter, propertyRows, theirsLine, addInputs, changeInputs, confirmRows, propertyFailure, propertyToast, failsAddress (ADR tapestry-explorer
   FAIL  PL2: propertiesWriter answers none, not-own, firmware or controls, in update-property's order
-        PL2: explorerChange.js exports no function propertiesWriter (ADR tapestry-explorer-change/0008, Implementation notes, "Shared rules")
+        PL2: explorerChange.js exports no function propertiesWriter (ADR tapestry-explorer-change/0018, Implementation notes, "Shared rules")
   FAIL  PL3: propertyRows: the primary property, another author's node and a row outside the writes' tree have no controls; a marked field has change alone
-        PL3: explorerChange.js exports no function propertyRows (ADR tapestry-explorer-change/0008, Implementation notes, "Shared rules")
+        PL3: explorerChange.js exports no function propertyRows (ADR tapestry-explorer-change/0018, Implementation notes, "Shared rules")
   FAIL  PL4: propertyRows' locked: a group with n properties directly under it, a marked field, else null
-        PL4: explorerChange.js exports no function propertyRows (ADR tapestry-explorer-change/0008, Implementation notes, "Shared rules")
+        PL4: explorerChange.js exports no function propertyRows (ADR tapestry-explorer-change/0018, Implementation notes, "Shared rules")
   FAIL  PL5: propertyRows' current: type, required and description from the facts, itemsType from the JSON Schema at the property's path; enumerates passed on
-        PL5: explorerChange.js exports no function propertyRows (ADR tapestry-explorer-change/0008, Implementation notes, "Shared rules")
+        PL5: explorerChange.js exports no function propertyRows (ADR tapestry-explorer-change/0018, Implementation notes, "Shared rules")
   FAIL  PL6: propertyRows with no facts gives no row a control
-        PL6: explorerChange.js exports no function propertyRows (ADR tapestry-explorer-change/0008, Implementation notes, "Shared rules")
+        PL6: explorerChange.js exports no function propertyRows (ADR tapestry-explorer-change/0018, Implementation notes, "Shared rules")
   FAIL  PL7: theirsLine: null with no other author's row; CH164's first form for one; its second for two or more, the names joined by "and"
-        PL7: explorerChange.js exports no function theirsLine (ADR tapestry-explorer-change/0008, Implementation notes, "Shared rules")
+        PL7: explorerChange.js exports no function theirsLine (ADR tapestry-explorer-change/0018, Implementation notes, "Shared rules")
   FAIL  PL8: addInputs sends concept, name, type and required always; description only when not blank; parent for a group; items for a list
-        PL8: explorerChange.js exports no function addInputs (ADR tapestry-explorer-change/0008, Implementation notes, "Shared rules")
+        PL8: explorerChange.js exports no function addInputs (ADR tapestry-explorer-change/0018, Implementation notes, "Shared rules")
   FAIL  PL9: changeInputs sends the property and only what differs from current; nothing differs gives the property alone
-        PL9: explorerChange.js exports no function changeInputs (ADR tapestry-explorer-change/0008, Implementation notes, "Shared rules")
+        PL9: explorerChange.js exports no function changeInputs (ADR tapestry-explorer-change/0018, Implementation notes, "Shared rules")
   FAIL  PL10: confirmRows lists every removed entry after the first as { name, parent }, ten at most, the rest in more; held is the count still holding
-        PL10: explorerChange.js exports no function confirmRows (ADR tapestry-explorer-change/0008, Implementation notes, "Shared rules")
+        PL10: explorerChange.js exports no function confirmRows (ADR tapestry-explorer-change/0018, Implementation notes, "Shared rules")
   FAIL  PL11: failsAddress adds choice=fails to an Elements tab address and keeps every other part, graph included
-        PL11: explorerChange.js exports no function failsAddress (ADR tapestry-explorer-change/0008, Implementation notes, "Shared rules")
+        PL11: explorerChange.js exports no function failsAddress (ADR tapestry-explorer-change/0018, Implementation notes, "Shared rules")
   FAIL  PL12: answerOf passes node on a refused answer whose body has one, and on no other kind
-        PL12 (ADR tapestry-explorer-change/0008 Decisions 3, 10 and 11): refused not-own-node keeps its node; got {"kind":"refused","code":"not-own-node"}; refused marked-field keeps its node; got {"k
+        PL12 (ADR tapestry-explorer-change/0018 Decisions 3, 10 and 11): refused not-own-node keeps its node; got {"kind":"refused","code":"not-own-node"}; refused marked-field keeps its node; got {"k
   0 passed, 12 failed
 
-$ node test/tapestry-explorer-change-lib.test.js   (CW7 is the new test; CL1 to CW6 pass)
-  FAIL  CW7: WORDS holds CH160 to CH194 as the words file gives them: a list for each row with several forms, in its order, else the one string
-        CW7 (ADR tapestry-explorer-change/0008 Decision 13): WORDS has no CH160; WORDS has no CH161; WORDS has no CH162; WORDS has no CH163; WORDS has no CH164; WORDS has no CH165; WORDS has no CH166;
+$ node test/tapestry-explorer-change-lib.test.js   (CW8 is the new test; CL1 to CW6 pass)
+  FAIL  CW8: WORDS holds CH160 to CH194 as the words file gives them: a list for each row with several forms, in its order, else the one string
+        CW8 (ADR tapestry-explorer-change/0018 Decision 13): WORDS has no CH160; WORDS has no CH161; WORDS has no CH162; WORDS has no CH163; WORDS has no CH164; WORDS has no CH165; WORDS has no CH166;
   32 passed, 1 failed
 
 $ node test/tapestry-explorer-properties.test.js
   FAIL  PP1: the owner and an admin see "Add a property" in the head, a row's controls but on the primary property, another author's and a row the writes don't see, the marked field's change alone, CH
-        PP1 (owner; story AC1; ADR tapestry-explorer-change/0008 Decisions 4 to 6): "Add a property" (CH7) in the card; breed: "Change breed" named "Change breed, a property of dog" (CH160); breed: "D
+        PP1 (owner; story AC1; ADR tapestry-explorer-change/0018 Decisions 4 to 6): "Add a property" (CH7) in the card; breed: "Change breed" named "Change breed, a property of dog" (CH160); breed: "D
   FAIL  PP2: a concept the operations will not change shows one line under the caption, CH162 or CH163, and no control and no CH165
-        PP2 (relationship type; story AC1; ADR tapestry-explorer-change/0008 Decision 5): one line under the caption: "The concept relationship type comes with the firmware, so only reinstalling firmw
+        PP2 (relationship type; story AC1; ADR tapestry-explorer-change/0018 Decision 5): one line under the caption: "The concept relationship type comes with the firmware, so only reinstalling firmw
   PASS  PP3: any other reader sees the Phase 1 table: no control, not even a disabled one, no CH165, no line, no facts read, the inline widths
   FAIL  PP4: while a facts read is out, or after it failed, no control and no line stand; a 401 from it goes to the gate
-        PP4 (held; ADR tapestry-explorer-change/0008 Decision 4): the page asks describe-concept; got 0 reads; once it answers, the controls show
+        PP4 (held; ADR tapestry-explorer-change/0018 Decision 4): the page asks describe-concept; got 0 reads; once it answers, the controls show
   FAIL  PP5: a writer's table: a sixth column with no heading and no sort, then Preview last; each column's class and no inline width; both copies of a row's controls
         PP5: breed's row has "Change breed, a property of dog"
   FAIL  PP6: "Add a property" opens the form at the top of the card: CH166, focus in Name, CH16 and CH167, CH168 to CH171 in order and as they open, CH172, Cancel
@@ -318,14 +318,14 @@ $ node test/tapestry-explorer-properties.test.js
   FAIL  PP24: focus returns to the copy of the control the window shows: the sixth column's when wide, the one under the field name when narrow
         PP24: breed's row holds "Change breed", named "Change breed, a property of dog" (CH160)
   FAIL  PP25: inside a tapestry the controls show, and CH188 keeps the Elements tab's address with choice=fails
-        PP25 (ADR tapestry-explorer-change/0008 "Inside a tapestry", Decision 11): the controls show inside a tapestry (story open question 6)
+        PP25 (ADR tapestry-explorer-change/0018 "Inside a tapestry", Decision 11): the controls show inside a tapestry (story open question 6)
   FAIL  PP26: no page shows an operation's own words, a design number or a command name
         PP26: the Properties card's head holds "Add a property" (CH7); the card reads "The fields an element of the concept dog can have, each as a property node.Field nameA to ZJSON typeSortRequiredS
   FAIL  PP27: the files and props the ADR names, and explorer.css drawn to Properties.dc.html's CSS and the guide's decision 25
-        PP27 (ADR tapestry-explorer-change/0008 Decisions 6 to 12, Implementation notes; owner decisions 3 and 4): ui/src/pages/explorer/useProperties.js exists; ui/src/pages/explorer/NewPropertyForm.
+        PP27 (ADR tapestry-explorer-change/0018 Decisions 6 to 12, Implementation notes; owner decisions 3 and 4): ui/src/pages/explorer/useProperties.js exists; ui/src/pages/explorer/NewPropertyForm.
   1 passed, 26 failed
 ```
 
-Every failure is a piece story 8 adds: the dry run is not an input yet, a refusal carries no node, explorerChange.js lacks the nine functions, WORDS lacks CH160 to CH194, and the Properties tab has no control, read, card or rule. None is an import error, a typo or a harness fault. PP3 passes today and stays as a guard: it fails only if the build shows a writer's piece to any other reader. The drawing's cited lines all hold (PP27 checks them).
+Every failure is a piece story 18 adds: the dry run is not an input yet, a refusal carries no node, explorerChange.js lacks the nine functions, WORDS lacks CH160 to CH194, and the Properties tab has no control, read, card or rule. None is an import error, a typo or a harness fault. PP3 passes today and stays as a guard: it fails only if the build shows a writer's piece to any other reader. The drawing's cited lines all hold (PP27 checks them).
 
-Existing suites on the same commit, with the new tests in place: the other 61 suites in `test/tapestry-explorer-*.test.js` give 716 passed and 1 failed, the one failure being the new CW7, and graph add-property 22/22, update-property 14/14, remove-property 11/11, list-properties 18/18, describe-properties 7/7, the agent-through-CLI properties suite 1/1, help-matches-answers 24/24, catalog-counts 15/15 and declare-shared 14/14 pass. scripts/harness-lint.sh: clean (0 violations).
+Existing suites on the same commit, with the new tests in place: the other 61 suites in `test/tapestry-explorer-*.test.js` give 716 passed and 1 failed, the one failure being the new CW8, and graph add-property 22/22, update-property 14/14, remove-property 11/11, list-properties 18/18, describe-properties 7/7, the agent-through-CLI properties suite 1/1, help-matches-answers 24/24, catalog-counts 15/15 and declare-shared 14/14 pass. scripts/harness-lint.sh: clean (0 violations).

@@ -1,14 +1,14 @@
-# ADR 0008: A concept's properties: add, change and remove one
+# ADR 0018: A concept's properties: add, change and remove one
 
 **Status:** Accepted
 **Date:** 2026-12-15
-**Story:** `engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.md`
+**Story:** `engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.md`
 
 **Decided by the owner, 2026-12-15:** as recommended — (1) an admin on a protected concept sees the delete preview, and the real delete is refused with the protection panel, as deleting a node does; (2) Save with nothing changed sends nothing and shows "Nothing changed" (CH181); (3) the drawing's wider spacing and prose-width box apply to the property forms only, so stories 4 to 6 stay as built; (4) the Preview column stays, as the last column; (5) for story 16: its ADR adds an `update-property` refusal for changing a property that takes its values from a concept to a type that cannot name an element; (6) one card open at a time on the Properties tab.
 
 ## Context
 
-Story 8 puts the three property writes on a concept's Properties tab (B9): "Add a property" (CH7) at the card's head, and "Change {property}" (CH160) and "Delete {property}…" (CH161) on each row. A delete first shows what goes, from a dry run that `remove-property` does not have yet and gains here. Story 16 (Loom A12.9 part 2) adds "Choose a concept" and "Stop taking values from {source}" to the same table later.
+Story 18 puts the three property writes on a concept's Properties tab (B9): "Add a property" (CH7) at the card's head, and "Change {property}" (CH160) and "Delete {property}…" (CH161) on each row. A delete first shows what goes, from a dry run that `remove-property` does not have yet and gains here. Story 16 (Loom A12.9 part 2) adds "Choose a concept" and "Stop taking values from {source}" to the same table later.
 
 **What binds.** The story's eight criteria. The design guide's subsection "A concept's properties, and where a property's values come from" (decisions 25 to 32, approved by the owner 2026-12-15). Words CH160 to CH194, with CH7, CH16, CH26, CH27, CH32, CH34, CH43, CH47, CH50, CH51, CH52 to CH60, CH64, CH109, X117, X118 and X127 as they stand. The drawing `product-team/guides/tapestry-explorer-wireframes-phase2/Properties.dc.html`: seventeen states, Light, Dark and 760 px, of which states 1 to 13 are this story's (states 14 to 17 are story 16's). Every look in this ADR points at that drawing's CSS rather than restating it (ledger `2026-12-15-restated-design-loses-details`).
 
@@ -180,7 +180,7 @@ The line stands under the caption, in the drawing's `.pp-note`.
   - `{ why: 'marked' }` when `marked`. `mark-field` marks only a plain type or a list of one (`_fields.js`, `PLAIN_TYPES`), so the two never meet;
   - otherwise null.
 - **`current`**, what the change card opens with: `type`, `required` and `description` from `facts.properties`, and `itemsType`, read from `facts.schema.document` at `properties[<concept key>]` then the property's `path`, then `.items.type`. The concept key is `facts.concept.key`. Null when none is there.
-- **`enumerates`** from `facts.properties`, kept for story 16. Story 8 draws nothing from it.
+- **`enumerates`** from `facts.properties`, kept for story 16. Story 18 draws nothing from it.
 
 **`theirsLine(rows, WORDS)`** gives CH164, or null:
 - one another-author row: the first form, `{author}` its key cut to 8 and "…", as CH70's key is cut;
@@ -460,7 +460,7 @@ CH16, CH26, CH27, CH32, CH34, CH43, CH47, CH50, CH51, CH52 to CH60, CH64, CH109,
 - `failsAddress`;
 - `answerOf` passes `node` on `refused`.
 
-The header lists them under "Story tapestry-explorer-change #8".
+The header lists them under "Story tapestry-explorer-change #18".
 
 **Words.** `src/lib/explorerWords.js`: Decision 13.
 

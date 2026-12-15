@@ -604,13 +604,13 @@ const suites = [
   // test/operations/graph/ (concept-names-preview, lookup-name-concepts, create-concept-holder). Stack-free.
   { file: 'tapestry-explorer-new-concept-lib.test.js' },
   { file: 'tapestry-explorer-new-concept.test.js' },
-  // tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008): a concept's properties, add, change and remove one.
+  // tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018): a concept's properties, add, change and remove one.
   // The page suite renders dog's Properties tab in Node through test/helpers/jsxRender.js with a stand-in router and a
   // fake graph: who sees the controls (CH7, CH160 to CH165), the form of a new property, a row's change card, the confirm
   // card from remove-property's dry run, the toasts with what a change did to the elements, the refusals, focus, the
   // narrow controls and the looks. Its pure rules (propertiesWriter, propertyRows, theirsLine, addInputs, changeInputs,
   // confirmRows, failsAddress, answerOf's node) are in tapestry-explorer-properties-lib.test.js; the words CH160 to CH194
-  // are CW7 in tapestry-explorer-change-lib.test.js; the operation's dry run and the refusals' node have their own suite,
+  // are CW8 in tapestry-explorer-change-lib.test.js; the operation's dry run and the refusals' node have their own suite,
   // test/operations/graph/remove-property-dry-run.test.js. Stack-free.
   { file: 'tapestry-explorer-properties-lib.test.js' },
   { file: 'tapestry-explorer-properties.test.js' },

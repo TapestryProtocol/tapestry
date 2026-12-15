@@ -1,10 +1,10 @@
-# Story 8: A concept's properties: add, change and remove one
+# Story 18: A concept's properties: add, change and remove one
 
 **Status:** Approved
 **Created:** 2026-12-15
 **Type:** Feature
 
-**Epic:** `tapestry-explorer-change` (#8), `engineering-team/epics/tapestry-explorer-change.md`
+**Epic:** `tapestry-explorer-change` (#18), `engineering-team/epics/tapestry-explorer-change.md`
 **Book:** `engineering-team/audits/tapestry-explorer-change-the-graph/book.md` (PRD-backed)
 **Loom:** A12.9 (https://loom.brainstorm.world/t/A12.9), part 1 of 2. Story 16, "A property's values from a concept", is part 2. Loom's own page could not be read at planning (it asks for sign-in), so the story works from the design guide's row for the task.
 **Depends on:** this epic's story 4, "Make a new element, and the pieces every change shares" (the change control, the form in place, sending a change, the toast, the refusal panel, the confirm card's look), Done. Story 6, "Make a required description optional" (a property's required flag changed from a form, the line under an input), Done. Story 15, "Make a concept" (Loom A12.6, ADR 0015): it changes the shared form's looks for every form (a one-line input up to 480 px wide, a 16 px gap between rows, a 16 px semibold title), and this story's forms take those looks. A design addition for the Properties card, not yet written (see "What is not yet designed").
@@ -86,6 +86,6 @@ The design round (Loom A12.1) gave this task its control, its place and one stri
 - **Placement.** Where a row's controls stand among B9's five columns, and how a row opens for change in a table whose rows nest.
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/tapestry-explorer-change/0008-a-concepts-properties.md`
-- Test plan: `engineering-team/stories/tapestry-explorer-change/8-a-concepts-properties.test-plan.md`
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0018-a-concepts-properties.md`
+- Test plan: `engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.test-plan.md`
 - Review: (filled in after Review phase)
