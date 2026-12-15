@@ -781,7 +781,7 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH61 | X7 | "The Explorer reads first. Where you may change the graph, each change sits in the card it changes." | none |
 | CH62 | X97 | "The concept **{concept}** is outside the concept **word**. The JSON Schema of the concept **word** does not check its elements." | real: dog |
 | CH63 | X108 | "The elements of the concept **{concept}** will show here. Press “New element” to make the first one." | real: image |
-| CH158 | L16's body, on the whole graph; L16's title stays | "The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, so install the firmware first, outside the Explorer. Then press “New concept” to make a concept of your own." | none. Inside a tapestry no reader sees "New concept", so L16 stands for every reader there. Pending the owner (design guide, decision 23) |
+| CH158 | L16's body, on the whole graph; L16's title stays | "The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, so install the firmware first, outside the Explorer. Then press “New concept” to make a concept of your own." | none. Inside a tapestry no reader sees "New concept", so L16 stands for every reader there. Approved by the owner (design guide, decision 23) |
 
 ## 5. The strings table (X, L)
 
