@@ -24,6 +24,13 @@ const GLOBAL_FLAGS = Object.freeze(['--instance', '--key-file', '--profile']);
 /** What each global flag's value is, as its help and its "needs a value" message write it. */
 const FLAG_VALUES = Object.freeze({ '--instance': 'url', '--key-file': 'path', '--profile': 'name' });
 
+/**
+ * The paging flags, which come before the command words too (ADR graph-operations-first-slice/0129 Decision 1):
+ * `--all-pages` follows an operation's cursor to its last page and takes no value; `--max-pages <n>` goes with it and
+ * bounds the pages read. They change how one call runs, so they are not GLOBAL_FLAGS, which choose the instance and key.
+ */
+const PAGING = Object.freeze({ all: '--all-pages', max: '--max-pages', maxValue: 'n', maxDefault: 1000 });
+
 const ENV = Object.freeze([
   'TAPESTRY_HOME',
   'TAPESTRY_INSTANCE',
@@ -55,4 +62,4 @@ const EXIT = Object.freeze({ ANSWERED: 0, REFUSED: 1, USAGE: 2, FAILED: 3 });
 /** First words the CLI keeps for itself; an operation group of one of these names can't be reached. */
 const RESERVED = Object.freeze(new Set(COMMANDS.map((c) => c.words[0])));
 
-module.exports = { COMMANDS, GLOBAL_FLAGS, FLAG_VALUES, ENV, INSTANCE_SETTINGS, FILE_FORM, EXIT_CODES, EXIT, RESERVED };
+module.exports = { COMMANDS, GLOBAL_FLAGS, FLAG_VALUES, PAGING, ENV, INSTANCE_SETTINGS, FILE_FORM, EXIT_CODES, EXIT, RESERVED };
