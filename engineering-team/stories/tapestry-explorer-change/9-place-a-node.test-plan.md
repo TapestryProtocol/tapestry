@@ -191,3 +191,13 @@ Existing suites after the changes (all pass):
 | `test/operations/graph/list-concepts-one.test.js` | 15 passed, 0 failed |
 | `test/tapestry-explorer-*.test.js`, the 61 suites besides the two new ones | every suite 0 failed |
 | `bash scripts/harness-lint.sh` | clean (0 violations) |
+
+## Changed during implementation
+
+The Implementer reported three faults on the test side at `62dccbafd` and did not edit tests. Each was judged against ADR 0009 and fixed in the test, because the test, not the build, was wrong:
+
+| Test | The fault | The fix |
+|---|---|---|
+| PL3, PL4 (Rex's page) | The helpers that find the card's title (X134) and "Add {name} to a concept" (CH5) always filled in Rover, so on Rex's page they found nothing and the Rex checks could not pass. | The helpers take the page's own name from its h1: Rover on Rover's page, Rex on Rex's. |
+| PL13 (a 500 and a failed fetch) | "The concept and the set stay chosen" was checked after pressing Try again. The fake answers the retry with its default `added`, and Decision 6 closes the card on success, so the check read a closed card. | The check runs while the refusal stands, before Try again. Try again is still checked to send the same add. |
+| wiring S4 (`test/tapestry-explorer-wiring.test.js`) | The Explorer's address list lacked `/api/tapestry/graph/remove-from-concept`, which the card sends (Decision 9). The story's other addresses were already listed: add-to-concept, list-concepts, list-sets, describe-concept and list-node-concepts. | `remove-from-concept` is added to the list, with a comment naming story 9. |

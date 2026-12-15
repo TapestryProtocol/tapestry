@@ -836,13 +836,17 @@ const order = (tree, x) => all(tree, () => true).indexOf(x);
 
 // ── reading the card, its lines, the add card, the toast and the panels ─────────────────────────────────────────────
 
-const CARD_TITLE = () => R(W().X134);
+// The page's own name, from its h1: Rover on Rover's page, Rex on Rex's (fixed during implementation: the helpers
+// filled Rover always, so on Rex's page they found nothing).
+const nameOn = (tree) => (tree && h1s(tree)[0]) || 'Rover';
+const CARD_TITLE = (tree) => fill(W().X134, { name: nameOn(tree) });
+const addName = (tree) => fill(W().CH5, { name: nameOn(tree) });
 const cardOfConcepts = (tree) => {
-  const h = titleIn(tree, CARD_TITLE());
+  const h = titleIn(tree, CARD_TITLE(tree));
   return h ? cardsIn(tree).filter((c) => contains(c, h)).pop() || null : null;
 };
 const headOf = (tree) => { const c = cardOfConcepts(tree); return c ? visibleAll(c, (x) => hasClass(x, 'explorer-change-head'))[0] || null : null; };
-const headAdd = (tree) => { const h = headOf(tree); return h ? buttonNamed(h, R(W().CH5)) : null; };
+const headAdd = (tree) => { const h = headOf(tree); return h ? buttonNamed(h, addName(tree)) : null; };
 const linesOf = (tree) => { const c = cardOfConcepts(tree); return c ? visibleAll(c, (x) => hasClass(x, 'explorer-place-line')) : []; };
 const lineOf = (tree, concept) => linesOf(tree).find((l) => flat(vtext(l)).startsWith(`An element of the concept ${concept}`)) || null;
 const removeOf = (tree, concept) => { const l = lineOf(tree, concept); return l ? buttonNamed(l, R(W().CH6, { concept })) : null; };
@@ -877,8 +881,8 @@ const ariaOff = (b) => !!b && String(b.props['aria-disabled']) === 'true';
 
 async function openAdd(p, what) {
   const b = headAdd(p.env.tree);
-  assert(b, `${what}: the card's head holds "${R(W().CH5)}" (CH5); the card reads ${show(cardOfConcepts(p.env.tree) && flat(vtext(cardOfConcepts(p.env.tree))).slice(0, 200))}`);
-  await press(p, b, `"${R(W().CH5)}"`);
+  assert(b, `${what}: the card's head holds "${addName(p.env.tree)}" (CH5); the card reads ${show(cardOfConcepts(p.env.tree) && flat(vtext(cardOfConcepts(p.env.tree))).slice(0, 200))}`);
+  await press(p, b, `"${addName(p.env.tree)}"`);
   assert(formOf(p.env.tree), `${what}: pressing CH5 opens the add card (a form with the class explorer-place-form, ${ADR} Decision 6)`);
   return formOf(p.env.tree);
 }
@@ -1357,6 +1361,9 @@ test('PL13: the add\'s other refusals: name-in-use names the other element and o
         const ft = lastFocus(p);
         if (!ft || flat(vtext(ft)) !== c.title) wrong.push(`${c.what}: focus moves to the panel's title; got ${focusedText(p)}`);
       }
+      // Checked before Try again: a retry the fake answers added closes the card (Decision 6), so the choices are read while
+      // the refusal stands (fixed during implementation).
+      if (flat(vtext(pickButton(conceptPick(p.env.tree)))) !== 'cat' || flat(vtext(pickButton(setPick(p.env.tree)))) !== 'house cats') wrong.push(`${c.what}: the concept and the set stay chosen`);
       if (c.code) {
         const det = buttonNamed(a, W().CH53[0]);
         if (!det) wrong.push(`${c.what}: "${W().CH53[0]}" (CH53)`);
@@ -1367,7 +1374,6 @@ test('PL13: the add\'s other refusals: name-in-use names the other element and o
         if (!r) wrong.push(`${c.what}: "${W().X33[0]}" (X33)`);
         else { await press(p, r, 'Try again'); const s = adds(p); if (s.length !== 2 || show(s[1].body) !== show(s[0].body)) wrong.push(`${c.what}: Try again sends the same add; got ${show(s.map((x) => x.body))}`); }
       }
-      if (flat(vtext(pickButton(conceptPick(p.env.tree)))) !== 'cat' || flat(vtext(pickButton(setPick(p.env.tree)))) !== 'house cats') wrong.push(`${c.what}: the concept and the set stay chosen`);
       if (secretShown(p.env.tree)) wrong.push(`${c.what}: no page shows the operation's words or its name`);
     });
   }
