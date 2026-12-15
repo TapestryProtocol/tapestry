@@ -25,6 +25,11 @@ const REFUSAL_SCHEMA = Object.freeze({
       description: "For invalid-fields and value-not-allowed: each problem with the fields, as check-node reports a finding: concept, path, message, field, keyword (null for value-not-allowed), schemaPath, params, and holds for const, enum and contains",
       items: { type: 'object' },
     },
+    holder: {
+      type: 'object',
+      description: "For create-concept's key-in-use: the concept that holds the key, by its header's tapestryKey, its singular name and its key",
+      properties: { tapestryKey: { type: 'string' }, name: { type: 'string' }, key: { type: 'string' } },
+    },
   },
 });
 const refusalResponse = (description) => ({ description, content: { 'application/json': { schema: REFUSAL_SCHEMA } } });

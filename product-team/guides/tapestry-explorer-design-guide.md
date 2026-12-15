@@ -1738,7 +1738,7 @@ Top to bottom:
 - Inside a tapestry the table lists the concepts that the tapestry's own list names. The four filter choices stay, with that tapestry's counts.
 - A name opens the concept's overview (B25).
 - The three counts and "Sits under" can arrive after the names (B34).
-- A graph with no concept has an empty Concepts table, as a new instance has before Tapestry's own concepts are installed. The table then reads L16: the title "No concepts yet." and the body "The concepts of {graph} will show here. You add concepts on the Dashboard, outside the Explorer, or an agent adds them." {graph} reads "this graph" or "the tapestry {tapestry}". No screen draws this state.
+- A graph with no concept has an empty Concepts table, as a new instance has before Tapestry's own concepts are installed. The table then reads L16: the title "No concepts yet." and the body "The concepts of {graph} will show here. You add concepts on the Dashboard, outside the Explorer, or an agent adds them." {graph} reads "this graph" or "the tapestry {tapestry}". No screen draws this state. On the whole graph, the owner and an admin read CH158 in place of the body ("Making a concept", in the section on changing the graph).
 
 Screens: R3-Concepts, R3-ConceptsPage2, R3-ConceptsPreview, R3-ConceptsOutside, R3-FilterNothing, R3-LoadingConcepts, R3-NarrowConcepts, R3-DarkConcepts, R3-DarkLoading. Nine more screens draw this page under a thing that floats: the account menu, the terms panel, the graph picker or the search panel.
 
@@ -3015,9 +3015,9 @@ The owner has settled one point, and it stands here so that the record is whole:
 
 **Status:** draft for review, 2026-12-14. Loom task A12.1, the design round of the roadmap block A12 ("Tapestry Explorer: change the graph", from proposal P-214). The tasks A12.5 to A12.14 build the screens that change the graph, and each builds from this section.
 
-This section adds to the guide. It changes nothing above it except principle 1 and the four strings named under "Strings that change". Every rule above still binds a screen that changes the graph: one accent, no icon kit, 44 px targets, the 2 px focus outline, Light and Dark, no motion, tokens only.
+This section adds to the guide. It changes nothing above it except principle 1 and the five strings named under "Strings that change". Every rule above still binds a screen that changes the graph: one accent, no icon kit, 44 px targets, the 2 px focus outline, Light and Dark, no motion, tokens only.
 
-**Where the screens are.** Ten screens stand on their own canvas, "Tapestry Explorer: changing the graph, the shared pieces": https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd. The folder [tapestry-explorer-wireframes-phase2](./tapestry-explorer-wireframes-phase2/) beside this guide holds a copy of each screen's file. The screens use the Explorer's own token files, `explorer-tokens.css` and `explorer-own-tokens.css`, as the built Explorer does. An eleventh screen, [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionOptional.dc.html), came with the design addition of 2026-12-15 ("A required description, made optional"). It stands in the folder and is not yet on the canvas. Three more, [Relationships](./tapestry-explorer-wireframes-phase2/Relationships.dc.html), [Sets](./tapestry-explorer-wireframes-phase2/Sets.dc.html) and [MoveElement](./tapestry-explorer-wireframes-phase2/MoveElement.dc.html), came with the design addition of the same day for relationships, sets and moving an element, and stand there too. One more, [EditWord](./tapestry-explorer-wireframes-phase2/EditWord.dc.html), came with the design addition for editing a word and adding a field from a word ("Editing a word, and a new field from a word").
+**Where the screens are.** Ten screens stand on their own canvas, "Tapestry Explorer: changing the graph, the shared pieces": https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd. The folder [tapestry-explorer-wireframes-phase2](./tapestry-explorer-wireframes-phase2/) beside this guide holds a copy of each screen's file. The screens use the Explorer's own token files, `explorer-tokens.css` and `explorer-own-tokens.css`, as the built Explorer does. An eleventh screen, [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionOptional.dc.html), came with the design addition of 2026-12-15 ("A required description, made optional"). It stands in the folder and is not yet on the canvas. Three more, [Relationships](./tapestry-explorer-wireframes-phase2/Relationships.dc.html), [Sets](./tapestry-explorer-wireframes-phase2/Sets.dc.html) and [MoveElement](./tapestry-explorer-wireframes-phase2/MoveElement.dc.html), came with the design addition of the same day for relationships, sets and moving an element, and stand there too. A fifteenth, [NewConcept](./tapestry-explorer-wireframes-phase2/NewConcept.dc.html), came with the design addition of the same day ("Making a concept"), and is likewise in the folder only. One more, [EditWord](./tapestry-explorer-wireframes-phase2/EditWord.dc.html), came with the design addition for editing a word and adding a field from a word ("Editing a word, and a new field from a word").
 
 **Where the words are.** The new strings stand in the words file under the family CH (section 4.9 there). This section cites them by id.
 
@@ -3426,6 +3426,88 @@ The edit follows EditFields, and story 15's looks for the shared form (its ADR, 
 - **Under 1024 px** each row stacks, its field name above its input at the card's full width, and the new field's name input and "Holds" stack too. At 760 px nothing scrolls sideways. The rule is the Explorer's narrow rule, `max-width: 1023px`; EditWord's 760 px switch draws the same rule on a class.
 - **Light and Dark** draw the same states with the same words. No new color and no new token.
 
+### Making a concept
+
+**Status:** design addition, approved by the owner 2026-12-15. Story 15 of the change epic, "Make a concept" (`engineering-team/stories/tapestry-explorer-change/15-make-a-concept.md`, Loom A12.6). It reuses this section's pieces as they stand: the change control, the edit form, the name box, saving, the toast and the refusal. The words are CH144 to CH158 in the words file, section 4.9. Decisions 22 to 24 at the end of this section were approved with it.
+
+**The need.** The brain tool's agents made one to three concepts before any element. Story 4 makes an element in the Explorer; this addition makes the concept first and lands the reader where its first element is made. `create-concept` takes a name (required), a plural and a description, and makes the slug from the name.
+
+#### The control
+
+- "New concept" (CH2), a text control at the right end of the head of the Concepts table card on P1, with the caption CP1 at the left. The head is laid out as the Elements card's: the caption with 16 px padding all round, the control 8 px in from the card's right edge, both centred on one line. Reason: "Where a change control sits".
+- Only the owner and an admin see it, and only on the whole graph. Inside a tapestry nobody sees it, because a concept made there would not be in the tapestry's list and would vanish from the page it was made on (story 15, question 4).
+- While the form is open the control is gone, as CH1 is. Cancel closes the form at once, asking nothing, and focus returns to "New concept".
+
+#### The form
+
+It opens at the top of the card, under the head and above the filter choices. Reason: the form changes the card, and the filters only narrow the table under it. Its box is the one of "The edit form": 16 px in from the card's sides and foot, 16 px padding, 16 px between items, a 1 px hairline, `--radius-lg`. Its title is CH15, "New concept". Focus goes to Name.
+
+Top to bottom:
+
+1. "Name" (X127) with "· required" (CH16): a 44 px input, at most 480 px wide. Under it, the slug line CH17.
+2. The name box, when the name is taken (below).
+3. "Plural" (CH144): the same input, not required. Under it CH145: "Left empty, the plural will be **cats**."
+4. "Description" (X127): a text area of three lines, at most the prose width. Under it CH146: "Left empty, the description will be “Cat is a concept.”"
+5. "Make cat" (CH26), the page's one filled button, then "Cancel" (CH27).
+
+- **No slug input and no "Add a field".** The operation makes the slug, and a new concept has only its primary property.
+- **The lines under an input** (CH17, CH145, CH146, and a problem line) take the look of CH18's line in "A required description, made optional": `body-small`, the body color, 4 px under the input, flush with its left edge, at most the prose width. The input names its lines through `aria-describedby`.
+- **Why the two "Left empty" lines.** `create-concept` fills both inputs when they are left out, and the plural names the concept's superset and its sets. A wrong default ("dogss" from a typed "dogs", or "persons") would then be built into the concept, so the reader sees the value before it is made and can type the right one. Each line follows the Name as it is typed. It stays while the input holds text, since it is still true, so nothing appears or goes while the reader types. CH146 is more than story 15 lists (decision 24).
+- **A Plural or Description left blank is sent as left out.** `create-concept` refuses a plural that is empty once trimmed, and the line says what leaving it empty does.
+
+#### The name is taken
+
+The box of "The name is taken" (story 5), in the same look: at most 640 px wide, 12 px by 16 px padding, a 1 px edge, `--radius-lg`, rows on a two-column grid with 8 px above and below and a 1 px rule between them. On the form of a new concept:
+
+- **What it lists.** The concepts of the graph whose singular or plural name is the typed name, case aside. A word that is an element of a concept but is not itself a concept is not listed, because making a concept of that name makes no second concept (story 15, question 2).
+- **First line:** CH147, "This graph already has a concept named dogs, in the singular or the plural. Open that concept, or make a new concept dogs."
+- **Each row:** the concept's name in semibold, over CH148: "Concept · dogs (plural) · made by 9a410c3d… · 0a1b2c3d…". Reason for the plural: it shows why "dogs" matched the concept **dog**. The control is "Open the concept dog" (CH149), which opens that concept's page.
+- **The third choice:** "A new concept dogs" over "Concept · under **word** · made by you", with "Make a new concept dogs" (CH150). Until it is chosen, the slug line, Plural, Description and the filled button stay hidden, and only "Cancel" shows under the box. Chosen, it turns to the body color in semibold and reads "Making a new concept dogs", and the rest shows. Pressing it again hides the rest.
+- **Already made here.** When one of this instance's own concepts was made with the name, the first line is CH151, "You already made the concept **dog**. Making the concept **dog** again changes nothing.", the row offers CH149, and the box has no third choice. A concept that comes with the firmware, such as **set**, takes CH151's second form, and its row reads "made by the firmware". Reason: `create-concept` would make nothing, so the box offers nothing to make.
+- **Concept words in the controls** (decision 22). By the strict terms, "this dog" and "a new dog" name an element of the concept **dog**. The rows of this box are concepts, so their controls say "the concept dog" and "a new concept dog".
+
+#### Saving, and made
+
+- **Saving.** The filled button reads CH32, "Making cat…", and every control of the form is disabled. No motion.
+- **On `created`** the new concept's page (P5) opens on its Elements tab, not its Overview. Its empty table reads CH63, "New element" (CH1) stands at the head of its card, and focus is on "New element". The head of the page shows the names and description just given. Reason: Loom A12.6 asks for "its page, ready for New element", and the next step is one key away.
+- **The toast** reads CH35, "**Saved.** cat was made.", with "See the change" (CH34) and "Close" (CH64), and no "Open cat" (CH36), because the reader is already on cat's page.
+- The Concepts table lists the new concept when the reader goes back to it, because the page reads the graph again when it opens.
+
+#### Already made, found only at the end
+
+When `create-concept` answers `already-exists` and the box did not show it (the concept was made while the form was open, or the box's read failed), nothing is made. That concept's Elements tab opens with focus on "New element", and the toast reads CH152 with "Close" alone, its accessible name CH153. It has no "See the change", because no change entry was recorded. When the plural or the description given differs from what the concept holds, CH152's second sentence says that it was not saved: "The description you gave was not saved: the concept **dog** keeps its own." Reason: the page shows what the concept holds, and the toast says why it differs from what was typed.
+
+#### Refused
+
+Everything typed stays. The next "Make" clears the earlier problem lines and panel. One panel stands at a time.
+
+- **`bad-name`.** CH154 stands under the input the refusal names, Name or Plural, before that input's own line. The input takes the 2 px body-color edge and `aria-invalid`, its `aria-describedby` names the problem line first, and focus moves to it. No failure panel: the operation stops at its first problem, so there is one, and the input that takes focus reads it. Nothing on the form is red.
+- **`bad-description`.** CH155 under the Description text area, in the same way.
+- **`key-in-use`.** The failure panel at the top of the form (role `alert`): the title "The concept dog house was not made" and CH156, which names the concept that has the concept key. Focus moves to the Name input, since another name is the way on. The panel has no control.
+- **`not-installed`.** The same panel with CH157. No "Try again": the same press is refused until the firmware is installed.
+- **Others**, as the shared pieces have them: `protected-concept` reads CH47; when the Explorer could not reach the graph, CH52 with "Try again" (X33); any other refusal, CH43 and CH54, with CH53 opening the code alone.
+
+#### An empty Concepts table, for a writer
+
+L16's title, "No concepts yet.", stays. For the owner and an admin on the whole graph, CH158 takes the body's place: "The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, so install the firmware first, outside the Explorer. Then press “New concept” to make a concept of your own." "New concept" still shows in the head. Reason: the whole graph lists every concept header, the firmware's own included (**word**, **concept header**, **set**), so a whole graph with no concept is one whose firmware is not installed. There, `create-concept` refuses every new concept (`not-installed`), and the story's form of CH63, "Press “New concept” to make the first one.", would send the reader into that refusal. Decision 23.
+
+#### Keyboard, focus, narrow width, Light and Dark
+
+- **Order:** Name, then the box's controls row by row, then Plural, Description, the filled button and "Cancel". Enter in Name or Plural presses the filled button when it shows. Enter in Description starts a new line. Esc does not close the form.
+- **Focus:** Name when the form opens; "New concept" on Cancel; "New element" on the page that opens after `created` or `already-exists`; after a refusal, as "Refused" says. Each focus shows the 2 px accent outline, 2 px off the control.
+- **Under 1024 px** each input takes the card's width, the box's rows stack with each control under its text at the left, and the buttons wrap. The head keeps "New concept" at its right end, and the caption wraps beside it. At 760 px nothing scrolls sideways: the Concepts table scrolls inside its card, as it does today, and the toast wraps its sentence over its controls.
+- **Light and Dark** draw the same states in the same words, with no new color and no new token, as "A required description, made optional" sets out. Nothing is red but the failure panel.
+
+#### What the Explorer needs to know
+
+For Architecture, not for the page:
+
+- The slug, the default plural and the name in the default description, exactly as `create-concept` makes them (story 15 asks this).
+- The concepts with a singular or plural name, case aside, each with its plural, its author and whether it comes with the firmware; and which concept `create-concept` would answer `already-exists` with for a name.
+- For `bad-name`, the input and the reason; for `key-in-use`, the name of the concept that has the key, and the key. Today the reason and the name stand only in the operation's message. Where the Explorer cannot tell, CH154 and CH156 have a form that needs neither.
+
+Screen: [NewConcept](./tapestry-explorer-wireframes-phase2/NewConcept.dc.html). The strip at its top switches between eleven states and between Light, Dark and 760 px. In the second state, "Make cat" shows the saving state; in the third and fourth, "Make a new concept …" shows the rest of the form. The strip is not part of the page. The concepts kennel and pet, the counts in the Concepts table, the authors and the keys are samples; set is one of the firmware's concepts.
+
 ### Keyboard, focus and names
 
 - A form's first input takes focus when the form opens. On Cancel or a save, focus returns to the control that opened the form.
@@ -3441,7 +3523,7 @@ Under 1024 px the edit form's rows stack: the field name above its input, each i
 
 ### Strings that change
 
-Four strings of the first version say that the Explorer only reads. From Phase 2, for a reader who sees change controls, each takes a new form in the words file. One more, X134, changes for every reader: a card title names the node instead of saying "it".
+Five strings of the first version say that the Explorer only reads. From Phase 2, for a reader who sees change controls, each takes a new form in the words file. One more, X134, changes for every reader: a card title names the node instead of saying "it".
 
 | Id | First version | Phase 2 |
 |---|---|---|
@@ -3449,6 +3531,7 @@ Four strings of the first version say that the Explorer only reads. From Phase 2
 | X97 | "… The Explorer cannot change this." | CH62 |
 | X108 | elements are added on the Dashboard, outside the Explorer | CH63 |
 | X196 | Advanced only reads | unchanged. Advanced stays read-only in Phase 2. |
+| L16 | concepts are added on the Dashboard, outside the Explorer | CH158, on the whole graph (design addition, 2026-12-15, decision 23) |
 | X134 | "Which concepts it belongs to" | "Concepts {name} is an element of", for every reader, from now on. The built card (`ui/src/pages/explorer/WordConcepts.jsx`) changes with task A12.7. |
 
 ### What this round does not design
@@ -3459,10 +3542,12 @@ Four strings of the first version say that the Explorer only reads. From Phase 2
 - Seeing who else changed a node while the form was open. The operations do not report it, and a refusal (CH54) covers it until they do.
 - Making a description required again, and the offer of CH19 in an edit of a word's fields. Story 6 leaves both out. A concept's Properties card (task A12.9) changes a property's required flag.
 - A line after `create-element` or `add-to-concept` when the Explorer could not build the word (the owner's widening of ADR tapestry-explorer-change/0010). A word added to a concept whose build then failed reads X129 when seen from that concept, though the graph gives the word that section. A later addition can word it with an id from CH259 to CH264, which story 10's range keeps free.
+- The concepts close to a new one that `create-concept` lists after a make (`similar`: another author's same slug, a plural and singular swapped, a shared word). Story 15 leaves them to a later task.
+- Making a concept inside a tapestry, or under a concept other than **word**; changing a concept's plural or description after it is made (task A12.13 renames and deletes a concept).
 
 ### Decisions for review
 
-**Decided by the owner, 2026-12-15:** decisions 1 to 9 as recommended, and 10 to 12 as recommended (approved earlier the same day). The design round (Loom A12.1) asked David to review them; the owner, who holds A12.1, approved them himself so the editing work is not blocked. David may still comment, and a change he asks for becomes a follow-up.
+**Decided by the owner, 2026-12-15:** decisions 1 to 9 as recommended, and 10 to 12 as recommended (approved earlier the same day). Decisions 22 to 24 (story 15, making a concept) as recommended, approved later the same day. The design round (Loom A12.1) asked David to review them; the owner, who holds A12.1, approved them himself so the editing work is not blocked. David may still comment, and a change he asks for becomes a follow-up.
 
 1. **Principle 1's new words.** Recommended: take them as written above. They keep reading first and show change controls only to the readers the operations already let write.
 2. **"Save anyway" on an edit.** Recommended: offer it. `tolerate` is the owner's principle, and the Fails mark already tells a reader that a word does not fit.
@@ -3488,6 +3573,12 @@ Four strings of the first version say that the Explorer only reads. From Phase 2
 19. **Deleting a set never takes its other relationships with it.** Recommended: the Explorer sends no `withLinks`, and the blocked card names them (CH125), to be removed from the set's Relationships tab. A delete that takes relationships the reader has not seen breaks principle 1's "the Explorer shows what the operation will do".
 20. **One "Move {name} to another set" for each set the word is directly in.** Recommended: `move-element` names the set it leaves, so the control stands beside it. Moving a word to another concept stays with "Concepts {name} is an element of" (task A12.7): add it to the new concept, then take it out of the old.
 21. **After a delete, the concept's page.** Recommended: the Explorer opens the Elements tab of the first concept the word was an element of, where the reader sees the word gone, and the toast links the change entry. The alternative, the whole graph's Concepts table, loses the reader's place.
+
+**The design addition of 2026-12-15 for making a concept** (story 15 of the change epic, Loom A12.6). Approved by the owner the same day, with the design addition.
+
+22. **Concept words in the box of a new concept** (design addition, 2026-12-15). Recommended: "Open the concept {name}" (CH149), "A new concept {name}" and "Make a new concept {name}" (CH150) in place of CH39 and CH41, which story 15's criteria name. By the strict terms "this dog" and "a new dog" name an element of the concept **dog**, and these rows are concepts. The alternative is CH39 and CH41 as the story has them, with only CH150's line new.
+23. **An empty Concepts table points to the firmware first** (design addition, 2026-12-15). Recommended: CH158 in place of L16's body for the owner and an admin, and CH157 to word `not-installed`. A whole graph with no concept has no firmware installed, and there `create-concept` refuses every new concept. The alternative is the story's form, "The concepts of this graph will show here. Press “New concept” to make the first one.", which leads to that refusal every time.
+24. **A "Left empty" line under Description too** (design addition, 2026-12-15). Recommended: CH146, for the same reason as the Plural's line, so the reader sees what is stored, and both inputs that are not required read alike. The alternative is the Plural's line only, as story 15 lists.
 
 **The design addition of 2026-12-15 for editing a word and adding a field from a word** (stories 10 and 17, Loom A12.8). The numbers 22 to 37 are kept for design additions on other branches.
 
