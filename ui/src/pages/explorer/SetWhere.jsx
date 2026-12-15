@@ -18,8 +18,8 @@ import { useTrailLinks } from './useTrail';
  *
  * Each sends at once, asking nothing: CH113 unlink-set { set, parent }, a choice link-set { set, parent }. While one
  * goes every control of the card is aria-disabled, keeping focus, and a press sends nothing. Linked, CH115; taken out,
- * CH116, or CH117 when the set now sits in no set (onLeft keeps its row); already linked, CH144, and already taken
- * out, CH145, each with Close alone. Each reads the tab again (onChanged) and keeps the card open; after a take-out
+ * CH116, or CH117 when the set now sits in no set (onLeft keeps its row); already linked, CH159, and already taken
+ * out, CH160, each with Close alone. Each reads the tab again (onChanged) and keeps the card open; after a take-out
  * focus moves to the card's title, since the line it was on goes. A set that sits in no set has one line, "No set"
  * (X148). A refusal turns the card into the panel alone, titled CH118, which takes
  * focus: CH119 with what the set holds and CH114 as its way on for not-empty, CH120 for firmware-link, CH121 for
@@ -78,7 +78,7 @@ export default function SetWhere({
       if (kind === 'unlink') setFocusTo('title');
       if (o.kind === 'linked') changeToast(WORDS.CH115, parentName, o);
       if (o.kind === 'unlinked') changeToast(WORDS.CH116, parentName, o);
-      if (o.kind === 'same') changeToast(kind === 'link' ? WORDS.CH144 : WORDS.CH145, parentName, o);
+      if (o.kind === 'same') changeToast(kind === 'link' ? WORDS.CH159 : WORDS.CH160, parentName, o);
       if (o.kind === 'left') {
         onLeft(parent);
         changeToast(WORDS.CH117, parentName, o, deleteShown ? { label: fill(WORDS.CH111, { name }), onPress: onDelete } : null);

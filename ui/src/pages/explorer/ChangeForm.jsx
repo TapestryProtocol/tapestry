@@ -24,19 +24,23 @@ import { Button } from './ds/Button';
  * `ready` (default true) is false while the form lacks what its change needs, such as a relationship's type and other
  * node (story tapestry-explorer-change #8; ADR tapestry-explorer-change/0008 Decisions 4 and 8): the filled button is
  * drawn, disabled, and the form's submit does nothing.
+ *
+ * `className` (optional) is added to the form's own, such as explorer-concept-form for the form of a new concept (story
+ * tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 6). The title is an h3 in the body type at
+ * weight 600, as the drawings set it (that ADR's owner decision 1).
  */
-export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false, ready = true }) {
+export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false, ready = true, className = null }) {
   const titleId = useId();
   const off = busy || locked;
   const go = () => { if (!off && submitShown && ready) onSubmit(); };
   return (
     <form
-      className="explorer-change-form"
+      className={className ? `explorer-change-form ${className}` : 'explorer-change-form'}
       aria-labelledby={titleId}
       noValidate
       onSubmit={(e) => { if (e && e.preventDefault) e.preventDefault(); go(); }}
     >
-      <h3 id={titleId} className="h4 explorer-change-title">{title}</h3>
+      <h3 id={titleId} className="body explorer-change-title">{title}</h3>
       {failure}
       <div className="explorer-change-fields">{children}</div>
       <div className="explorer-change-buttons">

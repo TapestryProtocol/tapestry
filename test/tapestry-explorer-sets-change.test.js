@@ -53,11 +53,11 @@
  *   ST8  CH114's chooser leaves out the set and its holders; a choice sends link-set { set, parent } at once; while it
  *        goes the card's controls are aria-disabled and a second press sends nothing; linked: both reads again, the
  *        card stays open with the new line, CH115 with "See the change" and "Close", focus still on CH114, which was
- *        never disabled; already-linked: CH144 with "Close" alone
+ *        never disabled; already-linked: CH159 with "Close" alone
  *   ST9  CH113 sends unlink-set { set, parent } at once; unlinked and reached: CH116; unlinked and not reached: CH117
  *        with "Delete {name}…" before "See the change", the row stays with X148 and its controls, and the toast's
  *        control opens the delete confirm; focus on the card's title after each take-out; the card reads X148 for a set
- *        in no set, open or opened again; already-unlinked: CH145 with "Close" alone
+ *        in no set, open or opened again; already-unlinked: CH160 with "Close" alone
  *   ST10 refused, the card is the panel alone (role alert, focused), CH118: not-empty CH119 with "3 elements and 3 sets"
  *        and CH114; firmware-link CH120 and peer-link CH121, after which that line has no CH113; held CH47; a 500
  *        CH52 with Try again; another code CH54; a 401 to the gate; a later success takes the panel away
@@ -150,8 +150,8 @@ function W() {
     X148: one('X148'), X183: words('X183'),
   };
   for (let n = 103; n <= 126; n++) wCache[`CH${n}`] = one(`CH${n}`);
-  wCache.CH144 = one('CH144');
-  wCache.CH145 = one('CH145');
+  wCache.CH159 = one('CH159');
+  wCache.CH160 = one('CH160');
   return wCache;
 }
 const fill = (template, values) => Object.entries(values).reduce((t, [slot, v]) => t.split(`{${slot}}`).join(String(v)), template);
@@ -1245,7 +1245,7 @@ test('ST7: the where card: a row of its own under the row, CH112 an h3 with focu
   });
 });
 
-test('ST8: putting a set in another set: CH114\'s chooser, one link-set at once, the card\'s controls off while it goes, focus kept, CH115; already-linked CH144', async () => {
+test('ST8: putting a set in another set: CH114\'s chooser, one link-set at once, the card\'s controls off while it goes, focus kept, CH115; already-linked CH159', async () => {
   const wrong = [];
   const h = hold();
   await withPage({ at: SETS, answers: { link: h } }, async (p) => {
@@ -1286,8 +1286,8 @@ test('ST8: putting a set in another set: CH114\'s chooser, one link-set at once,
     const card = await openWhere(p, 'herding dogs', 'ST8');
     await press(p, buttonNamed(card, fill(W().CH114, { name: 'herding dogs' })), 'CH114');
     await press(p, chooserRows(floatingCard(p.env.tree)).find((r) => strings(r)[0] === 'show dogs'), 'the row show dogs');
-    const want = plain(fill(W().CH144, { name: 'herding dogs', parent: 'show dogs' }));
-    if (toastWords(p.env.tree) !== want) wrong.push(`already-linked: the toast reads "${want}" (CH144); got ${show(toastWords(p.env.tree))}`);
+    const want = plain(fill(W().CH159, { name: 'herding dogs', parent: 'show dogs' }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`already-linked: the toast reads "${want}" (CH159); got ${show(toastWords(p.env.tree))}`);
     const tb = toastButtons(p.env.tree) || [];
     if (tb.length !== 1 || !tb[0].startsWith(W().CH64[0])) wrong.push(`already-linked: "Close" alone; got ${show(tb)}`);
     if (kinds(p, 'sets').length < 2) wrong.push('already-linked: the tab reads again');
@@ -1295,7 +1295,7 @@ test('ST8: putting a set in another set: CH114\'s chooser, one link-set at once,
   assert(wrong.length === 0, `ST8 (${ADR} Decision 4): ${wrong.join('; ')}`);
 });
 
-test('ST9: taking a set out: one unlink-set at once; CH116; CH117 with "Delete {name}…" for a set left in no set, which stays as a stray and whose card reads X148; focus on the title; already-unlinked CH145', async () => {
+test('ST9: taking a set out: one unlink-set at once; CH116; CH117 with "Delete {name}…" for a set left in no set, which stays as a stray and whose card reads X148; focus on the title; already-unlinked CH160', async () => {
   const wrong = [];
   await withPage({ at: SETS }, async (p) => {
     await openWhere(p, 'show dogs', 'ST9');
@@ -1343,8 +1343,8 @@ test('ST9: taking a set out: one unlink-set at once; CH116; CH117 with "Delete {
   await withPage({ at: SETS, answers: { unlink: ok({ link: { set: 'tk-show', parent: 'tk-dogs' }, outcome: 'already-unlinked', reached: true, wordLink: null, note: null, letters: [] }) } }, async (p) => {
     await openWhere(p, 'show dogs', 'ST9');
     await press(p, takeOut(p.env.tree, 'show dogs', 'dogs'), 'CH113');
-    const want = plain(fill(W().CH145, { name: 'show dogs', parent: 'dogs' }));
-    if (toastWords(p.env.tree) !== want) wrong.push(`already-unlinked: the toast reads "${want}" (CH145); got ${show(toastWords(p.env.tree))}`);
+    const want = plain(fill(W().CH160, { name: 'show dogs', parent: 'dogs' }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`already-unlinked: the toast reads "${want}" (CH160); got ${show(toastWords(p.env.tree))}`);
     const tb = toastButtons(p.env.tree) || [];
     if (tb.length !== 1 || !tb[0].startsWith(W().CH64[0])) wrong.push(`already-unlinked: "Close" alone; got ${show(tb)}`);
   });

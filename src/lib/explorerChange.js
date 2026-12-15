@@ -65,6 +65,16 @@
  *                                               deleted, gone, gate, held, unreached or refused
  *   setDeleteRows(data)                         a would-delete answer as the confirm's rows (deleteRows)
  *   strayRows(rows, links, strays)              the rows and facts with each set an unlink left in no set kept
+ * Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decisions 4 and 6 to 9) adds making a concept:
+ *   conceptInputs(values)                       what the new-concept form sends: the name cleaned, Plural and
+ *                                               Description only when not blank once trimmed
+ *   conceptLine(match, WORDS)                   a concept row's line in parts: CH148's kind, who made it, its key cut to 8
+ *   conceptBox(answer, ctx, WORDS)              the box from lookup-name's concept mode, or null, in nameBox's shape
+ *   conceptToast(data, WORDS)                   the toast for create-concept's created or already-exists: { template,
+ *                                               name, values, change, closeLabel, tick }
+ *   conceptRefusalPlace(answer)                 where a refusal stands: name, plural, description or panel
+ *   badNameLine(input, reason, n, WORDS)        CH154's line for bad-name, by the operation's own reason: { line, known }
+ * and answerOf passes a refused answer's `input` (text) and `holder` (key-in-use's concept), never its error.
  *
  * The problem lines are the design guide's table. src/lib/explorerWords.js holds the same sentences as PROBLEM_LINES for
  * the words test; both are held to the guide by test/tapestry-explorer-change-lib.test.js (CL8, CW3). The limit words,
@@ -199,7 +209,9 @@ const GATE_CODES = ['sign-in-required', 'not-allowed'];
 
 /**
  * { kind: 'done', data } | { kind: 'gate', status } | { kind: 'fields', code, problems } | { kind: 'held' } |
- * { kind: 'unreached' } | { kind: 'refused', code }. No kind carries the operation's error text.
+ * { kind: 'unreached' } | { kind: 'refused', code, input?, holder? }. No kind carries the operation's error text. A
+ * refusal's `input` is passed when it is text, and `holder` ({ tapestryKey, name, key }) when it is an object (ADR
+ * tapestry-explorer-change/0015 Decision 4).
  */
 function answerOf(status, body, networkError) {
   const b = isObject(body) ? body : null;
@@ -213,10 +225,12 @@ function answerOf(status, body, networkError) {
   }
   if (!status || status >= 500 || status === 408 || networkError) return { kind: 'unreached' };
   // A refusal keeps the input it names and, in a batch, the step it stopped at as { index, op } (ADR 0008 Decision 6):
-  // a relationship's form says "no longer in the graph" only for the end the reader chose.
+  // a relationship's form says "no longer in the graph" only for the end the reader chose. key-in-use keeps the concept
+  // that holds the key as `holder` (ADR 0015 Decision 9).
   const refused = { kind: 'refused', code };
   if (b && typeof b.input === 'string') refused.input = b.input;
   if (b && isObject(b.step) && Number.isInteger(b.step.index) && typeof b.step.op === 'string') refused.step = { index: b.step.index, op: b.step.op };
+  if (b && isObject(b.holder)) refused.holder = { tapestryKey: b.holder.tapestryKey, name: b.holder.name, key: b.holder.key };
   return refused;
 }
 
@@ -889,6 +903,132 @@ function strayRows(rows, links, strays) {
   return { rows: outRows, links: outLinks, strays: kept };
 }
 
+// ── making a concept (story tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decisions 6 to 9) ──
+
+const cleanText = (s) => String(s === undefined || s === null ? '' : s).replace(/\s+/g, ' ').trim();
+
+/** What the new-concept form sends: the name cleaned; a Plural or a Description only when not blank once trimmed. */
+function conceptInputs(values) {
+  const v = isObject(values) ? values : {};
+  const out = { name: cleanText(v.name) };
+  if (typeof v.plural === 'string' && v.plural.trim()) out.plural = v.plural.trim();
+  if (typeof v.description === 'string' && v.description.trim()) out.description = v.description.trim();
+  return out;
+}
+
+const singularOf = (m) => (isObject(m.names) && typeof m.names.singular === 'string' && m.names.singular ? m.names.singular : m.name || '');
+const pluralOf = (m) => (isObject(m.names) && typeof m.names.plural === 'string' ? m.names.plural : '');
+
+/**
+ * A concept row's line in parts [{ text, mono }], in CH39line's frame: {kind} is CH148's "Concept · {plural} (plural)"
+ * with that concept's own plural, "Concept" alone when it holds none (owner decision 4); {who} "the firmware" (CH148)
+ * for firmware's own, "you" for the instance's own, else the author cut to 8; {key} the tapestryKey cut to 8. Only the
+ * author cut to 8 and the key are mono.
+ */
+function conceptLine(match, WORDS) {
+  const m = isObject(match) ? match : {};
+  const plural = pluralOf(m);
+  const kind = plural ? fill(WORDS.CH148[0], { plural }) : String(WORDS.CH148[0]).split(' · ')[0];
+  let who;
+  if (m.firmware === true) who = { text: WORDS.CH148[1], mono: false };
+  else if (m.own === true) who = { text: 'you', mono: false };
+  else who = { text: cut8(m.author), mono: true };
+  return String(WORDS.CH39line).split(/(\{kind\}|\{who\}|\{key\})/).map((seg) => {
+    if (seg === '{kind}') return { text: kind, mono: false };
+    if (seg === '{who}') return who;
+    if (seg === '{key}') return { text: cut8(m.tapestryKey), mono: true };
+    return { text: seg, mono: false };
+  }).filter((p) => p.text !== '');
+}
+
+/**
+ * The box under a new concept's Name, from lookup-name's concept mode: null when there is nothing to show, else
+ * nameBox's shape { taken, first, rows, more, newRow }, so NameTaken draws it. Taken when the answer has a repeat:
+ * first is CH151 (its firmware form for firmware's own), the repeat's row first, and no new row. Otherwise first is
+ * CH147 for one match or several, counted as nameBox counts. Every row opens its concept (CH149), named by its own
+ * singular; the rest after the repeat run by that name by code point, then by key.
+ */
+function conceptBox(answer, ctx, WORDS) {
+  if (!isObject(answer)) return null;
+  const c = isObject(ctx) ? ctx : {};
+  const matches = (Array.isArray(answer.matches) ? answer.matches : []).filter((m) => isObject(m) && typeof m.tapestryKey === 'string');
+  const repeat = isObject(answer.repeat) && typeof answer.repeat.tapestryKey === 'string' ? answer.repeat : null;
+  if (!matches.length && !repeat) return null;
+  const typed = cleanText(c.typed) || answer.name || '';
+  const seen = new Set(repeat ? [repeat.tapestryKey] : []);
+  const rest = [];
+  for (const m of matches) {
+    if (seen.has(m.tapestryKey)) continue;
+    seen.add(m.tapestryKey);
+    rest.push(m);
+  }
+  rest.sort((a, b) => byCodePoint(singularOf(a), singularOf(b)) || byCodePoint(a.tapestryKey, b.tapestryKey));
+  const rows = [...(repeat ? [repeat] : []), ...rest].map((m) => {
+    const name = singularOf(m) || typed;
+    return { key: m.tapestryKey, name, line: conceptLine(m, WORDS), control: 'open', controlText: fill(WORDS.CH149, { name }) };
+  });
+  const total = Number.isFinite(answer.total) ? answer.total : matches.length;
+  const n = total + (repeat && !matches.some((m) => m.tapestryKey === repeat.tapestryKey) ? 1 : 0);
+  const more = Math.max(0, n - rows.length);
+  const taken = !!repeat;
+  let first;
+  if (taken) first = fill(WORDS.CH151[repeat.firmware === true ? 1 : 0], { concept: singularOf(repeat) || typed });
+  else first = n === 1 ? fill(WORDS.CH147[1], { name: typed }) : fill(WORDS.CH147[0], { n, name: typed });
+  const newRow = taken ? null : {
+    title: fill(WORDS.CH150[0], { name: typed }),
+    line: WORDS.CH150[1],
+    control: fill(WORDS.CH150[2], { name: typed }),
+    chosen: fill(WORDS.CH150[3], { name: typed }),
+  };
+  return { taken, first, rows, more, newRow };
+}
+
+/**
+ * The toast for create-concept's answer, as Toast draws it: { template, name, values, change, closeLabel, tick }.
+ * created: CH35 with the stored singular, `change` the entry's { id } (the page builds its link), the tick. already-exists:
+ * CH152's first sentence (its firmware form for firmware's own), then its "not saved" sentence for a plural or a
+ * description that differs, or both; a name that differs adds nothing; "Close" alone, named CH153; no tick (owner
+ * decision 3). Neither has "Open {name}": the reader is on that concept's page.
+ */
+function conceptToast(data, WORDS) {
+  const d = isObject(data) ? data : {};
+  const concept = isObject(d.concept) ? d.concept : {};
+  const name = singularOf(concept);
+  if (d.outcome === 'already-exists') {
+    const differs = (Array.isArray(d.differs) ? d.differs : []).map((x) => isObject(x) && x.input).filter((i) => i === 'plural' || i === 'description');
+    const given = [...new Set(differs)];
+    let template = WORDS.CH152[concept.firmware === true ? 1 : 0];
+    if (given.length === 1) template = `${template} ${fill(WORDS.CH152[2], { input: given[0] })}`;
+    else if (given.length > 1) template = `${template} ${WORDS.CH152[3]}`;
+    return { template, name, values: { concept: name }, change: null, closeLabel: fill(WORDS.CH153, { concept: name }), tick: false };
+  }
+  const change = isObject(d.change) && typeof d.change.id === 'string' ? { id: d.change.id } : null;
+  return { template: WORDS.CH35, name, values: {}, change, closeLabel: null, tick: true };
+}
+
+/** Where a refusal of the new-concept form stands: bad-name under the input it names, bad-description under Description. */
+function conceptRefusalPlace(answer) {
+  const a = isObject(answer) ? answer : {};
+  if (a.kind !== 'refused') return 'panel';
+  if (a.code === 'bad-name') return a.input === 'plural' ? 'plural' : 'name';
+  if (a.code === 'bad-description') return 'description';
+  return 'panel';
+}
+
+/**
+ * CH154's line for bad-name under `input` (name or plural), by the reason conceptNames.nameReason finds in the value
+ * refused, and `n` its length: { line, known }. known is false for a reason the Explorer cannot tell, whose line takes
+ * "Show the technical details" (CH53).
+ */
+function badNameLine(input, reason, n, WORDS) {
+  const v = { input: input === 'plural' ? 'plural' : 'name' };
+  if (reason === 'empty') return { line: WORDS.CH154[0], known: true };
+  if (reason === 'no-slug') return { line: fill(WORDS.CH154[1], v), known: true };
+  if (reason === 'too-long') return { line: fill(WORDS.CH154[2], { ...v, n }), known: true };
+  if (reason === 'control' || reason === 'direction' || reason === 'invisible') return { line: fill(WORDS.CH154[3], v), known: true };
+  return { line: fill(WORDS.CH154[4], v), known: false };
+}
+
 module.exports = {
   canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
   descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
@@ -896,4 +1036,5 @@ module.exports = {
   relationshipControls, endName, relationshipEnds, newRelationship, moveSteps, moveChange, relationshipOutcome, lostEnd, heldConcept,
   propertyNames, graphChoices, GRAPH_CHOICES, fillRuns,
   setPlaces, setChoices, holdsWords, setBlockedLines, setOutcome, setDeleteRows, strayRows,
+  conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine,
 };

@@ -123,7 +123,7 @@
  *   CL42 setBlockedLines: one line a code, in the order not-empty, in-use, claimed, still-linked, counts added up
  *   CL43 setOutcome over delete-set's answers; setDeleteRows: deleteRows over the relationships and counts.tags
  *   CL44 strayRows: a set the read lists no more kept, less the parent it left; let go once the read lists it again
- *   CW8  WORDS holds CH10, CH103 to CH126, CH143, CH144 and CH145 equal to the words file (CH144 and CH145, and
+ *   CW8  WORDS holds CH10, CH103 to CH126, CH143, CH159 and CH160 equal to the words file (CH159 and CH160, and
  *        CH123's and CH125's forms for one, came with review 1)
  * EXPECTED at Test Design for story 9: CL38 to CL44 fail at the first function explorerChange.js does not export yet
  * (setPlaces, setChoices, setOutcome, holdsWords, setBlockedLines, setDeleteRows, strayRows); CW8 at the first id
@@ -1483,9 +1483,9 @@ test('CL44: strayRows keeps a set the read lists no more, less the parent it lef
   assert(wrong.length === 0, `CL44 (${ADR9} Decision 7): ${wrong.join('; ')}`);
 });
 
-test('CW8: WORDS holds CH10, CH103 to CH126, CH143, CH144 and CH145 equal to the words file', () => {
+test('CW8: WORDS holds CH10, CH103 to CH126, CH143, CH159 and CH160 equal to the words file', () => {
   const { WORDS } = wordsModule();
-  const ids = ['CH10', ...Array.from({ length: 24 }, (_, i) => `CH${103 + i}`), 'CH143', 'CH144', 'CH145'];
+  const ids = ['CH10', ...Array.from({ length: 24 }, (_, i) => `CH${103 + i}`), 'CH143', 'CH159', 'CH160'];
   const wrong = [];
   for (const id of ids) {
     const w = words(id);
