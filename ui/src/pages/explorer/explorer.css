@@ -2820,18 +2820,14 @@
   .explorer .explorer-change-form .explorer-input {
     max-width: none;
   }
+  /* A text area carries .explorer-input too; it keeps prose width here, as every change form's drawing keeps it
+     (NewElement.dc.html:69, NameTaken.dc.html:100, NewConcept.dc.html:208). */
+  .explorer .explorer-change-form .explorer-textarea {
+    max-width: var(--container-prose);
+  }
   .explorer .explorer-change-control,
   .explorer .explorer-chooser-wrap {
     width: 100%;
-  }
-}
-
-/* The form of a new concept (tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 12;
-   NewConcept.dc.html): the shared form's rules draw it. Under 1024 px its Description keeps prose width, as the
-   drawing's text area keeps its own max-width there. No motion, nothing red. */
-@media (max-width: 1023px) {
-  .explorer .explorer-concept-form .explorer-textarea {
-    max-width: var(--container-prose);
   }
 }
 

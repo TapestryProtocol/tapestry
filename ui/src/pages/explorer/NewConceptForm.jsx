@@ -153,17 +153,20 @@ export default function NewConceptForm({ onReadStatus, onClose }) {
   }
 
   // The panel: key-in-use names the concept that holds the key, or says another does; not-installed says what is missing.
+  // It speaks of the name that was sent, which the reader may have changed since.
   let failure = null;
+  const sentName = answer && last.current ? cleanName(last.current.name) : typed;
+  const sentKey = previewOf(sentName).key;
   if (answer && answer.code === 'key-in-use') {
     const holder = answer.holder && typeof answer.holder.name === 'string' ? answer.holder : null;
     const sentence = holder
-      ? <Words of={WORDS.CH156[1]} values={{ holder: holder.name, key: holder.key || preview.key, name: typed }} mono={['key']} />
-      : <Words of={WORDS.CH156[2]} values={{ key: preview.key, name: typed }} mono={['key']} />;
-    failure = <ChangeFailure answer={answer} title={fill(WORDS.CH156[0], { name: typed })} sentence={sentence} />;
+      ? <Words of={WORDS.CH156[1]} values={{ holder: holder.name, key: holder.key || sentKey, name: sentName }} mono={['key']} />
+      : <Words of={WORDS.CH156[2]} values={{ key: sentKey, name: sentName }} mono={['key']} />;
+    failure = <ChangeFailure answer={answer} title={fill(WORDS.CH156[0], { name: sentName })} sentence={sentence} />;
   } else if (answer && answer.code === 'not-installed') {
-    failure = <ChangeFailure answer={answer} title={fill(WORDS.CH156[0], { name: typed })} sentence={<Words of={WORDS.CH157} values={{ name: typed }} />} />;
+    failure = <ChangeFailure answer={answer} title={fill(WORDS.CH156[0], { name: sentName })} sentence={<Words of={WORDS.CH157} values={{ name: sentName }} />} />;
   } else if (answer) {
-    failure = <ChangeFailure answer={answer} concept={typed} name={typed} count={0} panelLines={[]} onTryAgain={retry} />;
+    failure = <ChangeFailure answer={answer} concept={sentName} name={sentName} count={0} panelLines={[]} onTryAgain={retry} />;
   }
 
   const id = (part) => `${baseId}-${part}`;
