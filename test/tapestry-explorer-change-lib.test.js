@@ -77,12 +77,13 @@
  *   CL22 deleteShown: true only for a done answer of would-delete or blocked
  *   CL23 deleteRows: each relationship in order, its ends by direction (the word, a node by name and key, a tag by its
  *        type), then the tags row; past DELETE_ROWS_SHOWN (10) rows the rest is counted in `more`
- *   CL24 blockedFills: "1 node" or "{n} nodes", and the first two nodes' names joined by " and ", a key cut to 8 for none
+ *   CL24 blockedFills: for one node, its name alone for CH137's first form; for more, "{n} nodes" and the first two
+ *        nodes' names joined by " and ", for its second; a key cut to 8 for a node with no name
  *   CL25 deleteOutcome: confirm, blocked, deleted (with the first concept, letterRemains and change), gone, gate, held,
  *        unreached and refused, never the operation's own words
  *   CL26 answerOf keeps a protected-concept refusal's concepts on held, and gives { kind: 'held' } as before without them
- *   CW6  WORDS holds CH14, CH50, CH55 to CH60 and CH137 to CH140 equal to the words file, and CH56tags, the tags row's
- *        gap quoted from the ConfirmDelete drawing
+ *   CW6  WORDS holds CH14, CH50, CH55 to CH60, CH137 (both its forms) to CH140 and CH142 (its two forms without the
+ *        tags' names) equal to the words file
  * EXPECTED at Test Design for story 7: CL21 to CL25 fail at the first function explorerChange.js does not export yet
  * (deleteAsks, deleteShown, deleteRows, blockedFills, deleteOutcome); CL26 at held carrying no concepts; CW6 at the first
  * id WORDS lacks (CH14).
@@ -895,19 +896,21 @@ test('CL23: deleteRows lists each relationship by its ends in the answer\'s orde
   assert(wrong.length === 0, `CL23 (${ADR7} Decision 3): ${wrong.join('; ')}`);
 });
 
-test('CL24: blockedFills counts the nodes and names the first two, joined by "and", a key cut to 8 for a node with no name', () => {
+test('CL24: blockedFills names the one node, or counts the nodes and names the first two joined by "and"; a key cut to 8 for no name', () => {
   const blockedFills = fn(lib('CL24'), 'blockedFills', 'CL24', ADR7);
   const reason = (count, nodes) => ({ code: 'holds-elements', kind: 'elements-through', count, nodes, message: SECRET, clearedByWithLinks: false });
   const wrong = [];
   const three = blockedFills(reason(3, [nd('tk-max', 'Max'), nd('tk-bella', 'Bella'), nd('tk-spot', 'Spot')]));
-  if (show(three) !== show({ count: '3 nodes', first: 'Max and Bella' })) wrong.push(`three: "3 nodes", "Max and Bella"; got ${show(three)}`);
+  if (show(three) !== show({ one: false, count: '3 nodes', first: 'Max and Bella' })) wrong.push(`three: CH137's second form, "3 nodes", "Max and Bella"; got ${show(three)}`);
   const one = blockedFills(reason(1, [nd('tk-max', 'Max')]));
-  if (show(one) !== show({ count: '1 node', first: 'Max' })) wrong.push(`one: "1 node", "Max"; got ${show(one)}`);
+  if (show(one) !== show({ one: true, count: null, first: 'Max' })) wrong.push(`one: CH137's first form, its name "Max" and no count; got ${show(one)}`);
+  const oneKeyed = blockedFills(reason(1, [nd('0a1b2c3d-0000-4000-8000-000000000001', null)]));
+  if (show(oneKeyed) !== show({ one: true, count: null, first: '0a1b2c3d…' })) wrong.push(`one node with no name: its key cut to 8; got ${show(oneKeyed)}`);
   const keyed = blockedFills(reason(2, [nd('0a1b2c3d-0000-4000-8000-000000000001', null), nd('tk-bella', 'Bella')]));
-  if (show(keyed) !== show({ count: '2 nodes', first: '0a1b2c3d… and Bella' })) wrong.push(`a node with no name: its key cut to 8; got ${show(keyed)}`);
+  if (show(keyed) !== show({ one: false, count: '2 nodes', first: '0a1b2c3d… and Bella' })) wrong.push(`a node with no name: its key cut to 8; got ${show(keyed)}`);
   const big = blockedFills(reason(1234, [nd('tk-max', 'Max'), nd('tk-bella', 'Bella')]));
   if (big.count !== '1,234 nodes') wrong.push(`the count in en-US digits; got ${show(big.count)}`);
-  if (JSON.stringify([three, one, keyed, big]).includes(SECRET)) wrong.push('the reason\'s message never reaches the fills');
+  if (JSON.stringify([three, one, oneKeyed, keyed, big]).includes(SECRET)) wrong.push('the reason\'s message never reaches the fills');
   assert(wrong.length === 0, `CL24 (${ADR7} Decision 4): ${wrong.join('; ')}`);
 });
 
@@ -949,22 +952,23 @@ test('CL26: answerOf keeps a protected-concept refusal\'s concepts on held, and 
   assert(wrong.length === 0, `CL26 (${ADR7} Decision 5): ${wrong.join('; ')}`);
 });
 
-test('CW6: WORDS holds CH14, CH50, CH55 to CH60 and CH137 to CH140 as the words file gives them, and CH56tags from the drawing', () => {
+test('CW6: WORDS holds CH14, CH50, CH55 to CH60, CH137 to CH140 and CH142 as the words file gives them', () => {
   const { WORDS } = wordsModule();
   const want = {
     CH14: ONE('CH14'), CH50: words('CH50'), CH55: ONE('CH55'), CH56: ONE('CH56'), CH57: ONE('CH57'), CH58: ONE('CH58'),
-    CH59: ONE('CH59'), CH60: ONE('CH60'), CH137: ONE('CH137'), CH138: ONE('CH138'), CH139: ONE('CH139'), CH140: ONE('CH140'),
+    CH59: ONE('CH59'), CH60: ONE('CH60'), CH137: words('CH137'), CH138: ONE('CH138'), CH139: ONE('CH139'), CH140: ONE('CH140'),
+    // CH142's row also quotes the row with the tags' names ("1 tag: pet"); the dry run gives none, so the two forms alone.
+    CH142: words('CH142').slice(0, 2),
   };
   const wrong = [];
   if (words('CH50').length !== 2) wrong.push(`the words file's CH50 holds a title and a sentence; got ${show(words('CH50'))}`);
+  if (words('CH137').length !== 2) wrong.push(`the words file's CH137 holds a form for one node and one for more; got ${show(words('CH137'))}`);
+  if (show(words('CH142').slice(0, 2)) !== show(['1 tag', '{n} tags'])) wrong.push(`the words file's CH142 leads with "1 tag" and "{n} tags"; got ${show(words('CH142'))}`);
   for (const [id, w] of Object.entries(want)) {
     if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
     if (!same(WORDS[id], w)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(w)} (words file line ${wordsRows().get(id).line})`);
   }
-  // The words gap (ADR 0007 Decision 3): the drawing's "1 tag: pet", its frame without the value the dry run lacks.
-  const drawn = fs.readFileSync(path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/ConfirmDelete.dc.html'), 'utf8').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
-  if (!drawn.includes('1 tag: pet')) wrong.push('the ConfirmDelete drawing no longer writes its tags row "1 tag: pet"');
-  if (!same(WORDS.CH56tags, ['{n} tags', '1 tag'])) wrong.push(`WORDS.CH56tags is ["{n} tags", "1 tag"]; got ${show(WORDS.CH56tags)}`);
+  if ('CH56tags' in WORDS) wrong.push('WORDS holds CH56tags, the gap CH142 replaced');
   assert(wrong.length === 0, `CW6 (${ADR7} Decision 7): ${wrong.join('; ')}`);
 });
 

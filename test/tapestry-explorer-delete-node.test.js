@@ -41,8 +41,9 @@
  *   DN5  while the press's dry run is out the card shows its title over still bars, and no list and no delete button
  *   DN6  past 10 rows: the first 10 and "and 3 more"; a tag's relationship by the tag's type in a square tag; a node
  *        with no name by its key cut to 8
- *   DN7  blocked: the control shows; the card is a failure panel, CH50's title and sentence, one CH137 row with
- *        "3 nodes" and the first two names, and no delete button
+ *   DN7  blocked: the control shows; the card is a failure panel, CH50's title and sentence, one CH137 row in its form
+ *        for more, with "3 nodes" and the first two names, and no delete button
+ *   DN13 blocked by one node: the one CH137 row is its form for one node, with that node's name and no count
  *   DN8  deleting: CH59 and CH60 disabled; one POST of { node }; then dog's Elements tab, the toast CH138 with "See the
  *        change" to the change entry and Close with CH64's accessible name; focus on the Elements card's head
  *   DN9  letterRemains: CH139 follows CH138 in the toast's sentence
@@ -119,7 +120,8 @@ function W() {
   wCache = {
     CH14: one('CH14'), CH34: one('CH34'), CH47: one('CH47'), CH50: words('CH50'), CH52: one('CH52'), CH53: words('CH53'),
     CH54: one('CH54'), CH55: one('CH55'), CH56: one('CH56'), CH57: one('CH57'), CH58: one('CH58'), CH59: one('CH59'),
-    CH60: one('CH60'), CH64: words('CH64'), CH137: one('CH137'), CH138: one('CH138'), CH139: one('CH139'), CH140: one('CH140'),
+    CH60: one('CH60'), CH64: words('CH64'), CH137: words('CH137'), CH138: one('CH138'), CH139: one('CH139'), CH140: one('CH140'),
+    CH142: words('CH142'),
     X33: words('X33'), X177: words('X177'),
   };
   return wCache;
@@ -187,11 +189,13 @@ function deleteAnswer(G, call) {
   G.deleted += 1;
   return ok({ outcome: 'deleted', ...base, change: { id: `tk-change-${G.deleted}`, at: '2026-12-15T12:00:00.000Z', by: { role: 'owner', pubkey: AUTHOR }, operation: 'graph delete-node', changes: [] } });
 }
-const BLOCKED = ok({
+const blockedBy = (nodes) => ok({
   outcome: 'blocked', node: nodeOf('tk-rover', 'Rover'), concepts: CONCEPTS_WERE, relationships: [], tags: 0, letterRemains: false, cacheRemains: false, deletion: null,
-  reasons: [{ code: 'holds-elements', kind: 'elements-through', count: 3, nodes: [nodeOf('tk-max', 'Max'), nodeOf('tk-bella', 'Bella'), nodeOf('tk-spot', 'Spot')], message: SECRET, clearedByWithLinks: false }],
+  reasons: [{ code: 'holds-elements', kind: 'elements-through', count: nodes.length, nodes, message: SECRET, clearedByWithLinks: false }],
   note: SECRET, change: null,
 });
+const BLOCKED = blockedBy([nodeOf('tk-max', 'Max'), nodeOf('tk-bella', 'Bella'), nodeOf('tk-spot', 'Spot')]);
+const BLOCKED_BY_ONE = blockedBy([nodeOf('tk-max', 'Max')]);
 const gone = (G) => ok({ outcome: 'already-gone', node: answerNode(G.words.get('tk-rover')), concepts: CONCEPTS_WERE, relationships: [], tags: 0, letterRemains: false, cacheRemains: false, deletion: { id: 'tk-change-0' }, reasons: [], note: SECRET });
 
 function defaultAnswer(G, call) {
@@ -860,7 +864,7 @@ test('DN3: the confirm card lists what a fresh dry run returns, under its focuse
       if (!focusedOn(p, 'h2', fill(W().CH55, { name: 'Rover' }))) wrong.push('focus goes to the card\'s title');
     }
     if (!hasText(card, fill(W().CH56, { name: 'Rover' }))) wrong.push(`"${fill(W().CH56, { name: 'Rover' })}" (CH56) leads the list`);
-    const want = ['Rover LIVES_ON the farm', 'Rover CHILD_OF Bella', 'Max FRIEND_OF Rover', '1 tag'];
+    const want = ['Rover LIVES_ON the farm', 'Rover CHILD_OF Bella', 'Max FRIEND_OF Rover', W().CH142[0]];
     if (show(rowsOf(card)) !== show(want)) wrong.push(`the rows, as the dry run gives them: want ${show(want)}, got ${show(rowsOf(card))}`);
     for (const t of ['LIVES_ON', 'CHILD_OF', 'FRIEND_OF']) if (!monoTexts(card).includes(t)) wrong.push(`${t} stands in mono`);
     if (!hasText(card, W().CH58)) wrong.push(`"${W().CH58}" (CH58) follows the list`);
@@ -943,7 +947,7 @@ test('DN6: past 10 rows the card lists the first 10 and "and 3 more"; a tag\'s r
     if (rows[1] !== `Biscuit CITES ${cut}`) wrong.push(`a node with no name reads its key cut to 8; got ${show(rows[1])}`);
     if (!monoTexts(card).includes(cut)) wrong.push('the key stands in mono');
     if (rows[9] !== 'Biscuit KNOWS Pup 8') wrong.push(`the rows keep the answer's order; got ${show(rows[9])}`);
-    if (rows.includes('2 tags')) wrong.push('the tags row is past the tenth, so it is counted in "and 3 more"');
+    if (rows.includes(fill(W().CH142[1], { n: 2 }))) wrong.push('the tags row is past the tenth, so it is counted in "and 3 more"');
     assert(wrong.length === 0, `DN6 (${ADR} Decision 3): ${wrong.join('; ')}`);
   });
 });
@@ -960,7 +964,7 @@ test('DN7: blocked: the control shows, and the card is a failure panel with CH50
     else {
       if (panel.title !== fill(W().CH50[0], { name: 'Rover' })) wrong.push(`titled "${fill(W().CH50[0], { name: 'Rover' })}"; got ${show(panel.title)}`);
       if (!panel.words.includes(fill(W().CH50[1], { name: 'Rover' }))) wrong.push(`with "${fill(W().CH50[1], { name: 'Rover' })}"`);
-      const row = fill(W().CH137, { count: '3 nodes', name: 'Rover', first: 'Max and Bella' });
+      const row = fill(W().CH137[1], { count: '3 nodes', name: 'Rover', first: 'Max and Bella' });
       if (show(rowsOf(panel.alert)) !== show([row])) wrong.push(`one row, "${row}"; got ${show(rowsOf(panel.alert))}`);
       if (!hasClass(panel.alert, 'explorer-failure')) wrong.push('the panel has the failure look');
     }
@@ -968,6 +972,25 @@ test('DN7: blocked: the control shows, and the card is a failure panel with CH50
     if (secretShown(p.env.tree)) wrong.push('none of the operation\'s words');
     if (deletes(p).length) wrong.push('nothing is deleted');
     assert(wrong.length === 0, `DN7 (${ADR} Decision 4): ${wrong.join('; ')}`);
+  });
+});
+
+test('DN13: blocked by one node: the one CH137 row is its form for one node, with that node\'s name', async () => {
+  await withPage({ answers: { dry: BLOCKED_BY_ONE } }, async (p) => {
+    const wrong = [];
+    if (!controlOf(p.env.tree)) wrong.push('a blocked dry run shows the control');
+    else await openCard(p, 'Rover', 'DN13');
+    const panel = panelOf(p.env.tree);
+    if (!panel) wrong.push('the card is a failure panel, role alert');
+    else {
+      if (panel.title !== fill(W().CH50[0], { name: 'Rover' })) wrong.push(`titled "${fill(W().CH50[0], { name: 'Rover' })}"; got ${show(panel.title)}`);
+      const row = fill(W().CH137[0], { first: 'Max', name: 'Rover' });
+      if (show(rowsOf(panel.alert)) !== show([row])) wrong.push(`one row, "${row}"; got ${show(rowsOf(panel.alert))}`);
+      if (rowsOf(panel.alert).some((r) => r.includes('1 node'))) wrong.push('no "1 node" count');
+    }
+    if (secretShown(p.env.tree)) wrong.push('none of the operation\'s words');
+    if (deletes(p).length) wrong.push('nothing is deleted');
+    assert(wrong.length === 0, `DN13 (${ADR} Decision 4): ${wrong.join('; ')}`);
   });
 });
 

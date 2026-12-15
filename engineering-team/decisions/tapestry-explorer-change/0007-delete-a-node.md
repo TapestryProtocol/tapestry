@@ -140,16 +140,17 @@ The rules:
 4. **The words of a node end.** Its name. A node with no name shows its key cut to 8 and "…", in mono, as the Explorer shows a key (words file, section 1.3).
 5. **Past 10 rows.** The first 10 show, and CH57 follows with `n` the rows left. A row of the list is an `li`, 44 px high, with a hairline between rows, as in the drawing. The relationship's type stands in mono between its two ends.
 
-The words gap is the tags row: the words file has no string for it. The drawing writes "1 tag: pet", and the dry run gives the count but no values. So `WORDS.CH56tags` is `['{n} tags', '1 tag']`, quoted from the drawing's frame without the values, as `CH39line` was quoted from NameTaken (ADR 0005 Decision 3). `test/tapestry-explorer-lib.test.js` W2 holds it to the drawing.
+The tags row is CH142: "1 tag" or "{n} tags", followed by the tags' names when the dry run gives them. The dry run gives the count but no names, so `WORDS.CH142` is `['1 tag', '{n} tags']` and the row is one of those two alone. (At first the words file had no row for it, and this ADR quoted the drawing's "1 tag: pet" as a gap, `CH56tags`. The words file added CH142 before review, and the gap went.)
 
 ### Decision 4: blocked
 
 - **The panel.** The card's body becomes the failure panel's look, `explorer-failure explorer-change-failure` with the role `alert`, in the card's place. Its title is CH50's title and its sentence CH50's sentence, each filled with `{name}`. Then one row, CH137, and no delete button and no Keep.
-- **`explorerChange.blockedFills(reason)`** gives `{ count, first }`:
-  - `count` is "1 node" or "{n} nodes", with `n` as `toLocaleString('en-US')`. It reads 10,001 where the operation stands 10,001 for more than 10,000.
-  - `first` is the names of the reason's first two nodes, joined by " and ". A node with no name gives its key cut to 8 and "…".
+- **`explorerChange.blockedFills(reason)`** gives `{ one, count, first }`:
+  - `one` is true when the reason's count is 1. The row is then CH137's form for one node, filled with `first` and `{name}`.
+  - `count` is null for one node. For more it is "{n} nodes", with `n` as `toLocaleString('en-US')`, and the row is CH137's form for more. It reads 10,001 where the operation stands 10,001 for more than 10,000.
+  - `first` is the one node's name, or for more the names of the reason's first two nodes, joined by " and ". A node with no name gives its key cut to 8 and "…".
 - **Why two names.** The guide says "with the first of them by name", and the words file says "the first names the dry run gives, joined by 'and'". Two is the fewest that "joined by 'and'" allows, and it keeps the row one sentence.
-- **CH137 is used verbatim,** with "1 node" when one node holds. The words file gives "1 node" as a fill, though "1 node are elements" is not grammatical. A singular form is the product team's to add, and this ADR adds none.
+- **CH137 has two forms,** both used verbatim: one for a single node ("{first} is an element of a concept through {name}. …") and one for more. `WORDS.CH137` is `[one, more]`. (This ADR first used the one sentence with "1 node", which read "1 node are elements"; the words file added the form for one node before review.)
 
 ### Decision 5: the delete, and its answer
 
@@ -184,12 +185,14 @@ The words gap is the tags row: the words file has no string for it. The drawing 
 ### Decision 7: the words
 
 These go into `src/lib/explorerWords.js`, quoted exactly from the words file:
-- CH14, CH55 to CH60, CH137, CH138, CH139 and CH140, as strings;
-- CH50, as `[title, sentence]`.
+- CH14, CH55 to CH60, CH138, CH139 and CH140, as strings;
+- CH50, as `[title, sentence]`;
+- CH137, as `[one node, more]`;
+- CH142, as `['1 tag', '{n} tags']`, without the row's form that names the tags.
 
 CH34, CH43, CH47, CH52, CH53, CH54, CH64 and X33 are there already.
 
-The one gap is `CH56tags` (Decision 3). `test/tapestry-explorer-change-lib.test.js` holds the new rows to the words file, as CW1 and CW5 do.
+There is no gap. `test/tapestry-explorer-change-lib.test.js` holds the new rows to the words file, as CW1 and CW5 do.
 
 ### Decision 8: a check is not a change
 
@@ -221,7 +224,6 @@ No motion. Nothing red but the failure panel, whose look is the existing `explor
 - **What it constrains.** The control's presence depends on a call. While the dry run is out, or when it is not answered, there is no control.
 - **Debt this leaves.**
   - The tags row names no tag value, because the dry run gives none.
-  - CH137 reads "1 node are elements" for one node, until the words file adds a singular.
   - No "Deleting {name}…" while the delete goes.
 - **Firmware reinstall required?** No. No concept definition changes, and no operation changes.
 
@@ -246,7 +248,7 @@ No motion. Nothing red but the failure panel, whose look is the existing `explor
 - lib tests for the new functions and the words, in `test/tapestry-explorer-change-lib.test.js`;
 - a page suite for the word page and the concept page after the delete, on story 4's harness;
 - S4 in `test/tapestry-explorer-wiring.test.js` gains `/api/tapestry/graph/delete-node`, sent through `useChange.js`;
-- W2's gap list gains `CH56tags`.
+- W2 needs no new gap: every new string has a row in the words file.
 
 **Branch.** `A12.14-delete-a-node`, on the design branch `design/relationships-sets-move`. Only `staging` serves the Explorer.
 

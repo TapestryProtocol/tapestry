@@ -13,8 +13,9 @@ import { Card } from './ds/Card';
  *
  *   DeleteControl   "Delete {name}…" (CH14), a text control that reads as open while its card is
  *   ConfirmDelete   the card: CH55 over still bars while the dry run reads; then CH56, the list (deleteRows), CH58,
- *                   the filled "Delete {name}" (CH59) and "Keep {name}" (CH60). Blocked: a failure panel, CH50 with one
- *                   CH137 row, and no delete button. Refused: ChangeFailure under CH50's title. Esc keeps the node.
+ *                   the filled "Delete {name}" (CH59) and "Keep {name}" (CH60); the tags row is CH142. Blocked: a
+ *                   failure panel, CH50 with one CH137 row in its form for one node or for more, and no delete
+ *                   button. Refused: ChangeFailure under CH50's title. Esc keeps the node.
  */
 
 const cut8 = (s) => `${String(s || '').slice(0, 8)}…`;
@@ -42,7 +43,7 @@ function End({ end, name }) {
 }
 
 function Row({ row, name }) {
-  if (row.kind === 'tags') return <li className="body-small">{row.n === 1 ? WORDS.CH56tags[1] : fill(WORDS.CH56tags[0], { n: row.n.toLocaleString('en-US') })}</li>;
+  if (row.kind === 'tags') return <li className="body-small">{row.n === 1 ? WORDS.CH142[0] : fill(WORDS.CH142[1], { n: row.n.toLocaleString('en-US') })}</li>;
   return (
     <li className="body-small">
       <End end={row.from} name={name} />
@@ -68,7 +69,7 @@ export default function ConfirmDelete({ name, phase, outcome, heldConcept, title
           <p className="explorer-failure-title body">{fill(WORDS.CH50[0], { name })}</p>
           <p className="body-small">{fill(WORDS.CH50[1], { name })}</p>
           <ul className="explorer-confirm-list">
-            <li className="body-small">{fill(WORDS.CH137, { count: fills.count, name, first: fills.first })}</li>
+            <li className="body-small">{fills.one ? fill(WORDS.CH137[0], { first: fills.first, name }) : fill(WORDS.CH137[1], { count: fills.count, name, first: fills.first })}</li>
           </ul>
         </div>
       </div>

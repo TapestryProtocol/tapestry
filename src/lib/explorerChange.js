@@ -37,7 +37,7 @@
  *   deleteShown(answer)                         whether that dry run's answer shows the control: would-delete or blocked
  *   deleteRows(data)                            the confirm card's list: { rows, more }, ten rows at most
  *   DELETE_ROWS_SHOWN                           those ten
- *   blockedFills(reason)                        CH137's { count, first } from a holds-elements reason
+ *   blockedFills(reason)                        CH137's { one, count, first } from a holds-elements reason
  *   deleteOutcome(answer)                       what a dry run's or a delete's answer means: confirm, blocked, deleted,
  *                                               gone, gate, held, unreached or refused (never the operation's words)
  *
@@ -522,16 +522,20 @@ function deleteRows(data) {
   return { rows: rows.slice(0, DELETE_ROWS_SHOWN), more: Math.max(0, rows.length - DELETE_ROWS_SHOWN) };
 }
 
-/** CH137's fills from a holds-elements reason (Decision 4): "1 node" or "{n} nodes", and the first two names. */
+/**
+ * CH137's fills from a holds-elements reason (Decision 4): for one node, { one: true, count: null, first } with that
+ * node's name, for CH137's first form; for more, { one: false, count, first }, "{n} nodes" and the first two names
+ * joined by "and", for its second. A node with no name stands by its key cut to 8.
+ */
 function blockedFills(reason) {
   const r = isObject(reason) ? reason : {};
   const n = Number.isInteger(r.count) && r.count > 0 ? r.count : 0;
-  const count = n === 1 ? '1 node' : `${n.toLocaleString('en-US')} nodes`;
-  const names = (Array.isArray(r.nodes) ? r.nodes : []).filter(isObject).slice(0, 2).map((x) => {
+  const one = n === 1;
+  const names = (Array.isArray(r.nodes) ? r.nodes : []).filter(isObject).slice(0, one ? 1 : 2).map((x) => {
     const e = endOf(x);
     return e.name !== null ? e.name : cut8(e.key);
   });
-  return { count, first: names.join(' and ') };
+  return { one, count: one ? null : `${n.toLocaleString('en-US')} nodes`, first: names.join(' and ') };
 }
 
 /** The first concept an answer names, as { concept, name }, or null. */
