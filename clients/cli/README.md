@@ -131,7 +131,7 @@ For each profile's writes to name its own key, start an instance run from a chec
 - **Claude Code:** `ln -s "$PWD/skill" ~/.claude/skills/tapestry-operations`
 - **OpenClaw:** `ln -s "$PWD/skill" ~/.openclaw/workspace/skills/tapestry-operations`
 
-The skill shows no `tapestry <group> <operation>` command line but `tapestry lifecycle status`. A test (`test/external-cli.test.js`, SK1–SK4) holds it to that, and keeps the skill and the CLI's own tables in `src/commands.js` in step: each command, `GLOBAL_FLAGS` entry, variable and exit code in them is in the skill, and the skill shows none they lack.
+The skill shows no `tapestry <group> <operation>` command line but `tapestry lifecycle status`. SK3 in `test/external-cli.test.js` holds it to that, and keeps the skill and the CLI's own tables in `src/commands.js` in step: each command, `GLOBAL_FLAGS` entry, `ENV` variable and exit code there is in the skill, and the skill shows none the tables lack.
 
 ## Tests
 

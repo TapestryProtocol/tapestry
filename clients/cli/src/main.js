@@ -228,7 +228,7 @@ async function operation(io, env, home, g, group, rest) {
   const [name, ...flags] = rest;
   const listing = !name || name === 'help' || name === '--help' || name === '-h';
   // A group's listing never pages: refused before anything is read or sent (ADR 0129 Decision 2).
-  if (g.allPages && listing) throw noPaging(`tapestry ${group}, a group's listing,`);
+  if (g.allPages && listing) throw noPaging(`tapestry ${group}, with no operation after it,`);
   const ctx = context(io, env, home, g);
   const data = await ops.listFor(ctx);
   const inGroup = data.operations.filter((o) => o.group === group);
