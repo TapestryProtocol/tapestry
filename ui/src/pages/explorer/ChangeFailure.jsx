@@ -15,6 +15,10 @@ import { Button } from './ds/Button';
  *
  * No panel shows the operation's own message, a design number or a command name: answerOf never hands them on.
  * ProblemLines and TechnicalDetails are the pieces a form puts under an input with a problem.
+ *
+ * `title` (default CH43) heads the panel, its bold marks as strong, such as CH69 when the offer under a required
+ * Description is refused; ProblemLines' `tail` ends its last line (story tapestry-explorer-change #6; ADR
+ * tapestry-explorer-change/0006 Decisions 6 and 7).
  */
 
 /** A string's words with its bold marks as strong, nothing filled: a line built by rule may hold any text. */
@@ -38,7 +42,7 @@ export function TechnicalDetails({ detail }) {
  * and for a problem the Explorer has no rule for, "Show the technical details" with its keyword and field. `id` names
  * the lines for the input's aria-describedby.
  */
-export function ProblemLines({ id, lines }) {
+export function ProblemLines({ id, lines, tail = null }) {
   if (!lines || !lines.length) return null;
   return (
     <div id={id} className="explorer-problems">
@@ -46,13 +50,14 @@ export function ProblemLines({ id, lines }) {
         <p key={i} className="explorer-problem body-small">
           {boldWords(within(WORDS.CH45, 'what the JSON Schema requires', line.line))}
           {line.known ? null : <> <TechnicalDetails detail={`${problem.keyword || 'no keyword'} ${problem.field || problem.path || ''}`.trim()} /></>}
+          {tail && i === lines.length - 1 ? <> {tail}</> : null}
         </p>
       ))}
     </div>
   );
 }
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43 }) {
   if (!answer) return null;
   let sentence = null;
   let more = null;
@@ -72,7 +77,7 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
   }
   return (
     <div role="alert" className="explorer-failure explorer-change-failure">
-      <p className="explorer-failure-title body">{WORDS.CH43}</p>
+      <p className="explorer-failure-title body">{boldWords(title)}</p>
       <p className="body-small">{sentence}</p>
       {more}
     </div>

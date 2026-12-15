@@ -449,6 +449,17 @@ const WORDS = {
   CH72: "**Saved.** {name} is now an element of **{concept}**.",
   CH73: ["{n} fields do not fit the JSON Schema of the concept **{concept}**. Under each of those fields is what the JSON Schema requires. Change the {n} fields and add {name} to **{concept}** again.", "1 field does not fit the JSON Schema of the concept **{concept}**. Under that field is what the JSON Schema requires. Change the field and add {name} to **{concept}** again."],
   CH39line: '{kind} · made by {who} · {key}',
+  // Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decision 8): the offer under a required
+  // Description, as the words file holds it (section 4.9). CH18 is its 2026-12-15 wording; CH20 is retired.
+  CH18: "The JSON Schema of the concept **{concept}** requires that each element have a description.",
+  CH19: "Make the description optional for {concept}",
+  CH65: "Making the description optional for {concept}…",
+  CH66: "**Saved.** The JSON Schema of the concept **{concept}** no longer requires a description. Each element of **{concept}** may leave its description empty.",
+  CH67: "Close the notice about the JSON Schema of {concept}",
+  CH68: "Nothing changed. The JSON Schema of the concept **{concept}** already lets each element leave its description empty.",
+  CH69: "The JSON Schema of the concept **{concept}** still requires a description",
+  CH70: "{author} made the concept **{concept}**, so the Explorer cannot change what the JSON Schema of the concept **{concept}** requires.",
+  CH71: "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes what the JSON Schema of the concept **{concept}** requires.",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

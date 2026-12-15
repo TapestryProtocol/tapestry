@@ -16,22 +16,27 @@ import { Button } from './ds/Button';
  * `submitShown` (default true) is false while the box under a name waits for a choice (story tapestry-explorer-change #5;
  * ADR tapestry-explorer-change/0005 Decision 5): the filled button is not drawn, and the form's submit, Enter included,
  * does nothing, so only "Cancel" stands under the box.
+ *
+ * `locked` (default false) disables the filled button and "Cancel" while another change of the form goes, such as the
+ * offer under a required Description (story tapestry-explorer-change #6; ADR tapestry-explorer-change/0006 Decision 4):
+ * the button keeps its label, since it is not sending, and the inputs stay open.
  */
-export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true }) {
+export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false }) {
   const titleId = useId();
+  const off = busy || locked;
   return (
     <form
       className="explorer-change-form"
       aria-labelledby={titleId}
       noValidate
-      onSubmit={(e) => { if (e && e.preventDefault) e.preventDefault(); if (!busy && submitShown) onSubmit(); }}
+      onSubmit={(e) => { if (e && e.preventDefault) e.preventDefault(); if (!off && submitShown) onSubmit(); }}
     >
       <h3 id={titleId} className="h4 explorer-change-title">{title}</h3>
       {failure}
       <div className="explorer-change-fields">{children}</div>
       <div className="explorer-change-buttons">
-        {submitShown ? <Button type="submit" variant="primary" disabled={busy} onClick={(e) => { if (e && e.preventDefault) e.preventDefault(); if (!busy) onSubmit(); }}>{busy ? busyLabel : submitLabel}</Button> : null}
-        <button type="button" className="explorer-text-control body-small" disabled={busy} onClick={onCancel}>{WORDS.CH27}</button>
+        {submitShown ? <Button type="submit" variant="primary" disabled={off} onClick={(e) => { if (e && e.preventDefault) e.preventDefault(); if (!off) onSubmit(); }}>{busy ? busyLabel : submitLabel}</Button> : null}
+        <button type="button" className="explorer-text-control body-small" disabled={off} onClick={onCancel}>{WORDS.CH27}</button>
       </div>
     </form>
   );

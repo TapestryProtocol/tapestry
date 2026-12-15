@@ -57,3 +57,14 @@ Each handle takes the instance's assistant key, which code resolves at runtime a
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0006-make-a-required-description-optional.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/6-make-a-required-description-optional.test-plan.md`
 - Review: (filled in after Review phase)
+
+## Deviations
+
+- `useDescriptionOffer` takes no `entries`. It builds the fields from the answer it holds (the re-read, or the form's) and returns that answer as `data`, which the form draws from. The form's entries depend on the hook's re-read, so passing them in would be circular. It also returns `author`, for CH70's words.
+- An `update-property` refusal of kind `fields` has no field of the element to stand under, so it shows as any other refusal: CH69 over CH54, with its code. ADR 0006 Decision 6 names only held, unreached and refused.
+- While the offer goes, the name box's `busy` is on, so "Make a new {name}" is disabled as well as "Add this {name} to {concept}". Pressing it then would hide the fields, and with them the offer control that holds focus.
+- `notRequired` also turns the top-level description property's own `required` flag false, besides the JSON Schema's list. The plan leaves this open.
+- The offer control carries a class of its own, `explorer-field-offer`. It has no side padding, so a wrapped control starts at the sentence's left edge, and the under-1024 px rule names it alone, not every text control in a problem line ("Show the technical details").
+- A 401 or 403 on the re-read after the change goes to the gate, and the form still draws the description as not required.
+- Pressing "Make {name}" with no name also clears the offer's panel, as any press of Make does.
+- `ChangeFailure` draws every title through `boldWords`, so "Not saved" now sits in a `span` inside the title line. The words are unchanged.

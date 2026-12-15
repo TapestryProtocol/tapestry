@@ -22,6 +22,15 @@
  *   nameBox(answer, ctx, WORDS)                 the box from graph lookup-name's answer, or null: { taken, first,
  *                                               rows, more, newRow }
  *
+ * Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 2 and 5) adds the offer under a
+ * required Description:
+ *   descriptionOffer({ entries, properties,     null, or { property, show }: show is offer, not-own, firmware or
+ *     firmware, author, gone })                 alone, in update-property's order of refusals
+ *   authorWords(author, WORDS)                  CH70's {author}: "The instance's owner", or the key cut to 8
+ *   notRequired(data, sectionKey, field)        a copy of describe-concept's answer with the field not required
+ *   withoutRequired(problems, sectionKey, field) the problems without the field's required problem
+ *   keepOrder(previous, entries)                the entries in the order the form opened with
+ *
  * The problem lines are the design guide's table. src/lib/explorerWords.js holds the same sentences as PROBLEM_LINES for
  * the words test; both are held to the guide by test/tapestry-explorer-change-lib.test.js (CL8, CW3). The limit words,
  * which the guide leaves "in words", are the test plan's, accepted at its gate.
@@ -391,4 +400,70 @@ function nameBox(answer, ctx, WORDS) {
   return { taken, first, rows, more, newRow };
 }
 
-module.exports = { canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox };
+// ── a required description, made optional (story tapestry-explorer-change #6; ADR tapestry-explorer-change/0006
+//    Decisions 2 and 5) ──
+
+/**
+ * The offer under a required Description input, or null when the form shows no such input (no description entry, or
+ * one that isn't required). `show` follows update-property's own order of refusals: `alone` once a refusal by a rule
+ * came (`gone`) or while the author is unknown or none is recorded; `not-own` (CH70) for the owner's key or another
+ * author's; `firmware` (CH71); `alone` with no description property key; else `offer` (CH19), with `property`, the
+ * top-level description property's tapestryKey, which update-property takes.
+ */
+function descriptionOffer({ entries, properties, firmware, author, gone } = {}) {
+  const entry = (Array.isArray(entries) ? entries : []).find((e) => e && e.field === 'description');
+  if (!entry || !entry.required) return null;
+  const top = (Array.isArray(properties) ? properties : []).find((p) => isObject(p) && p.name === 'description' && Array.isArray(p.path) && p.path.length === 1);
+  const property = top && typeof top.property === 'string' && top.property ? top.property : null;
+  const as = isObject(author) ? author.as : null;
+  if (gone) return { property, show: 'alone' };
+  if (as === 'owner' || as === 'another') return { property, show: 'not-own' };
+  if (as !== 'assistant') return { property, show: 'alone' };
+  if (firmware) return { property, show: 'firmware' };
+  if (!property) return { property, show: 'alone' };
+  return { property, show: 'offer' };
+}
+
+/** CH70's {author}: "The instance's owner" (X201's second value, with a capital, since it opens the sentence), or the
+ *  author's key cut to 8 and "…", as explorerNonWord.cutPubkey cuts it. */
+function authorWords(author, WORDS) {
+  if (!isObject(author)) return '';
+  if (author.as === 'owner') {
+    const s = String(WORDS.X201[1]);
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  return cut8(author.pubkey);
+}
+
+/** A copy of describe-concept's answer with `field` out of the section's required list (and its top-level property not
+ *  required), for when the re-read after update-property fails. The answer given is never changed. */
+function notRequired(data, sectionKey, field) {
+  if (!isObject(data)) return data;
+  const properties = Array.isArray(data.properties)
+    ? data.properties.map((p) => (isObject(p) && p.name === field && Array.isArray(p.path) && p.path.length === 1 ? { ...p, required: false } : p))
+    : data.properties;
+  const doc = isObject(data.schema) ? data.schema.document : null;
+  const section = sectionOf(doc, sectionKey);
+  if (!section || !Array.isArray(section.required)) return { ...data, properties };
+  const nextSection = { ...section, required: section.required.filter((f) => f !== field) };
+  return { ...data, properties, schema: { ...data.schema, document: { ...doc, properties: { ...doc.properties, [sectionKey]: nextSection } } } };
+}
+
+/** The problems without the section's `required` problem on `field`; a new list, the one given unchanged. */
+function withoutRequired(problems, sectionKey, field) {
+  return (Array.isArray(problems) ? problems : []).filter((p) => !(isObject(p) && p.keyword === 'required'
+    && isObject(p.params) && p.params.missingProperty === field && p.field === `${sectionKey}.${field}`));
+}
+
+/** The entries in the order the form opened with (`previous`), a field not seen before last; a field gone stays gone. */
+function keepOrder(previous, entries) {
+  const list = Array.isArray(entries) ? entries : [];
+  const order = (Array.isArray(previous) ? previous : []).map((e) => e && e.field);
+  const known = order.map((f) => list.find((e) => e.field === f)).filter(Boolean);
+  return [...known, ...list.filter((e) => !order.includes(e.field))];
+}
+
+module.exports = {
+  canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
+  descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
+};

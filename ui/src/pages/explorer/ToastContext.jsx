@@ -11,9 +11,9 @@ import Toast from './Toast';
  * The toast stands in its own live region, role status, polite and atomic, so assistive technology reads it once when
  * it arrives. The region stands only while a toast does: the Explorer leaves no empty element outside aria-hidden
  * (tapestry-explorer-read #1's page suite, P16).
- * A toast is { template, name, open, change, values }: the words (CH35, CH37 or CH72), the node's name, the words'
- * other slots (values, such as { concept }), and the link props of
- * "Open {name}" and "See the change", which the screen that changed builds through its trail links.
+ * A toast is { template, name, open, change, values, closeLabel }: the words (CH35, CH37, CH72, CH66 or CH68), the node's
+ * name, the words' other slots (values, such as { concept }), the link props of "Open {name}" and "See the change", which
+ * the screen that changed builds through its trail links, and "Close"'s accessible name when not CH64's (CH67).
  */
 
 const ToastContext = createContext(null);

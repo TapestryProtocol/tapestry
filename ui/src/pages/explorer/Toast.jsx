@@ -7,12 +7,14 @@ import { WORDS, fill } from '@tapestry/explorerWords';
  * whose accessible name says what it closes (CH64). Hand-built from tokens; the product's own toast on the map page
  * (.bsd-tm-toast) is its model, with a rectangle, no motion and controls in it. `values` fills the words' other slots,
  * such as {concept} in CH72 (story tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decision 6).
+ * `closeLabel` replaces "Close"'s accessible name, such as CH67 (story tapestry-explorer-change #6; ADR
+ * tapestry-explorer-change/0006 Decision 7).
  */
 
 const bold = (s) => String(s).split('**').map((text, i) => (i % 2 === 1 ? <strong key={i}>{text}</strong> : <span key={i}>{text}</span>));
 
 export default function Toast({ toast, onClose }) {
-  const { template, name, open, change, values } = toast;
+  const { template, name, open, change, values, closeLabel } = toast;
   return (
     <div className="explorer-toast">
       <svg className="explorer-toast-tick" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -22,7 +24,7 @@ export default function Toast({ toast, onClose }) {
       <div className="explorer-toast-actions">
         {open ? <Link {...open} className="explorer-toast-link body-small">{fill(WORDS.CH36, { name })}</Link> : null}
         {change ? <Link {...change} className="explorer-toast-link body-small">{WORDS.CH34}</Link> : null}
-        <button type="button" className="explorer-toast-link body-small" aria-label={fill(WORDS.CH64[1], { name })} onClick={onClose}>
+        <button type="button" className="explorer-toast-link body-small" aria-label={closeLabel || fill(WORDS.CH64[1], { name })} onClick={onClose}>
           {WORDS.CH64[0]}
         </button>
       </div>

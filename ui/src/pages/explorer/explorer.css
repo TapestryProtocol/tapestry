@@ -2635,6 +2635,27 @@
 .explorer .explorer-problem strong {
   font-weight: var(--font-weight-semibold);
 }
+
+/* A note under an input, in the body color, not red (tapestry-explorer-change #6; ADR tapestry-explorer-change/0006
+   Decision 9): CH18 under a required Description. The offer after it, or after a problem line, is a text control that
+   stands inline and wraps under the sentence at its left edge; under 1024 px it takes a line of its own. No motion. */
+.explorer .explorer-field-note {
+  margin: 0;
+  max-width: var(--container-prose);
+  color: var(--text-body);
+}
+.explorer .explorer-field-note strong {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-text-control.explorer-field-offer {
+  padding: 0;
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-field-note .explorer-field-offer,
+  .explorer .explorer-problem .explorer-field-offer {
+    display: flex;
+  }
+}
 .explorer .explorer-change-code {
   display: block;
   margin-top: var(--space-1);
