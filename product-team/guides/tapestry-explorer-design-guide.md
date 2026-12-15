@@ -3113,7 +3113,7 @@ An enumerated field or a link by key opens a chooser: a floating card under its 
 
 The commonest mistake an agent made with the brain tool was making a node that already existed under the same name. So the form of a new element and of a new concept looks the name up while the reader types.
 
-- **When.** After the reader leaves the Name input, or stops typing for a moment, the Explorer looks for nodes of the graph in view with the same name, case aside (`lookup-name`, a read added for this box: `lookup-nodes` looks nodes up by tapestryKey, not by name).
+- **When.** After the reader leaves the Name input, or stops typing for a moment, the Explorer looks for nodes of the graph with the same name, case aside (`lookup-name`, a read added for this box: `lookup-nodes` looks nodes up by tapestryKey, not by name).
 - **What shows.** A box under the Name input, linked to it by `aria-describedby`. Its first line counts the matches (CH38). One row for each, on a two-column grid: at the left, the name in semibold over one line with the kind, who made it and the tapestryKey cut to 8 characters; at the right, one text control, right-aligned and centered on the row, so every row's control lines up at the same edge whatever the text's length. Rows have `--space-2` above and below and a 1 px rule between them. The new row has no key:
   - "Open this {name}" (CH39) for a node already in this concept;
   - "Add this {name} to {concept}" (CH40) for a node in another concept. That is `add-to-concept`, and the form closes when it is done, with the toast CH72.
