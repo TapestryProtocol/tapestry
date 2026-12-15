@@ -30,10 +30,15 @@ function Choices({ conceptKey, conceptName, current, onChoose, onClose, onReadSt
   const onKeyDown = (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
   };
+  // Enter in the filter box only filters: a browser would otherwise submit the form around it and make the element with
+  // this field still empty (review 1 of story #1, blocking 1).
+  const onFilterKeyDown = (e) => {
+    if (e.key === 'Enter') e.preventDefault();
+  };
   return (
     <div className="explorer-chooser" onKeyDown={onKeyDown}>
       <label htmlFor={filterId} className="body-small explorer-chooser-label">{WORDS.CH30}</label>
-      <input id={filterId} className="explorer-input" value={filter} onChange={(e) => setFilter(e.target.value)} autoComplete="off" />
+      <input id={filterId} className="explorer-input" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={onFilterKeyDown} autoComplete="off" />
       {read.state === IN ? (
         <ul className="explorer-chooser-rows">
           {rows.map((r) => (

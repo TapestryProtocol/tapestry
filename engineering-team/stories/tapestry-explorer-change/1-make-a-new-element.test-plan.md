@@ -21,7 +21,7 @@
 
 ## The design round's word changes (gate repair)
 
-The design commit this branch sits on (A12.1, pull request #465) changed two strings in the words file without changing the code that shows them: X108, the empty concept's line, and X134, the word page's card "Which concepts it belongs to", now "Concepts {name} is an element of". On staging before it, the seven Explorer suites pass. On this branch, 20 of their tests fail, and #465's own CI run is red for the same reason. The owner said on 2026-12-14 that #465 will not merge on its own, since Avi's A12.2 work will cover it. So this story, which carries that commit, has to make them pass again.
+The design commit this branch sits on (A12.1, pull request #465) changed two strings in the words file without changing the code that shows them: X108, the empty concept's line, and X134, the word page's card "Which concepts it belongs to", now "Concepts {name} is an element of". On staging before it, the seven Explorer suites pass. On this branch, 20 of their tests fail, and #465's own CI run is red for the same reason. The owner said on 2026-12-14 that #465 will not merge on its own, since the Loom task A12.2 will cover it. So this story, which carries that commit, has to make them pass again.
 
 - **Words file.** The X134 row held a second quoted string in its note (`"is an element of"`), which the words readers take as a second string. The note now says *is an element of*, so the row holds one quoted string again.
 - **Re-aimed tests.** In `test/tapestry-explorer-word.test.js` and `test/tapestry-explorer-fields.test.js`, `wordCard` fills a title holding `{name}` with the page's own title, the word's name. A card titled "Concepts Rover is an element of" on Rover's page is found, and one with any other name is not. WP3's check that no word card shows on a tag node uses the same fill.
@@ -135,3 +135,10 @@ Six test edits were made in Phase 4. Each fixes a test the test-design phase got
 4. **NE14, the toast's link colours**: `explorer.css` may hold no colour literal (T8, `test/tapestry-explorer-tokens.test.js`). The guide's `#a78bfa` and `#7237ff` are the existing tokens `--link` and `--aurora-purple`, so the check now reads those, in the toast-link rule and in its Dark form.
 5. **`test/tapestry-explorer-wiring.test.js`, S4**: the first version's rule that the Explorer sends GET alone. This story adds the reads `describe-concept` and `create-element` to its address list, as each story has added its reads. `useChange.js` (`WRITER`) is the one file that may send POST. Any other method, or a POST from any other file, still fails.
 6. **Not a test edit, recorded for P16** (`test/tapestry-explorer-page.test.js`): the Explorer leaves no empty element outside aria-hidden. So the toast's live region stands only while a toast does, rather than empty in the page as the ADR's Decision 9 put it. The toast still has the role `status`, polite and atomic.
+
+## Corrections made after Review 1
+
+Review 1 (`engineering-team/reviews/tapestry-explorer-change/1-make-a-new-element.md`) asked for two fixes. Each has a test that failed first.
+
+1. **NE4, Enter in the chooser's filter box.** In a browser, Enter in the filter box submitted the form around it and made the element with that field still empty. NE4 now types a name first, so the form would send, then presses Enter in the filter box and checks that nothing is sent and the chooser stays open. Before, the test had no name typed, so a blank name stopped the form and hid the bug.
+2. **NE10, two problems on one field.** The JSON Schema check reports every error, so one field can carry two problems. CH44 counts fields: NE10 now sends two problems on weight and checks the one-field form, CH44one.

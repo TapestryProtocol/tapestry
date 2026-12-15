@@ -929,6 +929,7 @@ test('NE4: the chooser lists breed\'s elements under CH30\'s filter with CH31, f
   await withPage({}, async (p) => {
     await openForm(p);
     const w = W();
+    await typeIn(p, w.X127[0], 'Rover');
     await press(p, fieldNamed(formOf(p.env.tree), 'breed'), 'breed\'s chooser button');
     const choices = p.f.calls.filter((c) => c.kind === 'choices');
     assert(choices.length >= 1 && choices[0].query.get('pov') === 'everyone', `NE4: the chooser reads breed's elements, pov everyone (${ADR} Decision 4); got ${show(choices.map((c) => c.url))}`);
@@ -941,6 +942,9 @@ test('NE4: the chooser lists breed\'s elements under CH30\'s filter with CH31, f
     assert(rows.length === 2, `NE4: one row for each element of breed; got ${show(rows.map((x) => flat(vtext(x))))}`);
     assert(monoTexts(p.env.tree).includes('tk-beagl') && monoTexts(p.env.tree).includes('tk-golde'), `NE4: each row shows its tapestryKey cut to 8 characters, in mono; got ${show(monoTexts(p.env.tree))}`);
     await type(p, filter, 'gold');
+    await key(p, inputLabelled(p.env.tree, w.CH30), 'Enter', 'the filter box');
+    assert(posts(p).length === 0, `NE4: Enter in the filter box makes nothing (review 1, blocking 1); got ${posts(p).length} create-element call(s)`);
+    assert(inputLabelled(p.env.tree, w.CH30), 'NE4: Enter in the filter box leaves the chooser open');
     const left = buttonsIn(p.env.tree).filter((x) => /^(Beagle|Golden Retriever)/.test(flat(vtext(x))));
     assert(left.length === 1 && flat(vtext(left[0])).startsWith('Golden Retriever'), `NE4: the filter narrows the rows; got ${show(left.map((x) => flat(vtext(x))))}`);
     await press(p, left[0], 'Golden Retriever');
@@ -1096,6 +1100,20 @@ test('NE10: fields that need a change: CH43 and CH44 in an alert, each line unde
     const a = alertOf(formOf(p.env.tree));
     const want = plain(fill(W().CH44one, { concept: 'dog', name: 'Big Rover' }));
     assert(a && flat(vtext(a)).includes(want), `NE10: one problem reads "${want}" (CH44one); got ${show(a && flat(vtext(a)))}`);
+  });
+  // The JSON Schema check reports every error, so one field can carry two problems: CH44 counts fields, not problems
+  // (review 1, blocking 2).
+  const oneFieldTwice = refused(400, 'invalid-fields', { rule: 'element-fits-schema', problems: [
+    problem('type', 'dog.weight', { type: 'number' }),
+    problem('minimum', 'dog.weight', { comparison: '>=', limit: 0 }),
+  ] });
+  await withPage({ answers: { create: oneFieldTwice } }, async (p) => {
+    await openForm(p);
+    await typeIn(p, W().X127[0], 'Big Rover');
+    await press(p, makeButton(p, 'Big Rover'), '"Make Big Rover"');
+    const a = alertOf(formOf(p.env.tree));
+    const want = plain(fill(W().CH44one, { concept: 'dog', name: 'Big Rover' }));
+    assert(a && flat(vtext(a)).includes(want), `NE10: two problems on one field read "${want}" (CH44one, one field); got ${show(a && flat(vtext(a)))}`);
   });
 });
 

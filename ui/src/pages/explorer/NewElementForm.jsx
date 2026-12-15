@@ -88,6 +88,10 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
   const nameProblem = { keyword: 'required', field: `${sectionKey || 'name'}.name`, path: sectionKey || '', params: { missingProperty: 'name' } };
   const nameLines = [...(noName ? [lineOf(nameProblem)] : []), ...((targets && targets.name) || []).map(lineOf)];
   const panelLines = ((targets && targets.panel) || []).map(lineOf);
+  // CH44 counts the fields that do not fit, not the problems: the JSON Schema check reports every error, so one field
+  // can carry several. Each input with a problem counts once, and each line the panel holds counts once (review 1 of
+  // story #1, blocking 2).
+  const placesWithProblems = (nameLines.length ? 1 : 0) + Object.keys((targets && targets.fields) || {}).length + panelLines.length;
 
   // Focus moves to the first input with a problem, in the form's order.
   useEffect(() => {
@@ -166,7 +170,7 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
           answer={answer}
           concept={conceptName}
           name={typed}
-          count={answer.kind === 'fields' ? answer.problems.length : 0}
+          count={answer.kind === 'fields' ? placesWithProblems : 0}
           panelLines={panelLines}
           onTryAgain={() => { if (last.current) sendChange(last.current); }}
         />
