@@ -19,6 +19,16 @@
  *                                       cut holds the first 300 characters when the text is longer, else null
  *   shortAddress(origin, key)           the node's short address: the origin, /explorer/node/, the key
  *
+ *   DIFF_LIMIT                           20: initial rows shown in a "Compared" difference table
+ *   deepEqual(a, b)                      strict recursive JSON equality
+ *   diffJson(left, right)                differences between two JSON values as [{ path, left: { set, text }, right: { set, text } }]
+ *   utcDateText(isoOrSeconds)            UTC date formatted as "16 Nov 2026, 07:23 UTC", or null
+ *   storedPlaceName(index, total, WORDS) { card, short } for the index-th json tag node card
+ *   storedBuildLine(holds, builtAt, WORDS) RA10, RA11 or RA12 for the Tapestry JSON card
+ *   storedReasonsOf(check, answer, WORDS, reasonsOf) reasons for one schema check in Stored JSON (RA4 for missing graphContext)
+ *   comparedPairsOf(places, WORDS)       pairwise comparison summary & diffs for settled places holding JSON
+ *   viewerLines(text)                    stored text split into full array of lines for the inline JSON viewer
+ *
  * Pure CJS. Imported by the browser through the `@tapestry/explorerAdvanced` alias in ui/vite.config.js.
  */
 
@@ -82,4 +92,165 @@ function shortAddress(origin, key) {
   return `${String(origin || '').replace(/\/$/, '')}/explorer/node/${key}`;
 }
 
-module.exports = { PREVIEW_MAX, VALUE_MAX, authorWords, tagEntry, valueText, timestampOf, readableDate, rawRows, shortAddress };
+const DIFF_LIMIT = 20;
+const own = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
+const isPlainObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+
+function utcDateText(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const seconds = value < MILLISECONDS_FROM ? value : value / 1000;
+    return readableDate(seconds);
+  }
+  if (typeof value !== 'string' || value === '') return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+}
+
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (!deepEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const k of keysA) {
+    if (!own(b, k) || !deepEqual(a[k], b[k])) return false;
+  }
+  return true;
+}
+
+function encodedValue(v) {
+  return JSON.stringify(v === undefined ? null : v);
+}
+
+function walkDiff(a, b, at, out) {
+  if (deepEqual(a, b)) return;
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const keys = [...Object.keys(a), ...Object.keys(b).filter((k) => !own(a, k))];
+    for (const k of keys) {
+      const next = at ? `${at}.${k}` : k;
+      if (!own(a, k)) {
+        out.push({ path: next, left: { set: false, text: null }, right: { set: true, text: encodedValue(b[k]) } });
+      } else if (!own(b, k)) {
+        out.push({ path: next, left: { set: true, text: encodedValue(a[k]) }, right: { set: false, text: null } });
+      } else {
+        walkDiff(a[k], b[k], next, out);
+      }
+    }
+    return;
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    const max = Math.max(a.length, b.length);
+    for (let i = 0; i < max; i += 1) {
+      const next = `${at}[${i}]`;
+      if (i >= a.length) {
+        out.push({ path: next, left: { set: false, text: null }, right: { set: true, text: encodedValue(b[i]) } });
+      } else if (i >= b.length) {
+        out.push({ path: next, left: { set: true, text: encodedValue(a[i]) }, right: { set: false, text: null } });
+      } else {
+        walkDiff(a[i], b[i], next, out);
+      }
+    }
+    return;
+  }
+  out.push({
+    path: at || '(root)',
+    left: { set: true, text: encodedValue(a) },
+    right: { set: true, text: encodedValue(b) },
+  });
+}
+
+function diffJson(left, right) {
+  const out = [];
+  walkDiff(left, right, '', out);
+  return out;
+}
+
+function storedPlaceName(index, total, WORDS) {
+  if (total <= 1) return { card: WORDS.X205[0], short: WORDS.X205[0] };
+  if (total === 2 && WORDS.X206[index]) return { card: WORDS.X206[index], short: `${WORDS.X205[0]} ${index + 1}` };
+  return { card: `${WORDS.X205[0]} ${index + 1} of ${total}`, short: `${WORDS.X205[0]} ${index + 1}` };
+}
+
+function storedBuildLine(holds, builtAt, WORDS) {
+  const date = utcDateText(builtAt);
+  if (!date) return WORDS.RA12;
+  return holds === 'json' ? fill(WORDS.RA10, { date }) : fill(WORDS.RA11, { date });
+}
+
+function storedReasonsOf(check, checksAnswer, WORDS, reasonsOfFn) {
+  return reasonsOfFn(check, checksAnswer, WORDS).map((r) => (
+    r && r.id === 'RS3' && r.fills && r.fills.name === 'graphContext'
+      ? { id: 'RA4', form: 0, fills: {}, mono: [], details: null }
+      : r
+  ));
+}
+
+function comparedPairsOf(places, WORDS) {
+  const list = Array.isArray(places) ? places : [];
+  if (list.length === 0) return { kind: 'none', line: WORDS.RA14[0], note: WORDS.RA14[2], pairs: [] };
+  if (list.length === 1) return { kind: 'one', line: WORDS.RA14[0], note: WORDS.RA14[1], pairs: [] };
+  const pairs = [];
+  for (let i = 0; i < list.length; i += 1) {
+    for (let j = i + 1; j < list.length; j += 1) {
+      const left = list[i];
+      const right = list[j];
+      const diffs = diffJson(left.json, right.json);
+      const count = diffs.length;
+      const summary = count === 0
+        ? WORDS.RA13[0]
+        : count === 1
+          ? WORDS.RA13[1]
+          : fill(WORDS.RA13[2], { n: count.toLocaleString('en-US') });
+      const twoTags = left.short === `${WORDS.X205[0]} 1` && right.short === `${WORDS.X205[0]} 2`;
+      const title = twoTags ? WORDS.X208[3] : `${left.short} and ${right.short}`;
+      let note = null;
+      if (count > 0 && (left.isTapestryJson || right.isTapestryJson)) {
+        const other = left.isTapestryJson ? right : left;
+        note = other.short === WORDS.X205[0] ? WORDS.RA15[0] : fill(WORDS.RA15[1], { place: other.short });
+      }
+      pairs.push({
+        id: `${left.id}--${right.id}`,
+        title,
+        leftShort: left.short,
+        rightShort: right.short,
+        summary,
+        diffs,
+        note,
+      });
+    }
+  }
+  return { kind: 'pairs', line: null, note: null, pairs };
+}
+
+function viewerLines(rawText) {
+  return String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+}
+
+module.exports = {
+  PREVIEW_MAX,
+  VALUE_MAX,
+  DIFF_LIMIT,
+  authorWords,
+  tagEntry,
+  valueText,
+  timestampOf,
+  readableDate,
+  rawRows,
+  shortAddress,
+  utcDateText,
+  deepEqual,
+  diffJson,
+  storedPlaceName,
+  storedBuildLine,
+  storedReasonsOf,
+  comparedPairsOf,
+  viewerLines,
+};

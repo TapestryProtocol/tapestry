@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CONCEPTS_PATH } from '@tapestry/explorerAddress';
+import { conceptsPath } from '@tapestry/explorerAddress';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { byName, cellCheck, markRank, typeCell, requiredWords } from '@tapestry/explorerConcept';
 import { fieldsTotalText, needsPartRead, schemaSummaryText, sliceTwelve } from '@tapestry/explorerPart';
@@ -440,9 +440,16 @@ export default function WordPartBlock({ nodeKey, data, onReadStatus }) {
   const concept = place && place.concept;
 
   if (data && data.tapestry === true) {
+    const nodeName = data.node && data.node.name;
     return (
       <p>
-        <Link to={CONCEPTS_PATH} className="explorer-text-control body-small">{WORDS.X157}</Link>
+        <Link
+          to={conceptsPath(nodeKey)}
+          state={nodeName ? { names: { [nodeKey]: nodeName } } : undefined}
+          className="explorer-text-control body-small"
+        >
+          {WORDS.X157}
+        </Link>
       </p>
     );
   }

@@ -342,7 +342,9 @@ function enumRuns() {
     const before = S.readState(file);
     const a = runOn(file, [
       add('v-only', el.wanderer, c.bot, { fields: { description: 'a person who is a bot too', project: 'Loom' }, tolerate: true }),
-      add('v-both', el.grace, c.bot, { fields: { project: 'Loom' }, tolerate: true }),
+      // A description that isn't text: since ADR tapestry-explorer-change/0003 bot, made by graph create-concept, doesn't
+      // require one, so Grace's rule-4 misfit is its description's type.
+      add('v-both', el.grace, c.bot, { fields: { description: 7, project: 'Loom' }, tolerate: true }),
       add('v-refused', el.ada, c.bot, { fields: { description: 'a person who is a bot too', project: 'Loom' } }),
     ]);
     return { a, ctx, before, after: S.readState(file) };
@@ -367,13 +369,13 @@ test('TT13 [AC1, Decisions 3 and 5]: a value an enumerated field doesn\'t allow 
   assert(/graph create-element there adds one\.$/.test(t.message), `only the closing sentence is dropped: the rest of the refusal's words stay, to its last sentence (Amendment 1, item 1); got ${show(t.message)}`);
 });
 
-test('TT14 [AC1, Decision 3]: under tolerate, rule 10 runs beside a rule-4 misfit: Grace, with no description and project "Loom", has both listed, rule 4\'s first', async () => {
+test('TT14 [AC1, Decision 3]: under tolerate, rule 10 runs beside a rule-4 misfit: Grace, with a description that isn\'t text and project "Loom", has both listed, rule 4\'s first', async () => {
   const { a } = await enumRuns();
   const x = a.req('v-both');
   assert(x.status === 200 && x.body.data.outcome === 'added', `added; got ${x.status} ${show(x.body).slice(0, 500)}`);
   const d = x.body.data;
   assert(Array.isArray(d.tolerated) && d.tolerated.length === 2 && d.tolerated[0].rule === RULE4 && d.tolerated[1].rule === RULE10, `two items, rule 4's then rule 10's; got ${show(d.tolerated)}`);
-  assert(messagesOf(d.tolerated[0].problems).some((m) => /`?bot\.description`? is required/.test(m)), `rule 4's names bot.description as required; got ${show(d.tolerated[0])}`);
+  assert(messagesOf(d.tolerated[0].problems).some((m) => /`?bot\.description`?/.test(m) && !/required/.test(m)), `rule 4's names bot.description, not as required; got ${show(d.tolerated[0])}`);
   const mt = changeOf(d, 'misfit-tolerated');
   assert(mt.length === 2 && mt[0].rule === RULE4 && mt[1].rule === RULE10, `the entry has a misfit-tolerated change for each, in the same order; got ${show(mt)}`);
   const words = toleratedWords(d);

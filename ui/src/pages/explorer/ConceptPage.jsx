@@ -3,14 +3,16 @@ import { Navigate, Outlet, useLocation, useOutletContext, useParams } from 'reac
 import { conceptPath } from '@tapestry/explorerAddress';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { pageOutcome } from '@tapestry/explorerConcept';
+import { isGraphFailure } from '@tapestry/explorerFailure';
 import FailurePanel from './FailurePanel';
+import GraphFailurePanel from './GraphFailurePanel';
 import KindLine from './KindLine';
 import NoNode from './NoNode';
 import NotFound from './NotFound';
 import { Bars } from './Reading';
 import { Card } from './ds/Card';
 import Tabs from './Tabs';
-import { readAnswer, readPage } from './readAll';
+import { failureOf, readAnswer, readPageResult } from './readAll';
 import { useTrailLinks } from './useTrail';
 
 /**
@@ -57,14 +59,15 @@ function OneConcept({ conceptKey }) {
 
   useEffect(() => {
     let live = true;
-    setPage({ outcome: 'reading', key: conceptKey, row: null });
+    setPage({ outcome: 'reading', key: conceptKey, row: null, failure: null });
     (async () => {
-      const { status, body } = await readAnswer(LIST, { concept: conceptKey, pov: 'everyone' });
+      const { status, body, error } = await readAnswer(LIST, { concept: conceptKey, pov: 'everyone' });
       if (!live) return;
       const outcome = pageOutcome(status, body);
-      if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, key: conceptKey, row: null }); return; }
+      if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, key: conceptKey, row: null, failure: null }); return; }
       const row = outcome === 'concept' || outcome === 'no-superset' ? body.data.concepts[0] : null;
-      setPage({ outcome, key: conceptKey, row });
+      const failure = outcome === 'failed' ? failureOf(status, body, error) : null;
+      setPage({ outcome, key: conceptKey, row, failure });
       if (outcome === 'other-kind') setOtherRun((n) => n + 1);
     })();
     return () => { live = false; };
@@ -73,13 +76,17 @@ function OneConcept({ conceptKey }) {
   useEffect(() => {
     if (!otherRun) return undefined;
     let live = true;
+    setOther({ state: 'reading', name: null, failure: null });
     (async () => {
-      const data = await readPage(RESOLVE, { ref: conceptKey, pov: 'everyone', limit: '1' }, null);
+      const res = await readPageResult(RESOLVE, { ref: conceptKey, pov: 'everyone', limit: '1' }, null);
       if (!live) return;
-      if (data && data.refused) { onReadStatus(data.refused); return; }
-      if (!data || !Array.isArray(data.candidates)) { setOther({ state: 'failed', name: null }); return; }
-      const found = data.candidates[0];
-      setOther({ state: 'in', name: found ? found.name : null });
+      if (res.refused) { onReadStatus(res.refused); return; }
+      if (!res.data || !Array.isArray(res.data.candidates)) {
+        setOther({ state: 'failed', name: null, failure: res.failure || failureOf(200, res.data, 'No candidate') });
+        return;
+      }
+      const found = res.data.candidates[0];
+      setOther({ state: 'in', name: found ? found.name : null, failure: null });
     })();
     return () => { live = false; };
   }, [conceptKey, otherRun, onReadStatus]);
@@ -116,7 +123,9 @@ function OneConcept({ conceptKey }) {
       </>
     );
   } else if (activePage.outcome === 'failed') {
-    body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisConcept })} onTryAgain={readAgain} />;
+    body = isGraphFailure(activePage.failure)
+      ? <GraphFailurePanel failure={activePage.failure} onTryAgain={readAgain} />
+      : <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisConcept })} onTryAgain={readAgain} />;
   } else if (activePage.outcome === 'not-found') {
     body = <NoNode tapestryKey={conceptKey} />;
   } else if (activePage.outcome === 'no-superset') {
@@ -138,7 +147,9 @@ function OneConcept({ conceptKey }) {
       </>
     );
   } else if (activePage.outcome === 'other-kind' && other.state === 'failed') {
-    body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisConcept })} onTryAgain={resolveAgain} />;
+    body = isGraphFailure(other.failure)
+      ? <GraphFailurePanel failure={other.failure} onTryAgain={resolveAgain} />
+      : <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisConcept })} onTryAgain={resolveAgain} />;
   } else if (activePage.outcome === 'other-kind' && other.state === 'in') {
     body = <NotFound title={named(other.name)} />;
   } else if (activePage.outcome === 'concept') {
@@ -157,7 +168,9 @@ function OneConcept({ conceptKey }) {
 
   return (
     <>
-      <p role="status" className="explorer-status body-small">{reading && captionOn ? fill(WORDS.X85[3], { name: FILLS.thisConcept }) : null}</p>
+      <div role="status" className="explorer-status">
+        {reading && captionOn ? <h1 className="body-small">{fill(WORDS.X85[3], { name: FILLS.thisConcept })}</h1> : null}
+      </div>
       {body}
     </>
   );

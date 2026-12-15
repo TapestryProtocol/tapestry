@@ -28,6 +28,7 @@ import AppearanceControl from './AppearanceControl';
 export default function BrainstormUserMenu({
   user, login, logout,
   showAlerts = true, buttonLabel, searchingAsNote, currentKey, headNote, showIcons = true,
+  onMenuOpen, closeSignal = 0,
 }) {
   const [open, setOpen] = useState(false);
   // The POV selection is the single shared PovContext value — not local state
@@ -39,6 +40,18 @@ export default function BrainstormUserMenu({
   const [narrow, setNarrow] = useState(false); // a window under 1024 px, followed live while headNote is given
   const menuRef = useRef(null);
   const buttonRef = useRef(null);
+  const closeSignalRef = useRef(closeSignal);
+
+  useEffect(() => {
+    if (closeSignal !== closeSignalRef.current) {
+      closeSignalRef.current = closeSignal;
+      setOpen(false);
+    }
+  }, [closeSignal]);
+
+  useEffect(() => {
+    if (open && typeof onMenuOpen === 'function') onMenuOpen();
+  }, [open, onMenuOpen]);
 
   // Close on click outside
   useEffect(() => {

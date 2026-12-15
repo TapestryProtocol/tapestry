@@ -84,7 +84,7 @@ const CLASS_THREAD = ['IS_THE_CONCEPT_FOR', 'IS_A_SUPERSET_OF', 'HAS_ELEMENT'];
 const ST = {
   U0: 'MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange RETURN n',
   D1: 'MATCH (c:GraphChange) WHERE $key IN c.keys AND c.changes CONTAINS \'"change":"node-deleted"\' RETURN c.tapestryKey AS id, c.at AS at, c.byRole AS byRole, c.byPubkey AS byPubkey, c.operation AS operation, c.changes AS changes ORDER BY c.at DESC, c.tapestryKey DESC',
-  D2: 'MATCH (x:TapestryNode {tapestryKey: $key})-[r]->(m) WHERE NOT x:GraphChange AND type(r) IN $types AND elementId(m) <> elementId(x) RETURN DISTINCT m.tapestryKey AS tapestryKey, coalesce(m.tapestryValue, m.name) AS name, m.uuid AS address ORDER BY tapestryKey LIMIT 10001',
+  D2: 'MATCH (x:TapestryNode {tapestryKey: $key})-[r]->(m) WHERE NOT x:GraphChange AND type(r) IN $types AND elementId(m) <> elementId(x) RETURN DISTINCT m.tapestryKey AS tapestryKey, coalesce(m.tapestryValue, m.name) AS name, m.uuid AS address, m.pubkey AS author ORDER BY tapestryKey LIMIT 10001', // ADR tapestry-explorer-change/0001 Decision 3
   D3out: 'MATCH (x:TapestryNode {tapestryKey: $key})-[r]->(m) WHERE NOT x:GraphChange RETURN count(r) AS n',
   D3in: 'MATCH (x:TapestryNode {tapestryKey: $key})<-[r]-(m) WHERE NOT x:GraphChange RETURN count(r) AS n',
   D4out: 'MATCH (x:TapestryNode {tapestryKey: $key})-[r]->(m) WHERE NOT x:GraphChange RETURN elementId(r) AS id, type(r) AS type, properties(r) AS properties, m.tapestryKey AS tapestryKey, coalesce(m.tapestryValue, m.name) AS name, m.uuid AS address, m.pubkey AS author, labels(m) AS labels',
@@ -372,8 +372,8 @@ test('DN2: the answer gives rich as it was, its concept, each relationship remov
   assert(d.tags === 6, `tags: the six that went with it; got ${show(d.tags)}`);
   assert(d.letterRemains === true && d.cacheRemains === true && d.deletion === null, `letterRemains, cacheRemains, and deletion null for deleted; got ${show({ l: d.letterRemains, c: d.cacheRemains, del: d.deletion })}`);
   const note = String(d.note || '');
-  assert(/sign|sent/i.test(note) && /export retract/.test(note) && /A10\.34/.test(note) && /cache rebuild/.test(note) && /A10\.36/.test(note) && /new node/i.test(note) && /history/.test(note),
-    `the note: nothing signed or sent, the letter stays (export retract, A10.34), an import makes a new node, the cached copy stays (cache rebuild, A10.36), and history keeps the node (Decision 11); got ${show(note)}`);
+  assert(/sign|sent/i.test(note) && /export retract/.test(note) && /cache rebuild/.test(note) && /new node/i.test(note) && /history/.test(note),
+    `the note: nothing signed or sent, the letter stays (export retract), an import makes a new node, the cached copy stays (cache rebuild), and history keeps the node (Decision 11); got ${show(note)}`);
   assert(d.change && d.change.operation === 'graph delete-node' && same(d.change.by, { role: 'owner', pubkey: OWNER }) && d.change.changes.length === 1 && changeOf(d),
     `its entry: one node-deleted change, the owner's; got ${show(d.change).slice(0, 400)}`);
 });
@@ -544,7 +544,7 @@ test('DN12: nothing is signed; an admin\'s delete is the admin\'s; the command d
   assert(!nodeByKey(after, k.handy), 'and handy is gone');
 });
 
-test('DN13: it is listed with no guard, repeatKey [node], its one input and every refusal, and has its /docs entry', async () => {
+test('DN13: it is listed with no guard, repeatKey [node], its inputs node and dryRun and every refusal, and has its /docs entry', async () => {
   needDecl();
   const { a } = await main();
   const e = ((a.req('list').body.data || {}).operations || []).find((o) => o.group === 'graph' && o.name === 'delete-node');
@@ -552,7 +552,8 @@ test('DN13: it is listed with no guard, repeatKey [node], its one input and ever
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([]) && show(e.repeatKey) === show(['node']),
     `a write for the owner and admins, no guard, repeatKey [node] (Decision 1); got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
   // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
-  assert(show(Object.keys(PG.ownInputs(e.inputs))) === show(['node']) && e.inputs.node.required === true, `one input, node, required; got ${show(e.inputs)}`);
+  // dryRun since ADR tapestry-explorer-change/0001 Decision 1.
+  assert(show(Object.keys(PG.ownInputs(e.inputs)).sort()) === show(['dryRun', 'node']) && e.inputs.node.required === true && e.inputs.dryRun.required !== true, `two inputs: node, required, and dryRun; got ${show(e.inputs)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
   const want = {
     'not-installed': 409, 'unknown-node': 404, 'person-node': 409, 'placeholder-node': 409, 'not-own-node': 409, 'made-elsewhere': 409,
@@ -561,8 +562,8 @@ test('DN13: it is listed with no guard, repeatKey [node], its one input and ever
   for (const [code, st] of Object.entries(want)) assert(status[code] === st, `its refusals include ${code} (${st}), Decision 15's; got ${show(status)}`);
   for (const code of ['missing-input', 'invalid-input', 'unknown-input', 'wrong-content-type', 'sign-in-required', 'not-allowed']) assert(code in status, `its refusals include ${code}; got ${show(Object.keys(status))}`);
   const result = ((e.result || {}).schema || {}).properties || {};
-  for (const f of ['outcome', 'node', 'concepts', 'relationships', 'tags', 'letterRemains', 'cacheRemains', 'deletion', 'note', 'change']) assert(f in result, `its result schema declares ${f} (Decision 11); got ${show(Object.keys(result))}`);
-  assert(show((result.outcome || {}).enum) === show(['deleted', 'already-gone']), `outcome is deleted or already-gone; got ${show(result.outcome)}`);
+  for (const f of ['outcome', 'node', 'concepts', 'relationships', 'tags', 'letterRemains', 'cacheRemains', 'deletion', 'note', 'change', 'reasons']) assert(f in result, `its result schema declares ${f} (Decision 11); got ${show(Object.keys(result))}`);
+  assert(show((result.outcome || {}).enum) === show(['deleted', 'already-gone', 'would-delete', 'blocked']), `outcome is deleted or already-gone, or for a dry run would-delete or blocked (ADR tapestry-explorer-change/0001 Decision 5); got ${show(result.outcome)}`);
   const child = spawnSync(process.execPath, ['-e', `
     const { withOperationDocs } = require(${JSON.stringify(path.join(ROOT, 'src/operations/openapi.js'))});
     const p = withOperationDocs({}).paths[${JSON.stringify(ROUTE)}];
@@ -701,7 +702,7 @@ test('DN22: someone else\'s node is refused not-own-node: another author\'s lett
 test('DN23: a person node is refused person-node, naming the person\'s key: the assistant\'s, the owner\'s, another author\'s, and one that is an element', async () => {
   for (const [id, key] of [['p-ta', TA], ['p-owner', OWNER], ['p-other', OTHER], ['p-element', D.PERSON]]) {
     const body = await refused(id, 409, 'person-node');
-    assert(body.input === 'node' && err(body).includes(key) && /A10\.30|raw delete-node/.test(err(body)), `${id}: names the person's key and raw delete-node (Decision 4); got ${show(body)}`);
+    assert(body.input === 'node' && err(body).includes(key) && /raw delete-node/.test(err(body)), `${id}: names the person's key and raw delete-node (Decision 4); got ${show(body)}`);
   }
 });
 
@@ -726,7 +727,7 @@ test('DN25: a node another operation looks after is refused made-elsewhere, nami
     const body = await refused(id, 409, 'made-elsewhere');
     assert(body.input === 'node' && op.test(err(body)), `${id}, ${what}: names ${op} (Decision 5); got ${show(body)}`);
   }
-  assert(/A10\.17/.test(err(await refused('me-set', 409, 'made-elsewhere'))) && /A10\.18/.test(err(await refused('me-property', 409, 'made-elsewhere'))), 'with the Loom tasks that build them');
+  assert(/graph delete-set/.test(err(await refused('me-set', 409, 'made-elsewhere'))) && /graph remove-property/.test(err(await refused('me-property', 409, 'made-elsewhere'))), 'each by its full name, graph and all');
   assert(/set-schema/.test(err(await refused('me-schema', 409, 'made-elsewhere'))), 'and a schema\'s names graph set-schema too, which replaces one');
 });
 
@@ -739,7 +740,7 @@ test('DN26: firmware\'s own element is refused firmware-node, naming the install
 test('DN27: a node no concept\'s class thread reaches is refused not-an-element, naming raw delete-node', async () => {
   for (const id of ['ne-tag', 'ne-loner']) {
     const body = await refused(id, 409, 'not-an-element');
-    assert(body.input === 'node' && /A10\.30|raw delete-node/.test(err(body)), `${id}: names raw delete-node (A10.30) (Decision 5); got ${show(body)}`);
+    assert(body.input === 'node' && /raw delete-node/.test(err(body)), `${id}: names raw delete-node (Decision 5); got ${show(body)}`);
   }
 });
 

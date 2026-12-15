@@ -638,6 +638,26 @@ const suites = [
   // tapestry-explorer-finish #1 (ADR tapestry-explorer-finish/0001): the list panel and the preview panel.
   { file: 'tapestry-explorer-panels-lib.test.js' },
   { file: 'tapestry-explorer-panels.test.js' },
+  // tapestry-explorer-search-tapestries #1 (ADR tapestry-explorer-search-tapestries/0003): search and the results page.
+  { file: 'tapestry-explorer-search-lib.test.js' },
+  { file: 'tapestry-explorer-search.test.js' },
+  // tapestry-explorer-search-tapestries #2 (ADR tapestry-explorer-search-tapestries/0004): the graph picker.
+  { file: 'tapestry-explorer-graph-picker-lib.test.js' },
+  { file: 'tapestry-explorer-graph-picker.test.js' },
+  // tapestry-explorer-search-tapestries #4 (ADR tapestry-explorer-search-tapestries/0005): a tapestry as the graph in view.
+  { file: 'tapestry-explorer-tapestry-lib.test.js' },
+  { file: 'tapestry-explorer-tapestry.test.js' },
+  // tapestry-explorer-search-tapestries #5 (ADR tapestry-explorer-search-tapestries/0006): the edge of a tapestry.
+  { file: 'tapestry-explorer-edge-lib.test.js' },
+  { file: 'tapestry-explorer-edge.test.js' },
+  // tapestry-explorer-nodes #5 (ADR tapestry-explorer-nodes/0005): Advanced, "Stored JSON".
+  { file: 'tapestry-explorer-stored-json-lib.test.js' },
+  { file: 'tapestry-explorer-stored-json.test.js' },
+  // tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and B34 three-state audit.
+  { file: 'tapestry-explorer-three-states-lib.test.js' },
+  { file: 'tapestry-explorer-three-states.test.js' },
+  // tapestry-explorer-finish #4 (ADR tapestry-explorer-finish/0003): Appearance, narrow window (<1024px / 760px floor), keyboard, and a11y.
+  { file: 'tapestry-explorer-appearance-a11y.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.

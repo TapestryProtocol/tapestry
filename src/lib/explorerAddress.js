@@ -36,7 +36,7 @@
  *
  * Advanced (ADR tapestry-explorer-nodes/0004 Decision 1). A node's Advanced keeps the node's own path and adds the
  * parameter advanced={tab}, so the routes, the address guard and the trail read it as the node's page.
- *   ADVANCED_TABS        Advanced's tabs: properties ("Neo4j properties"); story 18 adds stored ("Stored JSON")
+ *   ADVANCED_TABS        Advanced's tabs: properties ("Neo4j properties") and stored ("Stored JSON")
  *   advancedOf(search)   null when the query has no advanced parameter; its value when that is one of ADVANCED_TABS;
  *                        otherwise ADVANCED_TABS[0], so an address the Explorer cannot read opens what it names first
  *
@@ -73,7 +73,7 @@ const CONCEPT_PATH = '/explorer/concept';
 const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures'];
 const NODE_PATH = '/explorer/node';
 const NODE_TABS = ['overview', 'relationships'];
-const ADVANCED_TABS = ['properties'];
+const ADVANCED_TABS = ['properties', 'stored'];
 const CONCEPT_PICTURES = ['main', 'property-tree', 'set-tree'];
 
 function pictureViewOf(search) {
@@ -86,6 +86,8 @@ function conceptPicturePath(key, view = 'main', search = '') {
   const base = conceptPath(key, 'pictures');
   const current = new URLSearchParams(search || '');
   const next = new URLSearchParams();
+  const g = graphOf(search);
+  if (g) next.set('graph', g);
   const route = current.get('route');
   if (route) next.set('route', route);
   if (view === 'property-tree' || view === 'set-tree') next.set('picture', view);
@@ -95,6 +97,39 @@ function conceptPicturePath(key, view = 'main', search = '') {
 const RELATIONSHIP_PATH = '/explorer/relationship';
 const NODES_PATH = '/explorer/nodes';
 const PICTURE_PATH = '/explorer/picture';
+const SEARCH_PATH = '/explorer/search';
+
+function graphOf(search) {
+  const raw = new URLSearchParams(search || '').get('graph');
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().toLowerCase();
+  return KEY.test(trimmed) ? trimmed : null;
+}
+
+function withGraph(url, graphKey) {
+  if (typeof graphKey !== 'string' || !KEY.test(graphKey.trim())) return url;
+  const key = graphKey.trim().toLowerCase();
+  const idx = url.indexOf('?');
+  const path = idx >= 0 ? url.slice(0, idx) : url;
+  const params = new URLSearchParams(idx >= 0 ? url.slice(idx + 1) : '');
+  params.set('graph', key);
+  const qs = params.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+const conceptsPath = (graphKey = null) => withGraph(CONCEPTS_PATH, graphKey);
+const nodesPath = (graphKey = null) => withGraph(NODES_PATH, graphKey);
+const picturePath = (graphKey = null) => withGraph(PICTURE_PATH, graphKey);
+
+function searchPath(q, page = 1, graphKey = null) {
+  const params = new URLSearchParams();
+  const g = typeof graphKey === 'string' && KEY.test(graphKey.trim()) ? graphKey.trim().toLowerCase() : null;
+  if (g) params.set('graph', g);
+  if (typeof q === 'string' && q !== '') params.set('q', q);
+  if (Number.isInteger(page) && page > 1) params.set('page', String(page));
+  const qs = params.toString();
+  return qs ? `${SEARCH_PATH}?${qs}` : SEARCH_PATH;
+}
 
 // A tapestryKey is a UUID, so it stands in the address as it is.
 function conceptPath(key, tab) {
@@ -176,11 +211,20 @@ function pageOf(pathname, search) {
     try { return decodeURIComponent(s); } catch { return s; }
   });
   const params = new URLSearchParams(search || '');
-  const page = { kind: null, key: null, tab: null, from: null, route: null };
+  const page = { kind: null, key: null, tab: null, from: null, route: null, graph: graphOf(search) };
   if (segs[0] !== 'explorer') return page;
   if (segs.length === 2 && segs[1] === 'concepts') return { ...page, kind: 'concepts' };
   if (segs.length === 2 && segs[1] === 'nodes') return { ...page, kind: 'nodes' };
   if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture' };
+  if (segs.length === 2 && segs[1] === 'search') {
+    const rawPage = Number(params.get('page'));
+    return {
+      ...page,
+      kind: 'search',
+      q: params.get('q') || '',
+      page: Number.isInteger(rawPage) && rawPage > 1 ? rawPage : 1,
+    };
+  }
   const route = readRoute(params.get('route'));
   if (segs[1] === 'concept' && segs.length >= 3 && segs.length <= 4) {
     const tab = tabOf(segs[3]);
@@ -272,4 +316,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };

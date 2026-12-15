@@ -1,9 +1,9 @@
 # Book of Work: Tapestry Explorer, first version ("Read the graph")
 
 **Slug:** tapestry-explorer-first-version
-**Status:** Open
+**Status:** Closed
 **Opened:** 2026-12-09
-**Closed:** *(filled at close)*
+**Closed:** 2026-12-13
 
 ## Intent anchor
 
@@ -30,9 +30,9 @@ Three documents bind at engineering review, each on its own ground: the PRD on w
 ## Provenance
 
 - **Mode:** PRD-backed
-- **Confidence at close:** *(filled at close)*
+- **Confidence at close:** **high** — PRD-backed (`product-team/prd/tapestry-explorer.md` §8.1), with all 27 active queue stories across 5 epics shipped and Done on `staging` (plus the follow-up firmware reinstall / `RL2` story in `tapestry-explorer-read` #8), and queue story 26 (`The terms panel and hints`) formally deferred to a later phase per PRD D58.
 
-## Close artifacts *(filled by `/close-book`)*
+## Close artifacts *(filled by book close)*
 
-- Build audit: `engineering-team/audits/tapestry-explorer-first-version/audit.md`
-- Product feedback: `engineering-team/audits/tapestry-explorer-first-version/prd-addendum.md`
+- Build audit: `engineering-team/audits/tapestry-explorer-first-version/audit.md` *(written 2026-12-13)*
+- Product feedback: `engineering-team/audits/tapestry-explorer-first-version/prd-addendum.md` *(written 2026-12-13)*

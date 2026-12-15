@@ -1,22 +1,26 @@
 import { NavLink } from 'react-router-dom';
 import { WORDS, fill } from '@tapestry/explorerWords';
-import { CONCEPTS_PATH, NODES_PATH, PICTURE_PATH } from '@tapestry/explorerAddress';
+import { conceptsPath, nodesPath, picturePath } from '@tapestry/explorerAddress';
+import { useGraph } from './GraphContext';
 
 /**
- * The whole graph's tabs (story tapestry-explorer-nodes/1; story tapestry-explorer-search-tapestries/3; design guide
- * B24): X172's three links, "Concepts", "Nodes" and "Picture", each a router link to its own address, so a press adds
- * an entry to the browser's history. They stand in a nav named by L4 with the page's title, as a concept's tabs do
- * (Tabs.jsx), and the tab in view carries aria-current="page".
+ * Concepts, Nodes, Picture — shared between the whole graph (`K1`) and a tapestry (`K2`, P4: no Relationships tab).
+ * Uses conceptsPath / nodesPath / picturePath so clicking any tab preserves `?graph={tapestryKey}`.
  */
-const PATHS = [CONCEPTS_PATH, NODES_PATH, PICTURE_PATH];
+
+const TAB_PATHS = [conceptsPath, nodesPath, picturePath];
 
 export default function GraphTabs() {
+  const { graphKey, tapestryName, tapestryData } = useGraph();
+  if (graphKey && tapestryData.status === 'not-found') return null;
+  const labelName = graphKey ? (tapestryName || graphKey.slice(0, 8)) : WORDS.K1.title;
+
   return (
-    <nav className="explorer-tabs" aria-label={fill(WORDS.L4, { name: WORDS.K1.title })}>
-      {PATHS.map((to, i) => (
+    <nav className="explorer-tabs" aria-label={fill(WORDS.L4, { name: labelName })}>
+      {TAB_PATHS.map((buildPath, i) => (
         <NavLink
-          key={to}
-          to={to}
+          key={i}
+          to={buildPath(graphKey)}
           end
           className={({ isActive }) => (isActive ? 'explorer-tab explorer-tab-current body-small' : 'explorer-tab body-small')}
         >

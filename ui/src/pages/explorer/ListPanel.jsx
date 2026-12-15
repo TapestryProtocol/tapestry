@@ -120,6 +120,8 @@ export default function ListPanel({ onReadStatus, conceptNames = EMPTY_NAMES }) 
   const choiceLabel = (snapshot && snapshot.choiceLabel) || null;
   const headText = listHeadText({ conceptName, tableLabel, choiceLabel, WORDS, fill });
   const regionLabel = listRegionLabel({ conceptName, tableLabel, WORDS, fill });
+  const filterIdx = { concepts: 0, nodes: 1, core: 1, elements: 2, sets: 3, properties: 4, relationships: 5 }[listSource.table];
+  const filterLabel = filterIdx !== undefined ? WORDS.X79[filterIdx] : regionLabel;
 
   const sliced = sliceListRows(fetchState.rows, filterText, listPage);
   const cls = ['explorer-card', 'explorer-list-panel', layoutMode.listFloat && 'explorer-panel-floating'].filter(Boolean).join(' ');
@@ -158,7 +160,7 @@ export default function ListPanel({ onReadStatus, conceptNames = EMPTY_NAMES }) 
       {fetchState.state === IN && (
         <>
           <div className="explorer-list-filter-wrap">
-            <label htmlFor={filterId} className="explorer-sr-only">{regionLabel}</label>
+            <label htmlFor={filterId} className="body-small explorer-list-filter-label">{filterLabel}</label>
             <input
               id={filterId}
               className="explorer-input explorer-list-filter body-small"

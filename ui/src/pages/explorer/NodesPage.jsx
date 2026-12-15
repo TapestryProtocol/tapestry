@@ -1,24 +1,43 @@
+import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { WORDS } from '@tapestry/explorerWords';
+import { isGraphFailure } from '@tapestry/explorerFailure';
+import { useGraph } from './GraphContext';
+import GraphFailurePanel from './GraphFailurePanel';
+import GraphHead from './GraphHead';
 import GraphTabs from './GraphTabs';
-import KindLine from './KindLine';
 import NodesTable from './NodesTable';
+import NoNode from './NoNode';
+import TapestryNodesTable from './TapestryNodesTable';
 
 /**
- * /explorer/nodes: K1's head, the whole graph's tabs, and the Nodes table (story tapestry-explorer-nodes/1; ADR
- * tapestry-explorer-nodes/0001 Decision 7). The outlet's context passes onReadStatus, so a 401 or a 403 from the
- * table's reads goes to the gate, as on the Concepts page.
+ * /explorer/nodes (with optional `?graph={tapestryKey}`): renders GraphHead + GraphTabs and either the
+ * whole-graph NodesTable or TapestryNodesTable (B29; ADR tapestry-explorer-search-tapestries/0005), or
+ * P15 GraphFailurePanel on initial graph-unreachable or timeout failure.
  */
 export default function NodesPage() {
   const { onReadStatus } = useOutletContext();
+  const { graphKey, tapestryData, retryTapestry } = useGraph();
+  const [graphFailure, setGraphFailure] = useState(null);
+
+  useEffect(() => {
+    setGraphFailure(null);
+  }, [graphKey]);
+
+  if (graphKey && tapestryData.status === 'not-found') {
+    return <NoNode tapestryKey={graphKey} />;
+  }
+  if (graphKey && tapestryData.status === 'error' && isGraphFailure(tapestryData.failure)) {
+    return <GraphFailurePanel failure={tapestryData.failure} onTryAgain={retryTapestry} />;
+  }
+  if (!graphKey && graphFailure) {
+    return <GraphFailurePanel failure={graphFailure} onTryAgain={() => setGraphFailure(null)} />;
+  }
+
   return (
     <>
-      <div className="explorer-head">
-        <KindLine kind={WORDS.K1.kind} />
-        <h1 className="h2">{WORDS.K1.title}</h1>
-      </div>
+      <GraphHead />
       <GraphTabs />
-      <NodesTable onReadStatus={onReadStatus} />
+      {graphKey ? <TapestryNodesTable /> : <NodesTable onReadStatus={onReadStatus} onGraphFailure={setGraphFailure} />}
     </>
   );
 }

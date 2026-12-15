@@ -87,6 +87,10 @@ None.
 
 Every criterion has a test that passes, and the check figures hold on the owner's instance. The design follows ADR 0004, and its one deviation (STACK.md's counts) corrects a stale figure, which the owner ratified. Nothing blocks. Non-blocking 1 is the usual merge of staging before the PR. 2 and 3 are optional.
 
+## After the review (2026-12-13)
+
+Non-blocking 1's merge of staging resolved the four conflicts by keeping both sides, but in `explorer.css` it lost a brace. Git counted the final `}` of both sides' new blocks as shared, so staging's preview rule was left unclosed. The scoped gate passed on the merged tree, since no test read the stylesheet's structure, and the UI was not rebuilt. After #450 deployed, 74% of staging's served CSS was nested inside that rule. TapestryProtocol/tapestry#452 fixed it within the hour and added AP10. The story's Evidence has the detail; OPEN.md row `2026-12-13-merge-resolution-broke-staging-css` holds the harness side.
+
 ## On PASS (same commit)
 - [x] Story `**Status:**` flipped to `Done` in place.
 - [x] Completion detection performed. The result is in the chat, not here.

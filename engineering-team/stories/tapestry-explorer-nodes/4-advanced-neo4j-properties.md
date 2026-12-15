@@ -119,3 +119,70 @@ Read-only calls to david.tapestry.ninja's public read endpoint on 2026-12-13:
 - ADR: [`engineering-team/decisions/tapestry-explorer-nodes/0004-advanced-neo4j-properties.md`](../../decisions/tapestry-explorer-nodes/0004-advanced-neo4j-properties.md)
 - Test plan: [`engineering-team/stories/tapestry-explorer-nodes/4-advanced-neo4j-properties.test-plan.md`](4-advanced-neo4j-properties.test-plan.md)
 - Review: [`engineering-team/reviews/tapestry-explorer-nodes/4-advanced-neo4j-properties.md`](../../reviews/tapestry-explorer-nodes/4-advanced-neo4j-properties.md) (PASS, 2026-12-13)
+
+## Evidence
+
+**On staging (2026-12-13, UTC).** On the owner's yes, the story merged into staging at 15:53:25 UTC as `eba40bc41` (TapestryProtocol/tapestry#450). The merge used `--match-head-commit` on the PR's head, `44f6ae4f8`. That head holds one merge of staging, which brought in #447, #448 and #449.
+- **Before the merge:** CI passed on that head (the six `stack-free-part` jobs and `stack-free`). The safe-to-merge check answered safe on its first attempt, at 15:53:18.
+- **The deploy:** run 49130518028 succeeded, its deploy job taking 1 minute 55 seconds.
+
+The smoke test's first three tiers passed:
+- **Readiness:** staging was stable after three polls, and Neo4j answered after three more.
+- **Pages and public APIs:** `/`, a user page, `/tapestry`, `/tapestry/concepts`, `/tapestry/settings`, `/developers`, `/about`, `/explorer/concepts`, `get-user-counts`, `/api/owner/pubkey`, `/api/relays` and `/api/auth/status` answered 200. `get-user-data` for the known-active key answered the expected 504 in 16.7 s. The profile search found 2 of 314 hits for "jack".
+- **The read:** the served docs list 278 API paths, one more than before the deploy: `/api/tapestry/graph/describe-properties`. Signed out, it answers 401 with "Sign in as the owner or an admin to do this.", by POST and by GET.
+- **The bundle:** staging served `index-CNnceVA8.js` in place of `index-DWcR1nT-.js`. It holds "Neo4j properties", "Stored JSON", "Show all", "Show less", "No author recorded" and `explorer-raw-table`.
+
+**The CSS break and its fix.** The visual pass, in a Chrome session signed in on staging, found Advanced's raw table running past its card. The cause: the merge of staging into the branch dropped the closing brace of `.explorer .explorer-col-preview, .explorer .explorer-cell-preview` in `ui/src/pages/explorer/explorer.css`. Git counted the final `}` of both sides' new blocks as shared, and the resolution left it closing the wrong block.
+- **The effect:** Vite bundles every stylesheet into one file, so every rule after the unclosed one nested inside it: 74% of the served CSS (458 KB of 618 KB). That included all four `@font-face` rules and the shared `app-`, `btn-`, `nav-`, `header-` and `form-` styles. Pages outside the Explorer rendered unstyled, in Times; Advanced lost its own rules. Production was never affected.
+- **Why nothing caught it:** no test checked that explorer.css parses, and the UI was not rebuilt after the merge. OPEN.md row `2026-12-13-merge-resolution-broke-staging-css`.
+- **The fix:** TapestryProtocol/tapestry#452 added the brace and AP10, which checks that explorer.css closes every block it opens. AP10 failed before the fix, naming line 1877, and passed after it. Every suite that reads explorer.css passed, CI passed, and a `vite build` gave flat CSS. On the owner's yes, it merged at 16:29:25 UTC as `4faf7b49b`, after a safe verdict at 16:29:20. Deploy run 49134353046 succeeded in 1 minute 32 seconds.
+- **After the fix:** staging serves `index-p7QTx3KV.css`, 430 KB, with nothing nested under the preview rule and the four `@font-face` rules at the top level. `/tapestry/concepts` renders styled again. A hold on promoting staging to main was set at about 16:05 and lifted at 16:36.
+
+**Advanced on staging, after the fix.** The same Chrome session ran these checks, read-only.
+
+| Node | What it showed |
+|---|---|
+| dog's concept header (`beec32c2-7e1f-4031-bddd-c1a7cdccf2bc`), from the last link of its tab row | the kind line "Word · concept header of dog · the node the concept starts from"; "Back to dog", linking to Overview with the route kept; X196. The tabs: "Neo4j properties" in view, then "Stored JSON" as plain text. The labels NostrEvent, ListHeader, ConceptHeader and TapestryNode. "this instance's assistant" `8e901369…`, with X202. "Tag nodes · 5": concept-graph, d, json, names, slug, with value previews and none under json. Ten raw properties and "Neo4j id" `4:de0869ec-cbc7-42dc-bad2-03248d71aaa7:1633`, with X204. Readable dates under `created_at` (21 Nov 2026, 22:08 UTC) and `tapestryJsonUpdatedAt` (12 Dec 2026, 23:03 UTC). "Show all" under `installed` opened it (308 to 682 characters) and became "Show less". |
+| its d tag node (`fb9937a6-9e46-4a17-b414-f47d4d765f7f`), from its "Tag nodes" link | the kind line "Node · a tag node, which is not a word", "no name of its own", and no tab row. The labels NostrEventTag and TapestryNode. "No author recorded", with X202. No "Tag nodes" row. Four raw properties and "Neo4j id" `…:3326499`. The browser's Back returned to the tag node's page, with its route. |
+
+- **The table:** in fixed layout, it is as wide as its card (1,194 of 1,196 px), with names and values aligned to the top and left and wrapping anywhere. The page doesn't scroll sideways.
+- **Light and Dark:** read in both; the colors come from the tokens.
+- **The console:** no errors.
+- **Not run on staging:**
+  - what "Copy key" and "Copy link" put on the clipboard;
+  - X128's link at Tier 1;
+  - a change entry's solo "Advanced";
+  - the reading, failure and not-found states.
+
+  The rendered tests hold them: AP4 the copies, AP1 X128's link, AP2 the change entry, and AP8 the states.
+- **Seen in passing:** staging's preview column is left-aligned. `.explorer .explorer-table td` outranks the preview rule's `text-align: right`, which predates this story. OPEN.md row `2026-12-13-explorer-preview-cell-align-overridden`.
+
+Loom answered A11.17 "verified, weakly" on the merge: no teammate has reviewed it. The records are in the main checkout's `tmp/explorer-nodes-3/`, `tmp/a11-17-owner-check/` and `tmp/a11-17-gate-runs/`.
+
+**On production (2026-12-13, UTC).** The owner approved the whole bundle ("Yes, all of it"), and the story reached main through TapestryProtocol/tapestry#455. That PR's branch, `promote/a11-17-advanced-2026-12-13`, was pinned at staging's `4faf7b49b`, #452's merge and the last commit smoke-tested in full. It merged at 19:20:15 UTC as `114f4a813`, with `--match-head-commit`.
+- **The bundle:** besides this story and its fix (#450, #452), it carried A11.9 (#443), A11.16 (#444), A11.12 (#445), A11.4.a (#446), A11.24 (#448), A11.25 (#449), the fixes #447 and #453, and A11.8's production records (#442). It left out A11.19 (#451) and this story's staging records (#454), which landed after the pin. None of the bundle changes firmware files, setup, packages or workflows, so nothing ran at deploy.
+- **Before the merge:** CI passed on that head (the six `stack-free-part` jobs, `stack-free`, `main-source-guard`). The safe-to-merge check answered safe on its first attempt, at 19:20:09.
+- **The deploy:** run 49152538105 succeeded, its deploy job taking 1 minute 45 seconds.
+
+The smoke test passed:
+- **Readiness:** production was stable after three polls, and Neo4j answered after three more.
+- **Pages and public APIs:** the same set as on staging answered 200. `get-user-data` gave the expected 504 in 16.2 s, and the profile search found 2 of 384 hits for "jack".
+- **The reads:** the served docs list 278 API paths (276 before). `describe-part` (#445) and `describe-properties` join, and both answer 401 signed out.
+- **The bundle:** production serves `index-D0L8Qxms.js` and `index-p7QTx3KV.css`, the files staging served at `4faf7b49b`. The CSS is flat: nothing nested under the preview rule, and all four `@font-face` rules at the top level.
+
+A Chrome session signed in on production then read Advanced, read-only. Its reads answered, so the session is the owner's or an admin's.
+- **dog's concept header** (`87f09952-a14f-47eb-98f7-ff7a9aed81c0`), from the last link of its tab row:
+  - the tabs "Neo4j properties" and "Stored JSON";
+  - the labels NostrEvent, ListHeader, ConceptHeader and TapestryNode;
+  - "this instance's assistant" `919ba08a…`;
+  - "Tag nodes · 5";
+  - eight raw properties, with readable dates under `created_at` (22 Nov 2026, 06:08 UTC) and `tapestryJsonUpdatedAt` (12 Dec 2026, 22:29 UTC);
+  - "Neo4j id" `4:9dce8f2e-ee7d-4e72-bfb5-38d49106456c:1633`.
+
+  The table fits its card, and the page doesn't scroll sideways.
+- **Its d tag node** (`b3437458-35f0-43b7-aa14-ea0e9a0ef34b`):
+  - "Node · a tag node, which is not a word", "no name of its own", and no tab row;
+  - "No author recorded" and no "Tag nodes" row;
+  - four raw properties and "Neo4j id" `…:4625385`.
+- **Light and Dark:** read in both. No console errors.
+- **Outside the Explorer:** `/tapestry/concepts` renders styled, with its four font faces.

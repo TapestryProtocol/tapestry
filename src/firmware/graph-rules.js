@@ -1,7 +1,7 @@
 'use strict';
 /**
  * The graph rule concept's elements, made from the rulebook and the rules' code — story graph-operations-first-slice
- * #41 (Loom A10.41), ADR graph-operations-first-slice/0041 Decisions 2 to 5 and Amendment 1.
+ * #41, ADR graph-operations-first-slice/0041 Decisions 2 to 5 and Amendment 1.
  *
  * Each rule's wording is written once, in the rulebook, docs/GRAPH_RULES.md (ADR graph-rules/0001 Decision 5). This
  * script makes one element file per entry there, into firmware's concepts/graph-rule/elements/, from the entry and from

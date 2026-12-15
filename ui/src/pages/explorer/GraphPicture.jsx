@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { isGraphFailure } from '@tapestry/explorerFailure';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { CONCEPTS_PATH } from '@tapestry/explorerAddress';
 import {
@@ -11,6 +12,7 @@ import {
   stepZoom,
 } from '@tapestry/explorerPicture';
 import FitAllPlot from './FitAllPlot';
+import GraphFailurePanel from './GraphFailurePanel';
 import PictureCanvas from './PictureCanvas';
 import PictureCard from './PictureCard';
 import PictureFoot from './PictureFoot';
@@ -37,9 +39,46 @@ export default function GraphPicture({
   graphName = FILLS.theWholeGraph,
   cols = WHOLE_GRAPH_COLS,
   tablePath = CONCEPTS_PATH,
+  externalRead = null,
   onReadStatus,
+  onGraphFailure,
 }) {
+  if (externalRead) {
+    return (
+      <GraphPictureInner
+        scope={scope}
+        graphName={graphName}
+        cols={cols}
+        tablePath={tablePath}
+        read={externalRead}
+      />
+    );
+  }
+  return (
+    <WholeGraphPictureReader
+      scope={scope}
+      graphName={graphName}
+      cols={cols}
+      tablePath={tablePath}
+      onReadStatus={onReadStatus}
+      onGraphFailure={onGraphFailure}
+    />
+  );
+}
+
+function WholeGraphPictureReader({ scope, graphName, cols, tablePath, onReadStatus, onGraphFailure }) {
   const read = useReadOne(PICTURE_API, { pov: 'everyone' }, pickPicture, onReadStatus);
+  const wholeFail = read.state === FAILED && isGraphFailure(read.failure) ? read.failure : null;
+  useEffect(() => {
+    if (onGraphFailure) onGraphFailure(wholeFail);
+  }, [wholeFail, onGraphFailure]);
+  if (!onGraphFailure && wholeFail) {
+    return <GraphFailurePanel failure={wholeFail} onTryAgain={read.retry} />;
+  }
+  return <GraphPictureInner scope={scope} graphName={graphName} cols={cols} tablePath={tablePath} read={read} />;
+}
+
+function GraphPictureInner({ scope, graphName, cols, tablePath, read }) {
   const { openPreview, closePreview } = usePanels();
   const [filterText, setFilterText] = useState('');
   const [mode, setMode] = useState('reading');
@@ -170,8 +209,8 @@ export default function GraphPicture({
       openTableLabel={fill(WORDS.X45[1], { table: tableName })}
       tablePath={tablePath}
       onTryAgain={read.retry}
-      emptyTitle={WORDS.L16.title}
-      emptyBody={fill(WORDS.L16.body, { graph: FILLS.graph })}
+      emptyTitle={scope === 'tapestry' ? WORDS.X190 : WORDS.L16.title}
+      emptyBody={scope === 'tapestry' ? null : fill(WORDS.L16.body, { graph: FILLS.graph })}
       filterLabel={WORDS.X79[0]}
       filterValue={filterText}
       onFilterChange={setFilterText}
@@ -183,7 +222,7 @@ export default function GraphPicture({
           onZoomIn={() => handleZoomStep(1)}
           onZoomOut={() => handleZoomStep(-1)}
           onModeChange={handleModeChange}
-          showModeControls={scope === 'whole'}
+          showModeControls={scope === 'whole' || scope === 'tapestry'}
           showTypes
           pressedTypes={pressedTypes}
           onToggleType={handleToggleType}

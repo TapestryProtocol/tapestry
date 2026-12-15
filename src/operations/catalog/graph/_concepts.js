@@ -240,6 +240,15 @@ function cleanInputs(inputs, { create = false } = {}) {
 }
 
 // ── the eight nodes (Decision 3) ──
+/** The fields today's route has an element's section require; firmware's concepts keep them. */
+const ROUTE_REQUIRES = Object.freeze(['name', 'slug', 'description']);
+/**
+ * The fields a concept graph create-concept makes has its elements' sections require: name and slug alone, since a
+ * concept has its own description and each element need not (ADR tapestry-explorer-change/0003). description stays a
+ * property of the section, so one given is still checked as text.
+ */
+const NEW_CONCEPT_REQUIRES = Object.freeze(['name', 'slug']);
+
 /**
  * The eight nodes today's create-concept signs for `names` (src/api/normalize/index.js, handleCreateConcept), each with
  * its tags and word-wrapper JSON in the route's order, and the final versions of the core nodes graph and the concept
@@ -256,9 +265,11 @@ function cleanInputs(inputs, { create = false } = {}) {
  * it takes, each left out to keep today's: coreD, the core nodes' d-tag, apart from the header's (today's route puts the
  * core nodes at the name's slug); zOf(slug), the z address of a firmware concept; aliases, the relationship types as
  * rel() names them; and oTags: false, which leaves out the `o` tags today's route doesn't sign. The header's
- * concept-graph tag is the header's d with -concept-graph, as today's route writes it.
+ * concept-graph tag is the header's d with -concept-graph, as today's route writes it. requires, the fields an element's
+ * section must hold: left out, today's route's (name, slug and description), which firmware's concepts keep; graph
+ * create-concept passes NEW_CONCEPT_REQUIRES (ADR tapestry-explorer-change/0003).
  */
-function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null, aliases = null, oTags = true }) {
+function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null, aliases = null, oTags = true, requires = ROUTE_REQUIRES }) {
   const R = aliases || rel();
   const z = typeof zOf === 'function' ? zOf : (slug) => firmwareUuid(slug);
   const slugPlural = names.oSlugs.plural;
@@ -330,7 +341,7 @@ function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null,
           title: names.oTitles.singular,
           slug: ppSlug,
           description: `data about this ${names.oNames.singular}`,
-          required: ['name', 'slug', 'description'],
+          required: [...requires],
           'x-tapestry': { unique: ['name', 'slug'] },
           properties: {
             name: { type: 'string', name: 'name', slug: 'name', title: 'Name', description: `The name of the ${names.oNames.singular}` },
@@ -353,7 +364,7 @@ function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null,
       key: names.oKeys.singular,
       title: names.oTitles.singular,
       type: 'object',
-      required: ['name', 'slug', 'description'],
+      required: [...requires],
       properties: { name: { type: 'string' }, slug: { type: 'string' }, description: { type: 'string' } },
     },
     primaryProperty: { description: `the primary property for the concept of ${names.oNames.plural}` },
@@ -1116,6 +1127,8 @@ const HEADER_OWN_SECTIONS = Object.freeze(['word', 'conceptHeader', 'graphContex
 function renameRows(facts, d, ta, oldNames, newNames) {
   const identity = identityOf(facts.header, oldNames);
   const titles = (n) => ({ singular: CN.toTitleName(n.singular), plural: CN.toTitleName(n.plural) });
+  // Both builds take the default requires on purpose: the required list doesn't depend on the names, so it never
+  // differs between them and a rename never writes it (ADR tapestry-explorer-change/0003).
   const build = (n) => conceptNodes({ names: { oNames: { singular: n.singular, plural: n.plural }, oTitles: titles(n), ...identity }, d, ta, description: null }).nodes;
   const was = build(oldNames);
   const now = build(newNames);
@@ -1212,7 +1225,7 @@ module.exports = {
   KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,
   rel, assistant, firmwareUuid, isFirmware, wordSuperset, owedWordLink, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,
-  conceptNodes, readJson, derivedOf, headerOf, ownConcepts, standingAt, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
+  ROUTE_REQUIRES, NEW_CONCEPT_REQUIRES, conceptNodes, readJson, derivedOf, headerOf, ownConcepts, standingAt, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, headersAt,
   // A concept's Properties Set (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127).

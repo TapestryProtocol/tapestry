@@ -5,9 +5,13 @@ import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { kindLine, orderChecks, seenFrom, sentenceOf, titleFail, wordOutcome } from '@tapestry/explorerWord';
 import { routeSeenFrom } from '@tapestry/explorerTrail';
 import { isNonWordKind } from '@tapestry/explorerNonWord';
+import { isOutsideTapestry } from '@tapestry/explorerTapestry';
 import { partHead } from '@tapestry/explorerPart';
+import { isGraphFailure } from '@tapestry/explorerFailure';
 import { AdvancedShell } from './AdvancedPage';
 import FailurePanel from './FailurePanel';
+import GraphFailurePanel from './GraphFailurePanel';
+import { useGraph } from './GraphContext';
 import KindLine from './KindLine';
 import Mark from './Mark';
 import NoNode from './NoNode';
@@ -19,7 +23,7 @@ import SeenFromSwitch from './SeenFromSwitch';
 import { Card } from './ds/Card';
 import { Sentence } from './ValidationNodes';
 import WordTabs from './WordTabs';
-import { IN, readAnswer, useReadOne } from './readAll';
+import { IN, failureOf, readAnswer, useReadOne } from './readAll';
 import { useTrailLinks } from './useTrail';
 
 /**
@@ -157,6 +161,7 @@ export default function WordPage() {
 function OneWord({ nodeKey }) {
   const { onReadStatus } = useOutletContext();
   const { here } = useTrailLinks();
+  const { graphKey, tapestryName, heldConceptKeys, leaveTapestry } = useGraph();
   const [search] = useSearchParams();
   const from = search.get('from');
   const navigate = useNavigate();
@@ -168,30 +173,31 @@ function OneWord({ nodeKey }) {
 
   useEffect(() => {
     let live = true;
-    setPage({ outcome: 'reading', key: nodeKey, data: null });
+    setPage({ outcome: 'reading', key: nodeKey, data: null, failure: null });
     (async () => {
-      const { status, body } = await readAnswer(PAGE, { node: nodeKey, pov: 'everyone' });
+      const { status, body, error } = await readAnswer(PAGE, { node: nodeKey, pov: 'everyone' });
       if (!live) return;
       let outcome = wordOutcome(status, body);
-      if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, key: nodeKey, data: null }); return; }
+      if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, key: nodeKey, data: null, failure: null }); return; }
       if (outcome === 'not-word' || (outcome === 'not-found' && KEY_RE.test(nodeKey))) {
         const nw = await readAnswer(NON_WORD, { node: nodeKey, pov: 'everyone' });
         if (!live) return;
-        if (nw.status === 401 || nw.status === 403) { onReadStatus(nw.status); setPage({ outcome: 'refused', key: nodeKey, data: null }); return; }
-        if (nw.status === 404 && nw.body && nw.body.code === 'unknown-node') { setPage({ outcome: 'not-found', key: nodeKey, data: null }); return; }
+        if (nw.status === 401 || nw.status === 403) { onReadStatus(nw.status); setPage({ outcome: 'refused', key: nodeKey, data: null, failure: null }); return; }
+        if (nw.status === 404 && nw.body && nw.body.code === 'unknown-node') { setPage({ outcome: 'not-found', key: nodeKey, data: null, failure: null }); return; }
         if (nw.status !== 200 || !nw.body || nw.body.success !== true || !nw.body.data || typeof nw.body.data.kind !== 'string') {
-          setPage({ outcome: 'failed', key: nodeKey, data: null });
+          setPage({ outcome: 'failed', key: nodeKey, data: null, failure: failureOf(nw.status, nw.body, nw.error) });
           return;
         }
         if (isNonWordKind(nw.body.data.kind)) {
-          setPage({ outcome: 'non-word', key: nodeKey, data: nw.body.data });
+          setPage({ outcome: 'non-word', key: nodeKey, data: nw.body.data, failure: null });
           return;
         }
-        setPage({ outcome: 'not-word', key: nodeKey, data: nw.body.data });
+        setPage({ outcome: 'not-word', key: nodeKey, data: nw.body.data, failure: null });
         return;
       }
       if (outcome === 'word' && !Array.isArray(body.data.validationNodes)) outcome = 'failed';
-      setPage({ outcome, key: nodeKey, data: outcome === 'word' ? body.data : null });
+      const failure = outcome === 'failed' ? failureOf(status, body, error) : null;
+      setPage({ outcome, key: nodeKey, data: outcome === 'word' ? body.data : null, failure });
     })();
     return () => { live = false; };
   }, [nodeKey, run, onReadStatus]);
@@ -230,8 +236,24 @@ function OneWord({ nodeKey }) {
     if (!nextConcept || nextConcept === seen) return;
     const next = new URLSearchParams(query);
     next.set('from', nextConcept);
+    if (graphKey && isOutsideTapestry(heldConceptKeys, nextConcept)) {
+      const conceptObj = activePage.data && Array.isArray(activePage.data.concepts)
+        ? activePage.data.concepts.find((c) => c.tapestryKey === nextConcept)
+        : null;
+      const conceptTitle = (conceptObj && conceptObj.name) || nextConcept.slice(0, 8);
+      leaveTapestry({
+        tapestryKey: graphKey,
+        tapestryName,
+        nodeKey,
+        nodeName: conceptTitle,
+        backHref: `${pathname}${query}`,
+      });
+      next.delete('graph');
+      navigate(`${pathname}?${next}`, { replace: false, state });
+      return;
+    }
     navigate(`${pathname}?${next}`, { replace: false, state });
-  }, [seen, pathname, query, navigate, state]);
+  }, [seen, pathname, query, navigate, state, graphKey, tapestryName, heldConceptKeys, leaveTapestry, activePage.data, nodeKey]);
 
   const readAgain = useCallback(() => {
     setPage({ outcome: 'reading', key: nodeKey, data: null });
@@ -239,7 +261,8 @@ function OneWord({ nodeKey }) {
   }, [nodeKey]);
 
   const keptFrom = typeof from === 'string' && from !== '' ? seen : null;
-  const inAdvanced = advancedOf(location.search) !== null;
+  const advTab = advancedOf(location.search);
+  const inAdvanced = advTab !== null;
   const reading = activePage.outcome === 'reading';
   let body = null;
   if (reading) {
@@ -250,20 +273,22 @@ function OneWord({ nodeKey }) {
       </>
     );
   } else if (activePage.outcome === 'failed') {
-    body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisWord })} onTryAgain={readAgain} />;
+    body = isGraphFailure(activePage.failure)
+      ? <GraphFailurePanel failure={activePage.failure} onTryAgain={readAgain} />
+      : <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisWord })} onTryAgain={readAgain} />;
   } else if (activePage.outcome === 'not-found') {
     body = <NoNode tapestryKey={nodeKey} />;
   } else if (activePage.outcome === 'not-word') {
     body = <NotFound title={named(activePage.data.node && activePage.data.node.name)} />;
   } else if (activePage.outcome === 'non-word' && inAdvanced) {
     const { kind, title, caption } = nonWordHeadOf(activePage.data);
-    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={caption} word={false} from={null} onReadStatus={onReadStatus} />;
+    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={caption} word={false} tab={advTab} from={null} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'non-word') {
     body = <NonWordShell nodeKey={nodeKey} data={activePage.data} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'word' && inAdvanced) {
     const { kind } = wordHeadOf(activePage.data);
     const title = named(activePage.data.node && activePage.data.node.name);
-    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word from={keptFrom} onReadStatus={onReadStatus} />;
+    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word tab={advTab} from={keptFrom} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'word') {
     const Word = activePage.data.validationNodes.length ? CheckedWord : UncheckedWord;
     body = <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} />;
@@ -271,7 +296,9 @@ function OneWord({ nodeKey }) {
 
   return (
     <>
-      <p role="status" className="explorer-status body-small">{reading && captionOn ? fill(WORDS.X85[3], { name: inAdvanced ? FILLS.thisNode : FILLS.thisWord }) : null}</p>
+      <div role="status" className="explorer-status">
+        {reading && captionOn ? <h1 className="body-small">{fill(WORDS.X85[3], { name: inAdvanced ? FILLS.thisNode : FILLS.thisWord })}</h1> : null}
+      </div>
       {body}
     </>
   );
