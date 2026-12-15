@@ -40,6 +40,22 @@
  *
  * EXPECTED at Test Design: every test fails. CL1 to CL10 at the missing src/lib/explorerChange.js; CW1 to CW3 at the
  * first CH id WORDS lacks.
+ *
+ * Story tapestry-explorer-change #5, "The name is taken" (ADR tapestry-explorer-change/0005 Decisions 2, 3 and 7; plan
+ * engineering-team/stories/tapestry-explorer-change/5-the-name-is-taken.test-plan.md) adds:
+ *   CL11 LOOKUP_PAUSE is 300 ms, the Nodes filter's FILTER_PAUSE, so the Explorer has one feel for "stops typing"
+ *   CL12 nameKey: the name trimmed, white space folded as cleanName folds it, lowercased; null when empty
+ *   CL13 matchLine: a row's second line, '{kind} · made by {who} · {key}': K5 with this concept's name for a node in
+ *        it, else K5 or K6 over its concepts other than word; K24 for a placeholder, K27 for an outside node; "you"
+ *        when it is the instance's own, else the author cut to 8 and "…"; the key cut to 8 and "…"
+ *   CL14 nameBox: null with nothing to show; CH38 for one match or several, "words" or "nodes", "word" or "node";
+ *        rows in this concept first, then the rest, each by name then key, no key twice; Open (CH39) and Add (CH40);
+ *        the new row (CH41); more past the rows
+ *   CL15 nameBox when taken: CH42, the repeat first with Open, no new row, and the repeat counted once
+ *   CW4  WORDS holds CH38 [many, one], CH39, CH40, CH41 [title, line, control, chosen], CH42, CH72 and CH73 [many,
+ *        one], equal to the words file, and CH39line, the row line's frame quoted from the NameTaken drawing
+ * EXPECTED at Test Design for story 5: CL11 to CL15 fail at the first function explorerChange.js does not export yet
+ * (LOOKUP_PAUSE, nameKey, matchLine, nameBox); CW4 at the first id WORDS lacks (CH38). CL1 to CW3 pass as before.
  */
 
 const fs = require('fs');
@@ -64,8 +80,8 @@ function lib(what) {
   delete require.cache[require.resolve(LIB)];
   return require(LIB);
 }
-function fn(mod, name, what) {
-  assert(typeof mod[name] === 'function', `${what}: explorerChange.js exports no function ${name} (${ADR})`);
+function fn(mod, name, what, adr = ADR) {
+  assert(typeof mod[name] === 'function', `${what}: explorerChange.js exports no function ${name} (${adr})`);
   return mod[name];
 }
 function wordsModule() {
@@ -410,6 +426,196 @@ test('CW3: the problem lines stand beside WORDS as PROBLEM_LINES, each equal to 
   const ex = guideTable().find((r) => /^any keyword/.test(r.keyword)).line.match(/"([^"]+)"/)[1];
   if (L.example !== ex) wrong.push(`example is ${show(L.example)}, want ${show(ex)}`);
   assert(wrong.length === 0, `CW3: ${wrong.join('; ')}`);
+});
+
+// ── CL11 to CL15 and CW4: the name is taken (story 5) ────────────────────────────────────────────────────────────
+
+const ADR5 = 'ADR tapestry-explorer-change/0005';
+const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/NameTaken.dc.html');
+/** Parts [{ text, bold }] (or a string) as one string, bold between "**", so words and bold are compared at once. */
+const md = (x) => {
+  if (typeof x === 'string') return x;
+  if (!Array.isArray(x)) return show(x);
+  return x.map((p) => (p && p.bold ? `**${p.text}**` : String(p && p.text))).join('').split('****').join('');
+};
+const OTHER_AUTHOR = `9a410c3d${'0'.repeat(56)}`;
+const OWN_AUTHOR = `3c${'3c'.repeat(31)}`;
+const KEY_DOG_ROVER = '0a1b2c3d-0000-4000-8000-000000000001';
+const KEY_PET_ROVER = '5e6f7a8b-0000-4000-8000-000000000002';
+const C_DOG = { tapestryKey: 'tk-dog', name: 'dog' };
+const C_PET = { tapestryKey: 'tk-pet', name: 'pet' };
+const C_CAT = { tapestryKey: 'tk-cat', name: 'cat' };
+const C_WORD = { tapestryKey: 'tk-word', name: 'word' };
+const CTX = { conceptKey: 'tk-dog', conceptName: 'dog', wordKey: 'tk-word' };
+const match = (key, name, o = {}) => ({
+  tapestryKey: key, name, address: `39999:${o.own === false ? OTHER_AUTHOR : OWN_AUTHOR}:${name.toLowerCase()}`,
+  author: o.own === false ? OTHER_AUTHOR : OWN_AUTHOR, own: o.own !== false, kind: o.kind || 'word',
+  concepts: o.concepts || [], inConcept: o.inConcept === undefined ? o.concepts && o.concepts.some((c) => c.tapestryKey === 'tk-dog') : o.inConcept,
+});
+const answerOf5 = (o) => ({ pov: { name: 'everyone' }, name: o.name || 'Rover', concept: 'tk-dog', wordKey: 'tk-word', total: o.total, matches: o.matches, repeat: o.repeat || null, cursor: null });
+const cut = (s) => `${s.slice(0, 8)}…`;
+// The row line's frame (ADR 0005 Decision 3): it has no id in the words file, so it is quoted from the drawing.
+const FRAME = '{kind} · made by {who} · {key}';
+const lineWant = (kind, who, key) => fill(FRAME, { kind, who, key: cut(key) });
+const W5 = () => {
+  const k5 = words('K5', 'Kind line')[0];
+  const ch38 = words('CH38');
+  return { K5: k5, K6: words('K6', 'Kind line')[0], K24: words('K24', 'Kind line')[0], K27: words('K27', 'Kind line')[0], CH38many: ch38[0], CH38one: ch38[ch38.length - 1], CH39: ONE('CH39'), CH40: ONE('CH40'), CH41: words('CH41'), CH42: ONE('CH42') };
+};
+
+test('CL11: LOOKUP_PAUSE is 300 ms, the Nodes filter\'s pause', () => {
+  const m = lib('CL11');
+  const nodes = require(path.join(ROOT, 'src/lib/explorerNodes.js'));
+  assert(m.LOOKUP_PAUSE === 300 && m.LOOKUP_PAUSE === nodes.FILTER_PAUSE, `CL11: explorerChange.LOOKUP_PAUSE is ${nodes.FILTER_PAUSE} ms, explorerNodes.FILTER_PAUSE, so the Explorer has one feel for "stops typing" (${ADR5} Decision 2); got ${show(m.LOOKUP_PAUSE)}`);
+});
+
+test('CL12: nameKey trims, folds white space as cleanName folds it, lowercases, and is null when empty', () => {
+  const nameKey = fn(lib('CL12'), 'nameKey', 'CL12', ADR5);
+  const cases = [['Rover', 'rover'], ['  Rover  ', 'rover'], ['Big   Rover', 'big rover'], ['ROVER\t', 'rover'], ['a\tb\nc', 'a b c'], ['Crème Brûlée', 'crème brûlée'], ['', null], ['   ', null], [undefined, null], [null, null]];
+  const wrong = cases.filter(([n, want]) => nameKey(n) !== want).map(([n, want]) => `nameKey(${show(n)}) is ${show(nameKey(n))}, want ${show(want)}`);
+  assert(wrong.length === 0, `CL12 (${ADR5} Decision 2): ${wrong.join('; ')}`);
+});
+
+test('CL13: matchLine gives a row\'s line: its kind seen from this concept, who made it, its key cut to 8', () => {
+  const matchLine = fn(lib('CL13'), 'matchLine', 'CL13', ADR5);
+  const { WORDS } = wordsModule();
+  const w = W5();
+  const cases = [
+    ['a word in this concept, made by another author', match(KEY_DOG_ROVER, 'Rover', { own: false, concepts: [C_DOG] }),
+      lineWant(fill(w.K5, { concept: 'dog' }), cut(OTHER_AUTHOR), KEY_DOG_ROVER)],
+    ['a word in this concept and another: seen from this one', match(KEY_DOG_ROVER, 'Rover', { concepts: [C_PET, C_DOG] }),
+      lineWant(fill(w.K5, { concept: 'dog' }), 'you', KEY_DOG_ROVER)],
+    ['a word in one other concept, the instance\'s own', match(KEY_PET_ROVER, 'Rover', { concepts: [C_PET] }),
+      lineWant(fill(w.K5, { concept: 'pet' }), 'you', KEY_PET_ROVER)],
+    ['a word in another concept and in word: word is left out', match(KEY_PET_ROVER, 'Rover', { concepts: [C_WORD, C_PET] }),
+      lineWant(fill(w.K5, { concept: 'pet' }), 'you', KEY_PET_ROVER)],
+    ['a word in two other concepts and in word', match(KEY_PET_ROVER, 'Rover', { own: false, concepts: [C_WORD, C_PET, C_CAT] }),
+      lineWant(fill(w.K6, { n: 2 }), cut(OTHER_AUTHOR), KEY_PET_ROVER)],
+    ['a placeholder', match(KEY_PET_ROVER, 'Rover', { kind: 'placeholder', own: false }),
+      lineWant(w.K24, cut(OTHER_AUTHOR), KEY_PET_ROVER)],
+    ['a node outside every concept', match(KEY_PET_ROVER, 'Rover', { kind: 'outside' }),
+      lineWant(w.K27, 'you', KEY_PET_ROVER)],
+  ];
+  const wrong = [];
+  for (const [what, m, want] of cases) {
+    let got;
+    try { got = md(matchLine(m, CTX, WORDS)); } catch (err) { got = `threw ${err.message}`; }
+    if (got !== want) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+  }
+  // The drawing's own row, read from the drawing (NameTaken: "Word · an element of dog · made by 9a410c3d… · 0a1b2c3d…").
+  const drawn = fs.readFileSync(DRAWING, 'utf8').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+  const first = md(matchLine(match(KEY_DOG_ROVER, 'Rover', { own: false, concepts: [C_DOG] }), CTX, WORDS)).split('**').join('');
+  if (!drawn.includes(first)) wrong.push(`the drawing's first row reads ${show(first)}; the drawing does not hold it`);
+  assert(wrong.length === 0, `CL13 (${ADR5} Decision 3, matchLine; bold between "**"): ${wrong.join('; ')}`);
+});
+
+test('CL14: nameBox: nothing to show is null; CH38 for one or several; rows in this concept first, by name then key; Open, Add, the new row, and more', () => {
+  const m = lib('CL14');
+  const nameBox = fn(m, 'nameBox', 'CL14', ADR5);
+  const matchLine = fn(m, 'matchLine', 'CL14', ADR5);
+  const { WORDS } = wordsModule();
+  const w = W5();
+  const box = (a, typed = 'Rover') => nameBox(a, { conceptKey: 'tk-dog', conceptName: 'dog', typed }, WORDS);
+  const wrong = [];
+  for (const [what, a] of [['no answer', null], ['no match', answerOf5({ total: 0, matches: [] })]]) {
+    const got = box(a);
+    if (got !== null) wrong.push(`${what}: null, so the form stays as story 4 has it; got ${show(got)}`);
+  }
+  // Two words, as the NameTaken drawing has them: another author's Rover in dog, and the owner's in pet.
+  const dogRover = match(KEY_DOG_ROVER, 'Rover', { own: false, concepts: [C_DOG] });
+  const petRover = match(KEY_PET_ROVER, 'Rover', { concepts: [C_PET] });
+  const two = box(answerOf5({ total: 2, matches: [petRover, dogRover] }));
+  if (!two) wrong.push('two words: a box');
+  else {
+    if (two.taken !== false) wrong.push(`two words: not taken; got ${show(two.taken)}`);
+    const first = fill(w.CH38many, { n: 2, words: 'words', name: 'Rover' });
+    if (md(two.first) !== first) wrong.push(`two words: first reads ${show(first)} (CH38); got ${show(md(two.first))}`);
+    const rows = two.rows || [];
+    if (show(rows.map((r) => r.key)) !== show([KEY_DOG_ROVER, KEY_PET_ROVER])) wrong.push(`two words: the row in this concept comes first; got ${show(rows.map((r) => r.key))}`);
+    const [r0, r1] = rows;
+    if (!r0 || r0.control !== 'open' || r0.controlText !== fill(w.CH39, { name: 'Rover' }) || r0.name !== 'Rover') wrong.push(`two words: dog's Rover offers "${fill(w.CH39, { name: 'Rover' })}" (CH39); got ${show(r0)}`);
+    if (!r1 || r1.control !== 'add' || r1.controlText !== fill(w.CH40, { name: 'Rover', concept: 'dog' })) wrong.push(`two words: pet's Rover offers "${fill(w.CH40, { name: 'Rover', concept: 'dog' })}" (CH40); got ${show(r1)}`);
+    if (r0 && md(r0.line) !== md(matchLine(dogRover, CTX, WORDS))) wrong.push(`two words: a row's line is matchLine's; got ${show(md(r0.line))}`);
+    if (two.more !== 0) wrong.push(`two words: nothing more; got ${show(two.more)}`);
+    const n = two.newRow || {};
+    const want = { title: fill(w.CH41[0], { name: 'Rover' }), line: fill(w.CH41[1], { concept: 'dog' }), control: fill(w.CH41[2], { name: 'Rover' }), chosen: fill(w.CH41[3], { name: 'Rover' }) };
+    const gotNew = { title: md(n.title), line: md(n.line), control: md(n.control), chosen: md(n.chosen) };
+    if (show(gotNew) !== show(want)) wrong.push(`two words: newRow is CH41's { title, line, control, chosen } (plan, "Function shapes"); want ${show(want)}, got ${show(gotNew)}`);
+  }
+  const one = (kind, word) => {
+    const b = box(answerOf5({ total: 1, matches: [match(KEY_PET_ROVER, 'Rover', { kind, concepts: kind === 'word' ? [C_PET] : [] })] }));
+    const want = fill(w.CH38one, { word, name: 'Rover' });
+    if (!b || md(b.first) !== want) wrong.push(`one ${kind}: first reads ${show(want)} (CH38, one); got ${show(b && md(b.first))}`);
+  };
+  one('word', 'word');
+  one('outside', 'node');
+  one('placeholder', 'node');
+  const mixed = box(answerOf5({ total: 2, matches: [petRover, match(KEY_DOG_ROVER, 'Rover', { kind: 'placeholder' })] }));
+  const mixedWant = fill(w.CH38many, { n: 2, words: 'nodes', name: 'Rover' });
+  if (!mixed || md(mixed.first) !== mixedWant) wrong.push(`a word and a placeholder: "nodes"; want ${show(mixedWant)}, got ${show(mixed && md(mixed.first))}`);
+  // Order: in this concept first, then the rest; each group by name by code point, then by key; no key twice.
+  const k = (n) => `00000000-0000-4000-8000-00000000000${n}`;
+  const order = box(answerOf5({ total: 5, matches: [
+    match(k(5), 'rover', { concepts: [C_PET] }), match(k(4), 'Rover', { concepts: [C_PET] }),
+    match(k(3), 'rover', { concepts: [C_DOG] }), match(k(2), 'Rover', { concepts: [C_DOG] }), match(k(1), 'Rover', { concepts: [C_DOG] }),
+    match(k(1), 'Rover', { concepts: [C_DOG] }),
+  ] }));
+  const wantOrder = [k(1), k(2), k(3), k(4), k(5)];
+  if (!order || show(order.rows.map((r) => r.key)) !== show(wantOrder)) wrong.push(`order: in this concept first (Rover then rover by code point, then by key), then the rest the same way, no key twice; want ${show(wantOrder)}, got ${show(order && order.rows.map((r) => r.key))}`);
+  const many = box(answerOf5({ total: 52, matches: Array.from({ length: 50 }, (_, i) => match(`00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, 'Rover', { concepts: [C_PET] })) }));
+  if (!many || many.more !== 2 || many.rows.length !== 50) wrong.push(`52 matches, 50 on the page: 50 rows and 2 more (X82); got ${show(many && { rows: many.rows.length, more: many.more })}`);
+  if (many && md(many.first) !== fill(w.CH38many, { n: 52, words: 'words', name: 'Rover' })) wrong.push(`52 matches: CH38 counts the total; got ${show(md(many.first))}`);
+  assert(wrong.length === 0, `CL14 (${ADR5} Decision 3, nameBox): ${wrong.join('; ')}`);
+});
+
+test('CL15: nameBox when taken: CH42, the repeat first with Open, no new row, and the repeat counted once', () => {
+  const nameBox = fn(lib('CL15'), 'nameBox', 'CL15', ADR5);
+  const { WORDS } = wordsModule();
+  const w = W5();
+  const box = (a) => nameBox(a, { conceptKey: 'tk-dog', conceptName: 'dog', typed: 'Rover' }, WORDS);
+  const own = match('ffffffff-0000-4000-8000-000000000009', 'Rover', { concepts: [C_DOG] });
+  const pet = match(KEY_PET_ROVER, 'Rover', { concepts: [C_PET] });
+  const wrong = [];
+  const t = box(answerOf5({ total: 2, matches: [pet, own], repeat: own }));
+  const ch42 = fill(w.CH42, { name: 'Rover', concept: 'dog' });
+  if (!t) wrong.push('taken: a box');
+  else {
+    if (t.taken !== true) wrong.push(`taken is true; got ${show(t.taken)}`);
+    if (md(t.first) !== ch42) wrong.push(`first reads ${show(ch42)} (CH42), dog in bold; got ${show(md(t.first))}`);
+    if (!t.rows.length || t.rows[0].key !== own.tapestryKey || t.rows[0].control !== 'open' || t.rows[0].controlText !== fill(w.CH39, { name: 'Rover' })) wrong.push(`the repeat's row comes first and offers "${fill(w.CH39, { name: 'Rover' })}" (CH39); got ${show(t.rows[0])}`);
+    if (show(t.rows.map((r) => r.key)) !== show([own.tapestryKey, KEY_PET_ROVER])) wrong.push(`the repeat is listed once, the rest after it; got ${show(t.rows.map((r) => r.key))}`);
+    if (t.rows[1] && t.rows[1].control !== 'add') wrong.push(`the other Rover still offers Add; got ${show(t.rows[1])}`);
+    if (t.newRow !== null) wrong.push(`no third choice: newRow is null; got ${show(t.newRow)}`);
+    if (t.more !== 0) wrong.push(`nothing more; got ${show(t.more)}`);
+  }
+  // The repeat at the address the name gives, under another name: no match is named Rover, yet the box shows it.
+  const odie = match('ffffffff-0000-4000-8000-00000000000a', 'Rover!', { concepts: [C_DOG] });
+  const alone = box(answerOf5({ total: 0, matches: [], repeat: odie }));
+  if (!alone || alone.taken !== true || md(alone.first) !== ch42 || alone.rows.length !== 1 || alone.rows[0].key !== odie.tapestryKey || alone.more !== 0) {
+    wrong.push(`a repeat that no match holds: taken, CH42, its one row, nothing more; got ${show(alone && { taken: alone.taken, first: md(alone.first), rows: alone.rows.map((r) => r.key), more: alone.more })}`);
+  }
+  // The repeat outside the matches the point of view kept: it is counted, so more stays right.
+  const beside = box(answerOf5({ total: 1, matches: [pet], repeat: odie }));
+  if (!beside || beside.rows.length !== 2 || beside.more !== 0) wrong.push(`a repeat beside one match: two rows, nothing more ({n} is total plus one); got ${show(beside && { rows: beside.rows.map((r) => r.key), more: beside.more })}`);
+  assert(wrong.length === 0, `CL15 (${ADR5} Decisions 3 and 5; story AC5): ${wrong.join('; ')}`);
+});
+
+test('CW4: WORDS holds CH38 to CH42, CH72 and CH73 as the words file gives them, and CH39line as the drawing gives it', () => {
+  const { WORDS } = wordsModule();
+  const ch38 = words('CH38');
+  const want = {
+    CH38: [ch38[0], ch38[ch38.length - 1]], CH39: ONE('CH39'), CH40: ONE('CH40'), CH41: words('CH41'), CH42: ONE('CH42'),
+    CH72: ONE('CH72'), CH73: words('CH73'), CH39line: FRAME,
+  };
+  const wrong = [];
+  for (const [id, v] of Object.entries(want)) {
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], v)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(v)}`);
+  }
+  if (want.CH41.length !== 4 || want.CH73.length !== 2) wrong.push(`the words file's CH41 holds four strings and CH73 two; got ${want.CH41.length} and ${want.CH73.length}`);
+  const drawn = fs.readFileSync(DRAWING, 'utf8').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+  if (!drawn.includes('· made by 9a410c3d… · 0a1b2c3d…')) wrong.push('the NameTaken drawing no longer writes a row line as "{kind} · made by {who} · {key}"');
+  assert(wrong.length === 0, `CW4 (${ADR5} Decision 3, "The new words", and Decision 7): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

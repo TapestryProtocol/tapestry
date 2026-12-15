@@ -39,6 +39,14 @@
  * the Implementer's to write.
  * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for check-elements and "At a glance" does
  * not list it; every other test passes.
+ *
+ * Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Implementation notes; plan
+ * engineering-team/stories/tapestry-explorer-change/5-the-name-is-taken.test-plan.md) adds one graph read, which LK1
+ * guards with countedProblems: GUARDED gains lookup-name. The catalog's §1 row and its name in "At a glance", with the
+ * counts raised, are the Implementer's to write (the ADR lists docs/GRAPH_OPERATIONS_CATALOG.md under "Server"); no
+ * count is pinned here (CC4).
+ * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for lookup-name; every other test passes.
+ * Once the declaration exists and before the row does, CC2 fails too, naming graph lookup-name.
  */
 
 const fs = require('fs');
@@ -67,6 +75,8 @@ const GUARDED = [
   ['DR/FR', 'Graph reads', ['describe-relationship', 'find-relationship-record']],
   ['LL8', 'Graph reads', ['list-node-links']],
   ['DNW/LN', 'Graph reads', ['describe-non-word', 'lookup-nodes']],
+  // Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Implementation notes): lookup-name's suite, LK1.
+  ['LK1', 'Graph reads', ['lookup-name']],
 ];
 
 // ── changed copies of the catalog's text; each throws when its anchor is gone, so a reworded catalog fails loudly ──

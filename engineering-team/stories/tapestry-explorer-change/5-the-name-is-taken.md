@@ -56,5 +56,5 @@ Each handle takes the instance's assistant key, which code resolves at runtime a
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0005-the-name-is-taken.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-change/5-the-name-is-taken.test-plan.md`
 - Review: (filled in after Review phase)

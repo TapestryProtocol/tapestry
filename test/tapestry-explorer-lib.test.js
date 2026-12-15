@@ -278,6 +278,14 @@ test('W2: every string anywhere in WORDS appears among the quoted strings of its
       .replace('{n} fields do not fit', '1 field does not fit')
       .replace('Under each of those fields is', 'Under that field is')
       .replace('Change the {n} fields', 'Change the field'),
+    // ADR tapestry-explorer-change/0005 Decision 3: the frame of a row's line in the box under Name, which has no id in
+    // the words file, quoted from the NameTaken drawing ("Word · an element of dog · made by 9a410c3d… · 0a1b2c3d…").
+    // test/tapestry-explorer-change-lib.test.js CW4 holds it the same way.
+    CH39line: () => {
+      const drawn = fs.readFileSync(path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/NameTaken.dc.html'), 'utf8')
+        .replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+      return drawn.includes('· made by 9a410c3d… · 0a1b2c3d…') ? '{kind} · made by {who} · {key}' : 'the NameTaken drawing no longer writes a row line so';
+    },
   };
   for (const id of ids) {
     if (GAPS[id]) {

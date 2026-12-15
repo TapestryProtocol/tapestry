@@ -570,6 +570,12 @@ const suites = [
   // are in test/operations/graph/create-element.test.js (CE62 to CE64) and update-node.test.js (UN54). Stack-free.
   { file: 'tapestry-explorer-change-lib.test.js' },
   { file: 'tapestry-explorer-new-element.test.js' },
+  // tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005): the name is taken. The box under a new element's
+  // Name (lookup-name's matches, CH38 to CH42, "Add this {name} to {concept}" through add-to-concept, the toast CH72),
+  // rendered in Node through test/helpers/jsxRender.js with a stand-in router and a fake graph. Its pure rules (nameKey,
+  // matchLine, nameBox) are in tapestry-explorer-change-lib.test.js (CL11 to CL15, CW4); the read graph lookup-name has
+  // its own suite under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-name-taken.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under

@@ -58,6 +58,13 @@
  *
  * EXPECTED at Test Design: every test fails. NE1 to NE13 at the stand-in's ToastContext.jsx, which does not exist yet
  * (or, past it, at the missing "New element" control); NE14 at the first missing wiring.
+ *
+ * Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2 and 5; its test plan, "Story 4's
+ * suite") makes the form look the typed name up with graph lookup-name. This suite's fetch answers that read with no
+ * match (kind 'lookup'), so every test here still describes the form as story 4 has it: with no match there is no box,
+ * and the submit guard's lookup sends create-element as before. Each page waits out the lookup's pause before the
+ * globals are restored, so no lookup's timer fires after them. test/tapestry-explorer-name-taken.test.js tests the box.
+ * EXPECTED for story 5: every test here passes, before and after its build.
  */
 
 const fs = require('fs');
@@ -217,6 +224,8 @@ function defaultAnswer(G, call) {
     });
   }
   if (call.kind === 'create') return created(G, call);
+  // Story 5: graph lookup-name finds no node of the typed name, so the form is story 4's.
+  if (call.kind === 'lookup') return ok({ pov: POV, name: q.get('name'), concept: q.get('concept'), wordKey: 'tk-word', total: 0, matches: [], repeat: null, cursor: null });
   return R500;
 }
 
@@ -224,6 +233,7 @@ function kindOf(op, q, method) {
   if (op === 'list-concepts' && q.get('concept')) return 'page';
   if (op === 'list-elements') return q.get('concept') === 'tk-breed' ? 'choices' : 'elements';
   if (op === 'create-element' && method === 'POST') return 'create';
+  if (op === 'lookup-name' && method === 'GET') return 'lookup';
   return { 'check-elements': 'marks', 'describe-concept': 'describe' }[op] || null;
 }
 
@@ -738,7 +748,13 @@ async function withPage(o, body) {
     assert(p.f.unknown.length === 0, `the page asked for an address the test does not serve: ${show(p.f.unknown)}`);
     assert(p.ref.unmatched.length === 0, `an address matched no route: ${show(p.ref.unmatched)}`);
     assert(p.handlerErrors.length === 0, `a press raised an error: ${show(p.handlerErrors.map((e) => firstLine(e && e.message)))}`);
-  } finally { p.restore(); }
+  } finally {
+    // Story 5: a lookup the form scheduled fires LOOKUP_PAUSE after the last keystroke; let it land before the globals go.
+    let pause = 0;
+    try { pause = Number(require(path.join(ROOT, 'src/lib/explorerChange.js')).LOOKUP_PAUSE) || 0; } catch { pause = 0; }
+    if (pause > 0) { await new Promise((r) => setTimeout(r, pause + 50)); await calm(p); }
+    p.restore();
+  }
 }
 
 // ── reading the form, the toast and the panels ───────────────────────────────────────────────────────────────────

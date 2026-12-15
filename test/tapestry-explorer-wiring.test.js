@@ -73,6 +73,9 @@
  * the trail's rules, to S2's aliases. Its reads are ones S4 already lists (list-validation-nodes, now with place, and
  * resolve). EXPECTED NOW (connections #1, pre-implementation): S2 fails on the missing alias '@tapestry/explorerTrail'
  * and its CommonJS include; the other tests pass.
+ * Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2 and 6) adds the box's read,
+ * lookup-name, and the add's write, add-to-concept, to S4's addresses. EXPECTED NOW (change #5, pre-implementation):
+ * S4's address test fails and names those two addresses, which no Explorer file names yet; the other tests pass.
  */
 
 const fs = require('fs');
@@ -145,6 +148,9 @@ const ADDRESSES = [
   // Story tapestry-explorer-change #4 (ADR tapestry-explorer-change/0004 Decisions 3 and 6): the new-element form's read,
   // and the Explorer's first write, create-element, sent by useChange.js alone (WRITER).
   '/api/tapestry/graph/describe-concept', '/api/tapestry/graph/create-element',
+  // Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2 and 6): the box under Name reads
+  // lookup-name; "Add this {name} to {concept}" sends add-to-concept, through useChange.js (WRITER) as every change is.
+  '/api/tapestry/graph/lookup-name', '/api/tapestry/graph/add-to-concept',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.
