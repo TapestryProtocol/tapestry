@@ -55,8 +55,8 @@ const JDT_SET = `fw:json-data-type/sets/${CT.firmwareDefinition().bySlug['json-d
  */
 const FIRMWARE_LIST = Object.freeze({ nodes: [`39998:${S.TA}:nostr-relay`, `39998:${S.TA}:json-data-type`] });
 const PROPERTY = 'fw:property/superset';
-// src/operations/rules/class-thread-acyclic.js at this story's base: the story changes nothing in it (AC1, AC17).
-const RULE_FILE_SHA256 = 'be606f3fc3fe20109f98d6940f53f98d407d0ff4cdae525076be38c296c79a2c';
+// src/operations/rules/class-thread-acyclic.js at this story's base, with one comment since reworded: the story changes nothing in it (AC1, AC17).
+const RULE_FILE_SHA256 = 'b3e246bae2dc8530724521351dc1cd5ef5a4e0ced39ee8dd210bda122261ae71';
 
 // ── the seed, once: every run starts from the same loopGraph(), with the same keys ──
 let SEED = null;
