@@ -109,8 +109,10 @@ async function findByKey(tapestryKey) {
 /**
  * Derive tapestryJSON for a single node.
  * @param {{ tapestryKey: string, uuid: string, labels: string[], elementId?: string, ... }} node
- * @param {{ judge?: object }} [ctx] what a derive pass shares with each node's deriver: one _schemas.js judge, so each
- *   concept's schema is read and compiled once a pass (ADR graph-operations-first-slice/0042 Decision 6)
+ * @param {{ judge?: object, fromGraph?: boolean }} [ctx] what a derive pass shares with each node's deriver: one
+ *   _schemas.js judge, so each concept's schema is read and compiled once a pass (ADR graph-operations-first-slice/0042
+ *   Decision 6). fromGraph: the word deriver builds its base from the node's json tag, never from the stored entry
+ *   (refreshFromGraph below; ADR tapestry-explorer-change/0010 Decision 2)
  * @returns {{ tapestryKey, derivedBy, envelope }|null}
  */
 async function deriveNode(node, ctx = {}) {
@@ -190,6 +192,47 @@ async function deriveAll(label) {
 }
 
 /**
+ * Bring one node's stored Tapestry JSON in line with the graph, after a write changed it (story tapestry-explorer-change
+ * #10, ADR tapestry-explorer-change/0010 Decision 2). It registers the derivers when none are registered.
+ *
+ * The guard (principle 4: neo4j is the self, and the LMDB a cache under it that can hold what exists nowhere else;
+ * BIBLE §29 and §30). It leaves the stored entry exactly as it is, answering kept with why, when:
+ *   1. any json tag of the node holds an lmdb: reference: the entry may be the only copy of that JSON (an offload);
+ *   2. an entry exists whose rebuiltFrom does not start with "derive:": one written through POST /api/tapestry-key/:key,
+ *      by the old offload, or unstamped, whose content may be held nowhere in the graph.
+ * Otherwise it derives the node with fromGraph, so the word deriver builds from the json tag and tapestryOwnSections,
+ * not from the stale entry, and store.put replaces the entry in one step. Nothing is removed first: a derive that throws
+ * leaves the old entry in place, and no reader ever finds no entry.
+ *
+ * @returns {{ outcome: 'refreshed' | 'kept' | 'none' | 'failed', why: string|null }} never throws
+ */
+async function refreshFromGraph(tapestryKey) {
+  try {
+    if (!derivers.size) require('./derivers').registerAll();
+    const node = await findByKey(tapestryKey);
+    if (!node) return { outcome: 'none', why: 'no node has this tapestryKey' };
+    if (!pickDeriver(node.labels || [])) return { outcome: 'none', why: 'no deriver takes this node' };
+    const tags = await runCypher(`
+      MATCH (n) WHERE elementId(n) = $elementId
+      MATCH (n)-[:HAS_TAG]->(tag { type: 'json' })
+      RETURN tag.value AS value
+    `, { elementId: node.elementId });
+    const { isLmdbRef } = require('./tapestry-resolve');
+    if (tags.some((t) => typeof t.value === 'string' && isLmdbRef(t.value))) {
+      return { outcome: 'kept', why: 'its json tag is an lmdb: reference, so the stored entry may be the only copy of that JSON' };
+    }
+    const entry = store.get(tapestryKey);
+    if (entry && !(typeof entry.rebuiltFrom === 'string' && entry.rebuiltFrom.startsWith('derive:'))) {
+      return { outcome: 'kept', why: 'the stored entry was not written by the derive step, so it may hold what the graph does not' };
+    }
+    const done = await deriveNode(node, { fromGraph: true });
+    return done ? { outcome: 'refreshed', why: null } : { outcome: 'none', why: 'the deriver built nothing for this node' };
+  } catch (e) {
+    return { outcome: 'failed', why: String((e && e.message) || e) };
+  }
+}
+
+/**
  * Get a list of registered deriver labels.
  */
 function registeredLabels() {
@@ -201,6 +244,7 @@ module.exports = {
   pickDeriver,
   deriveNode,
   deriveByKey,
+  refreshFromGraph,
   deriveAll,
   registeredLabels,
 };

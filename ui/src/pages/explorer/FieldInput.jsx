@@ -13,28 +13,33 @@ import { ProblemLines } from './ChangeFailure';
  * `note` and `tail` (story tapestry-explorer-change #6; ADR tapestry-explorer-change/0006 Decision 7): with no problem
  * lines, `note` stands as one line under the input with `tail` after it; with problem lines, `tail` ends the last one.
  * The input names the line by aria-describedby whenever one stands; aria-invalid stays with the problem lines alone.
+ *
+ * FieldControl (story tapestry-explorer-change #10; ADR tapestry-explorer-change/0010 Decision 9) is the control, CH28's
+ * hint and the lines under it, with no label around them: FieldInput draws it under its label, and the edit of a word's
+ * fields in a table row whose th holds the label. `group`, given, names Yes and No's radio group by aria-labelledby.
  */
 
 const RequiredLabel = ({ text, required }) => (
-  <>{text}{required ? <> <span className="explorer-field-required">{WORDS.CH16}</span></> : null}</>
+  <>{text}{required ? <> <span className="explorer-field-required">{WORDS.CH16[0]}</span></> : null}</>
 );
 
-export default function FieldInput({ entry, id, value, valueName, onChange, disabled, lines, inputRef, conceptName, onReadStatus, note = null, tail = null }) {
+const linesOf = (id, lines, note) => {
   const has = Array.isArray(lines) && lines.length > 0;
-  const linesId = `${id}-problems`;
-  const lined = has || !!note;
+  return { has, linesId: `${id}-problems`, lined: has || !!note };
+};
+
+export function FieldControl({ entry, id, value, valueName, onChange, disabled, lines, inputRef, conceptName, onReadStatus, note = null, tail = null, labelId = `${id}-label`, group = null }) {
+  const { has, linesId, lined } = linesOf(id, lines, note);
   const invalid = { ...(has ? { 'aria-invalid': 'true' } : {}), ...(lined ? { 'aria-describedby': linesId } : {}) };
   const under = has
     ? <ProblemLines id={linesId} lines={lines} tail={tail} />
     : note ? <p id={linesId} className="body-small explorer-field-note">{note}{tail ? <> {tail}</> : null}</p> : null;
   const cls = has ? 'explorer-input explorer-input-invalid' : 'explorer-input';
-  const labelId = `${id}-label`;
 
   if (entry.input === 'yesno') {
     return (
-      <fieldset className="explorer-change-row explorer-change-yesno" {...(lined ? { 'aria-describedby': linesId } : {})}>
-        <legend className="body-small explorer-field-label"><RequiredLabel text={entry.label} required={entry.required} /></legend>
-        <div className="explorer-change-radios">
+      <>
+        <div className="explorer-change-radios" {...(group ? { role: 'radiogroup', 'aria-labelledby': group } : {})}>
           {['yes', 'no'].map((v, i) => (
             <label key={v} className="explorer-radio body-small">
               <input
@@ -52,7 +57,7 @@ export default function FieldInput({ entry, id, value, valueName, onChange, disa
           ))}
         </div>
         {under}
-      </fieldset>
+      </>
     );
   }
 
@@ -77,14 +82,34 @@ export default function FieldInput({ entry, id, value, valueName, onChange, disa
     control = <input id={id} type="text" className={cls} inputMode={inputMode} value={value || ''} disabled={disabled} onChange={(e) => onChange(e.target.value)} ref={inputRef} autoComplete="off" {...invalid} />;
   }
   return (
+    <>
+      {control}
+      {entry.input === 'date' ? <p className="caption explorer-field-hint">{WORDS.CH28}</p> : null}
+      {under}
+    </>
+  );
+}
+
+export default function FieldInput(props) {
+  const { entry, id, note = null, lines } = props;
+  const { linesId, lined } = linesOf(id, lines, note);
+  const labelId = `${id}-label`;
+
+  if (entry.input === 'yesno') {
+    return (
+      <fieldset className="explorer-change-row explorer-change-yesno" {...(lined ? { 'aria-describedby': linesId } : {})}>
+        <legend className="body-small explorer-field-label"><RequiredLabel text={entry.label} required={entry.required} /></legend>
+        <FieldControl {...props} />
+      </fieldset>
+    );
+  }
+  return (
     <div className="explorer-change-row">
       <label id={labelId} htmlFor={entry.input === 'chooser' ? undefined : id} className="body-small explorer-field-label">
         <RequiredLabel text={entry.label} required={entry.required} />
       </label>
       <div className="explorer-change-control">
-        {control}
-        {entry.input === 'date' ? <p className="caption explorer-field-hint">{WORDS.CH28}</p> : null}
-        {under}
+        <FieldControl {...props} labelId={labelId} />
       </div>
     </div>
   );

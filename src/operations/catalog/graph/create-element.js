@@ -23,6 +23,7 @@ const S = require('./_sets');
 const X = require('./_elements');
 const E = require('./_eventless');
 const N = require('./_nodes');
+const RF = require('./_refresh');
 
 const NOTE = "This element is in this instance's graph only: no event backs it, so only a backup (lifecycle backup) keeps it (BIBLE §30). export nostr is how it is published.";
 
@@ -94,6 +95,11 @@ module.exports = {
   guards: [{ rule: 'element-fits-schema', items: () => [] }, { rule: 'enumerated-value-allowed', items: () => [] }],
   repeatKey: ['concept', 'name'],
 
+  // After the commit: the element's stored Tapestry JSON built from the graph, so it opens with no no-json Fails mark
+  // (ADR tapestry-explorer-change/0010, owner decision 5; _refresh.js).
+  async afterCommit(data) {
+    return RF.refreshed(data, data && data.element && data.element.tapestryKey);
+  },
   async apply(inputs, ctx) {
     const { tx } = ctx;
     const read = (cypher, params) => tx.read(cypher, params);

@@ -99,6 +99,22 @@ The design round (Loom A12.1) gives this story its control, its form, its choose
   - The caption of an enumerated field's button ("one of the elements of {concept}" in EditFields has no id).
 - **Behavior.** Clearing an optional field that takes another concept's elements, since the chooser offers no "none". What an open form does when "Seen from" changes.
 
+## Deviations
+
+Small judgment calls made in Implementation (ADR 0010), one line each:
+
+- **(a) Firmware's form of an enumerated field stands read-only.** Firmware's ENUMERATES link gives the property `enumerates: null`, so `inputOf` would draw a free text input. `describe-section` answers `firmwareEnumerated`, the names of the section's fields that firmware's links enumerate (from `schemaFieldsOf`, empty unless `fields` is yes), and `editRows` takes those fields as `readOnly`: the row shows the value as the card reads it, with no input.
+- **(b) `describe-section` reads the store for a word whose json tag is an `lmdb:` pointer.** The ADR says the read never reads the store; but `update-node` resolves such a tag through the store (`F.readJson`) and answers `unreadable-json` when the entry is missing. To agree with it, the read for one of the instance's own words goes through `M.readNode` and `F.readJson` too, and answers `unreadable-json` for `fields` and `rename` where `update-node` would refuse.
+- **`describe-section`'s order.** `not-installed` is refused (409), as every read of the catalog refuses it, rather than answered as a code. `unknown-concept` is checked right after the node, before the node's kind is judged.
+- **One helper for the three writes.** `src/operations/catalog/graph/_refresh.js` holds the `afterCommit` work `update-node`, `create-element` and `add-to-concept` share. The outcome `none` (no node, or no deriver) leaves the answer as apply gave it, and the old "until cache rebuild (to come)" sentence is gone from both notes.
+- **`sectionEdit`'s name** falls back to the section's `name` when the answer's node carries none.
+- **`answerOf` keeps `concepts` on a refusal.** Decision 8 names CH49's `{concept}` from the refusal's `concepts`, and `answerOf` passed only `input` and `holder`; it now also passes `concepts` when the body holds a list. The concept seen from stands in when the list names no concept of the word.
+- **The Fields card's head row stands only for a reader who may change.** For every other reader the card keeps its bare `h2` "Fields" with its status region right after it, as the fields suite reads it; the head row `.explorer-fields-head` is drawn for the owner and an admin.
+- **The list of link names reads again when its keys change.** After a save that chose another element, the card's link names are read again (WordFields' links read follows the keys, not only whether there are any), so the new element shows as a link.
+- **CH258 stays until a save builds the word.** The ADR's "until the page next reads" can't hold, since every save reads the page again; the line stays through that read and goes on a save whose answer says the stored copy was built, or when the reader leaves the page.
+- **`useSourceNames` is exported from `NewElementForm.jsx`,** so the edit names a chooser's concept (CH255, CH257, CH31) as the new-element form does.
+- **ChangeForm's sentence under the title** is the prop `under`; `footEnd` and `footNote` stand empty in this story.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/10-edit-a-word.test-plan.md`

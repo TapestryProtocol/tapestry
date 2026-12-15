@@ -416,7 +416,7 @@ const WORDS = {
   // element, said of one field, approved at the design gate.
   CH1: "New element",
   CH15: ["New element of {concept}", "Editing {name}'s fields", "New concept"],
-  CH16: "· required",
+  CH16: ["· required", "required"],
   CH17: ["Its slug will be {slug}, made from the name.", "· made from the name"],
   CH26: ["Make {name}", "Make a new {name}", "Save {name}", "Make {concept}"],
   CH27: "Cancel",
@@ -438,6 +438,26 @@ const WORDS = {
   CH63: "The elements of the concept **{concept}** will show here. Press “New element” to make the first one.",
   CH64: ["Close", "Close the notice that {name} was saved"],
   CH44one: "1 field does not fit the JSON Schema of the concept **{concept}**. Under that field is what the JSON Schema requires. Change the field and make {name} again.",
+  // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 10): editing a word, each as the words
+  // file holds it. CH49 and CH258 are [title, sentence] and [after a change, after none]; CH44oneEdit is CH44's form
+  // for one field in an edit, quoted from its Fill slots cell (owner decision 3).
+  CH3: "Edit {name}'s fields",
+  CH21: "{name} was made by {public key}. Your changes extend the JSON that {public key} published, in this graph only. Their published JSON does not change.",
+  CH22: "Only {public key}, who made {name}, can rename {name}.",
+  CH33: "**Saved.** Your change to {name} was saved.",
+  CH46: "Save anyway",
+  CH49: ["{name} keeps its name","Another element of **{concept}** is already named {new name}. Choose another name."],
+  CH51: "{name} was made by {public key}. Only {public key} can change {name}.",
+  CH250: "{public key} made {name} and published the section {concept key} in {name}'s JSON. Only {public key} can change the fields in the section {concept key}.",
+  CH251: "{name} comes with the firmware, and the firmware gives {name} the section {concept key}. Only a change to the firmware changes the fields in the section {concept key}.",
+  CH252: "{name} comes with the firmware. Your changes extend the JSON that the firmware gives {name}, in this graph only. The firmware's own JSON does not change.",
+  CH253: "{name} comes with the firmware, so only a change to the firmware renames {name}.",
+  CH254: "**Needs a change:** a word's name needs a letter or digit, at most 200 characters, and no control character or character that draws nothing.",
+  CH255: "one of the elements of {concept}",
+  CH256: "Clear {field}",
+  CH257: "Choose an element of {concept}",
+  CH258: ["Your change to {name} is saved in the graph. The Explorer could not build {name} after the save. Until {name} is built again, this card and the mark read {name}'s Tapestry JSON from before the change. “Edit {name}'s fields” opens with the saved values.","The Explorer could not build {name}. Until {name} is built again, this card and the mark read {name}'s Tapestry JSON, which can differ from the graph. “Edit {name}'s fields” opens with the values in the graph."],
+  CH44oneEdit: "1 field does not fit the JSON Schema of the concept **{concept}**. Under that field is what the JSON Schema requires. Change the field and save again, or save {name} now anyway and fix the field later.",
   // Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decision 3): the box under Name. CH38 is
   // [many, one], its fill words ("words", "nodes") left out; CH41 is [title, line, control, chosen]. CH39line, a row's
   // line, has no id in the words file: it is quoted from the NameTaken drawing.

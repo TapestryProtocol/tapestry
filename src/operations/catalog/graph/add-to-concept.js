@@ -32,6 +32,7 @@ const E = require('./_eventless');
 const N = require('./_nodes');
 const M = require('./_memberships');
 const Sch = require('./_schemas');
+const RF = require('./_refresh');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const own = (o, k) => isObject(o) && Object.prototype.hasOwnProperty.call(o, k);
@@ -94,7 +95,7 @@ module.exports = {
         copies: { type: 'array', items: { type: 'string' }, description: "The node properties this call set for its concepts' marked fields, such as dog_breed" },
         skipped: F.SKIPPED,
         letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did" },
-        cacheOutOfDate: { type: 'boolean', description: 'Whether this call changed a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)' },
+        cacheOutOfDate: { type: 'boolean', description: "Whether the node's stored copy (its Tapestry JSON in the store) may still differ from it after this call: true when the derive step could not build it again from the graph, or kept an entry that may hold what the graph does not" },
         note: { type: 'string', description: 'When it changed: where the change is kept, and what its letter and cached copy now say' },
         change: CHANGE_ENTRY,
       },
@@ -107,6 +108,11 @@ module.exports = {
   guards: [{ rule: 'element-fits-schema', items: () => [] }, { rule: 'enumerated-value-allowed', items: () => [] }],
   repeatKey: ['node', 'concept', 'set'],
 
+  // After the commit: the node's stored Tapestry JSON built again from the graph (ADR tapestry-explorer-change/0010,
+  // owner decision 5; _refresh.js).
+  async afterCommit(data, inputs) {
+    return RF.refreshed(data, inputs.node);
+  },
   async apply(inputs, ctx) {
     const { tx } = ctx;
     const read = (cypher, params) => tx.read(cypher, params);
@@ -286,7 +292,6 @@ module.exports = {
     if (kept === 'beside') notes.push(M.say.keptBeside(facts));
     if (letterOutOfDate) notes.push(`Its letter, ${facts.uuid}, now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did.`);
     if (tolerated.length) notes.push(M.say.toleratedNote(concept));
-    if (cacheOutOfDate) notes.push("The derive step made a cached copy of its JSON before this change (tapestryJsonUpdatedAt), so readers of the cache, such as the node's JSON page, may see the old one until cache rebuild (to come).");
     const { TERM } = S.aliases();
     const changes = [
       ...(linking ? [{ change: 'membership-added', type: TERM, from: anchor, to: key, node: key, concept: concept.key }] : []),

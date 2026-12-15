@@ -3072,3 +3072,107 @@
   max-width: var(--container-prose);
   color: var(--text-body);
 }
+
+/* Editing a word's fields (tapestry-explorer-change #10; ADR tapestry-explorer-change/0010 Decision 9), built to
+   EditWord.dc.html's own CSS, tokens only, no motion. None of these hangs off the new-thing form's box classes. */
+/* The reading head: "Fields" and "Edit {name}'s fields" at its right end (EditWord.dc.html:95-96). */
+.explorer .explorer-fields-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+}
+.explorer .explorer-fields-head > h2 {
+  margin: var(--space-2) 0;
+}
+/* CH250, CH251 and CH258, under the head (EditWord.dc.html:100-101). */
+.explorer .explorer-fields-why {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  color: var(--text-body);
+}
+/* The edit's head: its title and the sentence under it (EditWord.dc.html:117-119). */
+.explorer .explorer-edit-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+.explorer .explorer-edit-head > h2,
+.explorer .explorer-edit-head > p {
+  margin: 0;
+}
+.explorer .explorer-edit-form {
+  margin: 0;
+}
+.explorer .explorer-edit-table th,
+.explorer .explorer-edit-table td {
+  white-space: normal;
+}
+.explorer .explorer-edit-field {
+  font-weight: var(--font-weight-semibold);
+}
+/* The inputs, the drawing's .inp, and one with a problem (EditWord.dc.html:22-23). */
+.explorer .explorer-edit-form .explorer-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid hsl(var(--muted-foreground));
+  border-radius: var(--radius-md);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font: 500 14px/20px var(--font-sans);
+}
+.explorer .explorer-edit-form .explorer-input[aria-invalid="true"],
+.explorer .explorer-edit-form .explorer-chooser-button[aria-invalid="true"] {
+  border: 2px solid hsl(var(--foreground));
+}
+/* The text area keeps its own padding (EditWord.dc.html:148). */
+.explorer .explorer-edit-form .explorer-textarea {
+  height: auto;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+}
+/* A value from another concept: its button and "Clear {field}" side by side (EditWord.dc.html:30, .ew-pair). */
+.explorer .explorer-edit-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* The lines under an input (EditWord.dc.html:31, .ew-line). */
+.explorer .explorer-edit-form .explorer-problems,
+.explorer .explorer-edit-form .explorer-field-hint {
+  margin: var(--space-1) 0 0;
+}
+/* The foot: the filled button and Cancel, a hairline above (EditWord.dc.html:180-181). */
+.explorer .explorer-edit-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  border-top: 1px solid hsl(var(--border));
+}
+.explorer .explorer-edit-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-edit-foot-end {
+  margin-left: auto;
+}
+/* Under 1024 px the rows stack (the card's own table rule) and the pair stands in a column (EditWord.dc.html:40-45). */
+@media (max-width: 1023px) {
+  .explorer .explorer-edit-pair {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .explorer .explorer-edit-pair .explorer-chooser-wrap,
+  .explorer .explorer-edit-pair .explorer-chooser-button {
+    width: 100%;
+  }
+}
