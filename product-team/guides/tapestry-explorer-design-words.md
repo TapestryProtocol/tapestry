@@ -35,7 +35,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X243 | 5 |
-| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH73 | 4.9 |
+| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH143; CH250 to CH257 (story 10 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279) | 4.9 |
 | L | twenty-five more strings, numbered on their own: eleven accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L25 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
@@ -605,7 +605,7 @@ Every rule of section 2 holds. Three more hold here:
 | CH21 | under the title of an edit of another author's word | "{name} was made by {public key}. Your changes extend the JSON that {public key} published, in this graph only. Their published JSON does not change." | {public key}: its first 8 characters and "…" |
 | CH22 | under the name of another author's word, in an edit | "Only {public key}, who made {name}, can rename {name}." | as CH21 |
 | CH23 | label of a new field's name | "New field" | none |
-| CH24 | label of a new field's choice, and its options | "Holds" · "text" · "a number" · "a date" · "yes or no" · "a link by key" | none |
+| CH24 | label of a new field's choice, and its options | "Holds" · "text" · "a number" · "a date" · "yes or no". "a link by key" left on 2026-12-15 (story 17 of the change epic, owner's decision 3): nothing in a JSON Schema would tell the Explorer later that a field holds links by key, and it returns with the chooser over the whole graph (Loom A12.10) | none |
 | CH25 | under a new field's row | "A new field becomes a property of the concept **{concept}**, so every element of **{concept}** can hold {field}." | {field}: the new field's name |
 | CH26 | the form's filled button | "Make {name}" · "Make a new {name}" · "Save {name}" · "Make {concept}" | the name as typed, or the node's name |
 | CH27 | after the filled button | "Cancel" | none |
@@ -754,6 +754,32 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH141 | CH87 before all three parts are chosen, disabled | "Add the relationship" | none |
 | CH142 | the row of a delete confirm card that counts the tags that go | "1 tag" · "{n} tags", followed by the tags' names when the dry run gives them: "1 tag: pet" | {n}: the tag count |
 | CH143 | the caption of the chooser of a concept's superset and sets (CH104, CH114, CH129) | "The sets of the concept **{concept}**, and its superset." | {concept}: the concept |
+
+**Editing a word, and a new field from a word** (2026-12-15, the design addition for stories 10 and 17 of the change epic, Loom A12.8). The design guide's subsection "Editing a word, and a new field from a word" says where each stands. {public key} is cut to 8 characters and "…", in mono; {concept key} is the section's name, in mono.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH250 | under the head of the Fields card, in place of "Edit {name}'s fields" (CH3), on another author's word whose section of the concept seen from only the author's letter holds | "{public key} made {name} and published the section {concept key} in {name}'s JSON. Only {public key} can change the fields in the section {concept key}." | {name}: the word's name. Real: 9a410c3d… made Rover and published the section `dog` in Rover's JSON |
+| CH251 | the same place, on one of firmware's own elements whose section of the concept seen from only firmware's file holds | "{name} comes with the firmware, and the firmware gives {name} the section {concept key}. Only a change to the firmware changes the fields in the section {concept key}." | as above |
+| CH252 | under the title of an edit of one of firmware's own elements: firmware's form of CH21 | "{name} comes with the firmware. Your changes extend the JSON that the firmware gives {name}, in this graph only. The firmware's own JSON does not change." | as above |
+| CH253 | under the name of one of firmware's own elements, in an edit: firmware's form of CH22 | "{name} comes with the firmware, so only a change to the firmware renames {name}." | as above |
+| CH254 | under the Name input of an edit, for `bad-name` | "**Needs a change:** a word's name needs a letter or digit, at most 200 characters, and no control character or character that draws nothing." | none |
+| CH255 | the caption under the field name of a field whose values come from another concept's elements, in an edit | "one of the elements of {concept}" | {concept}: the concept whose elements the field takes. Real: breed |
+| CH256 | after the button of an optional field whose values come from another concept's elements, when the field holds a value | "Clear {field}" | {field}: the field's name. Real: Clear breed |
+| CH257 | that button, when the field holds no value | "Choose an element of {concept}" | as CH255 |
+| CH265 | the label of the new field's value input, until the new field has a name; then the label is the name as typed, in mono | "Value for {name}" | {name}: the word's name |
+| CH266 | the toast after a save that added a field, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {field} is now a property of the concept **{concept}**, and your change to {name} was saved." | {field}: the new field's name; {concept}: the concept seen from. Real: adopted, dog, Rover |
+| CH267 | the toast when only the field was added, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {field} is now a property of the concept **{concept}**. Every element of **{concept}** can hold {field}." | as above |
+| CH268 | the title of the failure panel when the field was added and the word's fields were not saved | "{name}'s fields are not saved" | as above |
+| CH269 | the first sentence of that panel, before the refusal's own sentence | "{field} is now a property of the concept **{concept}**, and stays one." | as above |
+| CH270 | under the "New field" input, when the form already shows a field of that name | "**Needs a change:** this form already has a field named {field}. Choose another name, or fill in {field} above." | {field}: the name as typed |
+| CH271 | under the "New field" input, for `bad-name` | "**Needs a change:** a field's name needs a letter or digit, at most 200 characters, and no control character or character that draws nothing." | none |
+| CH272 | under the "New field" input, for `name-in-use` | "**Needs a change:** the concept **{concept}** already has a property named {field} that holds something else. Choose another name." | as CH270 |
+| CH273 | under the "New field" input, when the new field has a value and no name | "**Needs a change:** the new field needs a name." | none |
+| CH274 | the sentence of the failure panel when the new field is refused, under "Not saved" (CH43) | "The new field needs a change, so nothing was saved. Under “New field” is what to change." | none |
+| CH275 | under the edit form's buttons, in place of "Add a field to {concept}" (CH4), for a concept this instance did not make | "{author} made the concept **{concept}**, so the Explorer cannot add a field to the concept **{concept}**." | {author}: as in CH70 |
+| CH276 | the same place, for a concept that comes with the firmware | "The concept **{concept}** comes with the firmware, so only a change to the firmware adds a field to the concept **{concept}**." | as above |
+| CH277 | the accessible name of "Close" (CH64) in the toast CH267 | "Close the notice about the new field {field}" | as CH266 |
 
 **First-version strings in Phase 2.** For a reader who sees change controls, three strings take these forms.
 
