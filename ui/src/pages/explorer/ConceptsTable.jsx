@@ -6,6 +6,7 @@ import {
   sitsUnderParts, sitsUnderText,
 } from '@tapestry/explorerConcepts';
 import { readView, withView } from '@tapestry/explorerTable';
+import { canChange } from '@tapestry/explorerChange';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import Parts from './Parts';
@@ -14,6 +15,7 @@ import Skeleton from './Skeleton';
 import { isGraphFailure } from '@tapestry/explorerFailure';
 import FailurePanel from './FailurePanel';
 import GraphFailurePanel from './GraphFailurePanel';
+import NewConceptForm from './NewConceptForm';
 import NothingToShow from './NothingToShow';
 import { readAll } from './readAll';
 import { buildTableListSnapshot, usePanels } from './PanelsContext';
@@ -39,6 +41,13 @@ import { buildTableListSnapshot, usePanels } from './PanelsContext';
  * A Name cell is a link to the concept's "Overview" when its row has a superset. In a "Sits under" cell each bold
  * concept name is a link to that concept's "Overview", and the bold "word" a link to the word's, through the
  * placement answer's `word`.
+ *
+ * Making a concept (tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decisions 5 and 10). For a reader
+ * the operations let write (canChange: the owner and an admin), the card's head holds "New concept" (CH2) at its right
+ * end, in every body state. Pressed, the form (NewConceptForm) opens under the head, above the status line and the
+ * body, and the control hides until it closes; Cancel returns focus to it. An empty table reads CH158 in L16's body for
+ * that reader; any other reader keeps L16. ConceptsPage renders this table for the whole graph alone, so no tapestry
+ * shows the control.
  */
 
 const LIST = '/api/tapestry/graph/list-concepts';
@@ -53,8 +62,20 @@ const NOUN = { one: WORDS.L20[1], many: WORDS.L20[0], thing: FILLS.thing, things
 const nameOf = (row) => (typeof row.name === 'string' && row.name !== '' ? row.name : null);
 const descriptionOf = (row) => (typeof row.description === 'string' && row.description !== '' ? row.description : null);
 
-export default function ConceptsTable({ onReadStatus, onGraphFailure }) {
+export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
   const { link } = useTrailLinks();
+  const canWrite = canChange('owner-and-admins', role);
+  const [formOpen, setFormOpen] = useState(false);
+  const [focusBack, setFocusBack] = useState(false);
+  const newControl = useRef(null);
+  // Focus returns to "New concept" once the form has closed.
+  useEffect(() => {
+    if (focusBack && !formOpen && newControl.current) { newControl.current.focus(); setFocusBack(false); }
+  }, [focusBack, formOpen]);
+  const closeForm = useCallback(() => {
+    setFormOpen(false);
+    setFocusBack(true);
+  }, []);
   const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const [names, setNames] = useState(NAMES.reading);
   const [namesFailure, setNamesFailure] = useState(null);
@@ -239,7 +260,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure }) {
       ? <GraphFailurePanel failure={namesFailure} onTryAgain={readNames} />
       : <FailurePanel title={fill(WORDS.X43, { name: FILLS.concepts })} onTryAgain={readNames} />;
   } else if (names === NAMES.empty) {
-    body = <NothingToShow title={WORDS.L16.title} body={fill(WORDS.L16.body, { graph: FILLS.graph })} />;
+    body = <NothingToShow title={WORDS.L16.title} body={canWrite ? WORDS.CH158 : fill(WORDS.L16.body, { graph: FILLS.graph })} />;
   } else if (names === NAMES.in && !shows && choiceUnread) {
     body = <FailurePanel title={fill(WORDS.X43, { name: FILLS.counts })} onTryAgain={readPlacement} />;
   } else if (!shows) {
@@ -273,7 +294,13 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure }) {
 
   return (
     <Card className="explorer-table-card">
-      <p className="explorer-table-head body-small">{WORDS.CP1}</p>
+      <div className="explorer-change-head">
+        <p className="explorer-table-head body-small">{WORDS.CP1}</p>
+        {canWrite && !formOpen ? (
+          <button ref={newControl} type="button" className="explorer-text-control body-small" onClick={() => setFormOpen(true)}>{WORDS.CH2}</button>
+        ) : null}
+      </div>
+      {formOpen ? <NewConceptForm onReadStatus={onReadStatus} onClose={closeForm} /> : null}
       <p role="status" className="explorer-status body-small">{captionOn && reading ? WORDS.X85[0] : null}</p>
       {body}
     </Card>

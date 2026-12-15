@@ -149,7 +149,12 @@ function storedLabelMeanings() {
   return meanings;
 }
 // Ids whose words stand outside a table of strings, each with where they stand (W2 allows these for the id).
-const ELSEWHERE = { B27: { where: 'section 6.1\'s table', read: storedLabelMeanings } };
+const ELSEWHERE = {
+  B27: { where: 'section 6.1\'s table', read: storedLabelMeanings },
+  // Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008 Decision 10): "Move" (CH95) has its accessible
+  // name in its "Where it stands" column, the last string quoted there.
+  CH95: { where: 'its "Where it stands" column, which ends with its accessible name', read: () => quoted(wordsFile().rows.get('CH95').cells['Where it stands']).slice(-1) },
+};
 
 /** B1, section 6.3 item 4: the destination links of the account menu, in order. */
 function destinationLinksInWordsFile() {

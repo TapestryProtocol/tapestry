@@ -10,6 +10,13 @@
  * "A node whose name it is" is graph resolve's (src/operations/resolve.js, NAMED), over every keyed node that is not a
  * change entry, an event's tag node or a person node. The repeat is found by _elements.js's findRepeat at the address
  * plainAddress gives, the same calls create-element makes, outside the point of view.
+ *
+ * With of=concepts (story tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decisions 2 and 3), the
+ * matches are the keyed concept headers whose singular or plural, read by _concepts.js's headerOf rule, is the name,
+ * case aside, each judged by the point of view and carrying its names and whether firmware made it; the name is cleaned
+ * and checked as create-concept checks it; and the repeat is the concept create-concept would answer already-exists
+ * with, found by K.repeatOf, the function create-concept calls. The box under a new concept's Name reads it. Node mode
+ * is unchanged.
  */
 
 const graph = require('../../graph');
@@ -48,8 +55,22 @@ const MATCH_SCHEMA = {
       items: { type: 'object', required: ['tapestryKey', 'name'], properties: { tapestryKey: { type: 'string' }, name: { type: 'string', nullable: true } } },
     },
     inConcept: { type: 'boolean', nullable: true, description: 'Whether it is in the concept given; null when no concept is given' },
+    names: {
+      type: 'object',
+      description: 'With of=concepts only: the concept\'s singular and plural names, its names tag, else its JSON\'s oNames, else the header\'s name for the singular; a form it holds nowhere is empty',
+      properties: { singular: { type: 'string' }, plural: { type: 'string' } },
+    },
+    firmware: { type: 'boolean', description: "With of=concepts only: whether it is firmware's own concept" },
   },
 };
+
+/** Concept mode's headers: every keyed concept header, once, judged by the point of view, as graph list-concepts reads them. */
+const HEADERS = `MATCH (n:TapestryNode)
+     WHERE (n:ConceptHeader OR n:ListHeader) AND n.tapestryKey IS NOT NULL AND n.tapestryKey <> '' AND n.tapestryKey <> '{}'
+     WITH DISTINCT n
+     ${R.trust('n')}
+     WHERE counts
+     RETURN ${R.nodeColumns('n')}, CASE WHEN ${PLACEHOLDER} THEN 'placeholder' END AS rawKind`;
 
 module.exports = {
   group: 'graph',
@@ -61,10 +82,12 @@ module.exports = {
     "Every node whose name (its tapestryValue, else its name property) is `name`, case aside, with the name's extra white space cleaned as graph create-element cleans it; never a name that holds it or that it holds. A change entry, an event's tag node, a person node and a node with no tapestryKey are never matches. The whole graph is read, not one tapestry.",
     "Each match is { tapestryKey, name, address, author, own }, with its Explorer `kind` (placeholder, word or outside), its `concepts` as { tapestryKey, name }, and `inConcept`: whether it is in `concept`, or null when no concept is given. `wordKey` is the concept word's tapestryKey, null when the graph has none. `matches` come up to `limit` a page in tapestryKey order; pass the answer's `cursor` for the next page. `total` counts every match the point of view kept.",
     "Read from a point of view: the owner's by default; `pov=everyone` counts every author's. With `concept`, `repeat` is the element graph create-element would answer `already-exists` with for this name in that concept (this instance's own element of it, by name or at the address the name gives), with the same facts as a match, whatever the point of view; null when there is none or no concept is given. Use it before graph create-element to see whether a node of that name already exists.",
+    "With `of=concepts`, the matches are the concepts of the graph whose singular or plural name is `name`, case aside: each keyed concept header, as graph list-concepts lists them, judged by the point of view; a word that is not a concept is never a match. The name is cleaned and checked as graph create-concept checks it, and refused `bad-name` in its words. Each match also carries `names` { singular, plural } and `firmware`: whether it is firmware's own concept. `repeat` is the concept graph create-concept would answer `already-exists` with for the name, found by the same function, whatever the point of view; null when there is none. `concept` is not taken with it (`invalid-input`). Use it before graph create-concept to see whether a concept of that name already exists.",
   ].join('\n\n'),
   inputs: {
     name: { schema: { type: 'string', maxLength: 1000 }, required: true, description: 'The name to look up, such as Rover (trimmed, its white space folded; up to 200 characters)' },
     concept: { schema: { type: 'string', pattern: N.KEY_PATTERN }, description: "A concept header's tapestryKey: the concept a new element would be made in, for `inConcept` and `repeat`" },
+    of: { schema: { type: 'string', enum: ['nodes', 'concepts'], default: 'nodes' }, description: 'nodes (the default): every node of the name; concepts: the concepts whose singular or plural is the name, and the concept graph create-concept would answer already-exists with' },
     pov: R.POV_INPUT,
     limit: R.LIMIT_INPUT,
     cursor: R.CURSOR_INPUT,
@@ -89,6 +112,7 @@ module.exports = {
   refusals: [X.BAD_NAME, F.UNKNOWN_CONCEPT, R.UNKNOWN_POV, R.INVALID_CURSOR],
 
   async run(inputs) {
+    if (inputs.of === 'concepts') return conceptsRun(inputs);
     // The name is cleaned and checked as create-element cleans it, before anything is read.
     const name = X.cleanName(inputs.name);
     const limit = inputs.limit;
@@ -169,3 +193,71 @@ module.exports = {
     };
   },
 };
+
+/** lookup-name with of=concepts (ADR tapestry-explorer-change/0015 Decisions 2 and 3). */
+async function conceptsRun(inputs) {
+  if (typeof inputs.concept === 'string' && inputs.concept) {
+    throw refusal('invalid-input', "'concept' is not taken with of=concepts: a new concept is made in no concept.", { input: 'concept' });
+  }
+  // The name is cleaned and checked as create-concept checks it, before anything is read: bad-name in its words.
+  const { name } = K.cleanInputs({ name: inputs.name });
+  const limit = inputs.limit;
+  if (!Number.isInteger(limit) || limit < 1) throw new Error(`${READ}'s limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
+  const read = (cypher, params) => graph.read(cypher, params);
+  const pov = await R.resolvePov(read, inputs.pov);
+  // The mode is in the scope, so a cursor of one mode is refused in the other.
+  const scope = R.scopeOf([name.toLowerCase(), null, pov.name, 'concepts']);
+  const after = inputs.cursor ? R.decodeCursor(READ, scope, inputs.cursor, (p) => typeof p === 'string' && KEY.test(p)) : null;
+
+  // The names may be in an lmdb: ref, so the match is made here, after the headers and their names are read.
+  const rows = (await read(HEADERS, R.trustParams(pov))).filter((r) => typeof r.tapestryKey === 'string');
+  const namesOf = new Map((await K.headersByKey(read, rows.map((r) => r.tapestryKey))).map((h) => [h.key, h.names]));
+  const lower = name.toLowerCase();
+  const isNamed = (n) => !!n && [n.singular, n.plural].some((x) => typeof x === 'string' && x.toLowerCase() === lower);
+  const matched = rows.filter((r) => isNamed(namesOf.get(r.tapestryKey))).sort((a, b) => (a.tapestryKey < b.tapestryKey ? -1 : a.tapestryKey > b.tapestryKey ? 1 : 0));
+  const total = matched.length;
+  const page = R.pageOf(matched.filter((r) => after === null || r.tapestryKey > after), limit, (last) => R.encodeCursor(READ, scope, last.tapestryKey));
+
+  // The repeat: create-concept's own rule, outside the point of view.
+  let repeatRow = null;
+  const ta = K.assistant();
+  const found = ta ? K.repeatOf(await K.ownConcepts(read), name, ta) : null;
+  if (found && typeof found.key === 'string') {
+    repeatRow = matched.find((r) => r.tapestryKey === found.key) || null;
+    if (!repeatRow) {
+      const [row] = await read(
+        `MATCH (n:TapestryNode {tapestryKey: $key})
+     RETURN ${R.nodeColumns('n')}, CASE WHEN ${PLACEHOLDER} THEN 'placeholder' END AS rawKind
+     LIMIT 1`,
+        { key: found.key },
+      );
+      repeatRow = row && typeof row.tapestryKey === 'string' ? row : { tapestryKey: found.key, name: found.name, address: found.uuid, author: ta, rawKind: null };
+    }
+    if (!namesOf.has(found.key)) namesOf.set(found.key, found.names);
+  }
+
+  const keys = [...new Set([...page.items.map((r) => r.tapestryKey), ...(repeatRow ? [repeatRow.tapestryKey] : [])])];
+  const conceptMap = keys.length ? await conceptsOf(read, keys) : new Map();
+  const matchOf = (row) => {
+    const concepts = conceptMap.get(row.tapestryKey) || [];
+    const kind = row.rawKind === 'placeholder' ? 'placeholder' : concepts.length > 0 ? 'word' : 'outside';
+    const n = namesOf.get(row.tapestryKey) || {};
+    const node = R.nodeOf(row, pov.own);
+    return { ...node, kind, concepts, inConcept: null, names: { singular: n.singular || '', plural: n.plural || '' }, firmware: K.isFirmware(node.address) === true };
+  };
+
+  const word = K.firmwareUuid('word');
+  const wordRows = word ? await read(WORD, { word }) : [];
+  const wordKey = wordRows.length && typeof wordRows[0].key === 'string' ? wordRows[0].key : null;
+
+  return {
+    pov: povSummary(pov),
+    name,
+    concept: null,
+    wordKey,
+    total,
+    matches: page.items.map(matchOf),
+    repeat: repeatRow ? matchOf(repeatRow) : null,
+    cursor: page.cursor,
+  };
+}

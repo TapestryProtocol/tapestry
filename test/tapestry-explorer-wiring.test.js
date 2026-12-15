@@ -80,6 +80,9 @@
  * update-property, to S4's addresses (its read, describe-properties, Advanced already sends). EXPECTED NOW (change #6,
  * pre-implementation): S4's address test fails and names /api/tapestry/graph/update-property, which no Explorer file
  * names yet; the other tests pass.
+ * Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008) adds list-relationship-types, add-relationship,
+ * remove-relationship and batch to S4's addresses. EXPECTED NOW (change #8, pre-implementation): S4's address test
+ * fails and names those four, which no Explorer file names yet; the other tests pass.
  */
 
 const fs = require('fs');
@@ -161,6 +164,15 @@ const ADDRESSES = [
   // Story tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007 Decisions 1 and 5): a word's page asks
   // delete-node's dry run whether "Delete {name}…" shows, and the confirm card sends it, both through useChange.js (WRITER).
   '/api/tapestry/graph/delete-node',
+  // Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008 Decisions 1 and 5 to 8): a word's Relationships
+  // tab reads list-relationship-types for which rows take a control, the chooser over the whole graph reads
+  // search-explorer (listed above), and the tab sends add-relationship, remove-relationship and a move's batch through
+  // useChange.js (WRITER).
+  '/api/tapestry/graph/list-relationship-types', '/api/tapestry/graph/add-relationship', '/api/tapestry/graph/remove-relationship',
+  '/api/tapestry/graph/batch',
+  // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decisions 5 and 8): "New concept" on the whole
+  // graph's Concepts table sends create-concept, through useChange.js (WRITER); its box reads lookup-name, listed above.
+  '/api/tapestry/graph/create-concept',
   // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decisions 6 and 8): a concept's rename form sends
   // update-concept, and its confirm card delete-concept's dry run and delete, through useChange.js (WRITER).
   '/api/tapestry/graph/update-concept', '/api/tapestry/graph/delete-concept',
