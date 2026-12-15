@@ -161,6 +161,9 @@ function W() {
     // Story #2: the fifth cell of a row the fake places under no other concept, its bold marks taken out.
     X91: words('X91')[0].split('**').join(''),
     L16: { title: words('L16')[0], body: words('L16')[1] },
+    // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decisions 5 and 10): the owner's and an admin's
+    // Concepts card holds "New concept" (CH2) in its head, and their empty table reads CH158 in place of L16's body.
+    CH2: words('CH2')[0], CH158: words('CH158')[0],
     FILLS: {
       concepts: X85.slice('Reading '.length, -1), // "the concepts of this graph": X85's first string, as the story ties them
       counts: words('B34', 'Words')[1], // "the counts"
@@ -1521,10 +1524,13 @@ test('P16: while the names read is held, a role="status" element holds X85 and n
     // A string counts as one of these texts when it stands inside an element whose whole visible text is that text, so
     // inline markup inside a text (the kind word set semibold) is no extra text.
     // Story tapestry-explorer-nodes #1 and tapestry-explorer-search-tapestries #3: the tabs of X172 stand under the title.
-    const allowed = [w.K1.kind, w.K1.title, ...w.X172, w.CP1, w.X85, ...w.X86];
+    // Story tapestry-explorer-change #15: the owner (this page's reader) also has "New concept" (CH2) in the card's head,
+    // as a button, never as text in a skeleton row.
+    assert(buttonsReading(main, w.CH2).length === 1, `P16: the owner's Concepts card holds one "${w.CH2}" button (CH2) while the names read; main buttons ${show(buttons(main).map((b) => vtext(b).trim()))}`);
+    const allowed = [w.K1.kind, w.K1.title, ...w.X172, w.CP1, w.CH2, w.X85, ...w.X86];
     const allowedEls = new Set(visibleAll(main, (n) => allowed.includes(vtext(n).trim())));
     const heard = visibleStrings(main).filter((l) => !l.within.some((el) => allowedEls.has(el))).map((l) => l.text);
-    assert(heard.length === 0, `P16: the skeleton rows hold no text a screen reader reads: while the names read, the main area reads only the page head, CP1, X85 and the column headings; it also reads ${show(heard)}`);
+    assert(heard.length === 0, `P16: the skeleton rows hold no text a screen reader reads: while the names read, the main area reads only the page head, CP1, "New concept" (CH2), X85 and the column headings; it also reads ${show(heard)}`);
     assert(rowsText(tree).length === 0, `P16: no row shows while the names read; got ${show(rowsText(tree))}`);
     assert(countsReads(p).length === 0, `P16: no counts read before the names are in (ADR Decision 2); got ${countsReads(p).length}`);
     frameChecks(tree, 'the names reading', w.K1.title);
@@ -1649,18 +1655,21 @@ test('P19: a row the counts answer misses reads "Not counted" in its count cells
   } finally { p.restore(); }
 });
 
-test('P20: an empty names answer shows "No concepts yet." and "The concepts of this graph will show here. You add concepts on the Dashboard, outside the Explorer, or an agent adds them." (L16), and sends no counts read', async () => {
-  const p = await openPage({ names: [namesAnswer([])], counts: [countsAnswer([])] });
-  try {
-    const w = W();
-    const tree = p.env.tree;
-    const body = fill(w.L16.body, { graph: w.FILLS.graph });
-    assert(hasText(mainOf(tree), w.L16.title) && hasText(mainOf(tree), body), `P20: the main area reads ${show(w.L16.title)} and ${show(body)} (L16 with "this graph"); it reads ${show(lines(mainOf(tree) || tree))}`);
-    assert(rowsText(tree).length === 0, `P20: no row shows; got ${show(rowsText(tree))}`);
-    assert(countsReads(p).length === 0, `P20: an empty names answer sends no counts read (story Deviations: "An empty names answer sends no counts read"); got ${countsReads(p).length}`);
-    frameChecks(tree, 'no concept', w.K1.title);
-    healthy(p);
-  } finally { p.restore(); }
+test('P20: an empty names answer shows "No concepts yet." (L16\'s title) and, for the owner and an admin, CH158 in place of L16\'s body, and sends no counts read (story tapestry-explorer-change #15; any other reader still reads L16, held in tapestry-explorer-new-concept.test.js NC17)', async () => {
+  for (const [who, o] of [['the owner', {}], ['an admin', { check: [ROLE.admin], auth: 'ADMIN_BEA' }]]) {
+    const p = await openPage({ ...o, names: [namesAnswer([])], counts: [countsAnswer([])] });
+    try {
+      const w = W();
+      const tree = p.env.tree;
+      const body = fill(w.L16.body, { graph: w.FILLS.graph });
+      assert(hasText(mainOf(tree), w.L16.title) && hasText(mainOf(tree), w.CH158), `P20 (${who}): the main area reads ${show(w.L16.title)} (L16) and ${show(w.CH158)} (CH158, ADR tapestry-explorer-change/0015 Decision 10); it reads ${show(lines(mainOf(tree) || tree))}`);
+      assert(!hasText(mainOf(tree), body), `P20 (${who}): not L16's body ${show(body)}, which sends a writer to the Dashboard`);
+      assert(rowsText(tree).length === 0, `P20 (${who}): no row shows; got ${show(rowsText(tree))}`);
+      assert(countsReads(p).length === 0, `P20 (${who}): an empty names answer sends no counts read (story Deviations: "An empty names answer sends no counts read"); got ${countsReads(p).length}`);
+      frameChecks(tree, `no concept, ${who}`, w.K1.title);
+      healthy(p);
+    } finally { p.restore(); }
+  }
 });
 
 // ── P21 to P26: 401, 403, the menu's reads, and "Sign out" ──────────────────────────────────────────────────────────

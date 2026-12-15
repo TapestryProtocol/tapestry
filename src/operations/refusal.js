@@ -14,7 +14,9 @@
  * `problems`, each with its field, JSON Schema keyword and values (ADR tapestry-explorer-change/0004 Decision 7); and,
  * for a refusal of graph batch about one of its steps, the `step`: { index, op, as }, with index a whole number from
  * 0, op the step's kind as text, or null when it gave none as text, and as its label, or null (ADR
- * graph-operations-first-slice/0079 Decision 6 and Amendment 2). A step of any other shape is left out.
+ * graph-operations-first-slice/0079 Decision 6 and Amendment 2). A step of any other shape is left out. And, for
+ * create-concept's key-in-use, the `holder`: { tapestryKey, name, key } of the concept that holds the key, copied when it
+ * is a plain object with a string tapestryKey, with those three fields only (ADR tapestry-explorer-change/0015 Decision 4).
  */
 
 const EXTRA_FIELDS = Object.freeze(['rule', 'input']);
@@ -27,6 +29,12 @@ function stepOf(step) {
   if (op !== null && typeof op !== 'string') return null;
   if (as !== null && typeof as !== 'string') return null;
   return { index, op, as };
+}
+
+/** The concept that holds a key, of its shape, or null. */
+function holderOf(h) {
+  if (!h || typeof h !== 'object' || Array.isArray(h) || typeof h.tapestryKey !== 'string') return null;
+  return { tapestryKey: h.tapestryKey, name: h.name, key: h.key };
 }
 
 class Refusal extends Error {
@@ -43,6 +51,8 @@ class Refusal extends Error {
     if (extra && Array.isArray(extra.problems)) this.extra.problems = extra.problems;
     const step = extra ? stepOf(extra.step) : null;
     if (step) this.extra.step = step;
+    const holder = extra ? holderOf(extra.holder) : null;
+    if (holder) this.extra.holder = holder;
   }
 }
 

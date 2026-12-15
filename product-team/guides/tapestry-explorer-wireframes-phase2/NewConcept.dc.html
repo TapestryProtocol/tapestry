@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New concept: the control, the form, the name box, refusals and the landing</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ab094085b8ccddf7af5c9952bd6a76a0">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+/* Shared with the other drawings in this folder: .tc text control, .card, .inp input, .btn1 filled button, .t table, .strip. */
+.tc{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-2);background:transparent;border:0;color:rgb(var(--brand-link));cursor:pointer;font:500 14px/20px var(--font-sans);text-decoration:none}
+.tc:disabled{color:hsl(var(--muted-foreground));cursor:default}
+.tc[aria-pressed="true"]{color:hsl(var(--foreground));font-weight:600}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius-2xl);box-shadow:var(--shadow-sm)}
+.inp{box-sizing:border-box;width:100%;max-width:480px;min-height:44px;padding:0 var(--space-3);border:1px solid hsl(var(--muted-foreground));border-radius:var(--radius-md);background:hsl(var(--card));color:hsl(var(--foreground));font:500 14px/20px var(--font-sans)}
+.btn1{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-4);border:0;border-radius:var(--radius-lg);background:rgb(var(--brand-primary));color:#fff;font:600 14px/20px var(--font-sans);cursor:pointer}
+.btn1:disabled{opacity:.6;cursor:default}
+.t{border-collapse:separate;border-spacing:0;width:100%}
+.t th,.t td{border-top:1px solid hsl(var(--border));padding:0 var(--space-4);height:48px;text-align:left}
+.tl-on-light{color:#a78bfa}
+.tl-on-dark{color:#7237ff}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-1);padding:var(--space-2) var(--space-6);border-bottom:1px dashed hsl(var(--muted-foreground));background:hsl(var(--muted))}
+/* This drawing's own classes, each prefixed nc- (new concept). None of them is a class of ui/src/pages/explorer/explorer.css. */
+.nc-frame{box-sizing:border-box;width:100%}
+.nc-narrow .nc-frame{max-width:760px;margin:0 auto;border-left:1px dashed hsl(var(--muted-foreground));border-right:1px dashed hsl(var(--muted-foreground))}
+/* The card's head: the caption at the left with 16 px all round, the change control at the right end, 8 px from the card's edge. */
+.nc-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding-right:var(--space-2)}
+.nc-head > p{flex:1 1 auto;margin:0;padding:var(--space-4)}
+/* The form of a new thing: 16 px in from the card's sides and above its foot, 16 px padding, 16 px between its items, a 1 px hairline, --radius-lg. */
+.nc-form{margin:0 var(--space-4) var(--space-4);padding:var(--space-4);border:1px solid hsl(var(--border));border-radius:var(--radius-lg);display:flex;flex-direction:column;gap:var(--space-4)}
+/* A label, its input and the lines under the input: 4 px apart, each line flush with the input's left edge. */
+.nc-group{display:flex;flex-direction:column;gap:var(--space-1)}
+.nc-line{margin:0;max-width:var(--container-prose)}
+/* The name box of story 5: at most 640 px wide, 12 px by 16 px padding, a 1 px edge, --radius-lg; a row on a two-column grid, 8 px above and below, a 1 px rule above. */
+.nc-box{box-sizing:border-box;max-width:640px;margin-top:var(--space-1);padding:var(--space-3) var(--space-4);border:1px solid hsl(var(--border));border-radius:var(--radius-lg);display:flex;flex-direction:column;gap:var(--space-2)}
+.nc-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.nc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 var(--space-4);padding:var(--space-2) 0;border-top:1px solid hsl(var(--border))}
+.nc-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.nc-ctl{justify-self:end;text-align:right}
+.nc-chosen{color:hsl(var(--foreground));font-weight:600}
+/* An input with a problem: a 2 px edge in the body color. Nothing is red but the failure panel. */
+.nc-invalid{border:2px solid hsl(var(--foreground))}
+/* Where focus stands in a state: the 2 px accent outline, 2 px off the control. */
+.nc-focus{outline:2px solid rgb(var(--brand-link));outline-offset:2px}
+.nc-panel{padding:var(--space-4);background:var(--tone-red-bg);border:1px solid var(--tone-red-border);border-radius:var(--radius-lg);display:flex;flex-direction:column;gap:var(--space-1)}
+.nc-nothing{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-6) var(--space-4)}
+.nc-nothing p{margin:0}
+.nc-choices{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:0 var(--space-4)}
+.nc-choice{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-3);border:1px solid hsl(var(--border));border-radius:var(--radius-lg);background:transparent;color:rgb(var(--brand-link));font:500 14px/20px var(--font-sans)}
+.nc-choice[aria-pressed="true"]{color:hsl(var(--foreground));font-weight:600;background:hsl(var(--muted))}
+.nc-scroll{overflow-x:auto}
+/* The Explorer's one narrow rule, under 1024 px: the box's rows stack, each control under its text at the left; inputs take the card's width. The strip's Narrow switch draws the same rules at 760 px. */
+@media (max-width: 1023px){
+.nc-row{grid-template-columns:minmax(0,1fr)}
+.nc-ctl{justify-self:start;text-align:left}
+.nc-form .inp{max-width:none}
+}
+.nc-narrow .nc-row{grid-template-columns:minmax(0,1fr)}
+.nc-narrow .nc-ctl{justify-self:start;text-align:left}
+.nc-narrow .nc-form .inp{max-width:none}
+</style>
+</helmet>
+<div class="{{ rootClass }}" style="min-height: 100vh; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: 500;">
+<div class="strip" aria-label="Wireframe states, not part of the page">
+<span class="caption" style="font-weight: 600; margin-right: var(--space-2);">Wireframe states, not part of the page:</span>
+<button type="button" class="tc" aria-pressed="{{ isClosed }}" onClick="{{ goClosed }}">1 New concept</button>
+<button type="button" class="tc" aria-pressed="{{ isForm }}" onClick="{{ goForm }}">2 The form</button>
+<button type="button" class="tc" aria-pressed="{{ isSingle }}" onClick="{{ goSingle }}">3 Taken: by its name</button>
+<button type="button" class="tc" aria-pressed="{{ isPlural }}" onClick="{{ goPlural }}">4 Taken: by its plural</button>
+<button type="button" class="tc" aria-pressed="{{ isOwn }}" onClick="{{ goOwn }}">5 You already made dog</button>
+<button type="button" class="tc" aria-pressed="{{ isFirmware }}" onClick="{{ goFirmware }}">6 set comes with the firmware</button>
+<button type="button" class="tc" aria-pressed="{{ isBadName }}" onClick="{{ goBadName }}">7 Refused: the plural</button>
+<button type="button" class="tc" aria-pressed="{{ isKeyInUse }}" onClick="{{ goKeyInUse }}">8 Refused: the concept key</button>
+<button type="button" class="tc" aria-pressed="{{ isMade }}" onClick="{{ goMade }}">9 Made: cat's Elements tab</button>
+<button type="button" class="tc" aria-pressed="{{ isFoundLate }}" onClick="{{ goFoundLate }}">10 Already made, found at the end</button>
+<button type="button" class="tc" aria-pressed="{{ isEmpty }}" onClick="{{ goEmpty }}">11 No concepts yet</button>
+<span style="flex: 1 1 auto;"></span>
+<button type="button" class="tc" aria-pressed="{{ isLight }}" onClick="{{ goLight }}">Light</button>
+<button type="button" class="tc" aria-pressed="{{ dark }}" onClick="{{ goDark }}">Dark</button>
+<button type="button" class="tc" aria-pressed="{{ narrow }}" onClick="{{ toggleNarrow }}">760 px</button>
+</div>
+<div class="nc-frame">
+<header style="box-sizing: border-box; min-height: 64px; display: flex; align-items: center; background: hsl(var(--card)); border-bottom: 1px solid hsl(var(--border));">
+<div style="flex: 1 1 auto; min-width: 0; max-width: var(--container-app); margin: 0 auto; padding: 0 var(--space-6); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);">
+<img src="{{ wordmark }}" alt="Brainstorm" style="height: 24px; width: auto;">
+<span class="body" style="font-weight: 600;">Explorer</span>
+<span class="mono">home.tapestry.example</span>
+<span style="flex: 1 1 auto;"></span>
+<span aria-label="Account menu" style="display: block; box-sizing: border-box; width: 44px; height: 44px; border: 1px solid hsl(var(--muted-foreground)); border-radius: 9999px; background: hsl(var(--muted));"></span>
+</div>
+</header>
+
+<sc-if value="{{ onConcepts }}" hint-placeholder-val="{{ true }}">
+<main style="box-sizing: border-box; max-width: var(--container-app); margin: 0 auto; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4);">
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<p class="body-small" style="margin: 0;"><span style="font-weight: 600;">Graph</span> · everything this instance holds</p>
+<h1 class="h2" style="margin: 0;">Whole graph</h1>
+</div>
+<nav aria-label="Tabs of the whole graph" style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+<a class="body-small" href="#top" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 600; text-decoration: none;">Concepts</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Nodes</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Picture</a>
+</nav>
+<section class="card" style="overflow: hidden;">
+<div class="nc-head">
+<p class="body-small">A concept is a category of words. Its elements are the words that belong to it.</p>
+<sc-if value="{{ showNewConcept }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" onClick="{{ goForm }}">New concept</button></sc-if>
+</div>
+
+<sc-if value="{{ formOpen }}" hint-placeholder-val="{{ false }}">
+<form aria-labelledby="nc-form-title" class="nc-form">
+<h3 id="nc-form-title" class="body" style="margin: 0; font-weight: 600;">New concept</h3>
+
+<sc-if value="{{ isKeyInUse }}" hint-placeholder-val="{{ false }}">
+<div role="alert" aria-labelledby="nc-kt" class="nc-panel">
+<p id="nc-kt" class="body" style="margin: 0; font-weight: 600; color: var(--tone-red-text);">The concept dog house was not made</p>
+<p class="body-small" style="margin: 0;">The concept <span style="font-weight: 600;">kennel</span> already has the concept key <span class="mono">dogHouse</span>, which the name dog house gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name.</p>
+</div>
+</sc-if>
+
+<div class="nc-group">
+<label for="nc-name" class="body-small" style="font-weight: 600;">Name <span style="font-weight: 500;">· required</span></label>
+<input id="nc-name" class="{{ nameClass }}" value="{{ typed }}" autocomplete="off" aria-describedby="{{ nameDescribedBy }}" disabled="{{ saving }}">
+<sc-if value="{{ makeShown }}" hint-placeholder-val="{{ true }}"><p class="body-small nc-line">Its slug will be <span class="mono">{{ slug }}</span>, made from the name.</p></sc-if>
+
+<sc-if value="{{ isSingle }}" hint-placeholder-val="{{ false }}">
+<div role="region" aria-labelledby="nc-box-first" class="nc-box">
+<p id="nc-box-first" class="body-small" style="margin: 0; font-weight: 600;">This graph already has 2 concepts named dog, in the singular or the plural. Open an existing concept, or make a new concept dog.</p>
+<ul class="nc-rows">
+<li class="nc-row">
+<div class="nc-text"><span class="body-small" style="font-weight: 600;">dog</span><span class="body-small">Concept · dogs (plural) · made by <span class="mono">9a410c3d…</span> · <span class="mono">0a1b2c3d…</span></span></div>
+<a class="tc nc-ctl" href="#top">Open the concept dog</a>
+</li>
+<li class="nc-row">
+<div class="nc-text"><span class="body-small" style="font-weight: 600;">dog</span><span class="body-small">Concept · dogs (plural) · made by <span class="mono">c2a85f13…</span> · <span class="mono">4f60b2d8…</span></span></div>
+<a class="tc nc-ctl" href="#top">Open the concept dog</a>
+</li>
+<li class="nc-row">
+<div class="nc-text"><span class="body-small" style="font-weight: 600;">A new concept dog</span><span class="body-small">Concept · under <span style="font-weight: 600;">word</span> · made by you</span></div>
+<div class="nc-ctl">
+<sc-if value="{{ notChosen }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" onClick="{{ choose }}">Make a new concept dog</button></sc-if>
+<sc-if value="{{ chosen }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc nc-chosen" aria-pressed="true" onClick="{{ unchoose }}">Making a new concept dog</button></sc-if>
+</div>
+</li>
+</ul>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPlural }}" hint-placeholder-val="{{ false }}">
+<div role="region" aria-labelledby="nc-box-first" class="nc-box">
+<p id="nc-box-first" class="body-small" style="margin: 0; font-weight: 600;">This graph already has a concept named dogs, in the singular or the plural. Open that concept, or make a new concept dogs.</p>
+<ul class="nc-rows">
+<li class="nc-row">
+<div class="nc-text"><span class="body-small" style="font-weight: 600;">dog</span><span class="body-small">Concept · dogs (plural) · made by <span class="mono">9a410c3d…</span> · <span class="mono">0a1b2c3d…</span></span></div>
+<a class="tc nc-ctl" href="#top">Open the concept dog</a>
+</li>
+<li class="nc-row">
+<div class="nc-text"><span class="body-small" style="font-weight: 600;">A new concept dogs</span><span class="body-small">Concept · under <span style="font-weight: 600;">word</span> · made by you</span></div>
+<div class="nc-ctl">
+<sc-if value="{{ notChosen }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" onClick="{{ choose }}">Make a new concept dogs</button></sc-if>
+<sc-if value="{{ chosen }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc nc-chosen" aria-pressed="true" onClick="{{ unchoose }}">Making a new concept dogs</button></sc-if>
+</div>
+</li>
+</ul>
+</div>
+</sc-if>
+
+<sc-if value="{{ isOwn }}" hint-placeholder-val="{{ false }}">
+<div role="region" aria-labelledby="nc-box-first" class="nc-box">
+<p id="nc-box-first" class="body-small" style="margin: 0; font-weight: 600;">You already made the concept dog. Making the concept dog again changes nothing.</p>
+<ul class="nc-rows">
+<li class="nc-row">
+<div class="nc-text"><span class="body-small" style="font-weight: 600;">dog</span><span class="body-small">Concept · dogs (plural) · made by you · <span class="mono">7d1e4b90…</span></span></div>
+<a class="tc nc-ctl" href="#top">Open the concept dog</a>
+</li>
+</ul>
+</div>
+</sc-if>
+
+<sc-if value="{{ isFirmware }}" hint-placeholder-val="{{ false }}">
+<div role="region" aria-labelledby="nc-box-first" class="nc-box">
+<p id="nc-box-first" class="body-small" style="margin: 0; font-weight: 600;">The concept set comes with the firmware. Making the concept set again changes nothing.</p>
+<ul class="nc-rows">
+<li class="nc-row">
+<div class="nc-text"><span class="body-small" style="font-weight: 600;">set</span><span class="body-small">Concept · sets (plural) · made by the firmware · <span class="mono">3c9d2e71…</span></span></div>
+<a class="tc nc-ctl" href="#top">Open the concept set</a>
+</li>
+</ul>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{ makeShown }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: var(--space-4);">
+<div class="nc-group">
+<label for="nc-plural" class="body-small" style="font-weight: 600;">Plural</label>
+<input id="nc-plural" class="{{ pluralClass }}" value="{{ pluralValue }}" autocomplete="off" aria-describedby="{{ pluralDescribedBy }}" aria-invalid="{{ pluralInvalid }}" disabled="{{ saving }}">
+<sc-if value="{{ isBadName }}" hint-placeholder-val="{{ false }}"><p id="nc-plural-problem" class="body-small nc-line"><span style="font-weight: 600;">Needs a change:</span> the plural of a concept needs a letter a–z or a digit 0–9: a slug keeps only those.</p></sc-if>
+<p id="nc-plural-h" class="body-small nc-line">Left empty, the plural will be <span style="font-weight: 600;">{{ defaultPlural }}</span>.</p>
+</div>
+<div class="nc-group">
+<label for="nc-desc" class="body-small" style="font-weight: 600;">Description</label>
+<textarea id="nc-desc" class="inp" rows="3" aria-describedby="nc-desc-h" disabled="{{ saving }}" style="padding: var(--space-2) var(--space-3); max-width: var(--container-prose);">{{ descValue }}</textarea>
+<p id="nc-desc-h" class="body-small nc-line">Left empty, the description will be “{{ titleName }} is a concept.”</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<button type="button" class="btn1" onClick="{{ make }}" disabled="{{ saving }}">{{ makeLabel }}</button>
+<button type="button" class="tc" onClick="{{ goClosed }}" disabled="{{ saving }}">Cancel</button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ onlyCancel }}" hint-placeholder-val="{{ false }}"><div><button type="button" class="tc" onClick="{{ goClosed }}">Cancel</button></div></sc-if>
+</form>
+</sc-if>
+
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+<div class="nc-nothing">
+<p class="body" style="font-weight: 600;">No concepts yet.</p>
+<p class="body-small" style="max-width: var(--container-prose);">The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, so install the firmware first, outside the Explorer. Then press “New concept” to make a concept of your own.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasRows }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<div class="nc-choices" role="group" aria-label="Show">
+<button type="button" class="nc-choice" aria-pressed="true">All 3</button>
+<button type="button" class="nc-choice" aria-pressed="false">The concept <span style="font-weight: 600; margin: 0 4px;">word</span> and what sits under it 3</button>
+<button type="button" class="nc-choice" aria-pressed="false">Outside the concept <span style="font-weight: 600; margin: 0 4px;">word</span> 0</button>
+<button type="button" class="nc-choice" aria-pressed="false">No superset in this graph 0</button>
+</div>
+<div class="nc-group" style="padding: 0 var(--space-4);">
+<label for="nc-filter" class="body-small" style="font-weight: 600;">Filter these concepts by name</label>
+<input id="nc-filter" class="inp" style="max-width: 320px;">
+</div>
+<p class="body-small" style="margin: 0; padding: 0 var(--space-4);">1 to 3 of 3</p>
+<div class="nc-scroll">
+<table class="t">
+<thead><tr><th scope="col" class="body-small" style="font-weight: 600;">Name</th><th scope="col" class="body-small" style="font-weight: 600;">Sets</th><th scope="col" class="body-small" style="font-weight: 600;">Properties</th><th scope="col" class="body-small" style="font-weight: 600;">Elements</th><th scope="col" class="body-small" style="font-weight: 600;">Sits under</th></tr></thead>
+<tbody>
+<tr><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">dog</a></td><td class="body-small">1</td><td class="body-small">1</td><td class="body-small">3</td><td class="body-small">Under <a href="#top" style="color: rgb(var(--brand-link)); font-weight: 600;">word</a></td></tr>
+<tr><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">pet</a></td><td class="body-small">1</td><td class="body-small">1</td><td class="body-small">1</td><td class="body-small">Under <a href="#top" style="color: rgb(var(--brand-link)); font-weight: 600;">word</a></td></tr>
+<tr><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">word</a></td><td class="body-small">2</td><td class="body-small">4</td><td class="body-small">6</td><td class="body-small">This is the concept <span style="font-weight: 600;">word</span></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</sc-if>
+</section>
+</main>
+</sc-if>
+
+<sc-if value="{{ onConcept }}" hint-placeholder-val="{{ false }}">
+<main style="box-sizing: border-box; max-width: var(--container-app); margin: 0 auto; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4);">
+<nav aria-label="Where you are" class="body-small" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1);">
+<a class="tc" href="#top" style="padding: 0;">Whole graph</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">Concepts</a><span aria-hidden="true">›</span>
+<span aria-current="page" style="font-weight: 600;">{{ pageName }}</span>
+</nav>
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<p class="body-small" style="margin: 0;"><span style="font-weight: 600;">Concept</span> · made by you</p>
+<h1 class="h2" style="margin: 0;">{{ pageName }}</h1>
+<p class="body-small" style="margin: 0;">{{ pageDescription }}</p>
+</div>
+<nav aria-label="{{ tabsLabel }}" style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Overview</a>
+<a class="body-small" href="#top" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 600; text-decoration: none;">Elements</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Sets</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Properties</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Core nodes</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Relationships</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Pictures</a>
+</nav>
+<section class="card" style="overflow: hidden;">
+<div class="nc-head">
+<p class="body-small">The words that belong to the concept <span style="font-weight: 600;">{{ pageName }}</span>, each with the result of its check.</p>
+<button type="button" class="tc nc-focus">New element</button>
+</div>
+<sc-if value="{{ isMade }}" hint-placeholder-val="{{ false }}">
+<div class="nc-nothing">
+<p class="body" style="font-weight: 600;">No elements yet.</p>
+<p class="body-small" style="max-width: var(--container-prose);">The elements of the concept <span style="font-weight: 600;">cat</span> will show here. Press “New element” to make the first one.</p>
+</div>
+</sc-if>
+<sc-if value="{{ isFoundLate }}" hint-placeholder-val="{{ false }}">
+<div class="nc-scroll">
+<table class="t">
+<thead><tr><th scope="col" class="body-small" style="font-weight: 600;">Name</th><th scope="col" class="body-small" style="font-weight: 600;">Made by</th><th scope="col" class="body-small" style="font-weight: 600;">tapestryKey</th></tr></thead>
+<tbody>
+<tr><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">Bella</a></td><td class="body-small">you</td><td class="mono">7d1e4b90…</td></tr>
+<tr><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">Daisy</a></td><td class="body-small">you</td><td class="mono">c2a85f13…</td></tr>
+<tr><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">Max</a></td><td class="body-small">9a410c3d…</td><td class="mono">4f60b2d8…</td></tr>
+</tbody>
+</table>
+</div>
+</sc-if>
+</section>
+</main>
+</sc-if>
+</div>
+
+<sc-if value="{{ showMadeToast }}" hint-placeholder-val="{{ false }}">
+<div aria-live="polite" style="position: fixed; left: 0; right: 0; bottom: var(--space-6); z-index: 50; display: flex; justify-content: center; padding: 0 var(--space-4); pointer-events: none;">
+<div role="status" style="pointer-events: auto; box-sizing: border-box; max-width: 560px; padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); background: hsl(var(--foreground)); color: hsl(var(--background)); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex: none;"><path d="M3 8.5 L6.5 12 L13 4.5" style="fill: none; stroke: currentColor; stroke-width: 2;"></path></svg>
+<p class="body-small" style="margin: 0; flex: 1 1 200px;"><span style="font-weight: 600;">Saved.</span> cat was made.</p>
+<a class="{{ toastLinkClass }}" href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); font-weight: 600;">See the change</a>
+<button type="button" class="{{ toastLinkClass }}" aria-label="Close the notice that cat was saved" onClick="{{ closeToast }}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; cursor: pointer;">Close</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showLateToast }}" hint-placeholder-val="{{ false }}">
+<div aria-live="polite" style="position: fixed; left: 0; right: 0; bottom: var(--space-6); z-index: 50; display: flex; justify-content: center; padding: 0 var(--space-4); pointer-events: none;">
+<div role="status" style="pointer-events: auto; box-sizing: border-box; max-width: 560px; padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); background: hsl(var(--foreground)); color: hsl(var(--background)); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
+<p class="body-small" style="margin: 0; flex: 1 1 320px;">Nothing changed. You already made the concept <span style="font-weight: 600;">dog</span>. The description you gave was not saved: the concept <span style="font-weight: 600;">dog</span> keeps its own.</p>
+<button type="button" class="{{ toastLinkClass }}" aria-label="Close the notice about the concept dog" onClick="{{ closeToast }}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; cursor: pointer;">Close</button>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"step":{"editor":"enum","options":["closed","form","single","plural","own","firmware","badName","keyInUse","made","foundLate","empty"],"default":"closed"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const step = s.step || this.props.step || 'closed';
+const dark = s.dark !== undefined ? s.dark : (this.props.appearance ?? 'light') === 'dark';
+const narrow = !!s.narrow;
+const is = (x) => step === x;
+const any = (...xs) => xs.indexOf(step) !== -1;
+const NAMES = { form: 'cat', badName: 'cat', keyInUse: 'dog house', single: 'dog', plural: 'dogs', own: 'dog', firmware: 'set' };
+const typed = NAMES[step] || '';
+// The slug, the default plural (the name with an s) and the name in the default description, as create-concept makes them.
+const SLUG = { cat: 'cat', 'dog house': 'dog-house', dog: 'dog', dogs: 'dogs', set: 'set' };
+const TITLE = { cat: 'Cat', 'dog house': 'Dog House', dog: 'Dog', dogs: 'Dogs', set: 'Set' };
+const chosen = !!s.chosen;
+const saving = !!s.saving;
+const makeShown = any('form', 'badName', 'keyInUse') || (any('single', 'plural') && chosen);
+const boxFirst = any('single', 'plural', 'own', 'firmware') ? 'nc-box-first' : '';
+const go = (x) => () => this.setState({ step: x, chosen: false, saving: false, toastClosed: false });
+return {
+rootClass: 'explorer' + (dark ? ' dark' : '') + (narrow ? ' nc-narrow' : ''),
+wordmark: dark ? '/_blob/3bf593f8371ee79185a763061f8a7aa8' : '/_blob/b9d74f29681bb36c859eacf9673f966e',
+toastLinkClass: dark ? 'body-small tl-on-dark' : 'body-small tl-on-light',
+dark: dark,
+isLight: !dark,
+narrow: narrow,
+isClosed: is('closed'),
+isForm: is('form'),
+isSingle: is('single'),
+isPlural: is('plural'),
+isOwn: is('own'),
+isFirmware: is('firmware'),
+isBadName: is('badName'),
+isKeyInUse: is('keyInUse'),
+isMade: is('made'),
+isFoundLate: is('foundLate'),
+isEmpty: is('empty'),
+onConcepts: !any('made', 'foundLate'),
+onConcept: any('made', 'foundLate'),
+showNewConcept: any('closed', 'empty'),
+formOpen: any('form', 'single', 'plural', 'own', 'firmware', 'badName', 'keyInUse'),
+hasRows: !is('empty'),
+typed: typed,
+slug: SLUG[typed] || '',
+defaultPlural: typed ? typed + 's' : '',
+titleName: TITLE[typed] || '',
+nameClass: is('keyInUse') ? 'inp nc-focus' : 'inp',
+nameDescribedBy: boxFirst,
+pluralValue: is('badName') ? '!!' : '',
+pluralClass: is('badName') ? 'inp nc-invalid nc-focus' : 'inp',
+pluralInvalid: is('badName') ? 'true' : 'false',
+pluralDescribedBy: is('badName') ? 'nc-plural-problem nc-plural-h' : 'nc-plural-h',
+descValue: any('form', 'badName') ? 'Cats on the farm.' : '',
+makeShown: makeShown,
+onlyCancel: (any('single', 'plural') && !chosen) || any('own', 'firmware'),
+chosen: chosen,
+notChosen: !chosen,
+saving: saving,
+makeLabel: saving ? 'Making ' + typed + '…' : 'Make ' + typed,
+pageName: is('made') ? 'cat' : 'dog',
+pageDescription: is('made') ? 'Cats on the farm.' : 'Dogs on the farm.',
+tabsLabel: is('made') ? 'Tabs of cat' : 'Tabs of dog',
+showMadeToast: is('made') && !s.toastClosed,
+showLateToast: is('foundLate') && !s.toastClosed,
+choose: () => this.setState({ chosen: true }),
+unchoose: () => this.setState({ chosen: false, saving: false }),
+make: () => this.setState({ saving: true }),
+closeToast: () => this.setState({ toastClosed: true }),
+goClosed: go('closed'),
+goForm: go('form'),
+goSingle: go('single'),
+goPlural: go('plural'),
+goOwn: go('own'),
+goFirmware: go('firmware'),
+goBadName: go('badName'),
+goKeyInUse: go('keyInUse'),
+goMade: go('made'),
+goFoundLate: go('foundLate'),
+goEmpty: go('empty'),
+goLight: () => this.setState({ dark: false }),
+goDark: () => this.setState({ dark: true }),
+toggleNarrow: () => this.setState({ narrow: !narrow })
+};
+}
+}
+</script>
+</body>
+</html>

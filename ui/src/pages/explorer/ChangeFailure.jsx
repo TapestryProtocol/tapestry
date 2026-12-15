@@ -24,6 +24,10 @@ import { Button } from './ds/Button';
  * with its type in mono, and `sentence`, when given, stands in the panel's sentence's place with nothing after it, such
  * as CH90 when the node chosen as the other end is no longer in the graph. `children` stand at the panel's end, such as
  * the chooser a refused move keeps so the reader can choose another node (review 1, Blocking 3).
+ *
+ * The form of a new concept gives `sentence` with a `refused` answer, so it takes CH54's place and drops the CH53 disclosure, such as
+ * CH156 for key-in-use (story tapestry-explorer-change #15; ADR
+ * tapestry-explorer-change/0015 Decision 9).
  */
 
 /**
