@@ -1290,16 +1290,27 @@ test('SK3: the skill and the CLI agree: every command, global flag, variable and
   const firstWords = new Set(t.COMMANDS.map((c) => c.words[0]));
   for (const c of t.COMMANDS) assert(body.includes(`tapestry ${c.words.join(' ')}`), `the skill must explain \`tapestry ${c.words.join(' ')}\``);
   for (const f of t.GLOBAL_FLAGS) assert(body.includes(f), `the skill must name the global flag ${f}`);
+  // The paging flags (story graph-operations-first-slice #129, ADR 0129 Decision 1): --all-pages takes no value,
+  // --max-pages takes one.
+  const P = t.PAGING;
+  assert(P && typeof P.all === 'string' && typeof P.max === 'string' && typeof P.maxValue === 'string', `clients/cli/src/commands.js must export PAGING { all, max, maxValue }; got ${show(P)}`);
+  assert(body.includes(P.all), `the skill must name the paging flag ${P.all}`);
+  assert(body.includes(`${P.max} <${P.maxValue}>`), `the skill must name the paging flag ${P.max} <${P.maxValue}>`);
   for (const v of t.ENV) assert(body.includes(v), `the skill must name ${v}`);
   // The skill may also name a setting of the instance that the CLI names in its messages and never reads (story 90,
   // ADR graph-operations-first-slice/0090 Decision 9: the table INSTANCE_SETTINGS).
   const settings = t.INSTANCE_SETTINGS || [];
   for (const v of new Set(body.match(/TAPESTRY_[A-Z_]+/g) || [])) assert(t.ENV.includes(v) || settings.includes(v), `the skill names ${v}, which the CLI doesn't read and the instance's settings table doesn't hold`);
-  const known = new Set([...t.GLOBAL_FLAGS, ...t.COMMANDS.flatMap((c) => c.flags || []), '--help', '-h', '--version']);
+  const known = new Set([...t.GLOBAL_FLAGS, P.all, P.max, ...t.COMMANDS.flatMap((c) => c.flags || []), '--help', '-h', '--version']);
   for (const line of shownCommands(body)) {
     const words = line.split(/\s+/).slice(1);
     let i = 0;
-    while (i < words.length && t.GLOBAL_FLAGS.includes(words[i])) i += 2;
+    // Before the command: a global flag and --max-pages each take a value, --all-pages none.
+    for (;;) {
+      if (words[i] === P.all) i += 1;
+      else if (i < words.length && (t.GLOBAL_FLAGS.includes(words[i]) || words[i] === P.max)) i += 2;
+      else break;
+    }
     const first = words[i];
     const ok = first === undefined || firstWords.has(first) || /^<.*>$/.test(first) || known.has(first) || (first === 'lifecycle' && words[i + 1] === 'status');
     assert(ok, `the skill shows \`${line}\`, but ${show(first)} is neither a CLI command, <group>, nor lifecycle status`);
@@ -1333,8 +1344,12 @@ test('SK3: the skill and the CLI agree: every command, global flag, variable and
   for (const [code, word] of Object.entries(want)) {
     assert(body.split(NL).some((l) => l.includes(code) && new RegExp(word, 'i').test(l)), `the skill must give exit ${code} as ${word}`);
   }
-  const named = shownCommands(body).flatMap((line) => [...line.matchAll(/^tapestry\s+(?:--\S+\s+\S+\s+)*(graph|raw|rules|import|export|cache|lifecycle)\s+([a-z][a-z0-9-]*)/g)].map((m) => `${m[1]} ${m[2]}`));
-  for (const n of named) assert(n === 'lifecycle status', `the skill names no operation by hand but lifecycle status; it names ${n}`);
+  // Since the amendment of 2026-12-11 to ADR graph-operations-foundation/0006, the skill names operations as
+  // `<group> <name>`, and shows a command line for none but lifecycle status; --all-pages, which takes no value, is
+  // stepped over like a flag with one.
+  const shown = new RegExp(`^tapestry\\s+(?:${P.all}\\s+|--\\S+\\s+\\S+\\s+)*(graph|raw|rules|import|export|cache|lifecycle)\\s+([a-z][a-z0-9-]*)`, 'g');
+  const named = shownCommands(body).flatMap((line) => [...line.matchAll(shown)].map((m) => `${m[1]} ${m[2]}`));
+  for (const n of named) assert(n === 'lifecycle status', `the skill shows a command line for no operation but tapestry lifecycle status; it shows one for ${n}`);
   // Story graph-operations-first-slice #115 (ADR 0115 Decision 15): the skill gives the file form from the table.
   assert(t.FILE_FORM && typeof t.FILE_FORM.suffix === 'string' && typeof t.FILE_FORM.stdin === 'string', `clients/cli/src/commands.js must export FILE_FORM { suffix, stdin }; got ${show(t.FILE_FORM)}`);
   assert(body.includes(`${t.FILE_FORM.suffix} <path>`) && body.includes(`${t.FILE_FORM.suffix} ${t.FILE_FORM.stdin}`), `the skill must give the file form, ${t.FILE_FORM.suffix} <path> and ${t.FILE_FORM.suffix} ${t.FILE_FORM.stdin}`);
