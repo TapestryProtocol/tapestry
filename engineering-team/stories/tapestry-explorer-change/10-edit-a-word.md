@@ -98,6 +98,6 @@ The design round (Loom A12.1) gives this story its control, its form, its choose
 - **Behavior.** Clearing an optional field that takes another concept's elements, since the chooser offers no "none". What an open form does when "Seen from" changes.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
