@@ -109,6 +109,24 @@
  * EXPECTED at Test Design for story 8: CL27 to CL36 fail at the first function explorerChange.js does not export yet
  * (relationshipControls, relationshipEnds, newRelationship, moveSteps, relationshipOutcome, lostEnd, heldConcept,
  * propertyNames, graphChoices, fillRuns); CL37 at the input answerOf leaves out; CW7 at the first id WORDS lacks (CH8).
+ *
+ * Story tapestry-explorer-change #9, "Make a set, put it under another set, take it out, and delete an empty one" (ADR
+ * tapestry-explorer-change/0009 Decisions 2 and 4 to 10; plan
+ * engineering-team/stories/tapestry-explorer-change/9-sets.test-plan.md) adds:
+ *   CL38 setPlaces: the concept's own sets by a walk from its superset through own sets, from list-set-links' facts;
+ *        CH110 on each, CH111 where delete-set takes it, the take-out lines firmware and peers leave free; null with no
+ *        facts; a stray keeps its controls
+ *   CL39 setChoices: the superset first, then the concept's own sets by name, less what it is told and strays
+ *   CL40 setOutcome over create-set's, link-set's and unlink-set's answers: created, exists, linked, unlinked, left,
+ *        same, gate, held, unreached and refused with its input, never the operation's words
+ *   CL41 holdsWords: W6 and X94's words, the elements first, joined by "and"; null for nothing
+ *   CL42 setBlockedLines: one line a code, in the order not-empty, in-use, claimed, still-linked, counts added up
+ *   CL43 setOutcome over delete-set's answers; setDeleteRows: deleteRows over the relationships and counts.tags
+ *   CL44 strayRows: a set the read lists no more kept, less the parent it left; let go once the read lists it again
+ *   CW8  WORDS holds CH10, CH103 to CH126 and CH143 equal to the words file
+ * EXPECTED at Test Design for story 9: CL38 to CL44 fail at the first function explorerChange.js does not export yet
+ * (setPlaces, setChoices, setOutcome, holdsWords, setBlockedLines, setDeleteRows, strayRows); CW8 at the first id
+ * WORDS lacks (CH10).
  */
 
 const fs = require('fs');
@@ -1235,6 +1253,239 @@ test('CW7: WORDS holds CH8, CH9, CH74 to CH102 and CH141 as the words file gives
     if (!same(WORDS[id], w)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(w)} (words file line ${wordsRows().get(id).line})`);
   }
   assert(wrong.length === 0, `CW7 (${ADR8} Decision 10): ${wrong.join('; ')}`);
+});
+
+
+// ── sets (story tapestry-explorer-change #9; ADR tapestry-explorer-change/0009) ──
+
+const ADR9 = 'ADR tapestry-explorer-change/0009';
+const PEER9 = 'ee'.repeat(32);
+const ref = (k, name) => ({ tapestryKey: k, name });
+const setRow = (k, name, inside, o = {}) => ({ tapestryKey: k, name, address: `39999:ab:${k}`, author: o.author || 'ab', own: o.own !== false, superset: o.superset === true, inside, elements: o.elements || 0 });
+const linkRow = (k, links, o = {}) => ({ tapestryKey: k, kind: o.kind || 'set', core: o.core === true, deleteRefused: o.deleteRefused === undefined ? null : o.deleteRefused, links });
+const L = (parent, o = {}) => ({ parent, firmware: o.firmware === true, peer: o.peer || null });
+// dog: dogs (its superset) holds working dogs, show dogs, firmware breeds, peer pack and a card set; working dogs holds
+// herding dogs, show dogs and puppy's superset, which holds tiny dogs.
+const SETS9 = [
+  setRow('tk-dogs', 'dogs', [], { superset: true }),
+  setRow('tk-working', 'working dogs', [ref('tk-dogs', 'dogs')], { elements: 3 }),
+  setRow('tk-herding', 'herding dogs', [ref('tk-working', 'working dogs')]),
+  setRow('tk-show', 'Show dogs', [ref('tk-dogs', 'dogs'), ref('tk-working', 'working dogs')]),
+  setRow('tk-fw', 'firmware breeds', [ref('tk-dogs', 'dogs')]),
+  setRow('tk-peer', 'peer pack', [ref('tk-dogs', 'dogs')], { own: false, author: PEER9 }),
+  setRow('tk-card', null, [ref('tk-dogs', 'dogs')]),
+  setRow('tk-puppies', 'puppies', [ref('tk-working', 'working dogs')]),
+  setRow('tk-tiny', 'tiny dogs', [ref('tk-puppies', 'puppies')]),
+];
+const LINKS9 = [
+  linkRow('tk-dogs', [], { kind: 'superset', core: true, deleteRefused: 'not-a-set' }),
+  linkRow('tk-working', [L('tk-dogs')]),
+  linkRow('tk-herding', [L('tk-working')]),
+  linkRow('tk-show', [L('tk-dogs'), L('tk-working')]),
+  linkRow('tk-fw', [L('tk-dogs', { firmware: true })], { deleteRefused: 'firmware-node' }),
+  linkRow('tk-peer', [L('tk-dogs', { peer: PEER9 })], { deleteRefused: 'not-own-node' }),
+  linkRow('tk-card', [L('tk-dogs')], { kind: 'other', deleteRefused: 'not-a-set' }),
+  linkRow('tk-puppies', [L('tk-working')], { kind: 'superset', core: true, deleteRefused: 'not-a-set' }),
+  linkRow('tk-tiny', [L('tk-puppies')]),
+];
+
+test('CL38: setPlaces gives each row its controls from list-set-links\' facts: the concept\'s own sets by a walk from its superset; Delete where delete-set takes it; the take-out lines firmware and peers leave free', () => {
+  const setPlaces = fn(lib('CL38'), 'setPlaces', 'CL38', ADR9);
+  const wrong = [];
+  for (const none of [null, undefined, 'x', {}]) if (setPlaces(SETS9, none, 'tk-dogs') !== null) wrong.push(`no links answer (${show(none)}) gives null: no control on any row; got ${show(setPlaces(SETS9, none, 'tk-dogs'))}`);
+  const p = setPlaces(SETS9, LINKS9, 'tk-dogs');
+  const want = {
+    'tk-dogs': { mine: false, change: false, remove: false, outOf: [] },
+    'tk-working': { mine: true, change: true, remove: true, outOf: ['tk-dogs'] },
+    'tk-herding': { mine: true, change: true, remove: true, outOf: ['tk-working'] },
+    'tk-show': { mine: true, change: true, remove: true, outOf: ['tk-dogs', 'tk-working'] },
+    'tk-fw': { mine: true, change: true, remove: false, outOf: [] },
+    'tk-peer': { mine: true, change: true, remove: false, outOf: [] },
+    'tk-card': { mine: false, change: false, remove: false, outOf: [] },
+    'tk-puppies': { mine: false, change: false, remove: false, outOf: [] },
+    'tk-tiny': { mine: false, change: false, remove: false, outOf: [] },
+  };
+  if (!p || typeof p !== 'object') wrong.push(`an answer gives an object keyed by tapestryKey; got ${show(p)}`);
+  else for (const [k, w] of Object.entries(want)) if (!same(p[k], w)) wrong.push(`${k}: ${show(p[k])}, want ${show(w)}`);
+  // A row the links read does not answer for (the graph changed between the two reads) takes no control.
+  // Another superset: the walk starts at the one it is given, so puppies' tiny dogs is its own, and dogs' sets are not.
+  const other = setPlaces(SETS9, LINKS9, 'tk-puppies');
+  if (!other || other['tk-working'].mine !== false || other['tk-tiny'].mine !== true) wrong.push(`the walk starts at the superset it is given; got ${show(other && [other['tk-working'], other['tk-tiny']])}`);
+  const short = setPlaces(SETS9, LINKS9.filter((r) => r.tapestryKey !== 'tk-working'), 'tk-dogs');
+  if (!short || short['tk-working'].change !== false || short['tk-herding'].change !== false) wrong.push(`a row with no facts takes no control, and the walk does not pass it; got ${show(short && [short['tk-working'], short['tk-herding']])}`);
+  // A set reached through its own concept's set and through another concept's superset alike is the concept's.
+  const both = setPlaces([...SETS9.slice(0, 8), setRow('tk-tiny', 'tiny dogs', [ref('tk-puppies', 'puppies'), ref('tk-herding', 'herding dogs')])], [...LINKS9.slice(0, 8), linkRow('tk-tiny', [L('tk-herding'), L('tk-puppies')])], 'tk-dogs');
+  if (!both || !both['tk-tiny'].mine) wrong.push(`tiny dogs under herding dogs too is the concept's own set; got ${show(both && both['tk-tiny'])}`);
+  // A holder with no key gives no line.
+  const keyless = setPlaces([SETS9[0], setRow('tk-odd', 'odd', [ref('tk-dogs', 'dogs'), ref(null, null)])], [LINKS9[0], linkRow('tk-odd', [L('tk-dogs'), L(null)])], 'tk-dogs');
+  if (!keyless || !same(keyless['tk-odd'].outOf, ['tk-dogs'])) wrong.push(`a holder with no key gives no take-out line; got ${show(keyless && keyless['tk-odd'])}`);
+  // A stray keeps the controls it had, with no line, though no holder reaches it now (Decision 7).
+  const stray = setPlaces([SETS9[0], { ...setRow('tk-alone', 'alone', []), stray: true }], [LINKS9[0], linkRow('tk-alone', [])], 'tk-dogs');
+  if (!stray || !same(stray['tk-alone'], { mine: true, change: true, remove: true, outOf: [] })) wrong.push(`a stray keeps CH110 and CH111, with no line; got ${show(stray && stray['tk-alone'])}`);
+  assert(wrong.length === 0, `CL38 (${ADR9} Decision 2): ${wrong.join('; ')}`);
+});
+
+test('CL39: setChoices lists the superset first, then the concept\'s own sets by name without case, leaving out what it is told and every row that is not the concept\'s', () => {
+  const setPlaces = fn(lib('CL39'), 'setPlaces', 'CL39', ADR9);
+  const setChoices = fn(lib('CL39'), 'setChoices', 'CL39', ADR9);
+  const wrong = [];
+  const p = setPlaces(SETS9, LINKS9, 'tk-dogs');
+  const keys = (list) => (Array.isArray(list) ? list.map((c) => c.tapestryKey) : list);
+  const all = setChoices(SETS9, p);
+  if (!same(keys(all), ['tk-dogs', 'tk-fw', 'tk-herding', 'tk-peer', 'tk-show', 'tk-working'])) wrong.push(`every choice: the superset, then by name; got ${show(keys(all))}`);
+  if (Array.isArray(all) && !same(all[0], { tapestryKey: 'tk-dogs', name: 'dogs', superset: true })) wrong.push(`a choice is { tapestryKey, name, superset }; got ${show(all[0])}`);
+  if (Array.isArray(all) && all.slice(1).some((c) => c.superset !== false)) wrong.push('only the superset\'s choice is the superset');
+  const left = setChoices(SETS9, p, ['tk-show', 'tk-dogs', 'tk-working']);
+  if (!same(keys(left), ['tk-fw', 'tk-herding', 'tk-peer'])) wrong.push(`leaving out show dogs and its two holders; got ${show(keys(left))}`);
+  const none = setChoices(SETS9, setPlaces(SETS9, null, 'tk-dogs'));
+  if (!same(keys(none), ['tk-dogs'])) wrong.push(`with no places, the superset alone; got ${show(keys(none))}`);
+  const strays = setChoices([...SETS9, { ...setRow('tk-alone', 'alone', []), stray: true }], setPlaces([...SETS9, { ...setRow('tk-alone', 'alone', []), stray: true }], [...LINKS9, linkRow('tk-alone', [])], 'tk-dogs'));
+  if (Array.isArray(strays) && keys(strays).includes('tk-alone')) wrong.push('a stray is never a choice (Decision 7)');
+  assert(wrong.length === 0, `CL39 (${ADR9} Decision 6): ${wrong.join('; ')}`);
+});
+
+test('CL40: setOutcome reads create-set\'s, link-set\'s and unlink-set\'s answers: created, exists, linked, unlinked, left, same, gate, held, unreached and refused with its input, never the operation\'s words', () => {
+  const setOutcome = fn(lib('CL40'), 'setOutcome', 'CL40', ADR9);
+  const { answerOf } = lib('CL40');
+  const wrong = [];
+  const done = (data) => answerOf(200, { success: true, data });
+  const C = { id: 'tk-change-1' };
+  const cases = [
+    [done({ outcome: 'created', set: { tapestryKey: 'tk-new', name: 'guard dogs', parents: ['tk-dogs'] }, change: { ...C, at: 'x' } }), { kind: 'created', set: { tapestryKey: 'tk-new', name: 'guard dogs' }, change: C }],
+    [done({ outcome: 'already-exists', set: { tapestryKey: 'tk-working', name: 'working dogs', parents: [] }, change: null }), { kind: 'exists', set: { tapestryKey: 'tk-working', name: 'working dogs' } }],
+    [done({ link: { set: 'a', parent: 'b' }, outcome: 'linked', concepts: [], loop: null, note: null, change: C }), { kind: 'linked', change: C }],
+    [done({ outcome: 'already-linked', change: null }), { kind: 'same' }],
+    [done({ outcome: 'unlinked', reached: true, change: C }), { kind: 'unlinked', change: C }],
+    [done({ outcome: 'unlinked', reached: false, change: C }), { kind: 'left', change: C }],
+    [done({ outcome: 'already-unlinked', reached: false, change: null }), { kind: 'same' }],
+    [done({ outcome: 'linked', change: null }), { kind: 'linked', change: null }],
+    [answerOf(401, { success: false, code: 'sign-in-required' }), { kind: 'gate', status: 401 }],
+    [answerOf(409, { success: false, code: 'protected-concept', concepts: ['tk-dog'], error: SECRET8 }), { kind: 'held', concepts: ['tk-dog'] }],
+    [answerOf(500, { success: false, error: SECRET8 }), { kind: 'unreached' }],
+    [answerOf(0, null, 'Failed to fetch'), { kind: 'unreached' }],
+    [answerOf(400, { success: false, code: 'bad-name', input: 'name', error: SECRET8 }), { kind: 'refused', code: 'bad-name', input: 'name' }],
+    [answerOf(409, { success: false, code: 'not-empty', input: 'set', error: SECRET8 }), { kind: 'refused', code: 'not-empty', input: 'set' }],
+    [answerOf(409, { success: false, code: 'firmware-link', error: SECRET8 }), { kind: 'refused', code: 'firmware-link' }],
+    [answerOf(400, { success: false, code: 'invalid-fields', problems: [{ keyword: 'type' }], error: SECRET8 }), { kind: 'refused', code: 'invalid-fields' }],
+    [done({ outcome: 'something-new' }), { kind: 'refused', code: null }],
+  ];
+  for (const [a, w] of cases) {
+    const got = setOutcome(a);
+    if (!same(got, w)) wrong.push(`${show(a).slice(0, 120)} reads ${show(got)}, want ${show(w)}`);
+    if (show(got).includes('per design')) wrong.push('no reading carries the operation\'s words');
+  }
+  assert(wrong.length === 0, `CL40 (${ADR9} Decisions 4 and 5): ${wrong.join('; ')}`);
+});
+
+test('CL41: holdsWords counts what a set holds in W6 and X94\'s words, the elements first, joined by "and"; nothing for nothing', () => {
+  const holdsWords = fn(lib('CL41'), 'holdsWords', 'CL41', ADR9);
+  const { WORDS } = wordsModule();
+  const wrong = [];
+  // W6 and X94 are held to the words file by test/tapestry-explorer-lib.test.js's W2.
+  const el = (n) => (n === 1 ? WORDS.W6[2] : fill(WORDS.X94[2], { n: n.toLocaleString('en-US') }));
+  const st = (n) => (n === 1 ? WORDS.W6[0] : fill(WORDS.X94[0], { n: n.toLocaleString('en-US') }));
+  for (const [e, s, w] of [[3, 1, `${el(3)} and ${st(1)}`], [1, 0, el(1)], [0, 2, st(2)], [1200, 1, `${el(1200)} and ${st(1)}`], [0, 0, null]]) {
+    const got = holdsWords(e, s, WORDS);
+    if (got !== w) wrong.push(`(${e}, ${s}) reads ${show(got)}, want ${show(w)}`);
+  }
+  assert(wrong.length === 0, `CL41 (${ADR9} Decision 8): ${wrong.join('; ')}`);
+});
+
+test('CL42: setBlockedLines words a blocked dry run: one line a code, in the order not-empty, in-use, claimed, still-linked, the counts of each code added up; nothing for a code it does not know', () => {
+  const setBlockedLines = fn(lib('CL42'), 'setBlockedLines', 'CL42', ADR9);
+  const { WORDS } = wordsModule();
+  const wrong = [];
+  const R = (code, kind, count) => ({ code, kind, count, nodes: [], message: SECRET8, clearedByWithLinks: kind === 'links' });
+  const reasons = [
+    R('still-linked', 'links', 2), R('claimed', 'letters', 1), R('in-use', 'enumerates', 1), R('not-empty', 'sets', 1),
+    R('not-empty', 'elements', 2), R('still-linked', 'links', 1), R('in-use', 'field-value', 1), R('other-code', 'x', 4),
+  ];
+  const name = 'working dogs';
+  const want = [
+    fill(ONE('CH122'), { name, count: `${fill(WORDS.X94[2], { n: 2 })} and ${WORDS.W6[0]}` }),
+    fill(ONE('CH123'), { name, count: 2 }),
+    fill(ONE('CH124'), { name }),
+    fill(ONE('CH125'), { name, count: 3 }),
+  ];
+  const got = setBlockedLines(reasons, name, WORDS);
+  if (!same(got, want)) wrong.push(`the lines read ${show(got)}, want ${show(want)}`);
+  const concepts = setBlockedLines([R('not-empty', 'concepts', 1), R('not-empty', 'sets', 1)], name, WORDS);
+  if (!same(concepts, [fill(ONE('CH122'), { name, count: fill(WORDS.X94[0], { n: 2 }) })])) wrong.push(`a concept's superset in it counts as a set; got ${show(concepts)}`);
+  for (const bad of [[], null, [R('other-code', 'x', 1)]]) if (!same(setBlockedLines(bad, name, WORDS), [])) wrong.push(`${show(bad)} gives no line; got ${show(setBlockedLines(bad, name, WORDS))}`);
+  if (show(got).includes('per design')) wrong.push('no line carries the operation\'s words');
+  assert(wrong.length === 0, `CL42 (${ADR9} Decision 8): ${wrong.join('; ')}`);
+});
+
+test('CL43: setOutcome reads delete-set\'s answers too (confirm, blocked with every reason, deleted with its change, gone); setDeleteRows lists the relationships and counts.tags', () => {
+  const setOutcome = fn(lib('CL43'), 'setOutcome', 'CL43', ADR9);
+  const setDeleteRows = fn(lib('CL43'), 'setDeleteRows', 'CL43', ADR9);
+  const { answerOf } = lib('CL43');
+  const wrong = [];
+  const done = (data) => answerOf(200, { success: true, data });
+  const reasons = [{ code: 'not-empty', kind: 'elements', count: 2 }, { code: 'claimed', kind: 'letters', count: 1 }];
+  const would = { outcome: 'would-delete', set: { tapestryKey: 'tk-herding' }, relationships: [], counts: { nodes: 1, tags: 3, relationships: 1 } };
+  const cases = [
+    [done(would), { kind: 'confirm', data: would }],
+    [done({ outcome: 'blocked', reasons }), { kind: 'blocked', reasons }],
+    [done({ outcome: 'blocked', reasons: [] }), { kind: 'refused', code: null }],
+    [done({ outcome: 'deleted', change: { id: 'tk-change-3', at: 'x' } }), { kind: 'deleted', change: { id: 'tk-change-3' } }],
+    [done({ outcome: 'already-gone', change: null }), { kind: 'gone' }],
+    [answerOf(409, { success: false, code: 'firmware-node', error: SECRET8 }), { kind: 'refused', code: 'firmware-node' }],
+  ];
+  for (const [a, w] of cases) {
+    const got = setOutcome(a);
+    if (!same(got, w)) wrong.push(`${show(a).slice(0, 120)} reads ${show(got)}, want ${show(w)}`);
+  }
+  const rel = (type, direction, node) => ({ type, direction, from: 'x', to: 'y', node, properties: {}, tag: null });
+  const rows = setDeleteRows({ ...would, relationships: [rel('IS_A_SUPERSET_OF', 'in', { tapestryKey: 'tk-working', name: 'working dogs' }), rel('HAS_ELEMENT', 'out', { tapestryKey: 'tk-rex', name: null })] });
+  // deleteRows' rows (story 7), with the tags from counts.tags.
+  const wantRows = {
+    rows: [
+      { kind: 'relationship', from: { name: 'working dogs', key: 'tk-working' }, type: 'IS_A_SUPERSET_OF', to: { self: true } },
+      { kind: 'relationship', from: { self: true }, type: 'HAS_ELEMENT', to: { name: null, key: 'tk-rex' } },
+      { kind: 'tags', n: 3 },
+    ],
+    more: 0,
+  };
+  if (!same(rows, wantRows)) wrong.push(`setDeleteRows: ${show(rows)}, want ${show(wantRows)}`);
+  const many = setDeleteRows({ ...would, counts: { tags: 0 }, relationships: Array.from({ length: 12 }, (_, i) => rel('IS_A_SUPERSET_OF', 'in', { tapestryKey: `tk-${i}`, name: `s${i}` })) });
+  if (!many || many.rows.length !== 10 || many.more !== 2 || many.rows.some((r) => r.kind === 'tags')) wrong.push(`past 10 rows the rest is counted, and no tags row for none; got ${show(many && { rows: many.rows.length, more: many.more })}`);
+  for (const bad of [null, {}, { relationships: 'x' }]) if (!same(setDeleteRows(bad), { rows: [], more: 0 })) wrong.push(`${show(bad)} gives no row; got ${show(setDeleteRows(bad))}`);
+  assert(wrong.length === 0, `CL43 (${ADR9} Decision 9): ${wrong.join('; ')}`);
+});
+
+test('CL44: strayRows keeps a set the read lists no more, less the parent it left, and lets go of one the read lists again', () => {
+  const strayRows = fn(lib('CL44'), 'strayRows', 'CL44', ADR9);
+  const wrong = [];
+  const row = SETS9[2];
+  const link = LINKS9[2];
+  const stray = { row, link, parent: 'tk-working' };
+  const rows = SETS9.filter((r) => r.tapestryKey !== 'tk-herding');
+  const links = LINKS9.filter((r) => r.tapestryKey !== 'tk-herding');
+  const w = strayRows(rows, links, [stray]);
+  const sRow = { ...row, inside: [], stray: true };
+  const sLink = { ...link, links: [] };
+  if (!w || !same(w.rows, [...rows, sRow]) || !same(w.links, [...links, sLink]) || !same(w.strays, [stray])) wrong.push(`a stray the read does not list is kept, without working dogs; got ${show(w && { rows: w.rows.slice(-1), links: w.links && w.links.slice(-1), strays: w.strays.length })}`);
+  const back = strayRows(SETS9, LINKS9, [stray]);
+  if (!back || !same(back.rows, SETS9) || !same(back.links, LINKS9) || !same(back.strays, [])) wrong.push(`a stray the read lists again goes; got ${show(back && { rows: back.rows.length, strays: back.strays.length })}`);
+  const nolinks = strayRows(rows, null, [stray]);
+  if (!nolinks || nolinks.links !== null || !same(nolinks.rows, [...rows, sRow])) wrong.push(`with no links answer the links stay null and the stray row stays; got ${show(nolinks && { links: nolinks.links, rows: nolinks.rows.length })}`);
+  const none = strayRows(rows, links, []);
+  if (!none || !same(none.rows, rows) || !same(none.links, links) || !same(none.strays, [])) wrong.push(`no stray changes nothing; got ${show(none && none.strays)}`);
+  assert(wrong.length === 0, `CL44 (${ADR9} Decision 7): ${wrong.join('; ')}`);
+});
+
+test('CW8: WORDS holds CH10, CH103 to CH126 and CH143 equal to the words file', () => {
+  const { WORDS } = wordsModule();
+  const ids = ['CH10', ...Array.from({ length: 24 }, (_, i) => `CH${103 + i}`), 'CH143'];
+  const wrong = [];
+  for (const id of ids) {
+    const w = words(id);
+    const want = w.length === 1 ? w[0] : w;
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
+  }
+  assert(wrong.length === 0, `CW8 (${ADR9} Decision 10): ${wrong.join('; ')}`);
 });
 
 // ── runner ──
