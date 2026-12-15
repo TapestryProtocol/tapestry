@@ -69,6 +69,12 @@ import Parts from './Parts';
  *   paged        for a table that reads by page: { total, matched, page, pages, start, end, reading, asked: { a, b } }
  *                (explorerNodes.js's pagedOf)
  *   totalTail    text that follows the total line, except X77
+ *
+ * A Properties table a writer sees (story tapestry-explorer-change #18; ADR tapestry-explorer-change/0018 Decision 6)
+ * adds three, each off by default: a column's `className`, added to its heading and to each of its cells, the name cell
+ * included; the name cell's control padding (explorer-cell-control) where the column's control(row) holds, as a cell's;
+ * and `rowAfter(row)`, a node or null: when given, a row tr.explorer-row-card follows that row, its one cell spanning
+ * every column, Preview included.
  */
 
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
@@ -111,7 +117,7 @@ function sortState(column, view) {
 }
 
 function Heading({ column, view, onSort, inset }) {
-  const classes = ['caption', column.numeric ? 'explorer-num' : '', inset ? 'explorer-inset' : ''].filter(Boolean).join(' ');
+  const classes = ['caption', column.numeric ? 'explorer-num' : '', inset ? 'explorer-inset' : '', column.className || ''].filter(Boolean).join(' ');
   const words = column.label || column.term;
   if (column.sortable === false) {
     return (
@@ -159,7 +165,7 @@ function NameCell({ row, column, name, description, anyDescribed, measure }) {
     return () => watch.disconnect();
   }, [open, full, description, measure]);
   return (
-    <th scope="row" className="body-small explorer-name">
+    <th scope="row" className={['body-small explorer-name', column.className, column.control && column.control(row) && 'explorer-cell-control'].filter(Boolean).join(' ')}>
       <span className="explorer-name-line">
         {description !== null && (
           <button
@@ -228,7 +234,7 @@ function totalText(line, noun) {
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
   measure = overflows, address, paged = null, totalTail = '', totalOverride = null, choicesNote = null, holdChoice = false, onShown = null,
-  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey,
+  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowAfter = null,
 }) {
   const filterId = useId();
   const filterInput = useRef(null);
@@ -377,13 +383,14 @@ export default function ExplorerTable({
                 </tr>
               </thead>
               <tbody>
-                {arranged.rows.map((row) => {
+                {arranged.rows.flatMap((row) => {
                   const selected = selectedKey && previewKey(row) === selectedKey;
-                  return (
+                  const after = rowAfter ? rowAfter(row) : null;
+                  return [
                     <tr key={rowKey(row)} className={selected ? 'explorer-row-selected' : undefined}>
                       <NameCell row={row} column={columns[0]} name={rowName(row)} description={describe(row)} anyDescribed={anyDescribed} measure={measure} />
                       {columns.slice(1).map((c) => (
-                        <td key={c.key} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line', c.control && c.control(row) && 'explorer-cell-control'].filter(Boolean).join(' ')}>{c.cell(row)}</td>
+                        <td key={c.key} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line', c.control && c.control(row) && 'explorer-cell-control', c.className].filter(Boolean).join(' ')}>{c.cell(row)}</td>
                       ))}
                       {onPreview && (
                         <td className="body-small explorer-cell-control explorer-cell-preview">
@@ -399,8 +406,13 @@ export default function ExplorerTable({
                           )}
                         </td>
                       )}
-                    </tr>
-                  );
+                    </tr>,
+                    after ? (
+                      <tr key={`${rowKey(row)}:after`} className="explorer-row-card">
+                        <td colSpan={columns.length + (onPreview ? 1 : 0)}>{after}</td>
+                      </tr>
+                    ) : null,
+                  ];
                 })}
               </tbody>
             </table>

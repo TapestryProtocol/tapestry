@@ -14,12 +14,14 @@ import { Runs } from './ChangeFailure';
  * `tick` (default true) is false for a toast that draws no tick, such as "Nothing changed." after making a concept that
  * was already made; the toast's `className` is added to its own, so that toast's sentence takes its drawing's basis
  * (story tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 8 and owner decision 3).
+ * `more`, when given, is one more link { text, to, state } drawn before "See the change", such as "Show the elements of
+ * {concept} that fail" (story tapestry-explorer-change #18; ADR tapestry-explorer-change/0018 Decision 11).
  */
 
 const bold = (s) => String(s).split('**').map((text, i) => (i % 2 === 1 ? <strong key={i}>{text}</strong> : <span key={i}>{text}</span>));
 
 export default function Toast({ toast, onClose, tick = true }) {
-  const { template, name, open, change, values, closeLabel, className, runs } = toast;
+  const { template, name, open, change, values, closeLabel, className, runs, more } = toast;
   return (
     <div className={className ? `explorer-toast ${className}` : 'explorer-toast'}>
       {tick ? (
@@ -30,6 +32,7 @@ export default function Toast({ toast, onClose, tick = true }) {
       <p className="explorer-toast-text body-small">{runs ? <Runs of={runs} /> : bold(fill(template, { ...(values || {}), name }))}</p>
       <div className="explorer-toast-actions">
         {open ? <Link {...open} className="explorer-toast-link body-small">{fill(WORDS.CH36, { name })}</Link> : null}
+        {more ? <Link to={more.to} state={more.state} className="explorer-toast-link body-small">{more.text}</Link> : null}
         {change ? <Link {...change} className="explorer-toast-link body-small">{WORDS.CH34}</Link> : null}
         <button type="button" className="explorer-toast-link body-small" aria-label={closeLabel || fill(WORDS.CH64[1], { name })} onClick={onClose}>
           {WORDS.CH64[0]}

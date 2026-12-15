@@ -30,6 +30,11 @@ const REFUSAL_SCHEMA = Object.freeze({
       description: "For create-concept's key-in-use: the concept that holds the key, by its header's tapestryKey, its singular name and its key",
       properties: { tapestryKey: { type: 'string' }, name: { type: 'string' }, key: { type: 'string' } },
     },
+    node: {
+      type: 'object',
+      description: "For a property write's not-own-node and marked-field: the property node it found, by its tapestryKey, its field name and its author (null for marked-field)",
+      properties: { tapestryKey: { type: 'string' }, name: { type: 'string', nullable: true }, author: { type: 'string', nullable: true } },
+    },
   },
 });
 const refusalResponse = (description) => ({ description, content: { 'application/json': { schema: REFUSAL_SCHEMA } } });

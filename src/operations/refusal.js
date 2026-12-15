@@ -17,6 +17,9 @@
  * graph-operations-first-slice/0079 Decision 6 and Amendment 2). A step of any other shape is left out. And, for
  * create-concept's key-in-use, the `holder`: { tapestryKey, name, key } of the concept that holds the key, copied when it
  * is a plain object with a string tapestryKey, with those three fields only (ADR tapestry-explorer-change/0015 Decision 4).
+ * And, for a property write's not-own-node and marked-field, the `node` it found: { tapestryKey, name, author }, copied
+ * when it is a plain object with a string tapestryKey, name and author each a string or null (ADR
+ * tapestry-explorer-change/0018 Decision 3).
  */
 
 const EXTRA_FIELDS = Object.freeze(['rule', 'input']);
@@ -37,6 +40,13 @@ function holderOf(h) {
   return { tapestryKey: h.tapestryKey, name: h.name, key: h.key };
 }
 
+/** The node a refusal names, of its shape, or null. */
+function nodeOf(n) {
+  if (!n || typeof n !== 'object' || Array.isArray(n) || typeof n.tapestryKey !== 'string') return null;
+  const text = (x) => (typeof x === 'string' ? x : null);
+  return { tapestryKey: n.tapestryKey, name: text(n.name), author: text(n.author) };
+}
+
 class Refusal extends Error {
   constructor(code, message, extra = {}) {
     super(message);
@@ -53,6 +63,8 @@ class Refusal extends Error {
     if (step) this.extra.step = step;
     const holder = extra ? holderOf(extra.holder) : null;
     if (holder) this.extra.holder = holder;
+    const node = extra ? nodeOf(extra.node) : null;
+    if (node) this.extra.node = node;
   }
 }
 

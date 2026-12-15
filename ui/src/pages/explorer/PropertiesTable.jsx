@@ -1,16 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
+import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords, typeCell, requiredWords, valuesFromParts, propertyNotes } from '@tapestry/explorerConcept';
+import { authorWords, failsAddress, propertiesWriter, propertyRows, propertyToast, theirsLine } from '@tapestry/explorerChange';
 import { Card } from './ds/Card';
+import { boldWords } from './ChangeFailure';
+import ChangePropertyCard, { valuesOf } from './ChangePropertyCard';
+import ConfirmPropertyDelete from './ConfirmPropertyDelete';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import MoreList from './MoreList';
+import NewPropertyForm from './NewPropertyForm';
 import Parts from './Parts';
 import { useTrailLinks } from './useTrail';
 import { buildTableListSnapshot, usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
-import { FAILED, IN, useReadAll } from './readAll';
+import { FAILED, IN } from './readAll';
+import { useToast } from './ToastContext';
+import useProperties from './useProperties';
 import useTableView from './useTableView';
 
 /**
@@ -26,9 +33,22 @@ import useTableView from './useTableView';
  * set with no concept as plain text, or reads "No concept". Each column sorts by the words its cells read. Under the
  * table stand the notes X120 and X119, which stand with no row too, where no table and no total line stand. While it
  * reads, X85 over still skeleton rows; a failed read shows X43 with "Try again", which repeats that read alone.
+ *
+ * The owner and an admin change the properties here (story tapestry-explorer-change #18; ADR tapestry-explorer-change/0018
+ * Decisions 4 to 11; Properties.dc.html). useProperties reads the facts and the concept's author beside the list, and
+ * explorerChange.propertiesWriter says what the card shows: on the instance's own concept (controls), "Add a property"
+ * (CH7) at the right end of the card's head, CH164 under the caption for another author's rows, and on each row
+ * propertyRows lets change, "Change {property}" (CH160) and "Delete {property}…" (CH161), in a sixth column and, under
+ * 1024 px, under the field name; the primary property reads CH165 under its name. Firmware's concept reads CH162 and
+ * another author's CH163, with no control. Any other reader, and a writer while the facts read, sees the table as before.
+ *
+ * One thing opens at a time: the form of a new property (NewPropertyForm) above the table, or a row's change card
+ * (ChangePropertyCard) or confirm card (ConfirmPropertyDelete) in a row of its own under the property's row. Opening
+ * one closes the other, asking nothing. A change's answer closes it, shows the toast (explorerChange.propertyToast,
+ * with CH188 to the Elements tab's failing elements), reads the list and the facts again, and puts focus back: on
+ * CH7 after the form, on the shown copy of the row's control after a card, on the card's head after a delete.
  */
 
-const LIST = '/api/tapestry/graph/list-properties';
 const VIEW = { choices: ['all'], sorts: ['name', 'type', 'required', 'parent', 'values'] };
 const NOUN = { one: WORDS.W6[1], many: WORDS.X94[1], thing: FILLS.propertyThing, things: FILLS.propertyThings };
 
@@ -63,13 +83,99 @@ function ValuesFrom({ row }) {
   ));
 }
 
+const byPath = (a, b) => {
+  const x = a.path.join(String.fromCharCode(0));
+  const y = b.path.join(String.fromCharCode(0));
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+const COPIES = ['col', 'under'];
+
 export default function PropertiesTable() {
-  const { concept, onReadStatus } = useOutletContext();
-  const { link } = useTrailLinks();
+  const { concept, onReadStatus, role } = useOutletContext();
+  const { link, tab } = useTrailLinks();
+  const toast = useToast();
   const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
-  const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'properties', onReadStatus);
+  const { read, facts, author, reread } = useProperties(concept, role, onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
+  const writer = facts && author ? propertiesWriter({ role, authorAs: author.as, firmware: facts.firmware === true }) : 'none';
+  const controls = writer === 'controls';
+  const models = useMemo(() => (controls ? propertyRows(read.rows, facts) : {}), [controls, read.rows, facts]);
+  const groups = useMemo(() => (controls ? facts.properties.filter((p) => p.type === 'object' && Array.isArray(p.path)).sort(byPath).map((p) => ({ property: p.property, name: p.name })) : []), [controls, facts]);
+
+  // What stands open: { kind: 'add' }, { kind: 'change', key, name, model, values } or { kind: 'delete', key, name }; and
+  // where focus goes once the control it names is drawn again: { kind: 'add' | 'head' | 'change' | 'delete', key }.
+  const [open, setOpen] = useState(null);
+  // Held in a ref, so focusing renders nothing more and the focused control is the one on screen.
+  const focusTo = useRef(null);
+  const setFocusTo = (target) => { focusTo.current = target; };
+  const head = useRef(null);
+  const addControl = useRef(null);
+  const ctl = useRef(new Map());
+  const ctlRef = (kind, key, copy) => (node) => {
+    const k = [kind, key, copy].join(String.fromCharCode(0));
+    if (node) ctl.current.set(k, node); else ctl.current.delete(k);
+  };
+  // Focus goes to the copy of a row's control the window shows, the one with an offsetParent (Decision 6).
+  useEffect(() => {
+    const to = focusTo.current;
+    if (!to) return;
+    let node = null;
+    if (to.kind === 'add') node = addControl.current;
+    else if (to.kind === 'head') node = head.current;
+    else node = COPIES.map((c) => ctl.current.get([to.kind, to.key, c].join(String.fromCharCode(0)))).find((n) => n && n.offsetParent) || null;
+    if (node) { focusTo.current = null; node.focus(); }
+  });
+  const isOpen = (kind, key) => !!open && open.kind === kind && open.key === key;
+  const press = (kind, row) => {
+    const key = row.tapestryKey;
+    if (isOpen(kind, key)) { setOpen(null); setFocusTo({ kind, key }); return; }
+    const model = models[key];
+    setFocusTo(null);
+    if (kind === 'change') setOpen({ kind, key, name: nameOf(row), model, values: valuesOf(model.current) });
+    else setOpen({ kind, key, name: nameOf(row) });
+  };
+  const closeTo = (target) => { setOpen(null); setFocusTo(target); };
+  const onValues = (next) => setOpen((o) => (o && o.kind === 'change' ? { ...o, values: typeof next === 'function' ? next(o.values) : next } : o));
+  // A change's answer: the toast, the reads again (none for a Save with nothing changed), and focus back.
+  const finish = (outcome, data, property, target) => {
+    const t = propertyToast(outcome === 'nothing' ? 'unchanged' : outcome, data, { property, concept: name }, WORDS);
+    toast.show({
+      template: t.template,
+      name: t.name,
+      values: t.values,
+      tick: t.tick,
+      change: t.change ? link({ node: t.change.id }, { name: WORDS.CH34 }) : null,
+      more: t.fails ? { text: fill(WORDS.CH188, { concept: name }), to: failsAddress(tab('elements', concept.key)) } : null,
+    });
+    closeTo(target);
+    if (outcome !== 'nothing') reread();
+  };
+
+  /** A row's controls, one copy: "Change {property}" and, but on a marked field, "Delete {property}…". */
+  const rowControls = (row, copy) => {
+    const m = models[row.tapestryKey];
+    const property = nameOf(row) || WORDS.X84;
+    const control = (kind, words) => {
+      const on = isOpen(kind, row.tapestryKey);
+      return (
+        <button
+          key={kind}
+          ref={ctlRef(kind, row.tapestryKey, copy)}
+          type="button"
+          className={on ? 'explorer-text-control body-small explorer-control-open' : 'explorer-text-control body-small'}
+          aria-expanded={on}
+          aria-label={fill(words[1], { property, concept: name })}
+          onClick={() => press(kind, row)}
+        >
+          {fill(words[0], { property })}
+        </button>
+      );
+    };
+    return [m.change ? control('change', WORDS.CH160) : null, m.remove ? control('delete', WORDS.CH161) : null];
+  };
+  const hasControls = (row) => !!(models[row.tapestryKey] && models[row.tapestryKey].change);
+  const stacked = (row) => hasControls(row) || !!(models[row.tapestryKey] && models[row.tapestryKey].primary);
   const shows = read.state === IN && rows.length > 0;
   const { view, onView, address } = useTableView(VIEW, shows);
   // The status region stands in the card from its first render and takes X85 a render later, so a screen reader hears it.
@@ -98,17 +204,13 @@ export default function PropertiesTable() {
       spec,
       mapRow: (r) => ({ rowKey: r.tapestryKey, name: nameOf(r) || WORDS.X84, lines: [nameOf(r) || WORDS.X84], target: { node: r.tapestryKey } }),
     }));
-    return [
-      {
-        key: 'name',
-        term: WORDS.X116[0],
-        width: '24%',
-        cell: (row) => (
-          <Link {...link({ node: row.tapestryKey }, { table: 'properties', name: nameOf(row) })} onClick={openPropsList} className="explorer-link">
-            {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
-          </Link>
-        ),
-      },
+    const nameLink = (row, className) => (
+      <Link {...link({ node: row.tapestryKey }, { table: 'properties', name: nameOf(row) })} onClick={openPropsList} className={className}>
+        {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
+      </Link>
+    );
+    const phase1 = [
+      { key: 'name', term: WORDS.X116[0], width: '24%', cell: (row) => nameLink(row, 'explorer-link') },
       { key: 'type', term: WORDS.X116[1], width: '18%', cell: (row) => <TypeWords type={row.type} /> },
       { key: 'required', term: WORDS.X116[2], width: '12%', cell: (row) => requiredWords(row.required, WORDS) },
       {
@@ -120,7 +222,73 @@ export default function PropertiesTable() {
       },
       { key: 'values', term: WORDS.X116[4], width: '23%', cell: (row) => <ValuesFrom row={row} /> },
     ];
-  }, [link, openListFromTable, concept.key, name, rows, view, spec]);
+    if (!controls) return phase1;
+    // A writer's table: the widths in CSS, each column its class, and a sixth column of the row's controls (Decision 6).
+    const own = phase1.map(({ width, ...c }) => ({ ...c, className: `explorer-prop-col-${c.key}` }));
+    own[0] = {
+      ...own[0],
+      control: stacked,
+      cell: (row) => (stacked(row) ? (
+        <span className="explorer-property-stack">
+          {nameLink(row, 'explorer-link explorer-property-text')}
+          {models[row.tapestryKey].primary
+            ? <span className="caption explorer-property-cap">{WORDS.CH165}</span>
+            : <span className="explorer-property-under">{rowControls(row, 'under')}</span>}
+        </span>
+      ) : nameLink(row, 'explorer-link')),
+    };
+    own.push({
+      key: 'controls',
+      term: '',
+      sortable: false,
+      className: 'explorer-property-controls-col',
+      control: hasControls,
+      cell: (row) => (hasControls(row) ? <span className="explorer-property-controls">{rowControls(row, 'col')}</span> : null),
+    });
+    return own;
+  }, [link, openListFromTable, concept.key, name, rows, view, spec, controls, models, open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A row's card, in a row of its own under the property's row (Decision 6).
+  const rowAfter = controls && open && open.kind !== 'add' ? (row) => {
+    if (row.tapestryKey !== open.key) return null;
+    const conceptOf = { key: concept.key, name };
+    const property = open.name || WORDS.X84;
+    if (open.kind === 'change') {
+      return (
+        <ChangePropertyCard
+          key={`change:${open.key}`}
+          property={property}
+          concept={conceptOf}
+          model={open.model}
+          values={open.values}
+          onValues={onValues}
+          onDone={(outcome, data) => finish(outcome, data, property, { kind: 'change', key: open.key })}
+          onCancel={() => closeTo({ kind: 'change', key: open.key })}
+          onReadStatus={onReadStatus}
+          onReread={reread}
+        />
+      );
+    }
+    return (
+      <ConfirmPropertyDelete
+        key={`delete:${open.key}`}
+        property={property}
+        propertyKey={open.key}
+        concept={conceptOf}
+        onDone={(outcome, data) => finish(outcome, data, property, { kind: 'head' })}
+        onKeep={() => closeTo({ kind: 'delete', key: open.key })}
+        onReadStatus={onReadStatus}
+        onReread={reread}
+      />
+    );
+  } : null;
+
+  // The line under the caption: firmware's concept (CH162), another author's (CH163), or another author's rows (CH164).
+  const lines = [];
+  if (writer === 'firmware') lines.push(fill(WORDS.CH162, { concept: name }));
+  if (writer === 'not-own') lines.push(fill(WORDS.CH163, { author: authorWords(author, WORDS), concept: name }));
+  if (controls) { const theirs = theirsLine(read.rows, WORDS); if (theirs) lines.push(theirs); }
+  const addOpen = controls && !!open && open.kind === 'add';
 
   let body = null;
   let notes = [];
@@ -147,6 +315,7 @@ export default function PropertiesTable() {
           selectedKey={selectedPreviewKey}
           previewKey={(row) => `node:${row.tapestryKey}`}
           onPreview={(row) => openPreview({ kind: 'property', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, conceptKey: concept.key, row })}
+          rowAfter={rowAfter}
         />
       );
     }
@@ -154,7 +323,23 @@ export default function PropertiesTable() {
 
   return (
     <Card className="explorer-table-card">
-      <p className="explorer-table-head body-small"><Parts of={parts(WORDS.CP5, { concept: name })} /></p>
+      <div ref={head} tabIndex={-1} className="explorer-change-head">
+        <p className="explorer-table-head body-small"><Parts of={parts(WORDS.CP5, { concept: name })} /></p>
+        {controls && !addOpen ? (
+          <button ref={addControl} type="button" className="explorer-text-control body-small" onClick={() => { setFocusTo(null); setOpen({ kind: 'add' }); }}>{WORDS.CH7}</button>
+        ) : null}
+      </div>
+      {lines.map((l, i) => <p key={i} className="body-small explorer-properties-note">{boldWords(l)}</p>)}
+      {addOpen ? (
+        <NewPropertyForm
+          concept={{ key: concept.key, name }}
+          groups={groups}
+          onDone={(outcome, data, typed) => finish(outcome, data, (data && data.property && data.property.field) || typed, { kind: 'add' })}
+          onClose={() => closeTo({ kind: 'add' })}
+          onReadStatus={onReadStatus}
+          onReread={reread}
+        />
+      ) : null}
       <p role="status" className="explorer-status body-small">
         {captionOn && read.state !== IN && read.state !== FAILED ? <Parts of={parts(propertiesOf, { concept: name })} /> : null}
       </p>

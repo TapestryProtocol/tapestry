@@ -89,3 +89,15 @@ The design round (Loom A12.1) gave this task its control, its place and one stri
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0018-a-concepts-properties.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.test-plan.md`
 - Review: (filled in after Review phase)
+
+## Deviations
+
+Small judgment calls made in Implementation (ADR 0018), one line each:
+
+- **Renumbered from story 8 and ADR 0008.** Staging's relationships work holds story 8, ADR 0008 and the words test CW7, so this story became 18, its ADR 0018, and its words test CW8. The words ids CH160 to CH194 and the guide's decisions 25 to 29 kept their numbers.
+- **CH7, CH51 and CH109 added to the words module.** The ADR lists them "as they stand", but this branch's `explorerWords.js` had no string for any of the three. Each was copied from the words file word for word.
+- **CH194's `{place}` from FILLS.** "at the top level" and "under {group}" stand in FILLS as `propertyTopLevel` and `propertyUnder`, so the page retypes no words.
+- **The property forms' radio rules stand early in `explorer.css`.** Their gap and input rules sit just before the shared `.explorer-radio` rule. Being more specific, they still win in the property forms. They cannot stand in the appended block: everything after `.explorer-delete-control` must use tokens alone (story 7's DN12), and the input's `accent-color` is `rgb(var(--brand-primary))`.
+- **A radio label's words stand in one span.** Without it, the label's 8 px flex gap also fell inside "text (string)" around the mono word. Found in the browser check.
+- **The table keeps its last read on screen while it reads again**, so a change's re-read does not blank the rows. A writer's describe-concept and describe-properties reads go through `readPageResult`, since only a writer needs them.
+- **The focus target after a change is held in a ref, not in state**, so setting it does not re-render the page and focus never lands on an element from an older render.
