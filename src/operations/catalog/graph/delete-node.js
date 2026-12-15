@@ -52,11 +52,11 @@ const D6_NODE = 'MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphCha
 // ── the refusals (Decision 15) ──
 const NOT_INSTALLED = Object.freeze({ code: 'not-installed', status: 409, when: "The instance has no assistant key, so it can't tell its own nodes from another author's (design D4), or firmware's own" });
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node that names no node of the graph, and whose deletion no change entry records (a change entry is not a node)' });
-const MADE_ELSEWHERE = Object.freeze({ code: 'made-elsewhere', status: 409, when: 'A node another operation deletes, by its concepts or its role labels: a concept header or one of its core nodes, its JSON schema among them (graph delete-concept, A10.17), a set (graph delete-set, A10.17), a property (graph remove-property, A10.18) or a graph rule (the rulebook); the refusal names the operation to use' });
+const MADE_ELSEWHERE = Object.freeze({ code: 'made-elsewhere', status: 409, when: 'A node another operation deletes, by its concepts or its role labels: a concept header or one of its core nodes, its JSON schema among them (graph delete-concept), a set (graph delete-set), a property (graph remove-property) or a graph rule (the rulebook); the refusal names the operation to use' });
 const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own elements, which the installed-firmware list names and a firmware reinstall would make again: it changes through lifecycle seed-firmware; the refusal names the list. So is a node firmware installed for one of its sets' links, which the list names too" });
-const NOT_AN_ELEMENT = Object.freeze({ code: 'not-an-element', status: 409, when: "A node no concept's class thread reaches, such as a tag: it is no element of any concept (design D9); raw delete-node (A10.30, the owner's) removes any node" });
+const NOT_AN_ELEMENT = Object.freeze({ code: 'not-an-element', status: 409, when: "A node no concept's class thread reaches, such as a tag: it is no element of any concept (design D9); raw delete-node (the owner's, to come) removes any node" });
 const HOLDS_ELEMENTS = Object.freeze({ code: 'holds-elements', status: 409, when: 'A node other nodes are elements through: a class-thread link runs from it to another node, which deleting it would take out of the concepts whose class thread runs through it (design D9); the refusal names how many, and the first five' });
-const TOO_MANY = Object.freeze({ code: 'too-many-relationships', status: 409, when: `A node whose delete would remove more than ${count(CAP)} relationships, its tags' counted: one call removes at most ${count(CAP)}, each recorded in its change entry; raw delete-node (A10.30, the owner's) removes any node` });
+const TOO_MANY = Object.freeze({ code: 'too-many-relationships', status: 409, when: `A node whose delete would remove more than ${count(CAP)} relationships, its tags' counted: one call removes at most ${count(CAP)}, each recorded in its change entry; raw delete-node (the owner's, to come) removes any node` });
 
 // ── the answer's shapes (Decision 11) ──
 const NODE = Object.freeze({
@@ -117,12 +117,12 @@ const answerNode = (f) => ({ tapestryKey: f.key, name: f.name, address: f.uuid, 
 
 /** What made-elsewhere says, for the slug X.changedElsewhere found (Decision 5's table). */
 function sayElsewhere(label, { slug, what }) {
-  if (slug === 'concept-header') return `${label} is a concept header. A concept goes whole, with its core nodes, through graph delete-concept (A10.17), once it has no elements or sets. Nothing changed.`;
-  if (slug === 'json-schema') return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept (A10.17) deletes a concept with its core nodes, and graph set-schema (A10.18) replaces a schema. Nothing changed.`;
-  if (slug === 'property') return `${label} is ${what}, which graph remove-property (A10.18) takes out of its property tree and its concept's schema. Nothing changed.`;
-  if (slug === 'set') return `${label} is ${what}. Sets are graph delete-set's (A10.17), which deletes an empty set with the checks a set needs: the sets below it, its links to its parents, and the letters that still name it. Nothing changed.`;
+  if (slug === 'concept-header') return `${label} is a concept header. A concept goes whole, with its core nodes, through graph delete-concept, once it has no elements or sets. Nothing changed.`;
+  if (slug === 'json-schema') return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept deletes a concept with its core nodes, and graph set-schema replaces a schema. Nothing changed.`;
+  if (slug === 'property') return `${label} is ${what}, which graph remove-property takes out of its property tree and its concept's schema. Nothing changed.`;
+  if (slug === 'set') return `${label} is ${what}. Sets are graph delete-set's, which deletes an empty set with the checks a set needs: the sets below it, its links to its parents, and the letters that still name it. Nothing changed.`;
   if (slug === 'graph-rule') return `${label} is ${what}, made from the rulebook, docs/GRAPH_RULES.md, and installed by firmware: a rule is changed or taken out in the rulebook, never in the graph. Nothing changed.`;
-  return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept (A10.17) deletes a concept with all of them. Nothing changed.`;
+  return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept deletes a concept with all of them. Nothing changed.`;
 }
 
 /** The newest entry that records the deletion of the node keyed `key`, with its node-deleted change; or null (Decision 3). */
@@ -142,7 +142,7 @@ module.exports = {
     "Call it with `dryRun: true` first. It changes, locks and records nothing, and answers `would-delete` with the node, its concepts, each relationship the delete would take, its tags' included, and how many tags, or `blocked` with `reasons` where other nodes are elements through it (`holds-elements`), each reason with how many, the first nodes and the way on. Every other refusal is the same with `dryRun` as without.",
     "It refuses a node that came from another author's event, an admin's included (`not-own-node`), a person node (`person-node`) and a placeholder the import made (`placeholder-node`). It also refuses what another operation deletes (`made-elsewhere`: a concept header or core node and a JSON schema, `graph delete-concept`; a set, `graph delete-set`; a property, `graph remove-property`; a graph rule, the rulebook), firmware's own elements and the nodes firmware installed for its sets' links, each of which the installed-firmware list names (`firmware-node`), a node no concept reaches (`not-an-element`), a node other nodes are elements through (`holds-elements`) and one whose delete would remove more than 10,000 relationships (`too-many-relationships`).",
     "Its change entry keeps the whole node, its properties, labels, tags and relationships, and JSON held only in the store, so `graph history` shows what went and a mistaken delete can be undone from the entry alone. The same call again changes nothing and records nothing (`already-gone`), saying when, by whom and through which operation it went.",
-    "The node's letter, if it has one, stays wherever it was sent, and importing it again makes the node again, as a new node: `export retract` (A10.34) takes a letter back. The derive step's cached copy of its JSON stays in the store until `cache rebuild` (A10.36). `letterRemains` and `cacheRemains` say when either is so.",
+    "The node's letter, if it has one, stays wherever it was sent, and importing it again makes the node again, as a new node: `export retract` (to come) takes a letter back. The derive step's cached copy of its JSON stays in the store until `cache rebuild` (to come). `letterRemains` and `cacheRemains` say when either is so.",
   ].join('\n\n'),
   inputs: {
     node: N.keyInput("The tapestryKey of the element to delete: one of this instance's own"),
@@ -159,8 +159,8 @@ module.exports = {
         concepts: { type: 'array', items: CONCEPT, description: 'Each concept it was an element of, by tapestryKey' },
         relationships: { type: 'array', items: REMOVED, description: 'Each relationship removed, or that would be, once: its own and its tags\', its HAS_TAGs to the tags deleted with it aside; empty for already-gone and blocked' },
         tags: { type: 'integer', minimum: 0, description: 'How many tags were deleted with it, or would be; 0 for already-gone and blocked' },
-        letterRemains: { type: 'boolean', description: 'Whether it had a letter, which stays wherever it was sent until export retract (A10.34) takes it back' },
-        cacheRemains: { type: 'boolean', description: "Whether the store held a copy of its JSON (tapestryJsonUpdatedAt), which stays there until cache rebuild (A10.36); readers of the cache may still show it" },
+        letterRemains: { type: 'boolean', description: 'Whether it had a letter, which stays wherever it was sent until export retract (to come) takes it back' },
+        cacheRemains: { type: 'boolean', description: "Whether the store held a copy of its JSON (tapestryJsonUpdatedAt), which stays there until cache rebuild (to come); readers of the cache may still show it" },
         deletion: DELETION,
         reasons: { type: 'array', items: REASON, description: 'What is in its way, for a dry run that answers blocked; else empty' },
         note: { type: 'string', description: 'In words: what went, and what stays' },
@@ -205,7 +205,7 @@ module.exports = {
       throw refusal(FIRMWARE_NODE.code, `${labelOf(facts)} is one of firmware's own elements, which the installed-firmware list (${file}) names: a firmware reinstall would make it again, so it changes in firmware's definition, through lifecycle seed-firmware, never here. Nothing changed.`, { input: 'node' });
     }
     if (!conceptKeys.length) {
-      throw refusal(NOT_AN_ELEMENT.code, `${labelOf(facts)} is an element of no concept: no concept's class thread reaches it, as for a tag, so it is no element to delete here (design D9). Nothing changed. raw delete-node (A10.30, to come) is the owner's way to remove any node.`, { input: 'node' });
+      throw refusal(NOT_AN_ELEMENT.code, `${labelOf(facts)} is an element of no concept: no concept's class thread reaches it, as for a tag, so it is no element to delete here (design D9). Nothing changed. raw delete-node (to come) is the owner's way to remove any node.`, { input: 'node' });
     }
     const { INIT, PROP, TERM } = S.aliases();
     const below = await read(D2, { key, types: [INIT, PROP, TERM] });
@@ -224,7 +224,7 @@ module.exports = {
 
     // 6. The count, before anything is read whole (Decision 8; Amendment 1, item 3).
     const counted = asCount(((await read(D3(true), { key }))[0] || {}).n) + asCount(((await read(D3(false), { key }))[0] || {}).n);
-    const tooMany = (total) => refusal(TOO_MANY.code, `${labelOf(facts)} has ${count(total)} relationships to remove, its tags' among them, more than the ${count(CAP)} one call removes: each goes into its change entry. Nothing changed. raw delete-node (A10.30, to come) is the owner's way to remove any node.`, { input: 'node' });
+    const tooMany = (total) => refusal(TOO_MANY.code, `${labelOf(facts)} has ${count(total)} relationships to remove, its tags' among them, more than the ${count(CAP)} one call removes: each goes into its change entry. Nothing changed. raw delete-node (to come) is the owner's way to remove any node.`, { input: 'node' });
     if (counted > CAP) throw tooMany(counted);
 
     // 7. It, read whole (Decision 9): its tags first, so a relationship between it and its tag is read under the tag.
@@ -257,9 +257,9 @@ module.exports = {
     // 9. The answer and the entry (Decisions 11 and 12).
     const { letterRemains, cacheRemains } = remainsOf(facts, n);
     const notes = ["Deleted from this instance's graph only: nothing was signed or sent anywhere."];
-    if (letterRemains) notes.push(`Its letter, ${facts.uuid}, stays wherever it was sent, this instance's relay among them: export retract (A10.34, to come) is what takes a letter back, and importing that letter again makes the node again, as a new node with a new tapestryKey.`);
+    if (letterRemains) notes.push(`Its letter, ${facts.uuid}, stays wherever it was sent, this instance's relay among them: export retract (to come) is what takes a letter back, and importing that letter again makes the node again, as a new node with a new tapestryKey.`);
     else notes.push('It had no letter, so nothing of it was sent anywhere.');
-    if (cacheRemains) notes.push(`The store keeps the cached copy of its JSON under its tapestryKey, which its JSON page and GET /api/tapestry-key/${key} may still show until cache rebuild (A10.36) drops it.`);
+    if (cacheRemains) notes.push(`The store keeps the cached copy of its JSON under its tapestryKey, which its JSON page and GET /api/tapestry-key/${key} may still show until cache rebuild (to come) drops it.`);
     notes.push(`Its change entry keeps the whole node, which graph history finds by ${key}.`);
     return {
       data: { outcome: 'deleted', node: answerNode(facts), concepts: conceptsWere, relationships: answered, tags: tags.length, letterRemains, cacheRemains, deletion: null, reasons: [], note: notes.join(' ') },
@@ -331,9 +331,9 @@ function wouldDelete(facts, node, concepts, relationships, tags) {
   const { letterRemains, cacheRemains } = remainsOf(facts, node);
   const key = facts.key;
   const notes = [`Nothing changed: a dry run. The same call without dryRun deletes ${labelOf(facts)}, with ${count(relationships.length)} relationship${relationships.length === 1 ? '' : 's'} and ${count(tags)} tag${tags === 1 ? '' : 's'}.`];
-  if (letterRemains) notes.push(`Its letter, ${facts.uuid}, would stay wherever it was sent, this instance's relay among them: export retract (A10.34, to come) is what takes a letter back, and importing that letter again would make the node again, as a new node with a new tapestryKey.`);
+  if (letterRemains) notes.push(`Its letter, ${facts.uuid}, would stay wherever it was sent, this instance's relay among them: export retract (to come) is what takes a letter back, and importing that letter again would make the node again, as a new node with a new tapestryKey.`);
   else notes.push('It has no letter, so nothing of it was sent anywhere.');
-  if (cacheRemains) notes.push(`The store would keep the cached copy of its JSON under its tapestryKey, which its JSON page and GET /api/tapestry-key/${key} may still show until cache rebuild (A10.36) drops it.`);
+  if (cacheRemains) notes.push(`The store would keep the cached copy of its JSON under its tapestryKey, which its JSON page and GET /api/tapestry-key/${key} may still show until cache rebuild (to come) drops it.`);
   notes.push(`Its change entry would keep the whole node, which graph history would find by ${key}.`);
   return {
     data: { outcome: 'would-delete', node: answerNode(facts), concepts, relationships, tags, letterRemains, cacheRemains, deletion: null, reasons: [], note: notes.join(' ') },

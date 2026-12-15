@@ -372,8 +372,8 @@ test('DN2: the answer gives rich as it was, its concept, each relationship remov
   assert(d.tags === 6, `tags: the six that went with it; got ${show(d.tags)}`);
   assert(d.letterRemains === true && d.cacheRemains === true && d.deletion === null, `letterRemains, cacheRemains, and deletion null for deleted; got ${show({ l: d.letterRemains, c: d.cacheRemains, del: d.deletion })}`);
   const note = String(d.note || '');
-  assert(/sign|sent/i.test(note) && /export retract/.test(note) && /A10\.34/.test(note) && /cache rebuild/.test(note) && /A10\.36/.test(note) && /new node/i.test(note) && /history/.test(note),
-    `the note: nothing signed or sent, the letter stays (export retract, A10.34), an import makes a new node, the cached copy stays (cache rebuild, A10.36), and history keeps the node (Decision 11); got ${show(note)}`);
+  assert(/sign|sent/i.test(note) && /export retract/.test(note) && /cache rebuild/.test(note) && /new node/i.test(note) && /history/.test(note),
+    `the note: nothing signed or sent, the letter stays (export retract), an import makes a new node, the cached copy stays (cache rebuild), and history keeps the node (Decision 11); got ${show(note)}`);
   assert(d.change && d.change.operation === 'graph delete-node' && same(d.change.by, { role: 'owner', pubkey: OWNER }) && d.change.changes.length === 1 && changeOf(d),
     `its entry: one node-deleted change, the owner's; got ${show(d.change).slice(0, 400)}`);
 });
@@ -702,7 +702,7 @@ test('DN22: someone else\'s node is refused not-own-node: another author\'s lett
 test('DN23: a person node is refused person-node, naming the person\'s key: the assistant\'s, the owner\'s, another author\'s, and one that is an element', async () => {
   for (const [id, key] of [['p-ta', TA], ['p-owner', OWNER], ['p-other', OTHER], ['p-element', D.PERSON]]) {
     const body = await refused(id, 409, 'person-node');
-    assert(body.input === 'node' && err(body).includes(key) && /A10\.30|raw delete-node/.test(err(body)), `${id}: names the person's key and raw delete-node (Decision 4); got ${show(body)}`);
+    assert(body.input === 'node' && err(body).includes(key) && /raw delete-node/.test(err(body)), `${id}: names the person's key and raw delete-node (Decision 4); got ${show(body)}`);
   }
 });
 
@@ -727,7 +727,7 @@ test('DN25: a node another operation looks after is refused made-elsewhere, nami
     const body = await refused(id, 409, 'made-elsewhere');
     assert(body.input === 'node' && op.test(err(body)), `${id}, ${what}: names ${op} (Decision 5); got ${show(body)}`);
   }
-  assert(/A10\.17/.test(err(await refused('me-set', 409, 'made-elsewhere'))) && /A10\.18/.test(err(await refused('me-property', 409, 'made-elsewhere'))), 'with the Loom tasks that build them');
+  assert(/graph delete-set/.test(err(await refused('me-set', 409, 'made-elsewhere'))) && /graph remove-property/.test(err(await refused('me-property', 409, 'made-elsewhere'))), 'each by its full name, graph and all');
   assert(/set-schema/.test(err(await refused('me-schema', 409, 'made-elsewhere'))), 'and a schema\'s names graph set-schema too, which replaces one');
 });
 
@@ -740,7 +740,7 @@ test('DN26: firmware\'s own element is refused firmware-node, naming the install
 test('DN27: a node no concept\'s class thread reaches is refused not-an-element, naming raw delete-node', async () => {
   for (const id of ['ne-tag', 'ne-loner']) {
     const body = await refused(id, 409, 'not-an-element');
-    assert(body.input === 'node' && /A10\.30|raw delete-node/.test(err(body)), `${id}: names raw delete-node (A10.30) (Decision 5); got ${show(body)}`);
+    assert(body.input === 'node' && /raw delete-node/.test(err(body)), `${id}: names raw delete-node (Decision 5); got ${show(body)}`);
   }
 });
 
