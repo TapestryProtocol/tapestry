@@ -86,6 +86,6 @@ The design round (Loom A12.1) gave this task its control, its place and three st
 - **Placement and focus.** Which tab the reader lands on, and where focus goes there (Open question 3).
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0007-make-a-concept.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
