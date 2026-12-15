@@ -57,7 +57,7 @@ const MOVE_ROW = {
   required: ['from', 'refused', 'author', 'to'],
   properties: {
     from: { type: 'string', description: 'The tapestryKey of a set or superset of the concept that holds the node directly' },
-    refused: { type: 'string', nullable: true, enum: [...FROM_REFUSALS, null], description: 'What graph move-element refuses a move out of it with, whatever the to: not-a-set, properties-set, firmware-membership or author-claim; null when it takes one' },
+    refused: { type: 'string', nullable: true, enum: [...FROM_REFUSALS, null], description: 'What graph move-element refuses a move out of it with, to any set of the concept it would otherwise take: not-a-set, properties-set, firmware-membership or author-claim; null when it takes one' },
     author: { type: 'string', nullable: true, description: "The node's author, whose letter claims the link, when refused is author-claim; null otherwise" },
     to: { type: 'array', items: TO_ROW, description: 'Each set of the concept that graph move-element moves the node into from here: the superset first, then by name; empty when refused' },
   },
@@ -70,8 +70,8 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'For each set that holds a node directly, whether graph move-element takes it out, and where it can go',
   description: [
-    "`concepts` lists each concept of a node (`node`, its tapestryKey) as `graph list-node-concepts` lists them, by name, as { concept, superset, moves }: the concept header's tapestryKey and its superset's. word's and graphContext's concepts are left out, as `graph move-element` never counts them. `moves` holds a row for each set of the concept that holds the node directly, in list-node-concepts' order: { from, refused, author, to }. `refused` is what move-element refuses a move out of `from` with, whatever the to: `not-a-set`, `properties-set`, `firmware-membership` or `author-claim` (then `author` is the node's author, whose letter claims the link); null when it takes one. `to` lists each set or superset of the concept that move-element moves the node into from `from`, as { tapestryKey, name, superset }, the superset first, then by name: one that shares a concept with `from`, isn't a Properties Set, and takes the node out of no concept and into none.",
-    "`refused` at the top is what move-element refuses the node itself with, whatever the sets: `not-installed`, `tag-node` or `made-elsewhere`, and then `concepts` is empty; null otherwise. Each check is move-element's own, in its order, so a move this read offers is one move-element makes, unless the graph changes in between. No point of view: these are facts of structure. No paging. Changes nothing.",
+    "`concepts` lists each concept of a node (`node`, its tapestryKey) as `graph list-node-concepts` lists them, by name, as { concept, superset, moves }: the concept header's tapestryKey and its superset's. word's and graphContext's concepts are left out, as `graph move-element` never counts them. `moves` holds a row for each set of the concept that holds the node directly, in list-node-concepts' order: { from, refused, author, to }. `refused` is what move-element refuses a move out of `from` with, to any set of the concept it would otherwise take: `not-a-set`, `properties-set`, `firmware-membership` or `author-claim` (then `author` is the node's author, whose letter claims the link); null when it takes one. move-element checks `to` before `from`, so a `to` that is no set, is a Properties Set or shares no concept with `from` answers that, not the row's code. `to` lists each set or superset of the concept that move-element moves the node into from `from`, as { tapestryKey, name, superset }, the superset first, then by name: one that is a set or superset, isn't a Properties Set, shares a concept with `from`, and takes the node out of no concept and into none.",
+    "`refused` at the top is what move-element refuses the node itself with, whatever the sets, in its order: `not-installed` when the instance has no assistant key (before the node is looked up, so for an unknown key too), then `tag-node` or `made-elsewhere`; then `concepts` is empty. null otherwise. A key no node has is refused `unknown-node`. Each check is one of move-element's own, run by the same code, so a move this read offers is one move-element makes, and a row or a set it leaves out is one move-element refuses, unless the graph changes in between. No point of view: these are facts of structure. No paging. Changes nothing.",
   ].join('\n\n'),
   inputs: {
     node: { schema: { type: 'string', pattern: N.KEY_PATTERN }, required: true, description: "A node's tapestryKey: list where graph move-element can move it" },
@@ -105,9 +105,11 @@ module.exports = {
   async run(inputs) {
     const key = inputs.node;
     const read = (cypher, params) => graph.read(cypher, params);
-    const word = await wordOf(read, key, { keys: true });
     const none = (refused) => ({ node: key, refused, concepts: [] });
+    // move-element refuses not-installed before it looks the node up, so an unknown key with no assistant key is
+    // not-installed here too.
     if (!K.assistant()) return none('not-installed');
+    const word = await wordOf(read, key, { keys: true });
     const facts = await N.whoseNode(read, key);
     if (!facts) throw refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${key}, which node names.`, { input: 'node' });
     if (facts.labels.includes('NostrEventTag')) return none('tag-node');

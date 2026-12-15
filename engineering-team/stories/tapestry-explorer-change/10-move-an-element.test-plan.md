@@ -77,3 +77,17 @@ The owner may change any of these at this gate.
 - MV8 fails at the missing files and CSS rules.
 - CL45 to CL47 fail at the missing functions; CW9 at the first missing word.
 - S4 fails and names `list-element-moves` and `move-element`.
+
+## Corrections made at Implementation
+
+1. Story 7's `test/tapestry-explorer-delete-node.test.js` and the loops sweep changed, as "The earlier suites this story changes" records.
+
+## Corrections made after review 1
+
+2. MV7's check of "Try again" while its retry is out had a message that named `aria-disabled` but tested only that `disabled` was not set. It now checks `aria-disabled="true"` as well (Blocking 2). ST10 gains the same check for story 9's card.
+3. New checks, one for each fix the review asked for:
+   - MV10: a held refusal naming a concept no line is. While its `lookup-nodes` read is out, nothing is live and a press does nothing. Then the panel shows alone, with focus, after one move (Blocking 1).
+   - MV11: the filled button pressed twice before the page draws again sends one move.
+   - MV12: a refusal shown while the read after a move is out still stands once that read lands (Non-blocking 7).
+   - LM4: an unknown node with no assistant key answers `not-installed`, as `move-element` does (Non-blocking 1).
+4. The page suite's fake graph serves `lookup-nodes` as the kind `lookup`.

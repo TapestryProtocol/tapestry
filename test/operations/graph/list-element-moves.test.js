@@ -273,9 +273,15 @@ test('LM4: a set is made-elsewhere and a tag tag-node, with no concepts; with no
   refused(a, 'pov', 400, 'unknown-input', 'pov');
   assert(a.req('visitor').status === 401 && a.req('stranger').status === 403, `a visitor gets 401 and a stranger 403; got ${a.req('visitor').status} and ${a.req('stranger').status}`);
   assert(same(ok(a, 'admin'), ok(a, 'filer')), 'an admin reads what the owner reads');
-  const n = runOn(file, [{ requests: [get('ni', k.filer)] }], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
+  const nobody = crypto.randomUUID();
+  const n = runOn(file, [{ requests: [get('ni', k.filer), get('ni-unknown', nobody), mv('ni-move-unknown', nobody, k.showBeagles, k.agilityBeagles)] }], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const d = ok(n, 'ni');
   assert(d.refused === 'not-installed' && same(d.concepts, []), `with no assistant key: refused not-installed, no concepts; got ${show(d).slice(0, 400)}`);
+  // Review 1, Non-blocking 1: move-element refuses not-installed before it looks the node up, and so does the read.
+  const m = n.req('ni-move-unknown');
+  assert(m.status === 409 && m.body && m.body.code === 'not-installed', `guard: move-element refuses an unknown node not-installed with no assistant key; got ${m.status} ${show(m.body).slice(0, 300)}`);
+  const u = ok(n, 'ni-unknown');
+  assert(u.refused === 'not-installed' && same(u.concepts, []), `with no assistant key, a key no node has: refused not-installed, as move-element answers; got ${show(u).slice(0, 400)}`);
 });
 
 // ── LM5: the answer agrees with move-element ──

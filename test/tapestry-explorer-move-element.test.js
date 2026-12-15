@@ -19,6 +19,7 @@
  *   - 'dry'          POST delete-node, dryRun     refused firmware-node, so story 7's control stays away
  *   - 'moves'        GET  list-element-moves      for each of Rover's sets, the refusal or the sets it can go to
  *   - 'move'         POST move-element            moved, already-moved, or not-in-from, as the fake holds Rover
+ *   - 'lookup'       GET  lookup-nodes            the name of a concept a held refusal names that no line is (review 1)
  *
  * Rover, one of the instance's own words, is an element of dog, pet and word. In dog it is directly in firmware breeds
  * (a membership firmware made: the read refuses it firmware-membership), kennel (nowhere to go), show dogs and working
@@ -53,6 +54,15 @@
  *        the narrow rule under 1024 px (the sentence across, the controls at the left edge, 44 px), tokens only and no
  *        motion; MoveElement.jsx and useElementMoves.js exist
  *   MV9  a line's controls follow its links in the tab order; the card stands after them in its line
+ *
+ * Review 1 (engineering-team/reviews/tapestry-explorer-change/10-move-an-element.md) adds:
+ *   MV10 a held refusal naming a concept no line is: while its lookup-nodes read is out, the card's buttons and every
+ *        control stay aria-disabled, the filled button and another set's control do nothing, focus stays; then the
+ *        panel CH134 with CH47 naming that concept, focused, one move sent and nothing else open (Blocking 1)
+ *   MV11 the filled button pressed twice before the page draws again: one move, and the controls stay held until its
+ *        answer shows (go's own check of the press already out)
+ *   MV12 a refusal shown while the read after a move is still out stands, with its focus, once that read lands
+ * MV7 now checks that Try again carries aria-disabled while its retry is out (Blocking 2).
  *
  * EXPECTED at Test Design: MV1 and MV3 to MV7 fail at the first missing control ("Move Rover out of show dogs to another
  * set" is not on the page); MV2's reader cases pass as guards and its writer cases fail; MV8 at the first missing CSS
@@ -208,6 +218,7 @@ function kindOf(op, q, method, body) {
   if (method !== 'GET') return null;
   return {
     'list-validation-nodes': 'word', 'list-node-concepts': 'nodeConcepts', 'list-node-fields': 'fields', 'list-element-moves': 'moves',
+    'lookup-nodes': 'lookup',
   }[op] || null;
 }
 
@@ -1085,7 +1096,8 @@ test('MV7: while a move is out, pressing the filled button, Try again or another
     await press(p, f.retry, 'Try again');
     const again = failure(p.env.tree, W().CH52).retry;
     if (again) {
-      if (again.props.disabled === true) wrong.push('Try again is aria-disabled while it goes, never disabled');
+      if (again.props.disabled === true) wrong.push('Try again never carries disabled while it goes, so focus stays');
+      if (String(again.props['aria-disabled']) !== 'true') wrong.push(`Try again carries aria-disabled="true" while its retry is out; got ${show(again.props['aria-disabled'])}`);
       await press(p, again, 'Try again, second');
     }
     if (moveCalls(p).length !== 2) wrong.push(`Try again pressed twice while its call is out sends one; got ${moveCalls(p).length} in all`);
@@ -1163,6 +1175,90 @@ test('MV9: a line\'s controls follow its links in the tab order, and the card st
     const line = lineOf(p.env.tree, 'dog');
     const card = moveCard(p.env.tree);
     assert(card && contains(line, card) && orderOf(line, card) > Math.max(...controlsIn(line).map((x) => orderOf(line, x))), 'MV9: the card stands in the line, after its controls');
+  });
+});
+
+// ── MV10 to MV12: review 1 ─────────────────────────────────────────────────────────────────────────────────────
+
+const OTHER_HELD = () => refused(409, 'protected-concept', { concepts: ['tk-other'] });
+const OTHER_FOUND = () => ok({ pov: POV, nodes: [{ tapestryKey: 'tk-other', exists: true, name: 'other', workedOutName: null, kind: 'concept' }] });
+const panelFocused = (p, panel, title) => focusedOn(p, (f) => f === panel.alert || contains(f, panel.alert) || (f.props.tabIndex === -1 && flat(vtext(f)).includes(title)));
+const heldOff = (p) => {
+  const card = moveCard(p.env.tree);
+  return [...(card ? buttonsIn(card) : []), ...controlsIn(conceptsCard(p.env.tree))];
+};
+
+test('MV10: a held refusal naming a concept no line is: while its lookup is out nothing is live and a press does nothing; then its panel alone, focused, after one move', async () => {
+  const look = hold();
+  await withPage({ answers: { move: OTHER_HELD(), lookup: look } }, async (p) => {
+    const wrong = [];
+    await moveTo(p, 'show dogs', 'dogs', 'MV10');
+    if (reads(p, 'lookup').length !== 1) wrong.push(`guard: the held concept is looked up once; got ${reads(p, 'lookup').length}`);
+    const live = heldOff(p).filter((b) => String(b.props['aria-disabled']) !== 'true').map(nameOf);
+    if (live.length) wrong.push(`while the lookup is out every control and the card's buttons are aria-disabled; live: ${show(live)}`);
+    const before = lastFocus(p);
+    const b = filled(p.env.tree, 'dogs');
+    if (b) await press(p, b, 'the filled button during the lookup');
+    await press(p, controlFor(p.env.tree, 'working dogs'), 'working dogs\' control during the lookup');
+    if (moveCalls(p).length !== 1) wrong.push(`no second move goes; got ${moveCalls(p).length}`);
+    const cards = visibleAll(p.env.tree, (x) => hasClass(x, 'explorer-move-element'));
+    if (cards.length !== 1 || !titleIn(cards[0], fill(W().CH128, { name: R, set: 'show dogs' }))) wrong.push(`show dogs' card stays the one open; got ${cards.length} card(s)`);
+    if (String(controlFor(p.env.tree, 'working dogs').props['aria-expanded']) !== 'false') wrong.push('working dogs\' control stays closed');
+    if (lastFocus(p) !== before) wrong.push('focus stays where it was');
+    look.release(OTHER_FOUND());
+    await calm(p);
+    const panel = panelOf(p.env.tree);
+    if (!panel || panel.title !== fill(W().CH134, { name: R, set: 'show dogs' })) wrong.push(`then the panel, titled CH134; got ${show(panel && panel.title)}`);
+    else if (panel.words.indexOf(plain(fill(W().CH47, { concept: 'other' }))) < 0) wrong.push(`CH47 names the concept looked up; got ${show(panel.words)}`);
+    if (moveCard(p.env.tree)) wrong.push('the panel stands alone in the card\'s place');
+    if (visibleAll(p.env.tree, (x) => hasClass(x, 'explorer-move-element')).length) wrong.push('no other card is open');
+    if (!panel || !panelFocused(p, panel, fill(W().CH134, { name: R, set: 'show dogs' }))) wrong.push('the panel takes focus');
+    if (moveCalls(p).length !== 1 || toastOf(p.env.tree)) wrong.push(`one move in all, and no toast; got ${moveCalls(p).length}, toast ${!!toastOf(p.env.tree)}`);
+    if (controlsIn(conceptsCard(p.env.tree)).some((c) => String(c.props['aria-disabled']) === 'true')) wrong.push('once the panel shows, the controls are live again');
+    assert(wrong.length === 0, `MV10 (review 1, Blocking 1; ${ADR} Decision 5): ${wrong.join('; ')}`);
+  });
+});
+
+test('MV11: the filled button pressed twice before the page draws again sends one move, and the controls stay held until its answer shows', async () => {
+  const h = hold();
+  await withPage({ answers: { move: h } }, async (p) => {
+    const wrong = [];
+    await openMove(p, 'show dogs', 'MV11');
+    await choose(p, 'dogs', 'MV11');
+    const b = filled(p.env.tree, 'dogs');
+    assert(b, 'MV11 guard: the filled button');
+    const e = { preventDefault() {}, stopPropagation() {} };
+    b.props.onClick(e);
+    b.props.onClick(e);
+    await calm(p);
+    if (moveCalls(p).length !== 1) wrong.push(`one move; got ${moveCalls(p).length}`);
+    const live = heldOff(p).filter((x) => String(x.props['aria-disabled']) !== 'true').map(nameOf);
+    if (live.length) wrong.push(`while the first is out, everything stays aria-disabled; live: ${show(live)}`);
+    await press(p, controlFor(p.env.tree, 'working dogs'), 'working dogs\' control');
+    if (!moveCard(p.env.tree) || !titleIn(moveCard(p.env.tree), fill(W().CH128, { name: R, set: 'show dogs' }))) wrong.push('another control opens nothing while the first is out');
+    h.release(null);
+    await calm(p);
+    if (!toastOf(p.env.tree) || moveCalls(p).length !== 1) wrong.push(`the one move's toast; got toast ${!!toastOf(p.env.tree)}, ${moveCalls(p).length} moves`);
+    assert(wrong.length === 0, `MV11 (${ADR} Decision 5): ${wrong.join('; ')}`);
+  });
+});
+
+test('MV12: a refusal shown while the read after a move is out stands, focused, once that read lands', async () => {
+  const again = hold();
+  await withPage({ answers: { move: [null, refused(409, 'not-in-from', { input: 'from' })], nodeConcepts: [null, again, null] } }, async (p) => {
+    const wrong = [];
+    await moveTo(p, 'show dogs', 'dogs', 'MV12');
+    if (!toastOf(p.env.tree)) wrong.push('guard: the first move moved');
+    await moveTo(p, 'working dogs', 'herding dogs', 'MV12');
+    let panel = panelOf(p.env.tree);
+    if (!panel || panel.title !== fill(W().CH134, { name: R, set: 'working dogs' })) wrong.push(`guard: the second move's panel; got ${show(panel && panel.title)}`);
+    again.release(null);
+    await calm(p);
+    panel = panelOf(p.env.tree);
+    if (!panel || panel.title !== fill(W().CH134, { name: R, set: 'working dogs' })) wrong.push(`the panel stands once the read lands; got ${show(panel && panel.title)}`);
+    else if (!panelFocused(p, panel, fill(W().CH134, { name: R, set: 'working dogs' }))) wrong.push('and keeps its focus');
+    if (String((controlFor(p.env.tree, 'working dogs') || { props: {} }).props['aria-expanded']) !== 'true') wrong.push('working dogs\' control still reads as open');
+    assert(wrong.length === 0, `MV12 (review 1, Non-blocking 7): ${wrong.join('; ')}`);
   });
 });
 

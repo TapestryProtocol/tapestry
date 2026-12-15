@@ -31,9 +31,9 @@ import { useToast } from './ToastContext';
  * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decisions 2 to 6): for the owner and admins, the
  * card also reads graph list-element-moves, and each line ends with "Move {name} to another set" (CH11) for each set
  * explorerChange.moveControls says the word may leave. A control opens the card "Move {name} out of {set}"
- * (MoveElement.jsx) under its line, one at a time; the move goes through move-element. A move held, every control and
- * the card's buttons are aria-disabled and a press sends nothing more (`out`): the answer is settled once, by the press
- * that sent it, and a null from useChange is never read as one. Moved, the card closes, both reads read again keeping
+ * (MoveElement.jsx) under its line, one at a time; the move goes through move-element. From the send until its answer
+ * shows, every control, the card's buttons and the panel's "Try again" are aria-disabled and a press does nothing
+ * (`out`): the answer is settled once, by the press that sent it, and a null from useChange is never read as one. Moved, the card closes, both reads read again keeping
  * the lines shown, focus goes to the card's head and the toast says so (CH132, or CH133 for already-moved). Refused,
  * the failure panel stands in the card's place, titled CH134, and takes focus; after firmware-membership (CH135) or
  * author-claim (CH136), that line's control is not drawn again while the page is open.
@@ -132,6 +132,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, role
   const [panel, setPanel] = useState(null);
   const [gone, setGone] = useState([]);
   const [focusTo, setFocusTo] = useState(null);
+  const [pending, setPending] = useState(false);
   const out = useRef(null);
   const last = useRef(null);
   const mounted = useRef(true);
@@ -152,12 +153,11 @@ export default function WordConcepts({ nodeKey, name, author = null, order, role
     setFocusTo(null);
   }, [focusTo, open, panel]);
 
-  // The read again (a move, or the page read again): a panel belongs to the last reading, so it goes.
+  // A move clears the panel itself, and the page reading the word again draws a new card. A new reading of this card
+  // takes no panel away: a refusal shown while the read after a move is out still stands once that read lands.
   const value = read.state === IN ? read.value : null;
-  useEffect(() => { setPanel(null); }, [value]);
-
   const controls = writes && value ? moveControls(value.concepts, moves.answer, gone) : null;
-  const off = change.sending || out.current !== null;
+  const off = pending || change.sending;
 
   const settle = useCallback(async (a, ctx) => {
     if (a === null) return;
@@ -183,19 +183,29 @@ export default function WordConcepts({ nodeKey, name, author = null, order, role
     setPanel({
       ...shown,
       ctx,
-      sentence: moveSentence(o, { name: wordName, set: ctx.fromName, author: ctx.author || author }, WORDS),
+      // author-claim names the letter of the node's own author (authorClaim reads facts.author), and a row the read
+      // refuses draws no control, so the author is the page's.
+      sentence: moveSentence(o, { name: wordName, set: ctx.fromName, author }, WORDS),
     });
     setFocusTo('panel');
   }, [onReadStatus, wordName, link, toast, read, moves, author]);
 
+  // A press is held from the send until its answer is settled, the lookup a held refusal may need included (review 1,
+  // Blocking 1): while `out` is held every control and the card's buttons are aria-disabled, and a press does nothing,
+  // so no card opens or closes and no second move goes before the answer shows.
   const go = useCallback(async (ctx) => {
     if (out.current) return;
     last.current = ctx;
-    const sent = change.send({ node: nodeKey, from: ctx.from, to: ctx.to });
-    out.current = sent;
-    let a = null;
-    try { a = await sent; } finally { out.current = null; }
-    await settle(a, ctx);
+    const work = (async () => {
+      const a = await change.send({ node: nodeKey, from: ctx.from, to: ctx.to });
+      await settle(a, ctx);
+    })();
+    out.current = work;
+    setPending(true);
+    try { await work; } finally {
+      out.current = null;
+      if (mounted.current) setPending(false);
+    }
   }, [change, nodeKey, settle]);
 
   const move = {
@@ -221,6 +231,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, role
               title={fill(WORDS.CH134, { name: wordName, set: panel.ctx.fromName })}
               sentence={panel.sentence}
               onTryAgain={() => { if (last.current) go(last.current); }}
+              off={off}
             />
           </div>
         );
@@ -229,9 +240,6 @@ export default function WordConcepts({ nodeKey, name, author = null, order, role
       const m = mine.find((x) => pairOf(c.tapestryKey, x.from.tapestryKey) === open.pair);
       if (!m) return null;
       const fromName = named(m.from.name);
-      const answerRow = moves.answer && Array.isArray(moves.answer.concepts)
-        ? (moves.answer.concepts.find((x) => x.concept === c.tapestryKey) || { moves: [] }).moves.find((x) => x.from === m.from.tapestryKey)
-        : null;
       return (
         <MoveElement
           key={open.pair}
@@ -250,7 +258,6 @@ export default function WordConcepts({ nodeKey, name, author = null, order, role
             fromName,
             to: t.tapestryKey,
             toName: named(t.name),
-            author: answerRow ? answerRow.author : null,
           })}
         />
       );

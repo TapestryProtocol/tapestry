@@ -58,3 +58,26 @@ The Explorer writes through `move-element` and reads `list-node-concepts`, as th
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0010-move-an-element.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/10-move-an-element.test-plan.md`
 - Review: `engineering-team/reviews/tapestry-explorer-change/10-move-an-element.md`
+
+## Deviations
+
+- `useReadOne` returns `refresh` too, which reads again and keeps the value shown until the new one is in. After a move the card's two reads run again with it, so the lines stay while they do.
+- A word in a set through two of its concepts shows a control on each concept's line, one card each.
+- The moves read gives `unknown-node` for a key no node has, as `list-node-concepts` does, once the instance has an assistant key. With none, it answers `not-installed` before it looks the node up, as `move-element` does.
+- Two earlier suites changed at implementation, and the test plan records both. Story 7's fake graph now serves the new read with no set to leave, and the loops sweep lists the new file and runs it over the six loops (SW41).
+
+### Fixed after review 1
+
+- **Blocking 1.** A press is held from the move's send until its answer shows, including the `lookup-nodes` read a held refusal on another concept needs. While it is held, every move control, the card's buttons and the panel's "Try again" are `aria-disabled`, and a press does nothing. So no card opens or closes and no second move goes before the panel shows. MV10 holds the lookup, presses the filled button and another set's control, and finds one move, one card and focus unmoved, then the panel alone with focus. There is no run token: while the press is held nothing can open or close a card, and the one remaining way out, the card leaving the page, is the existing check that the card is still mounted.
+- **Blocking 2.** `ChangeFailure` takes `off`, false by default, which puts `aria-disabled="true"` on "Try again" while the call it sent is out. The move card and story 9's `SetWhere` pass it. Every other user draws as before. MV7 now checks `aria-disabled` on "Try again", and ST10 checks it on the Sets tab.
+- **Non-blocking 1.** The read's description, its schema and its catalog row say that a row's code is what `move-element` answers for every `to` it would otherwise take, since `move-element` checks `to` first. They also say the node's own checks run in `move-element`'s order. The read now checks the assistant key before it looks the node up, so an unknown node with no key answers `not-installed`, as `move-element` does. LM4 calls both.
+- **Non-blocking 2.** `engineering-team/follow-ups.md` gains "Batch and page `graph list-element-moves`".
+- **Non-blocking 5.** The page no longer passes the read's `author` to the card. A row the read refuses draws no control, and `author-claim` names the letter of the node's own author, so CH136 always names the page's author. The read still answers `author` for a refused row.
+- **Non-blocking 7.** The effect that cleared the panel on each new reading of the card is gone. A move clears the panel itself, and the page reading the word again draws a new card. The effect could only wipe a refusal shown while the read after an earlier move was still out, with its focus. MV12 shows such a refusal and lets that read land. MV11 presses the filled button twice before the page draws again, which pins `go`'s own check of the press already out. With either guard changed back, its test fails.
+
+### Recorded for design (review 1)
+
+- **Non-blocking 3.** Two controls on one line read the same, "Move Rover to another set". Only their accessible names (CH127) and the card's title say which set each leaves. The drawing never shows two. A design follow-up: visible words that name the set, or the control beside each set's name.
+- **Non-blocking 4.** At full width the sentence takes `flex: 1 1 320px`, so the controls sit at the line's right end. The drawing keeps that end for A12.7's "Remove Rover from dog". The Architect of A12.7 needs to place the two together.
+- **Non-blocking 6.** `gone` is kept for each concept line. `firmware-membership` and `author-claim` are facts of the node and the set alone, so the same set on another concept's line would be refused the same way, yet that line keeps its control. A pressed control meets these codes only when the graph changed after the read.
+- **Non-blocking 8.** Light and Dark, 1024 px, 760 px and the focus outline have been read from source, not seen in a browser.
