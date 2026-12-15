@@ -45,10 +45,10 @@ The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAP
 
 ## Every page in one call
 
-An operation that takes a `cursor` input answers one page per call, with `data.cursor` for the next page, or null on the last. `--all-pages`, before the command, follows it: the CLI calls the operation again with each cursor, one call a page, in order, and prints one answer, `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` as the instance gave it. The CLI doesn't merge the pages. For `graph list-misfits` over the whole graph, or `rules check`, the counts run on from page to page, and the last element of `data` holds the totals.
+An operation that takes a `cursor` input answers one page per call, with `data.cursor` for the next page, or null on the last. `--all-pages`, before the command, follows it: the CLI calls the operation again with each cursor, one call a page, in order, and prints one answer, `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` as the instance gave it. The CLI doesn't merge the pages. For an operation whose counts run on from page to page, such as `rules check`, the last element of `data` holds the totals.
 
 ```
-tapestry --all-pages graph list-misfits --limit 200
+tapestry --all-pages rules check --limit 200
 ```
 
 - **The bound.** `--max-pages <n>` stops after `<n>` pages, 1000 when it is left out. A cursor still to follow then fails the call, exit 3, with nothing on stdout.
