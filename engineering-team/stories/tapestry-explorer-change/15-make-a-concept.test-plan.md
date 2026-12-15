@@ -143,6 +143,28 @@ npm run test:playwright
 - **"The page shows the names and description given."** NC9 checks it through the fake's answer, which mirrors the operation's defaults. Those defaults are pinned against the real operation in NR3 and NR4.
 - **A live round trip** (the page's POST to the real create-concept). Not run, because there was no stack. The route, command and operation paths are covered by LC and KH over the house harness.
 
+## Changed during implementation
+
+On 2026-12-15 the Implementer found eight faults on the test side. Four were in this story's page suite, and four were older suites this plan didn't update for behaviour ADR 0015 requires. The Tester fixed them, changing tests only. Each fix keeps its test's intent, and none weakens an assertion.
+
+In `test/tapestry-explorer-new-concept.test.js`:
+
+1. **NC7.** The loop variable `key` hid the suite's `key()` keypress helper ("key is not a function"). It is renamed `conceptKey`. NC11's `key` is renamed `landedKey` for the same reason, though NC11 never called the helper.
+2. **NC10.** The test left the page for the new concept's Sets tab, which reads `list-sets`, an address the fake graph doesn't serve. It now goes to the Overview tab, which the fake serves. The check itself is unchanged: leaving the page the toast was shown for removes it.
+3. **NC11.** The `already-exists` answer is a function of the fake graph `(G)`, but `seq()` called it with the request. It is now `make: () => answer`, so the fake's fetch calls it with `(G, call)` as it does every answer that is a function.
+4. **NC12.** `makeButton(p, '')` looked for "Make " with a trailing space, but a button's name is read trimmed. `makeButton` now trims the filled string.
+
+In older suites:
+
+5. **`test/tapestry-explorer-wiring.test.js` S4.** `/api/tapestry/graph/create-concept` is added to the addresses an Explorer file may name, as create-element, add-to-concept and delete-node were (ADR 0015 Decisions 5 and 8). The write still goes through `useChange.js` alone.
+6. **`test/tapestry-explorer-page.test.js` P20.** For the owner and, now also, an admin, the empty Concepts table reads L16's title and CH158, and never L16's body. It still sends no counts read (ADR 0015 Decision 10). This suite admits only writers, so any other reader's L16 stays held by NC17.
+7. **Same file, P16.** While the names load, the owner's card head also holds "New concept" (CH2). It is added to the allowed texts, and P16 now also asserts that it is exactly one button, so it can never pass as text in a skeleton row.
+8. **`test/operations/help-matches-answers.test.js` HM19.** The skill's section "Before you make a concept" now has the spans `graph lookup-name --name <word> --of concepts` and `repeat` (ADR 0015 Decision 2, LC1). Two rows are added to that section's table:
+   - `repeat`, a `result` row on lookup-name's `repeat`.
+   - The command line, under a new row kind, `call`. HM20 holds a `call` row to its operation: each flag must be an input of that operation, and each written-out value must be in that input's enum. A throwaway copy with `--kind <x> --of elements` failed HM20 on both counts, so the check is real.
+
+Owner decision 1 still changes no existing test. Changes 5 to 7 come from the control, the write and CH158, not from the shared form's looks.
+
 ## Verification
 
 The new tests fail with the current code. Confirmed on 2026-12-15 at commit `176c5d490` (branch `A12.6-make-a-concept`), with the tests uncommitted. Each fails at what story 15 adds and nothing else. No test fails from a typo, an import error or a harness fault. The other-reader and tapestry cases in NC1, and the other-reader case in NC17, pass their own checks before the owner case fails. A throwaway probe, since deleted, confirmed that the fake graph serves a concept's Elements and Overview tabs in full.
@@ -188,3 +210,17 @@ Existing suites, run on the same tree with the new tests in place:
 - `npm test` as a whole was not run: the five new suites fail by design, so the run would report those failures, and the per-suite runs above cover everything this story touches.
 
 `bash scripts/harness-lint.sh`: clean (0 violations).
+
+**After implementation and the eight test fixes** (2026-12-15, uncommitted tree on `A12.6-make-a-concept`, staging merged in):
+
+| Suites | Result |
+|---|---|
+| Every `test/tapestry-explorer-*.test.js` (63 suites, including the two new ones and staging's delete-node) | 744 passed, 0 failed |
+| `tapestry-explorer-new-concept-lib` / `tapestry-explorer-new-concept` | 10 / 10; 18 / 18 |
+| `tapestry-explorer-page` / `tapestry-explorer-wiring` | 37 / 37; 11 / 11 |
+| `operations/help-matches-answers` | 24 / 24 |
+| `concept-names-preview` / `lookup-name-concepts` / `create-concept-holder` | 6 / 6; 10 / 10; 4 / 4 |
+| `lookup-name` / `create-concept` / `concept-names` | 9 / 9; 48 / 48; 5 / 5 |
+| `create-element` / `add-to-concept` / `add-to-concept-tolerate` | 44 / 44; 60 / 60; 19 / 19 |
+| `word-link` / `word-link-installs` | 39 / 39; 6 / 6 |
+| `bash scripts/harness-lint.sh` | clean, 0 violations |

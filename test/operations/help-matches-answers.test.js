@@ -71,6 +71,8 @@
  *   HM19 every backticked span of the two sections has a row, every row's span is there; no tapestry command
  *        but lifecycle status, and no graph operation by its name alone                                    [AC5, AC6]
  *   HM20 each row holds, by its kind, against the loaded catalog or the manifest                            [AC5]
+ *        (a `call` row, story tapestry-explorer-change #15: an operation with its flags, each flag one of its inputs
+ *        and each written-out value in that input's enum)
  *   HM23 the jobs table names each operation of the catalog once; every backticked `<group> <name>` in the
  *        skill is an operation of the catalog; each job's section names every operation of its row
  *        (ADR graph-operations-foundation/0006, amendment of 2026-12-11)                                                         [AC5]
@@ -640,6 +642,10 @@ const CITED_FIRST = Object.freeze([
   { span: 'dryRun', kind: 'input', ops: [['graph', 'delete-concept']] },
   { span: 'pet dog', kind: 'example' },
   { span: 'tapestry lifecycle status', kind: 'cli' },
+  // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decision 2): look a concept's name up first, in
+  // lookup-name's concept mode, whose repeat is the concept create-concept would answer already-exists with.
+  { span: 'graph lookup-name --name <word> --of concepts', kind: 'call' },
+  { span: 'repeat', kind: 'result', ops: [['graph', 'lookup-name']], path: 'repeat' },
 ]);
 /** "A node in more than one concept": each span, and what it must be. */
 const CITED_SECOND = Object.freeze([
@@ -736,6 +742,23 @@ function rowProblems(row) {
       if (row.span !== 'tapestry lifecycle status') out.push('the one command shown is tapestry lifecycle status');
       if (!o) out.push('the catalog declares no lifecycle status');
       else if (!resultAt(o, 'firmware.installedVersion')) out.push("lifecycle status's result has no firmware.installedVersion");
+      break;
+    }
+    case 'call': {
+      // An operation with its flags: `<group> <name>` then `--<input> <value>` pairs. Each flag is an input of that operation;
+      // a value written out (not `<placeholder>`) is in that input's enum when it has one (story tapestry-explorer-change #15).
+      const [g, nm, ...rest] = row.span.split(' ');
+      const o = ops.find((x) => x.group === g && x.name === nm);
+      if (!o) { out.push(`the catalog declares no ${g} ${nm}`); break; }
+      if (rest.length % 2 !== 0 || rest.length === 0) { out.push('flags come in `--<input> <value>` pairs'); break; }
+      for (let i = 0; i < rest.length; i += 2) {
+        const flag = rest[i];
+        const value = rest[i + 1];
+        const input = /^--[\w-]+$/.test(flag) ? (o.inputs || {})[flag.slice(2)] : null;
+        if (!input) { out.push(`${g} ${nm} takes no input ${flag}`); continue; }
+        const allowed = (input.schema && input.schema.enum) || input.enum;
+        if (!/^<[^>]+>$/.test(value) && Array.isArray(allowed) && !allowed.includes(value)) out.push(`${g} ${nm}'s ${flag} takes none of ${value}; its enum is ${show(allowed)}`);
+      }
       break;
     }
     case 'flag': {

@@ -748,7 +748,8 @@ async function typeIn(p, which, value) {
   assert(c, 'the form has that input, labelled');
   return type(p, c, value);
 }
-const makeButton = (p, typed) => buttonNamed(formOf(p.env.tree), fill(W().CH26[3], { concept: typed }));
+// A button's name is read trimmed (nameOf), so "Make {concept}" with an empty name is "Make".
+const makeButton = (p, typed) => buttonNamed(formOf(p.env.tree), fill(W().CH26[3], { concept: typed }).trim());
 /** Open the form, type a name and wait out the lookup. */
 async function named(p, name) {
   await openForm(p);
@@ -943,14 +944,14 @@ test('NC6: matches show the box under Name: CH147, a row for each concept with C
 
 test('NC7: already made here: CH151 for the instance\'s own, its firmware form for set; the row\'s "Open the concept {name}"; no third choice, nothing to send', async () => {
   const w = W();
-  for (const [name, form, who, key] of [['pet', 0, 'you', K_PET], ['set', 1, w.CH148[1], K_SET]]) {
+  for (const [name, form, who, conceptKey] of [['pet', 0, 'you', K_PET], ['set', 1, w.CH148[1], K_SET]]) {
     await withPage({}, async (p) => {
       await named(p, name);
       const first = fill(w.CH151[form], { concept: name });
       const box = boxOf(p, first);
       assert(box, `NC7: ${name}: the box reads "${plain(first)}" (CH151${form ? ', firmware' : ''})`);
       assert(bolds(box).includes(name), `NC7: ${name} is bold in it`);
-      assert(hasText(box, fill(FRAME, { kind: fill(w.CH148[0], { plural: `${name}s` }), who, key: cut8(key) })), `NC7: the row reads "made by ${who}"`);
+      assert(hasText(box, fill(FRAME, { kind: fill(w.CH148[0], { plural: `${name}s` }), who, key: cut8(conceptKey) })), `NC7: the row reads "made by ${who}"`);
       assert(linkNamed(box, fill(w.CH149, { name })), `NC7: the row offers "${fill(w.CH149, { name })}"`);
       assert(!buttonsIn(box).some((b) => flat(vtext(b)).startsWith(plain(w.CH150[2]).split('{name}')[0].trim())), 'NC7: no third choice');
       assert(!pluralInput(p) && !makeButton(p, name), 'NC7: no Plural, no filled button');
@@ -1035,7 +1036,7 @@ test('NC10: the toast keeps the page it was shown for across the navigation, and
     assert(p.router.location().pathname === conceptPath('tk-made-1', 'elements') && toastOf(p.env.tree), `NC10: the toast shown with the navigation stands on the page it opened (${ADR} Decision 8: show() stores \`at\`, and the path effect keeps a toast whose page it is)`);
     await calm(p);
     assert(toastOf(p.env.tree), 'NC10: it stays');
-    p.router.go(conceptPath('tk-made-1', 'sets'));
+    p.router.go(conceptPath('tk-made-1', 'overview'));
     await calm(p);
     assert(!toastOf(p.env.tree), 'NC10: leaving that page takes it away');
   });
@@ -1051,11 +1052,11 @@ test('NC11: already-exists found only at the end: that concept\'s Elements tab w
   ];
   for (const [what, answer, concept, template] of cases) {
     // The box did not show it: the lookup found nothing (the concept was made while the form was open).
-    await withPage({ answers: { make: answer, lookup: () => ok({ pov: POV, name: 'Doggo', concept: null, wordKey: 'tk-word', total: 0, matches: [], repeat: null, cursor: null }) } }, async (p) => {
+    await withPage({ answers: { make: () => answer, lookup: () => ok({ pov: POV, name: 'Doggo', concept: null, wordKey: 'tk-word', total: 0, matches: [], repeat: null, cursor: null }) } }, async (p) => {
       await named(p, 'Doggo');
       await makeIt(p, 'Doggo');
-      const key = concept === 'dog' ? 'tk-dog' : 'tk-set';
-      assert(p.router.location().pathname === conceptPath(key, 'elements'), `NC11 (${what}): that concept's Elements tab opens; at ${show(p.router.location().pathname)}`);
+      const landedKey = concept === 'dog' ? 'tk-dog' : 'tk-set';
+      assert(p.router.location().pathname === conceptPath(landedKey, 'elements'), `NC11 (${what}): that concept's Elements tab opens; at ${show(p.router.location().pathname)}`);
       assert(lastFocus(p) && flat(vtext(lastFocus(p))) === w.CH1, `NC11 (${what}): focus is on "${w.CH1}"`);
       const t = toastOf(p.env.tree);
       const want = plain(fill(template, { concept }));
