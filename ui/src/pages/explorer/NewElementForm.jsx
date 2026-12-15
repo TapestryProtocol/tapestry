@@ -263,7 +263,16 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
       </button>
     );
   } else if (om && om.show === 'not-own') {
-    descriptionTail = <span>{boldWords(fill(WORDS.CH70, { author: authorWords(offer.author, WORDS), concept: conceptName }))}</span>;
+    // The key cut to 8 in mono, as the drawing sets it; "The instance's owner" in the sans face.
+    const [before, after] = WORDS.CH70.split('{author}');
+    const key = !(offer.author && offer.author.as === 'owner');
+    descriptionTail = (
+      <span>
+        {boldWords(fill(before, { concept: conceptName }))}
+        <span className={key ? 'mono' : undefined}>{authorWords(offer.author, WORDS)}</span>
+        {boldWords(fill(after, { concept: conceptName }))}
+      </span>
+    );
   } else if (om && om.show === 'firmware') {
     descriptionTail = <span>{boldWords(fill(WORDS.CH71, { concept: conceptName }))}</span>;
   }

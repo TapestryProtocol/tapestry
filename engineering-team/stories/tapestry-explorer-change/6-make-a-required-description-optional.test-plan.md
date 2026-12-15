@@ -152,3 +152,12 @@ The test code past each guard was checked in these ways:
 | `bash scripts/harness-lint.sh` | clean, 0 violations |
 
 The full `npm test` was not run. A gitignored `.env` in this checkout makes about 104 suites report "left process.env changed", which is environmental. CI's run on the pull request is the full-gate reading.
+
+## Corrections made after Review 1
+
+Review 1 (`engineering-team/reviews/tapestry-explorer-change/6-make-a-required-description-optional.md`) asked for one blocking fix, and the owner took its non-blocking item 3. Each test change below was run against the code before the fix and failed there for the reason it names.
+
+1. **DO15 did not pin the line's padding (Blocking 1).** No suite read either `.explorer-field-note` rule's padding, so the Word page's Fields card rule (`padding: 0 var(--space-4) var(--space-4)`, story `tapestry-explorer-read` #6) reached the form's line unseen. DO15 now checks two things in `explorer.css`: no rule whose selector names `.explorer-field-note` outside `.explorer-fields` gives it a padding other than 0, so the line starts at the input's left edge with nothing under it, as the drawing's `.ln`; and a rule under `.explorer-fields` still gives the Fields card's notes `padding: 0 var(--space-4) var(--space-4)`. Before the fix both failed: the first named `.explorer .explorer-field-note`, the second found no rule under `.explorer-fields`.
+2. **DO4, mono (Non-blocking 3).** For another author, the key cut to 8 in CH70 now stands in the class `mono`, as `DescriptionOptional.dc.html` sets it; for the owner's key, "The instance's owner" has no mono part. Before the fix the another-author case failed with no mono text in the line; the owner case passed, as a guard.
+
+The layout itself was checked in a browser on brain-fresh, Light and Dark, at 1280 and 760 px: the textarea, CH18, CH19, CH45 and CH70 all start at the same left edge with no padding, and the node type word page's Fields-card note keeps its 16 px padding.
