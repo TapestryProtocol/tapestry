@@ -87,3 +87,71 @@ None.
 ## On PASS (same commit)
 - [x] Story `**Status:**` flipped to `Done` in place.
 - [ ] Completion detection: left to the caller, recorded outside this file.
+
+---
+
+# Round 2
+
+**Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff and none of round 1.
+**Date:** 2026-12-14
+**Diff:** `git diff origin/staging...HEAD` on the story's branch (merge base `00a0cd8cb`, unchanged; HEAD `e53f59f63`). Since round 1's HEAD, `d945f9e67`, two commits: `94461d4d9` adds round 1's review and sets the story's Status, and `e53f59f63` changes `clients/cli/README.md:134` and the message at `clients/cli/src/main.js:231`. Twelve files in all, the eleven of round 1 and this review.
+
+This round reads the whole diff again, not only the two lines `e53f59f63` changed. Where that commit took up the wording round 1 offered, the wording was checked against the test as a claim of its own.
+
+## Quality gates (run by the reviewer, not trusted)
+
+- [ ] `npm test`: not run, for the reason round 1 gives. No `npm run gate:status` line exists for this round.
+- [x] **The scoped gate at HEAD,** through the book's safe wrapper (stubbed `curl` and `docker`, a conf path that names no file, `TAPESTRY_CONTAINER` unset), two at a time, the same eight suites: **`SUITES 8  FAILED 0`**. external-cli 66 passed, 0 failed, 0 skipped; all-pages-agent-through-cli 1/0/0; list-misfits-agent-through-cli 1/0/0; help-matches-answers 24/0/0; named-profiles-agent-through-cli 20/0/0; input-from-a-file-agent-through-cli 32/0/0; local-trust-agent-through-cli 4/0/0. `test/harness-lint.test.js` again exits 0 with an empty log under the wrapper; its `run()`, called under the same stubs: 85 passed, 0 failed.
+- [x] `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`, exit 0, before this round was written.
+- [x] `git diff --stat origin/staging...HEAD -- src bin` prints nothing (AC10). `parseFlags` and `resolveValues` appear in the diff only as hunk context.
+- _Lint, typecheck, build: not configured._
+
+## Spec, ADR and the rest
+
+Round 1's tables hold at HEAD. `e53f59f63` changes no behaviour any criterion names: the refusal at `main.js:231` still comes before `context`, still exits 2 and still names `--all-pages`, which is all PG5 asks of it. Checked again here: the loop and its stop conditions (`main.js:188` to `:220`), `parseGlobal`'s usage errors (`flags.js:360` to `:393`), the refusals for the CLI's own commands (`main.js:269` to `:272`, against `RESERVED`, which holds `whoami`, `login`, `logout`, `use`, `key` and `help`), `ops.pages` (`operations.js:105`), and ADR Context 1's count: sixteen catalog declarations take an input named `cursor` (a seventeenth file, `graph adopt`, names cursors only in a refusal and a comment). No secrets, debug output or commented-out code; no new dependency; no concept, schema or firmware file.
+
+## Round 1's findings
+
+- Non-blocking 1 (the README's SK sentence): taken up nearly word for word. Checked below as a new claim; one loose point remains and one more is found.
+- Non-blocking 2 (that sentence is outside the ADR's implementation notes): stands as noted. Not blocking.
+- Non-blocking 3 (no test for an instance that can't be reached mid-loop, or for an empty-string cursor): not taken up. Stands; not blocking.
+- Non-blocking 4 (`tapestry --all-pages <unknown word>` called the word a group's listing): fixed. The message now reads `tapestry <word>, with no operation after it, does not page, so --all-pages has nothing to follow.` Run with an empty home for `graph`, `graph help`, `graph --help` and `frobnicate`: each exits 2 with that line, nothing on stdout, and no home made. The line is true of each. No test pins its wording, and none needs to.
+
+## The README's sentence on SK3
+
+`clients/cli/README.md:134` now says: the skill shows no `tapestry <group> <operation>` command line but `tapestry lifecycle status`; SK3 in `test/external-cli.test.js` holds it to that, and keeps the skill and the CLI's own tables in `src/commands.js` in step: each command, `GLOBAL_FLAGS` entry, `ENV` variable and exit code there is in the skill, and the skill shows none the tables lack. Read against SK3:
+
+| Clause | What SK3 holds | Matches? |
+|---|---|---|
+| No `tapestry <group> <operation>` command line but `lifecycle status` | Each shown `tapestry …` line, after its global flags, must start with a CLI command, a `<placeholder>`, a known flag or `lifecycle status` (`test/external-cli.test.js:1304`); a second check over a fixed list of groups says the same (`:1336`). A line that starts with a placeholder passes, and the skill shows four: `tapestry <group> <operation> --help`, `--name value` and `--name-file <path>` (`clients/cli/skill/SKILL.md:80` to `:82`), and `--ruling <key>` (`:98`) | In substance. Word for word, the backticked pattern is the placeholder form those four lines take, so the clause says the skill shows none of the lines it does show (non-blocking 1) |
+| SK3 holds it | SK3 alone holds each clause; SK1, SK2 and SK4 hold none of them | Yes. Round 1's point on "SK1 to SK4" is fixed |
+| Each command in the tables is in the skill | `:1291`, each `COMMANDS` entry as `tapestry <words>` | Yes |
+| Each `GLOBAL_FLAGS` entry is in the skill | `:1292` | Yes |
+| Each `ENV` variable is in the skill | `:1293`. `INSTANCE_SETTINGS` is not required, and the sentence no longer says it is | Yes. Round 1's point on "each variable" is fixed |
+| Each exit code there is in the skill | `:1333`, each of 0 to 3 on a line with its word; `EXIT_CODES` is held equal to those four | Yes |
+| The skill shows none the tables lack | Commands in shown lines (`:1304`, and the command match below it); every `TAPESTRY_*` the skill names, against `ENV` and `INSTANCE_SETTINGS`, both in `src/commands.js` (`:1297`); every exit code given (`:1325`). Flags in shown lines are checked against `known` (`:1298`), which adds `--help`, `-h` and `--version` by hand to the tables' flags; the skill shows `tapestry --version` (`SKILL.md:26`), which no table holds | Over-states by those three flags (non-blocking 1) |
+
+The sentence matches SK3 on five of its seven clauses, and on the other two it is right in substance. Neither loose point would send an agent wrong: `--version` and `--help` are the CLI's own and the help names them.
+
+## Findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+1. **`clients/cli/README.md:134`: two loose points in the SK3 sentence.** The backticked `tapestry <group> <operation>` names the placeholder lines the skill does show, and "the skill shows none the tables lack" leaves out the three flags SK3 admits by hand. Optional wording: "The skill shows no command line that names a group and an operation but `tapestry lifecycle status`. SK3 in `test/external-cli.test.js` holds it to that, and keeps the skill and the CLI's own tables in `src/commands.js` in step: each command, `GLOBAL_FLAGS` entry, `ENV` variable and exit code there is in the skill, and the skill shows none the tables lack but `--help`, `-h` and `--version`." A later round checks that wording against SK3 as a claim of its own.
+2. Round 1's non-blocking 2, unchanged: the sentence is outside the ADR's implementation notes.
+3. Round 1's non-blocking 3, unchanged: Decision 5's unreachable instance mid-loop (`main.js:203`) and an empty-string cursor (the `next === ''` arm of `:213`) have no test.
+
+### Harness friction
+
+1. Still open from round 1: under the safe wrapper, which runs each suite as `node <file>`, `test/harness-lint.test.js` runs no test and exits 0 with an empty log, since it exports `run()` and has no `require.main` block. It was run through `run()` here. The gate's registry calls `run()`, so the gate is unaffected.
+
+## Verdict
+**PASS**
+
+## On PASS (same commit)
+- [x] Story `**Status:**` is `Done`, set in round 1's commit and left as it is.
+- [ ] Completion detection: left to the caller, recorded outside this file.
