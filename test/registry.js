@@ -589,6 +589,16 @@ const suites = [
   // deleteRows, blockedFills, deleteOutcome) are in tapestry-explorer-change-lib.test.js (CL21 to CL26, CW6); the
   // operation's dry run has its own suite, test/operations/graph/delete-node-dry-run.test.js. Stack-free.
   { file: 'tapestry-explorer-delete-node.test.js' },
+  // tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009): place a word in a concept, and take it out. The
+  // pure rules (placeShown, lineStates, addChoices, setChoices, addLine, addToast, takeOutFields, takeOutToast,
+  // takeOutRefusal, addRefusal, answerOf's passed fields) and the words CH220 to CH244 are in
+  // tapestry-explorer-place-node-lib.test.js (PC1 to PC12, PW1); the card "Concepts {name} is an element of" with "Add
+  // {name} to a concept", "Remove {name} from {concept}", the add card, the toasts, the panels and the looks pinned to
+  // PlaceInConcept.dc.html are in tapestry-explorer-place-node.test.js (PL1 to PL20), rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router and a fake graph. The server's read fields and refusal fields have
+  // their own suite, test/operations/graph/place-a-node.test.js (PN1 to PN7). Stack-free.
+  { file: 'tapestry-explorer-place-node-lib.test.js' },
+  { file: 'tapestry-explorer-place-node.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under

@@ -1,0 +1,193 @@
+# Test Plan: Story 9 — Place a word in a concept, and take it out
+
+**Story:** `engineering-team/stories/tapestry-explorer-change/9-place-a-node.md`
+**ADR:** `engineering-team/decisions/tapestry-explorer-change/0009-place-a-node.md`
+**Date:** 2026-12-15
+
+Three new suites, all stack-free, and three existing suites relaxed so they allow the new read fields:
+
+| Suite | Tests | What it holds |
+|---|---|---|
+| `test/operations/graph/place-a-node.test.js` | PN1 to PN7 | the server: `takesMemberships`, `takes`, the refusal fields, `Refusal`, the OpenAPI schema, a move in two steps |
+| `test/tapestry-explorer-place-node-lib.test.js` | PC1 to PC12, PW1 | `explorerChange.js`'s new pure rules, `answerOf`'s passed fields, the words |
+| `test/tapestry-explorer-place-node.test.js` | PL1 to PL20 | the page, rendered in Node: who sees what, the add card, the take-out, the toasts, the panels, focus, the looks pinned to `PlaceInConcept.dc.html` |
+
+Operations suites under `test/operations/**` are found by the registry's `operations` expansion. The two Explorer suites are registered in `test/registry.js`, after the delete-node suite.
+
+## Coverage map
+
+| Criterion | Test name | Test file | Level |
+|---|---|---|---|
+| AC1 Who sees the controls | PN1: list-node-concepts answers `takesMemberships`, true for a word or a concept header, false for a tag, a graph rule's element, a set, a superset, a JSON Schema node and a property, in agreement with add-to-concept | `test/operations/graph/place-a-node.test.js` | integration (stack-free) |
+| AC1 | PN2: the declared result lists `takesMemberships` as a required boolean; `memberRefusal(facts, hit)` is the one definition `theNode` and list-node-concepts both use | same | integration |
+| AC1 | PC2: `placeShown` is true only for a writer on a page whose place is an element, when the operations take the node | `test/tapestry-explorer-place-node-lib.test.js` | unit |
+| AC1, AC7 | PC3: `lineStates` gives none for a reserved key, last for the one line left, none for a line refused, else remove | same | unit |
+| AC1 | PL1: the owner and an admin see CH5 at the right end of the card's head and CH6 on each line, named in full; nothing is sent | `test/tapestry-explorer-place-node.test.js` | component |
+| AC1 | PL2: no control for a reader who may not write, a reader with no role, a node the operations refuse, or a superset; nothing read for it and nothing sent | same | component |
+| AC1, AC7 | PL3: the last concept's line holds CH241, not CH6, with CH5 then CH14; another author's word has CH5 alone; a word line beside it has no control | same | component |
+| AC2 Add: the card | PN3: list-concepts takes `takes`; each row then says whether add-to-concept takes elements into it, in agreement with add-to-concept over every row; without it the rows are unchanged | `place-a-node.test.js` | integration |
+| AC2 | PN4: `addRefusalOf({ oKey, uuid, hasSuperset })` gives reserved-key, then no-superset, then made-elsewhere, else null; `theConcept` and list-concepts both use it | same | integration |
+| AC2 | PC4: `addChoices` keeps the concepts that take elements and are not one of the card's lines | lib | unit |
+| AC2 | PC5: `setChoices` puts the superset first, then the sets by name without case, then by key | lib | unit |
+| AC2 | PC6: `addLine` is CH228 with the concepts in bold, joined as the card joins sets | lib | unit |
+| AC2 | PL4: the add card opens under the head and above the lines: CH220, CH222 over CH223 with focus, the filled button disabled in CH229's second form, Cancel; one list-concepts read with `takes=true`, `pov=everyone`; CH221 for another author's word | page | component |
+| AC2 | PL5: the concept chooser lists the concepts Rover may join, keys in mono, filter CH30, captions CH224 and CH226, X85 while reading, X43 with Try again, CH225 when none is left | page | component |
+| AC2 | PL6: choosing a concept shows its superset (CH227), list-sets, CH228 and CH229; the set chooser lists the superset first under CH143; a set or another concept changes the line | page | component |
+| AC2 | PL7: Cancel and the opener again close the card at once, send nothing, and return focus to the opener | page | component |
+| AC3 Added | PC7: `addToast` is CH72 with the concept and the change entry's id, no "Open {name}", the tick | lib | unit |
+| AC3 | PL8: adding sends one POST of `{ node, concept }` (and `set` when not the superset); CH230; the card disabled while it goes | page | component |
+| AC3 | PL9: added: the card closes, both reads run again with the page drawn, the new line, K6, the toast CH72 with See the change and Close (CH64), focus to the opener | page | component |
+| AC3, AC7 | PL10: added from CH241's CH5: that control opened the card; once dog is no longer the last, focus goes to the card's title | page | component |
+| AC3 | PL11: already-element: the card closes and reads again; CH235 with Close alone, named CH240, no tick | page | component |
+| AC4 Fields | PL12: `invalid-fields`: describe-concept for the concept; CH43 and CH73 in the card; CH231 over the fields, each problem under its input with `aria-invalid` and `aria-describedby`; focus on the first; the next add sends the fields typed; another concept clears them | page | component |
+| AC5 Add: other refusals | PN5: name-in-use carries `holder`; author-claim carries `author`; other-concept carries `other` and `via`; no other refusal carries them | `place-a-node.test.js` | integration |
+| AC5, AC8 | PN6: `Refusal` copies `author`, `other`, `via` and `holder` by shape; openapi's `REFUSAL_SCHEMA` and refusal.js's header name them | same | integration |
+| AC5 | PC11: `addRefusal` gives name-in-use its own panel with the holder, and the shared panels otherwise | lib | unit |
+| AC5, AC8 | PC12: `answerOf` passes on `input`, `holder`, `author`, `other` and `via` on refused, each to its shape | lib | unit |
+| AC5 | PL13: name-in-use with holder (CH232, CH233, CH234), without (CH54, CH53); protected-concept (CH47); a 500 and a failed fetch (CH52, Try again sends the same add); any other code (CH54, CH53); a 401 to the gate; the choices stay; no page shows the operation's words | page | component |
+| AC6 Take out | PC8: `takeOutFields` lists the section's keys but name and slug | lib | unit |
+| AC6 | PC9: `takeOutToast` is CH237, then CH238 naming the fields in backticks | lib | unit |
+| AC6 | PL14: taking out asks nothing, sends one POST of `{ node, concept }`; CH236, aria-disabled and focusable; the card's other controls ignore presses | page | component |
+| AC6, AC7 | PL15: removed: the line goes, dog shows CH241, K5, the toast CH237 with CH238 (one field, many, none), focus on the card's title | page | component |
+| AC6 | PL16: already-removed: reads again; CH239 with Close alone, named CH240; no tick; focus on the card's title | page | component |
+| AC8 Take out: refused | PC10: `takeOutRefusal` gives each refusal's title, sentence, ways, and whether the line hides its control or the card reads again | lib | unit |
+| AC8 | PL17: firmware-membership (CH242) and author-claim (CH243): the panel under the lines and above the word types, CH48's title, no way on; that line's CH6 gone for the visit, through a re-read; back on a new visit | page | component |
+| AC7, AC8 | PL18: other-concept (CH244, its CH6 sends the other take-out), last-concept (CH48 with CH5 and CH14, the card reads again), protected-concept, unreached, reserved-key and other-concept without `other` (CH54, CH53); each keeps the line's CH6; the panel goes when the next change starts | page | component |
+| AC9 Moving | PN7: Whiskers, in pet alone, added to beagle then taken out of pet, is in beagle alone, in beagle's elements and not pet's; each step recorded a change entry | `place-a-node.test.js` | integration |
+| AC9 | PL19: a move in two steps on the page: dog alone, cat added from CH241's CH5, dog taken out: cat alone with CH241 and K5 | page | component |
+| AC10 Looks and reach | PW1: WORDS holds CH5, CH6, CH143, CH48, CH220 to CH244 as the words file gives them | lib | unit |
+| AC10 | PL1: each CH6's accessible name names Rover and its concept in full | page | component |
+| AC10 | PL20: explorer.css carries `PlaceInConcept.dc.html`'s rules (lines 17, 28, 29, 31, 33, 35, 36, 37 and 49 cited, each guarded) as `.explorer-place-*`; the narrow block under `max-width: 1023px` with `.explorer-place-text { flex: none; width: 100% }`; tokens alone, no motion; `ChooserCard`, `PickButton.jsx`, `ConceptFieldInputs.jsx`, ChangeFailure's `sentence` and `ways`, Toast's `tick` and ChangeForm's `className` | page | file check |
+
+Count per criterion (a test that covers two criteria counts in each):
+
+| Criterion | Tests |
+|---|---|
+| AC1 Who sees the controls | 7 (PN1, PN2, PC2, PC3, PL1, PL2, PL3) |
+| AC2 Add: the card | 9 (PN3, PN4, PC4, PC5, PC6, PL4 to PL7) |
+| AC3 Added | 5 (PC7, PL8 to PL11) |
+| AC4 Fields that need a change | 1 (PL12) |
+| AC5 Add: any other refusal | 5 (PN5, PN6, PC11, PC12, PL13) |
+| AC6 Take out | 5 (PC8, PC9, PL14, PL15, PL16) |
+| AC7 The last concept | 5 (PC3, PL3, PL10, PL15, PL18) |
+| AC8 Take out: refused | 6 (PN5, PN6, PC10, PC12, PL17, PL18) |
+| AC9 Moving in two steps | 2 (PN7, PL19) |
+| AC10 Looks and reach | 3 (PW1, PL1, PL20), and the roles `status` and `alert` checked in PL9, PL13, PL17 |
+
+40 tests in all: 7 PN, 13 PC and PW, 20 PL.
+
+### Depends on story 15
+
+Story 15, "Make a concept" (ADR tapestry-explorer-change/0015), is built on `A12.6-make-a-concept` and merges to staging first. ADR 0009 assumes these of its pieces; the tests that read them are marked `[story 15]` in their messages:
+
+| Test | Story 15 piece |
+|---|---|
+| PC1, PC12 | `answerOf` passes `input` and `holder` on refused |
+| PL11, PL16 | Toast's `tick` prop: no tick on a "Nothing changed" toast |
+| PL13 (name-in-use with holder) | `Refusal` copies `holder`; `answerOf` passes it |
+| PL20 (last two checks) | Toast takes `tick`; ChangeForm takes `className` |
+| PN5, PN6 (holder part) | name-in-use's `holder` on the server, and `Refusal`'s copy of it |
+
+If story 15 has not landed when this story is built, ADR 0009 Decision 15 has this branch make the same edits, and the same tests hold.
+
+## Edge cases
+
+- [x] The concept **word** on a line, from the page read and the card's read: no control, and it does not stop the other line being the last (PL3, PC3).
+- [x] Every concept already taken: CH225 and Cancel alone (PL5).
+- [x] A filter that matches nothing: CH226 (PL5).
+- [x] list-concepts and list-sets still reading, or failed (PL5, PL6).
+- [x] Another author's word: CH221 in the add card; CH241 with CH5 alone, no CH14 (PL3, PL4).
+- [x] A race: another reader added first (`already-element`, PL11), took out first (`already-removed`, PL16), or took the other concept out first (`last-concept`, PL18).
+- [x] A take-out section with only name and slug: CH237 alone; with two fields: CH238's many form (PL15).
+- [x] A refusal that names nothing it should (`name-in-use` without `holder`, `other-concept` without `other`): falls back to CH54 with the code (PL13, PL18).
+- [x] A hidden CH6 survives the card reading again, and returns on a new visit (PL17).
+- [x] Presses while a change is out are ignored (PL8, PL14).
+- [x] list-concepts without `takes`: rows unchanged for every other caller (PN3; existing suites LC1 and list-concepts-one still pass).
+- [x] Agreement sweeps: `takes` and `takesMemberships` agree with what add-to-concept actually refuses, over every list-concepts row and eight kinds of node (PN1, PN3).
+- [ ] Light and Dark, 44 px targets, the 2 px focus outline, and 760 px with nothing scrolling sideways: not checkable in Node. The Implementer compares against `PlaceInConcept.dc.html` and the redrawn Main, MoveElement and Refused in a browser; the Reviewer checks. PL20 pins the CSS rules those looks come from.
+- [ ] "Delete Rover…" opening A12.14's confirmation from CH241: PL3 checks that CH14 stands; what it opens belongs to the delete-node suite.
+
+## Test infrastructure
+
+- Test framework: Node built-in runner (`node test/test.js`). A run's result is read per [Running and reading the test gate](../../README.md#running-and-reading-the-test-gate).
+- Concept Graph API: not used. Every suite is stack-free.
+  - The operations suite runs the real operations against a membership seed in a child process (`test/helpers/graphOpsSuite.js`, `test/helpers/membershipGraph.js`). It never writes to any live graph.
+  - The page suites render React in Node (`test/helpers/jsxRender.js`) with the delete-node suite's harness: a stand-in router, the design system's Button and Card, recorded focus, the ExplorerPage stand-in with its toast, and a fake fetch that answers by kind.
+- Firmware state: none. The seed carries the firmware concepts it needs.
+- Fixtures: dog, cat (sets house cats and barn cats; JSON Schema with coat and indoor), breed, farm, pet, word, set; Rover (own), Rex (another author's), Fido (a graph rule's element), dog's superset. The SBA pubkey is never written; the author keys are made-up hex.
+- Existing suites changed: `test/operations/graph/list-concepts.test.js` (LC1's inputs and `/docs` allow `takes`), `list-concepts-one.test.js` (`/docs` names allow `takes`), `list-node-concepts.test.js` (NC6 allows `takesMemberships`). Each change cites ADR 0009 and the PN test that pins the new field.
+
+## How to run
+
+```
+node test/operations/graph/place-a-node.test.js
+node test/tapestry-explorer-place-node-lib.test.js
+node test/tapestry-explorer-place-node.test.js
+npm test
+```
+
+## Verification
+
+The new tests fail with the current code. Confirmed on 2026-12-15 at commit `300e56ea5` (branch `A12.7-place-a-node`, staging with delete-a-node merged, story 15 not yet on it):
+
+```
+  FAIL  PN1 [AC1; Decision 2]: list-node-concepts answers takesMemberships, ...
+        PN1 (ADR tapestry-explorer-change/0009 Decision 2): a word in two concepts (Two Home, beagle and pet): the answer carries
+        takesMemberships, always (...); got the keys ["node","pov","concepts","wor...
+  FAIL  PN2 [Decision 2]: the declared result lists takesMemberships as a required boolean ...
+        PN2 (...): the declared result's properties hold takesMemberships, a boolean; got undefined; the declared result requires
+        takesMemberships; got ["node","pov","concepts","wordTypes"]; ...; _memberships.js exports memberRefusal(facts, ...
+  FAIL  PN3 [AC2; Decision 3]: list-concepts takes `takes`: ...
+        PN3 (...): list-concepts lists an input takes; got ["concept","counts","placement","pov","limit","cursor"]; takes is a
+        boolean, false by default, as counts and placement are (...); got null; /docs lists takes among list-concepts' ...
+  FAIL  PN4 [Decision 3]: _elements.js's addRefusalOf({ oKey, uuid, hasSuperset }) ...
+        PN4 (...): _elements.js exports addRefusalOf (...); got undefined; theConcept chooses its refusal through addRefusalOf
+        (...); list-concepts computes takes through addRefusalOf
+  FAIL  PN5 [AC5, AC8; Decision 4]: name-in-use carries holder; author-claim carries author; other-concept carries other and via; ...
+        PN5 (...): niu-name: holder is the other element, {"tapestryKey":"8f68d117-…","name":"Lucky","key":null} (...); got undefined; ...
+  FAIL  PN6 [Decision 4]: Refusal copies author, other, via and holder by shape ...
+        PN6 (...): author is copied as "abab…"; got undefined; other is copied as {"tapestryKey":"tk-o","name":"golden retriever"};
+        got undefined; via is copied as {"tapestryKey":"tk-v","name":null}; got undefined; holder is copie...
+  PASS  PN7 [AC9]: a move in two steps: Whiskers, in pet alone, added to beagle and then taken out of pet, is in beagle alone, ...
+operations: tapestry-explorer-change #9, place a node: 1 passed, 6 failed, 0 skipped
+
+  FAIL  PC1: explorerChange.js exports the ADR's functions, and RESERVED_KEYS equals _elements.js's X.RESERVED_KEYS
+        PC1: explorerChange.js exports ["placeShown","lineStates","addChoices","setChoices","addLine","addToast","takeOutFields","takeOutToast","takeOutRefusal","addRefusal"] ...
+  FAIL  PC2: ... PC2: explorerChange.js exports no function placeShown (ADR tapestry-explorer-change/0009, Implementation notes, "Shared rules")
+  (PC3 to PC11 likewise: no function lineStates, addChoices, setChoices, addLine, addToast, takeOutFields, takeOutToast, takeOutRefusal, addRefusal)
+  FAIL  PC12: ... input: "concept" [story 15, ADR 0015 Decision 4]; got undefined; author: "9a9a…"; got undefined; ...
+  FAIL  PW1: ... WORDS has no CH5; WORDS has no CH6; WORDS has no CH143; WORDS has no CH48; WORDS has no CH220; ...
+  0 passed, 13 failed
+
+  FAIL  PL1: ... the card's head is an explorer-change-head row holding its title and CH5; the head holds "Add Rover to a concept" (CH5); ...
+        dog has a line (explorer-place-line) in the card; cat has a line (explorer-place-line) in the card
+  PASS  PL2: no control for a reader who may not write, a reader with no role, a node the operations refuse, or a superset; ...
+  FAIL  PL3: dog has a line (explorer-place-line); the card reads "Concepts Rover is an element ofAn element of the concept dog. ..."
+  FAIL  PL4 to PL9, PL11 to PL13: the card's head holds "Add Rover to a concept" (CH5); the card reads "Concepts Rover is an element of..."
+  FAIL  PL10: dog's line holds CH241's CH5
+  FAIL  PL14 to PL18: cat's line holds "Remove Rover from cat" (CH6); the lines read []
+  FAIL  PL19: CH241's CH5: not on the page
+  FAIL  PL20: explorer.css has a rule for .explorer-place-line (the drawing's .pc-line, line 28); ... ; Chooser.jsx exports ChooserCard;
+        PickButton.jsx exists; ConceptFieldInputs.jsx exists; ChangeFailure takes sentence and ways; Toast takes tick [story 15];
+        ChangeForm takes className [story 15]
+  1 passed, 19 failed
+```
+
+Why the passes pass:
+
+- **PN7** is a move in two steps through the operations that exist today. It guards that the two writes compose; it needs no new code.
+- **PL2** asks that no control shows to a reader who should not see one. None shows today, so it passes. Each case first checks that the card and its lines are drawn, so the pass is about the controls and not an empty page. It stands to catch a control shown to the wrong reader.
+
+Every PL20 guard on the drawing's own lines passes, so the CSS pins read the drawing as it stands.
+
+Existing suites after the changes (all pass):
+
+| Suite | Result |
+|---|---|
+| `test/operations/graph/add-to-concept.test.js` | 60 passed, 0 failed |
+| `test/operations/graph/remove-from-concept.test.js` | 36 passed, 0 failed |
+| `test/operations/graph/list-node-concepts.test.js` | 10 passed, 0 failed |
+| `test/operations/graph/list-concepts.test.js` | 20 passed, 0 failed |
+| `test/operations/graph/list-concepts-one.test.js` | 15 passed, 0 failed |
+| `test/tapestry-explorer-*.test.js`, the 61 suites besides the two new ones | every suite 0 failed |
+| `bash scripts/harness-lint.sh` | clean (0 violations) |
