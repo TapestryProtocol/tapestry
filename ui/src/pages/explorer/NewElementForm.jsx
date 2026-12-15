@@ -12,8 +12,8 @@ import useChange from './useChange';
 import { useTrailLinks } from './useTrail';
 
 /**
- * The form of a new element of a concept, in place at the top of its Elements card (story tapestry-explorer-change #1;
- * ADR tapestry-explorer-change/0001 Decisions 3 to 9). The only piece of story 1 that knows about elements: the form,
+ * The form of a new element of a concept, in place at the top of its Elements card (story tapestry-explorer-change #4;
+ * ADR tapestry-explorer-change/0004 Decisions 3 to 9). The only piece of story 1 that knows about elements: the form,
  * the inputs, the chooser, sending, the toast and the failure panel are the shared pieces.
  *
  * It reads describe-concept once, for the concept's properties, its JSON Schema and the key its section is filed under,
@@ -90,7 +90,7 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
   const panelLines = ((targets && targets.panel) || []).map(lineOf);
   // CH44 counts the fields that do not fit, not the problems: the JSON Schema check reports every error, so one field
   // can carry several. Each input with a problem counts once, and each line the panel holds counts once (review 1 of
-  // story #1, blocking 2).
+  // story #4, blocking 2).
   const placesWithProblems = (nameLines.length ? 1 : 0) + Object.keys((targets && targets.fields) || {}).length + panelLines.length;
 
   // Focus moves to the first input with a problem, in the form's order.

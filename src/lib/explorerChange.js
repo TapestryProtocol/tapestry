@@ -1,5 +1,5 @@
 /**
- * The rules every change in the Explorer shares (story tapestry-explorer-change #1; ADR tapestry-explorer-change/0001
+ * The rules every change in the Explorer shares (story tapestry-explorer-change #4; ADR tapestry-explorer-change/0004
  * Decisions 1, 3 and 5 to 7). Nothing here knows about elements: the forms of later changes (a concept, a property, a
  * relationship, a set, a word's fields) use the same rules.
  *

@@ -1,7 +1,8 @@
 'use strict';
 /**
- * graph batch: a list of create-element and add-relationship steps in one transaction, all or nothing (story
- * graph-operations-first-slice #79, AC1 to AC14; ADR graph-operations-first-slice/0079 Decisions 1 to 12).
+ * graph batch: a list of create-element, add-relationship and remove-relationship steps in one transaction, all or
+ * nothing (story graph-operations-first-slice #79, AC1 to AC14; ADR graph-operations-first-slice/0079 Decisions 1 to 12;
+ * remove-relationship steps: story tapestry-explorer-change #2, ADR tapestry-explorer-change/0002).
  *
  * A write through the write path (src/operations/write.js). Its apply runs pass 1 over every step before any statement
  * (_batch.js's parseSteps and checkSteps), then pass 2: for each step in order, its references replaced by the keys the
@@ -28,10 +29,10 @@ module.exports = {
   name: 'batch',
   kind: 'write',
   access: 'owner-and-admins',
-  summary: 'Run a list of create-element and add-relationship steps in one transaction, all or nothing',
+  summary: 'Run a list of create-element, add-relationship and remove-relationship steps in one transaction, all or nothing',
   description: [
-    "Runs `steps` in order, in one transaction. A step is an object with `op`, `inputs` and, if wanted, `as`: `op` is `create-element` or `add-relationship`, `inputs` are that operation's inputs as its own call takes them, and `as` is a label for the node the step makes. Each step runs as its own call runs: its inputs pass its operation's input check, then its guards and its write run in the batch's transaction, so a step sees what the steps before it made.",
-    "A label is a letter, then letters, digits, `_` or `-`, at most 64 characters, and only a `create-element` step takes one. In an input that takes a tapestryKey (`concept` and `set` of `create-element`, `from` and `to` of `add-relationship`), a reference, an object whose one key is `ref` and whose value is a label, names the node the earlier step with that label made. A label on a `create-element` step that answers `already-exists` names the element that was there. Anywhere else, such as in `fields`, an object with a `ref` key is data. A label lasts for one call; `labels` in the answer gives the key each one names.",
+    "Runs `steps` in order, in one transaction. A step is an object with `op`, `inputs` and, if wanted, `as`: `op` is `create-element`, `add-relationship` or `remove-relationship`, `inputs` are that operation's inputs as its own call takes them, and `as` is a label for the node the step makes. Each step runs as its own call runs: its inputs pass its operation's input check, then its guards and its write run in the batch's transaction, so a step sees what the steps before it made. A `remove-relationship` step and an `add-relationship` step in one batch move one end of a relationship: both land, or neither does.",
+    "A label is a letter, then letters, digits, `_` or `-`, at most 64 characters, and only a `create-element` step takes one. In an input that takes a tapestryKey (`concept` and `set` of `create-element`, `from` and `to` of `add-relationship` and `remove-relationship`), a reference, an object whose one key is `ref` and whose value is a label, names the node the earlier step with that label made. A label on a `create-element` step that answers `already-exists` names the element that was there. Anywhere else, such as in `fields`, an object with a `ref` key is data. A label lasts for one call; `labels` in the answer gives the key each one names.",
     `When one step is refused, the whole batch is refused and nothing is written, the steps before it included. The refusal is the step's own, with its \`code\`, its words, \`rule\` and \`input\`, at the status its operation gives it, plus \`step\`: \`{ index, op, as }\`, with \`index\` counting from 0 and \`as\` null for a step with no label. \`input\` then names an input of the step's operation. Every step is checked before the first one runs: the list, each \`op\`, each label and reference, and each step's inputs. A step's failure fails the batch, the step named in the words, and nothing is written. Where a refusal repeats an \`op\`, a label, a key or a reference the caller sent, it gives the first ${B.CUT} characters and an ellipsis.`,
     "A step that changes a concept the owner protects needs the owner's ruling, as its own call does: a step cites one with `ruling` in its inputs, and the batch's own `ruling` stands for each step that cites none.",
     `A batch takes at most ${count(B.MAX_STEPS)} steps (\`too-many-steps\`) and ${count(B.MAX_CHARS)} characters of steps as JSON text (\`steps-too-large\`).`,
@@ -61,7 +62,7 @@ module.exports = {
               index: { type: 'integer', minimum: 0, description: 'Its place in the list, from 0' },
               op: { type: 'string', enum: KINDS, description: 'Its kind' },
               as: { type: 'string', nullable: true, description: 'Its label, or null' },
-              data: { type: 'object', description: "What the step's own call answers as data, its change included: graph create-element's result, or graph add-relationship's" },
+              data: { type: 'object', description: "What the step's own call answers as data, its change included: graph create-element's result, graph add-relationship's or graph remove-relationship's" },
             },
           },
         },

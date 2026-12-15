@@ -22,7 +22,7 @@
  * prepare(label) then runs graph create-concept for tea house, gadget, lamp, bookshop, kiosk, stall, hut and cabin
  * (each with no event, and no property node: create-concept makes none), and adds:
  *   - tea house's elements, in its superset, each with a json tag and, in the store, its tapestryJson:
- *       lapsang (fits), oolong (lacks description: already doesn't fit), matcha (no tapestryJson: not judged, missing),
+ *       lapsang (fits), oolong (its description isn't text: already doesn't fit), matcha (no tapestryJson: not judged, missing),
  *       chai (fits, and holds address.city), sencha (tapestryJson that isn't an object: not judged, unreadable),
  *       assam (fits; its json tag also holds `opened`, which its tapestryJson lacks, so a reader of the json tag and
  *       a reader of the tapestryJson part once `opened` is required);
@@ -245,7 +245,9 @@ async function prepare(label, opts = {}) {
     if (r.entry) lmdb.push(r.entry);
   };
   tea('lapsang', { name: 'lapsang', slug: 'lapsang', description: 'smoky' });
-  tea('oolong', { name: 'oolong', slug: 'oolong' });
+  // A description that isn't text: since ADR tapestry-explorer-change/0003 a new concept doesn't require one, so
+  // oolong misfits on its type instead.
+  tea('oolong', { name: 'oolong', slug: 'oolong', description: 7 });
   tea('matcha', { name: 'matcha', slug: 'matcha', description: 'whisked' }, { tapestry: null });
   tea('chai', { name: 'chai', slug: 'chai', description: 'spiced', address: { city: 'Leeds' } });
   tea('sencha', { name: 'sencha', slug: 'sencha', description: 'steamed' }, { tapestry: 'not an object' });

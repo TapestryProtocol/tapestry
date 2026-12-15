@@ -130,6 +130,8 @@ stdout carries only the instance's JSON answer: `{ "success": true, "data": … 
 | 2 | usage | the command line is wrong, or something isn't set up: read stderr |
 | 3 | failed | the instance failed, couldn't be reached, timed out (`TAPESTRY_TIMEOUT`, in seconds, 300 by default) or answered something that isn't its JSON: read stderr. A read may be tried once more. A write may have run before it failed, so read back what it would have changed before you try it again |
 
+An operation that takes `cursor` answers one page a call, with `data.cursor` for the next page, null on the last. `tapestry --all-pages <group> <operation> …` follows it to the last page and answers `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` in order, so the last element holds any totals. A page that is refused or fails ends the call with that page's answer and its exit code, and the pages before it are not printed. A cursor the instance repeats, or more pages than `--max-pages <n>` allows (1000 by default), fails the call, exit 3, with nothing on stdout: read stderr.
+
 ## The operations, by job
 
 Each operation does one of six jobs: find, read, make, change, remove or check. A few more share the graph or look after the instance. The sections below name the operations of each job and say when to use which. An operation's `--help` still has the last word on its inputs, its answer and its refusals, so read it before your first call. This instance may offer an operation that isn't named here, or lack one that is: `tapestry` lists what it has.
@@ -177,13 +179,14 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 
 - A concept: `graph create-concept`. Read "Before you make a concept", below, first. Its answer gives the concept's header and its other core nodes, the superset among them: keep both keys.
 - An element: `graph create-element`, with the concept's header as `concept`. Give `set` as well to put it straight into one of the concept's sets. Its `fields` must fit the concept's schema, which `graph describe-concept` gives.
+  Before you call `graph create-element`, look the name up with `graph resolve`. Its own check covers only the concept you name: when this instance's own element of that concept already has the name, it makes nothing and answers `already-exists`. A node of that name outside that concept's class thread, or another author's, doesn't stop it, and it makes a second, separate node. When `graph resolve` answers a node that is the same thing, make no second one: put that node into the concept or set with `graph add-to-concept`, and read "A node in more than one concept", below. When it answers a node that only shares the name, such as a city and a person both named Paris, make the element, and tell your person there are now two nodes of that name. The create-element steps of `graph batch` check names the same way, so resolve each name before you write the steps.
 - A set inside a concept: `graph create-set`, with the concept's superset, or another of its sets, as `parent`.
 - A narrower concept under a broader one: `graph link-set`, with the narrower concept's superset as `set` and the broader one's superset as `parent`. Then follow "A node in more than one concept", below.
 - A node into one more concept or set: `graph add-to-concept`.
 - A property, or a property whose values are another concept's elements: `graph add-property`, then `graph enumerate`. `graph mark-field` copies a field's value onto each element's own node.
   One set lists a concept's properties: its Properties Set, a set under property's superset whose elements are the primary property and every property under it. The property writes keep it so, so read it with `graph list-elements` and leave it to them: `graph create-set`, `graph link-set`, `graph unlink-set` and `graph move-element` refuse it (`properties-set`).
 - A relationship: `graph add-relationship`, with the two nodes' keys and a `type` the graph declares. Declare a type of your own before its first relationship: an element of firmware's relationship type concept, made with `graph create-element`, whose fields hold `alias` with the type's name, such as `{"alias": "HAS_BREED", "description": "a pet to its breed"}`. The name takes letters, digits and underscores and starts with a letter. `graph add-relationship` reads the type from `alias` alone, never from the element's name or slug. Find the relationship type concept's header with `graph resolve`, and look at firmware's own types with `graph list-elements` before you declare one that may already be there.
-- Many elements and relationships at once: `graph batch` runs a list of create-element and add-relationship steps in one transaction, all or nothing.
+- Many elements and relationships at once: `graph batch` runs a list of create-element, add-relationship and remove-relationship steps in one transaction, all or nothing. To move one end of a relationship, give a remove-relationship step and an add-relationship step: both land, or neither does.
 
 ## Before you make a concept
 
@@ -216,8 +219,8 @@ A node is an instance of every concept whose class thread reaches it. Its JSON k
 To put one concept under a broader one, link its superset under the broader concept's superset; `graph describe-concept` gives each as `superset`. `graph link-set` puts a set, or a concept's superset, under another parent, and checks no schema. A link may close a loop, putting a set under itself or under one of its own subsets, and each set on the loop then holds the others' elements. The answer's `loop` names the chain of sets, and `graph unlink-set` with the same set and parent takes the link out again. Its answer's `concepts` names each concept the link brought the elements into, and `note` says so in words. When it names any:
 
 1. For each concept named, run `graph list-misfits` with it as `concept`. It lists the elements that don't fit, each with what is wrong. A concept whose schema is missing or can't be used is refused `no-schema`, and the refusal says why.
-2. Give each misfit its section with `graph add-to-concept`: the element as `node`, the concept as `concept`, and the section's values as `fields`. The section must fit the concept's schema, which `graph describe-concept` gives; a concept made by `graph create-concept` asks for a description. It adds no second link.
-3. Run `graph list-misfits` again, and follow `cursor` to the last page. You are done when `misfits` is 0.
+2. Give each misfit its section with `graph add-to-concept`: the element as `node`, the concept as `concept`, and the section's values as `fields`. The section must fit the concept's schema, which `graph describe-concept` gives; a concept made by `graph create-concept` asks only for a name and a slug, which it fills from the node's name. It adds no second link.
+3. Run `graph list-misfits` again, and follow `cursor` to the last page, or put `--all-pages` before it to have every page in one answer. You are done when `misfits` is 0.
 
 So with `pet dog` and `pet cat` both under `pet`, each dog and each cat needs a `pet` section beside its own.
 
@@ -239,7 +242,7 @@ To check one node, `graph describe-node` lists its `concepts`, each with `fits`:
 
 Each delete takes `dryRun`. Run it first: its answer lists what the delete would take with it and anything in its way.
 
-- An element: `graph delete-node`, with its relationships and tags.
+- An element: `graph delete-node`, with its relationships and tags. Its `dryRun` answers `would-delete` with each relationship that would go, its tags' included, and how many tags, or `blocked` with `reasons` when other nodes are elements through it.
 - A set: `graph delete-set`, once nothing is in it.
 - A concept: `graph delete-concept`, with its core nodes and properties, once nothing depends on it.
 - A node out of one concept or set, the node kept: `graph remove-from-concept`.
@@ -251,7 +254,7 @@ Each delete takes `dryRun`. Run it first: its answer lists what the delete would
 
 Run these before your first write and again after your last, and compare.
 
-- Elements that don't fit their concepts' schemas: `graph list-misfits`, over one concept or, with no `concept`, over the whole graph. Follow `cursor` to the last page. The counts on each page run on from the page before, and the last page holds the totals.
+- Elements that don't fit their concepts' schemas: `graph list-misfits`, over one concept or, with no `concept`, over the whole graph. Follow `cursor` to the last page, or run it once with `--all-pages`. The counts on each page run on from the page before, and the last page holds the totals.
 - The rulebook's rules: `rules check`, with `scope` set to `graph` for the whole graph, or to one node's key. Each violation comes with `fix`, what `rules repair` would do about it, or with `choice`, why nothing is planned. `rules list-rules` gives the rules.
 - The firmware's rules over the whole graph: `rules check-brain`, with `scope` set to `graph`.
 - One node: `graph describe-node` says which of its concepts it fits. `graph check-node` checks it against each JSON Schema node of its concepts, with its Tapestry JSON whole and nothing set aside, so it can fail where `graph describe-node` says it fits. `graph check-elements` checks up to 100 nodes the same way at once, against one concept's JSON Schema nodes.

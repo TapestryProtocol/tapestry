@@ -188,8 +188,8 @@ const STOPS = Object.freeze([
   ['purse', 'in-use', 'listed', (p) => [p.node.mapTapestry], /graph [a-z]+-[a-z-]+|raw [a-z-]+/],
   ['stamp', 'in-use', 'listed', (p) => [p.node.storedTapestry], /graph [a-z]+-[a-z-]+|raw [a-z-]+/],
   ['wheel', 'in-use', 'field-value', (p) => [p.node.corner, p.node.plaza], /update-node/],
-  ['bell', 'claimed', 'letters', (p) => [p.node.bellLetter], /raw delete-node|A10\.30|graph [a-z]+-[a-z-]+/],
-  ['rope', 'claimed', 'letters', (p) => [p.node.ropePointer, p.node.ropeHeir], /raw delete-node|A10\.30|graph [a-z]+-[a-z-]+/],
+  ['bell', 'claimed', 'letters', (p) => [p.node.bellLetter], /raw delete-node|graph [a-z]+-[a-z-]+/],
+  ['rope', 'claimed', 'letters', (p) => [p.node.ropePointer, p.node.ropeHeir], /raw delete-node|graph [a-z]+-[a-z-]+/],
   ['cup', 'still-linked', 'links', (p) => p.node.cupLinked, /withLinks/],
 ]);
 

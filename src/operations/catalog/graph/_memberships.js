@@ -2,7 +2,7 @@
 /**
  * What graph add-to-concept and graph remove-from-concept share, and what the rule node-has-a-concept reads with (story
  * graph-operations-first-slice #22; ADR graph-operations-first-slice/0022 Implementation notes and Amendment 1). A
- * membership is read through the class thread, from each concept's header down to the node (memo #117 on A10.22), never
+ * membership is read through the class thread, from each concept's header down to the node, never
  * from the node's direct links alone.
  *
  *   keptIn(facts)                        where a node's sections are kept: 'json-tag' for one of the instance's own,
@@ -47,6 +47,7 @@
  *                                        the relationship events found through the relationship concept (Amendment 2,
  *                                        item 4)
  *   NODE, CONCEPT_KEYS, LETTERS          the answers' schemas
+ *   MENDS                                what mends each kind of letter LETTERS names, for an answer's note
  *   the refusals the two operations declare, and their words (Decision 17), each operation's own not-installed and
  *   no-superset among them (Amendment 2, item 7); say.memberMisfit, what add-to-concept adds to a member's misfit
  *   (Amendment 4, item 1); say.tolerateWayOn and say.toleratedNote, its words for tolerate (ADR dlist-watchlist/0001
@@ -72,10 +73,10 @@ const own = (o, k) => isObject(o) && Object.prototype.hasOwnProperty.call(o, k);
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node, or a set, that names no node of the graph (a change entry is not one); the refusal names which input' });
 const TAG_NODE = Object.freeze({ code: 'tag-node', status: 409, when: "A node that is a tag (NostrEventTag): part of a letter, which records no author and is no element of any concept" });
 // move-element's published made-elsewhere, which still refuses a concept header (ADR 0049 Amendment 1, item 2).
-const MADE_ELSEWHERE_NODE = "A node whose memberships another operation looks after, by its concepts or its role labels: a concept header or a core node (graph update-concept), a JSON schema (graph set-schema, A10.18), a property (graph update-property, A10.18), a set or a superset (graph link-set and unlink-set) or a graph rule (the rulebook); the refusal names the operation";
+const MADE_ELSEWHERE_NODE = "A node whose memberships another operation looks after, by its concepts or its role labels: a concept header or a core node (graph update-concept), a JSON schema (graph set-schema), a property (graph update-property), a set or a superset (graph link-set and unlink-set) or a graph rule (the rulebook); the refusal names the operation";
 // add-to-concept's and remove-from-concept's: a concept header is taken, and a core node's memberships are create-concept's
 // (ADR 0049 Decisions 1 and 7).
-const MADE_ELSEWHERE_MEMBER = "A node whose memberships another operation looks after, by its concepts or its role labels: a core node (graph create-concept, which wires a concept's core nodes when it makes the concept), a JSON schema (graph set-schema, A10.18), a property (graph update-property, A10.18), a set or a superset (graph link-set and unlink-set) or a graph rule (the rulebook); the refusal names the operation. A concept header isn't one of them: it is taken as the node";
+const MADE_ELSEWHERE_MEMBER = "A node whose memberships another operation looks after, by its concepts or its role labels: a core node (graph create-concept, which wires a concept's core nodes when it makes the concept), a JSON schema (graph set-schema), a property (graph update-property), a set or a superset (graph link-set and unlink-set) or a graph rule (the rulebook); the refusal names the operation. A concept header isn't one of them: it is taken as the node";
 const MADE_ELSEWHERE_ADD = Object.freeze({ code: 'made-elsewhere', status: 409, when: `${MADE_ELSEWHERE_MEMBER}. Also a concept whose elements another operation makes, with wiring a node added here would lack: the concept-header concept and the seven core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook)` });
 const MADE_ELSEWHERE_REMOVE = Object.freeze({ code: 'made-elsewhere', status: 409, when: MADE_ELSEWHERE_NODE });
 const MADE_ELSEWHERE_FROM_CONCEPT = Object.freeze({ code: 'made-elsewhere', status: 409, when: `${MADE_ELSEWHERE_MEMBER}. Also a concept header taken out of a concept whose elements another operation makes: the concept-header concept, which a header leaves only with its concept (graph delete-concept), and the core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook); the refusal names concept` });
@@ -143,7 +144,7 @@ const say = {
   },
   nameInUse(facts, concept, other, name) {
     const how = typeof other.name === 'string' && other.name.toLowerCase() === String(name).toLowerCase() ? `has the name ${JSON.stringify(other.name)}` : `sits at the address the name ${name} gives, ${other.uuid}`;
-    return `In ${X.conceptLabel(concept)}, whose tapestryKey is ${concept.key}, another of this instance's own elements, ${other.name ? `"${other.name}"` : 'one'} (${other.key}), ${how}: adding ${labelOf(facts)} would leave two of the instance's own elements of one name in one concept, and graph create-element would find that one for the name. Nothing changed. Rename one of them first (graph update-node), or merge the two (graph merge-nodes, A10.25, to come).`;
+    return `In ${X.conceptLabel(concept)}, whose tapestryKey is ${concept.key}, another of this instance's own elements, ${other.name ? `"${other.name}"` : 'one'} (${other.key}), ${how}: adding ${labelOf(facts)} would leave two of the instance's own elements of one name in one concept, and graph create-element would find that one for the name. Nothing changed. Rename one of them first (graph update-node), or merge the two (graph merge-nodes, to come).`;
   },
   firmwareMembership(facts, made) {
     const u = require('../../../lib/installedFirmware').unlisted();
@@ -219,9 +220,11 @@ const CONCEPT_KEYS = Object.freeze({
     },
   },
 });
+/** What mends each kind of letter in LETTERS, for an answer's note: the node's own, and a relationship event. */
+const MENDS = "For the node's own letter, export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did; export retract (to come) is what takes a relationship event back.";
 const LETTERS = Object.freeze({
   type: 'array',
-  description: "The instance's own letters that still state a removed membership: the node's own letter, for one of the instance's own nodes that has one, and each relationship event of the instance's own that names a removed pair, found among the relationship concept's elements, through its class thread. One signed since the last firmware reinstall, as one today's add-to-set has just signed, can be missing until a reinstall wires it into that concept. export nostr (A10.34) is what sends letters that match",
+  description: "The instance's own letters that still state a removed membership: the node's own letter, for one of the instance's own nodes that has one, and each relationship event of the instance's own that names a removed pair, found among the relationship concept's elements, through its class thread. One signed since the last firmware reinstall, as one today's add-to-set has just signed, can be missing until a reinstall wires it into that concept. For the node's own letter, export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did; a relationship event stays until export retract (to come) takes it back",
   items: {
     type: 'object',
     required: ['address', 'says'],
@@ -638,13 +641,13 @@ async function ownLetters(read, { facts, kept, removed, tags, sections, authors 
   const out = [];
   if (kept === 'json-tag' && facts.hasLetter && facts.uuid) {
     const what = [...tags.map((t) => `its ${t.type} tag names ${t.value}`), ...sections.map((k) => `it has a ${k} section`)];
-    out.push({ address: facts.uuid, says: `it still states a membership this call took out${what.length ? `: ${what.join('; ')}` : ''}. export nostr (A10.34) is what sends a letter that matches` });
+    out.push({ address: facts.uuid, says: `it still states a membership this call took out${what.length ? `: ${what.join('; ')}` : ''}. export nostr sends a letter that matches when the assistant signed this one, and answers owner-signed and leaves it as it is when the owner did` });
   }
   const from = [...new Set(removed.map((w) => w.uuid).filter((u) => typeof u === 'string' && u))];
   if (facts.uuid && from.length) {
     for (const r of await relationshipEvents(read, { from, to: facts.uuid, authors })) {
       if (out.some((l) => l.address === r.address)) continue;
-      out.push({ address: r.address, says: `it names ${r.from} ${TERM} ${facts.uuid}, a membership the graph no longer has. Nothing makes an edge from it again; export nostr (A10.34) is what sends letters that match` });
+      out.push({ address: r.address, says: `it names ${r.from} ${TERM} ${facts.uuid}, a membership the graph no longer has. Nothing makes an edge from it again; export retract (to come) is what takes a letter back` });
     }
   }
   return out;
@@ -653,7 +656,7 @@ async function ownLetters(read, { facts, kept, removed, tags, sections, authors 
 module.exports = {
   UNKNOWN_NODE, TAG_NODE, MADE_ELSEWHERE_ADD, MADE_ELSEWHERE_REMOVE, MADE_ELSEWHERE_FROM_CONCEPT, UNREADABLE_JSON, NAME_IN_USE, FIRMWARE_MEMBERSHIP, AUTHOR_CLAIM, OTHER_CONCEPT,
   NOT_INSTALLED_ADD, NOT_INSTALLED_REMOVE, NO_SUPERSET_ADD, NO_SUPERSET_REMOVE,
-  NODE, CONCEPT_KEYS, LETTERS,
+  NODE, CONCEPT_KEYS, LETTERS, MENDS,
   say, nodeOf, keysOf, keptIn, theNode, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, readNode, tagsOf, jsonOf, jsonFrom, jsonRead, nodesWithJson,
   isElementLink, waysIn, reaches, firmwareMembership, authorClaim, relationshipEvents, ownLetters,
 };

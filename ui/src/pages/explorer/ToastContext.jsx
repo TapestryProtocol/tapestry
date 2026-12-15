@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import Toast from './Toast';
 
 /**
- * The Explorer's one toast (tapestry-explorer-change #1; ADR tapestry-explorer-change/0001 Decision 9; design guide,
+ * The Explorer's one toast (tapestry-explorer-change #4; ADR tapestry-explorer-change/0004 Decision 9; design guide,
  * "The toast"). ExplorerPage wraps its outlet in ToastProvider, so every change screen shows its answer the same way:
  * useToast() gives { show(toast), clear() }. One toast at a time: a new one replaces it. It never times out; it goes on
  * "Close", when the next change starts (useChange clears it), or when the reader leaves the page (the path changes).

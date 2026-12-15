@@ -1,12 +1,12 @@
-# Story 1: Make a new element, and the pieces every change shares
+# Story 4: Make a new element, and the pieces every change shares
 
 **Status:** Done
 **Created:** 2026-12-14
 **Type:** Feature
 
-**Epic:** `tapestry-explorer-change` (#1), `engineering-team/epics/tapestry-explorer-change.md`
-**Book:** `engineering-team/audits/tapestry-explorer-change/book.md` (acceptance frame)
-**Loom:** A12.5 (https://loom.brainstorm.world/t/A12.5), part 1 of 3. Parts 2 and 3 are this epic's stories 2 and 3.
+**Epic:** `tapestry-explorer-change` (#4), `engineering-team/epics/tapestry-explorer-change.md`
+**Book:** `engineering-team/audits/tapestry-explorer-change-the-graph/book.md` (PRD-backed)
+**Loom:** A12.5 (https://loom.brainstorm.world/t/A12.5), part 1 of 3. Parts 2 and 3 are this epic's stories 5 and 6.
 **Depends on:** the design round A12.1, pull request #465, not yet merged. This branch is built on it. `tapestry-explorer-read` #3 (the concept page and its Elements table), Done.
 **Guides (binding at review):** `product-team/guides/tapestry-explorer-design-guide.md`, section "Changing the graph: the pieces every change shares": "Who sees a change control", "Where a change control sits", "The edit form", "The chooser", "Saving, and saved", "The toast", "Fields that need a change", "How the Explorer words a problem", "A refusal", "Keyboard, focus and names", "A narrow window". Its words file, section 4.9 (the CH strings), on every string.
 **Drawings:** the canvas "Tapestry Explorer: changing the graph, the shared pieces", copies in `product-team/guides/tapestry-explorer-wireframes-phase2/`. Screens Main, NewElement, NarrowNewElement, FieldProblems (its panel for a new element), Saved, Refused.
@@ -49,8 +49,8 @@ The Explorer writes through `create-element`, which makes an element of the name
 
 ## Out of scope
 
-- The box when a name is taken, with its three choices (story 2). Until it ships, a name in use by another node makes a second node, as `create-element` does today.
-- The offer to make a required description optional (story 3). Until it ships, a required description left blank is a field that needs a change.
+- The box when a name is taken, with its three choices (story 5). Until it ships, a name in use by another node makes a second node, as `create-element` does today.
+- The offer to make a required description optional (story 6). Until it ships, a required description left blank is a field that needs a change.
 - Making an element directly in a set (`create-element`'s `set` input). It is made under the concept's superset.
 - Editing a word, "Save anyway" and every other change control: Loom A12.6 to A12.14.
 - A link-by-key field's chooser over the whole graph. A field whose values are a concept's elements is in scope.
@@ -61,6 +61,8 @@ The Explorer writes through `create-element`, which makes an element of the name
 - None for the owner. For the Architect: how a page sends a change as the signed-in reader through the operations' web route, and what a concept with no usable JSON Schema shows in the form (its properties alone, with nothing marked required, is the guide's reading).
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/tapestry-explorer-change/0001-make-a-new-element-and-the-shared-change-pieces.md`
-- Test plan: `engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.test-plan.md`
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0004-make-a-new-element-and-the-shared-change-pieces.md`
+- Test plan: `engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.test-plan.md`
 - Review: (filled in after Review phase)
+
+**Numbering.** Planned and reviewed as story 1, ADR 0001, on its own branch. Numbered 4 and 0004 when the branch took staging's stories 1 to 3 of this epic (Loom A12.2 to A12.4), which had taken those numbers first. Its earlier commits' messages still say #1.

@@ -1,13 +1,13 @@
 'use strict';
 /**
- * tapestry-explorer-change #1: make a new element of a concept from its Elements tab, rendered in Node from the outside.
+ * tapestry-explorer-change #4: make a new element of a concept from its Elements tab, rendered in Node from the outside.
  * The control "New element" (CH1) and who sees it, the form in place (CH15 to CH31), sending create-element, the toast
  * (CH34 to CH37, CH64), the panel for fields that need a change (CH43 to CH45, CH53), the other refusals (CH47, CH52,
  * CH54), and the empty concept's line (CH63).
  *
- * Story: engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.md
- * ADR:   engineering-team/decisions/tapestry-explorer-change/0001-make-a-new-element-and-the-shared-change-pieces.md
- * Plan:  engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.test-plan.md
+ * Story: engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-change/0004-make-a-new-element-and-the-shared-change-pieces.md
+ * Plan:  engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.test-plan.md
  *
  * Stack-free. The harness is test/tapestry-explorer-marks.test.js's (the stand-in router, the design system's Button and
  * Card, the window and the tree readers, copied as each page suite copies them), with three changes: the stand-in for
@@ -69,7 +69,7 @@ const EXPLORER = path.join(ROOT, 'ui/src/pages/explorer');
 const ROUTES = path.join(EXPLORER, 'explorerRoutes.jsx');
 const TOAST_CONTEXT = path.join(EXPLORER, 'ToastContext.jsx');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
-const ADR = 'ADR tapestry-explorer-change/0001';
+const ADR = 'ADR tapestry-explorer-change/0004';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -1238,7 +1238,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-change #1: make a new element of a concept${NL}`);
+  console.log(`${NL}tapestry-explorer-change #4: make a new element of a concept${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

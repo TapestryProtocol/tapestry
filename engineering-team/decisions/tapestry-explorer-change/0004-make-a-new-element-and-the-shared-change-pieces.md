@@ -1,12 +1,12 @@
-# ADR 0001: Make a new element, and the pieces every change shares
+# ADR 0004: Make a new element, and the pieces every change shares
 
 **Status:** Accepted
 **Date:** 2026-12-14
-**Story:** `engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.md`
+**Story:** `engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.md`
 
 ## Context
 
-The Explorer has only read until now. Story 1 makes the first change from its pages: a new element of a concept, through the operation `create-element`. It also builds the pieces the later change tasks reuse (Loom A12.6 to A12.14): the change control, the form in place, its chooser, sending a change, the toast, the panel for fields that need a change, and the refusal panel. Those pieces must not be tied to elements.
+The Explorer has only read until now. Story 4 makes the first change from its pages: a new element of a concept, through the operation `create-element`. It also builds the pieces the later change tasks reuse (Loom A12.6 to A12.14): the change control, the form in place, its chooser, sending a change, the toast, the panel for fields that need a change, and the refusal panel. Those pieces must not be tied to elements.
 
 **What the story asks, in short.**
 1. A "New element" control (CH1) for the owner and the admins only.
@@ -223,7 +223,7 @@ No refusal shows the operation's message, a design number or a command name. The
 
 ### Decision 10: the words
 
-- **What goes in.** Every CH string story 1 shows goes into `src/lib/explorerWords.js`, quoted exactly from the words file: CH1, CH15 to CH17, CH26 to CH28, CH30 to CH32, CH34 to CH37, CH43 to CH45, CH47, CH52 to CH54, CH63 and CH64. The extra rows are CH44one and CH45rules (Decision 7).
+- **What goes in.** Every CH string story 4 shows goes into `src/lib/explorerWords.js`, quoted exactly from the words file: CH1, CH15 to CH17, CH26 to CH28, CH30 to CH32, CH34 to CH37, CH43 to CH45, CH47, CH52 to CH54, CH63 and CH64. The extra rows are CH44one and CH45rules (Decision 7).
 - **The test.** `test/tapestry-explorer-lib.test.js` already holds `WORDS` to the words file. It gains the CH rows.
 
 ### Decision 11: looks and reach
@@ -285,7 +285,7 @@ No refusal shows the operation's message, a design number or a command name. The
 
 ## Out of scope
 
-- The box when a name is taken (story 2), and the offer to make a required description optional (story 3).
+- The box when a name is taken (story 5), and the offer to make a required description optional (story 6).
 - Making an element in a set (`create-element`'s `set` input).
 - Editing a word, "Save anyway", and every other change control (A12.6 to A12.14).
 - The link-by-key chooser over the whole graph. Inputs for object and array fields.

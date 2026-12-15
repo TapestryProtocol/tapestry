@@ -53,6 +53,7 @@
  *   MS24 say.memberMisfit's way on through two or three concepts, called directly with header-shaped objects, since no
  *        seeded call reaches it: each concept by its own label and key, in order, under one set, then update-node with
  *        the named concept's key (a guard of what the code does)
+ *   MS25 the letters descriptions say what mends each kind of letter (export nostr, owner-signed, export retract)
  *   Story graph-operations-first-slice #49 (ADR graph-operations-first-slice/0049; its test plan; the story's own suite
  *   is header-as-element.test.js):
  *   HA16 M.keptIn: beside for a firmware concept's header, json-tag for the instance's own other headers, beside for
@@ -790,6 +791,17 @@ test('MS24 [AC8, Amendment 5 items 1 and 2; the review\'s R5-1]: say.memberMisfi
     assert(new RegExp(`update-node[^.]*\\bconcept\\W{0,4}${dog.key}`).test(text),
       `${n} concepts: then update-node, naming the named concept's key, ${dog.key} (Amendment 5, item 2); the words: ${show(text)}`);
     assert(!text.includes('which the set joins'), `${n} concepts: the one-concept wording, "which the set joins", isn't used; the words: ${show(text)}`);
+  }
+});
+
+test('MS25: the letters descriptions say what mends each kind of letter: export nostr for the node\'s own one the assistant signed, owner-signed for the owner\'s, export retract (to come) for a relationship event', () => {
+  const texts = {
+    [MEMBERSHIPS]: String(((require(path.join(ROOT, MEMBERSHIPS)).LETTERS) || {}).description || ''),
+    'graph move-element': String(require(path.join(ROOT, 'src/operations/catalog/graph/move-element.js')).result.schema.properties.letters.description || ''),
+  };
+  for (const [where, text] of Object.entries(texts)) {
+    assert(/export nostr/.test(text) && /owner-signed/.test(text), `${where}: letters' description says export nostr sends one that matches for the node's own letter the assistant signed, and answers owner-signed for the owner's; got ${show(text)}`);
+    assert(/export retract \(to come\)/.test(text), `${where}: and that export retract (to come) takes a relationship event back; got ${show(text)}`);
   }
 });
 

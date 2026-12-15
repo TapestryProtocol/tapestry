@@ -10,7 +10,7 @@ import { FAILED, IN, READING, useReadOne } from './readAll';
 import { useTrailLinks } from './useTrail';
 
 /**
- * The card "Concepts {name} is an element of" (X134, with the word's name since tapestry-explorer-change #1) on a word's page (tapestry-explorer-read #5; ADR tapestry-explorer-read/0005
+ * The card "Concepts {name} is an element of" (X134, with the word's name since tapestry-explorer-change #4) on a word's page (tapestry-explorer-read #5; ADR tapestry-explorer-read/0005
  * Decisions 4 and 7). Its own read, graph list-node-concepts, starts once the page read has answered. A row for each
  * concept in B11's order, the page read's, matched by tapestryKey though the read answers by name: X135 with the concept
  * in bold and the sets that hold the word itself as plain text, or L19 where the read gives no sets. Then X136 with

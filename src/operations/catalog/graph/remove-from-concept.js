@@ -71,8 +71,8 @@ module.exports = {
         left: { ...M.CONCEPT_KEYS, description: 'Each concept the node left, by tapestryKey' },
         concepts: { ...M.CONCEPT_KEYS, description: 'Each concept it is still an element of, by tapestryKey' },
         letters: M.LETTERS,
-        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it until export nostr (A10.34) sends a new one" },
-        cacheOutOfDate: { type: 'boolean', description: 'Whether this call changed a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (A10.36)' },
+        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it until export nostr sends a new one" },
+        cacheOutOfDate: { type: 'boolean', description: 'Whether this call changed a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)' },
         copies: { type: 'array', items: { type: 'string' }, description: "The node properties taken off: the marked fields of the concepts it left, such as dog_breed" },
         note: { type: 'string', description: 'When it changed: where the change is kept, and what its letters and cached copy now say' },
         change: CHANGE_ENTRY,
@@ -218,8 +218,8 @@ module.exports = {
     for (const p of off) copies.removed[p] = [...new Set([...(copies.removed[p] || []), key])];
     const notes = ["Changed in this instance's graph only: nothing was signed or sent anywhere."];
     if (kept === 'beside') notes.push(`The node's own JSON${facts.hasLetter ? `, its letter ${facts.uuid},` : ''} is left as it is: only this instance's sections, kept beside it in its ${PROPERTY} property, were taken out.`);
-    if (letters.length) notes.push(`${letters.length === 1 ? 'One of this instance\'s own letters still states' : `${letters.length} of this instance's own letters still state`} the membership, until export nostr (A10.34) sends ${letters.length === 1 ? 'one that matches' : 'ones that match'}: ${letters.map((l) => l.address).join(', ')}.`);
-    if (cacheOutOfDate) notes.push("The derive step made a cached copy of its JSON before this change (tapestryJsonUpdatedAt), so readers of the cache, such as the node's JSON page, may see the old one until cache rebuild (A10.36).");
+    if (letters.length) notes.push(`${letters.length === 1 ? 'One of this instance\'s own letters still states' : `${letters.length} of this instance's own letters still state`} the membership: ${letters.map((l) => l.address).join(', ')}. ${M.MENDS}`);
+    if (cacheOutOfDate) notes.push("The derive step made a cached copy of its JSON before this change (tapestryJsonUpdatedAt), so readers of the cache, such as the node's JSON page, may see the old one until cache rebuild (to come).");
     notes.push(`Its change entry keeps each section it took out whole, so graph add-to-concept with a section's fields puts the node back.`);
     const changes = [
       ...removed.map((w) => ({ change: 'membership-removed', type: TERM, from: w.from, to: key, node: key, concept: concept.key, ...(w.count > 1 ? { count: w.count } : {}) })),

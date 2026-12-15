@@ -8,7 +8,7 @@
  * Its items are { set, without? }:
  *   - as graph unlink-set's guard, `without` is the parent about to be left. The item is judged only when a link from
  *     `without` to the set is there, so taking out a link that isn't there is a repeat, not a refusal;
- *   - as a check (rules check, A10.31, and unlink-set's re-check after its write), `without` is left out.
+ *   - as a check (rules check, and unlink-set's re-check after its write), `without` is left out.
  * No finding for a key that names no node, or for a node that isn't a set (a superset, an element, a concept header).
  * Otherwise the set's parents are read, and only a superset or a set other than `without` counts: an element an old
  * route put above a set doesn't. With none, the finding is last-parent. A node with no address, such as one of the
@@ -82,13 +82,13 @@ function judge(item, node, parents) {
     return {
       item,
       code: 'last-parent',
-      message: `${S.describe(node)} is under no superset or set other than ${S.describe(left)}, so taking it out from under that parent would leave it under none, and no class thread would reach it or its elements. Link it under another parent first (graph link-set), or delete it once it is empty (graph delete-set, A10.17).`,
+      message: `${S.describe(node)} is under no superset or set other than ${S.describe(left)}, so taking it out from under that parent would leave it under none, and no class thread would reach it or its elements. Link it under another parent first (graph link-set), or delete it once it is empty (graph delete-set).`,
     };
   }
   return {
     item,
     code: 'last-parent',
-    message: `${S.describe(node)} is under no superset or set, so no class thread reaches it or its elements. Link it under one with graph link-set, or delete it once it is empty (graph delete-set, A10.17).`,
+    message: `${S.describe(node)} is under no superset or set, so no class thread reaches it or its elements. Link it under one with graph link-set, or delete it once it is empty (graph delete-set).`,
     fix: null,
     choice: { ...CHOICE },
   };

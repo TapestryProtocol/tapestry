@@ -38,7 +38,7 @@ import useTableView from './useTableView';
  * A concept with no JSON Schema shows X110 in CP3's place, with no marks column, no choice row and no strip, and the
  * address settles away from a mark choice and the marks sort.
  *
- * Making a new element (tapestry-explorer-change #1; ADR tapestry-explorer-change/0001 Decision 2). For a reader the
+ * Making a new element (tapestry-explorer-change #4; ADR tapestry-explorer-change/0004 Decision 2). For a reader the
  * operations let write (canChange: the owner and an admin), the card's head holds "New element" (CH1) at its right end.
  * Pressed, the form (NewElementForm) opens at the top of the card, above the table, and the control hides until it
  * closes; focus then returns to it, and when an element was made the table reads the graph again. An empty concept reads

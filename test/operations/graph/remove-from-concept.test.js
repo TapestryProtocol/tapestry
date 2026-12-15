@@ -264,6 +264,11 @@ test('RM5 [AC6, Decision 13]: out of a set: the node stays in the concept throug
     `letters: its own letter, which still has the n, and the instance's own relationship event naming the pair, each saying what it still says (Decision 13); got ${show(d.letters)}`);
   assert(d.letterOutOfDate === true, `its letter is now out of date; got ${show(d.letterOutOfDate)}`);
   assert(C.node(g, k.relEvent), 'the relationship event stays, reported (follow-up 7)');
+  const own = letters.find((l) => l.address === uuidOf(before, k.setItem));
+  assert(own && /export nostr/.test(own.says) && /owner-signed/.test(own.says), `its own letter's words say export nostr sends one that matches for a letter the assistant signed, and answers owner-signed for one the owner signed; got ${show(own)}`);
+  const rel = letters.find((l) => l.address === uuidOf(before, k.relEvent));
+  assert(rel && /export retract \(to come\)/.test(rel.says) && !/export nostr/.test(rel.says), `the relationship event's words say export retract (to come) takes it back, not export nostr; got ${show(rel)}`);
+  assert(/export nostr/.test(String(d.note)) && /owner-signed/.test(String(d.note)) && /export retract \(to come\)/.test(String(d.note)), `the note says what mends each: export nostr for the node's own letter the assistant signed, owner-signed for the owner's, export retract (to come) for a relationship event; got ${show(d.note)}`);
 });
 
 test('RM6 [AC6, open question 1]: a concept this one is a kind of leaves with it: Goldie out of golden retriever leaves dog too, and stays in pet', async () => {

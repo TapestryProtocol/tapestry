@@ -2512,7 +2512,7 @@
   color: var(--text-muted);
 }
 
-/* ── Changing the graph: the pieces every change shares (tapestry-explorer-change #1; ADR tapestry-explorer-change/0001
+/* ── Changing the graph: the pieces every change shares (tapestry-explorer-change #4; ADR tapestry-explorer-change/0004
    Decision 11; design guide, "Changing the graph: the pieces every change shares"). No motion anywhere here. ── */
 
 /* A card's head with its change control at the right end: the caption keeps the left, the control the right. */

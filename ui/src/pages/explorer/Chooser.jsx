@@ -6,8 +6,8 @@ import { useReadAll, IN, FAILED } from './readAll';
 import Skeleton from './Skeleton';
 
 /**
- * The chooser of a field whose values are a concept's elements (story tapestry-explorer-change #1, AC2; ADR
- * tapestry-explorer-change/0001 Decision 4; design guide, "The chooser"). A secondary button that reads "Choose a
+ * The chooser of a field whose values are a concept's elements (story tapestry-explorer-change #4, AC2; ADR
+ * tapestry-explorer-change/0004 Decision 4; design guide, "The chooser"). A secondary button that reads "Choose a
  * {concept}" until a choice is made, then the chosen element's name; pressed, a floating card under it with the filter
  * box (CH30), one row for each element of the concept, its name and its tapestryKey cut to 8 in mono, and the caption
  * CH31. Choosing closes it, and so does Esc; either way focus returns to the button. One floating thing is open at a time
@@ -31,7 +31,7 @@ function Choices({ conceptKey, conceptName, current, onChoose, onClose, onReadSt
     if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
   };
   // Enter in the filter box only filters: a browser would otherwise submit the form around it and make the element with
-  // this field still empty (review 1 of story #1, blocking 1).
+  // this field still empty (review 1 of story #4, blocking 1).
   const onFilterKeyDown = (e) => {
     if (e.key === 'Enter') e.preventDefault();
   };

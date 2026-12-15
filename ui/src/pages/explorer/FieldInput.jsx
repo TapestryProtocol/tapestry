@@ -3,7 +3,7 @@ import Chooser from './Chooser';
 import { ProblemLines } from './ChangeFailure';
 
 /**
- * One field of a change form (story tapestry-explorer-change #1, AC2 and AC5; ADR tapestry-explorer-change/0001
+ * One field of a change form (story tapestry-explorer-change #4, AC2 and AC5; ADR tapestry-explorer-change/0004
  * Decisions 3, 4 and 7; design guide, "The edit form"). Its label is the field's name, with "· required" (CH16) when
  * the concept's JSON Schema requires it. What the field holds decides its input: a text input, a text area for a
  * description, a text input that takes digits for a number, a text input with "Written like 2021-04-02." (CH28) under

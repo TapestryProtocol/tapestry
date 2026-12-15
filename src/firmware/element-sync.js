@@ -1,7 +1,7 @@
 'use strict';
 /**
  * What a firmware install does with one element file of a concept whose manifest entry sets updateElements — story
- * graph-operations-first-slice #41 (Loom A10.41), ADR graph-operations-first-slice/0041 Decision 6 and Amendment 1.
+ * graph-operations-first-slice #41, ADR graph-operations-first-slice/0041 Decision 6 and Amendment 1.
  *
  * planElement({ json, found, ta, resolve }) → { action, uuid, others }
  *   json     the element file's JSON

@@ -3,8 +3,8 @@ import { WORDS, fill, within } from '@tapestry/explorerWords';
 import { Button } from './ds/Button';
 
 /**
- * What a change that did not happen shows (story tapestry-explorer-change #1, AC5 and AC7; ADR
- * tapestry-explorer-change/0001 Decisions 7 and 8): the failure panel's look, inside the form, with the role alert.
+ * What a change that did not happen shows (story tapestry-explorer-change #4, AC5 and AC7; ADR
+ * tapestry-explorer-change/0004 Decisions 7 and 8): the failure panel's look, inside the form, with the role alert.
  *
  *   fields     "Not saved" (CH43), then CH44 for a new element with the count (CH44one for one), then each problem that
  *              stands under no input, by its line

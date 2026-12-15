@@ -3,7 +3,7 @@ import { WORDS } from '@tapestry/explorerWords';
 import { Button } from './ds/Button';
 
 /**
- * A change form in place (story tapestry-explorer-change #1, AC2 and AC3; ADR tapestry-explorer-change/0001 Decisions
+ * A change form in place (story tapestry-explorer-change #4, AC2 and AC3; ADR tapestry-explorer-change/0004 Decisions
  * 2 and 6; design guide, "The edit form"): a box with a hairline at the top of the card whose control opened it, its
  * title, the failure panel when a change did not happen, the fields, then the filled button (the page's one) and
  * "Cancel" (CH27) after it. Enter in a one-line input presses the filled button, as a form does; Enter in a text area

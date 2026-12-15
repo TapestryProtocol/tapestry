@@ -108,7 +108,7 @@ function OneConcept({ conceptKey }) {
     else if (activePage.outcome === 'concept' || activePage.outcome === 'no-superset') here({ key: conceptKey, name: row && row.name });
     else if (activePage.outcome === 'other-kind' && other.state === 'in') here({ key: conceptKey, name: other.name });
   }, [here, conceptKey, activePage.outcome, row, other.state, other.name]);
-  // role passes on to the tabs: the Elements tab shows its change control by it (ADR tapestry-explorer-change/0001).
+  // role passes on to the tabs: the Elements tab shows its change control by it (ADR tapestry-explorer-change/0004).
   const context = useMemo(() => ({
     onReadStatus,
     role,

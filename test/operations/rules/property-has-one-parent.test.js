@@ -223,7 +223,7 @@ test('PH6 [AC4, Decision 3, Amendment 1]: every other finding has no fix and a c
   const way = (id) => `${v[ctx.x[id]].choice.why} ${v[ctx.x[id]].choice.wayOn}`;
   assert(/add-property|set-schema/.test(way('schemaOnly')), `a property hung only on a schema: the property writes give its field a node in the tree; got ${show(way('schemaOnly'))}`);
   assert(/normalize\/skeleton/.test(way('misplacedPP')), `a misplaced primary property names POST /api/normalize/skeleton; got ${show(way('misplacedPP'))}`);
-  for (const id of ['hutDoor', 'shared']) assert(/A10\.31/.test(way(id)) && /tangled-tree/.test(way(id)), `${id}: no operation takes one of its links out yet, the property writes refuse its concept tangled-tree, and A10.31 is named; got ${show(way(id))}`);
+  for (const id of ['hutDoor', 'shared']) assert(/later repair/.test(way(id)) && /tangled-tree/.test(way(id)), `${id}: no operation takes one of its links out yet, the property writes refuse its concept tangled-tree, and a later repair is named; got ${show(way(id))}`);
   for (const id of ['relayMotto', 'recipeDish']) assert(/claim/i.test(way(id)) && /D4/.test(way(id)), `${id}'s concept isn't the instance's own: that author's claim (D4; Amendment 1); got ${show(way(id))}`);
   assert(/another concept/i.test(way('otherSchema')) || /bot/.test(way('otherSchema')), `person's mentor on bot's schema says the schema is another concept's; got ${show(way('otherSchema'))}`);
 });

@@ -2,8 +2,8 @@
 /**
  * The one check of an element's JSON against its concept's JSON Schema (story graph-operations-first-slice #20, AC3 and
  * AC7; ADR graph-operations-first-slice/0020 Decision 11). The rule element-fits-schema is defined with it, and every
- * element write calls it: graph create-element now, and graph update-node (A10.21), graph add-to-concept (A10.22) and
- * the property operations (A10.18) when they are built (Decision 16).
+ * element write calls it: graph create-element, graph update-node, graph add-to-concept and the property operations
+ * (Decision 16).
  *
  * It reads a schema as the derive step always has, and the derive step now reads it here (src/lib/derivers/
  * schema-verdicts.js): the schema node's json tag, inline or an LMDB reference; its jsonSchema section, else the object
@@ -29,7 +29,7 @@
  *                                 label (ADR tapestry-explorer-read/0005 Decision 3); schemaOf calls it
  *   problemsOf(schema, json)      { problems: [{ path, message }] }, or { problem } when the schema doesn't compile
  *   problemDetail(problem, concept, json)  a problem as a refusal's `problems` carries it: { concept, path, message,
- *                                 field, keyword, schemaPath, params, holds? } (ADR tapestry-explorer-change/0001 Decision 7)
+ *                                 field, keyword, schemaPath, params, holds? } (ADR tapestry-explorer-change/0004 Decision 7)
  *   fits(read, concept, json, { record })  a write's check: { fits: true | false | null, problems, problem, waiting };
  *                                 null with no schema to check against, or when the JSON misses only its graphContext
  *                                 (waiting); record names the install record's sections the node carries, set aside
@@ -204,7 +204,7 @@ const typeText = (t) => {
  * where ajv found it, so a field left out or not taken has its object's path; its field is the field itself. aboutOf
  * reads it, for checkElements' inputOf (story graph-operations-first-slice #67, second read, Left 7) and for
  * problemDetail. A problem stays { path, message } in every answer; only a refusal's `problems` carries the rest
- * (ADR tapestry-explorer-change/0001 Decision 7).
+ * (ADR tapestry-explorer-change/0004 Decision 7).
  */
 const ABOUT = new WeakMap();
 const aboutOf = (problem) => (problem && typeof problem === 'object' && ABOUT.get(problem)) || null;
@@ -234,7 +234,7 @@ function valueAt(json, pointer) {
 }
 
 /**
- * A problem as a refusal carries it (story tapestry-explorer-change #1, AC6; ADR tapestry-explorer-change/0001
+ * A problem as a refusal carries it (story tapestry-explorer-change #4, AC6; ADR tapestry-explorer-change/0004
  * Decision 7): today's path and message, the concept whose schema found it, and what ajv reported, as check-node
  * reports a finding: the field the problem names, the keyword, its schemaPath and params, and `holds` for const,
  * enum and contains, read from `json`, the JSON that was judged.
@@ -550,7 +550,7 @@ const TOLERATED_ITEM = Object.freeze({
  * Throw `found`'s first finding, or with `every` one refusal joining every finding's message, its code the first's.
  * `wayOn`, a sentence, ends the refusal when every finding it names is one tolerate lets through, so it never names
  * tolerate for a refusal tolerate wouldn't save (ADR dlist-watchlist/0002 Decision 6). The refusal carries every problem of the
- * findings it names as `problems` (detailsOf; ADR tapestry-explorer-change/0001 Decision 7).
+ * findings it names as `problems` (detailsOf; ADR tapestry-explorer-change/0004 Decision 7).
  */
 function throwFindings(found, every, wayOn, inputOf = null) {
   if (!found.length) return;

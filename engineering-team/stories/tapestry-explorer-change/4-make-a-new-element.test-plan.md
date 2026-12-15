@@ -1,7 +1,7 @@
-# Test Plan: Story 1 — Make a new element, and the pieces every change shares
+# Test Plan: Story 4 — Make a new element, and the pieces every change shares
 
-**Story:** `engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.md`
-**ADR:** `engineering-team/decisions/tapestry-explorer-change/0001-make-a-new-element-and-the-shared-change-pieces.md`
+**Story:** `engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.md`
+**ADR:** `engineering-team/decisions/tapestry-explorer-change/0004-make-a-new-element-and-the-shared-change-pieces.md`
 **Date:** 2026-12-14
 
 ## Coverage map
@@ -138,7 +138,7 @@ Six test edits were made in Phase 4. Each fixes a test the test-design phase got
 
 ## Corrections made after Review 1
 
-Review 1 (`engineering-team/reviews/tapestry-explorer-change/1-make-a-new-element.md`) asked for two fixes. Each has a test that failed first.
+Review 1 (`engineering-team/reviews/tapestry-explorer-change/4-make-a-new-element.md`) asked for two fixes. Each has a test that failed first.
 
 1. **NE4, Enter in the chooser's filter box.** In a browser, Enter in the filter box submitted the form around it and made the element with that field still empty. NE4 now types a name first, so the form would send, then presses Enter in the filter box and checks that nothing is sent and the chooser stays open. Before, the test had no name typed, so a blank name stopped the form and hid the bug.
 2. **NE10, two problems on one field.** The JSON Schema check reports every error, so one field can carry two problems. CH44 counts fields: NE10 now sends two problems on weight and checks the one-field form, CH44one.

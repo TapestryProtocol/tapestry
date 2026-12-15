@@ -142,11 +142,11 @@ const ADDRESSES = [
   '/api/tapestry/graph/list-graphs',
   // Story tapestry-explorer-search-tapestries #4 (ADR tapestry-explorer-search-tapestries/0005 Decision 1): tapestry page.
   '/api/tapestry/graph/describe-tapestry',
-  // Story tapestry-explorer-change #1 (ADR tapestry-explorer-change/0001 Decisions 3 and 6): the new-element form's read,
+  // Story tapestry-explorer-change #4 (ADR tapestry-explorer-change/0004 Decisions 3 and 6): the new-element form's read,
   // and the Explorer's first write, create-element, sent by useChange.js alone (WRITER).
   '/api/tapestry/graph/describe-concept', '/api/tapestry/graph/create-element',
 ];
-// Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #1, ADR tapestry-explorer-change/0001
+// Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.
 const WRITER = 'ui/src/pages/explorer/useChange.js';
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];

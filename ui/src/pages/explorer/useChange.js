@@ -3,7 +3,7 @@ import { answerOf } from '@tapestry/explorerChange';
 import { useToast } from './ToastContext';
 
 /**
- * Send one change through an operation's web route (ADR tapestry-explorer-change/0001 Decision 6): a POST with a JSON
+ * Send one change through an operation's web route (ADR tapestry-explorer-change/0004 Decision 6): a POST with a JSON
  * body and the session's cookie, as src/operations/http.js requires. One call at a time. Starting a change takes the
  * toast away (design guide, "The toast": the next change). send resolves to explorerChange.answerOf's reading of the
  * answer, which never carries the operation's own words.

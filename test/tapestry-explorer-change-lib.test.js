@@ -1,12 +1,12 @@
 'use strict';
 /**
- * tapestry-explorer-change #1: the rules every change in the Explorer shares, from the outside. src/lib/explorerChange.js
+ * tapestry-explorer-change #4: the rules every change in the Explorer shares, from the outside. src/lib/explorerChange.js
  * (who sees a change control, the form's fields, the slug, the fields sent, what an operation's answer means, each
  * problem's "Needs a change" line and where it stands) and the story's words in src/lib/explorerWords.js.
  *
- * Story: engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.md
- * ADR:   engineering-team/decisions/tapestry-explorer-change/0001-make-a-new-element-and-the-shared-change-pieces.md
- * Plan:  engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.test-plan.md
+ * Story: engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-change/0004-make-a-new-element-and-the-shared-change-pieces.md
+ * Plan:  engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.test-plan.md
  *
  * Stack-free. Every expected string is read at run time from product-team/guides/tapestry-explorer-design-words.md or,
  * for the problem lines, from the guide's table "How the Explorer words a problem"
@@ -51,7 +51,7 @@ const WORDS_JS = path.join(ROOT, 'src/lib/explorerWords.js');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const GUIDE_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-guide.md');
 const VITE = path.join(ROOT, 'ui/vite.config.js');
-const ADR = 'ADR tapestry-explorer-change/0001';
+const ADR = 'ADR tapestry-explorer-change/0004';
 const NL = String.fromCharCode(10);
 
 const tests = [];
@@ -417,7 +417,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-change #1: the rules every change shares${NL}`);
+  console.log(`${NL}tapestry-explorer-change #4: the rules every change shares${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

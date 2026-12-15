@@ -11,6 +11,10 @@
  * answers already-gone. It signs nothing, and leaves the letter and the cached copy where they are, saying so.
  *
  * Its statements are the test plan's (26-delete-node.test-plan.md, "Statements"): U0, D1–D4 and D6 below.
+ *
+ * dryRun (story tapestry-explorer-change #1, ADR tapestry-explorer-change/0001): the same steps with no lock and no
+ * delete, answering would-delete with what the delete would take, or blocked, with the reason, where it would refuse
+ * holds-elements. Every other refusal is the same with it as without.
  */
 
 const { refusal } = require('../../refusal');
@@ -37,7 +41,7 @@ const U0 = N.U0;
 /** D2, the nodes a class-thread link runs to from the node, itself aside (Decision 5). */
 const D2 = `MATCH (x:TapestryNode {tapestryKey: $key})-[r]->(m)
   WHERE NOT x:GraphChange AND type(r) IN $types AND elementId(m) <> elementId(x)
-  RETURN DISTINCT m.tapestryKey AS tapestryKey, coalesce(m.tapestryValue, m.name) AS name, m.uuid AS address
+  RETURN DISTINCT ${R.nodeColumns('m')}
   ORDER BY tapestryKey LIMIT ${CAP + 1}`;
 /** D3, the count of a node's relationships one way (Decision 8). */
 const D3 = (out) => `MATCH (x:TapestryNode {tapestryKey: $key})${out ? '-[r]->' : '<-[r]-'}(m) WHERE NOT x:GraphChange RETURN count(r) AS n`;
@@ -48,11 +52,11 @@ const D6_NODE = 'MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphCha
 // ── the refusals (Decision 15) ──
 const NOT_INSTALLED = Object.freeze({ code: 'not-installed', status: 409, when: "The instance has no assistant key, so it can't tell its own nodes from another author's (design D4), or firmware's own" });
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node that names no node of the graph, and whose deletion no change entry records (a change entry is not a node)' });
-const MADE_ELSEWHERE = Object.freeze({ code: 'made-elsewhere', status: 409, when: 'A node another operation deletes, by its concepts or its role labels: a concept header or one of its core nodes, its JSON schema among them (graph delete-concept, A10.17), a set (graph delete-set, A10.17), a property (graph remove-property, A10.18) or a graph rule (the rulebook); the refusal names the operation to use' });
+const MADE_ELSEWHERE = Object.freeze({ code: 'made-elsewhere', status: 409, when: 'A node another operation deletes, by its concepts or its role labels: a concept header or one of its core nodes, its JSON schema among them (graph delete-concept), a set (graph delete-set), a property (graph remove-property) or a graph rule (the rulebook); the refusal names the operation to use' });
 const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own elements, which the installed-firmware list names and a firmware reinstall would make again: it changes through lifecycle seed-firmware; the refusal names the list. So is a node firmware installed for one of its sets' links, which the list names too" });
-const NOT_AN_ELEMENT = Object.freeze({ code: 'not-an-element', status: 409, when: "A node no concept's class thread reaches, such as a tag: it is no element of any concept (design D9); raw delete-node (A10.30, the owner's) removes any node" });
+const NOT_AN_ELEMENT = Object.freeze({ code: 'not-an-element', status: 409, when: "A node no concept's class thread reaches, such as a tag: it is no element of any concept (design D9); raw delete-node (the owner's, to come) removes any node" });
 const HOLDS_ELEMENTS = Object.freeze({ code: 'holds-elements', status: 409, when: 'A node other nodes are elements through: a class-thread link runs from it to another node, which deleting it would take out of the concepts whose class thread runs through it (design D9); the refusal names how many, and the first five' });
-const TOO_MANY = Object.freeze({ code: 'too-many-relationships', status: 409, when: `A node whose delete would remove more than ${count(CAP)} relationships, its tags' counted: one call removes at most ${count(CAP)}, each recorded in its change entry; raw delete-node (A10.30, the owner's) removes any node` });
+const TOO_MANY = Object.freeze({ code: 'too-many-relationships', status: 409, when: `A node whose delete would remove more than ${count(CAP)} relationships, its tags' counted: one call removes at most ${count(CAP)}, each recorded in its change entry; raw delete-node (the owner's, to come) removes any node` });
 
 // ── the answer's shapes (Decision 11) ──
 const NODE = Object.freeze({
@@ -91,6 +95,21 @@ const DELETION = Object.freeze({
   properties: { id: ENTRY.properties.id, at: ENTRY.properties.at, by: ENTRY.properties.by, operation: ENTRY.properties.operation },
 });
 
+/** What a dry run finds in the way (ADR tapestry-explorer-change/0001 Decision 3): _removal.js's REASON fields. */
+const MAX_NAMED = 20;
+const REASON = Object.freeze({
+  type: 'object',
+  required: ['code', 'kind', 'count', 'nodes', 'message', 'clearedByWithLinks'],
+  properties: {
+    code: { type: 'string', enum: ['holds-elements'], description: 'The refusal the same call without dryRun gives' },
+    kind: { type: 'string', enum: ['elements-through'], description: 'What is in the way: nodes that are elements through this one' },
+    count: { type: 'integer', minimum: 1, description: `How many; ${count(CAP + 1)} stands for more than ${count(CAP)}` },
+    nodes: { type: 'array', items: R.NODE, description: `The first ${MAX_NAMED} nodes it is about, by tapestryKey` },
+    message: { type: 'string', description: 'In words, with the way on' },
+    clearedByWithLinks: { type: 'boolean', description: 'Always false: delete-node takes no withLinks' },
+  },
+});
+
 /** "<name>" (<address>), or the key alone, for messages. */
 const labelOf = N.labelOf;
 /** The answer's node: the read conventions' five facts and hasLetter, from whoseNode's facts. */
@@ -98,12 +117,12 @@ const answerNode = (f) => ({ tapestryKey: f.key, name: f.name, address: f.uuid, 
 
 /** What made-elsewhere says, for the slug X.changedElsewhere found (Decision 5's table). */
 function sayElsewhere(label, { slug, what }) {
-  if (slug === 'concept-header') return `${label} is a concept header. A concept goes whole, with its core nodes, through graph delete-concept (A10.17), once it has no elements or sets. Nothing changed.`;
-  if (slug === 'json-schema') return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept (A10.17) deletes a concept with its core nodes, and graph set-schema (A10.18) replaces a schema. Nothing changed.`;
-  if (slug === 'property') return `${label} is ${what}, which graph remove-property (A10.18) takes out of its property tree and its concept's schema. Nothing changed.`;
-  if (slug === 'set') return `${label} is ${what}. Sets are graph delete-set's (A10.17), which deletes an empty set with the checks a set needs: the sets below it, its links to its parents, and the letters that still name it. Nothing changed.`;
+  if (slug === 'concept-header') return `${label} is a concept header. A concept goes whole, with its core nodes, through graph delete-concept, once it has no elements or sets. Nothing changed.`;
+  if (slug === 'json-schema') return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept deletes a concept with its core nodes, and graph set-schema replaces a schema. Nothing changed.`;
+  if (slug === 'property') return `${label} is ${what}, which graph remove-property takes out of its property tree and its concept's schema. Nothing changed.`;
+  if (slug === 'set') return `${label} is ${what}. Sets are graph delete-set's, which deletes an empty set with the checks a set needs: the sets below it, its links to its parents, and the letters that still name it. Nothing changed.`;
   if (slug === 'graph-rule') return `${label} is ${what}, made from the rulebook, docs/GRAPH_RULES.md, and installed by firmware: a rule is changed or taken out in the rulebook, never in the graph. Nothing changed.`;
-  return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept (A10.17) deletes a concept with all of them. Nothing changed.`;
+  return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept deletes a concept with all of them. Nothing changed.`;
 }
 
 /** The newest entry that records the deletion of the node keyed `key`, with its node-deleted change; or null (Decision 3). */
@@ -120,27 +139,30 @@ module.exports = {
   summary: "Delete one of this instance's own elements, with its relationships and its tags, the whole node kept in its change entry",
   description: [
     "Deletes the element whose tapestryKey is `node`, one of this instance's own: its author is the instance's assistant or its owner, with a letter or without, or it records none. It goes with every relationship it had, in and out, and its tags with theirs. Nothing else is deleted: each node at the other end stays. Nothing is signed or sent anywhere.",
+    "Call it with `dryRun: true` first. It changes, locks and records nothing, and answers `would-delete` with the node, its concepts, each relationship the delete would take, its tags' included, and how many tags, or `blocked` with `reasons` where other nodes are elements through it (`holds-elements`), each reason with how many, the first nodes and the way on. Every other refusal is the same with `dryRun` as without.",
     "It refuses a node that came from another author's event, an admin's included (`not-own-node`), a person node (`person-node`) and a placeholder the import made (`placeholder-node`). It also refuses what another operation deletes (`made-elsewhere`: a concept header or core node and a JSON schema, `graph delete-concept`; a set, `graph delete-set`; a property, `graph remove-property`; a graph rule, the rulebook), firmware's own elements and the nodes firmware installed for its sets' links, each of which the installed-firmware list names (`firmware-node`), a node no concept reaches (`not-an-element`), a node other nodes are elements through (`holds-elements`) and one whose delete would remove more than 10,000 relationships (`too-many-relationships`).",
     "Its change entry keeps the whole node, its properties, labels, tags and relationships, and JSON held only in the store, so `graph history` shows what went and a mistaken delete can be undone from the entry alone. The same call again changes nothing and records nothing (`already-gone`), saying when, by whom and through which operation it went.",
-    "The node's letter, if it has one, stays wherever it was sent, and importing it again makes the node again, as a new node: `export retract` (A10.34) takes a letter back. The derive step's cached copy of its JSON stays in the store until `cache rebuild` (A10.36). `letterRemains` and `cacheRemains` say when either is so.",
+    "The node's letter, if it has one, stays wherever it was sent, and importing it again makes the node again, as a new node: `export retract` (to come) takes a letter back. The derive step's cached copy of its JSON stays in the store until `cache rebuild` (to come). `letterRemains` and `cacheRemains` say when either is so.",
   ].join('\n\n'),
   inputs: {
     node: N.keyInput("The tapestryKey of the element to delete: one of this instance's own"),
+    dryRun: { schema: { type: 'boolean' }, description: 'true: change, lock and record nothing, and answer what the same call would take (would-delete), or what is in its way (blocked)' },
   },
   result: {
-    description: "The node as it was; outcome deleted or already-gone; the concepts it was an element of (`concepts`); each relationship removed (`relationships`) and how many tags went with it; whether its letter and its cached copy remain; for a repeat, the entry that records its deletion; and the change entry this call recorded (null when it changed nothing)",
+    description: "The node as it was; outcome deleted or already-gone, or for a dry run would-delete or blocked; the concepts it was an element of (`concepts`); each relationship removed (`relationships`) and how many tags went with it; whether its letter and its cached copy remain; for a repeat, the entry that records its deletion; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
-      required: ['outcome', 'node', 'concepts', 'relationships', 'tags', 'letterRemains', 'cacheRemains', 'deletion', 'change'],
+      required: ['outcome', 'node', 'concepts', 'relationships', 'tags', 'letterRemains', 'cacheRemains', 'deletion', 'reasons', 'change'],
       properties: {
-        outcome: { type: 'string', enum: ['deleted', 'already-gone'], description: 'deleted, or already-gone when an entry records that it was deleted before' },
+        outcome: { type: 'string', enum: ['deleted', 'already-gone', 'would-delete', 'blocked'], description: 'deleted, or already-gone when an entry records that it was deleted before; for a dry run, would-delete, or blocked when something is in its way' },
         node: NODE,
         concepts: { type: 'array', items: CONCEPT, description: 'Each concept it was an element of, by tapestryKey' },
-        relationships: { type: 'array', items: REMOVED, description: 'Each relationship removed, once: its own and its tags\', its HAS_TAGs to the tags deleted with it aside; empty for already-gone' },
-        tags: { type: 'integer', minimum: 0, description: 'How many tags were deleted with it; 0 for already-gone' },
-        letterRemains: { type: 'boolean', description: 'Whether it had a letter, which stays wherever it was sent until export retract (A10.34) takes it back' },
-        cacheRemains: { type: 'boolean', description: "Whether the store held a copy of its JSON (tapestryJsonUpdatedAt), which stays there until cache rebuild (A10.36); readers of the cache may still show it" },
+        relationships: { type: 'array', items: REMOVED, description: 'Each relationship removed, or that would be, once: its own and its tags\', its HAS_TAGs to the tags deleted with it aside; empty for already-gone and blocked' },
+        tags: { type: 'integer', minimum: 0, description: 'How many tags were deleted with it, or would be; 0 for already-gone and blocked' },
+        letterRemains: { type: 'boolean', description: 'Whether it had a letter, which stays wherever it was sent until export retract (to come) takes it back' },
+        cacheRemains: { type: 'boolean', description: "Whether the store held a copy of its JSON (tapestryJsonUpdatedAt), which stays there until cache rebuild (to come); readers of the cache may still show it" },
         deletion: DELETION,
+        reasons: { type: 'array', items: REASON, description: 'What is in its way, for a dry run that answers blocked; else empty' },
         note: { type: 'string', description: 'In words: what went, and what stays' },
         change: CHANGE_ENTRY,
       },
@@ -154,6 +176,8 @@ module.exports = {
     const { tx } = ctx;
     const read = (cypher, params) => tx.read(cypher, params);
     const key = inputs.node;
+    // A dry run takes no lock and deletes nothing (ADR tapestry-explorer-change/0001 Decision 2).
+    const dryRun = inputs.dryRun === true;
 
     // 1. What needs no graph (Decision 2).
     if (!K.assistant()) throw refusal(NOT_INSTALLED.code, `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own. ${K.NO_ASSISTANT_KEY} Nothing changed.`);
@@ -161,7 +185,7 @@ module.exports = {
     // 2. The lock on the node (Decision 7): two deletes of one node, and a delete beside an update of it, go one at a
     // time. Neo4j 5.26 lets a lock statement that waited for a node another transaction deleted go on with no error, and
     // the read after it sees the node gone, so the second answers already-gone (ADR Amendment 2).
-    await S.lockNode(tx, key);
+    if (!dryRun) await S.lockNode(tx, key);
 
     // 3. Whose node it is (Decision 4); no node is a repeat, or unknown-node (Decision 3).
     const [found] = await read(U0, { key });
@@ -181,36 +205,39 @@ module.exports = {
       throw refusal(FIRMWARE_NODE.code, `${labelOf(facts)} is one of firmware's own elements, which the installed-firmware list (${file}) names: a firmware reinstall would make it again, so it changes in firmware's definition, through lifecycle seed-firmware, never here. Nothing changed.`, { input: 'node' });
     }
     if (!conceptKeys.length) {
-      throw refusal(NOT_AN_ELEMENT.code, `${labelOf(facts)} is an element of no concept: no concept's class thread reaches it, as for a tag, so it is no element to delete here (design D9). Nothing changed. raw delete-node (A10.30, to come) is the owner's way to remove any node.`, { input: 'node' });
+      throw refusal(NOT_AN_ELEMENT.code, `${labelOf(facts)} is an element of no concept: no concept's class thread reaches it, as for a tag, so it is no element to delete here (design D9). Nothing changed. raw delete-node (to come) is the owner's way to remove any node.`, { input: 'node' });
     }
     const { INIT, PROP, TERM } = S.aliases();
     const below = await read(D2, { key, types: [INIT, PROP, TERM] });
+    if (below.length && dryRun) return blockedOf(facts, n, conceptKeys, byKey, below);
     if (below.length) {
       const many = below.length > CAP ? `more than ${count(CAP)} other nodes` : `${count(below.length)} other node${below.length === 1 ? '' : 's'}`;
-      const first = below.slice(0, 5).map((b) => (b.name ? `"${b.name}" (${b.tapestryKey})` : b.tapestryKey));
+      const first = firstFive(below);
       throw refusal(HOLDS_ELEMENTS.code, `${labelOf(facts)} is a node other nodes are elements through: class-thread links run from it to ${many}${below.length > 5 ? `, the first five by tapestryKey ${first.join(', ')}` : `: ${first.join(', ')}`}. Deleting it would take them, and any below them, out of the concepts whose class thread runs through it, and leave any with no other way in of no concept (design D9). Nothing changed.`, { input: 'node' });
     }
 
     // 5. The locks on its concepts' headers, in tapestryKey order, word's and graphContext's aside (Decision 7).
     for (const c of conceptKeys) {
       const h = byKey.get(c);
-      if (!h || !X.RESERVED_KEYS.includes(h.oKey)) await S.lockNode(tx, c);
+      if (!dryRun && (!h || !X.RESERVED_KEYS.includes(h.oKey))) await S.lockNode(tx, c);
     }
 
     // 6. The count, before anything is read whole (Decision 8; Amendment 1, item 3).
     const counted = asCount(((await read(D3(true), { key }))[0] || {}).n) + asCount(((await read(D3(false), { key }))[0] || {}).n);
-    const tooMany = (total) => refusal(TOO_MANY.code, `${labelOf(facts)} has ${count(total)} relationships to remove, its tags' among them, more than the ${count(CAP)} one call removes: each goes into its change entry. Nothing changed. raw delete-node (A10.30, to come) is the owner's way to remove any node.`, { input: 'node' });
+    const tooMany = (total) => refusal(TOO_MANY.code, `${labelOf(facts)} has ${count(total)} relationships to remove, its tags' among them, more than the ${count(CAP)} one call removes: each goes into its change entry. Nothing changed. raw delete-node (to come) is the owner's way to remove any node.`, { input: 'node' });
     if (counted > CAP) throw tooMany(counted);
 
     // 7. It, read whole (Decision 9): its tags first, so a relationship between it and its tag is read under the tag.
     const { relationships: mine, tags } = await N.wholeNodeOf(read, key, { node: n, label: labelOf(facts) });
     // The record, as every write that removes nodes makes it (_removal.js; ADR graph-operations-first-slice/0017 Decision 4).
-    const conceptsWere = conceptKeys.map((c) => { const h = byKey.get(c); return { concept: c, name: (h && h.name) || null, address: (h && h.uuid) || null }; });
+    const conceptsWere = conceptsOf(conceptKeys, byKey);
     const { changes, removed, seen } = Removal.recordsOf(
       { keys: [key], nodes: new Map([[key, n]]), rels: new Map([[key, mine]]), tags: tags.map((t) => ({ ...t, of: key })) },
       { conceptsOf: () => conceptsWere, labelOf: () => labelOf(facts) },
     );
     if (seen.size > CAP) throw tooMany(seen.size);
+    const answered = removed.map(({ inside, ...r }) => r);
+    if (dryRun) return wouldDelete(facts, n, conceptsWere, answered, tags.length);
 
     // 8. The delete (Decision 10): each of its own tags, then it. The counts must be what was read.
     let nodesDeleted = 0;
@@ -228,15 +255,14 @@ module.exports = {
     }
 
     // 9. The answer and the entry (Decisions 11 and 12).
-    const letterRemains = facts.hasLetter === true;
-    const cacheRemains = n.tapestryJsonUpdatedAt !== undefined && n.tapestryJsonUpdatedAt !== null;
+    const { letterRemains, cacheRemains } = remainsOf(facts, n);
     const notes = ["Deleted from this instance's graph only: nothing was signed or sent anywhere."];
-    if (letterRemains) notes.push(`Its letter, ${facts.uuid}, stays wherever it was sent, this instance's relay among them: export retract (A10.34, to come) is what takes a letter back, and importing that letter again makes the node again, as a new node with a new tapestryKey.`);
+    if (letterRemains) notes.push(`Its letter, ${facts.uuid}, stays wherever it was sent, this instance's relay among them: export retract (to come) is what takes a letter back, and importing that letter again makes the node again, as a new node with a new tapestryKey.`);
     else notes.push('It had no letter, so nothing of it was sent anywhere.');
-    if (cacheRemains) notes.push(`The store keeps the cached copy of its JSON under its tapestryKey, which its JSON page and GET /api/tapestry-key/${key} may still show until cache rebuild (A10.36) drops it.`);
+    if (cacheRemains) notes.push(`The store keeps the cached copy of its JSON under its tapestryKey, which its JSON page and GET /api/tapestry-key/${key} may still show until cache rebuild (to come) drops it.`);
     notes.push(`Its change entry keeps the whole node, which graph history finds by ${key}.`);
     return {
-      data: { outcome: 'deleted', node: answerNode(facts), concepts: conceptsWere, relationships: removed.map(({ inside, ...r }) => r), tags: tags.length, letterRemains, cacheRemains, deletion: null, note: notes.join(' ') },
+      data: { outcome: 'deleted', node: answerNode(facts), concepts: conceptsWere, relationships: answered, tags: tags.length, letterRemains, cacheRemains, deletion: null, reasons: [], note: notes.join(' ') },
       changes,
     };
   },
@@ -263,8 +289,54 @@ async function repeatOf(read, key) {
       letterRemains: facts.hasLetter === true,
       cacheRemains: props.tapestryJsonUpdatedAt !== undefined && props.tapestryJsonUpdatedAt !== null,
       deletion,
+      reasons: [],
       note: `${labelOf(facts)} was deleted at ${entry.at}, by ${whoOf(entry.by)}, through ${entry.operation}: its entry is ${entry.id}. Nothing changed.`,
     },
+    changes: [],
+  };
+}
+
+/** Whether its letter and its cached copy remain, from its facts and the node read whole (Decision 11). */
+const remainsOf = (facts, n) => ({ letterRemains: facts.hasLetter === true, cacheRemains: n.tapestryJsonUpdatedAt !== undefined && n.tapestryJsonUpdatedAt !== null });
+const conceptsOf = (conceptKeys, byKey) => conceptKeys.map((c) => { const h = byKey.get(c); return { concept: c, name: (h && h.name) || null, address: (h && h.uuid) || null }; });
+/** The first five nodes below, as the holds-elements refusal and a blocked reason name them. */
+const firstFive = (below) => below.slice(0, 5).map((b) => (b.name ? `"${b.name}" (${b.tapestryKey})` : b.tapestryKey));
+
+/** A dry run's answer where other nodes are elements through the node (ADR tapestry-explorer-change/0001 Decision 3). */
+function blockedOf(facts, node, conceptKeys, byKey, below) {
+  const ownKeys = R.ownKeys();
+  const total = below.length;
+  const many = total > CAP ? `More than ${count(CAP)} nodes are` : `${count(total)} node${total === 1 ? ' is' : 's are'}`;
+  const message = `${many} elements through it${total > 5 ? ', the first five by tapestryKey' : ''}: ${firstFive(below).join(', ')}. The way on: graph remove-from-concept takes a node out of a concept, and graph remove-relationship takes a class-thread link out`;
+  const { letterRemains, cacheRemains } = remainsOf(facts, node);
+  return {
+    data: {
+      outcome: 'blocked',
+      node: answerNode(facts),
+      concepts: conceptsOf(conceptKeys, byKey),
+      relationships: [],
+      tags: 0,
+      letterRemains,
+      cacheRemains,
+      deletion: null,
+      reasons: [{ code: HOLDS_ELEMENTS.code, kind: 'elements-through', count: total, nodes: below.slice(0, MAX_NAMED).map((b) => R.nodeOf(b, ownKeys)), message, clearedByWithLinks: false }],
+      note: `Nothing changed: a dry run. ${labelOf(facts)} can't be deleted until everything in reasons is out of the way.`,
+    },
+    changes: [],
+  };
+}
+
+/** A dry run's answer where the delete would go: step 9's sentences, in "would" form (ADR tapestry-explorer-change/0001 Decision 4). */
+function wouldDelete(facts, node, concepts, relationships, tags) {
+  const { letterRemains, cacheRemains } = remainsOf(facts, node);
+  const key = facts.key;
+  const notes = [`Nothing changed: a dry run. The same call without dryRun deletes ${labelOf(facts)}, with ${count(relationships.length)} relationship${relationships.length === 1 ? '' : 's'} and ${count(tags)} tag${tags === 1 ? '' : 's'}.`];
+  if (letterRemains) notes.push(`Its letter, ${facts.uuid}, would stay wherever it was sent, this instance's relay among them: export retract (to come) is what takes a letter back, and importing that letter again would make the node again, as a new node with a new tapestryKey.`);
+  else notes.push('It has no letter, so nothing of it was sent anywhere.');
+  if (cacheRemains) notes.push(`The store would keep the cached copy of its JSON under its tapestryKey, which its JSON page and GET /api/tapestry-key/${key} may still show until cache rebuild (to come) drops it.`);
+  notes.push(`Its change entry would keep the whole node, which graph history would find by ${key}.`);
+  return {
+    data: { outcome: 'would-delete', node: answerNode(facts), concepts, relationships, tags, letterRemains, cacheRemains, deletion: null, reasons: [], note: notes.join(' ') },
     changes: [],
   };
 }

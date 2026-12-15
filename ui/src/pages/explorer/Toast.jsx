@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { WORDS, fill } from '@tapestry/explorerWords';
 
 /**
- * The toast itself (ADR tapestry-explorer-change/0001 Decision 9; design guide, "The toast"): a hand-drawn tick, the
+ * The toast itself (ADR tapestry-explorer-change/0004 Decision 9; design guide, "The toast"): a hand-drawn tick, the
  * words with "Saved." in bold, then "Open {name}", "See the change" when the operation recorded an entry, and "Close",
  * whose accessible name says what it closes (CH64). Hand-built from tokens; the product's own toast on the map page
  * (.bsd-tm-toast) is its model, with a rectangle, no motion and controls in it.

@@ -411,7 +411,7 @@ const WORDS = {
   X34: 'The graph took too long to answer. Try again.',
   X48: 'The Explorer did not compare the places, because it could not read one of them.',
   AN10: 'Show details of this failure',
-  // Story tapestry-explorer-change #1 (ADR tapestry-explorer-change/0001 Decision 10): the shared change pieces, each
+  // Story tapestry-explorer-change #4 (ADR tapestry-explorer-change/0004 Decision 10): the shared change pieces, each
   // as the words file holds it (section 4.9). CH44one is the words gap the ADR names (Decision 7): CH44's form for a new
   // element, said of one field, approved at the design gate.
   CH1: "New element",
@@ -443,7 +443,7 @@ const WORDS = {
 // X33's second string: the button under RS8 that shows the check's own words.
 const SHOW_DETAILS = 'Show details';
 
-// The design guide's table "How the Explorer words a problem" (ADR tapestry-explorer-change/0001 Decision 7): each
+// The design guide's table "How the Explorer words a problem" (ADR tapestry-explorer-change/0004 Decision 7): each
 // line CH45 builds by rule. They stand beside WORDS, as SHOW_DETAILS does, because the words file has no rows for them;
 // src/lib/explorerChange.js builds the lines from the same sentences, and test/tapestry-explorer-change-lib.test.js
 // holds both to the guide (CL8, CW3).

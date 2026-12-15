@@ -1,11 +1,11 @@
-# Review: Story 1 — Make a new element, and the pieces every change shares
+# Review: Story 4 — Make a new element, and the pieces every change shares
 
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-15
 **Diff:** `git diff 7ddb6c045..HEAD` on branch `A12.5-new-element` (story 13b6a2d7f, ADR 9deb232b0, tests eef6a2706, implementation 0f7d0455f). 7ddb6c045 is the design commit the branch sits on; it is reviewed only where 0f7d0455f repairs its words (X108, X134).
-**Story:** `engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.md`
-**ADR:** `engineering-team/decisions/tapestry-explorer-change/0001-make-a-new-element-and-the-shared-change-pieces.md`
-**Test plan:** `engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.test-plan.md`
+**Story:** `engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.md`
+**ADR:** `engineering-team/decisions/tapestry-explorer-change/0004-make-a-new-element-and-the-shared-change-pieces.md`
+**Test plan:** `engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.test-plan.md`
 **Verdict:** PASS after re-review (see "Re-review" at the bottom; the first verdict was CHANGES_REQUESTED)
 
 ## Quality gates (run by reviewer, not trusted)
@@ -129,7 +129,7 @@ None of the five test edits weakens what its test checks.
 3. **`src/operations/catalog/graph/_schemas.js:267`.** A value-not-allowed problem's `params` carries `source` (`{ concept, name, superset }`) beyond the ADR's `{ values, reasons }`. It is useful for the enumerated sentence, but `openapi.js`'s `problems` description doesn't mention it. Optional: name it there.
 4. **`src/lib/explorerChange.js:106`.** The diacritic range is written as two literal combining characters (`[̀-ͯ]`), which most editors render as nothing. I checked it is U+0300–U+036F, the same as `dtag.js`, and CL3 holds the two equal. Optional: write `̀-ͯ` as `dtag.js` does.
 5. **`product-team/guides/tapestry-explorer-design-words.md:939`.** An engineering commit edits a product-team guide. The edit is one typographic change approved at the test-design gate, and it changes no string. Noted only because engineering normally does not write into `product-team/`.
-6. **`engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.test-plan.md:24`.** "since Avi's A12.2 work will cover it" says who builds a Loom task. Harness docs keep ownership on Loom. Optional: "since the A12.2 work will cover it". (The epic's "open for David's review on pull request #465", `epics/tapestry-explorer-change.md:34`, names a design reviewer, not a builder, so it is not an assignment.)
+6. **`engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.test-plan.md:24`.** "since Avi's A12.2 work will cover it" says who builds a Loom task. Harness docs keep ownership on Loom. Optional: "since the A12.2 work will cover it". (The epic's "open for David's review on pull request #465", `epics/tapestry-explorer-change.md:34`, names a design reviewer, not a builder, so it is not an assignment.)
 
 ### Harness friction
 
@@ -194,7 +194,7 @@ Two blocking issues, both small and both in the page layer: Enter in the chooser
 
 ### The test plan's new section
 
-`1-make-a-new-element.test-plan.md`, "Corrections made after Review 1". I checked each claim against the code and the test runs:
+`4-make-a-new-element.test-plan.md`, "Corrections made after Review 1". I checked each claim against the code and the test runs:
 - "Each has a test that failed first": true, as shown above.
 - "Before, the test had no name typed, so a blank name stopped the form": true. `submit()` stops on an empty name (`NewElementForm.jsx:128`).
 - "The JSON Schema check reports every error": true. `allErrors: true` (`_schemas.js:184`), and the table above.
@@ -217,5 +217,5 @@ Two blocking issues, both small and both in the page layer: Enter in the chooser
 **PASS.** Both blocking findings are fixed, in real Chromium and Firefox and not only in the test helper's model of a browser. Each new test fails on the pre-fix code for the stated reason. The commit changes nothing else.
 
 ### On PASS (same commit)
-- [x] Story `**Status:**` set to `Done` in place (`engineering-team/stories/tapestry-explorer-change/1-make-a-new-element.md:3`). No files moved; the epic is still in flight.
-- [x] Completion detection: the book `tapestry-explorer-change` (`engineering-team/audits/tapestry-explorer-change/book.md`) does not look complete. Its first bullet also asks for a warning when the name is taken, which this story leaves out. Its other seven bullets (A12.6 to A12.14) are not built. No close is offered.
+- [x] Story `**Status:**` set to `Done` in place (`engineering-team/stories/tapestry-explorer-change/4-make-a-new-element.md:3`). No files moved; the epic is still in flight.
+- [x] Completion detection: the book `tapestry-explorer-change` (`engineering-team/audits/tapestry-explorer-change-the-graph/book.md`) does not look complete. Its first bullet also asks for a warning when the name is taken, which this story leaves out. Its other seven bullets (A12.6 to A12.14) are not built. No close is offered.

@@ -77,7 +77,7 @@ const explorerTapestryCore = fileURLToPath(new URL('../src/lib/explorerTapestry.
 const explorerFailureCore = fileURLToPath(new URL('../src/lib/explorerFailure.js', import.meta.url))
 // Single-open floating surface coordinator (ADR tapestry-explorer-finish/0003).
 const explorerFloatingCore = fileURLToPath(new URL('../src/lib/explorerFloating.js', import.meta.url))
-// The rules every change in the Explorer shares (ADR tapestry-explorer-change/0001).
+// The rules every change in the Explorer shares (ADR tapestry-explorer-change/0004).
 const explorerChangeCore = fileURLToPath(new URL('../src/lib/explorerChange.js', import.meta.url))
 
 export default defineConfig({

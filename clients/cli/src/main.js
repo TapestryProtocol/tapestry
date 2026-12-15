@@ -12,6 +12,9 @@
  *   tapestry <group> <operation> --name-file <path>  an input's value from a file, or from standard input with -
  *            (ADR graph-operations-first-slice/0115); a typed value is sent as typed, and the CLI's home and every
  *            key file it is given are never sent
+ *   tapestry --all-pages [--max-pages <n>] <group> <operation> […]   an operation that takes a cursor, followed to its
+ *            last page, one call a page: { success, pages, data: [each page's data] } (ADR
+ *            graph-operations-first-slice/0129); --max-pages bounds the pages, 1000 by default
  *   tapestry whoami | login | logout | use <url> | key new [--file <path> | --profile <name>] | key show | key list
  *            | help | --version
  *
@@ -21,8 +24,8 @@
 
 const path = require('path');
 const { parseFlags, parseGlobal, resolveValues } = require('./flags');
-const { EXIT } = require('./commands');
-const { CliError, Usage, Setup, messageOf } = require('./errors');
+const { EXIT, PAGING, RESERVED } = require('./commands');
+const { CliError, Usage, Setup, Failed, messageOf } = require('./errors');
 const identity = require('./identity');
 const { resolveInstance, originOf, timeoutMs } = require('./instance');
 const { signIn, signOut, isSignInRefusal, isNotAllowed } = require('./signin');
@@ -154,22 +157,90 @@ function key(io, env, home, g, rest) {
   throw new Usage('tapestry key new [--file <path> | --profile <name>] makes a key; tapestry key show says which key the CLI uses; tapestry key list lists the profiles.');
 }
 
+/** --all-pages with something that makes no paged call (ADR graph-operations-first-slice/0129 Decision 2). */
+function noPaging(what) {
+  return new Usage(`${what} does not page, so ${PAGING.all} has nothing to follow. It goes before an operation that takes a cursor; leave it out here.`);
+}
+
+/**
+ * The single call's answer: the instance's JSON on stdout, a line on stderr when it is refused or fails, and the exit
+ * code. Each page of --all-pages that doesn't succeed is printed by it too (ADR graph-operations-first-slice/0129
+ * Decision 5).
+ */
+function answer(io, ctx, op, r) {
+  const { group, name } = op;
+  io.out(json(r.json));
+  if (r.status >= 200 && r.status < 300 && r.json.success === true) return EXIT.ANSWERED;
+  if (r.status >= 500) { io.err(`${group} ${name} failed on ${ctx.origin} (HTTP ${r.status}): ${messageOf(r.json)}\n`); return EXIT.FAILED; }
+  if (isNotAllowed(r)) io.err(`${op.access === 'owner-only' ? `${group} ${name} is the owner's only on ${ctx.origin}.` : ops.notOwnerOrAdmin(ctx)}\n`);
+  if (isSignInRefusal(r)) io.err(`${ctx.origin} didn't accept the sign-in of ${ctx.identity.npub}, even after signing in again.\n`);
+  if (r.status >= 400) return EXIT.REFUSED;
+  io.err(`${ctx.origin} answered ${group} ${name} with HTTP ${r.status} but no success.\n`);
+  return EXIT.FAILED;
+}
+
+/**
+ * --all-pages (ADR graph-operations-first-slice/0129 Decisions 3 to 7): call the operation with the inputs given, then
+ * again with cursor set to each answer's data.cursor while that is a non-empty string, one page after another; print
+ * every page's data as one document. A page that doesn't succeed is printed as a single call prints it, with a line on
+ * which page it was; a repeated cursor, or a cursor still to follow after maxPages pages, fails with nothing on stdout.
+ */
+async function allPages(io, ctx, op, inputs, maxPages) {
+  const what = `${op.group} ${op.name}`;
+  const pages = [];
+  const sent = new Set(typeof inputs.cursor === 'string' ? [inputs.cursor] : []);
+  const before = () => {
+    if (!pages.length) return 'no page was read before it';
+    return pages.length === 1 ? '1 page was read before it and is not printed' : `${pages.length} pages were read before it and are not printed`;
+  };
+  let cursor = inputs.cursor;
+  for (;;) {
+    const page = pages.length + 1;
+    let r;
+    try {
+      r = await ops.callOperation(ctx, op, cursor === undefined ? inputs : { ...inputs, cursor });
+    } catch (e) {
+      if (e instanceof CliError) e.message = `${e.message}\n${PAGING.all}: that was page ${page} of ${what}; ${before()}.`;
+      throw e;
+    }
+    if (!(r.status >= 200 && r.status < 300 && r.json.success === true)) {
+      const code = answer(io, ctx, op, r);
+      io.err(`${PAGING.all}: that was page ${page} of ${what}; ${before()}.\n`);
+      return code;
+    }
+    pages.push(r.json.data);
+    const next = r.json.data && r.json.data.cursor;
+    if (typeof next !== 'string' || next === '') break;
+    if (sent.has(next)) throw new Failed(`${ctx.origin} answered page ${page} of ${what} with a cursor ${PAGING.all} had already sent, so it stopped there: the instance repeated a cursor, and following it would not end.`);
+    if (pages.length >= maxPages) throw new Failed(`${PAGING.all} read ${pages.length === 1 ? '1 page' : `${pages.length} pages`} of ${what}, and the last still has a cursor. Raise ${PAGING.max} (now ${maxPages}) to read further.`);
+    sent.add(next);
+    cursor = next;
+  }
+  io.out(json({ success: true, pages: pages.length, data: pages }));
+  return EXIT.ANSWERED;
+}
+
 function notListed(ctx, what, data) {
   return `'${what}' isn't among the operations ${ctx.identity.npub} may call on ${ctx.origin}: it may not exist there, or it may be the owner's only. This key may call:\n\n${ops.listing(data.operations)}`;
 }
 
 async function operation(io, env, home, g, group, rest) {
+  const [name, ...flags] = rest;
+  const listing = !name || name === 'help' || name === '--help' || name === '-h';
+  // A group's listing never pages: refused before anything is read or sent (ADR 0129 Decision 2).
+  if (g.allPages && listing) throw noPaging(`tapestry ${group}, with no operation after it,`);
   const ctx = context(io, env, home, g);
   const data = await ops.listFor(ctx);
-  const [name, ...flags] = rest;
   const inGroup = data.operations.filter((o) => o.group === group);
   if (!inGroup.length) throw new Usage(notListed(ctx, name ? `${group} ${name}` : group, data));
-  if (!name || name === 'help' || name === '--help' || name === '-h') { io.out(ops.listing(inGroup)); return EXIT.ANSWERED; }
+  if (listing) { io.out(ops.listing(inGroup)); return EXIT.ANSWERED; }
   const op = inGroup.find((o) => o.name === name);
   if (!op) throw new Usage(notListed(ctx, `${group} ${name}`, data));
   const f = parseFlags(flags);
   if (f.usage) throw new Usage(`${f.usage}\nRun \`tapestry ${group} ${name} --help\` for its inputs.`);
   if (f.help) { io.out(ops.helpFor(op, data)); return EXIT.ANSWERED; }
+  // Before the file form, so --all-pages with an operation that doesn't page reads no file (ADR 0129 Decision 2).
+  if (g.allPages && !ops.pages(op)) throw noPaging(`${group} ${name} takes no cursor input: it`);
 
   // The file form (ADR graph-operations-first-slice/0115 Decision 11): after help, so help reads nothing, and before
   // the call, so a problem sends nothing to the operation's route.
@@ -187,23 +258,19 @@ async function operation(io, env, home, g, group, rest) {
   if (resolved.usage) throw new Usage(`${resolved.usage}\nRun \`tapestry ${group} ${name} --help\` for its inputs.`);
   for (const note of resolved.notes) io.err(`${note}\n`);
 
-  const r = await ops.callOperation(ctx, op, resolved.inputs);
-  io.out(json(r.json));
-  if (r.status >= 200 && r.status < 300 && r.json.success === true) return EXIT.ANSWERED;
-  if (r.status >= 500) { io.err(`${group} ${name} failed on ${ctx.origin} (HTTP ${r.status}): ${messageOf(r.json)}\n`); return EXIT.FAILED; }
-  if (isNotAllowed(r)) io.err(`${op.access === 'owner-only' ? `${group} ${name} is the owner's only on ${ctx.origin}.` : ops.notOwnerOrAdmin(ctx)}\n`);
-  if (isSignInRefusal(r)) io.err(`${ctx.origin} didn't accept the sign-in of ${ctx.identity.npub}, even after signing in again.\n`);
-  if (r.status >= 400) return EXIT.REFUSED;
-  io.err(`${ctx.origin} answered ${group} ${name} with HTTP ${r.status} but no success.\n`);
-  return EXIT.FAILED;
+  if (g.allPages) return allPages(io, ctx, op, resolved.inputs, g.maxPages);
+  return answer(io, ctx, op, await ops.callOperation(ctx, op, resolved.inputs));
 }
 
 async function run(argv, io, env) {
   const g = parseGlobal(argv);
   if (g.usage) throw new Usage(g.usage);
+  const [first, ...rest] = g.words;
+  if (g.allPages && (g.version || g.help || first === undefined || RESERVED.has(first))) {
+    throw noPaging(`tapestry ${g.version ? '--version' : g.help ? '--help' : first || 'alone'} is one of the CLI's own commands, and it`);
+  }
   if (g.version) { io.out(`${BANNER}\n`); return EXIT.ANSWERED; }
   const home = identity.homeDir(env);
-  const [first, ...rest] = g.words;
   if (g.help || first === undefined || first === 'help') {
     if (first === 'help' && rest.length) throw new Usage(`Unexpected '${rest[0]}' after help.`);
     return help(io, env, home, g);
