@@ -290,7 +290,7 @@ test('W2: every string anywhere in WORDS appears among the quoted strings of its
   for (const id of ids) {
     if (GAPS[id]) {
       const want = GAPS[id]();
-      if (WORDS[id] !== want) wrong.push(`WORDS.${id} is the words gap an ADR names, so it reads ${show(want)}; got ${show(WORDS[id])}`);
+      if (JSON.stringify(WORDS[id]) !== JSON.stringify(want)) wrong.push(`WORDS.${id} is the words gap an ADR names, so it reads ${show(want)}; got ${show(WORDS[id])}`);
       continue;
     }
     const r = wordsFile().rows.get(id);

@@ -5,8 +5,9 @@ import Toast from './Toast';
 /**
  * The Explorer's one toast (tapestry-explorer-change #4; ADR tapestry-explorer-change/0004 Decision 9; design guide,
  * "The toast"). ExplorerPage wraps its outlet in ToastProvider, so every change screen shows its answer the same way:
- * useToast() gives { show(toast), clear() }. One toast at a time: a new one replaces it. It never times out; it goes on
- * "Close", when the next change starts (useChange clears it), or when the reader leaves the page (the path changes).
+ * useToast() gives { show(toast, { path }), clear() }; `path`, when given, is the page the toast belongs to. One toast
+ * at a time: a new one replaces it. It never times out; it goes on "Close", when the next change starts (useChange
+ * clears it), or when the reader leaves the page (the path changes).
  *
  * The toast stands in its own live region, role status, polite and atomic, so assistive technology reads it once when
  * it arrives. The region stands only while a toast does: the Explorer leaves no empty element outside aria-hidden
@@ -26,7 +27,12 @@ export function ToastProvider({ children }) {
   useEffect(() => {
     if (shownAt.current !== pathname) { shownAt.current = pathname; setToast(null); }
   }, [pathname]);
-  const show = useCallback((t) => setToast(t), []);
+  // A toast shown as the screen moves to another page names that page's path, so the move keeps it (ADR
+  // tapestry-explorer-change/0007 Decision 6: after a delete, the concept's page shows the toast).
+  const show = useCallback((t, { path } = {}) => {
+    if (typeof path === 'string' && path !== '') shownAt.current = path;
+    setToast(t);
+  }, []);
   const clear = useCallback(() => setToast(null), []);
   const value = useMemo(() => ({ show, clear }), [show, clear]);
   return (
