@@ -721,8 +721,9 @@ test('GB7: writeStep runs each step, in order, with the loaded operation, the in
   const mine = runs.filter((c) => c.tx === first.tx);
   const L = x.body.data.labels;
   const want = [
-    ['create-element', { concept: k.beagle, name: 'Seven A', fields: { description: 'x' } }],
-    ['create-element', { concept: k.pet, name: 'Seven B', fields: { description: 'x' } }],
+    // The checker fills in each default: create-element's tolerate is false (story dlist-watchlist #6).
+    ['create-element', { concept: k.beagle, name: 'Seven A', fields: { description: 'x' }, tolerate: false }],
+    ['create-element', { concept: k.pet, name: 'Seven B', fields: { description: 'x' }, tolerate: false }],
     ['add-relationship', { from: L.sb, to: L.sa, type: 'OWNS' }],
     ['add-relationship', { from: L.sa, to: k.lucky, type: 'OWNS' }],
   ];
