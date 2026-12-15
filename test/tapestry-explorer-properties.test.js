@@ -1076,7 +1076,8 @@ function toastCheck(p, { sentence, change, close, tick, wrong, what }) {
   if (!change && see) wrong.push(`${what}: no "${W().CH34}", the operation recorded nothing`);
   const c = buttonsIn(t).find((b) => flat(vtext(b)) === W().CH64[0]);
   if (!c || c.props['aria-label'] !== fill(W().CH64[1], { name: close })) wrong.push(`${what}: "Close" has CH64's accessible name for ${close}; got ${show(c && c.props['aria-label'])}`);
-  if (c && buttonsIn(t).concat(linksIn(t)).pop() !== c) wrong.push(`${what}: "Close" is the toast's last control`);
+  // The toast's controls in screen order (tree order), buttons and links together (corrected during implementation).
+  if (c && visibleAll(t, (x) => isButton(x) || isLink(x)).pop() !== c) wrong.push(`${what}: "Close" is the toast's last control`);
   if (tick !== undefined && hasTick(t) !== tick) wrong.push(`${what}: ${tick ? 'the tick' : 'no tick'} [S15: Toast's tick]`);
   return t;
 }
@@ -1520,8 +1521,11 @@ test('PP14: "Delete owner…" sends the dry run and opens the confirm card under
     const wantRows = [said(W().CH182, { name: 'phone', parent: 'owner' }), said(W().CH182, { name: 'email', parent: 'owner' })];
     if (show(rows) !== show(wantRows)) wrong.push(`the list .explorer-confirm-list: ${show(wantRows)}; got ${show(rows)}`);
     const bits = [said(W().CH55, { name: 'owner' }), said(W().CH56, { name: 'owner' }), wantRows[0], said(W().CH183[0], { n: 3, concept: 'dog', property: 'owner' }), W().CH58, fill(W().CH59, { name: 'owner' }), fill(W().CH60, { name: 'owner' })];
-    const at = bits.map((b) => squash(s).indexOf(squash(b)));
-    if (at.some((x) => x < 0) || at.some((x, i) => i > 0 && x < at[i - 1])) wrong.push(`top to bottom: ${show(bits)}; got ${show(s)}`);
+    // Each piece is searched for after the one before it, so CH59 "Delete owner" is not found inside the title CH55
+    // "Delete owner?" (corrected during implementation). A piece out of order is then not found at all: -1.
+    let from = 0;
+    const at = bits.map((b) => { const i = squash(s).indexOf(squash(b), from); if (i >= 0) from = i + 1; return i; });
+    if (at.some((x) => x < 0)) wrong.push(`top to bottom: ${show(bits)}; got ${show(s)}`);
     const del = c2 && buttonNamed(c2, fill(W().CH59, { name: 'owner' }));
     const keep = c2 && buttonNamed(c2, fill(W().CH60, { name: 'owner' }));
     if (!del || del.props['data-ds'] !== 'Button' || !keep || keep.props['data-ds'] === 'Button') wrong.push('CH59 the design system\'s Button, CH60 a text control');
@@ -1659,7 +1663,7 @@ test('PP19: X119 stands while the JSON Schema names fields with no node, and goe
 test('PP20: bad-name and name-in-use stand under Name, bad-description under Description, each with the edge, aria-invalid, aria-describedby problem first, and focus; no panel; everything typed stays', async () => {
   const placeWords = words('CH194', 'Fill slots');
   for (const [code, input, typed, under, line] of [
-    ['bad-name', 'name', 'coat', false, () => W().CH193],
+    ['bad-name', 'name', 'coat', false, () => plain(W().CH193)],
     ['name-in-use', 'name', 'breed', false, () => said(W().CH194, { concept: 'dog', property: 'breed', place: placeWords[0] })],
     ['name-in-use', 'name', 'phone', true, () => said(W().CH194, { concept: 'dog', property: 'phone', place: fill(placeWords[1], { group: 'owner' }) })],
     ['bad-description', 'description', 'coat', false, () => plain(W().CH109)],

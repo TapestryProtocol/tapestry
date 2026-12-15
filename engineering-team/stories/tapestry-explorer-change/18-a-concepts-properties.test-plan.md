@@ -329,3 +329,16 @@ $ node test/tapestry-explorer-properties.test.js
 Every failure is a piece story 18 adds: the dry run is not an input yet, a refusal carries no node, explorerChange.js lacks the nine functions, WORDS lacks CH160 to CH194, and the Properties tab has no control, read, card or rule. None is an import error, a typo or a harness fault. PP3 passes today and stays as a guard: it fails only if the build shows a writer's piece to any other reader. The drawing's cited lines all hold (PP27 checks them).
 
 Existing suites on the same commit, with the new tests in place: the other 61 suites in `test/tapestry-explorer-*.test.js` give 716 passed and 1 failed, the one failure being the new CW8, and graph add-property 22/22, update-property 14/14, remove-property 11/11, list-properties 18/18, describe-properties 7/7, the agent-through-CLI properties suite 1/1, help-matches-answers 24/24, catalog-counts 15/15 and declare-shared 14/14 pass. scripts/harness-lint.sh: clean (0 violations).
+
+## Changed during implementation
+
+The Implementer reported four test-side defects and did not edit any test. The Tester judged each one; all four were faults in the tests, not in the build. Fixed 2026-12-15 on top of 5e6a6454f.
+
+| # | Where | What was wrong | Fix |
+|---|---|---|---|
+| 1 | `test/tapestry-explorer-properties.test.js`, the shared toast check (`toastCheck`) | "Close is the toast's last control" listed every button and then every link, then took the last. A toast with a link ("See the change", CH188) failed although Close is last on screen. This hit PP9, PP11 and PP17, and their later checks (the tick, "Saved." in bold) never ran. | List the toast's buttons and links together, in tree order, which is screen order. The later checks now run and pass; the tick is read from `.explorer-toast-tick`, the class `Toast.jsx` draws, so the "no tick" cases are real checks. |
+| 2 | same file, PP14's top-to-bottom order | Each piece was searched for from the top of the card, so CH59 "Delete owner" was found inside the title CH55 "Delete owner?", before the list. | Search each piece onward from the one before it; a piece out of order is then not found at all, and the test fails. |
+| 3 | same file, PP20's bad-name case | Expected CH193 raw, with its `**` bold marks. The page shows it bold, so the text has no marks; the neighbouring cases already used `plain()`. | `plain(W().CH193)`. |
+| 4 | `test/tapestry-explorer-wiring.test.js`, S4's addresses | Test Design never added this story's two new writes to the Explorer's allowed addresses, so S4 failed on a correct build. `update-property` was already listed (story 6). | Added `/api/tapestry/graph/add-property` and `/api/tapestry/graph/remove-property`, with a comment citing ADR 0018 Decisions 4, 7 and 9. |
+
+No assertion was weakened: each fix makes the test read what it always meant to read.
