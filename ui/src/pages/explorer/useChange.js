@@ -8,6 +8,10 @@ import { useToast } from './ToastContext';
  * toast away (design guide, "The toast": the next change). send resolves to explorerChange.answerOf's reading of the
  * answer, which never carries the operation's own words.
  *
+ * A send made while this instance's call is still out sends nothing and resolves to null. null is not an answer: a
+ * caller returns on it and reads nothing into it (NewElementForm, useDescriptionOffer). A caller that must have the
+ * answer of the call already out keeps that call's promise and awaits it again (useDeleteWord).
+ *
  * With { keepToast: true } the call is a check, not a change (ADR tapestry-explorer-change/0007 Decision 8): a word's
  * page asks delete-node's dry run whether "Delete {name}…" shows, and that leaves the toast as it is.
  */

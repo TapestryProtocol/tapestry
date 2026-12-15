@@ -459,7 +459,8 @@ const WORDS = {
   CH68: "Nothing changed. The JSON Schema of the concept **{concept}** already lets each element leave its description empty.",
   CH69: "The JSON Schema of the concept **{concept}** still requires a description",
   CH70: "{author} made the concept **{concept}**, so the Explorer cannot change what the JSON Schema of the concept **{concept}** requires.",
-  CH71: "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes what the JSON Schema of the concept **{concept}** requires.",  // Story tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007 Decision 7): deleting a word, as the words file
+  CH71: "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes what the JSON Schema of the concept **{concept}** requires.",
+  // Story tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007 Decision 7): deleting a word, as the words file
   // holds it (section 4.9). CH50 is [title, sentence]; CH137 is [one node, more]; CH142, the confirm card's tags row, is
   // [one, many], without the tags' names, which the dry run does not give.
   CH14: "Delete {name}…",

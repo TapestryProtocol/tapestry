@@ -89,7 +89,7 @@ function Head({ data, fail, seen, onChooseSeen, del = null }) {
           </p>
         )}
       </div>
-      {del && del.shown && del.open ? (
+      {del && del.open ? (
         <ConfirmDelete
           name={name}
           phase={del.phase}

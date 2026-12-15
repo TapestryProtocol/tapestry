@@ -44,6 +44,10 @@
  *   DN7  blocked: the control shows; the card is a failure panel, CH50's title and sentence, one CH137 row in its form
  *        for more, with "3 nodes" and the first two names, and no delete button
  *   DN13 blocked by one node: the one CH137 row is its form for one node, with that node's name and no count
+ *   DN14 the card opened, closed and opened again while the first press's dry run is out: no failure panel, no second
+ *        dry run, and the card lists once that dry run answers
+ *   DN15 the reader leaves the page while the delete is out: no move to dog's Elements tab and no focus move there;
+ *        the toast CH138 shows where the reader is
  *   DN8  deleting: CH59 and CH60 disabled; one POST of { node }; then dog's Elements tab, the toast CH138 with "See the
  *        change" to the change entry and Close with CH64's accessible name; focus on the Elements card's head
  *   DN9  letterRemains: CH139 follows CH138 in the toast's sentence
@@ -1129,6 +1133,55 @@ test('DN11: the other refusals stand in the card\'s place under CH50\'s title: C
     if (!p.status.includes(401)) wrong.push(`a 401 goes to the gate; onReadStatus got ${show(p.status)}`);
   });
   assert(wrong.length === 0, `DN11 (${ADR} Decision 5): ${wrong.join('; ')}`);
+});
+
+// ── DN14 and DN15: answers that come late ──────────────────────────────────────────────────────────────────────
+
+test('DN14: opened, closed and opened again while the first press\'s dry run is out, the card waits for it and lists', async () => {
+  const h = hold();
+  await withPage({ answers: { dry: [null, h, null] } }, async (p) => {
+    const wrong = [];
+    await openCard(p, 'Rover', 'DN14');
+    await press(p, controlOf(p.env.tree), 'the control, to close');
+    if (confirmCard(p.env.tree)) wrong.push('the control closes the card');
+    await press(p, controlOf(p.env.tree), 'the control, to open again');
+    const panel = panelOf(p.env.tree);
+    if (panel) wrong.push(`while the first dry run is out, no failure panel; got ${show(panel.words)}`);
+    if (!confirmCard(p.env.tree)) wrong.push('the card stands again');
+    else if (hasText(confirmCard(p.env.tree), fill(W().CH56, { name: 'Rover' }))) wrong.push('no list yet');
+    if (dries(p).length !== 2) wrong.push(`the reopened card sends no dry run of its own while one is out: two dry runs, the page's and the first press's; got ${dries(p).length}`);
+    h.release(null);
+    await calm(p);
+    if (panelOf(p.env.tree)) wrong.push(`once the dry run answers, still no failure panel; got ${show(panelOf(p.env.tree).words)}`);
+    const card = confirmCard(p.env.tree);
+    const want = ['Rover LIVES_ON the farm', 'Rover CHILD_OF Bella', 'Max FRIEND_OF Rover', W().CH142[0]];
+    if (!card || show(rowsOf(card)) !== show(want)) wrong.push(`the card lists ${show(want)}; got ${show(card && rowsOf(card))}`);
+    if (!card || !buttonNamed(card, fill(W().CH59, { name: 'Rover' }))) wrong.push(`with "${fill(W().CH59, { name: 'Rover' })}"`);
+    if (hasText(p.env.tree, fill(W().CH52, { name: 'Rover' })) || flat(vtext(p.env.tree)).includes(W().CH52)) wrong.push('CH52 never shows');
+    assert(wrong.length === 0, `DN14 (${ADR} Decision 2; review 1, blocking 1): ${wrong.join('; ')}`);
+  });
+});
+
+test('DN15: the reader leaves the page while the delete is out: no move and no focus move; the toast shows where they are', async () => {
+  const h = hold();
+  await withPage({ answers: { delete: h } }, async (p) => {
+    const wrong = [];
+    await openCard(p, 'Rover', 'DN15');
+    await confirm(p, 'Rover', 'DN15');
+    p.router.go(nodePath('tk-rex'));
+    await calm(p);
+    const at = p.router.here();
+    const focusedBefore = p.focused.length;
+    h.release(null);
+    await calm(p);
+    if (p.router.here() !== at) wrong.push(`the Explorer stays where the reader went (${at}); it is at ${p.router.here()}`);
+    if (p.router.location().pathname === DOG) wrong.push('no move to dog\'s Elements tab');
+    if (p.focused.slice(focusedBefore).some((x) => hasClass(x, 'explorer-change-head'))) wrong.push('no focus move to the Elements card\'s head');
+    const t = toastOf(p.env.tree);
+    if (!t || flat(vtext(visibleAll(t, (x) => x.type === 'p')[0])) !== plain(fill(W().CH138, { name: 'Rover' }))) wrong.push(`the toast reads "${plain(fill(W().CH138, { name: 'Rover' }))}" where the reader is; got ${show(t && flat(vtext(t)))}`);
+    if (deletes(p).length !== 1) wrong.push(`one delete; got ${deletes(p).length}`);
+    assert(wrong.length === 0, `DN15 (${ADR} Decision 6; review 1, non-blocking 1): ${wrong.join('; ')}`);
+  });
 });
 
 // ── DN12: the files ──────────────────────────────────────────────────────────────────────────────────────────────
