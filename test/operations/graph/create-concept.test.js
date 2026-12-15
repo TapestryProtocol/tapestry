@@ -212,6 +212,21 @@ test('CC1: the owner creates coffee house: eight nodes, no NostrEvent, keyed, na
   assert(show(d.similar) === show([]) && d.moreSimilar === false && show(d.differs) === show([]), `nothing near it, and nothing differs; got ${show({ similar: d.similar, moreSimilar: d.moreSimilar, differs: d.differs })}`);
 });
 
+/**
+ * The one way graph create-concept's nodes differ from what today's route makes: since ADR
+ * tapestry-explorer-change/0003 a new concept's section, and its primary property, require name and slug alone, and
+ * the older route still requires a description too (that story leaves the route as it is). The route's JSON text with
+ * that one change, so CC2 holds everything else to the route, the text exactly.
+ */
+function asOf0003(role, text) {
+  const j = JSON.parse(text);
+  const drop = (o) => { if (o && Array.isArray(o.required)) o.required = o.required.filter((f) => f !== 'description'); };
+  if (role === 'jsonSchema') for (const sec of Object.values(j.jsonSchema.properties)) drop(sec);
+  else if (role === 'primaryProperty') drop(j.property);
+  else return text;
+  return JSON.stringify(j);
+}
+
 test('CC2: it is what today\'s route signs, recorded without signing: addresses, labels, names, tags, tag uuids, JSON, wiring and memberships', async () => {
   const d = await ok('cc1');
   const { k } = await main();
@@ -235,6 +250,7 @@ test('CC2: it is what today\'s route signs, recorded without signing: addresses,
     for (let i = 0; i < Math.max(got.length, want.length); i++) {
       const [gt, wt] = [got[i], want[i]];
       if (wt && wt[0] === 'json' && gt && gt[0] === 'json') {
+        wt[1] = asOf0003(role, wt[1]);
         assert(canon(JSON.parse(gt[1])) === canon(JSON.parse(wt[1])), `${role}'s JSON is the route's; got ${gt[1]}, want ${wt[1]}`);
         assert(gt[1] === wt[1], `${role}'s json tag is the route's text exactly, as the letter would carry it`);
       } else {

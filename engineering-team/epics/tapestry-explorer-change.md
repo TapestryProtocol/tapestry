@@ -19,6 +19,7 @@ Three of the Loom tasks change graph operations and draw no screen: A12.2 (`dele
 
 1. **`delete-node` says first what a delete would take: `dryRun`** (Loom A12.2).
 2. **`batch` takes `remove-relationship` steps** (Loom A12.3).
+3. **A new concept requires only an element's name and slug** (Loom A12.4).
 
 ## ADRs
 

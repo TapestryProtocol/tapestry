@@ -175,7 +175,7 @@ test('AP1: a top-level property: the answer, the schema every reader reads, and 
   const section = doc.properties.teaHouse;
   assert(P.same(section.properties.price, { type: 'number', description: 'What a pot costs' }), `the schema node holds the field at its place; got ${show(section.properties.price)}`);
   assert(['name', 'slug', 'description'].every((f) => section.properties[f] && section.properties[f].type === 'string'), `the schema's own fields stay; got ${show(Object.keys(section.properties))}`);
-  assert(show(section.required) === show(['name', 'slug', 'description', 'opened']),
+  assert(show(section.required) === show(['name', 'slug', 'opened']),
     `price isn't required: the section's required list is the defaults, and opened from AP6's write; got ${show(section.required)}`);
   const own = changesOf(d, 'property-added').filter((c) => !c.catchUp);
   assert(own.length === 1 && own[0].node === p.property && own[0].concept === TH && own[0].field === 'price' && show(own[0].path) === show(['price'])
