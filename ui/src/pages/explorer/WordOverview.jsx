@@ -12,14 +12,21 @@ import WordPartBlock from './WordPartBlock';
 export default function WordOverview() {
   const ctx = useOutletContext();
   if (ctx.nonWord) return <NonWordOverview />;
-  const { nodeKey, data, seen, check, onReadStatus } = ctx;
+  const { nodeKey, data, seen, check, onReadStatus, role } = ctx;
   return (
     <>
       <WordPartBlock nodeKey={nodeKey} data={data} onReadStatus={onReadStatus} />
       <WordFields nodeKey={nodeKey} data={data} seen={seen} check={check} onReadStatus={onReadStatus} />
       <div className="explorer-word-cards">
         <ValidationNodes nodes={data.validationNodes} concepts={data.concepts} seen={seen} check={check} />
-        <WordConcepts nodeKey={nodeKey} name={data.node && data.node.name} order={data.concepts} onReadStatus={onReadStatus} />
+        <WordConcepts
+          nodeKey={nodeKey}
+          name={data.node && data.node.name}
+          author={data.node && data.node.author}
+          order={data.concepts}
+          role={role}
+          onReadStatus={onReadStatus}
+        />
       </div>
     </>
   );

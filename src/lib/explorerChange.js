@@ -1029,6 +1029,71 @@ function badNameLine(input, reason, n, WORDS) {
   return { line: fill(WORDS.CH154[4], v), known: false };
 }
 
+// ── Story tapestry-explorer-change #10: moving an element from one set of a concept to another ──────────────────────
+
+const keyedSet = (k) => typeof k === 'string' && k !== '' && k !== '{}';
+
+/**
+ * The move controls of the card "Concepts {name} is an element of" (ADR tapestry-explorer-change/0010 Decision 2): for
+ * each concept of list-node-concepts' `concepts`, by its tapestryKey, one { from: { tapestryKey, name }, to } for each
+ * set its line names, in the line's order, that list-element-moves' `answer` lets the word leave (refused null) with
+ * somewhere to go, less each "concept:from" in `gone` (a Set or a list), the sets a refusal took away. A concept the read
+ * leaves out, such as word's, has none. Null with no answer, or when the read refuses the node: no control at all.
+ */
+function moveControls(concepts, answer, gone) {
+  if (!isObject(answer) || answer.refused || !Array.isArray(answer.concepts)) return null;
+  const left = gone instanceof Set ? gone : new Set(Array.isArray(gone) ? gone : []);
+  const out = {};
+  for (const c of Array.isArray(concepts) ? concepts : []) {
+    if (!isObject(c) || typeof c.tapestryKey !== 'string') continue;
+    const entry = answer.concepts.find((x) => isObject(x) && x.concept === c.tapestryKey);
+    const moves = entry && Array.isArray(entry.moves) ? entry.moves : [];
+    out[c.tapestryKey] = (Array.isArray(c.sets) ? c.sets : [])
+      .filter((s) => isObject(s) && keyedSet(s.tapestryKey) && !left.has(`${c.tapestryKey}:${s.tapestryKey}`))
+      .map((s) => ({ s, m: moves.find((x) => isObject(x) && x.from === s.tapestryKey) }))
+      .filter(({ m }) => m && m.refused === null && Array.isArray(m.to) && m.to.length > 0)
+      .map(({ s, m }) => ({ from: { tapestryKey: s.tapestryKey, name: typeof s.name === 'string' && s.name !== '' ? s.name : null }, to: m.to }));
+  }
+  return out;
+}
+
+/**
+ * move-element's answer, as answerOf gives it, in the card's terms (Decision 5): moved with its change entry, same for
+ * already-moved, gate, held with its concepts, unreached, or refused with its code and input. Never the operation's words.
+ */
+function moveOutcome(answer) {
+  const a = isObject(answer) ? answer : null;
+  if (!a || a.kind === 'unreached') return { kind: 'unreached' };
+  if (a.kind === 'gate') return { kind: 'gate', status: a.status };
+  if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
+  if (a.kind === 'fields') return { kind: 'refused', code: a.code };
+  if (a.kind === 'refused') {
+    const r = { kind: 'refused', code: a.code };
+    if (typeof a.input === 'string') r.input = a.input;
+    return r;
+  }
+  const d = a.kind === 'done' && isObject(a.data) ? a.data : null;
+  if (d && d.outcome === 'moved') return { kind: 'moved', change: changeOf(d) };
+  if (d && d.outcome === 'already-moved') return { kind: 'same' };
+  return { kind: 'refused', code: null };
+}
+
+/** The codes after which the same press is refused the same way, so that set's control goes (Decision 6). */
+const MOVE_FIXED = ['firmware-membership', 'author-claim'];
+
+/**
+ * The failure panel's own sentence for a refused move (Decision 6): CH135 for firmware-membership, CH136 for
+ * author-claim with the author cut to 8 and "…", each filled with { name, set }; null for any other outcome, which
+ * ChangeFailure words (CH47, CH52, CH54).
+ */
+function moveSentence(outcome, fills, WORDS) {
+  if (!isObject(outcome) || outcome.kind !== 'refused') return null;
+  const v = isObject(fills) ? fills : {};
+  if (outcome.code === 'firmware-membership') return fill(WORDS.CH135, { name: v.name, set: v.set });
+  if (outcome.code === 'author-claim') return fill(WORDS.CH136, { name: v.name, set: v.set, author: cut8(v.author) });
+  return null;
+}
+
 module.exports = {
   canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
   descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
@@ -1037,4 +1102,5 @@ module.exports = {
   propertyNames, graphChoices, GRAPH_CHOICES, fillRuns,
   setPlaces, setChoices, holdsWords, setBlockedLines, setOutcome, setDeleteRows, strayRows,
   conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine,
+  moveControls, moveOutcome, moveSentence, MOVE_FIXED,
 };

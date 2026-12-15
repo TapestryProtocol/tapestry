@@ -52,7 +52,9 @@ The owner may change any of these at this gate.
 - **`test/tapestry-explorer-change-lib.test.js`** gains CL45 to CL47 and CW9 after story 9's CW8, with a header paragraph. Earlier tests are untouched.
 - **`test/tapestry-explorer-wiring.test.js`, S4.** The address list gains two addresses. S4 fails until an Explorer file names them.
 - **`test/registry.js`** registers `tapestry-explorer-move-element.test.js` after story 15's suites. The operation suite is found by `test/operations.test.js`.
-- **The word page's read suites** are unchanged: they pass no writer's role, so the card draws no control and sends no moves read; the line's sentence keeps its text inside its new `span`.
+- **The word page's read suites** are unchanged: they pass no writer's role, so the card draws no control and sends no moves read.
+- **`test/tapestry-explorer-delete-node.test.js`** (story 7) opens Rover's page as the owner, so the page now sends `list-element-moves`. Its fake graph serves that read with no set to leave, so the card draws no move control. No assertion changes. Added at implementation, when the suite failed on the address it did not serve.
+- **`test/operations/graph/loops-sweep.test.js`.** The new read walks class threads, so SW24 holds its file on the sweep's list (no path of its own; it calls `conceptsReaching`), and SW41 calls it for Robin and Tom over the six loops: each concept, each set left and each set offered once, inside its time. Added at implementation, when SW24 failed on the new file.
 - **`test/operations/graph/move-element.test.js`** is unchanged: the read calls move-element's helpers and changes none of them.
 
 ## Edge cases
