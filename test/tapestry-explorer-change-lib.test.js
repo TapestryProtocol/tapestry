@@ -87,6 +87,28 @@
  * EXPECTED at Test Design for story 7: CL21 to CL25 fail at the first function explorerChange.js does not export yet
  * (deleteAsks, deleteShown, deleteRows, blockedFills, deleteOutcome); CL26 at held carrying no concepts; CW6 at the first
  * id WORDS lacks (CH14).
+ *
+ * Story tapestry-explorer-change #8, "Add and remove a relationship, and move one of its ends" (ADR
+ * tapestry-explorer-change/0008 Decisions 2 and 4 to 10; plan
+ * engineering-team/stories/tapestry-explorer-change/8-relationships.test-plan.md) adds:
+ *   CL27 relationshipControls: takes(type) for a type list-relationship-types answers, reserved(type) for one it
+ *        reserves, its types and the concept's key; null for an answer with no lists
+ *   CL28 relationshipEnds: the word's name at its end; the other by name, worked-out name, or key cut to 8 and "…"
+ *   CL29 newRelationship: CH80 ("out") runs from the word, CH81 ("in") to it; inputs { from, to, type } alone
+ *   CL30 moveSteps: the removal of the row, then its addition with the other end moved; the word keeps its end
+ *   CL31 relationshipOutcome: added, there, removed, gone, moved (with moveChange's entry), gate, held, unreached and
+ *        refused (with its input and step), never the operation's own words
+ *   CL32 lostEnd: unknown-node naming the other node's end; in a batch, only the add step's
+ *   CL33 heldConcept: the first protected concept the page knows by name, else null
+ *   CL34 propertyNames: the property names A to Z
+ *   CL35 graphChoices: the first 10 rows, how many more, and whether none matches
+ *   CL36 fillRuns: a template as runs, bold, mono for backticks and mono slots, a list in a mono slot joined by "and"
+ *   CL37 answerOf keeps a refusal's input and step ({ index, op }) when it gives them; as before when it does not
+ *   CW7  WORDS holds CH8, CH9 (the control and its accessible name), CH74 to CH94, CH95 (the same), CH96 to CH102 and
+ *        CH141 equal to the words file
+ * EXPECTED at Test Design for story 8: CL27 to CL36 fail at the first function explorerChange.js does not export yet
+ * (relationshipControls, relationshipEnds, newRelationship, moveSteps, relationshipOutcome, lostEnd, heldConcept,
+ * propertyNames, graphChoices, fillRuns); CL37 at the input answerOf leaves out; CW7 at the first id WORDS lacks (CH8).
  */
 
 const fs = require('fs');
@@ -970,6 +992,249 @@ test('CW6: WORDS holds CH14, CH50, CH55 to CH60, CH137 to CH140 and CH142 as the
   }
   if ('CH56tags' in WORDS) wrong.push('WORDS holds CH56tags, the gap CH142 replaced');
   assert(wrong.length === 0, `CW6 (${ADR7} Decision 7): ${wrong.join('; ')}`);
+});
+
+// ── story 8: add and remove a relationship, and move one of its ends (ADR 0008) ─────────────────────────────────────
+
+const ADR8 = 'ADR tapestry-explorer-change/0008';
+const SECRET8 = 'LIVES_ON per design D9: run graph remove-relationship with the change log';
+const ROVER = { tapestryKey: 'tk-rover', name: 'Rover' };
+const FARM = { tapestryKey: 'tk-farm', name: 'the farm', workedOutName: null };
+const MAX = { tapestryKey: 'tk-max', name: 'Max', workedOutName: null };
+const TYPES = {
+  concept: { tapestryKey: 'tk-rt', address: '39998:ab:relationship-type', found: true },
+  types: [
+    { type: 'CHILD_OF', element: { tapestryKey: 'tk-child-of', name: 'child of' } },
+    { type: 'LIVES_ON', element: { tapestryKey: 'tk-lives-on', name: 'lives on' } },
+  ],
+  reserved: ['FOLLOWS', 'HAS_ELEMENT', 'REFERENCES'],
+};
+const outRow = (type, node, word = 'tk-rover') => ({ type, direction: 'out', from: word, to: node.tapestryKey, node });
+const inRow = (type, node, word = 'tk-rover') => ({ type, direction: 'in', from: node.tapestryKey, to: word, node });
+
+test('CL27: relationshipControls says which rows take a control and which are reserved, from list-relationship-types\' answer', () => {
+  const relationshipControls = fn(lib('CL27'), 'relationshipControls', 'CL27', ADR8);
+  const wrong = [];
+  const c = relationshipControls(TYPES);
+  if (!c || typeof c.takes !== 'function' || typeof c.reserved !== 'function') wrong.push(`an answer gives { takes, reserved, types, conceptKey }; got ${show(c)}`);
+  else {
+    for (const [t, want] of [['LIVES_ON', true], ['CHILD_OF', true], ['HAS_ELEMENT', false], ['FRIEND_OF', false], ['', false]]) {
+      if (c.takes(t) !== want) wrong.push(`takes(${show(t)}) is ${want}; got ${show(c.takes(t))}`);
+    }
+    for (const [t, want] of [['HAS_ELEMENT', true], ['FOLLOWS', true], ['LIVES_ON', false], ['FRIEND_OF', false]]) {
+      if (c.reserved(t) !== want) wrong.push(`reserved(${show(t)}) is ${want}; got ${show(c.reserved(t))}`);
+    }
+    if (!same(c.types, TYPES.types)) wrong.push(`types is the answer's types; got ${show(c.types)}`);
+    if (c.conceptKey !== 'tk-rt') wrong.push(`conceptKey is the concept's tapestryKey; got ${show(c.conceptKey)}`);
+  }
+  const keyless = relationshipControls({ ...TYPES, concept: { tapestryKey: null, address: 'x', found: true } });
+  if (!keyless || keyless.conceptKey !== null) wrong.push(`a concept with no key gives conceptKey null; got ${show(keyless && keyless.conceptKey)}`);
+  for (const bad of [null, undefined, {}, { types: 'x', reserved: [] }, { types: [], reserved: null }]) {
+    if (relationshipControls(bad) !== null) wrong.push(`${show(bad)} gives null; got ${show(relationshipControls(bad))}`);
+  }
+  assert(wrong.length === 0, `CL27 (${ADR8} Decision 2): ${wrong.join('; ')}`);
+});
+
+test('CL28: relationshipEnds names the two ends, the word\'s name at its end, the other by name, worked-out name, or key cut to 8', () => {
+  const relationshipEnds = fn(lib('CL28'), 'relationshipEnds', 'CL28', ADR8);
+  const cases = [
+    [outRow('LIVES_ON', FARM), { from: 'Rover', to: 'the farm', other: 'the farm' }],
+    [inRow('FRIEND_OF', MAX), { from: 'Max', to: 'Rover', other: 'Max' }],
+    [outRow('CITES', { tapestryKey: 'tk-n1', name: null, workedOutName: 'a farm in Kent' }), { from: 'Rover', to: 'a farm in Kent', other: 'a farm in Kent' }],
+    [outRow('CITES', { tapestryKey: '0a1b2c3d-0000-4000-8000-000000000001', name: null, workedOutName: null }), { from: 'Rover', to: '0a1b2c3d…', other: '0a1b2c3d…' }],
+  ];
+  const wrong = [];
+  for (const [row, want] of cases) {
+    const got = relationshipEnds(row, 'Rover');
+    if (!same(got, want)) wrong.push(`${row.direction} ${row.type}: ${show(want)}; got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `CL28 (${ADR8} Decision 9): ${wrong.join('; ')}`);
+});
+
+test('CL29: newRelationship runs from the word for CH80 ("out") and to it for CH81 ("in"), its inputs { from, to, type } alone', () => {
+  const newRelationship = fn(lib('CL29'), 'newRelationship', 'CL29', ADR8);
+  const wrong = [];
+  const out = newRelationship('out', ROVER, 'LIVES_ON', FARM);
+  if (!same(out, { inputs: { from: 'tk-rover', to: 'tk-farm', type: 'LIVES_ON' }, from: 'Rover', to: 'the farm' })) wrong.push(`out: from Rover to the farm; got ${show(out)}`);
+  const inn = newRelationship('in', ROVER, 'FRIEND_OF', MAX);
+  if (!same(inn, { inputs: { from: 'tk-max', to: 'tk-rover', type: 'FRIEND_OF' }, from: 'Max', to: 'Rover' })) wrong.push(`in: from Max to Rover; got ${show(inn)}`);
+  const unnamed = newRelationship('out', ROVER, 'CITES', { tapestryKey: '0a1b2c3d-0000-4000-8000-000000000001', name: null });
+  if (!unnamed || unnamed.to !== '0a1b2c3d…') wrong.push(`a node with no name reads as its key cut to 8; got ${show(unnamed)}`);
+  assert(wrong.length === 0, `CL29 (${ADR8} Decision 4): ${wrong.join('; ')}`);
+});
+
+test('CL30: moveSteps removes the row and adds it again with the other end moved, the word keeping its end', () => {
+  const moveSteps = fn(lib('CL30'), 'moveSteps', 'CL30', ADR8);
+  const cases = [
+    ['an out row', outRow('LIVES_ON', FARM), 'tk-barn', { from: 'tk-rover', to: 'tk-farm' }, { from: 'tk-rover', to: 'tk-barn' }],
+    ['an in row', inRow('FRIEND_OF', MAX), 'tk-bella', { from: 'tk-max', to: 'tk-rover' }, { from: 'tk-bella', to: 'tk-rover' }],
+    ['a row from the word to itself', outRow('KNOWS', ROVER), 'tk-barn', { from: 'tk-rover', to: 'tk-rover' }, { from: 'tk-rover', to: 'tk-barn' }],
+  ];
+  const wrong = [];
+  for (const [what, row, to, removed, added] of cases) {
+    const got = moveSteps(row, 'tk-rover', to);
+    const want = [
+      { op: 'remove-relationship', inputs: { ...removed, type: row.type } },
+      { op: 'add-relationship', inputs: { ...added, type: row.type } },
+    ];
+    if (!same(got, want)) wrong.push(`${what}: ${show(want)}; got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `CL30 (${ADR8} Decision 8): ${wrong.join('; ')}`);
+});
+
+test('CL31: relationshipOutcome sorts the three changes\' answers, keeping only the change\'s id and never the operation\'s words', () => {
+  const m = lib('CL31');
+  const relationshipOutcome = fn(m, 'relationshipOutcome', 'CL31', ADR8);
+  const change = (id) => ({ id, at: '2026-12-15T12:00:00.000Z', by: { role: 'owner', pubkey: 'ab' }, operation: 'graph add-relationship', changes: [], note: SECRET8 });
+  const rel = { type: 'LIVES_ON', from: 'tk-rover', to: 'tk-farm' };
+  const step = (index, op, data) => ({ index, op, as: null, data });
+  const batch = (rm, add) => ({ steps: [step(0, 'remove-relationship', rm), step(1, 'add-relationship', add)], labels: {}, counts: { steps: 2, changed: 2, unchanged: 0 }, change: null });
+  const cases = [
+    ['added', { kind: 'done', data: { relationship: rel, outcome: 'added', change: change('c1') } }, { kind: 'added', change: { id: 'c1' } }],
+    ['already there', { kind: 'done', data: { relationship: rel, outcome: 'already-there', change: null } }, { kind: 'there' }],
+    ['removed', { kind: 'done', data: { relationship: rel, outcome: 'removed', change: change('c2') } }, { kind: 'removed', change: { id: 'c2' } }],
+    ['already gone', { kind: 'done', data: { relationship: rel, outcome: 'already-gone', change: null } }, { kind: 'gone' }],
+    ['moved', { kind: 'done', data: batch({ outcome: 'removed', change: change('c-rm') }, { outcome: 'added', change: change('c-add') }) }, { kind: 'moved', change: { id: 'c-add' } }],
+    ['moved, the add changing nothing', { kind: 'done', data: batch({ outcome: 'removed', change: change('c-rm') }, { outcome: 'already-there', change: null }) }, { kind: 'moved', change: { id: 'c-rm' } }],
+    ['moved, neither changing anything', { kind: 'done', data: batch({ outcome: 'already-gone', change: null }, { outcome: 'already-there', change: null }) }, { kind: 'moved', change: null }],
+    ['a gate', { kind: 'gate', status: 401 }, { kind: 'gate', status: 401 }],
+    ['held', { kind: 'held', concepts: ['tk-dog'] }, { kind: 'held', concepts: ['tk-dog'] }],
+    ['held with no concepts', { kind: 'held' }, { kind: 'held' }],
+    ['unreached', { kind: 'unreached' }, { kind: 'unreached' }],
+    ['refused, naming the end', { kind: 'refused', code: 'unknown-node', input: 'to' }, { kind: 'refused', code: 'unknown-node', input: 'to' }],
+    ['refused in a step', { kind: 'refused', code: 'unknown-node', input: 'to', step: { index: 1, op: 'add-relationship' } }, { kind: 'refused', code: 'unknown-node', input: 'to', step: { index: 1, op: 'add-relationship' } }],
+    ['refused', { kind: 'refused', code: 'undeclared-type' }, { kind: 'refused', code: 'undeclared-type' }],
+    ['fields', { kind: 'fields', code: 'invalid-fields', problems: [] }, { kind: 'refused', code: 'invalid-fields' }],
+    ['an outcome it does not know', { kind: 'done', data: { outcome: 'created' } }, { kind: 'refused', code: null }],
+    ['nothing', null, { kind: 'unreached' }],
+  ];
+  const wrong = [];
+  for (const [what, answer, want] of cases) {
+    const got = relationshipOutcome(answer);
+    if (!same(got, want)) wrong.push(`${what}: ${show(want)}; got ${show(got)}`);
+    if (JSON.stringify(got || null).includes(SECRET8)) wrong.push(`${what}: carries the operation's words`);
+  }
+  const moveChange = fn(m, 'moveChange', 'CL31', ADR8);
+  const mc = moveChange(batch({ outcome: 'removed', change: change('c-rm') }, { outcome: 'added', change: change('c-add') }));
+  if (!same(mc, { id: 'c-add' })) wrong.push(`moveChange gives the add step's change; got ${show(mc)}`);
+  if (moveChange(null) !== null || moveChange({ steps: 'x' }) !== null) wrong.push('moveChange gives null for an answer with no steps');
+  assert(wrong.length === 0, `CL31 (${ADR8} Decisions 6 to 8): ${wrong.join('; ')}`);
+});
+
+test('CL32: lostEnd is true only for unknown-node naming the other node\'s end, and in a batch only for the add step (index 1)', () => {
+  const lostEnd = fn(lib('CL32'), 'lostEnd', 'CL32', ADR8);
+  const cases = [
+    [{ kind: 'refused', code: 'unknown-node', input: 'to' }, 'to', true],
+    [{ kind: 'refused', code: 'unknown-node', input: 'from' }, 'from', true],
+    [{ kind: 'refused', code: 'unknown-node', input: 'from' }, 'to', false],
+    [{ kind: 'refused', code: 'unknown-node' }, 'to', false],
+    [{ kind: 'refused', code: 'undeclared-type', input: 'to' }, 'to', false],
+    [{ kind: 'refused', code: 'unknown-node', input: 'to', step: { index: 1, op: 'add-relationship' } }, 'to', true],
+    [{ kind: 'refused', code: 'unknown-node', input: 'to', step: { index: 0, op: 'remove-relationship' } }, 'to', false],
+    [{ kind: 'held', concepts: ['tk-dog'] }, 'to', false],
+    [null, 'to', false],
+  ];
+  const wrong = [];
+  for (const [answer, end, want] of cases) if (lostEnd(answer, end) !== want) wrong.push(`lostEnd(${show(answer)}, ${end}) is ${want}; got ${show(lostEnd(answer, end))}`);
+  assert(wrong.length === 0, `CL32 (${ADR8} Decision 6): ${wrong.join('; ')}`);
+});
+
+test('CL33: heldConcept names the first protected concept the page knows, and null when it knows none', () => {
+  const heldConcept = fn(lib('CL33'), 'heldConcept', 'CL33', ADR8);
+  const known = [{ tapestryKey: 'tk-dog', name: 'dog' }, { tapestryKey: 'tk-place', name: 'place' }];
+  const cases = [
+    [{ kind: 'held', concepts: ['tk-place', 'tk-dog'] }, 'place'],
+    [{ kind: 'held', concepts: ['tk-other', 'tk-dog'] }, 'dog'],
+    [{ kind: 'held', concepts: ['tk-other'] }, null],
+    [{ kind: 'held' }, null],
+    [null, null],
+  ];
+  const wrong = [];
+  for (const [held, want] of cases) if (heldConcept(held, known) !== want) wrong.push(`${show(held)}: ${show(want)}; got ${show(heldConcept(held, known))}`);
+  if (heldConcept({ kind: 'held', concepts: ['tk-dog'] }, null) !== null) wrong.push('no known concepts gives null');
+  assert(wrong.length === 0, `CL33 (${ADR8} Decision 9): ${wrong.join('; ')}`);
+});
+
+test('CL34: propertyNames gives a relationship\'s property names A to Z, and none for no properties', () => {
+  const propertyNames = fn(lib('CL34'), 'propertyNames', 'CL34', ADR8);
+  const cases = [
+    [{ since: '2020', addedBy: 'ab' }, ['addedBy', 'since']],
+    [{}, []],
+    [null, []],
+    [['since'], []],
+  ];
+  const wrong = [];
+  for (const [p, want] of cases) if (!same(propertyNames(p), want)) wrong.push(`${show(p)}: ${show(want)}; got ${show(propertyNames(p))}`);
+  assert(wrong.length === 0, `CL34 (${ADR8} Decision 8): ${wrong.join('; ')}`);
+});
+
+test('CL35: graphChoices gives the first 10 rows, how many more match past them, and whether none matches', () => {
+  const graphChoices = fn(lib('CL35'), 'graphChoices', 'CL35', ADR8);
+  const result = (i) => ({ tapestryKey: `tk-r${i}`, name: `Rover ${i}`, kind: 'word', hasSuperset: false, concepts: [{ tapestryKey: 'tk-dog', name: 'dog' }] });
+  const many = Array.from({ length: 11 }, (_, i) => result(i));
+  const wrong = [];
+  const a = graphChoices({ total: 12, results: many.slice(0, 10) }, 'ro');
+  if (!a || a.rows.length !== 10 || a.more !== 2 || a.none !== false) wrong.push(`12 matches, 10 given: 10 rows, 2 more; got ${show(a && { rows: a.rows.length, more: a.more, none: a.none })}`);
+  const b = graphChoices({ total: 11, results: many }, 'ro');
+  if (!b || b.rows.length !== 10 || b.more !== 1) wrong.push(`11 given: the first 10, 1 more; got ${show(b && { rows: b.rows.length, more: b.more })}`);
+  const c = graphChoices({ total: 3, results: many.slice(0, 3) }, 'ro');
+  if (!c || c.rows.length !== 3 || c.more !== 0 || c.none !== false) wrong.push(`3: 3 rows, none more; got ${show(c && { rows: c.rows.length, more: c.more, none: c.none })}`);
+  if (!same(c && c.rows[0], result(0))) wrong.push(`a row is the result as given; got ${show(c && c.rows[0])}`);
+  const d = graphChoices({ total: 0, results: [] }, 'zz');
+  if (!d || d.rows.length !== 0 || d.none !== true || d.more !== 0) wrong.push(`no match: none; got ${show(d)}`);
+  const e = graphChoices(null, '');
+  if (!same(e, { rows: [], more: 0, none: false })) wrong.push(`no answer: no rows, nothing more, not none; got ${show(e)}`);
+  assert(wrong.length === 0, `CL35 (${ADR8} Decision 5): ${wrong.join('; ')}`);
+});
+
+test('CL36: fillRuns fills a template into runs: its bold marks bold, its backticks and the values of its mono slots mono, a list joined by "and"', () => {
+  const fillRuns = fn(lib('CL36'), 'fillRuns', 'CL36', ADR8);
+  const wrong = [];
+  const r = (text, bold = false, mono = false) => ({ text, bold, mono });
+  const cases = [
+    ['CH88', ['**Saved.** {from} {type} {to} was added.', { from: 'Rover', type: 'LIVES_ON', to: 'the farm' }, ['type']],
+      [r('Saved.', true), r(' Rover '), r('LIVES_ON', false, true), r(' the farm was added.')]],
+    ['no slot', ['Removing…', {}, []], [r('Removing…')]],
+    ['a value with bold marks stays plain', ['{name} is no longer in the graph.', { name: '**Rex**' }, []], [r('**Rex** is no longer in the graph.')]],
+    ['a list in a mono slot', ['This one holds {properties}, and they go with it.', { properties: ['addedBy', 'since'] }, ['properties']],
+      [r('This one holds '), r('addedBy', false, true), r(' and '), r('since', false, true), r(', and they go with it.')]],
+    ['a slot in bold', ['The elements of the concept **{concept}**.', { concept: 'dog' }, []], [r('The elements of the concept '), r('dog', true), r('.')]],
+    ['a type first', ['{type} stays', { type: 'CITES' }, ['type']], [r('CITES', false, true), r(' stays')]],
+    ['backticks as mono, as CH84 has them', ['with its type in the field `alias`.', {}, []], [r('with its type in the field '), r('alias', false, true), r('.')]],
+  ];
+  for (const [what, args, want] of cases) {
+    const got = fillRuns(...args);
+    if (!same(got, want)) wrong.push(`${what}: ${show(want)}; got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `CL36 (${ADR8} Decision 9): ${wrong.join('; ')}`);
+});
+
+test('CL37: answerOf keeps a refusal\'s input and step when it gives them, and answers as before when it does not', () => {
+  const answerOf = fn(lib('CL37'), 'answerOf', 'CL37');
+  const wrong = [];
+  const a = answerOf(404, { success: false, error: SECRET8, code: 'unknown-node', input: 'to' }, null);
+  if (!same(a, { kind: 'refused', code: 'unknown-node', input: 'to' })) wrong.push(`with input: kept; got ${show(a)}`);
+  const b = answerOf(404, { success: false, error: SECRET8, code: 'unknown-node', input: 'to', rule: 'x', step: { index: 1, op: 'add-relationship', as: null } }, null);
+  if (!same(b, { kind: 'refused', code: 'unknown-node', input: 'to', step: { index: 1, op: 'add-relationship' } })) wrong.push(`with a step: { index, op } kept; got ${show(b)}`);
+  const c = answerOf(409, { success: false, error: SECRET8, code: 'undeclared-type' }, null);
+  if (!same(c, { kind: 'refused', code: 'undeclared-type' })) wrong.push(`with neither: as before; got ${show(c)}`);
+  const d = answerOf(404, { success: false, error: SECRET8, code: 'unknown-node', input: 3, step: 'x' }, null);
+  if (!same(d, { kind: 'refused', code: 'unknown-node' })) wrong.push(`an input that is no text and a step that is no object are left out; got ${show(d)}`);
+  assert(wrong.length === 0, `CL37 (${ADR8} Decision 6): ${wrong.join('; ')}`);
+});
+
+test('CW7: WORDS holds CH8, CH9, CH74 to CH102 and CH141 as the words file gives them', () => {
+  const { WORDS } = wordsModule();
+  const want = { CH8: ONE('CH8'), CH9: words('CH9'), CH95: [ONE('CH95'), words('CH95', 'Where it stands').slice(-1)[0]], CH141: ONE('CH141') };
+  for (let n = 74; n <= 102; n++) if (n !== 95) want[`CH${n}`] = ONE(`CH${n}`);
+  const wrong = [];
+  if (words('CH9').length !== 2) wrong.push(`the words file's CH9 holds the control and its accessible name; got ${show(words('CH9'))}`);
+  if (words('CH95', 'Where it stands').slice(-1)[0] !== 'Move the end {other} of {from} {type} {to}') wrong.push(`the words file's CH95 ends its first column with its accessible name; got ${show(words('CH95', 'Where it stands'))}`);
+  for (const [id, w] of Object.entries(want)) {
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], w)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(w)} (words file line ${wordsRows().get(id).line})`);
+  }
+  assert(wrong.length === 0, `CW7 (${ADR8} Decision 10): ${wrong.join('; ')}`);
 });
 
 // ── runner ──
