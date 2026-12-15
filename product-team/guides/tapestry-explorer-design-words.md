@@ -751,6 +751,9 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH138 | the toast after a word was deleted, on its concept's page, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} was deleted." | {name}: the word's name |
 | CH139 | after CH138's sentence, when the word's letter stays where it was sent | "Its letter stays where it was sent, so importing that letter again would make {name} again." | as above |
 | CH140 | the toast when the word was already deleted (`already-gone`), followed by "Close" (CH64) | "Nothing changed. {name} was already deleted." | as above |
+| CH141 | CH87 before all three parts are chosen, disabled | "Add the relationship" | none |
+| CH142 | the row of a delete confirm card that counts the tags that go | "1 tag" · "{n} tags", followed by the tags' names when the dry run gives them: "1 tag: pet" | {n}: the tag count |
+| CH143 | the caption of the chooser of a concept's superset and sets (CH104, CH114, CH129) | "The sets of the concept **{concept}**, and its superset." | {concept}: the concept |
 
 **First-version strings in Phase 2.** For a reader who sees change controls, three strings take these forms.
 
