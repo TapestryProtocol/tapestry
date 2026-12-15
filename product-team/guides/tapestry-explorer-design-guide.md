@@ -3017,7 +3017,7 @@ The owner has settled one point, and it stands here so that the record is whole:
 
 This section adds to the guide. It changes nothing above it except principle 1 and the four strings named under "Strings that change". Every rule above still binds a screen that changes the graph: one accent, no icon kit, 44 px targets, the 2 px focus outline, Light and Dark, no motion, tokens only.
 
-**Where the screens are.** Ten screens stand on their own canvas, "Tapestry Explorer: changing the graph, the shared pieces": https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd. The folder [tapestry-explorer-wireframes-phase2](./tapestry-explorer-wireframes-phase2/) beside this guide holds a copy of each screen's file. The screens use the Explorer's own token files, `explorer-tokens.css` and `explorer-own-tokens.css`, as the built Explorer does. An eleventh screen, [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionOptional.dc.html), came with the design addition of 2026-12-15 ("A required description, made optional"). It stands in the folder and is not yet on the canvas. Three more, [Relationships](./tapestry-explorer-wireframes-phase2/Relationships.dc.html), [Sets](./tapestry-explorer-wireframes-phase2/Sets.dc.html) and [MoveElement](./tapestry-explorer-wireframes-phase2/MoveElement.dc.html), came with the design addition of the same day for relationships, sets and moving an element, and stand there too.
+**Where the screens are.** Ten screens stand on their own canvas, "Tapestry Explorer: changing the graph, the shared pieces": https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd. The folder [tapestry-explorer-wireframes-phase2](./tapestry-explorer-wireframes-phase2/) beside this guide holds a copy of each screen's file. The screens use the Explorer's own token files, `explorer-tokens.css` and `explorer-own-tokens.css`, as the built Explorer does. An eleventh screen, [DescriptionOptional](./tapestry-explorer-wireframes-phase2/DescriptionOptional.dc.html), came with the design addition of 2026-12-15 ("A required description, made optional"). It stands in the folder and is not yet on the canvas. Three more, [Relationships](./tapestry-explorer-wireframes-phase2/Relationships.dc.html), [Sets](./tapestry-explorer-wireframes-phase2/Sets.dc.html) and [MoveElement](./tapestry-explorer-wireframes-phase2/MoveElement.dc.html), came with the design addition of the same day for relationships, sets and moving an element, and stand there too. [PlaceInConcept](./tapestry-explorer-wireframes-phase2/PlaceInConcept.dc.html) came with the design addition for placing a word in a concept and taking it out (Loom A12.7), and stands there too.
 
 **Where the words are.** The new strings stand in the words file under the family CH (section 4.9 there). This section cites them by id.
 
@@ -3382,6 +3382,53 @@ Everything in "Keyboard, focus and names" and "A narrow window" holds here. In p
 - Under 1024 px a row's controls fall under the row's text, at its left edge, still 44 px high. At 760 px nothing scrolls sideways.
 - Light and Dark draw the same states with the same words. No new color and no new token.
 
+### Placing a word in a concept, and taking it out (A12.7)
+
+**Status:** design addition for review, 2026-12-15. Story 9 of the change epic, "Place a word in a concept, and take it out" (`engineering-team/stories/tapestry-explorer-change/9-place-a-node.md`, Loom A12.7), with the owner's answers to its questions 1 to 4. The words are CH220 to CH244 in the words file, section 4.9. Decisions 33 to 37 below list the calls. Screen: [PlaceInConcept](./tapestry-explorer-wireframes-phase2/PlaceInConcept.dc.html), in the folder; its strip switches between twelve states, Light and Dark, and 1440, 900 and 760 px.
+
+Both controls stand in the card "Concepts {name} is an element of" (X134), as "Where a change control sits" places them: "Add {name} to a concept" (CH5) at the right end of the head, and "Remove {name} from {concept}" (CH6) at the right end of each concept's line (X135 or L19), after the set's "Move {name} to another set" (CH11) of "Moving an element". The add's form takes story 15's looks for every form: inputs and buttons at most 480 px wide, 16 px between items, a 16 px semibold title.
+
+#### Which lines carry "Remove"
+
+- A line whose take-out `remove-from-concept` refuses every time has no CH6: the concept **word**, a concept whose elements another operation makes, and, after a first refusal by a rule (below), the line that refusal named.
+- **The last concept.** When one concept is the only one the word is an element of (**word** aside), its line has no CH6. Under the line's text stands CH241, which says so before anything is sent, followed by "Add {name} to a concept" (CH5), which opens the add card, and "Delete {name}…" (CH14), which opens the delete confirmation of "Deleting a node". CH14 shows only where it stands on the title row too; until A12.14 is built, CH5 stands alone (story 9, question 3). Look: `body-small` in the body color, 4 px under the line's text, at most the prose width; the controls on the next row, the first flush with the sentence's left edge. No ground, no edge, no red (decision 35).
+- When the word is added to a second concept, the sentence goes and both lines carry CH6. Main, MoveElement and Refused draw Rover in **dog** alone with CH6; this addition replaces that control with CH241, and Refused stays as the fallback when the graph answers `last-concept` anyway.
+
+#### The add card
+
+"Add {name} to a concept" opens a card in place at the top of the card, under its head and above the lines (decision 33): the box of "Moving an element" (1 px hairline, `--radius-lg`, 16 px padding, 16 px in from the lines' right edge), with 16 px between items. The control that opened it takes the body color and semibold, `aria-expanded="true"`; pressing it again closes the card, as Cancel does. Top to bottom:
+
+1. The title CH220, 16 px semibold. Focus goes to the first control under it.
+2. For another author's word, CH221 (story 9, question 4).
+3. "The concept" (CH222), a visible label over a secondary button that reads CH223 until a concept is chosen, then the concept's name. It opens the chooser of "The chooser", listing the graph's concepts by name, each with its tapestryKey cut to 8 characters (decision 34). It leaves out every concept the word is an element of, **word**, and the concepts whose elements another operation makes. Caption CH224. Past 8 rows the list scrolls inside the chooser, at 352 px high. While it reads: the caption "Reading the concepts of this graph…" (X85) over still bars. A failed read: "The Explorer could not read the concepts of this graph." (X43) with "Try again" (X33). With nothing to list: CH225 stands in the button's place, and only "Cancel" shows. A filter that matches nothing: CH226.
+4. Once a concept is chosen, "{name} goes directly in" (CH227) over a secondary button that reads the concept's superset, chosen at once, and opens the chooser of a concept's superset and sets (caption CH143; the superset's row carries "superset", X183).
+5. Once a concept is chosen, the line CH228 says the add.
+6. The filled button: CH229, disabled and in its second form until a concept is chosen; then "Cancel" (CH27).
+
+- **Adding.** The filled button reads CH230, and every control of the card is disabled, the head's CH5 too, until the answer.
+- **Added** (`added`). The card closes, the card reads the graph again with the new concept's line in its place, the kind line follows (K5 or K6), and the toast reads CH72 with "See the change" (CH34) and "Close" (CH64); no "Open {name}". Focus returns to the control that opened the card, or to the card's title when that control is gone (decision 37).
+- **Already an element** (`already-element`). The card closes, the card reads the graph again, and the toast reads CH235 with "Close" alone, its accessible name CH240.
+- **Fields that need a change** (`invalid-fields`, `value-not-allowed`). The panel "Not saved" (CH43) with CH73 under the card's title. Under the set button, the caption CH231 over the chosen concept's fields, each problem under its input by "Fields that need a change" (CH45, a 2 px body-color edge, `aria-invalid`, `aria-describedby`); focus on the first. The concept and the set stay chosen. No "Add anyway".
+- **Name in use** (`name-in-use`). The panel's title CH232, its sentence CH233, and the text control CH234, which opens the other element. The concept and the set stay chosen, so the reader may choose another.
+- **Others.** `protected-concept`: CH47. The Explorer could not reach the graph: CH52 with "Try again". Any other code: CH43 and CH54, with CH53.
+
+#### Taking out
+
+"Remove {name} from {concept}" asks nothing first ("Confirm before a destructive change"; story 9, question 2).
+
+- **Removing.** The control reads CH236 in `--text-muted` with `aria-disabled="true"`, so focus stays on it; the card's other controls take `aria-disabled="true"` until the answer.
+- **Removed** (`removed`). The card reads the graph again, the line is gone, the kind line follows, and focus moves to the card's title. The toast reads CH237, then CH238 when the word held a field value for that concept besides name and slug, naming the fields in mono, with "See the change" (CH34) and "Close" (CH64) (decision 36). When one concept is left, its line now shows CH241.
+- **Already removed** (`already-removed`). The card reads the graph again, and the toast reads CH239 with "Close" alone (CH240).
+- **Refused.** A failure panel under the lines, where Refused draws it, titled with CH48's title ("{name} is still an element of {concept}"):
+  - `firmware-membership`: CH242; `author-claim`: CH243. No control, and that line shows no CH6 from then on, since the same press would be refused the same way.
+  - `other-concept`: CH244, with "Remove {name} from {other}" (CH6) as its way on.
+  - `last-concept` (another reader took the word out of its other concept meanwhile): CH48 as Refused draws it, and the card reads the graph again.
+  - `protected-concept`, an unreached graph and any other code: as in the add, under the title CH43.
+
+#### Keyboard, focus, narrow width, Light and Dark
+
+"Relationships, sets and moving an element" holds here. A line's controls stand in the tab order after its links: "Move" before "Remove", and CH241's two controls after the line's text. CH6's words name the word and the concept, so it needs no other accessible name. Under 1024 px (the Explorer's one narrow rule, `max-width: 1023px`) a line's control falls under its text, flush at its left edge, still 44 px high, and the add card's buttons and choosers take the card's width up to 480 px. At 760 px nothing scrolls sideways, and the toast wraps its sentence over its controls. Light and Dark draw the same states with the same words and no new color or token; nothing is red but a failure panel.
+
 ### Keyboard, focus and names
 
 - A form's first input takes focus when the form opens. On Cancel or a save, focus returns to the control that opened the form.
@@ -3405,7 +3452,7 @@ Four strings of the first version say that the Explorer only reads. From Phase 2
 | X97 | "… The Explorer cannot change this." | CH62 |
 | X108 | elements are added on the Dashboard, outside the Explorer | CH63 |
 | X196 | Advanced only reads | unchanged. Advanced stays read-only in Phase 2. |
-| X134 | "Which concepts it belongs to" | "Concepts {name} is an element of", for every reader, from now on. The built card (`ui/src/pages/explorer/WordConcepts.jsx`) changes with task A12.7. |
+| X134 | "Which concepts it belongs to" | "Concepts {name} is an element of", for every reader, from now on. The built card (`ui/src/pages/explorer/WordConcepts.jsx`) has read so since story 4 of the change epic; task A12.7 adds its controls and changes no words of it. |
 
 ### What this round does not design
 
@@ -3443,3 +3490,13 @@ Four strings of the first version say that the Explorer only reads. From Phase 2
 19. **Deleting a set never takes its other relationships with it.** Recommended: the Explorer sends no `withLinks`, and the blocked card names them (CH125), to be removed from the set's Relationships tab. A delete that takes relationships the reader has not seen breaks principle 1's "the Explorer shows what the operation will do".
 20. **One "Move {name} to another set" for each set the word is directly in.** Recommended: `move-element` names the set it leaves, so the control stands beside it. Moving a word to another concept stays with "Concepts {name} is an element of" (task A12.7): add it to the new concept, then take it out of the old.
 21. **After a delete, the concept's page.** Recommended: the Explorer opens the Elements tab of the first concept the word was an element of, where the reader sees the word gone, and the toast links the change entry. The alternative, the whole graph's Concepts table, loses the reader's place.
+
+**The design addition of 2026-12-15 for placing a word in a concept and taking it out** (Loom A12.7, story 9 of the change epic). It builds on the owner's answers to the story's questions 1 to 4. For review.
+
+33. **The add card stands at the top of the card, and its control stays, pressed.** Recommended: under the card's head and above the lines, as every new thing's form opens above what is there, so the lines under it show which concepts the word is already an element of. The opening control takes the body color and semibold, as "Move {name} to another set" does in the same card, because two controls open this card (the head's and the last-concept line's) and the reader sees which one did. The alternative, hiding the control as "New element" hides, would leave the head bare while the card is open.
+34. **The concept chooser lists the concepts, it does not look them up.** Recommended: the list of "The chooser", with its filter, leaving out the concepts the word is an element of and those the operation refuses every time, so every row works. A graph holds tens of concepts that take words, not thousands of nodes, and a reader adding a word may not remember a concept's exact name. Past 8 rows the list scrolls inside the chooser. The alternative is the chooser over the whole graph (decision 13), which shows nothing until the reader types.
+35. **The last concept is said in a plain line, not a panel.** Recommended: CH241 under the line's text, in the look of CH18's line, with no ground, edge or red. Nothing has failed: the line states a rule before any press, and red belongs to a failure (principle 5). The failure panel of Refused stays for the case the graph answers `last-concept` anyway.
+36. **The take-out's toast names the field values that went.** Recommended, as the owner decided for question 2: no question first, and CH238 after CH237 names the fields, in mono, whose values went with the membership, saying the change entry keeps them. A word whose section held only its name and slug gets CH237 alone.
+37. **Focus after an add goes back where it came from.** Recommended: to the control that opened the card, by the shared rule; when that control is gone (the last-concept line's "Add {name} to a concept", gone because the concept is no longer the last), to the card's title. After a take-out, to the card's title, since the line is gone.
+
+**Decided by the owner, 2026-12-15:** decisions 33 to 37 as recommended.
