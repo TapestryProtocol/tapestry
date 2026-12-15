@@ -47,6 +47,7 @@
  *                                        the relationship events found through the relationship concept (Amendment 2,
  *                                        item 4)
  *   NODE, CONCEPT_KEYS, LETTERS          the answers' schemas
+ *   MENDS                                what mends each kind of letter LETTERS names, for an answer's note
  *   the refusals the two operations declare, and their words (Decision 17), each operation's own not-installed and
  *   no-superset among them (Amendment 2, item 7); say.memberMisfit, what add-to-concept adds to a member's misfit
  *   (Amendment 4, item 1); say.tolerateWayOn and say.toleratedNote, its words for tolerate (ADR dlist-watchlist/0001
@@ -219,9 +220,11 @@ const CONCEPT_KEYS = Object.freeze({
     },
   },
 });
+/** What mends each kind of letter in LETTERS, for an answer's note: the node's own, and a relationship event. */
+const MENDS = "For the node's own letter, export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did; export retract (to come) is what takes a relationship event back.";
 const LETTERS = Object.freeze({
   type: 'array',
-  description: "The instance's own letters that still state a removed membership: the node's own letter, for one of the instance's own nodes that has one, and each relationship event of the instance's own that names a removed pair, found among the relationship concept's elements, through its class thread. One signed since the last firmware reinstall, as one today's add-to-set has just signed, can be missing until a reinstall wires it into that concept. export nostr is what sends letters that match",
+  description: "The instance's own letters that still state a removed membership: the node's own letter, for one of the instance's own nodes that has one, and each relationship event of the instance's own that names a removed pair, found among the relationship concept's elements, through its class thread. One signed since the last firmware reinstall, as one today's add-to-set has just signed, can be missing until a reinstall wires it into that concept. For the node's own letter, export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did; a relationship event stays until export retract (to come) takes it back",
   items: {
     type: 'object',
     required: ['address', 'says'],
@@ -638,13 +641,13 @@ async function ownLetters(read, { facts, kept, removed, tags, sections, authors 
   const out = [];
   if (kept === 'json-tag' && facts.hasLetter && facts.uuid) {
     const what = [...tags.map((t) => `its ${t.type} tag names ${t.value}`), ...sections.map((k) => `it has a ${k} section`)];
-    out.push({ address: facts.uuid, says: `it still states a membership this call took out${what.length ? `: ${what.join('; ')}` : ''}. export nostr is what sends a letter that matches` });
+    out.push({ address: facts.uuid, says: `it still states a membership this call took out${what.length ? `: ${what.join('; ')}` : ''}. export nostr sends a letter that matches when the assistant signed this one, and answers owner-signed and leaves it as it is when the owner did` });
   }
   const from = [...new Set(removed.map((w) => w.uuid).filter((u) => typeof u === 'string' && u))];
   if (facts.uuid && from.length) {
     for (const r of await relationshipEvents(read, { from, to: facts.uuid, authors })) {
       if (out.some((l) => l.address === r.address)) continue;
-      out.push({ address: r.address, says: `it names ${r.from} ${TERM} ${facts.uuid}, a membership the graph no longer has. Nothing makes an edge from it again; export nostr is what sends letters that match` });
+      out.push({ address: r.address, says: `it names ${r.from} ${TERM} ${facts.uuid}, a membership the graph no longer has. Nothing makes an edge from it again; export retract (to come) is what takes a letter back` });
     }
   }
   return out;
@@ -653,7 +656,7 @@ async function ownLetters(read, { facts, kept, removed, tags, sections, authors 
 module.exports = {
   UNKNOWN_NODE, TAG_NODE, MADE_ELSEWHERE_ADD, MADE_ELSEWHERE_REMOVE, MADE_ELSEWHERE_FROM_CONCEPT, UNREADABLE_JSON, NAME_IN_USE, FIRMWARE_MEMBERSHIP, AUTHOR_CLAIM, OTHER_CONCEPT,
   NOT_INSTALLED_ADD, NOT_INSTALLED_REMOVE, NO_SUPERSET_ADD, NO_SUPERSET_REMOVE,
-  NODE, CONCEPT_KEYS, LETTERS,
+  NODE, CONCEPT_KEYS, LETTERS, MENDS,
   say, nodeOf, keysOf, keptIn, theNode, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, readNode, tagsOf, jsonOf, jsonFrom, jsonRead, nodesWithJson,
   isElementLink, waysIn, reaches, firmwareMembership, authorClaim, relationshipEvents, ownLetters,
 };

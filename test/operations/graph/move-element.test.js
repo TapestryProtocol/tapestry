@@ -348,7 +348,10 @@ test('ME4 [AC1, AC6, Decisions 9 and 10]: taking it back up: Shelved from show b
   const own = letters.find((l) => l.address === uuidOf(before, k.shelved));
   assert(own && own.says.includes(showUuid), `its own letter's words say which n names from (Decision 10); got ${show(own)}`);
   assert(C.node(g, k.relShelved) && show(C.tagArrays(g, k.relShelved)) === show(C.tagArrays(before, k.relShelved)), 'the relationship event stays as it was, reported');
-  assert(/export nostr/i.test(String(d.note)), `the note says the letter differs until export nostr; got ${show(d.note)}`);
+  assert(/export nostr/.test(own.says) && /owner-signed/.test(own.says), `its own letter's words say export nostr sends one that matches for a letter the assistant signed, and answers owner-signed for one the owner signed; got ${show(own)}`);
+  const rel = letters.find((l) => l.address === uuidOf(before, k.relShelved));
+  assert(rel && /export retract \(to come\)/.test(rel.says) && !/export nostr/.test(rel.says), `the relationship event's words say export retract (to come) takes it back, not export nostr; got ${show(rel)}`);
+  assert(/export nostr/.test(String(d.note)) && /owner-signed/.test(String(d.note)) && /export retract \(to come\)/.test(String(d.note)), `the note says what mends each: export nostr for the node's own letter the assistant signed, owner-signed for the owner's, export retract (to come) for a relationship event; got ${show(d.note)}`);
 });
 
 test('ME5 [AC1, AC6, Decisions 9 and 10]: set to set: Hopper\'s n tags follow it; a cached own node reports cacheOutOfDate; its letter is out of date', async () => {
