@@ -72,6 +72,8 @@ The Explorer writes through `update-node`, which changes one section of a word's
 
 **Decided by the owner, 2026-12-15:**
 
+**Widened by the owner, 2026-12-15 (ADR 0010, owner decision 5):** a word made through the new-element form (create-element) or added to a concept (add-to-concept) also has its stored Tapestry JSON brought in line right after the write, so it opens without a "no JSON" Fails mark. Tested like the edit's refresh.
+
 1. **Another author's word: follow the operation.** "Edit" shows on another author's word, or a firmware element, only when seen from a concept whose section the instance keeps beside it. Otherwise no control shows, and a sentence says why *(design addition)*. `update-node` stays as ADR `dlist-watchlist/0002` decided: a section the author's letter holds stays theirs.
 2. **Split.** The new field, with its two writes and its design gaps, moves to story 17, "Add a field from a word" (Loom A12.8, part 2 of 2). This story keeps the edit.
 3. **The cached copy is fixed here.** A saved edit shows at once. After the write, the edit brings that word's cached Tapestry JSON in line with what it saved, rather than waiting for Loom A10.20.c. This story sets the requirement (acceptance criterion 4); how it is met is the Architect's.
