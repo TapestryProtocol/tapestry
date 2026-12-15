@@ -24,6 +24,7 @@
 | AC7 | `PG10: without --all-pages a paged operation sends one request and prints the instance's answer as it came, its cursor included` | `test/external-cli.test.js` | integration |
 | AC9 | `PG11: help, the set-up page, a paged operation's --help and the README name --all-pages and --max-pages; the paging table's default is 1000` | `test/external-cli.test.js` | integration |
 | AC9 | `SK3: the skill and the CLI agree` (extended): the skill names `--all-pages` and `--max-pages <n>`, and a command it shows steps over `--all-pages` as a flag with no value | `test/external-cli.test.js` | unit |
+| AC9 | `HM19` and `HM20` (a row added): the span `--all-pages` in "A node in more than one concept" has a row of a new kind, `flag`, held to the CLI's paging table | `test/operations/help-matches-answers.test.js` | unit |
 | AC8 | `XA1: one --all-pages call returns every page of whole-graph graph list-misfits at limit 1, one request a page, each page equal to a hand-made loop's, the last with its totals` | `test/operations/all-pages-agent-through-cli.test.js` | integration |
 | AC10 | `K10` and `K13` (unchanged) hold `parseFlags` and `resolveValues` to the internal command's; `git diff --stat origin/staging...HEAD -- src bin` prints nothing | `test/external-cli.test.js`; the review's diff check | unit; review |
 
