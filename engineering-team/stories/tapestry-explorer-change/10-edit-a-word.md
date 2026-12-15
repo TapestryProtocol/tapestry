@@ -101,5 +101,5 @@ The design round (Loom A12.1) gives this story its control, its form, its choose
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-change/10-edit-a-word.test-plan.md`
 - Review: (filled in after Review phase)

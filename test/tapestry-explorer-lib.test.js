@@ -278,6 +278,10 @@ test('W2: every string anywhere in WORDS appears among the quoted strings of its
       .replace('{n} fields do not fit', '1 field does not fit')
       .replace('Under each of those fields is', 'Under that field is')
       .replace('Change the {n} fields', 'Change the field'),
+    // ADR tapestry-explorer-change/0010 Decision 10 (owner decision 3, worded 2026-12-15): CH44's form for an edit, said
+    // of one field. The words file holds it in CH44's "Fill slots" cell, its first quoted string, which W2 does not read
+    // as shown words. test/tapestry-explorer-edit-word-lib.test.js EW-W2 holds it the same way.
+    CH44oneEdit: () => quoted(wordsFile().rows.get('CH44').cells['Fill slots'])[0],
     // ADR tapestry-explorer-change/0005 Decision 3: the frame of a row's line in the box under Name, which has no id in
     // the words file, quoted from the NameTaken drawing ("Word · an element of dog · made by 9a410c3d… · 0a1b2c3d…").
     // test/tapestry-explorer-change-lib.test.js CW4 holds it the same way.

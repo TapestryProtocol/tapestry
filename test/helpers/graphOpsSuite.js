@@ -117,11 +117,21 @@ function strayStores(dir) {
   return found.sort();
 }
 
-/** Run the harness on `spec` in a child process; { child, data, dir }. */
+/**
+ * Run the harness on `spec` in a child process; { child, data, dir }.
+ *
+ * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decisions 1 and 2, Consequences): every run
+ * preloads test/helpers/refreshFromGraphStub.js first, so a write whose afterCommit refreshes the stored Tapestry JSON
+ * (update-node, create-element, add-to-concept) meets a stand-in for src/lib/tapestry-derive.js's refreshFromGraph,
+ * which reads through neo4j-driver and the LMDB, never the graph fake. It answers spec.refreshStub's outcome, 'refreshed'
+ * by default, and records each call in the result's runs.refreshFromGraph. spec.refreshStub 'real' leaves it out.
+ */
+const REFRESH_STUB = path.join(ROOT, 'test/helpers/refreshFromGraphStub.js');
 function runHarness(spec, { dir = tmp('graph-ops-'), env = null, timeout = 120000 } = {}) {
   const specFile = path.join(dir, 'spec.json');
   const outFile = path.join(dir, 'out.json');
-  fs.writeFileSync(specFile, JSON.stringify({ owner: OWNER, admin: ADMIN, stranger: STRANGER, timeoutMs: 100000, ...spec }));
+  const preload = spec.refreshStub === 'real' ? spec.preload : [REFRESH_STUB, ...(Array.isArray(spec.preload) ? spec.preload : [])];
+  fs.writeFileSync(specFile, JSON.stringify({ owner: OWNER, admin: ADMIN, stranger: STRANGER, timeoutMs: 100000, ...spec, ...(preload ? { preload } : {}) }));
   const child = spawnSync(process.execPath, [HARNESS, specFile, outFile], { ...SPAWN, cwd: ROOT, env: env || childEnv(dir), timeout });
   let data = null;
   try { data = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* reported by the caller */ }
