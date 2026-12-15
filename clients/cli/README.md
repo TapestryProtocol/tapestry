@@ -48,7 +48,7 @@ The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAP
 An operation that takes a `cursor` input answers one page per call, with `data.cursor` for the next page, or null on the last. `--all-pages`, before the command, follows it: the CLI calls the operation again with each cursor, one call a page, in order, and prints one answer, `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` as the instance gave it. The CLI doesn't merge the pages. For an operation whose counts run on from page to page, such as `rules check`, the last element of `data` holds the totals.
 
 ```
-tapestry --all-pages rules check --limit 200
+tapestry --all-pages rules check --scope graph --limit 200
 ```
 
 - **The bound.** `--max-pages <n>` stops after `<n>` pages, 1000 when it is left out. A cursor still to follow then fails the call, exit 3, with nothing on stdout.
@@ -131,7 +131,7 @@ For each profile's writes to name its own key, start an instance run from a chec
 - **Claude Code:** `ln -s "$PWD/skill" ~/.claude/skills/tapestry-operations`
 - **OpenClaw:** `ln -s "$PWD/skill" ~/.openclaw/workspace/skills/tapestry-operations`
 
-The skill shows no `tapestry <group> <operation>` command line but `tapestry lifecycle status`. SK3 in `test/external-cli.test.js` holds it to that, and keeps the skill and the CLI's own tables in `src/commands.js` in step: each command, `GLOBAL_FLAGS` entry, `ENV` variable and exit code there is in the skill, and the skill shows none the tables lack.
+The skill shows no command line that names a group and an operation but `tapestry lifecycle status`. SK3 in `test/external-cli.test.js` holds it to that, and keeps the skill and the CLI's own tables in `src/commands.js` in step: each command, `GLOBAL_FLAGS` entry, `PAGING` flag, `ENV` variable and exit code there is in the skill, and the skill shows none the tables lack but `--help`, `-h` and `--version`.
 
 ## Tests
 

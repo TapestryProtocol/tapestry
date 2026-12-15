@@ -130,7 +130,7 @@ stdout carries only the instance's JSON answer: `{ "success": true, "data": … 
 | 2 | usage | the command line is wrong, or something isn't set up: read stderr |
 | 3 | failed | the instance failed, couldn't be reached, timed out (`TAPESTRY_TIMEOUT`, in seconds, 300 by default) or answered something that isn't its JSON: read stderr. A read may be tried once more. A write may have run before it failed, so read back what it would have changed before you try it again |
 
-An operation that takes `cursor` answers one page a call, with `data.cursor` for the next page, null on the last. `tapestry --all-pages <group> <operation> …` follows it to the last page and answers `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` in order, so the last element holds any totals; `--max-pages <n>` bounds the pages (1000 by default), and the exit codes above hold for the page that stops it.
+An operation that takes `cursor` answers one page a call, with `data.cursor` for the next page, null on the last. `tapestry --all-pages <group> <operation> …` follows it to the last page and answers `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` in order, so the last element holds any totals. A page that is refused or fails ends the call with that page's answer and its exit code, and the pages before it are not printed. A cursor the instance repeats, or more pages than `--max-pages <n>` allows (1000 by default), fails the call, exit 3, with nothing on stdout: read stderr.
 
 ## The operations, by job
 
