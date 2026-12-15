@@ -7,7 +7,7 @@
 **ADR:** `engineering-team/decisions/tapestry-explorer-change/0009-sets.md` (Accepted)
 **Test plan:** `engineering-team/stories/tapestry-explorer-change/9-sets.test-plan.md` (with its "Corrections made at Implementation")
 **Binding design:** `product-team/guides/tapestry-explorer-design-guide.md`, "Changing the graph: the pieces every change shares" ("Where a change control sits", "The edit form", "The chooser", "Saving, and saved", "The toast", "Fields that need a change", "A refusal", "Confirm before a destructive change", "Keyboard, focus and names", "A narrow window") and "Relationships, sets and moving an element" (its opening, "Sets (A12.11)", "Keyboard, focus, narrow width, Light and Dark"), decisions 17 to 19; words file section 4.9 (CH10, CH16, CH17, CH103 to CH126, CH142, CH143 and the shared CH strings); drawing `product-team/guides/tapestry-explorer-wireframes-phase2/Sets.dc.html`, read as markup, its eight states.
-**Verdict:** CHANGES_REQUESTED (round 1)
+**Verdict:** PASS after round 2 (see "Round 2" at the bottom; round 1 was CHANGES_REQUESTED)
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -134,5 +134,56 @@ All runs were made in the worktree `/Users/avinashburra/Developer/tapestry-sets-
 The read is honest and well built. It moves delete-set's check of its target whole into `_setTarget.js` with no change to delete-set's answers, and LK8 holds its facts to both operations. The page follows the guide closely: who sees the controls, the form and its chooser, the toasts, the refused card that becomes the panel alone, the delete confirm and its blocked lines, the narrow grid, the stray, and the words; the shared pieces leave stories 4 to 8 as they were. Three items block. The where card never reads "No set", which AC4 and the drawing's state 5 ask. A second delete press while a dry run is out leaves a confirm card that never resolves. The where card is drawn with none of the box ADR Decision 11 and the drawing give it.
 
 ## On PASS (same commit)
-- [ ] Story `**Status:**` flipped to `Done`. (Not applicable in round 1: CHANGES_REQUESTED.)
-- [ ] Completion detection. (Not applicable in round 1.)
+- [ ] Story `**Status:**` flipped to `Done`. (Not applicable in round 1: CHANGES_REQUESTED. See round 2.)
+- [ ] Completion detection. (Not applicable in round 1. See round 2.)
+
+## Round 2 (2026-12-15): PASS
+
+**Diff:** `git diff 44371c426..02992dbd7`, three commits: `0f2bb13a2` (design: CH123 and CH125 gain a form for one; CH144 and CH145, the toasts for `already-linked` and `already-unlinked`), `1eb4fb4e7` (the fixes: `_removal.js`, `list-set-links.js`, `explorerChange.js`, `explorerWords.js`, `SetChooser.jsx`, `SetWhere.jsx`, `SetsTable.jsx`, `explorer.css`, the three suites, the story's "Fixed after review 1" and the test plan) and `02992dbd7` (ADR 0009 Decision 1 amended in place for `parentRefused` and `too-many-relationships`).
+
+### Gates (run by reviewer on `02992dbd7`)
+
+- The full gate, `GATE_LABEL=review-sets-9-r2 npm test`, read through `npm run gate:status -- --label review-sets-9-r2`: `20261215T221048Z-47217-7bd7 [review-sets-9-r2] started 2026-12-15T22:10:48.938Z on 02992dbd — FAIL, exit 1, 12839 passed, 3 failed, 662 skipped, 711/711 suites; failed: router-stream-limit-on-connect`. The three are the known macOS-only P1 to P3, as in round 1 and the builder's run `20261215T220249Z-82955-659c`.
+- The story's suites: `list-set-links` 13, `tapestry-explorer-change-lib` 52, `tapestry-explorer-sets-change` 16, `tapestry-explorer-wiring` 11, `tapestry-explorer-lib` 8, each with 0 failed.
+- Every `test/tapestry-explorer*.test.js`, one by one: 63 suites, 769 passed, 0 failed.
+- Every `test/operations/graph/*set*` suite: create-set 36, its CLI suite 1, delete-set 31, firmware-set-links 17, link-set 33, list-elements-sets 13, list-set-links 13, list-sets 14, set-schema 12, sets CLI 1, sets-reached 25, unlink-set 22, word-types-list-set-aside 7, writes-refuse-set-links 8. The suites of every other module that imports `_removal.js` (`delete-node.js`, `delete-concept.js`): delete-node 40, delete-node-dry-run 13, its CLI suite 1, delete-concept 58, its CLI suite 2. `help-matches-answers` 24 and `word-link` 39. Each with 0 failed.
+- `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`.
+- The UI build (`npm ci`, then `npx vite build` to a scratch dir outside the repo): built in 19.09 s.
+- **The new tests pin the fixes.** In a scratch worktree with round 1's eight code files put back under round 2's tests (removed afterwards), ST8, ST9, ST12, ST14 and ST16 fail, CL38, CL42 and CW8 fail, and LK3 and LK13 fail.
+- **My repros**, rebuilt on the new page suite (`/private/tmp/claude-501/s/050996282270/scratchpad/repro9/repro2.test.js` and `repro3.test.js`): R1 and R3 pass. R2 is ruled on below. Three more races on the `dryOut` path pass: three presses while the first dry run is out (the last card reads its own answer, and only the first and last rows' dry runs are sent); CH111, Esc, CH111 on one row inside the round trip (the card reads CH56, two dry runs); and a second row's press closed again while it waits (no card opens, one dry run).
+
+### Blocking 1: "No set" in the where card: fixed
+
+`SetWhere.jsx` draws one line reading X148 when the set has no holder, in the list, as the drawing's state 5 has it. ST9 checks it right after the take-out and again after the card is closed and opened on the stray. R1 passes.
+
+### Blocking 2: a dry run sent while another is out: fixed
+
+- `SetsTable.jsx` `runDry` bumps the counter, then waits on `dryOut` while a dry run is out, returns if the counter moved on meanwhile (a close, or a press on another row), and only then sends; the promise it keeps clears itself once it answers, only if it is still the one kept. `useChange.send` clears its own `busy` before it resolves and never rejects (a failed fetch is caught and answered), so the waiter's send always goes out and `dryOut` never sticks. Every caller of `dry.send` goes through `runDry`, the toast's "Delete {name}…" included.
+- **On the builder's claim about R2.** The builder is right about R2's second check. Show dogs holds an element in the fake graph, so its dry run answers `blocked`, and the card that settles on CH50 with CH122 is the right answer; R2's second check flagged any settled card that did not read CH56. Its first check accepted a panel or a button, and it was that check that failed in round 1, on a card that never left its bars, so the bug was real. ST16, which holds show dogs' dry run and presses herding dogs, asks the right question, and my three races above agree.
+
+### Blocking 3: the where card's box: fixed
+
+`.explorer-set-where` now has `box-sizing: border-box`, a `--line-1` border in `--border-hairline`, `--radius-lg`, `padding: var(--space-4)` and `gap: var(--space-3)`; each line is `min-height: var(--control-h)`, between hairline rules (top on the first, bottom on each), centered, with the take-out control at its end. Tokens only; both tokens exist in `explorer-own-tokens.css` and `explorer-tokens.css`. ST14 checks each rule.
+
+### The non-blocking items
+
+- **NB1:** `SetChooser`'s `off` sets `aria-disabled` and a no-op `onClick` on the button, so a press while a call goes opens nothing and focus stays; `disabled` is still passed through for the form's use. After a take-out, a `same` take-out and a `left` take-out, focus goes to the card's title. R3 now records the title's focus.
+- **NB2:** `td.explorer-set-controls:empty { display: none; }` inside the narrow media rule; ST14 also reads `grid-column: 1 / -1` and `justify-self: start` there.
+- **NB3 and NB4, wired verbatim.** I compared each quoted string in the words file's CH123, CH125, CH144 and CH145 rows with `WORDS`: all four equal, the two forms of CH123 and CH125 in order. `setBlockedLines` takes `forms[0]` for a count of one and `forms[1]` otherwise; CH124 and CH122 are as before. `SetWhere` shows CH144 for a `same` put-in and CH145 for a `same` take-out, with Close alone. CL42, CW8, ST8, ST9 and ST12 check them.
+- **NB6, looked at hard.** `_removal.js` gains `countsOf`, a new function, and exports `CAP`; `countOf`, `carryOut` and everything else are unchanged, so delete-set, delete-node and delete-concept behave as before, and their suites pass. `countsOf` runs `countOf`'s own statement with the key returned and grouped, so each set's count is what `carryOut` weighs first for a delete of that set alone. `list-set-links` reports `too-many-relationships` only when the target check takes the set, which matches delete-set's order (target check, then `carryOut`). The read does not count the set's tags' relationships, which `carryOut`'s second check adds; the description, the catalog row and the ADR's amendment say so. LK13 builds a set past the bound and one under it and holds each to delete-set's dry run.
+- **NB9, looked at hard.** `parentRefusal` reads the holder with `S.nodeOf` and answers `not-a-parent` for `kindOf` other, else `properties-set` when `isPropertiesSet`, else null. That is `requireEnds`' order for the parent. The set-side checks that come before it in `requireEnds` (`not-a-set`, and the set's own `properties-set`) never apply to a row that shows CH113, since `setPlaces` gives take-out lines only to the concept's own sets, of kind set and not core. So the fact is truthful for every line that could show CH113. `setPlaces` leaves out each holder with `parentRefused`. LK8 holds each link with the fact to `unlink-set`'s answer, LK13 builds a card-set holder, and CL38 checks the rule.
+- **NB5 and NB8, recorded, not fixed.** Both stand as written in round 1 and in the story's "Fixed after review 1". A loop's words are a design follow-up; the superset alone in the form's chooser while the links read is out is a choice the owner may revisit.
+
+### Round 2 non-blocking
+
+1. **The read's statements per link grew.** `parentRefusal` adds `S.nodeOf` and `isPropertiesSet` for each holder, on top of round 1's NB7. Still fine for today's graphs; the same batching would cover it.
+2. **Still no browser check.** Light and Dark, 1024 px, 760 px, the where card's new box and hairlines, the head row's 2 px outline and the titles' focus were read from source and the page suite, not seen. Look at them on the local stack before merging.
+
+### Verdict
+
+**PASS.** The three blocking findings are fixed, each with a test that fails on round 1's code, and NB1 to NB4, NB6 and NB9 are fixed the same way. The `_removal.js` change only adds a function and an export, and every remover's suite passes. `parentRefused` answers what `unlink-set` refuses on every line that could show a take-out. The `dryOut` wait has no stuck or stale path I could find, across five races. The new words equal the words file.
+
+### On PASS (same commit)
+
+- [x] Story `**Status:**` flipped to `Done`; its Linked artifacts already name this review.
+- [x] Completion detection: reported in the chat, not here.

@@ -1,6 +1,6 @@
 # Story 9: Make a set, put it under another set, take it out, and delete an empty one
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
