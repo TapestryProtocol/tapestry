@@ -36,7 +36,7 @@
  *   DO3  no line, no "· required" and no author read for a concept that does not require a description; no
  *        Description input and no offer for a concept whose JSON Schema requires one with no description property node
  *   DO4  CH70 in the control's place, no control: "The instance's owner" for the owner's key, the key cut to 8 for
- *        another author
+ *        another author, in mono (review 1)
  *   DO5  CH71 in the control's place, no control, for a firmware concept
  *   DO6  pressed: asks nothing; one JSON POST of update-property, { property, required: false }; while it goes the
  *        control reads CH65, aria-disabled and not disabled, ignores presses, focus stays; "Make {name}" and "Cancel"
@@ -59,7 +59,8 @@
  *   DO14 while an element is being made, the offer control is disabled with the form's other controls
  *   DO15 the files and the looks: useDescriptionOffer.js names update-property and describe-properties; explorer.css
  *        holds .explorer-field-note (tokens only, no motion, nothing red) and puts it on a line of its own under
- *        1024 px; the text control's 44 px and muted aria-disabled rules stand
+ *        1024 px; the text control's 44 px and muted aria-disabled rules stand; only the Word page's Fields card pads
+ *        its notes, so the form's line has no padding (review 1)
  *   DO16 beside story 5's box: the offer shows only once the fields do ("Make a new {name}" chosen), and while it goes
  *        the box's "Add this {name} to {concept}" is disabled too (ADR 0006 Decision 4, and Decision 10 points 1 and 5)
  *
@@ -1062,6 +1063,11 @@ test('DO4: for a concept this instance did not make, CH70 stands in the control\
       assert(!offerControl(p), `DO4 (${what}): no control: update-property would refuse it every time (not-own-concept)`);
       assert(buttonsIn(formOf(p.env.tree)).every((b) => flat(vtext(b)) !== fill(w.CH19, { concept: 'dog' })), `DO4 (${what}): no "${fill(w.CH19, { concept: 'dog' })}" anywhere in the form`);
       assert(lineBolds(p).filter((b) => b === 'dog').length >= 3, `DO4 (${what}): dog is bold in CH18 and twice in CH70; got ${show(lineBolds(p))}`);
+      // The drawing sets the cut key in mono (DescriptionOptional.dc.html, <span class="mono">); "The instance's owner"
+      // stays in the sans face (review 1, non-blocking 3).
+      const monos = descLine(p).flatMap((x) => monoTexts(x));
+      const wantMono = author === AS.another ? [who] : [];
+      assert(show(monos) === show(wantMono), `DO4 (${what}): in CH70 the key cut to 8 is mono and "The instance's owner" is not, as the drawing sets it; got mono ${show(monos)}`);
     });
   }
 });
@@ -1383,6 +1389,15 @@ test('DO15: useDescriptionOffer.js sends the offer; explorer.css holds .explorer
     while (i < css.length && depth > 0) { if (css[i] === '{') depth += 1; else if (css[i] === '}') depth -= 1; i += 1; }
     return /explorer-field-note/.test(css.slice(start, i));
   });
+  // The Word page's Fields card pads its notes (story tapestry-explorer-read #6); that padding stays inside the card,
+  // and nothing outside it pads the form's line, which sits flush under the input as the drawing's .ln (review 1,
+  // blocking 1).
+  const noteSels = (r) => r.sel.split(',').map((x) => x.trim()).filter((x) => /\.explorer-field-note$/.test(x));
+  const padded = (r) => /(^|;)\s*padding(-[a-z]+)?\s*:\s*(?!0\s*(;|$))/.test(r.body.trim());
+  const leaks = rules.filter((r) => padded(r) && noteSels(r).some((x) => !/\.explorer-fields\b/.test(x)));
+  if (leaks.length) wrong.push(`no rule outside the Fields card pads .explorer-field-note, so the form's line starts at the input's left edge with nothing under it; got ${leaks.map((r) => r.sel).join(' | ')}`);
+  const cardNote = rules.some((r) => noteSels(r).some((x) => /\.explorer-fields\b/.test(x)) && /padding:\s*0 var\(--space-4\) var\(--space-4\)/.test(r.body));
+  if (!cardNote) wrong.push('the Word page\'s Fields card keeps its notes\' padding: a rule under .explorer-fields gives .explorer-field-note padding: 0 var(--space-4) var(--space-4)');
   if (!narrow) wrong.push(`under 1024 px the control takes a line of its own: a max-width: 1023px media rule names .explorer-field-note (${ADR6} Decision 9)`);
   const tc = rules.filter((r) => /\.explorer-text-control\b/.test(r.sel));
   if (!tc.some((r) => /^\.explorer \.explorer-text-control$/.test(r.sel) && /height:\s*var\(--control-h\)/.test(r.body))) wrong.push('the text control stays 44 px high (height: var(--control-h))');

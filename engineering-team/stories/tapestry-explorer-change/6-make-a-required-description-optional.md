@@ -68,3 +68,8 @@ Each handle takes the instance's assistant key, which code resolves at runtime a
 - A 401 or 403 on the re-read after the change goes to the gate, and the form still draws the description as not required.
 - Pressing "Make {name}" with no name also clears the offer's panel, as any press of Make does.
 - `ChangeFailure` draws every title through `boldWords`, so "Not saved" now sits in a `span` inside the title line. The words are unchanged.
+
+### Changes made after Review 1
+
+- **The Word page's note padding is scoped to its Fields card.** The older rule `.explorer .explorer-field-note` became `.explorer .explorer-fields .explorer-field-note`, the review's first option, so the form's line under Description has no padding and sits flush under the textarea, with the column's `--space-1` gap above it, as the drawing's `.ln`. The Word page's notes sit inside `<Card className="explorer-fields">` and keep their 16 px. No other page puts an `.explorer-field-note` inside a card of that class.
+- **CH70's key is mono.** The form splits CH70 at `{author}` and puts the author in a span of its own, with the class `mono` when it is a key cut to 8; "The instance's owner" stays in the sans face. `authorWords` is unchanged.
