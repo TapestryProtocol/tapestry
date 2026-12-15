@@ -184,7 +184,7 @@ Who may call: the owner, from the internal CLI only; no API route (proposed). Th
 | `delete-edge` | Delete one edge | `from`, `to`, `type` → removed | Exists: write Cypher through `POST /api/neo4j/query`. |
 | `cypher` | Run any Cypher statement | `statement`, `params?` → the result | Exists: `POST /api/neo4j/query`. |
 
-Today `/api/neo4j/query` accepts write Cypher from the owner and from admins (§10, question 4).
+Today `/api/neo4j/query` accepts write Cypher only from the owner's session and from a direct-local caller; an admin's write gets 403, and nothing runs (ADR graph-operations-first-slice/0125, Decision 2; §10, question 4).
 
 ## 4. Rules
 
@@ -298,7 +298,7 @@ Who may call: `restore`, `migrate` and `seed-firmware` (ADR graph-operations-fir
 2. **Who may sign as your assistant.** `export nostr` signs with your assistant's key. Today the signing normalize routes let admins do that, while `/api/strfry/publish` with `signAs: assistant` is owner only (ADR 0005). Which should hold for agents?
    **Answered** (story graph-operations-first-slice #34, the owner's approval, 2026-11-20): the owner and admins, to any relay. Export signs only what the graph holds, which admins can already write; the instance's own relay can be read from outside anyway; and each call's change entry names who exported what.
 3. **Are all admins equal?** Could one agent be read-only, or kept away from deletes?
-4. **Raw writes.** Today any admin can send write Cypher. The plan makes raw writes owner only, from the internal CLI.
+4. **Raw writes.** Today only the owner's session and a direct-local caller can send write Cypher, and an admin's gets 403 (ADR graph-operations-first-slice/0125, Decision 2). The plan makes raw writes owner only, from the internal CLI.
 5. **Deleting an import.** What should deleting a node that came from someone else's event mean, when the next import brings it back: hide it, mute its author, or refuse?
 6. **Bulk writes.** Does an agent need to create many elements in one call (a list of 200 dog breeds), or is one call per element fine?
 7. **Order.** Do a concept's or a set's elements need an order, as in a ranked list? If so, is it a field or a property of the edge?
