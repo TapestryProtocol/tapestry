@@ -1,6 +1,6 @@
 # Story 11: Rename a concept, and delete one
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
@@ -124,4 +124,4 @@ Small judgment calls made in Implementation (ADR 0011), one line each:
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0011-rename-and-delete-a-concept.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/11-rename-and-delete-a-concept.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-change/11-rename-and-delete-a-concept.md` (rounds 1 and 2)

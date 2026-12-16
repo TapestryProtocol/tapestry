@@ -304,6 +304,8 @@ We chose **Option A**. The page's existing read carries every fact the title row
 It takes `{ path, input, outcomeOf, shown, after, onReadStatus }`. `useDeleteWord` keeps its check dry run, its `after`, `heldConcept` and its return shape, and calls it. **Guard:** `test/tapestry-explorer-delete-node.test.js` and the wiring suite pass untouched.
 
 **Added to `ConfirmDelete.jsx`:**
+
+*As built (review 2, 2026-12-15):* merging staging brought sets (story 9), which had already made `ConfirmDelete` general under other names. The code uses those: `DeleteControl` takes `words` (for `label`), `ConfirmDelete` takes `listRows` (for `rows`) and `blockedLines` (for `blocked`). `refusedSentence` keeps its name. The story's Deviations record it.
 - `DeleteControl` gains `label` (default CH14 filled with `name`). The concept passes CH13.
 - `Row` gains `kind: 'node'`. That is one `li.body-small` reading CH292: `{role}: {name}`. A node with no name shows its key cut to 8 in mono, as `End` does. No name in it is a link.
 - `ConfirmDelete` gains:

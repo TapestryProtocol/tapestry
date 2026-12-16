@@ -120,3 +120,138 @@ Branch build (`vite build` of `3a815df37`) and the eight server files copied int
 **CHANGES_REQUESTED**
 
 One blocking item: the rename form's missing card shadow (`explorer.css:2987-2996`). Everything else (the gates, both operations, the keyless guard, the delete's dry-run-first flow, story 7's unchanged behaviour, the words) checks out.
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-15
+**Diff:** `git diff 58c7ddce3..7d6e7fce6`, which is two commits: the merge `8a5ac824c` of `nousclawds4/staging` at `7d214a41f` (sets, story 9; create-element tolerate; move an element, story 10), and the fix `7d6e7fce6`. Read against the whole story diff `git diff 66d2aee45...7d6e7fce6` (staging now `66d2aee45`).
+
+### What round 1 asked, checked again
+
+| Round 1 item | Result | How it was checked |
+|---|---|---|
+| **Blocking 1**: the rename form had no `.card` shadow | **Fixed.** `ui/src/pages/explorer/explorer.css:2997`, `box-shadow: var(--shadow-sm)`. | In the browser, a probe element was given the drawing's `.card` rule as written (`RenameDeleteConcept.dc.html:19`), placed beside the form and compared on computed styles. All four of `.card`'s declarations (ground, 1 px edge and its colour, `--radius-2xl`, `--shadow-sm`) are **equal** in Light at 1280 px, in Dark at 1280 px and in Light at 760 px. Against the confirm card, the form's only difference is `row-gap`: 16 px for the form and 12 px for the card, which is the drawing's `.rdc-form` against its confirm card. Nothing else of `.card` differs. |
+| **Non-blocking 6**: the merge with staging conflicts in `ConfirmDelete.jsx` | **Resolved.** The resolution adopts story 9's names. | See "The merge" below. |
+| **Non-blocking 3**: a reason with no words was dropped | **Fixed.** `src/lib/explorerChange.js:1229-1233` keeps a row (CH54, `code` = the reason's code, else its kind, else `unknown`). `ConceptBlocked.jsx:40` adds `TechnicalDetails` with that code. | In Node, `conceptBlockedRows` gives a row for `{code, kind}`, for `{kind}` alone and for neither, with the codes `x-code`, `other-kind` and `unknown`. In the browser, a blocked dry run with one worded and two unworded reasons gives 3 rows. Opening the disclosure shows `mystery-code` alone. The operation's `message` never appears, with the disclosure open or closed. There is still no delete button. |
+
+### The merge (`8a5ac824c`): conflict resolution only
+
+`git show --remerge-diff 8a5ac824c` lists eight files and nothing else:
+
+- **Five with conflicts, resolved by keeping both sides:**
+  - `src/lib/explorerChange.js`: story 11's functions and story 10's are side by side, and the exports list carries both.
+  - `test/registry.js`: both suites are registered.
+  - `test/tapestry-explorer-wiring.test.js`: both address pairs are listed.
+  - `ChangeFailure.jsx`: the function takes both `action` and `off`.
+  - `ConfirmDelete.jsx`: see below.
+- **Three follow-ons the unification forces:**
+  - `explorerWords.js` drops this branch's copy of CH124. Story 9 brought the same key with the same text, so the file would otherwise define CH124 twice.
+  - `ConceptHead.jsx:88,109-110` passes the new names.
+  - RD27 checks the new names.
+- Nothing in `explorer.css`, the operations or the other suites changed by hand. The `.css` and the other files merged cleanly.
+
+**`ConfirmDelete.jsx` after the unification** (`:34`, `:77`, `:83-98`):
+- It keeps story 9's `words` (default CH14), `titleTag`, `listRows` and `blockedLines`, and adds `refusedSentence = null`.
+- `blockedLines` takes either form. A set gives an array, which is drawn as story 9 draws it: the `.explorer-confirm-list` list, with the panel classes unchanged. A concept gives one element (`ConceptBlocked`), which is drawn as it stands under the extra class `explorer-blocked-panel`.
+- `Row`'s `kind: 'node'` cannot change a set's or a word's rows. Only `conceptDeleteRows` makes that kind; `setDeleteRows` and `deleteRows` never do.
+
+**RD27's changed checks** (`test/tapestry-explorer-rename-delete-concept.test.js:88, 1595, 1608, 1609`) **keep the test's intent.**
+- RD27 asks that the shared card takes what a concept's delete needs, and those inputs are now named `words`, `listRows` and `blockedLines`.
+- Since story 9 already brought those three names, only `refusedSentence` still tells this branch's `ConfirmDelete` apart from staging's. What the props *do* for a concept stays pinned by the page tests RD1, RD21, RD22 and RD26, and all of them pass.
+- Recorded below as a doc follow-up: the test plan's RD27 row (test plan line 36) still names `label`, `rows` and `blocked`.
+
+**A trial merge with staging now (`66d2aee45`)** is clean (`git merge-tree --write-tree`, tree `60bce347f`). Staging's only new commit is `docs/loom/A10.39.md`. A script checked every `| CHn |` row in `product-team/guides/tapestry-explorer-design-words.md` and every `CHn:` key in `src/lib/explorerWords.js`, in the merged tree and on the branch. **No id appears twice in either file.** CH124 is at `explorerWords.js:539` only, and the words file has one CH124 row (line 737). The 19 words-file ids with no key in `explorerWords.js` (CH3 to CH7 and others) are the same 19 on staging.
+
+### Sets, story 7 and the panels, in the browser (brain-fresh, read-only)
+
+Staging (`66d2aee45`: `src/` by `git archive` and its `vite build`) was deployed first and checked. Then this branch (`7d6e7fce6`, the same way) was deployed and the same script run. brain-fresh is left on this branch.
+
+- **A set's own confirm card behaves exactly as on staging.**
+  - brain-fresh has no set this reader may delete: cat's sets are core supersets, so `list-set-links` answers `core: true` and `deleteRefused: 'not-a-set'`. So the page's copy of that GET answer was edited to call cat's "superset for the concept of maine coons" an own set. This is a stand-in inside the page only; the instance was not touched.
+  - Each `delete-set` dry run was answered three ways: would-delete, blocked (not-empty elements and sets, in-use, claimed, still-linked) and refused (`firmware-set`).
+  - **The confirm row's HTML is byte-identical between staging and the branch in all three.**
+  - So are the focus (the `h3` "Delete … ?", or the panel), Esc (closes, focus back on "Delete …"), the buttons, and the computed styles. The blocked panel stays `max-width: none` at 1195 px with no `explorer-blocked-panel` class, and the operation's words are never shown.
+  - `tapestry-explorer-sets-change` passes 16 of 16, and that file is unchanged from staging.
+- **Story 7's word delete is unchanged.**
+  - On the word page for Tom, the would-delete card and the blocked panel are **byte-identical** between staging and the branch.
+  - Focus goes to "Delete Tom?", and Esc closes the card and returns focus to "Delete Tom…".
+  - The word's blocked panel stays `max-width: none` (1232 px).
+  - `tapestry-explorer-delete-node` passes 15 of 15, and that file is unchanged from staging.
+- **The concept's blocked panel is still prose width.** It is 768 px at 1280 (712 px at 760), with the classes `explorer-failure explorer-change-failure explorer-blocked-panel`, in Light and in Dark.
+- **The unworded row shows no operation message** (above).
+- **What the page sent:**
+  - 9 `delete-concept`, 4 `delete-node` and 3 `delete-set` POSTs on the branch, and the same `delete-node` and `delete-set` POSTs on staging. Every one carried `dryRun: true`, and every one was answered in the page's route handler, so none reached the instance.
+  - GETs went through the container's loopback.
+  - The plain `list-concepts` read (`pov=everyone&limit=200`) is byte-identical before and after each deploy, and between staging and the branch.
+  - Nothing was written to any graph, and brain-tapestry was not touched.
+
+### Quality gates (run by reviewer, not trusted)
+
+The runs were made in a detached worktree at `7d6e7fce6` (staging in a second worktree at `66d2aee45`). They ran stack-free, with `BRAINSTORM_BASE_URL` and `CONCEPT_GRAPH_URL` set to `http://127.0.0.1:9`. Load average on the 32 CPUs was 27 to 58. "+dirty" in the lines below means the two `node_modules` symlinks.
+
+- [x] **Every `test/tapestry-explorer-*.test.js`, each in its own process:** 68 of 68 exit 0, 748 passed and 0 failed where counted. Among them: rename-delete-concept 28 of 28, its lib 13 of 13, change-lib 56 of 56, delete-node 15 of 15, sets-change 16 of 16, move-element 12 of 12, wiring 11 of 11.
+- [x] **Operation suites, each exit 0:**
+
+| Suite | Result |
+|---|---|
+| `delete-node` | 40 passed, 0 failed |
+| `delete-node-dry-run` | 13 passed, 0 failed |
+| `delete-node-agent-through-cli` | 1 passed, 0 failed |
+| `list-concepts` | 20 passed, 0 failed |
+| `list-concepts-identity` | 9 passed, 0 failed |
+| `list-concepts-one` | 15 passed, 0 failed |
+| `list-concepts-placement` | 14 passed, 0 failed |
+| `list-concepts-agent-through-cli` | 1 passed, 0 failed |
+| `update-concept` | 13 passed, 0 failed |
+| `update-concept-holder` | 3 passed, 0 failed |
+| `delete-concept` | 58 passed, 0 failed |
+| `delete-concept-agent-through-cli` | 2 passed, 0 failed |
+| `create-set` | 36 passed, 0 failed |
+| `create-set-agent-through-cli` | 1 passed, 0 failed |
+| `delete-set` | 31 passed, 0 failed |
+| `link-set` | 33 passed, 0 failed |
+| `unlink-set` | 22 passed, 0 failed |
+| `list-set-links` | 13 passed, 0 failed |
+| `list-sets` | 14 passed, 0 failed |
+| `describe-properties` | 7 passed, 0 failed |
+| `create-concept` | 48 passed, 0 failed |
+| `create-concept-holder` | 4 passed, 0 failed |
+| `help-matches-answers` | 24 passed, 0 failed |
+| `catalog-counts` | 15 passed, 0 failed |
+
+- [x] **`bash scripts/harness-lint.sh`:** clean (0 violations); `test/harness-lint.test.js` exit 0.
+- [x] **`npm test`, the branch:** `20261216T010353Z-2534447-4236 [review11b-branch] started 2026-12-16T01:03:53.999Z on 7d6e7fce+dirty — FAIL, exit 1, 12808 passed, 293 failed, 542 skipped, 723/723 suites`.
+- [x] **`npm test`, staging, same settings:** `20261216T011044Z-2768629-c3c6 [review11b-staging] started 2026-12-16T01:10:44.412Z on 66d2aee4+dirty — FAIL, exit 1, 12755 passed, 293 failed, 542 skipped, 719/719 suites`.
+  - **The same 45 suites fail on both, and none of them is this branch's.** All 45 are among the 47 that round 1 traced to the machine or to the merge base.
+  - 41 have the same counts on both.
+  - 4 differ by one test, in both directions: `operational-direction`, `structures-the-brain-can-trust`, `teach-it-what-matters`, `the-brain-survives`. Run alone, each gives the same counts and the same failing tests on both trees (85/1, 21/3, 25/2, 29/2). So those differences come from the loaded side-by-side run, not from this branch.
+- [ ] `npm run test:playwright`: not run; the browser check above stands in for it.
+- [x] _Lint, typecheck, build not configured — skipped._ (Both UIs were built with `vite build` for the browser check, and both build.)
+
+### Findings
+
+#### Blocking
+None.
+
+#### Non-blocking
+1. **Doc follow-up: ADR 0011 still names the old props.** `engineering-team/decisions/tapestry-explorer-change/0011-rename-and-delete-a-concept.md` lines 307 to 312 (Decision 8) and line 408 say `label`, `rows` and `blocked`. The test plan's RD27 row (`11-rename-and-delete-a-concept.test-plan.md:36`) says the same. The code says `words`, `listRows` and `blockedLines` (story 9's names). The story's Deviations already map one to the other. Suggested: one line in ADR 0011 Decision 8 and in the test plan's RD27 row naming story 9's props.
+2. **The two new branches have no test.** RD and RL check neither:
+   - the unworded-reason row (`explorerChange.js:1229-1233`, `ConceptBlocked.jsx:40`);
+   - the split between a concept's prose-width panel and a set's full-width one (`ConfirmDelete.jsx:85,88`).
+
+   Only this review's browser check covers them. Optional, for the Tester: an RL case for a reason with an unknown kind (its row, its code, no message), and an RD case that the concept's blocked panel carries `explorer-blocked-panel`.
+3. **CH54 reads oddly as a blocked reason.** This was my own round-1 suggestion, so I checked it again as a new claim. Two problems:
+   - Its last clause, "An admin of this graph can see why in its change log", is not borne out for a dry run. `delete-concept` with `dryRun: true` changes nothing (`delete-concept.js:66, 95-111`), and the change log (`src/operations/changes.js`) records changes made, not refusals.
+   - The panel's own sentence, CH50[1], says each item "says how to clear that block", which a CH54 row doesn't.
+
+   No operation sends a reason of an unknown kind today, so no reader sees this yet. It is a question for whoever owns the words: whether a blocked reason with no words should have its own line rather than CH54.
+4. **Round 1's open items still stand as written:** non-blocking 1 (owner decision on the concept's other refusal panels), 2 (the `update-concept` key-pinning follow-up, still not queued in `_intake.md` or `OPEN.md`), 4, 5 and 7.
+
+#### Harness friction
+1. None new. One practical note: brain-fresh holds no set a reader may delete, so a set's confirm card can only be seen there with a page-side stand-in, as above. That is why the Implementer could not open it.
+
+### Verdict
+**PASS**
+
+Round 1's blocking item is fixed and matches the drawing's `.card` in full. The merge with staging is conflict resolution only. A set's and a word's confirm cards are byte-identical to staging's. The gate's failures are staging's own.
