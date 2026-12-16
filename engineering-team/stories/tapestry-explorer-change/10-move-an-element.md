@@ -1,6 +1,6 @@
 # Story 10: Move an element from one set of a concept to another
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 

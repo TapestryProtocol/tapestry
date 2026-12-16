@@ -7,7 +7,7 @@
 **ADR:** `engineering-team/decisions/tapestry-explorer-change/0010-move-an-element.md` (Accepted)
 **Test plan:** `engineering-team/stories/tapestry-explorer-change/10-move-an-element.test-plan.md` (with the two earlier suites added at implementation)
 **Binding design:** `product-team/guides/tapestry-explorer-design-guide.md`, "Changing the graph: the pieces every change shares" ("Where a change control sits", "The chooser", "Saving, and saved", "The toast", "A refusal", "Keyboard, focus and names", "A narrow window") and "Relationships, sets and moving an element" (its opening, "Moving an element (A12.12)", "Keyboard, focus, narrow width, Light and Dark"), decisions 20 and 21; words file section 4.9 (CH11, CH127 to CH136, CH143 and the shared CH strings); drawing `product-team/guides/tapestry-explorer-wireframes-phase2/MoveElement.dc.html`, read as markup, its five states.
-**Verdict:** CHANGES_REQUESTED
+**Verdict:** PASS after round 2 (see "Round 2" at the bottom; round 1 was CHANGES_REQUESTED)
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -142,5 +142,54 @@ All runs were made in the worktree `/Users/avinashburra/Developer/tapestry-move-
 The read is honest. Built from `move-element`'s own helpers in its order, it offers what the operation takes and refuses what it refuses, reserved concepts included, and LM5 holds every row of 29 nodes to the operation. Its access, catalog row, counts and help follow the conventions, and its cost is written down. The page follows the guide closely: who sees the controls, the card and its chooser, the toasts, the panel in the card's place, `gone`, focus after each outcome, the narrow rule and the words; every new test fails on the code before it, and the changes to stories 7's and the sweep's suites weaken nothing. Two items block. A press made between a refusal's answer and its panel sends a second move or opens a second card, and the stale panel then lands over it. "Try again" carries no `aria-disabled` while its call is out, which AC3 and the test plan ask and MV7 does not check.
 
 ## On PASS (same commit)
-- [ ] Story `**Status:**` flipped to `Done`. (Not applicable: CHANGES_REQUESTED.)
-- [ ] Completion detection. (Not applicable: CHANGES_REQUESTED.)
+- [ ] Story `**Status:**` flipped to `Done`. (Not applicable in round 1: CHANGES_REQUESTED. See round 2.)
+- [ ] Completion detection. (Not applicable in round 1. See round 2.)
+
+## Round 2 (2026-12-15): PASS
+
+**Diff:** `git diff 0746bcaa7..17d570d88`, one commit: `17d570d88` (the fixes: `list-element-moves.js`, `ChangeFailure.jsx`, `SetWhere.jsx`, `WordConcepts.jsx`, the catalog row, the three suites, a follow-ups row, the story's "Fixed after review 1" and "Recorded for design (review 1)", and the test plan's "Corrections made after review 1").
+
+### Gates (run by reviewer on `17d570d88`)
+
+- The full gate, `GATE_LABEL=review-move-10-r2 npm test`, read through `npm run gate:status`: `20261215T235947Z-19087-82a5 [review-move-10-r2] started 2026-12-15T23:59:47.534Z on 17d570d8 — FAIL, exit 1, 12925 passed, 3 failed, 662 skipped, 719/719 suites; failed: router-stream-limit-on-connect`. The three are the known macOS-only P1 to P3, as in round 1 and the builder's run `20261215T235327Z-68801-a80b`.
+- The story's suites: `list-element-moves` 7, `tapestry-explorer-move-element` 12, `tapestry-explorer-sets-change` 16, `tapestry-explorer-change-lib` 56, `tapestry-explorer-delete-node` 15, `tapestry-explorer-wiring` 11, each with 0 failed.
+- Every `test/tapestry-explorer*.test.js`, one by one: 66 suites, 813 passed, 0 failed (round 1's 810 and MV10 to MV12).
+- Every move and set operation suite: batch-remove-relationship 10, create-set 36, its CLI suite 1, delete-set 31, firmware-set-links 16 (1 skipped), link-set 33, list-element-moves 7, list-elements-sets 13, list-set-links 13, list-sets 14, move-element 45, its CLI suite 1, remove-from-concept 36, remove-property 11, remove-relationship 7, set-schema 12, sets CLI 1, sets-reached 25, unlink-set 22, word-types-list-set-aside 7, writes-refuse-set-links 8. Then `loops-sweep` 41, `help-matches-answers` 24, `catalog-counts` 15 and `no-task-ids-in-operation-texts` 3. Each with 0 failed.
+- `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`.
+- The UI build (`npx vite build` to a scratch dir outside the repo): built in 9.91 s.
+- **The new tests pin the fixes.** In a scratch copy with round 1's `WordConcepts.jsx`, `ChangeFailure.jsx`, `SetWhere.jsx` and `list-element-moves.js` put back under round 2's tests, MV7, MV10, MV12, ST10 and LM4 fail. MV11 passes there, as it should, since round 1 already had `go`'s check of a press out; it fails once that check is removed (below).
+- **Mutations**, each in the scratch copy and put back afterwards: `out` released before `settle` (round 1's shape) fails MV10; `go`'s `if (out.current) return` removed fails MV11; the panel-clear effect put back fails MV12; `off` dropped from the move panel's `ChangeFailure` fails MV7; `ChangeFailure` ignoring `off` fails MV7 and ST10; `SetWhere` passing no `off` fails ST10.
+- **My repros**, rebuilt on the new page suite (`/private/tmp/claude-501/s/050996282270/scratchpad/rep10/test/repro10.test.js`): R1 shows "Try again" `aria-disabled` true while its retry is out; R2 sends one move, where round 1 sent two; R3 opens no second card and leaves working dogs' control closed. A fourth, R4, answers the held refusal's `lookup-nodes` read with a 500, a failed fetch and a 401: each time the panel shows CH54 with the code, one move in all, and the controls come back live.
+
+### Blocking 1: a press between a refusal's answer and its panel: fixed
+
+- `go` now keeps one promise in `out` for the send and `settle` together, the `lookup-nodes` read included, and sets `pending`, which `off` reads. Both are set in the same click handler as the send, before anything awaits, so no press can come between them. `toggle`, `go` and "Try again" return while `out` is held; every control, the card's buttons and "Try again" carry `aria-disabled`. The `finally` releases `out` and, if the card is still mounted, `pending`, whatever `settle` did.
+- **No stuck path I could find.** `useChange.send` never rejects, and the guard means it never answers null here; `settle` returns early for a gate, an unmounted card and a null; `failureOf` reads through `readPage`, which catches a failed fetch and answers a 401, a 403 or a 500 without throwing, so a failed lookup ends in the CH54 panel (R4). If `settle` ever threw, the `finally` would still release the press.
+- **No stale path I could find, and no token needed.** Each way round 1's late `settle` went wrong (a second move, a second card, a card closed under it) needs a press while the answer is still being settled, and every such press now does nothing. The card leaving the page is the one way left, and `settle`'s `mounted` checks before and after the lookup cover it. A new word draws a new card, since `OneWord` is keyed by the node.
+
+### Blocking 2: "Try again" while its call is out: fixed
+
+`ChangeFailure` takes `off`, false by default, and draws `aria-disabled={off || undefined}` on "Try again" only. With `off` false that renders nothing, so every other user draws as before: `ConfirmDelete`, `MoveRelationship`, `NewConceptForm`, `NewElementForm`, `NewRelationshipForm`, `NewSetForm` and `WordRelationships` pass no `off`, and their suites pass. The move panel passes `off`, and so does story 9's `SetWhere` with its `busy`. MV7 now checks `aria-disabled="true"` and no `disabled`, and ST10 checks the same on the Sets tab.
+
+### The non-blocking items
+
+- **NB1:** the read checks the assistant key before it looks the node up, as `move-element` does, so an unknown key with no key answers `not-installed`; LM4 asks both operations. The description, the schema and the catalog row now say a row's code is what `move-element` answers for any `to` it would otherwise take, and that a `to` failing its own checks answers that first. `help-matches-answers` and LM6 pass.
+- **NB2:** `engineering-team/follow-ups.md` gains "Batch and page `graph list-element-moves`", with the statements per set and the shape the batching would keep.
+- **NB5:** the page no longer passes the read's `author`; CH136 takes the page's author, and the code says why.
+- **NB7:** the panel-clear effect is gone rather than pinned. I checked the builder's argument. The card's `value` changes only when its read lands: the first read, the refresh after a move (where `settle` clears the panel itself) and "Try again" after a failed read. A move never changes the word's concepts, so the panel's line is still there when the read lands. The effect could only have wiped a refusal shown while the read after an earlier move was still out, with its focus; MV12 holds that case. MV11 pins `go`'s check.
+- **NB3, NB4, NB6 and NB8, recorded, not fixed.** Each stands as written in round 1, and the story's "Recorded for design (review 1)" says so. NB4 names the Architect of A12.7.
+
+### Round 2 non-blocking
+
+1. **The other "Try again" buttons still carry no `aria-disabled` while their retry is out.** The seven `ChangeFailure` users above keep the round 1 behaviour that Blocking 2 named for this card. `off` now exists, so wiring each one is a line; it belongs to their own stories, not this one.
+2. **A 401 or 403 on the lookup reaches no gate.** `failureOf` (story 8's) reads a refused lookup as no name and shows CH54; R4's 401 left the page's status empty. The move itself was already answered, so nothing is lost but the sign-in prompt. The same holds for story 8's relationship panels.
+3. **Still no browser check.** Light and Dark, 1024 px, 760 px, the 2 px outline and the focus on the panel and the head were read from source and the page suite, not seen. Look at them on the local stack before merging.
+
+### Verdict
+
+**PASS.** Both blocking findings are fixed, each with a test that fails on round 1's code. NB1, NB2, NB5 and NB7 are fixed the same way, with mutations that fail their tests. The press held through `settle` leaves no stuck or stale path I could find across four repros, R4 being the failed lookup. Dropping the effect and the token is sound for the reasons above. `ChangeFailure`'s other users draw as before.
+
+### On PASS (same commit)
+
+- [x] Story `**Status:**` flipped to `Done`; its Linked artifacts already name this review.
+- [x] Completion detection: reported in the chat, not here.
