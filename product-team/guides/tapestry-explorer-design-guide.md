@@ -3521,6 +3521,106 @@ Screen: [NewConcept](./tapestry-explorer-wireframes-phase2/NewConcept.dc.html). 
 
 Under 1024 px the edit form's rows stack: the field name above its input, each input the full width of the card. Buttons wrap. The chooser takes the width of its cell. At 760 px nothing scrolls sideways. Screen: [NarrowNewElement](https://claude.ai/artifact/2c5gTn1ztBLa5HatePdBBd#artboard-NarrowNewElement).
 
+### Renaming and deleting a concept (A12.13)
+
+**Status:** design addition for review, 2026-12-15. Story 11 of the change epic, "Rename a concept, and delete one" (`engineering-team/stories/tapestry-explorer-change/11-rename-and-delete-a-concept.md`, Loom A12.13), approved by the owner with its questions 1 to 7 as recommended. It reuses the pieces above as they stand: the change control, the edit form, saving, the toast, the refusal, and the confirm card, blocked panel and landing of "Deleting a node (A12.14)". It reuses the concept name box, the Plural label, the concept problem lines and the toast's Close name of "Making a concept" (story 15, Loom A12.6): CH144, CH148, CH149, CH153 and CH154. The new words are CH280 to CH303 in the words file, section 4.9; CH304 to CH309 stay set aside. Decisions 44 to 48 below list its calls. The owner's decisions on ADR tapestry-explorer-change/0011 (2026-12-15) narrow the rename for a concept whose JSON holds no concept key to its Plural ("A concept whose JSON holds no concept key", below) and give CH293, CH295 and CH296 their forms for a count of one.
+
+Screen: [RenameDeleteConcept](./tapestry-explorer-wireframes-phase2/RenameDeleteConcept.dc.html), in the folder and not yet on the canvas. The strip at its top switches between eleven states and between Light, Dark and 760 px; pressing "Rename cat to barn cat" in the third state shows the saving state. The strip is not part of the page. The concepts cat, pet and kennel, the elements Tom and Felix, the nodes the farm and the barn, the property colour, the counts, the tag count and the keys are samples; set and word are the firmware's concepts.
+
+#### The title row
+
+- **Who sees the controls.** On P5, the owner and an admin see "Rename {concept}" (CH12), then "Delete {concept}…" (CH13), at the right end of the title row, on this instance's own concepts. On a concept made with the owner's own key only "Delete {concept}…" shows, because `update-concept` refuses it every time (story 11, question 3). On a concept that comes with the firmware, another author's, or one the server finds by its name, neither shows and the title row reads as today, with no sentence about why (question 6). A reader the operations do not let write sees neither, not even disabled.
+- **Look.** The two text controls sit together, 8 px apart, at the right end of the row, centred on the title's line. While the form or the card they open is up, the control that opened it takes the body color and semibold and `aria-expanded="true"`, as "Delete {name}…" does on a word.
+- **Reason for the order.** The delete, which asks first and takes the most, stands at the very end of the row, where a word's "Delete {name}…" already stands, so a reader finds a page's delete in one place on every page. The rename, which loses nothing, comes before it, as "Change where {name} sits" comes before "Delete {name}…" on a set's row.
+
+#### The rename form
+
+- **Where.** In place under the title block and above the tabs, the place a page-wide delete's confirm card takes, in the same card: the card ground, a 1 px edge, `--radius-2xl`, 24 px padding, no wider than `--container-prose`, with 16 px between its items. Reason: the rename changes the title row, so its form stands under what it changes, and the two cards a title-row control can open look alike (decision 44). The rename form and the confirm card never stand together: opening one closes the other.
+- **Top to bottom.** The title CH280, "Rename the concept cat", in `h4`. Then "Name" (X127) with "· required" (CH16), a 44 px input at most 480 px wide, filled with the singular name. Then "Plural" (CH144) with "· required" (CH16), the same input, filled with the plural. Under Plural, the line CH281. Then the filled button CH282 and "Cancel" (CH27).
+- **Plural is required here.** `update-concept` refuses an empty plural (`bad-name`), and a concept always has one, so the label says so before the reader meets a refusal. The "Left empty" line of a new concept (CH145) does not stand here: nothing is left to a default.
+- **The line under Plural** (CH281), in the look of story 15's lines: `body-small`, the body color, 4 px under the input, flush with its left edge, with the slug and the concept key in mono. This form stands only for a concept whose JSON holds its concept key, so the key never moves. CH281's first form says that the slug and the concept key both stay, so every element and the JSON Schema go on working. Its second form, for a concept that stores no slug, says the concept key stays and the slug follows the name. The line does not change as the reader types. Plural names the line through `aria-describedby`. CH281's three forms for a concept whose JSON holds no concept key are retired: that concept takes the form below.
+- **The filled button** names the change (CH282): "Rename cat to barn cat" when the Name differs, "Change the plural of {concept} to {plural}" when only the Plural differs. While neither differs it reads "Rename cat", disabled (decision 45). Enter in either input presses it. Saving, it reads CH32, "Saving cat…", and every control of the form is disabled. No motion.
+- **Focus.** Name takes focus when the form opens. Cancel closes the form at once, asking nothing, and focus returns to "Rename {concept}".
+
+#### A concept whose JSON holds no concept key
+
+Such a concept takes its concept key from its singular name, and its elements keep their fields under that key. A new singular name would move the key and leave every element's fields filed under the old one, where nothing reads them (story 11, question 4; ADR tapestry-explorer-change/0011). By the owner's decision of 2026-12-15, the Explorer offers such a concept its Plural alone. A later change to `update-concept` that keeps the old key on a rename brings the whole form back for every concept.
+
+- **The control and the title stay** "Rename {concept}" (CH12) and "Rename the concept {concept}" (CH280). Reason: a plural is one of the concept's two names, so changing it is a rename, and the reader learns at once why only the plural can change. A second control name for the same card would give one page two names for one control.
+- **Top to bottom.** The title CH280. Then the line CH303, `body-small`, the body color, flush with the card's left edge, with the concept key in mono: "Only the plural of the concept **cat** can change here. Its JSON holds no concept key, so the concept key cat comes from its name. Its elements keep their fields under cat. A new name would give **cat** a new concept key, and those fields would stop showing. Each element's JSON would still hold them." Then "Plural" (CH144) with "· required" (CH16) and its input, filled with the plural. No Name input, no name box and no CH281. Then the filled button and "Cancel" (CH27).
+- **Reason the line stands over Plural.** It says what the form holds, so the reader meets it before the one input, and a line under Plural would read as being about the plural typed. It keeps the 16 px gap between the form's items. Plural names it through `aria-describedby`, so a screen reader hears it with the input.
+- **The filled button** reads "Rename {concept}" (CH282's third form), disabled, until the Plural differs, then "Change the plural of {concept} to {plural}" (CH282's second form). Saving, CH32.
+- **Focus** goes to Plural when the form opens. Cancel and the answers behave as in the full form: `updated` gives CH284's second form, `unchanged` CH286, and an empty plural CH287 under Plural.
+- **Look:** no new class and no new token. The line is story 15's line look; the card is the rename form's card.
+
+#### Another concept has the name
+
+The concept name box of story 15 stands under the Name input, in the same look, after the reader leaves the input or stops typing for a moment, and Name names it through `aria-describedby`. It lists every other concept whose singular or plural is the typed name, case aside; the concept being renamed is never a row.
+
+- **First line:** CH283, "Another concept of this graph is named pet, in the singular or the plural. You may still rename cat to pet: the two concepts differ by their concept keys."
+- **Each row:** the concept's name in semibold over CH148, with "Open the concept {name}" (CH149).
+- **No third choice, and nothing hidden.** The rest of the form stays open under the box and the filled button stays as it was. The box warns and blocks nothing, since `update-concept` allows the name (question 5, decision 46).
+
+#### Renamed, and nothing changed
+
+- **On `updated`** the form closes and the reader stays on the same page at the same address. Every place the page names the concept reads the graph again: the title, the trail, the Overview's "Names" row (X93), the Core nodes tab, where a core node named from the old names now has one from the new and a node named by hand keeps its name. The Elements tab lists the same elements with the same marks.
+- **The toast** reads CH284, "**Saved.** The concept **cat** is now the concept **barn cat**, plural barn cats.", or its form for a plural alone, with "See the change" (CH34) and "Close" (CH64), whose accessible name is CH153. When the answer says the concept's letter now differs (`letterOutOfDate`), CH285 follows CH284's sentence.
+- **Focus** returns to "Rename {concept}", which now reads the new name.
+- **On `unchanged`** the form closes, and the toast reads CH286 with "Close" alone and no tick.
+
+#### A rename refused
+
+Everything typed stays. One panel stands at a time, and the next press clears the earlier panel and problem lines. Nothing on the form is red but a panel.
+
+- **`bad-name`:** CH154 under the input the refusal names, Name or Plural, in story 15's way: the 2 px body-color edge, `aria-invalid`, the problem line first in `aria-describedby`, and focus on that input. For a plural empty once trimmed, CH287.
+- **`name-keyed`** (a new singular name the server keeps for one of its own concepts): CH288 under Name, in the same way.
+- **`key-in-use`** (only for a concept whose JSON holds no concept key, so since the owner's decision only when that JSON lost its concept key after the page read it; CH281 above it still reads as the page read the concept, and the panel says what the server found): the failure panel at the top of the form, role `alert`, titled with CH289's title, "The concept cat keeps its name", then the sentence that names the concept holding the key, or the sentence for when the Explorer cannot name it. Focus moves to Name, since another name is the way on.
+- **`unknown-concept`:** the panel reads CH290, with the text control CH291, which opens the Concepts page of the graph in view. Focus moves to CH291. The inputs and the filled button are disabled, since the concept is gone.
+- **Others** as the shared pieces have them: `protected-concept` CH47 under "Not saved" (CH43); the Explorer could not reach the graph, CH52 with "Try again" (X33); any other, CH43 and CH54 with CH53 opening the code alone.
+
+#### The confirm card of a concept
+
+"Delete {concept}…" opens the confirm card of Loom A12.14 in place under the title block, from `delete-concept`'s dry run, with its title CH55 taking focus, CH56 over the list, CH58, the filled button "Delete {concept}" (CH59) and "Keep {concept}" (CH60). While the dry run reads, the card shows its title over still bars, as on a word. Esc or "Keep" closes it and focus returns to the control. No red. What a concept adds is the node row:
+
+- **A node row** (CH292) is one 44 px row of the list, in `body-small`: the node's role, a colon, then its name as the Core nodes tab shows it: "Superset: superset for the concept of cats", "JSON Schema: JSON schema for the concept of cats", "Property: colour". The roles are the Core nodes tab's, with a capital as the row's first word. No name is a link: each goes with the concept.
+- **Order** (decision 47): the core nodes in the Core nodes tab's order (superset, JSON Schema, primary property, set of properties, property tree graph, concept graph, core nodes graph); then each relationship that ends at a node that stays, written as on a word ("superset for the concept of words `IS_A_SUPERSET_OF` superset for the concept of cats"); then each property node; then the tags row (CH142). Past 10 rows the list ends "and {n} more" (CH57).
+- **A core node the concept lacks** has no row, and one it has two of has two rows, as the dry run lists them (`missing`, `doubled`).
+
+#### Blocked
+
+When the dry run answers `blocked`, the failure panel of A12.14 takes the card's place: title "{concept} is not deleted" with CH50's sentence, role `alert`, focus on its title, and no delete button. One row for each reason the dry run gives, in its order, each 44 px or taller with the red edge as its rule, on a two-column grid: the sentence at the left, a control at the right where the Explorer has a place for the work (decision 48). Each name in a row is a link to that node's page.
+
+| The reason | Its row | Its control |
+|---|---|---|
+| elements in the concept (`not-empty`) | CH293, first form | "Open the Elements tab of {concept}" (CH294) |
+| sets in the concept (`not-empty`) | CH293, second form | "Open the Sets tab of {concept}" (CH294) |
+| other concepts under the concept (`not-empty`) | CH293, third form | none |
+| fields, lists, a shared definition, or elements too many to read (`in-use`) | CH295, by kind | none |
+| another author's letter (`claimed`) | CH124 | none |
+| other relationships (`still-linked`) | CH296 | none |
+
+A reason with a count of one takes its row's form for one, which names the one node after a colon: CH293's fourth to sixth forms, CH295's sixth to tenth, CH296's second. The count of other concepts under the concept reads in L20's words, "1 concept" or "{n} concepts".
+
+The Explorer never sends `withLinks` (decision 19).
+
+#### Deleted, already gone, and other refusals
+
+- **Deleting.** "Delete {concept}" disables every control of the card until the answer.
+- **On `deleted`** the Explorer opens the Concepts page of the graph in view (P1), where the concept no longer stands, and the toast reads CH297 with "See the change" (CH34) and "Close" (CH64), whose accessible name is CH153. When the answer names letters that stay (`letters`), CH298 follows. Focus moves to the head of the Concepts table card. Reason: story 11, question 7, as decision 21 lands a deleted word on the nearest page that still lists it.
+- **`already-gone`**, from the dry run or the delete: the same Concepts page, and the toast reads CH299 with "Close" alone and no tick.
+- **Other refusals** take a failure panel in the card's place, titled "{concept} is not deleted" (CH50's title): `protected-concept` CH47; the Explorer could not reach the graph, CH52 with "Try again" (X33); `shared-part` CH300; `no-superset` CH301; `too-many-relationships` CH302; any other, CH54 with CH53. None offers "Try again" but CH52, since the same delete would be refused the same way.
+
+#### Keyboard, focus, narrow width, Light and Dark
+
+- **Tab order:** "Rename {concept}", then "Delete {concept}…", then the tabs. In the form: Name, the box's controls, Plural, the filled button, "Cancel". In the form that offers the Plural alone: Plural, the filled button, "Cancel". Each focus shows the 2 px accent outline, 2 px off the control. Esc does not close the form; in the confirm card it keeps the concept.
+- **Names.** Each control's words name the concept, so they are its accessible name.
+- **Under 1024 px** the title row stacks: the title, then the two controls on one line under it at its left edge, the first control's text in line with the title (an 8 px negative inline start, as on a word). The form's inputs take the card's width; the box's rows and the blocked panel's rows put their control under their text, at the left. At 760 px nothing scrolls sideways: the Concepts table scrolls inside its card, as it does today, and the toast wraps its sentence over its controls.
+- **Light and Dark** draw the same states in the same words, with no new color and no new token. Nothing is red but a failure panel.
+
+#### What the Explorer needs to know
+
+For Architecture, not for the page: whether the concept is this instance's own, made with the owner's key, firmware's, another author's, or kept for its name; its slug, its concept key and whether its JSON holds the key; for `key-in-use`, the concept that holds the key; for a blocked dry run, each reason's kind, count and first named nodes. Story 11's "For the Architect" questions stand.
+
 ### Strings that change
 
 Five strings of the first version say that the Explorer only reads. From Phase 2, for a reader who sees change controls, each takes a new form in the words file. One more, X134, changes for every reader: a card title names the node instead of saying "it".
@@ -3590,6 +3690,16 @@ Five strings of the first version say that the Explorer only reads. From Phase 2
 43. **After the field is added and the word's save refused, the form redraws with the field as an ordinary row.** Recommended: the field is a property now, so the form says so, and the next "Save {name}" sends only `update-node`. The alternative, keeping the "New field" rows, would make the second save send `add-property` again and look as if the field was still to be added.
 
 **Decided by the owner, 2026-12-15:** decisions 38 to 43 as recommended.
+
+**The design addition of 2026-12-15 for renaming and deleting a concept** (Loom A12.13, story 11 of the change epic), for the owner's review. Decisions 22 to 43 are set aside for the other design additions in work at the same time.
+
+44. **The rename form stands under the title row, in the confirm card's card.** Recommended: the rename changes the title, so the form opens under it, and the two cards a title-row control opens look alike and never stand together. The alternative, an edit in the Overview's "Names" row, splits one change from the control that starts it.
+45. **The filled button is disabled until a name differs, and names the change.** Recommended: "Rename cat" disabled while Name and Plural hold the concept's own names, then "Rename cat to barn cat" or "Change the plural of cat to {plural}" (CH282), as CH141 waits for a new relationship's three parts. A press that changes nothing would only bring the "Nothing changed" toast (CH286), which stays for a change another reader made first.
+46. **Plural is required in the rename form, and the name box warns without hiding the form.** Recommended: the label carries "· required" (CH16) because `update-concept` refuses an empty plural; the name box lists the concepts that hold the name with "Open the concept {name}" and no third choice, since a rename is not a new node and the operation allows the name (story 11, question 5).
+47. **A concept's confirm card lists its core nodes first, then what reaches outside it, then its properties and tags.** Recommended: the seven core nodes are always there and show the concept's shape; the relationships to nodes that stay come next, so the 10-row limit (CH57) hides properties, which the Properties tab lists, before anything that touches the rest of the graph. The cost: past two properties besides its primary property, a concept with one such relationship shows its tags row only as part of "and {n} more".
+48. **A blocked row carries a control only where the Explorer does the work.** Recommended: elements and sets link to the concept's Elements and Sets tabs (CH294), where a word or a set is taken out or deleted; the other reasons are changed outside this page, so their rows say the way on in words and link each node they name. A control that opened a page with no way to clear the block would read as a promise the Explorer cannot keep.
+
+**Decided by the owner, 2026-12-15:** decisions 44 to 48 as recommended. On ADR tapestry-explorer-change/0011, also 2026-12-15: a concept whose JSON holds no concept key is offered its Plural alone, with CH303 saying why; the forms for a count of one join CH293, CH295 and CH296; no tick on the toasts CH286 and CH299.
 
 **The follow-up of 2026-12-15 for story 20.** Owner decisions 2 and 3 of ADR tapestry-explorer-change/0020 asked for these words. The numbers 44 to 48 are taken by the design addition for renaming and deleting a concept. For the owner's review.
 

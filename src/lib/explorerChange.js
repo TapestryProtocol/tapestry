@@ -76,6 +76,24 @@
  *   badNameLine(input, reason, n, WORDS)        CH154's line for bad-name, by the operation's own reason: { line, known }
  * and answerOf passes a refused answer's `input` (text) and `holder` (key-in-use's concept), never its error.
  *
+ * Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decisions 2, 4 to 6 and 8 to 10) adds renaming
+ * and deleting a concept:
+ *   conceptControls(role, row)                  which of "Rename" and "Delete" a concept's title row shows, from
+ *                                               list-concepts' identity facts: { rename, delete }
+ *   renameDiff(names, typed)                    whether the typed Name and Plural differ from the concept's, cleaned and
+ *                                               lowercased as update-concept stores them: { name, plural }
+ *   renameLabel(concept, typed, diff, WORDS)    the filled button's words (CH282)
+ *   keyLine(facts, concept, typed, preview, WORDS) the line under Plural (CH281) as { template, values }, or null for a
+ *                                               concept whose JSON holds no key (that form shows CH303)
+ *   renameBox(answer, ctx, WORDS)               the box under Name from lookup-name's concept mode, every other concept of
+ *                                               the name, never the one renamed, in nameBox's shape; or null
+ *   renameToast(data, old, WORDS)               the toast for update-concept's updated (CH284, CH285)
+ *   renameRefusalPlace(answer)                  where a rename's refusal stands: name, plural or panel
+ *   conceptDeleteOutcome(answer)                deleteOutcome for delete-concept: confirm, blocked (every reason),
+ *                                               deleted (letters, change), gone, gate, held, unreached or refused
+ *   conceptDeleteRows(data)                     the confirm card's list: core nodes, relationships, properties, tags
+ *   conceptBlockedRows(reasons, concept, WORDS) one row a reason: { template, values, first, control }
+ *
  * Story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decisions 4 to 6) adds editing a word:
  *   shortKey(pubkey)                            a public key's first 8 characters and "…"
  *   sectionEdit(answer, WORDS)                  from graph describe-section's answer: { control: true, form:
@@ -1044,6 +1062,197 @@ function badNameLine(input, reason, n, WORDS) {
   return { line: fill(WORDS.CH154[4], v), known: false };
 }
 
+// ── renaming and deleting a concept (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011) ──
+
+/**
+ * Which controls a concept's title row shows (Decision 2): none for a reader who may not write or a row with no
+ * identity facts; none for firmware's own (checked first, since it carries the assistant's key) or a concept the server
+ * finds by its name; both for the assistant's; Delete alone for the owner's own key's or no author's; none for another's.
+ */
+function conceptControls(role, row) {
+  const none = { rename: false, delete: false };
+  if (!canChange('owner-and-admins', role) || !isObject(row) || typeof row.authorAs !== 'string') return none;
+  if (row.firmware === true || row.nameKeyed === true) return none;
+  if (row.authorAs === 'assistant') return { rename: true, delete: true };
+  if (row.authorAs === 'owner' || row.authorAs === 'none') return { rename: false, delete: true };
+  return none;
+}
+
+const lowerClean = (s) => cleanText(s).toLowerCase();
+
+/** Whether the typed Name and Plural differ from the concept's names, each cleaned and lowercased (Decision 4). */
+function renameDiff(names, typed) {
+  const n = isObject(names) ? names : {};
+  const t = isObject(typed) ? typed : {};
+  return { name: lowerClean(t.name) !== lowerClean(n.singular), plural: lowerClean(t.plural) !== lowerClean(n.plural) };
+}
+
+/** CH282: its first form when Name differs, its second when only Plural does, its third while neither does. */
+function renameLabel(concept, typed, diff, WORDS) {
+  const t = isObject(typed) ? typed : {};
+  if (diff && diff.name) return fill(WORDS.CH282[0], { concept, name: cleanText(t.name) });
+  if (diff && diff.plural) return fill(WORDS.CH282[1], { concept, plural: cleanText(t.plural) });
+  return fill(WORDS.CH282[2], { concept });
+}
+
+/**
+ * CH281 as { template, values }: its first form when the slug is stored, its second when it follows the name; the slug
+ * and the key as the page read them, so the line does not change as the reader types. null for a concept whose JSON
+ * holds no key, which is offered its Plural alone under CH303 (owner decision 1).
+ */
+function keyLine(facts, concept, typed, preview, WORDS) {
+  const f = isObject(facts) ? facts : {};
+  if (f.keyFollowsName === true) return null;
+  return { template: WORDS.CH281[f.slugFollowsName === true ? 1 : 0], values: { slug: f.slug || '', key: f.key || '', concept } };
+}
+
+/**
+ * The box under the rename form's Name (Decision 5): every other concept lookup-name's concept mode found by the typed
+ * name, never the one renamed (`self`), its repeat ignored, by singular then key; first is CH283 for one or more, with
+ * {n} the rows' count; each row opens its concept (CH149). It blocks nothing: taken false, no new row. null with no row.
+ */
+function renameBox(answer, ctx, WORDS) {
+  if (!isObject(answer)) return null;
+  const c = isObject(ctx) ? ctx : {};
+  const seen = new Set([c.self]);
+  const rows = [];
+  for (const m of Array.isArray(answer.matches) ? answer.matches : []) {
+    if (!isObject(m) || typeof m.tapestryKey !== 'string' || seen.has(m.tapestryKey)) continue;
+    seen.add(m.tapestryKey);
+    rows.push(m);
+  }
+  if (!rows.length) return null;
+  rows.sort((a, b) => byCodePoint(singularOf(a), singularOf(b)) || byCodePoint(a.tapestryKey, b.tapestryKey));
+  const typed = cleanText(c.typed) || answer.name || '';
+  const n = rows.length;
+  const first = n === 1 ? fill(WORDS.CH283[0], { name: typed, concept: c.concept }) : fill(WORDS.CH283[1], { n, name: typed, concept: c.concept });
+  const total = Number.isFinite(answer.total) ? answer.total : 0;
+  const listed = Array.isArray(answer.matches) ? answer.matches.length : 0;
+  return {
+    taken: false,
+    first,
+    rows: rows.map((m) => {
+      const name = singularOf(m) || typed;
+      return { key: m.tapestryKey, name, line: conceptLine(m, WORDS), control: 'open', controlText: fill(WORDS.CH149, { name }) };
+    }),
+    more: Math.max(0, total - listed),
+    newRow: null,
+  };
+}
+
+/** The toast after update-concept's updated (Decision 6): CH284 by what changed, CH285 after it for an out-of-date letter. */
+function renameToast(data, old, WORDS) {
+  const d = isObject(data) ? data : {};
+  const names = isObject(d.concept) && isObject(d.concept.names) ? d.concept.names : {};
+  const concept = names.singular || old;
+  const renamed = Array.isArray(d.changed) && d.changed.includes('name');
+  let template = renamed ? WORDS.CH284[0] : WORDS.CH284[1];
+  if (d.letterOutOfDate === true) template = `${template} ${WORDS.CH285}`;
+  return {
+    template,
+    name: concept,
+    values: { old, concept, plural: names.plural || '' },
+    change: changeOf(d),
+    closeLabel: fill(WORDS.CH153, { concept }),
+    tick: true,
+  };
+}
+
+/** Where a rename's refusal stands (Decision 6): bad-name under the input it names, name-keyed under Name, else the panel. */
+function renameRefusalPlace(answer) {
+  const a = isObject(answer) ? answer : {};
+  if (a.kind !== 'refused') return 'panel';
+  if (a.code === 'bad-name') return a.input === 'plural' ? 'plural' : 'name';
+  if (a.code === 'name-keyed') return 'name';
+  return 'panel';
+}
+
+/** deleteOutcome for delete-concept (Decision 8): blocked keeps every reason, without its message; deleted says whether letters stay. */
+function conceptDeleteOutcome(answer) {
+  const o = deleteOutcome(answer);
+  const d = isObject(answer) && answer.kind === 'done' && isObject(answer.data) ? answer.data : null;
+  if (d && d.outcome === 'blocked') {
+    return { kind: 'blocked', reasons: (Array.isArray(d.reasons) ? d.reasons : []).filter(isObject).map((r) => ({ code: r.code, kind: r.kind, count: r.count, nodes: Array.isArray(r.nodes) ? r.nodes : [] })) };
+  }
+  if (o.kind === 'deleted') return { kind: 'deleted', letters: Array.isArray(d.letters) && d.letters.length > 0, change: changeOf(d) };
+  if (o.kind === 'gone') return { kind: 'gone' };
+  return o;
+}
+
+/** The core roles in the Core nodes tab's order (decision 47). */
+const CORE_ROLES = ['superset', 'jsonSchema', 'primaryProperty', 'properties', 'propertyTreeGraph', 'conceptGraph', 'coreNodesGraph'];
+
+/**
+ * The confirm card's list for a concept (Decision 8; decision 47): a node row for each core node, in CORE_ROLES' order
+ * (two for a doubled role, none for a missing one, none for the header, which CH56 names); a row for each relationship
+ * that ends at a node that stays, its near end the part it starts or ends at (the concept itself for its header); a node
+ * row for each property; the tags row. Past DELETE_ROWS_SHOWN rows, the rest is counted in `more`.
+ */
+function conceptDeleteRows(data) {
+  const d = isObject(data) ? data : {};
+  const nodes = (Array.isArray(d.nodes) ? d.nodes : []).filter(isObject);
+  const nodeRow = (x) => ({ kind: 'node', role: x.role, ...endOf(x) });
+  const rows = [];
+  for (const role of CORE_ROLES) for (const x of nodes) if (x.role === role) rows.push(nodeRow(x));
+  for (const r of (Array.isArray(d.relationships) ? d.relationships : []).filter(isObject)) {
+    const out = r.direction !== 'in';
+    const part = nodes.find((x) => x.tapestryKey === (out ? r.from : r.to));
+    let near = { self: true };
+    if (isObject(r.tag)) near = { tag: typeof r.tag.type === 'string' ? r.tag.type : '' };
+    else if (part && part.role !== 'conceptHeader') near = endOf(part);
+    const far = endOf(r.node);
+    rows.push({ kind: 'relationship', from: out ? near : far, type: typeof r.type === 'string' ? r.type : '', to: out ? far : near });
+  }
+  for (const x of nodes) if (x.role === 'property') rows.push(nodeRow(x));
+  const tags = isObject(d.counts) && Number.isInteger(d.counts.tags) && d.counts.tags > 0 ? d.counts.tags : 0;
+  if (tags) rows.push({ kind: 'tags', n: tags });
+  return { rows: rows.slice(0, DELETE_ROWS_SHOWN), more: Math.max(0, rows.length - DELETE_ROWS_SHOWN) };
+}
+
+/** Each blocked kind's forms [for more, for one] and its count words; the not-empty kinds have a count of their own. */
+const BLOCKED = {
+  elements: { forms: ['CH293', 0, 3], count: ['X94', 2, 'W6', 2], control: 'elements' },
+  sets: { forms: ['CH293', 1, 4], count: ['X94', 0, 'W6', 0], control: 'sets' },
+  concepts: { forms: ['CH293', 2, 5], count: ['L20', 0, 'L20', 1] },
+  enumerates: { forms: ['CH295', 0, 5] },
+  'field-value': { forms: ['CH295', 1, 6] },
+  listed: { forms: ['CH295', 2, 7] },
+  'shared-definition': { forms: ['CH295', 3, 8] },
+  'not-checked': { forms: ['CH295', 4, 9] },
+  links: { forms: ['CH296', 0, 1] },
+};
+
+/**
+ * The blocked panel's rows (Decision 9): one a reason, in the dry run's order, as { template, values, first, control }.
+ * first is the reason's first node for a count of one, else its first two, each { tapestryKey, name }, for the page to
+ * link and join with "and"; control is elements or sets where the Explorer has a tab for the work, else null. claimed
+ * reads CH124. A kind the Explorer has no words for still has its row, so the panel lists every reason that blocks the
+ * delete: CH54, with `code` (the reason's code, else its kind) for "Show the technical details", never its message.
+ */
+function conceptBlockedRows(reasons, concept, WORDS) {
+  const out = [];
+  for (const r of Array.isArray(reasons) ? reasons : []) {
+    if (!isObject(r)) continue;
+    const n = Number.isInteger(r.count) && r.count > 0 ? r.count : 0;
+    const one = n === 1;
+    const first = (Array.isArray(r.nodes) ? r.nodes : []).filter(isObject).slice(0, one ? 1 : 2).map((x) => {
+      const e = endOf(x);
+      return { tapestryKey: e.key, name: e.name !== null ? e.name : cut8(e.key) };
+    });
+    if (r.kind === 'letters') { out.push({ template: WORDS.CH124, values: { name: concept }, first, control: null }); continue; }
+    const k = BLOCKED[r.kind];
+    if (!k) {
+      const code = typeof r.code === 'string' && r.code !== '' ? r.code : typeof r.kind === 'string' && r.kind !== '' ? r.kind : 'unknown';
+      out.push({ template: WORDS.CH54, values: {}, first: [], control: null, code });
+      continue;
+    }
+    const values = { concept, n: n.toLocaleString('en-US') };
+    if (k.count) values.count = one ? WORDS[k.count[2]][k.count[3]] : fill(WORDS[k.count[0]][k.count[1]], { n: values.n });
+    out.push({ template: WORDS[k.forms[0]][one ? k.forms[2] : k.forms[1]], values, first, control: k.control || null });
+  }
+  return out;
+}
+
 // ── editing a word (story tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decisions 4 to 6) ──
 
 /** A public key's first 8 characters and "…" (CH21, CH22, CH250). */
@@ -1249,6 +1458,8 @@ module.exports = {
   propertyNames, graphChoices, GRAPH_CHOICES, fillRuns,
   setPlaces, setChoices, holdsWords, setBlockedLines, setOutcome, setDeleteRows, strayRows,
   conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine,
+  conceptControls, renameDiff, renameLabel, keyLine, renameBox, renameToast, renameRefusalPlace,
+  conceptDeleteOutcome, conceptDeleteRows, conceptBlockedRows,
   shortKey, sectionEdit, editRows, editSlug, editFieldsOf, editInputs,
   moveControls, moveOutcome, moveSentence, MOVE_FIXED,
 };

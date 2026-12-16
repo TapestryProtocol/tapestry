@@ -155,6 +155,21 @@ function assistantKey() {
   return hexKey(getOwnerAssistantPubkey());
 }
 
+/**
+ * Who a node records as its author (ADR tapestry-explorer-change/0011 Decision 1a; first describe-properties' authorOf):
+ * { as, pubkey }, as one of assistant, owner, another or none. A person node, or no pubkey, is none.
+ */
+function authorAs(pubkey, isPerson) {
+  const key = isPerson || typeof pubkey !== 'string' || pubkey === '' ? null : pubkey;
+  if (key === null) return { as: 'none', pubkey: null };
+  const lower = key.toLowerCase();
+  const assistant = assistantKey();
+  const owner = ownerKey();
+  if (assistant !== null && lower === assistant) return { as: 'assistant', pubkey: key };
+  if (owner !== null && lower === owner) return { as: 'owner', pubkey: key };
+  return { as: 'another', pubkey: key };
+}
+
 /** The instance's own pubkeys: its assistant's and its owner's, each as events carry it (a key that isn't one is left out). */
 function ownKeys() {
   return [...new Set([assistantKey(), ownerKey()].filter((k) => k !== null))];
@@ -278,7 +293,7 @@ module.exports = {
   INVALID_CURSOR, UNKNOWN_POV,
   NODE, POV, RELATIONSHIP,
   scopeOf, encodeCursor, decodeCursor, pageOf,
-  resolvePov, trust, trustParams, ownKeys, ownerKey, assistantKey,
+  resolvePov, trust, trustParams, ownKeys, ownerKey, assistantKey, authorAs,
   nodeColumns, nodeOf,
   relationshipColumns, relationshipOf,
 };

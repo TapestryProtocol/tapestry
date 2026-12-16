@@ -89,6 +89,16 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
   const [word, setWord] = useState(null);
   const [params, setParams] = useSearchParams();
   const location = useLocation();
+  // A concept deleted from its page opens this card with { focus: 'concepts-head' }: its head takes focus once for that
+  // move (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011 Decision 10).
+  const head = useRef(null);
+  const headFor = useRef(null);
+  const focusHead = !!location.state && location.state.focus === 'concepts-head';
+  useEffect(() => {
+    if (!focusHead || headFor.current === location.key || !head.current) return;
+    headFor.current = location.key;
+    head.current.focus();
+  });
   // Whether the rows have shown since the names were last read: until then the table follows the address's first read.
   const [opened, setOpened] = useState(false);
   // The caption's status region stands in the card from its first render and takes X85 a render later, so a screen
@@ -294,7 +304,7 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
 
   return (
     <Card className="explorer-table-card">
-      <div className="explorer-change-head">
+      <div ref={head} tabIndex={-1} className="explorer-change-head">
         <p className="explorer-table-head body-small">{WORDS.CP1}</p>
         {canWrite && !formOpen ? (
           <button ref={newControl} type="button" className="explorer-text-control body-small" onClick={() => setFormOpen(true)}>{WORDS.CH2}</button>

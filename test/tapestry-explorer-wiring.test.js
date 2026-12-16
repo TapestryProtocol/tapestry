@@ -192,6 +192,9 @@ const ADDRESSES = [
   // list-element-moves for which concept lines take "Move {name} to another set", and sends move-element through
   // useChange.js (WRITER).
   '/api/tapestry/graph/list-element-moves', '/api/tapestry/graph/move-element',
+  // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decisions 6 and 8): a concept's rename form sends
+  // update-concept, and its confirm card delete-concept's dry run and delete, through useChange.js (WRITER).
+  '/api/tapestry/graph/update-concept', '/api/tapestry/graph/delete-concept',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.

@@ -595,6 +595,38 @@ const WORDS = {
   CH156: ["The concept {name} was not made", "The concept **{holder}** already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name.", "Another concept of this graph already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name."],
   CH157: "A new concept needs the concepts that come with the firmware, and this graph lacks them. Install the firmware, outside the Explorer, then make {name} again.",
   CH158: "The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, so install the firmware first, outside the Explorer. Then press “New concept” to make a concept of your own.",
+  // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decision 11): renaming and deleting a concept,
+  // as the words file holds them (section 4.9). Several forms are arrays in the words file's order: CH281 [slug stored,
+  // slug follows the name]; CH282 [new name, new plural, neither]; CH283 [one, more]; CH284 [name, plural alone];
+  // CH289 [title, holder, no holder]; CH290 [title, sentence]; CH292 [the row, then the eight roles]; CH293 and CH295
+  // [the forms for more, then for one]; CH294 [Elements, Sets]; CH296 [more, one]. CH303 joins by the owner's decision 1.
+  // CH124 stands once, with the sets of story 9 (tapestry-explorer-change #9), which use it too.
+  CH12: "Rename {concept}",
+  CH13: "Delete {concept}…",
+  CH280: "Rename the concept {concept}",
+  CH281: ["The slug {slug} and the concept key {key} stay as they are, so the elements of **{concept}** and the JSON Schema of **{concept}** go on working.","The concept key {key} stays as it is, so the elements of **{concept}** and the JSON Schema of **{concept}** go on working. The concept **{concept}** stores no slug, so its slug {slug} follows the name: a new name gives a new slug."],
+  CH282: ["Rename {concept} to {name}","Change the plural of {concept} to {plural}","Rename {concept}"],
+  CH283: ["Another concept of this graph is named {name}, in the singular or the plural. You may still rename {concept} to {name}: the two concepts differ by their concept keys.","{n} other concepts of this graph are named {name}, in the singular or the plural. You may still rename {concept} to {name}: the concepts differ by their concept keys."],
+  CH284: ["**Saved.** The concept **{old}** is now the concept **{concept}**, plural {plural}.","**Saved.** The plural of the concept **{concept}** is now {plural}."],
+  CH285: "The letter already sent for **{concept}** still holds the old names, until **{concept}** is sent again.",
+  CH286: "Nothing changed. The concept **{concept}** already has the names {concept} and {plural}.",
+  CH287: "**Needs a change:** a concept needs a plural.",
+  CH288: "**Needs a change:** the server finds a concept named {name} by that name for its own features, so no other concept can take the name {name}.",
+  CH289: ["The concept {concept} keeps its name","The concept **{holder}** already has the concept key {key}, which the name {name} gives too. The concept **{concept}** takes its concept key from its name, so choose another name.","Another concept of this graph already has the concept key {key}, which the name {name} gives too. The concept **{concept}** takes its concept key from its name, so choose another name."],
+  CH290: ["The concept {concept} is no longer in the graph","The concept **{concept}** was deleted after this page read it, so there is nothing to rename. Nothing changed."],
+  CH291: "Open the concepts of this graph",
+  CH292: ["{role}: {name}","Superset","JSON Schema","Primary property","Set of properties","Property tree graph","Concept graph","Core nodes graph","Property"],
+  CH293: ["The concept **{concept}** has {count}, among them {first}. Take them out of **{concept}**, or delete them, first.","The concept **{concept}** has {count}, among them {first}. Delete those sets first.","{count} sit under the concept **{concept}**, among them **{first}**. Delete those concepts, or take them out from under **{concept}**, first.","The concept **{concept}** has {count}: {first}. Take it out of **{concept}**, or delete it, first.","The concept **{concept}** has {count}: {first}. Delete that set first.","{count} sits under the concept **{concept}**: **{first}**. Delete that concept, or take it out from under **{concept}**, first."],
+  CH294: ["Open the Elements tab of {concept}","Open the Sets tab of {concept}"],
+  CH295: ["{n} fields take their values from the elements of **{concept}**, among them {first}. Change those fields first.","{n} nodes have a field that names a node of **{concept}**, among them {first}. Change those fields first.","{n} graph elements list a node of **{concept}**, among them {first}. Take **{concept}** out of those lists first.","{n} concepts use **{concept}** as their shared definition, among them **{first}**. Delete those concepts first.","{n} concepts have too many elements to read at once, so the graph cannot tell whether one of those elements names a node of **{concept}**.","1 field takes its values from the elements of **{concept}**: {first}. Change that field first.","1 node has a field that names a node of **{concept}**: {first}. Change that field first.","1 graph element lists a node of **{concept}**: {first}. Take **{concept}** out of that list first.","1 concept uses **{concept}** as its shared definition: **{first}**. Delete that concept first.","1 concept has too many elements to read at once, so the graph cannot tell whether one of its elements names a node of **{concept}**."],
+  CH296: ["The nodes of **{concept}** have {n} other relationships to other nodes, among them {first}. Remove those relationships first.","The nodes of **{concept}** have 1 other relationship to another node: {first}. Remove that relationship first."],
+  CH297: "**Saved.** The concept **{concept}** was deleted.",
+  CH298: "The letters of **{concept}** stay where they were sent, so importing them again would make **{concept}** again.",
+  CH299: "Nothing changed. The concept **{concept}** was already deleted.",
+  CH300: "A part of the concept **{concept}** is shared with another concept, or is wired wrongly, so deleting **{concept}** would take or break more than **{concept}**. Nothing changed.",
+  CH301: "The concept **{concept}** has no superset, and the elements of a concept are found through its superset, so the graph cannot tell whether **{concept}** has elements. Nothing changed. Only the instance's owner can give **{concept}** a superset, outside the Explorer.",
+  CH302: "Deleting the concept **{concept}** would remove more than 10,000 relationships, more than one delete removes. Nothing changed. Take elements, sets or properties out of **{concept}** first, so fewer go.",
+  CH303: "Only the plural of the concept **{concept}** can change here. Its JSON holds no concept key, so the concept key {key} comes from its name. Its elements keep their fields under {key}. A new name would give **{concept}** a new concept key, and those fields would stop showing. Each element's JSON would still hold them.",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
