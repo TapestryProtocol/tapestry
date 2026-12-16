@@ -74,6 +74,6 @@ No string and no drawing exist for this story. The design addition's new strings
 - **Placement.** Where the two controls stand on a row beside story 18's, in or after the column "Takes its values from".
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0016-a-propertys-values-from-a-concept.md` (Proposed)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
