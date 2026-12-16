@@ -136,6 +136,17 @@
  * EXPECTED at Test Design for story 9: CL38 to CL44 fail at the first function explorerChange.js does not export yet
  * (setPlaces, setChoices, setOutcome, holdsWords, setBlockedLines, setDeleteRows, strayRows); CW8 at the first id
  * WORDS lacks (CH10).
+ *
+ * Story tapestry-explorer-change #16, "A property's values from a concept" (ADR tapestry-explorer-change/0016 Decision
+ * 13 and owner decisions 3 to 5; plan engineering-team/stories/tapestry-explorer-change/16-a-propertys-values-from-a-concept.test-plan.md)
+ * adds:
+ *   CW11 WORDS holds CH200 to CH218 equal to the words file: CH200, CH201 and CH208 as lists of their forms in its
+ *        order, every other row as its one string
+ *   CW12 the words file holds CH219, CH310 and CH208's "at least" form as ADR 0016's owner gate approved them, and WORDS
+ *        holds CH219 and CH310 equal to it; the guide names CH219 and CH310, and its re-read list names
+ *        enumerated-elsewhere (owner decision 5)
+ * Its functions are tested in test/tapestry-explorer-values-lib.test.js (VL1 to VL11).
+ * EXPECTED at Test Design for story 16: CW11 at the first id WORDS lacks (CH200); CW12 at the words file with no CH219.
  */
 
 const fs = require('fs');
@@ -1526,6 +1537,52 @@ test('CW8: WORDS holds CH10, CH103 to CH126, CH143, CH159 and CH160 equal to the
     if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
   }
   assert(wrong.length === 0, `CW8 (${ADR9} Decision 10): ${wrong.join('; ')}`);
+});
+
+// ── Story tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016 Decision 13) ──
+
+const ADR16 = 'ADR tapestry-explorer-change/0016';
+const MANY_FORMS16 = ['CH200', 'CH201', 'CH208'];
+/** ADR 0016's "Decisions for the owner", 3 and 4, approved as drafted on 2026-12-15. */
+const OWNER16 = {
+  CH219: '{property} takes its values from **{source}**, so it stays {type}. Stop taking values from **{source}** first to change what {property} holds.',
+  CH310: '{property} takes its values from **{source}**, chosen by another change while this page was open, so it must hold text or a list of text. Stop taking values from **{source}** first, then change what {property} holds.',
+  CH208atLeast: 'At least {n} elements of **{concept}** hold a value of {property} that names no element of **{source}**. No element changed.',
+};
+
+test('CW11: WORDS holds CH200 to CH218 as the words file gives them: CH200, CH201 and CH208 as lists of their forms in its order, else the one string', () => {
+  const { WORDS } = wordsModule();
+  const wrong = [];
+  for (let n = 200; n <= 218; n++) {
+    const id = `CH${n}`;
+    const q = words(id);
+    const many = MANY_FORMS16.includes(id);
+    if (!many && q.length !== 1) { wrong.push(`the words file's ${id} holds ${q.length} strings where this plan reads one: ${show(q)}`); continue; }
+    const want = many ? q : q[0];
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
+  }
+  for (const [id, c] of Object.entries({ CH200: 2, CH201: 2 })) if (words(id).length !== c) wrong.push(`the words file's ${id} holds ${c} forms (shown text, accessible name); got ${show(words(id))}`);
+  assert(wrong.length === 0, `CW11 (${ADR16} Decision 13): ${wrong.join('; ')}`);
+});
+
+test('CW12: the words file holds CH219, CH310 and CH208\'s "at least" form as the owner approved them, WORDS holds CH219 and CH310, and the guide names them and re-reads on enumerated-elsewhere', () => {
+  const wrong = [];
+  for (const id of ['CH219', 'CH310']) {
+    const r = wordsRows().get(id);
+    if (!r) { wrong.push(`the words file has a row ${id}`); continue; }
+    const q = quoted(r.cells['Exact text']);
+    if (q.length !== 1 || q[0] !== OWNER16[id]) wrong.push(`the words file's ${id} reads ${show(OWNER16[id])}; got ${show(q)}`);
+  }
+  const ch208 = words('CH208');
+  if (ch208.length !== 3 || ch208[2] !== OWNER16.CH208atLeast) wrong.push(`the words file's CH208 holds three forms, n, one and then ${show(OWNER16.CH208atLeast)}; got ${show(ch208)}`);
+  const { WORDS } = wordsModule();
+  for (const id of ['CH219', 'CH310']) if (WORDS[id] !== OWNER16[id]) wrong.push(`WORDS.${id} is ${show(OWNER16[id])}; got ${show(WORDS[id])}`);
+  const guide = fs.readFileSync(GUIDE_MD, 'utf8');
+  for (const id of ['CH219', 'CH310']) if (!new RegExp(`\\b${id}\\b`).test(guide)) wrong.push(`the guide names ${id} where it says what the change card shows`);
+  const reread = guide.split(NL).find((l) => l.startsWith('- After a refusal by a rule that would refuse the same press again')) || '';
+  if (!/`enumerated-elsewhere`/.test(reread)) wrong.push(`the guide's re-read list names \`enumerated-elsewhere\` (owner decision 5); it reads ${show(reread.slice(0, 200))}`);
+  assert(wrong.length === 0, `CW12 (${ADR16} Decision 13; owner decisions 3 to 5): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

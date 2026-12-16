@@ -92,7 +92,8 @@ const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
 // Story #2: every row carries its description beside the node's five facts (ADR tapestry-explorer-read/0002 Decision 1).
 // Story #3: every row carries names and hasSuperset too (ADR tapestry-explorer-read/0003 Decision 1).
-const ROW_KEYS = [...NODE_KEYS, 'description', 'hasSuperset', 'names'].sort();
+// Story tapestry-explorer-change #16: every row carries asSource (ADR tapestry-explorer-change/0016 Decision 4).
+const ROW_KEYS = [...NODE_KEYS, 'asSource', 'description', 'hasSuperset', 'names'].sort();
 const ADR2 = 'ADR tapestry-explorer-read/0002';
 const COUNT_KEYS = ['elements', 'leftOut', 'properties', 'sets'];
 const ANSWER_KEYS = ['concepts', 'counted', 'cursor', 'kept', 'leftOut', 'pov'];

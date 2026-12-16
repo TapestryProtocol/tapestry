@@ -75,5 +75,5 @@ No string and no drawing exist for this story. The design addition's new strings
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0016-a-propertys-values-from-a-concept.md` (Proposed)
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-change/16-a-propertys-values-from-a-concept.test-plan.md`
 - Review: (filled in after Review phase)

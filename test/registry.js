@@ -621,6 +621,17 @@ const suites = [
   // test/operations/graph/remove-property-dry-run.test.js. Stack-free.
   { file: 'tapestry-explorer-properties-lib.test.js' },
   { file: 'tapestry-explorer-properties.test.js' },
+  // tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016): a property's values from a concept. The page suite
+  // renders dog's Properties tab in Node, on story 18's harness: "Choose a concept" and "Stop taking values from
+  // {source}" (CH200, CH201), the chooser card, the sends and their toasts (CH204 to CH211), the panel at the top of the
+  // card (CH212 to CH218), the change card's lock on a row with a source (CH219, CH310), focus, the narrow order and the
+  // looks. Its pure rules (propertyRows' values and source lock, sourceChoices, answerOf's keywords and holds,
+  // propertyFailure's choose and stop, propertyToast's four outcomes, inputOf's list rule) are in
+  // tapestry-explorer-values-lib.test.js; the words are CW11 and CW12 in tapestry-explorer-change-lib.test.js; the
+  // operations' half (update-property's enumerated-field, holdsReference, asSource, forProperty and the refusals' facts)
+  // is test/operations/graph/values-from-a-concept.test.js. Stack-free.
+  { file: 'tapestry-explorer-values-lib.test.js' },
+  { file: 'tapestry-explorer-values.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under
