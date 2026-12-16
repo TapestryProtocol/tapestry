@@ -69,7 +69,7 @@ No concept is added or changed. The story touches how an import treats the store
 4. **Nodes whose links changed but whose own content didn't.** A node's stored JSON also records which sets and concepts it belongs to. If a newer file puts an existing, otherwise unchanged element into a set, is that element's stored JSON rebuilt, and does AC2's "unchanged" mean "own content and links both unchanged"? Decided: yes to both (owner decision 1); the Architect says how.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/firmware-from-file/0003-newer-import-refreshes-stored-json.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
 - Round-trip report (scratch, may be cleared): `/tmp/claude-1000/s/600391402919/scratchpad/a12io-roundtrip/REPORT.md`; reproduction `repro-stale-cache.sh` beside it.
