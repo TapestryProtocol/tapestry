@@ -147,3 +147,117 @@ None.
 ## On PASS (same commit)
 - [x] Story `**Status:**` flipped to `Done` in place.
 - [x] Completion detection performed; the result is reported in the chat, not here.
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-15
+**Diff:** `git diff f48efb533..03eed2a00` (round 1's PASS to the branch head), four commits: `ba442219d` merges staging `230634e8b` (sets, create-element tolerate); `f808b877b` renumbers story 9 to story 19 and ADR 0009 to 0019; `da7f8c257` renames this story's set rule to `placeSetChoices`; `03eed2a00` merges staging `66d2aee45` (move an element, story 10, ADR tapestry-explorer-change/0010, PR #491; A10.39 rulings, PR #492).
+**Focus:** the combined card "Concepts {name} is an element of", which story 10 and this story both rewrote (story Deviation 15).
+**Verdict:** CHANGES_REQUESTED
+
+### Quality gates (run by reviewer, not trusted)
+
+Run in a detached worktree at `03eed2a00`, `node_modules` and `ui/node_modules` symlinked from the main checkout (hence "+dirty"), `BRAINSTORM_BASE_URL` and `CONCEPT_GRAPH_URL` at `http://127.0.0.1:9`. Load average about 32 on 32 CPUs.
+
+- [x] **Every Explorer suite, one by one** (`node test/tapestry-explorer-*.test.js`): 68 suites, all 68 exited 0; 846 passed, 0 failed. Among them `place-node-lib` 13/0, `place-node` 20/0, `move-element` 12/0, `wiring` 11/0.
+- [x] **Operation suites**, each exit 0:
+
+  | Suite | Passed | Failed |
+  |---|---|---|
+  | `place-a-node` | 7 | 0 |
+  | `add-to-concept` / `add-to-concept-tolerate` | 60 / 19 | 0 / 0 |
+  | `remove-from-concept` | 36 | 0 |
+  | `list-node-concepts` | 10 | 0 |
+  | `list-concepts` / `-one` / `-placement` / `-agent-through-cli` | 20 / 15 / 14 / 1 | 0 |
+  | `list-element-moves` | 7 | 0 |
+  | `move-element` / `move-element-agent-through-cli` | 45 / 1 | 0 / 0 |
+  | sets: `create-set` 36, `create-set-agent-through-cli` 1, `delete-set` 31, `link-set` 33, `unlink-set` 22, `list-sets` 14, `list-set-links` 13, `firmware-set-links` 17, `sets-agent-through-cli` 1, `sets-reached` 25, `set-schema` 12, `list-elements-sets` 13, `writes-refuse-set-links` 8, `word-types-list-set-aside` 7 | as listed | 0 |
+  | `help-matches-answers` | 24 | 0 |
+  | `catalog-counts` | 15 | 0 |
+
+- [x] `bash scripts/harness-lint.sh`: clean (0 violations).
+- [x] UI build (`vite build`): clean (the usual chunk-size warning only).
+- [x] **`npm test`, stack-free**, the branch and staging `66d2aee45` side by side under the same settings and load:
+  - Branch: `20261216T014535Z-3335534-7247 started 2026-12-16T01:45:35.811Z on 03eed2a0+dirty — FAIL, exit 1, 12795 passed, 293 failed, 542 skipped, 722/722 suites`
+  - Staging: `20261216T015249Z-3545782-ed7a started 2026-12-16T01:52:49.080Z on 66d2aee4+dirty — FAIL, exit 1, 12758 passed, 290 failed, 542 skipped, 719/719 suites`
+  - The same 45 suites fail on both: this machine's stack-free failures (open-ranking, goals, the brain suites, container-apt-refresh and the rest). Four of them fail a different number of tests (`structures-the-brain-can-trust` 4 vs 3, `teach-it-what-matters` 2 vs 3, `the-brain-survives` 5 vs 3, `operational-direction` 2 vs 1); each is a brain suite that needs a live graph, and no brain file is in the diff. The three suites only the branch has (`place-a-node`, `place-node-lib`, `place-node`) pass inside the gate.
+- [ ] _Lint, typecheck, build not configured — skipped._ Playwright not run; the browser check below stands in for it.
+
+**Duplicate check** (a script over the files, not a reading): `src/lib/explorerChange.js` has 99 top-level names and 64 export keys, no name twice, every export defined, and the module loads; `src/lib/explorerWords.js` has no key twice in `WORDS` (524), `PROBLEM_LINES` or `FILLS`; the words file defines no CH id twice (185 rows), and every CH key in `WORDS` has a row.
+
+### The four commits
+
+- **`f808b877b` (renumber).** Every change in `src/`, `test/`, `ui/` and `docs/` is a story or ADR number in a comment, an assertion's message, a suite title, or PC1's regex (now `/Story tapestry-explorer-change #19/`, which the header now says). No logic changed.
+- **`da7f8c257` (rename).** A pure rename. Staging's `setChoices(rows, places, leaveOut)` is back byte for byte as staging has it (compared by script), and the round-1 one-argument dispatcher is gone; this story's rule is `placeSetChoices`, used by `PlaceAddCard.jsx` alone. In the tests only names changed: `place-node-lib.test.js` lines 20, 114, 192, 193 and 197, and `registry.js` line 616's comment. Sets' CL39 still calls `setChoices` with two arguments, which the restored function takes.
+- **`ba442219d` (merge of sets), by `git show --remerge-diff`.** Conflict resolution only: the two blocks appended to `explorer.css` both kept; one of two identical `CH143` lines dropped from `explorerWords.js`; and the `setChoices` dispatcher, which `da7f8c257` has since removed.
+- **`03eed2a00` (merge of move an element), by `--remerge-diff`.** Outside `WordConcepts.jsx`, conflict resolution only: both catalog rows, both registry blocks, both wiring addresses, `ChangeFailure` taking `ways`, `titleRef` and `off` together, `WordOverview` passing both stories' props, `readAll.refresh`'s two comments joined (the code was the same on both sides). Two additions go beyond resolution, both recorded in Deviation 15: a CSS rule (`explorer.css:3354–3364`) and the test fixture below. `WordConcepts.jsx` is a real rewrite of both stories' card into one, judged below.
+
+**The test fixture** (`test/tapestry-explorer-place-node.test.js:297–299` and `:315`). After the merge the word page reads `list-element-moves` for a writer; the suite's fetch throws on an address it does not serve, and every page test checks that no such address was asked (`:802`), so without the fixture every PL test fails. The fixture serves that read with "no set to leave" (`concepts: []`), so the card draws no move control, and adds the address to `kindOf`. No assertion, no expected value and no other answer changed. **Fixture only; it changes no check.** The Implementer edited a test file, but only to serve a read another story's merged code makes, as story 10 did for story 7's suite.
+
+### The combined card
+
+**Story 10's card when this story's controls are not shown.** I walked the merged `WordConcepts.jsx` against staging's. With `shown` false, `busy` equals story 10's `off` (no add or take-out can be going). The move controls, their `aria-expanded`, `aria-label` (CH127) and `aria-disabled`, the move card's `off`, the panel's "Try again" `off`, `go`, `settle`, the toggle, `gone`, the focus targets (the head is now `titleRef`, which always carries `tabIndex=-1`) and the reads after a move are the same. A line with no sets still draws L19 alone. Two differences:
+
+1. **The look on a wide screen.** Staging's sentence grows (`.explorer-concept-sentence { flex: 1 1 320px }`), so CH11 stood at the right end of the line. The new rule (`explorer.css:3357`, `flex: 0 1 auto` inside `.explorer-place-text`) applies to every line with move controls, so CH11 now follows the sentence. In the browser at 1280 px with this story's controls hidden (list-node-concepts answered `takesMemberships: false` in the page), CH11 starts 8 px after the sentence (x 641, the sentence ending at 633), not at the right end. That is what the guide asks ("after the set's name in that line") and what MoveElement.dc.html draws, on staging as on this branch (its `.ln` holds the `<p>` and CH11 with no grow). So the merge corrects story 10's look to its own drawing. Under 1024 px nothing changes: CH11 falls under the sentence, as on staging.
+2. **The markup.** The sentence is a `<p class="explorer-concept-sentence">` inside `div.explorer-place-text`, where staging had a `<span>` straight in the `li`. Story 10's suite (MV1 to MV12) passes against it.
+
+**The Implementer's first call, one busy state across add, take-out and move: right, but not fully built.** The guide makes every control of the card wait during an add ("every control of the card is disabled, the head's CH5 too") and a take-out ("the card's other controls take `aria-disabled`"). PlaceInConcept.dc.html disables CH11 during both (`cardBusy: any('adding', 'removing')`). Story 10's ADR (Decision 6) and its review-1 fix hold every move control while a move goes. One state is the union of these, and the merged code mostly does it: the browser shows CH11 `aria-disabled` while a take-out goes, and CH5, both CH6 and the move card `aria-disabled` while a move goes. But the add card is left out. `PlaceAddCard` is passed `locked={remove.sending}` (`WordConcepts.jsx:459`), not the move. So while a move goes, the add card's concept button, set button, filled button and Cancel stay live, and its filled button sends. Blocking 1.
+
+**The second call, the three cards staying independent: accepted.** The guide's one-at-a-time rule is for floating things (choosers, menus); I did not test two choosers open at once. The add card (top of the card) and the move card (under its line) are in-place cards that the guide places separately and never makes exclusive. Story 10 keeps one move card at a time, and that still holds. With one busy state, two cards open at once is harmless, once Blocking 1 is fixed. See non-blocking R2.3 for the one leftover state.
+
+### Browser (brain-fresh, `http://127.0.0.1:32869`, read-only)
+
+I deployed this branch's `src/` (`git archive`) and a fresh `vite build` into the container and restarted the control panel, all under `flock` on the shared brain-fresh lock. Playwright signed in as the owner by a stubbed auth answer, and every other GET went to the container's loopback, with two exceptions answered in the page. **`list-element-moves` was faked** for Rover (dog's superset → a set "puppies") and Thomas Nagel (person's and philosopher's superset → "thinkers" and "stoics"), because no fixture word has a set to leave. **`list-node-concepts` was rewritten** to `takesMemberships: false` for the move-only pass. All 44 non-GETs were answered in the script and none reached the instance: 28 delete-node dry runs (the page's own), 4 take-outs, 8 moves and 4 adds. Nothing was written to any graph; brain-tapestry was not touched. Runs were Light and Dark at 1280 px and at 760 px; the record is `/tmp/claude-1000/s/600391402919/scratchpad/review19b-browser/run.out`, with screens beside it.
+
+| What was checked | Found |
+|---|---|
+| A line with CH11 and CH6 (Nagel, 1280) | the sentence, CH11 8 px after it, CH6 at the right end (its right edge 16 px in from the line's); one row, 44 px high |
+| The same at 760 | the sentence, then CH11 under it, then CH6 under that, each at the text's left edge, 44 px. CH6's words are flush; CH11's are 8 px in (non-blocking R2.2) |
+| The last concept with a move (Rover) | the sentence and CH11 on one row at 1280 (CH11 under it at 760); CH241 under both (the block 768 px at 1280, 646 at 760) with CH5 and CH14 |
+| Tab order | head CH5, the set link, CH11, then CH6 (or CH241's CH5 and CH14): "Move" before "Remove", as the guide asks |
+| While a take-out goes | CH236 on the pressed line; CH5, both CH11 and the other CH6 `aria-disabled="true"` |
+| While a move goes | CH5, both CH6, both CH11, the chooser, the filled button and Cancel `aria-disabled="true"`; then CH132's toast, focus on the card's title |
+| **Add card open, a move sent and held 3 s, the add's filled button pressed** | "Add Thomas Nagel to dog" **not disabled**, nor the concept and set buttons; **`add-to-concept` was sent ~0.6 s after `move-element`, before its answer**, in all four runs; the add card closed and CH72's toast showed while the move card still read as moving (screen `light-1280-6-add-during-move.png`) |
+| This story's controls hidden | no CH5, no CH6; CH11 follows the sentence (above); the head still `tabindex=-1` |
+| Side scroll | 0 px everywhere |
+
+Console: only `401 /api/user-prefs` (the stubbed sign-in has no preferences session); no script error.
+
+### Findings
+
+#### Blocking
+
+1. **`ui/src/pages/explorer/WordConcepts.jsx:459`** — `locked={remove.sending}` leaves the add card live while a move goes. In the browser a reader with both cards open can send `add-to-concept` while `move-element` is still out. That is two writes to one word at once, the add's toast and re-reads landing under a move still marked as going. Deviation 15 records the opposite ("every control of the card is aria-disabled and a press does nothing"). Story 10's review-1 Blocking 1 closed this same race between moves, and the guide's add rule ("every control of the card is disabled … until the answer") is the rule the Implementer extended. The same hole lets the add card's "Try again" (`PlaceAddCard.jsx:142`, `go(last.current)` with no check) send during a move. **Asked change:** pass the move too (`locked={remove.sending || moveOff}`, or `busy` less `add.sending`). Make the add's refusal "Try again" ignore a press while the card is locked. Then correct Deviation 15 if the wording changes. A check that fails today would hold it: a move held, the add's filled button disabled, and no `add` sent. Where that check goes is the Tester's call, since the Implementer may not add checks.
+
+#### Non-blocking
+
+R2.1. **`WordConcepts.jsx:363` and `:431`** — the move panel's "Try again" takes `off={moveOff}`, not `busy`, so during an add or a take-out it is not `aria-disabled`, though `go` ignores the press. The take-out panel's "Try again" (`:431`) carries no `aria-disabled` at all, though `takeOut` ignores the press (this one predates the merge). Optional: give both `busy`, so the one state is the same for every control, as Deviation 15 says.
+
+R2.2. **`explorer.css:3182–3183`** — under 1024 px, `.explorer-place-text > .explorer-text-control { padding-left: 0 }` does not reach CH11, which sits inside `span.explorer-concept-controls`. So at 760 px CH11's words start 8 px right of the sentence and of CH6's, where the guide says "flush at its left edge" and the drawing (CH11 a direct child of `.pc-text`) makes them flush. Story 10's move-only line on staging has the same 8 px, so this is a combined-line detail. Optional: extend the selector to `.explorer-place-text .explorer-concept-controls .explorer-text-control:first-child`.
+
+R2.3. **`WordConcepts.jsx:150`, `moveOpen`** — a take-out of the line whose move card is open leaves `moveOpen` naming that line; the card simply is not drawn. If the word is put back in that concept during the visit, the move card reappears open. Optional: clear `moveOpen` and `movePanel` for the concept a take-out removes.
+
+R2.4. **A line with no sets, for a writer**, now draws as a flex line (`explorer-concept-line`) with an empty control slot, where staging drew a plain `li`. Its words and links are unchanged; no visible difference was measured.
+
+#### Harness friction
+
+1. Merges of sibling stories into a branch already PASSed bring in code that rewrites a reviewed surface (here, one card from two stories). The harness has no named step for re-review after such a merge beyond the operator asking for one. A rule that a conflicted merge touching a reviewed file re-opens review would make this round routine.
+
+### Trial merge with the current staging
+
+`nousclawds4/staging` moved to `54f216d1f` (PR #493, edit a word, story 20) during this review. `git merge-tree` of `03eed2a00` with it conflicts in 11 files:
+
+| File | Conflict hunks |
+|---|---|
+| `ui/src/pages/explorer/WordPage.jsx` | 7 |
+| `src/lib/explorerChange.js` | 4 (the last is the export list: `placeSetChoices` and the rest beside story 20's `shortKey, sectionEdit, editRows, editSlug, editFieldsOf, editInputs`) |
+| `ui/src/pages/explorer/ChangeFailure.jsx` | 3 |
+| `product-team/guides/tapestry-explorer-design-guide.md` | 2 |
+| `clients/cli/skill/SKILL.md`, `docs/GRAPH_OPERATIONS_CATALOG.md`, `product-team/guides/tapestry-explorer-design-words.md` (the CH range row: CH220 to CH244 against CH250 to CH258 and CH265 to CH277), `canvas.json`, `test/tapestry-explorer-wiring.test.js`, `ui/src/pages/explorer/WordOverview.jsx`, `ui/src/pages/explorer/explorer.css` | 1 each |
+
+These merged cleanly: `explorerWords.js`, `registry.js`, `add-to-concept.js`, `NewElementForm.jsx` (both sides export `useSourceNames`; the merged file has one export) and the wireframes README. With every conflict resolved keep-both (text only), the duplicate check finds no top-level name twice in `explorerChange.js` (109 names, 70 export keys), no key twice in `explorerWords.js` (`WORDS` 541), and no CH id twice in the words file (207 rows). The CH ranges do not overlap. The keep-both `explorerChange.js` does not load: a real resolution has to close the hunk around the last function by hand, as `03eed2a00` did. The two stories rewrite the same word page, `WordPage.jsx` with 7 hunks most of all, so the fold-in needs the same care as this round's.
+
+### Verdict
+
+**CHANGES_REQUESTED** — Blocking 1. The story's status goes back to Approved until a round 3 passes.

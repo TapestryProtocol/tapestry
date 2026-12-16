@@ -1,6 +1,6 @@
 # Story 19: Place a word in a concept, and take it out
 
-**Status:** Done
+**Status:** Approved
 **Renumbered:** 2026-12-15, from story 9 and ADR 0009, which the sets story took first on staging (Loom A12 memo 216).
 **Created:** 2026-12-15
 **Type:** Feature
