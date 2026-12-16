@@ -1,7 +1,7 @@
 'use strict';
 /**
  * tapestry-explorer-change #18: a concept's properties: add, change and remove one, on a concept's Properties tab,
- * rendered in Node from the outside. Who sees the controls ("Add a property" CH7, "Change {property}" CH160, "Delete
+ * rendered in Node from the outside. Who sees the controls ("Add a property" CH7, "Change {property}" CH195, "Delete
  * {property}…" CH161, the lines CH162 to CH165), the form of a new property (CH166 to CH173), a row's change card
  * (CH176 to CH179, CH26, CH32), the confirm card from remove-property's dry run (CH55 to CH60, CH182 to CH184), the toasts
  * (CH174, CH175, CH180, CH181, CH185 to CH188, CH34, CH64), the refusals (CH189 to CH194, CH109, CH43, CH47, CH50 to
@@ -181,7 +181,7 @@ function W() {
     CH43: one('CH43'), CH47: one('CH47'), CH50: words('CH50'), CH51: one('CH51'), CH52: one('CH52'), CH53: words('CH53'),
     CH54: one('CH54'), CH55: one('CH55'), CH56: one('CH56'), CH57: one('CH57'), CH58: one('CH58'), CH59: one('CH59'),
     CH60: one('CH60'), CH64: words('CH64'), CH109: one('CH109'),
-    CH160: words('CH160'), CH161: words('CH161'), CH162: one('CH162'), CH163: one('CH163'), CH164: words('CH164'),
+    CH195: words('CH195'), CH161: words('CH161'), CH162: one('CH162'), CH163: one('CH163'), CH164: words('CH164'),
     CH165: one('CH165'), CH166: one('CH166'), CH167: one('CH167'), CH168: one('CH168'), CH169: one('CH169'),
     CH170: one('CH170'), CH171: words('CH171'), CH172: words('CH172'), CH173: one('CH173'), CH174: one('CH174'),
     CH175: one('CH175'), CH176: one('CH176'), CH177: one('CH177'), CH178: words('CH178'), CH179: one('CH179'),
@@ -972,7 +972,7 @@ const headOf = (tree) => { const c = tableCard(tree); return c ? visibleAll(c, (
 const addControl = (tree) => { const c = tableCard(tree); return c ? buttonsIn(c).find((b) => nameOf(b) === W().CH7) || null : null; };
 const propRows = (tree) => bodyRows(tree).filter((r) => !hasClass(r.node, 'explorer-row-card'));
 const rowNamed = (tree, name) => propRows(tree).find((r) => r.name === name) || null;
-const changeName = (property, concept = 'dog') => fill(W().CH160[1], { property, concept });
+const changeName = (property, concept = 'dog') => fill(W().CH195[1], { property, concept });
 const deleteName = (property, concept = 'dog') => fill(W().CH161[1], { property, concept });
 const inRow = (tree, property, nm) => { const r = rowNamed(tree, property); return r ? buttonsIn(r.node).filter((b) => nameOf(b) === nm) : []; };
 const changeControls = (tree, property, concept = 'dog') => inRow(tree, property, changeName(property, concept));
@@ -1031,7 +1031,7 @@ async function openAdd(p, what) {
 }
 async function openChange(p, property, what) {
   const b = shownCopy(p, changeControls(p.env.tree, property)) || changeControls(p.env.tree, property)[0];
-  assert(b, `${what}: ${property}'s row holds "${fill(W().CH160[0], { property })}", named "${changeName(property)}" (CH160)`);
+  assert(b, `${what}: ${property}'s row holds "${fill(W().CH195[0], { property })}", named "${changeName(property)}" (CH195)`);
   await press(p, b, `"${changeName(property)}"`);
   const card = changeCardOf(p.env.tree, property);
   assert(card, `${what}: "${changeName(property)}" opens the card titled "${said(W().CH176, { property })}" (CH176)`);
@@ -1102,7 +1102,7 @@ test('PP1: the owner and an admin see "Add a property" in the head, a row\'s con
       for (const prop of ['breed', 'owner', 'phone', 'email', 'toys']) {
         const c = changeControls(tree, prop);
         const d = deleteControls(tree, prop);
-        if (!c.length || c.some((b) => flat(vtext(b)) !== fill(W().CH160[0], { property: prop }))) wrong.push(`${prop}: "${fill(W().CH160[0], { property: prop })}" named "${changeName(prop)}" (CH160)`);
+        if (!c.length || c.some((b) => flat(vtext(b)) !== fill(W().CH195[0], { property: prop }))) wrong.push(`${prop}: "${fill(W().CH195[0], { property: prop })}" named "${changeName(prop)}" (CH195)`);
         if (!d.length || d.some((b) => flat(vtext(b)) !== fill(W().CH161[0], { property: prop }))) wrong.push(`${prop}: "${fill(W().CH161[0], { property: prop })}" named "${deleteName(prop)}" (CH161)`);
         if ([...c, ...d].some((b) => b.props['aria-expanded'] !== false && b.props['aria-expanded'] !== 'false')) wrong.push(`${prop}: each control has aria-expanded false while its card is shut`);
         if ([...c, ...d].some((b) => b.props['data-ds'] === 'Button')) wrong.push(`${prop}: text controls, not the filled Button`);

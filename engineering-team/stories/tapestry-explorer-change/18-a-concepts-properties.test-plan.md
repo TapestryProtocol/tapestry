@@ -11,7 +11,7 @@ Four suites, 56 tests, all stack-free. Three are new; one existing suite gains o
 | `test/operations/graph/remove-property-dry-run.test.js` (new) | 16: RD1–RD12, RN1–RN4 | `remove-property`'s dry run (criterion 5) and the `node` a refusal carries (ADR Decision 3) | auto: `operations.test.js` expands `test/operations/**` |
 | `test/tapestry-explorer-properties-lib.test.js` (new) | 12: PL1–PL12 | the pure rules in `src/lib/explorerChange.js` | `test/registry.js`, after story 7 |
 | `test/tapestry-explorer-properties.test.js` (new) | 27: PP1–PP27 | dog's Properties tab rendered in Node: every control, form, card, toast, refusal, focus, narrow window, files and looks | `test/registry.js`, after story 7 |
-| `test/tapestry-explorer-change-lib.test.js` (existing) | 1 new: CW8 | the words CH160 to CH194 in `explorerWords.js` equal the words file | already registered |
+| `test/tapestry-explorer-change-lib.test.js` (existing) | 1 new: CW9 | the words CH161 to CH195 in `explorerWords.js` equal the words file | already registered |
 
 ## Coverage map
 
@@ -82,7 +82,7 @@ Every acceptance criterion has tests; the count per criterion is in the heading 
 | AC8 | PP25: inside a tapestry the controls show, and CH188 keeps the Elements tab's address with choice=fails | same | page |
 | AC8 | PP27: the files and props the ADR names, and explorer.css drawn to Properties.dc.html's CSS and the guide's decision 25 | same | files and CSS |
 | AC8 | PL1: explorerChange.js stays plain CommonJS with no require, and exports the story's functions | `test/tapestry-explorer-properties-lib.test.js` | unit |
-| AC8 | CW8: WORDS holds CH160 to CH194 as the words file gives them: a list for each row with several forms, in its order, else the one string | `test/tapestry-explorer-change-lib.test.js` | unit |
+| AC8 | CW9: WORDS holds CH161 to CH195 as the words file gives them: a list for each row with several forms, in its order, else the one string | `test/tapestry-explorer-change-lib.test.js` | unit |
 
 ### The owner's six decisions at the ADR gate
 
@@ -110,7 +110,7 @@ Every acceptance criterion has tests; the count per criterion is in the heading 
 | 10, `propertyFailure` | PP20–PP22, PP26 |
 | 11, `propertyToast`, CH187, CH188, `failsAddress`, `Toast`'s `more` | PP9, PP11, PP12, PP17, PP18, PP25, PL11, PP27 |
 | 12, looks | PP27 |
-| 13, words | CW8 |
+| 13, words | CW9 |
 | 14, story 7 and story 15 pieces | marked [S15] below |
 
 ### Tests that depend on story 15 ([S15])
@@ -342,3 +342,5 @@ The Implementer reported four test-side defects and did not edit any test. The T
 | 4 | `test/tapestry-explorer-wiring.test.js`, S4's addresses | Test Design never added this story's two new writes to the Explorer's allowed addresses, so S4 failed on a correct build. `update-property` was already listed (story 6). | Added `/api/tapestry/graph/add-property` and `/api/tapestry/graph/remove-property`, with a comment citing ADR 0018 Decisions 4, 7 and 9. |
 
 No assertion was weakened: each fix makes the test read what it always meant to read.
+
+**After merging staging's sets story (story 9), review 1.** Story 9 took the words id CH160 (a set's "already-unlinked" toast) and named its words test CW8, both on its own branch. This story's "Change {property}" moved from CH160 to CH195, and its words test from CW8 to CW9; the strings did not change. The rows above now read CW9 and CH161 to CH195. The failing run recorded under "Verification" is left as it ran, with the old names.

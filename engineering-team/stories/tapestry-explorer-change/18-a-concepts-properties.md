@@ -79,7 +79,7 @@ For the Architect:
 
 ## What is not yet designed
 
-The design round (Loom A12.1) gave this task its control, its place and one string (CH7, "Add a property"), and no drawing. The design addition's new strings take the ids CH160 to CH199 in the words file. Missing:
+The design round (Loom A12.1) gave this task its control, its place and one string (CH7, "Add a property"), and no drawing. The design addition's new strings take the ids CH160 to CH199 in the words file (CH160 later went to story 9, so "Change {property}" is CH195). Missing:
 
 - **Drawings.** The Properties card with its controls, for a writer and for a concept the operations will not change; the add form; a row open for change; the remove confirm card; a refusal; each toast; narrow width; Dark.
 - **Words.** The add form's title, labels and filled button, and their saving forms; each row control and its accessible name; the lines for firmware's concept, another author's concept and another author's property row; the lines that say why what a property holds cannot change; the confirm card's row of elements that keep their values; every toast (added, changed, removed, and each "nothing changed"), with the count of elements that stopped fitting; the panel titles; the sentences for `has-properties`, `marked-field` and `not-own-node`; the problem lines for `bad-name`, `name-in-use` and `bad-description` on a property.
@@ -94,10 +94,13 @@ The design round (Loom A12.1) gave this task its control, its place and one stri
 
 Small judgment calls made in Implementation (ADR 0018), one line each:
 
-- **Renumbered from story 8 and ADR 0008.** Staging's relationships work holds story 8, ADR 0008 and the words test CW7, so this story became 18, its ADR 0018, and its words test CW8. The words ids CH160 to CH194 and the guide's decisions 25 to 29 kept their numbers.
+- **Renumbered from story 8 and ADR 0008.** Staging's relationships work holds story 8, ADR 0008 and the words test CW7, so this story became 18, its ADR 0018, and its words test CW8. The words ids and the guide's decisions 25 to 29 kept their numbers then; see the next line for the words.
 - **CH7, CH51 and CH109 added to the words module.** The ADR lists them "as they stand", but this branch's `explorerWords.js` had no string for any of the three. Each was copied from the words file word for word.
 - **CH194's `{place}` from FILLS.** "at the top level" and "under {group}" stand in FILLS as `propertyTopLevel` and `propertyUnder`, so the page retypes no words.
 - **The property forms' radio rules stand early in `explorer.css`.** Their gap and input rules sit just before the shared `.explorer-radio` rule. Being more specific, they still win in the property forms. They cannot stand in the appended block: everything after `.explorer-delete-control` must use tokens alone (story 7's DN12), and the input's `accent-color` is `rgb(var(--brand-primary))`.
 - **A radio label's words stand in one span.** Without it, the label's 8 px flex gap also fell inside "text (string)" around the mono word. Found in the browser check.
 - **The table keeps its last read on screen while it reads again**, so a change's re-read does not blank the rows. A writer's describe-concept and describe-properties reads go through `readPageResult`, since only a writer needs them.
 - **The focus target after a change is held in a ref, not in state**, so setting it does not re-render the page and focus never lands on an element from an older render.
+- **"Change {property}" is CH195, and the words test is CW9** (review 1, after merging staging). The sets story (story 9) took CH160 for a set's "already-unlinked" toast and named its words test CW8, on its own branch. This story's row moved to CH195, the next id free in its range, with the same string, and its test to CW9. Provisional: the owner has not yet agreed to the move.
+- **One rowAfter contract, the sets story's** (review 1). `ExplorerTable`'s `rowAfter(row, colSpan)` returns the whole row, as story 9 built it. PropertiesTable draws its own `tr.explorer-row-card` with one cell spanning `colSpan`.
+- **A change's late answer leaves a newer card alone** (review 1, non-blocking 2). If the reader opened another card while a change was out, the answer still toasts and reads again, but closes nothing and moves no focus.

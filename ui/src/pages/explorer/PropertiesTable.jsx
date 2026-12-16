@@ -38,7 +38,7 @@ import useTableView from './useTableView';
  * Decisions 4 to 11; Properties.dc.html). useProperties reads the facts and the concept's author beside the list, and
  * explorerChange.propertiesWriter says what the card shows: on the instance's own concept (controls), "Add a property"
  * (CH7) at the right end of the card's head, CH164 under the caption for another author's rows, and on each row
- * propertyRows lets change, "Change {property}" (CH160) and "Delete {property}…" (CH161), in a sixth column and, under
+ * propertyRows lets change, "Change {property}" (CH195) and "Delete {property}…" (CH161), in a sixth column and, under
  * 1024 px, under the field name; the primary property reads CH165 under its name. Firmware's concept reads CH162 and
  * another author's CH163, with no control. Any other reader, and a writer while the facts read, sees the table as before.
  *
@@ -106,6 +106,9 @@ export default function PropertiesTable() {
   // What stands open: { kind: 'add' }, { kind: 'change', key, name, model, values } or { kind: 'delete', key, name }; and
   // where focus goes once the control it names is drawn again: { kind: 'add' | 'head' | 'change' | 'delete', key }.
   const [open, setOpen] = useState(null);
+  // What stands open now, for an answer that lands after the reader opened something else (review 1, non-blocking 2).
+  const openNow = useRef(open);
+  openNow.current = open;
   // Held in a ref, so focusing renders nothing more and the focused control is the one on screen.
   const focusTo = useRef(null);
   const setFocusTo = (target) => { focusTo.current = target; };
@@ -137,8 +140,9 @@ export default function PropertiesTable() {
   };
   const closeTo = (target) => { setOpen(null); setFocusTo(target); };
   const onValues = (next) => setOpen((o) => (o && o.kind === 'change' ? { ...o, values: typeof next === 'function' ? next(o.values) : next } : o));
-  // A change's answer: the toast, the reads again (none for a Save with nothing changed), and focus back.
-  const finish = (outcome, data, property, target) => {
+  // A change's answer: the toast, the reads again (none for a Save with nothing changed), and focus back. `from` is
+  // the card that sent it; when the reader has since opened another, that one stays open and focus stays where it is.
+  const finish = (outcome, data, property, target, from) => {
     const t = propertyToast(outcome === 'nothing' ? 'unchanged' : outcome, data, { property, concept: name }, WORDS);
     toast.show({
       template: t.template,
@@ -148,7 +152,8 @@ export default function PropertiesTable() {
       change: t.change ? link({ node: t.change.id }, { name: WORDS.CH34 }) : null,
       more: t.fails ? { text: fill(WORDS.CH188, { concept: name }), to: failsAddress(tab('elements', concept.key)) } : null,
     });
-    closeTo(target);
+    const now = openNow.current;
+    if (now && now.kind === from.kind && now.key === from.key) closeTo(target);
     if (outcome !== 'nothing') reread();
   };
 
@@ -172,7 +177,7 @@ export default function PropertiesTable() {
         </button>
       );
     };
-    return [m.change ? control('change', WORDS.CH160) : null, m.remove ? control('delete', WORDS.CH161) : null];
+    return [m.change ? control('change', WORDS.CH195) : null, m.remove ? control('delete', WORDS.CH161) : null];
   };
   const hasControls = (row) => !!(models[row.tapestryKey] && models[row.tapestryKey].change);
   const stacked = (row) => hasControls(row) || !!(models[row.tapestryKey] && models[row.tapestryKey].primary);
@@ -269,7 +274,7 @@ export default function PropertiesTable() {
           model={open.model}
           values={open.values}
           onValues={onValues}
-          onDone={(outcome, data) => finish(outcome, data, property, { kind: 'change', key: open.key })}
+          onDone={(outcome, data) => finish(outcome, data, property, { kind: 'change', key: open.key }, { kind: 'change', key: open.key })}
           onCancel={() => closeTo({ kind: 'change', key: open.key })}
           onReadStatus={onReadStatus}
           onReread={reread}
@@ -282,7 +287,7 @@ export default function PropertiesTable() {
         property={property}
         propertyKey={open.key}
         concept={conceptOf}
-        onDone={(outcome, data) => finish(outcome, data, property, { kind: 'head' })}
+        onDone={(outcome, data) => finish(outcome, data, property, { kind: 'head' }, { kind: 'delete', key: open.key })}
         onKeep={() => closeTo({ kind: 'delete', key: open.key })}
         onReadStatus={onReadStatus}
         onReread={reread}
@@ -341,7 +346,7 @@ export default function PropertiesTable() {
         <NewPropertyForm
           concept={{ key: concept.key, name }}
           groups={groups}
-          onDone={(outcome, data, typed) => finish(outcome, data, (data && data.property && data.property.field) || typed, { kind: 'add' })}
+          onDone={(outcome, data, typed) => finish(outcome, data, (data && data.property && data.property.field) || typed, { kind: 'add' }, { kind: 'add' })}
           onClose={() => closeTo({ kind: 'add' })}
           onReadStatus={onReadStatus}
           onReread={reread}

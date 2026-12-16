@@ -35,7 +35,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X243 | 5 |
-| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH160 to CH194 (a concept's properties, story 18) and CH200 to CH218 (a property's values from a concept, story 16), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories | 4.9 |
+| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH218 (a property's values from a concept, story 16), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories | 4.9 |
 | L | twenty-five more strings, numbered on their own: eleven accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L25 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
@@ -684,8 +684,7 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
-| CH160 | at the end of each row of a writer's Properties table, but the primary property's and a row whose property node another author made | "Change {property}". Its accessible name: "Change {property}, a property of {concept}", which begins with the words it shows | as above |
-| CH161 | after CH160, on each such row whose field is not marked | "Delete {property}…". Its accessible name: "Delete {property}, a property of {concept}…" | as above |
+| CH161 | after CH195, on each such row whose field is not marked | "Delete {property}…". Its accessible name: "Delete {property}, a property of {concept}…" | as above |
 | CH162 | under the caption CP5, for a concept that comes with the firmware, where no control shows | "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes the properties of **{concept}**." | as above |
 | CH163 | under the caption CP5, for a concept this instance did not make, where no control shows | "{author} made the concept **{concept}**, so the Explorer cannot change the properties of **{concept}**." | {author}: as in CH70 |
 | CH164 | under the caption CP5, when another author made the property node of a row | "{author} made the property node {property}, so the row of {property} has no controls." · for several: "Other authors made the property nodes {properties}, so the rows of {properties} have no controls." | {author}: as in CH70. {properties}: the field names, joined by "and" |
@@ -719,6 +718,7 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH192 | the sentence of CH190's panel, or of the confirm card's panel (CH50's title), for `marked-field` | "The graph copies {property} onto the node of each element of **{concept}**, so {property} cannot be deleted or hold something else. The Explorer cannot stop that copy yet." | as above |
 | CH193 | under the Name input of the form of a new property, for `bad-name` | "**Needs a change:** a property's name needs a letter or digit, at most 200 characters, and no control character or character that draws nothing." | none |
 | CH194 | under the Name input of the form of a new property, for `name-in-use` | "**Needs a change:** the concept **{concept}** already has a property named {property} {place}, holding something else. Choose another name, or change {property} on its row." | {place}: "at the top level" · "under {group}" |
+| CH195 | at the end of each row of a writer's Properties table, but the primary property's and a row whose property node another author made | "Change {property}". Its accessible name: "Change {property}, a property of {concept}", which begins with the words it shows | as above |
 
 **Where a property's values come from** (2026-12-15, story 16 of the change epic, Loom A12.9 part 2). Design addition for review, with the block above. The same subsection of the design guide says where each stands. The chooser card also takes CH30, CH34, CH47, CH52 to CH54 and CH64 as they stand. {source} is the concept the values come from. Real: dog breed, coat color.
 

@@ -563,7 +563,7 @@ const WORDS = {
   CH157: "A new concept needs the concepts that come with the firmware, and this graph lacks them. Install the firmware, outside the Explorer, then make {name} again.",
   CH158: "The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, so install the firmware first, outside the Explorer. Then press “New concept” to make a concept of your own.",
   // Story tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018 Decision 13): a concept's properties, as the
-  // words file holds them (section 4.9). CH160 and CH161 are [shown, accessible name]; CH164 is [one, several]; CH171 is
+  // words file holds them (section 4.9). CH195 and CH161 are [shown, accessible name]; CH164 is [one, several]; CH171 is
   // [label, top level, under a group]; CH172 is [named, no name yet]; CH178 is [many, one]; CH183 is [many, one, none];
   // CH187 is [many, one, at least]. The forms for one end in the words file's own short … form.
   // CH7, CH51 and CH109 stand in the words file from stories 4 to 6 and had no string here yet; story #18 is the first
@@ -572,7 +572,6 @@ const WORDS = {
   CH7: "Add a property",
   CH51: "{name} was made by {public key}. Only {public key} can change {name}.",
   CH109: "**Needs a change:** a description may hold line breaks and tabs, and no other control character.",
-  CH160: ["Change {property}","Change {property}, a property of {concept}"],
   CH161: ["Delete {property}…","Delete {property}, a property of {concept}…"],
   CH162: "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes the properties of **{concept}**.",
   CH163: "{author} made the concept **{concept}**, so the Explorer cannot change the properties of **{concept}**.",
@@ -607,6 +606,8 @@ const WORDS = {
   CH192: "The graph copies {property} onto the node of each element of **{concept}**, so {property} cannot be deleted or hold something else. The Explorer cannot stop that copy yet.",
   CH193: "**Needs a change:** a property's name needs a letter or digit, at most 200 characters, and no control character or character that draws nothing.",
   CH194: "**Needs a change:** the concept **{concept}** already has a property named {property} {place}, holding something else. Choose another name, or change {property} on its row.",
+  // "Change {property}" was CH160 until story 9 took that id for a set's toast.
+  CH195: ["Change {property}","Change {property}, a property of {concept}"],
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

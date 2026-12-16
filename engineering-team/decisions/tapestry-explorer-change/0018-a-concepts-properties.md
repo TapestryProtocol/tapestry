@@ -8,9 +8,9 @@
 
 ## Context
 
-Story 18 puts the three property writes on a concept's Properties tab (B9): "Add a property" (CH7) at the card's head, and "Change {property}" (CH160) and "Delete {property}…" (CH161) on each row. A delete first shows what goes, from a dry run that `remove-property` does not have yet and gains here. Story 16 (Loom A12.9 part 2) adds "Choose a concept" and "Stop taking values from {source}" to the same table later.
+Story 18 puts the three property writes on a concept's Properties tab (B9): "Add a property" (CH7) at the card's head, and "Change {property}" (CH195) and "Delete {property}…" (CH161) on each row. A delete first shows what goes, from a dry run that `remove-property` does not have yet and gains here. Story 16 (Loom A12.9 part 2) adds "Choose a concept" and "Stop taking values from {source}" to the same table later.
 
-**What binds.** The story's eight criteria. The design guide's subsection "A concept's properties, and where a property's values come from" (decisions 25 to 32, approved by the owner 2026-12-15). Words CH160 to CH194, with CH7, CH16, CH26, CH27, CH32, CH34, CH43, CH47, CH50, CH51, CH52 to CH60, CH64, CH109, X117, X118 and X127 as they stand. The drawing `product-team/guides/tapestry-explorer-wireframes-phase2/Properties.dc.html`: seventeen states, Light, Dark and 760 px, of which states 1 to 13 are this story's (states 14 to 17 are story 16's). Every look in this ADR points at that drawing's CSS rather than restating it (ledger `2026-12-15-restated-design-loses-details`).
+**What binds.** The story's eight criteria. The design guide's subsection "A concept's properties, and where a property's values come from" (decisions 25 to 32, approved by the owner 2026-12-15). Words CH161 to CH195, with CH7, CH16, CH26, CH27, CH32, CH34, CH43, CH47, CH50, CH51, CH52 to CH60, CH64, CH109, X117, X118 and X127 as they stand. The drawing `product-team/guides/tapestry-explorer-wireframes-phase2/Properties.dc.html`: seventeen states, Light, Dark and 760 px, of which states 1 to 13 are this story's (states 14 to 17 are story 16's). Every look in this ADR points at that drawing's CSS rather than restating it (ledger `2026-12-15-restated-design-loses-details`).
 
 **What the three writes do** (`src/operations/catalog/graph/add-property.js`, `update-property.js`, `remove-property.js`, all on `_properties.js`).
 - **Access** `owner-and-admins`. Each locks the concept's header, brings the concept's property nodes in line with its JSON Schema when they aren't (catching up, `caughtUp`), makes its own change, rebuilds the JSON schema node in the same transaction, records a change entry and signs nothing.
@@ -204,7 +204,7 @@ It stands under the caption on a `controls` table, after any line from `properti
 
 **The name cell** of a row with controls is the drawing's `.pp-cellc` `.pp-stack`: the link (`.pp-txt`), then CH165's caption (`.pp-cap`) or the controls under the name (`.pp-under`), which show only under 1024 px. The sixth column (`.pp-ctl-col`, `.pp-ctls`) goes under 1024 px. Both sets of controls are in the DOM; the hidden set is `display: none`, so the tab order matches what the reader sees at either width (the guide's "Order").
 
-**The controls.** Two `explorer-text-control body-small` buttons, CH160 and CH161, each with `aria-expanded` and the long accessible names CH160 and CH161 give. While its card is open, the control takes `explorer-control-open` (#485's class, the drawing's `.pp-open`). Focus going back to "the control that opened it" goes to whichever of the two copies is shown: the hook holds both refs and focuses the one with an `offsetParent`.
+**The controls.** Two `explorer-text-control body-small` buttons, CH195 and CH161, each with `aria-expanded` and the long accessible names CH195 and CH161 give. While its card is open, the control takes `explorer-control-open` (#485's class, the drawing's `.pp-open`). Focus going back to "the control that opened it" goes to whichever of the two copies is shown: the hook holds both refs and focuses the one with an `offsetParent`.
 
 **One open thing at a time.** The add form, a change card and a confirm card are mutually exclusive. Opening one closes the other as its Cancel or Keep would, asking nothing. The guide does not speak to this.
 
@@ -266,7 +266,7 @@ The radio groups are `fieldset`s with a `legend`.
 **Nothing differs.** Save sends nothing: the card closes, focus goes back to the control, and the toast reads CH181. A call with nothing to change is refused (`nothing-to-change`). A call that resends a value can still catch the tree up and record an entry the reader did not ask for.
 
 **Answers.**
-- `updated`: the card closes, both reads run again, focus goes back to CH160, and the toast (Decision 11) reads CH180.
+- `updated`: the card closes, both reads run again, focus goes back to CH195, and the toast (Decision 11) reads CH180.
 - `unchanged`: CH181.
 
 The name has no input (CH177; no operation renames a property).
@@ -391,8 +391,8 @@ This ADR scopes both to the property forms (`.explorer-property-form` and `.expl
 
 ### Decision 13: the words
 
-`src/lib/explorerWords.js` gains CH160 to CH194, quoted from the words file:
-- arrays for the rows with several forms, in the words file's order: CH160 and CH161 (shown text, accessible name), CH164, CH171, CH172, CH178, CH183 and CH187;
+`src/lib/explorerWords.js` gains CH161 to CH195, quoted from the words file:
+- arrays for the rows with several forms, in the words file's order: CH195 and CH161 (shown text, accessible name), CH164, CH171, CH172, CH178, CH183 and CH187;
 - CH165 and CH168 to CH170 as they stand.
 
 CH16, CH26, CH27, CH32, CH34, CH43, CH47, CH50, CH51, CH52 to CH60, CH64, CH109, X117, X118 and X127 are there already. `test/tapestry-explorer-change-lib.test.js` holds the new rows to the words file (Phase 3).
