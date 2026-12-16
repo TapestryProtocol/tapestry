@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { WORDS } from '@tapestry/explorerWords';
 import { useGraph } from './GraphContext';
 import KindLine from './KindLine';
+import TemporaryFileControls from './TemporaryFileControls';
 
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
 
@@ -51,6 +52,8 @@ export default function GraphHead() {
       <div className="explorer-head">
         <KindLine kind={WORDS.K1.kind} />
         <h1 className="h2">{WORDS.K1.title}</h1>
+        {/* TEMPORARY (owner request 2026-12-15): remove once the Explorer has a designed export/import. */}
+        <TemporaryFileControls />
       </div>
     );
   }
@@ -65,6 +68,8 @@ export default function GraphHead() {
       <KindLine kind={WORDS.K2} />
       <h1 className="h2">{title}</h1>
       {tapestryDescription && <ClampedDescription text={tapestryDescription} />}
+      {/* TEMPORARY (owner request 2026-12-15): remove once the Explorer has a designed export/import. */}
+      <TemporaryFileControls />
     </div>
   );
 }
