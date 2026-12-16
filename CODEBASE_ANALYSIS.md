@@ -2,7 +2,7 @@
 
 > **Generated:** 2026-02-27  
 > **Branch:** concept-graph  
-> **Forked from:** [Pretty-Good-Freedom-Tech/brainstorm](https://github.com/Prett-Good-Freedom-Tech/brainstorm)
+> **Forked from:** [Pretty-Good-Freedom-Tech/brainstorm](https://github.com/Pretty-Good-Freedom-Tech/brainstorm)
 
 ---
 

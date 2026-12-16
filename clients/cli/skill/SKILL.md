@@ -12,7 +12,7 @@ The CLI defines no operations itself. It asks the instance which operations exis
 
 ## Install the CLI, once per machine
 
-From a checkout of the tapestry repo:
+From a checkout of the tapestry repo (`git clone https://github.com/TapestryProtocol/tapestry.git`):
 
 ```
 cd clients/cli
