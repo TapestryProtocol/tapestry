@@ -31,18 +31,6 @@ function plain(v) {
   return v;
 }
 
-/** Who the node records as its author: the assistant, the owner, another author, or none (ADR Decision 2). */
-function authorOf(pubkey, isPerson) {
-  const key = isPerson ? null : text(pubkey);
-  if (key === null) return { as: 'none', pubkey: null };
-  const lower = key.toLowerCase();
-  const assistant = R.assistantKey();
-  const owner = R.ownerKey();
-  if (assistant !== null && lower === assistant) return { as: 'assistant', pubkey: key };
-  if (owner !== null && lower === owner) return { as: 'owner', pubkey: key };
-  return { as: 'another', pubkey: key };
-}
-
 const byCodeUnits = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 module.exports = {
@@ -158,7 +146,7 @@ module.exports = {
     return {
       node,
       labels: Array.isArray(row.labels) ? row.labels : [],
-      author: authorOf(row.pubkey, row.isPerson === true),
+      author: R.authorAs(row.pubkey, row.isPerson === true),
       tags: { total: items.length, items },
       properties,
       neo4jId: row.elementId,

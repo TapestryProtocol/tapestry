@@ -44,5 +44,5 @@ A first pass that records the reasoning, not a finished document.
 - [ ] **What happens to the elements.** On path two, items already in the subset have to end up as items of the new Concept. Nothing says whether that is a republish, a curation copy, or a read-time derivation.
 - [ ] **Whether a maturing subset keeps its parent's schema and other core nodes.** Related to open question 3 of [DList Auxiliary Events](./dlist-auxiliary-events.md), on whether a list that defers to another's definition uses that list's auxiliary events.
 - [ ] **Where the bar sits against the withdrawn `concept` row.** [Protocol amendments](./amendments-2026-09.md) § 1 withdrew a Concept for Concepts because its members were already findable another way. "Already findable another way" looks like the test § 3's first bullet is really about, and that should be stated rather than left implicit.
-- [ ] **A worked example from the estate.** Restaurants in Chicago is an illustration. A real case would be better.
+- [ ] **A worked example from a real graph.** Restaurants in Chicago is an illustration. A real case would be better.
 - [ ] **Whether this belongs in `drafts/` or the worksheet** until it has a wire format.

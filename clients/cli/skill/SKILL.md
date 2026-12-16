@@ -12,7 +12,7 @@ The CLI defines no operations itself. It asks the instance which operations exis
 
 ## Install the CLI, once per machine
 
-From a checkout of the tapestry repo:
+From a checkout of the tapestry repo (`git clone https://github.com/TapestryProtocol/tapestry.git`):
 
 ```
 cd clients/cli
@@ -144,7 +144,7 @@ Two habits save the most calls:
 | Job | Operations |
 |---|---|
 | Find | `graph resolve`, `graph search`, `graph search-explorer`, `graph list-concepts`, `graph list-nodes`, `graph list-labels`, `graph list-tapestries`, `graph list-graphs`, `graph history` |
-| Read | `graph describe-concept`, `graph describe-node`, `graph describe-non-word`, `graph describe-part`, `graph describe-properties`, `graph describe-relationship`, `graph describe-stored-json`, `graph describe-tapestry`, `graph find-relationship-record`, `graph picture`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph list-node-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts`, `graph list-element-moves`, `graph list-node-fields`, `graph list-node-links`, `graph lookup-nodes`, `graph lookup-name`, `graph list-relationship-types`, `graph list-set-links` |
+| Read | `graph describe-concept`, `graph describe-node`, `graph describe-non-word`, `graph describe-part`, `graph describe-properties`, `graph describe-relationship`, `graph describe-section`, `graph describe-stored-json`, `graph describe-tapestry`, `graph find-relationship-record`, `graph picture`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph list-node-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts`, `graph list-element-moves`, `graph list-node-fields`, `graph list-node-links`, `graph lookup-nodes`, `graph lookup-name`, `graph list-relationship-types`, `graph list-set-links` |
 | Make | `graph create-concept`, `graph create-element`, `graph create-set`, `graph link-set`, `graph add-to-concept`, `graph add-property`, `graph enumerate`, `graph mark-field`, `graph add-relationship`, `graph batch` |
 | Change | `graph update-node`, `graph update-concept`, `graph update-property`, `graph set-schema`, `graph move-element`, `graph map-fields` |
 | Remove | `graph delete-node`, `graph delete-set`, `graph delete-concept`, `graph remove-from-concept`, `graph unlink-set`, `graph remove-relationship`, `graph remove-property`, `graph unenumerate`, `graph unmark-field` |
@@ -159,7 +159,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 
 - You have a name, a slug, an address or a key: `graph resolve`. It answers every node the reference names, each with its name, address, author and kind, but not its concepts. A name can name more than one node, so read each candidate's concepts with `graph describe-node` before you pick one.
 - You have some words, not a name: `graph search`. It finds concepts and elements whose names and fields hold the words, best first. `graph search-explorer` adds word-start prefix matching, Name -> Description -> Field ranking, all matched `places`, and D53 non-concept exclusions for the Explorer.
-- You want the concepts there are: `graph list-concepts`, every concept header with its names, its description and its tapestryKey. Look here before you make a concept, to see whether one like it is already there.
+- You want the concepts there are: `graph list-concepts`, every concept header with its names, its description and its tapestryKey; with `takes`, whether `graph add-to-concept` would take an element into each. Look here before you make a concept, to see whether one like it is already there.
 - You want every node there is, of any kind: `graph list-nodes`, a page at a time, each with its kind, its labels, its concepts and, for a node with no name of its own, the name the Explorer works out for it. Narrow it by label and by name. `graph list-labels` counts the nodes that carry each label.
 - You want the tapestries: `graph list-tapestries`. For counts across every kind of graph and name-ordered tapestries, use `graph list-graphs`.
 - You want what changed, who changed it or since when: `graph history`.
@@ -175,7 +175,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 - A concept's parts, one kind at a time: `graph list-sets`, `graph list-properties` and `graph list-core-nodes`. `graph list-set-links` says, for each of the concept's sets, what `graph delete-set` refuses it with and which of its links `graph unlink-set` refuses to take out as firmware's or a peer's.
 - Before `graph move-element`: `graph list-element-moves` says, for each set of each concept that holds the node directly, whether the move takes it out, and every set it can go into.
 - Relationships: `graph list-relationships` for one node's, in and out. `graph describe-relationship` for one typed relationship's ends, own values, concept roles, and `from` placement, and `graph find-relationship-record` to locate the word recording it. `graph list-node-relationships` for the Explorer's direction-paged word view excluding `HAS_TAG` and `AUTHORS`, with neighbor classification and tag/author counts. `graph list-concept-relationships` for the ones a concept's graphs list. `graph walk` follows chosen types out from a node, step by step. `graph list-relationship-types` lists the types `graph add-relationship` and `graph remove-relationship` take, each with the element that declares it, and the reserved types they refuse.
-- A node's concepts and what checks it: `graph list-validation-nodes` gives its concepts, most specific first, each JSON Schema node of theirs, and `place`, where the node sits: its role (concept header, a core node's wiring type, superset, set, property or element) and that concept. `graph list-node-concepts` gives each concept's key and the sets that hold the node, and the node's word types. `graph list-node-fields` gives the sections of its Tapestry JSON named word, conceptHeader or one of its concepts' keys, the fields each JSON Schema node of its concepts names in its concept's section, and enumerated field sources. `graph list-node-links` resolves every `tapestry:` link inside those sections. `graph describe-non-word` inspects tag nodes, change entries, person nodes, and placeholders, `graph describe-part` inspects concept part details (sets, properties, schemas, graph nodes), `graph describe-properties` shows one node as stored (labels, author on record, tag nodes, raw properties, element id), `graph describe-stored-json` inspects one node's `json` tag node(s), `tapestryValue`, and Tapestry LMDB entry independently, and `graph lookup-nodes` resolves batches of up to 100 keys.
+- A node's concepts and what checks it: `graph list-validation-nodes` gives its concepts, most specific first, each JSON Schema node of theirs, and `place`, where the node sits: its role (concept header, a core node's wiring type, superset, set, property or element) and that concept. `graph list-node-concepts` gives each concept's key and the sets that hold the node, the node's word types, and `takesMemberships`, whether `graph add-to-concept` and `graph remove-from-concept` take the node. `graph list-node-fields` gives the sections of its Tapestry JSON named word, conceptHeader or one of its concepts' keys, the fields each JSON Schema node of its concepts names in its concept's section, and enumerated field sources. `graph list-node-links` resolves every `tapestry:` link inside those sections. `graph describe-non-word` inspects tag nodes, change entries, person nodes, and placeholders, `graph describe-part` inspects concept part details (sets, properties, schemas, graph nodes), `graph describe-properties` shows one node as stored (labels, author on record, tag nodes, raw properties, element id), `graph describe-section` says whether `graph update-node` can change a node's section for one concept, and its name, and gives that section as the graph holds it, `graph describe-stored-json` inspects one node's `json` tag node(s), `tapestryValue`, and Tapestry LMDB entry independently, and `graph lookup-nodes` resolves batches of up to 100 keys.
 
 ## Make
 
@@ -238,7 +238,7 @@ To check one node, `graph describe-node` lists its `concepts`, each with `fits`:
 
 - An element's name, description or fields: `graph update-node`.
 - A concept's names, slug or description: `graph update-concept`. A concept's core nodes, its superset and its graphs among them, are made and changed only through the concept: `graph update-node` and `graph add-to-concept` refuse them (`made-elsewhere`), and the refusal names the operation that does.
-- A property: `graph update-property`. `graph set-schema` makes a concept's properties match a whole JSON Schema at once.
+- A property: `graph update-property`. A property that takes its values from a concept keeps a type that can hold a reference: a change `graph enumerate` would refuse is refused `enumerated-field`, and `graph unenumerate` takes the link out first. `graph set-schema` makes a concept's properties match a whole JSON Schema at once.
 - An element from one set of its concept to another: `graph move-element`.
 - A concept's elements, brought in line with its marked fields: `graph map-fields`.
 
@@ -252,7 +252,7 @@ Each delete takes `dryRun`. Run it first: its answer lists what the delete would
 - A node out of one concept or set, the node kept: `graph remove-from-concept`.
 - A set out from under one of its parents: `graph unlink-set`.
 - A relationship: `graph remove-relationship`.
-- A property, or its link to another concept: `graph remove-property`, or `graph unenumerate` for the link alone. `graph unmark-field` takes a mark back.
+- A property, or its link to another concept: `graph remove-property`, or `graph unenumerate` for the link alone. Its `dryRun` answers `would-remove` with the property and each under it that would go, and the elements that still hold a value there. `graph unmark-field` takes a mark back.
 
 ## Check
 

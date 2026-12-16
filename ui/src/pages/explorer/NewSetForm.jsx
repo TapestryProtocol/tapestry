@@ -99,7 +99,7 @@ export default function NewSetForm({ concept, conceptName, choices, superset, on
     >
       <div className="explorer-change-row">
         <label htmlFor={nameId} className="body-small explorer-field-label">
-          {WORDS.X127[0]} <span className="explorer-field-required">{WORDS.CH16}</span>
+          {WORDS.X127[0]} <span className="explorer-field-required">{WORDS.CH16[0]}</span>
         </label>
         <div className="explorer-change-control">
           <input

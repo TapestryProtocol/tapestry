@@ -1,0 +1,382 @@
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
+import { editInputs, editRows, editSlug, problemLine, problemTargets } from '@tapestry/explorerChange';
+import { valueOf } from '@tapestry/explorerWord';
+import ChangeFailure, { ProblemLines, Runs, boldWords } from './ChangeFailure';
+import ChangeForm from './ChangeForm';
+import Chooser from './Chooser';
+import FailurePanel from './FailurePanel';
+import { FieldControl } from './FieldInput';
+import { useSourceNames } from './NewElementForm';
+import { usePanels } from './PanelsContext';
+import Skeleton from './Skeleton';
+import { Value } from './WordFields';
+import { FAILED, IN, READING, readAnswer, useReadOne } from './readAll';
+import { useToast } from './ToastContext';
+import useChange from './useChange';
+import { useTrailLinks } from './useTrail';
+
+/**
+ * The edit of a word's fields, in place in its Fields card (story tapestry-explorer-change #20; ADR
+ * tapestry-explorer-change/0020 Decisions 5 to 9; EditWord.dc.html).
+ *
+ * It opens from graph describe-section's answer (`answer`), the graph's copy of the section, never the stored Tapestry
+ * JSON, and reads describe-concept once for the concept's properties and JSON Schema. The rows are
+ * explorerChange.editRows': slug, name, description, then the JSON Schema's fields in its order, each a th with the
+ * field name in mono and its caption, and a td with its input, or the value as the card reads it for a row that has
+ * none. A field whose values are a concept's elements is a button with the element's name (lookup-nodes reads the
+ * names once), "Clear {field}" (CH256) beside it when it is optional and set. A save sends update-node only what changed
+ * (explorerChange.editInputs); updated or unchanged, the toast says so and the card reads again (onSaved). Fields that
+ * need a change stand under their inputs with "Save anyway" (CH46) in the panel; bad-name stands under Name (CH254);
+ * every other answer stands in the panel, and everything typed stays.
+ */
+
+const DESCRIBE = '/api/tapestry/graph/describe-concept';
+const UPDATE = '/api/tapestry/graph/update-node';
+const LOOKUP = '/api/tapestry/graph/lookup-nodes';
+const LINK = 'tapestry:';
+
+const pick = (d) => (d && typeof d === 'object' ? d : null);
+const isLink = (v) => typeof v === 'string' && v.startsWith(LINK);
+const short = (k) => `${String(k).slice(0, 8)}…`;
+
+/** The form's value of a field as the graph holds it (Decision 5): text, a number's JSON text, Yes or No, a chooser's own. */
+function openingValue(row, v) {
+  if (v === undefined || v === null) return '';
+  if (row.input === 'yesno') return v === true ? 'yes' : v === false ? 'no' : '';
+  if (typeof v === 'string') return v;
+  return JSON.stringify(v);
+}
+
+/** The names of the section's tapestry: values, read once with lookup-nodes: { state, byKey }. */
+function useLinkNames(keys) {
+  const asked = keys.join(' ');
+  const [names, setNames] = useState(() => ({ state: keys.length ? READING : IN, byKey: new Map() }));
+  useEffect(() => {
+    const want = asked ? asked.split(' ') : [];
+    if (!want.length) return undefined;
+    let live = true;
+    (async () => {
+      const query = new URLSearchParams();
+      for (const k of want) query.append('nodes', k);
+      query.set('pov', 'everyone');
+      const { status, body } = await readAnswer(LOOKUP, query);
+      if (!live) return;
+      if (status !== 200 || !body || !body.data || !Array.isArray(body.data.nodes)) { setNames({ state: FAILED, byKey: new Map() }); return; }
+      const byKey = new Map();
+      for (const n of body.data.nodes) if (n && typeof n.tapestryKey === 'string') byKey.set(n.tapestryKey.toLowerCase(), n);
+      setNames({ state: IN, byKey });
+    })();
+    return () => { live = false; };
+  }, [asked]);
+  return names;
+}
+
+export default function EditWordFields({ nodeKey, seen, name: pageName, answer, form, concepts, onReadStatus, onCancel, onSaved }) {
+  const sectionKey = answer.concept.key;
+  const conceptName = answer.concept.name || WORDS.X84;
+  const openingName = (answer.node && answer.node.name) || pageName;
+  const opening = useMemo(() => (answer.section && typeof answer.section === 'object' ? answer.section : {}), [answer.section]);
+  const describe = useReadOne(DESCRIBE, { concept: seen, pov: 'everyone' }, pick, onReadStatus);
+  const described = describe.state === IN ? describe.value : null;
+  // Firmware's form of an enumerated field names no concept: such a field stands read-only (the story's deviation (a)).
+  const readOnly = (Array.isArray(answer.firmwareEnumerated) ? answer.firmwareEnumerated : []).filter((f) => typeof f === 'string');
+  const rows = useMemo(() => (described ? editRows({
+    properties: described.properties,
+    schema: described.schema && described.schema.document,
+    sectionKey,
+    section: opening,
+    readOnly,
+  }) : []), [described, opening, sectionKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const initial = useMemo(() => Object.fromEntries(rows.filter((r) => r.input && r.field !== 'name').map((r) => [r.field, openingValue(r, opening[r.field])])), [rows, opening]);
+  const linkKeys = useMemo(() => [...new Set(Object.values(opening).filter(isLink).map((v) => v.slice(LINK.length)))], [opening]);
+  const names = useLinkNames(linkKeys);
+  const sources = useSourceNames(rows.filter((r) => r.input === 'chooser').map((r) => r.enumerates.concept));
+  const sourceName = (r) => (r && r.enumerates && sources[r.enumerates.concept]) || WORDS.X84;
+  const renamable = !!(form && form.renamable);
+
+  const [name, setName] = useState(openingName);
+  const [edits, setEdits] = useState({});
+  const [chosen, setChosen] = useState({});
+  const [answerShown, setAnswerShown] = useState(null);
+  const [sent, setSent] = useState(0);
+  const [focusOn, setFocusOn] = useState(null);
+  const values = { ...initial, ...edits };
+  const last = useRef(null);
+  const refs = useRef({});
+  const baseId = useId();
+  const change = useChange(UPDATE);
+  const sending = change.sending;
+  const toast = useToast();
+  const { link } = useTrailLinks();
+  const { renamed } = usePanels();
+  const idOf = (field) => `${baseId}-${field}`;
+
+  // Focus moves to the first input once the rows stand: Name, or the first field for a name that stays its author's.
+  const firstField = renamable ? 'name' : ((rows.find((r) => r.input && r.field !== 'name') || {}).field || null);
+  const focused = useRef(false);
+  useEffect(() => {
+    if (focused.current || !rows.length || !firstField || !refs.current[firstField]) return;
+    focused.current = true;
+    refs.current[firstField].focus();
+  }, [rows, firstField]);
+  useEffect(() => {
+    if (focusOn && refs.current[focusOn.field]) refs.current[focusOn.field].focus();
+  }, [focusOn]);
+
+  const fieldsAnswer = answerShown && answerShown.kind === 'fields' ? answerShown : null;
+  const targets = fieldsAnswer ? problemTargets(fieldsAnswer.problems, rows.filter((r) => r.input && r.field !== 'name'), sectionKey) : null;
+  const rowOf = (p) => {
+    const field = typeof p.field === 'string' && p.field.startsWith(`${sectionKey}.`) ? p.field.slice(sectionKey.length + 1).split('.')[0] : null;
+    return rows.find((r) => r.field === field) || null;
+  };
+  const lineOf = (p) => {
+    const row = rowOf(p);
+    return { problem: p, line: problemLine(p, { concept: conceptName, entry: row, sectionKey, source: row && row.input === 'chooser' ? sourceName(row) : null }) };
+  };
+  const badName = answerShown && answerShown.kind === 'refused' && answerShown.code === 'bad-name';
+  const nameLines = ((targets && targets.name) || []).map(lineOf);
+  const panelLines = ((targets && targets.panel) || []).map(lineOf);
+  const places = (nameLines.length ? 1 : 0) + Object.keys((targets && targets.fields) || {}).length + panelLines.length;
+
+  // Focus moves to the first input with a problem, in the form's order; for bad-name, to Name.
+  useEffect(() => {
+    if (!sent) return;
+    if (badName || nameLines.length) { if (refs.current.name) refs.current.name.focus(); return; }
+    if (!targets) return;
+    const first = rows.find((r) => targets.fields[r.field]);
+    if (first && refs.current[first.field]) refs.current[first.field].focus();
+  }, [sent]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function send(body) {
+    last.current = body;
+    const a = await change.send(body);
+    if (!a) return;
+    if (a.kind === 'done') {
+      const d = a.data || {};
+      const savedName = (d.node && d.node.name) || (body.name !== undefined ? body.name : openingName);
+      if (d.outcome === 'updated') {
+        toast.show({ template: WORDS.CH33, name: savedName, change: d.change && d.change.id ? link({ node: d.change.id }, { name: WORDS.CH34 }) : null });
+        if (body.name !== undefined) renamed(nodeKey, savedName);
+      } else {
+        toast.show({ template: WORDS.CH37, name: savedName });
+      }
+      onSaved({ outcome: d.outcome, name: savedName, cacheOutOfDate: d.cacheOutOfDate === true });
+      return;
+    }
+    if (a.kind === 'gate') { onReadStatus(a.status); return; }
+    setAnswerShown(a);
+    setSent((n) => n + 1);
+  }
+
+  const save = () => send(editInputs({ node: nodeKey, concept: seen, rows, opening, values, openingName, typedName: name, renamable }));
+  const saveAnyway = () => { if (last.current) send({ ...last.current, tolerate: true }); };
+  const retry = () => { if (last.current) send(last.current); };
+  const setValue = (field, v, label) => {
+    setEdits((e) => ({ ...e, [field]: v }));
+    if (label !== undefined) setChosen((c) => ({ ...c, [field]: label }));
+  };
+
+  // The panel: CH49 for a name in use, CH51 for another author's node, CH43 with its kind's sentence for the rest.
+  let failure = null;
+  if (answerShown && !badName) {
+    const a = answerShown;
+    let title = WORDS.CH43;
+    let sentence = null;
+    if (a.kind === 'refused' && a.code === 'name-in-use') {
+      const key = Array.isArray(a.concepts) ? a.concepts[0] : null;
+      const held = (concepts || []).find((c) => c && c.tapestryKey === key);
+      title = fill(WORDS.CH49[0], { name: openingName });
+      sentence = boldWords(fill(WORDS.CH49[1], { concept: (held && held.name) || conceptName, 'new name': name.trim().replace(/\s+/g, ' ') }));
+    } else if (a.kind === 'refused' && a.code === 'not-own-node') {
+      sentence = boldWords(fill(WORDS.CH51, { name: openingName, 'public key': short(answer.node && answer.node.author) }));
+    }
+    failure = (
+      <ChangeFailure
+        answer={a}
+        concept={conceptName}
+        name={openingName}
+        count={places}
+        panelLines={panelLines}
+        fieldsWords={[WORDS.CH44[0], WORDS.CH44oneEdit]}
+        title={title}
+        sentence={sentence}
+        onTryAgain={retry}
+        onSaveAnyway={saveAnyway}
+      />
+    );
+  }
+
+  const slug = editSlug(opening.slug, openingName, renamable ? name : openingName);
+  const caption = (text, id) => <div id={id} className="caption">{text}</div>;
+  const required = caption(WORDS.CH16[1]);
+
+  function nameRow() {
+    const id = idOf('name');
+    if (!renamable) {
+      return (
+        <tr key="name">
+          <th scope="row"><span className="mono explorer-edit-field">name</span>{required}</th>
+          <td className="body-small">{openingName}{form && form.nameLine ? <div className="caption"><Runs of={form.nameLine} /></div> : null}</td>
+        </tr>
+      );
+    }
+    const linesId = `${id}-problems`;
+    const lined = badName || nameLines.length > 0;
+    return (
+      <tr key="name">
+        <th scope="row"><label htmlFor={id} className="mono explorer-edit-field">name</label>{required}</th>
+        <td>
+          <input
+            id={id}
+            type="text"
+            className={lined ? 'explorer-input explorer-input-invalid' : 'explorer-input'}
+            value={name}
+            disabled={sending}
+            autoComplete="off"
+            onChange={(e) => setName(e.target.value)}
+            ref={(n) => { refs.current.name = n; }}
+            {...(lined ? { 'aria-invalid': 'true', 'aria-describedby': linesId } : {})}
+          />
+          {badName
+            ? <div id={linesId} className="explorer-problems"><p className="explorer-problem body-small">{boldWords(WORDS.CH254)}</p></div>
+            : <ProblemLines id={linesId} lines={nameLines} />}
+        </td>
+      </tr>
+    );
+  }
+
+  function chooserRow(row) {
+    const id = idOf(row.field);
+    const fieldId = `${id}-field`;
+    const captionId = `${id}-caption`;
+    const valueId = `${id}-value`;
+    const v = values[row.field];
+    const src = sourceName(row);
+    let label;
+    if (!v) label = fill(WORDS.CH257, { concept: src });
+    else if (chosen[row.field] !== undefined) label = chosen[row.field];
+    else if (isLink(v)) {
+      const key = v.slice(LINK.length);
+      const target = names.byKey.get(key.toLowerCase());
+      if (names.state === READING) label = fill(WORDS.X145, { '8 characters': key.slice(0, 8) });
+      else label = (target && target.exists !== false && (target.name || target.workedOutName)) || short(key);
+    } else label = v;
+    const lines = ((targets && targets.fields[row.field]) || []).map(lineOf);
+    const has = lines.length > 0;
+    return (
+      <tr key={row.field}>
+        <th scope="row"><span id={fieldId} className="mono explorer-edit-field">{row.field}</span>{caption(fill(WORDS.CH255, { concept: src }), captionId)}</th>
+        <td>
+          <div className="explorer-edit-pair">
+            <Chooser
+              entry={row}
+              conceptName={src}
+              value={v}
+              valueName={<span id={valueId}>{label}</span>}
+              disabled={sending}
+              onReadStatus={onReadStatus}
+              onChange={(nv, nm) => setValue(row.field, nv, nm)}
+              buttonProps={{
+                id,
+                'aria-labelledby': `${fieldId} ${captionId} ${valueId}`,
+                ref: (n) => { refs.current[row.field] = n; },
+                ...(has ? { 'aria-invalid': 'true', 'aria-describedby': `${id}-problems` } : {}),
+                className: has ? 'explorer-chooser-button explorer-input-invalid body-small' : 'explorer-chooser-button body-small',
+              }}
+            />
+            {v && !row.required ? (
+              <button
+                type="button"
+                className="explorer-text-control body-small"
+                disabled={sending}
+                onClick={() => { setValue(row.field, '', null); setFocusOn({ field: row.field }); }}
+              >
+                {fill(WORDS.CH256, { field: row.field })}
+              </button>
+            ) : null}
+          </div>
+          <ProblemLines id={`${id}-problems`} lines={lines} />
+        </td>
+      </tr>
+    );
+  }
+
+  function fieldRow(row) {
+    if (row.field === 'slug') {
+      return (
+        <tr key="slug">
+          <th scope="row"><span className="mono explorer-edit-field">slug</span></th>
+          <td className="body-small">{slug} <span className="caption">{WORDS.CH17[1]}</span></td>
+        </tr>
+      );
+    }
+    if (row.field === 'name') return nameRow();
+    if (row.input === 'chooser') return chooserRow(row);
+    if (!row.input) {
+      return (
+        <tr key={row.field}>
+          <th scope="row"><span className="mono explorer-edit-field">{row.field}</span></th>
+          <td className="body-small"><Value value={valueOf(opening[row.field])} linksState={names} source={null} link={link} /></td>
+        </tr>
+      );
+    }
+    const id = idOf(row.field);
+    const labelId = `${id}-label`;
+    const yesno = row.input === 'yesno';
+    return (
+      <tr key={row.field}>
+        <th scope="row">
+          {yesno
+            ? <span id={labelId} className="mono explorer-edit-field">{row.field}</span>
+            : <label id={labelId} htmlFor={id} className="mono explorer-edit-field">{row.field}</label>}
+          {row.required ? required : null}
+        </th>
+        <td>
+          <FieldControl
+            entry={row}
+            id={id}
+            labelId={labelId}
+            group={yesno ? labelId : null}
+            value={values[row.field]}
+            disabled={sending}
+            onReadStatus={onReadStatus}
+            inputRef={(n) => { refs.current[row.field] = n; }}
+            lines={((targets && targets.fields[row.field]) || []).map(lineOf)}
+            onChange={(v) => setValue(row.field, v)}
+          />
+        </td>
+      </tr>
+    );
+  }
+
+  let table;
+  if (describe.state === FAILED) {
+    table = <FailurePanel title={fill(WORDS.X43, { name: FILLS.thisConcept })} onTryAgain={describe.retry} />;
+  } else if (!described) {
+    table = <Skeleton />;
+  } else {
+    table = (
+      <table className="explorer-field-list explorer-edit-table">
+        <tbody>{rows.map(fieldRow)}</tbody>
+      </table>
+    );
+  }
+
+  return (
+    <ChangeForm
+      layout="table"
+      title={fill(WORDS.CH15[1], { name: openingName })}
+      under={form && form.sentence ? <p className="body-small explorer-edit-sentence"><Runs of={form.sentence} /></p> : null}
+      busy={sending}
+      submitLabel={fill(WORDS.CH26[2], { name: openingName })}
+      busyLabel={fill(WORDS.CH32[0], { name: openingName })}
+      ready={!!described}
+      onSubmit={save}
+      onCancel={onCancel}
+      failure={failure}
+    >
+      {table}
+    </ChangeForm>
+  );
+}

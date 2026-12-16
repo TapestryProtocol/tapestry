@@ -14,8 +14,15 @@
  *   holdsReference(piece)               'one' or 'list' for a piece that can hold a reference, else null (Decision 4)
  *   acceptsReference(piece)             whether the piece, compiled alone with rule 4's ajv options, accepts one, or a
  *                                       list of as many different ones as its minItems asks, at most 10,000
+ *   sourceRefusal({ oKey, supersets })  the refusal a header gives as a source, reserved-source or no-superset, or
+ *                                       null; sourceOf and graph list-concepts' asSource share it (ADR
+ *                                       tapestry-explorer-change/0016 Decision 4)
  *   sourceOf(read, key)                 the source, { concept, name, uuid, superset }, or a refusal (Decision 3)
  *   linksInto(read, property)           every ENUMERATES into a property: its start, and the start's concept
+ *   linkNode(link, headers)             the node a refusal names for a link's start: its concept's header and name, or
+ *                                       the start's (ADR tapestry-explorer-change/0016 Decisions 2 and 5)
+ *   keywordsOf(piece)                   the keywords that refuse a reference, own then items', each once, or null when
+ *                                       none can be named (ADR tapestry-explorer-change/0016 Decision 5)
  *   enumeratedFieldsOf(read, concept)   rule 10's first read: the concept's enumerated properties, each chain's path;
  *                                       over a read _schemas.js's sharing made, read once for each concept and kept in
  *                                       its store (ADR graph-operations-first-slice/0091 Decision 1)
@@ -29,8 +36,12 @@
  *                                       reads' fields of both forms; two options a guard leaves off, headers and codes
  *                                       (story #60)
  *   allowedOf(read, superset, pov)      the elements a value may name, the first 50 by tapestryKey (Decision 9)
- *   valuesReport(read, concept, fields, pov)  the property's concept's elements, judged by rule 10 (Decision 9)
- *   the refusals' declarations (Amendment 1), their words (say), and SOURCE, ALLOWED, VALUES and LETTERS_ENUM
+ *   valuesReport(read, concept, fields, pov, place)  the property's concept's elements, judged by rule 10 (Decision
+ *                                       9), with forProperty, the entries for the linked property at place (ADR
+ *                                       tapestry-explorer-change/0016 Decision 5)
+ *   the refusals' declarations (Amendment 1), their words (say), and SOURCE, ALLOWED, VALUES and LETTERS_ENUM; and
+ *   ENUMERATED_FIELD with say.enumeratedField, graph update-property's refusal of a change that would leave a linked
+ *   property unable to hold a reference (ADR tapestry-explorer-change/0016 Decision 2)
  *
  * Firmware's form of the link (story graph-operations-first-slice #123, ADR graph-operations-first-slice/0122 and its
  * Amendment 1): an ENUMERATES from a source concept's superset into a concept's JSON schema node, carrying sourcePath
@@ -80,6 +91,7 @@ const REFUSES_REFERENCES = D('refuses-references', 409, "A property whose own sc
 const ENUMERATED_ELSEWHERE = D('enumerated-elsewhere', 409, 'A property already linked to another source: an ENUMERATES runs into it from another concept\'s superset, or from a set. A property has one source; the refusal names that start, its concept when it is a superset, and graph unenumerate, which takes the link out first');
 const RESERVED_SOURCE = D('reserved-source', 409, 'A source keyed word or graphContext, whose class threads reach nearly every node');
 const NO_SUPERSET = D('no-superset', 409, 'A source with no superset, or more than one, so no one class thread holds the elements a value may name');
+const ENUMERATED_FIELD = D('enumerated-field', 409, 'A change that would leave a property with a source unable to hold a reference: one an ENUMERATES runs into, whose new type, list item type or other keywords `graph enumerate` would refuse at link time (not-enumerable or refuses-references). graph unenumerate takes the link out first');
 
 // ── a value, and a piece that can hold one (Decisions 4 and 6) ──
 /** The tapestryKey a value names, or null when it isn't a reference: a name, a slug, an address, a bare or an uppercase key. */
@@ -145,6 +157,13 @@ function tryReference(piece) {
 /** Whether the piece accepts a reference, or for a list a list of as many different ones as its minItems asks (tryReference). */
 function acceptsReference(piece) {
   return tryReference(piece).accepts === true;
+}
+
+/** The keywords that refuse a reference (tryReference), its own then its items', each once; null when the piece accepts one, doesn't compile alone, or asks for too many. */
+function keywordsOf(piece) {
+  const t = tryReference(piece);
+  if (t.accepts || t.problem || t.tooMany) return null;
+  return [...new Set([...(t.own || []), ...(t.items || [])])];
 }
 const listed = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
@@ -221,11 +240,23 @@ const NAMES = `MATCH (n:TapestryNode)
   RETURN n.tapestryKey AS key, coalesce(n.tapestryValue, n.name) AS name`;
 
 /**
+ * The refusal a concept header gives as a source (ADR tapestry-explorer-change/0016 Decision 4): reserved-source when
+ * it is keyed word or graphContext (EL.RESERVED_KEYS), else no-superset when it has no superset or more than one, else
+ * null. sourceOf takes both of its refusals from it, and graph list-concepts' asSource, so the two can't differ.
+ */
+
+/**
  * The source a tapestryKey names (Decision 3) → { concept, name, uuid, superset }: a concept header, ConceptHeader or
  * ListHeader, by any author, firmware's included, with one superset. Refuses unknown-concept for a key that names no
  * node or one that isn't a header (for a superset or a set, naming the headers whose class threads reach it, the key
  * to pass), reserved-source for a header keyed word or graphContext, and no-superset.
  */
+function sourceRefusal({ oKey, supersets }) {
+  if (EL.RESERVED_KEYS.includes(oKey)) return RESERVED_SOURCE.code;
+  if (supersets !== 1) return NO_SUPERSET.code;
+  return null;
+}
+
 async function sourceOf(read, key) {
   const node = await S.nodeOf(read, key);
   const isHeader = !!node && (node.labels.includes('ConceptHeader') || node.labels.includes('ListHeader'));
@@ -234,10 +265,10 @@ async function sourceOf(read, key) {
     throw refusal(P.UNKNOWN_CONCEPT.code, say.unknownSource(key, node, reaching), { input: 'source' });
   }
   const [h] = await K.headersByKey(read, [key]);
-  if (EL.RESERVED_KEYS.includes(h.oKey)) throw refusal(RESERVED_SOURCE.code, say.reservedSource(h), { input: 'source' });
+  if (sourceRefusal({ oKey: h.oKey, supersets: 1 }) === RESERVED_SOURCE.code) throw refusal(RESERVED_SOURCE.code, say.reservedSource(h), { input: 'source' });
   const { INIT } = K.rel();
   const supersets = [...new Set((await read(SUPERSETS(INIT), { key })).map((r) => r.key).filter((k) => typeof k === 'string'))].sort();
-  if (supersets.length !== 1) throw refusal(NO_SUPERSET.code, say.noSuperset(h, supersets), { input: 'source' });
+  if (sourceRefusal({ oKey: h.oKey, supersets: supersets.length }) === NO_SUPERSET.code) throw refusal(NO_SUPERSET.code, say.noSuperset(h, supersets), { input: 'source' });
   return { concept: key, name: h.names.singular || null, uuid: h.uuid || null, superset: supersets[0] };
 }
 
@@ -260,6 +291,17 @@ async function linksInto(read, property) {
   return [...byStart.values()]
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))
     .map(({ concepts, ...l }) => ({ ...l, concept: [...concepts].sort()[0] || null }));
+}
+
+/**
+ * The node a refusal names for a link (ADR tapestry-explorer-change/0016 Decisions 2 and 5) → { tapestryKey, name,
+ * author: null }: the header of the concept the start is the superset of, and its name, when headers holds it; else the
+ * start's own key and name.
+ */
+function linkNode(link, headers) {
+  const h = link.concept && headers ? headers.get(link.concept) : null;
+  if (h) return { tapestryKey: h.key, name: (h.names && h.names.singular) || null, author: null };
+  return { tapestryKey: link.start, name: link.name || null, author: null };
 }
 
 /**
@@ -603,10 +645,11 @@ async function allowedOf(read, superset, pov) {
  * F.elementsOf gives it, the JSON the element writes check: everyone's elements, at most 10,000 of them (beyond says
  * when there are more), an element made since the last derive pass among them, named in tapestryKey order. `fields`
  * are the concept's enumerated fields, the rule's first read. → { judged, notAllowed: { count, elements: [{ node,
- * name, address, field, values }] }, limit, beyond }, one entry for each element and field, at most 50 named. It never
- * refuses (AC3).
+ * name, address, field, values }] }, forProperty: { field, count }, limit, beyond }, one entry for each element and
+ * field, at most 50 named. forProperty counts the entries at `place`, the linked property's, over every element judged,
+ * not only the 50 named (ADR tapestry-explorer-change/0016 Decision 5). It never refuses (AC3).
  */
-async function valuesReport(read, concept, fields, pov) {
+async function valuesReport(read, concept, fields, pov, place) {
   // The concept's key is only for the marks' copies, which the report doesn't read.
   const found = await F.elementsOf(read, { key: concept, oKey: null }, LIMIT + 1);
   const beyond = found.length > LIMIT;
@@ -623,6 +666,7 @@ async function valuesReport(read, concept, fields, pov) {
       count: findings.length,
       elements: named.map((f) => ({ node: f.item.key, name: names.get(f.item.key) || null, address: f.item.uuid || null, field: f.field, values: f.values })),
     },
+    forProperty: { field: place, count: findings.filter((f) => f.field === place).length },
     limit: LIMIT,
     beyond,
   };
@@ -684,6 +728,17 @@ const say = {
     return supersets.length
       ? `${conceptOf(h)}, has ${supersets.length} supersets (${supersets.join(', ')}), where a source has one: which class thread holds the elements a value may name isn't guessed. Nothing changed.`
       : `${conceptOf(h)}, has no superset, so no class thread holds elements for a value to name (BIBLE §10, rule 1). Nothing changed.`;
+  },
+  enumeratedField(key, place, h, node, piece) {
+    const t = tryReference(piece);
+    const kws = keywordsOf(piece);
+    const why = !holdsReference(piece)
+      ? `it would hold ${isObject(piece) && piece.type === 'array' ? `a list whose items ${isObject(piece.items) && piece.items.type !== undefined ? `have type ${show(piece.items.type)}` : 'have no type'}` : `type ${show(isObject(piece) ? piece.type : undefined)}`}, which can't hold a reference, tapestry:<tapestryKey> (not-enumerable)`
+      : t.problem ? `its schema wouldn't compile on its own (${t.problem}), so no reference could be checked against it (refuses-references)`
+        : t.tooMany ? `its minItems would ask for at least ${count(t.tooMany)} references, more than graph enumerate tries (refuses-references)`
+          : `${kws && kws.length ? listed(kws) : 'its schema'} would refuse every tapestry:<tapestryKey> value (refuses-references)`;
+    const src = node.name ? `"${node.name}" (${node.tapestryKey})` : node.tapestryKey;
+    return `The property ${key}, ${place} in ${P.conceptLabel(h)}, takes its values from ${src}: an ENUMERATES runs into it. After this change ${why}, so graph enumerate would refuse it at link time. Take the link out first with graph unenumerate, then change the property. Nothing changed.`;
   },
   notAReference(x) {
     return `${show(x)} isn't a reference: a value is tapestry: and a node's tapestryKey, in lowercase, as the graph stores it`;
@@ -756,7 +811,7 @@ const ALLOWED = Object.freeze({
 });
 const VALUES = Object.freeze({
   type: 'object',
-  required: ['judged', 'notAllowed', 'limit', 'beyond'],
+  required: ['judged', 'notAllowed', 'forProperty', 'limit', 'beyond'],
   description: "The property's concept's elements, everyone's, each judged by its JSON as the element writes judge it, by the rule enumerated-value-allowed over every enumerated field of the concept: those whose values a link doesn't allow, which a later write to them is refused for until each value is a reference. None of it stops the call",
   properties: {
     judged: { type: 'integer', minimum: 0, description: "How many elements were judged: those whose JSON could be read" },
@@ -780,6 +835,15 @@ const VALUES = Object.freeze({
         },
       },
     },
+    forProperty: {
+      type: 'object',
+      required: ['field', 'count'],
+      description: "The entries of notAllowed for the property this call linked: its place, and how many elements hold a value there the link doesn't allow",
+      properties: {
+        field: { type: 'string', description: "The property's place under the concept's key, as notAllowed's field is written" },
+        count: { type: 'integer', minimum: 0, description: 'How many, over every element judged, not only those named' },
+      },
+    },
     limit: { type: 'integer', description: `The most elements one call judges, ${count(LIMIT)}` },
     beyond: { type: 'boolean', description: "Whether the concept has more elements than that, which weren't judged" },
   },
@@ -800,9 +864,9 @@ const NOT_SEARCHED = 'Nothing: no link was taken out, so no letter was looked fo
 
 module.exports = {
   REF, SAMPLE, MAX_LISTED, LIMIT, COUNTED,
-  NOT_ENUMERABLE, REFUSES_REFERENCES, ENUMERATED_ELSEWHERE, RESERVED_SOURCE, NO_SUPERSET,
+  NOT_ENUMERABLE, REFUSES_REFERENCES, ENUMERATED_ELSEWHERE, RESERVED_SOURCE, NO_SUPERSET, ENUMERATED_FIELD,
   SOURCE, ALLOWED, VALUES, LETTERS_ENUM, SEARCHED, NOT_SEARCHED,
-  refOf, holdsReference, acceptsReference, sourceOf, linksInto, enumeratedFieldsOf, judgeValues, check, allowedOf, valuesReport,
+  refOf, holdsReference, acceptsReference, keywordsOf, sourceRefusal, sourceOf, linksInto, linkNode, enumeratedFieldsOf, judgeValues, check, allowedOf, valuesReport,
   schemaFieldsOf, sourceElementsOf, readsDestination,
   say,
 };

@@ -52,7 +52,7 @@ export default function DevelopersHub() {
 
       <h2 style={S.h2}>Open-source</h2>
       <ul style={{ ...S.p }}>
-        <li><a href="https://github.com/nous-clawds4/tapestry" target="_blank" rel="noreferrer">Brainstorm Search repo</a> (this website)</li>
+        <li><a href="https://github.com/TapestryProtocol/tapestry" target="_blank" rel="noreferrer">Tapestry repo</a> (this website)</li>
         <li><a href="https://github.com/nosfabrica" target="_blank" rel="noreferrer">NosFabrica repos</a> (personalization service)</li>
       </ul>
     </DevPage>

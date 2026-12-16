@@ -33,7 +33,8 @@
  *   CL10 problemTargets: each problem under its field's input; name and slug under Name; a field with no input, or a
  *        problem outside the section, in the panel
  *   CW1  WORDS holds every CH string the story shows, equal to the words file's, with X127's "Name" and X118's Yes and
- *        No already there
+ *        No already there. Re-aimed by story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decision
+ *        10): CH16 is held to both its forms, ["· required", "required"], so CW1 fails until WORDS.CH16 takes them
  *   CW2  CH44one is CH44's form for a new element, said of one field (ADR 0001 Decision 7)
  *   CW3  the problem lines stand beside WORDS as PROBLEM_LINES, each equal to the guide's table, so the words test W2
  *        holds every WORDS id to the words file (ADR 0001 Decision 7, as the plan places it)
@@ -110,6 +111,14 @@
  * (relationshipControls, relationshipEnds, newRelationship, moveSteps, relationshipOutcome, lostEnd, heldConcept,
  * propertyNames, graphChoices, fillRuns); CL37 at the input answerOf leaves out; CW7 at the first id WORDS lacks (CH8).
  *
+ * Story tapestry-explorer-change #18, "A concept's properties: add, change and remove one" (ADR
+ * tapestry-explorer-change/0018 Decision 13; plan engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.test-plan.md)
+ * adds:
+ *   CW10 WORDS holds CH161 to CH195 equal to the words file: CH195, CH161, CH164, CH171, CH172, CH178, CH183 and CH187
+ *        as lists of their forms in its order, every other row as its one string
+ * Its functions are tested in test/tapestry-explorer-properties-lib.test.js (PL1 to PL12).
+ * EXPECTED at Test Design for story 18: CW10 (first CW8, then CW9) at the first id WORDS lacks (CH160, now CH195).
+ *
  * Story tapestry-explorer-change #9, "Make a set, put it under another set, take it out, and delete an empty one" (ADR
  * tapestry-explorer-change/0009 Decisions 2 and 4 to 10; plan
  * engineering-team/stories/tapestry-explorer-change/9-sets.test-plan.md) adds:
@@ -128,6 +137,17 @@
  * EXPECTED at Test Design for story 9: CL38 to CL44 fail at the first function explorerChange.js does not export yet
  * (setPlaces, setChoices, setOutcome, holdsWords, setBlockedLines, setDeleteRows, strayRows); CW8 at the first id
  * WORDS lacks (CH10).
+ *
+ * Story tapestry-explorer-change #16, "A property's values from a concept" (ADR tapestry-explorer-change/0016 Decision
+ * 13 and owner decisions 3 to 5; plan engineering-team/stories/tapestry-explorer-change/16-a-propertys-values-from-a-concept.test-plan.md)
+ * adds:
+ *   CW11 WORDS holds CH200 to CH218 equal to the words file: CH200, CH201 and CH208 as lists of their forms in its
+ *        order, every other row as its one string
+ *   CW12 the words file holds CH219, CH310 and CH208's "at least" form as ADR 0016's owner gate approved them, and WORDS
+ *        holds CH219 and CH310 equal to it; the guide names CH219 and CH310, and its re-read list names
+ *        enumerated-elsewhere (owner decision 5)
+ * Its functions are tested in test/tapestry-explorer-values-lib.test.js (VL1 to VL11).
+ * EXPECTED at Test Design for story 16: CW11 at the first id WORDS lacks (CH200); CW12 at the words file with no CH219.
  *
  * Story tapestry-explorer-change #10, "Move an element from one set of a concept to another" (ADR
  * tapestry-explorer-change/0010 Decisions 2 and 5 to 7; plan
@@ -466,7 +486,7 @@ test('CL10: problemTargets puts each problem under its input, name and slug unde
 
 const ONE = (id) => words(id)[0];
 const CH_WANT = () => ({
-  CH1: ONE('CH1'), CH15: words('CH15'), CH16: ONE('CH16'), CH17: words('CH17'), CH26: words('CH26'), CH27: ONE('CH27'),
+  CH1: ONE('CH1'), CH15: words('CH15'), CH16: words('CH16') /* re-aimed by story tapestry-explorer-change #20, ADR 0020 Decision 10: both its forms */, CH17: words('CH17'), CH26: words('CH26'), CH27: ONE('CH27'),
   CH28: ONE('CH28'), CH30: ONE('CH30'), CH31: ONE('CH31'), CH32: words('CH32'), CH34: ONE('CH34'), CH35: ONE('CH35'),
   CH36: ONE('CH36'), CH37: ONE('CH37'), CH43: ONE('CH43'), CH44: words('CH44'), CH45: ONE('CH45'), CH47: words('CH47'),
   CH52: words('CH52'), CH53: words('CH53'), CH54: ONE('CH54'), CH63: ONE('CH63'), CH64: words('CH64'),
@@ -1268,6 +1288,30 @@ test('CW7: WORDS holds CH8, CH9, CH74 to CH102 and CH141 as the words file gives
   assert(wrong.length === 0, `CW7 (${ADR8} Decision 10): ${wrong.join('; ')}`);
 });
 
+// ── Story tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018 Decision 13) ──
+
+const ADR18 = 'ADR tapestry-explorer-change/0018';
+// The rows with several forms are lists in the words file's order; every other row of CH161 to CH195 is its one string.
+const MANY_FORMS = ['CH195', 'CH161', 'CH164', 'CH171', 'CH172', 'CH178', 'CH183', 'CH187'];
+
+test('CW10: WORDS holds CH161 to CH195 as the words file gives them: a list for each row with several forms, in its order, else the one string', () => {
+  const { WORDS } = wordsModule();
+  const wrong = [];
+  for (let n = 161; n <= 195; n++) {
+    const id = `CH${n}`;
+    const q = words(id);
+    const many = MANY_FORMS.includes(id);
+    if (!many && q.length !== 1) { wrong.push(`the words file's ${id} holds ${q.length} strings where this plan reads one: ${show(q)}`); continue; }
+    const want = many ? q : q[0];
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
+  }
+  // The words file's counts of forms, so a change to it shows here rather than as a page that reads wrong.
+  const counts = { CH195: 2, CH161: 2, CH164: 2, CH171: 3, CH172: 2, CH178: 2, CH183: 3, CH187: 3 };
+  for (const [id, c] of Object.entries(counts)) if (words(id).length !== c) wrong.push(`the words file's ${id} holds ${c} forms; got ${show(words(id))}`);
+  assert(wrong.length === 0, `CW10 (${ADR18} Decision 13): ${wrong.join('; ')}`);
+});
+
 
 // ── sets (story tapestry-explorer-change #9; ADR tapestry-explorer-change/0009) ──
 
@@ -1506,6 +1550,52 @@ test('CW8: WORDS holds CH10, CH103 to CH126, CH143, CH159 and CH160 equal to the
     if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
   }
   assert(wrong.length === 0, `CW8 (${ADR9} Decision 10): ${wrong.join('; ')}`);
+});
+
+// ── Story tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016 Decision 13) ──
+
+const ADR16 = 'ADR tapestry-explorer-change/0016';
+const MANY_FORMS16 = ['CH200', 'CH201', 'CH208'];
+/** ADR 0016's "Decisions for the owner", 3 and 4, approved as drafted on 2026-12-15. */
+const OWNER16 = {
+  CH219: '{property} takes its values from **{source}**, so it stays {type}. Stop taking values from **{source}** first to change what {property} holds.',
+  CH310: '{property} takes its values from **{source}**, chosen by another change while this page was open, so it must hold text or a list of text. Stop taking values from **{source}** first, then change what {property} holds.',
+  CH208atLeast: 'At least {n} elements of **{concept}** hold a value of {property} that names no element of **{source}**. No element changed.',
+};
+
+test('CW11: WORDS holds CH200 to CH218 as the words file gives them: CH200, CH201 and CH208 as lists of their forms in its order, else the one string', () => {
+  const { WORDS } = wordsModule();
+  const wrong = [];
+  for (let n = 200; n <= 218; n++) {
+    const id = `CH${n}`;
+    const q = words(id);
+    const many = MANY_FORMS16.includes(id);
+    if (!many && q.length !== 1) { wrong.push(`the words file's ${id} holds ${q.length} strings where this plan reads one: ${show(q)}`); continue; }
+    const want = many ? q : q[0];
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
+  }
+  for (const [id, c] of Object.entries({ CH200: 2, CH201: 2 })) if (words(id).length !== c) wrong.push(`the words file's ${id} holds ${c} forms (shown text, accessible name); got ${show(words(id))}`);
+  assert(wrong.length === 0, `CW11 (${ADR16} Decision 13): ${wrong.join('; ')}`);
+});
+
+test('CW12: the words file holds CH219, CH310 and CH208\'s "at least" form as the owner approved them, WORDS holds CH219 and CH310, and the guide names them and re-reads on enumerated-elsewhere', () => {
+  const wrong = [];
+  for (const id of ['CH219', 'CH310']) {
+    const r = wordsRows().get(id);
+    if (!r) { wrong.push(`the words file has a row ${id}`); continue; }
+    const q = quoted(r.cells['Exact text']);
+    if (q.length !== 1 || q[0] !== OWNER16[id]) wrong.push(`the words file's ${id} reads ${show(OWNER16[id])}; got ${show(q)}`);
+  }
+  const ch208 = words('CH208');
+  if (ch208.length !== 3 || ch208[2] !== OWNER16.CH208atLeast) wrong.push(`the words file's CH208 holds three forms, n, one and then ${show(OWNER16.CH208atLeast)}; got ${show(ch208)}`);
+  const { WORDS } = wordsModule();
+  for (const id of ['CH219', 'CH310']) if (WORDS[id] !== OWNER16[id]) wrong.push(`WORDS.${id} is ${show(OWNER16[id])}; got ${show(WORDS[id])}`);
+  const guide = fs.readFileSync(GUIDE_MD, 'utf8');
+  for (const id of ['CH219', 'CH310']) if (!new RegExp(`\\b${id}\\b`).test(guide)) wrong.push(`the guide names ${id} where it says what the change card shows`);
+  const reread = guide.split(NL).find((l) => l.startsWith('- After a refusal by a rule that would refuse the same press again')) || '';
+  if (!/`enumerated-elsewhere`/.test(reread)) wrong.push(`the guide's re-read list names \`enumerated-elsewhere\` (owner decision 5); it reads ${show(reread.slice(0, 200))}`);
+  assert(wrong.length === 0, `CW12 (${ADR16} Decision 13; owner decisions 3 to 5): ${wrong.join('; ')}`);
 });
 
 // ── Story 10: move an element from one set of a concept to another ──────────────────────────────────────────────

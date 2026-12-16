@@ -58,9 +58,16 @@ function recordSection(value) {
   try { const v = JSON.parse(value); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; }
 }
 
-async function getExistingWordJson(node) {
-  const existing = store.get(node.tapestryKey);
-  if (existing?.data?.word) return existing.data;
+/**
+ * The base a derive builds on: the stored entry when it has a word block, else the node's json tag. With fromGraph the
+ * stored entry is skipped, so the base is the graph's copy (refreshFromGraph; ADR tapestry-explorer-change/0020
+ * Decision 2).
+ */
+async function getExistingWordJson(node, { fromGraph = false } = {}) {
+  if (!fromGraph) {
+    const existing = store.get(node.tapestryKey);
+    if (existing?.data?.word) return existing.data;
+  }
 
   const rows = await runCypher(`
     MATCH (n) WHERE elementId(n) = $elementId
@@ -91,7 +98,7 @@ async function getExistingWordJson(node) {
 async function deriveWord(node, ctx = {}) {
   const { uuid, tapestryKey, name, labels, elementId } = node;
 
-  const existing = await getExistingWordJson(node) || {};
+  const existing = await getExistingWordJson(node, { fromGraph: !!ctx.fromGraph }) || {};
   // The owner's sections beside the letter (ADR graph-operations-first-slice/0022 Decision 6). Sections that can't be
   // read are left out, so the node still derives from its letter.
   const { overlaySections, ownSectionsOf } = require('../../operations/catalog/graph/_fields');

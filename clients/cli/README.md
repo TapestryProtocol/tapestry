@@ -8,7 +8,7 @@
 
 ## Install, from a checkout of this repo
 
-Node 20 or later.
+The repo is at `https://github.com/TapestryProtocol/tapestry`. Node 20 or later.
 
 ```
 which -a tapestry

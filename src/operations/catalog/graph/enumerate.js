@@ -15,6 +15,10 @@
  * (Decisions 7 and 8), so nothing about the values is kept. The answer lists the elements a value may name, from the
  * owner's point of view, and reports on the concept's elements whose values the link doesn't allow, refusing none
  * (Decision 9). The same link again answers already-enumerated (Decision 12). It signs nothing.
+ *
+ * Story tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016 Decision 5): values.forProperty counts the
+ * entries for the property linked; enumerated-elsewhere carries the other source as node, refuses-references the
+ * keywords that refuse, and not-enumerable what the property holds, so a page can word each without the message.
  */
 
 const { refusal } = require('../../refusal');
@@ -41,7 +45,7 @@ module.exports = {
   description: [
     "Links the property whose tapestryKey is `property`, one of the fields of one of this instance's own concepts, to the concept whose header's tapestryKey is `source`: one ENUMERATES from the source's superset to the property node, which carries its type and nothing else. Nothing else changes: the property stays where it is in its concept's property tree, the concept's JSON schema stays as it is, and nothing is signed or sent anywhere. The property's own concept may be its source, as a person's mentor is a person; a firmware concept, or another author's, may be the source too.",
     "From then on, each value of the field is `tapestry:<tapestryKey>`, naming one element of the source, which survives renames: a field of type string holds one, and a list of strings any number. `graph create-element`, `update-node` and `add-to-concept` refuse a value that names a node any other way, or names a node that isn't an element of the source from the owner's point of view (the rule `enumerated-value-allowed`, `value-not-allowed`). The allowed values are the source's elements as they are when a write is checked, so an element added to the source is allowed from then on, and one taken out of it no longer is, with no further call. `allowed` lists them as they are now, the first 50 by tapestryKey, as `graph list-elements` lists the source.",
-    "`values` judges the concept's elements as the element writes would, everyone's, from their JSON: those whose values the link doesn't allow are counted and named, and refused nothing. A later write to one of them is judged as any write is. It refuses a property that can't hold a reference (`not-enumerable`: a type other than string, or a list whose items aren't strings), one whose own schema would refuse every reference (`refuses-references`: its own enum or const, a pattern or a length a reference can't meet, or any other keyword that leaves no reference or list of references, each named; and a list whose minItems is beyond 10,000, the most it tries), and one already linked to another source (`enumerated-elsewhere`), which `graph unenumerate` takes out first. A source keyed `word` or `graphContext` is refused (`reserved-source`), and one with no superset, or more than one (`no-superset`).",
+    "`values` judges the concept's elements as the element writes would, everyone's, from their JSON: those whose values the link doesn't allow are counted and named, and refused nothing; `values.forProperty` counts those of this property alone. A later write to one of them is judged as any write is. It refuses a property that can't hold a reference (`not-enumerable`: a type other than string, or a list whose items aren't strings), one whose own schema would refuse every reference (`refuses-references`: its own enum or const, a pattern or a length a reference can't meet, or any other keyword that leaves no reference or list of references, each named; and a list whose minItems is beyond 10,000, the most it tries), and one already linked to another source (`enumerated-elsewhere`), which `graph unenumerate` takes out first. A source keyed `word` or `graphContext` is refused (`reserved-source`), and one with no superset, or more than one (`no-superset`).",
     "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`), and reports on the concept's elements as the rule `element-fits-schema` judges them (`elements`). Safe to repeat: a property already linked from the source's superset, by this operation or by today's `POST /api/normalize/enumerate`, which only the owner can call, changes nothing, records nothing and answers `already-enumerated`. Only this instance's own concepts change, firmware's aside, and a concept whose property tree isn't a tree is refused (`tangled-tree`).",
   ].join('\n\n'),
   inputs: {
@@ -92,8 +96,14 @@ module.exports = {
     const rec = P.findRec(st.t1, key);
     if (!rec || rec.ref === st.t1.root) throw E.say.unknownProperty(key);
     const place = P.placeOf(st.oKey, P.pathOf(st.t1, rec));
-    if (!E.holdsReference(rec.piece)) throw refusal(E.NOT_ENUMERABLE.code, E.say.notEnumerable(key, place, st.header, rec.piece), { input: 'property' });
-    if (!E.acceptsReference(rec.piece)) throw refusal(E.REFUSES_REFERENCES.code, E.say.refusesReferences(key, place, st.header, rec.piece), { input: 'property' });
+    if (!E.holdsReference(rec.piece)) {
+      const holds = P.viewType(rec.piece);
+      throw refusal(E.NOT_ENUMERABLE.code, E.say.notEnumerable(key, place, st.header, rec.piece), { input: 'property', ...(typeof holds === 'string' ? { holds } : {}) });
+    }
+    if (!E.acceptsReference(rec.piece)) {
+      const keywords = E.keywordsOf(rec.piece);
+      throw refusal(E.REFUSES_REFERENCES.code, E.say.refusesReferences(key, place, st.header, rec.piece), { input: 'property', ...(keywords ? { keywords } : {}) });
+    }
 
     // 7. The source (Decision 3).
     const source = await E.sourceOf(read, inputs.source);
@@ -105,7 +115,7 @@ module.exports = {
     const elsewhere = links.filter((l) => l.start !== source.superset);
     if (elsewhere.length) {
       const headers = new Map((await K.headersByKey(read, elsewhere.map((l) => l.concept).filter(Boolean))).map((h) => [h.key, h]));
-      throw refusal(E.ENUMERATED_ELSEWHERE.code, E.say.enumeratedElsewhere(key, place, elsewhere, headers), { input: 'property' });
+      throw refusal(E.ENUMERATED_ELSEWHERE.code, E.say.enumeratedElsewhere(key, place, elsewhere, headers), { input: 'property', node: E.linkNode(elsewhere[0], headers) });
     }
 
     // 10. The property writes' steps 7 to 12 with the schema as it is, as add-property's already-exists takes them: any
@@ -125,7 +135,7 @@ module.exports = {
     // judged with the link as it now stands (Decision 9).
     const pov = await R.resolvePov(read, 'owner');
     const allowed = await E.allowedOf(read, source.superset, pov);
-    const values = await E.valuesReport(read, concept, await E.enumeratedFieldsOf(read, concept), pov);
+    const values = await E.valuesReport(read, concept, await E.enumeratedFieldsOf(read, concept), pov, place);
     return {
       data: {
         outcome: repeat ? 'already-enumerated' : 'enumerated',

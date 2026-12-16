@@ -112,8 +112,7 @@ module.exports = {
     const held = K.keyHolder(own, names.oKeys.singular);
     if (held) {
       const { refusal } = require('../../refusal');
-      const c = held.concept;
-      throw refusal(K.KEY_IN_USE.code, held.message, { holder: { tapestryKey: c.key, name: c.names.singular || c.name, key: c.oKey } });
+      throw refusal(K.KEY_IN_USE.code, held.message, { holder: K.holderOf(held) });
     }
 
     const supersets = await K.supersetsOf(read, K.FIRMWARE_SLUGS);
