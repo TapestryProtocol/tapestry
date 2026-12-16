@@ -10,8 +10,13 @@
  *   3. it calls apply(inputs, ctx), with ctx.tx the transaction. A refusal or failure there rolls back the same way;
  *   4. when apply's changes aren't empty, it writes their change entry (changes.js) in the same transaction;
  *   5. it commits, and answers apply's data with `change`: the entry, or null.
+ *   6. when the declaration has afterCommit, it awaits afterCommit(data, inputs, context) once the commit succeeded, and
+ *      answers what that returns. It runs once, outside the retry for a vanished node, and never on a refusal. A throw
+ *      from it is logged and apply's data is answered as it was: a saved change is never answered as a failure (story
+ *      tapestry-explorer-change #20, ADR tapestry-explorer-change/0020 Decision 1).
  * Steps 2 to 4 are writeStep, exported: graph batch runs each of its steps through it, all in the batch's one
- * transaction (story graph-operations-first-slice #79, ADR graph-operations-first-slice/0079 Decision 2).
+ * transaction (story graph-operations-first-slice #79, ADR graph-operations-first-slice/0079 Decision 2). writeStep never
+ * runs afterCommit: a batch that takes a write with one must run its steps' hooks after its own commit.
  * The change and its entry are kept together or not at all. The context carries nothing that signs or publishes
  * (Decision 10): graph writes never sign (design D1).
  *
@@ -44,11 +49,25 @@ const VANISHED = 'Neo.ClientError.Statement.EntityNotFound';
 
 /** Run a write through the path; resolves the answer's data. Once more when its first attempt met a vanished node. */
 async function applyWrite(op, inputs, context) {
+  let data;
   try {
-    return await attempt(op, inputs, context);
+    data = await attempt(op, inputs, context);
   } catch (e) {
-    if (e && e.code === VANISHED) return attempt(op, inputs, context);
-    throw e;
+    if (!(e && e.code === VANISHED)) throw e;
+    data = await attempt(op, inputs, context);
+  }
+  return afterCommit(op, data, inputs, context);
+}
+
+/** Step 6: the declaration's work after the commit, if any (ADR tapestry-explorer-change/0020 Decision 1). */
+async function afterCommit(op, data, inputs, context) {
+  const hook = op.declaration && op.declaration.afterCommit;
+  if (typeof hook !== 'function') return data;
+  try {
+    return await hook(data, inputs, context);
+  } catch (e) {
+    console.error(`[operations] ${op.group} ${op.name}: work after the commit failed: ${(e && e.message) || e}`);
+    return data;
   }
 }
 

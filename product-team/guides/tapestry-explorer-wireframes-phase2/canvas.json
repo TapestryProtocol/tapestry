@@ -35,6 +35,15 @@
       "x": 0,
       "y": 1640
     },
+    "EditWord.dc.html": {
+      "expand": "fill",
+      "h": 1400,
+      "is_interactive": true,
+      "title": "13 · Editing Rover's fields, and a new field of dog (ten states, Light and Dark, 1440 and 760 px)",
+      "w": 1440,
+      "x": 4560,
+      "y": 3280
+    },
     "FieldProblems.dc.html": {
       "expand": "fill",
       "h": 1400,
@@ -154,7 +163,8 @@
     "NarrowNewElement.dc.html",
     "DescriptionOptional.dc.html",
     "NewConcept.dc.html",
-    "Properties.dc.html"
+    "Properties.dc.html",
+    "EditWord.dc.html"
   ],
   "pages": [],
   "title": "Tapestry Explorer: changing the graph, the shared pieces"

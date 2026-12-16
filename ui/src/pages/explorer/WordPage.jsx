@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { advancedOf, nodeAddressOf, nodePath, readRoute } from '@tapestry/explorerAddress';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
@@ -44,6 +44,10 @@ import useDeleteWord from './useDeleteWord';
  * Deleting the word (tapestry-explorer-change #7; ADR tapestry-explorer-change/0007 Decisions 1 and 2): a word's head
  * (CheckedWord, UncheckedWord) holds "Delete {name}…" at the right end of its title row when useDeleteWord shows it,
  * and its confirm card under the head, over the tabs. A non-word node and Advanced hold neither.
+ *
+ * Editing the word's fields (tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decision 7): OneWord holds
+ * `version` and `refreshWord()`, which the outlet hands on. Raising `version` reads the page again quietly, keeping what
+ * it shows until the answer comes, and the check read, the Fields card's reads and describe-section read again with it.
  */
 
 const PAGE = '/api/tapestry/graph/list-validation-nodes';
@@ -116,8 +120,8 @@ function Head({ data, fail, seen, onChooseSeen, del = null }) {
 }
 
 // A word with a row: the check read runs for both the head's title-fail block and Overview's marks.
-function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role }) {
-  const check = useReadOne(CHECK, { node: nodeKey, pov: 'everyone' }, (answer) => (Array.isArray(answer.checks) ? answer : null), onReadStatus);
+function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role, version, refreshWord }) {
+  const check = useReadOne(CHECK, { node: nodeKey, pov: 'everyone' }, (answer) => (Array.isArray(answer.checks) ? answer : null), onReadStatus, { again: version });
   const answer = check.state === IN ? check.value : null;
   const rows = answer ? orderChecks(data.validationNodes, answer.checks).map((c, i) => ({ node: data.validationNodes[i], check: c })) : [];
   const fail = answer ? titleFail(rows, seen, answer, WORDS) : null;
@@ -127,20 +131,20 @@ function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus
     <>
       <Head data={data} fail={fail} seen={seen} onChooseSeen={onChooseSeen} del={del} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
-      <Outlet context={{ nodeKey, data, seen, check, onReadStatus, role }} />
+      <Outlet context={{ nodeKey, data, seen, check, onReadStatus, role, version, refreshWord }} />
     </>
   );
 }
 
 // A word with no row: nothing checks it, and the check read is not sent.
-function UncheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role }) {
+function UncheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role, version, refreshWord }) {
   const title = named(data.node && data.node.name);
   const del = useDeleteWord({ nodeKey, data, role, name: title, onReadStatus });
   return (
     <>
       <Head data={data} fail={null} seen={seen} onChooseSeen={onChooseSeen} del={del} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
-      <Outlet context={{ nodeKey, data, seen, check: null, onReadStatus, role }} />
+      <Outlet context={{ nodeKey, data, seen, check: null, onReadStatus, role, version, refreshWord }} />
     </>
   );
 }
@@ -191,12 +195,16 @@ function OneWord({ nodeKey }) {
   const location = useLocation();
   const [page, setPage] = useState({ outcome: 'reading', key: nodeKey, data: null });
   const [run, setRun] = useState(1);
+  // A read raised by refreshWord keeps the page as it stands until the answer comes (ADR 0020 Decision 7).
+  const [version, setVersion] = useState(0);
+  const quiet = useRef(false);
   const [captionOn, setCaptionOn] = useState(false);
   useEffect(() => { setCaptionOn(true); }, []);
 
   useEffect(() => {
     let live = true;
-    setPage({ outcome: 'reading', key: nodeKey, data: null, failure: null });
+    if (!quiet.current) setPage({ outcome: 'reading', key: nodeKey, data: null, failure: null });
+    quiet.current = false;
     (async () => {
       const { status, body, error } = await readAnswer(PAGE, { node: nodeKey, pov: 'everyone' });
       if (!live) return;
@@ -223,7 +231,7 @@ function OneWord({ nodeKey }) {
       setPage({ outcome, key: nodeKey, data: outcome === 'word' ? body.data : null, failure });
     })();
     return () => { live = false; };
-  }, [nodeKey, run, onReadStatus]);
+  }, [nodeKey, run, version, onReadStatus]);
 
   const activePage = page.key === nodeKey ? page : { outcome: 'reading', key: nodeKey, data: null };
   const routeFrom = routeSeenFrom(readRoute(search.get('route')));
@@ -278,6 +286,11 @@ function OneWord({ nodeKey }) {
     navigate(`${pathname}?${next}`, { replace: false, state });
   }, [seen, pathname, query, navigate, state, graphKey, tapestryName, heldConceptKeys, leaveTapestry, activePage.data, nodeKey]);
 
+  const refreshWord = useCallback(() => {
+    quiet.current = true;
+    setVersion((n) => n + 1);
+  }, []);
+
   const readAgain = useCallback(() => {
     setPage({ outcome: 'reading', key: nodeKey, data: null });
     setRun((n) => n + 1);
@@ -314,7 +327,7 @@ function OneWord({ nodeKey }) {
     body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word tab={advTab} from={keptFrom} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'word') {
     const Word = activePage.data.validationNodes.length ? CheckedWord : UncheckedWord;
-    body = <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} role={role} />;
+    body = <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} role={role} version={version} refreshWord={refreshWord} />;
   }
 
   return (

@@ -33,7 +33,8 @@
  *   CL10 problemTargets: each problem under its field's input; name and slug under Name; a field with no input, or a
  *        problem outside the section, in the panel
  *   CW1  WORDS holds every CH string the story shows, equal to the words file's, with X127's "Name" and X118's Yes and
- *        No already there
+ *        No already there. Re-aimed by story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decision
+ *        10): CH16 is held to both its forms, ["· required", "required"], so CW1 fails until WORDS.CH16 takes them
  *   CW2  CH44one is CH44's form for a new element, said of one field (ADR 0001 Decision 7)
  *   CW3  the problem lines stand beside WORDS as PROBLEM_LINES, each equal to the guide's table, so the words test W2
  *        holds every WORDS id to the words file (ADR 0001 Decision 7, as the plan places it)
@@ -474,7 +475,7 @@ test('CL10: problemTargets puts each problem under its input, name and slug unde
 
 const ONE = (id) => words(id)[0];
 const CH_WANT = () => ({
-  CH1: ONE('CH1'), CH15: words('CH15'), CH16: ONE('CH16'), CH17: words('CH17'), CH26: words('CH26'), CH27: ONE('CH27'),
+  CH1: ONE('CH1'), CH15: words('CH15'), CH16: words('CH16') /* re-aimed by story tapestry-explorer-change #20, ADR 0020 Decision 10: both its forms */, CH17: words('CH17'), CH26: words('CH26'), CH27: ONE('CH27'),
   CH28: ONE('CH28'), CH30: ONE('CH30'), CH31: ONE('CH31'), CH32: words('CH32'), CH34: ONE('CH34'), CH35: ONE('CH35'),
   CH36: ONE('CH36'), CH37: ONE('CH37'), CH43: ONE('CH43'), CH44: words('CH44'), CH45: ONE('CH45'), CH47: words('CH47'),
   CH52: words('CH52'), CH53: words('CH53'), CH54: ONE('CH54'), CH63: ONE('CH63'), CH64: words('CH64'),

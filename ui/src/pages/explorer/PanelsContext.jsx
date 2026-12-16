@@ -25,6 +25,10 @@ export function buildTableListSnapshot({ table, conceptKey = null, nodeKey = nul
 /**
  * Shared state for the Explorer's left ListPanel and right PreviewPanel (story tapestry-explorer-finish/1;
  * ADR tapestry-explorer-finish/0001 Decision 2). Mounted once in ExplorerPage while the gate is open.
+ *
+ * `renames` holds the name each word renamed on its page now has, by tapestryKey, and `renamed(tapestryKey, name)` adds
+ * one, so the list panel shows the new name without reading again (story tapestry-explorer-change #20; ADR
+ * tapestry-explorer-change/0020 Decision 7).
  */
 const PanelsContext = createContext({
   listOpen: false,
@@ -40,6 +44,8 @@ const PanelsContext = createContext({
   openPreview: () => {},
   closePreview: () => {},
   layoutMode: { floating: false, listFloat: false, previewFloat: false },
+  renames: new Map(),
+  renamed: () => {},
 });
 
 export function usePanels() {
@@ -54,6 +60,7 @@ export function PanelsProvider({ children }) {
   const [listOpen, setListOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const [snapshots, setSnapshots] = useState(() => new Map());
+  const [renames, setRenames] = useState(() => new Map());
   const [windowWidth, setWindowWidth] = useState(() => (typeof window !== 'undefined' && window.innerWidth) || 1280);
 
   const pageUrlKey = `${location.pathname}${location.search}`;
@@ -133,6 +140,15 @@ export function PanelsProvider({ children }) {
     return k ? (snapshots.get(k) || null) : null;
   }, [snapshots]);
 
+  const renamed = useCallback((tapestryKey, name) => {
+    if (typeof tapestryKey !== 'string' || !tapestryKey || typeof name !== 'string' || !name) return;
+    setRenames((prev) => {
+      const next = new Map(prev);
+      next.set(tapestryKey, name);
+      return next;
+    });
+  }, []);
+
   const selectedPreviewKey = useMemo(() => previewRowKey(preview), [preview]);
 
   const value = useMemo(() => ({
@@ -150,10 +166,12 @@ export function PanelsProvider({ children }) {
     openPreview,
     closePreview,
     layoutMode,
+    renames,
+    renamed,
   }), [
     listOpen, canList, listSource, page, getSnapshot, saveSnapshot,
     openListFromTable, toggleList, closeList, preview, selectedPreviewKey,
-    openPreview, closePreview, layoutMode,
+    openPreview, closePreview, layoutMode, renames, renamed,
   ]);
 
   return <PanelsContext.Provider value={value}>{children}</PanelsContext.Provider>;
