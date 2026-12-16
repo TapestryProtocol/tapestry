@@ -209,6 +209,32 @@ None of the four touched `src/` or `ui/src`. Results after them, on 2026-12-15, 
 | create-element | 44/44 |
 | `bash scripts/harness-lint.sh` | clean (0 violations) |
 
+After the merge of staging (b4349000e, which brought in move-an-element) and the renumber of this story to 20 and its ADR to 0020 (8278ea9b6), a writer's word page sends two reads that each page suite's fake server must serve: describe-section (this story) and list-element-moves (move-an-element, story 10, ADR tapestry-explorer-change/0010). Each fake refused the read it did not know. One stand-in answer was added to each, as the operations answer for that suite's fixture, and no assertion changed:
+
+5. **`test/tapestry-explorer-edit-word.test.js`, 16 of 18 failing on "GET list-element-moves" not served.**
+   - The fake now answers `list-element-moves` with each of the word's concepts and one row each: from its superset, `refused` null, `author` null, and `to` empty.
+   - Why that answer: every concept in this fixture holds one set, its superset, and each word sits in it directly. The operation lists such a set, and it has nowhere to go.
+   - With an empty `to`, `moveControls` draws no move control whatever the row's refusal is. So the stand-in does not model move-element's from-refusals, and none of the edit's controls or texts change.
+   - An unknown node gets 404 unknown-node, as the other reads do.
+6. **`test/tapestry-explorer-move-element.test.js` (move-an-element's suite), 11 of 12 failing on "GET describe-section" not served.**
+   - The fake now answers `describe-section` for Rover.
+   - For dog and pet it answers `no-section`, because the fake's fields read gives Rover `sections: {}`.
+   - For word it answers `reserved-key`, in fields and rename, as the operation's check order does.
+   - Any other concept gets 404 unknown-concept, and any other node 404 unknown-node.
+   - So the page draws no "Edit Rover's fields" control and no reason line in its place, and the move card reads as before.
+   - The delete-node suite already serves both reads. Its list-element-moves answer, `concepts: []`, was written with the merge, and draws no control either. It is left as it is.
+
+**The renumber.** In this story's test files, every remaining "#10" or "0010" means move-an-element, or the security-auth epic's own ADR 0010. Every edit-a-word reference reads #20 or 0020. The story, plan and ADR paths those files name all exist.
+
+Neither change touched `src/` or `ui/src`. Results after them, on 2026-12-15, over 8278ea9b6:
+
+| Suite | Result |
+|---|---|
+| all 68 `test/tapestry-explorer-*.test.js` | exit 0 each (edit-word 18/18, move-element 12/12, delete-node 15/15, wiring 11/11, edit-word-lib 11/11) |
+| describe-section | 9/9 |
+| list-element-moves | 7/7 |
+| `bash scripts/harness-lint.sh` | clean (0 violations) |
+
 ## Verification
 
 The new tests fail with the current code. Confirmed on 2026-12-15 at commit `4e734edee` (branch `A12.8-edit-a-word`), the tests uncommitted in the working tree:

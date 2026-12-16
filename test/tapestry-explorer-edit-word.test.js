@@ -29,6 +29,7 @@
  *   - 'links'         GET  list-node-links         the names of the keys the stored sections link to
  *   - 'section'       GET  describe-section        the graph's copy: whose, keptIn, fields, rename, section
  *   - 'describe'      GET  describe-concept        dog's (or pet's) properties and JSON Schema
+ *   - 'moves'         GET  list-element-moves      each concept's superset row, with nowhere to go (move-an-element's read)
  *   - 'choices'       GET  list-elements (breed)   breed's elements: Beagle, Collie, golden retriever
  *   - 'lookup'        GET  lookup-nodes            the names of the keys asked
  *   - 'conceptRow'    GET  list-concepts?concept   one concept's row (the chooser's concept name)
@@ -285,6 +286,14 @@ function sectionData(wd, conceptKey) {
     fields, rename, section: fields === 'yes' ? clone(wd.graph[c.key]) : null,
   });
 }
+// graph list-element-moves, which a writer's word page reads since move-an-element (tapestry-explorer-change #10, ADR
+// tapestry-explorer-change/0010 Decision 2). Every concept of this fake holds one set, its superset, and each word sits
+// in it directly, so each concept's one row has nowhere to go: `to` is empty and the page draws no move control. With
+// no `to` the page draws nothing whatever a row's from-refusal is, so the stand-in leaves refused null.
+const movesData = (wd) => ({
+  node: wd.key, refused: null,
+  concepts: wd.concepts.map((c) => ({ concept: c.tapestryKey, superset: c.superset.tapestryKey, moves: [{ from: c.superset.tapestryKey, refused: null, author: null, to: [] }] })),
+});
 function describeData(c) {
   return ok({
     concept: { tapestryKey: c.tapestryKey, name: c.name, key: c.key, slug: c.key, names: c.names, description: null },
@@ -340,7 +349,7 @@ function update(G, call) {
 
 function defaultAnswer(G, call) {
   const q = call.query;
-  if (['word', 'check', 'nodeConcepts', 'fields', 'links', 'section', 'nonWord'].includes(call.kind)) {
+  if (['word', 'check', 'nodeConcepts', 'fields', 'links', 'section', 'nonWord', 'moves'].includes(call.kind)) {
     const wd = G.words.get(q.get('node'));
     if (!wd) return refused(404, 'unknown-node', { input: 'node' });
     if (call.kind === 'word') return ok(pageData(wd));
@@ -349,6 +358,7 @@ function defaultAnswer(G, call) {
     if (call.kind === 'fields') return ok(fieldsData(wd));
     if (call.kind === 'links') return ok(linksData(wd));
     if (call.kind === 'section') return sectionData(wd, q.get('concept'));
+    if (call.kind === 'moves') return ok(movesData(wd));
     return ok({ node: nodeOf(wd), kind: 'word', workedOutName: null, pov: POV });
   }
   if (call.kind === 'describe') {
@@ -382,7 +392,7 @@ function kindOf(op, q, method, body) {
   return {
     'list-validation-nodes': 'word', 'check-node': 'check', 'list-node-concepts': 'nodeConcepts', 'list-node-fields': 'fields',
     'list-node-links': 'links', 'describe-section': 'section', 'describe-concept': 'describe', 'lookup-nodes': 'lookup',
-    'describe-non-word': 'nonWord',
+    'describe-non-word': 'nonWord', 'list-element-moves': 'moves',
   }[op] || null;
 }
 
