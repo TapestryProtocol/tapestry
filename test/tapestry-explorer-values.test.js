@@ -1564,12 +1564,16 @@ test('VP14: the values control stands after the field name and the copy under it
 
 // ── VP15: the files and the looks (criterion 6; Decision 12) ────────────────────────────────────────────────────
 
-/** Like valueFor, over the rules whose matching selector does not name .explorer-chooser-inline: the floating chooser. */
+/**
+ * The floating chooser's own value: from a rule whose selector is `.explorer .<last>` alone, as explorer.css writes the
+ * shared chooser (story 8). A rule scoped to a card that holds a chooser (.explorer-chooser-inline, story 19's
+ * .explorer-place-pick, any later one) is that card's, not the floating chooser's (changed when story 16 merged story 19).
+ */
 function floatingValue(rules, last, prop) {
   let v = null;
   for (const r of rules) {
     if (r.media !== null) continue;
-    const hit = selectorsOf(r).some((s) => !/explorer-chooser-inline/.test(s) && new RegExp(`\\.${last}(?![\\w-])\\s*$`).test(s));
+    const hit = selectorsOf(r).some((s) => s === `.explorer .${last}`);
     if (!hit) continue;
     const d = r.body.match(new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`));
     if (d) v = d[1].trim().replace(/\s+/g, ' ');

@@ -305,3 +305,10 @@ After the build (`59815d973`), four test lines contradicted the ADR or the appro
 | S4 (`test/tapestry-explorer-wiring.test.js`) | the Explorer's addresses, without enumerate and unenumerate | ADR 0016 Decision 8 has the Properties tab send both through `useChange.js`; Test Design missed the allowlist | `ADDRESSES` gains `/api/tapestry/graph/enumerate` and `/api/tapestry/graph/unenumerate` |
 
 VL11 still fails, as planned: `editRows` (story 20) is not on this branch until staging is merged.
+
+After story 16 merged story 18's branch (`8e839dc1d`, which brings story 19's place card):
+
+| Test | What it said | Why it was wrong | Now |
+|---|---|---|---|
+| VP15 (`test/tapestry-explorer-values.test.js`), its `floatingValue` | the floating chooser's value is the last rule whose selector ends in the class, unless it names `.explorer-chooser-inline` | story 19 scopes its own rules to `.explorer-place-pick` (`.explorer-chooser-rows { max-height: 352px }`, `.explorer-chooser-key { color: hsl(var(--foreground)) }`), which the reader took for the floating chooser's; the floating rules themselves are unchanged | it reads only a rule whose selector is `.explorer .<class>` alone, the shared chooser's own, so a card's scoped rules never count |
+| LI5 (`test/operations/graph/list-concepts-identity.test.js`), ratified | story 11's exact row keys, without `asSource` | ADR 0016 Decision 4 gives every row `asSource`; the Implementer added it to `ROW_KEYS` at the merge | kept as the Implementer wrote it |
