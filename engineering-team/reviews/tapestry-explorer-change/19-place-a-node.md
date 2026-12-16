@@ -261,3 +261,144 @@ These merged cleanly: `explorerWords.js`, `registry.js`, `add-to-concept.js`, `N
 ### Verdict
 
 **CHANGES_REQUESTED** — Blocking 1. The story's status goes back to Approved until a round 3 passes.
+
+## Round 3
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-15
+**Diff:** `git diff 99c473234..e679c517f` (round 2's review to the branch head), four commits: `0e760cfeb` fixes review 2 (Implementer); `e70534f6b` merges staging `54f216d1f` (edit a word, story 20, PR #493); `c6fbcc3d6` serves describe-section in the page suite and adds PL21 (Tester); `e679c517f` merges staging `42ef8372f` (rename and delete a concept, story 11, PR #494).
+**Staging:** `nousclawds4/staging` is still `42ef8372f` after a fresh fetch, and it is an ancestor of the branch head, so a trial merge has nothing to do: the branch is up to date with staging, 19 commits ahead.
+**Verdict:** PASS
+
+### Quality gates (run by reviewer, not trusted)
+
+Run in a detached worktree at `e679c517f`, `node_modules` and `ui/node_modules` symlinked from the main checkout (hence "+dirty"), `BRAINSTORM_BASE_URL` and `CONCEPT_GRAPH_URL` at `http://127.0.0.1:9`. Three other sessions ran their own full gates on this machine at the same time; the load average went from about 25 to about 135 on 32 CPUs during the runs, which matters below.
+
+- [x] **Every Explorer suite, one by one** (`node test/tapestry-explorer-*.test.js`): 72 suites, all 72 exited 0; 917 passed, 0 failed. Among them `place-node` 21/0 (PL21 new), `place-node-lib` 13/0, `move-element` 12/0, `edit-word` 18/0, `rename-delete-concept` 28/0, `rename-delete-concept-lib` 13/0, `wiring` 11/0.
+- [x] **Operation suites** (38 files, six at a time):
+
+  | Suite | Passed | Failed |
+  |---|---|---|
+  | `place-a-node` | 7 | 0 |
+  | `add-to-concept` / `add-to-concept-tolerate` | 60 / 19 | 0 / 0 |
+  | `remove-from-concept` | 36 | 0 |
+  | `list-node-concepts` | 10 | 0 |
+  | `list-concepts` / `-one` / `-placement` / `-identity` / `-agent-through-cli` | 20 / 15 / 14 / 9 / 1 | 0 |
+  | `move-element` / `move-element-agent-through-cli` | 45 / 1 | 0 / 0 |
+  | `describe-section` | 9 | 0 |
+  | `update-node` / `-beside` / `-shared` / `-agent-through-cli` | 47 / 27 / 13 / 1 | 0 |
+  | `update-concept` / `update-concept-holder` | 13 / 3 | 0 / 0 |
+  | sets: `create-set` 36, `create-set-agent-through-cli` 1, `link-set` 33, `unlink-set` 22, `list-sets` 14, `list-set-links` 13, `firmware-set-links` 17, `sets-agent-through-cli` 1, `sets-reached` 25, `set-schema` 12, `list-elements-sets` 13, `writes-refuse-set-links` 8, `word-types-list-set-aside` 7 | as listed | 0 |
+  | `help-matches-answers` | 24 | 0 |
+  | `catalog-counts` | 15 | 0 |
+  | `list-element-moves`, `delete-concept`, `delete-concept-agent-through-cli`, `delete-set` | 0/7, 10/48, 0/2, 3/28 in that run | every failure "the harness timed out after 100000 ms" before its first request; rerun alone below |
+
+- [x] **Rerun alone, one at a time** (after both gates, load average about 30): every suite that failed only in the branch's gate run, the four above among them. All 12 exited 0:
+
+  | Suite | Passed | Failed |
+  |---|---|---|
+  | `operations/graph/delete-concept` / `delete-concept-agent-through-cli` | 58 / 2 | 0 / 0 |
+  | `operations/graph/delete-set` | 31 | 0 |
+  | `operations/graph/list-element-moves` | 7 | 0 |
+  | `operations/graph/describe-node` | 18 | 0 |
+  | `operations/graph/batch-agent-through-cli` | 3 | 0 |
+  | `operations/graph/firmware-guards-over-today` | 3 | 0 |
+  | `operations/graph/update-node-shared` | 13 | 0 |
+  | `operations/graph/writes-refuse-set-links` | 8 | 0 |
+  | `operations/installed-firmware` | 26 | 0 |
+  | `operations/lifecycle/seed-firmware` | 45 | 0 |
+  | `operations/older-routes-read-graph` | 48 | 0 |
+
+  So each branch-only failure in the gate was the load, not the change.
+
+- [x] `bash scripts/harness-lint.sh`: clean (0 violations).
+- [x] UI build (`vite build`): clean, the usual chunk-size warning only.
+- [x] **`npm test`, stack-free**, the branch and staging `42ef8372f` one after the other under the same settings:
+  - Branch: `20261216T031737Z-217342-53e4 [review19c-branch] started 2026-12-16T03:17:37.980Z on e679c517+dirty — FAIL, exit 1, 12796 passed, 412 failed, 542 skipped, 732/732 suites`
+  - Staging: `20261216T034322Z-930151-5376 [review19c-staging] started 2026-12-16T03:43:22.217Z on 42ef8372+dirty — FAIL, exit 1, 12874 passed, 293 failed, 542 skipped, 729/729 suites`
+  - The 45 suites that fail on staging fail on the branch too: this machine's stack-free failures (open-ranking, goals, the brain suites, tagging-edges, the nostr exports and the rest). Three fail a different number of tests (`structures-the-brain-can-trust` 5 vs 4, `the-brain-survives` 5 vs 4, `operational-direction` 1 vs 2), each a brain suite that needs a live graph; no brain file is in the branch's diff against staging.
+  - Twelve suites fail only in the branch's run, which ran through the peak (load about 130; staging's ran after it, at about 45 to 75). Each passes when run alone (above). The three suites only the branch has (`place-a-node`, `place-node-lib`, `place-node`) pass inside the gate.
+- [ ] _Lint, typecheck, build not configured — skipped._ Playwright not run; the browser check below stands in for it.
+
+**Duplicate check** (a script over the files): `src/lib/explorerChange.js` has 122 top-level names and 80 export keys, no name twice, every export defined, and the module loads. `src/lib/explorerWords.js` has no key twice in `WORDS` (567), `PROBLEM_LINES` (4) or `FILLS` (38). The words file defines no CH id twice (231 rows), and every CH key in `WORDS` has a row. `canvas.json`: boards 1 to 15, each number once; no two boards overlap; each board is in `order` once. This story's board is `15 · Add Rover…` at x 0, y 4920.
+
+### The blocking fix and PL21
+
+**Blocking 1 is fixed.** `WordConcepts.jsx:463` passes `locked={remove.sending || moveOff}`, so the add card's concept button, set button, filled button and Cancel are disabled while a move goes (`PlaceAddCard.jsx:94`, `off = sending || locked`). `go` returns at once while `off` holds (`PlaceAddCard.jsx:116`), so neither the filled button, Enter in the form, nor the refusal's "Try again" sends. That "Try again" now carries `aria-disabled` (`:144`). `moveOff` is story 10's `pending || move.sending`, so the add waits through the whole move, the lookup a held refusal may need included.
+
+**PL21** (`test/tapestry-explorer-place-node.test.js:1771`) checks the four cases the round asked for: the add card held while a move goes and no add sent; the add refusal's "Try again" during a move; the take-out panel's "Try again" during a move; and the move panel's "Try again" during a take-out and during an add. It checks that the filled button is live again once the move is in. **I proved it bites myself**, in a throwaway worktree of `e679c517f` (removed after), reverting one line at a time and running the page suite:
+
+| Reverted | PL21 |
+|---|---|
+| `WordConcepts.jsx:463` back to `locked={remove.sending}` | FAIL (20 passed, 1 failed) |
+| `WordConcepts.jsx:367` the move panel's `off={busy}` back to `off={moveOff}` | FAIL |
+| `WordConcepts.jsx:435` `aria-disabled={off}` taken off the take-out panel's "Try again" | FAIL |
+| `PlaceAddCard.jsx:116` `if (off) return;` taken out | FAIL |
+| nothing reverted | PASS (21 passed) |
+
+**The Tester's fixture.** The suite now serves `GET describe-section`, which an owner's word page reads since story 20, in the order `describe-section.js` answers, and `POST move-element` for PL21. Without it 19 of 20 page tests fail on "an address the test does not serve". No existing assertion changed (`git show c6fbcc3d6` adds lines only, besides the `kindOf` map gaining two keys). It is the same move story 20's Tester made in story 10's suite (`4fe4586ad`).
+
+### R2.1 to R2.3
+
+- **R2.1, done.** The move panel's "Try again" takes `off={busy}` (`WordConcepts.jsx:367`), and the take-out panel's "Try again" carries `aria-disabled={off}` (`:435`), where `off = busy || undefined`. Each handler also ignores a press while busy (`go` at `:348`, `takeOut` at `:224`). PL21 holds both.
+- **R2.2, done.** `explorer.css:3434`, inside the under-1024 px block, sets the first move control's left padding to 0. In the browser at 760 px CH11 now starts at x 49 with 0 px padding, the same x as the sentence and as CH6. At 1280 px it keeps its 8 px, 8 px after the sentence, as before.
+- **R2.3, done.** A take-out clears the move card and the move panel of the concept the word left (`WordConcepts.jsx:242–243`). No test holds it; the round asked for none. In the browser (below) a move card open on philosopher, then "Remove Thomas Nagel from philosopher" answered `removed` in the page while the re-read still listed philosopher: the line came back with no move card and its control `aria-expanded="false"`, at 1280 and at 760.
+
+### The two merges, by `--remerge-diff`
+
+**`e70534f6b` (edit a word).** Text conflicts resolved by keeping both sides: SKILL.md, the operations catalog, the guide's screen list, the words file's CH range row, `canvas.json` (board 14 then), `explorerChange.js` (the doc comment, `answerOf`'s two additions, the closing brace between `addRefusal` and story 20's block, and the export list), the wiring addresses, `ChangeFailure`'s props (`ways`, `titleRef`, `children`, `onSaveAnyway`, `off`), `WordOverview`'s context, and `explorer.css`'s two appended blocks. One change goes beyond resolution, and Deviation 16 records it: **`WordPage.jsx` has one quiet re-read.** This story's `refresh` (a quiet `run` bump) is gone; `const refresh = refreshWord` (`WordPage.jsx:322`), so an add or a take-out raises `version` as an edit does, and the check read and the Fields card's reads run again too. The effect keeps this story's rule that a quiet read that does not answer a word keeps the old page (`:229`). That rule now covers an edit's re-read as well (see non-blocking R3.1). `useMemo` stays imported for `usePlacingMemory`.
+
+**`e679c517f` (rename and delete a concept).** Text conflicts resolved by keeping both: the catalog row for `list-concepts`, the words file's range row, the wireframes README, `canvas.json` (board 15), `explorerChange.js`, `explorerWords.js`, `registry.js` (both stories' suite blocks), `ChangeFailure` (story 11's `action` beside `ways` and `titleRef`), and `list-concepts.js` (both opt-in inputs `takes` and `identity`, both row fields, both doc lines). `takes` stays out of the cursor's scope: the cursor sentence is staging's, naming `identity` and not `takes`, as round 1 had it. `useDeleteWord.js` is staging's byte for byte (the branch's diff against staging no longer touches it). Two changes go beyond text resolution, both in Deviation 17:
+
+1. **This story's focus return moved into `useConfirmDelete.js`** (`:42`, `:69`, `:131–133`): `press(from)` keeps the control that opened the card, and Keep returns focus to it while it is still in the page, else to the title row's control. It is the round-1 change to `useDeleteWord.js`, moved with the state machine story 11 moved.
+2. **The two `list-concepts` test files**, ruled on below.
+
+**Does `useConfirmDelete`'s change leave a concept's and a set's delete unchanged? Yes.** A concept's delete calls `card.press()` with nothing (`ConceptHead.jsx:49`), so `opener` is null and focus goes to `controlRef`, as on staging. A word's title-row control passes React's click event (`ConfirmDelete.jsx:41`), which has no `focus` function, so it also falls back to `controlRef`. A set's delete is `SetsTable.jsx`'s own, which does not use this hook, and the branch does not touch it. Story 11's suites (`rename-delete-concept` 28/0, `-lib` 13/0) and the sets suites pass. In the browser, Keep on dog's confirm card returned focus to "Delete dog…" and Keep on a set's card to "Delete vinney-projects…".
+
+### The test-resolution ruling: ratified
+
+The Implementer resolved three hunks in `test/operations/graph/list-concepts.test.js` and one in `test/operations/graph/list-concepts-one.test.js`. On staging each asserts the inputs are *exactly* seven (story 11 added `identity`); on the branch each asserted six, with `takes` allowed beside them (this story's ADR Decision 3). The resolution takes staging's seven (`INPUTS` now holds `identity`) and keeps this story's `withTakes` filter, so each assertion reads "exactly these seven, and `takes` may stand beside them". The assertion messages name both ADRs. Nothing else in those files differs from staging.
+
+This is the only resolution that lets both stories' checks hold. Staging's "exactly seven" cannot pass once the branch adds `takes`. Dropping the filter would fail; dropping `identity` would lose staging's check. The filter is no weaker than round 1's (it lets only `takes` through, by name), and `takes` being present is still required where it belongs, in `place-a-node.test.js` PN3. No assertion was added or dropped, and no expected value changed besides the union. I ratify all four hunks.
+
+### Browser (brain-fresh, `http://127.0.0.1:32869`, read-only)
+
+I deployed this branch's `src/` (`git archive`) and a fresh `vite build` into the container and restarted the control panel, under `flock` on the shared brain-fresh lock each time (three runs). Playwright signed in as the owner by a stubbed auth answer; every other GET went to the container's loopback, with three exceptions answered in the page. **`list-element-moves`** for Rover and Thomas Nagel, as in round 2, since no fixture word has a set to leave. **Rover's `describe-section`** rewritten to `fields: yes` with an own section, and **dog's `list-concepts` identity row** rewritten to `firmware: false`. On brain-fresh, Rover and dog are firmware's, so story 20's edit and story 11's delete are rightly hidden there (describe-section answers `firmware-node`). The first run, without these rewrites, showed neither control, as it should. All 66 non-GETs across the three runs were answered in the script and none reached the instance: 44 delete-node dry runs (the page's own check, and the two Keep checks), 8 moves, 4 adds, 4 delete-concept and 4 delete-set dry runs, and 2 take-outs. Nothing was written to any graph; brain-tapestry was not touched. Light and Dark, 1280 and 760 px. Record: `/tmp/claude-1000/s/600391402919/scratchpad/review19c-browser/run2.out` and `run-r23.out`, with screens beside them.
+
+| What was checked | Found |
+|---|---|
+| Rover's page: story 20's edit | "Edit Rover's fields" at the right end of the Fields card's head (its right edge 8 px in), as EditWord draws it; it opens the form ("Save Rover", Cancel) with focus in the first field; Cancel closes it with focus back on the control and no write |
+| Rover's page: this story's place | "Add Rover to a concept" at the right end of the card's head; CH241's block under the last line with "Add Rover to a concept" and "Delete Rover…" |
+| Rover's page: story 10's move | "Move Rover to another set" 8 px after the sentence at 1280; under it, flush at x 49, at 760 |
+| Edit form open with a typed value, then an add on the concepts card | the add's toast (CH72) shows; the edit form stays open and keeps the typed text through the quiet re-read |
+| Last concept's "Delete Rover…" then Keep | focus back on that control inside CH241 (this story's Decision 11, now in `useConfirmDelete`); the title row's control then Keep: focus back on the title row's |
+| **Add card open, a move held 3 s** | the add card's concept button, set button, filled "Add Thomas Nagel to dog" and Cancel all `disabled`; every other control of the card `aria-disabled`. The filled button force-clicked: **no `add-to-concept` sent** (the only write while the move was out was `move-element`), in all four runs. Once the move was in, the filled button was live again; CH132's toast; focus on the card's title |
+| Dog's delete (story 11) | "Delete dog…" opens "Delete dog?" with its list, focus on its title; Keep returns focus to "Delete dog…" |
+| A set's delete (project's "vinney-projects") | its confirm card under the row, focus on its title; Keep returns focus to "Delete vinney-projects…" |
+| R2.3 | above |
+| Side scroll | 0 px everywhere |
+
+Console: only `401 /api/user-prefs` (the stubbed sign-in has no preferences session); no script error.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+R3.1. **`ui/src/pages/explorer/WordPage.jsx:229`** — with one quiet re-read, an edit's re-read now keeps the old page on any answer that is not a word, where staging's story 20 drew the failure, or the sign-in prompt for a 401. ADR 0020 Decision 7 is silent on a failed re-read; this story's Decision 5 asks for exactly this, and Deviation 16 records it. The page's other reads (the check read, the Fields card's, the card's own) still report a 401 or a failure through their own `onReadStatus`. It is a behaviour change to story 20, recorded rather than hidden. Optional: a line in ADR 0020 so its next reader finds the rule there.
+
+R3.2. **`canvas.json`, `order`** — `PlaceInConcept.dc.html` (board 15) stands before `RenameDeleteConcept.dc.html` (14) and `EditWord.dc.html` (13) in `order`. Staging's own `order` already has 14 before 13, so the list does not follow the numbers on either side. Optional: order by number at the next canvas touch.
+
+R3.3. **Board 15 is taken twice across open branches.** Story 18 (a concept's properties, `A12.9-a-concepts-properties`, in review) also numbers its board `15 · A concept's properties…` (`Properties.dc.html`, at x 7600, y 3280). The positions do not collide; the number does. Whichever story reaches staging second renumbers, as this story has done three times. Not blocking.
+
+#### Harness friction
+
+1. Canvas board numbers are chosen on each story's branch, so every parallel story takes the next free number and every merge renumbers (this story went 12, 13, 14, 15, and story 18 also took 15). Numbering boards only when a story merges to staging would end the churn.
+2. Three full gates from other sessions ran on this machine at the same time as this round's. Twelve operation suites with a real Cypher engine timed out (100 s) in the branch's run alone, and four of them in the six-at-a-time run. Reviews that compare gate runs need the machine quiet, or a note of the load, to tell timeouts from regressions.
+
+### Verdict
+
+**PASS.** Blocking 1 is fixed, and PL21 holds it: I watched it fail when each of the four fix lines was reverted. R2.1 to R2.3 are done. Both merges go beyond resolving conflicts only where Deviations 16 and 17 say. The word page draws story 20's edit, this story's place and story 10's move as their drawings do, and a concept's and a set's delete behave as on staging. The story's status goes to Done.
