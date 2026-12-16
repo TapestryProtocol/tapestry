@@ -9,6 +9,9 @@ import { sendFile, reportGroups, countRows, changedLines } from './importFile.mj
  * shows its message, with nothing to import. The page shows it to the owner and admins only; the route refuses anyone
  * else. A newer version of a tapestry already here (story firmware-from-file #3) previews the nodes it would make, change
  * and leave unchanged and the relationships it would add and remove, and lists the nodes it would change first.
+ * buttonClassName, onImported and resultTo serve the Explorer's TEMPORARY file controls (owner request 2026-12-15;
+ * explorer/TemporaryFileControls.jsx): its button's look, a call once an import lands, and the address the link under
+ * the result opens.
  */
 
 function Counts({ counts }) {
@@ -61,7 +64,7 @@ function Reports({ reports }) {
   ));
 }
 
-export default function ImportFromFile() {
+export default function ImportFromFile({ buttonClassName = 'btn btn-secondary', onImported = null, resultTo = null }) {
   const input = useRef(null);
   // null | { busy, name } | { error, name } | { plan, bytes, name } | { result, name }
   const [state, setState] = useState(null);
@@ -89,6 +92,7 @@ export default function ImportFromFile() {
       const r = await sendFile(bytes, { dryRun: false });
       if (!r.ok) { setState({ error: (r.body && r.body.error) || `The import failed (${r.status}).`, name }); return; }
       setState({ result: r.body.data, name });
+      if (onImported) onImported(r.body.data);
     } catch (err) {
       setState({ error: `The import failed: ${err.message}`, name });
     }
@@ -101,7 +105,7 @@ export default function ImportFromFile() {
 
   return (
     <>
-      <button type="button" className="btn btn-secondary" onClick={pick} disabled={!!(state && state.busy)}>
+      <button type="button" className={buttonClassName} onClick={pick} disabled={!!(state && state.busy)}>
         {state && state.busy && !plan ? 'Reading…' : 'Import from file'}
       </button>
       <input ref={input} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={preview} />
@@ -142,7 +146,9 @@ export default function ImportFromFile() {
                   <Changed changed={result.changed} />
                   <Counts counts={result.landed || result.counts} />
                   <Reports reports={result.reports} />
-                  <p><Link to="/tapestry/concepts">See the imported concepts on the Concepts page</Link></p>
+                  {resultTo && resultTo(result)
+                    ? <p><Link to={resultTo(result)}>Open the imported tapestry</Link></p>
+                    : <p><Link to="/tapestry/concepts">See the imported concepts on the Concepts page</Link></p>}
                 </>
               )}
             </div>
