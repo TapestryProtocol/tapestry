@@ -51,7 +51,10 @@
  * the assistant's key (relayFake.js says what relays, live, strfry and exportTiming take): → { req, cmd, spy, error,
  * file, fixture, dir, state(), log(), store(url) }. opts.fixture reuses an earlier run's relay fixture, its store and its
  * log, so a later call sees what an earlier one sent. opts.timeoutMs (review round 1) is the harness's own timeout, after
- * which it stops and answers what ran (100 s by default). runOps(file, requests) runs the graph operations alone.
+ * which it stops and answers what ran (100 s by default). opts.harness (story firmware-from-file #4) is merged into the
+ * harness spec as it is: refreshStub, preload and driverOverGraph (test/helpers/neo4jDriverOverGraphFake.js), so an
+ * import suite can run the real derive step; left out, the spec is as before. runOps(file, requests) runs the graph
+ * operations alone.
  * runTodays(state, run, { strfry }) runs one of today's importers (event-update, the I/O import, the brain-write hook) or
  * export's holdsLetterOrNewer, stack-free, in test/helpers/todaysImportersChild.js: → { error, answer, log, state() }.
  * Requests: exp(id, caller, body), history(id, query), op(id, name, body).
@@ -207,7 +210,7 @@ function storeEntries(dir, entries) {
 function runExport({
   state = null, file = null, fixture = null, ownEvents = [], relays = {}, dns = DNS, live = {}, timing = {}, exportTiming = {},
   strfry = { mode: 'ok' }, lmdb = [], env = {}, requests = [], cli = [], assistantKeys = 'ta', ownerKey = OWNER, spy = true,
-  label = 'export-nostr', check = true, timeoutMs = null,
+  label = 'export-nostr', check = true, timeoutMs = null, harness = {},
 } = {}) {
   const dir = file ? path.dirname(file) : S.tmp(`${label}-`);
   const stateFile = file || path.join(dir, 'graph.json');
@@ -223,6 +226,7 @@ function runExport({
     owner: ownerKey,
     ...(assistantKeys === 'ta' ? { assistantKeys: { privkey: TA_SECRET } } : { assistantKeys }),
     ...(Number.isFinite(timeoutMs) ? { timeoutMs } : {}),
+    ...harness,
     scenarios: [{ graphFake: { stateFile, engine: 'cypher' }, relayFake: { file: fixtureFile }, strfry: { file: fixtureFile }, requests, cli }],
   };
   const r = S.runHarness(spec, { dir, env: envFor(dir, { ownerKey, env }) });
