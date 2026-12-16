@@ -1,6 +1,6 @@
 # Story 10: Edit a word: its name, description and fields, and a value from another concept
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
@@ -118,4 +118,4 @@ Small judgment calls made in Implementation (ADR 0010), one line each:
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/10-edit-a-word.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: engineering-team/reviews/tapestry-explorer-change/10-edit-a-word.md
