@@ -20,7 +20,10 @@
  *                                  7 and 8; story #3's Approach: an own node already here is changed to the file's)
  *   recordHere(row)                an own node's labels, kept properties, integers and tags, as the graph holds them,
  *                                  in the file's terms; differences(node, record) → what differs: labels, properties, tags
- *   answerOf(doc, plan, extra)     the answer (Decision 8)
+ *   rebuildList(p, keyOf, { made, changed })  the nodes whose stored Tapestry JSON a real import rebuilds after its
+ *                                  commit → [{ key, name }] (story firmware-from-file #4; ADR firmware-from-file/0003
+ *                                  Decision 1)
+ *   answerOf(doc, plan, extra)     the answer (Decision 8; ADR firmware-from-file/0003 Decision 4)
  *   tagRows(address, tags), nodeGroups, updateGroups, relGroups  what file.js's statements write (Decision 6)
  *
  * It reuses export's helpers (export/_file.js): mapStrings, sortKeys, KEEP_PROPERTIES and the report order.
@@ -429,8 +432,36 @@ function relGroups(rels, keyOf) {
   return out;
 }
 
-/** The answer (Decision 8). */
-function answerOf(doc, p, { dryRun, keyOf, change, landed, cacheOutOfDate }) {
+/**
+ * The nodes whose stored Tapestry JSON a real import rebuilds after its commit (story firmware-from-file #4; ADR
+ * firmware-from-file/0003 Decision 1), each key once at its first place: the keys made, in the order the writes returned
+ * them; the keys changed; then each end held here of every relationship added, removed or restored (owner decision 1: a
+ * membership change counts as a change). A relationship whose properties alone change (relsChanged) reaches no deriver,
+ * and an unchanged node nothing reaches is left alone (AC2), so the same file twice gives an empty list (AC3). Names
+ * come from the plan: a file node's nameOf, a reused node's name here, a restored link's far end its otherName, else
+ * null. → [{ key, name }]
+ */
+function rebuildList(p, keyOf, { made = [], changed = [] } = {}) {
+  const nameByKey = new Map();
+  for (const n of p.toCreate) if (keyOf.get(n.address)) nameByKey.set(keyOf.get(n.address), nameOf(n));
+  for (const x of [...p.toChange, ...p.unchanged]) nameByKey.set(keyOf.get(x.node.address) || x.key, nameOf(x.node));
+  for (const x of p.reused) nameByKey.set(keyOf.get(x.node.address) || x.key, x.name || null);
+  const out = [];
+  const seen = new Set();
+  const add = (key, name) => {
+    if (typeof key !== 'string' || !key || seen.has(key)) return;
+    seen.add(key);
+    out.push({ key, name: nameByKey.has(key) ? nameByKey.get(key) : (name || null) });
+  };
+  for (const k of made) add(k);
+  for (const k of changed) add(k);
+  for (const r of [...p.rels, ...p.relsRemoved]) { add(keyOf.get(r.from)); add(keyOf.get(r.to)); }
+  for (const r of p.restores) { add(keyOf.get(r.node)); add(r.otherKey, r.otherName); }
+  return out;
+}
+
+/** The answer (Decision 8). A real import's also says whose stored Tapestry JSON it rebuilt (ADR firmware-from-file/0003 Decision 4). */
+function answerOf(doc, p, { dryRun, keyOf, change, landed, cacheOutOfDate, cacheRebuilt, cacheNotRebuilt }) {
   const root = doc.nodes.find((n) => n.address === doc.root);
   const out = {
     dryRun,
@@ -452,12 +483,12 @@ function answerOf(doc, p, { dryRun, keyOf, change, landed, cacheOutOfDate }) {
       .sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0)),
     reports: p.reports,
   };
-  if (!dryRun) Object.assign(out, { change, landed, cacheOutOfDate });
+  if (!dryRun) Object.assign(out, { change, landed, cacheOutOfDate, cacheRebuilt, cacheNotRebuilt });
   return out;
 }
 
 module.exports = {
   NOTHING, ADDRESS, DERIVED, MAX_PROBLEMS,
   parseFile, validate, badRecord, substitutePubkey, recomputeAddresses, rewriteAddresses, rewriterOf, mintKeys, substituteKeys,
-  plan, recordHere, differences, alreadyHere, tagRows, nodeGroups, updateGroups, relGroups, answerOf, tally, relId, sortKeys: X.sortKeys,
+  plan, recordHere, differences, alreadyHere, tagRows, nodeGroups, updateGroups, relGroups, rebuildList, answerOf, tally, relId, sortKeys: X.sortKeys,
 };

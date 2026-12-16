@@ -43,3 +43,19 @@
 **Pointer:** `test/helpers/stackHttp.js`; `engineering-team/workflows/3-test-design.md`;
 `engineering-team/stories/workflow-hardening/1-harden-the-github-workflows.test-plan.md` ("Where the full gate's
 result comes from"); related: OPEN.md rows 94 and 263.
+
+**Recurrence, 2026-12-16 (firmware-from-file #4, Review).** The Reviewer ran a plain `npm test`, as `roles/reviewer.md`
+and the caller's brief both say to, while a container named `tapestry` was running on this machine.
+- **What reached it.** `relationship-primitives` and `event-less-create-set` ran their live H-tests through
+  `docker exec tapestry curl …` and wrote to its graph (their own teardown is designed to remove what they add).
+  `tl-weighted-sum-method` and `tl-certainty-method` passed their live check: the host's `localhost:7778` answers 200
+  to every path, so `controlPanelReachable()` held. They then wrote `/var/lib/brainstorm/settings.json` in the
+  container (`trustedLists.membershipMethod` `input` or `certainty`; `grapevine.searchPreferences` set to
+  `delegatedPubkey` `abab…ab`, rank filter enabled at cutoff 3) and ran `refresh-all-pinned-tags` inside it.
+- **New here: an interrupted run skips the restore.** Both TL suites put settings.json back only in a `finally`. The
+  Reviewer stopped the run with SIGINT once it saw the `docker exec`. The gate then SIGKILLs every running suite's
+  process group (`test/helpers/gateRunner.js:312`), so no `finally` ran, and the settings almost certainly stayed
+  changed. Their `L0` guard asks the host's `localhost:7778/api/publish-policy`, not the container that publishes.
+- **The fence that held.** The rerun put a `docker` that always fails first on PATH, set
+  `DOCKER_HOST=unix:///nonexistent.sock`, set the three variables from `2026-12-08-local-env-file-fails-test-gate`,
+  and ran in a private network namespace: `unshare -rn sh -c 'ip link set lo up && exec npm test'`.

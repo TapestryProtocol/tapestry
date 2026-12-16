@@ -41,14 +41,16 @@
  *   FR12 [AC10, Decision 9] nothing signed or sent; exactly one change entry, import file's: nodes-added naming the 32
  *        new nodes, relationships-added, links-restored, no nodes-reused; the answer's change is that entry
  *   FR13 [AC8, Decision 8] the answer: root (B's address, the key it got, its name), counts as the file's with reused
- *        0, landed read back from the graph, cacheOutOfDate a count
+ *        0, landed read back from the graph, cacheOutOfDate a count: the nodes whose stored JSON wasn't rebuilt (story
+ *        firmware-from-file #4, ADR firmware-from-file/0003 Decision 4)
  *   FR14 [AC8] B's export of the imported tapestry is A's file apart from exportedAt and the recomputed addresses: the
  *        same root, counts, nodes and relationships; its left-out links are A's but those not restored; the same
  *        unresolved links and other authors
  *   FR15 [AC8] the imported concepts are among those the Concepts page lists: widget's and gadget's headers are
  *        ConceptHeader nodes of kind 39998
  *   FR16 [AC1, Decision 8] a dry run answers the plan the import then carries out (its counts, reports and root
- *        address), with no change, landed or cacheOutOfDate, and changes nothing
+ *        address), with no change, landed, cacheOutOfDate, cacheRebuilt or cacheNotRebuilt (ADR firmware-from-file/0003
+ *        Decision 4), and changes nothing
  */
 
 const crypto = require('crypto');
@@ -335,7 +337,7 @@ test('FR13 [AC8, Decision 8]: the answer names the root here, counts what the fi
   assert(l.nodes === doc.nodes.length, `landed: the ${doc.nodes.length} new nodes, read back from the graph; got ${show(l).slice(0, 400)}`);
   for (const [label, n] of Object.entries(doc.counts.nodesByLabel)) assert((l.nodesByLabel || {})[label] === n, `landed.nodesByLabel.${label} is ${n}; got ${show(l.nodesByLabel)}`);
   for (const [type, n] of Object.entries(doc.counts.relationshipsByType)) assert(((l.relationshipsByType || {})[type] || 0) >= n, `landed.relationshipsByType.${type} is at least the file's ${n}; got ${show(l.relationshipsByType)}`);
-  assert(Number.isInteger(data.cacheOutOfDate) && data.cacheOutOfDate >= 0, `cacheOutOfDate counts the value-store copies not derived; got ${show(data.cacheOutOfDate)}`);
+  assert(Number.isInteger(data.cacheOutOfDate) && data.cacheOutOfDate >= 0, `cacheOutOfDate counts the nodes whose stored JSON wasn't rebuilt, kept or failed (ADR firmware-from-file/0003 Decision 4); got ${show(data.cacheOutOfDate)}`);
 });
 
 test('FR14 [AC8]: B\'s export of the imported tapestry is A\'s file apart from exportedAt and the recomputed addresses', async () => {
@@ -388,7 +390,7 @@ test('FR16 [AC1, Decision 8]: a dry run answers the plan the import carries out,
   const p = answered(dry, 'dry');
   const d = answered(imp, 'imp');
   assert(p.dryRun === true, `dryRun true; got ${show(p.dryRun)}`);
-  for (const k of ['change', 'landed', 'cacheOutOfDate']) assert(p[k] === undefined || p[k] === null, `a dry run answers no ${k}; got ${show(p[k]).slice(0, 200)}`);
+  for (const k of ['change', 'landed', 'cacheOutOfDate', 'cacheRebuilt', 'cacheNotRebuilt']) assert(p[k] === undefined || p[k] === null, `a dry run answers no ${k}; got ${show(p[k]).slice(0, 200)}`);
   assert(show(I.sortKeys(p.counts)) === show(I.sortKeys(d.counts)), `its counts are the import's; got ${show(p.counts)} for ${show(d.counts)}`);
   const codes = (x) => I.canon(I.tally(I.reportsOf(x).map(I.codeOf)));
   assert(codes(p) === codes(d), `its reports are the import's, kind by kind; got ${codes(p)} for ${codes(d)}`);

@@ -12,6 +12,9 @@ import { sendFile, reportGroups, countRows, changedLines } from './importFile.mj
  * buttonClassName, onImported and resultTo serve the Explorer's TEMPORARY file controls (owner request 2026-12-15;
  * explorer/TemporaryFileControls.jsx): its button's look, a call once an import lands, and the address the link under
  * the result opens.
+ * After a real import, NotRebuilt names each node whose stored Tapestry JSON the import could not bring in line with the
+ * graph, failed apart from kept, and says how to repair a failed one (story firmware-from-file #4; ADR
+ * firmware-from-file/0003 Decision 4). The nodes it rebuilt are not shown.
  */
 
 function Counts({ counts }) {
@@ -50,6 +53,37 @@ function Summary({ counts }) {
       {c.relationshipsChanged ? `, ${c.relationshipsChanged} to update` : ''}.
       {!c.nodes && !c.changed && !c.relationships && !c.relationshipsRemoved && !c.relationshipsChanged && !c.linksRestored ? ' Nothing would change: this instance holds this version already.' : ''}
     </p>
+  );
+}
+
+/** The nodes whose stored copy the import did not rebuild (cacheNotRebuilt), grouped by outcome; nothing when none. */
+function NotRebuilt({ items }) {
+  const list = Array.isArray(items) ? items.filter(Boolean) : [];
+  const failed = list.filter((x) => x.outcome !== 'kept');
+  const kept = list.filter((x) => x.outcome === 'kept');
+  const these = (xs) => (xs.length === 1 ? 'this node' : `these ${xs.length} nodes`);
+  const names = (xs) => <ul>{xs.map((x) => <li key={x.key}>{x.name || <code>{x.key}</code>}</li>)}</ul>;
+  return (
+    <>
+      {failed.length > 0 && (
+        <div className="tsm-status tsm-error" role="alert">
+          <p>
+            The stored copy of {these(failed)} could not be rebuilt from the graph, so the Explorer may still show values
+            from before this import. To repair one, open it in the Explorer and save it once.
+          </p>
+          {names(failed)}
+        </div>
+      )}
+      {kept.length > 0 && (
+        <div className="tsm-status" role="note">
+          <p>
+            The stored copy of {these(kept)} was kept as it was, because it may hold content found nowhere else on this
+            instance. The Explorer shows that stored copy, not the file&apos;s values. Nothing was deleted.
+          </p>
+          {names(kept)}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -139,9 +173,9 @@ export default function ImportFromFile({ buttonClassName = 'btn btn-secondary', 
                     Imported <strong>{result.root && result.root.name}</strong>, key <code>{result.root && result.root.key}</code>:
                     {' '}{result.landed ? result.landed.nodes : result.counts.nodes} nodes and {result.landed ? result.landed.relationships : result.counts.relationships} relationships landed
                     {result.counts.linksRestored ? `, and ${result.counts.linksRestored} links were restored` : ''}.
-                    {result.cacheOutOfDate ? ` The cache of ${result.cacheOutOfDate} nodes could not be rebuilt; cache rebuild can.` : ''}
                     {' '}Nothing was signed or sent to any relay.
                   </p>
+                  <NotRebuilt items={result.cacheNotRebuilt} />
                   <Summary counts={result.counts} />
                   <Changed changed={result.changed} />
                   <Counts counts={result.landed || result.counts} />
