@@ -74,7 +74,7 @@ No string and no drawing exist for this story. The design addition's new strings
 - **Placement.** Where the two controls stand on a row beside story 18's, in or after the column "Takes its values from".
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/tapestry-explorer-change/0016-a-propertys-values-from-a-concept.md` (Proposed)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0016-a-propertys-values-from-a-concept.md` (Accepted)
 - Test plan: `engineering-team/stories/tapestry-explorer-change/16-a-propertys-values-from-a-concept.test-plan.md`
 - Review: `engineering-team/reviews/tapestry-explorer-change/16-a-propertys-values-from-a-concept.md` (PASS, 2026-12-16)
 
