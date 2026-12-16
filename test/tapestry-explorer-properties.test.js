@@ -1947,10 +1947,13 @@ test('PP27: the files and props the ADR names, and explorer.css drawn to Propert
   const sig = (f, name) => (code(f).match(new RegExp(`function ${name}\\(\\{[^}]*\\}`)) || [''])[0];
   for (const prop of ['submitOff', 'titleTag']) if (!new RegExp(`\\b${prop}\\b`).test(sig('ChangeForm.jsx', 'ChangeForm'))) wrong.push(`ChangeForm takes ${prop}`);
   if (!/\bmore\b/.test(sig('Toast.jsx', 'Toast')) && !/\bmore\b/.test(code('Toast.jsx').match(/const \{[^}]*\} = toast/) ? code('Toast.jsx').match(/const \{[^}]*\} = toast/)[0] : '')) wrong.push('Toast takes more');
+  // The shared table's contract is story 9's (sets): ExplorerTable calls rowAfter(row, colSpan) and the caller draws the
+  // whole row. So PropertiesTable draws tr.explorer-row-card itself (re-aimed during implementation, after staging's
+  // story 9 merged). That the card's one cell spans every column, Preview included, PP10 reads on the rendered page.
   if (!/rowAfter/.test(code('ExplorerTable.jsx'))) wrong.push('ExplorerTable takes rowAfter');
-  if (!/explorer-row-card/.test(code('ExplorerTable.jsx'))) wrong.push('ExplorerTable draws rowAfter\'s row as tr.explorer-row-card');
   const table = code('PropertiesTable.jsx');
-  for (const piece of ['useProperties', 'propertyRows', 'propertiesWriter', 'theirsLine', 'role']) if (!table.includes(piece)) wrong.push(`PropertiesTable.jsx uses ${piece}`);
+  for (const piece of ['useProperties', 'propertyRows', 'propertiesWriter', 'theirsLine', 'role', 'rowAfter']) if (!table.includes(piece)) wrong.push(`PropertiesTable.jsx uses ${piece}`);
+  if (!/explorer-row-card(?![\w-])/.test(table)) wrong.push('PropertiesTable draws rowAfter\'s row as tr.explorer-row-card');
 
   // The looks, each value cited from Properties.dc.html's CSS by line (ADR Decision 12), or the guide's decision 25.
   const rules = rulesOf(fs.readFileSync(CSS, 'utf8'));
