@@ -19,10 +19,13 @@
  * is a plain object with a string tapestryKey, with those three fields only (ADR tapestry-explorer-change/0015 Decision 4).
  * And, for a property write's not-own-node and marked-field, the `node` it found: { tapestryKey, name, author }, copied
  * when it is a plain object with a string tapestryKey, name and author each a string or null (ADR
- * tapestry-explorer-change/0018 Decision 3).
+ * tapestry-explorer-change/0018 Decision 3), and for enumerated-elsewhere and enumerated-field the source a property's
+ * values come from. And, for graph enumerate's not-enumerable, what the property `holds`, a
+ * string, and for its refuses-references the `keywords` that refuse, a list kept to its strings (ADR
+ * tapestry-explorer-change/0016 Decision 5).
  */
 
-const EXTRA_FIELDS = Object.freeze(['rule', 'input']);
+const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds']);
 
 /** The step a batch's refusal is about, of its shape, or null. */
 function stepOf(step) {
@@ -59,6 +62,7 @@ class Refusal extends Error {
     if (extra && typeof extra.more === 'boolean') this.extra.more = extra.more;
     if (extra && Array.isArray(extra.concepts)) this.extra.concepts = extra.concepts;
     if (extra && Array.isArray(extra.problems)) this.extra.problems = extra.problems;
+    if (extra && Array.isArray(extra.keywords)) this.extra.keywords = extra.keywords.filter((k) => typeof k === 'string');
     const step = extra ? stepOf(extra.step) : null;
     if (step) this.extra.step = step;
     const holder = extra ? holderOf(extra.holder) : null;

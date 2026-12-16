@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { WORDS, fill } from '@tapestry/explorerWords';
+import { typeCell } from '@tapestry/explorerConcept';
 import { changeInputs, oneForm, propertyFailure } from '@tapestry/explorerChange';
 import ChangeFailure, { boldWords } from './ChangeFailure';
 import ChangeForm from './ChangeForm';
@@ -18,6 +19,11 @@ import useChange from './useChange';
  * update-property with explorerChange.changeInputs: only what differs; with nothing different it sends nothing and
  * onDone('unchanged') closes the card. The typed values live in the table's state (`values`, `onValues`), so a sort, a
  * filter or a page that hides the row keeps them.
+ *
+ * A property that takes its values from a concept (story tapestry-explorer-change #16; ADR tapestry-explorer-change/0016
+ * Decision 10; owner decision 3): `locked.why` 'source' shows the type as plain text with CH219, naming `source`, the
+ * row's "Takes its values from" words. A late enumerated-field refusal reads CH310 in the card's panel
+ * (explorerChange.propertyFailure).
  */
 
 const UPDATE = '/api/tapestry/graph/update-property';
@@ -27,7 +33,7 @@ export function valuesOf(current) {
   return { type: current.type, itemsType: current.itemsType || 'string', required: current.required === true, description: current.description || '' };
 }
 
-export default function ChangePropertyCard({ property, concept, model, values, onValues, onDone, onCancel, onReadStatus, onReread }) {
+export default function ChangePropertyCard({ property, source, concept, model, values, onValues, onDone, onCancel, onReadStatus, onReread }) {
   const [failure, setFailure] = useState(null);
   const [sent, setSent] = useState(0);
   const last = useRef(null);
@@ -77,6 +83,7 @@ export default function ChangePropertyCard({ property, concept, model, values, o
   ) : null;
   let lockedLine = null;
   if (locked && locked.why === 'marked') lockedLine = fill(WORDS.CH179, { property, concept: concept.name });
+  else if (locked && locked.why === 'source') lockedLine = fill(WORDS.CH219, { property, source, type: typeCell(current.type, WORDS).text });
   else if (locked) lockedLine = locked.n === 1 ? fill(oneForm(WORDS.CH178[1], WORDS.CH178[0]), { property }) : fill(WORDS.CH178[0], { n: locked.n.toLocaleString('en-US'), property });
 
   return (

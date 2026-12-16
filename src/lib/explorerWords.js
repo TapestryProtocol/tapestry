@@ -608,6 +608,30 @@ const WORDS = {
   CH194: "**Needs a change:** the concept **{concept}** already has a property named {property} {place}, holding something else. Choose another name, or change {property} on its row.",
   // "Change {property}" was CH160 until story 9 took that id for a set's toast.
   CH195: ["Change {property}","Change {property}, a property of {concept}"],
+  // Story tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016 Decision 13): a property's values from a
+  // concept, as the words file holds them (section 4.9). CH200 and CH201 are [shown, accessible name]; CH208 is
+  // [many, one, at least]. CH219 and CH310 are the owner's decision 3 on ADR 0016, CH208's third form decision 4.
+  CH200: ["Choose a concept","Choose a concept for the values of {property}, a property of {concept}"],
+  CH201: ["Stop taking values from {source}","Stop taking values from {source} for {property}, a property of {concept}"],
+  CH202: "Where the values of {property} come from",
+  CH203: "Each value of {property} will name one element of the concept you choose. The concept **word** is not here, nor any concept with no superset or with more than one.",
+  CH204: "Taking values from {source}…",
+  CH205: "Stopping values from {source}…",
+  CH206: "**Saved.** Each value of {property} now names an element of **{source}**.",
+  CH207: "Nothing changed. {property} already takes its values from **{source}**.",
+  CH208: ["{n} elements of **{concept}** hold a value of {property} that names no element of **{source}**. No element changed.","1 element of **{concept}** holds a value of {property} that names no element of **{source}**. No element changed.","At least {n} elements of **{concept}** hold a value of {property} that names no element of **{source}**. No element changed."],
+  CH209: "Open the elements of {concept}",
+  CH210: "**Saved.** {property} no longer takes its values from **{source}**. The JSON Schema of **{concept}** alone now checks each value of {property}.",
+  CH211: "Nothing changed. {property} already takes its values from no concept.",
+  CH212: "{property} does not take its values from **{source}**",
+  CH213: "{property} still takes its values from **{source}**",
+  CH214: "The JSON Schema of **{concept}** limits {property} to values that cannot name an element: {keywords}. Take those limits off {property} first. The Explorer cannot change them yet.",
+  CH215: "{property} already takes its values from **{other}**, chosen by another change while this page was open. Stop taking values from **{other}**, then choose again.",
+  CH216: "{property} holds {type}, and only text (string) or a list of text can name an element. Change what {property} holds first.",
+  CH217: "The elements of **{source}** reach nearly every node of the graph, so {property} cannot take its values from **{source}**. Choose another concept.",
+  CH218: "**{source}** has no superset, or more than one, so no one set holds the elements a value of {property} may name. Choose another concept.",
+  CH219: "{property} takes its values from **{source}**, so it stays {type}. Stop taking values from **{source}** first to change what {property} holds.",
+  CH310: "{property} takes its values from **{source}**, chosen by another change while this page was open, so it must hold text or a list of text. Stop taking values from **{source}** first, then change what {property} holds.",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
