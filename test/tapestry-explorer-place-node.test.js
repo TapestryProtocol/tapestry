@@ -294,6 +294,9 @@ function defaultAnswer(G, call) {
       properties: cat ? CAT_PROPS : [], treeInLine: true, superset: c.superset, sets: c.sets, under: [], elements: { count: 0, first: [] }, fieldsUsed: [], problems: [],
     });
   }
+  // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 2): a writer's word page reads
+  // list-element-moves; here no set may be left, so the card draws no move control (as story 7's suite serves it).
+  if (call.kind === 'moves') return ok({ node: q.get('node'), refused: null, concepts: [] });
   if (call.kind === 'add') return addAnswer(G, call);
   if (call.kind === 'remove') return removeAnswer(G, call);
   return R500;
@@ -309,6 +312,7 @@ function kindOf(op, q, method, body) {
   return {
     'list-validation-nodes': 'word', 'list-node-concepts': 'nodeConcepts', 'list-node-fields': 'fields', 'describe-non-word': 'nonWord',
     'describe-properties': 'advanced', 'describe-part': 'part', 'list-sets': 'sets', 'describe-concept': 'describe',
+    'list-element-moves': 'moves',
   }[op] || null;
 }
 

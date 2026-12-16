@@ -1,19 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { typesNote } from '@tapestry/explorerWord';
-import { RESERVED_KEYS, addToast, fillRuns, lineStates, placeShown, takeOutRefusal, takeOutToast } from '@tapestry/explorerChange';
+import {
+  MOVE_FIXED, RESERVED_KEYS, addToast, canChange, fillRuns, lineStates, moveControls, moveOutcome, moveSentence, placeShown,
+  takeOutRefusal, takeOutToast,
+} from '@tapestry/explorerChange';
 import { Card } from './ds/Card';
 import { Button } from './ds/Button';
 import ChangeFailure, { Runs, TechnicalDetails, boldWords } from './ChangeFailure';
 import FailurePanel from './FailurePanel';
+import MoveElement from './MoveElement';
 import Parts from './Parts';
 import PlaceAddCard from './PlaceAddCard';
 import { Bars, Status } from './Reading';
 import SquareTag from './SquareTag';
 import { FAILED, IN, READING, useReadOne } from './readAll';
+import failureOf from './relationshipFailure';
 import { useToast } from './ToastContext';
 import useChange from './useChange';
+import useElementMoves from './useElementMoves';
 import { useTrailLinks } from './useTrail';
 
 /**
@@ -37,6 +43,21 @@ import { useTrailLinks } from './useTrail';
  * have changed the graph, the card and the page read again without blanking, the toast says what changed, and focus
  * goes to the opener or the title once both reads have landed. A take-out's refusal stands as one panel under the
  * lines (explorerChange.takeOutRefusal); a firmware or author's membership loses its CH6 for the visit (`placing`).
+ *
+ * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decisions 2 to 6): for the owner and admins, the
+ * card also reads graph list-element-moves, and each line's text ends with "Move {name} to another set" (CH11) for each
+ * set explorerChange.moveControls says the word may leave. A control opens the card "Move {name} out of {set}"
+ * (MoveElement.jsx) under its line, one at a time; the move goes through move-element. From the send until its answer
+ * shows, every control, the card's buttons and the panel's "Try again" are aria-disabled and a press does nothing
+ * (`out`): the answer is settled once, by the press that sent it, and a null from useChange is never read as one. Moved, the card closes, both reads read again keeping
+ * the lines shown, focus goes to the card's head and the toast says so (CH132, or CH133 for already-moved). Refused,
+ * the failure panel stands in the card's place, titled CH134, and takes focus; after firmware-membership (CH135) or
+ * author-claim (CH136), that line's control is not drawn again while the page is open.
+ *
+ * The two stories share one line (design guide, "Placing a word in a concept, and taking it out": CH6 at the right end
+ * of each line, after the set's CH11): the line's text block holds the sentence (explorer-concept-sentence) and then
+ * its CH11 controls (explorer-concept-controls); CH6, or the last concept's CH241, follows the block; a move's card or
+ * panel falls under the line. While any of the card's changes goes, every control of the card is aria-disabled.
  */
 
 
@@ -44,10 +65,12 @@ import { useTrailLinks } from './useTrail';
 const CONCEPTS = '/api/tapestry/graph/list-node-concepts';
 const ADD = '/api/tapestry/graph/add-to-concept';
 const REMOVE = '/api/tapestry/graph/remove-from-concept';
+const MOVE = '/api/tapestry/graph/move-element';
 const NO_REFUSED = new Set();
 
 const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
 const typeText = (t) => (typeof t === 'string' ? t : JSON.stringify(t));
+const pairOf = (concept, from) => `${concept}:${from}`;
 
 /** A line's words: X135 with the concept in bold and the sets as links, or L19 where the read gives no sets. */
 function LineText({ c }) {
@@ -75,20 +98,27 @@ function LineText({ c }) {
   });
 }
 
-function Rows({ data, rows, states = null, control = null, panel = null }) {
+function Rows({ data, rows, states = null, control = null, moves = null, panel = null }) {
   const types = Array.isArray(data.wordTypes) ? data.wordTypes : [];
   const note = typesNote(data.wordTypes, data.concepts.map((c) => c.key));
   return (
     <>
       <ul className="explorer-card-list">
-        {rows.map((c, i) => (control
-          ? (
-            <li key={c.tapestryKey} className={states && states[i] === 'last' ? 'explorer-place-line explorer-place-line-last body-small' : 'explorer-place-line body-small'}>
-              <div className="explorer-place-text"><p><LineText c={c} /></p></div>
-              {control(c, i)}
+        {rows.map((c, i) => {
+          const m = moves ? moves(c) : null;
+          if (!control && !m) return <li key={c.tapestryKey} className="body-small"><LineText c={c} /></li>;
+          const cls = [control ? 'explorer-place-line' : null, control && states && states[i] === 'last' ? 'explorer-place-line-last' : null, m ? 'explorer-concept-line' : null, 'body-small'];
+          return (
+            <li key={c.tapestryKey} className={cls.filter(Boolean).join(' ')}>
+              <div className="explorer-place-text">
+                <p className={m ? 'explorer-concept-sentence' : undefined}><LineText c={c} /></p>
+                {m ? m.controls : null}
+              </div>
+              {control ? control(c, i) : null}
+              {m ? m.card : null}
             </li>
-          )
-          : <li key={c.tapestryKey} className="body-small"><LineText c={c} /></li>))}
+          );
+        })}
       </ul>
       {panel}
       <div className="explorer-word-types">
@@ -102,7 +132,7 @@ function Rows({ data, rows, states = null, control = null, panel = null }) {
   );
 }
 
-export default function WordConcepts({ nodeKey, name, order, onReadStatus, role = null, place = null, node = null, placing = null, refreshPage = null, deleteWord = null }) {
+export default function WordConcepts({ nodeKey, name, author = null, order, onReadStatus, role = null, place = null, node = null, placing = null, refreshPage = null, deleteWord = null }) {
   const read = useReadOne(CONCEPTS, { node: nodeKey, pov: 'everyone' }, (data) => (Array.isArray(data.concepts) ? data : null), onReadStatus);
   const data = read.state === IN ? read.value : null;
   const title = fill(WORDS.X134, { name: named(name) });
@@ -114,7 +144,22 @@ export default function WordConcepts({ nodeKey, name, order, onReadStatus, role 
   const lastKey = lastAt >= 0 ? rows[lastAt].tapestryKey : null;
   const add = useChange(ADD);
   const remove = useChange(REMOVE);
-  const busy = add.sending || remove.sending;
+  const writes = canChange('owner-and-admins', role);
+  const moves = useElementMoves(nodeKey, writes, onReadStatus);
+  const move = useChange(MOVE);
+  const [moveOpen, setMoveOpen] = useState(null);
+  const [movePanel, setMovePanel] = useState(null);
+  const [gone, setGone] = useState([]);
+  const [focusTo, setFocusTo] = useState(null);
+  const [pending, setPending] = useState(false);
+  const out = useRef(null);
+  const lastMove = useRef(null);
+  const mounted = useRef(true);
+  const chooserRef = useRef(null);
+  const movePanelRef = useRef(null);
+  const controlEls = useRef(new Map());
+  const moveOff = pending || move.sending;
+  const busy = add.sending || remove.sending || moveOff;
   const toast = useToast();
   const { link } = useTrailLinks();
   // Which control opened the add card: 'head', 'last:<concept key>' or 'panel'; null while it is closed.
@@ -141,8 +186,19 @@ export default function WordConcepts({ nodeKey, name, order, onReadStatus, role 
     placing.focus.current = null;
     el.focus();
   });
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  // A move's focus (ADR tapestry-explorer-change/0010 Decision 6): the card's head, the chooser, the panel or a control.
+  useEffect(() => {
+    if (!focusTo) return;
+    const target = focusTo === 'head' ? titleRef.current
+      : focusTo === 'chooser' ? chooserRef.current
+        : focusTo === 'panel' ? movePanelRef.current
+          : controlEls.current.get(focusTo);
+    if (target && typeof target.focus === 'function') target.focus();
+    setFocusTo(null);
+  }, [focusTo, moveOpen, movePanel]);
   const focusAfter = (to, o = {}) => { if (placing) placing.focus.current = { to, card: read.value, order, ...o }; };
-  const readAgain = () => { read.refresh(); if (refreshPage) refreshPage(); };
+  const readAgain = () => { read.refresh(); moves.refresh(); if (refreshPage) refreshPage(); };
 
   const toggle = (by) => {
     if (busy) return;
@@ -233,6 +289,137 @@ export default function WordConcepts({ nodeKey, name, order, onReadStatus, role 
     return null;
   };
 
+  // Moving the word between sets of one concept (story tapestry-explorer-change #10), as staging's card had it.
+  const controls = writes && data ? moveControls(data.concepts, moves.answer, gone) : null;
+
+  const settle = useCallback(async (a, ctx) => {
+    if (a === null) return;
+    const o = moveOutcome(a);
+    if (o.kind === 'gate') { onReadStatus(o.status); return; }
+    if (o.kind === 'moved' || o.kind === 'same') {
+      const said = o.kind === 'moved'
+        ? { template: WORDS.CH132, name: word, values: { set: ctx.fromName, to: ctx.toName }, change: o.change ? link({ node: o.change.id }, { name: WORDS.CH34 }) : null }
+        : { template: WORDS.CH133, name: word, values: { to: ctx.toName } };
+      if (!mounted.current) { if (o.kind === 'moved') toast.show(said); return; }
+      setMoveOpen(null);
+      setMovePanel(null);
+      read.refresh();
+      moves.refresh();
+      setFocusTo('head');
+      toast.show(said);
+      return;
+    }
+    if (!mounted.current) return;
+    if (o.kind === 'refused' && MOVE_FIXED.includes(o.code)) setGone((g) => [...g, ctx.pair]);
+    const panelShown = await failureOf(o, [{ tapestryKey: ctx.concept, name: ctx.conceptName }]);
+    if (!mounted.current) return;
+    setMovePanel({
+      ...panelShown,
+      ctx,
+      // author-claim names the letter of the node's own author (authorClaim reads facts.author), and a row the read
+      // refuses draws no control, so the author is the page's.
+      sentence: moveSentence(o, { name: word, set: ctx.fromName, author }, WORDS),
+    });
+    setFocusTo('panel');
+  }, [onReadStatus, word, link, toast, read, moves, author]);
+
+  // A press is held from the send until its answer is settled, the lookup a held refusal may need included: while
+  // `out` is held every control and the card's buttons are aria-disabled, and a press does nothing.
+  const go = useCallback(async (ctx) => {
+    if (out.current || add.sending || remove.sending) return;
+    lastMove.current = ctx;
+    const work = (async () => {
+      const a = await move.send({ node: nodeKey, from: ctx.from, to: ctx.to });
+      await settle(a, ctx);
+    })();
+    out.current = work;
+    setPending(true);
+    try { await work; } finally {
+      out.current = null;
+      if (mounted.current) setPending(false);
+    }
+  }, [move, add.sending, remove.sending, nodeKey, settle]);
+
+  const moveToggle = (c, m) => {
+    if (out.current || busy) return;
+    const pair = pairOf(c.tapestryKey, m.from.tapestryKey);
+    setMovePanel(null);
+    if (moveOpen && moveOpen.pair === pair) { setMoveOpen(null); setFocusTo(pair); return; }
+    setMoveOpen({ pair, concept: c.tapestryKey });
+    setFocusTo('chooser');
+  };
+
+  const moveCard = (c, mine) => {
+    if (movePanel && movePanel.ctx.concept === c.tapestryKey) {
+      return (
+        <div className="explorer-move-element-failure" tabIndex={-1} ref={movePanelRef}>
+          <ChangeFailure
+            answer={movePanel.answer}
+            concept={movePanel.concept}
+            name={word}
+            title={fill(WORDS.CH134, { name: word, set: movePanel.ctx.fromName })}
+            sentence={movePanel.sentence}
+            onTryAgain={() => { if (lastMove.current) go(lastMove.current); }}
+            off={moveOff}
+          />
+        </div>
+      );
+    }
+    if (!moveOpen || moveOpen.concept !== c.tapestryKey) return null;
+    const m = mine.find((x) => pairOf(c.tapestryKey, x.from.tapestryKey) === moveOpen.pair);
+    if (!m) return null;
+    const fromName = named(m.from.name);
+    return (
+      <MoveElement
+        key={moveOpen.pair}
+        name={word}
+        set={fromName}
+        to={m.to}
+        conceptName={named(c.name)}
+        off={busy}
+        chooserRef={chooserRef}
+        onCancel={() => { setMoveOpen(null); setFocusTo(moveOpen.pair); }}
+        onMove={(t) => go({
+          pair: moveOpen.pair,
+          concept: c.tapestryKey,
+          conceptName: named(c.name),
+          from: m.from.tapestryKey,
+          fromName,
+          to: t.tapestryKey,
+          toName: named(t.name),
+        })}
+      />
+    );
+  };
+
+  // A line's move controls and card, or null for a reader who may not move it or before the moves read is in.
+  const moveFor = controls ? (c) => {
+    const mine = controls[c.tapestryKey] || [];
+    const buttons = mine.length ? (
+      <span className="explorer-concept-controls">
+        {mine.map((m) => {
+          const pair = pairOf(c.tapestryKey, m.from.tapestryKey);
+          const isOpen = !!moveOpen && moveOpen.pair === pair;
+          return (
+            <button
+              key={m.from.tapestryKey}
+              type="button"
+              ref={(el) => { if (el) controlEls.current.set(pair, el); else controlEls.current.delete(pair); }}
+              className={isOpen ? 'explorer-text-control body-small explorer-control-open' : 'explorer-text-control body-small'}
+              aria-expanded={isOpen}
+              aria-label={fill(WORDS.CH127, { name: word, set: named(m.from.name) })}
+              aria-disabled={busy || undefined}
+              onClick={() => moveToggle(c, m)}
+            >
+              {fill(WORDS.CH11, { name: word })}
+            </button>
+          );
+        })}
+      </span>
+    ) : null;
+    return { controls: buttons, card: moveCard(c, mine) };
+  } : null;
+
   let panelNode = null;
   if (shown && panel) {
     const ways = panel.ways.map((w) => {
@@ -252,7 +439,7 @@ export default function WordConcepts({ nodeKey, name, order, onReadStatus, role 
   }
 
   let body;
-  if (data) body = <Rows data={data} rows={rows} states={states} control={shown ? control : null} panel={panelNode} />;
+  if (data) body = <Rows data={data} rows={rows} states={states} control={shown ? control : null} moves={moveFor} panel={panelNode} />;
   else if (read.state === FAILED) body = <FailurePanel title={fill(WORDS.X43, { name: FILLS.wordConcepts })} onTryAgain={read.retry} />;
   else body = <Bars />;
   const heading = <h2 className="h4" tabIndex={-1} ref={titleRef}>{title}</h2>;

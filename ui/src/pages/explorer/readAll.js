@@ -15,7 +15,9 @@ import { failureOf } from '@tapestry/explorerFailure';
  *                                                 retry reads again from nothing; refresh reads again keeping the rows
  *                                                 shown until the new ones are in (tapestry-explorer-change #9: a change
  *                                                 on the Sets tab reads it again with its cards still open)
- *   useReadOne(path, query, pick, onReadStatus)   one answer of a read: { state, value, failure, retry }
+ *   useReadOne(path, query, pick, onReadStatus)   one answer of a read: { state, value, failure, retry, refresh }
+ *                                                 refresh reads again keeping the value shown (tapestry-explorer-change
+ *                                                 #10: the card a move changes)
  */
 
 export const READING = 'reading';
@@ -142,7 +144,8 @@ export function useReadOne(path, query, pick, onReadStatus) {
     setRun((n) => n + 1);
   }, []);
   // The same read again with the card kept drawn: the value stays until the answer lands (ADR
-  // tapestry-explorer-change/0019 Decision 5). A failure shows as it does on a first read.
+  // tapestry-explorer-change/0019 Decision 5; ADR tapestry-explorer-change/0010 Decision 6). A failure shows as it does on
+  // a first read.
   const refresh = useCallback(() => { setRun((n) => n + 1); }, []);
   return { state, value, failure, retry, refresh };
 }

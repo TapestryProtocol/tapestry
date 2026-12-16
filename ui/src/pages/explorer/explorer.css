@@ -3289,3 +3289,76 @@
 .explorer .explorer-set-confirm-row .explorer-confirm-card h3 {
   margin: 0;
 }
+
+/* Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 8): a line of the card "Concepts {name}
+   is an element of" for the owner and admins, its sentence and then "Move {name} to another set" for each set the word
+   may leave; the card "Move {name} out of {set}", or its failure panel, falls under the line at the line's width. */
+.explorer .explorer-concept-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+.explorer .explorer-concept-sentence {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.explorer .explorer-concept-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.explorer .explorer-concept-controls .explorer-text-control {
+  min-height: var(--control-h);
+}
+.explorer .explorer-move-element {
+  box-sizing: border-box;
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: var(--container-prose);
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-move-element-title {
+  margin: 0;
+}
+.explorer .explorer-move-element-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-move-element-failure {
+  box-sizing: border-box;
+  flex-basis: 100%;
+  max-width: var(--container-prose);
+  margin-top: var(--space-2);
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-concept-sentence {
+    flex-basis: 100%;
+  }
+  .explorer .explorer-concept-controls {
+    justify-content: flex-start;
+  }
+  .explorer .explorer-concept-controls .explorer-text-control {
+    min-height: var(--control-h);
+  }
+}
+
+/* Both stories on one line (tapestry-explorer-change #19 with #10): inside the line's text block, "Move {name} to another
+   set" follows the sentence, as PlaceInConcept.dc.html's .pc-text holds it, and "Remove {name} from {concept}" stands
+   after the block; under 1024 px the sentence takes the block's width and the move controls fall under it. */
+.explorer .explorer-place-text > .explorer-concept-sentence {
+  flex: 0 1 auto;
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-place-text > .explorer-concept-sentence {
+    flex-basis: 100%;
+  }
+}

@@ -128,6 +128,18 @@
  * EXPECTED at Test Design for story 9: CL38 to CL44 fail at the first function explorerChange.js does not export yet
  * (setPlaces, setChoices, setOutcome, holdsWords, setBlockedLines, setDeleteRows, strayRows); CW8 at the first id
  * WORDS lacks (CH10).
+ *
+ * Story tapestry-explorer-change #10, "Move an element from one set of a concept to another" (ADR
+ * tapestry-explorer-change/0010 Decisions 2 and 5 to 7; plan
+ * engineering-team/stories/tapestry-explorer-change/10-move-an-element.test-plan.md) adds:
+ *   CL45 moveControls: one control for each set of a line the read lets the word leave with somewhere to go, in the
+ *        line's order; none for a refused link, nowhere to go, a set gone after a refusal, a set with no key, a concept
+ *        the read leaves out; null with no read or a refused node
+ *   CL46 moveOutcome over move-element's answers: moved, same, gate, held, unreached and refused with its code and input
+ *   CL47 moveSentence: CH135 and CH136 (the author cut to 8), filled; null for the rest, which ChangeFailure words
+ *   CW9  WORDS holds CH11 and CH127 to CH136 equal to the words file
+ * EXPECTED at Test Design for story 10: CL45 to CL47 fail at the first function explorerChange.js does not export yet
+ * (moveControls, moveOutcome, moveSentence); CW9 at the first id WORDS lacks (CH11).
  */
 
 const fs = require('fs');
@@ -1494,6 +1506,113 @@ test('CW8: WORDS holds CH10, CH103 to CH126, CH143, CH159 and CH160 equal to the
     if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
   }
   assert(wrong.length === 0, `CW8 (${ADR9} Decision 10): ${wrong.join('; ')}`);
+});
+
+// ── Story 10: move an element from one set of a concept to another ──────────────────────────────────────────────
+
+const ADR10 = 'ADR tapestry-explorer-change/0010';
+const SECRET10 = 'move-element per design D9: the operation\'s own words';
+const SET = (k, name) => ({ tapestryKey: k, name });
+const TO = (k, name, superset = false) => ({ tapestryKey: k, name, superset });
+/** list-node-concepts' concepts for Rover, as the card reads them. */
+const ROVER_CONCEPTS = [
+  { tapestryKey: 'tk-dog', name: 'dog', key: 'dog', sets: [SET('tk-dogs', 'dogs'), SET('tk-fw', 'firmware breeds'), SET('tk-kennel', 'kennel'), SET('tk-show', 'show dogs'), SET(null, 'unkeyed')] },
+  { tapestryKey: 'tk-pet', name: 'pet', key: 'pet', sets: [SET('tk-pets', 'pets')] },
+  { tapestryKey: 'tk-word', name: 'word', key: 'word', sets: [SET('tk-words', 'words')] },
+  { tapestryKey: 'tk-toy', name: 'toy', key: 'toy', sets: [] },
+];
+const DOG_TO = [TO('tk-working', 'working dogs'), TO('tk-show', 'show dogs')];
+/** list-element-moves' answer for Rover. */
+const ROVER_MOVES = {
+  node: 'tk-rover',
+  refused: null,
+  concepts: [
+    { concept: 'tk-dog', superset: 'tk-dogs', moves: [
+      { from: 'tk-dogs', refused: null, author: null, to: DOG_TO },
+      { from: 'tk-fw', refused: 'firmware-membership', author: null, to: [] },
+      { from: 'tk-kennel', refused: null, author: null, to: [] },
+      { from: 'tk-show', refused: null, author: null, to: [TO('tk-dogs', 'dogs', true), TO('tk-working', 'working dogs')] },
+    ] },
+    { concept: 'tk-pet', superset: 'tk-pets', moves: [{ from: 'tk-pets', refused: null, author: null, to: [TO('tk-lap', 'lap pets')] }] },
+    { concept: 'tk-toy', superset: 'tk-toys', moves: [] },
+  ],
+};
+
+test('CL45: moveControls: one control for each set of a line that the read lets the word leave, with somewhere to go, in the line\'s order; none for a refused link, a set with nowhere to go, a set gone after a refusal, a set with no key, a concept the read leaves out; null with no read or a refused node', () => {
+  const moveControls = fn(lib('CL45'), 'moveControls', 'CL45', ADR10);
+  const want = {
+    'tk-dog': [{ from: SET('tk-dogs', 'dogs'), to: DOG_TO }, { from: SET('tk-show', 'show dogs'), to: [TO('tk-dogs', 'dogs', true), TO('tk-working', 'working dogs')] }],
+    'tk-pet': [{ from: SET('tk-pets', 'pets'), to: [TO('tk-lap', 'lap pets')] }],
+    'tk-word': [],
+    'tk-toy': [],
+  };
+  const got = moveControls(ROVER_CONCEPTS, ROVER_MOVES, new Set());
+  assert(same(got, want), `CL45 (${ADR10} Decision 2): firmware breeds is refused, kennel has nowhere to go, the unkeyed set has no key, word's line is no concept the read weighs; got ${show(got)}`);
+  const gone = moveControls(ROVER_CONCEPTS, ROVER_MOVES, new Set(['tk-dog:tk-show']));
+  assert(same(gone['tk-dog'], [want['tk-dog'][0]]) && same(gone['tk-pet'], want['tk-pet']), `a set gone after a refusal ("concept:from") has no control, in that concept alone; got ${show(gone)}`);
+  const asList = moveControls(ROVER_CONCEPTS, ROVER_MOVES, ['tk-pet:tk-pets']);
+  assert(same(asList['tk-pet'], []), `gone may be a list too; got ${show(asList)}`);
+  for (const [what, answer] of [['no read', null], ['a refused node', { node: 'tk-rover', refused: 'made-elsewhere', concepts: [] }], ['an answer with no concepts', { node: 'tk-rover', refused: null }]]) {
+    assert(moveControls(ROVER_CONCEPTS, answer, new Set()) === null, `${what}: null, no control at all; got ${show(moveControls(ROVER_CONCEPTS, answer, new Set()))}`);
+  }
+});
+
+test('CL46: moveOutcome reads move-element\'s answers: moved with its change, same for already-moved, gate, held with its concepts, unreached, refused with its code and input; never the operation\'s words', () => {
+  const moveOutcome = fn(lib('CL46'), 'moveOutcome', 'CL46', ADR10);
+  const { answerOf } = lib('CL46');
+  const done = (data) => answerOf(200, { success: true, data });
+  const C = { id: 'tk-change-1' };
+  const cases = [
+    [done({ outcome: 'moved', node: {}, from: 'tk-show', to: 'tk-dogs', concept: 'tk-dog', change: { ...C, at: 'x', note: SECRET10 } }), { kind: 'moved', change: C }],
+    [done({ outcome: 'moved', change: null }), { kind: 'moved', change: null }],
+    [done({ outcome: 'already-moved', change: null }), { kind: 'same' }],
+    [answerOf(401, { success: false, code: 'sign-in-required' }), { kind: 'gate', status: 401 }],
+    [answerOf(403, { success: false, code: 'not-allowed' }), { kind: 'gate', status: 403 }],
+    [answerOf(409, { success: false, code: 'protected-concept', concepts: ['tk-dog'], error: SECRET10 }), { kind: 'held', concepts: ['tk-dog'] }],
+    [answerOf(500, { success: false, error: SECRET10 }), { kind: 'unreached' }],
+    [answerOf(0, null, 'Failed to fetch'), { kind: 'unreached' }],
+    [answerOf(409, { success: false, code: 'firmware-membership', input: 'node', error: SECRET10 }), { kind: 'refused', code: 'firmware-membership', input: 'node' }],
+    [answerOf(409, { success: false, code: 'author-claim', input: 'node', error: SECRET10 }), { kind: 'refused', code: 'author-claim', input: 'node' }],
+    [answerOf(409, { success: false, code: 'not-in-from', error: SECRET10 }), { kind: 'refused', code: 'not-in-from' }],
+    [done({ outcome: 'something-new' }), { kind: 'refused', code: null }],
+  ];
+  const wrong = [];
+  for (const [a, w] of cases) {
+    const got = moveOutcome(a);
+    if (!same(got, w)) wrong.push(`${show(a).slice(0, 120)} → ${show(got)}, want ${show(w)}`);
+    if (show(got).includes(SECRET10)) wrong.push(`${show(got)} carries the operation's words`);
+  }
+  assert(moveOutcome(null).kind === 'unreached', 'no answer at all is unreached');
+  assert(wrong.length === 0, `CL46 (${ADR10} Decision 5): ${wrong.join('; ')}`);
+});
+
+test('CL47: moveSentence: CH135 for firmware-membership, CH136 for author-claim with the author cut to 8 and "…", filled; null for any other outcome, which ChangeFailure words', () => {
+  const moveSentence = fn(lib('CL47'), 'moveSentence', 'CL47', ADR10);
+  const { WORDS } = wordsModule();
+  const fills = { name: 'Rover', set: 'show dogs', author: '9a410c3d'.padEnd(64, '7') };
+  const wrong = [];
+  const fw = moveSentence({ kind: 'refused', code: 'firmware-membership' }, fills, WORDS);
+  if (fw !== fill(ONE('CH135'), fills)) wrong.push(`firmware-membership → ${show(fw)}`);
+  const claim = moveSentence({ kind: 'refused', code: 'author-claim' }, fills, WORDS);
+  if (claim !== fill(ONE('CH136'), { ...fills, author: '9a410c3d…' })) wrong.push(`author-claim → ${show(claim)}`);
+  for (const o of [{ kind: 'refused', code: 'not-in-from' }, { kind: 'refused', code: null }, { kind: 'held', concepts: ['tk-dog'] }, { kind: 'unreached' }]) {
+    const got = moveSentence(o, fills, WORDS);
+    if (got !== null) wrong.push(`${show(o)} → ${show(got)}, want null`);
+  }
+  assert(wrong.length === 0, `CL47 (${ADR10} Decision 6): ${wrong.join('; ')}`);
+});
+
+test('CW9: WORDS holds CH11 and CH127 to CH136 equal to the words file', () => {
+  const { WORDS } = wordsModule();
+  const ids = ['CH11', ...Array.from({ length: 10 }, (_, i) => `CH${127 + i}`)];
+  const wrong = [];
+  for (const id of ids) {
+    const w = words(id);
+    const want = w.length === 1 ? w[0] : w;
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
+  }
+  assert(wrong.length === 0, `CW9 (${ADR10} Decision 7): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

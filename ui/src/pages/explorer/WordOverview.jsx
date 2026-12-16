@@ -30,6 +30,7 @@ export default function WordOverview() {
           placing={placing}
           refreshPage={refresh}
           deleteWord={deleteWord}
+          author={data.node && data.node.author}
         />
       </div>
     </>

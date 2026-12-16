@@ -86,6 +86,9 @@
  * Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009) adds list-set-links, create-set, link-set,
  * unlink-set and delete-set to S4's addresses. EXPECTED NOW (change #9, pre-implementation): S4's address test fails
  * and names those five, which no Explorer file names yet; the other tests pass.
+ * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010) adds list-element-moves and move-element to S4's
+ * addresses. EXPECTED NOW (change #10, pre-implementation): S4's address test fails and names those two, which no
+ * Explorer file names yet; the other tests pass.
  */
 
 const fs = require('fs');
@@ -185,6 +188,10 @@ const ADDRESSES = [
   // {name} is an element of" sends add-to-concept (listed above) and remove-from-concept through useChange.js (WRITER);
   // its reads, list-concepts with takes, list-sets, describe-concept and list-node-concepts, are listed above.
   '/api/tapestry/graph/remove-from-concept',
+  // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decisions 2 and 5): a writer's word page reads
+  // list-element-moves for which concept lines take "Move {name} to another set", and sends move-element through
+  // useChange.js (WRITER).
+  '/api/tapestry/graph/list-element-moves', '/api/tapestry/graph/move-element',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.
