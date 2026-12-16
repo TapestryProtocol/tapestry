@@ -184,6 +184,10 @@ const ADDRESSES = [
   // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decisions 5 and 8): "New concept" on the whole
   // graph's Concepts table sends create-concept, through useChange.js (WRITER); its box reads lookup-name, listed above.
   '/api/tapestry/graph/create-concept',
+  // Story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decisions 3, 4 and 6): a word's Fields card
+  // reads describe-section, for the owner and an admin alone, whether "Edit {name}'s fields" shows; the form sends
+  // update-node, through useChange.js (WRITER); its other reads, describe-concept and lookup-nodes, are listed above.
+  '/api/tapestry/graph/describe-section', '/api/tapestry/graph/update-node',
   // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decisions 2 and 5): a writer's word page reads
   // list-element-moves for which concept lines take "Move {name} to another set", and sends move-element through
   // useChange.js (WRITER).

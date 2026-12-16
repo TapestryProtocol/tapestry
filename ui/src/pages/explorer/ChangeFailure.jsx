@@ -32,6 +32,9 @@ import { Button } from './ds/Button';
  * `action` (a node, default null) stands after the sentence, such as CH291 when a concept was deleted after its rename
  * form opened; a given `sentence` may be a node, such as one with a key in mono (story tapestry-explorer-change #11; ADR
  * tapestry-explorer-change/0011 Decision 6).
+ * `onSaveAnyway`, given with a `fields` answer, draws "Save anyway" (CH46) as a secondary button at the panel's end, as
+ * FieldProblems.dc.html draws it: the edit of a word's fields resends its change with tolerate (story
+ * tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decision 8).
  * `off` holds "Try again" aria-disabled while the call it sent is out, so a reader hears that it is going and focus stays
  * on it (story tapestry-explorer-change #10, review 1); the caller still ignores the press. Off by default.
  */
@@ -84,7 +87,7 @@ export function ProblemLines({ id, lines, tail = null }) {
   );
 }
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, children = null, off = false }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, children = null, onSaveAnyway = null, off = false }) {
   if (!answer) return null;
   let sentence = null;
   let more = null;
@@ -110,6 +113,7 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
       <p className="body-small">{sentence}</p>
       {action}
       {more}
+      {onSaveAnyway && answer.kind === 'fields' ? <div><Button variant="secondary" type="button" onClick={onSaveAnyway}>{WORDS.CH46}</Button></div> : null}
       {children}
     </div>
   );

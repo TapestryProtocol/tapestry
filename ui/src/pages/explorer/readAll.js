@@ -15,7 +15,11 @@ import { failureOf } from '@tapestry/explorerFailure';
  *                                                 retry reads again from nothing; refresh reads again keeping the rows
  *                                                 shown until the new ones are in (tapestry-explorer-change #9: a change
  *                                                 on the Sets tab reads it again with its cards still open)
- *   useReadOne(path, query, pick, onReadStatus)   one answer of a read: { state, value, failure, retry, refresh }
+ *   useReadOne(path, query, pick, onReadStatus, { again })
+ *                                                 one answer of a read: { state, value, failure, retry, refresh }. A
+ *                                                 path of null reads nothing. `again`, when it changes, reads again and
+ *                                                 keeps the old value until the new one comes (ADR tapestry-explorer-change/
+ *                                                 0020 Decision 7: a page shown again after a save, with no skeleton).
  *                                                 refresh reads again keeping the value shown (tapestry-explorer-change
  *                                                 #10: the card a move changes)
  */
@@ -110,7 +114,7 @@ export function useReadAll(path, query, field, onReadStatus) {
   return { state, rows, data, failure, retry, refresh };
 }
 
-export function useReadOne(path, query, pick, onReadStatus) {
+export function useReadOne(path, query, pick, onReadStatus, { again = null } = {}) {
   const [state, setState] = useState(READING);
   const [value, setValue] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -120,6 +124,7 @@ export function useReadOne(path, query, pick, onReadStatus) {
   const picker = useRef(pick);
   picker.current = pick;
   useEffect(() => {
+    if (!path) return undefined;
     let live = true;
     (async () => {
       const res = await readPageResult(path, Object.fromEntries(new URLSearchParams(asked)), null);
@@ -136,7 +141,7 @@ export function useReadOne(path, query, pick, onReadStatus) {
       setState(IN);
     })();
     return () => { live = false; };
-  }, [path, asked, run, onReadStatus]);
+  }, [path, asked, run, again, onReadStatus]);
   const retry = useCallback(() => {
     setState(READING);
     setValue(null);

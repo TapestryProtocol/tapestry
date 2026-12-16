@@ -189,7 +189,7 @@ export default function RenameConceptForm({ concept, onReadStatus, onRenamed, on
       ) : (
         <div className="explorer-change-row">
           <label htmlFor={id('name')} className="body-small explorer-field-label">
-            {WORDS.X127[0]} <span className="explorer-field-required">{WORDS.CH16}</span>
+            {WORDS.X127[0]} <span className="explorer-field-required">{WORDS.CH16[0]}</span>
           </label>
           <div className="explorer-change-control">
             <input
@@ -214,7 +214,7 @@ export default function RenameConceptForm({ concept, onReadStatus, onRenamed, on
       )}
       <div className="explorer-change-row">
         <label htmlFor={id('plural')} className="body-small explorer-field-label">
-          {WORDS.CH144} <span className="explorer-field-required">{WORDS.CH16}</span>
+          {WORDS.CH144} <span className="explorer-field-required">{WORDS.CH16[0]}</span>
         </label>
         <div className="explorer-change-control">
           <input

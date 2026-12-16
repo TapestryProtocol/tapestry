@@ -94,6 +94,18 @@
  *   conceptDeleteRows(data)                     the confirm card's list: core nodes, relationships, properties, tags
  *   conceptBlockedRows(reasons, concept, WORDS) one row a reason: { template, values, first, control }
  *
+ * Story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decisions 4 to 6) adds editing a word:
+ *   shortKey(pubkey)                            a public key's first 8 characters and "…"
+ *   sectionEdit(answer, WORDS)                  from graph describe-section's answer: { control: true, form:
+ *                                               { renamable, sentence, nameLine } } or { control: false, why }; why is
+ *                                               CH250 or CH251 in runs, or null
+ *   editRows({ properties, schema, sectionKey,  the edit form's rows: slug, name, description, then each field the JSON
+ *     section, readOnly })                      Schema names in the section; input null for a read-only row
+ *   editSlug(sectionSlug, openingName, typedName)  the slug a save will leave, by update-node's renamedJson rule
+ *   editFieldsOf(rows, opening, values)         update-node's fields: only what changed; null for a field emptied
+ *   editInputs({ node, concept, rows, opening,  update-node's body: node, concept, name when renamed, fields, and
+ *     values, openingName, typedName, renamable, tolerate })  tolerate from "Save anyway" only
+ *
  * The problem lines are the design guide's table. src/lib/explorerWords.js holds the same sentences as PROBLEM_LINES for
  * the words test; both are held to the guide by test/tapestry-explorer-change-lib.test.js (CL8, CW3). The limit words,
  * which the guide leaves "in words", are the test plan's, accepted at its gate.
@@ -227,7 +239,7 @@ const GATE_CODES = ['sign-in-required', 'not-allowed'];
 
 /**
  * { kind: 'done', data } | { kind: 'gate', status } | { kind: 'fields', code, problems } | { kind: 'held' } |
- * { kind: 'unreached' } | { kind: 'refused', code, input?, holder? }. No kind carries the operation's error text. A
+ * { kind: 'unreached' } | { kind: 'refused', code, input?, holder?, concepts? }. No kind carries the operation's error text. A
  * refusal's `input` is passed when it is text, and `holder` ({ tapestryKey, name, key }) when it is an object (ADR
  * tapestry-explorer-change/0015 Decision 4).
  */
@@ -249,6 +261,9 @@ function answerOf(status, body, networkError) {
   if (b && typeof b.input === 'string') refused.input = b.input;
   if (b && isObject(b.step) && Number.isInteger(b.step.index) && typeof b.step.op === 'string') refused.step = { index: b.step.index, op: b.step.op };
   if (b && isObject(b.holder)) refused.holder = { tapestryKey: b.holder.tapestryKey, name: b.holder.name, key: b.holder.key };
+  // name-in-use names the concept where the name is in use, by its tapestryKey (story tapestry-explorer-change #20; ADR
+  // tapestry-explorer-change/0020 Decision 8): the edit's CH49 names that concept.
+  if (b && Array.isArray(b.concepts)) refused.concepts = b.concepts.filter((c) => typeof c === 'string');
   return refused;
 }
 
@@ -1238,6 +1253,138 @@ function conceptBlockedRows(reasons, concept, WORDS) {
   return out;
 }
 
+// ── editing a word (story tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decisions 4 to 6) ──
+
+/** A public key's first 8 characters and "…" (CH21, CH22, CH250). */
+function shortKey(pubkey) {
+  return `${String(pubkey || '').slice(0, 8)}…`;
+}
+
+/**
+ * Whether a word's page shows "Edit {name}'s fields" (CH3), from graph describe-section's answer (Decision 4). With
+ * fields yes: { control: true, form: { renamable, sentence, nameLine } }, the sentence under the title CH21 (another
+ * author's) or CH252 (firmware's), the line under a plain name CH22 or CH253, each in runs. Else { control: false, why }:
+ * CH250 for a section only the author's letter holds, CH251 for one only firmware's file holds, each in runs; null for
+ * every other answer, a person node's and a placeholder's (owner decision 4), and no answer.
+ */
+function sectionEdit(answer, WORDS) {
+  const none = { control: false, why: null };
+  if (!isObject(answer)) return none;
+  const node = isObject(answer.node) ? answer.node : {};
+  const name = node.name || (isObject(answer.section) && typeof answer.section.name === 'string' ? answer.section.name : '');
+  const key = shortKey(node.author);
+  const conceptKey = isObject(answer.concept) && answer.concept.key ? answer.concept.key : '';
+  if (answer.fields === 'yes') {
+    if (answer.whose === 'person' || answer.whose === 'placeholder') return none;
+    const renamable = answer.rename === 'yes';
+    let sentence = null;
+    let nameLine = null;
+    if (answer.whose === 'author') {
+      sentence = fillRuns(WORDS.CH21, { name, 'public key': key }, ['public key']);
+      if (!renamable) nameLine = fillRuns(WORDS.CH22, { name, 'public key': key }, ['public key']);
+    } else if (answer.whose === 'firmware') {
+      sentence = fillRuns(WORDS.CH252, { name });
+      if (!renamable) nameLine = fillRuns(WORDS.CH253, { name });
+    }
+    return { control: true, form: { renamable, sentence, nameLine } };
+  }
+  if (answer.fields === 'not-own-node') return { control: false, why: fillRuns(WORDS.CH250, { name, 'public key': key, 'concept key': conceptKey }, ['public key', 'concept key']) };
+  if (answer.fields === 'firmware-node') return { control: false, why: fillRuns(WORDS.CH251, { name, 'concept key': conceptKey }, ['concept key']) };
+  return none;
+}
+
+/** The rows every edit opens with, before the JSON Schema's other fields. */
+const EDIT_FIRST = ['slug', 'name', 'description'];
+const isLink = (v) => typeof v === 'string' && v.startsWith('tapestry:');
+
+/**
+ * The edit form's rows (Decision 5): slug, name, description, then each field the JSON Schema names in the section, in
+ * its order. Each is formFields-like, { field, label, input, required, description, examples, enumerates }, with input
+ * null for a row that stands as the card reads it: the slug; an object or a list; a tapestry: value in a field that is
+ * not a chooser; a property whose values come from a set (enumerates with no concept); and each field named in
+ * readOnly, those firmware's form of an ENUMERATES link fills (describe-section's firmwareEnumerated). A field the JSON
+ * Schema names with no property node takes the input its schema type gives. Name is always required.
+ */
+function editRows({ properties, schema, sectionKey, section, readOnly } = {}) {
+  const sec = sectionOf(schema, sectionKey);
+  const required = new Set(sec && Array.isArray(sec.required) ? sec.required : []);
+  const fieldSchemas = sec && isObject(sec.properties) ? sec.properties : {};
+  const values = isObject(section) ? section : {};
+  const fixed = new Set(Array.isArray(readOnly) ? readOnly : []);
+  const props = new Map();
+  for (const p of Array.isArray(properties) ? properties : []) {
+    if (p && typeof p.name === 'string' && Array.isArray(p.path) && p.path.length === 1 && !props.has(p.name)) props.set(p.name, p);
+  }
+  const fields = [...EDIT_FIRST, ...Object.keys(fieldSchemas).filter((x) => !EDIT_FIRST.includes(x))];
+  return fields.map((field) => {
+    const fieldSchema = isObject(fieldSchemas[field]) ? fieldSchemas[field] : {};
+    const prop = props.get(field) || { name: field, type: firstType(fieldSchema.type || 'string') };
+    let input = field === 'slug' ? null : field === 'name' ? 'text' : inputOf(prop, fieldSchema);
+    const value = values[field];
+    if (input && (isObject(value) || Array.isArray(value))) input = null;
+    if (input && input !== 'chooser' && isLink(value)) input = null;
+    if (input && prop.enumerates && !(typeof prop.enumerates.concept === 'string' && prop.enumerates.concept)) input = null;
+    if (input && fixed.has(field)) input = null;
+    const description = typeof fieldSchema.description === 'string' && fieldSchema.description ? fieldSchema.description : (typeof prop.description === 'string' && prop.description ? prop.description : null);
+    return {
+      field,
+      label: field,
+      input,
+      required: field === 'name' || required.has(field),
+      description,
+      examples: Array.isArray(fieldSchema.examples) && fieldSchema.examples.length ? fieldSchema.examples : null,
+      enumerates: input === 'chooser' ? prop.enumerates : null,
+    };
+  });
+}
+
+/**
+ * The slug a save will leave (Decision 5; _elements.js's renamedJson): the section's, or the opening name's slug when it
+ * has none, while the name is unchanged; during a rename the typed name's slug only where the section held the slug the
+ * opening name gave (or none), else the section's unchanged.
+ */
+function editSlug(sectionSlug, openingName, typedName) {
+  const was = slugOf(openingName);
+  const held = typeof sectionSlug === 'string' && sectionSlug ? sectionSlug : null;
+  if (cleanText(typedName) === cleanText(openingName)) return held || was;
+  if (!held || held === was) return slugOf(typedName);
+  return held;
+}
+
+const jsonText = (v) => JSON.stringify(v === undefined ? null : v);
+const hasValue = (o, f) => isObject(o) && Object.prototype.hasOwnProperty.call(o, f) && o[f] !== null && o[f] !== undefined && o[f] !== '';
+
+/**
+ * update-node's fields from the edit (Decision 6): for each row with an input, name and slug aside, nothing when its
+ * value, normalized as fieldsOf normalizes it, equals the opening value as JSON; null when it was emptied or cleared and
+ * the opening value was set (the field taken out); the normalized value otherwise.
+ */
+function editFieldsOf(rows, opening, values) {
+  const given = isObject(values) ? values : {};
+  const out = {};
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || !row.input || FROM_NAME.includes(row.field)) continue;
+    if (!Object.prototype.hasOwnProperty.call(given, row.field)) continue;
+    const sent = fieldsOf([row], { [row.field]: given[row.field] });
+    if (!Object.prototype.hasOwnProperty.call(sent, row.field)) {
+      if (hasValue(opening, row.field)) out[row.field] = null;
+      continue;
+    }
+    const was = isObject(opening) ? opening[row.field] : undefined;
+    if (jsonText(sent[row.field]) !== jsonText(was)) out[row.field] = sent[row.field];
+  }
+  return out;
+}
+
+/** update-node's body for the edit (Decision 6): a name only when renamable and changed once cleaned. */
+function editInputs({ node, concept, rows, opening, values, openingName, typedName, renamable, tolerate } = {}) {
+  const out = { node, concept };
+  if (renamable && cleanText(typedName) !== cleanText(openingName)) out.name = cleanText(typedName);
+  out.fields = editFieldsOf(rows, opening, values);
+  if (tolerate === true) out.tolerate = true;
+  return out;
+}
+
 // ── Story tapestry-explorer-change #10: moving an element from one set of a concept to another ──────────────────────
 
 const keyedSet = (k) => typeof k === 'string' && k !== '' && k !== '{}';
@@ -1313,5 +1460,6 @@ module.exports = {
   conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine,
   conceptControls, renameDiff, renameLabel, keyLine, renameBox, renameToast, renameRefusalPlace,
   conceptDeleteOutcome, conceptDeleteRows, conceptBlockedRows,
+  shortKey, sectionEdit, editRows, editSlug, editFieldsOf, editInputs,
   moveControls, moveOutcome, moveSentence, MOVE_FIXED,
 };
