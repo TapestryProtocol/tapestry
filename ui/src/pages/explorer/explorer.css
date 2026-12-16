@@ -3361,4 +3361,8 @@
   .explorer .explorer-place-text > .explorer-concept-sentence {
     flex-basis: 100%;
   }
+  /* The first "Move" stands flush with the sentence and with "Remove", as the guide's narrow rule has it (review 2, R2.2). */
+  .explorer .explorer-place-text .explorer-concept-controls .explorer-text-control:first-child {
+    padding-left: 0;
+  }
 }

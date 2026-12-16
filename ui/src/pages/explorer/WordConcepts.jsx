@@ -237,6 +237,10 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
         const t = takeOutToast(d, { name: word, concept, conceptKey: line.tapestryKey });
         toast.show({ ...t, runs: fillRuns(t.template, { ...t.values, name: word }), change: t.change ? link({ node: t.change.id }, { name: WORDS.CH34 }) : null });
       }
+      // The word left that concept, so its move card or move panel goes with the line, and does not come back open if the
+      // word is put back in the concept during the visit (review 2, R2.3).
+      setMoveOpen((o) => (o && o.concept === line.tapestryKey ? null : o));
+      setMovePanel((m) => (m && m.ctx.concept === line.tapestryKey ? null : m));
       focusAfter('title');
       readAgain();
       return;
@@ -360,7 +364,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
             title={fill(WORDS.CH134, { name: word, set: movePanel.ctx.fromName })}
             sentence={movePanel.sentence}
             onTryAgain={() => { if (lastMove.current) go(lastMove.current); }}
-            off={moveOff}
+            off={busy}
           />
         </div>
       );
@@ -428,7 +432,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
       }
       if (w.do === 'add') return <span key="add">{addControl('panel', null)}</span>;
       if (w.do === 'delete') return <span key="delete">{deleteControl()}</span>;
-      if (w.do === 'try-again') return <Button key="retry" variant="secondary" type="button" onClick={() => { takeOut(panel.line); }}>{WORDS.X33}</Button>;
+      if (w.do === 'try-again') return <Button key="retry" variant="secondary" type="button" aria-disabled={off} onClick={() => { takeOut(panel.line); }}>{WORDS.X33}</Button>;
       return <TechnicalDetails key="details" detail={w.code} />;
     });
     panelNode = (
@@ -456,7 +460,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
           current={rows.filter((c) => !RESERVED_KEYS.includes(c.key)).map((c) => named(c.name))}
           send={add.send}
           sending={add.sending}
-          locked={remove.sending}
+          locked={remove.sending || moveOff}
           onAdded={onAdded}
           onCancel={() => toggle(openBy)}
           onReadStatus={onReadStatus}

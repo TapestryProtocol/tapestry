@@ -111,7 +111,9 @@ export default function PlaceAddCard({ nodeKey, name, node, lineKeys, current, s
     setInfo(null);
   };
 
+  // A press while the card is locked (another change of the word's card goes) or while the add goes does nothing.
   const go = async (inputs) => {
+    if (off) return;
     last.current = inputs;
     const a = await send(inputs);
     if (!a) return;
@@ -139,7 +141,7 @@ export default function PlaceAddCard({ nodeKey, name, node, lineKeys, current, s
     const p = addRefusal(answer, { name, concept: conceptName });
     const ways = p.ways.map((w) => {
       if (w.do === 'open') return <Link key="open" {...link({ node: w.node }, { name })} className="explorer-text-control body-small">{fill(WORDS.CH234, { name })}</Link>;
-      if (w.do === 'try-again') return <Button key="retry" variant="secondary" type="button" onClick={() => { go(last.current); }}>{WORDS.X33}</Button>;
+      if (w.do === 'try-again') return <Button key="retry" variant="secondary" type="button" aria-disabled={off || undefined} onClick={() => { go(last.current); }}>{WORDS.X33}</Button>;
       return <TechnicalDetails key="details" detail={w.code} />;
     });
     failure = <ChangeFailure answer={answer} title={p.title} sentence={<Runs of={fillRuns(p.sentence)} />} ways={ways} titleRef={panelRef} />;
