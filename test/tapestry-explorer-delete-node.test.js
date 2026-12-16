@@ -236,6 +236,9 @@ function defaultAnswer(G, call) {
     if (!c) return refused(404, 'unknown-concept');
     return ok({ node: wd.node, concept: { tapestryKey: c.tapestryKey, name: c.name, key: c.name }, keptIn: 'json-tag', whose: 'own', fields: 'no-section', rename: 'yes', section: null });
   }
+  // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 2): a writer's word page reads
+  // list-element-moves; here no set may be left, so the card draws no move control.
+  if (call.kind === 'moves') return ok({ node: q.get('node'), refused: null, concepts: [] });
   if (call.kind === 'dry' || call.kind === 'delete') return deleteAnswer(G, call);
   return R500;
 }
@@ -248,6 +251,7 @@ function kindOf(op, q, method, body) {
     'list-validation-nodes': 'word', 'list-node-concepts': 'nodeConcepts', 'list-node-fields': 'fields', 'describe-non-word': 'nonWord',
     'describe-properties': 'advanced', 'describe-part': 'part', 'list-elements': 'elements', 'check-elements': 'marks',
     'describe-section': 'section',
+    'list-element-moves': 'moves',
   }[op] || null;
 }
 

@@ -16,10 +16,12 @@ import { failureOf } from '@tapestry/explorerFailure';
  *                                                 shown until the new ones are in (tapestry-explorer-change #9: a change
  *                                                 on the Sets tab reads it again with its cards still open)
  *   useReadOne(path, query, pick, onReadStatus, { again })
- *                                                 one answer of a read: { state, value, failure, retry }. A path of
- *                                                 null reads nothing. `again`, when it changes, reads again and keeps
- *                                                 the old value until the new one comes (ADR tapestry-explorer-change/
- *                                                 0010 Decision 7: a page shown again after a save, with no skeleton)
+ *                                                 one answer of a read: { state, value, failure, retry, refresh }. A
+ *                                                 path of null reads nothing. `again`, when it changes, reads again and
+ *                                                 keeps the old value until the new one comes (ADR tapestry-explorer-change/
+ *                                                 0010 Decision 7: a page shown again after a save, with no skeleton).
+ *                                                 refresh reads again keeping the value shown (tapestry-explorer-change
+ *                                                 #10: the card a move changes)
  */
 
 export const READING = 'reading';
@@ -146,5 +148,7 @@ export function useReadOne(path, query, pick, onReadStatus, { again = null } = {
     setFailure(null);
     setRun((n) => n + 1);
   }, []);
-  return { state, value, failure, retry };
+  // Reads again keeping the value shown until the new one is in (ADR tapestry-explorer-change/0010 Decision 6).
+  const refresh = useCallback(() => { setRun((n) => n + 1); }, []);
+  return { state, value, failure, retry, refresh };
 }

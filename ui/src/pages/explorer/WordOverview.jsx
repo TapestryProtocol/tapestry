@@ -19,7 +19,14 @@ export default function WordOverview() {
       <WordFields nodeKey={nodeKey} data={data} seen={seen} check={check} onReadStatus={onReadStatus} role={role} version={version} refreshWord={refreshWord} />
       <div className="explorer-word-cards">
         <ValidationNodes nodes={data.validationNodes} concepts={data.concepts} seen={seen} check={check} />
-        <WordConcepts nodeKey={nodeKey} name={data.node && data.node.name} order={data.concepts} onReadStatus={onReadStatus} />
+        <WordConcepts
+          nodeKey={nodeKey}
+          name={data.node && data.node.name}
+          author={data.node && data.node.author}
+          order={data.concepts}
+          role={role}
+          onReadStatus={onReadStatus}
+        />
       </div>
     </>
   );

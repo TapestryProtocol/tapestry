@@ -114,7 +114,7 @@ export default function SetWhere({
     } else if (panel.code === 'firmware-link') sentence = fill(WORDS.CH120, values);
     else if (panel.code === 'peer-link') sentence = fill(WORDS.CH121, { ...values, author: cut8(row.author) });
     body = (
-      <ChangeFailure answer={panel.answer} concept={panel.concept} name={name} title={fill(WORDS.CH118, { name })} sentence={sentence} onTryAgain={retry}>
+      <ChangeFailure answer={panel.answer} concept={panel.concept} name={name} title={fill(WORDS.CH118, { name })} sentence={sentence} onTryAgain={retry} off={busy}>
         {more}
       </ChangeFailure>
     );
