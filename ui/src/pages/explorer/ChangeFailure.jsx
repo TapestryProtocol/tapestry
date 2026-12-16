@@ -28,6 +28,19 @@ import { Button } from './ds/Button';
  * The form of a new concept gives `sentence` with a `refused` answer, so it takes CH54's place and drops the CH53 disclosure, such as
  * CH156 for key-in-use (story tapestry-explorer-change #15; ADR
  * tapestry-explorer-change/0015 Decision 9).
+ *
+ * `ways`, the controls a panel with words of its own offers, stand in a row under its sentence, such as "Open the other
+ * {name}" (CH234); `titleRef` makes the title take focus (story tapestry-explorer-change #19; ADR
+ * tapestry-explorer-change/0019 Decisions 8 and 10).
+ *
+ * `action` (a node, default null) stands after the sentence, such as CH291 when a concept was deleted after its rename
+ * form opened; a given `sentence` may be a node, such as one with a key in mono (story tapestry-explorer-change #11; ADR
+ * tapestry-explorer-change/0011 Decision 6).
+ * `onSaveAnyway`, given with a `fields` answer, draws "Save anyway" (CH46) as a secondary button at the panel's end, as
+ * FieldProblems.dc.html draws it: the edit of a word's fields resends its change with tolerate (story
+ * tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decision 8).
+ * `off` holds "Try again" aria-disabled while the call it sent is out, so a reader hears that it is going and focus stays
+ * on it (story tapestry-explorer-change #10, review 1); the caller still ignores the press. Off by default.
  */
 
 /**
@@ -78,7 +91,7 @@ export function ProblemLines({ id, lines, tail = null }) {
   );
 }
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, children = null }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, ways = null, titleRef = null, children = null, onSaveAnyway = null, off = false }) {
   if (!answer) return null;
   let sentence = null;
   let more = null;
@@ -93,16 +106,19 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
     sentence = boldWords(fill(WORDS.CH47[0], { concept }));
   } else if (answer.kind === 'unreached') {
     sentence = WORDS.CH52[0];
-    more = <Button variant="secondary" type="button" onClick={onTryAgain}>{WORDS.X33}</Button>;
+    more = <Button variant="secondary" type="button" aria-disabled={off || undefined} onClick={onTryAgain}>{WORDS.X33}</Button>;
   } else {
     sentence = WORDS.CH54;
     more = <TechnicalDetails detail={answer.code || 'unknown'} />;
   }
   return (
     <div role="alert" className="explorer-failure explorer-change-failure">
-      <p className="explorer-failure-title body">{Array.isArray(title) ? <Runs of={title} /> : boldWords(title)}</p>
+      <p className="explorer-failure-title body" ref={titleRef} tabIndex={titleRef ? -1 : undefined}>{Array.isArray(title) ? <Runs of={title} /> : boldWords(title)}</p>
       <p className="body-small">{sentence}</p>
+      {action}
       {more}
+      {ways && ways.length ? <div className="explorer-failure-actions">{ways}</div> : null}
+      {onSaveAnyway && answer.kind === 'fields' ? <div><Button variant="secondary" type="button" onClick={onSaveAnyway}>{WORDS.CH46}</Button></div> : null}
       {children}
     </div>
   );

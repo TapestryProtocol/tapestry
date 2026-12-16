@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { conceptPath } from '@tapestry/explorerAddress';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
@@ -11,6 +11,7 @@ import NoNode from './NoNode';
 import NotFound from './NotFound';
 import { Bars } from './Reading';
 import { Card } from './ds/Card';
+import ConceptHead from './ConceptHead';
 import Tabs from './Tabs';
 import { failureOf, readAnswer, readPageResult } from './readAll';
 import { useTrailLinks } from './useTrail';
@@ -31,6 +32,11 @@ import { useTrailLinks } from './useTrail';
  *
  * Once its read answers, the page reports its node to the trail (ADR tapestry-explorer-connections/0001 Decision 4):
  * its name, the resolve read's for a node of another kind, or that the graph holds none for X49.
+ *
+ * The page read asks identity: true, so a concept's head (ConceptHead) shows "Rename {concept}" and "Delete
+ * {concept}…" from its facts (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011 Decisions 1, 2
+ * and 6). Renamed, the page patches its row with the answer's names at once, reads again quietly (the head stays drawn
+ * and a failed re-read changes nothing), and raises `version`, which remounts the tab in view so it reads again.
  */
 
 const LIST = '/api/tapestry/graph/list-concepts';
@@ -50,6 +56,9 @@ function OneConcept({ conceptKey }) {
   // { outcome, key, row }: outcome 'reading', 'refused', 'failed' or one of pageOutcome's.
   const [page, setPage] = useState({ outcome: 'reading', key: conceptKey, row: null });
   const [pageRun, setPageRun] = useState(1);
+  // A quiet re-read after a rename: the head stays drawn, and only a concept's answer replaces the row.
+  const quiet = useRef(false);
+  const [version, setVersion] = useState(0);
   // The name of a node of another kind: { state: 'reading' | 'in' | 'failed', name }.
   const [other, setOther] = useState({ state: 'reading', name: null });
   const [otherRun, setOtherRun] = useState(0);
@@ -59,11 +68,18 @@ function OneConcept({ conceptKey }) {
 
   useEffect(() => {
     let live = true;
-    setPage({ outcome: 'reading', key: conceptKey, row: null, failure: null });
+    const still = quiet.current;
+    quiet.current = false;
+    if (!still) setPage({ outcome: 'reading', key: conceptKey, row: null, failure: null });
     (async () => {
-      const { status, body, error } = await readAnswer(LIST, { concept: conceptKey, pov: 'everyone' });
+      const { status, body, error } = await readAnswer(LIST, { concept: conceptKey, pov: 'everyone', identity: 'true' });
       if (!live) return;
       const outcome = pageOutcome(status, body);
+      if (still) {
+        if (outcome === 'concept') setPage({ outcome, key: conceptKey, row: body.data.concepts[0], failure: null });
+        else if (outcome === 'refused') onReadStatus(status);
+        return;
+      }
       if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, key: conceptKey, row: null, failure: null }); return; }
       const row = outcome === 'concept' || outcome === 'no-superset' ? body.data.concepts[0] : null;
       const failure = outcome === 'failed' ? failureOf(status, body, error) : null;
@@ -95,6 +111,14 @@ function OneConcept({ conceptKey }) {
     setPage({ outcome: 'reading', key: conceptKey, row: null });
     setPageRun((n) => n + 1);
   }, [conceptKey]);
+  // Renamed: the answer's names at once, then a quiet re-read and the tab in view afresh.
+  const renamed = useCallback((data) => {
+    const names = data && data.concept && data.concept.names ? data.concept.names : null;
+    if (names) setPage((p) => (p.row ? { ...p, row: { ...p.row, name: names.singular || p.row.name, names: { ...(p.row.names || {}), ...names } } } : p));
+    quiet.current = true;
+    setPageRun((n) => n + 1);
+    setVersion((n) => n + 1);
+  }, []);
   const resolveAgain = useCallback(() => {
     setOther({ state: 'reading', name: null });
     setOtherRun((n) => n + 1);
@@ -157,13 +181,9 @@ function OneConcept({ conceptKey }) {
   } else if (activePage.outcome === 'concept') {
     body = (
       <>
-        <div className="explorer-head">
-          <KindLine kind={WORDS.K3.kind} />
-          <h1 className="h2">{title}</h1>
-          <p className="body-small explorer-sentence">{WORDS.K3.sentence}</p>
-        </div>
+        <ConceptHead row={row} conceptKey={conceptKey} role={role} onReadStatus={onReadStatus} onRenamed={renamed} />
         <Tabs conceptKey={conceptKey} title={title} />
-        <Outlet context={context} />
+        <Outlet key={version} context={context} />
       </>
     );
   }

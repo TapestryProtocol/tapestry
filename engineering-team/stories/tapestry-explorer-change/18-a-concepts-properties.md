@@ -1,6 +1,6 @@
 # Story 18: A concept's properties: add, change and remove one
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
@@ -88,19 +88,20 @@ The design round (Loom A12.1) gave this task its control, its place and one stri
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0018-a-concepts-properties.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-change/18-a-concepts-properties.md` (round 3, PASS)
 
 ## Deviations
 
 Small judgment calls made in Implementation (ADR 0018), one line each:
 
 - **Renumbered from story 8 and ADR 0008.** Staging's relationships work holds story 8, ADR 0008 and the words test CW7, so this story became 18, its ADR 0018, and its words test CW8. The words ids and the guide's decisions 25 to 29 kept their numbers then; see the next line for the words.
-- **CH7, CH51 and CH109 added to the words module.** The ADR lists them "as they stand", but this branch's `explorerWords.js` had no string for any of the three. Each was copied from the words file word for word.
+- **CH7, CH51 and CH109 added to the words module.** The ADR lists them "as they stand", but this branch's `explorerWords.js` had no string for any of the three. Each was copied from the words file word for word. Review 2: staging's sets story (story 9) has since given CH109 the same string, so this story's copy was deleted and the module now holds the sets story's CH109 alone. Likewise CH51, which staging's edit-a-word (story 20) also added with the same string: the module now holds story 20's CH51 alone.
 - **CH194's `{place}` from FILLS.** "at the top level" and "under {group}" stand in FILLS as `propertyTopLevel` and `propertyUnder`, so the page retypes no words.
 - **The property forms' radio rules stand early in `explorer.css`.** Their gap and input rules sit just before the shared `.explorer-radio` rule. Being more specific, they still win in the property forms. They cannot stand in the appended block: everything after `.explorer-delete-control` must use tokens alone (story 7's DN12), and the input's `accent-color` is `rgb(var(--brand-primary))`.
 - **A radio label's words stand in one span.** Without it, the label's 8 px flex gap also fell inside "text (string)" around the mono word. Found in the browser check.
 - **The table keeps its last read on screen while it reads again**, so a change's re-read does not blank the rows. A writer's describe-concept and describe-properties reads go through `readPageResult`, since only a writer needs them.
 - **The focus target after a change is held in a ref, not in state**, so setting it does not re-render the page and focus never lands on an element from an older render.
-- **"Change {property}" is CH195, and the words test is CW9** (review 1, after merging staging). The sets story (story 9) took CH160 for a set's "already-unlinked" toast and named its words test CW8, on its own branch. This story's row moved to CH195, the next id free in its range, with the same string, and its test to CW9. Provisional: the owner has not yet agreed to the move.
+- **"Change {property}" is CH195, and the words test is CW10** (review 1, after merging staging). The sets story (story 9) took CH160 for a set's "already-unlinked" toast and named its words test CW8, on its own branch. This story's row moved to CH195, the next id free in its range, with the same string, and its test to CW9. Review 2: staging's move-an-element (story 10) had named its words test CW9, so this story's became CW10. The owner approved the move on 2026-12-15.
 - **One rowAfter contract, the sets story's** (review 1). `ExplorerTable`'s `rowAfter(row, colSpan)` returns the whole row, as story 9 built it. PropertiesTable draws its own `tr.explorer-row-card` with one cell spanning `colSpan`.
 - **A change's late answer leaves a newer card alone** (review 1, non-blocking 2). If the reader opened another card while a change was out, the answer still toasts and reads again, but closes nothing and moves no focus.
+- **The Properties board is 16 on the shared canvas** (after merging staging). This story's design set it as board 13. On their own branches, staging's EditWord board (story 20) took 13 and the same place, RenameDeleteConcept (story 11) took 14, and PlaceInConcept (story 19) took 15. So Properties became 15 after review 2, then 16, beside board 15 in the row that board starts (x 1520, y 4920), last in the canvas's order. The wireframes README says so.

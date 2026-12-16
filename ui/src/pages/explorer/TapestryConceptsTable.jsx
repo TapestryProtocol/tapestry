@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { choiceOf, choiceCounts, countText, sitsUnderParts, sitsUnderText } from '@tapestry/explorerConcepts';
@@ -32,6 +32,16 @@ export default function TapestryConceptsTable() {
   const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
+  // A concept deleted from its page opens this card with { focus: 'concepts-head' }: its head takes focus once for that
+  // move (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011 Decision 10).
+  const head = useRef(null);
+  const headFor = useRef(null);
+  const focusHead = !!location.state && location.state.focus === 'concepts-head';
+  useEffect(() => {
+    if (!focusHead || headFor.current === location.key || !head.current) return;
+    headFor.current = location.key;
+    head.current.focus();
+  });
   const [captionOn, setCaptionOn] = useState(false);
   useEffect(() => { setCaptionOn(true); }, []);
 
@@ -134,7 +144,7 @@ export default function TapestryConceptsTable() {
 
   return (
     <Card className="explorer-table-card">
-      <p className="explorer-table-head body-small">{WORDS.CP1}</p>
+      <p ref={head} tabIndex={-1} className="explorer-table-head body-small">{WORDS.CP1}</p>
       <p role="status" className="explorer-status body-small">
         {captionOn && isLoading ? fill(WORDS.X85[3], { name: FILLS.thisTapestry }) : null}
       </p>

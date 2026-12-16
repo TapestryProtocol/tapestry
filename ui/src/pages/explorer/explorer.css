@@ -2986,6 +2986,75 @@
   }
 }
 
+/* ── A concept's title row: rename it and delete it (tapestry-explorer-change #11; ADR tapestry-explorer-change/0011
+   Decision 12; design guide, "Renaming a concept" and "Deleting a concept"; RenameDeleteConcept.dc.html lines 33 to
+   78). "Rename {concept}" and "Delete {concept}…" stand together at the right end of the title row, Rename first, and
+   under 1024 px under the title at its left edge, the first one's words in line with it. The rename form stands where
+   the confirm card stands, in the same card (the drawing's .card): the card ground, a 1 px edge, --radius-2xl and
+   --shadow-sm, 24 px padding, no wider than prose, 16 px between its items. The blocked panel's reasons are 44 px
+   rows under the red hairline, each with its control at the right end, and under 1024 px the control falls under the
+   reason. Tokens only, no motion. ── */
+.explorer .explorer-title-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  margin-inline-start: auto;
+}
+.explorer .explorer-rename-form {
+  box-sizing: border-box;
+  max-width: var(--container-prose);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-sm);
+}
+.explorer .explorer-rename-form h2,
+.explorer .explorer-rename-form p {
+  margin: 0;
+}
+.explorer .explorer-blocked-reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+/* The concept's blocked panel is no wider than prose, as the drawing's .rdc-panel. */
+.explorer .explorer-blocked-panel {
+  max-width: var(--container-prose);
+}
+.explorer .explorer-blocked-reasons > li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-4);
+  min-height: var(--control-h);
+  padding: var(--space-1) 0;
+  border-top: var(--line-1) solid var(--tone-red-border);
+}
+.explorer .explorer-blocked-reasons > li > .explorer-text-control {
+  justify-self: end;
+  text-align: right;
+}
+
+@media (max-width: 1023px) {
+  .explorer .explorer-title-controls {
+    margin-inline-start: calc(-1 * var(--space-2));
+  }
+  .explorer .explorer-blocked-reasons > li {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .explorer .explorer-blocked-reasons > li > .explorer-text-control {
+    justify-self: start;
+    text-align: left;
+  }
+}
+
 /* ── A word's relationships: add, remove and move one of its ends (tapestry-explorer-change #8; ADR
    tapestry-explorer-change/0008 Decisions 3 and 11). Tokens only, no motion. ── */
 
@@ -3261,6 +3330,118 @@
   margin: 0;
 }
 
+/* ── Placing a word in a concept, and taking it out (tapestry-explorer-change #19; ADR tapestry-explorer-change/0019
+   Decision 13): PlaceInConcept.dc.html's <style>, lines 15 to 49, as built. A line's text block, then its control or the
+   last concept's sentence with its two controls; the add card in a 1 px box under the card's head; the choosers' lists
+   scroll at 352 px with their keys in the body colour. Tokens only, no motion, nothing red but the failure panel. ── */
+.explorer .explorer-place-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  padding-right: var(--space-4);
+}
+.explorer .explorer-place-text {
+  margin: 0;
+  flex: 1 1 320px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+.explorer .explorer-place-text p {
+  margin: 0;
+}
+.explorer .explorer-place-say {
+  flex: 1 1 100%;
+  max-width: var(--container-prose);
+  margin-top: var(--space-1);
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-place-say p {
+  margin: 0;
+}
+.explorer .explorer-place-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+.explorer .explorer-place-ways .explorer-text-control:first-child,
+.explorer .explorer-place-form .explorer-failure-actions > .explorer-text-control:first-child,
+.explorer .explorer-place-panel .explorer-failure-actions > .explorer-text-control:first-child {
+  padding-left: 0;
+}
+/* The last concept's line: its sentence stands under its text at every width. The drawing's card is prose wide, so its
+   .pc-say (flex-basis 100%, at most prose wide) wraps there; the built card is as wide as the page's other cards. */
+.explorer .explorer-place-line-last {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.explorer .explorer-place-line-last > .explorer-place-text {
+  flex: none;
+  width: 100%;
+}
+/* The control that opened the add card, while it is open: the body colour and semibold (the drawing's
+   .tc[aria-pressed="true"]). */
+.explorer .explorer-text-control.explorer-place-opener[aria-expanded="true"] {
+  color: hsl(var(--foreground));
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-place-form {
+  box-sizing: border-box;
+  margin: 0;
+  margin-right: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-lg);
+  background: none;
+  gap: var(--space-4);
+}
+.explorer .explorer-place-pick {
+  position: relative;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+/* The chooser card stands against the whole pick, as the drawing's .chooser does inside .pc-pick, so it is 400 px wide
+   (or the pick's width) and not the button's. */
+.explorer .explorer-place-pick .explorer-chooser-wrap {
+  position: static;
+}
+.explorer .explorer-place-pick .explorer-chooser-rows {
+  max-height: 352px;
+}
+.explorer .explorer-place-pick .explorer-chooser-key {
+  color: hsl(var(--foreground));
+}
+/* The take-out's panel under the lines keeps the lines' right edge (the drawing's .pc-panel). */
+.explorer .explorer-place-panel {
+  margin-right: var(--space-4);
+}
+
+@media (max-width: 1023px) {
+  .explorer .explorer-place-line {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .explorer .explorer-place-text {
+    flex: none;
+    width: 100%;
+  }
+  .explorer .explorer-place-say {
+    flex: none;
+    width: 100%;
+  }
+  .explorer .explorer-place-line > .explorer-text-control,
+  .explorer .explorer-place-text > .explorer-text-control {
+    padding-left: 0;
+  }
+}
+
 /* ── A concept's sets: make one, put it under another, take it out, delete an empty one (tapestry-explorer-change #9;
    ADR tapestry-explorer-change/0009 Decisions 3, 4 and 11). Tokens only, no motion. ── */
 
@@ -3364,4 +3545,185 @@
 /* A set's delete confirm stands in the row under its row, its title an h3. */
 .explorer .explorer-set-confirm-row .explorer-confirm-card h3 {
   margin: 0;
+}
+
+/* Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 8): a line of the card "Concepts {name}
+   is an element of" for the owner and admins, its sentence and then "Move {name} to another set" for each set the word
+   may leave; the card "Move {name} out of {set}", or its failure panel, falls under the line at the line's width. */
+.explorer .explorer-concept-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+.explorer .explorer-concept-sentence {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.explorer .explorer-concept-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.explorer .explorer-concept-controls .explorer-text-control {
+  min-height: var(--control-h);
+}
+.explorer .explorer-move-element {
+  box-sizing: border-box;
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: var(--container-prose);
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-move-element-title {
+  margin: 0;
+}
+.explorer .explorer-move-element-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-move-element-failure {
+  box-sizing: border-box;
+  flex-basis: 100%;
+  max-width: var(--container-prose);
+  margin-top: var(--space-2);
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-concept-sentence {
+    flex-basis: 100%;
+  }
+  .explorer .explorer-concept-controls {
+    justify-content: flex-start;
+  }
+  .explorer .explorer-concept-controls .explorer-text-control {
+    min-height: var(--control-h);
+  }
+}
+
+/* Both stories on one line (tapestry-explorer-change #19 with #10): inside the line's text block, "Move {name} to another
+   set" follows the sentence, as PlaceInConcept.dc.html's .pc-text holds it, and "Remove {name} from {concept}" stands
+   after the block; under 1024 px the sentence takes the block's width and the move controls fall under it. */
+.explorer .explorer-place-text > .explorer-concept-sentence {
+  flex: 0 1 auto;
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-place-text > .explorer-concept-sentence {
+    flex-basis: 100%;
+  }
+  /* The first "Move" stands flush with the sentence and with "Remove", as the guide's narrow rule has it (review 2, R2.2). */
+  .explorer .explorer-place-text .explorer-concept-controls .explorer-text-control:first-child {
+    padding-left: 0;
+  }
+}
+
+/* Editing a word's fields (tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decision 9), built to
+   EditWord.dc.html's own CSS, tokens only, no motion. None of these hangs off the new-thing form's box classes. */
+/* The reading head: "Fields" and "Edit {name}'s fields" at its right end (EditWord.dc.html:95-96). */
+.explorer .explorer-fields-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+}
+.explorer .explorer-fields-head > h2 {
+  margin: var(--space-2) 0;
+}
+/* CH250, CH251 and CH258, under the head (EditWord.dc.html:100-101). */
+.explorer .explorer-fields-why {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  color: var(--text-body);
+}
+/* The edit's head: its title and the sentence under it (EditWord.dc.html:117-119). */
+.explorer .explorer-edit-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+.explorer .explorer-edit-head > h2,
+.explorer .explorer-edit-head > p {
+  margin: 0;
+}
+.explorer .explorer-edit-form {
+  margin: 0;
+}
+.explorer .explorer-edit-table th,
+.explorer .explorer-edit-table td {
+  white-space: normal;
+}
+.explorer .explorer-edit-field {
+  font-weight: var(--font-weight-semibold);
+}
+/* The inputs, the drawing's .inp, and one with a problem (EditWord.dc.html:22-23). */
+.explorer .explorer-edit-form .explorer-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid hsl(var(--muted-foreground));
+  border-radius: var(--radius-md);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font: 500 14px/20px var(--font-sans);
+}
+.explorer .explorer-edit-form .explorer-input[aria-invalid="true"],
+.explorer .explorer-edit-form .explorer-chooser-button[aria-invalid="true"] {
+  border: 2px solid hsl(var(--foreground));
+}
+/* The text area keeps its own padding (EditWord.dc.html:148). */
+.explorer .explorer-edit-form .explorer-textarea {
+  height: auto;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+}
+/* A value from another concept: its button and "Clear {field}" side by side (EditWord.dc.html:30, .ew-pair). */
+.explorer .explorer-edit-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* The lines under an input (EditWord.dc.html:31, .ew-line). */
+.explorer .explorer-edit-form .explorer-problems,
+.explorer .explorer-edit-form .explorer-field-hint {
+  margin: var(--space-1) 0 0;
+}
+/* The foot: the filled button and Cancel, a hairline above (EditWord.dc.html:180-181). */
+.explorer .explorer-edit-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  border-top: 1px solid hsl(var(--border));
+}
+.explorer .explorer-edit-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-edit-foot-end {
+  margin-left: auto;
+}
+/* Under 1024 px the rows stack (the card's own table rule) and the pair stands in a column (EditWord.dc.html:40-45). */
+@media (max-width: 1023px) {
+  .explorer .explorer-edit-pair {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .explorer .explorer-edit-pair .explorer-chooser-wrap,
+  .explorer .explorer-edit-pair .explorer-chooser-button {
+    width: 100%;
+  }
 }

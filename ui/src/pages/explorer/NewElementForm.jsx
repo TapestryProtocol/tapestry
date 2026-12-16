@@ -50,7 +50,7 @@ const pick = (d) => (d && typeof d === 'object' ? d : null);
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
 
 /** The name of each concept a chooser lists, by key, read from list-concepts as the concept page reads its row. */
-function useSourceNames(keys) {
+export function useSourceNames(keys) {
   const [names, setNames] = useState({});
   const asked = keys.join(' ');
   useEffect(() => {
@@ -345,7 +345,7 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
     >
       <div className="explorer-change-row">
         <label htmlFor={nameId} className="body-small explorer-field-label">
-          {WORDS.X127[0]} <span className="explorer-field-required">{WORDS.CH16}</span>
+          {WORDS.X127[0]} <span className="explorer-field-required">{WORDS.CH16[0]}</span>
         </label>
         <div className="explorer-change-control">
           <input

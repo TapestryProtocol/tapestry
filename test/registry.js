@@ -589,6 +589,15 @@ const suites = [
   // deleteRows, blockedFills, deleteOutcome) are in tapestry-explorer-change-lib.test.js (CL21 to CL26, CW6); the
   // operation's dry run has its own suite, test/operations/graph/delete-node-dry-run.test.js. Stack-free.
   { file: 'tapestry-explorer-delete-node.test.js' },
+  // tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020): edit a word's fields on its page. Its pure rules
+  // (sectionEdit, shortKey, editRows, editSlug, editFieldsOf, editInputs) and its words in the lib suite; the page
+  // ("Edit {name}'s fields", CH250 and CH251 in its place, the form, the chooser, saving and the page shown at once, CH258,
+  // "Save anyway", the refusals, "Seen from", the CSS) rendered in Node through test/helpers/jsxRender.js with a stand-in
+  // router and a fake graph that keeps the graph's copy and the stored copy apart. The read describe-section, the write
+  // path's afterCommit, refreshFromGraph and the refresh after update-node, create-element and add-to-concept have their
+  // own suites under test/operations/. Stack-free.
+  { file: 'tapestry-explorer-edit-word-lib.test.js' },
+  { file: 'tapestry-explorer-edit-word.test.js' },
   // tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008): add and remove a relationship, and move one of its
   // ends, from a word's Relationships tab: who sees the controls, the form of a new relationship and its two choosers,
   // the toasts and the refusals, rendered in Node through test/helpers/jsxRender.js with a stand-in router and a fake
@@ -617,7 +626,7 @@ const suites = [
   // card from remove-property's dry run, the toasts with what a change did to the elements, the refusals, focus, the
   // narrow controls and the looks. Its pure rules (propertiesWriter, propertyRows, theirsLine, addInputs, changeInputs,
   // confirmRows, failsAddress, answerOf's node) are in tapestry-explorer-properties-lib.test.js; the words CH161 to CH195
-  // are CW9 in tapestry-explorer-change-lib.test.js; the operation's dry run and the refusals' node have their own suite,
+  // are CW10 in tapestry-explorer-change-lib.test.js; the operation's dry run and the refusals' node have their own suite,
   // test/operations/graph/remove-property-dry-run.test.js. Stack-free.
   { file: 'tapestry-explorer-properties-lib.test.js' },
   { file: 'tapestry-explorer-properties.test.js' },
@@ -632,6 +641,32 @@ const suites = [
   // is test/operations/graph/values-from-a-concept.test.js. Stack-free.
   { file: 'tapestry-explorer-values-lib.test.js' },
   { file: 'tapestry-explorer-values.test.js' },
+  // tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019): place a word in a concept, and take it out. The
+  // pure rules (placeShown, lineStates, addChoices, placeSetChoices, addLine, addToast, takeOutFields, takeOutToast,
+  // takeOutRefusal, addRefusal, answerOf's passed fields) and the words CH220 to CH244 are in
+  // tapestry-explorer-place-node-lib.test.js (PC1 to PC12, PW1); the card "Concepts {name} is an element of" with "Add
+  // {name} to a concept", "Remove {name} from {concept}", the add card, the toasts, the panels and the looks pinned to
+  // PlaceInConcept.dc.html are in tapestry-explorer-place-node.test.js (PL1 to PL20), rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router and a fake graph. The server's read fields and refusal fields have
+  // their own suite, test/operations/graph/place-a-node.test.js (PN1 to PN7). Stack-free.
+  { file: 'tapestry-explorer-place-node-lib.test.js' },
+  { file: 'tapestry-explorer-place-node.test.js' },
+  // tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011): rename a concept, and delete one, from its page.
+  // The pure rules (conceptControls, renameDiff, renameLabel, keyLine, renameBox, renameToast, renameRefusalPlace,
+  // conceptDeleteOutcome, conceptDeleteRows, conceptBlockedRows) and the words CH12, CH13, CH124 and CH280 to CH303;
+  // then the page: the two controls and who sees which, the rename form and its answers, the confirm card, the blocked
+  // panel, the landing on the Concepts page and the refusals, and the looks, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router and a fake graph. The operations' parts (list-concepts' identity,
+  // update-concept's holder) have their own suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-rename-delete-concept-lib.test.js' },
+  { file: 'tapestry-explorer-rename-delete-concept.test.js' },
+  // tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010): move an element from one set of a concept to
+  // another, from a word's card "Concepts {name} is an element of": who sees the controls, the card "Move {name} out of
+  // {set}" and its set chooser, moving, the toasts, the refusals, a press while a move is out, and the looks, rendered in
+  // Node through test/helpers/jsxRender.js with a stand-in router and a fake graph. Its pure rules are in
+  // tapestry-explorer-change-lib.test.js (CL45 to CL47, CW9); the read list-element-moves has its own suite,
+  // test/operations/graph/list-element-moves.test.js. Stack-free.
+  { file: 'tapestry-explorer-move-element.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under

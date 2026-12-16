@@ -33,7 +33,8 @@
  *   CL10 problemTargets: each problem under its field's input; name and slug under Name; a field with no input, or a
  *        problem outside the section, in the panel
  *   CW1  WORDS holds every CH string the story shows, equal to the words file's, with X127's "Name" and X118's Yes and
- *        No already there
+ *        No already there. Re-aimed by story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decision
+ *        10): CH16 is held to both its forms, ["· required", "required"], so CW1 fails until WORDS.CH16 takes them
  *   CW2  CH44one is CH44's form for a new element, said of one field (ADR 0001 Decision 7)
  *   CW3  the problem lines stand beside WORDS as PROBLEM_LINES, each equal to the guide's table, so the words test W2
  *        holds every WORDS id to the words file (ADR 0001 Decision 7, as the plan places it)
@@ -113,10 +114,10 @@
  * Story tapestry-explorer-change #18, "A concept's properties: add, change and remove one" (ADR
  * tapestry-explorer-change/0018 Decision 13; plan engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.test-plan.md)
  * adds:
- *   CW9  WORDS holds CH161 to CH195 equal to the words file: CH195, CH161, CH164, CH171, CH172, CH178, CH183 and CH187
+ *   CW10 WORDS holds CH161 to CH195 equal to the words file: CH195, CH161, CH164, CH171, CH172, CH178, CH183 and CH187
  *        as lists of their forms in its order, every other row as its one string
  * Its functions are tested in test/tapestry-explorer-properties-lib.test.js (PL1 to PL12).
- * EXPECTED at Test Design for story 18: CW9 (then CW8) at the first id WORDS lacks (CH160, now CH195).
+ * EXPECTED at Test Design for story 18: CW10 (first CW8, then CW9) at the first id WORDS lacks (CH160, now CH195).
  *
  * Story tapestry-explorer-change #9, "Make a set, put it under another set, take it out, and delete an empty one" (ADR
  * tapestry-explorer-change/0009 Decisions 2 and 4 to 10; plan
@@ -147,6 +148,18 @@
  *        enumerated-elsewhere (owner decision 5)
  * Its functions are tested in test/tapestry-explorer-values-lib.test.js (VL1 to VL11).
  * EXPECTED at Test Design for story 16: CW11 at the first id WORDS lacks (CH200); CW12 at the words file with no CH219.
+ *
+ * Story tapestry-explorer-change #10, "Move an element from one set of a concept to another" (ADR
+ * tapestry-explorer-change/0010 Decisions 2 and 5 to 7; plan
+ * engineering-team/stories/tapestry-explorer-change/10-move-an-element.test-plan.md) adds:
+ *   CL45 moveControls: one control for each set of a line the read lets the word leave with somewhere to go, in the
+ *        line's order; none for a refused link, nowhere to go, a set gone after a refusal, a set with no key, a concept
+ *        the read leaves out; null with no read or a refused node
+ *   CL46 moveOutcome over move-element's answers: moved, same, gate, held, unreached and refused with its code and input
+ *   CL47 moveSentence: CH135 and CH136 (the author cut to 8), filled; null for the rest, which ChangeFailure words
+ *   CW9  WORDS holds CH11 and CH127 to CH136 equal to the words file
+ * EXPECTED at Test Design for story 10: CL45 to CL47 fail at the first function explorerChange.js does not export yet
+ * (moveControls, moveOutcome, moveSentence); CW9 at the first id WORDS lacks (CH11).
  */
 
 const fs = require('fs');
@@ -473,7 +486,7 @@ test('CL10: problemTargets puts each problem under its input, name and slug unde
 
 const ONE = (id) => words(id)[0];
 const CH_WANT = () => ({
-  CH1: ONE('CH1'), CH15: words('CH15'), CH16: ONE('CH16'), CH17: words('CH17'), CH26: words('CH26'), CH27: ONE('CH27'),
+  CH1: ONE('CH1'), CH15: words('CH15'), CH16: words('CH16') /* re-aimed by story tapestry-explorer-change #20, ADR 0020 Decision 10: both its forms */, CH17: words('CH17'), CH26: words('CH26'), CH27: ONE('CH27'),
   CH28: ONE('CH28'), CH30: ONE('CH30'), CH31: ONE('CH31'), CH32: words('CH32'), CH34: ONE('CH34'), CH35: ONE('CH35'),
   CH36: ONE('CH36'), CH37: ONE('CH37'), CH43: ONE('CH43'), CH44: words('CH44'), CH45: ONE('CH45'), CH47: words('CH47'),
   CH52: words('CH52'), CH53: words('CH53'), CH54: ONE('CH54'), CH63: ONE('CH63'), CH64: words('CH64'),
@@ -1281,7 +1294,7 @@ const ADR18 = 'ADR tapestry-explorer-change/0018';
 // The rows with several forms are lists in the words file's order; every other row of CH161 to CH195 is its one string.
 const MANY_FORMS = ['CH195', 'CH161', 'CH164', 'CH171', 'CH172', 'CH178', 'CH183', 'CH187'];
 
-test('CW9: WORDS holds CH161 to CH195 as the words file gives them: a list for each row with several forms, in its order, else the one string', () => {
+test('CW10: WORDS holds CH161 to CH195 as the words file gives them: a list for each row with several forms, in its order, else the one string', () => {
   const { WORDS } = wordsModule();
   const wrong = [];
   for (let n = 161; n <= 195; n++) {
@@ -1296,7 +1309,7 @@ test('CW9: WORDS holds CH161 to CH195 as the words file gives them: a list for e
   // The words file's counts of forms, so a change to it shows here rather than as a page that reads wrong.
   const counts = { CH195: 2, CH161: 2, CH164: 2, CH171: 3, CH172: 2, CH178: 2, CH183: 3, CH187: 3 };
   for (const [id, c] of Object.entries(counts)) if (words(id).length !== c) wrong.push(`the words file's ${id} holds ${c} forms; got ${show(words(id))}`);
-  assert(wrong.length === 0, `CW9 (${ADR18} Decision 13): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `CW10 (${ADR18} Decision 13): ${wrong.join('; ')}`);
 });
 
 
@@ -1583,6 +1596,113 @@ test('CW12: the words file holds CH219, CH310 and CH208\'s "at least" form as th
   const reread = guide.split(NL).find((l) => l.startsWith('- After a refusal by a rule that would refuse the same press again')) || '';
   if (!/`enumerated-elsewhere`/.test(reread)) wrong.push(`the guide's re-read list names \`enumerated-elsewhere\` (owner decision 5); it reads ${show(reread.slice(0, 200))}`);
   assert(wrong.length === 0, `CW12 (${ADR16} Decision 13; owner decisions 3 to 5): ${wrong.join('; ')}`);
+});
+
+// ── Story 10: move an element from one set of a concept to another ──────────────────────────────────────────────
+
+const ADR10 = 'ADR tapestry-explorer-change/0010';
+const SECRET10 = 'move-element per design D9: the operation\'s own words';
+const SET = (k, name) => ({ tapestryKey: k, name });
+const TO = (k, name, superset = false) => ({ tapestryKey: k, name, superset });
+/** list-node-concepts' concepts for Rover, as the card reads them. */
+const ROVER_CONCEPTS = [
+  { tapestryKey: 'tk-dog', name: 'dog', key: 'dog', sets: [SET('tk-dogs', 'dogs'), SET('tk-fw', 'firmware breeds'), SET('tk-kennel', 'kennel'), SET('tk-show', 'show dogs'), SET(null, 'unkeyed')] },
+  { tapestryKey: 'tk-pet', name: 'pet', key: 'pet', sets: [SET('tk-pets', 'pets')] },
+  { tapestryKey: 'tk-word', name: 'word', key: 'word', sets: [SET('tk-words', 'words')] },
+  { tapestryKey: 'tk-toy', name: 'toy', key: 'toy', sets: [] },
+];
+const DOG_TO = [TO('tk-working', 'working dogs'), TO('tk-show', 'show dogs')];
+/** list-element-moves' answer for Rover. */
+const ROVER_MOVES = {
+  node: 'tk-rover',
+  refused: null,
+  concepts: [
+    { concept: 'tk-dog', superset: 'tk-dogs', moves: [
+      { from: 'tk-dogs', refused: null, author: null, to: DOG_TO },
+      { from: 'tk-fw', refused: 'firmware-membership', author: null, to: [] },
+      { from: 'tk-kennel', refused: null, author: null, to: [] },
+      { from: 'tk-show', refused: null, author: null, to: [TO('tk-dogs', 'dogs', true), TO('tk-working', 'working dogs')] },
+    ] },
+    { concept: 'tk-pet', superset: 'tk-pets', moves: [{ from: 'tk-pets', refused: null, author: null, to: [TO('tk-lap', 'lap pets')] }] },
+    { concept: 'tk-toy', superset: 'tk-toys', moves: [] },
+  ],
+};
+
+test('CL45: moveControls: one control for each set of a line that the read lets the word leave, with somewhere to go, in the line\'s order; none for a refused link, a set with nowhere to go, a set gone after a refusal, a set with no key, a concept the read leaves out; null with no read or a refused node', () => {
+  const moveControls = fn(lib('CL45'), 'moveControls', 'CL45', ADR10);
+  const want = {
+    'tk-dog': [{ from: SET('tk-dogs', 'dogs'), to: DOG_TO }, { from: SET('tk-show', 'show dogs'), to: [TO('tk-dogs', 'dogs', true), TO('tk-working', 'working dogs')] }],
+    'tk-pet': [{ from: SET('tk-pets', 'pets'), to: [TO('tk-lap', 'lap pets')] }],
+    'tk-word': [],
+    'tk-toy': [],
+  };
+  const got = moveControls(ROVER_CONCEPTS, ROVER_MOVES, new Set());
+  assert(same(got, want), `CL45 (${ADR10} Decision 2): firmware breeds is refused, kennel has nowhere to go, the unkeyed set has no key, word's line is no concept the read weighs; got ${show(got)}`);
+  const gone = moveControls(ROVER_CONCEPTS, ROVER_MOVES, new Set(['tk-dog:tk-show']));
+  assert(same(gone['tk-dog'], [want['tk-dog'][0]]) && same(gone['tk-pet'], want['tk-pet']), `a set gone after a refusal ("concept:from") has no control, in that concept alone; got ${show(gone)}`);
+  const asList = moveControls(ROVER_CONCEPTS, ROVER_MOVES, ['tk-pet:tk-pets']);
+  assert(same(asList['tk-pet'], []), `gone may be a list too; got ${show(asList)}`);
+  for (const [what, answer] of [['no read', null], ['a refused node', { node: 'tk-rover', refused: 'made-elsewhere', concepts: [] }], ['an answer with no concepts', { node: 'tk-rover', refused: null }]]) {
+    assert(moveControls(ROVER_CONCEPTS, answer, new Set()) === null, `${what}: null, no control at all; got ${show(moveControls(ROVER_CONCEPTS, answer, new Set()))}`);
+  }
+});
+
+test('CL46: moveOutcome reads move-element\'s answers: moved with its change, same for already-moved, gate, held with its concepts, unreached, refused with its code and input; never the operation\'s words', () => {
+  const moveOutcome = fn(lib('CL46'), 'moveOutcome', 'CL46', ADR10);
+  const { answerOf } = lib('CL46');
+  const done = (data) => answerOf(200, { success: true, data });
+  const C = { id: 'tk-change-1' };
+  const cases = [
+    [done({ outcome: 'moved', node: {}, from: 'tk-show', to: 'tk-dogs', concept: 'tk-dog', change: { ...C, at: 'x', note: SECRET10 } }), { kind: 'moved', change: C }],
+    [done({ outcome: 'moved', change: null }), { kind: 'moved', change: null }],
+    [done({ outcome: 'already-moved', change: null }), { kind: 'same' }],
+    [answerOf(401, { success: false, code: 'sign-in-required' }), { kind: 'gate', status: 401 }],
+    [answerOf(403, { success: false, code: 'not-allowed' }), { kind: 'gate', status: 403 }],
+    [answerOf(409, { success: false, code: 'protected-concept', concepts: ['tk-dog'], error: SECRET10 }), { kind: 'held', concepts: ['tk-dog'] }],
+    [answerOf(500, { success: false, error: SECRET10 }), { kind: 'unreached' }],
+    [answerOf(0, null, 'Failed to fetch'), { kind: 'unreached' }],
+    [answerOf(409, { success: false, code: 'firmware-membership', input: 'node', error: SECRET10 }), { kind: 'refused', code: 'firmware-membership', input: 'node' }],
+    [answerOf(409, { success: false, code: 'author-claim', input: 'node', error: SECRET10 }), { kind: 'refused', code: 'author-claim', input: 'node' }],
+    [answerOf(409, { success: false, code: 'not-in-from', error: SECRET10 }), { kind: 'refused', code: 'not-in-from' }],
+    [done({ outcome: 'something-new' }), { kind: 'refused', code: null }],
+  ];
+  const wrong = [];
+  for (const [a, w] of cases) {
+    const got = moveOutcome(a);
+    if (!same(got, w)) wrong.push(`${show(a).slice(0, 120)} → ${show(got)}, want ${show(w)}`);
+    if (show(got).includes(SECRET10)) wrong.push(`${show(got)} carries the operation's words`);
+  }
+  assert(moveOutcome(null).kind === 'unreached', 'no answer at all is unreached');
+  assert(wrong.length === 0, `CL46 (${ADR10} Decision 5): ${wrong.join('; ')}`);
+});
+
+test('CL47: moveSentence: CH135 for firmware-membership, CH136 for author-claim with the author cut to 8 and "…", filled; null for any other outcome, which ChangeFailure words', () => {
+  const moveSentence = fn(lib('CL47'), 'moveSentence', 'CL47', ADR10);
+  const { WORDS } = wordsModule();
+  const fills = { name: 'Rover', set: 'show dogs', author: '9a410c3d'.padEnd(64, '7') };
+  const wrong = [];
+  const fw = moveSentence({ kind: 'refused', code: 'firmware-membership' }, fills, WORDS);
+  if (fw !== fill(ONE('CH135'), fills)) wrong.push(`firmware-membership → ${show(fw)}`);
+  const claim = moveSentence({ kind: 'refused', code: 'author-claim' }, fills, WORDS);
+  if (claim !== fill(ONE('CH136'), { ...fills, author: '9a410c3d…' })) wrong.push(`author-claim → ${show(claim)}`);
+  for (const o of [{ kind: 'refused', code: 'not-in-from' }, { kind: 'refused', code: null }, { kind: 'held', concepts: ['tk-dog'] }, { kind: 'unreached' }]) {
+    const got = moveSentence(o, fills, WORDS);
+    if (got !== null) wrong.push(`${show(o)} → ${show(got)}, want null`);
+  }
+  assert(wrong.length === 0, `CL47 (${ADR10} Decision 6): ${wrong.join('; ')}`);
+});
+
+test('CW9: WORDS holds CH11 and CH127 to CH136 equal to the words file', () => {
+  const { WORDS } = wordsModule();
+  const ids = ['CH11', ...Array.from({ length: 10 }, (_, i) => `CH${127 + i}`)];
+  const wrong = [];
+  for (const id of ids) {
+    const w = words(id);
+    const want = w.length === 1 ? w[0] : w;
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
+  }
+  assert(wrong.length === 0, `CW9 (${ADR10} Decision 7): ${wrong.join('; ')}`);
 });
 
 // ── runner ──
