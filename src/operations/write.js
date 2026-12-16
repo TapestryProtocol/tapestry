@@ -13,7 +13,7 @@
  *   6. when the declaration has afterCommit, it awaits afterCommit(data, inputs, context) once the commit succeeded, and
  *      answers what that returns. It runs once, outside the retry for a vanished node, and never on a refusal. A throw
  *      from it is logged and apply's data is answered as it was: a saved change is never answered as a failure (story
- *      tapestry-explorer-change #10, ADR tapestry-explorer-change/0010 Decision 1).
+ *      tapestry-explorer-change #20, ADR tapestry-explorer-change/0020 Decision 1).
  * Steps 2 to 4 are writeStep, exported: graph batch runs each of its steps through it, all in the batch's one
  * transaction (story graph-operations-first-slice #79, ADR graph-operations-first-slice/0079 Decision 2). writeStep never
  * runs afterCommit: a batch that takes a write with one must run its steps' hooks after its own commit.
@@ -59,7 +59,7 @@ async function applyWrite(op, inputs, context) {
   return afterCommit(op, data, inputs, context);
 }
 
-/** Step 6: the declaration's work after the commit, if any (ADR tapestry-explorer-change/0010 Decision 1). */
+/** Step 6: the declaration's work after the commit, if any (ADR tapestry-explorer-change/0020 Decision 1). */
 async function afterCommit(op, data, inputs, context) {
   const hook = op.declaration && op.declaration.afterCommit;
   if (typeof hook !== 'function') return data;

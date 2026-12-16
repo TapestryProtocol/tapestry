@@ -29,8 +29,8 @@ import { Button } from './ds/Button';
  * tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 6). The title is an h3 in the body type at
  * weight 600, as the drawings set it (that ADR's owner decision 1).
  *
- * `layout` (default 'box') is 'table' for the edit of a word's fields (story tapestry-explorer-change #10; ADR
- * tapestry-explorer-change/0010 Decision 9): a form.explorer-edit-form with no box, so none of the box's classes. Its head
+ * `layout` (default 'box') is 'table' for the edit of a word's fields (story tapestry-explorer-change #20; ADR
+ * tapestry-explorer-change/0020 Decision 9): a form.explorer-edit-form with no box, so none of the box's classes. Its head
  * .explorer-edit-head holds the title as an h2 in the h4 look and `under`, the sentence under it; then the failure
  * panel, the children (the card's table), and the foot .explorer-edit-foot with the filled button, Cancel, `footEnd` at
  * the right end and `footNote` under the buttons. The behaviour is the box's.

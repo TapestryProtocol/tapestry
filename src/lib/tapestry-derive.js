@@ -112,7 +112,7 @@ async function findByKey(tapestryKey) {
  * @param {{ judge?: object, fromGraph?: boolean }} [ctx] what a derive pass shares with each node's deriver: one
  *   _schemas.js judge, so each concept's schema is read and compiled once a pass (ADR graph-operations-first-slice/0042
  *   Decision 6). fromGraph: the word deriver builds its base from the node's json tag, never from the stored entry
- *   (refreshFromGraph below; ADR tapestry-explorer-change/0010 Decision 2)
+ *   (refreshFromGraph below; ADR tapestry-explorer-change/0020 Decision 2)
  * @returns {{ tapestryKey, derivedBy, envelope }|null}
  */
 async function deriveNode(node, ctx = {}) {
@@ -193,7 +193,7 @@ async function deriveAll(label) {
 
 /**
  * Bring one node's stored Tapestry JSON in line with the graph, after a write changed it (story tapestry-explorer-change
- * #10, ADR tapestry-explorer-change/0010 Decision 2). It registers the derivers when none are registered.
+ * #20, ADR tapestry-explorer-change/0020 Decision 2). It registers the derivers when none are registered.
  *
  * The guard (principle 4: neo4j is the self, and the LMDB a cache under it that can hold what exists nowhere else;
  * BIBLE §29 and §30). It leaves the stored entry exactly as it is, answering kept with why, when:

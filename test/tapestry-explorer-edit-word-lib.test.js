@@ -1,12 +1,12 @@
 'use strict';
 /**
- * tapestry-explorer-change #10, "Edit a word": the edit's pure rules in src/lib/explorerChange.js, and its words in
+ * tapestry-explorer-change #20, "Edit a word": the edit's pure rules in src/lib/explorerChange.js, and its words in
  * src/lib/explorerWords.js, from the outside.
  *
- * Story: engineering-team/stories/tapestry-explorer-change/10-edit-a-word.md (AC1, AC2, AC3, AC5 and AC6's sending
+ * Story: engineering-team/stories/tapestry-explorer-change/20-edit-a-word.md (AC1, AC2, AC3, AC5 and AC6's sending
  *        rules; AC9's words)
- * ADR:   engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md (Decisions 4, 5, 6 and 10)
- * Plan:  engineering-team/stories/tapestry-explorer-change/10-edit-a-word.test-plan.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-change/0020-edit-a-word.md (Decisions 4, 5, 6 and 10)
+ * Plan:  engineering-team/stories/tapestry-explorer-change/20-edit-a-word.test-plan.md
  *
  * Stack-free. Every expected string is read at run time from product-team/guides/tapestry-explorer-design-words.md.
  * The fixture is the drawing's own word, EditWord.dc.html's Rover: an element of dog with a breed (a chooser over the
@@ -53,7 +53,7 @@ const ROOT = path.resolve(__dirname, '..');
 const LIB = path.join(ROOT, 'src/lib/explorerChange.js');
 const WORDS_JS = path.join(ROOT, 'src/lib/explorerWords.js');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
-const ADR = 'ADR tapestry-explorer-change/0010';
+const ADR = 'ADR tapestry-explorer-change/0020';
 const NL = String.fromCharCode(10);
 
 const tests = [];
@@ -347,7 +347,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-change #10: the edit's rules and words${NL}`);
+  console.log(`${NL}tapestry-explorer-change #20: the edit's rules and words${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

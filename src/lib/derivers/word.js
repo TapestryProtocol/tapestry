@@ -60,7 +60,7 @@ function recordSection(value) {
 
 /**
  * The base a derive builds on: the stored entry when it has a word block, else the node's json tag. With fromGraph the
- * stored entry is skipped, so the base is the graph's copy (refreshFromGraph; ADR tapestry-explorer-change/0010
+ * stored entry is skipped, so the base is the graph's copy (refreshFromGraph; ADR tapestry-explorer-change/0020
  * Decision 2).
  */
 async function getExistingWordJson(node, { fromGraph = false } = {}) {

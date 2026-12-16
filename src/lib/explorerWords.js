@@ -438,7 +438,7 @@ const WORDS = {
   CH63: "The elements of the concept **{concept}** will show here. Press “New element” to make the first one.",
   CH64: ["Close", "Close the notice that {name} was saved"],
   CH44one: "1 field does not fit the JSON Schema of the concept **{concept}**. Under that field is what the JSON Schema requires. Change the field and make {name} again.",
-  // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 10): editing a word, each as the words
+  // Story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decision 10): editing a word, each as the words
   // file holds it. CH49 and CH258 are [title, sentence] and [after a change, after none]; CH44oneEdit is CH44's form
   // for one field in an edit, quoted from its Fill slots cell (owner decision 3).
   CH3: "Edit {name}'s fields",

@@ -17,8 +17,8 @@ import useChange from './useChange';
 import { useTrailLinks } from './useTrail';
 
 /**
- * The edit of a word's fields, in place in its Fields card (story tapestry-explorer-change #10; ADR
- * tapestry-explorer-change/0010 Decisions 5 to 9; EditWord.dc.html).
+ * The edit of a word's fields, in place in its Fields card (story tapestry-explorer-change #20; ADR
+ * tapestry-explorer-change/0020 Decisions 5 to 9; EditWord.dc.html).
  *
  * It opens from graph describe-section's answer (`answer`), the graph's copy of the section, never the stored Tapestry
  * JSON, and reads describe-concept once for the concept's properties and JSON Schema. The rows are

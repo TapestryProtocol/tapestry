@@ -2,11 +2,11 @@
 /**
  * graph describe-section — the read the Explorer's word page decides "Edit" by. Its own suite, found and run by
  * test/operations.test.js.
- *   Story: engineering-team/stories/tapestry-explorer-change/10-edit-a-word.md (AC1 "Who sees Edit"; AC2's opening
+ *   Story: engineering-team/stories/tapestry-explorer-change/20-edit-a-word.md (AC1 "Who sees Edit"; AC2's opening
  *          values; AC8, "Seen from" and the section kept beside)
- *   ADR:   engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md (Decision 3, its result and its
+ *   ADR:   engineering-team/decisions/tapestry-explorer-change/0020-edit-a-word.md (Decision 3, its result and its
  *          order; Decision 5, "Opening values come from describe-section")
- *   Plan:  engineering-team/stories/tapestry-explorer-change/10-edit-a-word.test-plan.md
+ *   Plan:  engineering-team/stories/tapestry-explorer-change/20-edit-a-word.test-plan.md
  *
  * Stack-free: the real catalog over test/helpers/graphFake.js, seeded by test/helpers/membershipGraph.js (update-node's
  * and add-to-concept's graph: the instance's own words, another author's, firmware's, a person node and a placeholder,
@@ -52,7 +52,7 @@ const UPDATE = '/api/tapestry/graph/update-node';
 const LIST = '/api/tapestry/operations';
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const NOBODY = '00000000-0000-4000-8000-0000000000ee';
-const ADR = 'ADR tapestry-explorer-change/0010 Decision 3';
+const ADR = 'ADR tapestry-explorer-change/0020 Decision 3';
 const STALE = 'a stale description, in the stored Tapestry JSON alone';
 const DRIFTER_OWN = { beagle: { name: 'Drifter', slug: 'drifter', description: 'the owner\'s words, kept beside a stranger\'s word' } };
 

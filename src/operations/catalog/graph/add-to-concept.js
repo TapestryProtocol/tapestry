@@ -108,7 +108,7 @@ module.exports = {
   guards: [{ rule: 'element-fits-schema', items: () => [] }, { rule: 'enumerated-value-allowed', items: () => [] }],
   repeatKey: ['node', 'concept', 'set'],
 
-  // After the commit: the node's stored Tapestry JSON built again from the graph (ADR tapestry-explorer-change/0010,
+  // After the commit: the node's stored Tapestry JSON built again from the graph (ADR tapestry-explorer-change/0020,
   // owner decision 5; _refresh.js).
   async afterCommit(data, inputs) {
     return RF.refreshed(data, inputs.node);

@@ -1,7 +1,7 @@
-# Test Plan: Story 10 — Edit a word
+# Test Plan: Story 20 — Edit a word
 
-**Story:** `engineering-team/stories/tapestry-explorer-change/10-edit-a-word.md`
-**ADR:** `engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md`
+**Story:** `engineering-team/stories/tapestry-explorer-change/20-edit-a-word.md`
+**ADR:** `engineering-team/decisions/tapestry-explorer-change/0020-edit-a-word.md`
 **Date:** 2026-12-15
 
 Every test is stack-free. Every expected string is read at run time from `product-team/guides/tapestry-explorer-design-words.md`. No test opens Neo4j, a real LMDB, a relay or the network. The only stores written are temporary LMDBs under the suites' own temp directories, as the existing graph-ops suites already write them.
@@ -104,7 +104,7 @@ Also changed to keep existing suites working once the hook lands:
 
 ## Depends on story 15 ("Make a concept", branch `A12.6-make-a-concept`, not yet on staging)
 
-EP11, EP13 and EP14 read the failure panel's sentence through ChangeFailure's `sentence`, which story 15 adds. They are marked `[story 15]` in their names. ADR 0010 Decision 8 says story 10 adds `sentence` with 15's name and shape if 15 has not landed, so they bind either way. EP18 checks that `sentence` exists on ChangeFailure for the same reason.
+EP11, EP13 and EP14 read the failure panel's sentence through ChangeFailure's `sentence`, which story 15 adds. They are marked `[story 15]` in their names. ADR 0020 Decision 8 says story 20 adds `sentence` with 15's name and shape if 15 has not landed, so they bind either way. EP18 checks that `sentence` exists on ChangeFailure for the same reason.
 
 ## Not covered, and why
 
@@ -176,22 +176,22 @@ node test/tapestry-explorer-edit-word.test.js
 
 ## Changed during implementation
 
-On 2026-12-15, after the build (d93598f8f, on top of the staging merge 27dacbb69), the Implementer reported four test-side faults and left the tests alone. The Tester judged each against ADR 0010 and the story. All four were in the tests, so all four were fixed in the tests, and the code is unchanged. Each fix keeps its test's intent, and none weakens an assertion.
+On 2026-12-15, after the build (d93598f8f, on top of the staging merge 27dacbb69), the Implementer reported four test-side faults and left the tests alone. The Tester judged each against ADR 0020 and the story. All four were in the tests, so all four were fixed in the tests, and the code is unchanged. Each fix keeps its test's intent, and none weakens an assertion.
 
 1. **`test/tapestry-explorer-delete-node.test.js`, every page test but DN12.**
-   - What failed: since story 10, an owner's word page reads `graph describe-section` (ADR 0010 Decision 4; EP1 holds it). This suite's fake server had no answer for it, so the fetch threw "the test's fetch serves no address".
+   - What failed: since story 20, an owner's word page reads `graph describe-section` (ADR 0020 Decision 4; EP1 holds it). This suite's fake server had no answer for it, so the fetch threw "the test's fetch serves no address".
    - The fix: the fake now answers that read. A missing node gets 404 unknown-node, as the server does. Every other word gets `fields: 'no-section'`, with `whose: 'own'`, `keptIn: 'json-tag'` and `rename: 'yes'`.
    - Why no-section: it is the honest answer for this fake, whose fields read gives every word `sections: {}`. It shows no edit control and no reason line, so the delete's title row and card read as before.
    - Rejected: the Implementer proposed not-own-node. That answer would put CH250's line ("… made Rover …") in the Fields card, and it contradicts the fake's own words, which are the instance's own.
    - The new route is listed in the suite's header.
-2. **`test/tapestry-explorer-wiring.test.js` S4.** `/api/tapestry/graph/describe-section` and `/api/tapestry/graph/update-node` join the addresses an Explorer file may name (ADR 0010 Decisions 3, 4 and 6), as create-concept did for story 15. The write still goes through `useChange.js` alone, and the rule that only `useChange.js` names a method other than GET is unchanged.
+2. **`test/tapestry-explorer-wiring.test.js` S4.** `/api/tapestry/graph/describe-section` and `/api/tapestry/graph/update-node` join the addresses an Explorer file may name (ADR 0020 Decisions 3, 4 and 6), as create-concept did for story 15. The write still goes through `useChange.js` alone, and the rule that only `useChange.js` names a method other than GET is unchanged.
 3. **`test/operations/graph/add-to-concept.test.js` AT16.**
    - What it checks: apply's own `cacheOutOfDate` for a node the derive step had cached (add-to-concept's Decision 13).
-   - Why it failed: since owner decision 5, add-to-concept refreshes after the commit. With the refresh stand-in at its default, `refreshed`, ADR 0010 Decision 1's table answers false, and RW10 holds that table.
+   - Why it failed: since owner decision 5, add-to-concept refreshes after the commit. With the refresh stand-in at its default, `refreshed`, ADR 0020 Decision 1's table answers false, and RW10 holds that table.
    - The fix: the suite's main run now has the stand-in answer `none` ("no deriver for its labels") for the stamped node alone. Per the table, none leaves apply's value as the answer, so AT16 again sees apply's `true`. Its message and the header line say so.
    - Nothing else in the main run is affected. The refreshed and kept cases stay RW10's.
 4. **`test/operations/graph/refresh-after-write.test.js` RW4.**
-   - What was wrong: RW4 expected invalid-fields to be refused with 422. Neither ADR 0010 nor the story names that status. The rule element-fits-schema declares invalid-fields as 400, and update-node's UN20 pins 400.
+   - What was wrong: RW4 expected invalid-fields to be refused with 422. Neither ADR 0020 nor the story names that status. The rule element-fits-schema declares invalid-fields as 400, and update-node's UN20 pins 400.
    - The fix: RW4 now expects 400. What RW4 is about, that a refusal never refreshes, is unchanged.
    - The same slip was in `test/tapestry-explorer-edit-word.test.js`, whose fake answered invalid-fields with 422 in three places. Those are now 400, so the fake answers as the server does. That suite passed either way, because the page decides by the refusal's code, not its status.
 
@@ -217,18 +217,18 @@ New suites (each fails at the piece that is not built yet, never at a load or an
 
 ```
 operations: the write path runs work after the commit: 2 passed, 6 failed, 0 skipped
-  FAIL  WA1 (ADR tapestry-explorer-change/0010 Decision 1): applyWrite runs the declaration's afterCommit once after the commit; it ran 0 time(s) for the first add (all runs: [])
+  FAIL  WA1 (ADR tapestry-explorer-change/0020 Decision 1): applyWrite runs the declaration's afterCommit once after the commit; it ran 0 time(s) for the first add (all runs: [])
   FAIL  WA4: the hook ran once before it threw; got []
   FAIL  WA7 (... "afterCommit, when given, must be a function, and only a declaration with apply may have one"): graph/after-not-a-function.js is left out with a problem naming afterCommit
   PASS  WA3 (a refusal never runs the hook), PASS WA8 (writeStep never runs it)
 
 operations: refreshFromGraph ...: 0 passed, 10 failed, 0 skipped
-  FAIL  RF1: src/lib/tapestry-derive.js exports no refreshFromGraph (ADR tapestry-explorer-change/0010 Decision 2)   [RF1-RF8 alike]
+  FAIL  RF1: src/lib/tapestry-derive.js exports no refreshFromGraph (ADR tapestry-explorer-change/0020 Decision 2)   [RF1-RF8 alike]
   FAIL  RF9 (... "deriveWord's getExistingWordJson(node, { fromGraph }) skips its first branch, the store"): with the flag the beagle section is the json tag's, "Ghosty, a beagle"; got {"name":"Ghos...
   FAIL  RF10 (... "exported beside deriveByKey"); the exports: "module.exports = {\n  registerDeriver,\n  pickDeriver,\n  deriveNode,\n  deriveByKey,\n  deriveAll,\n  registeredLabels,\n};"
 
 operations: a word's stored Tapestry JSON brought in line after update-node, create-element and add-to-concept: 1 passed, 9 failed, 0 skipped
-  FAIL  RW1 (ADR tapestry-explorer-change/0010 Decision 1): update-node's afterCommit calls refreshFromGraph(node) after the commit; no call for rover (all calls: [])
+  FAIL  RW1 (ADR tapestry-explorer-change/0020 Decision 1): update-node's afterCommit calls refreshFromGraph(node) after the commit; no call for rover (all calls: [])
   FAIL  RW7 (... Decision 8: "update-node's name-in-use throw adds concepts: [c] ..."): concepts is [beagle's key d969d246-6f30-467c-a2f1-4e495d51a...]; got undefined
   FAIL  RW8 (... "after the write the derive step builds the node's stored Tapestry JSON again from the graph"): update-node's description says so, with no cache rebuild to come; got [" no...
   FAIL  RW9 (... owner decision 5): one refresh for the new element; got 0 (all: [])
@@ -236,31 +236,31 @@ operations: a word's stored Tapestry JSON brought in line after update-node, cre
   PASS  RW5 (a refresh that throws still answers 200 updated)
 
 operations: graph describe-section ...: 0 passed, 9 failed, 0 skipped
-  FAIL  DS1 d-rover: graph describe-section answers 200 (ADR tapestry-explorer-change/0010 Decision 3); got 404 "<!DOCTYPE html>...<pre>Cannot GET /api/tapestry/graph/des...   [DS1-DS7 alike]
+  FAIL  DS1 d-rover: graph describe-section answers 200 (ADR tapestry-explorer-change/0020 Decision 3); got 404 "<!DOCTYPE html>...<pre>Cannot GET /api/tapestry/graph/des...   [DS1-DS7 alike]
   FAIL  DS8 (... Decision 3): the catalog lists graph describe-section; got 77 operations, none of them it
   FAIL  DS9 (... "The order is update-node's, and the parity suite holds it"): 0 of 35 compared; 35 differ:
           rover: no describe answer (404 undefined); update-node gave fields yes, rename yes
           ace-pet: no describe answer (404 undefined); update-node gave fields not-its-concept, rename not-own-node
           placeholder: no describe answer (404 undefined); update-node gave fields not-an-element, rename placeholder-node
 
-tapestry-explorer-change #10, the edit's rules and words: 0 passed, 11 failed
-  FAIL  EL1: explorerChange.js exports no function sectionEdit (ADR tapestry-explorer-change/0010, Implementation notes, "Shared rules")   [EL1-EL9 alike, one function each]
+tapestry-explorer-change #20, the edit's rules and words: 0 passed, 11 failed
+  FAIL  EL1: explorerChange.js exports no function sectionEdit (ADR tapestry-explorer-change/0020, Implementation notes, "Shared rules")   [EL1-EL9 alike, one function each]
   FAIL  EW1 (... Decision 10): WORDS has no CH3; WORDS has no CH21; WORDS has no CH22; WORDS has no CH33; WORDS has no CH46; WORDS has no CH49; WORDS has no CH51; WORDS has no CH250; ...
   FAIL  EW2 (... Decision 10): WORDS.CH16 is ["· required", "required"], FieldInput moving to CH16[0]; got "· required"
 
-tapestry-explorer-change #10, edit a word's fields on its page: 1 passed, 17 failed
+tapestry-explorer-change #20, edit a word's fields on its page: 1 passed, 17 failed
   FAIL  EP1 (owner): the Fields card shows "Edit Rover's fields" (CH3) once describe-section answers fields yes
   PASS  EP2: any other reader sees no control, not even a disabled one, and the page sends no describe-section read
   FAIL  EP3 (another author's word, its dog section the letter's alone): the card says why: "9a410c3d… made Ace and published the section dog in Ace's JSON. Only 9a410c3d… can change the fields in the section dog."
   FAIL  EP4: the Fields card holds "Edit Rover's fields" (CH3); the card reads "FieldsslugrovernameRoverdescriptionA golden retriever who lives on the farm.breedgolden retriever..."   [EP4-EP17 alike]
-  FAIL  EP18 (ADR tapestry-explorer-change/0010 Decision 9; EditWord.dc.html's CSS): no rule for .explorer-fields-head (EditWord.dc.html:95); no rule for .explorer-fields-why (EditWord.dc.html:100); ...
+  FAIL  EP18 (ADR tapestry-explorer-change/0020 Decision 9; EditWord.dc.html's CSS): no rule for .explorer-fields-head (EditWord.dc.html:95); no rule for .explorer-fields-why (EditWord.dc.html:100); ...
 ```
 
 Re-aimed tests:
 
 ```
 operations: graph update-node: 46 passed, 1 failed, 0 skipped
-  FAIL  UN6: a node the derive step cached, refreshed after the save: its stored copy is in line, and the note says it was built again from the graph, with no "until cache rebuild" (ADR tapestry-explorer-change/0010 Decision 1); got {"outcome":"updated", ... "cacheOutOfDate":true, ... "until cache rebuild (to come)."}
+  FAIL  UN6: a node the derive step cached, refreshed after the save: its stored copy is in line, and the note says it was built again from the graph, with no "until cache rebuild" (ADR tapestry-explorer-change/0020 Decision 1); got {"outcome":"updated", ... "cacheOutOfDate":true, ... "until cache rebuild (to come)."}
 tapestry-explorer-change #4, the rules every change shares: 31 passed, 1 failed
   FAIL  CW1 (ADR tapestry-explorer-change/0004 Decision 10): WORDS.CH16 is "· required", want ["· required","required"] (words file line 600)
 tapestry-explorer-lib W2: passes; the new gap CH44oneEdit is bound once WORDS has the key

@@ -31,7 +31,7 @@ import { Button } from './ds/Button';
  *
  * `onSaveAnyway`, given with a `fields` answer, draws "Save anyway" (CH46) as a secondary button at the panel's end, as
  * FieldProblems.dc.html draws it: the edit of a word's fields resends its change with tolerate (story
- * tapestry-explorer-change #10; ADR tapestry-explorer-change/0010 Decision 8).
+ * tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decision 8).
  * `off` holds "Try again" aria-disabled while the call it sent is out, so a reader hears that it is going and focus stays
  * on it (story tapestry-explorer-change #10, review 1); the caller still ignores the press. Off by default.
  */

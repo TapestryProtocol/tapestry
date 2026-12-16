@@ -1,7 +1,7 @@
 'use strict';
 /**
  * The work after a word's write: its stored Tapestry JSON brought in line with the graph (story tapestry-explorer-change
- * #10, ADR tapestry-explorer-change/0010 Decision 1 and owner decision 5). update-node, create-element and add-to-concept
+ * #20, ADR tapestry-explorer-change/0020 Decision 1 and owner decision 5). update-node, create-element and add-to-concept
  * declare afterCommit with it; the write path (src/operations/write.js) runs it once the write has committed, and never
  * on a refusal. refreshFromGraph (src/lib/tapestry-derive.js, Decision 2) holds the guard that keeps an entry that may
  * hold what the graph does not.

@@ -1,10 +1,10 @@
-# Story 10: Edit a word: its name, description and fields, and a value from another concept
+# Story 20: Edit a word: its name, description and fields, and a value from another concept
 
 **Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
-**Epic:** `tapestry-explorer-change` (#10), `engineering-team/epics/tapestry-explorer-change.md`
+**Epic:** `tapestry-explorer-change` (#20), `engineering-team/epics/tapestry-explorer-change.md`
 **Book:** `engineering-team/audits/tapestry-explorer-change-the-graph/book.md` (PRD-backed)
 **Loom:** A12.8 (https://loom.brainstorm.world/t/A12.8), "Edit a word: its name, description and fields, a new field, and a value from another concept", part 1 of 2. Part 2, the new field, is this epic's story 17, "Add a field from a word".
 **Depends on:** this epic's story 4, "Make a new element, and the pieces every change shares" (the change control, the form, `FieldInput`, the chooser, sending a change, the toast, the failure panel, the problem lines, and the server change that makes `update-node` report each problem's JSON Schema keyword), Done. Story 6, "Make a required description optional" (a form redrawn after a change). Story 15, "Make a concept" (Loom A12.6, ADR 0015), whose Decision 12 changes the shared form's looks for every form. A short design addition for what is listed under "What is not yet designed".
@@ -72,7 +72,7 @@ The Explorer writes through `update-node`, which changes one section of a word's
 
 **Decided by the owner, 2026-12-15:**
 
-**Widened by the owner, 2026-12-15 (ADR 0010, owner decision 5):** a word made through the new-element form (create-element) or added to a concept (add-to-concept) also has its stored Tapestry JSON brought in line right after the write, so it opens without a "no JSON" Fails mark. Tested like the edit's refresh.
+**Widened by the owner, 2026-12-15 (ADR 0020, owner decision 5):** a word made through the new-element form (create-element) or added to a concept (add-to-concept) also has its stored Tapestry JSON brought in line right after the write, so it opens without a "no JSON" Fails mark. Tested like the edit's refresh.
 
 1. **Another author's word: follow the operation.** "Edit" shows on another author's word, or a firmware element, only when seen from a concept whose section the instance keeps beside it. Otherwise no control shows, and a sentence says why *(design addition)*. `update-node` stays as ADR `dlist-watchlist/0002` decided: a section the author's letter holds stays theirs.
 2. **Split.** The new field, with its two writes and its design gaps, moves to story 17, "Add a field from a word" (Loom A12.8, part 2 of 2). This story keeps the edit.
@@ -101,7 +101,7 @@ The design round (Loom A12.1) gives this story its control, its form, its choose
 
 ## Deviations
 
-Small judgment calls made in Implementation (ADR 0010), one line each:
+Small judgment calls made in Implementation (ADR 0020), one line each:
 
 - **(a) Firmware's form of an enumerated field stands read-only.** Firmware's ENUMERATES link gives the property `enumerates: null`, so `inputOf` would draw a free text input. `describe-section` answers `firmwareEnumerated`, the names of the section's fields that firmware's links enumerate (from `schemaFieldsOf`, empty unless `fields` is yes), and `editRows` takes those fields as `readOnly`: the row shows the value as the card reads it, with no input.
 - **(b) `describe-section` reads the store for a word whose json tag is an `lmdb:` pointer.** The ADR says the read never reads the store; but `update-node` resolves such a tag through the store (`F.readJson`) and answers `unreadable-json` when the entry is missing. To agree with it, the read for one of the instance's own words goes through `M.readNode` and `F.readJson` too, and answers `unreadable-json` for `fields` and `rename` where `update-node` would refuse.
@@ -116,6 +116,6 @@ Small judgment calls made in Implementation (ADR 0010), one line each:
 - **ChangeForm's sentence under the title** is the prop `under`; `footEnd` and `footNote` stand empty in this story.
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md`
-- Test plan: `engineering-team/stories/tapestry-explorer-change/10-edit-a-word.test-plan.md`
-- Review: engineering-team/reviews/tapestry-explorer-change/10-edit-a-word.md
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0020-edit-a-word.md`
+- Test plan: `engineering-team/stories/tapestry-explorer-change/20-edit-a-word.test-plan.md`
+- Review: engineering-team/reviews/tapestry-explorer-change/20-edit-a-word.md

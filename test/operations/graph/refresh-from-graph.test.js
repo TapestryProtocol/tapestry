@@ -2,11 +2,11 @@
 /**
  * refreshFromGraph, the derive step's rebuild of one word's stored Tapestry JSON from the graph — its own suite, found
  * and run by test/operations.test.js.
- *   Story: engineering-team/stories/tapestry-explorer-change/10-edit-a-word.md (AC4, "Saved, and shown at once"; Open
+ *   Story: engineering-team/stories/tapestry-explorer-change/20-edit-a-word.md (AC4, "Saved, and shown at once"; Open
  *          question 3, "The cached copy is fixed here")
- *   ADR:   engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md (Decision 2: refreshFromGraph, the
+ *   ADR:   engineering-team/decisions/tapestry-explorer-change/0020-edit-a-word.md (Decision 2: refreshFromGraph, the
  *          fromGraph flag, and the principle-4 guard)
- *   Plan:  engineering-team/stories/tapestry-explorer-change/10-edit-a-word.test-plan.md
+ *   Plan:  engineering-team/stories/tapestry-explorer-change/20-edit-a-word.test-plan.md
  *
  * Stack-free. A child, test/helpers/refreshFromGraphChild.js, runs the real src/lib/tapestry-derive.js and derivers over
  * test/helpers/updateNodeGraph.js's seed, every statement through test/helpers/cypherEngine.js, with
@@ -52,7 +52,7 @@ const { test, run } = S.makeSuite('operations: refreshFromGraph rebuilds one wor
 
 const CHILD = path.join(ROOT, 'test/helpers/refreshFromGraphChild.js');
 const DERIVE = path.join(ROOT, 'src/lib/tapestry-derive.js');
-const ADR = 'ADR tapestry-explorer-change/0010 Decision 2';
+const ADR = 'ADR tapestry-explorer-change/0020 Decision 2';
 
 // ── the seed and the stored entries ──
 const stale = (data, rebuiltFrom = 'derive:ListItem') => ({ updatedAt: 1700000000, ...(rebuiltFrom === null ? {} : { rebuiltFrom }), data });

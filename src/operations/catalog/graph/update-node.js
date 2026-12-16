@@ -11,8 +11,8 @@
  * it the rule enumerated-value-allowed, rule 10, over the same JSON (story graph-operations-first-slice #19, ADR
  * graph-operations-first-slice/0019 Decision 8). It is safe to repeat: a call that gives only what the node holds
  * changes nothing and records nothing. It signs nothing. After the write the derive step builds the node's stored Tapestry
- * JSON again from the graph (afterCommit, _refresh.js; story tapestry-explorer-change #10, ADR
- * tapestry-explorer-change/0010 Decision 1, which amends ADR graph-operations-first-slice/0021 Decision 16), unless its
+ * JSON again from the graph (afterCommit, _refresh.js; story tapestry-explorer-change #20, ADR
+ * tapestry-explorer-change/0020 Decision 1, which amends ADR graph-operations-first-slice/0021 Decision 16), unless its
  * guard keeps an entry that may hold what the graph does not; cacheOutOfDate says when the stored copy may still differ.
  *
  * Where it writes is where the node's sections are kept (story dlist-watchlist #2; ADR dlist-watchlist/0002 Decisions
@@ -196,7 +196,7 @@ module.exports = {
   repeatKey: ['node', 'concept', 'name', 'description', 'fields'],
 
   // After the commit, on updated and unchanged: the node's stored Tapestry JSON built again from the graph (ADR
-  // tapestry-explorer-change/0010 Decision 1). A batch that takes update-node one day must run this after its own commit.
+  // tapestry-explorer-change/0020 Decision 1). A batch that takes update-node one day must run this after its own commit.
   async afterCommit(data, inputs) {
     return RF.refreshed(data, inputs.node);
   },

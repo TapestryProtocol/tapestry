@@ -1,7 +1,7 @@
 'use strict';
 /**
- * The child process of test/operations/graph/refresh-from-graph.test.js (story tapestry-explorer-change #10, ADR
- * tapestry-explorer-change/0010 Decision 2): it runs the real derive step's refreshFromGraph (src/lib/tapestry-derive.js
+ * The child process of test/operations/graph/refresh-from-graph.test.js (story tapestry-explorer-change #20, ADR
+ * tapestry-explorer-change/0020 Decision 2): it runs the real derive step's refreshFromGraph (src/lib/tapestry-derive.js
  * and the derivers) over a graph state, every statement run by test/helpers/cypherEngine.js, against an in-memory store,
  * and prints what each call answered and what it did to the store. A child of its own, so the stubs it puts in
  * require.cache never reach another suite. It opens no Neo4j, no LMDB and no network: nothing here can write a graph or a
@@ -83,7 +83,7 @@ stub('src/lib/tapestry-store.js', {
       let threw = null;
       try {
         if (step.call === 'refresh') {
-          if (typeof derive.refreshFromGraph !== 'function') throw new Error('src/lib/tapestry-derive.js exports no refreshFromGraph (ADR tapestry-explorer-change/0010 Decision 2)');
+          if (typeof derive.refreshFromGraph !== 'function') throw new Error('src/lib/tapestry-derive.js exports no refreshFromGraph (ADR tapestry-explorer-change/0020 Decision 2)');
           answer = await derive.refreshFromGraph(step.key);
         } else if (step.call === 'deriveNode') {
           const rows = await read('MATCH (n {tapestryKey: $key}) RETURN n.tapestryKey AS tapestryKey, n.uuid AS uuid, n.name AS name, n.slug AS slug, n.kind AS kind, n.pubkey AS pubkey, n.tapestryOwnSections AS tapestryOwnSections, n.cameFrom AS cameFrom, n.installed AS installed, labels(n) AS labels, elementId(n) AS elementId', { key: step.key });

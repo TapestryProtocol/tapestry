@@ -45,7 +45,7 @@ import useDeleteWord from './useDeleteWord';
  * (CheckedWord, UncheckedWord) holds "Delete {name}…" at the right end of its title row when useDeleteWord shows it,
  * and its confirm card under the head, over the tabs. A non-word node and Advanced hold neither.
  *
- * Editing the word's fields (tapestry-explorer-change #10; ADR tapestry-explorer-change/0010 Decision 7): OneWord holds
+ * Editing the word's fields (tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decision 7): OneWord holds
  * `version` and `refreshWord()`, which the outlet hands on. Raising `version` reads the page again quietly, keeping what
  * it shows until the answer comes, and the check read, the Fields card's reads and describe-section read again with it.
  */
@@ -195,7 +195,7 @@ function OneWord({ nodeKey }) {
   const location = useLocation();
   const [page, setPage] = useState({ outcome: 'reading', key: nodeKey, data: null });
   const [run, setRun] = useState(1);
-  // A read raised by refreshWord keeps the page as it stands until the answer comes (ADR 0010 Decision 7).
+  // A read raised by refreshWord keeps the page as it stands until the answer comes (ADR 0020 Decision 7).
   const [version, setVersion] = useState(0);
   const quiet = useRef(false);
   const [captionOn, setCaptionOn] = useState(false);

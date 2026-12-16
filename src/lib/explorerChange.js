@@ -76,7 +76,7 @@
  *   badNameLine(input, reason, n, WORDS)        CH154's line for bad-name, by the operation's own reason: { line, known }
  * and answerOf passes a refused answer's `input` (text) and `holder` (key-in-use's concept), never its error.
  *
- * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decisions 4 to 6) adds editing a word:
+ * Story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decisions 4 to 6) adds editing a word:
  *   shortKey(pubkey)                            a public key's first 8 characters and "…"
  *   sectionEdit(answer, WORDS)                  from graph describe-section's answer: { control: true, form:
  *                                               { renamable, sentence, nameLine } } or { control: false, why }; why is
@@ -243,8 +243,8 @@ function answerOf(status, body, networkError) {
   if (b && typeof b.input === 'string') refused.input = b.input;
   if (b && isObject(b.step) && Number.isInteger(b.step.index) && typeof b.step.op === 'string') refused.step = { index: b.step.index, op: b.step.op };
   if (b && isObject(b.holder)) refused.holder = { tapestryKey: b.holder.tapestryKey, name: b.holder.name, key: b.holder.key };
-  // name-in-use names the concept where the name is in use, by its tapestryKey (story tapestry-explorer-change #10; ADR
-  // tapestry-explorer-change/0010 Decision 8): the edit's CH49 names that concept.
+  // name-in-use names the concept where the name is in use, by its tapestryKey (story tapestry-explorer-change #20; ADR
+  // tapestry-explorer-change/0020 Decision 8): the edit's CH49 names that concept.
   if (b && Array.isArray(b.concepts)) refused.concepts = b.concepts.filter((c) => typeof c === 'string');
   return refused;
 }
@@ -1044,7 +1044,7 @@ function badNameLine(input, reason, n, WORDS) {
   return { line: fill(WORDS.CH154[4], v), known: false };
 }
 
-// ── editing a word (story tapestry-explorer-change #10; ADR tapestry-explorer-change/0010 Decisions 4 to 6) ──
+// ── editing a word (story tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decisions 4 to 6) ──
 
 /** A public key's first 8 characters and "…" (CH21, CH22, CH250). */
 function shortKey(pubkey) {

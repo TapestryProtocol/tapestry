@@ -32,7 +32,7 @@ import { useTrailLinks } from './useTrail';
  * tapestry-explorer-connections/0004). X128 is a link to the word's Advanced (ADR tapestry-explorer-nodes/0004
  * Decision 8).
  *
- * Editing the fields (tapestry-explorer-change #10; ADR tapestry-explorer-change/0010 Decisions 4, 7 and 9): for the
+ * Editing the fields (tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decisions 4, 7 and 9): for the
  * owner and an admin the card's head holds "Fields" and, once graph describe-section answers fields yes for the concept
  * seen from, "Edit {name}'s fields" (CH3) at its right end; in its place CH250 or CH251 says why the section can't be
  * changed here. Pressed, the card holds the edit (EditWordFields) in place of its rows while that concept stays the one
@@ -270,7 +270,7 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus, r
     [graphKey, tapestryName, heldNodeKeys],
   );
   const read = useReadOne(FIELDS, { node: nodeKey, pov: 'everyone' }, fieldsAnswer, onReadStatus, { again: version });
-  // describe-section, for the owner and an admin alone (ADR 0010 Decision 4); its answer counts for the concept seen from.
+  // describe-section, for the owner and an admin alone (ADR 0020 Decision 4); its answer counts for the concept seen from.
   const may = canChange('owner-and-admins', role) && typeof seen === 'string' && seen !== '';
   const sectionRead = useReadOne(may ? SECTION : null, { node: nodeKey, concept: seen || '' }, sectionAnswer, onReadStatus, { again: version });
   const section = may && sectionRead.state === IN && sectionRead.value.concept.tapestryKey === seen ? sectionRead.value : null;

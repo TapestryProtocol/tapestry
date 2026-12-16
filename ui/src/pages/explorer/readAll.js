@@ -19,7 +19,7 @@ import { failureOf } from '@tapestry/explorerFailure';
  *                                                 one answer of a read: { state, value, failure, retry, refresh }. A
  *                                                 path of null reads nothing. `again`, when it changes, reads again and
  *                                                 keeps the old value until the new one comes (ADR tapestry-explorer-change/
- *                                                 0010 Decision 7: a page shown again after a save, with no skeleton).
+ *                                                 0020 Decision 7: a page shown again after a save, with no skeleton).
  *                                                 refresh reads again keeping the value shown (tapestry-explorer-change
  *                                                 #10: the card a move changes)
  */

@@ -2,13 +2,13 @@
 /**
  * The stored Tapestry JSON brought in line after a word's write — update-node, create-element and add-to-concept each
  * declare an afterCommit that calls refreshFromGraph. Its own suite, found and run by test/operations.test.js.
- *   Story: engineering-team/stories/tapestry-explorer-change/10-edit-a-word.md (AC4 "Saved, and shown at once"; AC7's
+ *   Story: engineering-team/stories/tapestry-explorer-change/20-edit-a-word.md (AC4 "Saved, and shown at once"; AC7's
  *          name-in-use; Open questions, the owner's widening: "a word made through the new-element form
  *          (create-element) or added to a concept (add-to-concept) also has its stored Tapestry JSON brought in line right
  *          after the write ... Tested like the edit's refresh")
- *   ADR:   engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md (Decision 1 and its table, owner
+ *   ADR:   engineering-team/decisions/tapestry-explorer-change/0020-edit-a-word.md (Decision 1 and its table, owner
  *          decisions 1 and 5; Decision 8, name-in-use's concepts)
- *   Plan:  engineering-team/stories/tapestry-explorer-change/10-edit-a-word.test-plan.md
+ *   Plan:  engineering-team/stories/tapestry-explorer-change/20-edit-a-word.test-plan.md
  *
  * Stack-free: the real catalog over test/helpers/graphFake.js, seeded by test/helpers/updateNodeGraph.js,
  * createElementGraph.js and membershipGraph.js. refreshFromGraph is the harness's stand-in
@@ -56,7 +56,7 @@ const CREATE = '/api/tapestry/graph/create-element';
 const ADD = '/api/tapestry/graph/add-to-concept';
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/update-node.js');
 const NOBODY = '00000000-0000-4000-8000-0000000000ee';
-const ADR = 'ADR tapestry-explorer-change/0010';
+const ADR = 'ADR tapestry-explorer-change/0020';
 const BUILT = 'Its stored Tapestry JSON was built again from the graph.';
 
 const post = (id, url, body, caller = 'owner') => ({ id, method: 'POST', url, caller, body });

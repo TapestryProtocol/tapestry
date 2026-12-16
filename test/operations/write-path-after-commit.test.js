@@ -2,11 +2,11 @@
 /**
  * The write path's work after the commit — its own suite, run by test/operations.test.js, which finds every suite under
  * test/operations/.
- *   Story: engineering-team/stories/tapestry-explorer-change/10-edit-a-word.md (AC4, "Saved, and shown at once": the
+ *   Story: engineering-team/stories/tapestry-explorer-change/20-edit-a-word.md (AC4, "Saved, and shown at once": the
  *          stored JSON in line after the write, every caller)
- *   ADR:   engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md (Decision 1: applyWrite runs
+ *   ADR:   engineering-team/decisions/tapestry-explorer-change/0020-edit-a-word.md (Decision 1: applyWrite runs
  *          `afterCommit`; declaration.js validates it)
- *   Plan:  engineering-team/stories/tapestry-explorer-change/10-edit-a-word.test-plan.md
+ *   Plan:  engineering-team/stories/tapestry-explorer-change/20-edit-a-word.test-plan.md
  *
  * Stack-free. A fixture catalog holds graph link-after, a write through the path like write-path.test.js's link-pair
  * (it MERGEs a CITES relationship, and can refuse after writing), that declares afterCommit. The hook records each run in
@@ -44,7 +44,7 @@ const REFUSAL = path.join(ROOT, 'src/operations/refusal.js');
 const ROUTE = '/api/tapestry/graph/link-after';
 const LIST = '/api/tapestry/operations';
 const RULE = 'relationship-type-allowed';
-const ADR = 'ADR tapestry-explorer-change/0010 Decision 1';
+const ADR = 'ADR tapestry-explorer-change/0020 Decision 1';
 
 // ── the fixture catalog ──
 const linkAfter = `'use strict';

@@ -1,7 +1,7 @@
 'use strict';
 /**
  * A stand-in for src/lib/tapestry-derive.js's refreshFromGraph in the operations harness (story tapestry-explorer-change
- * #10, ADR tapestry-explorer-change/0010 Decisions 1 and 2, Consequences: "Those suites run over graphFake, and
+ * #20, ADR tapestry-explorer-change/0020 Decisions 1 and 2, Consequences: "Those suites run over graphFake, and
  * refreshFromGraph reads through neo4j-driver, so the harness stubs it as other suites stub tapestry-store").
  *
  * test/helpers/graphOpsSuite.js's runHarness preloads this file in every run unless the spec says refreshStub: 'real'.

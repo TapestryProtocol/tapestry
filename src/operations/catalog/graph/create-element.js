@@ -116,7 +116,7 @@ module.exports = {
   repeatKey: ['concept', 'name'],
 
   // After the commit: the element's stored Tapestry JSON built from the graph, so it opens with no no-json Fails mark
-  // (ADR tapestry-explorer-change/0010, owner decision 5; _refresh.js).
+  // (ADR tapestry-explorer-change/0020, owner decision 5; _refresh.js).
   async afterCommit(data) {
     return RF.refreshed(data, data && data.element && data.element.tapestryKey);
   },

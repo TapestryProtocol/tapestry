@@ -1,14 +1,14 @@
-# ADR 0010: Edit a word, and bring its stored Tapestry JSON in line after the save
+# ADR 0020: Edit a word, and bring its stored Tapestry JSON in line after the save
 
 **Status:** Accepted
 **Date:** 2026-12-15
-**Story:** `engineering-team/stories/tapestry-explorer-change/10-edit-a-word.md`
+**Story:** `engineering-team/stories/tapestry-explorer-change/20-edit-a-word.md`
 
 **Decided by the owner, 2026-12-15:** as recommended, with one widening — (1) the refresh runs for every `update-node` caller (command line and agents too), not only the Explorer; (2) a line in the Fields card when the refresh could not run, worded by the designer from CH258–CH264; (3) the "fields do not fit" sentence gets its singular edit form; (4) person nodes and placeholders kept beside get no control until a design addition words them; (5) **widened:** `create-element` and `add-to-concept` declare the same after-commit refresh in this story, not a follow-up, so a word made or added in the Explorer opens with its stored JSON in line (no "no JSON" Fails mark) — the firmware is built by hand in the Explorer from 2026-12-16.
 
 ## Context
 
-Story 10 lets the owner or an admin change a word's name, description and fields in place, on the word's page, through `update-node`. A field whose values are another concept's elements uses story 4's chooser. Story 17, "Add a field from a word", adds a row to the same form later, so this design leaves room for it.
+Story 20 lets the owner or an admin change a word's name, description and fields in place, on the word's page, through `update-node`. A field whose values are another concept's elements uses story 4's chooser. Story 17, "Add a field from a word", adds a row to the same form later, so this design leaves room for it.
 
 **What binds the looks.** The design guide's subsection "Editing a word, and a new field from a word" (decisions 38 to 43, approved), the shared sections the story names, and the drawings EditFields, FieldProblems, Saved and EditWord in `product-team/guides/tapestry-explorer-wireframes-phase2/`. Decision 38: the edit keeps EditFields' looks, the card's own table, and story 15's shared-form looks (ADR 0015 Decision 12) do not reach it.
 
@@ -332,7 +332,7 @@ The guide's decision 38 is binding. Story 15's Decision 12 changes rules that al
 - **`ChangeForm.jsx` gains `layout`**: `'box'` by default, today's markup, untouched; or `'table'` for the edit.
   - The `table` layout renders `form.explorer-edit-form` with no box and no `.explorer-change-fields` wrapper.
   - Its head is `div.explorer-edit-head`: an `h2` in the look `h4` (CH15[1]), then the sentence under the title (Decision 4's `form`).
-  - Then the `failure` slot, then the children (the table), then `div.explorer-edit-foot`. The foot holds the filled button (CH26[2]) and Cancel (CH27), and two slots empty in story 10: `footEnd` at the right end for story 17's CH4, and `footNote` under the buttons for CH275 and CH276.
+  - Then the `failure` slot, then the children (the table), then `div.explorer-edit-foot`. The foot holds the filled button (CH26[2]) and Cancel (CH27), and two slots empty in story 20: `footEnd` at the right end for story 17's CH4, and `footNote` under the buttons for CH275 and CH276.
   - The behaviour is shared and unchanged: Enter in a one-line input submits, Cancel asks nothing, Esc does nothing, `busy`, `locked` and `submitShown`.
   - Story 15 adds `className` to the same component, and whichever lands second keeps both props.
 - **`FieldInput.jsx` exports `FieldControl`**: the control, CH28's hint and the problem lines, without the label wrapper. FieldInput renders it under its label as today, so story 4 to 6's screens don't change.
@@ -376,10 +376,10 @@ It also gains the edit form of CH44one, once worded (owner decision 3). `test/ta
 Each is numbered as the decisions above cite it, with the recommendation first.
 
 1. **The stored JSON brought in line for every caller of `update-node`.** Recommended: yes, as Decision 1 builds it. The command line and agents get the same honest answer the Explorer gets, and A10.20.c reuses the mechanism. The alternative is an opt-in input that only the Explorer sends, which keeps ADR 0021 Decision 16 unchanged for everyone else.
-2. **A line in the Fields card when the save answers `cacheOutOfDate: true`.** Recommended: one sentence, worded in the design flow with an id from story 10's range (CH258 to CH264), standing above the card's table until the page next reads. A candidate in the words file's voice: "Your change to {name} is saved in the graph. The Explorer could not build the Tapestry JSON of {name} again, so this card still shows {name}'s fields as they were." The alternative is to fill the card from `describe-section` in that case, which mixes two sources on one card.
+2. **A line in the Fields card when the save answers `cacheOutOfDate: true`.** Recommended: one sentence, worded in the design flow with an id from story 20's range (CH258 to CH264), standing above the card's table until the page next reads. A candidate in the words file's voice: "Your change to {name} is saved in the graph. The Explorer could not build the Tapestry JSON of {name} again, so this card still shows {name}'s fields as they were." The alternative is to fill the card from `describe-section` in that case, which mixes two sources on one card.
 3. **The singular of CH44 for an edit.** CH44one has only the new-element form. Recommended: "1 field does not fit the JSON Schema of the concept **{concept}**. Under that field is what the JSON Schema requires. Change the field and save again, or save {name} now anyway and fix the field later.", as CH44's edit form in the singular.
 4. **Person nodes and placeholders kept beside.** Recommended: no control until a design addition words them. The alternative is CH21 and CH22 with the key the node carries, which says "made by" of an import.
-5. **The same gap after `create-element` and `add-to-concept`.** Recommended: a small follow-up story right after this one, declaring the same `afterCommit` on both, rather than widening story 10. A word made in the Explorer then opens with its stored JSON and no `no-json` Fails mark.
+5. **The same gap after `create-element` and `add-to-concept`.** Recommended: a small follow-up story right after this one, declaring the same `afterCommit` on both, rather than widening story 20. A word made in the Explorer then opens with its stored JSON and no `no-json` Fails mark.
 
 ## Consequences
 
@@ -402,10 +402,10 @@ Each is numbered as the decisions above cite it, with the recommendation first.
   - `docs/GRAPH_OPERATIONS_CATALOG.md` gets `update-node`'s row and the new `describe-section` row.
   - BIBLE §29 "What an instance does today" gains one sentence: `update-node` derives the node it changed after its commit, from the graph, unless the guard keeps the entry.
   - OPEN.md row 139 gets its note.
-- **The order story 15 and story 10 land in.**
-  - If story 15 lands first, story 10 uses its `sentence` on ChangeFailure and adds `layout` beside its `className` on ChangeForm. Its shared CSS changes do not reach the edit.
-  - If story 10 lands first, it adds `sentence` with 15's shape. Story 15's rebase keeps `layout`, and keeps its CSS changes on the four shared classes only.
-  - Nothing in story 10 needs `Toast`'s `tick`, `ToastContext`'s `at`, or `answerOf`'s `input` and `holder`.
+- **The order story 15 and story 20 land in.**
+  - If story 15 lands first, story 20 uses its `sentence` on ChangeFailure and adds `layout` beside its `className` on ChangeForm. Its shared CSS changes do not reach the edit.
+  - If story 20 lands first, it adds `sentence` with 15's shape. Story 15's rebase keeps `layout`, and keeps its CSS changes on the four shared classes only.
+  - Nothing in story 20 needs `Toast`'s `tick`, `ToastContext`'s `at`, or `answerOf`'s `input` and `holder`.
 - **Firmware reinstall required?** No. No concept definition changes.
 
 ## Implementation notes
@@ -429,7 +429,7 @@ Each is numbered as the decisions above cite it, with the recommendation first.
 - `sectionEdit`, `editRows`, `editSlug`, `editFieldsOf` and `editInputs`;
 - a `shortKey(pubkey)` for "{first 8}…".
 
-The header lists them under "Story tapestry-explorer-change #10".
+The header lists them under "Story tapestry-explorer-change #20".
 
 **Page** (`ui/src/pages/explorer/`)
 - `EditWordFields.jsx`, new (Decisions 5 to 9).
@@ -476,7 +476,7 @@ The header lists them under "Story tapestry-explorer-change #10".
 
 ## Out of scope
 
-- "Add a field to {concept}" and the new field's rows (story 17). Story 10's form foot has no CH4.
+- "Add a field to {concept}" and the new field's rows (story 17). Story 20's form foot has no CH4.
 - Bringing the stored JSON in line after any write but `update-node`, and the general preference of the derive step for its stored entry (OPEN.md row 139, Loom A10.20.c).
 - A `cache` operation group (`cache get`, `check`, `rebuild`).
 - Clearing a Yes or No once set. The chooser over the whole graph (A12.10).

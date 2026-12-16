@@ -120,7 +120,7 @@ function strayStores(dir) {
 /**
  * Run the harness on `spec` in a child process; { child, data, dir }.
  *
- * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decisions 1 and 2, Consequences): every run
+ * Story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decisions 1 and 2, Consequences): every run
  * preloads test/helpers/refreshFromGraphStub.js first, so a write whose afterCommit refreshes the stored Tapestry JSON
  * (update-node, create-element, add-to-concept) meets a stand-in for src/lib/tapestry-derive.js's refreshFromGraph,
  * which reads through neo4j-driver and the LMDB, never the graph fake. It answers spec.refreshStub's outcome, 'refreshed'

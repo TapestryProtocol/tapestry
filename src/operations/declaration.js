@@ -24,7 +24,7 @@
  *   repeatKey     the inputs that make two calls the same write, non-empty ("safe to repeat by …")
  *   afterCommit   async (data, inputs, context) => data, optional: work the write path runs once its transaction has
  *                 committed, before the answer; only a declaration with apply may have one (story
- *                 tapestry-explorer-change #10, ADR tapestry-explorer-change/0010 Decision 1)
+ *                 tapestry-explorer-change #20, ADR tapestry-explorer-change/0020 Decision 1)
  * and its result schema declares `change`, the change entry the path adds. A read has run; a write has run or apply,
  * never both. That every graph write applies is held by a test over the shipped catalog, not here (ADR 0004
  * Amendment 2): other suites' fixture catalogs keep graph writes with run.
@@ -124,10 +124,10 @@ function validateDeclaration(decl, where) {
   if (runs && applies) problems.push('it has both run and apply: a write has one, and apply goes through the write path (ADR graph-operations-foundation/0004 Decision 1)');
   else if (applies && decl.kind !== 'write') problems.push(`only a write has apply, which goes through the write path; its kind is ${JSON.stringify(decl.kind)}, and a read has run (ADR graph-operations-foundation/0004 Decision 1)`);
   else if (!runs && !applies) problems.push('it has no run function');
-  // afterCommit (ADR tapestry-explorer-change/0010 Decision 1)
+  // afterCommit (ADR tapestry-explorer-change/0020 Decision 1)
   if (decl.afterCommit !== undefined) {
-    if (typeof decl.afterCommit !== 'function') problems.push('its afterCommit must be a function: (data, inputs, context) => data, run after the write commits (ADR tapestry-explorer-change/0010 Decision 1)');
-    else if (!applies) problems.push('it has afterCommit and no apply: only a write through the write path runs work after its commit (ADR tapestry-explorer-change/0010 Decision 1)');
+    if (typeof decl.afterCommit !== 'function') problems.push('its afterCommit must be a function: (data, inputs, context) => data, run after the write commits (ADR tapestry-explorer-change/0020 Decision 1)');
+    else if (!applies) problems.push('it has afterCommit and no apply: only a write through the write path runs work after its commit (ADR tapestry-explorer-change/0020 Decision 1)');
   }
 
   // inputs

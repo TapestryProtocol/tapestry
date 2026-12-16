@@ -589,7 +589,7 @@ const suites = [
   // deleteRows, blockedFills, deleteOutcome) are in tapestry-explorer-change-lib.test.js (CL21 to CL26, CW6); the
   // operation's dry run has its own suite, test/operations/graph/delete-node-dry-run.test.js. Stack-free.
   { file: 'tapestry-explorer-delete-node.test.js' },
-  // tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010): edit a word's fields on its page. Its pure rules
+  // tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020): edit a word's fields on its page. Its pure rules
   // (sectionEdit, shortKey, editRows, editSlug, editFieldsOf, editInputs) and its words in the lib suite; the page
   // ("Edit {name}'s fields", CH250 and CH251 in its place, the form, the chooser, saving and the page shown at once, CH258,
   // "Save anyway", the refusals, "Seen from", the CSS) rendered in Node through test/helpers/jsxRender.js with a stand-in

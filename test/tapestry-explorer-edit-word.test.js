@@ -1,20 +1,20 @@
 'use strict';
 /**
- * tapestry-explorer-change #10: edit a word's fields on its page, rendered in Node from the outside. Who sees "Edit
+ * tapestry-explorer-change #20: edit a word's fields on its page, rendered in Node from the outside. Who sees "Edit
  * {name}'s fields" (CH3) and the sentence in its place (CH250, CH251), the form in place (CH15, CH16, CH17, CH26 to CH28),
  * a value from another concept (CH255 to CH257, the chooser's CH30 and CH31), what a save sends, saving (CH32), saved and
  * shown at once with no reload (CH33, CH34, CH37, CH64), the line when the stored JSON could not be built (CH258), fields
  * that need a change and "Save anyway" (CH43 to CH46), the refusals (CH47, CH49, CH51 to CH54, CH254), another author's
  * word and firmware's (CH21, CH22, CH252, CH253), "Seen from", and the looks.
  *
- * Story: engineering-team/stories/tapestry-explorer-change/10-edit-a-word.md
- * ADR:   engineering-team/decisions/tapestry-explorer-change/0010-edit-a-word.md (Decisions 4 to 10)
- * Plan:  engineering-team/stories/tapestry-explorer-change/10-edit-a-word.test-plan.md
+ * Story: engineering-team/stories/tapestry-explorer-change/20-edit-a-word.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-change/0020-edit-a-word.md (Decisions 4 to 10)
+ * Plan:  engineering-team/stories/tapestry-explorer-change/20-edit-a-word.test-plan.md
  *
  * Stack-free. The harness is test/tapestry-explorer-delete-node.test.js's (the stand-in router keeping a navigation's
  * state, the design system's Button and Card, the window, the tree readers and the recorded focus), copied as each page
  * suite copies it, with two additions in the stand-in for ExplorerPage: a TrailContext whose `here` records each report,
- * so the trail's name is read (ADR 0010 Decision 7), and, when a test asks, the Explorer's PanelsProvider with a probe
+ * so the trail's name is read (ADR 0020 Decision 7), and, when a test asks, the Explorer's PanelsProvider with a probe
  * that reads usePanels(), so the list panel's `renames` is read.
  *
  * The fake graph keeps two copies of each word, as the instance does: the graph's (its json tag, what describe-section
@@ -48,7 +48,7 @@
  *   Max     (tk-max)    the instance's own, an element of dog and of pet ("Seen from")
  *
  * Tests marked [story 15] read the panel's sentence through ChangeFailure's `sentence`, which story 15 ("Make a
- * concept", branch A12.6-make-a-concept, not yet on staging) adds; ADR 0010 Decision 8 says story 10 adds it with 15's
+ * concept", branch A12.6-make-a-concept, not yet on staging) adds; ADR 0020 Decision 8 says story 20 adds it with 15's
  * name and shape if 15 has not landed.
  *
  *   EP1  the owner and an admin see CH3 at the right end of the Fields card's head once describe-section answers fields
@@ -105,7 +105,7 @@ const TRAIL = path.join(EXPLORER, 'useTrail.js');
 const PANELS = path.join(EXPLORER, 'PanelsContext.jsx');
 const CSS = path.join(EXPLORER, 'explorer.css');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
-const ADR = 'ADR tapestry-explorer-change/0010';
+const ADR = 'ADR tapestry-explorer-change/0020';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -1587,7 +1587,7 @@ test('EP18: explorer.css\'s edit block is built to EditWord.dc.html\'s CSS, toke
   want('.explorer-edit-foot (EditWord.dc.html:180)', /\.explorer-edit-foot\b/, [/padding:\s*var\(--space-2\)\s+var\(--space-4\)\s+var\(--space-4\)/, /border-top:\s*1px\s+solid\s+hsl\(var\(--border\)\)/]);
   // EditWord.dc.html:123/129 and FieldProblems.dc.html:64: the panel's margin, already on .explorer-fields .explorer-failure.
   want('the failure panel in the card (EditWord.dc.html:123; FieldProblems.dc.html:64)', /\.explorer-fields\s+\.explorer-failure\b/, [/margin:\s*0\s+var\(--space-4\)\s+var\(--space-4\)/]);
-  // ADR 0010 Decision 9: the table's cells wrap.
+  // ADR 0020 Decision 9: the table's cells wrap.
   want('.explorer-edit-table cells', /\.explorer-edit-table\s+(th|td)/, [/white-space:\s*normal/]);
   // EditWord.dc.html:40-45: under 1024 px the rows stack and the pair stands in a column.
   const narrow = rules.filter((r) => r.media && /max-width:\s*1023px/.test(r.media) && /explorer-edit/.test(r.selector));
@@ -1618,7 +1618,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-change #10: edit a word's fields on its page${NL}`);
+  console.log(`${NL}tapestry-explorer-change #20: edit a word's fields on its page${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

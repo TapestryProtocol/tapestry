@@ -14,7 +14,7 @@ import { ProblemLines } from './ChangeFailure';
  * lines, `note` stands as one line under the input with `tail` after it; with problem lines, `tail` ends the last one.
  * The input names the line by aria-describedby whenever one stands; aria-invalid stays with the problem lines alone.
  *
- * FieldControl (story tapestry-explorer-change #10; ADR tapestry-explorer-change/0010 Decision 9) is the control, CH28's
+ * FieldControl (story tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decision 9) is the control, CH28's
  * hint and the lines under it, with no label around them: FieldInput draws it under its label, and the edit of a word's
  * fields in a table row whose th holds the label. `group`, given, names Yes and No's radio group by aria-labelledby.
  */

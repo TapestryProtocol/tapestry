@@ -1,7 +1,7 @@
 'use strict';
 /**
  * graph describe-section — what graph update-node would do with a change to one concept's section of one node, and with
- * a new name, before any is sent (story tapestry-explorer-change #10, ADR tapestry-explorer-change/0010 Decision 3). The
+ * a new name, before any is sent (story tapestry-explorer-change #20, ADR tapestry-explorer-change/0020 Decision 3). The
  * Explorer's word page shows "Edit {name}'s fields" by it, and opens the edit form with the section it answers.
  *
  * It runs update-node's own checks, with its building blocks, in its order (update-node.js, steps 1 to 7):

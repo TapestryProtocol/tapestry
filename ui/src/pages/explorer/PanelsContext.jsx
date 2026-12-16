@@ -27,8 +27,8 @@ export function buildTableListSnapshot({ table, conceptKey = null, nodeKey = nul
  * ADR tapestry-explorer-finish/0001 Decision 2). Mounted once in ExplorerPage while the gate is open.
  *
  * `renames` holds the name each word renamed on its page now has, by tapestryKey, and `renamed(tapestryKey, name)` adds
- * one, so the list panel shows the new name without reading again (story tapestry-explorer-change #10; ADR
- * tapestry-explorer-change/0010 Decision 7).
+ * one, so the list panel shows the new name without reading again (story tapestry-explorer-change #20; ADR
+ * tapestry-explorer-change/0020 Decision 7).
  */
 const PanelsContext = createContext({
   listOpen: false,

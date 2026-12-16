@@ -30,7 +30,7 @@
  *   AT13 a section the view already holds is merged into, own or beside
  *   AT14 name-in-use isn't checked for a node kept beside; another author's element of the name is no clash
  *   AT15 a JSON held in the store is written back inline; a node with no json tag gets one
- *   AT16 cacheOutOfDate and letterOutOfDate, as apply answers them (the refresh after the commit is RW10's, story tapestry-explorer-change #10)
+ *   AT16 cacheOutOfDate and letterOutOfDate, as apply answers them (the refresh after the commit is RW10's, story tapestry-explorer-change #20)
  *   AT17 the marks follow in the same write, recorded as copies, and a beside node's copies come from its owner's section
  *   AT18 nothing is signed; the command adds one too, fields as JSON text, recorded as the command's
  *   AT19 it is listed with its guard, repeatKey, inputs and every refusal, and has its /docs entry
@@ -197,8 +197,8 @@ function main() {
       { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' },
     ], {
       spy: true,
-      // AT16 checks apply's own cacheOutOfDate. Since tapestry-explorer-change #10 the after-commit refresh answers in its
-      // place when it runs (ADR tapestry-explorer-change/0010 Decision 1's table; RW10 holds that). For the stamped node
+      // AT16 checks apply's own cacheOutOfDate. Since tapestry-explorer-change #20 the after-commit refresh answers in its
+      // place when it runs (ADR tapestry-explorer-change/0020 Decision 1's table; RW10 holds that). For the stamped node
       // the refresh stand-in answers none, "no deriver for its labels", which leaves apply's value as the answer.
       refreshStub: { byKey: { [k.stamped]: 'none' } },
       cli: [{ id: 'cli', argv: ['graph', 'add-to-concept', '--node', k.commandBeagle, '--concept', k.pet, '--fields', '{"description":"from the command"}'] }],
