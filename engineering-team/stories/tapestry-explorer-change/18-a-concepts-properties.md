@@ -1,6 +1,6 @@
 # Story 18: A concept's properties: add, change and remove one
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
@@ -88,7 +88,7 @@ The design round (Loom A12.1) gave this task its control, its place and one stri
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0018-a-concepts-properties.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/18-a-concepts-properties.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-change/18-a-concepts-properties.md` (round 3, PASS)
 
 ## Deviations
 
