@@ -1297,7 +1297,10 @@ test('CG1: /explorer and an unknown path under it open the Concepts table with r
     const nav = p.router.navs[p.router.navs.length - 1];
     assert(p.router.location().pathname === conceptPath(key('dog')) && nav && !nav.replace, `CG1: the press opens dog's Overview and adds a history entry; got ${show(p.router.navs)}`);
     const tree = p.env.tree;
-    assert(reads(p, 'page').length === 1 && sameQuery(reads(p, 'page')[0], { concept: key('dog'), pov: 'everyone' }), `CG1: the page reads list-concepts?concept=<key>&pov=everyone once; got ${show(reads(p, 'page').map(queryOf))}`);
+    // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decision 1): the page read asks identity=true
+    // too, for whose the concept is; either query reads the same page.
+    const pageQuery = (c) => sameQuery(c, { concept: key('dog'), pov: 'everyone' }) || sameQuery(c, { concept: key('dog'), pov: 'everyone', identity: 'true' });
+    assert(reads(p, 'page').length === 1 && pageQuery(reads(p, 'page')[0]), `CG1: the page reads list-concepts?concept=<key>&pov=everyone once (with identity=true from story tapestry-explorer-change #11); got ${show(reads(p, 'page').map(queryOf))}`);
     assert(hasText(tree, w.K3.kind), `CG1: the kind line reads "${w.K3.kind}" (K3)`);
     assert(show(h1s(tree)) === show(['dog']), `CG1: the page's one h1 is the concept's name; got ${show(h1s(tree))}`);
     assert(hasText(tree, w.K3.sentence), `CG1: the sentence under the title reads K3's: "${w.K3.sentence}"`);
@@ -1681,7 +1684,8 @@ test('CG11: each read sends the query its ADR fixes, with pov=everyone, by GET, 
       await press(p, tab, W().X177[i]);
     }
     const want = {
-      page: { concept: dog, pov: 'everyone' },
+      // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decision 1): the page always asks identity.
+      page: { concept: dog, pov: 'everyone', identity: 'true' },
       counts: { concept: dog, counts: 'true', pov: 'everyone' },
       placement: { concept: dog, placement: 'true', pov: 'everyone' },
       tapestries: { lists: dog, pov: 'everyone', limit: '200' },

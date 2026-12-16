@@ -630,6 +630,15 @@ const suites = [
   // their own suite, test/operations/graph/place-a-node.test.js (PN1 to PN7). Stack-free.
   { file: 'tapestry-explorer-place-node-lib.test.js' },
   { file: 'tapestry-explorer-place-node.test.js' },
+  // tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011): rename a concept, and delete one, from its page.
+  // The pure rules (conceptControls, renameDiff, renameLabel, keyLine, renameBox, renameToast, renameRefusalPlace,
+  // conceptDeleteOutcome, conceptDeleteRows, conceptBlockedRows) and the words CH12, CH13, CH124 and CH280 to CH303;
+  // then the page: the two controls and who sees which, the rename form and its answers, the confirm card, the blocked
+  // panel, the landing on the Concepts page and the refusals, and the looks, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router and a fake graph. The operations' parts (list-concepts' identity,
+  // update-concept's holder) have their own suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-rename-delete-concept-lib.test.js' },
+  { file: 'tapestry-explorer-rename-delete-concept.test.js' },
   // tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010): move an element from one set of a concept to
   // another, from a word's card "Concepts {name} is an element of": who sees the controls, the card "Move {name} out of
   // {set}" and its set chooser, moving, the toasts, the refusals, a press while a move is out, and the looks, rendered in
