@@ -248,9 +248,16 @@ export default function PropertiesTable() {
     return own;
   }, [link, openListFromTable, concept.key, name, rows, view, spec, controls, models, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A row's card, in a row of its own under the property's row (Decision 6).
-  const rowAfter = controls && open && open.kind !== 'add' ? (row) => {
+  // A row's card, in a row of its own under the property's row (Decision 6), its one cell spanning every column.
+  const rowAfter = controls && open && open.kind !== 'add' ? (row, colSpan) => {
     if (row.tapestryKey !== open.key) return null;
+    return (
+      <tr key={`${open.kind}:${open.key}:card`} className="explorer-row-card">
+        <td colSpan={colSpan}>{rowCard()}</td>
+      </tr>
+    );
+  } : null;
+  const rowCard = () => {
     const conceptOf = { key: concept.key, name };
     const property = open.name || WORDS.X84;
     if (open.kind === 'change') {
@@ -281,7 +288,7 @@ export default function PropertiesTable() {
         onReread={reread}
       />
     );
-  } : null;
+  };
 
   // The line under the caption: firmware's concept (CH162), another author's (CH163), or another author's rows (CH164).
   const lines = [];

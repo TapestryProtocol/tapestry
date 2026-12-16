@@ -1,12 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
+import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords } from '@tapestry/explorerConcept';
+import { canChange, setBlockedLines, setChoices, setDeleteRows, setOutcome, setPlaces, strayRows } from '@tapestry/explorerChange';
 import { Card } from './ds/Card';
+import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import MoreList from './MoreList';
+import NewSetForm from './NewSetForm';
 import Parts from './Parts';
+import SetWhere from './SetWhere';
+import failureOf from './relationshipFailure';
+import { useToast } from './ToastContext';
+import useChange from './useChange';
+import useSetLinks from './useSetLinks';
 import { useTrailLinks } from './useTrail';
 import { buildTableListSnapshot, usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
@@ -20,9 +28,19 @@ import useTableView from './useTableView';
  * it" counts the elements in it directly. The read follows its cursor to the end; the table shows once every page is
  * in, and then runs story 2's rules through ExplorerTable, with no filter choice but "all" and no description. While it
  * reads, X85 over still skeleton rows; a failed read shows X43 with "Try again", which repeats that read alone.
+ *
+ * For a reader the operations let write (tapestry-explorer-change #9; ADR tapestry-explorer-change/0009 Decisions 2 to
+ * 9), the caption line is the head row, with "New set" (CH10) at its right end, which opens the form of a new set
+ * (NewSetForm) under it. The tab also reads list-set-links (useSetLinks); once it answers, each row of the concept's own
+ * sets (explorerChange.setPlaces) ends, after "Preview", with "Change where {name} sits" (CH110), and with "Delete
+ * {name}…" (CH111) where delete-set takes the set. The first opens the card "Where {name} sits" (SetWhere) in a row of
+ * its own under the row; the second sends delete-set's dry run and opens the confirm (ConfirmDelete) there. One row card
+ * stands at a time. A set an unlink left in no set keeps its row (explorerChange.strayRows) until it is deleted or put in
+ * a set again. Each change reads the tab again, keeping what is open; a delete moves focus to the head row.
  */
 
 const LIST = '/api/tapestry/graph/list-sets';
+const DELETE = '/api/tapestry/graph/delete-set';
 const VIEW = { choices: ['all'], sorts: ['name', 'inside', 'elements'] };
 const NOUN = { one: WORDS.W6[0], many: WORDS.X94[0], thing: FILLS.setThing, things: FILLS.setThings };
 
@@ -31,20 +49,147 @@ const holders = (row) => (Array.isArray(row.inside) ? row.inside.map((s) => s.na
 const insideWords = (row) => (holders(row).length ? moreWords(holders(row), WORDS) : WORDS.X148);
 const elementsOf = (row) => (typeof row.elements === 'number' ? row.elements : null);
 const noDescription = () => null;
+const CLOSED = { kind: null, key: null };
 
 export default function SetsTable() {
-  const { concept, onReadStatus } = useOutletContext();
+  const { concept, onReadStatus, role } = useOutletContext();
   const { link } = useTrailLinks();
   const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
+  const toast = useToast();
   const name = concept.name || WORDS.X84;
+  const writes = canChange('owner-and-admins', role);
   const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'sets', onReadStatus);
-  const rows = useMemo(() => byName(read.rows), [read.rows]);
+  const setLinks = useSetLinks(concept.key, writes, onReadStatus);
+  const [strays, setStrays] = useState([]);
+  const drawn = useMemo(() => strayRows(read.rows, setLinks.links, strays), [read.rows, setLinks.links, strays]);
+  const rows = useMemo(() => byName(drawn.rows), [drawn.rows]);
+  const superset = useMemo(() => rows.find((r) => r.superset === true) || null, [rows]);
+  const places = useMemo(() => (writes && superset ? setPlaces(drawn.rows, drawn.links, superset.tapestryKey) : null), [writes, superset, drawn]);
+  const choices = useMemo(() => setChoices(drawn.rows, places, []), [drawn.rows, places]);
+  // A stray the read lists again has gone back in a set, and strayRows draws it from the read; the read before the
+  // unlink's re-read still lists it too, so a stray leaves this list only when it is deleted or left again.
   const shows = read.state === IN && rows.length > 0;
   const { view, onView, address } = useTableView(VIEW, shows);
   // The status region stands in the card from its first render and takes X85 a render later, so a screen reader hears it.
   const [captionOn, setCaptionOn] = useState(false);
   useEffect(() => { setCaptionOn(true); }, []);
   const setsOf = within(WORDS.X85[3], 'name', FILLS.setsOf);
+
+  // ── what is open, and where focus goes next ──
+  const [formOpen, setFormOpen] = useState(false);
+  const [open, setOpen] = useState(CLOSED);
+  const [refusedLinks, setRefusedLinks] = useState({});
+  const head = useRef(null);
+  const newControl = useRef(null);
+  const whereControls = useRef(new Map());
+  const deleteControls = useRef(new Map());
+  const titleRef = useRef(null);
+  const placeRef = useRef(null);
+  const focusNext = useRef(null);
+  const setFocus = (to) => { focusNext.current = to; };
+  // The render that draws the target moves focus to it, once.
+  useEffect(() => {
+    const to = focusNext.current;
+    if (!to) return;
+    const target = to === 'head' ? head.current
+      : to === 'new' ? newControl.current
+        : to === 'title' ? titleRef.current
+          : to === 'place' ? placeRef.current
+            : to.startsWith('where:') ? whereControls.current.get(to.slice(6))
+              : to.startsWith('delete:') ? deleteControls.current.get(to.slice(7)) : null;
+    if (target && typeof target.focus === 'function') {
+      focusNext.current = null;
+      target.focus();
+    }
+  });
+  const refresh = useCallback(() => { read.refresh(); setLinks.refresh(); }, [read.refresh, setLinks.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── delete: the dry run, the confirm and the delete (Decision 9) ──
+  const dry = useChange(DELETE);
+  const del = useChange(DELETE);
+  const [phase, setPhase] = useState('reading');
+  const [outcome, setOutcomeState] = useState(null);
+  const [held, setHeld] = useState(null);
+  const run = useRef(0);
+  const last = useRef(null);
+  const dryOut = useRef(null);
+  const known = useMemo(() => [{ tapestryKey: concept.key, name }], [concept.key, name]);
+  const closeCard = () => { run.current += 1; setOpen(CLOSED); setOutcomeState(null); setPhase('reading'); };
+  const deleted = (row, o) => {
+    closeCard();
+    setStrays((s) => s.filter((x) => x.row.tapestryKey !== row.tapestryKey));
+    toast.show(o.kind === 'deleted'
+      ? { template: WORDS.CH126, name: nameOf(row) || WORDS.X84, change: o.change ? link({ node: o.change.id }, { name: WORDS.CH34 }) : null }
+      : { template: WORDS.CH140, name: nameOf(row) || WORDS.X84 });
+    refresh();
+    setFocus('head');
+  };
+  const settle = async (row, a, mine) => {
+    if (a === null || mine !== run.current) return;
+    const o = setOutcome(a);
+    if (o.kind === 'gate') { onReadStatus(o.status); return; }
+    if (o.kind === 'deleted' || o.kind === 'gone') { deleted(row, o); return; }
+    if (o.kind === 'confirm') { setOutcomeState(o); setPhase('confirm'); return; }
+    if (o.kind === 'blocked') { setOutcomeState(o); setPhase('failed'); setFocus('place'); return; }
+    const shown = await failureOf(o, known);
+    if (mine !== run.current) return;
+    setOutcomeState(shown.answer);
+    setHeld(shown.concept);
+    setPhase('failed');
+    setFocus('place');
+  };
+  // useChange answers null to a send made while its call is out, so a dry run waits for the one already out (another
+  // row's, whose answer is then dropped) before it sends its own, as useDeleteWord's dryOut does.
+  const runDry = async (row) => {
+    run.current += 1;
+    const mine = run.current;
+    last.current = 'dry';
+    setPhase('reading');
+    setOutcomeState(null);
+    while (dryOut.current) await dryOut.current; // eslint-disable-line no-await-in-loop
+    if (mine !== run.current) return;
+    const out = dry.send({ set: row.tapestryKey, dryRun: true });
+    dryOut.current = out;
+    out.then(() => { if (dryOut.current === out) dryOut.current = null; });
+    settle(row, await out, mine);
+  };
+  const confirmDelete = async (row) => {
+    if (del.sending) return;
+    run.current += 1;
+    const mine = run.current;
+    last.current = 'delete';
+    setPhase('sending');
+    settle(row, await del.send({ set: row.tapestryKey }), mine);
+  };
+  const keep = (row) => {
+    if (phase === 'sending') return;
+    closeCard();
+    setFocus(`delete:${row.tapestryKey}`);
+  };
+  const startDelete = (row) => {
+    if (open.kind === 'delete' && open.key === row.tapestryKey) { keep(row); return; }
+    setOpen({ kind: 'delete', key: row.tapestryKey });
+    setFocus('title');
+    runDry(row);
+  };
+  const toggleWhere = (row) => {
+    if (open.kind === 'where' && open.key === row.tapestryKey) {
+      closeCard();
+      setFocus(`where:${row.tapestryKey}`);
+      return;
+    }
+    run.current += 1;
+    setOpen({ kind: 'where', key: row.tapestryKey });
+  };
+  const leftNoSet = (row, parent) => {
+    const facts = (drawn.links || []).find((l) => l.tapestryKey === row.tapestryKey) || null;
+    setStrays((s) => [...s.filter((x) => x.row.tapestryKey !== row.tapestryKey), { row, link: facts, parent }]);
+  };
+  const refusedLink = (row, parent) => setRefusedLinks((m) => ({ ...m, [row.tapestryKey]: [...(m[row.tapestryKey] || []), parent] }));
+
+  // ── the new set's form (Decision 5) ──
+  const closeForm = () => { setFormOpen(false); setFocus('new'); };
+  const made = () => { setFormOpen(false); refresh(); setFocus('new'); };
 
   const spec = useMemo(() => ({
     name: nameOf,
@@ -94,6 +239,94 @@ export default function SetsTable() {
     ];
   }, [link, openListFromTable, concept.key, name, rows, view, spec]);
 
+  // ── each row's controls and its card (Decisions 3, 4 and 9) ──
+  const placeOf = (row) => (places && places[row.tapestryKey]) || null;
+  const rowEnd = writes ? {
+    className: 'explorer-set-controls',
+    cell: (row) => {
+      const place = placeOf(row);
+      if (!place || !place.change) return null;
+      const k = row.tapestryKey;
+      const shown = nameOf(row) || WORDS.X84;
+      const whereOpen = open.kind === 'where' && open.key === k;
+      return (
+        <>
+          <button
+            type="button"
+            ref={(n) => { if (n) whereControls.current.set(k, n); else whereControls.current.delete(k); }}
+            className={whereOpen ? 'explorer-text-control body-small explorer-control-open' : 'explorer-text-control body-small'}
+            aria-expanded={whereOpen}
+            onClick={() => toggleWhere(row)}
+          >
+            {fill(WORDS.CH110, { name: shown })}
+          </button>
+          {place.remove ? (
+            <>
+              {' '}
+              <DeleteControl
+                name={shown}
+                words={WORDS.CH111}
+                open={open.kind === 'delete' && open.key === k}
+                onPress={() => startDelete(row)}
+                controlRef={(n) => { if (n) deleteControls.current.set(k, n); else deleteControls.current.delete(k); }}
+              />
+            </>
+          ) : null}
+        </>
+      );
+    },
+  } : null;
+  const rowAfter = writes ? (row, colSpan) => {
+    const place = placeOf(row);
+    if (!place || open.key !== row.tapestryKey) return null;
+    const shown = nameOf(row) || WORDS.X84;
+    if (open.kind === 'where' && place.change) {
+      return (
+        <SetWhere
+          key={`where-${row.tapestryKey}`}
+          row={row}
+          name={shown}
+          outOf={place.outOf}
+          refused={refusedLinks[row.tapestryKey] || []}
+          choices={choices}
+          childCount={drawn.rows.filter((r) => Array.isArray(r.inside) && r.inside.some((h) => h.tapestryKey === row.tapestryKey)).length}
+          concept={concept}
+          conceptName={name}
+          colSpan={colSpan}
+          deleteShown={place.remove}
+          onChanged={refresh}
+          onLeft={(parent) => leftNoSet(row, parent)}
+          onRefusedLink={(parent) => refusedLink(row, parent)}
+          onDelete={() => startDelete(row)}
+          onReadStatus={onReadStatus}
+        />
+      );
+    }
+    if (open.kind === 'delete' && place.remove) {
+      return (
+        <tr key={`delete-${row.tapestryKey}`} className="explorer-set-confirm-row">
+          <td colSpan={colSpan}>
+            <ConfirmDelete
+              name={shown}
+              phase={phase}
+              outcome={outcome}
+              heldConcept={held || name}
+              titleRef={titleRef}
+              placeRef={placeRef}
+              titleTag="h3"
+              listRows={setDeleteRows}
+              blockedLines={outcome && outcome.kind === 'blocked' ? setBlockedLines(outcome.reasons, shown, WORDS) : null}
+              onDelete={() => confirmDelete(row)}
+              onKeep={() => keep(row)}
+              onTryAgain={() => { if (last.current === 'delete') confirmDelete(row); else runDry(row); }}
+            />
+          </td>
+        </tr>
+      );
+    }
+    return null;
+  } : null;
+
   let body;
   if (read.state === FAILED) {
     body = <FailurePanel title={parts(within(WORDS.X43, 'name', FILLS.setsOf), { concept: name })} onTryAgain={read.retry} />;
@@ -116,13 +349,37 @@ export default function SetsTable() {
         selectedKey={selectedPreviewKey}
         previewKey={(row) => `node:${row.tapestryKey}`}
         onPreview={(row) => openPreview({ kind: 'set', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, conceptKey: concept.key, row })}
+        rowEnd={rowEnd}
+        rowAfter={rowAfter}
+        tableClass={writes ? 'explorer-sets-change-table' : null}
       />
     );
   }
 
+  const caption = <p className="explorer-table-head body-small"><Parts of={parts(WORDS.CP4, { concept: name })} /></p>;
   return (
     <Card className="explorer-table-card">
-      <p className="explorer-table-head body-small"><Parts of={parts(WORDS.CP4, { concept: name })} /></p>
+      {writes ? (
+        <div className="explorer-change-head explorer-sets-change-head" tabIndex={-1} ref={head}>
+          {caption}
+          {formOpen ? null : (
+            <button type="button" className="explorer-text-control body-small" aria-expanded={false} ref={newControl} onClick={() => { closeCard(); setFormOpen(true); }}>
+              {WORDS.CH10}
+            </button>
+          )}
+        </div>
+      ) : caption}
+      {writes && formOpen && superset ? (
+        <NewSetForm
+          concept={concept}
+          conceptName={name}
+          choices={choices}
+          superset={{ tapestryKey: superset.tapestryKey, name: nameOf(superset) || WORDS.X84 }}
+          onDone={made}
+          onCancel={closeForm}
+          onReadStatus={onReadStatus}
+        />
+      ) : null}
       <p role="status" className="explorer-status body-small">
         {captionOn && read.state !== IN && read.state !== FAILED ? <Parts of={parts(setsOf, { concept: name })} /> : null}
       </p>

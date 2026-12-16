@@ -85,6 +85,9 @@
  * fails and names those four, which no Explorer file names yet; the other tests pass.
  * Story tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018) adds add-property and remove-property to S4's
  * addresses (update-property is there since change #6). Added during implementation: Test Design left them out.
+ * Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009) adds list-set-links, create-set, link-set,
+ * unlink-set and delete-set to S4's addresses. EXPECTED NOW (change #9, pre-implementation): S4's address test fails
+ * and names those five, which no Explorer file names yet; the other tests pass.
  */
 
 const fs = require('fs');
@@ -172,6 +175,11 @@ const ADDRESSES = [
   // useChange.js (WRITER).
   '/api/tapestry/graph/list-relationship-types', '/api/tapestry/graph/add-relationship', '/api/tapestry/graph/remove-relationship',
   '/api/tapestry/graph/batch',
+  // Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009 Decisions 1 to 9): a concept's Sets tab reads
+  // list-set-links for which rows take a control, and sends create-set, link-set, unlink-set and delete-set (its dry run
+  // and the delete) through useChange.js (WRITER).
+  '/api/tapestry/graph/list-set-links', '/api/tapestry/graph/create-set', '/api/tapestry/graph/link-set',
+  '/api/tapestry/graph/unlink-set', '/api/tapestry/graph/delete-set',
   // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decisions 5 and 8): "New concept" on the whole
   // graph's Concepts table sends create-concept, through useChange.js (WRITER); its box reads lookup-name, listed above.
   '/api/tapestry/graph/create-concept',

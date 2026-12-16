@@ -160,7 +160,7 @@ We chose **Option A**. It gives the one write the owner asked for the behavior h
 
 ## Out of scope
 
-- `tolerate` on create-element, update-node, create-set and the property operations (Option B).
+- `tolerate` on create-element, update-node, create-set and the property operations (Option B). update-node took it in ADR 0002, and create-element in ADR 0006, by the owner's ruling of 2026-12-15.
 - Filling in a tolerated node's fields later: story dlist-watchlist #2.
 - A check of a concept's elements against rule 7 as they stand: a later story for `rules check`.
 - A filter in `graph history` by change type.
