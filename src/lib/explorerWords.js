@@ -599,10 +599,9 @@ const WORDS = {
   // words file holds them (section 4.9). CH195 and CH161 are [shown, accessible name]; CH164 is [one, several]; CH171 is
   // [label, top level, under a group]; CH172 is [named, no name yet]; CH178 is [many, one]; CH183 is [many, one, none];
   // CH187 is [many, one, at least]. The forms for one end in the words file's own short … form.
-  // CH7 and CH51 stand in the words file from stories 4 to 6 and had no string here yet; story #18 is the first to show
-  // them (the head of the Properties card, and not-own-node with the node named).
+  // CH7 stands in the words file from stories 4 to 6 and had no string here yet; story #18 is the first to show it (the
+  // head of the Properties card).
   CH7: "Add a property",
-  CH51: "{name} was made by {public key}. Only {public key} can change {name}.",
   CH161: ["Delete {property}…","Delete {property}, a property of {concept}…"],
   CH162: "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes the properties of **{concept}**.",
   CH163: "{author} made the concept **{concept}**, so the Explorer cannot change the properties of **{concept}**.",
