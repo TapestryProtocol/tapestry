@@ -1,0 +1,1674 @@
+'use strict';
+/**
+ * tapestry-explorer-change #9: make a set, put it under another set, take it out, and delete an empty one, from a
+ * concept's Sets tab, rendered in Node from the outside. Who sees "New set" (CH10), "Change where {name} sits" (CH110)
+ * and "Delete {name}…" (CH111), and on which rows; the form of a new set (CH103 to CH109) with its set chooser (CH104,
+ * CH143); the card "Where {name} sits" (CH112 to CH121); delete (CH55 to CH60, CH50, CH122 to CH126, CH140); and the
+ * looks in source.
+ *
+ * Story: engineering-team/stories/tapestry-explorer-change/9-sets.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-change/0009-sets.md
+ * Plan:  engineering-team/stories/tapestry-explorer-change/9-sets.test-plan.md
+ *
+ * Stack-free. The harness is test/tapestry-explorer-relationships-change.test.js's (the stand-in router that keeps a
+ * navigation's state, the design system's Button and Card, the window, the tree readers, the recorded focus and the
+ * stand-in for ExplorerPage with its toast), copied as each page suite copies it, with its fake graph replaced. fetch
+ * answers, by kind:
+ *   - 'page'     GET  list-concepts with concept     the concept dog, tk-dog
+ *   - 'sets'     GET  list-sets                      every set a walk from dog's superset reaches, by tapestryKey
+ *   - 'links'    GET  list-set-links                 the same rows' facts: kind, core, deleteRefused, links
+ *   - 'create'   POST create-set                     created under the parent, or already-exists for a name it holds
+ *   - 'link'     POST link-set                       linked, or already-linked
+ *   - 'unlink'   POST unlink-set                     unlinked (reached or not), already-unlinked, or the refusals
+ *   - 'dry'      POST delete-set, dryRun true        would-delete, blocked, or deleteRefused's code
+ *   - 'delete'   POST delete-set                     deleted, or already-gone
+ *
+ * dog's superset, dogs (tk-dogs), holds working dogs (3 elements), show dogs, firmware breeds (a link firmware made;
+ * delete-set refuses firmware-node), peer pack (another author's set whose letter claims its link; not-own-node) and
+ * dog cards (a card set, kind other). working dogs holds herding dogs (empty), show dogs (so show dogs sits in two
+ * sets) and puppies' superset, another concept's (core), which holds tiny dogs.
+ *
+ *   ST1  the owner and an admin: the head row, tabIndex -1, CP4 at its left and CH10, a text control, as its last
+ *        child; one read of list-set-links; CH110 then CH111 in the row's last cell, explorer-set-controls, after
+ *        "Preview", on working dogs, herding dogs and show dogs; CH110 alone on firmware breeds and peer pack; nothing
+ *        on dogs, dog cards, puppies' superset or tiny dogs
+ *   ST2  a signed-in reader and a reader with no role: no CH10, no row control, no links read; while the links read is
+ *        out, and after it failed, CH10 and no row control; the controls come once it answers
+ *   ST3  the form: under the head, above the table; CH103; focus in Name; CH10 not drawn; Name with CH16; CH17 with
+ *        the slug in mono; Description a text area; CH104 reading dogs; the filled CH105, then Cancel; Cancel sends
+ *        nothing and focus returns to CH10
+ *   ST4  the set chooser: CH30's filter; dogs first with "superset", then the concept's own sets by name, each with
+ *        its key cut to 8 in mono; none of dog cards, puppies' superset or tiny dogs; CH143; the filter narrows; a
+ *        choice closes it and the button reads and is named CH104 then the choice; Esc closes it
+ *   ST5  making: one JSON POST of create-set { parent, name } and description when typed; CH32's "Making {name}…" with
+ *        the form's controls disabled; created: the form closes, both reads again, the row shows, focus on CH10, the
+ *        toast CH106 with "Open {name}", "See the change" and "Close"; already-exists: CH107 with "Open {name}" and
+ *        "Close" alone
+ *   ST6  an empty name sends nothing; bad-name CH108 and bad-description CH109 under their fields with aria-invalid,
+ *        aria-describedby and focus; held CH47 naming dog; a 500 and a failed fetch CH52 with Try again, which sends
+ *        the same body; unreached-parent CH54; a 401 to the gate; never the operation's words
+ *   ST7  CH110 opens the card in a row of its own under the row, one cell across, titled CH112 (an h3), which takes
+ *        focus; CH110 open; one line per holder, a link, with CH113 where the facts allow; firmware breeds' and peer
+ *        pack's lines with none; CH114; CH110 again closes it and focus returns; one row card at a time
+ *   ST8  CH114's chooser leaves out the set and its holders; a choice sends link-set { set, parent } at once; while it
+ *        goes the card's controls are aria-disabled and a second press sends nothing; linked: both reads again, the
+ *        card stays open with the new line, CH115 with "See the change" and "Close", focus still on CH114, which was
+ *        never disabled; already-linked: CH159 with "Close" alone
+ *   ST9  CH113 sends unlink-set { set, parent } at once; unlinked and reached: CH116; unlinked and not reached: CH117
+ *        with "Delete {name}…" before "See the change", the row stays with X148 and its controls, and the toast's
+ *        control opens the delete confirm; focus on the card's title after each take-out; the card reads X148 for a set
+ *        in no set, open or opened again; already-unlinked: CH160 with "Close" alone
+ *   ST10 refused, the card is the panel alone (role alert, focused), CH118: not-empty CH119 with "3 elements and 3 sets"
+ *        and CH114; firmware-link CH120 and peer-link CH121, after which that line has no CH113; held CH47; a 500
+ *        CH52 with Try again; another code CH54; a 401 to the gate; a later success takes the panel away
+ *   ST11 CH111 sends one dry run { set, dryRun: true } and opens the confirm in the row under it: an h3 CH55, focused;
+ *        CH111 open; CH56, the parent link and CH142; past 10 rows CH57; CH58; CH59 and CH60; CH60 and Esc close it
+ *        and focus returns to CH111
+ *   ST12 blocked: the panel titled CH50 with its sentence, one line per code in order, counts added up (CH122 to
+ *        CH125, each in its form for more than one, and for one), no delete button
+ *   ST13 CH59 sends { set } alone; deleted: the card closes, both reads again, the row is gone, CH126 with "See the
+ *        change" and "Close", focus on the head row; already-gone: CH140 with "Close" alone; refused: CH50's title
+ *        over CH54, CH52 with Try again, or CH47
+ *   ST14 explorer.css's rules for the head row, the controls cell, the where card (a hairline border, --radius-lg,
+ *        gap --space-3, lines of 44 px between hairlines) and the narrow rule (the controls cell across the row from
+ *        its start, an empty one not drawn), tokens only and no motion; the four new files; ExplorerTable draws no extra cell or row for a table that passes neither
+ *        rowEnd nor rowAfter
+ *   ST15 the table's class for the narrow rule; the controls after the row's links and "Preview" in the tab order;
+ *        focus kept on the head row when the tab reads again; a refused panel gone once its card closes
+ *   ST16 a second CH111 while a dry run is out: nothing more is sent until the first answers, then the second row's
+ *        dry run goes and its card reads its own answer (review 1)
+ *
+ * EXPECTED at Test Design: ST1 and ST3 to ST13 fail at the first missing control ("New set" is not on the page, or a
+ * row has no "Change where {name} sits"); ST2's reader cases pass as guards and its writer cases fail; ST14 and ST15
+ * at the first missing CSS rule or file.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { jsxEnv, all, text } = require('./helpers/jsxRender');
+
+const ROOT = path.resolve(__dirname, '..');
+const EXPLORER = path.join(ROOT, 'ui/src/pages/explorer');
+const ROUTES = path.join(EXPLORER, 'explorerRoutes.jsx');
+const TOAST_CONTEXT = path.join(EXPLORER, 'ToastContext.jsx');
+const CSS = path.join(EXPLORER, 'explorer.css');
+const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
+const ADR = 'ADR tapestry-explorer-change/0009';
+const HOST = 'home.tapestry.example';
+const GRAPH_API = '/api/tapestry/graph/';
+const NL = String.fromCharCode(10);
+const AUTHOR = '3c'.repeat(32);
+const PEER = '9a410c3d'.padEnd(64, '7');
+const CONCEPTS = '/explorer/concepts';
+const conceptPath = (k, tab) => `/explorer/concept/${k}${tab && tab !== 'overview' ? `/${tab}` : ''}`;
+const nodePath = (k) => `/explorer/node/${k}`;
+const SETS = conceptPath('tk-dog', 'sets');
+
+const tests = [];
+function test(name, fn) { tests.push({ name, fn }); }
+function assert(cond, msg) { if (!cond) throw new Error(msg); }
+const show = (v) => JSON.stringify(v);
+const firstLine = (s) => String(s).split(NL)[0];
+
+// The operation's own words: no page may show them (design guide, "A refusal").
+const SECRET = 'IS_A_SUPERSET_OF per design D9: run graph unlink-set with the change log';
+
+// ── the words file, read at run time ─────────────────────────────────────────────────────────────────────────────
+
+let rowsCache = null;
+function wordsFile() {
+  if (rowsCache) return rowsCache;
+  const rows = new Map();
+  let header = null;
+  fs.readFileSync(WORDS_MD, 'utf8').split(NL).forEach((line, i) => {
+    if (!line.startsWith('|')) { header = null; return; }
+    const cells = line.split('|').slice(1, -1).map((s) => s.trim());
+    if (cells[0] === 'Id') { header = cells; return; }
+    if (!header || /^-+$/.test(cells[0])) return;
+    rows.set(cells[0], { line: i + 1, cells: Object.fromEntries(header.map((h, k) => [h, cells[k]])) });
+  });
+  rowsCache = rows;
+  return rows;
+}
+function words(id, column = 'Exact text') {
+  const r = wordsFile().get(id);
+  assert(r, `the words file has no row with the id ${id}`);
+  const q = (String(r.cells[column]).match(/"[^"]*"/g) || []).map((s) => s.slice(1, -1));
+  assert(q.length > 0, `the words file's row ${id} holds no quoted string in its "${column}" column`);
+  return q;
+}
+let wCache = null;
+function W() {
+  if (wCache) return wCache;
+  const one = (id) => words(id)[0];
+  wCache = {
+    CP4: words('CP4', 'Caption')[0], CH10: one('CH10'), CH16: one('CH16'), CH17: words('CH17'), CH27: one('CH27'), CH30: one('CH30'),
+    CH32: words('CH32'), CH34: one('CH34'), CH36: one('CH36'), CH43: one('CH43'), CH47: one('CH47'), CH50: words('CH50'),
+    CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH55: one('CH55'), CH56: one('CH56'), CH57: one('CH57'),
+    CH58: one('CH58'), CH59: one('CH59'), CH60: one('CH60'), CH64: words('CH64'), CH140: one('CH140'), CH142: words('CH142'),
+    CH143: one('CH143'), W6: words('W6', 'Words'), X33: words('X33'), X84: one('X84'), X94: words('X94'), X127: words('X127'),
+    X148: one('X148'), X183: words('X183'),
+  };
+  for (let n = 103; n <= 126; n++) wCache[`CH${n}`] = one(`CH${n}`);
+  wCache.CH159 = one('CH159');
+  wCache.CH160 = one('CH160');
+  return wCache;
+}
+const fill = (template, values) => Object.entries(values).reduce((t, [slot, v]) => t.split(`{${slot}}`).join(String(v)), template);
+const plain = (s) => String(s).split('**').join('').split('`').join('');
+const cut8 = (s) => `${String(s).slice(0, 8)}…`;
+
+// ── the fake graph ───────────────────────────────────────────────────────────────────────────────────────────────
+
+const POV = { name: 'everyone', observer: null, cutoff: null, scored: null };
+const ROOT_SET = 'tk-dogs';
+
+function makeGraph() {
+  const sets = new Map();
+  const add = (k, name, parents, o = {}) => {
+    sets.set(k, {
+      key: k, name, parents: parents.slice(), elements: o.elements || 0, author: o.author || AUTHOR, kind: o.kind || 'set',
+      core: o.core === true, refused: o.refused === undefined ? null : o.refused,
+      firmware: new Set(o.firmware || []), peer: new Map(o.peer || []),
+    });
+  };
+  add(ROOT_SET, 'dogs', [], { kind: 'superset', core: true, refused: 'not-a-set' });
+  add('tk-working', 'working dogs', [ROOT_SET], { elements: 3 });
+  add('tk-herding', 'herding dogs', ['tk-working']);
+  add('tk-show', 'show dogs', [ROOT_SET, 'tk-working'], { elements: 1 });
+  add('tk-fw', 'firmware breeds', [ROOT_SET], { refused: 'firmware-node', firmware: [ROOT_SET] });
+  add('tk-peer', 'peer pack', [ROOT_SET], { author: PEER, refused: 'not-own-node', peer: [[ROOT_SET, PEER]] });
+  add('tk-card', 'dog cards', [ROOT_SET], { kind: 'other', refused: 'not-a-set' });
+  add('tk-puppies', 'superset for the concept of puppies', ['tk-working'], { kind: 'superset', core: true, refused: 'not-a-set' });
+  add('tk-tiny', 'tiny dogs', ['tk-puppies']);
+  return { sets, changes: 0, made: 0 };
+}
+const ok = (data) => ({ __status: 200, body: { success: true, data } });
+const refused = (status, code, extra = {}) => ({ __status: status, body: { success: false, error: SECRET, code, ...extra } });
+const R500 = { __status: 500, body: { success: false, error: `graph unlink-set failed: ${SECRET}`, code: 'failed' } };
+const R401 = { __status: 401, body: { success: false, error: 'Sign in as the owner or an admin to do this.', code: 'sign-in-required' } };
+const THROW = { __throw: 'Failed to fetch' };
+
+const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const byNameOf = (G) => (a, b) => String(G.sets.get(a).name).localeCompare(String(G.sets.get(b).name), 'en', { sensitivity: 'base' });
+/** The keys a walk down from dog's superset reaches, through every set (list-sets' setsWalk). */
+function reached(G) {
+  const seen = new Set([ROOT_SET]);
+  const queue = [ROOT_SET];
+  while (queue.length) {
+    const k = queue.shift();
+    for (const s of G.sets.values()) if (s.parents.includes(k) && !seen.has(s.key)) { seen.add(s.key); queue.push(s.key); }
+  }
+  return [...seen].filter((k) => G.sets.has(k)).sort(byKey);
+}
+const childrenOf = (G, k) => [...G.sets.values()].filter((s) => s.parents.includes(k));
+function setRowOf(G, k) {
+  const s = G.sets.get(k);
+  return {
+    tapestryKey: k, name: s.name, address: `39999:${s.author}:${k}`, author: s.author, own: s.author === AUTHOR, superset: k === ROOT_SET,
+    inside: s.parents.filter((p) => G.sets.has(p)).sort(byNameOf(G)).map((p) => ({ tapestryKey: p, name: G.sets.get(p).name })),
+    elements: s.elements,
+  };
+}
+function linkRowOf(G, k) {
+  const s = G.sets.get(k);
+  return {
+    tapestryKey: k, kind: s.kind, core: s.core, deleteRefused: s.refused,
+    links: s.parents.filter((p) => G.sets.has(p)).sort(byKey).map((p) => ({ parent: p, firmware: s.firmware.has(p), peer: s.peer.get(p) || null })),
+  };
+}
+function changeEntry(G, op, changes) {
+  G.changes += 1;
+  return { id: `tk-change-${G.changes}`, at: '2026-12-15T12:00:00.000Z', by: { role: 'owner', pubkey: AUTHOR }, operation: `graph ${op}`, changes, note: SECRET };
+}
+const describeSet = (G, k) => { const s = G.sets.get(k); return { tapestryKey: k, address: `39999:${s.author}:${k}`, name: s.name, slug: String(s.name).toLowerCase().replace(/[^a-z0-9]+/g, '-'), description: null, parents: s.parents.slice(), hasLetter: false }; };
+
+function createAnswer(G, b) {
+  const name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ') : '';
+  if (!/[\p{L}\p{N}]/u.test(name)) return refused(400, 'bad-name', { input: 'name' });
+  if (!G.sets.has(b.parent)) return refused(404, 'unknown-node', { input: 'parent' });
+  const same = childrenOf(G, b.parent).find((s) => s.author === AUTHOR && s.name.toLowerCase() === name.toLowerCase());
+  const empty = { threads: [], concepts: [], differs: [], copies: [], skipped: [] };
+  if (same) return ok({ outcome: 'already-exists', set: describeSet(G, same.key), ...empty, change: null });
+  G.made += 1;
+  const k = `tk-made-${G.made}`;
+  G.sets.set(k, { key: k, name, parents: [b.parent], elements: 0, author: AUTHOR, kind: 'set', core: false, refused: null, firmware: new Set(), peer: new Map() });
+  return ok({ outcome: 'created', set: describeSet(G, k), ...empty, change: changeEntry(G, 'create-set', [{ change: 'set-created', set: k }]) });
+}
+function linkAnswer(G, b) {
+  for (const end of ['set', 'parent']) if (!G.sets.has(b[end])) return refused(404, 'unknown-node', { input: end });
+  const link = { set: b.set, parent: b.parent };
+  const s = G.sets.get(b.set);
+  if (s.parents.includes(b.parent)) return ok({ link, outcome: 'already-linked', concepts: [], loop: null, note: null, change: null });
+  s.parents.push(b.parent);
+  return ok({ link, outcome: 'linked', concepts: [], loop: null, note: null, change: changeEntry(G, 'link-set', [{ change: 'set-linked', from: b.parent, to: b.set }]) });
+}
+function unlinkAnswer(G, b) {
+  for (const end of ['set', 'parent']) if (!G.sets.has(b[end])) return refused(404, 'unknown-node', { input: end });
+  const link = { set: b.set, parent: b.parent };
+  const s = G.sets.get(b.set);
+  if (!s.parents.includes(b.parent)) return ok({ link, outcome: 'already-unlinked', reached: s.parents.length > 0, wordLink: null, note: null, letters: [] });
+  if (s.firmware.has(b.parent)) return refused(409, 'firmware-link', { input: 'parent' });
+  if (s.peer.has(b.parent)) return refused(409, 'peer-link', { input: 'parent' });
+  const rest = s.parents.filter((p) => p !== b.parent);
+  if (!rest.length && (s.elements > 0 || childrenOf(G, b.set).length > 0)) return refused(409, 'not-empty', { input: 'set' });
+  s.parents = rest;
+  return ok({ link, outcome: 'unlinked', reached: rest.length > 0, wordLink: null, note: null, letters: [], change: changeEntry(G, 'unlink-set', [{ change: 'set-unlinked', from: b.parent, to: b.set }]) });
+}
+function dryAnswer(G, b) {
+  const s = G.sets.get(b.set);
+  if (!s) return ok({ set: { tapestryKey: b.set, name: null, address: null, parents: [] }, outcome: 'already-gone', change: null });
+  if (s.refused) return refused(409, s.refused, { input: 'set' });
+  const kids = childrenOf(G, b.set).length;
+  if (s.elements || kids) {
+    const reasons = [];
+    if (s.elements) reasons.push({ code: 'not-empty', kind: 'elements', count: s.elements, nodes: [], message: SECRET, clearedByWithLinks: false });
+    if (kids) reasons.push({ code: 'not-empty', kind: 'sets', count: kids, nodes: [], message: SECRET, clearedByWithLinks: false });
+    return ok({ set: describeSet(G, b.set), outcome: 'blocked', reasons });
+  }
+  const relationships = s.parents.map((p) => ({ type: 'IS_A_SUPERSET_OF', direction: 'in', from: p, to: b.set, node: { tapestryKey: p, name: G.sets.get(p).name }, properties: {}, tag: null }));
+  return ok({ set: describeSet(G, b.set), outcome: 'would-delete', relationships, counts: { nodes: 1, tags: 3, relationships: relationships.length } });
+}
+function deleteAnswer(G, b) {
+  const a = dryAnswer(G, b);
+  if (a.__status !== 200 || a.body.data.outcome !== 'would-delete') return a;
+  G.sets.delete(b.set);
+  return ok({ set: a.body.data.set, outcome: 'deleted', counts: a.body.data.counts, change: changeEntry(G, 'delete-set', [{ change: 'set-deleted', set: b.set }]) });
+}
+
+function defaultAnswer(G, call) {
+  const q = call.query;
+  if (call.kind === 'page') {
+    return q.get('concept') === 'tk-dog'
+      ? ok({ pov: POV, kept: 1, leftOut: 0, counted: false, concepts: [{ tapestryKey: 'tk-dog', name: 'dog', address: `39998:${AUTHOR}:dog`, author: AUTHOR, own: true, description: null, names: { singular: 'dog', plural: 'dogs' }, hasSuperset: true }], cursor: null })
+      : refused(404, 'unknown-node');
+  }
+  if (call.kind === 'sets' || call.kind === 'links') {
+    if (q.get('concept') !== 'tk-dog') return refused(404, 'unknown-node', { input: 'concept' });
+    const keys = reached(G);
+    if (call.kind === 'sets') return ok({ concept: 'tk-dog', pov: POV, total: keys.length, sets: keys.map((k) => setRowOf(G, k)), cursor: null });
+    return ok({ concept: 'tk-dog', total: keys.length, sets: keys.map((k) => linkRowOf(G, k)), cursor: null });
+  }
+  if (call.kind === 'create') return createAnswer(G, call.body || {});
+  if (call.kind === 'link') return linkAnswer(G, call.body || {});
+  if (call.kind === 'unlink') return unlinkAnswer(G, call.body || {});
+  if (call.kind === 'dry') return dryAnswer(G, call.body || {});
+  if (call.kind === 'delete') return deleteAnswer(G, call.body || {});
+  return R500;
+}
+
+function kindOf(op, q, method, body) {
+  if (method === 'POST') {
+    if (op === 'delete-set') return body && body.dryRun === true ? 'dry' : 'delete';
+    return { 'create-set': 'create', 'link-set': 'link', 'unlink-set': 'unlink' }[op] || null;
+  }
+  if (method !== 'GET') return null;
+  if (op === 'list-concepts' && q.get('concept')) return 'page';
+  return { 'list-sets': 'sets', 'list-set-links': 'links' }[op] || null;
+}
+
+function hold() {
+  let release;
+  const promise = new Promise((r) => { release = r; });
+  return { __hold: true, promise, release: (a) => release(a) };
+}
+function seq(x) {
+  const items = Array.isArray(x) ? x.slice() : [x];
+  return (call) => {
+    const item = items.length > 1 ? items.shift() : items[0];
+    return typeof item === 'function' ? item(call) : item;
+  };
+}
+
+function makeFetch(G, answers) {
+  const calls = [];
+  const unknown = [];
+  const routes = Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, seq(v)]));
+  const f = { calls, unknown };
+  f.fetch = async function fetch(input, init) {
+    const raw = typeof input === 'string' ? input : (input && input.url) || String(input);
+    const u = new URL(raw, `https://${HOST}`);
+    const method = String((init && init.method) || 'GET').toUpperCase();
+    const op = u.pathname.startsWith(GRAPH_API) ? u.pathname.slice(GRAPH_API.length) : null;
+    const headers = (init && init.headers) || {};
+    const type = typeof headers.get === 'function' ? headers.get('Content-Type') : (headers['Content-Type'] || headers['content-type']);
+    let body = null;
+    if (init && typeof init.body === 'string') { try { body = JSON.parse(init.body); } catch { body = init.body; } }
+    const kind = op && kindOf(op, u.searchParams, method, body);
+    if (!kind) { unknown.push(`${method} ${raw}`); throw new TypeError(`the test's fetch serves no address ${method} ${raw}`); }
+    const call = { url: raw, op, kind, query: u.searchParams, method, type: type || null, body, index: calls.length };
+    calls.push(call);
+    let a = routes[kind] ? routes[kind](call) : null;
+    if (a === null || a === undefined) a = defaultAnswer(G, call);
+    if (a && a.__hold) a = await a.promise;
+    if (a === null || a === undefined) a = defaultAnswer(G, call);
+    if (typeof a === 'function') a = a(call);
+    if (a && a.__throw) throw new TypeError(a.__throw);
+    const s = a && a.__status !== undefined ? a : { __status: 200, body: a };
+    const response = {
+      ok: s.__status >= 200 && s.__status < 300,
+      status: s.__status,
+      headers: { get: (k) => (/^content-type$/i.test(k) ? 'application/json; charset=utf-8' : null) },
+      json: async () => JSON.parse(JSON.stringify(s.body)),
+      text: async () => JSON.stringify(s.body),
+    };
+    response.clone = () => response;
+    return response;
+  };
+  return f;
+}
+
+// ── the stand-in router (test/tapestry-explorer-new-element.test.js's, keeping a navigation's state) ──────────────────
+
+const PARAM = /^:[\w-]+$/;
+const joinPaths = (a, b) => `${a}/${b}`.replace(/\/\/+/g, '/');
+const segsOf = (p) => p.split('/').filter(Boolean);
+/** Every branch of the route tree, as React Router's flattenRoutes builds them: a route with no path and no index none. */
+function flatten(routes, parents = [], base = '') {
+  const out = [];
+  routes.forEach((route) => {
+    const own = route.path || '';
+    const full = own.startsWith('/') ? own : joinPaths(base, own);
+    const chain = [...parents, { route, path: full }];
+    if (route.children && route.children.length) out.push(...flatten(route.children, chain, full));
+    if (route.path == null && !route.index) return;
+    const segs = full.split('/');
+    let score = segs.length + (segs.includes('*') ? -2 : 0) + (route.index ? 2 : 0);
+    for (const s of segs) if (s !== '*') score += PARAM.test(s) ? 3 : s === '' ? 1 : 10;
+    out.push({ path: full, chain, score });
+  });
+  return out;
+}
+function matchRoutes(tree, pathname) {
+  const branches = flatten(tree).map((b, i) => ({ ...b, i })).sort((a, b) => b.score - a.score || a.i - b.i);
+  const segs = segsOf(pathname).map(decodeURIComponent);
+  for (const b of branches) {
+    const pat = segsOf(b.path);
+    const params = {};
+    let ok2 = true;
+    let splat = false;
+    for (let i = 0; i < pat.length; i++) {
+      if (pat[i] === '*') { params['*'] = segs.slice(i).join('/'); splat = true; break; }
+      if (i >= segs.length) { ok2 = false; break; }
+      if (PARAM.test(pat[i])) params[pat[i].slice(1)] = segs[i];
+      else if (pat[i].toLowerCase() !== segs[i].toLowerCase()) { ok2 = false; break; }
+    }
+    if (!ok2 || (!splat && segs.length !== pat.length)) continue;
+    return b.chain.map((m) => {
+      const fixed = segsOf(m.path).filter((s) => s !== '*').length;
+      return { route: m.route, params, pathnameBase: `/${segs.slice(0, fixed).join('/')}`, splat: segsOf(m.path).includes('*') };
+    });
+  }
+  return null;
+}
+
+function makeRouter(start) {
+  let made = 0;
+  const r = { entries: [{ path: start, key: 'default', state: null }], at: 0, version: 0, navs: [], writes: [], listeners: new Set() };
+  r.subscribe = (fn) => { r.listeners.add(fn); return () => r.listeners.delete(fn); };
+  const tell = () => { r.version += 1; for (const fn of [...r.listeners]) fn(); };
+  r.location = () => {
+    const e = r.entries[r.at];
+    const u = new URL(e.path, `https://${HOST}`);
+    return { pathname: u.pathname, search: u.search, hash: u.hash, state: e.state === undefined ? null : e.state, key: e.key };
+  };
+  r.here = () => { const l = r.location(); return `${l.pathname}${l.search}`; };
+  r.go = (to, opts = {}) => {
+    const u = new URL(to, `https://${HOST}`);
+    const target = `${u.pathname}${u.search}${u.hash}`;
+    made += 1;
+    const entry = { path: target, key: `k${made}`, state: opts.state === undefined ? null : opts.state };
+    if (opts.replace) r.entries[r.at] = entry;
+    else { r.entries = r.entries.slice(0, r.at + 1); r.entries.push(entry); r.at += 1; }
+    r.navs.push({ to: target, replace: !!opts.replace, state: entry.state });
+    tell();
+  };
+  r.back = () => { assert(r.at > 0, 'Back: there is no entry before this one'); r.at -= 1; tell(); };
+  return r;
+}
+
+function routerModule(h, ref) {
+  const r = ref.router;
+  const ctx = () => ref.ctx || (ref.ctx = { route: ref.React.createContext(null), outlet: ref.React.createContext(undefined) });
+  const useRoute = () => ref.React.useContext(ctx().route);
+  const resolveTo = (to, c) => {
+    const s = typeof to === 'string' ? to : `${(to && to.pathname) || ''}${(to && to.search) || ''}${(to && to.hash) || ''}`;
+    if (s.startsWith('/')) return s;
+    const m = c.matches[c.depth];
+    assert(!m.splat, `a relative address (${show(s)}) inside the splat route ${show(m.route.path)}: give an absolute one there (plan, "The stand-in router")`);
+    const [p, q] = s.split('?');
+    const out = segsOf(m.pathnameBase);
+    for (const seg of p.split('/')) { if (seg === '..') out.pop(); else if (seg && seg !== '.') out.push(seg); }
+    return `/${out.join('/')}${q ? `?${q}` : ''}`;
+  };
+  const elementOf = (route) => (route.element !== undefined ? route.element : route.Component ? h(route.Component) : h(Outlet));
+  function Outlet(props) {
+    const c = useRoute();
+    const next = c && c.matches[c.depth + 1];
+    if (!next) return null;
+    return h(ctx().route.Provider, { value: { matches: c.matches, depth: c.depth + 1 } },
+      h(ctx().outlet.Provider, { value: props ? props.context : undefined }, elementOf(next.route)));
+  }
+  const press = (href, replace, state) => (e) => {
+    if (e && e.defaultPrevented) return;
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    r.go(href, { replace: replace !== undefined ? replace : r.here() === href, state });
+  };
+  const LINK_ONLY = ['to', 'replace', 'state', 'reloadDocument', 'preventScrollReset', 'relative', 'viewTransition', 'prefetch', 'discover', 'end', 'caseSensitive'];
+  const rest = (props) => Object.fromEntries(Object.entries(props).filter(([k]) => !LINK_ONLY.includes(k) && k !== 'children' && k !== 'onClick'));
+  function Link(props) {
+    const href = resolveTo(props.to, useRoute());
+    const go = press(href, props.replace, props.state);
+    return h('a', { ...rest(props), href, onClick: (e) => { if (props.onClick) props.onClick(e); go(e); } }, props.children);
+  }
+  function NavLink(props) {
+    const href = resolveTo(props.to, useRoute());
+    const cur = r.location().pathname.toLowerCase();
+    const to = href.split('?')[0].toLowerCase();
+    const isActive = cur === to || (!props.end && cur.startsWith(to) && cur.charAt(to.length) === '/');
+    const state = { isActive, isPending: false, isTransitioning: false };
+    const go = press(href, props.replace, props.state);
+    const own = rest(props);
+    if (typeof own.className === 'function') own.className = own.className(state);
+    if (typeof own.style === 'function') own.style = own.style(state);
+    own['aria-current'] = isActive ? (props['aria-current'] || 'page') : undefined;
+    const children = typeof props.children === 'function' ? props.children(state) : props.children;
+    return h('a', { ...own, href, onClick: (e) => { if (props.onClick) props.onClick(e); go(e); } }, children);
+  }
+  function Navigate({ to, replace, state }) {
+    const target = resolveTo(to, useRoute());
+    ref.React.useEffect(() => { r.go(target, { replace: !!replace, state }); }, [target]);
+    return null;
+  }
+  const navigators = new Map();
+  const module = {
+    __esModule: true,
+    Outlet, Link, NavLink, Navigate,
+    useOutletContext: () => ref.React.useContext(ctx().outlet),
+    useParams: () => { const c = useRoute(); return { ...c.matches[c.depth].params }; },
+    useLocation: () => r.location(),
+    useSearchParams: () => {
+      if (!ref.setSearch) {
+        ref.setSearch = (next, options) => {
+          const cur = new URLSearchParams(r.location().search);
+          const v = typeof next === 'function' ? next(cur) : next;
+          const qs = new URLSearchParams(v).toString();
+          r.writes.push({ pathname: r.location().pathname, search: qs, options: options === undefined ? null : options });
+          r.go(`${r.location().pathname}${qs ? `?${qs}` : ''}`, options || {});
+        };
+      }
+      return [new URLSearchParams(r.location().search), ref.setSearch];
+    },
+    useNavigate: () => {
+      const c = useRoute();
+      const base = c.matches[c.depth].pathnameBase;
+      if (!navigators.has(base)) navigators.set(base, (to, opts = {}) => (typeof to === 'number' ? (to === -1 ? r.back() : assert(false, `navigate(${to})`)) : r.go(resolveTo(to, c), opts)));
+      return navigators.get(base);
+    },
+  };
+  function RouterRoot() {
+    ref.React.useSyncExternalStore(r.subscribe, () => r.version);
+    const matches = matchRoutes(ref.tree, r.location().pathname);
+    if (!matches) { ref.unmatched.push(r.location().pathname); return null; }
+    return h(ctx().route.Provider, { value: { matches, depth: 0 } }, elementOf(matches[0].route));
+  }
+  return { module, RouterRoot };
+}
+
+
+// ── the design system and the globals (test/tapestry-explorer-marks.test.js's) ───────────────────────────────────────
+
+function install(vals) {
+  const saved = Object.fromEntries(Object.keys(vals).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  for (const [k, v] of Object.entries(vals)) Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+  return () => { for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } };
+}
+function fakeWindow(fetch) {
+  const doc = {
+    documentElement: { clientWidth: 1280, clientHeight: 900, classList: { add() {}, remove() {}, contains: () => false }, style: {} },
+    body: { style: {}, classList: { add() {}, remove() {}, contains: () => false }, appendChild() {}, removeChild() {} },
+    activeElement: null, addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
+  };
+  const win = {
+    document: doc, fetch, innerWidth: 1280, innerHeight: 900, devicePixelRatio: 1,
+    location: { host: HOST, hostname: HOST, origin: `https://${HOST}`, pathname: CONCEPTS, search: '', hash: '', href: `https://${HOST}${CONCEPTS}` },
+    history: { length: 1, state: null, pushState() {}, replaceState() {} },
+    matchMedia: (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
+    addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout,
+    requestAnimationFrame: (fn) => setTimeout(() => fn(Date.now()), 0), cancelAnimationFrame: (t) => clearTimeout(t),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+  };
+  return { win, doc };
+}
+function stubMap(h, ref) {
+  function Button(props) {
+    const { children, variant, ...rest } = props || {};
+    return h('button', { ...rest, 'data-ds': 'Button', 'data-variant': variant || 'primary' }, children);
+  }
+  function Card(props) {
+    const { children, ...rest } = props || {};
+    return h('div', { ...rest, 'data-ds': 'Card' }, children);
+  }
+  const router = routerModule(h, ref);
+  ref.RouterRoot = router.RouterRoot;
+  ref.routerModule = router.module;
+  return {
+    'react-router-dom': router.module,
+    'pages/explorer/ds/Button': { __esModule: true, default: Button, Button },
+    'pages/explorer/ds/Card': { __esModule: true, default: Card, Card },
+  };
+}
+
+
+// ── reading the tree (test/tapestry-explorer-marks.test.js's) ────────────────────────────────────────────────────────
+
+// ── reading the tree ─────────────────────────────────────────────────────────────────────────────────────────────
+
+const isHidden = (x) => !!x && typeof x !== 'string' && (x.props['aria-hidden'] === true || x.props['aria-hidden'] === 'true');
+function vtext(x, skip = null) {
+  if (x === null || x === undefined) return '';
+  if (typeof x === 'string') return x;
+  if (isHidden(x) || (skip && skip(x))) return '';
+  return (x.children || []).map((c) => vtext(c, skip)).join('');
+}
+const flat = (s) => String(s).replace(/\s+/g, ' ').trim();
+const squash = (s) => String(s).replace(/\s+/g, '');
+function visibleAll(x, pred, out = [], hidden = false) {
+  if (!x || typeof x === 'string') return out;
+  const h = hidden || isHidden(x);
+  if (!h && pred(x)) out.push(x);
+  for (const c of x.children || []) visibleAll(c, pred, out, h);
+  return out;
+}
+const isButton = (x) => x.type === 'button' || x.props.role === 'button';
+const isLink = (x) => x.type === 'a' || x.props.href !== undefined;
+const isRow = (x) => x.type === 'tr' || x.props.role === 'row';
+const isPreviewCell = (x) => /(^|\s)(explorer-col-preview|explorer-cell-preview)(\s|$)/.test(String((x && x.props && x.props.className) || ''));
+const isCell = (x) => !isPreviewCell(x) && (['td', 'th'].includes(x.type) || ['cell', 'gridcell', 'rowheader', 'columnheader'].includes(x.props.role));
+const isDataCell = (x) => !isPreviewCell(x) && ((x.type === 'td' && !x.props.role) || x.props.role === 'cell' || x.props.role === 'gridcell');
+const isHeadCell = (x) => !isPreviewCell(x) && (x.props.role === 'columnheader' || (x.type === 'th' && x.props.scope === 'col'));
+const outsideButtons = (x) => flat(vtext(x, isButton));
+const buttonsIn = (scope) => visibleAll(scope, isButton);
+const linksIn = (scope) => visibleAll(scope, isLink);
+const bolds = (scope) => visibleAll(scope, (x) => x.type === 'strong' || x.type === 'b').map((x) => flat(vtext(x)));
+const nameOf = (x) => (typeof x.props['aria-label'] === 'string' && x.props['aria-label'].trim() ? x.props['aria-label'].trim() : flat(vtext(x)));
+function hasText(scope, s) { return visibleAll(scope, (x) => flat(vtext(x)) === s).length > 0; }
+const h1s = (tree) => visibleAll(tree, (x) => x.type === 'h1').map((x) => flat(vtext(x)));
+const contains = (a, b) => all(a, (x) => x === b).length > 0;
+const buttonNamed = (scope, s) => buttonsIn(scope).find((b) => nameOf(b) === s);
+const linkNamed = (scope, s) => linksIn(scope).find((a) => flat(vtext(a)) === s);
+function pathTo(node, target, acc = []) {
+  if (node === target) return [...acc, node];
+  for (const c of node.children || []) {
+    if (c && typeof c === 'object') { const found = pathTo(c, target, [...acc, node]); if (found) return found; }
+  }
+  return null;
+}
+/** The part a title heads: the nearest ancestor of the title that holds more than the title's own words. */
+function cardOf(tree, title) {
+  const hits = visibleAll(tree, (x) => flat(vtext(x)) === title);
+  const deepest = hits.find((x) => !hits.some((y) => y !== x && contains(x, y)));
+  if (!deepest) return null;
+  const up = pathTo(tree, deepest);
+  for (let i = up.length - 2; i >= 0; i--) {
+    if (flat(vtext(up[i])) !== title || all(up[i], isHidden).length > 0) return up[i];
+  }
+  return null;
+}
+/** The visible strings of a part, in order, each trimmed. */
+function strings(scope) {
+  const out = [];
+  (function go(x) {
+    if (x === null || x === undefined) return;
+    if (typeof x === 'string') { if (x.trim()) out.push(x.trim()); return; }
+    if (isHidden(x)) return;
+    for (const c of x.children || []) go(c);
+  })(scope);
+  return out;
+}
+/** The still bars of a part: each empty element hidden from assistive technology, or under one that is. */
+function hiddenBars(scope) {
+  const out = [];
+  (function go(x, hidden) {
+    if (!x || typeof x === 'string') return;
+    const h = hidden || isHidden(x);
+    const kids = x.children || [];
+    if (h && !kids.some((c) => typeof c !== 'string' || c.trim()) && !['br', 'img', 'input'].includes(x.type)) out.push(x);
+    kids.forEach((c) => go(c, h));
+  })(scope, false);
+  return out;
+}
+/** Each status region of a tree as [where, words]: where is the title of the card that holds it, or "page" outside any
+ *  card, so a region keeps its name from one render to the next while other regions come and go (corrected in the
+ *  fix round: the first form compared the regions by count). */
+function statusTexts(tree) {
+  const isNode = (x) => !!x && typeof x === 'object' && !!x.props;
+  const cards = all(tree, (x) => isNode(x) && x.props['data-ds'] === 'Card');
+  return all(tree, (x) => isNode(x) && x.props.role === 'status').map((x) => {
+    const card = cards.filter((c) => contains(c, x)).pop();
+    const h = card ? all(card, (y) => isNode(y) && /^h[1-6]$/.test(y.type))[0] : null;
+    return [card ? (h ? flat(text(h)) : 'card') : 'page', flat(text(x))];
+  });
+}
+/** Whether `caption` first stood in a status region, at render `from` or later, a render after that same region stood
+ *  empty, so a screen reader hears it (B34; the tables do the same, ElementsTable.jsx). */
+function heldBack(p, caption, from = 0) {
+  const i = p.statuses.findIndex((s, j) => j >= from && s.some(([, words]) => words === caption));
+  if (i < 1) return false;
+  const where = p.statuses[i].find(([, words]) => words === caption)[0];
+  return p.statuses[i - 1].some(([w, words]) => w === where && words === '');
+}
+/** A card's status regions: how many it holds, whether the first stands right after the card's title, and its words.
+ *  A region that keeps its place keeps its node, so a caption that arrives later lands in a region that already stood
+ *  (review round 2, Non-blocking 1; the tables' regions do the same, ElementsTable.jsx). */
+function cardRegion(card, title) {
+  const isNode = (x) => !!x && typeof x === 'object' && !!x.props;
+  const regions = all(card, (x) => isNode(x) && x.props.role === 'status');
+  const kids = (card.children || []).filter(isNode);
+  const afterTitle = kids.length > 1 && /^h[1-6]$/.test(kids[0].type) && flat(text(kids[0])) === title && kids[1].props.role === 'status';
+  return { count: regions.length, afterTitle, words: regions.length ? flat(text(regions[0])) : null };
+}
+const regionWrong = (r, want) => (r.count === 1 && r.afterTitle && r.words === want ? null : `one status region right after the title, reading ${show(want)}; got ${r.count} region(s)${r.count ? `, ${r.afterTitle ? 'after the title' : 'not right after the title'}, reading ${show(r.words)}` : ''}`);
+/** A card's title element: the heading whose words are `title`. */
+const titleIn = (scope, title) => visibleAll(scope, (x) => /^h[1-6]$/.test(x.type) && flat(vtext(x)) === title)[0] || null;
+const hasClass = (x, name) => !!x && new RegExp(`(^|\\s)${name}(\\s|$)`).test(String(x.props.className || ''));
+/** A node's place in the tree, depth first: an earlier node stands higher on the page. -1 when it is not there. */
+function order(tree, target) {
+  let i = 0;
+  let at = -1;
+  (function go(x) {
+    if (at >= 0 || !x || typeof x !== 'object') return;
+    if (x === target) { at = i; return; }
+    i += 1;
+    for (const c of x.children || []) go(c);
+  })(tree);
+  return at;
+}
+const cardsIn = (scope) => all(scope, (x) => !!x && typeof x === 'object' && !!x.props && x.props['data-ds'] === 'Card');
+
+/** The alert that reads `sentence`, and its Try again. */
+function failure(tree, sentence) {
+  const alerts = visibleAll(tree, (x) => x.props.role === 'alert' && flat(vtext(x)).includes(sentence));
+  const a = alerts.find((x) => !alerts.some((y) => y !== x && contains(x, y))) || null;
+  return { alert: a, retry: a ? buttonNamed(a, W().X33[0]) : null };
+}
+function bodyRows(tree) {
+  return visibleAll(tree, isRow).filter((r) => all(r, isDataCell).length > 0).map((r) => {
+    const cells = all(r, isCell);
+    // The wrapper carries props, as every node strings() reads does (corrected at Implementation, story #3's Deviations).
+    const own = cells.length ? strings({ props: {}, children: [cells[0]] }).filter((s) => !buttonsIn(cells[0]).some((b) => flat(vtext(b)) === s)) : [];
+    return { node: r, cells, name: own[0] || '', nameStrings: own, text: cells.map((c) => flat(vtext(c))) };
+  });
+}
+function headings(tree) {
+  return visibleAll(tree, isHeadCell).map((c) => {
+    const bs = buttonsIn(c);
+    return { node: c, term: outsideButtons(c), button: bs[bs.length - 1] || null, sort: c.props['aria-sort'] };
+  });
+}
+const heading = (tree, term) => headings(tree).find((x) => x.term === term);
+function inputLabelled(tree, labelText) {
+  const inputs = visibleAll(tree, (x) => x.type === 'input');
+  const labels = visibleAll(tree, (x) => x.type === 'label');
+  for (const input of inputs) {
+    const id = input.props.id;
+    const byFor = labels.find((l) => id && (l.props.htmlFor === id || l.props.for === id));
+    const around = labels.find((l) => contains(l, input));
+    const by = input.props['aria-labelledby'];
+    const named = by ? visibleAll(tree, (x) => String(by).split(/\s+/).includes(x.props.id))[0] : null;
+    for (const l of [byFor, around, named]) if (l && flat(vtext(l, (x) => x.type === 'input')) === labelText) return input;
+  }
+  return null;
+}
+const tabsNav = (tree) => visibleAll(tree, (x) => x.type === 'nav' || x.props.role === 'navigation')
+  .find((x) => linksIn(x).some((a) => W().X177.slice(0, 3).includes(flat(vtext(a))))) || null;
+
+/** Press as a browser does: the handler with an event a link's default can be prevented on. */
+async function press(p, n, what) {
+  assert(n, `${what}: not on the page`);
+  assert(typeof n.props.onClick === 'function', `${what} has no onClick`);
+  const e = { defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, target: {}, currentTarget: {}, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} };
+  try { await n.props.onClick(e); } catch (err) { p.handlerErrors.push(err); }
+  await calm(p);
+  return p.env.tree;
+}
+async function back(p) { p.router.back(); await calm(p); return p.env.tree; }
+
+// ── focus, opening a word's page ────────────────────────────────────────────────────────────────────────────────
+
+/** Give each ref a node; focus() records the element it was given to, in p.focused. */
+function attachRefs(p, tree) {
+  for (const x of all(tree, (y) => y.props && y.props.ref)) {
+    const node = {
+      scrollHeight: 20, clientHeight: 20, offsetHeight: 20, scrollWidth: 300, clientWidth: 300, scrollTop: 0, scrollLeft: 0,
+      value: x.props.value === undefined ? '' : String(x.props.value), style: {}, dataset: {},
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      focus() { p.focused.push(x); }, blur() {}, select() {}, scrollIntoView() {}, scrollTo() {}, addEventListener() {}, removeEventListener() {},
+      contains: () => false, getAttribute: () => null, setAttribute() {}, removeAttribute() {},
+      getBoundingClientRect: () => ({ top: 0, left: 0, right: 300, bottom: 20, width: 300, height: 20 }),
+    };
+    if (typeof x.props.ref === 'function') x.props.ref(node);
+    else if (typeof x.props.ref === 'object') x.props.ref.current = node;
+  }
+}
+
+/**
+ * Mount the Explorer's routes at o.at (Rover's page by default) as o.role (owner by default). o.answers replaces a
+ * read's or the write's answers by kind: an answer, a queue, a function of the call, hold(), or null for the fake's.
+ */
+async function open(o = {}) {
+  assert(fs.existsSync(ROUTES), 'ui/src/pages/explorer/explorerRoutes.jsx does not exist');
+  assert(fs.existsSync(TOAST_CONTEXT), `ui/src/pages/explorer/ToastContext.jsx does not exist, so the stand-in for ExplorerPage cannot hold the toast as ExplorerPage does (ADR tapestry-explorer-change/0004 Decision 9)`);
+  const p = { status: [], router: makeRouter(o.at || SETS), handlerErrors: [], focused: [] };
+  p.G = o.graph || makeGraph();
+  p.f = makeFetch(p.G, o.answers || {});
+  const { win, doc } = fakeWindow(p.f.fetch);
+  p.restore = install({ window: win, document: doc, fetch: p.f.fetch, ResizeObserver: win.ResizeObserver });
+  try {
+    const ref = { router: p.router, unmatched: [] };
+    p.ref = ref;
+    p.env = jsxEnv({ stubs: (h) => stubMap(h, ref), onCommit: (tree) => attachRefs(p, tree) });
+    ref.React = p.env.React;
+    let mod;
+    try { mod = p.env.load(ROUTES); } catch (err) { throw new Error(`explorerRoutes.jsx did not load in the render harness: ${firstLine(err.message)}`); }
+    const routes = mod && (Array.isArray(mod.default) ? mod.default : mod.explorerRoutes);
+    assert(Array.isArray(routes), 'explorerRoutes.jsx exports the Explorer\'s child routes');
+    let toast;
+    try { toast = p.env.load(TOAST_CONTEXT); } catch (err) { throw new Error(`ToastContext.jsx did not load in the render harness: ${firstLine(err.message)}`); }
+    const ToastProvider = toast && (toast.ToastProvider || toast.default);
+    assert(typeof ToastProvider === 'function', `ToastContext.jsx exports ToastProvider (ADR tapestry-explorer-change/0004 Decision 9); got ${show(toast && Object.keys(toast))}`);
+    const h = p.env.h;
+    const { Outlet } = ref.routerModule;
+    const context = { onReadStatus: (s) => { p.status.push(s); }, role: o.role === undefined ? 'owner' : o.role };
+    // The stand-in for ExplorerPage: the gate is story tapestry-explorer-read #1's; this passes the role and holds the toast.
+    function ExplorerShell() { return h(ToastProvider, null, h(Outlet, { context })); }
+    ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
+    await p.env.mount(h(ref.RouterRoot));
+    await calm(p);
+    return p;
+  } catch (err) {
+    p.restore();
+    throw err;
+  }
+}
+async function calm(p) {
+  await p.env.settle();
+  await new Promise((r) => setTimeout(r, 2));
+  await p.env.settle();
+}
+async function withPage(o, body) {
+  const p = await open(o);
+  try {
+    await body(p);
+    assert(p.env.errors.length === 0, `the render raised no error; got ${show(p.env.errors.map((e) => firstLine(e && e.message)))}`);
+    assert(p.f.unknown.length === 0, `the page asked for an address the test does not serve: ${show(p.f.unknown)}`);
+    assert(p.ref.unmatched.length === 0, `an address matched no route: ${show(p.ref.unmatched)}`);
+    assert(p.handlerErrors.length === 0, `a press raised an error: ${show(p.handlerErrors.map((e) => firstLine(e && e.message)))}`);
+  } finally {
+    p.restore();
+  }
+}
+
+// ── reading the tab, the form, the choosers, the toast and the panels ────────────────────────────────────────────
+
+const toastOf = (tree) => visibleAll(tree, (x) => x.props.role === 'status' && /Saved\.|Nothing changed\./.test(flat(vtext(x))))[0] || null;
+const alertOf = (scope) => visibleAll(scope, (x) => x.props.role === 'alert')[0] || null;
+const lastFocus = (p) => p.focused[p.focused.length - 1] || null;
+const isOff = (b) => b.props.disabled === true || String(b.props['aria-disabled']) === 'true';
+const monoTexts = (scope) => visibleAll(scope, (x) => x.type === 'code' || hasClass(x, 'mono') || hasClass(x, 'explorer-mono')).map((x) => flat(vtext(x)));
+const wait = async (p, ms) => { await new Promise((r) => setTimeout(r, ms)); await calm(p); return p.env.tree; };
+const PAUSE = 360;
+
+async function key(p, node, k, what) {
+  assert(node, `${what}: not on the page`);
+  const target = { value: node.props.value };
+  const e = { key: k, code: k, keyCode: k === 'Enter' ? 13 : 27, target, currentTarget: target, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} };
+  let stopped = false;
+  e.stopPropagation = () => { stopped = true; };
+  const chain = (pathTo(p.env.tree, node) || [node]).slice().reverse();
+  for (const x of chain) {
+    if (stopped) break;
+    if (typeof x.props.onKeyDown === 'function') { try { await x.props.onKeyDown(e); } catch (err) { p.handlerErrors.push(err); } }
+  }
+  await calm(p);
+  return p.env.tree;
+}
+async function type(p, input, value) {
+  assert(input && typeof input.props.onChange === 'function', 'the box takes typing (onChange)');
+  const target = { value };
+  try { await input.props.onChange({ target, currentTarget: target, preventDefault() {} }); } catch (err) { p.handlerErrors.push(err); }
+  await calm(p);
+  return p.env.tree;
+}
+async function pick(p, radio, what) {
+  assert(radio && typeof radio.props.onChange === 'function', `${what}: the radio button takes a choice (onChange)`);
+  const target = { checked: true, value: radio.props.value };
+  try { await radio.props.onChange({ target, currentTarget: target, preventDefault() {} }); } catch (err) { p.handlerErrors.push(err); }
+  await calm(p);
+  return p.env.tree;
+}
+
+
+const kinds = (p, kind) => p.f.calls.filter((c) => c.kind === kind);
+const writes = (p) => p.f.calls.filter((c) => ['create', 'link', 'unlink', 'dry', 'delete'].includes(c.kind));
+const isHead = (x) => hasClass(x, 'explorer-sets-change-head');
+const headRow = (tree) => visibleAll(tree, isHead)[0] || null;
+const isCH10 = (x) => isButton(x) && flat(vtext(x)) === W().CH10;
+const newSetControl = (tree) => { const h = headRow(tree); return h ? buttonsIn(h).find(isCH10) || null : null; };
+const whereOf = (tree, name) => buttonNamed(tree, fill(W().CH110, { name }));
+const deleteOf = (tree, name) => buttonNamed(tree, fill(W().CH111, { name }));
+const rowNamed = (tree, name) => bodyRows(tree).find((r) => r.name === name) || null;
+const whereCard = (tree) => visibleAll(tree, (x) => hasClass(x, 'explorer-set-where'))[0] || null;
+const confirmCard = (tree) => visibleAll(tree, (x) => hasClass(x, 'explorer-confirm-card') || hasClass(x, 'explorer-confirm-place'))[0] || null;
+const formOf = (tree) => visibleAll(tree, (x) => x.type === 'form' && hasClass(x, 'explorer-change-form'))[0] || null;
+const chooserButtons = (scope) => visibleAll(scope, (x) => isButton(x) && hasClass(x, 'explorer-chooser-button'));
+const floatingCard = (tree) => visibleAll(tree, (x) => hasClass(x, 'explorer-chooser'))[0] || null;
+const chooserRows = (card) => visibleAll(card, (x) => isButton(x) && hasClass(x, 'explorer-chooser-row'));
+const filterOf = (card) => inputLabelled(card, W().CH30);
+/** A chooser button's accessible name: its aria-labelledby parts joined (ChooserFrame's), else its own words. */
+const chooserName = (tree, b) => {
+  const ids = String((b && b.props['aria-labelledby']) || '').split(/\s+/).filter(Boolean);
+  if (!ids.length) return b ? nameOf(b) : null;
+  return ids.map((id) => { const n = all(tree, (x) => x.props && x.props.id === id)[0]; return n ? flat(text(n)) : ''; }).join(' ');
+};
+const filled = (scope) => visibleAll(scope, (x) => x.props['data-ds'] === 'Button' && x.props['data-variant'] === 'primary');
+const secretShown = (tree) => flat(vtext(tree)).includes(SECRET) || /graph (create|link|unlink|delete)-set/.test(flat(vtext(tree)));
+const focusedOn = (p, pred) => { const f = lastFocus(p); return !!f && pred(f); };
+const isField = (x) => ['input', 'textarea', 'select'].includes(x.type);
+function fieldNamed(scope, label) {
+  const want = [label, `${label} ${W().CH16}`];
+  for (const c of visibleAll(scope, isField)) {
+    const id = c.props.id;
+    const byFor = id ? visibleAll(scope, (x) => x.type === 'label' && (x.props.htmlFor === id || x.props.for === id))[0] : null;
+    const around = visibleAll(scope, (x) => x.type === 'label' && contains(x, c))[0];
+    for (const l of [byFor, around]) if (l && want.includes(flat(vtext(l, (x) => isField(x))))) return c;
+  }
+  return null;
+}
+function labelOf(scope, c) {
+  const id = c.props.id;
+  const l = (id && visibleAll(scope, (x) => x.type === 'label' && (x.props.htmlFor === id || x.props.for === id))[0]) || visibleAll(scope, (x) => x.type === 'label' && contains(x, c))[0];
+  return l ? flat(vtext(l, (x) => isField(x))) : null;
+}
+function panelOf(scope) {
+  const a = alertOf(scope);
+  if (!a) return null;
+  const h = visibleAll(a, (x) => hasClass(x, 'explorer-failure-title') || /^h[1-6]$/.test(x.type))[0] || null;
+  return { alert: a, title: h ? flat(vtext(h)) : null, words: flat(vtext(a)) };
+}
+/** The row a node lives in, and the row after it. */
+function rowAndNext(tree, node) {
+  const trs = visibleAll(tree, (x) => x.type === 'tr');
+  const i = trs.findIndex((tr) => contains(tr, node));
+  return { row: trs[i] || null, next: trs[i + 1] || null, index: i };
+}
+const cellsOf = (tr) => (tr.children || []).filter((x) => x && typeof x === 'object');
+const toastButtons = (tree) => { const t = toastOf(tree); return t ? [...buttonsIn(t), ...linksIn(t)].map((x) => nameOf(x)) : null; };
+const toastWords = (tree) => { const t = toastOf(tree); return t ? flat(vtext(t, (x) => isButton(x) || isLink(x))) : null; };
+
+async function openForm(p, what) {
+  const c = newSetControl(p.env.tree);
+  assert(c, `${what}: the head row holds "${W().CH10}" (CH10); the tab reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`);
+  await press(p, c, `"${W().CH10}"`);
+  const form = formOf(p.env.tree);
+  assert(form, `${what}: pressing "${W().CH10}" opens the form of a new set (${ADR} Decision 5)`);
+  return form;
+}
+async function typeName(p, value) {
+  const box = fieldNamed(formOf(p.env.tree), W().X127[0]);
+  assert(box, `the form has a box labelled "${W().X127[0]} ${W().CH16}"`);
+  return type(p, box, value);
+}
+async function openWhere(p, name, what) {
+  const b = whereOf(p.env.tree, name);
+  assert(b, `${what}: the row ${name} has "${fill(W().CH110, { name })}" (CH110); the row's controls are ${show(rowNamed(p.env.tree, name) && buttonsIn(rowNamed(p.env.tree, name).node).map(nameOf))}`);
+  await press(p, b, `"${fill(W().CH110, { name })}"`);
+  const card = whereCard(p.env.tree);
+  assert(card, `${what}: pressing CH110 opens the card "${fill(W().CH112, { name })}" (${ADR} Decision 4)`);
+  return card;
+}
+async function openDelete(p, name, what) {
+  const b = deleteOf(p.env.tree, name);
+  assert(b, `${what}: the row ${name} has "${fill(W().CH111, { name })}" (CH111)`);
+  await press(p, b, `"${fill(W().CH111, { name })}"`);
+  return p.env.tree;
+}
+const takeOut = (tree, name, parent) => { const c = whereCard(tree); return c ? buttonNamed(c, fill(W().CH113, { name, parent })) : null; };
+const OWN = ['working dogs', 'herding dogs', 'show dogs'];
+
+// ── ST1 and ST2: who sees the controls ─────────────────────────────────────────────────────────────────────────
+
+test('ST1: the owner and an admin see CH10 at the head row\'s end, CH110 and CH111 on the concept\'s own sets, CH110 alone where delete-set refuses, nothing elsewhere', async () => {
+  for (const role of ['owner', 'admin']) {
+    await withPage({ role, at: SETS }, async (p) => {
+      const wrong = [];
+      const head = headRow(p.env.tree);
+      if (!head) wrong.push('the caption line is the head row (explorer-sets-change-head)');
+      else {
+        if (String(head.props.tabIndex) !== '-1') wrong.push(`the head row takes focus from code (tabIndex -1); got ${show(head.props.tabIndex)}`);
+        if (!flat(vtext(head)).startsWith(plain(fill(W().CP4, { concept: 'dog' })))) wrong.push(`the head row holds CP4 at its left; got ${show(flat(vtext(head)))}`);
+        const kids = cellsOf(head);
+        const c = newSetControl(p.env.tree);
+        if (!c) wrong.push(`the head row holds "${W().CH10}" (CH10)`);
+        else {
+          if (kids[kids.length - 1] !== c) wrong.push('CH10 is the head row\'s last child, at its right end');
+          if (!hasClass(c, 'explorer-text-control')) wrong.push('CH10 is a text control');
+        }
+      }
+      const l = kinds(p, 'links');
+      if (l.length !== 1 || (l[0] && l[0].query.get('concept') !== 'tk-dog')) wrong.push(`one read of list-set-links for tk-dog; got ${show(l.map((c) => c.url))}`);
+      for (const name of [...OWN, 'firmware breeds', 'peer pack']) {
+        const r = rowNamed(p.env.tree, name);
+        const wh = whereOf(p.env.tree, name);
+        const del = deleteOf(p.env.tree, name);
+        const wantDelete = OWN.includes(name);
+        if (!r || !wh) { wrong.push(`the row ${name} ends with "${fill(W().CH110, { name })}"; got ${show(r && buttonsIn(r.node).map(nameOf))}`); continue; }
+        if (wantDelete !== !!del) wrong.push(`${name}: ${wantDelete ? 'has' : 'has no'} "${fill(W().CH111, { name })}"`);
+        const cells = cellsOf(r.node);
+        const last = cells[cells.length - 1];
+        if (!hasClass(last, 'explorer-set-controls') || !hasClass(last, 'explorer-cell-control')) wrong.push(`${name}: the controls stand in the row's last cell, explorer-cell-control explorer-set-controls`);
+        else {
+          const bs = buttonsIn(last);
+          if (bs[0] !== wh || (wantDelete && bs[1] !== del)) wrong.push(`${name}: CH110 comes before CH111`);
+          for (const b of bs) if (!hasClass(b, 'explorer-text-control')) wrong.push(`${name}: ${nameOf(b)} is a text control`);
+        }
+        if (!isPreviewCell(cells[cells.length - 2])) wrong.push(`${name}: the controls cell comes after "Preview"`);
+      }
+      for (const name of ['dogs', 'dog cards', 'superset for the concept of puppies', 'tiny dogs']) {
+        const r = rowNamed(p.env.tree, name);
+        if (!r) { wrong.push(`the row ${name} shows`); continue; }
+        const named = buttonsIn(r.node).map(nameOf).filter((n) => n.startsWith('Change where') || n.startsWith('Delete'));
+        if (named.length) wrong.push(`the row ${name} takes no control; got ${show(named)}`);
+        const cells = cellsOf(r.node);
+        if (!hasClass(cells[cells.length - 1], 'explorer-set-controls')) wrong.push(`${name}: an empty controls cell keeps the row's cells in line`);
+      }
+      if (writes(p).length) wrong.push('nothing is sent');
+      assert(wrong.length === 0, `ST1 as ${role} (${ADR} Decisions 2 and 3): ${wrong.join('; ')}`);
+    });
+  }
+});
+
+test('ST2: no control and no links read for a reader who may not write; no row control while the links read is out or failed, CH10 all the same', async () => {
+  const wrong = [];
+  for (const role of ['signed-in', null]) {
+    await withPage({ role, at: SETS }, async (p) => {
+      if (!rowNamed(p.env.tree, 'working dogs')) { wrong.push(`${show(role)}: the table shows`); return; }
+      if (headRow(p.env.tree) || buttonNamed(p.env.tree, W().CH10)) wrong.push(`${show(role)}: no head row and no "${W().CH10}"`);
+      if (buttonsIn(p.env.tree).some((b) => /^(Change where|Delete) /.test(nameOf(b)))) wrong.push(`${show(role)}: no row control`);
+      if (kinds(p, 'links').length) wrong.push(`${show(role)}: no read of list-set-links`);
+    });
+  }
+  const h = hold();
+  await withPage({ at: SETS, answers: { links: h } }, async (p) => {
+    if (!newSetControl(p.env.tree)) wrong.push('while the links read is out, CH10 shows');
+    if (whereOf(p.env.tree, 'working dogs') || deleteOf(p.env.tree, 'working dogs')) wrong.push('while the links read is out, no row control');
+    h.release(null);
+    await calm(p);
+    if (!whereOf(p.env.tree, 'working dogs') || !deleteOf(p.env.tree, 'working dogs')) wrong.push('once the links read answers, the rows take their controls');
+  });
+  for (const fail of [R500, THROW]) {
+    await withPage({ at: SETS, answers: { links: fail } }, async (p) => {
+      if (!newSetControl(p.env.tree)) wrong.push(`after ${show(fail.__throw || fail.__status)}, CH10 shows`);
+      if (buttonsIn(p.env.tree).some((b) => /^(Change where|Delete) /.test(nameOf(b)))) wrong.push(`after ${show(fail.__throw || fail.__status)}, no row control`);
+      if (!rowNamed(p.env.tree, 'working dogs')) wrong.push('the table shows as before');
+    });
+  }
+  assert(wrong.length === 0, `ST2 (${ADR} Decision 2): ${wrong.join('; ')}`);
+});
+
+// ── ST3 to ST6: a new set ────────────────────────────────────────────────────────────────────────────────────────
+
+test('ST3: the form of a new set: under the head, CH103, focus in Name, CH16, CH17 with the slug, Description, CH104 on dogs, CH105, Cancel', async () => {
+  await withPage({ at: SETS }, async (p) => {
+    const wrong = [];
+    const form = await openForm(p, 'ST3');
+    if (newSetControl(p.env.tree)) wrong.push('CH10 is not drawn while the form is open');
+    const head = headRow(p.env.tree);
+    const table = visibleAll(p.env.tree, (x) => x.type === 'table')[0];
+    if (!(order(p.env.tree, head) < order(p.env.tree, form) && order(p.env.tree, form) < order(p.env.tree, table))) wrong.push('the form stands under the head, above the table');
+    if (!titleIn(form, fill(W().CH103, { concept: 'dog' }))) wrong.push(`the form is titled "${fill(W().CH103, { concept: 'dog' })}" (CH103)`);
+    const nameBox = fieldNamed(form, W().X127[0]);
+    if (!nameBox || nameBox.type !== 'input') wrong.push(`an input labelled "${W().X127[0]} ${W().CH16}"`);
+    else {
+      if (labelOf(form, nameBox) !== `${W().X127[0]} ${W().CH16}`) wrong.push(`Name says it is required: "${W().X127[0]} ${W().CH16}"; got ${show(labelOf(form, nameBox))}`);
+      if (!(nameBox.props.autoFocus === true || focusedOn(p, (f) => f.type === 'input' && f.props.id === nameBox.props.id))) wrong.push('focus goes to Name');
+    }
+    const desc = fieldNamed(form, W().X127[1]);
+    if (!desc || desc.type !== 'textarea') wrong.push(`Description is a text area labelled "${W().X127[1]}"; got ${show(desc && desc.type)}`);
+    await typeName(p, '  Guard   dogs ');
+    const f2 = formOf(p.env.tree);
+    const slugLine = plain(fill(W().CH17[0], { slug: 'guard-dogs' }));
+    if (!hasText(f2, slugLine)) wrong.push(`CH17 reads "${slugLine}"`);
+    if (!monoTexts(f2).includes('guard-dogs')) wrong.push(`the slug stands in mono; got ${show(monoTexts(f2))}`);
+    const chooser = chooserButtons(f2)[0];
+    if (!chooser || flat(vtext(chooser)) !== 'dogs' || chooserName(p.env.tree, chooser) !== `${W().CH104} dogs`) wrong.push(`the chooser reads the superset, dogs, and is named "${W().CH104} dogs"; got ${show(chooser && [flat(vtext(chooser)), chooserName(p.env.tree, chooser)])}`);
+    const make = filled(f2);
+    if (make.length !== 1 || flat(vtext(make[0])) !== fill(W().CH105, { name: 'Guard dogs' })) wrong.push(`the filled button reads "${fill(W().CH105, { name: 'Guard dogs' })}" (CH105); got ${show(make.map((b) => flat(vtext(b))))}`);
+    const cancel = buttonNamed(f2, W().CH27);
+    if (!cancel) wrong.push(`"${W().CH27}" (CH27) follows`);
+    else {
+      if (make[0] && order(f2, make[0]) > order(f2, cancel)) wrong.push('CH105 comes before Cancel');
+      await press(p, cancel, '"Cancel"');
+      if (formOf(p.env.tree)) wrong.push('Cancel closes the form');
+      if (writes(p).length) wrong.push('Cancel sends nothing');
+      if (!focusedOn(p, isCH10)) wrong.push('focus returns to CH10');
+    }
+    assert(wrong.length === 0, `ST3 (${ADR} Decision 5): ${wrong.join('; ')}`);
+  });
+});
+
+test('ST4: the set chooser: CH30, dogs first with "superset", the concept\'s own sets by name with keys cut to 8, CH143, the filter, a choice, Esc', async () => {
+  await withPage({ at: SETS }, async (p) => {
+    const wrong = [];
+    await openForm(p, 'ST4');
+    const button = chooserButtons(formOf(p.env.tree))[0];
+    assert(button, 'ST4: the form has the set chooser\'s button');
+    await press(p, button, 'the set chooser');
+    const card = floatingCard(p.env.tree);
+    assert(card, `ST4: the chooser opens (${ADR} Decision 6)`);
+    if (!filterOf(card)) wrong.push(`the filter box is labelled "${W().CH30}" (CH30)`);
+    const rows = chooserRows(card);
+    const names = rows.map((r) => strings(r)[0]);
+    const want = ['dogs', 'firmware breeds', 'herding dogs', 'peer pack', 'show dogs', 'working dogs'];
+    if (show(names) !== show(want)) wrong.push(`the rows: the superset, then the concept's own sets by name; got ${show(names)}`);
+    if (rows[0] && !strings(rows[0]).includes(W().X183[1])) wrong.push(`the superset's row carries "${W().X183[1]}" (X183)`);
+    const working = rows.find((r) => strings(r)[0] === 'working dogs');
+    if (working && !monoTexts(working).includes('tk-working'.slice(0, 8))) wrong.push(`each row shows its key cut to 8 in mono, as every chooser does; got ${show(monoTexts(working))}`);
+    if (!flat(vtext(card)).includes(plain(fill(W().CH143, { concept: 'dog' })))) wrong.push('CH143 names the concept');
+    if (!bolds(card).includes('dog')) wrong.push('CH143 sets the concept in bold');
+    await type(p, filterOf(card), 'Dogs');
+    const narrowed = chooserRows(floatingCard(p.env.tree)).map((r) => strings(r)[0]);
+    if (show(narrowed) !== show(['dogs', 'herding dogs', 'show dogs', 'working dogs'])) wrong.push(`the filter narrows by name, case aside; got ${show(narrowed)}`);
+    const herding = chooserRows(floatingCard(p.env.tree)).find((r) => strings(r)[0] === 'herding dogs');
+    await press(p, herding, 'the row herding dogs');
+    if (floatingCard(p.env.tree)) wrong.push('a choice closes the chooser');
+    const b2 = chooserButtons(formOf(p.env.tree))[0];
+    if (!b2 || flat(vtext(b2)) !== 'herding dogs' || chooserName(p.env.tree, b2) !== `${W().CH104} herding dogs`) wrong.push(`the button reads herding dogs and is named "${W().CH104} herding dogs"; got ${show(b2 && [flat(vtext(b2)), chooserName(p.env.tree, b2)])}`);
+    if (!focusedOn(p, (f) => f === b2 || hasClass(f, 'explorer-chooser-button'))) wrong.push('focus returns to the chooser\'s button');
+    await press(p, b2, 'the set chooser again');
+    await key(p, filterOf(floatingCard(p.env.tree)), 'Escape', 'the filter box');
+    if (floatingCard(p.env.tree)) wrong.push('Esc closes the chooser');
+    if (!formOf(p.env.tree)) wrong.push('Esc in the chooser leaves the form open');
+    if (writes(p).length) wrong.push('the chooser sends nothing');
+    assert(wrong.length === 0, `ST4 (${ADR} Decision 6): ${wrong.join('; ')}`);
+  });
+});
+
+test('ST5: making a set: one POST, CH32 while it goes, created with CH106 and its links, already-exists with CH107', async () => {
+  const wrong = [];
+  const h = hold();
+  await withPage({ at: SETS, answers: { create: h } }, async (p) => {
+    await openForm(p, 'ST5');
+    await typeName(p, 'Guard dogs');
+    await type(p, fieldNamed(formOf(p.env.tree), W().X127[1]), 'Dogs that keep watch');
+    const sets0 = kinds(p, 'sets').length;
+    const links0 = kinds(p, 'links').length;
+    await press(p, filled(formOf(p.env.tree))[0], 'CH105');
+    const posts = kinds(p, 'create');
+    if (posts.length !== 1) wrong.push(`one POST of create-set; got ${posts.length}`);
+    else {
+      if (show(posts[0].body) !== show({ parent: 'tk-dogs', name: 'Guard dogs', description: 'Dogs that keep watch' })) wrong.push(`its body is { parent, name, description }; got ${show(posts[0].body)}`);
+      if (!/application\/json/.test(String(posts[0].type))) wrong.push(`it is sent as JSON; got ${show(posts[0].type)}`);
+    }
+    const f = formOf(p.env.tree);
+    if (!f || !hasText(f, fill(W().CH32[1], { name: 'Guard dogs' }))) wrong.push(`"${fill(W().CH32[1], { name: 'Guard dogs' })}" (CH32) while it goes`);
+    if (f && visibleAll(f, (x) => isButton(x) || isField(x)).some((x) => !(x.props.disabled === true || String(x.props['aria-disabled']) === 'true'))) wrong.push('every control of the form is disabled while it goes');
+    h.release(null);
+    await calm(p);
+    if (formOf(p.env.tree)) wrong.push('created: the form closes');
+    if (kinds(p, 'sets').length !== sets0 + 1 || kinds(p, 'links').length !== links0 + 1) wrong.push(`created: list-sets and list-set-links read again, once each; got ${kinds(p, 'sets').length - sets0} and ${kinds(p, 'links').length - links0}`);
+    if (!rowNamed(p.env.tree, 'Guard dogs')) wrong.push('created: the new set\'s row shows');
+    if (!focusedOn(p, isCH10)) wrong.push('created: focus returns to CH10');
+    const want = plain(fill(W().CH106, { name: 'Guard dogs', parent: 'dogs' }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`created: the toast reads "${want}"; got ${show(toastWords(p.env.tree))}`);
+    if (toastOf(p.env.tree) && !bolds(toastOf(p.env.tree)).includes('Saved.')) wrong.push('"Saved." stands in bold');
+    const open = toastOf(p.env.tree) && linkNamed(toastOf(p.env.tree), fill(W().CH36, { name: 'Guard dogs' }));
+    if (!open || open.props.href !== nodePath('tk-made-1')) wrong.push(`"${fill(W().CH36, { name: 'Guard dogs' })}" links to the new set's page; got ${show(open && open.props.href)}`);
+    const names = toastButtons(p.env.tree) || [];
+    if (!names.includes(W().CH34)) wrong.push(`"${W().CH34}" (CH34) is in the toast; got ${show(names)}`);
+    if (!names.includes(fill(W().CH64[1], { name: 'Guard dogs' }))) wrong.push(`"Close" is named "${fill(W().CH64[1], { name: 'Guard dogs' })}"; got ${show(names)}`);
+  });
+  await withPage({ at: SETS }, async (p) => {
+    await openForm(p, 'ST5');
+    await typeName(p, 'Working dogs');
+    await press(p, filled(formOf(p.env.tree))[0], 'CH105');
+    const want = plain(fill(W().CH107, { name: 'working dogs', parent: 'dogs' }));
+    if (formOf(p.env.tree)) wrong.push('already-exists: the form closes');
+    if (toastWords(p.env.tree) !== want) wrong.push(`already-exists: the toast reads "${want}"; got ${show(toastWords(p.env.tree))}`);
+    const names = toastButtons(p.env.tree) || [];
+    if (names.includes(W().CH34)) wrong.push('already-exists: no "See the change"');
+    const open = toastOf(p.env.tree) && linkNamed(toastOf(p.env.tree), fill(W().CH36, { name: 'working dogs' }));
+    if (!open || open.props.href !== nodePath('tk-working')) wrong.push(`already-exists: "Open working dogs" links to that set; got ${show(open && open.props.href)}`);
+  });
+  assert(wrong.length === 0, `ST5 (${ADR} Decision 5): ${wrong.join('; ')}`);
+});
+
+test('ST6: a new set refused: an empty name sends nothing; CH108 and CH109 under their fields; CH47, CH52 with Try again, CH54, the gate', async () => {
+  const wrong = [];
+  await withPage({ at: SETS }, async (p) => {
+    await openForm(p, 'ST6');
+    await typeName(p, '   ');
+    await press(p, filled(formOf(p.env.tree))[0], 'CH105');
+    if (kinds(p, 'create').length) wrong.push('an empty name sends nothing');
+    const box = fieldNamed(formOf(p.env.tree), W().X127[0]);
+    if (!box || String(box.props['aria-invalid']) !== 'true') wrong.push('an empty name stands as a problem under Name (aria-invalid)');
+  });
+  for (const [code, input, id, label] of [['bad-name', 'name', 'CH108', W().X127[0]], ['bad-description', 'description', 'CH109', W().X127[1]]]) {
+    await withPage({ at: SETS, answers: { create: refused(400, code, { input }) } }, async (p) => {
+      await openForm(p, 'ST6');
+      await typeName(p, 'Guard dogs');
+      await press(p, filled(formOf(p.env.tree))[0], 'CH105');
+      const f = formOf(p.env.tree);
+      const box = f && fieldNamed(f, label);
+      const line = plain(W()[id]);
+      const lineNode = f && visibleAll(f, (x) => flat(vtext(x)) === line && x.props.id)[0];
+      if (!box || String(box.props['aria-invalid']) !== 'true') wrong.push(`${code}: the field ${label} is aria-invalid`);
+      if (!lineNode) wrong.push(`${code}: "${line}" (${id}) stands under ${label}, with an id`);
+      else if (box && !String(box.props['aria-describedby'] || '').split(/\s+/).includes(lineNode.props.id)) wrong.push(`${code}: ${label} is described by ${id}`);
+      if (box && !focusedOn(p, (x) => x.props.id === box.props.id)) wrong.push(`${code}: focus goes to ${label}`);
+      if (secretShown(p.env.tree)) wrong.push(`${code}: none of the operation's words`);
+    });
+  }
+  const top = async (answer, what, want, retry) => {
+    await withPage({ at: SETS, answers: { create: [answer, null] } }, async (p) => {
+      await openForm(p, 'ST6');
+      await typeName(p, 'Guard dogs');
+      await press(p, filled(formOf(p.env.tree))[0], 'CH105');
+      const f = formOf(p.env.tree);
+      const panel = f && panelOf(f);
+      if (!panel || panel.title !== W().CH43 || !panel.words.includes(want)) { wrong.push(`${what}: the form's top reads "${W().CH43}" over "${want}"; got ${show(panel && panel.words)}`); return; }
+      if (panel && order(f, panel.alert) > order(f, fieldNamed(f, W().X127[0]))) wrong.push(`${what}: the panel stands at the form's top`);
+      if (secretShown(p.env.tree)) wrong.push(`${what}: none of the operation's words`);
+      if (retry) {
+        const again = buttonNamed(panel.alert, W().X33[0]);
+        if (!again) { wrong.push(`${what}: "Try again"`); return; }
+        await press(p, again, 'Try again');
+        const posts = kinds(p, 'create');
+        if (posts.length !== 2 || show(posts[1].body) !== show(posts[0].body)) wrong.push(`${what}: Try again sends the same body; got ${show(posts.map((c) => c.body))}`);
+      }
+    });
+  };
+  await top(refused(409, 'protected-concept', { concepts: ['tk-dog'] }), 'held', plain(fill(W().CH47, { concept: 'dog' })), false);
+  await top(R500, 'a 500', W().CH52, true);
+  await top(THROW, 'a failed fetch', W().CH52, true);
+  await top(refused(409, 'unreached-parent', { input: 'parent' }), 'unreached-parent', W().CH54, false);
+  await withPage({ at: SETS, answers: { create: R401 } }, async (p) => {
+    await openForm(p, 'ST6');
+    await typeName(p, 'Guard dogs');
+    await press(p, filled(formOf(p.env.tree))[0], 'CH105');
+    if (!p.status.includes(401)) wrong.push(`a 401 goes to the gate (onReadStatus 401); got ${show(p.status)}`);
+  });
+  assert(wrong.length === 0, `ST6 (${ADR} Decision 5): ${wrong.join('; ')}`);
+});
+
+// ── ST7 to ST10: where a set sits ────────────────────────────────────────────────────────────────────────────────
+
+test('ST7: the where card: a row of its own under the row, CH112 an h3 with focus, one line per holder with CH113 where allowed, CH114, one card at a time', async () => {
+  await withPage({ at: SETS }, async (p) => {
+    const wrong = [];
+    const card = await openWhere(p, 'show dogs', 'ST7');
+    const control = whereOf(p.env.tree, 'show dogs');
+    if (!control || String(control.props['aria-expanded']) !== 'true' || !hasClass(control, 'explorer-control-open')) wrong.push('CH110 reads as open (aria-expanded, explorer-control-open)');
+    const { next } = rowAndNext(p.env.tree, control);
+    const cell = next && cellsOf(next)[0];
+    if (!next || !contains(next, card) || cellsOf(next).length !== 1) wrong.push('the card stands in a row of its own under the row, in one cell');
+    else if (!(Number(cell.props.colSpan) >= 4)) wrong.push(`the cell spans every column; got colSpan ${show(cell.props.colSpan)}`);
+    const title = titleIn(card, fill(W().CH112, { name: 'show dogs' }));
+    if (!title || title.type !== 'h3' || String(title.props.tabIndex) !== '-1') wrong.push(`the title "${fill(W().CH112, { name: 'show dogs' })}" (CH112) is an h3 with tabIndex -1`);
+    if (!focusedOn(p, (f) => f === title || (f.type === 'h3' && flat(vtext(f)) === fill(W().CH112, { name: 'show dogs' })))) wrong.push('the title takes focus');
+    const lines = visibleAll(card, (x) => x.type === 'li');
+    const holderNames = lines.map((li) => { const a = linksIn(li)[0]; return a ? flat(vtext(a)) : null; });
+    if (show(holderNames) !== show(['dogs', 'working dogs'])) wrong.push(`one line per holder, its name a link; got ${show(holderNames)}`);
+    for (const parent of ['dogs', 'working dogs']) {
+      const b = takeOut(p.env.tree, 'show dogs', parent);
+      if (!b) wrong.push(`the line ${parent} ends with "${fill(W().CH113, { name: 'show dogs', parent })}" (CH113)`);
+      else if (!hasClass(b, 'explorer-text-control')) wrong.push('CH113 is a text control');
+    }
+    const put = buttonNamed(card, fill(W().CH114, { name: 'show dogs' }));
+    if (!put) wrong.push(`"${fill(W().CH114, { name: 'show dogs' })}" (CH114) stands under the list`);
+    else if (lines.length && order(card, put) < order(card, lines[lines.length - 1])) wrong.push('CH114 comes after the lines');
+    await press(p, whereOf(p.env.tree, 'show dogs'), 'CH110 again');
+    if (whereCard(p.env.tree)) wrong.push('CH110 again closes the card');
+    if (!focusedOn(p, (f) => isButton(f) && nameOf(f) === fill(W().CH110, { name: 'show dogs' }))) wrong.push('focus returns to CH110');
+    for (const name of ['firmware breeds', 'peer pack']) {
+      await openWhere(p, name, 'ST7');
+      const c = whereCard(p.env.tree);
+      if (!c || !linkNamed(c, 'dogs')) wrong.push(`${name}: its line names dogs`);
+      if (takeOut(p.env.tree, name, 'dogs')) wrong.push(`${name}: its line has no CH113, since ${name === 'peer pack' ? 'a peer' : 'firmware'} made the link`);
+    }
+    await openWhere(p, 'working dogs', 'ST7');
+    await press(p, deleteOf(p.env.tree, 'herding dogs'), 'CH111 on herding dogs');
+    if (whereCard(p.env.tree)) wrong.push('opening another row\'s card closes the first');
+    if (!confirmCard(p.env.tree)) wrong.push('the delete confirm opens in its place');
+    assert(wrong.length === 0, `ST7 (${ADR} Decisions 3 and 4): ${wrong.join('; ')}`);
+  });
+});
+
+test('ST8: putting a set in another set: CH114\'s chooser, one link-set at once, the card\'s controls off while it goes, focus kept, CH115; already-linked CH159', async () => {
+  const wrong = [];
+  const h = hold();
+  await withPage({ at: SETS, answers: { link: h } }, async (p) => {
+    const card = await openWhere(p, 'herding dogs', 'ST8');
+    const put = buttonNamed(card, fill(W().CH114, { name: 'herding dogs' }));
+    assert(put, 'ST8: CH114');
+    await press(p, put, 'CH114');
+    const fc = floatingCard(p.env.tree);
+    const names = fc ? chooserRows(fc).map((r) => strings(r)[0]) : null;
+    if (show(names) !== show(['dogs', 'firmware breeds', 'peer pack', 'show dogs'])) wrong.push(`the chooser leaves out the set and the sets it sits in; got ${show(names)}`);
+    const show2 = fc && chooserRows(fc).find((r) => strings(r)[0] === 'show dogs');
+    const sets0 = kinds(p, 'sets').length;
+    await press(p, show2, 'the row show dogs');
+    const posts = kinds(p, 'link');
+    if (posts.length !== 1 || show(posts[0] && posts[0].body) !== show({ set: 'tk-herding', parent: 'tk-show' })) wrong.push(`a choice sends one link-set { set, parent } at once; got ${show(posts.map((c) => c.body))}`);
+    const c2 = whereCard(p.env.tree);
+    const live = c2 ? [...buttonsIn(c2)].filter((b) => !(b.props.disabled === true || String(b.props['aria-disabled']) === 'true')) : [];
+    if (!c2 || live.length) wrong.push(`while it goes every control of the card is aria-disabled; got ${show(live.map(nameOf))}`);
+    const putNow = c2 && buttonNamed(c2, fill(W().CH114, { name: 'herding dogs' }));
+    if (!putNow || putNow.props.disabled === true || String(putNow.props['aria-disabled']) !== 'true') wrong.push(`while it goes CH114 is aria-disabled, not disabled, so it keeps focus; got ${show(putNow && { disabled: putNow.props.disabled, aria: putNow.props['aria-disabled'] })}`);
+    if (!focusedOn(p, (f) => isButton(f) && hasClass(f, 'explorer-chooser-button') && nameOf(f) === fill(W().CH114, { name: 'herding dogs' }))) wrong.push(`the choice puts focus back on CH114; got ${show(lastFocus(p) && flat(vtext(lastFocus(p))))}`);
+    const focusCalls = p.focused.length;
+    const again = c2 && takeOut(p.env.tree, 'herding dogs', 'working dogs');
+    if (again) await press(p, again, 'CH113 while the link goes');
+    if (kinds(p, 'unlink').length) wrong.push('a second press while a change goes sends nothing');
+    h.release(null);
+    await calm(p);
+    if (kinds(p, 'sets').length !== sets0 + 1) wrong.push('linked: the tab reads again');
+    const c3 = whereCard(p.env.tree);
+    if (!c3 || !linkNamed(c3, 'show dogs')) wrong.push('linked: the card stays open, with the new line');
+    const want = plain(fill(W().CH115, { name: 'herding dogs', parent: 'show dogs' }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`linked: the toast reads "${want}"; got ${show(toastWords(p.env.tree))}`);
+    const tb = toastButtons(p.env.tree) || [];
+    if (!tb.includes(W().CH34) || !tb.some((n) => n === W().CH64[0] || n.startsWith(W().CH64[0]))) wrong.push(`linked: "See the change" and "Close"; got ${show(tb)}`);
+    if (p.focused.length !== focusCalls) wrong.push(`linked: focus stays on CH114, moved by nothing; got ${show(p.focused.slice(focusCalls).map((f) => flat(vtext(f))))}`);
+  });
+  await withPage({ at: SETS, answers: { link: ok({ link: { set: 'tk-herding', parent: 'tk-show' }, outcome: 'already-linked', concepts: [], loop: null, note: null, change: null }) } }, async (p) => {
+    const card = await openWhere(p, 'herding dogs', 'ST8');
+    await press(p, buttonNamed(card, fill(W().CH114, { name: 'herding dogs' })), 'CH114');
+    await press(p, chooserRows(floatingCard(p.env.tree)).find((r) => strings(r)[0] === 'show dogs'), 'the row show dogs');
+    const want = plain(fill(W().CH159, { name: 'herding dogs', parent: 'show dogs' }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`already-linked: the toast reads "${want}" (CH159); got ${show(toastWords(p.env.tree))}`);
+    const tb = toastButtons(p.env.tree) || [];
+    if (tb.length !== 1 || !tb[0].startsWith(W().CH64[0])) wrong.push(`already-linked: "Close" alone; got ${show(tb)}`);
+    if (kinds(p, 'sets').length < 2) wrong.push('already-linked: the tab reads again');
+  });
+  assert(wrong.length === 0, `ST8 (${ADR} Decision 4): ${wrong.join('; ')}`);
+});
+
+test('ST9: taking a set out: one unlink-set at once; CH116; CH117 with "Delete {name}…" for a set left in no set, which stays as a stray and whose card reads X148; focus on the title; already-unlinked CH160', async () => {
+  const wrong = [];
+  await withPage({ at: SETS }, async (p) => {
+    await openWhere(p, 'show dogs', 'ST9');
+    await press(p, takeOut(p.env.tree, 'show dogs', 'working dogs'), 'CH113');
+    const posts = kinds(p, 'unlink');
+    if (posts.length !== 1 || show(posts[0].body) !== show({ set: 'tk-show', parent: 'tk-working' })) wrong.push(`CH113 sends one unlink-set { set, parent }, asking nothing; got ${show(posts.map((c) => c.body))}`);
+    const want = plain(fill(W().CH116, { name: 'show dogs', parent: 'working dogs' }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`reached: the toast reads "${want}"; got ${show(toastWords(p.env.tree))}`);
+    const c = whereCard(p.env.tree);
+    if (!c || linkNamed(c, 'working dogs')) wrong.push('the card stays open without the line taken out');
+    const title = fill(W().CH112, { name: 'show dogs' });
+    if (!focusedOn(p, (f) => f.type === 'h3' && flat(vtext(f)) === title)) wrong.push(`after the take-out focus is on the card's title "${title}", the line it was on gone; got ${show(lastFocus(p) && flat(vtext(lastFocus(p))))}`);
+  });
+  await withPage({ at: SETS }, async (p) => {
+    await openWhere(p, 'herding dogs', 'ST9');
+    await press(p, takeOut(p.env.tree, 'herding dogs', 'working dogs'), 'CH113');
+    const want = plain(fill(W().CH117, { name: 'herding dogs', parent: 'working dogs' }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`not reached: the toast reads "${want}"; got ${show(toastWords(p.env.tree))}`);
+    const t = toastOf(p.env.tree);
+    const del = t && buttonNamed(t, fill(W().CH111, { name: 'herding dogs' }));
+    const see = t && [...buttonsIn(t), ...linksIn(t)].find((x) => nameOf(x) === W().CH34);
+    if (!del) wrong.push(`the toast holds "${fill(W().CH111, { name: 'herding dogs' })}"`);
+    else if (see && order(t, del) > order(t, see)) wrong.push('"Delete {name}…" comes before "See the change"');
+    const lines = (tree) => { const c = whereCard(tree); return c ? visibleAll(c, (x) => x.type === 'li').map((li) => flat(vtext(li))) : null; };
+    if (show(lines(p.env.tree)) !== show([W().X148])) wrong.push(`the card, open, has one line "${W().X148}" (X148); got ${show(lines(p.env.tree))}`);
+    if (!focusedOn(p, (f) => f.type === 'h3' && flat(vtext(f)) === fill(W().CH112, { name: 'herding dogs' }))) wrong.push('after the take-out focus is on the card\'s title');
+    const r = rowNamed(p.env.tree, 'herding dogs');
+    if (!r) wrong.push('the row stays, though list-sets lists it no more');
+    else {
+      if (!r.text.includes(W().X148)) wrong.push(`its "Sits inside" reads "${W().X148}"; got ${show(r.text)}`);
+      if (!whereOf(p.env.tree, 'herding dogs') || !deleteOf(p.env.tree, 'herding dogs')) wrong.push('the stray keeps its controls');
+    }
+    if (whereOf(p.env.tree, 'herding dogs')) {
+      await press(p, whereOf(p.env.tree, 'herding dogs'), 'CH110, closing');
+      await press(p, whereOf(p.env.tree, 'herding dogs'), 'CH110, opening again');
+      if (show(lines(p.env.tree)) !== show([W().X148])) wrong.push(`the card opened again on the stray has one line "${W().X148}"; got ${show(lines(p.env.tree))}`);
+    }
+    if (del) {
+      await press(p, del, 'the toast\'s CH111');
+      const dry = kinds(p, 'dry');
+      if (dry.length !== 1 || dry[0].body.set !== 'tk-herding') wrong.push(`the toast's control sends the dry run for herding dogs; got ${show(dry.map((c) => c.body))}`);
+      if (!confirmCard(p.env.tree)) wrong.push('and opens the delete confirm on the row');
+    }
+  });
+  await withPage({ at: SETS, answers: { unlink: ok({ link: { set: 'tk-show', parent: 'tk-dogs' }, outcome: 'already-unlinked', reached: true, wordLink: null, note: null, letters: [] }) } }, async (p) => {
+    await openWhere(p, 'show dogs', 'ST9');
+    await press(p, takeOut(p.env.tree, 'show dogs', 'dogs'), 'CH113');
+    const want = plain(fill(W().CH160, { name: 'show dogs', parent: 'dogs' }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`already-unlinked: the toast reads "${want}" (CH160); got ${show(toastWords(p.env.tree))}`);
+    const tb = toastButtons(p.env.tree) || [];
+    if (tb.length !== 1 || !tb[0].startsWith(W().CH64[0])) wrong.push(`already-unlinked: "Close" alone; got ${show(tb)}`);
+  });
+  assert(wrong.length === 0, `ST9 (${ADR} Decisions 4 and 7): ${wrong.join('; ')}`);
+});
+
+test('ST10: a refused take-out turns the card into the panel CH118: CH119 with the counts, CH120, CH121 and their lines\' controls gone, CH47, CH52, CH54, the gate', async () => {
+  const wrong = [];
+  const refusedCard = async ({ graph, ...answers }, name, parent, what, check) => {
+    await withPage({ at: SETS, graph, answers }, async (p) => {
+      await openWhere(p, name, what);
+      const b = takeOut(p.env.tree, name, parent);
+      if (!b) { wrong.push(`${what}: CH113 on ${parent}`); return; }
+      await press(p, b, 'CH113');
+      const card = whereCard(p.env.tree) || p.env.tree;
+      const panel = panelOf(card);
+      if (!panel || panel.title !== fill(W().CH118, { name })) { wrong.push(`${what}: the panel is titled "${fill(W().CH118, { name })}" (CH118); got ${show(panel && panel.words)}`); return; }
+      if (!focusedOn(p, (f) => f === panel.alert || contains(panel.alert, f) || (f.props && hasClass(f, 'explorer-set-where')))) wrong.push(`${what}: the panel takes focus`);
+      if (secretShown(p.env.tree)) wrong.push(`${what}: none of the operation's words`);
+      await check(p, panel);
+    });
+  };
+  await refusedCard({ unlink: refused(409, 'not-empty', { input: 'set' }) }, 'working dogs', 'dogs', 'not-empty', async (p, panel) => {
+    // working dogs holds 3 elements, and three rows sit inside it: herding dogs, show dogs and puppies' superset.
+    const want = fill(W().CH119, { parent: 'dogs', name: 'working dogs', count: `${fill(W().X94[2], { n: 3 })} and ${fill(W().X94[0], { n: 3 })}` });
+    if (!panel.words.includes(want)) wrong.push(`not-empty: "${want}" (CH119); got ${show(panel.words)}`);
+    if (!buttonNamed(panel.alert, fill(W().CH114, { name: 'working dogs' }))) wrong.push('not-empty: CH114 is its way on');
+  });
+  await refusedCard({ unlink: refused(409, 'firmware-link') }, 'show dogs', 'dogs', 'firmware-link', async (p, panel) => {
+    const want = fill(W().CH120, { name: 'show dogs', parent: 'dogs' });
+    if (!panel.words.includes(want)) wrong.push(`firmware-link: "${want}" (CH120); got ${show(panel.words)}`);
+    await press(p, whereOf(p.env.tree, 'show dogs'), 'CH110 to close');
+    if (panelOf(p.env.tree)) wrong.push('the panel goes once the card closes');
+    await openWhere(p, 'show dogs', 'firmware-link');
+    if (takeOut(p.env.tree, 'show dogs', 'dogs')) wrong.push('firmware-link: that line shows no CH113 from then on');
+    if (!takeOut(p.env.tree, 'show dogs', 'working dogs')) wrong.push('firmware-link: the other line keeps its CH113');
+  });
+  // The links read said no peer claims the link; the operation, reading the letters again, finds that one does.
+  const peered = makeGraph();
+  peered.sets.get('tk-show').author = PEER;
+  await refusedCard({ graph: peered, unlink: refused(409, 'peer-link') }, 'show dogs', 'dogs', 'peer-link', async (p, panel) => {
+    const want = fill(W().CH121, { author: cut8(PEER), name: 'show dogs', parent: 'dogs' });
+    if (!panel.words.includes(want)) wrong.push(`peer-link: "${want}" (CH121), the author cut to 8; got ${show(panel.words)}`);
+  });
+  await refusedCard({ unlink: refused(409, 'protected-concept', { concepts: ['tk-dog'] }) }, 'show dogs', 'dogs', 'held', async (p, panel) => {
+    if (!panel.words.includes(plain(fill(W().CH47, { concept: 'dog' })))) wrong.push(`held: CH47 naming dog; got ${show(panel.words)}`);
+  });
+  await refusedCard({ unlink: [R500, null] }, 'show dogs', 'dogs', 'a 500', async (p, panel) => {
+    if (!panel.words.includes(W().CH52)) wrong.push(`a 500: CH52; got ${show(panel.words)}`);
+    const again = buttonNamed(panel.alert, W().X33[0]);
+    if (!again) { wrong.push('a 500: Try again'); return; }
+    await press(p, again, 'Try again');
+    const posts = kinds(p, 'unlink');
+    if (posts.length !== 2 || show(posts[1].body) !== show(posts[0].body)) wrong.push(`Try again sends the same body; got ${show(posts.map((c) => c.body))}`);
+    if (panelOf(whereCard(p.env.tree) || p.env.tree)) wrong.push('a later success takes the panel away');
+  });
+  await refusedCard({ unlink: refused(409, 'word-link') }, 'show dogs', 'dogs', 'another code', async (p, panel) => {
+    if (!panel.words.includes(W().CH54)) wrong.push(`another code: CH54; got ${show(panel.words)}`);
+    if (!buttonNamed(panel.alert, W().CH53[0])) wrong.push('another code: CH53');
+  });
+  await withPage({ at: SETS, answers: { unlink: R401 } }, async (p) => {
+    await openWhere(p, 'show dogs', 'ST10');
+    await press(p, takeOut(p.env.tree, 'show dogs', 'dogs'), 'CH113');
+    if (!p.status.includes(401)) wrong.push(`a 401 goes to the gate; got ${show(p.status)}`);
+  });
+  assert(wrong.length === 0, `ST10 (${ADR} Decisions 4 and 8): ${wrong.join('; ')}`);
+});
+
+// ── ST11 to ST13: delete ─────────────────────────────────────────────────────────────────────────────────────────
+
+test('ST11: CH111 sends the dry run and opens the confirm under the row: an h3 CH55 with focus, CH56, the rows, CH57, CH58, CH59 and CH60', async () => {
+  const wrong = [];
+  await withPage({ at: SETS }, async (p) => {
+    await openDelete(p, 'herding dogs', 'ST11');
+    const dry = kinds(p, 'dry');
+    if (dry.length !== 1 || show(dry[0].body) !== show({ set: 'tk-herding', dryRun: true })) wrong.push(`one POST of delete-set { set, dryRun: true }; got ${show(dry.map((c) => c.body))}`);
+    const control = deleteOf(p.env.tree, 'herding dogs');
+    if (!control || String(control.props['aria-expanded']) !== 'true') wrong.push('CH111 reads as open');
+    const card = confirmCard(p.env.tree);
+    const { next } = control ? rowAndNext(p.env.tree, control) : {};
+    if (!card || !next || !contains(next, card)) wrong.push('the confirm stands in the row under the row');
+    const title = card && titleIn(card, fill(W().CH55, { name: 'herding dogs' }));
+    if (!title || title.type !== 'h3') wrong.push(`the title "${fill(W().CH55, { name: 'herding dogs' })}" (CH55) is an h3`);
+    if (!focusedOn(p, (f) => f.type === 'h3' && flat(vtext(f)) === fill(W().CH55, { name: 'herding dogs' }))) wrong.push('the title takes focus');
+    if (card) {
+      if (!hasText(card, fill(W().CH56, { name: 'herding dogs' }))) wrong.push('CH56');
+      const items = visibleAll(card, (x) => x.type === 'li').map((li) => flat(vtext(li)));
+      const want = ['working dogs IS_A_SUPERSET_OF herding dogs', W().CH142[1].replace('{n}', '3')];
+      if (show(items) !== show(want)) wrong.push(`the rows: the parent link and the tags; got ${show(items)}`);
+      if (!monoTexts(card).includes('IS_A_SUPERSET_OF')) wrong.push('the type stands in mono');
+      if (!hasText(card, W().CH58)) wrong.push('CH58');
+      const del = filled(card)[0];
+      if (!del || flat(vtext(del)) !== fill(W().CH59, { name: 'herding dogs' })) wrong.push('CH59, filled');
+      const keep = buttonNamed(card, fill(W().CH60, { name: 'herding dogs' }));
+      if (!keep) wrong.push('CH60');
+      else {
+        await press(p, keep, 'CH60');
+        if (confirmCard(p.env.tree)) wrong.push('CH60 closes the confirm');
+        if (!focusedOn(p, (f) => isButton(f) && nameOf(f) === fill(W().CH111, { name: 'herding dogs' }))) wrong.push('focus returns to CH111');
+      }
+    }
+    await openDelete(p, 'herding dogs', 'ST11');
+    const h3 = titleIn(confirmCard(p.env.tree), fill(W().CH55, { name: 'herding dogs' }));
+    await key(p, h3, 'Escape', 'the confirm');
+    if (confirmCard(p.env.tree)) wrong.push('Esc closes the confirm');
+    if (kinds(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  const many = ok({ set: { tapestryKey: 'tk-herding' }, outcome: 'would-delete', counts: { nodes: 1, tags: 0, relationships: 12 },
+    relationships: Array.from({ length: 12 }, (_, i) => ({ type: 'HAS_ELEMENT', direction: 'out', from: 'tk-herding', to: `tk-e${i}`, node: { tapestryKey: `tk-e${i}`, name: `pup ${i}` }, properties: {}, tag: null })) });
+  await withPage({ at: SETS, answers: { dry: many } }, async (p) => {
+    await openDelete(p, 'herding dogs', 'ST11');
+    const card = confirmCard(p.env.tree);
+    const items = card ? visibleAll(card, (x) => x.type === 'li').map((li) => flat(vtext(li))) : [];
+    if (items.length !== 11 || items[10] !== fill(W().CH57, { n: 2 })) wrong.push(`past 10 rows, CH57 counts the rest; got ${show(items.slice(9))}`);
+  });
+  assert(wrong.length === 0, `ST11 (${ADR} Decision 9): ${wrong.join('; ')}`);
+});
+
+test('ST12: a blocked delete lists one line per code, in order, its counts added up, under CH50, with no delete button', async () => {
+  const R = (code, kind, count) => ({ code, kind, count, nodes: [], message: SECRET, clearedByWithLinks: kind === 'links' });
+  const reasons = [R('still-linked', 'links', 2), R('claimed', 'letters', 1), R('in-use', 'enumerates', 1), R('not-empty', 'sets', 1), R('not-empty', 'elements', 2), R('still-linked', 'links', 1), R('in-use', 'field-value', 1)];
+  await withPage({ at: SETS, answers: { dry: ok({ set: { tapestryKey: 'tk-herding' }, outcome: 'blocked', reasons }) } }, async (p) => {
+    const wrong = [];
+    await openDelete(p, 'herding dogs', 'ST12');
+    const panel = panelOf(p.env.tree);
+    const name = 'herding dogs';
+    if (!panel || panel.title !== fill(W().CH50[0], { name })) { assert(false, `ST12: the panel is titled "${fill(W().CH50[0], { name })}"; got ${show(panel && panel.words)}`); }
+    if (!panel.words.includes(fill(W().CH50[1], { name }))) wrong.push('CH50\'s sentence');
+    const items = visibleAll(panel.alert, (x) => x.type === 'li').map((li) => flat(vtext(li)));
+    const want = [
+      fill(W().CH122, { name, count: `${fill(W().X94[2], { n: 2 })} and ${W().W6[0]}` }),
+      fill(words('CH123')[1], { name, count: 2 }),
+      fill(W().CH124, { name }),
+      fill(words('CH125')[1], { name, count: 3 }),
+    ];
+    if (show(items) !== show(want)) wrong.push(`the lines: ${show(want)}; got ${show(items)}`);
+    if (buttonsIn(p.env.tree).some((b) => flat(vtext(b)) === fill(W().CH59, { name }))) wrong.push('no delete button');
+    if (secretShown(p.env.tree)) wrong.push('none of the operation\'s words');
+    assert(wrong.length === 0, `ST12 (${ADR} Decisions 8 and 9): ${wrong.join('; ')}`);
+  });
+  // One field and one relationship: CH123's and CH125's forms for one (review 1).
+  const ones = [R('in-use', 'field-value', 1), R('still-linked', 'links', 1)];
+  await withPage({ at: SETS, answers: { dry: ok({ set: { tapestryKey: 'tk-herding' }, outcome: 'blocked', reasons: ones }) } }, async (p) => {
+    await openDelete(p, 'herding dogs', 'ST12');
+    const panel = panelOf(p.env.tree);
+    const name = 'herding dogs';
+    const items = panel ? visibleAll(panel.alert, (x) => x.type === 'li').map((li) => flat(vtext(li))) : null;
+    const want = [fill(words('CH123')[0], { name }), fill(words('CH125')[0], { name })];
+    assert(show(items) === show(want), `ST12 (${ADR} Decision 8): a count of one reads ${show(want)}; got ${show(items)}`);
+  });
+});
+
+test('ST13: deleting: { set } alone; deleted with CH126 and focus on the head row; already-gone with CH140; refusals under CH50\'s title', async () => {
+  const wrong = [];
+  await withPage({ at: SETS }, async (p) => {
+    await openDelete(p, 'herding dogs', 'ST13');
+    const sets0 = kinds(p, 'sets').length;
+    await press(p, filled(confirmCard(p.env.tree))[0], 'CH59');
+    const posts = kinds(p, 'delete');
+    if (posts.length !== 1 || show(posts[0].body) !== show({ set: 'tk-herding' })) wrong.push(`CH59 sends { set } alone, no withLinks, no dryRun; got ${show(posts.map((c) => c.body))}`);
+    if (confirmCard(p.env.tree)) wrong.push('deleted: the card closes');
+    if (kinds(p, 'sets').length !== sets0 + 1) wrong.push('deleted: the tab reads again');
+    if (rowNamed(p.env.tree, 'herding dogs')) wrong.push('deleted: the row is gone');
+    const want = plain(fill(W().CH126, { name: 'herding dogs' }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`deleted: the toast reads "${want}"; got ${show(toastWords(p.env.tree))}`);
+    if (!(toastButtons(p.env.tree) || []).includes(W().CH34)) wrong.push('deleted: "See the change"');
+    if (!focusedOn(p, isHead)) wrong.push('deleted: focus moves to the head row');
+  });
+  await withPage({ at: SETS, answers: { delete: ok({ set: { tapestryKey: 'tk-herding', name: null, address: null, parents: [] }, outcome: 'already-gone', change: null }) } }, async (p) => {
+    await openDelete(p, 'herding dogs', 'ST13');
+    await press(p, filled(confirmCard(p.env.tree))[0], 'CH59');
+    const want = fill(W().CH140, { name: 'herding dogs' });
+    if (toastWords(p.env.tree) !== want) wrong.push(`already-gone: the toast reads "${want}"; got ${show(toastWords(p.env.tree))}`);
+    if ((toastButtons(p.env.tree) || []).includes(W().CH34)) wrong.push('already-gone: no "See the change"');
+  });
+  const refusedAt = async (answers, what, want, retry) => {
+    await withPage({ at: SETS, answers }, async (p) => {
+      await openDelete(p, 'herding dogs', 'ST13');
+      if (!answers.dry) await press(p, filled(confirmCard(p.env.tree))[0], 'CH59');
+      const panel = panelOf(p.env.tree);
+      if (!panel || panel.title !== fill(W().CH50[0], { name: 'herding dogs' }) || !panel.words.includes(want)) { wrong.push(`${what}: "${fill(W().CH50[0], { name: 'herding dogs' })}" over "${want}"; got ${show(panel && panel.words)}`); return; }
+      if (retry && !buttonNamed(panel.alert, W().X33[0])) wrong.push(`${what}: Try again`);
+      if (secretShown(p.env.tree)) wrong.push(`${what}: none of the operation's words`);
+    });
+  };
+  await refusedAt({ dry: refused(409, 'still-linked') }, 'a refused dry run', W().CH54, false);
+  await refusedAt({ delete: R500 }, 'a 500', W().CH52, true);
+  await refusedAt({ delete: refused(409, 'protected-concept', { concepts: ['tk-dog'] }) }, 'held', plain(fill(W().CH47, { concept: 'dog' })), false);
+  assert(wrong.length === 0, `ST13 (${ADR} Decision 9): ${wrong.join('; ')}`);
+});
+
+// ── ST14 and ST15: the looks, and the rest ───────────────────────────────────────────────────────────────────────
+
+/** Every rule of a style sheet whose selector names `cls`, with the media query it stands in (null for none). */
+function rulesFor(css, cls) {
+  const out = [];
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const walk = (body, media) => {
+    let i = 0;
+    while (i < body.length) {
+      const open = body.indexOf('{', i);
+      if (open < 0) break;
+      const sel = body.slice(i, open).trim();
+      let depth = 1;
+      let j = open + 1;
+      while (j < body.length && depth) { if (body[j] === '{') depth += 1; else if (body[j] === '}') depth -= 1; j += 1; }
+      const inner = body.slice(open + 1, j - 1);
+      if (sel.startsWith('@media')) walk(inner, sel);
+      else if (sel.includes(cls)) out.push({ sel, body: inner, media });
+      i = j;
+    }
+  };
+  walk(src, null);
+  return out;
+}
+
+test('ST14: explorer.css holds the head row, the controls cell, the where card and the narrow rule, tokens only and no motion; the new files; ExplorerTable as before for other tables', async () => {
+  const wrong = [];
+  const css = fs.readFileSync(CSS, 'utf8');
+  const head = rulesFor(css, '.explorer-sets-change-head');
+  if (!head.length) wrong.push('a rule for .explorer-sets-change-head');
+  if (!rulesFor(css, '.explorer-sets-change-head').some((r) => /margin-inline-start:\s*auto/.test(r.body)) && !/explorer-sets-change-head[^{]*>[^{]*:last-child[^{]*\{[^}]*margin-inline-start:\s*auto/.test(css)) wrong.push('CH10 stands at the head row\'s right end (margin-inline-start: auto)');
+  const ctl = rulesFor(css, '.explorer-set-controls');
+  if (!ctl.some((r) => !r.media && /white-space:\s*nowrap/.test(r.body))) wrong.push('.explorer-set-controls keeps its controls on one line (white-space: nowrap)');
+  const narrow = ctl.filter((r) => r.media && /max-width:\s*1023px/.test(r.media) && r.sel.includes('.explorer-sets-change-table'));
+  if (!narrow.length) wrong.push('under 1024 px, in .explorer-sets-change-table, a rule moves the controls cell under the row\'s text');
+  const where = rulesFor(css, '.explorer-set-where');
+  if (!where.some((r) => /max-width:\s*var\(--container-prose\)/.test(r.body))) wrong.push('.explorer-set-where keeps to max-width: var(--container-prose)');
+  // The card as the drawing has it (states 4 and 5; review 1): a hairline border, --radius-lg, gap --space-3, lines of
+  // 44 px between hairlines.
+  const card = where.filter((r) => !r.media && /^\.explorer \.explorer-set-where$/.test(r.sel));
+  const cardBody = card.map((r) => r.body).join(';');
+  if (!/border:\s*var\(--line-1\)\s+solid\s+var\(--border-hairline\)/.test(cardBody)) wrong.push('.explorer-set-where has a hairline border (var(--line-1) solid var(--border-hairline))');
+  if (!/border-radius:\s*var\(--radius-lg\)/.test(cardBody)) wrong.push('.explorer-set-where has border-radius: var(--radius-lg)');
+  if (!/(^|[;\s])gap:\s*var\(--space-3\)/.test(cardBody)) wrong.push('.explorer-set-where has gap: var(--space-3)');
+  if (!/padding:\s*var\(--space-4\)/.test(cardBody)) wrong.push('.explorer-set-where has padding: var(--space-4)');
+  const line = rulesFor(css, '.explorer-set-where-line').filter((r) => !r.media && /^\.explorer \.explorer-set-where-line$/.test(r.sel)).map((r) => r.body).join(';');
+  if (!/min-height:\s*var\(--control-h\)/.test(line)) wrong.push('.explorer-set-where-line is at least 44 px high (min-height: var(--control-h))');
+  if (!/border-bottom:\s*var\(--line-1\)\s+solid\s+var\(--border-hairline\)/.test(line)) wrong.push('.explorer-set-where-line has a hairline under it');
+  if (!rulesFor(css, '.explorer-set-where-line:first-child').some((r) => /border-top:\s*var\(--line-1\)\s+solid\s+var\(--border-hairline\)/.test(r.body))) wrong.push('the first line has a hairline over it');
+  // The narrow rule's contents (review 1): the controls cell across the row from its start; an empty one not drawn.
+  const narrowCell = narrow.filter((r) => /td\.explorer-set-controls$/.test(r.sel)).map((r) => r.body).join(';');
+  if (!/grid-column:\s*1\s*\/\s*-1/.test(narrowCell) || !/justify-self:\s*start/.test(narrowCell)) wrong.push(`under 1024 px the controls cell spans the row (grid-column: 1 / -1) from its start (justify-self: start); got ${show(narrowCell)}`);
+  if (!narrow.some((r) => /td\.explorer-set-controls:empty$/.test(r.sel) && /display:\s*none/.test(r.body))) wrong.push('under 1024 px an empty controls cell is not drawn (td.explorer-set-controls:empty { display: none })');
+  const ours = [...head, ...ctl, ...where, ...rulesFor(css, '.explorer-sets-change-table')];
+  for (const r of ours) {
+    if (/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(r.body)) wrong.push(`${r.sel}: no color of its own (tokens only)`);
+    if (/transition|animation/.test(r.body)) wrong.push(`${r.sel}: no motion`);
+  }
+  for (const f of ['NewSetForm.jsx', 'SetChooser.jsx', 'SetWhere.jsx', 'useSetLinks.js']) if (!fs.existsSync(path.join(EXPLORER, f))) wrong.push(`ui/src/pages/explorer/${f} exists`);
+  // A table that passes neither rowEnd nor rowAfter draws as before: the concept's Elements tab, for a reader.
+  await withPage({ role: null, at: SETS }, async (p) => {
+    const r = rowNamed(p.env.tree, 'working dogs');
+    if (r && hasClass(cellsOf(r.node)[cellsOf(r.node).length - 1], 'explorer-set-controls')) wrong.push('for a reader the Sets table draws no controls cell');
+    const trs = visibleAll(p.env.tree, (x) => x.type === 'tr').filter((tr) => all(tr, isDataCell).length > 0);
+    if (trs.length !== bodyRows(p.env.tree).length) wrong.push('no row of its own under any row');
+  });
+  assert(wrong.length === 0, `ST14 (${ADR} Decision 11): ${wrong.join('; ')}`);
+});
+
+test('ST15: the table\'s class for the narrow rule; the controls after the links and "Preview" in the tab order; focus kept on the head row; no panel after its card closes', async () => {
+  await withPage({ at: SETS }, async (p) => {
+    const wrong = [];
+    const table = visibleAll(p.env.tree, (x) => x.type === 'table')[0];
+    if (!table || !hasClass(table, 'explorer-sets-change-table')) wrong.push('the Sets table takes explorer-sets-change-table for a writer');
+    const r = rowNamed(p.env.tree, 'show dogs');
+    if (r) {
+      const tab = visibleAll(r.node, (x) => isButton(x) || isLink(x)).map(nameOf);
+      const iPreview = tab.findIndex((n) => /^Preview/.test(n));
+      const iWhere = tab.indexOf(fill(W().CH110, { name: 'show dogs' }));
+      const iLast = Math.max(...['show dogs', 'dogs', 'working dogs'].map((n) => tab.indexOf(n)));
+      if (!(iLast < iPreview && iPreview < iWhere)) wrong.push(`the row's links, then "Preview", then the controls; got ${show(tab)}`);
+    }
+    await openDelete(p, 'herding dogs', 'ST15');
+    await press(p, filled(confirmCard(p.env.tree))[0], 'CH59');
+    const before = p.focused.length;
+    await calm(p);
+    if (!focusedOn(p, isHead)) wrong.push('focus stays on the head row after the tab reads again');
+    if (p.focused.length > before && !focusedOn(p, isHead)) wrong.push('nothing takes focus from the head row');
+    assert(wrong.length === 0, `ST15 (${ADR} Decision 3): ${wrong.join('; ')}`);
+  });
+});
+
+// ── runner ──
+test('ST16: a second CH111 while a dry run is out sends nothing more until the first answers, then the second row\'s dry run goes and its card reads its own answer', async () => {
+  const wrong = [];
+  const h = hold();
+  await withPage({ at: SETS, answers: { dry: [h, null] } }, async (p) => {
+    await openDelete(p, 'show dogs', 'ST16');
+    await openDelete(p, 'herding dogs', 'ST16');
+    const held = kinds(p, 'dry').map((c) => c.body.set);
+    if (show(held) !== show(['tk-show'])) wrong.push(`while the first dry run is out nothing more is sent; got ${show(held)}`);
+    h.release(ok({ set: { tapestryKey: 'tk-show' }, outcome: 'blocked', reasons: [{ code: 'not-empty', kind: 'elements', count: 1, nodes: [], message: SECRET, clearedByWithLinks: false }] }));
+    await wait(p, 20);
+    const sent = kinds(p, 'dry').map((c) => c.body.set);
+    if (show(sent) !== show(['tk-show', 'tk-herding'])) wrong.push(`once it answers, herding dogs' dry run goes; got ${show(sent)}`);
+    const card = confirmCard(p.env.tree);
+    const text = card ? flat(vtext(card)) : '';
+    if (!text.includes(W().CH56.replace('{name}', 'herding dogs'))) wrong.push(`herding dogs' card reads its own answer, "${fill(W().CH56, { name: 'herding dogs' })}"; got ${show(text)}`);
+    if (panelOf(p.env.tree)) wrong.push('show dogs\' answer, come late, shows no panel');
+  });
+  assert(wrong.length === 0, `ST16 (${ADR} Decision 9; review 1): ${wrong.join('; ')}`);
+});
+
+async function run() {
+  let pass = 0;
+  let fail = 0;
+  const failures = [];
+  console.log(`${NL}tapestry-explorer-change #9: sets${NL}`);
+  for (const t of tests) {
+    try {
+      await t.fn();
+      pass++;
+      console.log(`  PASS  ${t.name}`);
+    } catch (err) {
+      fail++;
+      failures.push({ name: t.name, message: err.message });
+      console.log(`  FAIL  ${t.name}${NL}        ${err.message}`);
+    }
+  }
+  console.log(`${NL}  ${pass} passed, ${fail} failed${NL}`);
+  return { pass, fail, skipped: 0, failures };
+}
+
+module.exports = { run };
+
+if (require.main === module) run().then((r) => process.exit(r.fail ? 1 : 0));

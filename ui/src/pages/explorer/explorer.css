@@ -3073,6 +3073,111 @@
   color: var(--text-body);
 }
 
+/* ── A concept's sets: make one, put it under another, take it out, delete an empty one (tapestry-explorer-change #9;
+   ADR tapestry-explorer-change/0009 Decisions 3, 4 and 11). Tokens only, no motion. ── */
+
+/* The caption line as the head row, "New set" at its right end. */
+.explorer .explorer-sets-change-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-right: 0;
+}
+.explorer .explorer-sets-change-head > .explorer-text-control {
+  margin-inline-start: auto;
+}
+
+/* "Change where {name} sits" and "Delete {name}…" at a row's end, after "Preview", kept on one line. */
+.explorer .explorer-set-controls {
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* Under 1024 px a row's controls fall under the row's text, at its left edge, as a relationship's do: each row lays its
+   cells out on a grid whose first line is the row's text and "Preview", and the controls cell takes a line of its own
+   across the row. The heading row keeps the same columns, without the controls column's empty heading. */
+@media (max-width: 1023px) {
+  .explorer .explorer-sets-change-table,
+  .explorer .explorer-sets-change-table > thead,
+  .explorer .explorer-sets-change-table > tbody {
+    display: block;
+  }
+  .explorer .explorer-sets-change-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 2fr) auto;
+    align-items: center;
+  }
+  .explorer .explorer-sets-change-table > tbody > tr {
+    height: auto;
+  }
+  .explorer .explorer-sets-change-table > thead th.explorer-col-controls {
+    display: none;
+  }
+  .explorer .explorer-sets-change-table td.explorer-set-controls {
+    grid-column: 1 / -1;
+    justify-self: start;
+    text-align: left;
+    padding-top: 0;
+  }
+  /* A row with no control takes no line for its empty cell. */
+  .explorer .explorer-sets-change-table td.explorer-set-controls:empty {
+    display: none;
+  }
+  .explorer .explorer-sets-change-table .explorer-set-where-row > td,
+  .explorer .explorer-sets-change-table .explorer-set-confirm-row > td {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The card "Where {name} sits" in the row under its row, as wide as a form reads: its lines, each holder's name and
+   "Take {name} out of {parent}", then "Put {name} in another set". */
+.explorer .explorer-set-where {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: var(--container-prose);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-set-where-title {
+  margin: 0;
+}
+.explorer .explorer-set-where-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  align-self: stretch;
+}
+/* Each line at least 44 px high, between hairline rules, as the drawing's states 4 and 5 have them. */
+.explorer .explorer-set-where-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  min-height: var(--control-h);
+  border-bottom: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-set-where-line:first-child {
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-set-where-line > .explorer-text-control {
+  margin-inline-start: auto;
+}
+.explorer .explorer-set-where .explorer-change-failure {
+  align-self: stretch;
+}
+/* A set's delete confirm stands in the row under its row, its title an h3. */
+.explorer .explorer-set-confirm-row .explorer-confirm-card h3 {
+  margin: 0;
+}
+
 /* Editing a word's fields (tapestry-explorer-change #10; ADR tapestry-explorer-change/0010 Decision 9), built to
    EditWord.dc.html's own CSS, tokens only, no motion. None of these hangs off the new-thing form's box classes. */
 /* The reading head: "Fields" and "Edit {name}'s fields" at its right end (EditWord.dc.html:95-96). */

@@ -12,6 +12,11 @@
  * within the concept: this instance's own element with the slug the name gives is answered untouched. It records a
  * change entry when it makes an element, and signs nothing: the element is the node the nostr import would make of the
  * letter the write would sign (_eventless.js).
+ *
+ * With tolerate (story dlist-watchlist #6; ADR dlist-watchlist/0006), an element whose JSON the two rules refuse for a
+ * misfit (invalid-fields, value-not-allowed) is made anyway, each misfit answered in tolerated and recorded as a
+ * misfit-tolerated change, as graph add-to-concept's tolerate does; any other finding, no-schema, is still thrown. Its
+ * pieces are _schemas.js's and _memberships.js's, which add-to-concept and update-node share.
  */
 
 const dtag = require('../../../lib/dtag');
@@ -24,6 +29,14 @@ const X = require('./_elements');
 const E = require('./_eventless');
 const N = require('./_nodes');
 const RF = require('./_refresh');
+const M = require('./_memberships');
+
+const say = {
+  /** ADR dlist-watchlist/0006 Decision 3: the sentence that ends a misfit's refusal, naming tolerate as the way on. */
+  tolerateWayOn() {
+    return 'The same call with tolerate: true makes the element anyway and records every problem in its change entry.';
+  },
+};
 
 const NOTE = "This element is in this instance's graph only: no event backs it, so only a backup (lifecycle backup) keeps it (BIBLE §30). export nostr is how it is published.";
 
@@ -36,6 +49,7 @@ module.exports = {
   description: [
     "Makes an element named `name` of `concept`, directly under the concept's superset, or directly in `set`: a set or superset in the concept's class thread. Nothing is signed or sent anywhere. The element is the node the nostr import would make of the letter today's create-element signs, at the address that letter would carry, with its tags (`d`, `name`, a `z` naming the concept's header, an `n` naming the set, and `json`), and no event: a letter published for it later lands on the same node. The name is trimmed, and each run of white space inside it becomes one space.",
     "Its JSON is word-wrapper JSON: a `word` block naming it, whose `wordTypes` list `word` and the key of each concept whose class thread reaches it, and the concept's section, under the concept's key, holding its name, its slug and `fields`. `fields` is an object, or its JSON text, as a command line gives it. Before anything is written, the JSON is checked against the concept's JSON Schema, read as the derive step reads it (BIBLE §10, rule 4: the rule `element-fits-schema`). JSON that doesn't fit is refused (`invalid-fields`), naming every problem. Its `input` names the input that mends them: `name` when every problem is at the section's `name` or `slug`, which the name gives and `fields` may only repeat; `fields` when every problem is elsewhere in the concept's section; and no input when they lie in both, or any lies outside the section, such as in the word block's `wordTypes`, which the set the element goes in decides. No input is named either when the concept's section doesn't take a `name` or a `slug` at all: every element's section holds both, so no input mends it. No value is made up for a field left out. For each other concept the element joins through its set, `concepts` says whether its JSON fits that concept's schema too; those never stop it. For word, the allowed list of `wordTypes` an install by the old route leaves in its schema is set aside, since no concept made after that install is on it. A concept whose key is `word` or `graphContext` is refused (`reserved-key`): an element's JSON keeps those keys for itself, for its word block and the derive step's `graphContext`. The concept's marked fields are carried on the node as `<concept key>_<field>`.",
+    "With `tolerate: true` (`--tolerate true` on a command line, or in a `graph batch` step's inputs), an element whose JSON doesn't fit is made anyway: the owner's principle `tolerance`, add it now and reconcile later. Both rules still judge it, `enumerated-value-allowed` even when `element-fits-schema` finds a misfit. Each misfit, the schema's (`invalid-fields`, by `element-fits-schema`) or a value an enumerated field doesn't allow (`value-not-allowed`, by `enumerated-value-allowed`), is listed in `tolerated`, with its rule, its code, its concept, the refusal's words and every problem, and recorded in the change entry as a `misfit-tolerated` change, so `graph history` with `node` the concept's tapestryKey finds every tolerated element. Nothing is made up for a field left out. A concept with no schema to check against is still refused (`no-schema`), and so is everything refused before the check. Without it, the two misfits are refused as before, and the refusal names `tolerate`. A tolerated element's missing fields are filled in later with `graph update-node`, and `graph list-misfits` with the same `concept` lists, judged at the call, the concept's elements that still don't fit: what is left to fix.",
     "Safe to repeat: when this instance's own element of the concept, anywhere in its class thread, has the name, or sits at the address the name gives, it changes nothing, records nothing and answers `already-exists` with that element, naming in `differs` each input given that differs from what it holds, so fields given aren't assumed saved. Another author's element with the name isn't a repeat. The element is in this instance's graph only: only a backup keeps it.",
   ].join('\n\n'),
   inputs: {
@@ -43,12 +57,13 @@ module.exports = {
     name: { schema: { type: 'string', maxLength: 1000 }, required: true, description: "Its name, such as Rover (trimmed; up to 200 characters): its tapestryValue, and what makes a second call the same one within the concept" },
     set: { schema: { type: 'string', pattern: N.KEY_PATTERN }, description: "The tapestryKey of a set or superset in the concept's class thread to make the element directly in; left out, the concept's superset" },
     fields: X.FIELDS_INPUT,
+    tolerate: { schema: { type: 'boolean', default: false }, description: "true: make the element even when its JSON doesn't fit the concept's schema (invalid-fields) or holds a value an enumerated field doesn't allow (value-not-allowed), and list every problem in tolerated and in the change entry (--tolerate true on a command line); false by default. A concept with no schema to check against is still refused (no-schema), and so is every other refusal" },
   },
   result: {
-    description: "The element made, or this instance's own element that already had the name; the concepts it belongs to, and whether its JSON fits each one's schema; what differs on a repeat; the node properties its concepts' marks carry (`copies`), and what couldn't be carried, and why (`skipped`); and the change entry this call recorded (null when it changed nothing)",
+    description: "The element made, or this instance's own element that already had the name; the concepts it belongs to, and whether its JSON fits each one's schema; each misfit tolerate let through; what differs on a repeat; the node properties its concepts' marks carry (`copies`), and what couldn't be carried, and why (`skipped`); and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
-      required: ['outcome', 'element', 'concepts', 'differs', 'copies', 'skipped', 'change'],
+      required: ['outcome', 'element', 'concepts', 'tolerated', 'differs', 'copies', 'skipped', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['created', 'already-exists'], description: "created, or already-exists when this instance's own element of the concept already had the name" },
         element: X.ELEMENT,
@@ -68,6 +83,11 @@ module.exports = {
             },
           },
         },
+        tolerated: {
+          type: 'array',
+          description: "Each misfit this call let through with tolerate, element-fits-schema's first: empty when nothing was tolerated (no tolerate, an element that fits, or a repeat)",
+          items: require('./_schemas').TOLERATED_ITEM,
+        },
         differs: {
           type: 'array',
           description: 'On already-exists, each input given that differs from what the element holds: name, set, or fields.<field>; empty otherwise',
@@ -83,7 +103,7 @@ module.exports = {
         },
         copies: { type: 'array', items: { type: 'string' }, description: 'On created, the node properties the element now carries for its concepts\' marked fields, such as dog_breed; empty otherwise' },
         skipped: F.SKIPPED,
-        note: { type: 'string', description: 'On created: where the element is kept' },
+        note: { type: 'string', description: 'On created: where the element is kept and, when tolerate let a misfit through, what it doesn\'t fit and how to find what is left to fix' },
         change: CHANGE_ENTRY,
       },
     },
@@ -151,6 +171,7 @@ module.exports = {
           outcome: 'already-exists',
           element: X.describeElement({ key: repeat.key, address: repeat.uuid, name: repeat.name, slug: heldSlug, concept: concept.key, parents: repeat.parents, hasLetter: repeat.hasLetter }),
           concepts: [],
+          tolerated: [],
           differs: X.differsOf(repeat, { name, set: inputs.set, fields, oKey: header.oKey }),
           copies: [],
           skipped: [],
@@ -192,8 +213,17 @@ module.exports = {
       if (of.every((a) => fromFields(a.field))) return 'fields';
       return null;
     };
-    await Sch.checkElements(read, [{ concept: concept.key, json }], { inputOf });
-    await Sch.checkRule(read, 'enumerated-value-allowed', [{ concept: concept.key, json }]);
+    // With tolerate (ADR dlist-watchlist/0006 Decisions 2 and 3), both rules' findings are collected instead, rule 10's
+    // even when rule 4 found a misfit, as graph add-to-concept collects them; any other finding (no-schema) is thrown.
+    // Without it, the refusals are today's, each that tolerate would let through ending with the way on to it.
+    const items = [{ concept: concept.key, json }];
+    let tolerated = [];
+    if (inputs.tolerate === true) {
+      tolerated = await Sch.tolerateFindings(read, [['element-fits-schema', items], ['enumerated-value-allowed', items]]);
+    } else {
+      await Sch.checkElements(read, items, { inputOf, wayOn: say.tolerateWayOn() });
+      await Sch.checkRule(read, 'enumerated-value-allowed', items, { wayOn: say.tolerateWayOn() });
+    }
 
     // 9. The node, its tags and its one link (Decisions 9 and 10).
     const set = where.setNode ? where.setNode.uuid : null;
@@ -225,9 +255,15 @@ module.exports = {
         differs: [],
         copies: Object.keys(mapped.set).filter((p) => mapped.set[p].length).sort(),
         skipped: mapped.skipped,
-        note: NOTE,
+        tolerated,
+        note: tolerated.length ? `${NOTE} ${M.say.toleratedNote(concept, 'made')}` : NOTE,
       },
-      changes: [{ change: 'element-created', node: key, concept: concept.key, from: where.target, name, slug }, ...F.copyChanges(mapped)],
+      changes: [
+        { change: 'element-created', node: key, concept: concept.key, from: where.target, name, slug },
+        ...F.copyChanges(mapped),
+        // Each misfit tolerate let through, after the others (ADR dlist-watchlist/0006 Decision 5).
+        ...tolerated.map((t) => ({ change: 'misfit-tolerated', node: key, concept: concept.key, rule: t.rule, problems: t.problems })),
+      ],
     };
   },
 };
