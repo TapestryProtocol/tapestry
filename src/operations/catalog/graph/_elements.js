@@ -9,6 +9,9 @@
  *   cleanName(raw)                                    the name, cleaned and checked as create-concept checks one (Decision 5)
  *   the refusals the element writes share, with their wording (Decision 18)
  *   MADE_ELSEWHERE, madeElsewhere(uuid)               the concepts whose elements another operation makes (Decision 4)
+ *   addRefusalOf({ oKey, uuid, hasSuperset })         why add-to-concept and create-element refuse a concept as the
+ *                                                     concept: reserved-key, no-superset or made-elsewhere, or null
+ *                                                     (ADR tapestry-explorer-change/0019 Decision 3)
  *   RESERVED_KEYS                                     the top-level keys an element's JSON keeps for itself (Amendment 1)
  *   whereTo(read, { concept, superset, set })         where the element goes, and the concepts that reach it (Decision 3)
  *   findRepeat(read, { concept, name, ta, address })  this instance's own element the call repeats, or null (Decision 6)
@@ -160,6 +163,18 @@ function madeElsewhere(uuid) {
   for (const [slug, operation] of Object.entries(MADE_ELSEWHERE)) {
     if (conceptAddress(slug) === uuid) return { slug, operation };
   }
+  return null;
+}
+
+/**
+ * Why add-to-concept and create-element refuse a concept as the concept, in theConcept's order → 'reserved-key',
+ * 'no-superset', 'made-elsewhere' or null (ADR tapestry-explorer-change/0019 Decision 3): the key the concept files its
+ * elements' section under, its header's address, and whether it has a superset. list-concepts' `takes` is its null.
+ */
+function addRefusalOf({ oKey, uuid, hasSuperset }) {
+  if (RESERVED_KEYS.includes(oKey)) return 'reserved-key';
+  if (!hasSuperset) return 'no-superset';
+  if (madeElsewhere(uuid)) return 'made-elsewhere';
   return null;
 }
 
@@ -548,7 +563,7 @@ const CONCEPTS = Object.freeze({
 module.exports = {
   MAX_JSON, MAX_NONCE, FIELDS_INPUT, MADE_ELSEWHERE, RESERVED_KEYS, ELEMENT, PROBLEM,
   BAD_NAME, BAD_FIELDS, MADE_ELSEWHERE_REFUSAL, NO_SUPERSET, NOT_INSTALLED, UNKNOWN_SET, NOT_A_SET, NOT_IN_CLASS_THREAD, NO_FREE_ADDRESS, RESERVED_KEY,
-  say, conceptLabel, cleanName, parseFields, madeElsewhere, conceptsReaching, whereTo, findRepeat, plainAddress, differsOf, freeAddress,
+  say, conceptLabel, cleanName, parseFields, madeElsewhere, addRefusalOf, conceptsReaching, whereTo, findRepeat, plainAddress, differsOf, freeAddress,
   elementJson, elementTags, describeElement, link,
   CHANGED_ELSEWHERE, CHANGED_BY_LABEL, CONCEPTS, changedElsewhere, firmwareElementOf, repeatsOf, mergeSection, renamedJson,
   // lifecycle seed-firmware's builder names each element file as install does (ADR graph-operations-first-slice/0037 Decision 4).

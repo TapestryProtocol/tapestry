@@ -148,7 +148,9 @@ export function useReadOne(path, query, pick, onReadStatus, { again = null } = {
     setFailure(null);
     setRun((n) => n + 1);
   }, []);
-  // Reads again keeping the value shown until the new one is in (ADR tapestry-explorer-change/0010 Decision 6).
+  // The same read again with the card kept drawn: the value stays until the answer lands (ADR
+  // tapestry-explorer-change/0019 Decision 5; ADR tapestry-explorer-change/0010 Decision 6). A failure shows as it does on
+  // a first read.
   const refresh = useCallback(() => { setRun((n) => n + 1); }, []);
   return { state, value, failure, retry, refresh };
 }

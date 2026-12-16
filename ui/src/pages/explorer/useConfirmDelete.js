@@ -37,6 +37,9 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
   const titleRef = useRef(null);
   const controlRef = useRef(null);
   const placeRef = useRef(null);
+  // The control that opened the card when it is not the title row's, such as the last concept's "Delete {name}…" (story
+  // tapestry-explorer-change #19; ADR tapestry-explorer-change/0019 Decision 11): Keep returns focus to it.
+  const opener = useRef(null);
   const inputNow = useRef(input);
   inputNow.current = input;
 
@@ -63,7 +66,8 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
   useEffect(() => {
     const to = focusNext.current;
     if (!to) return;
-    const target = { title: titleRef, place: placeRef, control: controlRef }[to];
+    const back = opener.current && opener.current.isConnected !== false ? opener : controlRef;
+    const target = { title: titleRef, place: placeRef, control: back }[to];
     if (target && target.current && typeof target.current.focus === 'function') {
       focusNext.current = null;
       target.current.focus();
@@ -123,8 +127,10 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     setFocus('control');
   }, [phase, closeCard]);
 
-  const press = useCallback(() => {
+  // `from`, when it is an element, is the control pressed; an event or nothing means the title row's.
+  const press = useCallback((from) => {
     if (open) { keep(); return; }
+    opener.current = from && typeof from.focus === 'function' ? from : null;
     setOpen(true);
     setFocus('title');
     runDry();

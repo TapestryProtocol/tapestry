@@ -191,6 +191,10 @@ const ADDRESSES = [
   // row's card update-property (listed above), and the confirm card remove-property's dry run and the removal, each
   // through useChange.js (WRITER).
   '/api/tapestry/graph/add-property', '/api/tapestry/graph/remove-property',
+  // Story tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019 Decisions 6, 7 and 9): a word's card "Concepts
+  // {name} is an element of" sends add-to-concept (listed above) and remove-from-concept through useChange.js (WRITER);
+  // its reads, list-concepts with takes, list-sets, describe-concept and list-node-concepts, are listed above.
+  '/api/tapestry/graph/remove-from-concept',
   // Story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decisions 3, 4 and 6): a word's Fields card
   // reads describe-section, for the owner and an admin alone, whether "Edit {name}'s fields" shows; the form sends
   // update-node, through useChange.js (WRITER); its other reads, describe-concept and lookup-nodes, are listed above.

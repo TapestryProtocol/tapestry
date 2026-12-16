@@ -178,7 +178,7 @@ module.exports = {
     if (!inConcept && facts.own && name) {
       const address = typeof concept.uuid === 'string' && concept.uuid ? `39999:${ta}:${dtag.childDTag(name, concept.uuid)}` : null;
       const other = (await X.repeatsOf(read, { concept: concept.key, name, authors: R.ownKeys(), address })).find((r) => r.key !== key);
-      if (other) throw refusal(M.NAME_IN_USE.code, M.say.nameInUse(facts, concept, other, name), { input: 'node' });
+      if (other) throw refusal(M.NAME_IN_USE.code, M.say.nameInUse(facts, concept, other, name), { input: 'node', holder: { tapestryKey: other.key, name: typeof other.name === 'string' ? other.name : null, key: null } });
     }
 
     // 8. What the call writes (Decisions 7 and 9; Amendment 1, item 7; Amendment 2, items 1 and 2):

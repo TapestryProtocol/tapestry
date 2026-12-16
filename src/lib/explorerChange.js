@@ -93,6 +93,22 @@
  *                                               whole from the form for many at the same word (CH178, CH183)
  * and answerOf passes a refused answer's `node` ({ tapestryKey, name, author }), the node the refusal names.
  *
+ * Story tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019 Decisions 1, 4, 6 and 8 to 10) adds placing a word
+ * in a concept and taking it out of one:
+ *   RESERVED_KEYS                               the concept keys the membership operations refuse, _elements.js's copied
+ *   placeShown(role, data, takesMemberships)    whether a word's card shows "Add {name} to a concept" and its take-outs
+ *   lineStates(rows, refused)                   each line's state: none, last or remove
+ *   addChoices(rows, lineKeys)                  the concept chooser's rows: they take elements and are not a line
+ *   placeSetChoices(sets)                       the set chooser's rows: the superset first, then by name, then by key
+ *   addLine({ name, concept, set, current })    CH228, the concepts in bold
+ *   addToast(data, ctx)                         the toast after added
+ *   takeOutFields(change, conceptKey)           the fields the take-out took from that concept's section
+ *   takeOutToast(data, ctx)                     the toast after removed, the fields that went in mono
+ *   takeOutRefusal(answer, ctx)                 a take-out's panel: { title, sentence, ways, hide, reread }
+ *   addRefusal(answer, ctx)                     an add's panel: { title, sentence, ways }
+ * and answerOf passes a take-out refusal's `author`, `other` and `via`. Its words are copied from the words file, as
+ * LINES is (PLACE_WORDS).
+ *
  * Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decisions 2, 4 to 6 and 8 to 10) adds renaming
  * and deleting a concept:
  *   conceptControls(role, row)                  which of "Rename" and "Delete" a concept's title row shows, from
@@ -281,6 +297,13 @@ function answerOf(status, body, networkError) {
   // not-own-node and marked-field name the node they stopped at (ADR tapestry-explorer-change/0018 Decision 3).
   if (b && isObject(b.node) && typeof b.node.tapestryKey === 'string') {
     refused.node = { tapestryKey: b.node.tapestryKey, name: typeof b.node.name === 'string' ? b.node.name : null, author: typeof b.node.author === 'string' ? b.node.author : null };
+  }
+  // A take-out's refusals keep whose claim it is (author) and the concept and set that reach the word too (other, via),
+  // each as { tapestryKey, name } (ADR 0019 Decision 4).
+  if (b && typeof b.author === 'string') refused.author = b.author;
+  for (const f of ['other', 'via']) {
+    const r = b && b[f];
+    if (isObject(r) && typeof r.tapestryKey === 'string') refused[f] = { tapestryKey: r.tapestryKey, name: typeof r.name === 'string' ? r.name : null };
   }
   // name-in-use names the concept where the name is in use, by its tapestryKey (story tapestry-explorer-change #20; ADR
   // tapestry-explorer-change/0020 Decision 8): the edit's CH49 names that concept.
@@ -1143,6 +1166,156 @@ function propertyRows(rows, facts) {
   return out;
 }
 
+// ── placing a word in a concept, and taking it out (story tapestry-explorer-change #19; ADR
+// tapestry-explorer-change/0019 Decisions 1, 4, 6 and 8 to 10) ──
+
+// The concept keys the membership operations refuse, copied from src/operations/catalog/graph/_elements.js (this module
+// has no requires); test/tapestry-explorer-place-node-lib.test.js holds the copy to the original.
+const RESERVED_KEYS = Object.freeze(['word', 'graphContext']);
+
+// The words these rules give, copied from the words file as LINES is (this module has no requires; the page passes
+// nothing in). test/tapestry-explorer-place-node-lib.test.js holds every one of them to the words file.
+const PLACE_WORDS = {
+  CH43: 'Not saved',
+  CH47: "The owner protects the concept **{concept}**, so an admin's change to it waits for the owner. Ask the owner to make it, or to make a ruling that opens it.",
+  CH48: ['{name} is still an element of {concept}', '{concept} is the only concept {name} is an element of, and every {kind} must be an element of at least one concept. Add {name} to another concept first, or delete {name}.'],
+  CH52: 'The Explorer could not reach the graph. Nothing changed.',
+  CH54: 'The graph refused this change. Nothing changed. An admin of this graph can see why in its change log.',
+  CH64: 'Close the notice that {name} was saved',
+  CH72: '**Saved.** {name} is now an element of **{concept}**.',
+  CH228: '{name} becomes an element of **{concept}**, directly in {set}, and stays an element of **{current}**.',
+  CH232: '{name} was not added to {concept}',
+  CH233: 'One of your own elements of **{concept}** is already named {name} ({key}), and two of your own elements of one concept cannot share a name. Open the other {name}, or choose another concept.',
+  CH237: '**Saved.** {name} is no longer an element of **{concept}**.',
+  CH238: ['The values {name} held for **{concept}** in {fields} went too. The change entry keeps them.', 'The value {name} held for **{concept}** in {field} went too. The change entry keeps that value.'],
+  CH242: 'Firmware makes {name} an element of **{concept}**, and reinstalling firmware would make {name} an element of **{concept}** again. Only a change to the firmware takes {name} out of **{concept}**.',
+  CH243: "{author}'s letter makes {name} an element of **{concept}**, so the next read of that letter would make {name} an element of **{concept}** again.",
+  CH244: '{name} is an element of **{concept}** through the set {set}, which the concept **{other}** reaches too. So taking {name} out of **{concept}** would take {name} out of **{other}** as well. Remove {name} from **{other}** instead, or change where {set} sits on the Sets tab of **{concept}**.',
+};
+
+/** A list of words joined as the card joins sets: ", " between, " and " before the last. */
+function joinAnd(list, between = ', ', last = ' and ') {
+  if (list.length < 2) return list.join('');
+  return `${list.slice(0, -1).join(between)}${last}${list[list.length - 1]}`;
+}
+
+/** Whether a word's card shows CH5 and CH6: a writer, a page whose place is an element, and a node the operations take. */
+function placeShown(role, data, takesMemberships) {
+  return canChange('owner-and-admins', role) && isObject(data) && isObject(data.place) && data.place.as === 'element' && takesMemberships === true;
+}
+
+/** Each line's state: none for a reserved key; last when one line alone is not reserved; none when refused; else remove. */
+function lineStates(rows, refused) {
+  const list = Array.isArray(rows) ? rows : [];
+  const reserved = (r) => !isObject(r) || RESERVED_KEYS.includes(r.key);
+  const open = list.filter((r) => !reserved(r)).length;
+  return list.map((r) => {
+    if (reserved(r)) return 'none';
+    if (open === 1) return 'last';
+    if (refused && typeof refused.has === 'function' && refused.has(r.tapestryKey)) return 'none';
+    return 'remove';
+  });
+}
+
+/** The concept chooser's rows: list-concepts' rows that take elements and are not one of the card's lines, in order. */
+function addChoices(rows, lineKeys) {
+  const lines = new Set(Array.isArray(lineKeys) ? lineKeys : []);
+  return (Array.isArray(rows) ? rows : []).filter((r) => isObject(r) && r.takes === true && !lines.has(r.tapestryKey));
+}
+
+/** The set chooser's rows: the superset first, then the sets by name without case, then by tapestryKey. */
+function placeSetChoices(sets) {
+  const low = (s) => (typeof s.name === 'string' ? s.name.toLowerCase() : '');
+  const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  return (Array.isArray(sets) ? sets : []).filter(isObject).slice().sort((a, b) => (
+    (b.superset === true) - (a.superset === true) || by(low(a), low(b)) || by(String(a.tapestryKey), String(b.tapestryKey))
+  ));
+}
+
+/** CH228: the concept and the card's other concepts in bold, those joined as the card joins sets. */
+function addLine({ name, concept, set, current }) {
+  const names = Array.isArray(current) ? current : [current];
+  return fill(PLACE_WORDS.CH228, { name, concept, set, current: joinAnd(names, '**, **', '** and **') });
+}
+
+const changeRef = (data) => (isObject(data) && isObject(data.change) && typeof data.change.id === 'string' ? { id: data.change.id } : null);
+
+/** The toast after added: CH72, "See the change", "Close" with CH64's accessible name, the tick, no "Open {name}". */
+function addToast(data, { name, concept }) {
+  return { template: PLACE_WORDS.CH72, name, values: { concept }, change: changeRef(data), closeLabel: fill(PLACE_WORDS.CH64, { name }), tick: true };
+}
+
+/** The keys of the pressed concept's section the take-out took, but name and slug, in the section's order. */
+function takeOutFields(change, conceptKey) {
+  const changes = isObject(change) && Array.isArray(change.changes) ? change.changes : [];
+  const s = changes.find((c) => isObject(c) && c.change === 'section-removed' && c.concept === conceptKey);
+  return s && isObject(s.was) ? Object.keys(s.was).filter((k) => !FROM_NAME.includes(k)) : [];
+}
+
+/** The toast after removed: CH237, then CH238 naming the fields that went, each in backticks (mono); the tick. */
+function takeOutToast(data, { name, concept, conceptKey }) {
+  const d = isObject(data) ? data : {};
+  const fields = takeOutFields(d.change, conceptKey).map((f) => `\`${f.split('`').join('')}\``);
+  let template = PLACE_WORDS.CH237;
+  if (fields.length === 1) template = `${template} ${fill(PLACE_WORDS.CH238[1], { field: fields[0] })}`;
+  else if (fields.length > 1) template = `${template} ${fill(PLACE_WORDS.CH238[0], { fields: joinAnd(fields) })}`;
+  return { template, name, values: { concept }, change: changeRef(d), closeLabel: fill(PLACE_WORDS.CH64, { name }), tick: true };
+}
+
+const refName = (r) => (typeof r.name === 'string' && r.name ? r.name : cut8(r.tapestryKey));
+
+/** The panels every change shares: CH47 for held, CH52 with "Try again" for unreached, else CH54 with the code. */
+function sharedPanel(a, concept) {
+  const panel = (sentence, ways) => ({ title: PLACE_WORDS.CH43, sentence, ways, hide: false, reread: false });
+  if (a.kind === 'held') return panel(fill(PLACE_WORDS.CH47, { concept }), []);
+  if (a.kind === 'unreached') return panel(PLACE_WORDS.CH52, [{ do: 'try-again' }]);
+  return panel(PLACE_WORDS.CH54, [{ do: 'details', code: typeof a.code === 'string' ? a.code : 'unknown' }]);
+}
+
+/**
+ * A take-out's panel by Decision 10's table: { title, sentence, ways, hide, reread }. A way is { do }: take-out (with
+ * the other concept's key and name), add, delete (only when ctx.deleteShown), try-again, or details (with the code).
+ */
+function takeOutRefusal(answer, ctx) {
+  const a = isObject(answer) ? answer : {};
+  const { name, concept } = isObject(ctx) ? ctx : {};
+  const title = fill(PLACE_WORDS.CH48[0], { name, concept });
+  const mine = (sentence, ways, o = {}) => ({ title, sentence, ways, hide: !!o.hide, reread: !!o.reread });
+  if (a.kind === 'refused') {
+    if (a.code === 'firmware-membership') return mine(fill(PLACE_WORDS.CH242, { name, concept }), [], { hide: true });
+    if (a.code === 'author-claim' && typeof a.author === 'string' && a.author) {
+      return mine(fill(PLACE_WORDS.CH243, { name, concept, author: cut8(a.author) }), [], { hide: true });
+    }
+    if (a.code === 'other-concept' && isObject(a.other) && isObject(a.via)) {
+      const other = refName(a.other);
+      return mine(fill(PLACE_WORDS.CH244, { name, concept, other, set: refName(a.via) }), [{ do: 'take-out', concept: a.other.tapestryKey, name: other }]);
+    }
+    if (a.code === 'last-concept') {
+      return mine(fill(PLACE_WORDS.CH48[1], { name, concept, kind: 'word' }), [{ do: 'add' }, ...(ctx && ctx.deleteShown ? [{ do: 'delete' }] : [])], { reread: true });
+    }
+  }
+  return sharedPanel(a, concept);
+}
+
+/**
+ * An add's panel by Decision 8: { title, sentence, ways }. name-in-use with its holder names the holder's key, cut to 8,
+ * in backticks (mono), and opens it ({ do: 'open', node }); every other answer takes the shared panels.
+ */
+function addRefusal(answer, ctx) {
+  const a = isObject(answer) ? answer : {};
+  const { name, concept } = isObject(ctx) ? ctx : {};
+  if (a.kind === 'refused' && a.code === 'name-in-use' && isObject(a.holder) && typeof a.holder.tapestryKey === 'string') {
+    const key = a.holder.tapestryKey;
+    return {
+      title: fill(PLACE_WORDS.CH232, { name, concept }),
+      sentence: fill(PLACE_WORDS.CH233, { name, concept, key: `\`${cut8(key)}\`` }),
+      ways: [{ do: 'open', node: key }],
+    };
+  }
+  const { title, sentence, ways } = sharedPanel(a, concept);
+  return { title, sentence, ways };
+}
+
 // ── renaming and deleting a concept (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011) ──
 
 /**
@@ -1671,6 +1844,7 @@ module.exports = {
   propertyNames, graphChoices, GRAPH_CHOICES, fillRuns,
   setPlaces, setChoices, holdsWords, setBlockedLines, setOutcome, setDeleteRows, strayRows,
   conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine,
+  RESERVED_KEYS, placeShown, lineStates, addChoices, placeSetChoices, addLine, addToast, takeOutFields, takeOutToast, takeOutRefusal, addRefusal,
   conceptControls, renameDiff, renameLabel, keyLine, renameBox, renameToast, renameRefusalPlace,
   conceptDeleteOutcome, conceptDeleteRows, conceptBlockedRows,
   shortKey, sectionEdit, editRows, editSlug, editFieldsOf, editInputs,
