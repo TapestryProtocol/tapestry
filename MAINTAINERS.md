@@ -6,11 +6,11 @@ This page says who looks after Tapestry, who can merge changes, and how decision
 
 | Person | GitHub | Role |
 | --- | --- | --- |
-| David Strayhorn | [wds4](https://github.com/wds4) | Maintainer. Designed the protocol and leads the firmware. |
-| Avi Burra | [aburra16](https://github.com/aburra16) | Maintainer. Leads the API, the command-line tool and the agent skills. |
-| Vinney Cavallo | [vcavallo](https://github.com/vcavallo) | Contributor with admin access. Wrote file export and import, and builds the Explorer's editing screens. |
+| David Strayhorn | [wds4](https://github.com/wds4) | Architect and co-maintainer. Designed the protocol and the GrapeRank trust algorithm. |
+| Avi Burra | [aburra16](https://github.com/aburra16) | Co-maintainer. Leads the work on the [four-layer stack](docs/STACK.md) and the small-model tests. |
+| Vinney Cavallo | [vcavallo](https://github.com/vcavallo) | Contributor. Wrote the export and import that move a graph between instances as a file, and helps with several other protocol and tooling tasks. |
 
-All three also work with [NosFabrica](https://nosfabrica.com), which builds Brainstorm on Tapestry. The maintainer role belongs to the person. It doesn't depend on working there, and NosFabrica doesn't appoint maintainers.
+David and Avi are co-founders of [NosFabrica](https://nosfabrica.com), the company that builds Brainstorm on Tapestry, and Vinney is a contractor to it. The maintainer role belongs to the person. It doesn't depend on working there, and NosFabrica doesn't appoint maintainers.
 
 ## Who can merge
 
