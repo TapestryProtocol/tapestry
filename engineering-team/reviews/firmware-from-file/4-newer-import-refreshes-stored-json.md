@@ -121,3 +121,34 @@
 **CHANGES_REQUESTED**
 
 The behaviour is right. The diff matches the story, the ADR and the test plan, and every new and neighbouring suite passes. The never-destroy guard governs every write in step 9. A committed import can't answer an error because of a refresh. Every listed node ends up in exactly one list, or in neither for the documented `none` case. The one blocker is the one-sentence wording fix to the result description that the gate's help check demands (blocking 1). Round 2 needs only that line, HM2 and RA13 re-run, and this review's checks of it.
+
+## Round 2
+
+**Diff:** `git diff 71c05ec41 022b75d28` (implementation commit 022b75d28). One line, `src/operations/catalog/import/file.js:62`: in `result.description`, the two brace shapes became plain words ("cacheRebuilt lists each node rebuilt from the graph, by key and name; cacheNotRebuilt each it could not bring in line, by key, name, outcome and why, outcome being kept … or failed …"). It is the round-1 suggestion word for word. The schema, the code and every other text are unchanged.
+
+**Checked as a fresh claim (role rule 10).** The new sentence matches the schema's item properties: `key` and `name` for `cacheRebuilt`; `key`, `name`, `outcome` (enum `kept`, `failed`) and `why` for `cacheNotRebuilt`. The description still names both fields by key in the top shape, which HM1 and RA13 need.
+
+**Gates.** Per the coordinator, round 2 ran only these four suites, one at a time, each `timeout 300 node <file>`. Each ran fenced as in round 1 (a `docker` that always fails first on PATH, `DOCKER_HOST` pointed at nothing, a private network namespace). No `npm test` and no multi-suite run.
+
+| Suite | Result at 022b75d28 |
+|---|---|
+| `test/operations/help-matches-answers.test.js` | 24 passed, 0 failed (HM2 passes; it failed at 3ec4f47b3) |
+| `test/operations/import/file-rebuild-answer.test.js` | 14 passed, 0 failed |
+| `test/operations/import/file.test.js` | 13 passed, 0 failed |
+| `test/operations/import/file-rebuild-fresh.test.js` | 7 passed, 0 failed |
+| `bash scripts/harness-lint.sh` | clean (0 violations), after the story's review link was reworded to carry no verdict word (L14) |
+
+No full-gate run id is quoted for round 2. Round 1's fenced run (`20261216T151816Z-812613-9cc5`) stands for everything but this one line, and HM2 was its only failure caused by the diff.
+
+**A real round trip (run by the main session, reported to me; I did not run it).** Two fresh scratch stacks with 3ec4f47b3 deployed. First import. Then four newer files in turn: a changed element description and field, a changed concept description, an element added to a set, and a new element in the set. After each import, the second instance's field reads, concept description and set elements matched the first instance's. A repeat import changed and rebuilt nothing. No node came back not-rebuilt, and there were no server errors. The round-2 change is description text only, so that run covers the behaviour at 022b75d28 too.
+
+**Round-1 non-blocking items** stand as written: the repair advice for a failed set or concept header, "stored copy", `landedOf`, and the ADR's stated leftover risk. None blocks.
+
+### Verdict (round 2)
+
+**PASS**
+
+### On PASS (same commit)
+
+- [x] Story `**Status:**` set to `Done` in place.
+- [x] Completion detection: the book `firmware-from-file` is not complete (its "fresh clone" and "from a URL" bullets are open). Reported in the hand-off, not here.
