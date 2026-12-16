@@ -617,7 +617,7 @@ const suites = [
   // card from remove-property's dry run, the toasts with what a change did to the elements, the refusals, focus, the
   // narrow controls and the looks. Its pure rules (propertiesWriter, propertyRows, theirsLine, addInputs, changeInputs,
   // confirmRows, failsAddress, answerOf's node) are in tapestry-explorer-properties-lib.test.js; the words CH161 to CH195
-  // are CW9 in tapestry-explorer-change-lib.test.js; the operation's dry run and the refusals' node have their own suite,
+  // are CW10 in tapestry-explorer-change-lib.test.js; the operation's dry run and the refusals' node have their own suite,
   // test/operations/graph/remove-property-dry-run.test.js. Stack-free.
   { file: 'tapestry-explorer-properties-lib.test.js' },
   { file: 'tapestry-explorer-properties.test.js' },
