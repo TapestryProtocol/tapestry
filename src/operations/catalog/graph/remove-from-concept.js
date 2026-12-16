@@ -125,14 +125,16 @@ module.exports = {
     if (made) throw refusal(M.FIRMWARE_MEMBERSHIP.code, M.say.firmwareMembership(facts, made), { input: 'node' });
     const tags = await M.tagsOf(read, key);
     const claim = M.authorClaim({ facts, tags, ways, left: judged });
-    if (claim) throw refusal(M.AUTHOR_CLAIM.code, M.say.authorClaim(facts, claim), { input: 'node' });
+    if (claim) throw refusal(M.AUTHOR_CLAIM.code, M.say.authorClaim(facts, claim), { input: 'node', author: claim.author });
     for (const c of judged) {
       if (await M.reaches(read, { concept: c.concept, anchor })) continue;
       let via = ways[0];
       for (const w of ways) if (await M.reaches(read, { concept: c.concept, anchor: w.from })) { via = w; break; }
       const other = (await F.conceptOf(read, c.concept)) || { key: c.concept, uuid: c.uuid };
       const start = (await S.nodeOf(read, via.from)) || { key: via.from };
-      throw refusal(M.OTHER_CONCEPT.code, M.say.otherConcept(facts, concept, other, start), { input: 'concept' });
+      // The panel names the other concept and the set from these, not from the message (ADR tapestry-explorer-change/0019 Decision 4).
+      const ref = (n, k) => ({ tapestryKey: n.key || k, name: typeof n.name === 'string' ? n.name : null });
+      throw refusal(M.OTHER_CONCEPT.code, M.say.otherConcept(facts, concept, other, start), { input: 'concept', other: ref(other, c.concept), via: ref(start, via.from) });
     }
 
     // 7. The node's JSON (Decision 5). For a node kept beside, only tapestryOwnSections: the removal writes nothing else,

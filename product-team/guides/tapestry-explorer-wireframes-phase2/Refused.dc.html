@@ -17,6 +17,14 @@ body{margin:0}
 .f{border-collapse:separate;border-spacing:0;width:100%}
 .f th,.f td{border-top:1px solid hsl(var(--border));padding:var(--space-3) var(--space-4);text-align:left;vertical-align:top}
 .tag{display:inline-block;padding:0 var(--space-1);border:1px solid hsl(var(--border));border-radius:var(--radius-sm)}
+.pc-line{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2);padding-right:var(--space-4)}
+.pc-text{margin:0;flex:1 1 320px;display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2)}
+.pc-text p{margin:0}
+.pc-say{flex:1 1 100%;max-width:var(--container-prose);margin-top:var(--space-1);display:flex;flex-direction:column}
+.pc-say p{margin:0}
+.pc-ways{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2)}
+.pc-ways .tc:first-child{padding-left:0}
+@media (max-width:1023px){.pc-line{flex-direction:column;align-items:flex-start}.pc-text{flex:none;width:100%}.pc-say{flex:none;width:100%}.pc-line > .tc,.pc-text > .tc{padding-left:0}}
 </style>
 </helmet>
 <div class="explorer" style="min-height: 100vh; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: 500;">
@@ -72,9 +80,12 @@ body{margin:0}
 <h2 id="m-concepts" class="h4" style="margin: 0;">Concepts Rover is an element of</h2>
 <button type="button" class="tc">Add Rover to a concept</button>
 </div>
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-right: var(--space-4);">
-<p class="body-small" style="margin: 0; flex: 1 1 320px;">An element of the concept <a href="#top" style="color: rgb(var(--brand-link)); font-weight: 600;">dog</a>. Directly in: <a href="#top" style="color: rgb(var(--brand-link));">superset for the concept of dogs</a>.</p>
-<button type="button" class="tc">Remove Rover from dog</button>
+<div class="pc-line">
+<div class="pc-text"><p class="body-small">An element of the concept <a href="#top" style="color: rgb(var(--brand-link)); font-weight: 600;">dog</a>. Directly in: <a href="#top" style="color: rgb(var(--brand-link));">superset for the concept of dogs</a>.</p></div>
+<div class="pc-say">
+<p class="body-small"><span style="font-weight: 600;">dog</span> is the only concept Rover is an element of, and every word must be an element of at least one concept. To take Rover out of <span style="font-weight: 600;">dog</span>, add Rover to another concept first, or delete Rover.</p>
+<div class="pc-ways"><button type="button" class="tc">Add Rover to a concept</button><button type="button" class="tc">Delete Rover…</button></div>
+</div>
 </div>
 <div role="alert" aria-labelledby="rf-t" style="margin-right: var(--space-4); padding: var(--space-4); background: var(--tone-red-bg); border: 1px solid var(--tone-red-border); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-1);">
 <p id="rf-t" class="body" style="margin: 0; font-weight: 600; color: var(--tone-red-text);">Rover is still an element of dog</p>

@@ -35,7 +35,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X243 | 5 |
-| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task | 4.9 |
+| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task | 4.9 |
 | L | twenty-five more strings, numbered on their own: eleven accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L25 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
@@ -802,6 +802,36 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH155 | under the Description text area, for `bad-description` | "**Needs a change:** the description holds a character that does not show on the page, other than a line break or a tab. Type the description again rather than pasting." | none |
 | CH156 | the failure panel at the top of the form of a new concept, for `key-in-use`: its title, then its sentence, then the sentence when the Explorer cannot name the concept that has the key | "The concept {name} was not made" · "The concept **{holder}** already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name." · "Another concept of this graph already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name." | {name}: the name as typed. {holder}: the name of the concept that has the key. {key} in mono. Sample: dog house, kennel, dogHouse |
 | CH157 | the same panel, for `not-installed`: CH156's title, then | "A new concept needs the concepts that come with the firmware, and this graph lacks them. Install the firmware, outside the Explorer, then make {name} again." | as above |
+
+**Placing a word in a concept, and taking it out** (2026-12-15, the design addition for Loom A12.7, story 19 of the change epic). The design guide's subsection "Placing a word in a concept, and taking it out (A12.7)" says where each stands. CH5 and CH6 above are the controls; CH72 and CH73 (story 5) serve the add too. CH245 to CH249 stay free for this task.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH220 | the title of the add card in "Concepts {name} is an element of" | "Add {name} to another concept" | {name}: the word's name. Real: Rover |
+| CH221 | under CH220, for another author's word | "{name} was made by {public key}. Adding {name} to a concept extends the JSON that {public key} published, in this graph only. Their published JSON does not change." | {public key}: its first 8 characters and "…" |
+| CH222 | the visible label of the add card's concept button | "The concept" | none |
+| CH223 | the add card's concept button before a concept is chosen | "Choose a concept" | none. Once chosen, the button reads the concept's name |
+| CH224 | the caption of the add card's concept chooser | "The concepts {name} is not an element of yet. The concept **word**, and the concepts whose elements other changes make, are not here." | as CH220 |
+| CH225 | in CH223's place, when no concept is left to choose | "{name} is already an element of every concept the Explorer can add {name} to." | as CH220 |
+| CH226 | the caption of that chooser, when the filter matches nothing | "No concept in this list has a name that matches {words}." | {words}: what the reader typed |
+| CH227 | the visible label of the add card's set button | "{name} goes directly in" | as CH220. The button reads the chosen set's name, at first the superset's |
+| CH228 | the line that says the add, once a concept is chosen | "{name} becomes an element of **{concept}**, directly in {set}, and stays an element of **{current}**." | {concept}: the concept chosen; {set}: the set chosen; {current}: the concepts of the card's lines, **word** aside, each bold, joined by "and". Real: cat, house cats, dog |
+| CH229 | the add card's filled button | "Add {name} to {concept}" · before a concept is chosen, disabled: "Add {name} to the chosen concept" | as CH228 |
+| CH230 | CH229 while the add goes | "Adding {name} to {concept}…" | as CH228 |
+| CH231 | over the chosen concept's fields, after a refusal for fields | "{name}'s fields for **{concept}**" | as CH228 |
+| CH232 | the title of the add card's panel for `name-in-use` | "{name} was not added to {concept}" | as CH228 |
+| CH233 | its sentence | "One of your own elements of **{concept}** is already named {name} ({key}), and two of your own elements of one concept cannot share a name. Open the other {name}, or choose another concept." | {key}: that element's tapestryKey, cut to 8 characters, in mono |
+| CH234 | the panel's control, which opens that element | "Open the other {name}" | as CH220 |
+| CH235 | the toast when the word was already an element (`already-element`), followed by "Close" (CH64) with the accessible name CH240 | "Nothing changed. {name} is already an element of **{concept}**." | as CH228 |
+| CH236 | "Remove {name} from {concept}" (CH6) while its change goes, in the muted text color | "Removing {name} from {concept}…" | {concept}: the line's concept |
+| CH237 | the toast after a take-out, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} is no longer an element of **{concept}**." | as CH236 |
+| CH238 | after CH237's sentence, when the word held a value for that concept besides its name and slug | "The values {name} held for **{concept}** in {fields} went too. The change entry keeps them." · for one field: "The value {name} held for **{concept}** in {field} went too. The change entry keeps that value." | {fields}: the field names in mono, joined by "and". Real: breed |
+| CH239 | the toast when the word was already taken out (`already-removed`), followed by "Close" (CH64) with the accessible name CH240 | "Nothing changed. {name} was already not an element of **{concept}**." | as CH236 |
+| CH240 | the accessible name of "Close" (CH64) in the toasts CH235 and CH239 | "Close the notice that nothing changed for {name}" | as CH220 |
+| CH241 | under the line of the only concept the word is an element of (**word** aside), in CH6's place, followed by "Add {name} to a concept" (CH5) and "Delete {name}…" (CH14) | "**{concept}** is the only concept {name} is an element of, and every {kind} must be an element of at least one concept. To take {name} out of **{concept}**, add {name} to another concept first, or delete {name}." | {kind}: as in CH48, "word" for a word. CH14 only where the title row carries it |
+| CH242 | the sentence of the take-out's panel, titled with CH48's title, for `firmware-membership` | "Firmware makes {name} an element of **{concept}**, and reinstalling firmware would make {name} an element of **{concept}** again. Only a change to the firmware takes {name} out of **{concept}**." | as CH236 |
+| CH243 | the same, for `author-claim` | "{author}'s letter makes {name} an element of **{concept}**, so the next read of that letter would make {name} an element of **{concept}** again." | {author}: as CH121 |
+| CH244 | the same, for `other-concept`, followed by "Remove {name} from {other}" (CH6) | "{name} is an element of **{concept}** through the set {set}, which the concept **{other}** reaches too. So taking {name} out of **{concept}** would take {name} out of **{other}** as well. Remove {name} from **{other}** instead, or change where {set} sits on the Sets tab of **{concept}**." | {other}: the concept the refusal names; {set}: the set it names |
 
 **First-version strings in Phase 2.** For a reader who sees change controls, four strings take these forms.
 

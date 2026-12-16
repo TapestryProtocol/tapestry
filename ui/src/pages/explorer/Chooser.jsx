@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { announceFloatingOpen, onOtherFloatingOpen } from '@tapestry/explorerFloating';
 import { boldWords } from './ChangeFailure';
+import { Button } from './ds/Button';
 import { useReadAll, IN, FAILED } from './readAll';
 import Skeleton from './Skeleton';
 
@@ -99,34 +100,65 @@ export function ChooserFrame({ label, name = null, disabled, buttonProps, card }
   );
 }
 
-function Choices({ conceptKey, conceptName, current, onChoose, onClose, onReadStatus }) {
-  const read = useReadAll(LIST, { concept: conceptKey, pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
+/**
+ * The floating card of a chooser whose caller reads its rows (story tapestry-explorer-change #19; ADR
+ * tapestry-explorer-change/0019 Decision 6): the filter box, a row for each row given that the filter keeps, its name,
+ * its note (such as "superset") and its key cut to 8 in mono, then the caption, or `nothingCaption(words)` when the
+ * filter keeps none. While the rows read, `readingCaption` over still bars; a failed read, `failedTitle` and "Try
+ * again" when `onTryAgain` is given.
+ */
+export function ChooserCard({ state, rows, current = null, rowKey = (r) => r.tapestryKey, rowName = nameOf, rowNote = null, caption = null, nothingCaption = null, readingCaption = null, failedTitle, onTryAgain = null, onChoose, onClose }) {
   const [filter, setFilter] = useState('');
-  const rows = useMemo(() => {
+  const kept = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    return read.rows.filter((r) => !q || nameOf(r).toLowerCase().includes(q));
-  }, [read.rows, filter]);
+    return (rows || []).filter((r) => !q || rowName(r).toLowerCase().includes(q));
+  }, [rows, filter, rowName]);
+  const nothing = state === IN && nothingCaption && filter.trim() !== '' && kept.length === 0;
   return (
-    <ChooserShell filter={filter} onFilter={setFilter} onClose={onClose} caption={boldWords(fill(WORDS.CH31, { concept: conceptName }))}>
-      {read.state === IN ? (
+    <ChooserShell filter={filter} onFilter={setFilter} onClose={onClose} caption={nothing ? nothingCaption(filter.trim()) : caption}>
+      {state === IN ? (
         <ul className="explorer-chooser-rows">
-          {rows.map((r) => (
-            <li key={r.tapestryKey}>
+          {kept.map((r) => (
+            <li key={rowKey(r)}>
               <button
                 type="button"
-                className={r.tapestryKey === current ? 'explorer-chooser-row explorer-chooser-row-current body-small' : 'explorer-chooser-row body-small'}
+                className={rowKey(r) === current ? 'explorer-chooser-row explorer-chooser-row-current body-small' : 'explorer-chooser-row body-small'}
                 onClick={() => onChoose(r)}
               >
-                <span>{nameOf(r)}</span>
-                <span className="mono explorer-chooser-key">{String(r.tapestryKey).slice(0, 8)}</span>
+                <span>{rowName(r)}</span>
+                {rowNote ? rowNote(r) : null}
+                <span className="mono explorer-chooser-key">{String(rowKey(r)).slice(0, 8)}</span>
               </button>
             </li>
           ))}
         </ul>
-      ) : read.state === FAILED ? (
-        <p className="body-small">{fill(WORDS.X43, { name: conceptName })}</p>
-      ) : <Skeleton />}
+      ) : state === FAILED ? (
+        <>
+          <p className="body-small">{failedTitle}</p>
+          {onTryAgain ? <Button variant="secondary" type="button" onClick={onTryAgain}>{WORDS.X33}</Button> : null}
+        </>
+      ) : (
+        <>
+          {readingCaption ? <p className="body-small">{readingCaption}</p> : null}
+          <Skeleton />
+        </>
+      )}
     </ChooserShell>
+  );
+}
+
+function Choices({ conceptKey, conceptName, current, onChoose, onClose, onReadStatus }) {
+  const read = useReadAll(LIST, { concept: conceptKey, pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
+  return (
+    <ChooserCard
+      state={read.state}
+      rows={read.rows}
+      current={current}
+      caption={boldWords(fill(WORDS.CH31, { concept: conceptName }))}
+      failedTitle={fill(WORDS.X43, { name: conceptName })}
+      onChoose={onChoose}
+      onClose={onClose}
+    />
   );
 }
 

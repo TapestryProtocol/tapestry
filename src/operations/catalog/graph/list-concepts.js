@@ -15,7 +15,9 @@
  * header's row alone, refused as graph list-elements refuses the same key (_conceptParts.js's conceptNode). Its
  * counts come from the shared walks: its sets and its properties from _conceptParts.js, and its elements from
  * _walk.js's count, the one graph list-elements gives. Its placement comes from _conceptParts.js's placementGraph and
- * placementOf: structure, whoever wrote it, read once for the page.
+ * placementOf: structure, whoever wrote it, read once for the page. With `takes`, each row says whether graph
+ * add-to-concept and graph create-element take elements into it as the concept, by _elements.js's addRefusalOf, the one
+ * definition their theConcept refuses by (story tapestry-explorer-change #19; ADR tapestry-explorer-change/0019 Decision 3).
  *
  * With `identity` (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011 Decision 1), each row also says
  * whose it is (reads.js's authorAs), whether it is firmware's or kept by the server for its name, its slug and key, and
@@ -32,6 +34,8 @@ const { countParts, placementGraph, placementOf, conceptNode, UNKNOWN_NODE, NOT_
 // Each row's description, by the rule graph describe-concept follows (ADR tapestry-explorer-read/0002 Decision 1).
 const { headersByKey, isFirmware } = require('./_concepts');
 const { nameKeyed } = require('../../../lib/conceptHeaderEdit');
+// Whether add-to-concept takes elements into a concept (ADR tapestry-explorer-change/0019 Decision 3).
+const { addRefusalOf } = require('./_elements');
 
 const READ = 'graph list-concepts';
 const KEY = new RegExp(KEY_PATTERN);
@@ -158,6 +162,7 @@ const CONCEPT = {
     description: { type: 'string', nullable: true, description: "The concept's description: its description tag, else its json tag's conceptHeader.description; null when it has none" },
     counts: COUNTS,
     placement: PLACEMENT,
+    takes: { type: 'boolean', description: "With takes: whether graph add-to-concept and graph create-element take elements into it as the concept; false for a concept keyed word or graphContext (reserved-key), one with no superset (no-superset), or one whose elements another operation makes (made-elsewhere)" },
     authorAs: { type: 'string', enum: ['assistant', 'owner', 'another', 'none'], description: "With identity: whose it is: the instance's assistant's, its owner's own key's, another author's, or no author's on record" },
     firmware: { type: 'boolean', description: 'With identity: whether it comes with the firmware' },
     nameKeyed: { type: 'boolean', description: 'With identity: whether the server finds it by its singular name, so its singular name may not change' },
@@ -181,12 +186,14 @@ module.exports = {
     '`concepts` holds the page, each concept as { tapestryKey, name, address, author, own, names, hasSuperset, description }. `names` is { singular, plural }: its names tag, else its json tag\'s conceptHeader.oNames, else the header\'s name for the singular, as graph describe-concept reads them; a form it holds nowhere is null. `hasSuperset` says whether the header points to a node labelled Superset through the class thread\'s initiation. With `identity`, it also carries `authorAs` (assistant, owner, another or none, by who its header records as its author), `firmware` (whether it comes with the firmware), `nameKeyed` (whether the server finds it by its singular name), `key` and `slug` (its concept key and slug), and `keyFollowsName` and `slugFollowsName` (whether its JSON holds no key, and whether it has no slug tag and no slug in its JSON, so a rename moves them). Its description is its description tag, else its json tag\'s conceptHeader.description, as graph describe-concept reads it; null when it has none or an empty one. With `counts`, it also carries { sets, properties, elements, leftOut }, and the answer says `counted`. `sets` counts every set the class thread reaches from the superset, to any depth, the superset included. `properties` counts every property node that reaches a primary property of the concept through property membership, to any depth, the primary property included; a field of the JSON schema with no property node counts for nothing. `elements` and `leftOut` are graph list-elements\' kept and leftOut for the concept. Sets and properties count whoever wrote them, and the point of view decides the elements. The counts go through every superset and every primary property a concept has, and take each node once. A node with no tapestryKey, or the placeholder {}, counts in none of the three.',
     "graph describe-concept gives a concept's properties by another rule. Its `properties` lists the nodes below the primary property, is null with two primary properties, leaves out a node under two parents or more than 32 levels down, and keeps a node keyed {}. This read's `properties` counts the primary property, counts through each of two primary properties, counts a node under two parents or more than 32 levels down, and leaves out a node keyed {}. GET /api/concept-graph/summaries counts the primary property alone.",
     "With `placement`, each concept also carries { reading, chain, steps }: where it sits under the concept word. A concept sits under another when its superset sits inside a set of the other, through the class threads. `reading` is is-word for the concept word itself; reaches-word when a chain of concepts above it reaches the word; outside when one stops short of it; under-none when no concept stands above it; no-superset for a header with no superset. `chain` lists the concepts above it, nearest first, each as { tapestryKey, name }: a chain that reaches the word when one does, with the fewest steps; otherwise the fewest steps to the first concept that sits under no other. Between chains of equal length the names decide, from A to Z, compared without case, then as written, then by tapestryKey. A chain names no concept twice, and a loop ends it. Where every concept above sits under another, only loops, the chain goes to the last concept the walk reached. `chain` is empty for is-word, under-none and no-superset. `steps` gives each concept of the chain its step, in the same order, as { superset, set }, each { tapestryKey, name }: the superset of the concept below and the node that holds it directly on a way up to a superset of the concept above that passes no other concept's superset. With several, the superset comes first, then the holder, each by name from A to Z without case, then as written, then by tapestryKey; a key or a name it cannot read is null. With placement, the answer also says `word`, the concept word's tapestryKey, or null when the graph has none. Placement is structure: it reads every author's headers and sets, whatever the point of view, and it reads no element.",
+    "With `takes`, each concept also carries `takes`, true or false: whether `graph add-to-concept` and `graph create-element` take elements into it as the concept. It is false for a concept keyed word or graphContext (`reserved-key`), one with no superset (`no-superset`), and one whose elements another operation makes (`made-elsewhere`), by the rule those writes refuse by; without `takes`, no row carries it.",
     "Up to `limit` concepts a page, by name from A to Z compared without case, then by the name as written, then by tapestryKey; a concept with no name comes last. A concept's name is its tapestryValue, else its name. Pass the answer's `cursor` to get the next page; it is null on the last. A cursor works only with the `concept`, the `counts`, the `placement`, the `identity` and the `pov` that gave it. A concept renamed between two pages can move: to a page already read, so it is missed, or to one still to come, so it shows twice. A concept that stands under the same name through every page is answered exactly once; one added between pages before the cursor is not answered, and one added after it is.",
   ].join('\n\n'),
   inputs: {
     concept: { schema: { type: 'string', pattern: KEY_PATTERN }, description: "A concept header's tapestryKey: answer that concept's row alone" },
     counts: { schema: { type: 'boolean', default: false }, description: "Add each concept's counts: its sets, its properties, and its elements from the point of view" },
     placement: { schema: { type: 'boolean', default: false }, description: 'Add where each concept sits under the concept word: its reading, its chain and its steps; the answer then says word' },
+    takes: { schema: { type: 'boolean', default: false }, description: 'Add whether graph add-to-concept and graph create-element take elements into each concept as the concept' },
     identity: { schema: { type: 'boolean', default: false }, description: "Add whose each concept is, whether it is firmware's or kept for its name, its slug and concept key, and whether each follows its singular name" },
     pov: R.POV_INPUT,
     limit: R.LIMIT_INPUT,
@@ -214,6 +221,7 @@ module.exports = {
     const concept = inputs.concept || null;
     const counts = inputs.counts === true;
     const placement = inputs.placement === true;
+    const takes = inputs.takes === true;
     const identity = inputs.identity === true;
     const limit = inputs.limit;
     if (!Number.isInteger(limit) || limit < 1) throw new Error(`graph list-concepts' limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
@@ -244,6 +252,7 @@ module.exports = {
       c.description = text(h && h.description);
       if (counts) c.counts = await countsOf(read, T, row.tapestryKey, R.trustParams(pov));
       if (placed) c.placement = placementOf(row.tapestryKey, placed);
+      if (takes) c.takes = addRefusalOf({ oKey: (h && h.oKey) || null, uuid: (h && h.uuid) || null, hasSuperset: c.hasSuperset }) === null;
       if (identity) {
         c.authorAs = R.authorAs(row.author, false).as;
         c.firmware = isFirmware(row.address);

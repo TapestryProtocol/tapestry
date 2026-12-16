@@ -173,8 +173,9 @@ test('LO1: the concept input is a tapestryKey, its schema list-elements\' concep
     process.stdout.write('RESULT:' + JSON.stringify(p && p.get ? (p.get.parameters || []).map((x) => x.name).sort() : null));
   `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp('list-concepts-one-docs-')) });
   const names = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
+  // ADR tapestry-explorer-change/0019 Decision 3 adds the opt-in input takes, which may stand beside these.
   // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decision 1) adds identity, the seventh.
-  assert(same(names, ['concept', 'counts', 'cursor', 'identity', 'limit', 'placement', 'pov']), `/docs gives seven query parameters, concept among them; got ${show(names)}`);
+  assert(same(Array.isArray(names) ? names.filter((n) => n !== 'takes') : names, ['concept', 'counts', 'cursor', 'identity', 'limit', 'placement', 'pov']), `/docs gives seven query parameters, concept among them, and takes may stand beside them; got ${show(names)}`);
 });
 
 test('LO2: with concept, the answer holds that header\'s row alone: custom nip with its names, description and hasSuperset; kept 1, leftOut 0, a null cursor', () => {
