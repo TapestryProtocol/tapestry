@@ -2974,9 +2974,10 @@
    Decision 12; design guide, "Renaming a concept" and "Deleting a concept"; RenameDeleteConcept.dc.html lines 33 to
    78). "Rename {concept}" and "Delete {concept}…" stand together at the right end of the title row, Rename first, and
    under 1024 px under the title at its left edge, the first one's words in line with it. The rename form stands where
-   the confirm card stands, in the same card: the card ground, a 1 px edge, --radius-2xl, 24 px padding, no wider than
-   prose, 16 px between its items. The blocked panel's reasons are 44 px rows under the red hairline, each with its
-   control at the right end, and under 1024 px the control falls under the reason. Tokens only, no motion. ── */
+   the confirm card stands, in the same card (the drawing's .card): the card ground, a 1 px edge, --radius-2xl and
+   --shadow-sm, 24 px padding, no wider than prose, 16 px between its items. The blocked panel's reasons are 44 px
+   rows under the red hairline, each with its control at the right end, and under 1024 px the control falls under the
+   reason. Tokens only, no motion. ── */
 .explorer .explorer-title-controls {
   display: flex;
   flex-wrap: wrap;
@@ -2993,6 +2994,7 @@
   gap: var(--space-4);
   margin: 0;
   border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-sm);
 }
 .explorer .explorer-rename-form h2,
 .explorer .explorer-rename-form p {

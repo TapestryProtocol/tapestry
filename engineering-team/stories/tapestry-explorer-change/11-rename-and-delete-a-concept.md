@@ -118,6 +118,8 @@ Small judgment calls made in Implementation (ADR 0011), one line each:
 - **The blocked panel's list fills the panel, and the panel is no wider than prose** (`.explorer-blocked-panel`, the drawing's `.rdc-panel`). Story 7's word panels, and a concept's other refusal panels, keep story 7's `max-width: none`.
 - **Renamed, the page reads again quietly:** the head stays drawn, only a concept's answer replaces the row, and a failed re-read changes nothing (Decision 6, step 3). Nothing changed (`unchanged`) reads nothing again.
 - **"Open the concepts of this graph" (CH291) is a link** to the Concepts page of the graph in view, and takes focus when the panel stands.
+- **ConfirmDelete's prop names are story 9's (sets).** Merging staging after review 1, the shared card takes `words` (DeleteControl, here CH13 filled), `listRows` (`conceptDeleteRows`) and `blockedLines`, which a concept gives as one element (ConceptBlocked's list) and a set as a list of lines. ADR 0011 Decision 8's `label`, `rows` and `blocked` are those. `refusedSentence` stays, with no counterpart in story 9.
+- **A blocked reason with no words still has its row** (review 1): CH54 with "Show the technical details" and the reason's code, so the panel lists every reason that blocks the delete, and never the operation's message.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0011-rename-and-delete-a-concept.md`

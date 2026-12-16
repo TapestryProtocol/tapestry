@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { conceptBlockedRows } from '@tapestry/explorerChange';
 import { WORDS, fill } from '@tapestry/explorerWords';
+import { TechnicalDetails } from './ChangeFailure';
 import { useTrailLinks } from './useTrail';
 
 /**
@@ -8,7 +9,8 @@ import { useTrailLinks } from './useTrail';
  * design guide, "Blocked"), drawn inside ConfirmDelete's failure panel in place of CH137's row. One row a reason, in the
  * dry run's order (explorerChange.conceptBlockedRows): its sentence, bold between "**", with {first} holding the first
  * one or two nodes it names, each a link to its page and joined by "and"; then, for elements and sets, the control that
- * opens the concept's Elements or Sets tab (CH294). ul.explorer-blocked-reasons is the drawing's .rdc-reasons.
+ * opens the concept's Elements or Sets tab (CH294). A reason the Explorer has no words for reads CH54 with "Show the
+ * technical details" and its code. ul.explorer-blocked-reasons is the drawing's .rdc-reasons.
  */
 
 const TABS = { elements: 0, sets: 1 };
@@ -35,7 +37,7 @@ export default function ConceptBlocked({ reasons, concept, conceptKey }) {
     <ul className="explorer-blocked-reasons">
       {rows.map((row, i) => (
         <li key={i} className="body-small">
-          <span>{sentence(row)}</span>
+          <span>{sentence(row)}{row.code ? <> <TechnicalDetails detail={row.code} /></> : null}</span>
           {row.control ? (
             <Link {...link({ concept: conceptKey, tab: row.control }, { name: concept })} className="explorer-text-control body-small">
               {fill(WORDS.CH294[TABS[row.control]], { concept })}

@@ -1211,7 +1211,8 @@ const BLOCKED = {
  * The blocked panel's rows (Decision 9): one a reason, in the dry run's order, as { template, values, first, control }.
  * first is the reason's first node for a count of one, else its first two, each { tapestryKey, name }, for the page to
  * link and join with "and"; control is elements or sets where the Explorer has a tab for the work, else null. claimed
- * reads CH124. A kind the Explorer has no words for has no row.
+ * reads CH124. A kind the Explorer has no words for still has its row, so the panel lists every reason that blocks the
+ * delete: CH54, with `code` (the reason's code, else its kind) for "Show the technical details", never its message.
  */
 function conceptBlockedRows(reasons, concept, WORDS) {
   const out = [];
@@ -1225,7 +1226,11 @@ function conceptBlockedRows(reasons, concept, WORDS) {
     });
     if (r.kind === 'letters') { out.push({ template: WORDS.CH124, values: { name: concept }, first, control: null }); continue; }
     const k = BLOCKED[r.kind];
-    if (!k) continue;
+    if (!k) {
+      const code = typeof r.code === 'string' && r.code !== '' ? r.code : typeof r.kind === 'string' && r.kind !== '' ? r.kind : 'unknown';
+      out.push({ template: WORDS.CH54, values: {}, first: [], control: null, code });
+      continue;
+    }
     const values = { concept, n: n.toLocaleString('en-US') };
     if (k.count) values.count = one ? WORDS[k.count[2]][k.count[3]] : fill(WORDS[k.count[0]][k.count[1]], { n: values.n });
     out.push({ template: WORDS[k.forms[0]][one ? k.forms[2] : k.forms[1]], values, first, control: k.control || null });
