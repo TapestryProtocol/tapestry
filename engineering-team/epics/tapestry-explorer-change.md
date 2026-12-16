@@ -28,6 +28,8 @@ Three of the Loom tasks change graph operations and draw no screen: A12.2 (`dele
 9. **Make a set, put it under another set, take it out, and delete an empty one** (Loom A12.11). Builds on stories 4, 7 and 8's shared pieces.
 10. **Move an element from one set of a concept to another** (Loom A12.12). Builds on stories 4, 8 and 9's shared pieces.
 15. **Make a concept** (Loom A12.6). Design addition approved 2026-12-15 (guide subsection "Making a concept", wireframe NewConcept); built, in review.
+17. **Add a field from a word** (Loom A12.8, part 2 of 2). Builds on story 20's edit form.
+20. **Edit a word: its name, description and fields, and a value from another concept** (Loom A12.8, part 1 of 2). Planned as story 10 on its branch, numbered 20 when staging's story 10 took that number.
 
 The owner split A12.5 into three stories at planning on 2026-12-14. Later Loom tasks each get their stories when they are picked up.
 

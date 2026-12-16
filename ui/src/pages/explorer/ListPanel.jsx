@@ -57,7 +57,7 @@ function normalizeFetchedRow(table, row, conceptKey) {
  * Left ListPanel (story tapestry-explorer-finish/1; ADR tapestry-explorer-finish/0001; design guide B14, B34).
  */
 export default function ListPanel({ onReadStatus, conceptNames = EMPTY_NAMES }) {
-  const { listSource, page, getSnapshot, closeList, layoutMode } = usePanels();
+  const { listSource, page, getSnapshot, closeList, layoutMode, renames } = usePanels();
   const filterId = useId();
   const snapshot = useMemo(() => getSnapshot(listSource), [getSnapshot, listSource]);
 
@@ -123,7 +123,11 @@ export default function ListPanel({ onReadStatus, conceptNames = EMPTY_NAMES }) 
   const filterIdx = { concepts: 0, nodes: 1, core: 1, elements: 2, sets: 3, properties: 4, relationships: 5 }[listSource.table];
   const filterLabel = filterIdx !== undefined ? WORDS.X79[filterIdx] : regionLabel;
 
-  const sliced = sliceListRows(fetchState.rows, filterText, listPage);
+  // A word renamed on its page shows its new name here at once (ADR tapestry-explorer-change/0020 Decision 7).
+  const rows = renames && renames.size
+    ? fetchState.rows.map((r) => (r && !r.relationship && renames.has(r.rowKey) ? { ...r, name: renames.get(r.rowKey), lines: [renames.get(r.rowKey)] } : r))
+    : fetchState.rows;
+  const sliced = sliceListRows(rows, filterText, listPage);
   const cls = ['explorer-card', 'explorer-list-panel', layoutMode.listFloat && 'explorer-panel-floating'].filter(Boolean).join(' ');
 
   return (
