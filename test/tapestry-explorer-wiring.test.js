@@ -85,6 +85,8 @@
  * fails and names those four, which no Explorer file names yet; the other tests pass.
  * Story tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018) adds add-property and remove-property to S4's
  * addresses (update-property is there since change #6). Added during implementation: Test Design left them out.
+ * Story tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016 Decision 8) adds enumerate and unenumerate.
+ * Added during implementation: Test Design left them out.
  * Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009) adds list-set-links, create-set, link-set,
  * unlink-set and delete-set to S4's addresses. EXPECTED NOW (change #9, pre-implementation): S4's address test fails
  * and names those five, which no Explorer file names yet; the other tests pass.
@@ -188,6 +190,9 @@ const ADDRESSES = [
   // row's card update-property (listed above), and the confirm card remove-property's dry run and the removal, each
   // through useChange.js (WRITER).
   '/api/tapestry/graph/add-property', '/api/tapestry/graph/remove-property',
+  // Story tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016 Decision 8): a row's values control sends
+  // enumerate and unenumerate through useChange.js (WRITER); the chooser's read, list-concepts, is listed above.
+  '/api/tapestry/graph/enumerate', '/api/tapestry/graph/unenumerate',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.

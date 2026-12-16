@@ -381,7 +381,7 @@ test('VC14 [Decision 4, "The row"]: list-concepts\' CONCEPT requires asSource, a
   const a = C.properties.asSource;
   const wrong = [];
   if (!(C.required || []).includes('asSource')) wrong.push('CONCEPT.required has asSource');
-  if (!a || a.type !== 'string' || a.nullable !== true || show(a.enum) !== show(['reserved-source', 'no-superset'])) wrong.push(`asSource: a nullable string, enum [reserved-source, no-superset]; got ${show(a)}`);
+  if (!a || a.type !== 'string' || a.nullable !== true || show(a.enum) !== show(['reserved-source', 'no-superset', null])) wrong.push(`asSource: a nullable string, enum [reserved-source, no-superset, null] (ajv 8 wants null listed in a nullable field's enum, as adopt and list-set-links do); got ${show(a)}`);
   else if (a.description !== 'null when graph enumerate takes this concept as a source; else the refusal it gives: reserved-source or no-superset') wrong.push(`asSource's description is the ADR's; got ${show(a.description)}`);
   const para = String(decl.description).split('\n\n').find((x) => x.startsWith('`concepts` holds the page')) || '';
   if (!/asSource/.test(para)) wrong.push(`the description's concepts paragraph names asSource; got ${show(para.slice(0, 200))}`);

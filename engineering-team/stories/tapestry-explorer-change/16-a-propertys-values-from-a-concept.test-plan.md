@@ -292,3 +292,16 @@ $ node test/tapestry-explorer-change-lib.test.js   (CW11 and CW12; the other 53 
 ## Owner approval
 
 Approved by the owner on 2026-12-15: the plan, the four exact-key test edits (DC5, LC4, LC13, LO2), and no link to the Elements tab (CH209) when the count is 0.
+
+## Changed during implementation
+
+After the build (`59815d973`), four test lines contradicted the ADR or the approved words. The Tester judged each; the Implementer was right in all four, and the tests changed, not the code.
+
+| Test | What it said | Why it was wrong | Now |
+|---|---|---|---|
+| VC14 (`test/operations/graph/values-from-a-concept.test.js`) | `asSource`'s enum is exactly `['reserved-source', 'no-superset']` | Under ajv 8 a nullable field's enum must list `null`, as `adopt`'s `path` and `list-set-links`' `parentRefused` and `deleteRefused` do; without it list-concepts' answer check (LC17, LO13) rejects every row whose `asSource` is null | the enum is `['reserved-source', 'no-superset', null]` |
+| VP6 (`test/tapestry-explorer-values.test.js`) | "never CH187": the toast must not hold the first 12 characters of CH187 filled | CH208's form for n starts with the same words ("2 elements of dog hold…" beside "2 elements of dog no longer fit…"), so the right toast failed | the toast holds none of CH187's three forms in full |
+| LP7 (`test/operations/graph/list-concepts-placement.test.js`) | a row's keys, exactly, without `asSource` | ADR 0016 Decision 4 gives every row `asSource`; Test Design missed this exact-key list | `ROW_KEYS` gains `asSource` |
+| S4 (`test/tapestry-explorer-wiring.test.js`) | the Explorer's addresses, without enumerate and unenumerate | ADR 0016 Decision 8 has the Properties tab send both through `useChange.js`; Test Design missed the allowlist | `ADDRESSES` gains `/api/tapestry/graph/enumerate` and `/api/tapestry/graph/unenumerate` |
+
+VL11 still fails, as planned: `editRows` (story 20) is not on this branch until staging is merged.

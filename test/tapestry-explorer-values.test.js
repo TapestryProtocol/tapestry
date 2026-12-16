@@ -1359,7 +1359,8 @@ test('VP6: choosing coat color: CH204 inert while it goes, one POST { property, 
         const see = linkNamed(t, W().CH34);
         if (!see || order(p.env.tree, link) > order(p.env.tree, see)) wrong.push(`CH209 before "${W().CH34}"`);
       }
-      if (t && toastWords(t).includes(said(W().CH187[0], { n: count, concept: 'dog' }).slice(0, 12))) wrong.push('never CH187: the schema did not change');
+      // Each of CH187's forms in full: a prefix such as "2 elements o" is CH208's too (fixed after the build).
+      if (t && W().CH187.some((form) => toastWords(t).includes(said(form, { n: count.toLocaleString('en-US'), concept: 'dog' })))) wrong.push('never CH187: the schema did not change');
       assert(wrong.length === 0, `VP6 (${count}${beyond ? ', beyond' : ''}; story AC3; ADR 0016 Decision 8; owner decision 4): ${wrong.join('; ')}`);
     });
   }
