@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import {
   PAGE_SIZE, FILTER_FROM, GO_TO_FROM, arrange, totalLine, heldView, goToPage, openBox, typeInBox, boxFollows, typeCounts,
@@ -69,6 +69,12 @@ import Parts from './Parts';
  *   paged        for a table that reads by page: { total, matched, page, pages, start, end, reading, asked: { a, b } }
  *                (explorerNodes.js's pagedOf)
  *   totalTail    text that follows the total line, except X77
+ *   rowEnd       { className, cell(row) }: a last cell of each row, after "Preview", with that class, such as a set's
+ *                controls (tapestry-explorer-change #9; ADR tapestry-explorer-change/0009 Decision 3). The head row
+ *                then has an empty last heading too
+ *   rowAfter     (row, colSpan) => a row of its own under the row, or null, such as a set's card
+ *   tableClass   a class the table takes beside its own
+ * A table that passes none of the three draws as before.
  */
 
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
@@ -228,7 +234,7 @@ function totalText(line, noun) {
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
   measure = overflows, address, paged = null, totalTail = '', totalOverride = null, choicesNote = null, holdChoice = false, onShown = null,
-  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey,
+  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null,
 }) {
   const filterId = useId();
   const filterInput = useRef(null);
@@ -367,19 +373,20 @@ export default function ExplorerTable({
       ) : (
         <>
           <div ref={scrollBox} className="explorer-scroll">
-            <table className={['explorer-table', anyDescribed && 'explorer-table-described', wide && 'explorer-table-wide'].filter(Boolean).join(' ')}>
+            <table className={['explorer-table', anyDescribed && 'explorer-table-described', wide && 'explorer-table-wide', tableClass].filter(Boolean).join(' ')}>
               <thead>
                 <tr>
                   {columns.map((c, i) => (
                     <Heading key={c.key} column={c} view={view} inset={i === 0 && anyDescribed} onSort={() => sortBy(c.key)} />
                   ))}
                   {onPreview && <th scope="col" className="caption explorer-col-preview" />}
+                  {rowEnd && <th scope="col" className="caption explorer-col-controls" />}
                 </tr>
               </thead>
               <tbody>
                 {arranged.rows.map((row) => {
                   const selected = selectedKey && previewKey(row) === selectedKey;
-                  return (
+                  const tr = (
                     <tr key={rowKey(row)} className={selected ? 'explorer-row-selected' : undefined}>
                       <NameCell row={row} column={columns[0]} name={rowName(row)} description={describe(row)} anyDescribed={anyDescribed} measure={measure} />
                       {columns.slice(1).map((c) => (
@@ -399,7 +406,15 @@ export default function ExplorerTable({
                           )}
                         </td>
                       )}
+                      {rowEnd && <td className={`body-small explorer-cell-control ${rowEnd.className}`}>{rowEnd.cell(row)}</td>}
                     </tr>
+                  );
+                  if (!rowAfter) return tr;
+                  return (
+                    <Fragment key={rowKey(row)}>
+                      {tr}
+                      {rowAfter(row, columns.length + (onPreview ? 1 : 0) + (rowEnd ? 1 : 0))}
+                    </Fragment>
                   );
                 })}
               </tbody>

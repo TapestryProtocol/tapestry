@@ -68,10 +68,11 @@ const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-
  * already held); relays, each relay's answer; and raced: true when the node held a newer letter another export sent,
  * or a letter no export sent, so it was left as it was (story graph-operations-first-slice #34, ADR
  * graph-operations-first-slice/0034 Decision 8, Amendment 2 item 1, Amendment 3 items 1 and 2).
- * A misfit an add-to-concept or an update-node let through with tolerate is misfit-tolerated, one for each finding,
- * adding node, concept, rule and problems, each { path, message } (story dlist-watchlist #1, ADR dlist-watchlist/0001
- * Decision 6; story dlist-watchlist #2, ADR dlist-watchlist/0002 Decision 9). An update-node's field-changed for a node
- * kept beside adds property, tapestryOwnSections, where the owner's section it changed is kept.
+ * A misfit a create-element, an add-to-concept or an update-node let through with tolerate is misfit-tolerated, one
+ * for each finding, adding node, concept, rule and problems, each { path, message } (story dlist-watchlist #1, ADR
+ * dlist-watchlist/0001 Decision 6; story dlist-watchlist #2, ADR dlist-watchlist/0002 Decision 9; story dlist-watchlist
+ * #6, ADR dlist-watchlist/0006 Decision 5). An update-node's field-changed for a node kept beside adds property,
+ * tapestryOwnSections, where the owner's section it changed is kept.
  * An adoption's is item-adopted, after the changes of the writes it made, adding item (its address or id), author,
  * concept, path (own-element or item), tolerated, element, externalSource and reused (story dlist-watchlist #4, ADR
  * dlist-watchlist/0004 Decision 7.7).
