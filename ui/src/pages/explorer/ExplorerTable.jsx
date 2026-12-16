@@ -75,6 +75,11 @@ import Parts from './Parts';
  *   rowAfter     (row, colSpan) => a row of its own under the row, or null, such as a set's card
  *   tableClass   a class the table takes beside its own
  * A table that passes none of the three draws as before.
+ *
+ * A Properties table a writer sees (story tapestry-explorer-change #18; ADR tapestry-explorer-change/0018 Decision 6)
+ * adds two, each off by default: a column's `className`, added to its heading and to each of its cells, the name cell
+ * included; and the name cell's control padding (explorer-cell-control) where the column's control(row) holds, as a
+ * cell's. Its cards come through rowAfter, as a set's do.
  */
 
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
@@ -117,7 +122,7 @@ function sortState(column, view) {
 }
 
 function Heading({ column, view, onSort, inset }) {
-  const classes = ['caption', column.numeric ? 'explorer-num' : '', inset ? 'explorer-inset' : ''].filter(Boolean).join(' ');
+  const classes = ['caption', column.numeric ? 'explorer-num' : '', inset ? 'explorer-inset' : '', column.className || ''].filter(Boolean).join(' ');
   const words = column.label || column.term;
   if (column.sortable === false) {
     return (
@@ -165,7 +170,7 @@ function NameCell({ row, column, name, description, anyDescribed, measure }) {
     return () => watch.disconnect();
   }, [open, full, description, measure]);
   return (
-    <th scope="row" className="body-small explorer-name">
+    <th scope="row" className={['body-small explorer-name', column.className, column.control && column.control(row) && 'explorer-cell-control'].filter(Boolean).join(' ')}>
       <span className="explorer-name-line">
         {description !== null && (
           <button
@@ -390,7 +395,7 @@ export default function ExplorerTable({
                     <tr key={rowKey(row)} className={selected ? 'explorer-row-selected' : undefined}>
                       <NameCell row={row} column={columns[0]} name={rowName(row)} description={describe(row)} anyDescribed={anyDescribed} measure={measure} />
                       {columns.slice(1).map((c) => (
-                        <td key={c.key} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line', c.control && c.control(row) && 'explorer-cell-control'].filter(Boolean).join(' ')}>{c.cell(row)}</td>
+                        <td key={c.key} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line', c.control && c.control(row) && 'explorer-cell-control', c.className].filter(Boolean).join(' ')}>{c.cell(row)}</td>
                       ))}
                       {onPreview && (
                         <td className="body-small explorer-cell-control explorer-cell-preview">

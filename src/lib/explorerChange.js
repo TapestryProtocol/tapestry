@@ -76,6 +76,23 @@
  *   badNameLine(input, reason, n, WORDS)        CH154's line for bad-name, by the operation's own reason: { line, known }
  * and answerOf passes a refused answer's `input` (text) and `holder` (key-in-use's concept), never its error.
  *
+ * Story tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018 Decisions 3, 5 and 7 to 11) adds a concept's
+ * properties:
+ *   propertiesWriter({ role, authorAs, firmware }) none, not-own, firmware or controls, in update-property's order
+ *   propertyRows(rows, facts)                   each list-properties row's model, by tapestryKey: { primary, change,
+ *                                               remove, locked, current, enumerates }
+ *   theirsLine(rows, WORDS)                     CH164 for the rows another author made, or null
+ *   addInputs(values, concept)                  what the form of a new property sends
+ *   changeInputs(current, values)               what a change card sends: the property and only what differs
+ *   confirmRows(data, WORDS)                    the confirm card from remove-property's dry run: { rows, more, held }
+ *   propertyFailure(answer, place, ctx, WORDS)  where a refusal stands and its words: { title, sentence, field, line,
+ *                                               tryAgain, details, reread }
+ *   propertyToast(outcome, data, ctx, WORDS)    the toast: { template, name, values, change, tick, fails }
+ *   failsAddress(path)                          an Elements tab address with choice=fails, every other part kept
+ *   oneForm(short, full)                        a form for one that the words file writes short, ending "…", read
+ *                                               whole from the form for many at the same word (CH178, CH183)
+ * and answerOf passes a refused answer's `node` ({ tapestryKey, name, author }), the node the refusal names.
+ *
  * Story tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019 Decisions 1, 4, 6 and 8 to 10) adds placing a word
  * in a concept and taking it out of one:
  *   RESERVED_KEYS                               the concept keys the membership operations refuse, _elements.js's copied
@@ -255,7 +272,7 @@ const GATE_CODES = ['sign-in-required', 'not-allowed'];
 
 /**
  * { kind: 'done', data } | { kind: 'gate', status } | { kind: 'fields', code, problems } | { kind: 'held' } |
- * { kind: 'unreached' } | { kind: 'refused', code, input?, holder?, concepts? }. No kind carries the operation's error text. A
+ * { kind: 'unreached' } | { kind: 'refused', code, input?, holder?, node?, concepts? }. No kind carries the operation's error text. A
  * refusal's `input` is passed when it is text, and `holder` ({ tapestryKey, name, key }) when it is an object (ADR
  * tapestry-explorer-change/0015 Decision 4).
  */
@@ -277,6 +294,10 @@ function answerOf(status, body, networkError) {
   if (b && typeof b.input === 'string') refused.input = b.input;
   if (b && isObject(b.step) && Number.isInteger(b.step.index) && typeof b.step.op === 'string') refused.step = { index: b.step.index, op: b.step.op };
   if (b && isObject(b.holder)) refused.holder = { tapestryKey: b.holder.tapestryKey, name: b.holder.name, key: b.holder.key };
+  // not-own-node and marked-field name the node they stopped at (ADR tapestry-explorer-change/0018 Decision 3).
+  if (b && isObject(b.node) && typeof b.node.tapestryKey === 'string') {
+    refused.node = { tapestryKey: b.node.tapestryKey, name: typeof b.node.name === 'string' ? b.node.name : null, author: typeof b.node.author === 'string' ? b.node.author : null };
+  }
   // A take-out's refusals keep whose claim it is (author) and the concept and set that reach the word too (other, via),
   // each as { tapestryKey, name } (ADR 0019 Decision 4).
   if (b && typeof b.author === 'string') refused.author = b.author;
@@ -1085,6 +1106,66 @@ function badNameLine(input, reason, n, WORDS) {
   return { line: fill(WORDS.CH154[4], v), known: false };
 }
 
+// ── a concept's properties (story tapestry-explorer-change #18; ADR tapestry-explorer-change/0018) ──
+
+/**
+ * Who sees what on the Properties card (Decision 5), in update-property's own order: none for a reader who may not
+ * write or an author not known yet, none for no author on record (CH163 has none to name), not-own for the owner's
+ * key or another author's (CH163), firmware (CH162), else controls.
+ */
+function propertiesWriter({ role, authorAs, firmware } = {}) {
+  if (!canChange('owner-and-admins', role) || authorAs === null || authorAs === undefined) return 'none';
+  if (authorAs === 'none') return 'none';
+  if (authorAs === 'owner' || authorAs === 'another') return 'not-own';
+  if (firmware === true) return 'firmware';
+  return 'controls';
+}
+
+/** The JSON Schema's piece at a property's path, under the concept's section, or null. */
+function schemaAt(facts, path) {
+  const doc = isObject(facts.schema) && isObject(facts.schema.document) ? facts.schema.document : null;
+  const key = isObject(facts.concept) ? facts.concept.key : null;
+  let at = doc && isObject(doc.properties) && key ? doc.properties[key] : null;
+  for (const seg of path) {
+    if (!isObject(at) || !isObject(at.properties)) return null;
+    at = at.properties[seg];
+  }
+  return isObject(at) ? at : null;
+}
+
+const samePrefix = (path, prefix) => prefix.every((s, i) => path[i] === s);
+
+/**
+ * Each list-properties row's model, by tapestryKey (Decision 5). The primary property, another author's node and a row
+ * the writes' tree does not hold have no controls; a marked field has change alone. `locked` is { why: 'group', n } for
+ * a group with n properties directly under it, { why: 'marked' } for a marked field, else null. `current` is what a
+ * change card opens with. With no facts no row has a control.
+ */
+function propertyRows(rows, facts) {
+  const f = isObject(facts) ? facts : null;
+  const known = f && Array.isArray(f.properties) ? f.properties.filter(isObject) : [];
+  const out = {};
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!isObject(row) || typeof row.tapestryKey !== 'string') continue;
+    const model = { tapestryKey: row.tapestryKey, primary: row.primary === true, change: false, remove: false, locked: null, current: null, enumerates: null };
+    out[row.tapestryKey] = model;
+    if (!f || model.primary || row.own === false) continue;
+    const p = known.find((x) => x.property === row.tapestryKey);
+    if (!p) continue;
+    const path = Array.isArray(p.path) ? p.path : [];
+    const under = known.filter((x) => Array.isArray(x.path) && x.path.length === path.length + 1 && samePrefix(x.path, path)).length;
+    const piece = schemaAt(f, path);
+    const itemsType = piece && isObject(piece.items) && typeof piece.items.type === 'string' ? piece.items.type : null;
+    model.change = true;
+    model.remove = !p.marked;
+    if (p.marked) model.locked = { why: 'marked' };
+    else if (p.type === 'object' && under > 0) model.locked = { why: 'group', n: under };
+    model.current = { property: row.tapestryKey, type: p.type, itemsType, required: p.required === true, description: typeof p.description === 'string' ? p.description : null };
+    model.enumerates = p.enumerates === undefined ? null : p.enumerates;
+  }
+  return out;
+}
+
 // ── placing a word in a concept, and taking it out (story tapestry-explorer-change #19; ADR
 // tapestry-explorer-change/0019 Decisions 1, 4, 6 and 8 to 10) ──
 
@@ -1586,6 +1667,137 @@ function moveControls(concepts, answer, gone) {
   return out;
 }
 
+/** CH164 for the rows another author made: its first form for one, its key cut to 8; its second for more; else null. */
+function theirsLine(rows, WORDS) {
+  const theirs = (Array.isArray(rows) ? rows : []).filter((r) => isObject(r) && r.own === false);
+  if (!theirs.length) return null;
+  if (theirs.length === 1) return fill(WORDS.CH164[0], { author: cut8(theirs[0].author), property: theirs[0].name });
+  return fill(WORDS.CH164[1], { properties: theirs.map((r) => r.name).join(' and ') });
+}
+
+/**
+ * What the form of a new property sends (Decision 7): concept, the name as typed, type and required always; a
+ * description only when not blank once trimmed; parent only for a group chosen; the items' type only for a list.
+ */
+function addInputs(values, concept) {
+  const v = isObject(values) ? values : {};
+  const out = { concept, name: v.name, type: v.type, required: v.required === true };
+  const description = typeof v.description === 'string' ? v.description.trim() : '';
+  if (description) out.description = description;
+  if (typeof v.parent === 'string' && v.parent) out.parent = v.parent;
+  if (v.type === 'array') out.schema = { items: { type: v.itemsType || 'string' } };
+  return out;
+}
+
+/**
+ * What a change card sends (Decision 8): the property, then only what differs from `current`. A list's item type goes
+ * when the type becomes a list or the item type differs; { items: null } when it stops being a list. An emptied
+ * description is sent empty, which takes it out.
+ */
+function changeInputs(current, values) {
+  const c = isObject(current) ? current : {};
+  const v = isObject(values) ? values : {};
+  const out = { property: c.property };
+  if (v.type !== c.type) out.type = v.type;
+  const wasList = c.type === 'array';
+  if (v.type === 'array' && (!wasList || v.itemsType !== c.itemsType)) out.schema = { items: { type: v.itemsType } };
+  else if (wasList && v.type !== 'array') out.schema = { items: null };
+  if (v.required !== c.required) out.required = v.required === true;
+  const description = typeof v.description === 'string' ? v.description.trim() : '';
+  if (description !== (c.description || '')) out.description = description;
+  return out;
+}
+
+/**
+ * The confirm card from remove-property's dry run (Decision 9): every removed entry after the first as { name,
+ * parent }, ten at most, `more` the rest (CH57), and `held` the elements that still hold a value there.
+ */
+function confirmRows(data) {
+  const d = isObject(data) ? data : {};
+  const all = (Array.isArray(d.removed) ? d.removed : []).slice(1).filter(isObject)
+    .map((r) => ({ name: r.field, parent: Array.isArray(r.path) && r.path.length > 1 ? r.path[r.path.length - 2] : null }));
+  const rows = all.slice(0, DELETE_ROWS_SHOWN);
+  const hold = isObject(d.elements) && isObject(d.elements.stillHold) ? Number(d.elements.stillHold.count) : 0;
+  return { rows, more: all.length - rows.length, held: Number.isFinite(hold) ? hold : 0 };
+}
+
+/** A form for one the words file writes short, ending "…": the short form, then the form for many after its last word. */
+function oneForm(short, full) {
+  const s = String(short).replace(/\s*(…|\.\.\.)$/, '');
+  const word = s.slice(s.lastIndexOf(' ') + 1);
+  const i = String(full).indexOf(`, ${word} `);
+  return i < 0 ? String(short) : `${s} ${String(full).slice(i + word.length + 3)}`;
+}
+
+/**
+ * Where a refusal stands and its words (Decision 10). `place` is add, change or delete; ctx is { property, concept,
+ * place } with `place` CH194's {place}. bad-name and name-in-use stand under Name and bad-description under
+ * Description (`field`, `line`); every other answer is a panel under the place's title, or CH43 for a code the
+ * Explorer has no sentence for (CH50's title on the confirm card). A null `sentence` leaves ChangeFailure its own:
+ * CH52 with "Try again", or CH54 with the code under "Show the technical details". `reread` is true for a refusal
+ * the same press would meet again, so the reads run again.
+ */
+function propertyFailure(answer, place, ctx, WORDS) {
+  const a = isObject(answer) ? answer : {};
+  const c = isObject(ctx) ? ctx : {};
+  const property = c.property;
+  const concept = c.concept;
+  const titles = { add: fill(WORDS.CH189, { property }), change: fill(WORDS.CH190, { property }), delete: fill(WORDS.CH50[0], { name: property }) };
+  const title = titles[place] || titles.change;
+  const out = { title, sentence: null, field: null, line: null, tryAgain: false, details: null, reread: false };
+  const under = (field, line) => ({ ...out, title: null, field, line });
+  if (a.kind === 'held') return { ...out, sentence: fill(WORDS.CH47[0], { concept }) };
+  if (a.kind === 'unreached') return { ...out, tryAgain: true };
+  if (a.kind !== 'refused') return { ...out, title: place === 'delete' ? title : WORDS.CH43, sentence: WORDS.CH54 };
+  if (a.code === 'bad-name' && place === 'add') return under('name', WORDS.CH193);
+  if (a.code === 'name-in-use' && place === 'add') return under('name', fill(WORDS.CH194, { concept, property, place: c.place || '' }));
+  if (a.code === 'bad-description' && place !== 'delete') return under('description', WORDS.CH109);
+  if (a.code === 'has-properties') return { ...out, sentence: fill(WORDS.CH191, { property }) };
+  const node = isObject(a.node) ? a.node : null;
+  if (a.code === 'marked-field') return { ...out, sentence: fill(WORDS.CH192, { property: node && node.name ? node.name : property, concept }), reread: true };
+  if (a.code === 'not-own-node') {
+    if (node && node.name && node.author) return { ...out, sentence: fill(WORDS.CH51, { name: node.name, 'public key': cut8(node.author) }), reread: true };
+    return { ...out, sentence: WORDS.CH54, reread: true };
+  }
+  return { ...out, title: place === 'delete' ? title : WORDS.CH43, details: a.code || 'unknown' };
+}
+
+const TOASTS = {
+  added: ['CH174', true], 'already-exists': ['CH175', false], updated: ['CH180', true], unchanged: ['CH181', false],
+  removed: ['CH185', true], 'already-gone': ['CH186', false],
+};
+
+/**
+ * The toast after a change of a property (Decision 11): its sentence by outcome, then, after added, updated or removed
+ * with elements that stopped fitting, CH187 in its form for n, one or "at least" (`fails` true: the page adds CH188's
+ * link). `change` is the entry "See the change" opens, on the outcomes that record one; `tick` is false on the others.
+ */
+function propertyToast(outcome, data, ctx, WORDS) {
+  const d = isObject(data) ? data : {};
+  const c = isObject(ctx) ? ctx : {};
+  const [id, tick] = TOASTS[outcome] || TOASTS.unchanged;
+  let template = WORDS[id];
+  let n = 0;
+  const stopped = tick && isObject(d.elements) && isObject(d.elements.stoppedFitting) ? Number(d.elements.stoppedFitting.count) : 0;
+  if (stopped > 0) {
+    n = stopped;
+    template = `${template} ${WORDS.CH187[d.elements.beyond === true ? 2 : n === 1 ? 1 : 0]}`;
+  }
+  return { template, name: c.property, values: { property: c.property, concept: c.concept, n: n.toLocaleString('en-US') }, change: tick ? changeOf(d) : null, tick, fails: n > 0 };
+}
+
+/** An Elements tab address with choice=fails, every other part of it (graph, route) kept (Decision 11, CH188). */
+function failsAddress(path) {
+  const s = String(path || '');
+  const h = s.indexOf('#');
+  const hash = h < 0 ? '' : s.slice(h);
+  const base = h < 0 ? s : s.slice(0, h);
+  const q = base.indexOf('?');
+  const params = new URLSearchParams(q < 0 ? '' : base.slice(q + 1));
+  params.set('choice', 'fails');
+  return `${q < 0 ? base : base.slice(0, q)}?${params.toString()}${hash}`;
+}
+
 /**
  * move-element's answer, as answerOf gives it, in the card's terms (Decision 5): moved with its change entry, same for
  * already-moved, gate, held with its concepts, unreached, or refused with its code and input. Never the operation's words.
@@ -1624,6 +1836,7 @@ function moveSentence(outcome, fills, WORDS) {
 }
 
 module.exports = {
+  propertiesWriter, propertyRows, theirsLine, addInputs, changeInputs, confirmRows, oneForm, propertyFailure, propertyToast, failsAddress,
   canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
   descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
   deleteAsks, deleteShown, deleteRows, DELETE_ROWS_SHOWN, blockedFills, deleteOutcome,

@@ -83,6 +83,8 @@
  * Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008) adds list-relationship-types, add-relationship,
  * remove-relationship and batch to S4's addresses. EXPECTED NOW (change #8, pre-implementation): S4's address test
  * fails and names those four, which no Explorer file names yet; the other tests pass.
+ * Story tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018) adds add-property and remove-property to S4's
+ * addresses (update-property is there since change #6). Added during implementation: Test Design left them out.
  * Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009) adds list-set-links, create-set, link-set,
  * unlink-set and delete-set to S4's addresses. EXPECTED NOW (change #9, pre-implementation): S4's address test fails
  * and names those five, which no Explorer file names yet; the other tests pass.
@@ -184,6 +186,11 @@ const ADDRESSES = [
   // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decisions 5 and 8): "New concept" on the whole
   // graph's Concepts table sends create-concept, through useChange.js (WRITER); its box reads lookup-name, listed above.
   '/api/tapestry/graph/create-concept',
+  // Story tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018 Decisions 4, 7 and 9): a concept's Properties
+  // tab reads list-properties, describe-concept and describe-properties (listed above); its form sends add-property, a
+  // row's card update-property (listed above), and the confirm card remove-property's dry run and the removal, each
+  // through useChange.js (WRITER).
+  '/api/tapestry/graph/add-property', '/api/tapestry/graph/remove-property',
   // Story tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019 Decisions 6, 7 and 9): a word's card "Concepts
   // {name} is an element of" sends add-to-concept (listed above) and remove-from-concept through useChange.js (WRITER);
   // its reads, list-concepts with takes, list-sets, describe-concept and list-node-concepts, are listed above.
