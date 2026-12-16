@@ -71,7 +71,8 @@ const READINGS = ['is-word', 'reaches-word', 'outside', 'under-none', 'no-supers
 const ANSWER_KEYS = ['concepts', 'counted', 'cursor', 'kept', 'leftOut', 'pov'];
 // Story #3: every row carries names and hasSuperset; with placement the answer carries word, and placement steps
 // (ADR tapestry-explorer-read/0003 Decision 1). test/operations/graph/list-concepts-one.test.js tests each.
-const ROW_KEYS = ['address', 'author', 'description', 'hasSuperset', 'name', 'names', 'own', 'tapestryKey'];
+// Story tapestry-explorer-change #16 adds asSource (ADR tapestry-explorer-change/0016 Decision 4).
+const ROW_KEYS = ['address', 'asSource', 'author', 'description', 'hasSuperset', 'name', 'names', 'own', 'tapestryKey'];
 /** A placement's reading and chain, the parts story #2 pins; story #3's steps are list-concepts-one.test.js's. */
 const readChain = (p) => (p ? { reading: p.reading, chain: p.chain } : p);
 

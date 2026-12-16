@@ -25,9 +25,14 @@ const nameOf = (row) => (typeof row.name === 'string' && row.name !== '' ? row.n
  * 5): the filter box (CH30), what the chooser lists, and its caption. Esc closes it and goes no further, so a form
  * around it stays open; Enter in the filter box only filters, since a browser would otherwise submit the form around it
  * (review 1 of story #4, blocking 1).
+ *
+ * `inline` (story tapestry-explorer-change #16; ADR tapestry-explorer-change/0016 Decision 7) draws it as a card's
+ * content rather than floating, .explorer-chooser-inline, and puts focus in the filter box as it opens.
  */
-export function ChooserShell({ filter, onFilter, onClose, caption = null, children }) {
+export function ChooserShell({ filter, onFilter, onClose, caption = null, inline = false, children }) {
   const filterId = useId();
+  const box = useRef(null);
+  useEffect(() => { if (inline && box.current) box.current.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onKeyDown = (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
   };
@@ -35,9 +40,9 @@ export function ChooserShell({ filter, onFilter, onClose, caption = null, childr
     if (e.key === 'Enter') e.preventDefault();
   };
   return (
-    <div className="explorer-chooser" onKeyDown={onKeyDown}>
+    <div className={inline ? 'explorer-chooser explorer-chooser-inline' : 'explorer-chooser'} onKeyDown={onKeyDown}>
       <label htmlFor={filterId} className="body-small explorer-chooser-label">{WORDS.CH30}</label>
-      <input id={filterId} className="explorer-input" value={filter} onChange={(e) => onFilter(e.target.value)} onKeyDown={onFilterKeyDown} autoComplete="off" />
+      <input id={filterId} ref={box} className="explorer-input" value={filter} onChange={(e) => onFilter(e.target.value)} onKeyDown={onFilterKeyDown} autoComplete="off" />
       {children}
       {caption !== null ? <p className="caption explorer-chooser-caption">{caption}</p> : null}
     </div>

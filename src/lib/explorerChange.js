@@ -93,6 +93,18 @@
  *                                               whole from the form for many at the same word (CH178, CH183)
  * and answerOf passes a refused answer's `node` ({ tapestryKey, name, author }), the node the refusal names.
  *
+ * Story tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016 Decisions 5, 6 and 8 to 11) adds a property's
+ * values from a concept:
+ *   propertyRows                                each model gains values: stop, choose or null; and locked { why:
+ *                                               'source' } for a row with a source that can hold a reference
+ *   sourceChoices(rows)                         the chooser's rows: list-concepts' rows whose asSource is null, in order
+ *   answerOf                                    passes a refused answer's keywords (their strings) and holds (a string)
+ *   propertyFailure                             gains the places choose and stop (CH212, CH213, then CH214 to CH218 by
+ *                                               code), and enumerated-field on change (CH310)
+ *   propertyToast                               gains enumerated, already-enumerated, unenumerated and not-enumerated,
+ *                                               with CH208 by values.forProperty (`elementsLink`: the page adds CH209)
+ *   inputOf                                     gives no input to a list of text with a source (Decision 11)
+ *
  * Story tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019 Decisions 1, 4, 6 and 8 to 10) adds placing a word
  * in a concept and taking it out of one:
  *   RESERVED_KEYS                               the concept keys the membership operations refuse, _elements.js's copied
@@ -173,6 +185,8 @@ function sectionOf(schema, sectionKey) {
 const FROM_NAME = ['name', 'slug'];
 
 function inputOf(prop, fieldSchema) {
+  // A list of text with a source takes no input until a chooser that picks several is designed (ADR 0016 Decision 11).
+  if (prop.enumerates && typeof prop.enumerates.concept === 'string' && prop.enumerates.concept && prop.type === 'array') return null;
   if (prop.enumerates && typeof prop.enumerates.concept === 'string' && prop.enumerates.concept) return 'chooser';
   switch (prop.type) {
     case 'object':
@@ -298,6 +312,9 @@ function answerOf(status, body, networkError) {
   if (b && isObject(b.node) && typeof b.node.tapestryKey === 'string') {
     refused.node = { tapestryKey: b.node.tapestryKey, name: typeof b.node.name === 'string' ? b.node.name : null, author: typeof b.node.author === 'string' ? b.node.author : null };
   }
+  // refuses-references names the keywords that refuse, not-enumerable what the property holds (ADR 0016 Decision 5).
+  if (b && Array.isArray(b.keywords)) refused.keywords = b.keywords.filter((k) => typeof k === 'string');
+  if (b && typeof b.holds === 'string') refused.holds = b.holds;
   // A take-out's refusals keep whose claim it is (author) and the concept and set that reach the word too (other, via),
   // each as { tapestryKey, name } (ADR 0019 Decision 4).
   if (b && typeof b.author === 'string') refused.author = b.author;
@@ -1138,8 +1155,11 @@ const samePrefix = (path, prefix) => prefix.every((s, i) => path[i] === s);
 /**
  * Each list-properties row's model, by tapestryKey (Decision 5). The primary property, another author's node and a row
  * the writes' tree does not hold have no controls; a marked field has change alone. `locked` is { why: 'group', n } for
- * a group with n properties directly under it, { why: 'marked' } for a marked field, else null. `current` is what a
- * change card opens with. With no facts no row has a control.
+ * a group with n properties directly under it, { why: 'marked' } for a marked field, { why: 'source' } for a row
+ * with a source whose property can hold a reference (ADR 0016 Decision 10), else null. `current` is what a change card
+ * opens with. `values` is the control in "Takes its values from" (ADR 0016 Decision 6): stop on a row with a change
+ * control and a source, choose on one with none whose property can hold a reference, else null. With no facts no row
+ * has a control.
  */
 function propertyRows(rows, facts) {
   const f = isObject(facts) ? facts : null;
@@ -1147,7 +1167,7 @@ function propertyRows(rows, facts) {
   const out = {};
   for (const row of Array.isArray(rows) ? rows : []) {
     if (!isObject(row) || typeof row.tapestryKey !== 'string') continue;
-    const model = { tapestryKey: row.tapestryKey, primary: row.primary === true, change: false, remove: false, locked: null, current: null, enumerates: null };
+    const model = { tapestryKey: row.tapestryKey, primary: row.primary === true, change: false, remove: false, locked: null, current: null, enumerates: null, values: null };
     out[row.tapestryKey] = model;
     if (!f || model.primary || row.own === false) continue;
     const p = known.find((x) => x.property === row.tapestryKey);
@@ -1158,12 +1178,28 @@ function propertyRows(rows, facts) {
     const itemsType = piece && isObject(piece.items) && typeof piece.items.type === 'string' ? piece.items.type : null;
     model.change = true;
     model.remove = !p.marked;
+    const linked = Array.isArray(row.valuesFrom) && row.valuesFrom.length > 0;
+    const holds = p.holdsReference === 'one' || p.holdsReference === 'list';
     if (p.marked) model.locked = { why: 'marked' };
     else if (p.type === 'object' && under > 0) model.locked = { why: 'group', n: under };
+    else if (linked && holds) model.locked = { why: 'source' };
+    model.values = linked ? 'stop' : holds ? 'choose' : null;
     model.current = { property: row.tapestryKey, type: p.type, itemsType, required: p.required === true, description: typeof p.description === 'string' ? p.description : null };
     model.enumerates = p.enumerates === undefined ? null : p.enumerates;
   }
   return out;
+}
+
+/** The chooser's rows (ADR 0016 Decision 7): list-concepts' rows that graph enumerate takes as a source, in its order. */
+function sourceChoices(rows) {
+  return (Array.isArray(rows) ? rows : []).filter((r) => isObject(r) && r.asSource === null);
+}
+
+/** A stored type in X117's words, "number (number)", as the "JSON type" column reads it (CH216's and CH219's {type}). */
+function typeWords(type, WORDS) {
+  const word = String(type);
+  const s = (WORDS.X117 || []).find((x) => { const m = /^(.+) \(([^()]+)\)$/.exec(x); return m && m[2] === word; });
+  return s || word;
 }
 
 // ── placing a word in a concept, and taking it out (story tapestry-explorer-change #19; ADR
@@ -1736,13 +1772,22 @@ function oneForm(short, full) {
  * Explorer has no sentence for (CH50's title on the confirm card). A null `sentence` leaves ChangeFailure its own:
  * CH52 with "Try again", or CH54 with the code under "Show the technical details". `reread` is true for a refusal
  * the same press would meet again, so the reads run again.
+ *
+ * Story #16 (ADR 0016 Decisions 9 and 10): `place` choose or stop takes CH212 or CH213 as its title, with ctx.source
+ * the concept chosen or the control's {source}; refuses-references reads CH214 as fillRuns' runs, each keyword mono;
+ * enumerated-elsewhere CH215, not-enumerable CH216, reserved-source CH217 and no-superset CH218, each only with the
+ * fact it fills, else CH43. On change, enumerated-field reads CH310 with the source the refusal names, else CH54.
  */
 function propertyFailure(answer, place, ctx, WORDS) {
   const a = isObject(answer) ? answer : {};
   const c = isObject(ctx) ? ctx : {};
   const property = c.property;
   const concept = c.concept;
-  const titles = { add: fill(WORDS.CH189, { property }), change: fill(WORDS.CH190, { property }), delete: fill(WORDS.CH50[0], { name: property }) };
+  const source = c.source;
+  const titles = {
+    add: fill(WORDS.CH189, { property }), change: fill(WORDS.CH190, { property }), delete: fill(WORDS.CH50[0], { name: property }),
+    choose: fill(WORDS.CH212, { property, source }), stop: fill(WORDS.CH213, { property, source }),
+  };
   const title = titles[place] || titles.change;
   const out = { title, sentence: null, field: null, line: null, tryAgain: false, details: null, reread: false };
   const under = (field, line) => ({ ...out, title: null, field, line });
@@ -1759,22 +1804,51 @@ function propertyFailure(answer, place, ctx, WORDS) {
     if (node && node.name && node.author) return { ...out, sentence: fill(WORDS.CH51, { name: node.name, 'public key': cut8(node.author) }), reread: true };
     return { ...out, sentence: WORDS.CH54, reread: true };
   }
+  if (a.code === 'enumerated-field' && place === 'change') {
+    if (node && node.name) return { ...out, sentence: fill(WORDS.CH310, { property, source: node.name }), reread: true };
+    return { ...out, sentence: WORDS.CH54, reread: true };
+  }
+  if (place === 'choose' || place === 'stop') {
+    const keywords = Array.isArray(a.keywords) ? a.keywords.filter((k) => typeof k === 'string') : [];
+    if (a.code === 'refuses-references' && keywords.length) return { ...out, sentence: fillRuns(WORDS.CH214, { concept, property, keywords }, ['keywords']) };
+    if (a.code === 'enumerated-elsewhere' && node && node.name) return { ...out, sentence: fill(WORDS.CH215, { property, other: node.name }), reread: true };
+    if (a.code === 'not-enumerable' && typeof a.holds === 'string') return { ...out, sentence: fill(WORDS.CH216, { property, type: typeWords(a.holds, WORDS) }), reread: true };
+    if (a.code === 'reserved-source') return { ...out, sentence: fill(WORDS.CH217, { property, source }), reread: true };
+    if (a.code === 'no-superset') return { ...out, sentence: fill(WORDS.CH218, { property, source }), reread: true };
+  }
   return { ...out, title: place === 'delete' ? title : WORDS.CH43, details: a.code || 'unknown' };
 }
 
 const TOASTS = {
   added: ['CH174', true], 'already-exists': ['CH175', false], updated: ['CH180', true], unchanged: ['CH181', false],
   removed: ['CH185', true], 'already-gone': ['CH186', false],
+  // Story #16 (ADR 0016 Decision 8): these never add CH187, the schema did not change.
+  enumerated: ['CH206', true], 'already-enumerated': ['CH207', false], unenumerated: ['CH210', true], 'not-enumerated': ['CH211', false],
 };
+const VALUES_OUTCOMES = ['enumerated', 'already-enumerated', 'unenumerated', 'not-enumerated'];
 
 /**
  * The toast after a change of a property (Decision 11): its sentence by outcome, then, after added, updated or removed
  * with elements that stopped fitting, CH187 in its form for n, one or "at least" (`fails` true: the page adds CH188's
  * link). `change` is the entry "See the change" opens, on the outcomes that record one; `tick` is false on the others.
+ *
+ * Story #16 (ADR 0016 Decision 8): enumerated, already-enumerated, unenumerated and not-enumerated, with {source}
+ * ctx.source, the answer's own name first for already-enumerated. After enumerated, CH208 follows when
+ * values.forProperty.count > 0, in its form for n, one or "at least" (values.beyond), and `elementsLink` is true: the
+ * page adds CH209.
  */
 function propertyToast(outcome, data, ctx, WORDS) {
   const d = isObject(data) ? data : {};
   const c = isObject(ctx) ? ctx : {};
+  if (VALUES_OUTCOMES.includes(outcome)) {
+    const [vid, vtick] = TOASTS[outcome];
+    const named = outcome === 'already-enumerated' && isObject(d.source) && typeof d.source.name === 'string' && d.source.name ? d.source.name : c.source;
+    const v = isObject(d.values) ? d.values : {};
+    const forProperty = outcome === 'enumerated' && isObject(v.forProperty) ? Number(v.forProperty.count) : 0;
+    const m = Number.isFinite(forProperty) && forProperty > 0 ? forProperty : 0;
+    const vtemplate = m > 0 ? `${WORDS[vid]} ${WORDS.CH208[v.beyond === true ? 2 : m === 1 ? 1 : 0]}` : WORDS[vid];
+    return { template: vtemplate, name: c.property, values: { property: c.property, concept: c.concept, source: named, n: m.toLocaleString('en-US') }, change: vtick ? changeOf(d) : null, tick: vtick, fails: false, elementsLink: m > 0 };
+  }
   const [id, tick] = TOASTS[outcome] || TOASTS.unchanged;
   let template = WORDS[id];
   let n = 0;
@@ -1836,7 +1910,7 @@ function moveSentence(outcome, fills, WORDS) {
 }
 
 module.exports = {
-  propertiesWriter, propertyRows, theirsLine, addInputs, changeInputs, confirmRows, oneForm, propertyFailure, propertyToast, failsAddress,
+  propertiesWriter, propertyRows, sourceChoices, typeWords, theirsLine, addInputs, changeInputs, confirmRows, oneForm, propertyFailure, propertyToast, failsAddress,
   canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
   descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
   deleteAsks, deleteShown, deleteRows, DELETE_ROWS_SHOWN, blockedFills, deleteOutcome,

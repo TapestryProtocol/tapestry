@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords, typeCell, requiredWords, valuesFromParts, propertyNotes } from '@tapestry/explorerConcept';
-import { authorWords, failsAddress, propertiesWriter, propertyRows, propertyToast, theirsLine } from '@tapestry/explorerChange';
+import { authorWords, failsAddress, propertiesWriter, propertyFailure, propertyRows, propertyToast, theirsLine } from '@tapestry/explorerChange';
 import { Card } from './ds/Card';
-import { boldWords } from './ChangeFailure';
+import ChangeFailure, { Runs, boldWords } from './ChangeFailure';
 import ChangePropertyCard, { valuesOf } from './ChangePropertyCard';
+import ConceptChooserCard from './ConceptChooserCard';
 import ConfirmPropertyDelete from './ConfirmPropertyDelete';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
@@ -19,6 +20,7 @@ import { FAILED, IN } from './readAll';
 import { useToast } from './ToastContext';
 import useProperties from './useProperties';
 import useTableView from './useTableView';
+import useChange from './useChange';
 
 /**
  * A concept's "Properties" tab (tapestry-explorer-read #4; ADR tapestry-explorer-read/0004 Decisions 5, 6 and 10; design
@@ -47,6 +49,15 @@ import useTableView from './useTableView';
  * one closes the other, asking nothing. A change's answer closes it, shows the toast (explorerChange.propertyToast,
  * with CH188 to the Elements tab's failing elements), reads the list and the facts again, and puts focus back: on
  * CH7 after the form, on the shown copy of the row's control after a card, on the card's head after a delete.
+ *
+ * Where a property's values come from (story tapestry-explorer-change #16; ADR tapestry-explorer-change/0016 Decisions 6
+ * to 9; Properties.dc.html states 14 to 17). On a row propertyRows gives `values`, the "Takes its values from" cell
+ * holds its value, then one text control: "Choose a concept" (CH200), which opens ConceptChooserCard under the row as
+ * the row's other cards open, or "Stop taking values from {source}" (CH201). A choice sends enumerate, a stop
+ * unenumerate, at once; while it goes the control reads CH204 or CH205, aria-disabled, and the row's presses do nothing,
+ * until the reads after the answer land. The toast is propertyToast's, with CH209 to the Elements tab when elements
+ * hold a value the link does not allow; focus then returns to the row's values control. A refusal stands at the top of
+ * the card (.explorer-properties-failure), titled by propertyFailure, until the next send or until a form or card opens.
  */
 
 const VIEW = { choices: ['all'], sorts: ['name', 'type', 'required', 'parent', 'values'] };
@@ -88,7 +99,10 @@ const byPath = (a, b) => {
   const y = b.path.join(String.fromCharCode(0));
   return x < y ? -1 : x > y ? 1 : 0;
 };
-const COPIES = ['col', 'under'];
+// The values control has one copy, in its cell (ADR 0016 Decision 6).
+const COPIES = ['col', 'under', 'cell'];
+const ENUMERATE = '/api/tapestry/graph/enumerate';
+const UNENUMERATE = '/api/tapestry/graph/unenumerate';
 
 export default function PropertiesTable() {
   const { concept, onReadStatus, role } = useOutletContext();
@@ -102,6 +116,15 @@ export default function PropertiesTable() {
   const controls = writer === 'controls';
   const models = useMemo(() => (controls ? propertyRows(read.rows, facts) : {}), [controls, read.rows, facts]);
   const groups = useMemo(() => (controls ? facts.properties.filter((p) => p.type === 'object' && Array.isArray(p.path)).sort(byPath).map((p) => ({ property: p.property, name: p.name })) : []), [controls, facts]);
+  // A choice or a stop on its way (ADR 0016 Decision 8): { key, kind: 'choose' | 'stop', source, rowsAt }, held until the
+  // reads after its answer land (rowsAt, the rows drawn when the answer came); and the refusal at the top of the card.
+  const enumerate = useChange(ENUMERATE);
+  const unenumerate = useChange(UNENUMERATE);
+  const [going, setGoing] = useState(null);
+  const [failure, setFailure] = useState(null);
+  const lastSend = useRef(null);
+  const rowsNow = useRef(read.rows);
+  rowsNow.current = read.rows;
 
   // What stands open: { kind: 'add' }, { kind: 'change', key, name, model, values } or { kind: 'delete', key, name }; and
   // where focus goes once the control it names is drawn again: { kind: 'add' | 'head' | 'change' | 'delete', key }.
@@ -130,12 +153,15 @@ export default function PropertiesTable() {
     if (node) { focusTo.current = null; node.focus(); }
   });
   const isOpen = (kind, key) => !!open && open.kind === kind && open.key === key;
+  const isGoing = (key) => !!going && going.key === key;
   const press = (kind, row) => {
     const key = row.tapestryKey;
+    if (isGoing(key)) return;
     if (isOpen(kind, key)) { setOpen(null); setFocusTo({ kind, key }); return; }
     const model = models[key];
     setFocusTo(null);
-    if (kind === 'change') setOpen({ kind, key, name: nameOf(row), model, values: valuesOf(model.current) });
+    setFailure(null);
+    if (kind === 'change') setOpen({ kind, key, name: nameOf(row), model, values: valuesOf(model.current), source: valuesFromParts(row.valuesFrom, WORDS).text });
     else setOpen({ kind, key, name: nameOf(row) });
   };
   const closeTo = (target) => { setOpen(null); setFocusTo(target); };
@@ -155,6 +181,92 @@ export default function PropertiesTable() {
     const now = openNow.current;
     if (now && now.kind === from.kind && now.key === from.key) closeTo(target);
     if (outcome !== 'nothing') reread();
+  };
+
+  // A choice or a stop (ADR 0016 Decisions 8 and 9): sent at once; the toast or the panel at the top of the card; the
+  // reads again after every answer and after a refusal the same press would meet again; focus back on the row's values
+  // control once the control it should be is drawn.
+  const holdUntilReread = () => { setGoing((g) => (g ? { ...g, rowsAt: rowsNow.current } : g)); reread(); };
+  const sendValues = async (call) => {
+    const { key, kind, property, source, inputs } = call;
+    lastSend.current = call;
+    setFailure(null);
+    setGoing({ key, kind, source, rowsAt: null });
+    setFocusTo({ kind: 'values', key });
+    const a = await (kind === 'choose' ? enumerate : unenumerate).send(inputs);
+    if (!a) { setGoing(null); return; }
+    if (a.kind === 'done') {
+      const d = a.data || {};
+      const t = propertyToast(d.outcome, d, { property, concept: name, source }, WORDS);
+      toast.show({
+        template: t.template,
+        name: t.name,
+        values: t.values,
+        tick: t.tick,
+        change: t.change ? link({ node: t.change.id }, { name: WORDS.CH34 }) : null,
+        more: t.elementsLink ? { text: fill(WORDS.CH209, { concept: name }), to: tab('elements', concept.key) } : null,
+      });
+      holdUntilReread();
+      return;
+    }
+    if (a.kind === 'gate') { setGoing(null); onReadStatus(a.status); return; }
+    const f = propertyFailure(a, kind, { property, concept: name, source }, WORDS);
+    setFailure({ ...f, answer: a });
+    if (f.reread) holdUntilReread();
+    else { setGoing(null); setFocusTo({ kind: 'values', key }); }
+  };
+  useEffect(() => {
+    if (going && going.rowsAt && read.rows !== going.rowsAt) {
+      setFocusTo({ kind: 'values', key: going.key });
+      setGoing(null);
+    }
+  }, [read.rows, going]);
+  const choose = (row, choice) => {
+    const key = row.tapestryKey;
+    setOpen(null);
+    sendValues({ key, kind: 'choose', property: nameOf(row) || WORDS.X84, source: choice.name || WORDS.X84, inputs: { property: key, source: choice.tapestryKey } });
+  };
+  const stop = (row) => {
+    const key = row.tapestryKey;
+    if (isGoing(key)) return;
+    setOpen(null);
+    sendValues({ key, kind: 'stop', property: nameOf(row) || WORDS.X84, source: valuesFromParts(row.valuesFrom, WORDS).text, inputs: { property: key } });
+  };
+
+  /** A row's values control (ADR 0016 Decision 6): CH200 or CH201, or CH204 or CH205 while its change goes. */
+  const valuesControl = (row) => {
+    const key = row.tapestryKey;
+    const m = models[key];
+    const property = nameOf(row) || WORDS.X84;
+    const ref = ctlRef('values', key, 'cell');
+    if (isGoing(key)) {
+      return (
+        <button ref={ref} type="button" className="explorer-text-control body-small" aria-disabled="true" onClick={() => {}}>
+          {fill(going.kind === 'choose' ? WORDS.CH204 : WORDS.CH205, { source: going.source })}
+        </button>
+      );
+    }
+    if (m.values === 'stop') {
+      const source = valuesFromParts(row.valuesFrom, WORDS).text;
+      return (
+        <button ref={ref} type="button" className="explorer-text-control body-small" aria-label={fill(WORDS.CH201[1], { source, property, concept: name })} onClick={() => stop(row)}>
+          {fill(WORDS.CH201[0], { source })}
+        </button>
+      );
+    }
+    const on = isOpen('values', key);
+    return (
+      <button
+        ref={ref}
+        type="button"
+        className={on ? 'explorer-text-control body-small explorer-control-open' : 'explorer-text-control body-small'}
+        aria-expanded={on}
+        aria-label={fill(WORDS.CH200[1], { property, concept: name })}
+        onClick={() => press('values', row)}
+      >
+        {WORDS.CH200[0]}
+      </button>
+    );
   };
 
   /** A row's controls, one copy: "Change {property}" and, but on a marked field, "Delete {property}…". */
@@ -242,6 +354,17 @@ export default function PropertiesTable() {
         </span>
       ) : nameLink(row, 'explorer-link')),
     };
+    const hasValues = (row) => !!(models[row.tapestryKey] && models[row.tapestryKey].values);
+    own[4] = {
+      ...own[4],
+      control: hasValues,
+      cell: (row) => (hasValues(row) ? (
+        <span className="explorer-property-stack">
+          <span className="explorer-property-text"><ValuesFrom row={row} /></span>
+          {valuesControl(row)}
+        </span>
+      ) : <ValuesFrom row={row} />),
+    };
     own.push({
       key: 'controls',
       term: '',
@@ -251,7 +374,7 @@ export default function PropertiesTable() {
       cell: (row) => (hasControls(row) ? <span className="explorer-property-controls">{rowControls(row, 'col')}</span> : null),
     });
     return own;
-  }, [link, openListFromTable, concept.key, name, rows, view, spec, controls, models, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [link, openListFromTable, concept.key, name, rows, view, spec, controls, models, open, going]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A row's card, in a row of its own under the property's row (Decision 6), its one cell spanning every column.
   const rowAfter = controls && open && open.kind !== 'add' ? (row, colSpan) => {
@@ -265,11 +388,24 @@ export default function PropertiesTable() {
   const rowCard = () => {
     const conceptOf = { key: concept.key, name };
     const property = open.name || WORDS.X84;
+    if (open.kind === 'values') {
+      const row = rows.find((r) => r.tapestryKey === open.key);
+      return (
+        <ConceptChooserCard
+          key={`values:${open.key}`}
+          property={property}
+          onChoose={(choice) => { if (row) choose(row, choice); }}
+          onClose={() => closeTo({ kind: 'values', key: open.key })}
+          onReadStatus={onReadStatus}
+        />
+      );
+    }
     if (open.kind === 'change') {
       return (
         <ChangePropertyCard
           key={`change:${open.key}`}
           property={property}
+          source={open.source}
           concept={conceptOf}
           model={open.model}
           values={open.values}
@@ -338,10 +474,21 @@ export default function PropertiesTable() {
       <div ref={head} tabIndex={-1} className="explorer-change-head">
         <p className="explorer-table-head body-small"><Parts of={parts(WORDS.CP5, { concept: name })} /></p>
         {controls && !addOpen ? (
-          <button ref={addControl} type="button" className="explorer-text-control body-small" onClick={() => { setFocusTo(null); setOpen({ kind: 'add' }); }}>{WORDS.CH7}</button>
+          <button ref={addControl} type="button" className="explorer-text-control body-small" onClick={() => { setFocusTo(null); setFailure(null); setOpen({ kind: 'add' }); }}>{WORDS.CH7}</button>
         ) : null}
       </div>
       {lines.map((l, i) => <p key={i} className="body-small explorer-properties-note">{boldWords(l)}</p>)}
+      {failure ? (
+        <div className="explorer-properties-failure">
+          <ChangeFailure
+            answer={failure.answer}
+            concept={name}
+            title={failure.title}
+            sentence={failure.sentence === null ? null : Array.isArray(failure.sentence) ? <Runs of={failure.sentence} /> : boldWords(failure.sentence)}
+            onTryAgain={() => { if (lastSend.current) sendValues(lastSend.current); }}
+          />
+        </div>
+      ) : null}
       {addOpen ? (
         <NewPropertyForm
           concept={{ key: concept.key, name }}
