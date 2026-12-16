@@ -1,6 +1,6 @@
 # Story 16: A property's values from a concept
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
@@ -76,7 +76,7 @@ No string and no drawing exist for this story. The design addition's new strings
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0016-a-propertys-values-from-a-concept.md` (Proposed)
 - Test plan: `engineering-team/stories/tapestry-explorer-change/16-a-propertys-values-from-a-concept.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-change/16-a-propertys-values-from-a-concept.md` (PASS, 2026-12-16)
 
 ## Deviations
 
