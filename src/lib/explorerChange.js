@@ -82,7 +82,7 @@
  *   placeShown(role, data, takesMemberships)    whether a word's card shows "Add {name} to a concept" and its take-outs
  *   lineStates(rows, refused)                   each line's state: none, last or remove
  *   addChoices(rows, lineKeys)                  the concept chooser's rows: they take elements and are not a line
- *   setChoices(sets)                            the set chooser's rows: the superset first, then by name, then by key
+ *   placeSetChoices(sets)                       the set chooser's rows: the superset first, then by name, then by key
  *   addLine({ name, concept, set, current })    CH228, the concepts in bold
  *   addToast(data, ctx)                         the toast after added
  *   takeOutFields(change, conceptKey)           the fields the take-out took from that concept's section
@@ -826,7 +826,7 @@ function setPlaces(rows, links, superset) {
 }
 
 /** The set chooser's choices (Decision 6): the superset first, then the concept's own sets by name, less leaveOut and strays. */
-function setLinkChoices(rows, places, leaveOut) {
+function setChoices(rows, places, leaveOut) {
   const out = new Set(Array.isArray(leaveOut) ? leaveOut : []);
   const list = Array.isArray(rows) ? rows.filter(isObject) : [];
   const nameOf = (r) => (typeof r.name === 'string' && r.name !== '' ? r.name : null);
@@ -1110,21 +1110,12 @@ function addChoices(rows, lineKeys) {
 }
 
 /** The set chooser's rows: the superset first, then the sets by name without case, then by tapestryKey. */
-function setRowChoices(sets) {
+function placeSetChoices(sets) {
   const low = (s) => (typeof s.name === 'string' ? s.name.toLowerCase() : '');
   const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   return (Array.isArray(sets) ? sets : []).filter(isObject).slice().sort((a, b) => (
     (b.superset === true) - (a.superset === true) || by(low(a), low(b)) || by(String(a.tapestryKey), String(b.tapestryKey))
   ));
-}
-
-/**
- * setChoices serves two set choosers under one name, since both stories' ADRs and tests name it: the Sets tab's
- * (ADR tapestry-explorer-change/0009, sets: rows, places and leaveOut, from list-set-links) and the place card's
- * (ADR tapestry-explorer-change/0019: list-sets' rows alone). One argument means the place card's.
- */
-function setChoices(...args) {
-  return args.length === 1 ? setRowChoices(args[0]) : setLinkChoices(...args);
 }
 
 /** CH228: the concept and the card's other concepts in bold, those joined as the card joins sets. */
@@ -1219,5 +1210,5 @@ module.exports = {
   propertyNames, graphChoices, GRAPH_CHOICES, fillRuns,
   setPlaces, setChoices, holdsWords, setBlockedLines, setOutcome, setDeleteRows, strayRows,
   conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine,
-  RESERVED_KEYS, placeShown, lineStates, addChoices, addLine, addToast, takeOutFields, takeOutToast, takeOutRefusal, addRefusal,
+  RESERVED_KEYS, placeShown, lineStates, addChoices, placeSetChoices, addLine, addToast, takeOutFields, takeOutToast, takeOutRefusal, addRefusal,
 };

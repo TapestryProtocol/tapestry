@@ -201,7 +201,7 @@ We chose **Option A**. It is the approved design, built on the read side's split
   - Caption: CH224. A filter that matches nothing: CH226 in the caption's place.
   - Choosing a different concept resets the set to the superset and clears any fields, values and panel from an earlier refusal.
 - **The set chooser.** On a concept's choice, the card reads `list-sets` for it (`pov=everyone`, every page).
-  - `explorerChange.setChoices(sets)` puts the row with `superset: true` first, with the caption X183's "superset", then the rest by name without case, then by tapestryKey. List-sets' own order is by key.
+  - `explorerChange.placeSetChoices(sets)` (named `setChoices` until the merge with the sets story, whose ADR 0009 holds that name) puts the row with `superset: true` first, with the caption X183's "superset", then the rest by name without case, then by tapestryKey. List-sets' own order is by key.
   - The superset is chosen at once. Until the read lands, the set button shows still bars, and the filled button is enabled: an add with no `set` goes under the superset.
   - Caption: CH143.
 - **One chooser card for three callers.**
@@ -360,7 +360,7 @@ CH14 arrives with staging. CH72, CH73, X183, X85, X43 and X33 are there already.
   - The owner's path 6, placing or moving an idea, without leaving the Explorer.
   - Agents and the command line get `takesMemberships` and `takes`, so they can tell before a write whether the node and the concept take a membership.
   - Agents and the command line also get the structured `holder`, `author`, `other` and `via` on refusals.
-  - A12.12's move reuses `PickButton`, `ChooserCard`, `setChoices`, the place line's layout, the learned-refusal memory and the take-out panel.
+  - A12.12's move reuses `PickButton`, `ChooserCard`, `placeSetChoices`, the place line's layout, the learned-refusal memory and the take-out panel.
 - **What stays unchanged.**
   - Every operation's messages, statuses and successful answers.
   - `list-concepts`' rows without `takes`.
@@ -392,7 +392,7 @@ CH14 arrives with staging. CH72, CH73, X183, X85, X43 and X33 are there already.
 
 **Shared rules** (`src/lib/explorerChange.js`, with a header block "Story tapestry-explorer-change #19"):
 - `RESERVED_KEYS`, `placeShown`, `lineStates`;
-- `addChoices`, `setChoices`, `addLine`;
+- `addChoices`, `placeSetChoices`, `addLine`;
 - `addToast`, `takeOutFields`, `takeOutToast`, `takeOutRefusal`, `addRefusal` (Decision 8's table);
 - `answerOf`'s passed fields.
 

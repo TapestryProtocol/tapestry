@@ -28,7 +28,7 @@ Operations suites under `test/operations/**` are found by the registry's `operat
 | AC2 Add: the card | PN3: list-concepts takes `takes`; each row then says whether add-to-concept takes elements into it, in agreement with add-to-concept over every row; without it the rows are unchanged | `place-a-node.test.js` | integration |
 | AC2 | PN4: `addRefusalOf({ oKey, uuid, hasSuperset })` gives reserved-key, then no-superset, then made-elsewhere, else null; `theConcept` and list-concepts both use it | same | integration |
 | AC2 | PC4: `addChoices` keeps the concepts that take elements and are not one of the card's lines | lib | unit |
-| AC2 | PC5: `setChoices` puts the superset first, then the sets by name without case, then by key | lib | unit |
+| AC2 | PC5: `placeSetChoices` (first named `setChoices`) puts the superset first, then the sets by name without case, then by key | lib | unit |
 | AC2 | PC6: `addLine` is CH228 with the concepts in bold, joined as the card joins sets | lib | unit |
 | AC2 | PL4: the add card opens under the head and above the lines: CH220, CH222 over CH223 with focus, the filled button disabled in CH229's second form, Cancel; one list-concepts read with `takes=true`, `pov=everyone`; CH221 for another author's word | page | component |
 | AC2 | PL5: the concept chooser lists the concepts Rover may join, keys in mono, filter CH30, captions CH224 and CH226, X85 while reading, X43 with Try again, CH225 when none is left | page | component |

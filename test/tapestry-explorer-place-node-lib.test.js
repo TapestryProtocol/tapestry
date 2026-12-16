@@ -17,7 +17,7 @@
  *   PC3  lineStates: none for a reserved key; last when one line alone is not reserved, even if refused; none for a
  *        line refused; else remove
  *   PC4  addChoices: rows with takes === true whose tapestryKey is not one of the card's lines, in the list's order
- *   PC5  setChoices: the superset first, then the sets by name without case, then by tapestryKey; the list given is
+ *   PC5  placeSetChoices: the superset first, then the sets by name without case, then by tapestryKey; the list given is
  *        not changed
  *   PC6  addLine: CH228 with the concept and the card's other concepts in bold, joined ", " then " and "
  *   PC7  addToast: CH72 with the concept, the change entry's id, no "Open {name}", the tick
@@ -111,7 +111,7 @@ const cut8 = (s) => `${s.slice(0, 8)}…`;
 
 test('PC1: explorerChange.js exports the ADR\'s functions, and RESERVED_KEYS equals _elements.js\'s X.RESERVED_KEYS', () => {
   const m = lib('PC1');
-  const names = ['placeShown', 'lineStates', 'addChoices', 'setChoices', 'addLine', 'addToast', 'takeOutFields', 'takeOutToast', 'takeOutRefusal', 'addRefusal'];
+  const names = ['placeShown', 'lineStates', 'addChoices', 'placeSetChoices', 'addLine', 'addToast', 'takeOutFields', 'takeOutToast', 'takeOutRefusal', 'addRefusal'];
   const missing = names.filter((n) => typeof m[n] !== 'function');
   assert(missing.length === 0, `PC1: explorerChange.js exports ${show(missing)} (${ADR}, Implementation notes, "Shared rules"); it exports ${show(Object.keys(m))}`);
   const X = require(ELEMENTS);
@@ -189,12 +189,12 @@ test('PC4: addChoices keeps the concepts that take elements and are not one of t
   assert(wrong.length === 0, `PC4 (${ADR} Decision 6, design decision 34): ${wrong.join('; ')}`);
 });
 
-test('PC5: setChoices puts the superset first, then the sets by name without case, then by tapestryKey', () => {
-  const setChoices = fn(lib('PC5'), 'setChoices', 'PC5');
+test('PC5: placeSetChoices puts the superset first, then the sets by name without case, then by tapestryKey', () => {
+  const placeSetChoices = fn(lib('PC5'), 'placeSetChoices', 'PC5');
   const s = (k, name, superset = false) => ({ tapestryKey: k, name, address: `39999:x:${k}`, superset, inside: [], elements: 0 });
   const sets = [s('tk-b', 'barn cats'), s('tk-z', 'house cats'), s('tk-s', 'superset for the concept of cats', true), s('tk-h', 'House cats'), s('tk-a', 'barn cats')];
   const given = JSON.stringify(sets);
-  const got = setChoices(sets);
+  const got = placeSetChoices(sets);
   const keys = Array.isArray(got) ? got.map((r) => r.tapestryKey) : got;
   const want = ['tk-s', 'tk-a', 'tk-b', 'tk-h', 'tk-z'];
   const wrong = [];

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { addChoices, addLine, addRefusal, fieldsOf, fillRuns, setChoices } from '@tapestry/explorerChange';
+import { addChoices, addLine, addRefusal, fieldsOf, fillRuns, placeSetChoices } from '@tapestry/explorerChange';
 import ChangeFailure, { Runs, TechnicalDetails, boldWords } from './ChangeFailure';
 import ChangeForm from './ChangeForm';
 import ConceptFieldInputs from './ConceptFieldInputs';
@@ -20,7 +20,7 @@ import { useTrailLinks } from './useTrail';
  *
  * The concept chooser lists list-concepts' concepts that take elements and are not one of the card's lines
  * (explorerChange.addChoices), read once as the card opens; with none, CH225 stands in the button's place, alone with
- * Cancel. The set chooser lists list-sets' rows for the concept chosen, the superset first (setChoices). Choosing
+ * Cancel. The set chooser lists list-sets' rows for the concept chosen, the superset first (placeSetChoices). Choosing
  * another concept resets the set and clears the fields and the panel of an earlier refusal.
  *
  * The filled button sends add-to-concept through `send` (the card's useChange): node and concept, the set only when it
@@ -42,7 +42,7 @@ const bar = <span className="explorer-bar explorer-bar-medium" aria-hidden="true
 /** The set chooser, the concept's fields when they were refused, and CH228, for the concept chosen. */
 function ChosenConcept({ concept, name, current, set, onSet, disabled, onReadStatus, fields }) {
   const read = useReadAll(SETS, { concept: concept.tapestryKey, pov: 'everyone' }, 'sets', onReadStatus);
-  const rows = setChoices(read.rows);
+  const rows = placeSetChoices(read.rows);
   const superset = rows.find((r) => r.superset === true) || null;
   const conceptName = named(concept.name);
   let text = bar;

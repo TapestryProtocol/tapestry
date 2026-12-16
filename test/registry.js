@@ -612,7 +612,7 @@ const suites = [
   { file: 'tapestry-explorer-new-concept-lib.test.js' },
   { file: 'tapestry-explorer-new-concept.test.js' },
   // tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019): place a word in a concept, and take it out. The
-  // pure rules (placeShown, lineStates, addChoices, setChoices, addLine, addToast, takeOutFields, takeOutToast,
+  // pure rules (placeShown, lineStates, addChoices, placeSetChoices, addLine, addToast, takeOutFields, takeOutToast,
   // takeOutRefusal, addRefusal, answerOf's passed fields) and the words CH220 to CH244 are in
   // tapestry-explorer-place-node-lib.test.js (PC1 to PC12, PW1); the card "Concepts {name} is an element of" with "Add
   // {name} to a concept", "Remove {name} from {concept}", the add card, the toasts, the panels and the looks pinned to
