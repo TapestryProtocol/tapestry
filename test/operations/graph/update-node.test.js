@@ -21,7 +21,9 @@
  *        rename again is unchanged
  *   UN5  a rename that changes only the case is no clash; another author's element of the name is none either
  *   UN6  letters and the cache: a lettered node's letter is out of date after a change, the owner's letter is the
- *        instance's own, a node the derive step cached says its cached copy is out of date, and a word block that is
+ *        instance's own, a node the derive step cached is refreshed after the save, so its stored copy is no longer out of
+ *        date (re-aimed by story tapestry-explorer-change #20, ADR tapestry-explorer-change/0020 Decision 1; before, it
+ *        asked for cacheOutOfDate true and a note naming cache rebuild), and a word block that is
  *        the name itself follows a rename
  *   UN7  an element of two concepts: concept names the section; the other concept's verdict is reported, not refused;
  *        every concepts entry says whether it waits for the derive step, as X.CONCEPTS declares (story
@@ -307,12 +309,17 @@ test('UN6: letters and the cache: a lettered node\'s letter is out of date, the 
     `patch, lettered by the owner, is the instance's own (the owner's answer, open question 3), and its letter is out of date; got ${show(patch)}`);
   assert(/owner-signed/.test(String(patch.note)) && !/until export nostr sends a new one/.test(String(patch.note)),
     `the note says export nostr answers owner-signed for the owner's letter, and doesn't promise a new one; got ${show(patch.note)}`);
+  // Re-aimed by story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decision 1, which amends ADR 0021
+  // Decision 16): after its commit update-node builds the node's stored Tapestry JSON again from the graph, so a node the
+  // derive step cached is no longer out of date when that refresh answers refreshed. The harness's stand-in for
+  // refreshFromGraph (test/helpers/refreshFromGraphStub.js) answers refreshed here; refresh-after-write.test.js holds
+  // kept, failed and none.
   const st = await ok('stamped');
-  assert(st.outcome === 'updated' && st.cacheOutOfDate === true && /cache/i.test(String(st.note)) && /cache rebuild/.test(String(st.note)),
-    `a node the derive step cached: its cached copy may be out of date until cache rebuild (Decision 16; the owner's answer, open question 4); got ${show(st)}`);
+  assert(st.outcome === 'updated' && st.cacheOutOfDate === false && /built again from the graph/.test(String(st.note)) && !/cache rebuild/.test(String(st.note)),
+    `a node the derive step cached, refreshed after the save: its stored copy is in line, and the note says it was built again from the graph, with no "until cache rebuild" (ADR tapestry-explorer-change/0020 Decision 1); got ${show(st)}`);
   const { k } = await main();
   const g = await graph();
-  assert(C.node(g, k.stamped).props.tapestryJsonUpdatedAt === 1763000001, 'the cache stamp is left as it was: the cache isn\'t touched');
+  assert(C.node(g, k.stamped).props.tapestryJsonUpdatedAt === 1763000001, 'update-node\'s own write leaves the cache stamp as it was: only the refresh after the commit (a stand-in in this suite) stamps it');
   const rr = await ok('rover-rename');
   const j = C.json(g, k.rover);
   assert(rr.outcome === 'updated' && j.word.name === 'Rover Two' && j.word.slug === 'rover-two' && j.beagle.name === 'Rover Two' && j.beagle.slug === 'rover-two',

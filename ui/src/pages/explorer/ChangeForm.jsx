@@ -28,25 +28,54 @@ import { Button } from './ds/Button';
  * `className` (optional) is added to the form's own, such as explorer-concept-form for the form of a new concept (story
  * tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 6). The title is an h3 in the body type at
  * weight 600, as the drawings set it (that ADR's owner decision 1).
+ *
+ * `layout` (default 'box') is 'table' for the edit of a word's fields (story tapestry-explorer-change #20; ADR
+ * tapestry-explorer-change/0020 Decision 9): a form.explorer-edit-form with no box, so none of the box's classes. Its head
+ * .explorer-edit-head holds the title as an h2 in the h4 look and `under`, the sentence under it; then the failure
+ * panel, the children (the card's table), and the foot .explorer-edit-foot with the filled button, Cancel, `footEnd` at
+ * the right end and `footNote` under the buttons. The behaviour is the box's.
  */
-export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false, ready = true, className = null }) {
+export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false, ready = true, className = null, layout = 'box', under = null, footEnd = null, footNote = null }) {
   const titleId = useId();
   const off = busy || locked;
   const go = () => { if (!off && submitShown && ready) onSubmit(); };
+  const submit = (e) => { if (e && e.preventDefault) e.preventDefault(); go(); };
+  const buttons = (
+    <>
+      {submitShown ? <Button type="submit" variant="primary" disabled={off || !ready} onClick={submit}>{busy ? busyLabel : submitLabel}</Button> : null}
+      <button type="button" className="explorer-text-control body-small" disabled={off} onClick={onCancel}>{WORDS.CH27}</button>
+    </>
+  );
+  if (layout === 'table') {
+    return (
+      <form className={className ? `explorer-edit-form ${className}` : 'explorer-edit-form'} aria-labelledby={titleId} noValidate onSubmit={submit}>
+        <div className="explorer-edit-head">
+          <h2 id={titleId} className="h4">{title}</h2>
+          {under}
+        </div>
+        {failure}
+        {children}
+        <div className="explorer-edit-foot">
+          <div className="explorer-edit-buttons">
+            {buttons}
+            {footEnd ? <span className="explorer-edit-foot-end">{footEnd}</span> : null}
+          </div>
+          {footNote}
+        </div>
+      </form>
+    );
+  }
   return (
     <form
       className={className ? `explorer-change-form ${className}` : 'explorer-change-form'}
       aria-labelledby={titleId}
       noValidate
-      onSubmit={(e) => { if (e && e.preventDefault) e.preventDefault(); go(); }}
+      onSubmit={submit}
     >
       <h3 id={titleId} className="body explorer-change-title">{title}</h3>
       {failure}
       <div className="explorer-change-fields">{children}</div>
-      <div className="explorer-change-buttons">
-        {submitShown ? <Button type="submit" variant="primary" disabled={off || !ready} onClick={(e) => { if (e && e.preventDefault) e.preventDefault(); go(); }}>{busy ? busyLabel : submitLabel}</Button> : null}
-        <button type="button" className="explorer-text-control body-small" disabled={off} onClick={onCancel}>{WORDS.CH27}</button>
-      </div>
+      <div className="explorer-change-buttons">{buttons}</div>
     </form>
   );
 }

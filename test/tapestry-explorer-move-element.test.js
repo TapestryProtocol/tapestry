@@ -18,6 +18,7 @@
  *   - 'fields'       GET  list-node-fields        no fields
  *   - 'dry'          POST delete-node, dryRun     refused firmware-node, so story 7's control stays away
  *   - 'moves'        GET  list-element-moves      for each of Rover's sets, the refusal or the sets it can go to
+ *   - 'section'      GET  describe-section        no-section for dog and pet (no sections), reserved-key for word (edit-a-word's read)
  *   - 'move'         POST move-element            moved, already-moved, or not-in-from, as the fake holds Rover
  *   - 'lookup'       GET  lookup-nodes            the name of a concept a held refusal names that no line is (review 1)
  *
@@ -198,14 +199,25 @@ function moveAnswer(G, b) {
   return ok({ outcome: 'moved', ...base, note: SECRET, change: { id: `tk-change-${G.changes}`, at: '2026-12-15T12:00:00.000Z', by: { role: 'owner', pubkey: AUTHOR }, operation: 'graph move-element', changes: [] } });
 }
 
+// graph describe-section, which an owner's word page reads since edit-a-word (tapestry-explorer-change #20, ADR
+// tapestry-explorer-change/0020 Decisions 3 and 4). Rover's fields read above answers sections {}, so for dog and pet
+// the answer is no-section, and word's key is reserved: no "Edit Rover's fields" control and no line in its place.
+function sectionAnswer(concept) {
+  const c = [DOG_C, PET_C, WORD_C].find((x) => x.tapestryKey === concept);
+  if (!c) return refused(404, 'unknown-concept', { input: 'concept' });
+  const code = c === WORD_C ? 'reserved-key' : null;
+  return ok({ node: ROVER, concept: c, keptIn: 'json-tag', whose: 'own', fields: code || 'no-section', rename: code || 'yes', section: null });
+}
+
 function defaultAnswer(G, call) {
   const q = call.query;
-  if (['word', 'nodeConcepts', 'fields', 'moves'].includes(call.kind) && q.get('node') !== 'tk-rover') return refused(404, 'unknown-node', { input: 'node' });
+  if (['word', 'nodeConcepts', 'fields', 'moves', 'section'].includes(call.kind) && q.get('node') !== 'tk-rover') return refused(404, 'unknown-node', { input: 'node' });
   if (call.kind === 'word') return ok({ node: ROVER, pov: POV, concepts: [DOG_C, PET_C, WORD_C].map((c) => ({ tapestryKey: c.tapestryKey, name: c.name })), validationNodes: [], place: { as: 'element', concept: { tapestryKey: 'tk-dog', name: 'dog' } }, relationshipRecord: false, tapestry: false });
   if (call.kind === 'nodeConcepts') return ok({ node: 'tk-rover', pov: POV, concepts: conceptsAnswer(G), wordTypes: null });
   if (call.kind === 'fields') return ok({ node: 'tk-rover', pov: POV, header: false, json: 'missing', concepts: [DOG_C, PET_C, WORD_C], sections: {}, schemas: [] });
   if (call.kind === 'dry') return refused(409, 'firmware-node', { input: 'node' });
   if (call.kind === 'moves') return ok(movesAnswer(G));
+  if (call.kind === 'section') return sectionAnswer(q.get('concept'));
   if (call.kind === 'move') return moveAnswer(G, call.body || {});
   return R500;
 }
@@ -218,7 +230,7 @@ function kindOf(op, q, method, body) {
   if (method !== 'GET') return null;
   return {
     'list-validation-nodes': 'word', 'list-node-concepts': 'nodeConcepts', 'list-node-fields': 'fields', 'list-element-moves': 'moves',
-    'lookup-nodes': 'lookup',
+    'lookup-nodes': 'lookup', 'describe-section': 'section',
   }[op] || null;
 }
 

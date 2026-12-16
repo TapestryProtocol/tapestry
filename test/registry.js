@@ -589,6 +589,15 @@ const suites = [
   // deleteRows, blockedFills, deleteOutcome) are in tapestry-explorer-change-lib.test.js (CL21 to CL26, CW6); the
   // operation's dry run has its own suite, test/operations/graph/delete-node-dry-run.test.js. Stack-free.
   { file: 'tapestry-explorer-delete-node.test.js' },
+  // tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020): edit a word's fields on its page. Its pure rules
+  // (sectionEdit, shortKey, editRows, editSlug, editFieldsOf, editInputs) and its words in the lib suite; the page
+  // ("Edit {name}'s fields", CH250 and CH251 in its place, the form, the chooser, saving and the page shown at once, CH258,
+  // "Save anyway", the refusals, "Seen from", the CSS) rendered in Node through test/helpers/jsxRender.js with a stand-in
+  // router and a fake graph that keeps the graph's copy and the stored copy apart. The read describe-section, the write
+  // path's afterCommit, refreshFromGraph and the refresh after update-node, create-element and add-to-concept have their
+  // own suites under test/operations/. Stack-free.
+  { file: 'tapestry-explorer-edit-word-lib.test.js' },
+  { file: 'tapestry-explorer-edit-word.test.js' },
   // tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008): add and remove a relationship, and move one of its
   // ends, from a word's Relationships tab: who sees the controls, the form of a new relationship and its two choosers,
   // the toasts and the refusals, rendered in Node through test/helpers/jsxRender.js with a stand-in router and a fake
