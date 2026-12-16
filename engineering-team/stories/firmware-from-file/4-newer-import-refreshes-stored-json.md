@@ -75,3 +75,10 @@ No concept is added or changed. The story touches how an import treats the store
 - Round-trip report (scratch, may be cleared): `/tmp/claude-1000/s/600391402919/scratchpad/a12io-roundtrip/REPORT.md`; reproduction `repro-stale-cache.sh` beside it.
 - Story 3: `engineering-team/stories/firmware-from-file/3-import-a-newer-version.md`
 - Book: `engineering-team/audits/firmware-from-file/book.md`
+
+## Deviations
+
+- **A refresh that throws is a failed node, never an error answer (owner's call on the test plan's ambiguity 3).** `refreshCopies` in `src/operations/catalog/import/file.js` wraps each `refreshFromGraph` call in a `try`: a throw becomes a `failed` entry in `cacheNotRebuilt` with the error as `why`. The ADR assumed the call never throws; this makes that true at the call site, so a committed import always answers success. An outcome other than `refreshed`, `kept` or `none` (none exists today) is also reported as `failed`, so nothing slips out of both lists silently. No test covers either; none was asked for.
+- **OPEN.md row 139's note went into the launder ledger item.** The ADR's Consequences ask for a note on OPEN.md row 139 (`import file` now refreshes with `fromGraph`). The numbered table is frozen, so the note sits in `ledger/2026-12-15-derive-restamp-launders-cache-only-content.md`, beside the required edit dropping `import file` from the passes that launder, and names row 139.
+- **The stale-indirect-lists follow-up is not logged here.** Owner decision 4 logs it with Loom A10.20.c, which is outside this worktree; no ledger row was added for it.
+- **Names follow Decision 1 strictly.** A changed node's name is the file's `nameOf(node)`, not the plan's `nameOf(n) || held.name`; a reused node's is its name here, `null` when it has none. Either may leave a node shown by its key in the dialog where a fallback name existed.

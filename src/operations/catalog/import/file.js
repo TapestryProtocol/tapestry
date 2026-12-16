@@ -19,8 +19,10 @@
  *        file, already-here), the relationships the file no longer has removed, the changed nodes rewritten, the new
  *        nodes and their tags, the relationships added or given the file's properties, the left-out links restored
  *        where their far end is here (Decision 7), and one change entry (Decision 9);
- *   9.   after the commit, each new or changed node's value-store copy derived, as a best effort, and what landed read
- *        back.
+ *   9.   after the commit, the stored Tapestry JSON of each node made, changed, or at either end of a relationship added,
+ *        removed or restored, rebuilt from the graph through refreshFromGraph, the guard an Explorer edit uses, which
+ *        keeps an entry that may hold what the graph does not (story firmware-from-file #4; ADR firmware-from-file/0003
+ *        Decisions 1–2); the answer says which were rebuilt and which were not; and what landed read back.
  * Nothing is signed or sent to any relay: the nodes have no letter (BIBLE §30). MAX_NODES is read through the
  * declaration at each call, so a suite can shrink it. It requires nothing at load that opens anything (ADR
  * graph-operations-foundation/0001 Decision 10).
@@ -57,7 +59,7 @@ module.exports = {
   },
   body: { file: { contentTypes: ['application/octet-stream'], maxBytes: MAX_BYTES } },
   result: {
-    description: 'What was imported, or would be: { dryRun, root: { address, key, name }, counts: { nodes, changed, unchanged, relationships, relationshipsRemoved, relationshipsChanged, nodesByLabel, relationshipsByType, linksRestored, reused }, changed, reports, change, landed, cacheOutOfDate }; counts.nodes and relationships are what is made, nodesByLabel and relationshipsByType count those; a dry run has no change, landed or cacheOutOfDate; each item of `changed` is one node here that the file changes, with its address, key, name and what',
+    description: 'What was imported, or would be: { dryRun, root: { address, key, name }, counts: { nodes, changed, unchanged, relationships, relationshipsRemoved, relationshipsChanged, nodesByLabel, relationshipsByType, linksRestored, reused }, changed, reports, change, landed, cacheOutOfDate, cacheRebuilt, cacheNotRebuilt }; counts.nodes and relationships are what is made, nodesByLabel and relationshipsByType count those; a dry run has no change, landed, cacheOutOfDate, cacheRebuilt or cacheNotRebuilt; each item of `changed` is one node here that the file changes, with its address, key, name and what. After the commit the import rebuilds the stored Tapestry JSON of each node made, changed, or at either end of a relationship added, removed or restored (ADR firmware-from-file/0003): cacheRebuilt lists those rebuilt from the graph, [{ key, name }]; cacheNotRebuilt those it could not bring in line, [{ key, name, outcome, why }], outcome kept (the stored entry may hold what the graph does not, so it was left exactly as it was) or failed (the rebuild failed; the old entry stays); cacheOutOfDate counts cacheNotRebuilt',
     schema: {
       type: 'object',
       properties: {
@@ -75,6 +77,8 @@ module.exports = {
         change: { type: ['object', 'null'] },
         landed: { type: 'object' },
         cacheOutOfDate: {},
+        cacheRebuilt: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, name: { type: ['string', 'null'] } } } },
+        cacheNotRebuilt: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, name: { type: ['string', 'null'] }, outcome: { type: 'string', enum: ['kept', 'failed'] }, why: { type: ['string', 'null'] } } } },
       },
     },
   },
@@ -150,10 +154,14 @@ module.exports = {
       return { change: await recordChange(tx, { at, caller, operation: 'import file', changes }), made: keys, changed: changedKeys };
     });
 
-    // 9. After the commit: the value-store copy of each node made or changed, and what landed.
-    const cacheOutOfDate = await deriveCopies([...made, ...changed]);
+    // 9. After the commit: the stored Tapestry JSON of each node made, changed, or at an end of a relationship added,
+    //    removed or restored, rebuilt from the graph through the guard an Explorer edit uses (story firmware-from-file #4;
+    //    ADR firmware-from-file/0003 Decisions 1, 2 and 4). p is the plan computed inside the transaction, the one
+    //    written. Then what landed.
+    const list = F.rebuildList(p, keyOf, { made, changed });
+    const { rebuilt, notRebuilt } = await refreshCopies(list);
     const landed = await landedOf(readG, made, p.reused.map((x) => x.key));
-    return F.answerOf(final, p, { dryRun: false, keyOf, change, landed, cacheOutOfDate });
+    return F.answerOf(final, p, { dryRun: false, keyOf, change, landed, cacheOutOfDate: notRebuilt.length, cacheRebuilt: rebuilt, cacheNotRebuilt: notRebuilt });
   },
 };
 
@@ -421,20 +429,30 @@ async function writeRels(tx, groups, verb) {
 }
 
 // ── after the commit ──
-/** Each new node's value-store copy, derived as a best effort (as lifecycle seed-firmware's refreshCache) → failures. */
-async function deriveCopies(keys) {
-  let failed = 0;
-  let derive;
+/**
+ * Each listed node's stored Tapestry JSON brought in line with the graph by refreshFromGraph, one at a time, in order
+ * (ADR firmware-from-file/0003 Decision 2) → { rebuilt: [{ key, name }], notRebuilt: [{ key, name, outcome, why }] }.
+ * refreshed goes in rebuilt; kept or failed in notRebuilt; none (no deriver takes the node, so it owes the cache no
+ * JSON) in neither. It never throws: the import has committed, so a derive step that won't load, or a refresh that
+ * throws after all, is the node's failed outcome, never an error answer for a write that landed.
+ */
+async function refreshCopies(list) {
+  const rebuilt = [];
+  const notRebuilt = [];
+  let refreshFromGraph;
   try {
-    derive = require('../../../lib/tapestry-derive');
-    if (!derive.registeredLabels().length) require('../../../lib/derivers').registerAll();
-  } catch {
-    return keys.length;
+    ({ refreshFromGraph } = require('../../../lib/tapestry-derive'));
+  } catch (e) {
+    const why = String((e && e.message) || e);
+    return { rebuilt, notRebuilt: list.map(({ key, name }) => ({ key, name, outcome: 'failed', why })) };
   }
-  for (const key of keys) {
-    try { if (!(await derive.deriveByKey(key))) failed++; } catch { failed++; }
+  for (const { key, name } of list) {
+    let r;
+    try { r = (await refreshFromGraph(key)) || {}; } catch (e) { r = { outcome: 'failed', why: String((e && e.message) || e) }; }
+    if (r.outcome === 'refreshed') rebuilt.push({ key, name });
+    else if (r.outcome !== 'none') notRebuilt.push({ key, name, outcome: r.outcome === 'kept' ? 'kept' : 'failed', why: r.why || (r.outcome === 'kept' ? null : 'the derive step answered no outcome') });
   }
-  return failed;
+  return { rebuilt, notRebuilt };
 }
 
 /** What landed, read back from the graph: the new nodes by label, and the relationships among them and the reused. */

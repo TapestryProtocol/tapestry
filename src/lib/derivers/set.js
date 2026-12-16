@@ -21,6 +21,10 @@
  * parentJsonSchemas holds the rule element-fits-schema's verdicts on the tapestryJson built here, through the one check
  * the rule uses, against the concepts the rule judges (./schema-verdicts.js; story graph-operations-first-slice #42; ADR
  * graph-operations-first-slice/0042 Decision 5). A derive pass passes ctx.judge, one checker for all its nodes.
+ *
+ * With ctx.fromGraph (refreshFromGraph, which import file now calls too) the base is the set's json tag, not its stored
+ * entry, as in word.js (story firmware-from-file #4; ADR firmware-from-file/0003 Decision 3, amending ADR
+ * tapestry-explorer-change/0020 Decision 2).
  */
 
 const { runCypher } = require('../neo4j-driver');
@@ -28,9 +32,11 @@ const store = require('../tapestry-store');
 const { resolveValue, isLmdbRef } = require('../tapestry-resolve');
 const { schemaVerdicts } = require('./schema-verdicts');
 
-async function getExistingWordJson(node) {
-  const existing = store.get(node.tapestryKey);
-  if (existing?.data?.word) return existing.data;
+async function getExistingWordJson(node, { fromGraph = false } = {}) {
+  if (!fromGraph) {
+    const existing = store.get(node.tapestryKey);
+    if (existing?.data?.word) return existing.data;
+  }
 
   const rows = await runCypher(`
     MATCH (n) WHERE elementId(n) = $elementId
@@ -101,7 +107,7 @@ async function deriveSet(node, ctx = {}) {
   const { uuid, tapestryKey, name, labels, elementId } = node;
   const isSuperset = labels.includes('Superset');
 
-  const base = await getExistingWordJson(node) || {};
+  const base = await getExistingWordJson(node, { fromGraph: !!ctx.fromGraph }) || {};
 
   // ── word section ──
   // The set's own word types are kept (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127
