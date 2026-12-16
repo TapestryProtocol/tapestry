@@ -2986,6 +2986,75 @@
   }
 }
 
+/* ── A concept's title row: rename it and delete it (tapestry-explorer-change #11; ADR tapestry-explorer-change/0011
+   Decision 12; design guide, "Renaming a concept" and "Deleting a concept"; RenameDeleteConcept.dc.html lines 33 to
+   78). "Rename {concept}" and "Delete {concept}…" stand together at the right end of the title row, Rename first, and
+   under 1024 px under the title at its left edge, the first one's words in line with it. The rename form stands where
+   the confirm card stands, in the same card (the drawing's .card): the card ground, a 1 px edge, --radius-2xl and
+   --shadow-sm, 24 px padding, no wider than prose, 16 px between its items. The blocked panel's reasons are 44 px
+   rows under the red hairline, each with its control at the right end, and under 1024 px the control falls under the
+   reason. Tokens only, no motion. ── */
+.explorer .explorer-title-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  margin-inline-start: auto;
+}
+.explorer .explorer-rename-form {
+  box-sizing: border-box;
+  max-width: var(--container-prose);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-sm);
+}
+.explorer .explorer-rename-form h2,
+.explorer .explorer-rename-form p {
+  margin: 0;
+}
+.explorer .explorer-blocked-reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+/* The concept's blocked panel is no wider than prose, as the drawing's .rdc-panel. */
+.explorer .explorer-blocked-panel {
+  max-width: var(--container-prose);
+}
+.explorer .explorer-blocked-reasons > li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-4);
+  min-height: var(--control-h);
+  padding: var(--space-1) 0;
+  border-top: var(--line-1) solid var(--tone-red-border);
+}
+.explorer .explorer-blocked-reasons > li > .explorer-text-control {
+  justify-self: end;
+  text-align: right;
+}
+
+@media (max-width: 1023px) {
+  .explorer .explorer-title-controls {
+    margin-inline-start: calc(-1 * var(--space-2));
+  }
+  .explorer .explorer-blocked-reasons > li {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .explorer .explorer-blocked-reasons > li > .explorer-text-control {
+    justify-self: start;
+    text-align: left;
+  }
+}
+
 /* ── A word's relationships: add, remove and move one of its ends (tapestry-explorer-change #8; ADR
    tapestry-explorer-change/0008 Decisions 3 and 11). Tokens only, no motion. ── */
 

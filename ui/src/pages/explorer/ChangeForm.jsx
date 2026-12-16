@@ -34,21 +34,28 @@ import { Button } from './ds/Button';
  * "Add a property to {concept}" before a name is typed; `titleTag` is the title's element, h4 for a card in a
  * table's row.
  *
+ * `titleAs` and `titleClassName` (optional) replace the title's element and class, such as the rename form's h2 in h4;
+ * `submitDisabled` (default false) disables the filled button alone, such as "Rename {concept}" while no name differs
+ * (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011 Decision 4).
+ * The two pairs name the same thing, `titleTag` and `titleAs`, `submitOff` and `submitDisabled`: each story's ADR
+ * names its own, so ChangeForm takes both.
+ *
  * `layout` (default 'box') is 'table' for the edit of a word's fields (story tapestry-explorer-change #20; ADR
  * tapestry-explorer-change/0020 Decision 9): a form.explorer-edit-form with no box, so none of the box's classes. Its head
  * .explorer-edit-head holds the title as an h2 in the h4 look and `under`, the sentence under it; then the failure
  * panel, the children (the card's table), and the foot .explorer-edit-foot with the filled button, Cancel, `footEnd` at
  * the right end and `footNote` under the buttons. The behaviour is the box's.
  */
-export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false, ready = true, className = null, submitOff = false, titleTag = 'h3', layout = 'box', under = null, footEnd = null, footNote = null }) {
+export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false, ready = true, className = null, submitOff = false, titleTag = 'h3', titleAs = null, titleClassName = 'body explorer-change-title', submitDisabled = false, layout = 'box', under = null, footEnd = null, footNote = null }) {
   const titleId = useId();
   const off = busy || locked;
-  const go = () => { if (!off && submitShown && ready && !submitOff) onSubmit(); };
-  const Title = titleTag;
+  const noSubmit = submitOff || submitDisabled;
+  const go = () => { if (!off && submitShown && ready && !noSubmit) onSubmit(); };
+  const Title = titleAs || titleTag;
   const submit = (e) => { if (e && e.preventDefault) e.preventDefault(); go(); };
   const buttons = (
     <>
-      {submitShown ? <Button type="submit" variant="primary" disabled={off || !ready || submitOff} onClick={submit}>{busy ? busyLabel : submitLabel}</Button> : null}
+      {submitShown ? <Button type="submit" variant="primary" disabled={off || !ready || noSubmit} onClick={submit}>{busy ? busyLabel : submitLabel}</Button> : null}
       <button type="button" className="explorer-text-control body-small" disabled={off} onClick={onCancel}>{WORDS.CH27}</button>
     </>
   );
@@ -78,7 +85,7 @@ export default function ChangeForm({ title, failure, children, submitLabel, busy
       noValidate
       onSubmit={submit}
     >
-      <Title id={titleId} className="body explorer-change-title">{title}</Title>
+      <Title id={titleId} className={titleClassName}>{title}</Title>
       {failure}
       <div className="explorer-change-fields">{children}</div>
       <div className="explorer-change-buttons">{buttons}</div>

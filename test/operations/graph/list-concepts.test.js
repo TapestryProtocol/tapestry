@@ -97,7 +97,8 @@ const ADR2 = 'ADR tapestry-explorer-read/0002';
 const COUNT_KEYS = ['elements', 'leftOut', 'properties', 'sets'];
 const ANSWER_KEYS = ['concepts', 'counted', 'cursor', 'kept', 'leftOut', 'pov'];
 // Story #3 adds concept (ADR tapestry-explorer-read/0003 Decision 1).
-const INPUTS = ['concept', 'counts', 'cursor', 'limit', 'placement', 'pov'];
+// Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decision 1) adds identity.
+const INPUTS = ['concept', 'counts', 'cursor', 'identity', 'limit', 'placement', 'pov'];
 const TYPES = ['IS_THE_CONCEPT_FOR', 'IS_A_SUPERSET_OF', 'HAS_ELEMENT', 'IS_THE_PRIMARY_PROPERTY_FOR', 'IS_A_PROPERTY_OF'];
 const EVERYONE_POV = { name: 'everyone', observer: null, cutoff: null, scored: null };
 const OWNER_POV = { name: 'owner', observer: OWNER, cutoff: 0.05, scored: true };
@@ -324,7 +325,7 @@ test('LC1: it is listed for an admin as a GET read for the owner and admins, wit
   const e = ((list.body && list.body.data && list.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'list-concepts');
   assert(e, `graph list-concepts is listed for an admin (${ADR} Decision 1); problems: ${show(list.body && list.body.data && list.body.data.problems)}`);
   assert(e.kind === 'read' && e.method === 'GET' && e.access === 'owner-and-admins' && e.route === ROUTE && e.command === 'tapestry graph list-concepts', `a GET read for the owner and admins, at ${ROUTE}, as tapestry graph list-concepts (${ADR} Decision 1); got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route, command: e.command })}`);
-  assert(same(Object.keys(e.inputs).sort(), INPUTS), `its inputs are exactly concept, counts, cursor, limit, placement and pov (${ADR} Decision 1; ${ADR2} Decision 2 adds placement; ADR tapestry-explorer-read/0003 Decision 1 adds concept); got ${show(Object.keys(e.inputs))}`);
+  assert(same(Object.keys(e.inputs).sort(), INPUTS), `its inputs are exactly concept, counts, cursor, identity, limit, placement and pov (${ADR} Decision 1; ${ADR2} Decision 2 adds placement; ADR tapestry-explorer-read/0003 Decision 1 adds concept; ADR tapestry-explorer-change/0011 Decision 1 adds identity); got ${show(Object.keys(e.inputs))}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
   for (const c of ['unknown-pov:400', 'invalid-cursor:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
     assert(codes.includes(c), `its refusals include ${c} (plan LC1); got ${show(codes)}`);
@@ -339,7 +340,7 @@ test('LC1: it is listed for an admin as a GET read for the owner and admins, wit
   const line = (child.stdout || '').split('RESULT:')[1];
   const docs = line ? JSON.parse(line) : null;
   assert(docs && same(docs.methods, ['get']), `/docs has GET ${ROUTE}; got ${line} ${(child.stderr || '').slice(-300)}`);
-  assert(same(docs.names, INPUTS), `/docs gives its six query parameters, concept, counts, cursor, limit, placement and pov; got ${show(docs.names)}`);
+  assert(same(docs.names, INPUTS), `/docs gives its seven query parameters, concept, counts, cursor, identity, limit, placement and pov; got ${show(docs.names)}`);
   const x = declared();
   for (const input of ['limit', 'cursor', 'pov']) {
     assert(x.inputs[input] && x.R[input] && same(x.inputs[input].schema, x.R[input].schema), `its ${input} input is reads.js's ${input.toUpperCase()}_INPUT (${ADR} Decision 1, Inputs); got ${show(x.inputs[input])}`);

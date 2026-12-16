@@ -112,6 +112,15 @@
       "x": 0,
       "y": 3280
     },
+    "RenameDeleteConcept.dc.html": {
+      "expand": "fill",
+      "h": 1300,
+      "is_interactive": true,
+      "title": "14 · Rename a concept, and delete one (eleven states, Light, Dark and 760 px)",
+      "w": 1440,
+      "x": 6080,
+      "y": 3280
+    },
     "Saved.dc.html": {
       "expand": "fill",
       "h": 1100,
@@ -164,6 +173,7 @@
     "DescriptionOptional.dc.html",
     "NewConcept.dc.html",
     "Properties.dc.html",
+    "RenameDeleteConcept.dc.html",
     "EditWord.dc.html"
   ],
   "pages": [],
