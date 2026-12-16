@@ -19,9 +19,12 @@
  *                                      o.seek starts from the TapestryNode index (list-validation-nodes' place)
  *   load(read, concept, opts)          steps 4 to 6, after the lock: the concept, its tree, its current schema, and the
  *                                      tree caught up to it (a working state), or a refusal
- *   commit(tx, read, state, change)    steps 7 to 12 for a target section: the plan, the checks (not-own-node, marks,
- *                                      size and compile), the writes, the check of what was written (refusing only
- *                                      what the write breaks: Amendment 2), the report and the change entry's changes
+ *   commit(tx, read, state, change)    steps 7 to 12 for a target section (or, with dryRun, plans and checks and
+ *                                      writes nothing: story tapestry-explorer-change #18, ADR
+ *                                      tapestry-explorer-change/0018 Decision 2): the plan, the checks (not-own-node,
+ *                                      marks, size and compile), the writes, the check of what was written (refusing
+ *                                      only what the write breaks: Amendment 2), the report and the change entry's
+ *                                      changes
  *   pieceOf, viewOf, definitionOf, sectionOf, documentOf, withFillIns   Decisions 1 to 3, in memory
  *   planFor(tree, section)             the added, changed and removed of Decisions 6 and 7.4, by path, in memory
  *   schemaProblem(doc, oKey)           Decisions 3 and 4 on a document: null, or { code, message }
@@ -107,7 +110,7 @@ const PROPERTY = Object.freeze({
   type: 'object',
   required: ['property', 'concept', 'field', 'path', 'parent', 'address', 'type', 'required', 'description', 'schema', 'hasLetter'],
   properties: {
-    property: { type: 'string', description: "The property node's tapestryKey" },
+    property: { type: 'string', nullable: true, description: "The property node's tapestryKey; null in a dry run for a node catching up would make, which has no key yet" },
     concept: { type: 'string', description: "The tapestryKey of its concept's header" },
     field: { type: 'string', description: 'Its key: the field it is under its parent, in the elements\' JSON' },
     path: { type: 'array', items: { type: 'string' }, description: "The keys from the concept's section down to it, such as ['address', 'city']" },
@@ -754,8 +757,13 @@ function jsonFor(tree, rec) {
  * the plan, not-own-node, marked-field, then the new document's size and compile. Then it writes, checks what it wrote
  * against its concepts (Decision 10), reports on the elements (Decision 9), and gives the changes for the entry
  * (Decision 12). `removedFields` are the paths whose values the report counts as still held.
+ *
+ * With `dryRun` (story tapestry-explorer-change #18, ADR tapestry-explorer-change/0018 Decision 2, beside ADR
+ * graph-operations-first-slice/0018) it plans and checks the same, addresses included, but writes nothing: step 11 runs
+ * in memory over the nodes that have a key, step 12 runs as always, and it gives no changes. A node it would make has
+ * no key, so its `property` is null.
  */
-async function commit(tx, read, st, { target, frame }) {
+async function commit(tx, read, st, { target, frame, dryRun = false }) {
   const { t0, t1, plan0, inst, header: h, oKey } = st;
   const plan1 = planFor(t1, target);
   const t2 = plan1.tree;
@@ -780,7 +788,8 @@ async function commit(tx, read, st, { target, frame }) {
   if (theirs) {
     const what = removedRecs.includes(theirs) ? 'take it out' : 'rewrite it';
     const whose = theirs.hasLetter ? `came from an event ${theirs.facts.author} signed` : `records ${theirs.facts.author} as its author`;
-    throw refusal(NOT_OWN_NODE.code, `${labelOfRec(theirs)}, a property node of ${conceptLabel(h)}, ${whose}, and that author isn't one of this instance's own keys, its assistant's or its owner's. This write would ${what}, but it is that author's claim, which an operation never changes (design D4). Nothing changed.`);
+    throw refusal(NOT_OWN_NODE.code, `${labelOfRec(theirs)}, a property node of ${conceptLabel(h)}, ${whose}, and that author isn't one of this instance's own keys, its assistant's or its owner's. This write would ${what}, but it is that author's claim, which an operation never changes (design D4). Nothing changed.`,
+      { node: { tapestryKey: theirs.key, name: theirs.field, author: theirs.facts.author } });
   }
 
   // The marks (Decision 8).
@@ -792,7 +801,8 @@ async function commit(tx, read, st, { target, frame }) {
       : !sameTypes(typeOfRec(was), typeOfRec(now)) ? `change its type from ${show(typeOfRec(was))} to ${show(typeOfRec(now))}`
         : !same(itemTypeOfRec(was), itemTypeOfRec(now)) ? `change its list's item type from ${show(itemTypeOfRec(was))} to ${show(itemTypeOfRec(now))}` : null;
     if (why) {
-      throw refusal(MARKED_FIELD.code, `${conceptLabel(h)}'s field ${m.field} is marked: its elements carry it on their nodes as ${m.property}. This write would ${why}, so the copies would no longer be what the field holds. Take the mark and its copies off first with graph unmark-field, then try again. Nothing changed.`);
+      throw refusal(MARKED_FIELD.code, `${conceptLabel(h)}'s field ${m.field} is marked: its elements carry it on their nodes as ${m.property}. This write would ${why}, so the copies would no longer be what the field holds. Take the mark and its copies off first with graph unmark-field, then try again. Nothing changed.`,
+        { node: { tapestryKey: m.node, name: m.field, author: null } });
     }
   }
 
@@ -836,12 +846,12 @@ async function commit(tx, read, st, { target, frame }) {
     pending = pending.filter((r) => !ids.has(r.ref));
   }
 
-  // ── the writes (step 10) ──
+  // ── the writes (step 10), none in a dry run ──
   const { MEMBER, TERM } = K.rel();
   // The nodes taken out, each read whole first, so its change entry keeps it (Decision 12), then deleted, tags first.
   const wholes = new Map();
-  for (const r of removedRecs) wholes.set(r.ref, await N.wholeNodeOf(read, r.key, { node: r.node, label: labelOfRec(r) }));
-  for (const r of removedRecs) {
+  if (!dryRun) for (const r of removedRecs) wholes.set(r.ref, await N.wholeNodeOf(read, r.key, { node: r.node, label: labelOfRec(r) }));
+  if (!dryRun) for (const r of removedRecs) {
     const whole = wholes.get(r.ref);
     for (const t of whole ? whole.tags : []) await tx.run(TAG_DELETE, { key: t.key });
     const { counters } = await tx.run(NODE_DELETE, { key: r.key });
@@ -849,7 +859,7 @@ async function commit(tx, read, st, { target, frame }) {
   }
   // The nodes made: each with no event (ADR 0016 Decision 1), under its parent, an element of the property concept.
   const createdAt = Math.floor(Date.now() / 1000);
-  for (const r of newRecs) {
+  if (!dryRun) for (const r of newRecs) {
     const { uuid } = ids.get(r.ref);
     const json = want.get(r.ref);
     const desc = typeof r.piece.description === 'string' ? r.piece.description : null;
@@ -899,19 +909,19 @@ async function commit(tx, read, st, { target, frame }) {
   writeCore(st.schemaNode, schemaJson);
   const tg = treeGraphJson(st, t2, ids, MEMBER);
   if (tg) writeCore(st.treeGraph, tg);
-  if (rows.length) {
+  if (rows.length && !dryRun) {
     const written = await F.writeCopies(tx, rows);
     if (written !== rows.length) throw new Error(`the write wrote ${written} of its ${rows.length} tags: one went missing while it was written`);
   }
-  for (const a of adds) await E.addTags(tx, a.key, E.tagRows(a.uuid, a.tags, a.from));
-  for (const k of drops) await tx.run(TAG_DELETE, { key: k });
+  if (!dryRun) for (const a of adds) await E.addTags(tx, a.key, E.tagRows(a.uuid, a.tags, a.from));
+  if (!dryRun) for (const k of drops) await tx.run(TAG_DELETE, { key: k });
   // The concept's Properties Set, kept a real set (story graph-operations-first-slice #127, ADR
   // graph-operations-first-slice/0127 Decision 3): locked, then labelled Set, under property's superset, and holding
   // every node of the tree as written. A property made here becomes an element; one taken out took its link with it
   // (DETACH DELETE). A concept made before the story is brought fully in line. With no Properties Set, nothing is made;
   // one another author wrote is their claim, so it is left as it is and answered null, as the migration leaves it out
   // (ADR 0127 Amendment 1 item 2).
-  const ps = st.propertiesSet && st.propertiesSet.author === inst.ta
+  const ps = !dryRun && st.propertiesSet && st.propertiesSet.author === inst.ta
     ? { key: st.propertiesSet.key, ...(await K.alignPropertiesSet(tx, read, { header: h.key, propertiesSet: st.propertiesSet.key, propertySuperset: inst.superset, tree: kept.map((r) => ids.get(r.ref).key) })) }
     : null;
   if (ps) delete ps.loops;
@@ -924,7 +934,8 @@ async function commit(tx, read, st, { target, frame }) {
   // (ADR 0018 Amendment 2, the owner's ruling). The items carry their node's key, which the rule doesn't read.
   const afterByKey = new Map();
   const beforeByKey = new Map();
-  for (const r of [...newRecs, ...rewritten]) {
+  // A dry run judges, in memory, only the nodes that have a key: the ones it would rewrite, and the core nodes.
+  for (const r of dryRun ? rewritten : [...newRecs, ...rewritten]) {
     afterByKey.set(ids.get(r.ref).key, want.get(r.ref));
     if (r.existing && isObject(r.json)) beforeByKey.set(r.key, r.json);
   }
@@ -981,6 +992,7 @@ async function commit(tx, read, st, { target, frame }) {
   const now = (ref) => propertyIn(t2.recs.has(ref) ? t2 : t1, ref);
   const thenIn = (tree) => (ref) => propertyIn(tree.recs.has(ref) ? tree : t0, ref);
   const changes = [];
+  if (dryRun) return { t0, t1, t2, plan1, newDoc, filledIn, docChanged, elements, changes, propertiesSet: null, ...answerOf() };
   const entry = (name, x, extra, catchUp) => ({ change: name, concept: h.key, node: (ids.get(x.ref) || {}).key, field: x.path[x.path.length - 1], path: x.path, ...extra, ...(catchUp ? { catchUp: true } : {}) });
   const removedEntry = (x, catchUp) => entry('property-removed', x, { was: wholeRecord((ids.get(x.ref) || {}).key, wholes.get(x.ref)) }, catchUp);
   for (const a of caught.added) changes.push(entry('property-added', a, { now: shapeOf(a.now) }, true));
@@ -994,15 +1006,18 @@ async function commit(tx, read, st, { target, frame }) {
     changes.push({ change: 'properties-set-aligned', concept: h.key, node: ps.key, labelled: ps.labelled, linked: ps.linked, elementsAdded: ps.elementsAdded });
   }
 
-  const touched = [...removedRecs, ...rewritten, ...coreWrites.map((c) => c.node)];
-  return {
-    t0, t1, t2, plan1, newDoc, filledIn, docChanged, elements, changes, propertiesSet: ps,
-    letterOutOfDate: touched.some((r) => r.hasLetter === true),
-    cacheOutOfDate: touched.some((r) => r.cached === true),
-    caughtUp: { added: caught.added.map((a) => now(a.ref)), changed: caught.changed.map((c) => now(c.ref)), removed: caught.removed.map((r) => thenIn(t0)(r.ref)) },
-    own: { added: own.added.map((a) => now(a.ref)), changed: own.changed.map((c) => now(c.ref)), removed: own.removed.map((r) => thenIn(t1)(r.ref)) },
-    now,
-  };
+  return { t0, t1, t2, plan1, newDoc, filledIn, docChanged, elements, changes, propertiesSet: ps, ...answerOf() };
+
+  function answerOf() {
+    const touched = [...removedRecs, ...rewritten, ...coreWrites.map((c) => c.node)];
+    return {
+      letterOutOfDate: touched.some((r) => r.hasLetter === true),
+      cacheOutOfDate: touched.some((r) => r.cached === true),
+      caughtUp: { added: caught.added.map((a) => now(a.ref)), changed: caught.changed.map((c) => now(c.ref)), removed: caught.removed.map((r) => thenIn(t0)(r.ref)) },
+      own: { added: own.added.map((a) => now(a.ref)), changed: own.changed.map((c) => now(c.ref)), removed: own.removed.map((r) => thenIn(t1)(r.ref)) },
+      now,
+    };
+  }
 }
 
 /** Whether a property node's type or description tag differs from what its JSON says. */

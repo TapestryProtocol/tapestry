@@ -595,6 +595,49 @@ const WORDS = {
   CH156: ["The concept {name} was not made", "The concept **{holder}** already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name.", "Another concept of this graph already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name."],
   CH157: "A new concept needs the concepts that come with the firmware, and this graph lacks them. Install the firmware, outside the Explorer, then make {name} again.",
   CH158: "The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, so install the firmware first, outside the Explorer. Then press “New concept” to make a concept of your own.",
+  // Story tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018 Decision 13): a concept's properties, as the
+  // words file holds them (section 4.9). CH195 and CH161 are [shown, accessible name]; CH164 is [one, several]; CH171 is
+  // [label, top level, under a group]; CH172 is [named, no name yet]; CH178 is [many, one]; CH183 is [many, one, none];
+  // CH187 is [many, one, at least]. The forms for one end in the words file's own short … form.
+  // CH7 stands in the words file from stories 4 to 6 and had no string here yet; story #18 is the first to show it (the
+  // head of the Properties card).
+  CH7: "Add a property",
+  CH161: ["Delete {property}…","Delete {property}, a property of {concept}…"],
+  CH162: "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes the properties of **{concept}**.",
+  CH163: "{author} made the concept **{concept}**, so the Explorer cannot change the properties of **{concept}**.",
+  CH164: ["{author} made the property node {property}, so the row of {property} has no controls.","Other authors made the property nodes {properties}, so the rows of {properties} have no controls."],
+  CH165: "primary property",
+  CH166: "New property of {concept}",
+  CH167: "The name becomes the key of the field in the JSON of each element of **{concept}**. No change renames a property later.",
+  CH168: "What the property holds",
+  CH169: "What each item of the list holds",
+  CH170: "Required by the JSON Schema of **{concept}**",
+  CH171: ["Where the property goes","At the top level of **{concept}**","Under {group}"],
+  CH172: ["Add {property} to {concept}","Add a property to {concept}"],
+  CH173: "Adding {property} to {concept}…",
+  CH174: "**Saved.** {property} is now a property of **{concept}**.",
+  CH175: "Nothing changed. The concept **{concept}** already has the property {property}, holding what you asked.",
+  CH176: "Changing the property {property}",
+  CH177: "No change renames a property: the elements of **{concept}** hold their values under {property}.",
+  CH178: ["{n} properties are under {property}, so {property} stays a group (object). Delete the properties under {property} first to change what {property} holds.","1 property is under {property}, so …"],
+  CH179: "The graph copies {property} onto the node of each element of **{concept}**, so what {property} holds cannot change and {property} cannot be deleted. The Explorer cannot stop that copy yet.",
+  CH180: "**Saved.** The property {property} of **{concept}** was changed.",
+  CH181: "Nothing changed. The property {property} of **{concept}** was already as you set it.",
+  CH182: "the property {name}, under {parent}",
+  CH183: ["{n} elements of **{concept}** hold a value at {property}. Each keeps its value, and the JSON Schema of **{concept}** no longer names {property}.","1 element of **{concept}** holds a value at {property}. That element keeps its value, and …","No element of **{concept}** holds a value at {property}."],
+  CH184: "Deleting {property}…",
+  CH185: "**Saved.** The property {property} was deleted from **{concept}**.",
+  CH186: "Nothing changed. The property {property} was already deleted from **{concept}**.",
+  CH187: ["{n} elements of **{concept}** no longer fit the JSON Schema of **{concept}**.","1 element of **{concept}** no longer fits the JSON Schema of **{concept}**.","At least {n} elements of **{concept}** no longer fit the JSON Schema of **{concept}**."],
+  CH188: "Show the elements of {concept} that fail",
+  CH189: "The property {property} was not added",
+  CH190: "The property {property} is unchanged",
+  CH191: "Properties are under {property}, so {property} must stay a group (object). Delete the properties under {property} first, then change what {property} holds.",
+  CH192: "The graph copies {property} onto the node of each element of **{concept}**, so {property} cannot be deleted or hold something else. The Explorer cannot stop that copy yet.",
+  CH193: "**Needs a change:** a property's name needs a letter or digit, at most 200 characters, and no control character or character that draws nothing.",
+  CH194: "**Needs a change:** the concept **{concept}** already has a property named {property} {place}, holding something else. Choose another name, or change {property} on its row.",
+  // "Change {property}" was CH160 until story 9 took that id for a set's toast.
+  CH195: ["Change {property}","Change {property}, a property of {concept}"],
   // Story tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019 Decision 12): placing a word in a concept and
   // taking it out. CH48 holds its title and its sentence; CH229 is [ready, before], CH238 [many, one].
   CH5: "Add {name} to a concept",
@@ -719,6 +762,9 @@ const FILLS = {
   thisPart: 'this part',
   listOfGraphs: 'the list of graphs',
   thisTapestry: 'this tapestry',
+  // CH194's {place}, as its row in the words file gives it (story tapestry-explorer-change #18).
+  propertyTopLevel: 'at the top level',
+  propertyUnder: 'under {group}',
 };
 
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the

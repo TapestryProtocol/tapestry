@@ -252,7 +252,7 @@ Each delete takes `dryRun`. Run it first: its answer lists what the delete would
 - A node out of one concept or set, the node kept: `graph remove-from-concept`.
 - A set out from under one of its parents: `graph unlink-set`.
 - A relationship: `graph remove-relationship`.
-- A property, or its link to another concept: `graph remove-property`, or `graph unenumerate` for the link alone. `graph unmark-field` takes a mark back.
+- A property, or its link to another concept: `graph remove-property`, or `graph unenumerate` for the link alone. Its `dryRun` answers `would-remove` with the property and each under it that would go, and the elements that still hold a value there. `graph unmark-field` takes a mark back.
 
 ## Check
 
