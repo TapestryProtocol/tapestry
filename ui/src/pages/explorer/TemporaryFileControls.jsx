@@ -49,6 +49,8 @@ export default function TemporaryFileControls() {
     display: 'flex', gap: '1rem', flexWrap: 'wrap', margin: '0.25rem 0 0.75rem',
     '--bsp-surface': 'hsl(var(--card))', '--bsp-line-1': 'hsl(var(--border))',
     '--accent': 'rgb(var(--brand-primary))', '--accent-hover': 'rgb(var(--brand-primary-hover))',
+    // A refusal reads in the Explorer's body ink, as its own failure panel does: the old pale red is 1.9:1 on Light.
+    '--bsp-danger': 'var(--text-body)', '--bsp-danger-ink': 'var(--text-body)',
   };
   return (
     <div className="explorer-temporary-file-controls body-small" style={look}>
