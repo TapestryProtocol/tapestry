@@ -66,17 +66,17 @@ const REQUIRED_LINKS = {
     'https://raw.githubusercontent.com/NosFabrica/protocols/main/ECOSYSTEM.md',
   ],
   Tapestry: [
-    'https://raw.githubusercontent.com/nous-clawds4/tapestry/main/README.md',
-    'https://raw.githubusercontent.com/nous-clawds4/tapestry/main/AGENTS.md',
-    'https://raw.githubusercontent.com/nous-clawds4/tapestry/main/protocols/README.md',
+    'https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/README.md',
+    'https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/AGENTS.md',
+    'https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/protocols/README.md',
     'https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/clients/cli/README.md',
     'https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/clients/cli/skill/SKILL.md',
   ],
   Optional: [
-    'https://raw.githubusercontent.com/nous-clawds4/tapestry/main/BIBLE.md',
+    'https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/BIBLE.md',
     'https://raw.githubusercontent.com/nous-clawds4/brainstorm-cli/main/README.md',
     'https://api.brainstorm.world/openapi.json',
-    'https://raw.githubusercontent.com/nous-clawds4/tapestry/main/SECURITY.md',
+    'https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/SECURITY.md',
   ],
 };
 const ALL_LINKS = [].concat(...Object.values(REQUIRED_LINKS));

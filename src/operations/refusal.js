@@ -22,9 +22,15 @@
  * other-concept, the `other` concept it would also leave and the set the link runs from, `via`, each
  * { tapestryKey, name }, copied when a plain object with a string tapestryKey, keeping name only when a string or null
  * (ADR tapestry-explorer-change/0019 Decision 4).
+ * And, for a property write's not-own-node and marked-field, the `node` it found: { tapestryKey, name, author }, copied
+ * when it is a plain object with a string tapestryKey, name and author each a string or null (ADR
+ * tapestry-explorer-change/0018 Decision 3), and for enumerated-elsewhere and enumerated-field the source a property's
+ * values come from. And, for graph enumerate's not-enumerable, what the property `holds`, a
+ * string, and for its refuses-references the `keywords` that refuse, a list kept to its strings (ADR
+ * tapestry-explorer-change/0016 Decision 5).
  */
 
-const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'author']);
+const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author']);
 
 /** The step a batch's refusal is about, of its shape, or null. */
 function stepOf(step) {
@@ -40,6 +46,13 @@ function stepOf(step) {
 function holderOf(h) {
   if (!h || typeof h !== 'object' || Array.isArray(h) || typeof h.tapestryKey !== 'string') return null;
   return { tapestryKey: h.tapestryKey, name: h.name, key: h.key };
+}
+
+/** The node a refusal names, of its shape, or null. */
+function nodeOf(n) {
+  if (!n || typeof n !== 'object' || Array.isArray(n) || typeof n.tapestryKey !== 'string') return null;
+  const text = (x) => (typeof x === 'string' ? x : null);
+  return { tapestryKey: n.tapestryKey, name: text(n.name), author: text(n.author) };
 }
 
 /** A node a refusal names, { tapestryKey, name }, of its shape, or null; name only when a string or null. */
@@ -62,10 +75,13 @@ class Refusal extends Error {
     if (extra && typeof extra.more === 'boolean') this.extra.more = extra.more;
     if (extra && Array.isArray(extra.concepts)) this.extra.concepts = extra.concepts;
     if (extra && Array.isArray(extra.problems)) this.extra.problems = extra.problems;
+    if (extra && Array.isArray(extra.keywords)) this.extra.keywords = extra.keywords.filter((k) => typeof k === 'string');
     const step = extra ? stepOf(extra.step) : null;
     if (step) this.extra.step = step;
     const holder = extra ? holderOf(extra.holder) : null;
     if (holder) this.extra.holder = holder;
+    const node = extra ? nodeOf(extra.node) : null;
+    if (node) this.extra.node = node;
     for (const k of ['other', 'via']) {
       const r = extra ? refOf(extra[k]) : null;
       if (r) this.extra[k] = r;

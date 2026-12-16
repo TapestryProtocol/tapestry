@@ -9,6 +9,10 @@
  * finds the property's concept, locks the concept's header, catches the concept's property nodes up to its schema when
  * they aren't in line (Decision 6), changes the property's piece, rewrites the JSON schema node from the tree, and
  * reports on the concept's elements (Decision 9). The same values again answer unchanged. It signs nothing.
+ *
+ * Story tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016 Decision 2): a property with a source, one an
+ * ENUMERATES runs into, keeps a type and keywords that can hold a reference. A change graph enumerate would refuse at
+ * link time is refused enumerated-field, naming the source; one already unable to hold a reference stays free to change.
  */
 
 const { refusal } = require('../../refusal');
@@ -16,6 +20,8 @@ const { CHANGE_ENTRY } = require('../../changes');
 const N = require('./_nodes');
 const S = require('./_sets');
 const P = require('./_properties');
+const K = require('./_concepts');
+const E = require('./_enumerations');
 
 const FIELDS = Object.freeze(['type', 'required', 'description', 'schema']);
 
@@ -29,7 +35,7 @@ module.exports = {
   summary: "Change a property's type, required flag, description, or the rest of what JSON Schema says about it; the concept's JSON Schema follows",
   description: [
     "Changes the property whose tapestryKey is `property`, one of a concept's properties. Give any of: `type`, one of JSON Schema's seven; `required`, true or false, which lists it as required by its parent or takes it out of that list; `description` (an empty one takes it out); and `schema`, the rest of what JSON Schema says about it, as an object or its JSON text, where each keyword given takes its value and a `null` takes one out, such as {\"enum\": [\"a\", \"b\"]} or a list's {\"items\": {\"type\": \"integer\"}}. Everything else the property says stays as it was.",
-    "The concept's JSON schema node is rebuilt from its properties in the same write, so every reader reads the change, and nothing is signed. A type other than object is refused while properties hang under the property (`has-properties`); with none, its empty properties and required list go. A marked field's type, or its list's item type, can't change (`marked-field`): graph unmark-field takes the mark off first. Its description, required flag and the rest can.",
+    "The concept's JSON schema node is rebuilt from its properties in the same write, so every reader reads the change, and nothing is signed. A type other than object is refused while properties hang under the property (`has-properties`); with none, its empty properties and required list go. A marked field's type, or its list's item type, can't change (`marked-field`): graph unmark-field takes the mark off first. Its description, required flag and the rest can. A property with a source keeps a type and keywords that can hold a reference (`enumerated-field`): graph unenumerate takes the link out first.",
     "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`), and reports on the concept's elements, judged as the rule `element-fits-schema` judges one as it stands, before and after (`elements`); none of it stops the write. The same values again change nothing and answer `unchanged`. Only this instance's own concepts change, firmware's aside; for one with a letter, `letterOutOfDate` says it no longer matches it.",
     "As every property write, it keeps the concept's Properties Set a set under property's superset whose elements are the concept's properties, and brings one made before that in line (`propertiesSet`, null for a concept with none).",
   ].join('\n\n'),
@@ -59,7 +65,7 @@ module.exports = {
       },
     },
   },
-  refusals: [P.NOTHING_TO_CHANGE, P.BAD_TYPE, P.BAD_DESCRIPTION, P.BAD_SCHEMA, P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, P.HAS_PROPERTIES, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.NO_FREE_ADDRESS],
+  refusals: [P.NOTHING_TO_CHANGE, P.BAD_TYPE, P.BAD_DESCRIPTION, P.BAD_SCHEMA, P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, P.HAS_PROPERTIES, E.ENUMERATED_FIELD, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.NO_FREE_ADDRESS],
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
   repeatKey: ['property', 'type', 'required', 'description', 'schema'],
 
@@ -105,6 +111,20 @@ module.exports = {
       }
       if (P.isObject(def.properties) && !Object.keys(def.properties).length) delete def.properties;
       if (Array.isArray(def.required) && !def.required.length) delete def.required;
+    }
+    // A property with a source must stay able to hold a reference (ADR tapestry-explorer-change/0016 Decision 2).
+    if (!P.same(was, def)) {
+      const links = await E.linksInto(read, key);
+      if (links.length) {
+        const wasOk = !!E.holdsReference(was) && E.acceptsReference(was);
+        const nowOk = !!E.holdsReference(def) && E.acceptsReference(def);
+        if (wasOk && !nowOk) {
+          const headers = new Map((await K.headersByKey(read, links.map((l) => l.concept).filter(Boolean))).map((h) => [h.key, h]));
+          const node = E.linkNode(links[0], headers);
+          const input = inputs.type !== undefined && !E.holdsReference(def) ? 'type' : 'schema';
+          throw refusal(E.ENUMERATED_FIELD.code, E.say.enumeratedField(key, P.placeOf(st.oKey, path), st.header, node, def), { input, node });
+        }
+      }
     }
     if (inputs.required !== undefined) {
       const had = Array.isArray(parentDef.required) ? parentDef.required : null;

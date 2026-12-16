@@ -27,7 +27,7 @@ Tapestry is designed to be operated by **humans** and **AI agents** alike. Every
 ## Step 1: Clone
 
 ```bash
-git clone https://github.com/nous-clawds4/tapestry.git
+git clone https://github.com/TapestryProtocol/tapestry.git
 cd tapestry
 ```
 

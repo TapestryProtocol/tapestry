@@ -30,6 +30,17 @@ const REFUSAL_SCHEMA = Object.freeze({
       description: "For create-concept's key-in-use: the concept that holds the key, by its header's tapestryKey, its singular name and its key; for add-to-concept's name-in-use: the other element with the name, by its tapestryKey and name, key null",
       properties: { tapestryKey: { type: 'string' }, name: { type: 'string' }, key: { type: 'string' } },
     },
+    node: {
+      type: 'object',
+      description: "For a property write's not-own-node and marked-field: the property node it found, by its tapestryKey, its field name and its author (null for marked-field). For graph enumerate's enumerated-elsewhere and graph update-property's enumerated-field: the source the property takes its values from, by its concept header's tapestryKey and name, or a set start's, author null",
+      properties: { tapestryKey: { type: 'string' }, name: { type: 'string', nullable: true }, author: { type: 'string', nullable: true } },
+    },
+    holds: { type: 'string', description: "For graph enumerate's not-enumerable: what the property holds, as its type reads (ADR tapestry-explorer-change/0016 Decision 5)" },
+    keywords: {
+      type: 'array',
+      items: { type: 'string' },
+      description: "For graph enumerate's refuses-references: the JSON Schema keywords that refuse every reference, the property's own then its items', each once (ADR tapestry-explorer-change/0016 Decision 5)",
+    },
     author: { type: 'string', description: "For remove-from-concept's author-claim: the hex public key of the author whose letter claims the membership" },
     other: {
       type: 'object',

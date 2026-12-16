@@ -10,6 +10,10 @@
  * a mistake can be undone from the entry alone, rewrites the JSON schema node from the tree, and reports on the
  * concept's elements, those that still hold the field among them (Decision 9). A key whose removal an entry records
  * answers already-gone. It signs nothing.
+ *
+ * dryRun (story tapestry-explorer-change #18, ADR tapestry-explorer-change/0018 Decisions 1 and 2): the same plan and
+ * checks with no lock and no write, answering would-remove with what would go and the elements that still hold it, or
+ * the refusal the removal would give.
  */
 
 const { refusal } = require('../../refusal');
@@ -22,7 +26,7 @@ const REMOVAL = Object.freeze({
   type: 'object',
   nullable: true,
   required: ['id', 'at', 'by', 'operation'],
-  description: 'For already-gone, the change entry that records the removal; null for removed, whose entry is change',
+  description: 'For already-gone, the change entry that records the removal; null for removed, whose entry is change, and null for would-remove',
   properties: { id: ENTRY.properties.id, at: ENTRY.properties.at, by: ENTRY.properties.by, operation: ENTRY.properties.operation },
 });
 
@@ -58,12 +62,14 @@ module.exports = {
   summary: "Take a property, and every property under it, out of a concept; the concept's JSON Schema follows",
   description: [
     "Takes the property whose tapestryKey is `property`, one of a concept's properties, out of the concept, with every property under it. The concept's schema no longer has them, nor lists them as required or unique, and its JSON schema node is rebuilt from its properties in the same write, so every reader reads the change. Nothing is signed or sent anywhere.",
+    "Call it with `dryRun: true` first. It changes, locks and records nothing, and answers `would-remove` with what would go (`removed`, the property first, then each under it) and the elements that still hold a value there (`elements.stillHold`), or the refusal the removal would give.",
     "The change entry keeps each property node taken out whole, its labels, properties, tags and relationships, so a mistake can be undone from the entry alone. A marked field, or a property one hangs under, can't be taken out (`marked-field`): graph unmark-field takes the mark off first. The elements' JSON is left as it is: `elements.stillHold` names those whose tapestryJson still holds a value at a removed field's place, for graph update-node to change.",
     "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`); when that takes the property out itself, as one the schema doesn't list, the answer is removed all the same. The same call again changes nothing and answers `already-gone`, naming the entry that records the removal. Only this instance's own concepts change, firmware's aside; for one with a letter, `letterOutOfDate` says it no longer matches it.",
     "As every property write, it keeps the concept's Properties Set a set under property's superset whose elements are the concept's properties: a property taken out leaves it with its node, and one made before that is brought in line (`propertiesSet`, null for a concept with none).",
   ].join('\n\n'),
   inputs: {
     property: N.keyInput("The tapestryKey of the property to take out: one of a concept's properties, not its primary property"),
+    dryRun: { schema: { type: 'boolean' }, description: 'true: change, lock and record nothing, and answer what the same call would take (would-remove); a removal the call would refuse is refused the same' },
   },
   result: {
     description: 'Whether it was removed or already gone; the properties taken out (`removed`), as they were, the one named first; for a repeat, the entry that records the removal; what catching up changed first; what the write filled in (`filledIn`); the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
@@ -71,7 +77,7 @@ module.exports = {
       type: 'object',
       required: ['outcome', 'removed', 'removal', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'propertiesSet', 'change'],
       properties: {
-        outcome: { type: 'string', enum: ['removed', 'already-gone'], description: 'removed, or already-gone when an entry records that it was taken out before' },
+        outcome: { type: 'string', enum: ['removed', 'already-gone', 'would-remove'], description: 'removed; already-gone when an entry records that it was taken out before; or would-remove for a dry run, which changes nothing' },
         removed: P.PROPERTIES('The property taken out, then each under it, as they were; empty for already-gone'),
         removal: REMOVAL,
         caughtUp: P.CAUGHT_UP,
@@ -79,7 +85,7 @@ module.exports = {
         elements: P.ELEMENTS,
         letterOutOfDate: P.LETTER,
         cacheOutOfDate: P.CACHE,
-        propertiesSet: P.PROPERTIES_SET,
+        propertiesSet: { ...P.PROPERTIES_SET, description: `${P.PROPERTIES_SET.description}; null for a dry run, which aligns nothing` },
         change: CHANGE_ENTRY,
       },
     },
@@ -92,12 +98,13 @@ module.exports = {
     const { tx } = ctx;
     const read = (cypher, params) => tx.read(cypher, params);
     const key = inputs.property;
+    const dryRun = inputs.dryRun === true;
 
     // 2. Installed; 3. the property's concept, then the lock on its header (Decision 11). No property node: a repeat.
     const inst = await P.requireInstalled(read);
     const concept = await P.conceptOfProperty(read, key);
     if (!concept) return repeatOf(read, key);
-    await S.lockNode(tx, concept);
+    if (!dryRun) await S.lockNode(tx, concept);
 
     // 4 to 6. After the lock, a property another write took out is gone: already-gone (Decision 11).
     const st = await P.load(read, concept, { inst, missing: () => unknownProperty(key, 'its concept went while it was read') });
@@ -118,13 +125,13 @@ module.exports = {
     }
 
     // 8 to 12.
-    const done = await P.commit(tx, read, st, { target, frame: st.doc0 });
+    const done = await P.commit(tx, read, st, { target, frame: st.doc0, dryRun });
     const at = P.pathOf(st.t0, rec0);
     const under = (x) => x.path.length >= at.length && at.every((k, i) => x.path[i] === k);
     const removed = rec1 ? done.own.removed : done.caughtUp.removed.filter(under);
     return {
       data: {
-        outcome: 'removed',
+        outcome: dryRun ? 'would-remove' : 'removed',
         removed,
         removal: null,
         caughtUp: done.caughtUp,

@@ -50,8 +50,9 @@ const READS = path.join(ROOT, 'src/operations/reads.js');
 const DESCRIBE_PROPERTIES = path.join(ROOT, 'src/operations/catalog/graph/describe-properties.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const FACTS = ['authorAs', 'firmware', 'nameKeyed', 'key', 'slug', 'keyFollowsName', 'slugFollowsName'];
-// The row's keys today (test/operations/graph/list-concepts-placement.test.js's ROW_KEYS).
-const ROW_KEYS = ['address', 'author', 'description', 'hasSuperset', 'name', 'names', 'own', 'tapestryKey'];
+// The row's keys today (test/operations/graph/list-concepts-placement.test.js's ROW_KEYS), with story 16's asSource (ADR
+// tapestry-explorer-change/0016 Decision 4), unioned when story 16 merged story 11.
+const ROW_KEYS = ['address', 'asSource', 'author', 'description', 'hasSuperset', 'name', 'names', 'own', 'tapestryKey'];
 
 const q = (params) => {
   const u = new URLSearchParams();

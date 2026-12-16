@@ -2616,6 +2616,22 @@
   display: flex;
   gap: var(--space-4);
 }
+/* In the property forms a radio button is the drawing's (Properties.dc.html .pp-radio, line 54; tapestry-explorer-change
+   #18, ADR tapestry-explorer-change/0018 Decision 12). The shared rule after it stays as stories 4 to 6 drew it (owner
+   decision 3); this one is the more specific, so it holds in those forms. */
+.explorer .explorer-property-form .explorer-radio,
+.explorer .explorer-row-card-box .explorer-radio {
+  gap: var(--space-2);
+}
+/* Its input is the drawing's (.pp-radio input, line 55). It stands here, before the delete block, which uses tokens
+   alone. */
+.explorer .explorer-property-form .explorer-radio input,
+.explorer .explorer-row-card-box .explorer-radio input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: rgb(var(--brand-primary));
+}
 .explorer .explorer-radio {
   display: inline-flex;
   align-items: center;
@@ -3140,6 +3156,178 @@
   margin: 0;
   max-width: var(--container-prose);
   color: var(--text-body);
+}
+
+/* ── A concept's properties: add, change and delete one (tapestry-explorer-change #18; ADR tapestry-explorer-change/0018
+   Decisions 6 and 12). Each rule is Properties.dc.html's, by its line there; the column widths are the guide's decision
+   25. Tokens only, no motion, nothing red. ── */
+
+/* A line under the caption (CH162 to CH164): .pp-note, line 35. */
+.explorer .explorer-properties-note {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  max-width: var(--container-prose);
+}
+/* A name cell that holds controls takes the control padding (.pp-cellc, line 37), as a cell does; its link, then CH165
+   or the controls under the name (.pp-txt, .pp-stack, .pp-cap, lines 38 to 40). */
+.explorer .explorer-table th.explorer-cell-control {
+  padding: var(--space-0-5) var(--space-2);
+}
+.explorer .explorer-property-text {
+  display: block;
+  padding: 10px var(--space-2) 0;
+}
+.explorer .explorer-property-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.explorer .explorer-property-cap {
+  display: block;
+  padding: 0 var(--space-2);
+}
+/* The sixth column's two controls, right-aligned, wrapping (.pp-ctls, line 42); the copy under the name shows only
+   under 1024 px (.pp-under, line 43). */
+.explorer .explorer-property-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.explorer .explorer-property-under {
+  display: none;
+}
+/* A writer's columns (guide decision 25, Properties.dc.html line 252). */
+.explorer .explorer-prop-col-name {
+  width: 20%;
+}
+.explorer .explorer-prop-col-type {
+  width: 16%;
+}
+.explorer .explorer-prop-col-required {
+  width: 10%;
+}
+.explorer .explorer-prop-col-parent {
+  width: 16%;
+}
+.explorer .explorer-prop-col-values {
+  width: 18%;
+}
+.explorer .explorer-property-controls-col {
+  width: 20%;
+}
+/* A card in a row of its own under its property's row (.pp-cardrow td, line 47), and the box it is (.pp-box, line 48):
+   no margin in a row; the form of a new property keeps the shared form's margins. Both stop at prose width. */
+.explorer .explorer-row-card > td {
+  height: auto;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+.explorer .explorer-row-card-box {
+  margin: 0;
+  max-width: var(--container-prose);
+}
+.explorer .explorer-property-form {
+  max-width: var(--container-prose);
+}
+/* The confirm card's items stand 12 px apart (state 9's gap), with no margins of their own. */
+.explorer .explorer-row-confirm {
+  gap: var(--space-3);
+}
+.explorer .explorer-row-confirm p,
+.explorer .explorer-row-confirm h4 {
+  margin: 0;
+}
+/* The radio buttons wrap (.pp-radios, line 53); their gap and input stand beside the shared .explorer-radio above. */
+.explorer .explorer-change-radios-wrap {
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+/* Under 1024 px (lines 69 to 71): the sixth column goes, a row's controls stand under its field name, and the columns
+   take Phase 1's widths. */
+@media (max-width: 1023px) {
+  .explorer .explorer-property-controls-col {
+    display: none;
+  }
+  .explorer .explorer-property-under {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .explorer .explorer-prop-col-name {
+    width: 24%;
+  }
+  .explorer .explorer-prop-col-type {
+    width: 18%;
+  }
+  .explorer .explorer-prop-col-required {
+    width: 12%;
+  }
+  .explorer .explorer-prop-col-parent {
+    width: 23%;
+  }
+  .explorer .explorer-prop-col-values {
+    width: 23%;
+  }
+}
+
+/* ── Where a property's values come from (tapestry-explorer-change #16; ADR tapestry-explorer-change/0016 Decisions 9
+   and 12). Each rule is Properties.dc.html's, by its line there. The values cell takes story 18's
+   .explorer-cell-control, .explorer-property-stack and .explorer-property-text (.pp-cellc, .pp-stack, .pp-txt, lines 37
+   to 39), and a control on its way story 4's .explorer-text-control[aria-disabled="true"] (line 17). Tokens only, no
+   motion, nothing red. ── */
+
+/* A values control that wraps keeps its lines to the left, as .tc does (line 16). Found in the browser check. */
+.explorer .explorer-property-stack .explorer-text-control {
+  text-align: left;
+}
+/* The chooser card: .pp-box with its items 8 px apart (line 332), its title 8 px more above the filter (line 333). */
+.explorer .explorer-row-chooser {
+  gap: var(--space-2);
+}
+.explorer .explorer-row-chooser h4 {
+  margin: 0 0 var(--space-2);
+}
+/* The chooser as the card's content, not floating: no position, width, border, padding or shadow of its own; its label,
+   box, rows and caption stand as the card's items, 8 px apart (lines 334 to 347). */
+.explorer .explorer-chooser.explorer-chooser-inline {
+  position: static;
+  width: auto;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-chooser-inline .explorer-chooser-label {
+  margin-bottom: 0;
+}
+/* The filter box fills the card (.pp-box .inp, line 72). */
+.explorer .explorer-chooser-inline .explorer-input {
+  max-width: none;
+}
+/* At most 8 rows of 44 px in view (.pp-choices, line 65); 12 px between a row's name and key (.pp-choice, line 66); the
+   key in the body color (lines 336 to 344); the caption 8 px below the rows (line 347). */
+.explorer .explorer-chooser-inline .explorer-chooser-rows {
+  max-height: 352px;
+  margin: 0;
+}
+.explorer .explorer-chooser-inline .explorer-chooser-row {
+  gap: var(--space-3);
+}
+.explorer .explorer-chooser-inline .explorer-chooser-key {
+  color: var(--text-body);
+}
+.explorer .explorer-chooser-inline .explorer-chooser-caption {
+  margin: var(--space-2) 0 0;
+}
+/* A refused choice or stop: the panel at the top of the Properties card (.pp-panel-top, line 60), the margin on its
+   frame and none on the shared panel inside it. */
+.explorer .explorer-properties-failure {
+  margin: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-properties-failure .explorer-failure {
+  margin: 0;
 }
 
 /* ── Placing a word in a concept, and taking it out (tapestry-explorer-change #19; ADR tapestry-explorer-change/0019

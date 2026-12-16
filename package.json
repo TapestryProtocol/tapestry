@@ -1,7 +1,7 @@
 {
   "name": "brainstorm",
   "version": "0.0.1-alpha",
-  "description": "A Personalized Webs of Trust Nostr relay featuring the Grapevine",
+  "description": "A local-first knowledge graph for nostr, read through your own web of trust",
   "main": "index.js",
   "bin": {
     "brainstorm-publish": "./bin/publish.js",
@@ -30,7 +30,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Prett-Good-Freedom-Tech/brainstorm.git"
+    "url": "git+https://github.com/TapestryProtocol/tapestry.git"
   },
   "keywords": [
     "nostr",
@@ -49,9 +49,9 @@
   "author": "Prett-Good-Freedom-Tech",
   "license": "AGPL-3.0",
   "bugs": {
-    "url": "https://github.com/Prett-Good-Freedom-Tech/brainstorm/issues"
+    "url": "https://github.com/TapestryProtocol/tapestry/issues"
   },
-  "homepage": "https://github.com/Prett-Good-Freedom-Tech/brainstorm#readme",
+  "homepage": "https://github.com/TapestryProtocol/tapestry#readme",
   "dependencies": {
     "@bull-board/api": "^6.21.3",
     "@bull-board/express": "^6.21.3",

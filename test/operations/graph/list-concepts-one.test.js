@@ -44,7 +44,8 @@ const ELEMENTS_DECL = path.join(ROOT, 'src/operations/catalog/graph/list-element
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const ADR = 'ADR tapestry-explorer-read/0003';
 const ANSWER_KEYS = ['concepts', 'counted', 'cursor', 'kept', 'leftOut', 'pov'];
-const ROW_KEYS = ['address', 'author', 'description', 'hasSuperset', 'name', 'names', 'own', 'tapestryKey'];
+// Story tapestry-explorer-change #16 adds asSource (ADR tapestry-explorer-change/0016 Decision 4).
+const ROW_KEYS = ['address', 'asSource', 'author', 'description', 'hasSuperset', 'name', 'names', 'own', 'tapestryKey'];
 const same = (a, b) => show(a) === show(b);
 
 const q = (route, params) => {

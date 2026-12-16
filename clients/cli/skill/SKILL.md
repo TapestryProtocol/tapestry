@@ -12,7 +12,7 @@ The CLI defines no operations itself. It asks the instance which operations exis
 
 ## Install the CLI, once per machine
 
-From a checkout of the tapestry repo:
+From a checkout of the tapestry repo (`git clone https://github.com/TapestryProtocol/tapestry.git`):
 
 ```
 cd clients/cli
@@ -238,7 +238,7 @@ To check one node, `graph describe-node` lists its `concepts`, each with `fits`:
 
 - An element's name, description or fields: `graph update-node`.
 - A concept's names, slug or description: `graph update-concept`. A concept's core nodes, its superset and its graphs among them, are made and changed only through the concept: `graph update-node` and `graph add-to-concept` refuse them (`made-elsewhere`), and the refusal names the operation that does.
-- A property: `graph update-property`. `graph set-schema` makes a concept's properties match a whole JSON Schema at once.
+- A property: `graph update-property`. A property that takes its values from a concept keeps a type that can hold a reference: a change `graph enumerate` would refuse is refused `enumerated-field`, and `graph unenumerate` takes the link out first. `graph set-schema` makes a concept's properties match a whole JSON Schema at once.
 - An element from one set of its concept to another: `graph move-element`.
 - A concept's elements, brought in line with its marked fields: `graph map-fields`.
 
@@ -252,7 +252,7 @@ Each delete takes `dryRun`. Run it first: its answer lists what the delete would
 - A node out of one concept or set, the node kept: `graph remove-from-concept`.
 - A set out from under one of its parents: `graph unlink-set`.
 - A relationship: `graph remove-relationship`.
-- A property, or its link to another concept: `graph remove-property`, or `graph unenumerate` for the link alone. `graph unmark-field` takes a mark back.
+- A property, or its link to another concept: `graph remove-property`, or `graph unenumerate` for the link alone. Its `dryRun` answers `would-remove` with the property and each under it that would go, and the elements that still hold a value there. `graph unmark-field` takes a mark back.
 
 ## Check
 

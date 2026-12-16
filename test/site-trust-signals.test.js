@@ -52,7 +52,7 @@ const ESTATE_HOSTS = [
   'brainstorm.nosfabrica.com',
   'brainstorm-staging.nosfabrica.com',
   'brainstorm-staging.relay.tools',
-  // R&D UI — nous-clawds4/tapestry
+  // Tapestry UI — TapestryProtocol/tapestry
   'tapestry.brainstorm.world',
   'staging.brainstorm.world',
   'tags.brainstorm.world',

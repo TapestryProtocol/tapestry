@@ -5,9 +5,10 @@ import { exportFileUrl, fileNameFrom, reportGroups, countRows } from './exportFi
  * Export to file (story firmware-from-file #1; ADR firmware-from-file/0001 Decision 8). The button asks the server for
  * the tapestry's file once; a dialog previews its counts and every report, read from the file itself; Save file writes
  * that same document to disk, and Cancel discards it. A refusal shows its message, with nothing to save. The page shows
- * it to the owner and admins only; the route refuses anyone else.
+ * it to the owner and admins only; the route refuses anyone else. buttonClassName lets the Explorer's TEMPORARY file
+ * controls (owner request 2026-12-15; explorer/TemporaryFileControls.jsx) give the button its own look.
  */
-export default function ExportToFile({ uuid }) {
+export default function ExportToFile({ uuid, buttonClassName = 'btn btn-secondary' }) {
   const [state, setState] = useState(null); // null | { loading } | { error } | { text, doc, name }
 
   const start = async () => {
@@ -47,7 +48,7 @@ export default function ExportToFile({ uuid }) {
 
   return (
     <>
-      <button type="button" className="btn btn-secondary" onClick={start} disabled={!!(state && state.loading)}>
+      <button type="button" className={buttonClassName} onClick={start} disabled={!!(state && state.loading)}>
         {state && state.loading ? 'Exporting…' : 'Export to file'}
       </button>
       {state && !state.loading && (

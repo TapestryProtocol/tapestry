@@ -22,6 +22,10 @@
  * With `identity` (story tapestry-explorer-change #11; ADR tapestry-explorer-change/0011 Decision 1), each row also says
  * whose it is (reads.js's authorAs), whether it is firmware's or kept by the server for its name, its slug and key, and
  * whether each follows its singular name: every fact from what headersByKey already read.
+ *
+ * Story tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016 Decision 4): `asSource` is the refusal graph
+ * enumerate gives the concept as a source, reserved-source or no-superset, or null, by _enumerations.js's
+ * sourceRefusal over its key and how many supersets it has, so the Explorer's chooser lists exactly what enumerate takes.
  */
 
 const graph = require('../../graph');
@@ -36,6 +40,7 @@ const { headersByKey, isFirmware } = require('./_concepts');
 const { nameKeyed } = require('../../../lib/conceptHeaderEdit');
 // Whether add-to-concept takes elements into a concept (ADR tapestry-explorer-change/0019 Decision 3).
 const { addRefusalOf } = require('./_elements');
+const { sourceRefusal } = require('./_enumerations');
 
 const READ = 'graph list-concepts';
 const KEY = new RegExp(KEY_PATTERN);
@@ -66,6 +71,14 @@ const countOf = (one) => `${rowsOf(one)}
  * with no name last. The text holds `limit`, a checked whole number. Each row says whether the header points to a node
  * labelled Superset through the class thread's initiation: placement's no-superset test (ADR 0003 Decision 1).
  */
+/**
+ * How many supersets each of the page's headers has, by distinct tapestryKey, as graph enumerate's sourceOf counts them
+ * (ADR tapestry-explorer-change/0016 Decision 4). A header with none has no row.
+ */
+const SUPERSETS_OF = (T) => `MATCH (h:TapestryNode)-[:${T.INIT}]->(s:Superset)
+     WHERE h.tapestryKey IN $keys AND s.tapestryKey IS NOT NULL
+     RETURN h.tapestryKey AS key, count(DISTINCT s.tapestryKey) AS supersets`;
+
 function pageOf(T, limit, one) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`graph list-concepts' page: the limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
   return `${rowsOf(one)}
@@ -145,7 +158,7 @@ const PLACEMENT = {
 
 const CONCEPT = {
   type: 'object',
-  required: [...R.NODE.required, 'description', 'names', 'hasSuperset'],
+  required: [...R.NODE.required, 'description', 'names', 'hasSuperset', 'asSource'],
   description: "A concept: its header as a node, answered (C3), with its names, its description and whether it has a superset, and its counts and its placement when asked",
   properties: {
     ...R.NODE.properties,
@@ -159,6 +172,7 @@ const CONCEPT = {
       },
     },
     hasSuperset: { type: 'boolean', description: 'Whether the header points to a superset through the class thread\'s initiation; false exactly when placement reads no-superset' },
+    asSource: { type: 'string', nullable: true, enum: ['reserved-source', 'no-superset', null], description: 'null when graph enumerate takes this concept as a source; else the refusal it gives: reserved-source or no-superset' },
     description: { type: 'string', nullable: true, description: "The concept's description: its description tag, else its json tag's conceptHeader.description; null when it has none" },
     counts: COUNTS,
     placement: PLACEMENT,
@@ -183,7 +197,7 @@ module.exports = {
     'Every concept header of the graph: each node labelled ConceptHeader, or ListHeader for one the nostr import brought in, with a tapestryKey other than the placeholder {}, once, with a superset or with none, whether or not it has a signed record; the point of view (below) decides which count. A header with no superset counts 0 sets and 0 elements.',
     "Read from a point of view: the owner's by default. A concept counts when its header has no author, when its author is the instance's assistant or its owner, or when the owner's web of trust scores its author above the verified cutoff (GrapeRank's influence, above VERIFIED_FOLLOWERS_INFLUENCE_CUTOFF). `pov=everyone` counts every author's claims. The answer says how many concepts the point of view kept and left out, across the whole list.",
     'With `concept`, a concept header\'s tapestryKey, the answer holds that header\'s row alone, judged by the point of view as every row is: a header the point of view leaves out answers no row, with leftOut 1. A key that names no node is refused unknown-node, and a node that is no concept header not-a-concept, as graph list-elements refuses them. The cursor is then null.',
-    '`concepts` holds the page, each concept as { tapestryKey, name, address, author, own, names, hasSuperset, description }. `names` is { singular, plural }: its names tag, else its json tag\'s conceptHeader.oNames, else the header\'s name for the singular, as graph describe-concept reads them; a form it holds nowhere is null. `hasSuperset` says whether the header points to a node labelled Superset through the class thread\'s initiation. With `identity`, it also carries `authorAs` (assistant, owner, another or none, by who its header records as its author), `firmware` (whether it comes with the firmware), `nameKeyed` (whether the server finds it by its singular name), `key` and `slug` (its concept key and slug), and `keyFollowsName` and `slugFollowsName` (whether its JSON holds no key, and whether it has no slug tag and no slug in its JSON, so a rename moves them). Its description is its description tag, else its json tag\'s conceptHeader.description, as graph describe-concept reads it; null when it has none or an empty one. With `counts`, it also carries { sets, properties, elements, leftOut }, and the answer says `counted`. `sets` counts every set the class thread reaches from the superset, to any depth, the superset included. `properties` counts every property node that reaches a primary property of the concept through property membership, to any depth, the primary property included; a field of the JSON schema with no property node counts for nothing. `elements` and `leftOut` are graph list-elements\' kept and leftOut for the concept. Sets and properties count whoever wrote them, and the point of view decides the elements. The counts go through every superset and every primary property a concept has, and take each node once. A node with no tapestryKey, or the placeholder {}, counts in none of the three.',
+    '`concepts` holds the page, each concept as { tapestryKey, name, address, author, own, names, hasSuperset, asSource, description }. `names` is { singular, plural }: its names tag, else its json tag\'s conceptHeader.oNames, else the header\'s name for the singular, as graph describe-concept reads them; a form it holds nowhere is null. `hasSuperset` says whether the header points to a node labelled Superset through the class thread\'s initiation. `asSource` is null when graph enumerate takes the concept as a source, else the refusal it gives: reserved-source for one keyed word or graphContext, no-superset for one with no superset or more than one. With `identity`, it also carries `authorAs` (assistant, owner, another or none, by who its header records as its author), `firmware` (whether it comes with the firmware), `nameKeyed` (whether the server finds it by its singular name), `key` and `slug` (its concept key and slug), and `keyFollowsName` and `slugFollowsName` (whether its JSON holds no key, and whether it has no slug tag and no slug in its JSON, so a rename moves them). Its description is its description tag, else its json tag\'s conceptHeader.description, as graph describe-concept reads it; null when it has none or an empty one. With `counts`, it also carries { sets, properties, elements, leftOut }, and the answer says `counted`. `sets` counts every set the class thread reaches from the superset, to any depth, the superset included. `properties` counts every property node that reaches a primary property of the concept through property membership, to any depth, the primary property included; a field of the JSON schema with no property node counts for nothing. `elements` and `leftOut` are graph list-elements\' kept and leftOut for the concept. Sets and properties count whoever wrote them, and the point of view decides the elements. The counts go through every superset and every primary property a concept has, and take each node once. A node with no tapestryKey, or the placeholder {}, counts in none of the three.',
     "graph describe-concept gives a concept's properties by another rule. Its `properties` lists the nodes below the primary property, is null with two primary properties, leaves out a node under two parents or more than 32 levels down, and keeps a node keyed {}. This read's `properties` counts the primary property, counts through each of two primary properties, counts a node under two parents or more than 32 levels down, and leaves out a node keyed {}. GET /api/concept-graph/summaries counts the primary property alone.",
     "With `placement`, each concept also carries { reading, chain, steps }: where it sits under the concept word. A concept sits under another when its superset sits inside a set of the other, through the class threads. `reading` is is-word for the concept word itself; reaches-word when a chain of concepts above it reaches the word; outside when one stops short of it; under-none when no concept stands above it; no-superset for a header with no superset. `chain` lists the concepts above it, nearest first, each as { tapestryKey, name }: a chain that reaches the word when one does, with the fewest steps; otherwise the fewest steps to the first concept that sits under no other. Between chains of equal length the names decide, from A to Z, compared without case, then as written, then by tapestryKey. A chain names no concept twice, and a loop ends it. Where every concept above sits under another, only loops, the chain goes to the last concept the walk reached. `chain` is empty for is-word, under-none and no-superset. `steps` gives each concept of the chain its step, in the same order, as { superset, set }, each { tapestryKey, name }: the superset of the concept below and the node that holds it directly on a way up to a superset of the concept above that passes no other concept's superset. With several, the superset comes first, then the holder, each by name from A to Z without case, then as written, then by tapestryKey; a key or a name it cannot read is null. With placement, the answer also says `word`, the concept word's tapestryKey, or null when the graph has none. Placement is structure: it reads every author's headers and sets, whatever the point of view, and it reads no element.",
     "With `takes`, each concept also carries `takes`, true or false: whether `graph add-to-concept` and `graph create-element` take elements into it as the concept. It is false for a concept keyed word or graphContext (`reserved-key`), one with no superset (`no-superset`), and one whose elements another operation makes (`made-elsewhere`), by the rule those writes refuse by; without `takes`, no row carries it.",
@@ -241,6 +255,7 @@ module.exports = {
     const page = R.pageOf(rows, limit, (last) => R.encodeCursor(READ, scope, [typeof last.sortName === 'string' ? last.sortName : null, last.tapestryKey]));
 
     const described = new Map((await headersByKey(read, page.items.map((row) => row.tapestryKey))).map((h) => [h.key, h]));
+    const supersets = new Map(page.items.length ? (await read(SUPERSETS_OF(T), { keys: page.items.map((row) => row.tapestryKey) })).map((r) => [r.key, asCount(r.supersets)]) : []);
     const placed = placement ? await placementGraph(read) : null;
     const text = (x) => (typeof x === 'string' && x !== '' ? x : null);
     const concepts = [];
@@ -249,6 +264,7 @@ module.exports = {
       const h = described.get(row.tapestryKey);
       c.names = { singular: text(h && h.names.singular), plural: text(h && h.names.plural) };
       c.hasSuperset = row.hasSuperset === true;
+      c.asSource = sourceRefusal({ oKey: h ? h.oKey : null, supersets: supersets.get(row.tapestryKey) || 0 });
       c.description = text(h && h.description);
       if (counts) c.counts = await countsOf(read, T, row.tapestryKey, R.trustParams(pov));
       if (placed) c.placement = placementOf(row.tapestryKey, placed);

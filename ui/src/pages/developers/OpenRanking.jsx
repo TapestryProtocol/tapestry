@@ -159,7 +159,7 @@ export default function DevelopersOpenRanking() {
       <h2 style={S.h2}>Reference</h2>
       <ul style={{ ...S.p }}>
         <li><a href="https://github.com/Open-Ranking/protocol" target="_blank" rel="noreferrer">Open Ranking protocol spec</a> — ORE-01 (discovery), ORE-02 (stats), ORE-03 (batch rank), ORE-05 (search), ORE-06 (followers), ORE-07 (muters)</li>
-        <li><a href="https://github.com/nous-clawds4/tapestry" target="_blank" rel="noreferrer">Brainstorm Search repo</a> — this provider's implementation</li>
+        <li><a href="https://github.com/TapestryProtocol/tapestry" target="_blank" rel="noreferrer">Tapestry repo</a> — this provider's implementation</li>
         <li><a href="https://github.com/Open-Ranking/protocol/issues/8" target="_blank" rel="noreferrer">Open-Ranking/protocol#8</a> — personalization honesty: the upstream proposal behind this provider's never-substitute rule (draft: <code style={S.code}>protocols/upstream/ore-01-pov-unavailable.md</code>)</li>
       </ul>
     </DevPage>
