@@ -28,6 +28,9 @@ import { Button } from './ds/Button';
  * The form of a new concept gives `sentence` with a `refused` answer, so it takes CH54's place and drops the CH53 disclosure, such as
  * CH156 for key-in-use (story tapestry-explorer-change #15; ADR
  * tapestry-explorer-change/0015 Decision 9).
+ *
+ * `off` holds "Try again" aria-disabled while the call it sent is out, so a reader hears that it is going and focus stays
+ * on it (story tapestry-explorer-change #10, review 1); the caller still ignores the press. Off by default.
  */
 
 /**
@@ -78,7 +81,7 @@ export function ProblemLines({ id, lines, tail = null }) {
   );
 }
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, children = null }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, children = null, off = false }) {
   if (!answer) return null;
   let sentence = null;
   let more = null;
@@ -93,7 +96,7 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
     sentence = boldWords(fill(WORDS.CH47[0], { concept }));
   } else if (answer.kind === 'unreached') {
     sentence = WORDS.CH52[0];
-    more = <Button variant="secondary" type="button" onClick={onTryAgain}>{WORDS.X33}</Button>;
+    more = <Button variant="secondary" type="button" aria-disabled={off || undefined} onClick={onTryAgain}>{WORDS.X33}</Button>;
   } else {
     sentence = WORDS.CH54;
     more = <TechnicalDetails detail={answer.code || 'unknown'} />;

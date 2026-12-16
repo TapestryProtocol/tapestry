@@ -542,6 +542,19 @@ const WORDS = {
   CH143: "The sets of the concept **{concept}**, and its superset.",
   CH159: "Nothing changed. {name} already sits in {parent}.",
   CH160: "Nothing changed. {name} no longer sat in {parent}.",
+  // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 7): moving an element from one set
+  // of a concept to another on a word's page, as the words file holds it (section 4.9).
+  CH11: "Move {name} to another set",
+  CH127: "Move {name} out of {set} to another set",
+  CH128: "Move {name} out of {set}",
+  CH129: "Choose the set it moves to",
+  CH130: "{name} leaves {set} and goes directly in {to}. It stays an element of {concept}.",
+  CH131: "Move {name} to {to}",
+  CH132: "**Saved.** {name} moved from {set} to {to}.",
+  CH133: "Nothing changed. {name} is already directly in {to}.",
+  CH134: "{name} stays in {set}",
+  CH135: "Firmware puts {name} in {set}, and reinstalling firmware would put it back. Only a change to the firmware moves it.",
+  CH136: "{author} put {name} in {set}, so the next read of their sets would put it back.",
   // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decision 11): making a concept, as the words
   // file holds it (section 4.9). CH147 is [many, one]; CH148 is [kind, the firmware's who]; CH150 is [title, line,
   // control, chosen]; CH151 is [own, firmware]; CH152 is [own, firmware, one not saved, both not saved]; CH154 is [empty,
