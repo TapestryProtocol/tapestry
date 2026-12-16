@@ -30,8 +30,8 @@ import { Button } from './ds/Button';
  * tapestry-explorer-change/0015 Decision 9).
  *
  * `ways`, the controls a panel with words of its own offers, stand in a row under its sentence, such as "Open the other
- * {name}" (CH234); `titleRef` makes the title take focus (story tapestry-explorer-change #9; ADR
- * tapestry-explorer-change/0009 Decisions 8 and 10).
+ * {name}" (CH234); `titleRef` makes the title take focus (story tapestry-explorer-change #19; ADR
+ * tapestry-explorer-change/0019 Decisions 8 and 10).
  */
 
 /**

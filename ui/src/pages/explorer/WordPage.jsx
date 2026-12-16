@@ -182,8 +182,8 @@ export default function WordPage() {
 }
 
 /**
- * What the card "Concepts {name} is an element of" keeps for the word's visit (story tapestry-explorer-change #9; ADR
- * tapestry-explorer-change/0009 Decisions 1 and 5): the concepts whose take-out was refused for a firmware or an
+ * What the card "Concepts {name} is an element of" keeps for the word's visit (story tapestry-explorer-change #19; ADR
+ * tapestry-explorer-change/0019 Decisions 1 and 5): the concepts whose take-out was refused for a firmware or an
  * author's membership, whose lines show no "Remove {name} from {concept}" till the page loads again, and where focus
  * goes once the card has read again. OneWord is keyed by the node, so each word has its own; it outlives the Overview
  * remounting when a re-read moves the word between CheckedWord and UncheckedWord.
@@ -209,7 +209,7 @@ function OneWord({ nodeKey }) {
   useEffect(() => { setCaptionOn(true); }, []);
   const placing = usePlacingMemory();
   // A re-read after a change keeps the page drawn: the data swaps once the answer lands, and a failure keeps the old
-  // data (ADR tapestry-explorer-change/0009 Decision 5).
+  // data (ADR tapestry-explorer-change/0019 Decision 5).
   const quiet = useRef(false);
 
   useEffect(() => {

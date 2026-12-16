@@ -1,13 +1,13 @@
 'use strict';
 /**
- * tapestry-explorer-change #9, "Place a word in a concept, and take it out": the pure rules the word's card uses, from
+ * tapestry-explorer-change #19, "Place a word in a concept, and take it out": the pure rules the word's card uses, from
  * the outside. src/lib/explorerChange.js (who sees the controls, each line's state, the chooser's rows, the line that
  * says the add, the toasts, the fields a take-out took, the panels, and what answerOf passes on) and the story's words in
  * src/lib/explorerWords.js.
  *
- * Story: engineering-team/stories/tapestry-explorer-change/9-place-a-node.md
- * ADR:   engineering-team/decisions/tapestry-explorer-change/0009-place-a-node.md
- * Plan:  engineering-team/stories/tapestry-explorer-change/9-place-a-node.test-plan.md
+ * Story: engineering-team/stories/tapestry-explorer-change/19-place-a-node.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-change/0019-place-a-node.md
+ * Plan:  engineering-team/stories/tapestry-explorer-change/19-place-a-node.test-plan.md
  *
  * Stack-free. Every expected string is read at run time from product-team/guides/tapestry-explorer-design-words.md.
  *
@@ -46,7 +46,7 @@ const LIB = path.join(ROOT, 'src/lib/explorerChange.js');
 const WORDS_JS = path.join(ROOT, 'src/lib/explorerWords.js');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const ELEMENTS = path.join(ROOT, 'src/operations/catalog/graph/_elements.js');
-const ADR = 'ADR tapestry-explorer-change/0009';
+const ADR = 'ADR tapestry-explorer-change/0019';
 const NL = String.fromCharCode(10);
 const OTHER = '9a'.repeat(32);
 const SECRET = 'Rover per design D9: run graph remove-from-concept with the change log';
@@ -118,7 +118,7 @@ test('PC1: explorerChange.js exports the ADR\'s functions, and RESERVED_KEYS equ
   assert(Array.isArray(X.RESERVED_KEYS) && X.RESERVED_KEYS.length > 0, `guard: _elements.js exports RESERVED_KEYS; got ${show(X.RESERVED_KEYS)}`);
   assert(same([...(m.RESERVED_KEYS || [])], [...X.RESERVED_KEYS]), `PC1: explorerChange.RESERVED_KEYS is _elements.js's copied (${ADR} Decision 1: the module has no requires, so the Tester pins the copy); want ${show(X.RESERVED_KEYS)}, got ${show(m.RESERVED_KEYS)}`);
   const src = fs.readFileSync(LIB, 'utf8');
-  assert(/Story tapestry-explorer-change #9/.test(src), 'PC1: explorerChange.js\'s header has a block "Story tapestry-explorer-change #9" naming the new rules');
+  assert(/Story tapestry-explorer-change #19/.test(src), 'PC1: explorerChange.js\'s header has a block "Story tapestry-explorer-change #19" naming the new rules');
 });
 
 // ── PC2 to PC6: who sees what, and the add card's lists ──
@@ -410,7 +410,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-change #9: place a word in a concept, and take it out (the rules)${NL}`);
+  console.log(`${NL}tapestry-explorer-change #19: place a word in a concept, and take it out (the rules)${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

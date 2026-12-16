@@ -11,7 +11,7 @@
  *
  * `takesMemberships` says whether graph add-to-concept and graph remove-from-concept take the node as their node, by
  * _memberships.js's memberRefusal over lookedAfterElsewhere's hit: the one definition their theNode refuses by (story
- * tapestry-explorer-change #9; ADR tapestry-explorer-change/0009 Decision 2).
+ * tapestry-explorer-change #19; ADR tapestry-explorer-change/0019 Decision 2).
  */
 
 const graph = require('../../graph');
@@ -37,7 +37,7 @@ const REF = {
   name: { type: 'string', nullable: true, description: 'Its name: its tapestryValue, else its name property; null when it has neither' },
 };
 
-/** Whether add-to-concept and remove-from-concept take the node as their node (ADR 0009 Decision 2). */
+/** Whether add-to-concept and remove-from-concept take the node as their node (ADR 0019 Decision 2). */
 async function takesMemberships(read, key) {
   const facts = await N.whoseNode(read, key);
   if (!facts) return false;

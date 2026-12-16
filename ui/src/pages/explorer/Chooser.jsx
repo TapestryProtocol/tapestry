@@ -101,8 +101,8 @@ export function ChooserFrame({ label, name = null, disabled, buttonProps, card }
 }
 
 /**
- * The floating card of a chooser whose caller reads its rows (story tapestry-explorer-change #9; ADR
- * tapestry-explorer-change/0009 Decision 6): the filter box, a row for each row given that the filter keeps, its name,
+ * The floating card of a chooser whose caller reads its rows (story tapestry-explorer-change #19; ADR
+ * tapestry-explorer-change/0019 Decision 6): the filter box, a row for each row given that the filter keeps, its name,
  * its note (such as "superset") and its key cut to 8 in mono, then the caption, or `nothingCaption(words)` when the
  * filter keeps none. While the rows read, `readingCaption` over still bars; a failed read, `failedTitle` and "Try
  * again" when `onTryAgain` is given.

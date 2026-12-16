@@ -1,8 +1,9 @@
-# ADR 0009: Place a word in a concept, and take it out
+# ADR 0019: Place a word in a concept, and take it out
 
 **Status:** Accepted
 **Date:** 2026-12-15
-**Story:** `engineering-team/stories/tapestry-explorer-change/9-place-a-node.md`
+**Renumbered:** 2026-12-15, from ADR 0009 and story 9, which the sets story took first on staging (Loom A12 memo 216).
+**Story:** `engineering-team/stories/tapestry-explorer-change/19-place-a-node.md`
 
 **Decided by the owner, 2026-12-15:** as recommended — (1) merge staging (with delete-a-node, PR #485) before Test Design, so the last-concept sentence offers "Delete {name}…" wherever the title row does; (2) Main, MoveElement and Refused are redrawn in a separate design commit on this branch, before the code; (3) no tick on the two new "Nothing changed" toasts, as for make-a-concept.
 
@@ -389,7 +390,7 @@ CH14 arrives with staging. CH72, CH73, X183, X85, X43 and X33 are there already.
 - `src/operations/refusal.js` and `src/operations/openapi.js`: `author`, `other`, `via`, and `holder` if story 15 has not landed (Decision 4).
 - `clients/cli/skill/SKILL.md` and `docs/GRAPH_OPERATIONS_CATALOG.md`: the two read fields, if they list read fields (check, as story 15 touched both).
 
-**Shared rules** (`src/lib/explorerChange.js`, with a header block "Story tapestry-explorer-change #9"):
+**Shared rules** (`src/lib/explorerChange.js`, with a header block "Story tapestry-explorer-change #19"):
 - `RESERVED_KEYS`, `placeShown`, `lineStates`;
 - `addChoices`, `setChoices`, `addLine`;
 - `addToast`, `takeOutFields`, `takeOutToast`, `takeOutRefusal`, `addRefusal` (Decision 8's table);

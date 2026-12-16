@@ -1,14 +1,14 @@
 'use strict';
 /**
- * tapestry-explorer-change #9: place a word in a concept, and take it out, on the word's page, rendered in Node from the
+ * tapestry-explorer-change #19: place a word in a concept, and take it out, on the word's page, rendered in Node from the
  * outside. The card "Concepts {name} is an element of" (X134): "Add {name} to a concept" (CH5) at its head and on the
  * last concept's line, "Remove {name} from {concept}" (CH6) on each other line, the last concept's sentence (CH241), the
  * add card (CH220 to CH234, CH143, CH72, CH73), the take-out (CH236 to CH240) and its panels (CH48, CH242 to CH244), the
  * shared refusals (CH43, CH47, CH52 to CH54, X33), and the looks pinned to the drawing PlaceInConcept.dc.html.
  *
- * Story: engineering-team/stories/tapestry-explorer-change/9-place-a-node.md
- * ADR:   engineering-team/decisions/tapestry-explorer-change/0009-place-a-node.md
- * Plan:  engineering-team/stories/tapestry-explorer-change/9-place-a-node.test-plan.md
+ * Story: engineering-team/stories/tapestry-explorer-change/19-place-a-node.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-change/0019-place-a-node.md
+ * Plan:  engineering-team/stories/tapestry-explorer-change/19-place-a-node.test-plan.md
  *
  * Stack-free. The harness is test/tapestry-explorer-delete-node.test.js's (the stand-in router that keeps a navigation's
  * state, the design system's Button and Card, the window, the tree readers, the recorded focus and the stand-in for
@@ -77,7 +77,7 @@
  *
  * Story 15 (ADR tapestry-explorer-change/0015, merging to staging first) brings Toast's tick, ChangeForm's className,
  * Refusal's holder and answerOf's holder: PL11's and PL16's "no tick", PL13's holder panel and PL20's last two checks
- * depend on it, and pass once it lands (or once this branch makes the same edits, ADR 0009 Decision 15).
+ * depend on it, and pass once it lands (or once this branch makes the same edits, ADR 0019 Decision 15).
  *
  * EXPECTED at Test Design: PL1, PL3 to PL19 fail at the first missing control ("Add Rover to a concept" is not in the
  * card's head, or the last concept's sentence is not on the page); PL2 passes where it asks that nothing shows, as no
@@ -95,7 +95,7 @@ const TOAST_CONTEXT = path.join(EXPLORER, 'ToastContext.jsx');
 const CSS = path.join(EXPLORER, 'explorer.css');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/PlaceInConcept.dc.html');
-const ADR = 'ADR tapestry-explorer-change/0009';
+const ADR = 'ADR tapestry-explorer-change/0019';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -1677,7 +1677,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-change #9: place a word in a concept, and take it out (the page)${NL}`);
+  console.log(`${NL}tapestry-explorer-change #19: place a word in a concept, and take it out (the page)${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

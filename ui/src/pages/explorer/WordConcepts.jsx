@@ -27,7 +27,7 @@ import { useTrailLinks } from './useTrail';
  * once the read lands or fails. A failed read shows X43 with "Try again", which repeats this read alone. A 401 or a
  * 403 goes to the gate.
  *
- * Placing the word in a concept and taking it out (story tapestry-explorer-change #9; ADR tapestry-explorer-change/0009
+ * Placing the word in a concept and taking it out (story tapestry-explorer-change #19; ADR tapestry-explorer-change/0019
  * Decisions 1, 5, 6 and 9 to 11). For a writer, on a page whose place is an element, when list-node-concepts says the
  * operations take the node (explorerChange.placeShown), the title stands in a head row with "Add {name} to a concept"
  * (CH5) at its right end, which opens the add card (PlaceAddCard) under the head. Each line's text stands in a block,
@@ -126,7 +126,7 @@ export default function WordConcepts({ nodeKey, name, order, onReadStatus, role 
   const lastAddRef = useRef(null);
   const panelRef = useRef(null);
 
-  // Focus after a change (ADR 0009 Decision 5; design decision 37): placing.focus names the target, and it moves once the
+  // Focus after a change (ADR 0019 Decision 5; design decision 37): placing.focus names the target, and it moves once the
   // target is drawn; after a change, once both reads have answered again. An opener that is gone gives the title.
   useEffect(() => {
     const f = placing && placing.focus.current;

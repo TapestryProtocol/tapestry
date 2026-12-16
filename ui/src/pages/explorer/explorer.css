@@ -3073,7 +3073,7 @@
   color: var(--text-body);
 }
 
-/* ── Placing a word in a concept, and taking it out (tapestry-explorer-change #9; ADR tapestry-explorer-change/0009
+/* ── Placing a word in a concept, and taking it out (tapestry-explorer-change #19; ADR tapestry-explorer-change/0019
    Decision 13): PlaceInConcept.dc.html's <style>, lines 15 to 49, as built. A line's text block, then its control or the
    last concept's sentence with its two controls; the add card in a 1 px box under the card's head; the choosers' lists
    scroll at 352 px with their keys in the body colour. Tokens only, no motion, nothing red but the failure panel. ── */

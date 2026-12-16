@@ -14,7 +14,7 @@
  *                                        node first (ADR 0049 Decision 5)
  *   memberRefusal(facts, hit)            why the two operations refuse the node as their node: tag-node, made-elsewhere
  *                                        or null; theNode and list-node-concepts' takesMemberships both choose by it
- *                                        (ADR tapestry-explorer-change/0009 Decision 2)
+ *                                        (ADR tapestry-explorer-change/0019 Decision 2)
  *   lookedAfterElsewhere(read, facts)    whether another operation looks after the node (X.changedElsewhere), which
  *                                        theNode refuses and the rule's guard leaves to it (Amendment 2, item 3)
  *   theConcept(read, key, { add, nodeIsHeader })  the concept, its header, key and superset; refuses unknown-concept,
@@ -271,7 +271,7 @@ async function theNode(read, key) {
 
 /**
  * Why add-to-concept and remove-from-concept refuse the node as their node → 'tag-node', 'made-elsewhere' or null (ADR
- * tapestry-explorer-change/0009 Decision 2): whoseNode's facts, and lookedAfterElsewhere's hit, or null. A tag comes
+ * tapestry-explorer-change/0019 Decision 2): whoseNode's facts, and lookedAfterElsewhere's hit, or null. A tag comes
  * first, before any hit; a concept header's hit is taken.
  */
 function memberRefusal(facts, hit) {
@@ -324,7 +324,7 @@ async function theConcept(read, key, { add = false, nodeIsHeader = false } = {})
   if (!concept) throw refusal(F.UNKNOWN_CONCEPT.code, F.say.unknownConcept(key), { input: 'concept' });
   const [header] = await K.headersByKey(read, [concept.key]);
   const oKey = keyOf(header, concept);
-  // One definition serves the write and list-concepts' takes (ADR tapestry-explorer-change/0009 Decision 3).
+  // One definition serves the write and list-concepts' takes (ADR tapestry-explorer-change/0019 Decision 3).
   if (X.addRefusalOf({ oKey, uuid: concept.uuid, hasSuperset: true }) === X.RESERVED_KEY.code) throw refusal(X.RESERVED_KEY.code, add ? X.say.reservedKey(concept, oKey) : say.reservedKey(concept, oKey), { input: 'concept' });
   const superset = await S.supersetOf(read, concept.key);
   const why = X.addRefusalOf({ oKey, uuid: concept.uuid, hasSuperset: !!superset });

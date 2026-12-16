@@ -173,7 +173,7 @@ test('LO1: the concept input is a tapestryKey, its schema list-elements\' concep
     process.stdout.write('RESULT:' + JSON.stringify(p && p.get ? (p.get.parameters || []).map((x) => x.name).sort() : null));
   `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp('list-concepts-one-docs-')) });
   const names = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
-  // ADR tapestry-explorer-change/0009 Decision 3 adds the opt-in input takes, which may stand beside these.
+  // ADR tapestry-explorer-change/0019 Decision 3 adds the opt-in input takes, which may stand beside these.
   assert(same(Array.isArray(names) ? names.filter((n) => n !== 'takes') : names, ['concept', 'counts', 'cursor', 'limit', 'placement', 'pov']), `/docs gives six query parameters, concept among them, and takes may stand beside them; got ${show(names)}`);
 });
 

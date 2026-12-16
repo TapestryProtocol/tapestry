@@ -21,7 +21,7 @@
  * author-claim, the `author` of the letter that claims the membership, a hex public key, copied when a string; for its
  * other-concept, the `other` concept it would also leave and the set the link runs from, `via`, each
  * { tapestryKey, name }, copied when a plain object with a string tapestryKey, keeping name only when a string or null
- * (ADR tapestry-explorer-change/0009 Decision 4).
+ * (ADR tapestry-explorer-change/0019 Decision 4).
  */
 
 const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'author']);

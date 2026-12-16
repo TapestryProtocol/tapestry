@@ -17,7 +17,7 @@
  * _walk.js's count, the one graph list-elements gives. Its placement comes from _conceptParts.js's placementGraph and
  * placementOf: structure, whoever wrote it, read once for the page. With `takes`, each row says whether graph
  * add-to-concept and graph create-element take elements into it as the concept, by _elements.js's addRefusalOf, the one
- * definition their theConcept refuses by (story tapestry-explorer-change #9; ADR tapestry-explorer-change/0009 Decision 3).
+ * definition their theConcept refuses by (story tapestry-explorer-change #19; ADR tapestry-explorer-change/0019 Decision 3).
  */
 
 const graph = require('../../graph');
@@ -29,7 +29,7 @@ const { types, countElements, asCount } = require('./_walk');
 const { countParts, placementGraph, placementOf, conceptNode, UNKNOWN_NODE, NOT_A_CONCEPT } = require('./_conceptParts');
 // Each row's description, by the rule graph describe-concept follows (ADR tapestry-explorer-read/0002 Decision 1).
 const { headersByKey } = require('./_concepts');
-// Whether add-to-concept takes elements into a concept (ADR tapestry-explorer-change/0009 Decision 3).
+// Whether add-to-concept takes elements into a concept (ADR tapestry-explorer-change/0019 Decision 3).
 const { addRefusalOf } = require('./_elements');
 
 const READ = 'graph list-concepts';

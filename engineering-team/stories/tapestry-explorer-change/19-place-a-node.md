@@ -1,10 +1,11 @@
-# Story 9: Place a word in a concept, and take it out
+# Story 19: Place a word in a concept, and take it out
 
 **Status:** Done
+**Renumbered:** 2026-12-15, from story 9 and ADR 0009, which the sets story took first on staging (Loom A12 memo 216).
 **Created:** 2026-12-15
 **Type:** Feature
 
-**Epic:** `tapestry-explorer-change` (#9), `engineering-team/epics/tapestry-explorer-change.md`
+**Epic:** `tapestry-explorer-change` (#19), `engineering-team/epics/tapestry-explorer-change.md`
 **Book:** `engineering-team/audits/tapestry-explorer-change-the-graph/book.md` (PRD-backed)
 **Loom:** A12.7 (https://loom.brainstorm.world/t/A12.7), "Place an existing node in a concept or set, and take it out". Drafted from the design guide's row for A12.7; the task's own text, read afterwards, agrees with Open question 1 and adds that the page says, before the write, when taking a node out of its last concept would need it deleted instead (criteria 1 and 7).
 **Depends on:** this epic's story 4, "Make a new element, and the pieces every change shares" (the change control, the form in place, sending a change, the toast, the refusal panel), Done. Story 5, "The name is taken" (its add from the name box, the add's toast CH72 and its fields panel CH73), Done. Story 15, "Make a concept" (Loom A12.6, on its own branch; ADR 0015, renumbered from story 7 and ADR 0007, its words from CH74–CH88 to CH144–CH158): its owner decision 1 fixes the shared form's looks once for every form (input width, text-area width, row gap, title, the failure panel's margin), so this story's card follows those looks when story 15 has merged. A design addition for this task, not yet written (see "What is not yet designed").
@@ -88,9 +89,9 @@ The design round (Loom A12.1) gave this task its place, its two controls (CH5, C
 - **A stale line in the guide.** "Strings that change" says X134 changes with A12.7; the built card already reads "Concepts {name} is an element of", from story 4.
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/tapestry-explorer-change/0009-place-a-node.md`
-- Test plan: `engineering-team/stories/tapestry-explorer-change/9-place-a-node.test-plan.md`
-- Review: `engineering-team/reviews/tapestry-explorer-change/9-place-a-node.md` (PASS)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0019-place-a-node.md`
+- Test plan: `engineering-team/stories/tapestry-explorer-change/19-place-a-node.test-plan.md`
+- Review: `engineering-team/reviews/tapestry-explorer-change/19-place-a-node.md` (PASS)
 
 ## Deviations
 
@@ -109,3 +110,4 @@ Recorded at Implementation (Phase 4).
 11. **The merge of staging** renumbered this story's board in `canvas.json` from "12 · Add Rover…" to "13 · Add Rover…", since staging's new-concept board is also number 12.
 12. **Docs.** `docs/GRAPH_OPERATIONS_CATALOG.md` and `clients/cli/skill/SKILL.md` name `takesMemberships`, `takes` and the refusals' `holder`, `author`, `other` and `via`, as the ADR's implementation notes ask.
 13. **The add card's chooser stands against the whole pick** (`.explorer-place-pick .explorer-chooser-wrap { position: static }`), so its list is the pick's 400 px wide, as the drawing's `.chooser` inside `.pc-pick` is. Without it the list was as narrow as the "Choose a concept" button and wrapped "cat breed" over two lines.
+14. **`setChoices` is shared with the sets story** (added at the merge of staging, after review). The sets story (ADR tapestry-explorer-change/0009) also named a rule `setChoices`, with rows, places and leaveOut from list-set-links. The two bodies are now `setLinkChoices` and `setRowChoices`, and `setChoices` gives one argument to this card's rule (Decision 6) and more to the Sets tab's; both stories' lib suites hold it.

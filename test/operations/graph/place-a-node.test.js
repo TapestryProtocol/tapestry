@@ -1,11 +1,11 @@
 'use strict';
 /**
- * tapestry-explorer-change #9, "Place a word in a concept, and take it out": what the server adds so the Explorer knows,
+ * tapestry-explorer-change #19, "Place a word in a concept, and take it out": what the server adds so the Explorer knows,
  * before a press, whether the operations take the node and which concepts they take it into, and so a refusal's panel
  * names what it names from facts rather than from an operation's message. Its own suite, run by test/operations.test.js.
- *   Story: engineering-team/stories/tapestry-explorer-change/9-place-a-node.md
- *   ADR:   engineering-team/decisions/tapestry-explorer-change/0009-place-a-node.md (Decisions 2, 3 and 4)
- *   Plan:  engineering-team/stories/tapestry-explorer-change/9-place-a-node.test-plan.md
+ *   Story: engineering-team/stories/tapestry-explorer-change/19-place-a-node.md
+ *   ADR:   engineering-team/decisions/tapestry-explorer-change/0019-place-a-node.md (Decisions 2, 3 and 4)
+ *   Plan:  engineering-team/stories/tapestry-explorer-change/19-place-a-node.test-plan.md
  *
  * Stack-free: the real catalog, over test/helpers/membershipGraph.js's seed for test/helpers/graphFake.js (the seed the
  * add-to-concept and remove-from-concept suites use), with the installed-firmware list the harness adds. Each run has a
@@ -51,9 +51,9 @@ const M = require('../../helpers/membershipGraph');
 
 const { ROOT, assert, show, tmp } = S;
 const { OTHER } = M;
-const { test, run } = S.makeSuite('operations: tapestry-explorer-change #9, place a node');
+const { test, run } = S.makeSuite('operations: tapestry-explorer-change #19, place a node');
 
-const ADR = 'ADR tapestry-explorer-change/0009';
+const ADR = 'ADR tapestry-explorer-change/0019';
 const ADR15 = 'ADR tapestry-explorer-change/0015';
 const GRAPH = '/api/tapestry/graph';
 const NODE_CONCEPTS = path.join(ROOT, 'src/operations/catalog/graph/list-node-concepts.js');
@@ -406,7 +406,7 @@ test('PN7 [AC9]: a move in two steps: Whiskers, in pet alone, added to beagle an
   if (!ids.every((i) => typeof i === 'string' && i) || ids[0] === ids[1]) wrong.push(`each step recorded its own change entry; got ${show(ids)}`);
   const entries = (g) => g.nodes.filter((n) => n.labels.includes('GraphChange')).length;
   if (entries(after) !== entries(before) + 2) wrong.push(`two change entries more; ${entries(before)} before, ${entries(after)} after`);
-  assert(wrong.length === 0, `PN7 (story 9 criterion 9): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `PN7 (story 19 criterion 9): ${wrong.join('; ')}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

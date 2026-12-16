@@ -1,7 +1,7 @@
-# Test Plan: Story 9 — Place a word in a concept, and take it out
+# Test Plan: Story 19 — Place a word in a concept, and take it out
 
-**Story:** `engineering-team/stories/tapestry-explorer-change/9-place-a-node.md`
-**ADR:** `engineering-team/decisions/tapestry-explorer-change/0009-place-a-node.md`
+**Story:** `engineering-team/stories/tapestry-explorer-change/19-place-a-node.md`
+**ADR:** `engineering-team/decisions/tapestry-explorer-change/0019-place-a-node.md`
 **Date:** 2026-12-15
 
 Three new suites, all stack-free, and three existing suites relaxed so they allow the new read fields:
@@ -78,7 +78,7 @@ Count per criterion (a test that covers two criteria counts in each):
 
 ### Depends on story 15
 
-Story 15, "Make a concept" (ADR tapestry-explorer-change/0015), is built on `A12.6-make-a-concept` and merges to staging first. ADR 0009 assumes these of its pieces; the tests that read them are marked `[story 15]` in their messages:
+Story 15, "Make a concept" (ADR tapestry-explorer-change/0015), is built on `A12.6-make-a-concept` and merges to staging first. ADR 0019 assumes these of its pieces; the tests that read them are marked `[story 15]` in their messages:
 
 | Test | Story 15 piece |
 |---|---|
@@ -88,7 +88,7 @@ Story 15, "Make a concept" (ADR tapestry-explorer-change/0015), is built on `A12
 | PL20 (last two checks) | Toast takes `tick`; ChangeForm takes `className` |
 | PN5, PN6 (holder part) | name-in-use's `holder` on the server, and `Refusal`'s copy of it |
 
-If story 15 has not landed when this story is built, ADR 0009 Decision 15 has this branch make the same edits, and the same tests hold.
+If story 15 has not landed when this story is built, ADR 0019 Decision 15 has this branch make the same edits, and the same tests hold.
 
 ## Edge cases
 
@@ -115,7 +115,7 @@ If story 15 has not landed when this story is built, ADR 0009 Decision 15 has th
   - The page suites render React in Node (`test/helpers/jsxRender.js`) with the delete-node suite's harness: a stand-in router, the design system's Button and Card, recorded focus, the ExplorerPage stand-in with its toast, and a fake fetch that answers by kind.
 - Firmware state: none. The seed carries the firmware concepts it needs.
 - Fixtures: dog, cat (sets house cats and barn cats; JSON Schema with coat and indoor), breed, farm, pet, word, set; Rover (own), Rex (another author's), Fido (a graph rule's element), dog's superset. The SBA pubkey is never written; the author keys are made-up hex.
-- Existing suites changed: `test/operations/graph/list-concepts.test.js` (LC1's inputs and `/docs` allow `takes`), `list-concepts-one.test.js` (`/docs` names allow `takes`), `list-node-concepts.test.js` (NC6 allows `takesMemberships`). Each change cites ADR 0009 and the PN test that pins the new field.
+- Existing suites changed: `test/operations/graph/list-concepts.test.js` (LC1's inputs and `/docs` allow `takes`), `list-concepts-one.test.js` (`/docs` names allow `takes`), `list-node-concepts.test.js` (NC6 allows `takesMemberships`). Each change cites ADR 0019 and the PN test that pins the new field.
 
 ## How to run
 
@@ -132,7 +132,7 @@ The new tests fail with the current code. Confirmed on 2026-12-15 at commit `300
 
 ```
   FAIL  PN1 [AC1; Decision 2]: list-node-concepts answers takesMemberships, ...
-        PN1 (ADR tapestry-explorer-change/0009 Decision 2): a word in two concepts (Two Home, beagle and pet): the answer carries
+        PN1 (ADR tapestry-explorer-change/0019 Decision 2): a word in two concepts (Two Home, beagle and pet): the answer carries
         takesMemberships, always (...); got the keys ["node","pov","concepts","wor...
   FAIL  PN2 [Decision 2]: the declared result lists takesMemberships as a required boolean ...
         PN2 (...): the declared result's properties hold takesMemberships, a boolean; got undefined; the declared result requires
@@ -149,11 +149,11 @@ The new tests fail with the current code. Confirmed on 2026-12-15 at commit `300
         PN6 (...): author is copied as "abab…"; got undefined; other is copied as {"tapestryKey":"tk-o","name":"golden retriever"};
         got undefined; via is copied as {"tapestryKey":"tk-v","name":null}; got undefined; holder is copie...
   PASS  PN7 [AC9]: a move in two steps: Whiskers, in pet alone, added to beagle and then taken out of pet, is in beagle alone, ...
-operations: tapestry-explorer-change #9, place a node: 1 passed, 6 failed, 0 skipped
+operations: tapestry-explorer-change #19, place a node: 1 passed, 6 failed, 0 skipped
 
   FAIL  PC1: explorerChange.js exports the ADR's functions, and RESERVED_KEYS equals _elements.js's X.RESERVED_KEYS
         PC1: explorerChange.js exports ["placeShown","lineStates","addChoices","setChoices","addLine","addToast","takeOutFields","takeOutToast","takeOutRefusal","addRefusal"] ...
-  FAIL  PC2: ... PC2: explorerChange.js exports no function placeShown (ADR tapestry-explorer-change/0009, Implementation notes, "Shared rules")
+  FAIL  PC2: ... PC2: explorerChange.js exports no function placeShown (ADR tapestry-explorer-change/0019, Implementation notes, "Shared rules")
   (PC3 to PC11 likewise: no function lineStates, addChoices, setChoices, addLine, addToast, takeOutFields, takeOutToast, takeOutRefusal, addRefusal)
   FAIL  PC12: ... input: "concept" [story 15, ADR 0015 Decision 4]; got undefined; author: "9a9a…"; got undefined; ...
   FAIL  PW1: ... WORDS has no CH5; WORDS has no CH6; WORDS has no CH143; WORDS has no CH48; WORDS has no CH220; ...
@@ -194,10 +194,10 @@ Existing suites after the changes (all pass):
 
 ## Changed during implementation
 
-The Implementer reported three faults on the test side at `62dccbafd` and did not edit tests. Each was judged against ADR 0009 and fixed in the test, because the test, not the build, was wrong:
+The Implementer reported three faults on the test side at `62dccbafd` and did not edit tests. Each was judged against ADR 0019 and fixed in the test, because the test, not the build, was wrong:
 
 | Test | The fault | The fix |
 |---|---|---|
 | PL3, PL4 (Rex's page) | The helpers that find the card's title (X134) and "Add {name} to a concept" (CH5) always filled in Rover, so on Rex's page they found nothing and the Rex checks could not pass. | The helpers take the page's own name from its h1: Rover on Rover's page, Rex on Rex's. |
 | PL13 (a 500 and a failed fetch) | "The concept and the set stay chosen" was checked after pressing Try again. The fake answers the retry with its default `added`, and Decision 6 closes the card on success, so the check read a closed card. | The check runs while the refusal stands, before Try again. Try again is still checked to send the same add. |
-| wiring S4 (`test/tapestry-explorer-wiring.test.js`) | The Explorer's address list lacked `/api/tapestry/graph/remove-from-concept`, which the card sends (Decision 9). The story's other addresses were already listed: add-to-concept, list-concepts, list-sets, describe-concept and list-node-concepts. | `remove-from-concept` is added to the list, with a comment naming story 9. |
+| wiring S4 (`test/tapestry-explorer-wiring.test.js`) | The Explorer's address list lacked `/api/tapestry/graph/remove-from-concept`, which the card sends (Decision 9). The story's other addresses were already listed: add-to-concept, list-concepts, list-sets, describe-concept and list-node-concepts. | `remove-from-concept` is added to the list, with a comment naming story 19. |

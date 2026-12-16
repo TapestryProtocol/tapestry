@@ -76,7 +76,7 @@
  *   badNameLine(input, reason, n, WORDS)        CH154's line for bad-name, by the operation's own reason: { line, known }
  * and answerOf passes a refused answer's `input` (text) and `holder` (key-in-use's concept), never its error.
  *
- * Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009 Decisions 1, 4, 6 and 8 to 10) adds placing a word
+ * Story tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019 Decisions 1, 4, 6 and 8 to 10) adds placing a word
  * in a concept and taking it out of one:
  *   RESERVED_KEYS                               the concept keys the membership operations refuse, _elements.js's copied
  *   placeShown(role, data, takesMemberships)    whether a word's card shows "Add {name} to a concept" and its take-outs
@@ -248,7 +248,7 @@ function answerOf(status, body, networkError) {
   if (b && isObject(b.step) && Number.isInteger(b.step.index) && typeof b.step.op === 'string') refused.step = { index: b.step.index, op: b.step.op };
   if (b && isObject(b.holder)) refused.holder = { tapestryKey: b.holder.tapestryKey, name: b.holder.name, key: b.holder.key };
   // A take-out's refusals keep whose claim it is (author) and the concept and set that reach the word too (other, via),
-  // each as { tapestryKey, name } (ADR 0009 Decision 4).
+  // each as { tapestryKey, name } (ADR 0019 Decision 4).
   if (b && typeof b.author === 'string') refused.author = b.author;
   for (const f of ['other', 'via']) {
     const r = b && b[f];
@@ -1052,8 +1052,8 @@ function badNameLine(input, reason, n, WORDS) {
   return { line: fill(WORDS.CH154[4], v), known: false };
 }
 
-// ── placing a word in a concept, and taking it out (story tapestry-explorer-change #9; ADR
-// tapestry-explorer-change/0009 Decisions 1, 4, 6 and 8 to 10) ──
+// ── placing a word in a concept, and taking it out (story tapestry-explorer-change #19; ADR
+// tapestry-explorer-change/0019 Decisions 1, 4, 6 and 8 to 10) ──
 
 // The concept keys the membership operations refuse, copied from src/operations/catalog/graph/_elements.js (this module
 // has no requires); test/tapestry-explorer-place-node-lib.test.js holds the copy to the original.
@@ -1121,7 +1121,7 @@ function setRowChoices(sets) {
 /**
  * setChoices serves two set choosers under one name, since both stories' ADRs and tests name it: the Sets tab's
  * (ADR tapestry-explorer-change/0009, sets: rows, places and leaveOut, from list-set-links) and the place card's
- * (ADR tapestry-explorer-change/0009: list-sets' rows alone). One argument means the place card's.
+ * (ADR tapestry-explorer-change/0019: list-sets' rows alone). One argument means the place card's.
  */
 function setChoices(...args) {
   return args.length === 1 ? setRowChoices(args[0]) : setLinkChoices(...args);

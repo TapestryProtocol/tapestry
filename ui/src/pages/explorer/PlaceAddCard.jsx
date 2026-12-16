@@ -12,7 +12,7 @@ import { useTrailLinks } from './useTrail';
 
 /**
  * The card that adds a word to another concept, under the head of the word's card "Concepts {name} is an element of"
- * (story tapestry-explorer-change #9; ADR tapestry-explorer-change/0009 Decisions 6 to 8; PlaceInConcept.dc.html).
+ * (story tapestry-explorer-change #19; ADR tapestry-explorer-change/0019 Decisions 6 to 8; PlaceInConcept.dc.html).
  * Top to bottom: CH220; CH221 for another author's word; "The concept" (CH222) over the concept chooser's button, which
  * reads CH223 until a concept is chosen and takes focus when the card opens; once a concept is chosen, "{name} goes
  * directly in" (CH227) over the set chooser's button, the superset at first, the concept's fields after a refusal for

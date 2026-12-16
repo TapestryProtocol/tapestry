@@ -10,7 +10,7 @@ import { useReadOne, FAILED, IN } from './readAll';
 
 /**
  * A concept's fields in the card that places a word in it, after add-to-concept refused the word's fields (story
- * tapestry-explorer-change #9; ADR tapestry-explorer-change/0009 Decision 7). It reads describe-concept for the concept
+ * tapestry-explorer-change #19; ADR tapestry-explorer-change/0019 Decision 7). It reads describe-concept for the concept
  * and draws, under "{name}'s fields for {concept}" (CH231), one input for each field (explorerChange.formFields), each
  * problem under its input, by problemTargets and problemLine as story 4 draws them; focus goes to the first input with a
  * problem after each answer (`sent`). A problem at the section's name or slug, or at no field drawn, belongs to the

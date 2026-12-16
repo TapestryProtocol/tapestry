@@ -562,7 +562,7 @@ const WORDS = {
   CH156: ["The concept {name} was not made", "The concept **{holder}** already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name.", "Another concept of this graph already has the concept key {key}, which the name {name} gives too. A concept key names the section of each element's JSON and never changes, so give the new concept another name."],
   CH157: "A new concept needs the concepts that come with the firmware, and this graph lacks them. Install the firmware, outside the Explorer, then make {name} again.",
   CH158: "The concepts of this graph will show here. A new concept needs the concepts that come with the firmware, so install the firmware first, outside the Explorer. Then press “New concept” to make a concept of your own.",
-  // Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009 Decision 12): placing a word in a concept and
+  // Story tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019 Decision 12): placing a word in a concept and
   // taking it out. CH48 holds its title and its sentence; CH229 is [ready, before], CH238 [many, one].
   CH5: "Add {name} to a concept",
   CH6: "Remove {name} from {concept}",

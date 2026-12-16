@@ -52,7 +52,7 @@ export default function useDeleteWord({ nodeKey, data, role, name, onReadStatus 
   const controlRef = useRef(null);
   const placeRef = useRef(null);
   // The control that opened the card when it is not the title row's, such as the last concept's "Delete {name}…" (story
-  // tapestry-explorer-change #9; ADR tapestry-explorer-change/0009 Decision 11): Keep returns focus to it.
+  // tapestry-explorer-change #19; ADR tapestry-explorer-change/0019 Decision 11): Keep returns focus to it.
   const opener = useRef(null);
 
   // The check: once for the word as the page read it, again when the page reads it again. OneWord is keyed by the node,

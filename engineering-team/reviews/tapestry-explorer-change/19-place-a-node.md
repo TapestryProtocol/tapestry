@@ -1,11 +1,11 @@
-# Review: Story 9 — Place a word in a concept, and take it out
+# Review: Story 19 — Place a word in a concept, and take it out
 
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-15
 **Diff:** `git diff nousclawds4/staging...A12.7-place-a-node` at `1b7af4bc7`. The merge base is `f56f01af4` (staging after PR #488, make-a-concept). Commits: story, design `cf3ca70ab`, ADR, redraw `300e56ea5`, failing tests `6b19a1850`, staging merged in `bf069f07d`, implementation `62dccbafd`, test-side fixes `1b7af4bc7`. `nousclawds4/staging` has since moved to `230634e8b` (PRs #489 sets and #490 create-element tolerate); see non-blocking 3.
-**Story:** `engineering-team/stories/tapestry-explorer-change/9-place-a-node.md` (its 13 Deviations)
-**ADR:** `engineering-team/decisions/tapestry-explorer-change/0009-place-a-node.md` (Accepted; owner decisions 1 to 3)
-**Test plan:** `engineering-team/stories/tapestry-explorer-change/9-place-a-node.test-plan.md` (with "Changed during implementation")
+**Story:** `engineering-team/stories/tapestry-explorer-change/19-place-a-node.md` (its 13 Deviations)
+**ADR:** `engineering-team/decisions/tapestry-explorer-change/0019-place-a-node.md` (Accepted; owner decisions 1 to 3)
+**Test plan:** `engineering-team/stories/tapestry-explorer-change/19-place-a-node.test-plan.md` (with "Changed during implementation")
 **Binding design:** `product-team/guides/tapestry-explorer-design-guide.md`, subsection "Placing a word in a concept, and taking it out (A12.7)", decisions 33 to 37; words file section 4.9 (CH5, CH6, CH14, CH48, CH143, CH220 to CH244 and the shared rows); drawing `product-team/guides/tapestry-explorer-wireframes-phase2/PlaceInConcept.dc.html`, read as CSS and markup, and the redrawn `Main`, `MoveElement` and `Refused`.
 **Verdict:** PASS
 

@@ -11,7 +11,7 @@
  *   MADE_ELSEWHERE, madeElsewhere(uuid)               the concepts whose elements another operation makes (Decision 4)
  *   addRefusalOf({ oKey, uuid, hasSuperset })         why add-to-concept and create-element refuse a concept as the
  *                                                     concept: reserved-key, no-superset or made-elsewhere, or null
- *                                                     (ADR tapestry-explorer-change/0009 Decision 3)
+ *                                                     (ADR tapestry-explorer-change/0019 Decision 3)
  *   RESERVED_KEYS                                     the top-level keys an element's JSON keeps for itself (Amendment 1)
  *   whereTo(read, { concept, superset, set })         where the element goes, and the concepts that reach it (Decision 3)
  *   findRepeat(read, { concept, name, ta, address })  this instance's own element the call repeats, or null (Decision 6)
@@ -168,7 +168,7 @@ function madeElsewhere(uuid) {
 
 /**
  * Why add-to-concept and create-element refuse a concept as the concept, in theConcept's order → 'reserved-key',
- * 'no-superset', 'made-elsewhere' or null (ADR tapestry-explorer-change/0009 Decision 3): the key the concept files its
+ * 'no-superset', 'made-elsewhere' or null (ADR tapestry-explorer-change/0019 Decision 3): the key the concept files its
  * elements' section under, its header's address, and whether it has a superset. list-concepts' `takes` is its null.
  */
 function addRefusalOf({ oKey, uuid, hasSuperset }) {

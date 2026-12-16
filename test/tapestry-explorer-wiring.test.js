@@ -181,7 +181,7 @@ const ADDRESSES = [
   // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decisions 5 and 8): "New concept" on the whole
   // graph's Concepts table sends create-concept, through useChange.js (WRITER); its box reads lookup-name, listed above.
   '/api/tapestry/graph/create-concept',
-  // Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009 Decisions 6, 7 and 9): a word's card "Concepts
+  // Story tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019 Decisions 6, 7 and 9): a word's card "Concepts
   // {name} is an element of" sends add-to-concept (listed above) and remove-from-concept through useChange.js (WRITER);
   // its reads, list-concepts with takes, list-sets, describe-concept and list-node-concepts, are listed above.
   '/api/tapestry/graph/remove-from-concept',
