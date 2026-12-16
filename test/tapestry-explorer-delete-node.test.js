@@ -224,6 +224,9 @@ function defaultAnswer(G, call) {
     return ok({ concept: 'tk-dog', set: null, direct: false, pov: POV, kept: elements.length, leftOut: 0, elements, cursor: null });
   }
   if (call.kind === 'marks') return ok({ concept: q.get('concept'), pov: POV, schemas: [], elements: [] });
+  // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 2): a writer's word page reads
+  // list-element-moves; here no set may be left, so the card draws no move control.
+  if (call.kind === 'moves') return ok({ node: q.get('node'), refused: null, concepts: [] });
   if (call.kind === 'dry' || call.kind === 'delete') return deleteAnswer(G, call);
   return R500;
 }
@@ -235,6 +238,7 @@ function kindOf(op, q, method, body) {
   return {
     'list-validation-nodes': 'word', 'list-node-concepts': 'nodeConcepts', 'list-node-fields': 'fields', 'describe-non-word': 'nonWord',
     'describe-properties': 'advanced', 'describe-part': 'part', 'list-elements': 'elements', 'check-elements': 'marks',
+    'list-element-moves': 'moves',
   }[op] || null;
 }
 

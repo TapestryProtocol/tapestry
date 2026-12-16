@@ -76,6 +76,11 @@
  * EXPECTED NOW for that story: SW24 fails, since graph lookup-name, which READERS lists, has no declaration yet
  * (src/operations/catalog/graph/lookup-name.js); SW40 fails, since its calls answer 404 until the read is built. Every
  * other test passes as before.
+ *
+ * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 1) adds graph list-element-moves, which
+ * walks the class thread of each of the node's concepts (_conceptParts.js's setsWalk) and up from each set with
+ * _elements.js's conceptsReaching: READERS lists its file, and SW41 calls it over the loops for Robin (bird and fish,
+ * round the Waters loop, and dog) and Tom (cat, through Ring A, and dog), before the writes.
  */
 
 const fs = require('fs');
@@ -201,6 +206,8 @@ const CALLS = () => {
     get('sw39-describe-part', 'describe-part', { node: k['Ring A'], pov: 'everyone' }),
     get('sw40-robin', 'lookup-name', { name: 'Robin', concept: k.bird, pov: 'everyone' }),
     get('sw40-tom', 'lookup-name', { name: 'tom', concept: k.cat, pov: 'everyone' }),
+    get('sw41-robin', 'list-element-moves', { node: k.Robin }),
+    get('sw41-tom', 'list-element-moves', { node: k.Tom }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -419,6 +426,24 @@ test('SW40 [AC12, AC13; story tapestry-explorer-change #5, ADR tapestry-explorer
     assert(once(cs) && same(namesOf(cs), concepts), `SW40 ${id}: ${name}'s concepts each once, a loop ending the walk up; got ${show(namesOf(cs))}`);
     assert(m.inConcept === true, `SW40 ${id}: ${name} is in ${concept}; got ${show(m.inConcept)}`);
     assert(d.repeat && d.repeat.tapestryKey === keyOf(name), `SW40 ${id}: the repeat is ${name}, found through ${concept}'s class thread over the loop; got ${show(d.repeat)}`);
+  }
+});
+
+test('SW41 [AC12, AC13; story tapestry-explorer-change #10, ADR tapestry-explorer-change/0010 Decision 1]: graph list-element-moves of Robin and Tom answers inside its time over the six loops, each concept once, each set Robin or Tom leaves once in its concept, and each set it may go into once', () => {
+  const want = { robin: ['Robin', ['bird', 'dog', 'fish']], tom: ['Tom', ['cat', 'dog']] };
+  for (const [id, [name, concepts]] of Object.entries(want)) {
+    const d = ok(`sw41-${id}`);
+    assert(d.node === keyOf(name) && d.refused === null, `SW41 ${id}: the answer is ${name}'s, not refused; got ${show({ node: d.node, refused: d.refused })}`);
+    const cs = d.concepts.map((c) => c.concept);
+    assert(once(cs) && same(namesOf(cs), concepts), `SW41 ${id}: ${name}'s concepts each once, a loop ending the walk; got ${show(namesOf(cs))}`);
+    for (const c of d.concepts) {
+      const froms = c.moves.map((m) => m.from);
+      assert(froms.length > 0 && once(froms), `SW41 ${id} ${nameOf(c.concept)}: each set ${name} is directly in once; got ${show(froms.map(nameOf))}`);
+      for (const m of c.moves) {
+        const to = m.to.map((t) => t.tapestryKey);
+        assert(once(to) && !to.includes(m.from), `SW41 ${id} ${nameOf(c.concept)} from ${nameOf(m.from)}: each set it may go into once, and not the set it leaves; got ${show(to.map(nameOf))}`);
+      }
+    }
   }
 });
 
@@ -862,6 +887,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/describe-node.js': { ops: ['graph describe-node'], paths: 0 },
   'src/operations/catalog/graph/describe-part.js': { ops: ['graph describe-part'], paths: 1 },
   'src/operations/catalog/graph/link-set.js': { ops: ['graph link-set'], paths: 0 },
+  'src/operations/catalog/graph/list-element-moves.js': { ops: ['graph list-element-moves'], paths: 0 },
   'src/operations/catalog/graph/list-elements.js': { ops: ['graph list-elements'], paths: 2 },
   'src/operations/catalog/graph/list-misfits.js': { ops: ['graph list-misfits'], paths: 1 },
   'src/operations/catalog/graph/move-element.js': { ops: ['graph move-element'], paths: 0 },

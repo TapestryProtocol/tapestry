@@ -595,6 +595,13 @@ const suites = [
   // graph. Its pure rules are in tapestry-explorer-change-lib.test.js (CL27 to CL37, CW7); the read
   // list-relationship-types has its own suite, test/operations/graph/list-relationship-types.test.js. Stack-free.
   { file: 'tapestry-explorer-relationships-change.test.js' },
+  // tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009): make a set, put it under another set, take it out,
+  // and delete an empty one, from a concept's Sets tab: who sees the controls, the form of a new set and its set
+  // chooser, the card "Where {name} sits", delete, the toasts and the refusals, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router and a fake graph. Its pure rules are in
+  // tapestry-explorer-change-lib.test.js (CL38 to CL44, CW8); the read list-set-links has its own suite,
+  // test/operations/graph/list-set-links.test.js. Stack-free.
+  { file: 'tapestry-explorer-sets-change.test.js' },
   // tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015): make a concept. The form's own rules in
   // src/lib/explorerChange.js (conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine, the
   // refused answer's input and holder) and the words CH2 and CH144 to CH158; then "New concept" on the whole graph's
@@ -613,6 +620,13 @@ const suites = [
   // update-concept's holder) have their own suites under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-rename-delete-concept-lib.test.js' },
   { file: 'tapestry-explorer-rename-delete-concept.test.js' },
+  // tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010): move an element from one set of a concept to
+  // another, from a word's card "Concepts {name} is an element of": who sees the controls, the card "Move {name} out of
+  // {set}" and its set chooser, moving, the toasts, the refusals, a press while a move is out, and the looks, rendered in
+  // Node through test/helpers/jsxRender.js with a stand-in router and a fake graph. Its pure rules are in
+  // tapestry-explorer-change-lib.test.js (CL45 to CL47, CW9); the read list-element-moves has its own suite,
+  // test/operations/graph/list-element-moves.test.js. Stack-free.
+  { file: 'tapestry-explorer-move-element.test.js' },
   // tapestry-explorer-nodes #1 (ADR tapestry-explorer-nodes/0001): the Nodes table. Its pure modules (explorerNodes.js,
   // the labels in a table's view, the new words), and the page through its route table, rendered in Node through
   // test/helpers/jsxRender.js with a stand-in router. The reads list-nodes and list-labels have their own suites under

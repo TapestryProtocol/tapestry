@@ -85,7 +85,7 @@
  *   RD26 the card's refusals under CH50's title: shared-part CH300, no-superset CH301, too-many-relationships CH302,
  *        protected-concept CH47, CH52 with Try again, CH54 with CH53; no call ever asks withLinks
  *   RD27 the files: ConceptHead.jsx, RenameConceptForm.jsx, ConceptBlocked.jsx, useDeleteConcept.js and
- *        useConfirmDelete.js, which useDeleteWord.js now calls; DeleteControl takes label; ChangeForm takes titleAs,
+ *        useConfirmDelete.js, which useDeleteWord.js now calls; DeleteControl takes words; ChangeForm takes titleAs,
  *        titleClassName and submitDisabled; ChangeFailure takes action
  *   RD28 the looks: explorer.css holds the drawing's .rdc-ctls, .rdc-place.rdc-form and .rdc-reasons values for the three
  *        new classes, and its narrow rule (max-width: 1023px), with tokens alone and no motion
@@ -1592,7 +1592,7 @@ test('RD26: the refusals stand in the card\'s place under CH50\'s title: CH300, 
 
 const codeOf = (file) => fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
 
-test('RD27: the new files stand; useDeleteWord.js calls useConfirmDelete; DeleteControl takes label; ChangeForm and ChangeFailure take their new props', () => {
+test('RD27: the new files stand; useDeleteWord.js calls useConfirmDelete; DeleteControl takes words; ChangeForm and ChangeFailure take their new props', () => {
   const wrong = [];
   const at = (f) => path.join(EXPLORER, f);
   for (const f of ['ConceptHead.jsx', 'RenameConceptForm.jsx', 'ConceptBlocked.jsx', 'useDeleteConcept.js', 'useConfirmDelete.js']) if (!fs.existsSync(at(f))) wrong.push(`ui/src/pages/explorer/${f} exists`);
@@ -1605,8 +1605,8 @@ test('RD27: the new files stand; useDeleteWord.js calls useConfirmDelete; Delete
     if (!/useNameLookup/.test(codeOf(at('RenameConceptForm.jsx')))) wrong.push('RenameConceptForm reads the name box through useNameLookup');
   }
   const cd = codeOf(at('ConfirmDelete.jsx'));
-  if (!/function DeleteControl\s*\(\s*\{[^}]*\blabel\b/.test(cd)) wrong.push('DeleteControl takes label');
-  if (!/\brows\b/.test(cd) || !/\bblocked\b/.test(cd) || !/\brefusedSentence\b/.test(cd)) wrong.push('ConfirmDelete takes rows, blocked and refusedSentence');
+  if (!/function DeleteControl\s*\(\s*\{[^}]*\bwords\b/.test(cd)) wrong.push('DeleteControl takes words');
+  if (!/\blistRows\b/.test(cd) || !/\bblockedLines\b/.test(cd) || !/\brefusedSentence\b/.test(cd)) wrong.push('ConfirmDelete takes listRows, blockedLines and refusedSentence');
   const cf = codeOf(at('ChangeForm.jsx'));
   for (const prop of ['titleAs', 'titleClassName', 'submitDisabled']) if (!new RegExp(`\\b${prop}\\b`).test(cf)) wrong.push(`ChangeForm takes ${prop}`);
   if (!/\baction\b/.test(codeOf(at('ChangeFailure.jsx')))) wrong.push('ChangeFailure takes action');

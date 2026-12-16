@@ -32,6 +32,8 @@ import { Button } from './ds/Button';
  * `action` (a node, default null) stands after the sentence, such as CH291 when a concept was deleted after its rename
  * form opened; a given `sentence` may be a node, such as one with a key in mono (story tapestry-explorer-change #11; ADR
  * tapestry-explorer-change/0011 Decision 6).
+ * `off` holds "Try again" aria-disabled while the call it sent is out, so a reader hears that it is going and focus stays
+ * on it (story tapestry-explorer-change #10, review 1); the caller still ignores the press. Off by default.
  */
 
 /**
@@ -82,7 +84,7 @@ export function ProblemLines({ id, lines, tail = null }) {
   );
 }
 
-export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, children = null }) {
+export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, children = null, off = false }) {
   if (!answer) return null;
   let sentence = null;
   let more = null;
@@ -97,7 +99,7 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
     sentence = boldWords(fill(WORDS.CH47[0], { concept }));
   } else if (answer.kind === 'unreached') {
     sentence = WORDS.CH52[0];
-    more = <Button variant="secondary" type="button" onClick={onTryAgain}>{WORDS.X33}</Button>;
+    more = <Button variant="secondary" type="button" aria-disabled={off || undefined} onClick={onTryAgain}>{WORDS.X33}</Button>;
   } else {
     sentence = WORDS.CH54;
     more = <TechnicalDetails detail={answer.code || 'unknown'} />;

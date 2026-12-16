@@ -85,7 +85,7 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
                 </button>
               ) : null}
               {controls.delete ? (
-                <DeleteControl name={name} label={fill(WORDS.CH13, { concept: name })} open={card.open} onPress={pressDelete} controlRef={card.controlRef} />
+                <DeleteControl name={name} words={fill(WORDS.CH13, { concept: name })} open={card.open} onPress={pressDelete} controlRef={card.controlRef} />
               ) : null}
             </div>
           ) : null}
@@ -106,8 +106,8 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
           onDelete={card.confirm}
           onKeep={card.keep}
           onTryAgain={card.retry}
-          rows={conceptDeleteRows}
-          blocked={blocked}
+          listRows={conceptDeleteRows}
+          blockedLines={blocked}
           refusedSentence={refused}
         />
       ) : null}

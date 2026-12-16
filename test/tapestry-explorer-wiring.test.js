@@ -83,6 +83,12 @@
  * Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008) adds list-relationship-types, add-relationship,
  * remove-relationship and batch to S4's addresses. EXPECTED NOW (change #8, pre-implementation): S4's address test
  * fails and names those four, which no Explorer file names yet; the other tests pass.
+ * Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009) adds list-set-links, create-set, link-set,
+ * unlink-set and delete-set to S4's addresses. EXPECTED NOW (change #9, pre-implementation): S4's address test fails
+ * and names those five, which no Explorer file names yet; the other tests pass.
+ * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010) adds list-element-moves and move-element to S4's
+ * addresses. EXPECTED NOW (change #10, pre-implementation): S4's address test fails and names those two, which no
+ * Explorer file names yet; the other tests pass.
  */
 
 const fs = require('fs');
@@ -170,9 +176,18 @@ const ADDRESSES = [
   // useChange.js (WRITER).
   '/api/tapestry/graph/list-relationship-types', '/api/tapestry/graph/add-relationship', '/api/tapestry/graph/remove-relationship',
   '/api/tapestry/graph/batch',
+  // Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009 Decisions 1 to 9): a concept's Sets tab reads
+  // list-set-links for which rows take a control, and sends create-set, link-set, unlink-set and delete-set (its dry run
+  // and the delete) through useChange.js (WRITER).
+  '/api/tapestry/graph/list-set-links', '/api/tapestry/graph/create-set', '/api/tapestry/graph/link-set',
+  '/api/tapestry/graph/unlink-set', '/api/tapestry/graph/delete-set',
   // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decisions 5 and 8): "New concept" on the whole
   // graph's Concepts table sends create-concept, through useChange.js (WRITER); its box reads lookup-name, listed above.
   '/api/tapestry/graph/create-concept',
+  // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decisions 2 and 5): a writer's word page reads
+  // list-element-moves for which concept lines take "Move {name} to another set", and sends move-element through
+  // useChange.js (WRITER).
+  '/api/tapestry/graph/list-element-moves', '/api/tapestry/graph/move-element',
   // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decisions 6 and 8): a concept's rename form sends
   // update-concept, and its confirm card delete-concept's dry run and delete, through useChange.js (WRITER).
   '/api/tapestry/graph/update-concept', '/api/tapestry/graph/delete-concept',

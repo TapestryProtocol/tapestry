@@ -11,8 +11,13 @@ import { failureOf } from '@tapestry/explorerFailure';
  *   readPage(path, query, cursor)                 the answer's data, { refused: status } for a 401 or a 403, or null
  *                                                 when the read failed
  *   readAll(path, query, field, live, onRows, onFailure?) follows the cursor to the end while `live()` holds
- *   useReadAll(path, query, field, onReadStatus)  every page of a read: { state, rows, data, failure, retry }
- *   useReadOne(path, query, pick, onReadStatus)   one answer of a read: { state, value, failure, retry }
+ *   useReadAll(path, query, field, onReadStatus)  every page of a read: { state, rows, data, failure, retry, refresh }
+ *                                                 retry reads again from nothing; refresh reads again keeping the rows
+ *                                                 shown until the new ones are in (tapestry-explorer-change #9: a change
+ *                                                 on the Sets tab reads it again with its cards still open)
+ *   useReadOne(path, query, pick, onReadStatus)   one answer of a read: { state, value, failure, retry, refresh }
+ *                                                 refresh reads again keeping the value shown (tapestry-explorer-change
+ *                                                 #10: the card a move changes)
  */
 
 export const READING = 'reading';
@@ -101,7 +106,8 @@ export function useReadAll(path, query, field, onReadStatus) {
     setFailure(null);
     setRun((n) => n + 1);
   }, []);
-  return { state, rows, data, failure, retry };
+  const refresh = useCallback(() => { setRun((n) => n + 1); }, []);
+  return { state, rows, data, failure, retry, refresh };
 }
 
 export function useReadOne(path, query, pick, onReadStatus) {
@@ -137,5 +143,7 @@ export function useReadOne(path, query, pick, onReadStatus) {
     setFailure(null);
     setRun((n) => n + 1);
   }, []);
-  return { state, value, failure, retry };
+  // Reads again keeping the value shown until the new one is in (ADR tapestry-explorer-change/0010 Decision 6).
+  const refresh = useCallback(() => { setRun((n) => n + 1); }, []);
+  return { state, value, failure, retry, refresh };
 }

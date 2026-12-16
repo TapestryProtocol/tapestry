@@ -511,6 +511,50 @@ const WORDS = {
   CH101: "{from} {type} {to} stays where it is",
   CH102: "The moved relationship starts with no properties. This one holds {properties}, and they go with it.",
   CH141: "Add the relationship",
+  // Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009 Decision 10): making a set, putting it under
+  // another set, taking it out, and deleting an empty one, as the words file holds them (section 4.9). CH123 and
+  // CH125 are [one, more]; CH159 and CH160 came with review 1.
+  CH10: "New set",
+  CH103: "New set of {concept}",
+  CH104: "Put it directly in",
+  CH105: "Make the set {name}",
+  CH106: "**Saved.** The set {name} was made in {parent}.",
+  CH107: "Nothing changed. {parent} already holds a set of yours named {name}.",
+  CH108: "**Needs a change:** a set's name needs a letter or digit, at most 200 characters, and no control character or character that draws nothing.",
+  CH109: "**Needs a change:** a description may hold line breaks and tabs, and no other control character.",
+  CH110: "Change where {name} sits",
+  CH111: "Delete {name}…",
+  CH112: "Where {name} sits",
+  CH113: "Take {name} out of {parent}",
+  CH114: "Put {name} in another set",
+  CH115: "**Saved.** {name} now sits in {parent} too.",
+  CH116: "**Saved.** {name} no longer sits in {parent}.",
+  CH117: "**Saved.** {name} no longer sits in {parent}, and now sits in no set. Delete {name}, or put it in another set.",
+  CH118: "Where {name} sits is unchanged",
+  CH119: "{parent} is the only set {name} sits in, and {name} holds {count}. Put {name} in another set first, or empty it.",
+  CH120: "Firmware puts {name} in {parent}, and reinstalling firmware would put it back. Only a change to the firmware moves it.",
+  CH121: "{author} put {name} in {parent}, so the next read of their sets would put it back.",
+  CH122: "{name} holds {count}. Move them out, or delete them, first.",
+  CH123: ["1 field takes its values from {name}, or names it. Change that field first.", "{count} fields take their values from {name}, or name it. Change those fields first."],
+  CH124: "Another author's letter points at {name}, so the next read of their letters would bring it back.",
+  CH125: ["{name} has 1 other relationship. Remove it on its Relationships tab first.", "{name} has {count} other relationships. Remove them on its Relationships tab first."],
+  CH126: "**Saved.** The set {name} was deleted.",
+  CH143: "The sets of the concept **{concept}**, and its superset.",
+  CH159: "Nothing changed. {name} already sits in {parent}.",
+  CH160: "Nothing changed. {name} no longer sat in {parent}.",
+  // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 7): moving an element from one set
+  // of a concept to another on a word's page, as the words file holds it (section 4.9).
+  CH11: "Move {name} to another set",
+  CH127: "Move {name} out of {set} to another set",
+  CH128: "Move {name} out of {set}",
+  CH129: "Choose the set it moves to",
+  CH130: "{name} leaves {set} and goes directly in {to}. It stays an element of {concept}.",
+  CH131: "Move {name} to {to}",
+  CH132: "**Saved.** {name} moved from {set} to {to}.",
+  CH133: "Nothing changed. {name} is already directly in {to}.",
+  CH134: "{name} stays in {set}",
+  CH135: "Firmware puts {name} in {set}, and reinstalling firmware would put it back. Only a change to the firmware moves it.",
+  CH136: "{author} put {name} in {set}, so the next read of their sets would put it back.",
   // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decision 11): making a concept, as the words
   // file holds it (section 4.9). CH147 is [many, one]; CH148 is [kind, the firmware's who]; CH150 is [title, line,
   // control, chosen]; CH151 is [own, firmware]; CH152 is [own, firmware, one not saved, both not saved]; CH154 is [empty,
@@ -536,9 +580,9 @@ const WORDS = {
   // slug follows the name]; CH282 [new name, new plural, neither]; CH283 [one, more]; CH284 [name, plural alone];
   // CH289 [title, holder, no holder]; CH290 [title, sentence]; CH292 [the row, then the eight roles]; CH293 and CH295
   // [the forms for more, then for one]; CH294 [Elements, Sets]; CH296 [more, one]. CH303 joins by the owner's decision 1.
+  // CH124 stands once, with the sets of story 9 (tapestry-explorer-change #9), which use it too.
   CH12: "Rename {concept}",
   CH13: "Delete {concept}…",
-  CH124: "Another author's letter points at {name}, so the next read of their letters would bring it back.",
   CH280: "Rename the concept {concept}",
   CH281: ["The slug {slug} and the concept key {key} stay as they are, so the elements of **{concept}** and the JSON Schema of **{concept}** go on working.","The concept key {key} stays as it is, so the elements of **{concept}** and the JSON Schema of **{concept}** go on working. The concept **{concept}** stores no slug, so its slug {slug} follows the name: a new name gives a new slug."],
   CH282: ["Rename {concept} to {name}","Change the plural of {concept} to {plural}","Rename {concept}"],
