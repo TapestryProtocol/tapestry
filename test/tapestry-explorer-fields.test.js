@@ -779,8 +779,12 @@ function semiboldTexts(scope) {
   return out;
 }
 /** The design system's Card that holds a heading reading `title`. */
+/** A card by its title. A title with {name} (X134 since the design round of tapestry-explorer-change: "Concepts {name} is an
+ *  element of") is filled with the page's own title, the word's name, so the card must name the word it stands on. */
+const titled = (tree, title) => (String(title).includes('{name}') ? fill(title, { name: h1s(tree)[0] }) : title);
 function wordCard(tree, title) {
-  const hits = cardsIn(tree).filter((c) => visibleAll(c, (x) => /^h[1-6]$/.test(x.type) && flat(vtext(x)) === title).length > 0);
+  const want = titled(tree, title);
+  const hits = cardsIn(tree).filter((c) => visibleAll(c, (x) => /^h[1-6]$/.test(x.type) && flat(vtext(x)) === want).length > 0);
   return hits.find((c) => !hits.some((d) => d !== c && contains(c, d))) || null;
 }
 async function press(p, n, what) {

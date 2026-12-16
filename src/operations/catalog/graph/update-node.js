@@ -10,8 +10,10 @@
  * whose section the call changes, once the write holds its locks (as create-element runs it; Option A), and right after
  * it the rule enumerated-value-allowed, rule 10, over the same JSON (story graph-operations-first-slice #19, ADR
  * graph-operations-first-slice/0019 Decision 8). It is safe to repeat: a call that gives only what the node holds
- * changes nothing and records nothing. It signs nothing, and leaves the derived cache as it is (the owner's answer, open
- * question 4), saying when the node's cached copy is out of date.
+ * changes nothing and records nothing. It signs nothing. After the write the derive step builds the node's stored Tapestry
+ * JSON again from the graph (afterCommit, _refresh.js; story tapestry-explorer-change #20, ADR
+ * tapestry-explorer-change/0020 Decision 1, which amends ADR graph-operations-first-slice/0021 Decision 16), unless its
+ * guard keeps an entry that may hold what the graph does not; cacheOutOfDate says when the stored copy may still differ.
  *
  * Where it writes is where the node's sections are kept (story dlist-watchlist #2; ADR dlist-watchlist/0002 Decisions
  * 1–3; _memberships.js's keptIn). One of the instance's own nodes is changed in its json tag, as it always was. Any
@@ -37,6 +39,7 @@ const E = require('./_eventless');
 const N = require('./_nodes');
 const M = require('./_memberships');
 const Sch = require('./_schemas');
+const RF = require('./_refresh');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const own = (o, k) => isObject(o) && Object.prototype.hasOwnProperty.call(o, k);
@@ -150,7 +153,7 @@ module.exports = {
     "Changes the element whose tapestryKey is `node`. One of this instance's own, whose author is the instance's assistant or its owner, with a letter or without, or that records none, is changed in its JSON, its json tag: its name and any of its sections. Any other node is changed only in this instance's own section kept beside it, in the node property `tapestryOwnSections`, which `graph add-to-concept` writes and the field mapping and the derive step read with its JSON: a node that came from another author's event, an admin's included, a person node, a placeholder the import made, or one of firmware's own elements. What is theirs stays theirs, refused by its kind (`not-own-node`, `person-node`, `placeholder-node`, `firmware-node`): its name, and a section its letter, or firmware's file, holds, for a membership the letter claims; `graph copy-node` (to come) makes a copy of one's own. A node firmware installed for one of its sets' links, which the installed-firmware list makes an element of firmware's relationship concept, is firmware's whole and refused `firmware-node` whatever the call changes. The author's letter and firmware's file are never written, and nothing is signed or sent anywhere.",
     "`fields` are merged into the node's section for one concept: each field given takes the value given, in its place or at the end, a field given as null is taken out, and an object or a list is replaced whole. `fields` is an object, or its JSON text, as a command line gives it. `description` is the section's description field, trimmed. `concept` names the concept whose section changes; it may be left out when the node is an element of one concept only, word aside. A section the node lacks, in its JSON and beside it, is `graph add-to-concept`'s.",
     "`name` renames one of this instance's own nodes: its name and tapestryValue, its name tag, each section's name and slug, and its word block's name, title and slug, wherever they held what the old name gave. Its address and tapestryKey never change, so create-element with the old name still answers it. A name another of the instance's own elements of one of its concepts has, or whose address it sits at, is refused (`name-in-use`).",
-    "Before anything is written, the JSON as the call would leave it, for a node kept beside its letter's with this instance's sections laid over it, is checked against the JSON Schema of each concept whose section it changes (BIBLE §10, rule 4: the rule `element-fits-schema`), and its enumerated fields against the values their links allow (the rule `enumerated-value-allowed`): a misfit is refused (`invalid-fields`, `value-not-allowed`), naming every problem. `concepts` says how every concept the node belongs to judges it. The concepts' marked fields follow onto the node. The same call again changes nothing and records nothing (`unchanged`). The node's letter, if it has one, and the derive step's cached copy of its JSON, if there is one, are left as they are: `letterOutOfDate` and `cacheOutOfDate` say when they now differ from it.",
+    "Before anything is written, the JSON as the call would leave it, for a node kept beside its letter's with this instance's sections laid over it, is checked against the JSON Schema of each concept whose section it changes (BIBLE §10, rule 4: the rule `element-fits-schema`), and its enumerated fields against the values their links allow (the rule `enumerated-value-allowed`): a misfit is refused (`invalid-fields`, `value-not-allowed`), naming every problem. `concepts` says how every concept the node belongs to judges it. The concepts' marked fields follow onto the node. The same call again changes nothing and records nothing (`unchanged`). The node's letter, if it has one, is left as it is: `letterOutOfDate` says when it now differs. After the write the derive step builds the node's stored Tapestry JSON again from the graph, on `updated` and `unchanged` alike, unless the stored entry may hold what the graph does not (an `lmdb:` json tag, or an entry the derive step did not write), which it leaves as it is: `cacheOutOfDate` says when the stored copy may still differ from the node.",
     "With `tolerate: true` (`--tolerate true` on a command line), a change that still leaves the JSON not fitting is saved anyway, so a node added with tolerate is fixed a step at a time: the owner's principle `tolerance`. Both rules still judge it, `enumerated-value-allowed` even when `element-fits-schema` finds a misfit. Each misfit, the schema's (`invalid-fields`, by `element-fits-schema`) or a value an enumerated field doesn't allow (`value-not-allowed`, by `enumerated-value-allowed`), is listed in `tolerated`, with its rule, its code, its concept, the refusal's words and every problem, and recorded in the change entry as a `misfit-tolerated` change, so `graph history` with `node` the concept's tapestryKey finds it. A concept with no schema to check against is still refused (`no-schema`), and so is everything refused before the check. Without it, the two misfits are refused, and a refusal whose every problem `tolerate` would save names it. `graph list-misfits` with a concept's tapestryKey as `concept` lists, judged at the call, its elements that still don't fit: what is left to fix.",
   ].join('\n\n'),
   inputs: {
@@ -178,8 +181,8 @@ module.exports = {
         },
         copies: { type: 'array', items: { type: 'string' }, description: "The node properties it now carries for its concepts' marked fields, such as dog_breed; empty when nothing changed" },
         skipped: F.SKIPPED,
-        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it until export nostr sends a new one; false for a node kept beside, whose letter it never changes" },
-        cacheOutOfDate: { type: 'boolean', description: "Whether this call changed a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)" },
+        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did; false for a node kept beside, whose letter it never changes" },
+        cacheOutOfDate: { type: 'boolean', description: "Whether the node's stored copy (its Tapestry JSON in the store) may still differ from it after this call: true when the derive step could not build it again from the graph, or kept an entry that may hold what the graph does not" },
         note: { type: 'string', description: 'When it changed: where the change is kept, and what its letter and cached copy now say' },
         change: CHANGE_ENTRY,
       },
@@ -192,6 +195,11 @@ module.exports = {
   guards: [{ rule: 'element-fits-schema', items: () => [] }, { rule: 'enumerated-value-allowed', items: () => [] }],
   repeatKey: ['node', 'concept', 'name', 'description', 'fields'],
 
+  // After the commit, on updated and unchanged: the node's stored Tapestry JSON built again from the graph (ADR
+  // tapestry-explorer-change/0020 Decision 1). A batch that takes update-node one day must run this after its own commit.
+  async afterCommit(data, inputs) {
+    return RF.refreshed(data, inputs.node);
+  },
   async apply(inputs, ctx) {
     const { tx } = ctx;
     const read = (cypher, params) => tx.read(cypher, params);
@@ -381,7 +389,7 @@ module.exports = {
         const other = (await X.repeatsOf(read, { concept: c, name: newName, authors, address })).find((r) => r.key !== key);
         if (other) {
           const how = typeof other.name === 'string' && other.name.toLowerCase() === newName.toLowerCase() ? `has the name ${JSON.stringify(other.name)}` : `sits at the address the name ${newName} gives, ${other.uuid}`;
-          throw refusal(NAME_IN_USE.code, `In ${conceptOf(h)}, another of this instance's own elements, ${other.name ? `"${other.name}"` : 'one'} (${other.key}), ${how}: renaming ${labelOf(facts)} to ${newName} would leave two of the instance's own elements of one name in one concept, and graph create-element would find that one for the name. Nothing changed. Choose another name, or merge the two (graph merge-nodes, to come).`, { input: 'name' });
+          throw refusal(NAME_IN_USE.code, `In ${conceptOf(h)}, another of this instance's own elements, ${other.name ? `"${other.name}"` : 'one'} (${other.key}), ${how}: renaming ${labelOf(facts)} to ${newName} would leave two of the instance's own elements of one name in one concept, and graph create-element would find that one for the name. Nothing changed. Choose another name, or merge the two (graph merge-nodes, to come).`, { input: 'name', concepts: [c] });
         }
       }
     }
@@ -435,12 +443,11 @@ module.exports = {
     const cacheOutOfDate = node.cached !== null && node.cached !== undefined;
     const notes = ["Changed in this instance's graph only: nothing was signed or sent anywhere."];
     if (beside) notes.push(M.say.keptBeside(facts));
-    if (letterOutOfDate) notes.push(`Its letter, ${facts.uuid}, now differs from it, until export nostr sends a new one.`);
+    if (letterOutOfDate) notes.push(`Its letter, ${facts.uuid}, now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did.`);
     if (tolerated.length) {
       const about = [...new Set(tolerated.map((t) => t.concept))].map((c) => byKey.get(c) || { key: c });
       notes.push(M.say.toleratedNote(about, 'saved'));
     }
-    if (cacheOutOfDate) notes.push("The derive step made a cached copy of its JSON before this change (tapestryJsonUpdatedAt), so readers of the cache, such as the node's JSON page, may see the old one until cache rebuild (to come).");
     const changed = [...(renaming ? ['name'] : []), ...fieldChanges.map((c) => `fields.${c.field}`)];
     const changes = [
       ...(renaming ? [{ change: 'node-renamed', node: key, was: oldName, now: newName }] : []),

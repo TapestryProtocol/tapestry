@@ -159,3 +159,11 @@ be owner-only?
 **Idea:** a property operation, in `catalog/graph/` beside the other property writes, that takes the extra link off when the property also hangs under one parent in its concept's tree, keeping that one. It follows the policy ADR graph-operations-first-slice/0045 Decision 7 set for `rules repair`: the instance's own concepts; firmware's only on an explicit choice; never another author's, which is left with why and the way on. It records one change entry, signs nothing, and names the relationship elements that still record the removed link. The need is the property writes' own, so the operation names no rule.
 
 **Where the shape comes from:** two old routes made it until story 45 changed them (ADR 0045 Context 8 and 9). No write of the operations makes it, so it is old data; ADR 0045 Context 11 found one on a live instance.
+
+## Batch and page `graph list-element-moves`
+
+**Surfaced during:** story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Consequences and Debt; review 1, Non-blocking 2), 2026-12-15.
+
+**What it costs now:** a writer's word page sends `graph list-element-moves` once, and again after each move. For each of the word's concepts it walks the class thread and reads the superset; for each set that holds the word directly, about five statements; for each set of the thread it might move to, `nodeOf`, `isPropertiesSet` and `conceptsReaching`, each read once per call. That is about three statements for each set of each concept, all sent one after another, and every `to` list is answered whole, with no paging.
+
+**Idea:** when a concept grows to hundreds of sets, gather the per-set reads into one statement per concept (the kinds, the Properties Set test and the concepts reaching each set, by `UNWIND` over the thread's keys), and page `to` or let the chooser ask for the next page as list-elements does. The read's answer would keep its shape; LM5 in `test/operations/graph/list-element-moves.test.js` holds it to `graph move-element` either way.

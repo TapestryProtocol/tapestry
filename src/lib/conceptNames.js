@@ -17,10 +17,19 @@
  *   descriptionProblem(text) why a description can't be one, or null: a control character other than a line break or
  *                            a tab (as the Dictionary's edit allows, src/lib/conceptHeaderEdit.js)
  *
- * Pure: it requires only src/lib/dtag.js.
+ * What graph create-concept and the Explorer's new-concept form share (story tapestry-explorer-change #15, ADR
+ * tapestry-explorer-change/0015 Decision 1):
+ *   defaultPlural(name)      the plural a concept made with no plural takes: the name with an s
+ *   defaultDescription(names) the description a concept made with none takes: "{Title} is a concept."
+ *   previewOf(text)          { slug, plural, description, key } create-concept makes for a typed name with no plural
+ *                            and no description; '' for each when the name is blank
+ *   nameReason(name)         nameProblem's first failing check as a code: empty, control, direction, invisible,
+ *                            too-long, no-slug; or null exactly where nameProblem is
+ *
+ * Pure: it requires only src/lib/slug.js; the Explorer loads it in the browser, so it must stay free of Node built-ins.
  */
 
-const dtag = require('./dtag');
+const { slug } = require('./slug');
 
 const MAX_NAME = 200;
 const CONTROL_RE = /\p{Cc}/u;
@@ -123,23 +132,62 @@ function cleanName(text) {
  * Decision 6). A ref is checked with this alone: the length and slug rules are for making a concept's name.
  */
 function textProblem(text) {
-  if (typeof text !== 'string' || !text) return 'it is empty once trimmed';
+  const p = textCheck(text);
+  return p && p.words;
+}
+
+/** textProblem's check: { reason, words } for the first that fails, or null. */
+function textCheck(text) {
+  if (typeof text !== 'string' || !text) return { reason: 'empty', words: 'it is empty once trimmed' };
   const control = text.match(CONTROL_RE);
-  if (control) return `it contains a control character, ${codePoint(control[0])}`;
+  if (control) return { reason: 'control', words: `it contains a control character, ${codePoint(control[0])}` };
   const bidi = text.match(BIDI_RE);
-  if (bidi) return `it contains a text-direction control, ${codePoint(bidi[0])}, which can make it read differently from what it is`;
+  if (bidi) return { reason: 'direction', words: `it contains a text-direction control, ${codePoint(bidi[0])}, which can make it read differently from what it is` };
   const invisible = strayInvisible(text);
-  if (invisible) return `it contains an invisible character, ${codePoint(invisible)}, which would make it read as another name: its slug, key and labels would hold the character too`;
+  if (invisible) return { reason: 'invisible', words: `it contains an invisible character, ${codePoint(invisible)}, which would make it read as another name: its slug, key and labels would hold the character too` };
+  return null;
+}
+
+/** nameProblem's check: { reason, words } for the first that fails, or null. */
+function nameCheck(name) {
+  const p = textCheck(name);
+  if (p) return p;
+  if (name.length > MAX_NAME) return { reason: 'too-long', words: `it is ${name.length} characters long, more than ${MAX_NAME}; a name is refused rather than cut` };
+  if (!slug(name)) return { reason: 'no-slug', words: 'it has no letter a–z or digit 0–9, so it would have no slug: a slug keeps only those, with accents dropped' };
   return null;
 }
 
 /** Why a cleaned name can't be a concept's name, in words, or null. */
 function nameProblem(name) {
-  const why = textProblem(name);
-  if (why) return why;
-  if (name.length > MAX_NAME) return `it is ${name.length} characters long, more than ${MAX_NAME}; a name is refused rather than cut`;
-  if (!dtag.slug(name)) return 'it has no letter a–z or digit 0–9, so it would have no slug: a slug keeps only those, with accents dropped';
-  return null;
+  const p = nameCheck(name);
+  return p && p.words;
+}
+
+/** nameProblem's first failing check as a code (empty, control, direction, invisible, too-long, no-slug), or null. */
+function nameReason(name) {
+  const p = nameCheck(name);
+  return p && p.reason;
+}
+
+/** The plural a concept made with no plural takes. */
+function defaultPlural(name) {
+  return `${name}s`;
+}
+
+/** The description a concept made with none takes, from deriveAllNames' shape. */
+function defaultDescription(names) {
+  return `${names.oTitles.singular} is a concept.`;
+}
+
+/**
+ * What create-concept makes for a typed name given with no plural and no description: { slug, plural, description,
+ * key }, each '' when the name is blank once cleaned.
+ */
+function previewOf(text) {
+  const clean = cleanName(text);
+  if (!clean) return { slug: '', plural: '', description: '', key: '' };
+  const names = deriveAllNames(clean, defaultPlural(clean));
+  return { slug: names.oSlugs.singular, plural: names.oNames.plural, description: defaultDescription(names), key: names.oKeys.singular };
 }
 
 /** Why a description can't be one, in words, or null. */
@@ -149,4 +197,4 @@ function descriptionProblem(text) {
   return null;
 }
 
-module.exports = { MAX_NAME, toSlugName, toKeyName, toTitleName, toLabelName, deriveAllNames, cleanName, textProblem, nameProblem, descriptionProblem };
+module.exports = { MAX_NAME, toSlugName, toKeyName, toTitleName, toLabelName, deriveAllNames, cleanName, textProblem, nameProblem, descriptionProblem, defaultPlural, defaultDescription, previewOf, nameReason };

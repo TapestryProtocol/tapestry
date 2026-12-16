@@ -173,8 +173,8 @@ module.exports = {
         concept: { type: 'string', description: "The tapestryKey of the concept's header the move is in: the innermost one both sets share, of several the lowest tapestryKey" },
         kept: { type: 'string', enum: ['json-tag', 'beside'], description: "Where the node's sections are kept: json-tag, in its own JSON, for one of this instance's own nodes, whose tags follow the move; beside, for any other, whose tags and JSON stay as they are" },
         concepts: { ...M.CONCEPT_KEYS, description: 'Each concept the node is an element of, word included, by tapestryKey' },
-        letters: { ...M.LETTERS, description: "The instance's own letters that still state the node's old place: its own letter, for one of this instance's own nodes whose tags the move changed, and each relationship event of the instance's own that names from HAS_ELEMENT the node, found among the relationship concept's elements. export nostr is what sends letters that match" },
-        letterOutOfDate: { type: 'boolean', description: "Whether this call changed the tags of one of this instance's own nodes that has a letter, which now differs from it until export nostr sends a new one" },
+        letters: { ...M.LETTERS, description: "The instance's own letters that still state the node's old place: its own letter, for one of this instance's own nodes whose tags the move changed, and each relationship event of the instance's own that names from HAS_ELEMENT the node, found among the relationship concept's elements. For its own letter, export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did; a relationship event stays until export retract (to come) takes it back" },
+        letterOutOfDate: { type: 'boolean', description: "Whether this call changed the tags of one of this instance's own nodes that has a letter, which now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did" },
         cacheOutOfDate: { type: 'boolean', description: "Whether the node has a cached copy of its JSON from the derive step (tapestryJsonUpdatedAt), whose graphContext still lists from among its parents until cache rebuild (to come)" },
         note: { type: 'string', description: 'When it moved: where the change is kept, what its letters and cached copy now say, and what a firmware reinstall does to a superset\'s link to it' },
         change: CHANGE_ENTRY,
@@ -344,7 +344,7 @@ module.exports = {
     const letters = [];
     if (letterOutOfDate && facts.uuid) {
       const what = [...tagsGone.map((t) => `its n tag names ${t.value}, the set it left`), ...(tagAdded ? [`it has no n tag naming ${tagAdded}, the set it is in now`] : [])];
-      letters.push({ address: facts.uuid, says: `it still states the node's old place: ${what.join('; ')}. export nostr is what sends a letter that matches` });
+      letters.push({ address: facts.uuid, says: `it still states the node's old place: ${what.join('; ')}. export nostr sends a letter that matches when the assistant signed this one, and answers owner-signed and leaves it as it is when the owner did` });
     }
     for (const l of await M.ownLetters(read, { facts, kept, removed: [{ from, uuid: fromNode.uuid }], tags: tagsGone, sections: [], authors: R.ownKeys() })) {
       if (l.address !== facts.uuid && !letters.some((x) => x.address === l.address)) letters.push(l);
@@ -356,7 +356,7 @@ module.exports = {
     // 13. The answer and the entry (Decisions 12 and 13).
     const notes = ["Changed in this instance's graph only: nothing was signed or sent anywhere."];
     if (kept === 'beside') notes.push(`The node's tags and its JSON${facts.hasLetter ? `, its author's letter ${facts.uuid},` : ''} are left as they are: only its links changed.`);
-    if (letters.length) notes.push(`${letters.length === 1 ? "One of this instance's own letters still states" : `${letters.length} of this instance's own letters still state`} the node's old place, until export nostr sends ${letters.length === 1 ? 'one that matches' : 'ones that match'}: ${letters.map((l) => l.address).join(', ')}.`);
+    if (letters.length) notes.push(`${letters.length === 1 ? "One of this instance's own letters still states" : `${letters.length} of this instance's own letters still state`} the node's old place: ${letters.map((l) => l.address).join(', ')}. ${M.MENDS}`);
     if (cacheOutOfDate) notes.push(`The derive step made a cached copy of its JSON before this change (tapestryJsonUpdatedAt), whose graphContext still lists ${from} among the sets that hold it, so readers of the cache, such as the node's JSON page, may see its old place until cache rebuild (to come).`);
     if (zFrom) notes.push(`From its z tag naming ${zFrom.uuid}, a firmware reinstall (pass 1d) links the node to ${from}, the superset it left, again, as it does every element in a set; install takes that redundant link out again only on a firmware concept with a manifest, and the node stays in ${to} and in ${X.conceptLabel(zFrom)}.`);
     if (stillHeld.length) notes.push(`A firmware reinstall's prune may take out the link from ${to}, which is redundant while ${and(stillHeld.map((n) => n.key))} still ${stillHeld.length === 1 ? 'holds' : 'hold'} the node directly, leaving it there and in ${X.conceptLabel(concept)}.`);

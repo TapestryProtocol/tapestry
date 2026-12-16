@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { fieldsOf, sentenceOf, tierOf } from '@tapestry/explorerWord';
@@ -13,8 +13,11 @@ import {
   parseValueLink,
 } from '@tapestry/explorerLinks';
 import { isOutsideTapestry } from '@tapestry/explorerTapestry';
+import { canChange, sectionEdit } from '@tapestry/explorerChange';
 import { announceFloatingOpen, onOtherFloatingOpen } from '@tapestry/explorerFloating';
 import { Card } from './ds/Card';
+import { Runs } from './ChangeFailure';
+import EditWordFields from './EditWordFields';
 import FailurePanel from './FailurePanel';
 import { useGraph } from './GraphContext';
 import Parts from './Parts';
@@ -28,10 +31,18 @@ import { useTrailLinks } from './useTrail';
  * Decision 6; design guide, Tier line, Field list and B12 Field values and links by key, ADR
  * tapestry-explorer-connections/0004). X128 is a link to the word's Advanced (ADR tapestry-explorer-nodes/0004
  * Decision 8).
+ *
+ * Editing the fields (tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decisions 4, 7 and 9): for the
+ * owner and an admin the card's head holds "Fields" and, once graph describe-section answers fields yes for the concept
+ * seen from, "Edit {name}'s fields" (CH3) at its right end; in its place CH250 or CH251 says why the section can't be
+ * changed here. Pressed, the card holds the edit (EditWordFields) in place of its rows while that concept stays the one
+ * seen from. After a save the page reads again quietly, and CH258 stands under the head when the answer says the
+ * stored Tapestry JSON could not be built again. No other reader sends the read or sees a control.
  */
 
 const FIELDS = '/api/tapestry/graph/list-node-fields';
 const LINKS = '/api/tapestry/graph/list-node-links';
+const SECTION = '/api/tapestry/graph/describe-section';
 const SKELETON_ROWS = [0, 1, 2];
 
 const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
@@ -179,7 +190,7 @@ function StringValue({ text, linksState, source, link, tapestryEdge = null }) {
   return text;
 }
 
-function Value({ value, linksState, source, link, tapestryEdge }) {
+export function Value({ value, linksState, source, link, tapestryEdge }) {
   if (!value) return <span className="explorer-not-set">{WORDS.X83}</span>;
   if (value.items) {
     return (
@@ -248,22 +259,48 @@ function Rows({ fields, conceptName, linksState, enumerated, seen, link, tapestr
   );
 }
 
+const sectionAnswer = (data) => (data && typeof data.fields === 'string' && data.concept && typeof data.concept.tapestryKey === 'string' ? data : null);
 const fieldsAnswer = (data) => (Array.isArray(data.concepts) && Array.isArray(data.schemas) && data.sections && typeof data.sections === 'object' ? data : null);
 
-export default function WordFields({ nodeKey, data, seen, check, onReadStatus }) {
+export default function WordFields({ nodeKey, data, seen, check, onReadStatus, role = null, version = 0, refreshWord = null }) {
   const { link, advanced } = useTrailLinks();
   const { graphKey, tapestryName, heldNodeKeys } = useGraph();
   const tapestryEdge = useMemo(
     () => (graphKey && heldNodeKeys ? { tapestryName: tapestryName || graphKey.slice(0, 8), heldNodeKeys } : null),
     [graphKey, tapestryName, heldNodeKeys],
   );
-  const read = useReadOne(FIELDS, { node: nodeKey, pov: 'everyone' }, fieldsAnswer, onReadStatus);
+  const read = useReadOne(FIELDS, { node: nodeKey, pov: 'everyone' }, fieldsAnswer, onReadStatus, { again: version });
+  // describe-section, for the owner and an admin alone (ADR 0020 Decision 4); its answer counts for the concept seen from.
+  const may = canChange('owner-and-admins', role) && typeof seen === 'string' && seen !== '';
+  const sectionRead = useReadOne(may ? SECTION : null, { node: nodeKey, concept: seen || '' }, sectionAnswer, onReadStatus, { again: version });
+  const section = may && sectionRead.state === IN && sectionRead.value.concept.tapestryKey === seen ? sectionRead.value : null;
+  const edit = sectionEdit(section, WORDS);
   const tier = tierOf(data.validationNodes, seen, check && { answer: check.state === IN ? check.value : null, failed: check.state === FAILED });
   const concept = data.concepts.find((c) => c.tapestryKey === seen);
   const conceptName = named(concept && concept.name);
+  const wordName = named(data.node && data.node.name);
   const fields = read.state === IN ? fieldsOf(read.value, seen, tier.id, data.validationNodes) : null;
   const linkKeys = useMemo(() => (fields ? keysInFields(fields) : []), [fields]);
   const hasLinks = linkKeys.length > 0;
+  const linkAsk = linkKeys.join(' ');
+
+  // The edit is open for the concept it was opened from; "Seen from" changed closes it, asking nothing (Decision 9).
+  const [open, setOpen] = useState(null);
+  const isOpen = !!open && open.seen === seen && edit.control;
+  useEffect(() => { if (open && open.seen !== seen) setOpen(null); }, [open, seen]);
+  // CH258 after a save whose stored Tapestry JSON could not be built: its form, and the name it was saved as.
+  const [unbuilt, setUnbuilt] = useState(null);
+  const unbuiltId = useId();
+  const controlRef = useRef(null);
+  const [focusBack, setFocusBack] = useState(0);
+  useEffect(() => { if (focusBack && controlRef.current) controlRef.current.focus(); }, [focusBack]);
+  const close = useCallback(() => { setOpen(null); setFocusBack((n) => n + 1); }, []);
+  const saved = useCallback((outcome) => {
+    setUnbuilt(outcome.cacheOutOfDate ? { form: outcome.outcome === 'unchanged' ? 1 : 0, name: outcome.name } : null);
+    setOpen(null);
+    setFocusBack((n) => n + 1);
+    if (refreshWord) refreshWord();
+  }, [refreshWord]);
 
   const [linksState, setLinksState] = useState({ state: 'idle', byKey: new Map() });
   const [linksRun, setLinksRun] = useState(1);
@@ -299,7 +336,7 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus })
       setLinksState({ state: IN, byKey });
     })();
     return () => { live = false; };
-  }, [hasLinks, nodeKey, linksRun, onReadStatus]);
+  }, [hasLinks, linkAsk, nodeKey, linksRun, onReadStatus]);
 
   let body;
   if (fields) {
@@ -320,16 +357,55 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus })
     body = <SkeletonRows />;
   }
 
+  const title = <h2 className="h4">{WORDS.L1}</h2>;
+  let head = title;
+  if (may) {
+    head = (
+      <div className="explorer-fields-head">
+        {title}
+        {edit.control ? (
+          <button
+            type="button"
+            ref={controlRef}
+            className="explorer-text-control body-small"
+            aria-describedby={unbuilt ? unbuiltId : undefined}
+            onClick={() => setOpen({ seen })}
+          >
+            {fill(WORDS.CH3, { name: wordName })}
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <>
       <p role="status" className="caption explorer-tier-line"><Parts of={parts(WORDS[tier.id], { concept: conceptName })} /></p>
       <Card className="explorer-fields">
-        <h2 className="h4">{WORDS.L1}</h2>
-        <Status caption={read.state === READING ? fill(WORDS.X85[3], { name: FILLS.wordFields }) : null} />
-        {linksState.state === FAILED && (
-          <FailurePanel strip title={fill(WORDS.X43, { name: FILLS.linkNames })} onTryAgain={retryLinks} />
+        {isOpen ? (
+          <EditWordFields
+            nodeKey={nodeKey}
+            seen={seen}
+            name={wordName}
+            answer={section}
+            form={edit.form}
+            concepts={data.concepts}
+            onReadStatus={onReadStatus}
+            onCancel={close}
+            onSaved={saved}
+          />
+        ) : (
+          <>
+            {head}
+            <Status caption={read.state === READING ? fill(WORDS.X85[3], { name: FILLS.wordFields }) : null} />
+            {edit.why ? <p className="body-small explorer-fields-why"><Runs of={edit.why} /></p> : null}
+            {unbuilt && edit.control ? <p id={unbuiltId} className="body-small explorer-fields-why">{fill(WORDS.CH258[unbuilt.form], { name: unbuilt.name })}</p> : null}
+            {linksState.state === FAILED && (
+              <FailurePanel strip title={fill(WORDS.X43, { name: FILLS.linkNames })} onTryAgain={retryLinks} />
+            )}
+            {body}
+          </>
         )}
-        {body}
       </Card>
       {fields && fields.advanced && <p className="body-small"><Link to={advanced(nodeKey)}>{WORDS.X128}</Link></p>}
     </>

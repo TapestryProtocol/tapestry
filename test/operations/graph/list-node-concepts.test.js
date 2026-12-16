@@ -239,7 +239,9 @@ test('NC6: the answer is { node, pov, concepts, wordTypes }: node the key asked,
   const { a, seed, k } = main();
   for (const id of WORDS) {
     const d = ok(a, id);
-    assert(same(Object.keys(d).sort(), ANSWER_KEYS), `${id}: the answer is ${show(ANSWER_KEYS)} (test plan); got ${show(Object.keys(d))}`);
+    // ADR tapestry-explorer-change/0019 Decision 2 adds takesMemberships; NC6 allows it, and
+    // test/operations/graph/place-a-node.test.js (PN1, PN2) requires it.
+    assert(same(Object.keys(d).filter((key) => key !== 'takesMemberships').sort(), ANSWER_KEYS), `${id}: the answer is ${show(ANSWER_KEYS)}, and takesMemberships may stand beside them (test plan; ADR tapestry-explorer-change/0019 Decision 2); got ${show(Object.keys(d))}`);
     assert(d.pov && d.pov.name === 'everyone' && same(Object.keys(d.pov).sort(), ['cutoff', 'name', 'observer', 'scored']), `${id}: pov is reads.js's; got ${show(d.pov)}`);
     for (const c of d.concepts) {
       assert(same(Object.keys(c).sort(), CONCEPT_KEYS), `${id}: a concept is ${show(CONCEPT_KEYS)}; got ${show(Object.keys(c))}`);

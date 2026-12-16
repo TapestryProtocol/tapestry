@@ -55,7 +55,9 @@ const BASE = process.env.BRAINSTORM_BASE_URL || 'http://localhost:7778';
 
 /** The exact link inventory the story specifies (AC-3), independent of the
  *  implementation so this is a spec, not a tautology. Section order matches
- *  the story's own bullet order: Protocols, Tapestry, Optional. */
+ *  the story's own bullet order: Protocols, Tapestry, Optional. The story's
+ *  tapestry-cli link (nous-clawds4/tapestry-cli, the March CLI) is replaced by
+ *  this repo's own CLI under clients/cli: its README and its skill. */
 const REQUIRED_LINKS = {
   Protocols: [
     'https://raw.githubusercontent.com/NosFabrica/protocols/main/CONCEPTS.md',
@@ -67,7 +69,8 @@ const REQUIRED_LINKS = {
     'https://raw.githubusercontent.com/nous-clawds4/tapestry/main/README.md',
     'https://raw.githubusercontent.com/nous-clawds4/tapestry/main/AGENTS.md',
     'https://raw.githubusercontent.com/nous-clawds4/tapestry/main/protocols/README.md',
-    'https://raw.githubusercontent.com/nous-clawds4/tapestry-cli/main/README.md',
+    'https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/clients/cli/README.md',
+    'https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/clients/cli/skill/SKILL.md',
   ],
   Optional: [
     'https://raw.githubusercontent.com/nous-clawds4/tapestry/main/BIBLE.md',
@@ -188,13 +191,13 @@ test('U4 buildLlmsTxt sections appear in the required order: Protocols, Tapestry
     `sections must appear in order Protocols, Tapestry, Optional; got indices ${JSON.stringify(order)}.`);
 });
 
-test('U5 buildLlmsTxt names no link outside the required 12 (content stays a pointer manifest)', () => {
+test(`U5 buildLlmsTxt names no link outside the required ${ALL_LINKS.length} (content stays a pointer manifest)`, () => {
   const { buildLlmsTxt } = loadSiteTrust();
   const body = buildLlmsTxt();
   const found = [...body.matchAll(/\]\((https?:\/\/[^)]+)\)/g)].map((m) => m[1]);
   const extra = found.filter((u) => !ALL_LINKS.includes(u));
   assert(extra.length === 0,
-    `llms.txt must only link the 12 required documents (the estate discrepancy rule — it points, ` +
+    `llms.txt must only link the ${ALL_LINKS.length} required documents (the estate discrepancy rule — it points, ` +
     `it does not grow its own inventory); unexpected links: ${extra.join(', ')}.`);
 });
 

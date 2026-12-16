@@ -34,7 +34,7 @@ The same message reaches two other callers. `graph remove-relationship` has the 
 
 The call's name is the type's words in lower case. `MENTIONS` gets `--name 'mentions'`, `PART_OF_2` gets `--name 'part of 2'`. The rule never reads the name, so any name works; this one reads as firmware's own elements' names do. Name and fields are quoted for a shell.
 
-This story records its decisions here rather than in an ADR, since it changes no refusal's status or code, and no route, schema or earlier decision. This touches `src/operations/rules/`, which changes only with the repo owner's word; the book of work this story belongs to was approved with this change in it.
+This story records its decisions here rather than in an ADR, since it changes no refusal's status or code, and no route, schema or earlier decision. This touches `src/operations/rules/`, which changes only with the repo owner's word; the plan of work this story belongs to was approved with this change in it.
 
 ## Concepts touched
 

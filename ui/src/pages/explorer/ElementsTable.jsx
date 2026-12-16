@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords, cellCheck, markRank, markCounts, stripLine } from '@tapestry/explorerConcept';
+import { canChange } from '@tapestry/explorerChange';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
 import MarkCell from './MarkCell';
 import MoreList from './MoreList';
+import NewElementForm from './NewElementForm';
 import NothingToShow from './NothingToShow';
 import Parts from './Parts';
 import { useTrailLinks } from './useTrail';
@@ -35,6 +37,18 @@ import useTableView from './useTableView';
  * the table, the mark choices cannot be used, the marks sort can, and a mark choice in the address settles to "all".
  * A concept with no JSON Schema shows X110 in CP3's place, with no marks column, no choice row and no strip, and the
  * address settles away from a mark choice and the marks sort.
+ *
+ * Making a new element (tapestry-explorer-change #4; ADR tapestry-explorer-change/0004 Decision 2). For a reader the
+ * operations let write (canChange: the owner and an admin), the card's head holds "New element" (CH1) at its right end.
+ * Pressed, the form (NewElementForm) opens at the top of the card, above the table, and the control hides until it
+ * closes; focus then returns to it, and when an element was made the table reads the graph again. An empty concept reads
+ * CH63 in X108's place for that reader; any other reader keeps X108.
+ *
+ * After a delete (tapestry-explorer-change #7; ADR tapestry-explorer-change/0007 Decision 6) the Explorer opens this
+ * tab with { focus: 'elements-head' } in the location's state: the card's head takes focus once, when it mounts.
+ *
+ * After a concept is made (tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 8) the Explorer
+ * opens this tab with { focus: 'new-element' }: "New element" takes focus once for that location, for a reader who sees it.
  */
 
 const LIST = '/api/tapestry/graph/list-elements';
@@ -49,7 +63,39 @@ const countText = (n) => n.toLocaleString('en-US');
 const plainText = (list) => list.map((p) => p.text).join('');
 
 export default function ElementsTable() {
-  const { concept, onReadStatus } = useOutletContext();
+  const { concept, onReadStatus, role } = useOutletContext();
+  const canWrite = canChange('owner-and-admins', role);
+  const location = useLocation();
+  // A relationship's form sends a reader here to declare a type with { open: 'new-element' } in the location's state,
+  // and the form of a new element opens at once for a reader who may write (story tapestry-explorer-change #8; ADR
+  // tapestry-explorer-change/0008 Decision 4). It opens once: the state is then taken off the history entry in place, so
+  // Back to this entry or a reload does not open the form again (review 1, NB7).
+  const [formOpen, setFormOpen] = useState(() => canWrite && !!location.state && location.state.open === 'new-element');
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!location.state || location.state.open !== 'new-element') return;
+    const { open, ...kept } = location.state;
+    navigate(`${location.pathname}${location.search}${location.hash || ''}`, { replace: true, state: Object.keys(kept).length ? kept : null });
+    // Once, on the state the tab was opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [focusBack, setFocusBack] = useState(false);
+  const newControl = useRef(null);
+  const head = useRef(null);
+  const focusHead = !!location.state && location.state.focus === 'elements-head';
+  const headFocused = useRef(false);
+  useEffect(() => {
+    if (!focusHead || headFocused.current || !head.current) return;
+    headFocused.current = true;
+    head.current.focus();
+  }, [focusHead]);
+  const focusNew = canWrite && !!location.state && location.state.focus === 'new-element';
+  const newFocusedFor = useRef(null);
+  useEffect(() => {
+    if (!focusNew || newFocusedFor.current === location.key || !newControl.current) return;
+    newFocusedFor.current = location.key;
+    newControl.current.focus();
+  }, [focusNew, location.key]);
   const { link } = useTrailLinks();
   const { openListFromTable, openPreview, selectedPreviewKey } = usePanels();
   const name = concept.name || WORDS.X84;
@@ -169,13 +215,23 @@ export default function ElementsTable() {
     strip = <FailurePanel strip title={title} onTryAgain={marks.retry} />;
   }
 
+  // Focus returns to "New element" once the form has closed.
+  useEffect(() => {
+    if (focusBack && !formOpen && newControl.current) { newControl.current.focus(); setFocusBack(false); }
+  }, [focusBack, formOpen]);
+  const closeForm = useCallback(({ made } = {}) => {
+    setFormOpen(false);
+    setFocusBack(true);
+    if (made) read.retry();
+  }, [read.retry]);
+
   let body;
   if (read.state === FAILED) {
     body = <FailurePanel title={parts(within(WORDS.X43, 'name', FILLS.elementsOf), { concept: name })} onTryAgain={read.retry} />;
   } else if (read.state !== IN) {
     body = <Skeleton />;
   } else if (!rows.length) {
-    body = <NothingToShow title={WORDS.X107} body={<Parts of={parts(WORDS.X108, { concept: name })} />} />;
+    body = <NothingToShow title={WORDS.X107} body={<Parts of={parts(canWrite ? WORDS.CH63 : WORDS.X108, { concept: name })} />} />;
   } else {
     body = (
       <ExplorerTable
@@ -208,7 +264,13 @@ export default function ElementsTable() {
 
   return (
     <Card className="explorer-table-card">
-      <p className="explorer-table-head body-small"><Parts of={parts(none ? WORDS.X110 : WORDS.CP3, { concept: name })} /></p>
+      <div ref={head} tabIndex={-1} className="explorer-change-head">
+        <p className="explorer-table-head body-small"><Parts of={parts(none ? WORDS.X110 : WORDS.CP3, { concept: name })} /></p>
+        {canWrite && !formOpen ? (
+          <button ref={newControl} type="button" className="explorer-text-control body-small" onClick={() => setFormOpen(true)}>{WORDS.CH1}</button>
+        ) : null}
+      </div>
+      {formOpen ? <NewElementForm concept={{ key: concept.key, name: concept.name }} onReadStatus={onReadStatus} onClose={closeForm} /> : null}
       <p role="status" className="explorer-status body-small">{status}</p>
       {shows && off && <span id={describedBy} className="explorer-sr-only" hidden>{WORDS.X105}</span>}
       {body}

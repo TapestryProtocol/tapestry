@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New element of dog</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ab094085b8ccddf7af5c9952bd6a76a0">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tc{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-2);background:transparent;border:0;color:rgb(var(--brand-link));cursor:pointer;font:500 14px/20px var(--font-sans);text-decoration:none}
+.tc:disabled{color:hsl(var(--muted-foreground));cursor:default}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius-2xl);box-shadow:var(--shadow-sm)}
+.inp{box-sizing:border-box;width:100%;max-width:480px;min-height:44px;padding:0 var(--space-3);border:1px solid hsl(var(--muted-foreground));border-radius:var(--radius-md);background:hsl(var(--card));color:hsl(var(--foreground));font:500 14px/20px var(--font-sans)}
+.btn1{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-4);border:0;border-radius:var(--radius-lg);background:rgb(var(--brand-primary));color:#fff;font:600 14px/20px var(--font-sans);cursor:pointer}
+.btn1:disabled{opacity:.6;cursor:default}
+.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-4);border:2px solid rgb(var(--brand-link));border-radius:var(--radius-lg);background:transparent;color:rgb(var(--brand-link));font:500 14px/20px var(--font-sans);cursor:pointer}
+.t{border-collapse:separate;border-spacing:0;width:100%}
+.t th,.t td{border-top:1px solid hsl(var(--border));padding:0 var(--space-4);height:48px;text-align:left}
+</style>
+</helmet>
+<div class="explorer" style="min-height: 100vh; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: 500;">
+<header style="box-sizing: border-box; min-height: 64px; display: flex; align-items: center; background: hsl(var(--card)); border-bottom: 1px solid hsl(var(--border));">
+<div style="flex: 1 1 auto; min-width: 0; max-width: var(--container-app); margin: 0 auto; padding: 0 var(--space-6); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);">
+<img src="/_blob/b9d74f29681bb36c859eacf9673f966e" alt="Brainstorm" style="height: 24px; width: auto;">
+<span class="body" style="font-weight: 600;">Explorer</span>
+<span class="mono">home.tapestry.example</span>
+<span style="flex: 1 1 auto;"></span>
+<span aria-label="Account menu" style="display: block; box-sizing: border-box; width: 44px; height: 44px; border: 1px solid hsl(var(--muted-foreground)); border-radius: 9999px; background: hsl(var(--muted));"></span>
+</div>
+</header>
+<main style="box-sizing: border-box; max-width: var(--container-app); margin: 0 auto; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4);">
+<nav aria-label="Where you are" class="body-small" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1);">
+<a class="tc" href="#top" style="padding: 0;">Whole graph</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">Concepts</a><span aria-hidden="true">›</span>
+<span aria-current="page" style="font-weight: 600;">dog</span>
+</nav>
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<p class="body-small" style="margin: 0;"><span style="font-weight: 600;">Concept</span> · made by you</p>
+<h1 class="h2" style="margin: 0;">dog</h1>
+<p class="body-small" style="margin: 0;">Dogs on the farm.</p>
+</div>
+<nav aria-label="Tabs of dog" style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Overview</a>
+<a class="body-small" href="#top" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 600; text-decoration: none;">Elements</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Properties</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Sets</a>
+<a class="tc" href="#top" style="padding: 0 var(--space-4);">Relationships</a>
+</nav>
+<section class="card" aria-labelledby="ne-title">
+<div style="padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);">
+<h2 id="ne-title" class="h4" style="margin: 0;">Elements · 3</h2>
+<sc-if value="{{ closed }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc" onClick="{{ open }}">New element</button></sc-if>
+</div>
+<sc-if value="{{ formOpen }}" hint-placeholder-val="{{ true }}">
+<form aria-labelledby="ne-form" style="margin: 0 var(--space-4) var(--space-4); padding: var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-4);">
+<h3 id="ne-form" class="body" style="margin: 0; font-weight: 600;">New element of dog</h3>
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<label for="ne-name" class="body-small" style="font-weight: 600;">Name <span style="font-weight: 500;">· required</span></label>
+<input id="ne-name" class="inp" value="Rover" disabled="{{ saving }}">
+</div>
+<p class="body-small" style="margin: 0;">Its slug will be <span class="mono">rover</span>, made from the name.</p>
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<label for="ne-desc" class="body-small" style="font-weight: 600;">Description <span style="font-weight: 500;">· required</span></label>
+<textarea id="ne-desc" class="inp" rows="3" aria-describedby="ne-desc-h" disabled="{{ saving }}" style="padding: var(--space-2) var(--space-3); max-width: var(--container-prose);"></textarea>
+<div id="ne-desc-h" style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2);">
+<p class="body-small" style="margin: 0;">The JSON Schema of the concept <span style="font-weight: 600;">dog</span> requires that each element have a description.</p>
+<button type="button" class="tc" disabled="{{ saving }}">Make the description optional for dog</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<span id="ne-breed" class="body-small" style="font-weight: 600;">breed</span>
+<div><button type="button" class="btn2" aria-labelledby="ne-breed" disabled="{{ saving }}">Choose a breed</button></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<button type="button" class="btn1" onClick="{{ save }}" disabled="{{ saving }}">{{ saveLabel }}</button>
+<button type="button" class="tc" onClick="{{ cancel }}" disabled="{{ saving }}">Cancel</button>
+</div>
+</form>
+</sc-if>
+<table class="t">
+<thead><tr><th scope="col" class="body-small" style="font-weight: 600; border-top: 0;">Name</th><th scope="col" class="body-small" style="font-weight: 600; border-top: 0;">Made by</th><th scope="col" class="body-small" style="font-weight: 600; border-top: 0;">tapestryKey</th></tr></thead>
+<tbody>
+<tr><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">Bella</a></td><td class="body-small">you</td><td class="mono">7d1e4b90…</td></tr>
+<tr><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">Daisy</a></td><td class="body-small">you</td><td class="mono">c2a85f13…</td></tr>
+<tr><td class="body-small"><a href="#top" style="color: rgb(var(--brand-link));">Max</a></td><td class="body-small">9a410c3d…</td><td class="mono">4f60b2d8…</td></tr>
+</tbody>
+</table>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1150}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const closed = !!s.closed;
+const saving = !!s.saving;
+return {
+closed: closed,
+formOpen: !closed,
+saving: saving,
+saveLabel: saving ? 'Making Rover…' : 'Make Rover',
+save: () => this.setState({ saving: true }),
+cancel: () => this.setState({ closed: true, saving: false }),
+open: () => this.setState({ closed: false, saving: false })
+};
+}
+}
+</script>
+</body>
+</html>

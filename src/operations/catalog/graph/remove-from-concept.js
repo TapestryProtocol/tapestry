@@ -71,7 +71,7 @@ module.exports = {
         left: { ...M.CONCEPT_KEYS, description: 'Each concept the node left, by tapestryKey' },
         concepts: { ...M.CONCEPT_KEYS, description: 'Each concept it is still an element of, by tapestryKey' },
         letters: M.LETTERS,
-        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it until export nostr sends a new one" },
+        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did" },
         cacheOutOfDate: { type: 'boolean', description: 'Whether this call changed a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)' },
         copies: { type: 'array', items: { type: 'string' }, description: "The node properties taken off: the marked fields of the concepts it left, such as dog_breed" },
         note: { type: 'string', description: 'When it changed: where the change is kept, and what its letters and cached copy now say' },
@@ -125,14 +125,16 @@ module.exports = {
     if (made) throw refusal(M.FIRMWARE_MEMBERSHIP.code, M.say.firmwareMembership(facts, made), { input: 'node' });
     const tags = await M.tagsOf(read, key);
     const claim = M.authorClaim({ facts, tags, ways, left: judged });
-    if (claim) throw refusal(M.AUTHOR_CLAIM.code, M.say.authorClaim(facts, claim), { input: 'node' });
+    if (claim) throw refusal(M.AUTHOR_CLAIM.code, M.say.authorClaim(facts, claim), { input: 'node', author: claim.author });
     for (const c of judged) {
       if (await M.reaches(read, { concept: c.concept, anchor })) continue;
       let via = ways[0];
       for (const w of ways) if (await M.reaches(read, { concept: c.concept, anchor: w.from })) { via = w; break; }
       const other = (await F.conceptOf(read, c.concept)) || { key: c.concept, uuid: c.uuid };
       const start = (await S.nodeOf(read, via.from)) || { key: via.from };
-      throw refusal(M.OTHER_CONCEPT.code, M.say.otherConcept(facts, concept, other, start), { input: 'concept' });
+      // The panel names the other concept and the set from these, not from the message (ADR tapestry-explorer-change/0019 Decision 4).
+      const ref = (n, k) => ({ tapestryKey: n.key || k, name: typeof n.name === 'string' ? n.name : null });
+      throw refusal(M.OTHER_CONCEPT.code, M.say.otherConcept(facts, concept, other, start), { input: 'concept', other: ref(other, c.concept), via: ref(start, via.from) });
     }
 
     // 7. The node's JSON (Decision 5). For a node kept beside, only tapestryOwnSections: the removal writes nothing else,
@@ -218,7 +220,7 @@ module.exports = {
     for (const p of off) copies.removed[p] = [...new Set([...(copies.removed[p] || []), key])];
     const notes = ["Changed in this instance's graph only: nothing was signed or sent anywhere."];
     if (kept === 'beside') notes.push(`The node's own JSON${facts.hasLetter ? `, its letter ${facts.uuid},` : ''} is left as it is: only this instance's sections, kept beside it in its ${PROPERTY} property, were taken out.`);
-    if (letters.length) notes.push(`${letters.length === 1 ? 'One of this instance\'s own letters still states' : `${letters.length} of this instance's own letters still state`} the membership, until export nostr sends ${letters.length === 1 ? 'one that matches' : 'ones that match'}: ${letters.map((l) => l.address).join(', ')}.`);
+    if (letters.length) notes.push(`${letters.length === 1 ? 'One of this instance\'s own letters still states' : `${letters.length} of this instance's own letters still state`} the membership: ${letters.map((l) => l.address).join(', ')}. ${M.MENDS}`);
     if (cacheOutOfDate) notes.push("The derive step made a cached copy of its JSON before this change (tapestryJsonUpdatedAt), so readers of the cache, such as the node's JSON page, may see the old one until cache rebuild (to come).");
     notes.push(`Its change entry keeps each section it took out whole, so graph add-to-concept with a section's fields puts the node back.`);
     const changes = [

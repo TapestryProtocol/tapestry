@@ -12,9 +12,15 @@
  *                                                 with (madeSlug) and key (Decision 4)
  *   standingAt(own, name, ta, slug)               the own concept a create of `name` repeats, or null (ADR 0103
  *                                                 Decision 3)
+ *   repeatOf(own, name, ta)                       standingAt with the slug the name gives: the one repeat rule
+ *                                                 create-concept and lookup-name's concept mode share (ADR
+ *                                                 tapestry-explorer-change/0015 Decision 3)
  *   derivedOf(json, singular, slugTagValue)       a header's slug, made slug and key, from its JSON or its name
  *   keyHolder(own, key, { except, ending })       the own concept that holds a key, with key-in-use's message, or null
  *                                                 (ADR 0103 Decisions 2 and 6)
+ *   holderOf(held)                                key-in-use's holder { tapestryKey, name, key } from keyHolder's answer,
+ *                                                 one shape for create-concept and update-concept (ADR
+ *                                                 tapestry-explorer-change/0011 Decision 7)
  *   describeConcept(read, headerKey)              a concept, as the operations answer it (Decision 11), or null
  *   conceptFacts(read, headerKey)                 a concept's nodes, with their properties and tags, for an update
  *   nearMatches(read, asked)                      the concepts close to one asked for, capped (Decision 8; by word,
@@ -235,7 +241,7 @@ function cleanInputs(inputs, { create = false } = {}) {
     if (why) throw refusal(BAD_DESCRIPTION.code, `That description can't be a concept's: ${why}.`, { input: 'description' });
     out.description = value;
   }
-  if (create && !out.plural) out.plural = `${out.name}s`;
+  if (create && !out.plural) out.plural = CN.defaultPlural(out.name);
   return out;
 }
 
@@ -295,7 +301,7 @@ function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null,
       wordTypes: ['word', 'conceptHeader'],
     },
     conceptHeader: {
-      description: description || `${names.oTitles.singular} is a concept.`,
+      description: description || CN.defaultDescription(names),
       oNames: names.oNames,
       oSlugs: names.oSlugs,
       oKeys: names.oKeys,
@@ -543,8 +549,20 @@ function derivedOf(json, singular, slugTagValue) {
 }
 
 /**
+ * Whether a header's key and slug follow its singular name, by derivedOf's branches (ADR tapestry-explorer-change/0011
+ * Decision 1b): the key when its JSON holds no oKeys.singular; the slug when it has no slug tag and no oSlugs.singular.
+ */
+function followsOf(json, slugTagValue) {
+  const ch = json && isObject(json.conceptHeader) ? json.conceptHeader : {};
+  return {
+    keyFollowsName: !(isObject(ch.oKeys) && typeof ch.oKeys.singular === 'string' && ch.oKeys.singular),
+    slugFollowsName: !slugTagValue && !(isObject(ch.oSlugs) && ch.oSlugs.singular),
+  };
+}
+
+/**
  * One concept header's facts, from its rows of C2 or C8b: { key, uuid, name, author, hasLetter, names, slug, madeSlug,
- * oKey, description, json }. madeSlug is the slug it was made with, oSlugs.singular, which no write changes; for a
+ * oKey, description, json, keyFollowsName, slugFollowsName }. madeSlug is the slug it was made with, oSlugs.singular, which no write changes; for a
  * header with no oSlugs, the slug of its singular name (ADR graph-operations-first-slice/0103 Decision 3; derivedOf).
  */
 function headerOf(rows) {
@@ -559,7 +577,8 @@ function headerOf(rows) {
   const { slug, madeSlug, oKey } = derivedOf(json, singular, slugTag && slugTag.value);
   const descTag = tag('description');
   const description = (descTag && descTag.value) || (typeof ch.description === 'string' ? ch.description : null);
-  return { key: r0.key || null, uuid: r0.uuid || null, name: r0.name || null, author: r0.author || null, hasLetter: r0.hasLetter === true, names: { singular, plural }, slug, madeSlug, oKey, description, json };
+  const { keyFollowsName, slugFollowsName } = followsOf(json, slugTag && slugTag.value);
+  return { key: r0.key || null, uuid: r0.uuid || null, name: r0.name || null, author: r0.author || null, hasLetter: r0.hasLetter === true, names: { singular, plural }, slug, madeSlug, oKey, description, json, keyFollowsName, slugFollowsName };
 }
 const groupBy = (rows) => {
   const m = new Map();
@@ -697,6 +716,12 @@ function standingAt(own, name, ta, slug) {
   return null;
 }
 
+/** The own concept a create of `name` repeats: standingAt at the slug the name gives (ADR tapestry-explorer-change/0015 Decision 3). */
+function repeatOf(own, name, ta) {
+  if (typeof name !== 'string') return null;
+  return standingAt(own, name, ta, CN.toSlugName(name));
+}
+
 /** How key-in-use's message ends for create-concept (ADR graph-operations-first-slice/0103 Decision 2). */
 const NEW_CONCEPT_KEY = "and a concept's key never changes. Give the new concept another name.";
 /**
@@ -713,6 +738,12 @@ function keyHolder(own, key, { except = null, ending = NEW_CONCEPT_KEY } = {}) {
     concept: c,
     message: `The key ${key}, which elements' JSON is filed under, belongs to ${c.names.singular || c.name || 'a concept'} (${c.uuid}), whose slug is ${c.slug}: two of this instance's concepts can't share a key, ${ending}`,
   };
+}
+
+/** key-in-use's `holder` from keyHolder's answer: the concept's tapestryKey, singular name and key (ADR tapestry-explorer-change/0015 Decision 4; 0011 Decision 7). */
+function holderOf(held) {
+  const c = held.concept;
+  return { tapestryKey: c.key, name: c.names.singular || c.name, key: c.oKey };
 }
 
 // ── near matches (Decision 8; the word match, ADR graph-operations-first-slice/0075) ──
@@ -1225,7 +1256,7 @@ module.exports = {
   KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,
   rel, assistant, firmwareUuid, isFirmware, wordSuperset, owedWordLink, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,
-  ROUTE_REQUIRES, NEW_CONCEPT_REQUIRES, conceptNodes, readJson, derivedOf, headerOf, ownConcepts, standingAt, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
+  ROUTE_REQUIRES, NEW_CONCEPT_REQUIRES, conceptNodes, readJson, derivedOf, followsOf, headerOf, ownConcepts, standingAt, repeatOf, keyHolder, holderOf, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, headersAt,
   // A concept's Properties Set (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127).

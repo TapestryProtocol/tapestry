@@ -68,6 +68,19 @@
  * EXPECTED NOW for story tapestry-explorer-read #7: SW24 fails, since graph check-elements, which READERS lists under
  * _walk.js, has no declaration yet (src/operations/catalog/graph/check-elements.js); SW33 fails, since its calls answer
  * 404 until the read is built (ADR tapestry-explorer-read/0007 Decision 2). Every other test passes as before.
+ *
+ * Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Implementation notes; its test plan) adds graph
+ * lookup-name, which walks up from each match with _walk.js's conceptsOf and runs _elements.js's findRepeat over the
+ * concept's class thread: READERS lists it under both files, and SW40 calls it over the loops for Robin of bird (round
+ * the Waters loop) and Tom of cat (through Ring A).
+ * EXPECTED NOW for that story: SW24 fails, since graph lookup-name, which READERS lists, has no declaration yet
+ * (src/operations/catalog/graph/lookup-name.js); SW40 fails, since its calls answer 404 until the read is built. Every
+ * other test passes as before.
+ *
+ * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 1) adds graph list-element-moves, which
+ * walks the class thread of each of the node's concepts (_conceptParts.js's setsWalk) and up from each set with
+ * _elements.js's conceptsReaching: READERS lists its file, and SW41 calls it over the loops for Robin (bird and fish,
+ * round the Waters loop, and dog) and Tom (cat, through Ring A, and dog), before the writes.
  */
 
 const fs = require('fs');
@@ -191,6 +204,10 @@ const CALLS = () => {
     get('sw38-describe-non-word', 'describe-non-word', { node: k.Robin, pov: 'everyone' }),
     get('sw38-lookup-nodes', 'lookup-nodes', { nodes: [k.Robin, k.Self], pov: 'everyone' }),
     get('sw39-describe-part', 'describe-part', { node: k['Ring A'], pov: 'everyone' }),
+    get('sw40-robin', 'lookup-name', { name: 'Robin', concept: k.bird, pov: 'everyone' }),
+    get('sw40-tom', 'lookup-name', { name: 'tom', concept: k.cat, pov: 'everyone' }),
+    get('sw41-robin', 'list-element-moves', { node: k.Robin }),
+    get('sw41-tom', 'list-element-moves', { node: k.Tom }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -396,6 +413,38 @@ test('SW38 [AC12, AC13; story tapestry-explorer-nodes #2, ADR 0002 Decisions 1 a
 test('SW39 [AC12, AC13; story tapestry-explorer-connections #6, ADR 0007 Decision 1]: graph describe-part answers inside its time over the six loops', () => {
   const dp = ok('sw39-describe-part');
   assert(dp.role === 'set' && dp.set && dp.concept && dp.concept.tapestryKey === keyOf('cat'), `SW39 describe-part over loop; got ${show(dp)}`);
+});
+
+test('SW40 [AC12, AC13; story tapestry-explorer-change #5, ADR tapestry-explorer-change/0005 Decision 1]: graph lookup-name of Robin in bird and of Tom in cat answers inside its time over the six loops, each match once, its concepts once each, and the repeat create-element would answer', () => {
+  const want = { robin: ['Robin', 'bird', ['bird', 'dog', 'fish']], tom: ['Tom', 'cat', ['cat', 'dog']] };
+  for (const [id, [name, concept, concepts]] of Object.entries(want)) {
+    const d = ok(`sw40-${id}`);
+    const keys = (d.matches || []).map((m) => m.tapestryKey);
+    assert(once(keys) && same(namesOf(keys), [name]) && d.total === 1, `SW40 ${id}: one match, ${name}, once; got ${show(namesOf(keys))}, total ${show(d.total)}`);
+    const m = d.matches[0];
+    const cs = (m.concepts || []).map((c) => c.tapestryKey);
+    assert(once(cs) && same(namesOf(cs), concepts), `SW40 ${id}: ${name}'s concepts each once, a loop ending the walk up; got ${show(namesOf(cs))}`);
+    assert(m.inConcept === true, `SW40 ${id}: ${name} is in ${concept}; got ${show(m.inConcept)}`);
+    assert(d.repeat && d.repeat.tapestryKey === keyOf(name), `SW40 ${id}: the repeat is ${name}, found through ${concept}'s class thread over the loop; got ${show(d.repeat)}`);
+  }
+});
+
+test('SW41 [AC12, AC13; story tapestry-explorer-change #10, ADR tapestry-explorer-change/0010 Decision 1]: graph list-element-moves of Robin and Tom answers inside its time over the six loops, each concept once, each set Robin or Tom leaves once in its concept, and each set it may go into once', () => {
+  const want = { robin: ['Robin', ['bird', 'dog', 'fish']], tom: ['Tom', ['cat', 'dog']] };
+  for (const [id, [name, concepts]] of Object.entries(want)) {
+    const d = ok(`sw41-${id}`);
+    assert(d.node === keyOf(name) && d.refused === null, `SW41 ${id}: the answer is ${name}'s, not refused; got ${show({ node: d.node, refused: d.refused })}`);
+    const cs = d.concepts.map((c) => c.concept);
+    assert(once(cs) && same(namesOf(cs), concepts), `SW41 ${id}: ${name}'s concepts each once, a loop ending the walk; got ${show(namesOf(cs))}`);
+    for (const c of d.concepts) {
+      const froms = c.moves.map((m) => m.from);
+      assert(froms.length > 0 && once(froms), `SW41 ${id} ${nameOf(c.concept)}: each set ${name} is directly in once; got ${show(froms.map(nameOf))}`);
+      for (const m of c.moves) {
+        const to = m.to.map((t) => t.tapestryKey);
+        assert(once(to) && !to.includes(m.from), `SW41 ${id} ${nameOf(c.concept)} from ${nameOf(m.from)}: each set it may go into once, and not the set it leaves; got ${show(to.map(nameOf))}`);
+      }
+    }
+  }
 });
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
@@ -824,13 +873,13 @@ const READERS = Object.freeze({
   'src/operations/catalog/export/file.js': { ops: [], paths: 1, why: 'export file\'s tapestry check walks down the tapestry concept\'s class thread a bounded number of levels (CLASS_LEVELS) and stops at the first match (LIMIT 1), so a loop can\'t keep it walking; its own suites run it' },
   'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
-  'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element'], paths: 2 },
+  'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element', 'graph lookup-name'], paths: 2 },
   'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 3 },
   'src/operations/catalog/graph/_fields.js': { ops: ['graph describe-node', 'graph create-element'], paths: 3 },
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
-  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record', 'graph list-node-links', 'graph describe-non-word', 'graph lookup-nodes'], paths: 4 },
+  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record', 'graph list-node-links', 'graph describe-non-word', 'graph lookup-nodes', 'graph lookup-name'], paths: 4 },
   'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields', 'graph describe-relationship', 'graph list-node-links'], paths: 1 },
   'src/operations/catalog/graph/create-set.js': { ops: ['graph create-set'], paths: 0 },
   'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },
@@ -838,6 +887,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/describe-node.js': { ops: ['graph describe-node'], paths: 0 },
   'src/operations/catalog/graph/describe-part.js': { ops: ['graph describe-part'], paths: 1 },
   'src/operations/catalog/graph/link-set.js': { ops: ['graph link-set'], paths: 0 },
+  'src/operations/catalog/graph/list-element-moves.js': { ops: ['graph list-element-moves'], paths: 0 },
   'src/operations/catalog/graph/list-elements.js': { ops: ['graph list-elements'], paths: 2 },
   'src/operations/catalog/graph/list-misfits.js': { ops: ['graph list-misfits'], paths: 1 },
   'src/operations/catalog/graph/move-element.js': { ops: ['graph move-element'], paths: 0 },

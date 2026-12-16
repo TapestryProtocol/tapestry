@@ -212,7 +212,7 @@ async function allPages(io, ctx, op, inputs, maxPages) {
     const next = r.json.data && r.json.data.cursor;
     if (typeof next !== 'string' || next === '') break;
     if (sent.has(next)) throw new Failed(`${ctx.origin} answered page ${page} of ${what} with a cursor ${PAGING.all} had already sent, so it stopped there: the instance repeated a cursor, and following it would not end.`);
-    if (pages.length >= maxPages) throw new Failed(`${PAGING.all} read ${pages.length} pages of ${what}, and the last still has a cursor. Raise ${PAGING.max} (now ${maxPages}) to read further.`);
+    if (pages.length >= maxPages) throw new Failed(`${PAGING.all} read ${pages.length === 1 ? '1 page' : `${pages.length} pages`} of ${what}, and the last still has a cursor. Raise ${PAGING.max} (now ${maxPages}) to read further.`);
     sent.add(next);
     cursor = next;
   }

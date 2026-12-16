@@ -9,9 +9,15 @@
  *   cleanName(raw)                                    the name, cleaned and checked as create-concept checks one (Decision 5)
  *   the refusals the element writes share, with their wording (Decision 18)
  *   MADE_ELSEWHERE, madeElsewhere(uuid)               the concepts whose elements another operation makes (Decision 4)
+ *   addRefusalOf({ oKey, uuid, hasSuperset })         why add-to-concept and create-element refuse a concept as the
+ *                                                     concept: reserved-key, no-superset or made-elsewhere, or null
+ *                                                     (ADR tapestry-explorer-change/0019 Decision 3)
  *   RESERVED_KEYS                                     the top-level keys an element's JSON keeps for itself (Amendment 1)
  *   whereTo(read, { concept, superset, set })         where the element goes, and the concepts that reach it (Decision 3)
  *   findRepeat(read, { concept, name, ta, address })  this instance's own element the call repeats, or null (Decision 6)
+ *   plainAddress(name, conceptUuid, ta)               the address the name gives, with no nonce: what findRepeat is
+ *                                                     given, by graph create-element and graph lookup-name alike
+ *                                                     (ADR tapestry-explorer-change/0005 Decision 1)
  *   differsOf(repeat, { name, set, fields, oKey })    each input given that differs from what the element holds
  *   freeAddress(read, { name, header, ta })           the first address the name gives that no node holds (Decision 5)
  *   elementJson({ header, name, slug, fields, others }) the element's word-wrapper JSON (Decision 8)
@@ -160,6 +166,18 @@ function madeElsewhere(uuid) {
   return null;
 }
 
+/**
+ * Why add-to-concept and create-element refuse a concept as the concept, in theConcept's order → 'reserved-key',
+ * 'no-superset', 'made-elsewhere' or null (ADR tapestry-explorer-change/0019 Decision 3): the key the concept files its
+ * elements' section under, its header's address, and whether it has a superset. list-concepts' `takes` is its null.
+ */
+function addRefusalOf({ oKey, uuid, hasSuperset }) {
+  if (RESERVED_KEYS.includes(oKey)) return 'reserved-key';
+  if (!hasSuperset) return 'no-superset';
+  if (madeElsewhere(uuid)) return 'made-elsewhere';
+  return null;
+}
+
 /** "<name>" (<address>), or the key alone, for messages. */
 function conceptLabel(concept) {
   const name = concept && typeof concept.name === 'string' && concept.name ? concept.name : null;
@@ -298,6 +316,11 @@ async function whereTo(read, { concept, superset, set }) {
 }
 
 // ── the repeat (Decision 6) ──
+/** The address the name gives an element of the concept at `conceptUuid`, by the assistant `ta`, with no nonce. */
+function plainAddress(name, conceptUuid, ta) {
+  return `39999:${ta}:${dtag.childDTag(name, conceptUuid)}`;
+}
+
 /**
  * E3: this instance's own element of the concept, anywhere in its class thread, that the call repeats: one whose name,
  * lowercased, is the name lowercased, or that sits at the address the name gives, with or without a nonce. Of several,
@@ -540,7 +563,7 @@ const CONCEPTS = Object.freeze({
 module.exports = {
   MAX_JSON, MAX_NONCE, FIELDS_INPUT, MADE_ELSEWHERE, RESERVED_KEYS, ELEMENT, PROBLEM,
   BAD_NAME, BAD_FIELDS, MADE_ELSEWHERE_REFUSAL, NO_SUPERSET, NOT_INSTALLED, UNKNOWN_SET, NOT_A_SET, NOT_IN_CLASS_THREAD, NO_FREE_ADDRESS, RESERVED_KEY,
-  say, conceptLabel, cleanName, parseFields, madeElsewhere, conceptsReaching, whereTo, findRepeat, differsOf, freeAddress,
+  say, conceptLabel, cleanName, parseFields, madeElsewhere, addRefusalOf, conceptsReaching, whereTo, findRepeat, plainAddress, differsOf, freeAddress,
   elementJson, elementTags, describeElement, link,
   CHANGED_ELSEWHERE, CHANGED_BY_LABEL, CONCEPTS, changedElsewhere, firmwareElementOf, repeatsOf, mergeSection, renamedJson,
   // lifecycle seed-firmware's builder names each element file as install does (ADR graph-operations-first-slice/0037 Decision 4).

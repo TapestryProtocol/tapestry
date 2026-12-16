@@ -73,6 +73,26 @@
  * the trail's rules, to S2's aliases. Its reads are ones S4 already lists (list-validation-nodes, now with place, and
  * resolve). EXPECTED NOW (connections #1, pre-implementation): S2 fails on the missing alias '@tapestry/explorerTrail'
  * and its CommonJS include; the other tests pass.
+ * Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2 and 6) adds the box's read,
+ * lookup-name, and the add's write, add-to-concept, to S4's addresses. EXPECTED NOW (change #5, pre-implementation):
+ * S4's address test fails and names those two addresses, which no Explorer file names yet; the other tests pass.
+ * Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 1 and 4) adds the offer's write,
+ * update-property, to S4's addresses (its read, describe-properties, Advanced already sends). EXPECTED NOW (change #6,
+ * pre-implementation): S4's address test fails and names /api/tapestry/graph/update-property, which no Explorer file
+ * names yet; the other tests pass.
+ * Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008) adds list-relationship-types, add-relationship,
+ * remove-relationship and batch to S4's addresses. EXPECTED NOW (change #8, pre-implementation): S4's address test
+ * fails and names those four, which no Explorer file names yet; the other tests pass.
+ * Story tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018) adds add-property and remove-property to S4's
+ * addresses (update-property is there since change #6). Added during implementation: Test Design left them out.
+ * Story tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016 Decision 8) adds enumerate and unenumerate.
+ * Added during implementation: Test Design left them out.
+ * Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009) adds list-set-links, create-set, link-set,
+ * unlink-set and delete-set to S4's addresses. EXPECTED NOW (change #9, pre-implementation): S4's address test fails
+ * and names those five, which no Explorer file names yet; the other tests pass.
+ * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010) adds list-element-moves and move-element to S4's
+ * addresses. EXPECTED NOW (change #10, pre-implementation): S4's address test fails and names those two, which no
+ * Explorer file names yet; the other tests pass.
  */
 
 const fs = require('fs');
@@ -142,7 +162,59 @@ const ADDRESSES = [
   '/api/tapestry/graph/list-graphs',
   // Story tapestry-explorer-search-tapestries #4 (ADR tapestry-explorer-search-tapestries/0005 Decision 1): tapestry page.
   '/api/tapestry/graph/describe-tapestry',
+  // Story tapestry-explorer-change #4 (ADR tapestry-explorer-change/0004 Decisions 3 and 6): the new-element form's read,
+  // and the Explorer's first write, create-element, sent by useChange.js alone (WRITER).
+  '/api/tapestry/graph/describe-concept', '/api/tapestry/graph/create-element',
+  // Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Decisions 2 and 6): the box under Name reads
+  // lookup-name; "Add this {name} to {concept}" sends add-to-concept, through useChange.js (WRITER) as every change is.
+  '/api/tapestry/graph/lookup-name', '/api/tapestry/graph/add-to-concept',
+  // Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 1 and 4): the offer under a required
+  // Description sends update-property, through useChange.js (WRITER); its author read, describe-properties, is listed above.
+  '/api/tapestry/graph/update-property',
+  // Story tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007 Decisions 1 and 5): a word's page asks
+  // delete-node's dry run whether "Delete {name}…" shows, and the confirm card sends it, both through useChange.js (WRITER).
+  '/api/tapestry/graph/delete-node',
+  // Story tapestry-explorer-change #8 (ADR tapestry-explorer-change/0008 Decisions 1 and 5 to 8): a word's Relationships
+  // tab reads list-relationship-types for which rows take a control, the chooser over the whole graph reads
+  // search-explorer (listed above), and the tab sends add-relationship, remove-relationship and a move's batch through
+  // useChange.js (WRITER).
+  '/api/tapestry/graph/list-relationship-types', '/api/tapestry/graph/add-relationship', '/api/tapestry/graph/remove-relationship',
+  '/api/tapestry/graph/batch',
+  // Story tapestry-explorer-change #9 (ADR tapestry-explorer-change/0009 Decisions 1 to 9): a concept's Sets tab reads
+  // list-set-links for which rows take a control, and sends create-set, link-set, unlink-set and delete-set (its dry run
+  // and the delete) through useChange.js (WRITER).
+  '/api/tapestry/graph/list-set-links', '/api/tapestry/graph/create-set', '/api/tapestry/graph/link-set',
+  '/api/tapestry/graph/unlink-set', '/api/tapestry/graph/delete-set',
+  // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decisions 5 and 8): "New concept" on the whole
+  // graph's Concepts table sends create-concept, through useChange.js (WRITER); its box reads lookup-name, listed above.
+  '/api/tapestry/graph/create-concept',
+  // Story tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018 Decisions 4, 7 and 9): a concept's Properties
+  // tab reads list-properties, describe-concept and describe-properties (listed above); its form sends add-property, a
+  // row's card update-property (listed above), and the confirm card remove-property's dry run and the removal, each
+  // through useChange.js (WRITER).
+  '/api/tapestry/graph/add-property', '/api/tapestry/graph/remove-property',
+  // Story tapestry-explorer-change #16 (ADR tapestry-explorer-change/0016 Decision 8): a row's values control sends
+  // enumerate and unenumerate through useChange.js (WRITER); the chooser's read, list-concepts, is listed above.
+  '/api/tapestry/graph/enumerate', '/api/tapestry/graph/unenumerate',
+  // Story tapestry-explorer-change #19 (ADR tapestry-explorer-change/0019 Decisions 6, 7 and 9): a word's card "Concepts
+  // {name} is an element of" sends add-to-concept (listed above) and remove-from-concept through useChange.js (WRITER);
+  // its reads, list-concepts with takes, list-sets, describe-concept and list-node-concepts, are listed above.
+  '/api/tapestry/graph/remove-from-concept',
+  // Story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decisions 3, 4 and 6): a word's Fields card
+  // reads describe-section, for the owner and an admin alone, whether "Edit {name}'s fields" shows; the form sends
+  // update-node, through useChange.js (WRITER); its other reads, describe-concept and lookup-nodes, are listed above.
+  '/api/tapestry/graph/describe-section', '/api/tapestry/graph/update-node',
+  // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decisions 2 and 5): a writer's word page reads
+  // list-element-moves for which concept lines take "Move {name} to another set", and sends move-element through
+  // useChange.js (WRITER).
+  '/api/tapestry/graph/list-element-moves', '/api/tapestry/graph/move-element',
+  // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decisions 6 and 8): a concept's rename form sends
+  // update-concept, and its confirm card delete-concept's dry run and delete, through useChange.js (WRITER).
+  '/api/tapestry/graph/update-concept', '/api/tapestry/graph/delete-concept',
 ];
+// Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
+// Decision 6): one file sends every change, as a POST, and no other file names a method but GET.
+const WRITER = 'ui/src/pages/explorer/useChange.js';
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
 const CODE_FILE = /\.(jsx?|mjs|cjs|tsx?)$/;
 const NL = String.fromCharCode(10);
@@ -463,7 +535,7 @@ function requestFindings(file) {
     }
     // A request's method can only be named through a `method` key or member, so a bare word such as 'Delete' (a key's
     // name) or 'Post' (a label) is no method. GET alone may be written.
-    const isGet = (i) => isStringy(i) && /^get$/i.test(i.text);
+    const isGet = (i) => isStringy(i) && (/^get$/i.test(i.text) || (rel(file) === WRITER && i.text === 'POST'));
     if (ts().isPropertyAssignment(n) && propName(n) === 'method' && !isGet(n.initializer)) out.push(`${at(n)} sets method: ${flat(n.initializer.getText())}`);
     if (ts().isShorthandPropertyAssignment(n) && n.name.text === 'method') out.push(`${at(n)} sets a method`);
     if (ts().isBinaryExpression(n) && n.operatorToken.kind === ts().SyntaxKind.EqualsToken) {
