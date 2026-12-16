@@ -1410,6 +1410,17 @@ test('ST10: a refused take-out turns the card into the panel CH118: CH119 with t
     await press(p, takeOut(p.env.tree, 'show dogs', 'dogs'), 'CH113');
     if (!p.status.includes(401)) wrong.push(`a 401 goes to the gate; got ${show(p.status)}`);
   });
+  // Story tapestry-explorer-change #10, review 1 (Blocking 2): ChangeFailure's "Try again" carries aria-disabled while
+  // the retry it sent is out, here as in the move card.
+  const retry = hold();
+  await refusedCard({ unlink: [R500, retry, null] }, 'show dogs', 'dogs', 'a retry out', async (p, panel) => {
+    await press(p, buttonNamed(panel.alert, W().X33[0]), 'Try again');
+    const shown = panelOf(whereCard(p.env.tree) || p.env.tree);
+    const again = shown && buttonNamed(shown.alert, W().X33[0]);
+    if (!again || String(again.props['aria-disabled']) !== 'true' || again.props.disabled === true) wrong.push(`a retry out: Try again carries aria-disabled="true", never disabled; got ${show(again && { aria: again.props['aria-disabled'], disabled: again.props.disabled })}`);
+    retry.release(null);
+    await calm(p);
+  });
   assert(wrong.length === 0, `ST10 (${ADR} Decisions 4 and 8): ${wrong.join('; ')}`);
 });
 
