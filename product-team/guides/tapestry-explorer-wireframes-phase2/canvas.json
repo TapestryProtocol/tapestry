@@ -99,9 +99,9 @@
       "expand": "fill",
       "h": 1400,
       "is_interactive": true,
-      "title": "13 · A concept's properties, and where a property's values come from (seventeen states, Light, Dark and 760 px)",
+      "title": "15 · A concept's properties, and where a property's values come from (seventeen states, Light, Dark and 760 px)",
       "w": 1440,
-      "x": 4560,
+      "x": 7600,
       "y": 3280
     },
     "Refused.dc.html": {
@@ -172,9 +172,9 @@
     "NarrowNewElement.dc.html",
     "DescriptionOptional.dc.html",
     "NewConcept.dc.html",
-    "Properties.dc.html",
     "RenameDeleteConcept.dc.html",
-    "EditWord.dc.html"
+    "EditWord.dc.html",
+    "Properties.dc.html"
   ],
   "pages": [],
   "title": "Tapestry Explorer: changing the graph, the shared pieces"
