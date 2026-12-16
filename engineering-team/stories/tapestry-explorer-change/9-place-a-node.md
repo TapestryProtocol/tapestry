@@ -1,6 +1,6 @@
 # Story 9: Place a word in a concept, and take it out
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
@@ -90,7 +90,7 @@ The design round (Loom A12.1) gave this task its place, its two controls (CH5, C
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-change/0009-place-a-node.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-change/9-place-a-node.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-change/9-place-a-node.md` (PASS)
 
 ## Deviations
 
