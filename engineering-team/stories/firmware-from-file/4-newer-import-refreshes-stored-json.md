@@ -71,7 +71,7 @@ No concept is added or changed. The story touches how an import treats the store
 ## Linked artifacts
 - ADR: `engineering-team/decisions/firmware-from-file/0003-newer-import-refreshes-stored-json.md`
 - Test plan: `engineering-team/stories/firmware-from-file/4-newer-import-refreshes-stored-json.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/firmware-from-file/4-newer-import-refreshes-stored-json.md` (round 1, CHANGES_REQUESTED, 2026-12-16)
 - Round-trip report (scratch, may be cleared): `/tmp/claude-1000/s/600391402919/scratchpad/a12io-roundtrip/REPORT.md`; reproduction `repro-stale-cache.sh` beside it.
 - Story 3: `engineering-team/stories/firmware-from-file/3-import-a-newer-version.md`
 - Book: `engineering-team/audits/firmware-from-file/book.md`
