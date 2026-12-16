@@ -405,9 +405,12 @@ End-to-end procedure for adding a new long-lived sandbox to the deploy fleet. Th
 
 | Person | GitHub | Role | Active branches |
 |--------|--------|------|-----------------|
-| **wds4 (David Strayhorn)** | `PrettyGoodFreedomTech` | Owner | manages `main` and `staging` |
-| **Vinney Cavallo** | `vcavallo` | Contributor | `feature-relay-discovery`, `feature-tapestry-discovery` (PR #32 parked) |
+| **David Strayhorn** | `wds4` | Maintainer | `staging` and `main` |
+| **Avi Burra** | `aburra16` | Maintainer | `staging` and `main` |
+| **Vinney Cavallo** | `vcavallo` | Contributor with admin access | `staging` and `main`; `feature-relay-discovery`, `feature-tapestry-discovery` (PR #32 parked) |
 | **Matthias DeBernardini** | `matthiasdebernardini` | Contributor | works from his fork (`matthiasdebernardini/magic-carpet-v2`); PRs into `feature-magic-carpet` |
+
+[MAINTAINERS.md](./MAINTAINERS.md) says who can merge and how decisions are made. Any of the first three can promote `staging` to `main`, and they keep the two close.
 
 Universal credits and contributor list lives in [BIBLE.md §20 "People"](./BIBLE.md#20-people).
 
