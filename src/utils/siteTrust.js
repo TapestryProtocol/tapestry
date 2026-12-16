@@ -40,7 +40,7 @@ const ESTATE_ATTESTATION = `# --------------------------------------------------
 #   brainstorm-staging.nosfabrica.com
 #   brainstorm-staging.relay.tools
 #
-# R&D UI - github.com/nous-clawds4/tapestry
+# Tapestry UI - github.com/TapestryProtocol/tapestry
 #   tapestry.brainstorm.world
 #   staging.brainstorm.world
 #   tags.brainstorm.world
@@ -67,7 +67,7 @@ const ESTATE_ATTESTATION = `# --------------------------------------------------
 # ---------------------------------------------------------------------`;
 
 const CONTACT_URL = 'https://github.com/nous-clawds4/tapestry/security/advisories/new';
-const POLICY_URL = 'https://github.com/nous-clawds4/tapestry/blob/main/SECURITY.md';
+const POLICY_URL = 'https://github.com/TapestryProtocol/tapestry/blob/main/SECURITY.md';
 
 /**
  * RFC 9116 §2.5.5 requires exactly one Expires, no more than a year out, and
@@ -179,7 +179,7 @@ const LLMS_TXT_PATH = '/llms.txt';
 
 const LLMS_TXT = `# Tapestry (Brainstorm Search)
 
-> Tapestry is the research-and-development side of Brainstorm, a personalized web-of-trust system for nostr: a local-first personal knowledge graph plus a trust engine that computes GrapeRank scores from a chosen observer's point of view and publishes them back to nostr as signed events. Protocols are drafted and piloted here, then adopted by the production Brainstorm stack at brainstorm.world.
+> Tapestry is an open-source, local-first personal knowledge graph for nostr, with a trust engine that computes GrapeRank scores from a chosen observer's point of view and publishes them back to nostr as signed events. NosFabrica builds Brainstorm, the search engine at brainstorm.world, on Tapestry. Protocols are often drafted and tried here before Brainstorm adopts them.
 
 Notes for agents:
 
@@ -196,18 +196,18 @@ Notes for agents:
 
 ## Tapestry
 
-- [README](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/README.md): what Tapestry is and how to run your own instance with Docker.
-- [AGENTS.md](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/AGENTS.md): orientation for coding agents working in the Tapestry codebase.
-- [Protocol drafts](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/protocols/README.md): index and status of pre-NIP drafts (decentralized lists, concepts, tags).
+- [README](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/README.md): what Tapestry is and how to run your own instance with Docker.
+- [AGENTS.md](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/AGENTS.md): orientation for coding agents working in the Tapestry codebase.
+- [Protocol drafts](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/protocols/README.md): index and status of pre-NIP drafts (decentralized lists, concepts, tags).
 - [Tapestry CLI](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/clients/cli/README.md): the \`tapestry\` command an admin agent uses to call an instance's operations, and how to install it.
 - [Tapestry CLI skill](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/clients/cli/skill/SKILL.md): what an agent reads to use the \`tapestry\` command.
 
 ## Optional
 
-- [BIBLE.md](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/BIBLE.md): full architecture, data model, and API reference (about 185 KB; read its table of contents first and fetch only the sections you need).
+- [BIBLE.md](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/BIBLE.md): full architecture, data model, and API reference (about 185 KB; read its table of contents first and fetch only the sections you need).
 - [brainstorm-cli](https://raw.githubusercontent.com/nous-clawds4/brainstorm-cli/main/README.md): command-line tool for agents using the production Brainstorm backend.
 - [Brainstorm API (OpenAPI)](https://api.brainstorm.world/openapi.json): machine-readable description of the production API (about 130 KB of JSON).
-- [Security policy](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/SECURITY.md): how to report a vulnerability, and which hosts this codebase serves.
+- [Security policy](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/SECURITY.md): how to report a vulnerability, and which hosts this codebase serves.
 `;
 
 /**
