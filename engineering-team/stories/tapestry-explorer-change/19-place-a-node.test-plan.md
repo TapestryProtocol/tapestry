@@ -10,7 +10,7 @@ Three new suites, all stack-free, and three existing suites relaxed so they allo
 |---|---|---|
 | `test/operations/graph/place-a-node.test.js` | PN1 to PN7 | the server: `takesMemberships`, `takes`, the refusal fields, `Refusal`, the OpenAPI schema, a move in two steps |
 | `test/tapestry-explorer-place-node-lib.test.js` | PC1 to PC12, PW1 | `explorerChange.js`'s new pure rules, `answerOf`'s passed fields, the words |
-| `test/tapestry-explorer-place-node.test.js` | PL1 to PL20 | the page, rendered in Node: who sees what, the add card, the take-out, the toasts, the panels, focus, the looks pinned to `PlaceInConcept.dc.html` |
+| `test/tapestry-explorer-place-node.test.js` | PL1 to PL21 | the page, rendered in Node: who sees what, the add card, the take-out, the toasts, the panels, focus, the looks pinned to `PlaceInConcept.dc.html`, one busy state with story 10's move (PL21, review 2) |
 
 Operations suites under `test/operations/**` are found by the registry's `operations` expansion. The two Explorer suites are registered in `test/registry.js`, after the delete-node suite.
 
@@ -50,6 +50,7 @@ Operations suites under `test/operations/**` are found by the registry's `operat
 | AC6 | PL14: taking out asks nothing, sends one POST of `{ node, concept }`; CH236, aria-disabled and focusable; the card's other controls ignore presses | page | component |
 | AC6, AC7 | PL15: removed: the line goes, dog shows CH241, K5, the toast CH237 with CH238 (one field, many, none), focus on the card's title | page | component |
 | AC6 | PL16: already-removed: reads again; CH239 with Close alone, named CH240; no tick; focus on the card's title | page | component |
+| AC3, AC6 | PL21 (review 2): one busy state with story 10's move. While a move goes, the add card's concept button, set button, filled button and Cancel are off and its filled button sends no add; the add refusal's Try again is aria-disabled and sends nothing; the take-out panel's Try again is aria-disabled and sends nothing. While a take-out or an add goes, the move panel's Try again is aria-disabled and sends no move | page | component |
 | AC8 Take out: refused | PC10: `takeOutRefusal` gives each refusal's title, sentence, ways, and whether the line hides its control or the card reads again | lib | unit |
 | AC8 | PL17: firmware-membership (CH242) and author-claim (CH243): the panel under the lines and above the word types, CH48's title, no way on; that line's CH6 gone for the visit, through a re-read; back on a new visit | page | component |
 | AC7, AC8 | PL18: other-concept (CH244, its CH6 sends the other take-out), last-concept (CH48 with CH5 and CH14, the card reads again), protected-concept, unreached, reserved-key and other-concept without `other` (CH54, CH53); each keeps the line's CH6; the panel goes when the next change starts | page | component |
@@ -65,16 +66,16 @@ Count per criterion (a test that covers two criteria counts in each):
 |---|---|
 | AC1 Who sees the controls | 7 (PN1, PN2, PC2, PC3, PL1, PL2, PL3) |
 | AC2 Add: the card | 9 (PN3, PN4, PC4, PC5, PC6, PL4 to PL7) |
-| AC3 Added | 5 (PC7, PL8 to PL11) |
+| AC3 Added | 6 (PC7, PL8 to PL11, PL21) |
 | AC4 Fields that need a change | 1 (PL12) |
 | AC5 Add: any other refusal | 5 (PN5, PN6, PC11, PC12, PL13) |
-| AC6 Take out | 5 (PC8, PC9, PL14, PL15, PL16) |
+| AC6 Take out | 6 (PC8, PC9, PL14, PL15, PL16, PL21) |
 | AC7 The last concept | 5 (PC3, PL3, PL10, PL15, PL18) |
 | AC8 Take out: refused | 6 (PN5, PN6, PC10, PC12, PL17, PL18) |
 | AC9 Moving in two steps | 2 (PN7, PL19) |
 | AC10 Looks and reach | 3 (PW1, PL1, PL20), and the roles `status` and `alert` checked in PL9, PL13, PL17 |
 
-40 tests in all: 7 PN, 13 PC and PW, 20 PL.
+41 tests in all: 7 PN, 13 PC and PW, 21 PL (PL21 added during implementation, below).
 
 ### Depends on story 15
 
@@ -201,3 +202,28 @@ The Implementer reported three faults on the test side at `62dccbafd` and did no
 | PL3, PL4 (Rex's page) | The helpers that find the card's title (X134) and "Add {name} to a concept" (CH5) always filled in Rover, so on Rex's page they found nothing and the Rex checks could not pass. | The helpers take the page's own name from its h1: Rover on Rover's page, Rex on Rex's. |
 | PL13 (a 500 and a failed fetch) | "The concept and the set stay chosen" was checked after pressing Try again. The fake answers the retry with its default `added`, and Decision 6 closes the card on success, so the check read a closed card. | The check runs while the refusal stands, before Try again. Try again is still checked to send the same add. |
 | wiring S4 (`test/tapestry-explorer-wiring.test.js`) | The Explorer's address list lacked `/api/tapestry/graph/remove-from-concept`, which the card sends (Decision 9). The story's other addresses were already listed: add-to-concept, list-concepts, list-sets, describe-concept and list-node-concepts. | `remove-from-concept` is added to the list, with a comment naming story 19. |
+
+After review 2 and the merge of staging `54f216d1f` (edit a word, story 20, PR #493), at `e70534f6b`, two more test-side changes. Neither changes an assertion that was there before:
+
+| Test | What changed | Why |
+|---|---|---|
+| PL1 to PL19 (the fixture) | The fake now answers `GET describe-section` (kind `section`), and serves `POST move-element` (kind `move`) for PL21. The `section` answer follows `describe-section.js`'s order for the fake's graph: `made-elsewhere` for a node the operations refuse (Fido, the superset); for another author's word (Rex) the node is kept beside, so a new name is `not-own-node`; `reserved-key` for the word concept; `not-its-concept` for a concept the word is not in; then `yes` with the section the fake holds for that concept (add and take-out keep it as `json-tag`), else `no-section`. So on Rover's page an owner sees "Edit Rover's fields" for dog, as a real instance would. `list-node-fields` reads the store, which the fake leaves `missing`. `describe-section` reads the graph's json tag, so the two answers can differ here as they can on an instance. | Since story 20, an owner's word page reads `describe-section` for the concept it is seen from (ADR tapestry-explorer-change/0020 Decisions 3 and 4). The suite throws on an address it does not serve, and `withPage` checks that none was asked, so 19 of 20 failed with "the page asked for an address the test does not serve: GET /api/tapestry/graph/describe-section?node=tk-rover&concept=tk-dog". Story 20's Tester served the same read in story 10's move suite (`4fe4586ad`). |
+| PL21 (new) | One busy state across add, take-out and move. A page over `twoGraph` whose moves read lets Rover leave house cats (`movesOf`). (1) The add card is open with farm chosen and a move is held: the concept button, set button, filled button and Cancel are off (disabled or aria-disabled, as PL8 reads them, since ChangeForm and PickButton use `disabled`). "Add Rover to farm" pressed sends no add, and once the move is in the filled button is live again. (2) The add's 500 refusal is up and a move is held: its Try again is aria-disabled and sends no add. (3) The take-out's 500 panel is up and a move is held: its Try again is aria-disabled and sends no take-out. (4) The move's 500 panel is up and a take-out is held, then again with an add held: its Try again is aria-disabled and sends no move. | Review 2, Blocking 1: `locked={remove.sending}` left the add card live while a move went, and its filled button sent `add-to-concept` before the move's answer. Review 2, R2.1: neither panel's Try again was aria-disabled while another kind of change went. The Implementer fixed both in `0e760cfeb`, which may not add checks, so the Reviewer asked the Tester for a check. |
+
+PL21 passes at `e70534f6b`. To show it bites, it was run in a throwaway worktree of `e70534f6b`, with this suite copied in and one line of the build reverted at a time (none of this committed):
+
+| Reverted in the throwaway copy | PL21 |
+|---|---|
+| `WordConcepts.jsx`: `locked={remove.sending \|\| moveOff}` back to `locked={remove.sending}` (the line before `0e760cfeb`) | FAIL: the four add-card controls not off; "Add Rover to farm" sent 1 add; the add refusal's Try again not aria-disabled and sent 1 more |
+| `WordConcepts.jsx`: the move panel's `off={busy}` back to `off={moveOff}` | FAIL: the move panel's Try again not aria-disabled while a take-out goes, nor while an add goes |
+| `WordConcepts.jsx`: `aria-disabled={off}` taken off the take-out panel's Try again | FAIL: the take-out panel's Try again not aria-disabled while a move goes |
+| `PlaceAddCard.jsx`: `if (off) return;` taken out of `go` | FAIL: the add refusal's Try again, pressed while a move goes, sent 1 more add |
+
+The first reverted line, as run:
+
+```
+=== M1: locked={remove.sending} (the line before 0e760cfeb)
+  FAIL  PL21: one busy state: while a move goes the add card is off and sends no add, its refusal's Try again too; the take-out and move panels' Try again wait while any change goes
+        PL21 (review 2 Blocking 1 and R2.1; story Deviation 15; ADR tapestry-explorer-change/0019 Decision 6; ADR tapestry-explorer-change/0010 Decision 6): add card: the concept button is disabled or aria-disabled while a move goes; add card: the set button is disabled or aria-disabled while a move goes; add card: the filled button is disabled or aria-disabled while a move goes; add card: Cancel is disabled or aria-disabled while a move goes; add card: "Add Rover to farm" pressed while a move goes sends no add-to-concept; got 1; add refusal: its Try again is aria-disabled while a move goes; add refusal: its Try again pressed while a move goes sends no add-to-concept; got 1 more
+  20 passed, 1 failed
+```

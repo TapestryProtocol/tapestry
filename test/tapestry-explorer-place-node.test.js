@@ -23,6 +23,12 @@
  *   - 'describe'     GET  describe-concept        cat's JSON Schema: coat (text) and indoor (yes or no), both required
  *   - 'add'          POST add-to-concept          added, or already-element; the fake records the membership
  *   - 'remove'       POST remove-from-concept     removed, with a section-removed for the concept, or already-removed
+ *   - 'moves'        GET  list-element-moves      no set to leave (move-an-element's read, story 10); PL21 serves
+ *                                                 movesOf: from house cats, cat's other sets
+ *   - 'move'         POST move-element            moved, as the fake then holds Rover (PL21 alone)
+ *   - 'section'      GET  describe-section        what the operation answers for the fake: yes with the section the fake
+ *                                                 holds, no-section, reserved-key, not-its-concept or made-elsewhere
+ *                                                 (edit-a-word's read, story 20)
  *
  * Rover is one of the instance's own words, an element of dog (its section holds breed), and in some tests of cat too,
  * directly in house cats (its section holds coat). Rex is another author's word in dog. Fido is a graph rule's element
@@ -74,6 +80,12 @@
  *        block under max-width: 1023px with the .explorer-place-text fix, tokens alone and no motion; Chooser.jsx exports
  *        ChooserCard; PickButton.jsx and ConceptFieldInputs.jsx exist; ChangeFailure takes sentence and ways; Toast takes
  *        tick and ChangeForm className [story 15]
+ *
+ * Review 2 (engineering-team/reviews/tapestry-explorer-change/19-place-a-node.md, Blocking 1 and R2.1) adds:
+ *   PL21 one busy state across add, take-out and move: while a move goes the add card's concept button, set button,
+ *        filled button and Cancel are off and its filled button sends no add; the add refusal's Try again is
+ *        aria-disabled and sends nothing; the take-out panel's Try again is aria-disabled and sends nothing; and while
+ *        a take-out or an add goes the move panel's Try again is aria-disabled and sends no move
  *
  * Story 15 (ADR tapestry-explorer-change/0015, merging to staging first) brings Toast's tick, ChangeForm's className,
  * Refusal's holder and answerOf's holder: PL11's and PL16's "no tick", PL13's holder panel and PL20's last two checks
@@ -254,6 +266,58 @@ function removeAnswer(G, call) {
   });
 }
 
+// graph describe-section, which an owner's word page reads since edit-a-word (tapestry-explorer-change #20, ADR
+// tapestry-explorer-change/0020 Decisions 3 and 4), answered in describe-section.js's order for the fake's graph: a
+// node the operations refuse (Fido, the superset: takesMemberships false) is made-elsewhere; another author's word is
+// kept beside, so a new name is not-own-node; the word concept's key is reserved; a concept the word is not in is
+// not-its-concept; then the section the fake holds for the concept (the json tag's, which add-to-concept and
+// remove-from-concept keep as 'json-tag') is yes, else no-section. list-node-fields above reads the store, which the
+// fake leaves missing, so the two may differ as they may on an instance.
+function sectionAnswer(G, node, concept) {
+  const wd = G.words.get(node);
+  if (!wd) return refused(404, 'unknown-node', { input: 'node' });
+  const c = G.concepts.get(concept);
+  if (!c) return refused(404, 'unknown-concept', { input: 'concept' });
+  const beside = !wd.node.own;
+  const answer = (fields, rename, section = null) => ok({
+    node: { tapestryKey: wd.key, name: wd.name, address: wd.node.address, author: wd.node.author, own: wd.node.own },
+    concept: { tapestryKey: c.tapestryKey, name: c.name, key: c.key }, keptIn: beside ? 'beside' : 'json-tag', whose: beside ? 'author' : 'own',
+    fields, rename, section: fields === 'yes' ? section : null, firmwareEnumerated: [],
+  });
+  if (!wd.takes) return answer('made-elsewhere', 'made-elsewhere');
+  const rename = beside ? 'not-own-node' : 'yes';
+  if (c.key === 'word') return answer('reserved-key', beside ? rename : 'reserved-key');
+  if (!wd.in.includes(c.tapestryKey)) return answer('not-its-concept', beside ? rename : 'not-its-concept');
+  const section = wd.sections[c.tapestryKey];
+  return section ? answer('yes', rename, { ...section }) : answer('no-section', rename);
+}
+
+// graph move-element, for PL21: moved, the fake then holding the word directly in the set it went to.
+function moveAnswer(G, call) {
+  const b = call.body || {};
+  const wd = G.words.get(b.node);
+  const c = [...G.concepts.values()].find((x) => [x.superset, ...x.sets].some((t) => t.tapestryKey === b.to));
+  if (!wd || !c) return refused(404, 'unknown-node', { input: 'to' });
+  wd.sets.set(c.tapestryKey, [[c.superset, ...c.sets].find((t) => t.tapestryKey === b.to)]);
+  return ok({ outcome: 'moved', node: wd.node, from: b.from, to: b.to, concept: c.tapestryKey, kept: 'json-tag', concepts: [], letters: [], letterOutOfDate: false, cacheOutOfDate: false, change: changeOf(G, 'graph move-element', []) });
+}
+// graph list-element-moves with a set to leave, for PL21: each set that holds the word directly may go to each other set
+// of its concept, so in twoGraph Rover may leave house cats (for cat's superset or barn cats), and dog has none.
+const movesOf = (G) => (call) => {
+  const wd = G.words.get(call.query.get('node'));
+  if (!wd) return refused(404, 'unknown-node', { input: 'node' });
+  return ok({
+    node: wd.key, refused: null,
+    concepts: wd.in.map((k) => G.concepts.get(k)).filter((c) => c.takes).map((c) => ({
+      concept: c.tapestryKey, superset: c.superset.tapestryKey,
+      moves: setsOf(G, wd, c).map((from) => ({
+        from: from.tapestryKey, refused: null, author: null,
+        to: [c.superset, ...c.sets].filter((t) => t.tapestryKey !== from.tapestryKey).map((t) => ({ tapestryKey: t.tapestryKey, name: t.name, superset: t === c.superset })),
+      })),
+    })),
+  });
+};
+
 function defaultAnswer(G, call) {
   const q = call.query;
   if (['word', 'nodeConcepts', 'fields', 'nonWord', 'advanced'].includes(call.kind)) {
@@ -297,22 +361,24 @@ function defaultAnswer(G, call) {
   // Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010 Decision 2): a writer's word page reads
   // list-element-moves; here no set may be left, so the card draws no move control (as story 7's suite serves it).
   if (call.kind === 'moves') return ok({ node: q.get('node'), refused: null, concepts: [] });
+  if (call.kind === 'section') return sectionAnswer(G, q.get('node'), q.get('concept'));
   if (call.kind === 'add') return addAnswer(G, call);
   if (call.kind === 'remove') return removeAnswer(G, call);
+  if (call.kind === 'move') return moveAnswer(G, call);
   return R500;
 }
 
 function kindOf(op, q, method, body) {
   if (method === 'POST') {
     if (op === 'delete-node') return body && body.dryRun === true ? 'dry' : 'delete';
-    return { 'add-to-concept': 'add', 'remove-from-concept': 'remove' }[op] || null;
+    return { 'add-to-concept': 'add', 'remove-from-concept': 'remove', 'move-element': 'move' }[op] || null;
   }
   if (method !== 'GET') return null;
   if (op === 'list-concepts') return q.get('concept') ? null : 'chooser';
   return {
     'list-validation-nodes': 'word', 'list-node-concepts': 'nodeConcepts', 'list-node-fields': 'fields', 'describe-non-word': 'nonWord',
     'describe-properties': 'advanced', 'describe-part': 'part', 'list-sets': 'sets', 'describe-concept': 'describe',
-    'list-element-moves': 'moves',
+    'list-element-moves': 'moves', 'describe-section': 'section',
   }[op] || null;
 }
 
@@ -1674,6 +1740,109 @@ test('PL20: explorer.css carries PlaceInConcept.dc.html\'s rules as .explorer-pl
   if (!/function Toast\(\{[^}]*\btick\b|\btick\b[^;\n]*=\s*toast/.test(src('Toast.jsx'))) wrong.push('Toast takes tick [story 15]');
   if (!/function ChangeForm\(\{[^}]*\bclassName\b/.test(src('ChangeForm.jsx'))) wrong.push('ChangeForm takes className [story 15]');
   assert(wrong.length === 0, `PL20 (${ADR} Decisions 6, 10 and 13; PlaceInConcept.dc.html's <style>, lines 13 to 50): ${wrong.join('; ')}`);
+});
+
+// ── PL21: one busy state across add, take-out and move (review 2) ─────────────────────────────────────────────────
+
+const moveWords = (id) => words(id)[0];
+const moveCardOf = (tree) => visibleAll(tree, (x) => hasClass(x, 'explorer-move-element'))[0] || null;
+const movePanelOf = (tree) => visibleAll(tree, (x) => hasClass(x, 'explorer-move-element-failure'))[0] || null;
+const moves = (p) => p.f.calls.filter((c) => c.kind === 'move');
+/** A page over twoGraph whose moves read is movesOf that graph, with the other answers given. */
+const withMoves = (answers) => { const G = twoGraph(); return { graph: G, answers: { moves: movesOf(G), ...answers } }; };
+/** Move Rover out of `from` to `to`: its control (CH127), the move card's chooser (CH129), then the filled CH131. */
+async function moveTo(p, from, to, what) {
+  const name = R(moveWords('CH127'), { set: from });
+  const control = buttonNamed(cardOfConcepts(p.env.tree), name);
+  assert(control, `${what}: the card holds "${name}" (CH127, story 10); its buttons: ${show(buttonsIn(cardOfConcepts(p.env.tree)).map(nameOf))}`);
+  await press(p, control, `"${name}"`);
+  const cb = visibleAll(moveCardOf(p.env.tree), (x) => hasClass(x, 'explorer-chooser-button'))[0];
+  assert(cb, `${what}: the move card holds the chooser button "${moveWords('CH129')}" (CH129)`);
+  await press(p, cb, `"${moveWords('CH129')}"`);
+  const row = visibleAll(moveCardOf(p.env.tree), (x) => hasClass(x, 'explorer-chooser-row')).find((x) => flat(vtext(x, (y) => hasClass(y, 'explorer-chooser-key') || hasClass(y, 'caption'))) === to);
+  assert(row, `${what}: the move card's chooser lists ${to}`);
+  await press(p, row, to);
+  const filled = buttonNamed(moveCardOf(p.env.tree), R(moveWords('CH131'), { to }));
+  assert(filled, `${what}: the move card holds the filled "${R(moveWords('CH131'), { to })}" (CH131)`);
+  await press(p, filled, 'the move card\'s filled button');
+  return p.env.tree;
+}
+
+test('PL21: one busy state: while a move goes the add card is off and sends no add, its refusal\'s Try again too; the take-out and move panels\' Try again wait while any change goes', async () => {
+  const wrong = [];
+  const addCard = (tree) => [['the concept button', pickButton(conceptPick(tree))], ['the set button', pickButton(setPick(tree))], ['the filled button', filledOf(formOf(tree))], ['Cancel', cancelOf(tree)]];
+  // 1. The add card, open with farm chosen, while a move goes (Blocking 1).
+  const h1 = hold();
+  await withPage(withMoves({ move: h1 }), async (p) => {
+    await openAdd(p, 'PL21 (add card)');
+    await choose(p, 'farm', 'PL21 (add card)');
+    assert(addCard(p.env.tree).every(([, b]) => b && !isOff(b)), `PL21 (add card): before the move, the add card's controls are live; got ${show(addCard(p.env.tree).map(([w, b]) => [w, !!b && isOff(b)]))}`);
+    await moveTo(p, 'house cats', 'barn cats', 'PL21 (add card)');
+    assert(moves(p).length === 1 && formOf(p.env.tree), 'PL21 (add card): one move-element is out, and the add card is still open');
+    for (const [what, b] of addCard(p.env.tree)) if (!b || !isOff(b)) wrong.push(`add card: ${what} is disabled or aria-disabled while a move goes`);
+    await press(p, filledOf(formOf(p.env.tree)), `"${R(W().CH229[0], { concept: 'farm' })}" while a move goes`);
+    if (adds(p).length) wrong.push(`add card: "${R(W().CH229[0], { concept: 'farm' })}" pressed while a move goes sends no add-to-concept; got ${adds(p).length}`);
+    h1.release(null);
+    await calm(p);
+    if (formOf(p.env.tree) && isOff(filledOf(formOf(p.env.tree)))) wrong.push('add card: once the move is in, its filled button is live again');
+  });
+  // 2. The add refusal's Try again (unreached, CH52), while a move goes.
+  const h2 = hold();
+  await withPage(withMoves({ move: h2, add: [R500, null] }), async (p) => {
+    await openAdd(p, 'PL21 (add refusal)');
+    await choose(p, 'farm', 'PL21 (add refusal)');
+    await press(p, filledOf(formOf(p.env.tree)), 'the add card\'s filled button');
+    assert(formAlert(p.env.tree) && buttonNamed(formAlert(p.env.tree), W().X33[0]), `PL21 (add refusal): a 500 shows CH52 with "${W().X33[0]}" in the add card`);
+    await moveTo(p, 'house cats', 'barn cats', 'PL21 (add refusal)');
+    const r = formAlert(p.env.tree) && buttonNamed(formAlert(p.env.tree), W().X33[0]);
+    if (!r) wrong.push('add refusal: its Try again stays while a move goes');
+    else {
+      if (!ariaOff(r)) wrong.push('add refusal: its Try again is aria-disabled while a move goes');
+      await press(p, r, 'the add refusal\'s Try again while a move goes');
+      if (adds(p).length !== 1) wrong.push(`add refusal: its Try again pressed while a move goes sends no add-to-concept; got ${adds(p).length - 1} more`);
+    }
+    h2.release(null);
+    await calm(p);
+  });
+  // 3. The take-out panel's Try again (unreached, CH52), while a move goes (R2.1).
+  const h3 = hold();
+  await withPage(withMoves({ move: h3, remove: [R500, null] }), async (p) => {
+    await takeOut(p, 'dog', 'PL21 (take-out panel)');
+    assert(cardAlert(p.env.tree) && buttonNamed(cardAlert(p.env.tree), W().X33[0]), `PL21 (take-out panel): a 500 shows CH52 with "${W().X33[0]}" under the lines`);
+    await moveTo(p, 'house cats', 'barn cats', 'PL21 (take-out panel)');
+    const r = cardAlert(p.env.tree) && buttonNamed(cardAlert(p.env.tree), W().X33[0]);
+    if (!r) wrong.push('take-out panel: its Try again stays while a move goes');
+    else {
+      if (!ariaOff(r)) wrong.push('take-out panel: its Try again is aria-disabled while a move goes');
+      await press(p, r, 'the take-out panel\'s Try again while a move goes');
+      if (removes(p).length !== 1) wrong.push(`take-out panel: its Try again pressed while a move goes sends no remove-from-concept; got ${removes(p).length - 1} more`);
+    }
+    h3.release(null);
+    await calm(p);
+  });
+  // 4. The move panel's Try again (unreached, CH52), while a take-out goes and while an add goes (R2.1).
+  for (const by of ['take-out', 'add']) {
+    const h4 = hold();
+    const answers = { move: [R500, null], ...(by === 'take-out' ? { remove: h4 } : { add: h4 }) };
+    await withPage(withMoves(answers), async (p) => {
+      if (by === 'add') { await openAdd(p, 'PL21 (move panel)'); await choose(p, 'farm', 'PL21 (move panel)'); }
+      await moveTo(p, 'house cats', 'barn cats', `PL21 (move panel, ${by})`);
+      assert(movePanelOf(p.env.tree) && buttonNamed(movePanelOf(p.env.tree), W().X33[0]), `PL21 (move panel, ${by}): a 500 shows the move panel with "${W().X33[0]}"`);
+      if (by === 'take-out') await takeOut(p, 'dog', 'PL21 (move panel)');
+      else await press(p, filledOf(formOf(p.env.tree)), 'the add card\'s filled button');
+      assert((by === 'take-out' ? removes(p) : adds(p)).length === 1, `PL21 (move panel, ${by}): the ${by} is out`);
+      const r = movePanelOf(p.env.tree) && buttonNamed(movePanelOf(p.env.tree), W().X33[0]);
+      if (!r) wrong.push(`move panel: its Try again stays while ${by === 'add' ? 'an' : 'a'} ${by} goes`);
+      else {
+        if (!ariaOff(r)) wrong.push(`move panel: its Try again is aria-disabled while ${by === 'add' ? 'an' : 'a'} ${by} goes`);
+        await press(p, r, `the move panel's Try again while ${by === 'add' ? 'an' : 'a'} ${by} goes`);
+        if (moves(p).length !== 1) wrong.push(`move panel: its Try again pressed while ${by === 'add' ? 'an' : 'a'} ${by} goes sends no move-element; got ${moves(p).length - 1} more`);
+      }
+      h4.release(null);
+      await calm(p);
+    });
+  }
+  assert(wrong.length === 0, `PL21 (review 2 Blocking 1 and R2.1; story Deviation 15; ${ADR} Decision 6; ADR tapestry-explorer-change/0010 Decision 6): ${wrong.join('; ')}`);
 });
 
 // ── runner ──
