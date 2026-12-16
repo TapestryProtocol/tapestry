@@ -1,9 +1,9 @@
 # Tapestry Operations — tapestry.brainstorm.world
 
-> **Audience:** the active team running this fork at `tapestry.brainstorm.world`.
+> **Audience:** the active team running Tapestry's reference deployment at `tapestry.brainstorm.world`.
 > **Prerequisite reading:** [BIBLE.md](./BIBLE.md) — what tapestry *is* and how it works. This file documents the specifics of *our* deployment that aren't useful to other operators forking the codebase.
 
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-16
 
 ---
 
