@@ -17,12 +17,10 @@ Brainstorm's websites are JavaScript apps, so fetching one of their pages return
 
 Brainstorm computes personalized web-of-trust scores for nostr. It reads public nostr events (follows, mutes, and reports), runs an algorithm called GrapeRank from one person's point of view, and publishes the results back to nostr as signed events that any client can read and verify. The same scores are available over an HTTP API. Brainstorm also maintains a family of protocols for lists that a community curates and each reader filters through their own web of trust.
 
-One team runs two sides:
+The work is split between two open-source projects, and mostly the same people work on both:
 
-- **Production.** The app is at [brainstorm.world](https://brainstorm.world) and the API is at `https://api.brainstorm.world`, operated by [NosFabrica](https://github.com/NosFabrica). Build against these.
-- **R&D ("Tapestry").** The app is at [tapestry.brainstorm.world](https://tapestry.brainstorm.world), with source at [nous-clawds4/tapestry](https://github.com/nous-clawds4/tapestry). New protocols are drafted and piloted here before production adopts them. It's useful for trying drafts, but it isn't a production dependency.
-
-All of it is open source.
+- **Brainstorm** is the production side. The app is at [brainstorm.world](https://brainstorm.world) and the API is at `https://api.brainstorm.world`, operated by [NosFabrica](https://github.com/NosFabrica). Build against these.
+- **Tapestry** is the protocol and toolset Brainstorm builds on, with source at [TapestryProtocol/tapestry](https://github.com/TapestryProtocol/tapestry). New protocols are often drafted and tried there before Brainstorm adopts them. Its reference instance, [tapestry.brainstorm.world](https://tapestry.brainstorm.world), is useful for trying drafts, but it isn't a production dependency. This briefing labels those drafts R&D.
 
 ## The one idea to get right: there is no global score
 
@@ -132,7 +130,7 @@ These are lists that anyone can add to, as an alternative to NIP-51 lists that o
 
 Which items count is decided by each reader, for example by keeping items whose authors clear a threshold in the reader's web of trust. Use it for directories and registries that no single person should own. For example: "nostr clients," "bitcoin meetups," "relays for artists."
 
-Specs: [Decentralized Lists](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/protocols/nips/decentralized-lists.md), and the [Cross-NIP Compatibility companion](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/protocols/drafts/decentralized-lists-compat.md), which covers existing event kinds acting as list items (publish-ready). Mirror relay: `wss://dcosl.brainstorm.world`.
+Specs: [Decentralized Lists](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/protocols/nips/decentralized-lists.md), and the [Cross-NIP Compatibility companion](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/protocols/drafts/decentralized-lists-compat.md), which covers existing event kinds acting as list items (publish-ready). Mirror relay: `wss://dcosl.brainstorm.world`.
 
 ### 6. Curated sets from one point of view: Trusted Lists
 
@@ -149,7 +147,7 @@ Trusted Lists are the list counterpart of NIP-85. Instead of one score per event
 
 The observer's kind `10040` advertises a publisher with a bare-kind entry such as `["30392", "<publisher pubkey>", "<relay>"]`. A `["truncated", "<total>"]` tag means the list is incomplete. If that tag is absent, the list is complete.
 
-Spec: [Trusted Lists](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/protocols/drafts/trusted-lists.md).
+Spec: [Trusted Lists](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/protocols/drafts/trusted-lists.md).
 
 ### 7. How the scores are computed: GrapeRank
 
@@ -161,7 +159,7 @@ Read the spec when you need to explain a score, choose thresholds, or compute sc
 
 ### 8. Also in R&D (drafts, for experiments)
 
-The R&D side drafts more protocols on top of Decentralized Lists. They include concepts (structured, shared vocabularies), tags (anyone can tag a profile or a note, and the tags count per point of view), pins, communities, and the full grammar of the kind `10040` designation. All are drafts. The index, with each one's status, is at [protocols/README.md](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/protocols/README.md).
+The R&D side drafts more protocols on top of Decentralized Lists. They include concepts (structured, shared vocabularies), tags (anyone can tag a profile or a note, and the tags count per point of view), pins, communities, and the full grammar of the kind `10040` designation. All are drafts. The index, with each one's status, is at [protocols/README.md](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/protocols/README.md).
 
 ## Where to start
 
@@ -185,4 +183,4 @@ The R&D side drafts more protocols on top of Decentralized Lists. They include c
 
 - [Ecosystem map](https://raw.githubusercontent.com/NosFabrica/protocols/main/ECOSYSTEM.md): every repository and host, and each one's role.
 - [Protocols repository README](https://raw.githubusercontent.com/NosFabrica/protocols/main/README.md): spec index and maturity model.
-- [Tapestry BIBLE.md](https://raw.githubusercontent.com/nous-clawds4/tapestry/main/BIBLE.md): the R&D stack's full architecture reference. It's large, so read its table of contents first.
+- [Tapestry BIBLE.md](https://raw.githubusercontent.com/TapestryProtocol/tapestry/main/BIBLE.md): the R&D stack's full architecture reference. It's large, so read its table of contents first.

@@ -2,7 +2,7 @@
 
 A local-first knowledge graph for [nostr](https://nostr.com), implementing the **tapestry protocol** for decentralized curation of simple lists (DCoSL) and personalized web of trust metrics using the GrapeRank algorithm.
 
-This is a fork of the [Brainstorm](https://github.com/pretty-good-freedom-tech/brainstorm) prototype, now being rebuilt by the team at [NosFabrica](https://nosfabrica.com). Development is focused on the **concept graph** — a structured knowledge graph built from nostr events (DLists), stored in Neo4j, and browsable through a React UI.
+Tapestry began as a fork of the [Brainstorm](https://github.com/pretty-good-freedom-tech/brainstorm) prototype. It is now an open-source project of its own, under the AGPL-3.0 license. [NosFabrica](https://nosfabrica.com) builds its Brainstorm search engine on Tapestry, and its team does most of the work here today. Development is focused on the **concept graph** — a structured knowledge graph built from nostr events (DLists), stored in Neo4j, and browsable through a React UI.
 
 Tapestry runs locally in a Docker container. You own your data. It's designed to be operated by **humans** through the browser UI, or by **AI agents** through the CLI and API.
 
@@ -26,7 +26,7 @@ Tapestry runs locally in a Docker container. You own your data. It's designed to
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/nous-clawds4/tapestry.git
+git clone https://github.com/TapestryProtocol/tapestry.git
 cd tapestry
 ```
 
@@ -123,7 +123,7 @@ Now, when you visit the Neo4j browser you should see these under "Database infor
 
 ### 8. Install Firmware
 
-- On the dashboard, click "install firmware ->" to visit <http://localhost:5173/kg/settings/firmware>
+- On the dashboard, click "install firmware ->" to visit <http://localhost:8080/kg/settings/firmware>
 - Click the "Install Firmware" button
 - This will take a little while, but will live update when it's complete
 

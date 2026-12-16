@@ -38,7 +38,7 @@ another operated by different parties.** Every host below is operated by the sam
 | `brainstorm-staging.nosfabrica.com` | Staging |
 | `brainstorm-staging.relay.tools` | Staging |
 
-### R&D UI — [`nous-clawds4/tapestry`](https://github.com/nous-clawds4/tapestry) (this repository)
+### R&D UI — [`TapestryProtocol/tapestry`](https://github.com/TapestryProtocol/tapestry) (this repository)
 
 | Host | Role |
 |---|---|
