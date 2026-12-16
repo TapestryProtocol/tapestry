@@ -1,6 +1,6 @@
 # Story 16: A property's values from a concept
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-15
 **Type:** Feature
 
@@ -74,6 +74,21 @@ No string and no drawing exist for this story. The design addition's new strings
 - **Placement.** Where the two controls stand on a row beside story 18's, in or after the column "Takes its values from".
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
-- Test plan: (filled in after Test Design phase)
-- Review: (filled in after Review phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-change/0016-a-propertys-values-from-a-concept.md` (Accepted)
+- Test plan: `engineering-team/stories/tapestry-explorer-change/16-a-propertys-values-from-a-concept.test-plan.md`
+- Review: `engineering-team/reviews/tapestry-explorer-change/16-a-propertys-values-from-a-concept.md` (PASS, 2026-12-16)
+
+## Deviations
+
+Small judgment calls made in Implementation (ADR 0016), one line each:
+
+- **list-concepts counts supersets in a second read of the page, not inside the page's statement.** Decision 4's `COUNT { MATCH … RETURN DISTINCT s.tapestryKey }` cannot run on the stack-free graph fake (`test/helpers/pathCypherFake.js` stops at `RETURN` inside `COUNT {}`), so list-concepts reads `count(DISTINCT s.tapestryKey)` for the page's keys once per page and hands it to the same `sourceRefusal` graph enumerate uses. Same answer, same parity with enumerate's `sourceOf`; the Tester's fake was not changed.
+- **`asSource`'s enum lists `null`.** Under ajv 8 a nullable enum must name null, as adopt, list-set-links and check-elements do; without it LC17 and LO13 reject every row whose `asSource` is null. This makes VC14 fail at `test/operations/graph/values-from-a-concept.test.js` line 384, which wants the enum to be exactly `['reserved-source', 'no-superset']`. Reported to the Tester; the test line was not changed.
+- **`holdsReference` on describe-concept has no enum.** The ADR names its three readings but no enum; the schema says them in its description.
+- **`typeWords` is copied into explorerChange.js.** The module requires nothing (its own rule), so the X117 lookup for CH216's `{type}` is a local copy of the concept page's.
+- **The chooser card's rows are buttons in a list, not a listbox.** As the floating chooser's rows are (story 4); the drawing's `role="listbox"` markup is its sketch of the same rows.
+- **The chooser card's names carry `body-small` on their own span**, as the drawing's markup does (line 336), since the shared row rule's `font: inherit` overrides the button's class. Found in the browser check.
+- **A values control that wraps keeps its lines to the left** (`.explorer-property-stack .explorer-text-control { text-align: left }`, the drawing's `.tc`, line 16). The shared Explorer control rule centers a wrapped button's lines. Found in the browser check.
+- **The chooser card's filter box fills the card** (`.pp-box .inp { max-width: none }`, line 72); the shared change-form rule caps it otherwise. Found in the browser check.
+- **`ChooserShell` puts focus in its filter box only when `inline`.** The floating chooser keeps the focus rules it had.
+- **Four test lines left failing for the Tester, unedited.** VC14 (above). VP6 at `test/tapestry-explorer-values.test.js` line 1362 flags any toast holding CH187's first 12 characters filled for n, but CH208's many and "at least" forms begin with the same 12 ("2 elements of dog …"), so the right words fail it. LP7 in `test/operations/graph/list-concepts-placement.test.js` lists a row's keys exactly and has no `asSource`. S4 in `test/tapestry-explorer-wiring.test.js` has no enumerate or unenumerate among the Explorer's addresses. VL11 waits for story 20's `editRows`, which is on staging only.

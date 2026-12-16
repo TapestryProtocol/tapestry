@@ -3268,6 +3268,68 @@
   }
 }
 
+/* ── Where a property's values come from (tapestry-explorer-change #16; ADR tapestry-explorer-change/0016 Decisions 9
+   and 12). Each rule is Properties.dc.html's, by its line there. The values cell takes story 18's
+   .explorer-cell-control, .explorer-property-stack and .explorer-property-text (.pp-cellc, .pp-stack, .pp-txt, lines 37
+   to 39), and a control on its way story 4's .explorer-text-control[aria-disabled="true"] (line 17). Tokens only, no
+   motion, nothing red. ── */
+
+/* A values control that wraps keeps its lines to the left, as .tc does (line 16). Found in the browser check. */
+.explorer .explorer-property-stack .explorer-text-control {
+  text-align: left;
+}
+/* The chooser card: .pp-box with its items 8 px apart (line 332), its title 8 px more above the filter (line 333). */
+.explorer .explorer-row-chooser {
+  gap: var(--space-2);
+}
+.explorer .explorer-row-chooser h4 {
+  margin: 0 0 var(--space-2);
+}
+/* The chooser as the card's content, not floating: no position, width, border, padding or shadow of its own; its label,
+   box, rows and caption stand as the card's items, 8 px apart (lines 334 to 347). */
+.explorer .explorer-chooser.explorer-chooser-inline {
+  position: static;
+  width: auto;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-chooser-inline .explorer-chooser-label {
+  margin-bottom: 0;
+}
+/* The filter box fills the card (.pp-box .inp, line 72). */
+.explorer .explorer-chooser-inline .explorer-input {
+  max-width: none;
+}
+/* At most 8 rows of 44 px in view (.pp-choices, line 65); 12 px between a row's name and key (.pp-choice, line 66); the
+   key in the body color (lines 336 to 344); the caption 8 px below the rows (line 347). */
+.explorer .explorer-chooser-inline .explorer-chooser-rows {
+  max-height: 352px;
+  margin: 0;
+}
+.explorer .explorer-chooser-inline .explorer-chooser-row {
+  gap: var(--space-3);
+}
+.explorer .explorer-chooser-inline .explorer-chooser-key {
+  color: var(--text-body);
+}
+.explorer .explorer-chooser-inline .explorer-chooser-caption {
+  margin: var(--space-2) 0 0;
+}
+/* A refused choice or stop: the panel at the top of the Properties card (.pp-panel-top, line 60), the margin on its
+   frame and none on the shared panel inside it. */
+.explorer .explorer-properties-failure {
+  margin: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-properties-failure .explorer-failure {
+  margin: 0;
+}
+
 /* ── Placing a word in a concept, and taking it out (tapestry-explorer-change #19; ADR tapestry-explorer-change/0019
    Decision 13): PlaceInConcept.dc.html's <style>, lines 15 to 49, as built. A line's text block, then its control or the
    last concept's sentence with its two controls; the add card in a 1 px box under the card's head; the choosers' lists

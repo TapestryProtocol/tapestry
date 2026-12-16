@@ -71,7 +71,7 @@ const CONCEPT_REF = { type: 'object', required: ['tapestryKey', 'name'], propert
 
 const PROPERTY = {
   type: 'object',
-  required: ['property', 'name', 'path', 'type', 'required', 'description', 'marked', 'enumerates'],
+  required: ['property', 'name', 'path', 'type', 'required', 'description', 'marked', 'enumerates', 'holdsReference'],
   properties: {
     property: { type: 'string', description: "The property node's tapestryKey" },
     name: { type: 'string', description: 'Its key: the field it is under its parent' },
@@ -87,6 +87,8 @@ const PROPERTY = {
       description: "Where its values come from (graph enumerate): the superset or set linked to it, and that superset's concept (null for a set); null when it is not enumerated",
       properties: { superset: { type: 'string' }, concept: { type: 'string', nullable: true } },
     },
+    // ADR tapestry-explorer-change/0016 Decision 3.
+    holdsReference: { type: 'string', nullable: true, description: "Whether it can hold a reference, tapestry:<tapestryKey>: one, a list of them, or null, as graph enumerate's not-enumerable test reads its type" },
   },
 };
 
@@ -404,6 +406,7 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
       marked: marks.get(rec.key) || null,
       // A property has one source (graph enumerate refuses a second); were there more, the first by key is given.
       enumerates: linked ? [...linked.entries()].sort(([a], [b]) => byKey(a, b)).map(([superset, source]) => ({ superset, concept: source || null }))[0] : null,
+      holdsReference: isObject(rec.piece) ? EN.holdsReference(rec.piece) : null,
     };
   });
   let inLine = null;
