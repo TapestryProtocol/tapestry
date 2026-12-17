@@ -203,6 +203,10 @@ const suites = [
   { file: 'graph-only-concepts-in-tapestries.test.js' },
   { file: 'tapestries-under-another-concept.test.js' },
   { file: 'tapestries-pages-read-graph.test.js' },
+  // firmware-from-file #4: after a real import, the Import from file dialog names each node whose stored Tapestry JSON
+  // wasn't rebuilt, and says nothing when every one was (ADR firmware-from-file/0003 Decision 4). Stack-free, rendered in
+  // Node. The import's own suites are under test/operations/import/ (file-rebuild-*.test.js).
+  { file: 'tapestry-import-file-dialog.test.js' },
   { file: 'b-coverage-audit-and-disposition.test.js' },
   { file: 'adoption-candidates-queue.test.js' },
   { file: 'inverse-queue-publish-candidates.test.js' },

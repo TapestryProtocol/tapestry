@@ -193,15 +193,19 @@ async function deriveAll(label) {
 
 /**
  * Bring one node's stored Tapestry JSON in line with the graph, after a write changed it (story tapestry-explorer-change
- * #20, ADR tapestry-explorer-change/0020 Decision 2). It registers the derivers when none are registered.
+ * #20, ADR tapestry-explorer-change/0020 Decision 2). It registers the derivers when none are registered. Its callers are
+ * update-node, create-element and add-to-concept (graph/_refresh.js), and import file for each node it made, changed or
+ * reached through a relationship it added, removed or restored (story firmware-from-file #4; ADR firmware-from-file/0003
+ * Decision 2).
  *
  * The guard (principle 4: neo4j is the self, and the LMDB a cache under it that can hold what exists nowhere else;
  * BIBLE §29 and §30). It leaves the stored entry exactly as it is, answering kept with why, when:
  *   1. any json tag of the node holds an lmdb: reference: the entry may be the only copy of that JSON (an offload);
  *   2. an entry exists whose rebuiltFrom does not start with "derive:": one written through POST /api/tapestry-key/:key,
  *      by the old offload, or unstamped, whose content may be held nowhere in the graph.
- * Otherwise it derives the node with fromGraph, so the word deriver builds from the json tag and tapestryOwnSections,
- * not from the stale entry, and store.put replaces the entry in one step. Nothing is removed first: a derive that throws
+ * Otherwise it derives the node with fromGraph, so the word and set derivers (the set's since ADR firmware-from-file/0003
+ * Decision 3) build from the json tag and tapestryOwnSections, not from the stale entry, and store.put replaces the entry
+ * in one step. Nothing is removed first: a derive that throws
  * leaves the old entry in place, and no reader ever finds no entry.
  *
  * @returns {{ outcome: 'refreshed' | 'kept' | 'none' | 'failed', why: string|null }} never throws

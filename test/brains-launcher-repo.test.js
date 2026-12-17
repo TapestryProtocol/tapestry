@@ -392,7 +392,7 @@ test('W1b: only a push that changes what a brain runs or serves builds the image
 // clients/ is the external CLI, which runs on an agent's own machine (ADR graph-operations-foundation/0006 Decision 10).
 // brand/ holds the Tapestry logo's source files, which nothing in the app reads.
 const NOT_RUNTIME = new Set(['.claude', '.env.example', '.gitignore', '.github', 'AGENTS.md', 'BIBLE.md', 'CLAUDE.md',
-  'CODEBASE_ANALYSIS.md', 'LICENSE', 'OPEN.md', 'OPERATIONS.md', 'README.md', 'ROADMAP.md', 'SECURITY.md', 'VERIFY_TAG_CORE.md',
+  'CODEBASE_ANALYSIS.md', 'LICENSE', 'MAINTAINERS.md', 'OPEN.md', 'OPERATIONS.md', 'README.md', 'ROADMAP.md', 'SECURITY.md', 'VERIFY_TAG_CORE.md',
   'brand', 'clients', 'concept-sharing-plan.md', 'debug-analyzer-detailed.js', 'design-philosophies', 'docker-compose.dev.yml',
   'docker-compose.override-example.yml', 'docker-compose.yml', 'docs', 'engineering-team', 'ledger', 'playwright.config.js',
   'product-team', 'protocols', 'scripts', 'shell.nix', 'systemd', 'test', 'test-analyzer.js', 'test-data',

@@ -6,7 +6,7 @@
 **Status:** OPEN
 **Done:** —
 
-Story 20's refresh (`refreshFromGraph`) keeps any cache entry whose stamp does not start with `derive:`, which is the principle-4 guard ADR 0020 asked for. But the ordinary derive builds on the stored entry and then stamps it `derive:` (`src/lib/derivers/word.js:69`). That derive runs behind the per-node derive route, the derive-all that firmware install and the Dashboard call, and `import file`.
+Story 20's refresh (`refreshFromGraph`) keeps any cache entry whose stamp does not start with `derive:`, which is the principle-4 guard ADR 0020 asked for. But the ordinary derive builds on the stored entry and then stamps it `derive:` (`src/lib/derivers/word.js:69`). That derive runs behind the per-node derive route, the derive-all that firmware install and the Dashboard call, and seed-firmware's refresh. (`import file` no longer does: since story firmware-from-file #4 it rebuilds through `refreshFromGraph`, whose guard keeps an entry not stamped `derive:` untouched, stamp included; ADR firmware-from-file/0003 Decision 5. That is also a note for OPEN.md row 139, whose table is frozen: `import file` now refreshes with `fromGraph`, and the set deriver honours `fromGraph` too.)
 
 So an entry written through `POST /api/tapestry-key/:key`, holding content that exists nowhere else, keeps that content after one derive pass but now carries a `derive:` stamp. The next update-node, create-element or add-to-concept rebuilds it from the graph and drops that content. The review reproduced it stack-free: manual entry → refresh keeps it → derive → stamped `derive:ListItem`, extra section still there → refresh, extra section gone.
 
