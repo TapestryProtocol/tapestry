@@ -181,6 +181,16 @@ test('FG3 [AC5; Decision 5; review finding 7]: unread, remove-from-concept and u
   assert(linked(state, at.S_DOG, 'HAS_ELEMENT', at.ROVER), 'ROVER is an element of dog\'s superset in FW');
 });
 
-if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+/**
+ * The check wire is off here (ADR check-wire/0001): on the old install's graph word's class thread reaches no other
+ * concept, so it refuses the create-concept these cases start from. They test what comes after it.
+ */
+async function runUnchecked() {
+  const saved = process.env.CHECK_WIRE;
+  process.env.CHECK_WIRE = 'off';
+  try { return await run(); } finally { if (saved === undefined) delete process.env.CHECK_WIRE; else process.env.CHECK_WIRE = saved; }
+}
 
-module.exports = { run };
+if (require.main === module) runUnchecked().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run: runUnchecked };

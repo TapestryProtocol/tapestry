@@ -1,0 +1,48 @@
+# ADR 0001: The check wire on the write path
+
+**Status:** Proposed
+**Date:** 2026-12-18
+**Story:** `engineering-team/stories/check-wire/1-check-wire-on-the-write-path.md`
+
+## Context
+
+Every graph operation's write runs in one transaction that `src/operations/write.js` opens. The firmware's rules are JavaScript here, in guards and in `rules check-brain`. Fibercode (`github.com/vcavallo/fibercode`) states R1 to R11 as Datalog in one file, `rules.dl`, with an evaluator in Python and one in JavaScript that a parity test holds to the same answers. Real graphs already break some of the rules, so a write can't be asked to leave none broken.
+
+## Options considered
+
+### Option A: port the evaluator to JavaScript and read the shared rules
+One rulebook for any app. The evaluator compares facts pair by pair, so its time grows faster than the graph.
+
+### Option B: keep writing the rules in JavaScript and Cypher
+Fast, since each rule is its own query. The rules are then written again in each app, and can drift apart.
+
+## Decision
+
+We chose **Option A**, the owner's choice of 2026-12-18.
+
+1. **Vendored.** `checkwire.mjs` and `rules.dl` are copied unedited, with their commit and sums in the folder's README and a test on the sums. The server is CommonJS, so the module is loaded with `import()`.
+2. **Bindings.** Each `#const` in `rules.dl` is given this instance's tapestryKey for the firmware node it names, through the installed-firmware reader: a concept by its slug, a relationship type by its slug through the new `typeAddress(slug)`. Nothing is hardcoded. A name with no single node skips the check, with a log line, since a graph with no firmware has nothing to judge by.
+3. **Snapshot.** The nodes are the ones R1 of `rules check-brain` judges: no tags, change entries, people, placeholders or trust-pipeline cards. Every write makes a change entry, which is in no concept, so counting those would refuse every write. The triples are the links of firmware's relationship types, with the type's own node in the middle, but not links to tags, which no rule reads.
+4. **Before and after.** `attempt` takes one snapshot before the write's first statement and one after its last. A finding there after and not before refuses the write `broken-end` (409), with `brokenEnds`. The ones there before are logged. A batch runs inside one attempt, so it is judged once.
+5. **Fewer runs.** Findings are kept for the last four graphs, by hash. A write usually starts from the graph the last one left, so it runs the evaluator once. A write that changes nothing the rules read runs it not at all.
+6. **Setting.** `CHECK_WIRE` is `enforce` (the default), `report` or `off`.
+
+## Consequences
+
+- A write can't add a broken end through this path, whichever operation makes it.
+- A new element of a firmware concept that word's class thread doesn't reach, such as dog, tag or graph rule, is refused by R10 on firmware 1.0.0.
+- On a graph the older install made (`POST /api/firmware/install`), `graph create-concept` is refused, with nine new R10 findings: its core nodes join firmware concepts that word doesn't reach there. Such an instance needs its firmware repaired, or `CHECK_WIRE=report`, first.
+- The evaluator runs on the server's one thread, inside the transaction. While it runs, the server answers nothing else. Its cost should come down in fibercode before a large graph uses `enforce`.
+- The guards and scans here state some of the same rules. Retiring them is a later story.
+- **Firmware reinstall required?** No.
+
+## Implementation notes
+
+- `src/operations/checkwire/`: `index.js` and the vendored files.
+- `src/operations/write.js`: `attempt` calls `begin` and `finish`.
+- `src/lib/installedFirmware.js`: `typeAddress(slug)`. `src/operations/brain-rules/r1.js`: `JUDGED`.
+- `src/operations/declaration.js` and `refusal.js`: `broken-end`, a built-in refusal of every write with `apply`, and its `brokenEnds`.
+
+## Out of scope
+
+Writes outside `write.js`, and two writes at once that break a rule only together.

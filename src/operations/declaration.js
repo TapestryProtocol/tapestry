@@ -36,6 +36,7 @@ const { GROUPS, REFUSED_GROUPS } = require('./groups');
 const { hasFileBody } = require('./files');
 const { findRule } = require('./rules');
 const { PROTECTED_CONCEPT } = require('./protected');
+const { BROKEN_END } = require('./checkwire');
 
 const NAME_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 // No input's name holds a hyphen, so --<input>-file is never an input's own name: both commands read it as the file
@@ -64,6 +65,8 @@ const BUILT_IN_REFUSALS = Object.freeze([
   // Every write through the write path, which holds an admin's write to the owner's protected concepts (story
   // graph-operations-first-slice #100, ADR graph-operations-first-slice/0100 Decision 4).
   { ...PROTECTED_CONCEPT, applies: (d) => typeof d.apply === 'function' },
+  // Every write through the write path, whose transaction the check wire judges at its end (ADR check-wire/0001).
+  { ...BROKEN_END, applies: (d) => typeof d.apply === 'function' },
 ]);
 // Two codes are reserved only where they apply: a read that answers with a file may declare its own `too-large` (ADR
 // graph-operations-foundation/0002 Decision 1), and `wrong-content-type` is every write's (ADR 0004 Decision 8).

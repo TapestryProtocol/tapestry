@@ -20,6 +20,8 @@
  *   rel()                     { INIT, PROP, TERM, SCHEMA, PRIMARY, PROPERTIES, TREE, CORE, GRAPH, MEMBER, ENUM }, each
  *                             through relName
  *   relationshipTypes()       { <slug>: { relationshipType: { slug, alias, category, … }, … } }: firmware's types only
+ *   typeAddress(slug)         the address of firmware's relationship-type element for a slug, as the last load found it in
+ *                             the graph; null before a load, and for a type the graph's firmware doesn't hold
  *   conceptAddress(slug)      39998:<assistant>:<slug> for a slug of the kernel table, or one whose header the installed
  *                             list names; null otherwise, and with no assistant key
  *   installed()               { source, version, at, nodes (a Set of addresses), relationships ([{ from, type, to }]) }:
@@ -120,12 +122,13 @@ const NO_LIST = Object.freeze({ source: null, version: null, at: null, nodes: Ob
 const NO_NODES = new Set();
 
 /** A snapshot from relationship types by slug, a list and problems; its lookups made once. */
-function snapshotOf({ types, list = NO_LIST, problems = [], at = null, generation = 0, rules = [] }) {
+function snapshotOf({ types, addresses = new Map(), list = NO_LIST, problems = [], at = null, generation = 0, rules = [] }) {
   const aliases = new Map();
   for (const [slug, data] of types) aliases.set(slug, data.relationshipType.alias);
   return {
     at, generation,
     types,
+    addresses,
     aliases,
     byAlias: new Set(aliases.values()),
     list,
@@ -325,6 +328,7 @@ async function load(read, at, gen) {
   }
 
   const types = kernelTypes();
+  const addresses = new Map();
   for (const [slug, elements] of bySlug) {
     const k = KERNEL_BY_SLUG.get(slug);
     // With no list, one that says what the kernel says is used before a lower address (Decision 5).
@@ -339,13 +343,14 @@ async function load(read, at, gen) {
       if (k.category !== used.type.category) parts.push(`category ${JSON.stringify(used.type.category)} where the kernel table has ${JSON.stringify(k.category)}`);
       problems.push({ code: 'differs-from-kernel', message: `Firmware's relationship type ${slug} (${used.address}) has ${parts.join(', and ')}. The graph's is used; statements that write the name out still say ${k.alias}.` });
     }
+    if (used.address) addresses.set(slug, used.address);
     const json = JSON.parse(JSON.stringify(used.type.json));
     types.set(slug, deepFreeze({ ...json, relationshipType: { ...json.relationshipType } }));
   }
   const made = await madeOf(read, ta, list);
   if (made.state === 'unlisted') problems.push({ ...UNLISTED });
   const book = rulesOf(ruleRows, { listed, ta });
-  return withMade(snapshotOf({ types, list, problems: [...problems, ...book.problems], at, generation: gen, rules: book.rules }), made);
+  return withMade(snapshotOf({ types, addresses, list, problems: [...problems, ...book.problems], at, generation: gen, rules: book.rules }), made);
 }
 
 const nowOf = (now) => (typeof now === 'function' ? now() : Number.isFinite(now) ? now : Date.now());
@@ -396,6 +401,11 @@ function rel() {
 
 function relationshipTypes() {
   return Object.fromEntries(current().types);
+}
+
+/** The address of firmware's relationship-type element for `slug`, or null (ADR check-wire/0001). */
+function typeAddress(slug) {
+  return current().addresses.get(slug) || null;
 }
 
 function conceptAddress(slug) {
@@ -620,6 +630,6 @@ function unlisted() {
 }
 
 module.exports = {
-  KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems, concepts, basis,
+  KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, typeAddress, conceptAddress, installed, problems, concepts, basis,
   graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, madeRelationship, madeReference, madeInto, listAddress, unlisted,
 };
