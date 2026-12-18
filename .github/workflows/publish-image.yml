@@ -13,6 +13,8 @@ name: Publish brain images
 # A roll does not reload Caddy, so a Caddyfile change needs the restart the runbook gives.
 # A new top-level folder the image uses goes in the list below; test W1c fails until every top-level path is sorted.
 # GitHub reads only a push's first 300 changed files here, so after a bigger push, run it by hand.
+# The brains run amd64. The arm64 job then builds the same commit for arm64 and joins it to the same tags, so that a Mac
+# with Apple silicon, or any arm64 machine, can pull them too. Until it is done, or if it fails, the tags hold amd64 alone.
 
 on:
   push:
@@ -65,6 +67,12 @@ jobs:
       contents: read
       packages: write
     timeout-minutes: 90
+    # What the arm64 job joins its builds to.
+    outputs:
+      short: ${{ steps.commit.outputs.short }}
+      week: ${{ steps.commit.outputs.week }}
+      tapestry: ${{ steps.tapestry.outputs.digest }}
+      search: ${{ steps.search.outputs.digest }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
@@ -83,6 +91,7 @@ jobs:
           echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
 
       - name: Build and push the Tapestry image
+        id: tapestry
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
@@ -100,6 +109,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=tapestry
 
       - name: Build and push the search image
+        id: search
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: ./nostr-search
@@ -112,6 +122,67 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=tapestry-nostr-search
           cache-to: type=gha,mode=max,scope=tapestry-nostr-search
+
+  # On an arm64 runner, since emulating one would compile strfry many times slower. No roll waits for it. Each build is
+  # pushed by its digest alone, and the tags are then put on the amd64 and the arm64 build together, so no tag ever holds
+  # arm64 without amd64. Its cache is in the registry: GitHub's, 10 GB for the whole repo, is nearly full with the others.
+  arm64:
+    needs: publish
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the Tapestry image for arm64
+        id: tapestry
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          outputs: type=image,name=ghcr.io/tapestryprotocol/tapestry,push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            PACKAGES_REFRESH=${{ needs.publish.outputs.week }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=registry,ref=ghcr.io/tapestryprotocol/tapestry:buildcache-arm64
+          cache-to: type=registry,ref=ghcr.io/tapestryprotocol/tapestry:buildcache-arm64,mode=max
+
+      - name: Build and push the search image for arm64
+        id: search
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ./nostr-search
+          outputs: type=image,name=ghcr.io/tapestryprotocol/tapestry-nostr-search,push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=registry,ref=ghcr.io/tapestryprotocol/tapestry-nostr-search:buildcache-arm64
+          cache-to: type=registry,ref=ghcr.io/tapestryprotocol/tapestry-nostr-search:buildcache-arm64,mode=max
+
+      - name: Put the Tapestry tags on both builds
+        env:
+          IMAGE: ghcr.io/tapestryprotocol/tapestry
+          SHORT: ${{ needs.publish.outputs.short }}
+          AMD64: ${{ needs.publish.outputs.tapestry }}
+          ARM64: ${{ steps.tapestry.outputs.digest }}
+        run: docker buildx imagetools create -t "$IMAGE:dogfood" -t "$IMAGE:sha-$SHORT" "$IMAGE@$AMD64" "$IMAGE@$ARM64"
+
+      - name: Put the search tags on both builds
+        env:
+          IMAGE: ghcr.io/tapestryprotocol/tapestry-nostr-search
+          SHORT: ${{ needs.publish.outputs.short }}
+          AMD64: ${{ needs.publish.outputs.search }}
+          ARM64: ${{ steps.search.outputs.digest }}
+        run: docker buildx imagetools create -t "$IMAGE:dogfood" -t "$IMAGE:sha-$SHORT" "$IMAGE@$AMD64" "$IMAGE@$ARM64"
 
   # Only a run started by hand rolls the brains now; the droplet's timer does it every night (ADR 0001, amendment 3).
   # So a push never reaches the droplet, and only this job may read the deploy secrets.

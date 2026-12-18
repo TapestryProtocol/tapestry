@@ -170,6 +170,10 @@ and rolls. Check that `docker pull ghcr.io/tapestryprotocol/tapestry:dogfood` wo
 The first run's last step fails at the pull if the packages are still private, and running the job again after the
 change below is all it needs.
 
+Each run builds the images for amd64, which the brains run, and then for arm64, so the same tags also work on a Mac with
+Apple silicon. If only the `arm64` job fails, the brains are not affected: run that job again.
+`docker buildx imagetools inspect ghcr.io/tapestryprotocol/tapestry:dogfood` lists what a tag holds.
+
 New packages on GHCR start private, and changing that is for an owner of the `TapestryProtocol` organization: on each of
 `tapestry` and `tapestry-nostr-search`, Package settings, Change visibility, Public. If they must stay private, log the
 launcher in with a read-only token after each time it is rebuilt:

@@ -468,6 +468,27 @@ test('W7: both images carry the commit they were built from, so the launcher can
   }
 });
 
+test('W8: both images are also built for arm64, on an arm64 runner, by a job nothing a brain needs waits for', () => {
+  const jobs = publishJobs();
+  const { publish, arm64, roll } = jobs;
+  assert(arm64, 'the workflow needs an arm64 job');
+  assert([].concat(arm64.needs).includes('publish'), 'the arm64 images join the ones the publish job pushed');
+  assert(/-arm$/.test(arm64['runs-on']), 'it runs on an arm64 runner: emulating one would take the compile past the time limit');
+  assert(![].concat(roll.needs).includes('arm64'), 'the brains run amd64, so a roll must not wait for arm64 or fail with it');
+  assert(!/type=gha/.test(JSON.stringify(arm64)), "its cache stays out of GitHub's 10 GB, which the publish job's nearly fills");
+  const builds = (job) => job.steps.filter((s) => /docker\/build-push-action/.test(s.uses || ''));
+  assert(builds(arm64).length === 2, 'the arm64 job builds both images');
+  for (const [i, step] of builds(arm64).entries()) {
+    const same = builds(publish)[i];
+    for (const key of ['context', 'labels']) assert(step.with[key] === same.with[key], `${step.name}: ${key} differs from ${same.name}`);
+    assert((step.with['build-args'] || '').replace('needs.publish', 'steps.commit') === (same.with['build-args'] || ''), `${step.name}: build-args differ from ${same.name}`);
+    assert(!step.with.tags, `${step.name} must push no tag of its own: a tag that held arm64 alone would break the brains`);
+  }
+  const join = arm64.steps.map((s) => s.run || '').join('\n');
+  for (const tag of [':dogfood', ':sha-$SHORT']) assert(join.includes(tag), `the joined image needs the tag ${tag}`);
+  assert(/imagetools create/.test(join) && /@\$AMD64/.test(join) && /@\$ARM64/.test(join), 'the tags are put on both builds together, each named by its digest');
+});
+
 test('W5: a launcher-only change does not rebuild the brain image, which would restart every brain', () => {
   const ignored = fs.readFileSync(path.join(REPO, '.dockerignore'), 'utf8').split('\n');
   assert(ignored.includes('deploy/'), '.dockerignore must leave out deploy/');
