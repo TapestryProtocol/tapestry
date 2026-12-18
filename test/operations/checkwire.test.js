@@ -11,10 +11,11 @@
  *   CW2  every #const of rules.dl is bound, and nothing else is
  *   CW3  bind: each name gets this instance's key; a name with no node, and one whose address two nodes share, is missing
  *   CW4  diff: what is new, and what was there
- *   CW5  mode: the environment, then the conf, then enforce; a word it doesn't know is enforce
+ *   CW5  mode: the environment, then the conf, then report; a word it doesn't know is report
  *   CW6  a write that makes a concept with no superset is refused broken-end, naming R5 and R7, and nothing is written
  *   CW7  an element of an odd kind under a concept is allowed, over the broken ends firmware came with
- *   CW8  create-concept, then create-element in it, pass; the route refuses an element of firmware's dog 409, with brokenEnds
+ *   CW8  create-concept, then create-element in it, pass; the route refuses an element of firmware's dog 409, with brokenEnds;
+ *        with CHECK_WIRE not set it keeps it
  *   CW9  a batch is judged as a whole: one bad step refuses it, and no step's node is kept
  *   CW10 report keeps the write and logs the new broken end; off reads nothing; a missing binding skips the check, logged
  */
@@ -85,15 +86,15 @@ async function logged(fn) {
   try { return { value: await fn(), lines: lines.filter((l) => l.startsWith('[check wire]')) }; } finally { Object.assign(console, saved); }
 }
 
-test('CW5 mode: the environment, then the conf, then enforce', async () => {
+test('CW5 mode: the environment, then the conf, then report', async () => {
   const conf = path.join(S.tmp('checkwire-conf-'), 'brainstorm.conf');
   const at = (text, env) => { fs.writeFileSync(conf, text); return withEnv({ BRAINSTORM_CONF_PATH: conf, CHECK_WIRE: env }, () => logged(() => CW.mode())); };
-  assert((await at('', undefined)).value === 'enforce', 'enforce by default');
-  assert((await at('export CHECK_WIRE="report"\n', undefined)).value === 'report', 'the conf says report');
-  assert((await at('# export CHECK_WIRE=off\n', undefined)).value === 'enforce', 'a comment says nothing');
+  assert((await at('', undefined)).value === 'report', 'report by default');
+  assert((await at('export CHECK_WIRE="enforce"\n', undefined)).value === 'enforce', 'the conf says enforce');
+  assert((await at('# export CHECK_WIRE=off\n', undefined)).value === 'report', 'a comment says nothing');
   assert((await at('CHECK_WIRE=report\n', 'off')).value === 'off', 'the environment comes first');
   const odd = await at('', 'on');
-  assert(odd.value === 'enforce' && odd.lines.length === 1, `a word it doesn't know is enforce, and logged; got ${show(odd)}`);
+  assert(odd.value === 'report' && odd.lines.length === 1, `a word it doesn't know is report, and logged; got ${show(odd)}`);
 });
 
 /** One check over a copy of the installed graph, changed by `change(state)` between begin and finish. */
@@ -136,7 +137,14 @@ test('CW7 an element of an odd kind is allowed, over the broken ends firmware ca
 });
 
 const post = (id, op, body) => ({ id, method: 'POST', url: `/api/tapestry/graph/${op}`, caller: 'owner', body });
-const over = (state, requests) => F.runSeed({ state, firmwareDir: F.sharedFirmware(), label: 'checkwire-', requests });
+/** The requests over a copy of `state`, in enforce unless told otherwise; null leaves CHECK_WIRE unset. */
+function over(state, requests, mode = 'enforce') {
+  const saved = process.env.CHECK_WIRE;
+  if (mode === null) delete process.env.CHECK_WIRE; else process.env.CHECK_WIRE = mode;
+  try { return F.runSeed({ state, firmwareDir: F.sharedFirmware(), label: 'checkwire-', requests }); } finally {
+    if (saved === undefined) delete process.env.CHECK_WIRE; else process.env.CHECK_WIRE = saved;
+  }
+}
 const headerKey = (state, slug) => nodeAt(state, `39998:${TA}:${slug}`).props.tapestryKey;
 const named = (state, name) => state.nodes.filter((n) => n.props.name === name).length;
 const FIDO = { name: 'Fido', tolerate: true };
@@ -146,7 +154,7 @@ function withLamp() {
   return LAMP;
 }
 
-test("CW8 a concept and its element pass; an element of firmware's dog, which word doesn't reach, is refused 409", () => {
+test("CW8 a concept and its element pass; an element of firmware's dog, which word doesn't reach, is refused 409 in enforce and kept by default", () => {
   const lamp = withLamp();
   const dog = headerKey(lamp.state, 'dog');
   const a = over(lamp.state, [post('anglepoise', 'create-element', { concept: lamp.key, name: 'Anglepoise' }), post('fido', 'create-element', { concept: dog, ...FIDO })]);
@@ -154,6 +162,7 @@ test("CW8 a concept and its element pass; an element of firmware's dog, which wo
   const body = F.refused(a, 'fido', 409, 'broken-end');
   assert(Array.isArray(body.brokenEnds) && body.brokenEnds.length === 1 && body.brokenEnds[0].rule === 'r10' && typeof body.brokenEnds[0].name === 'string', show(body));
   assert(named(a.state(), body.brokenEnds[0].name) === 0, 'nothing of the refused write is kept');
+  F.data(over(lamp.state, [post('kept', 'create-element', { concept: dog, ...FIDO })], null), 'kept');
 });
 
 test('CW9 a batch is judged as a whole, and kept or refused as one', () => {

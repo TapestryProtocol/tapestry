@@ -12,7 +12,7 @@ Set in `docker-compose.yml` under `environment`:
 | `TAPESTRY_FIRMWARE_ON_BOOT` | No | unset (firmware is a manual step) | When exactly `true`, a fresh instance installs firmware once Neo4j is up. Safe on every start: firmware already installed means nothing happens. |
 | `NEO4J_BROWSER_URL` | No | `http://<DOMAIN_NAME>:7474` | Where the UI's Neo4j link points. Set it when the instance sits behind a proxy and publishes no Neo4j port. |
 | `BRAINSTORM_PUBLISH_LOCAL_ONLY` | No | unset (publish externally) | The **starting** publish setting: when exactly `true`, publishing starts on the local relay only. Once the owner uses the switch on Settings → Relays, the switch wins. See "Publish policy" below. |
-| `CHECK_WIRE` | No | `enforce` | What happens to a graph write that breaks a firmware rule somewhere new: `enforce` refuses it, `report` logs it, `off` checks nothing. Also read from `brainstorm.conf`. See [the check wire](../src/operations/checkwire/README.md). |
+| `CHECK_WIRE` | No | `report` | What happens to a graph write that breaks a firmware rule somewhere new: `report` logs it and keeps the write, `enforce` refuses it, `off` checks nothing. Also read from `brainstorm.conf`. See [the check wire](../src/operations/checkwire/README.md). |
 
 ### Publish policy (external-publish guard)
 

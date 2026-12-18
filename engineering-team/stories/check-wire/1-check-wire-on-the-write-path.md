@@ -14,11 +14,13 @@ As the owner of an instance, I want a write that breaks a firmware rule to be re
 
 ## Acceptance criteria
 
+The refusals are in `enforce`. The default is `report` until the app runs firmware v2; decided by Vinney 2026-12-18.
+
 - [x] Given a write that makes a concept with no superset, when it ends, then it is refused `broken-end` and nothing is kept.
 - [x] Given a graph with broken ends, when a write adds none, then it passes, and the ones there are logged.
 - [x] Given an element of an unusual kind under a concept, then it is allowed.
 - [x] Given a batch, then it is judged once, as a whole.
-- [x] Given `CHECK_WIRE` is `report` or `off`, then nothing is refused.
+- [x] Given `CHECK_WIRE` is `report`, `off` or not set, then nothing is refused.
 - [x] Given no firmware to bind the rules' names to, then the write goes unchecked and a line says why.
 
 ## Concepts touched

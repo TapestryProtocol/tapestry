@@ -18,6 +18,9 @@ const E = require('../list-misfits/env');
 const fs = require('fs');
 const path = require('path');
 
+// Refusals are measured in enforce; the default is report.
+process.env.CHECK_WIRE = 'enforce';
+
 const EXTRA = Number(process.argv[2] || 2000);
 const at = (p) => path.join(E.ROOT, p);
 const out = [];
@@ -108,11 +111,13 @@ let wrong = 0;
   await expect('an element of an odd kind (a JSON Schema) under teahouse', 'passes', raw('raw-odd',
     "MATCH (s:TapestryNode {tapestryKey: $s}) MATCH (j:TapestryNode {uuid: $j}) MERGE (s)-[:HAS_ELEMENT]->(j)", { s: teaSet, j: `39999:${E.TA}:nostr-relay-schema` }));
   const bare = (name) => raw('raw-concept', concept, { s: kappa, u: `39998:${E.TA}:${name}`, name });
+  delete process.env.CHECK_WIRE;
+  await expect('CHECK_WIRE not set: a bare concept', 'passes', bare('bare-default'));
   process.env.CHECK_WIRE = 'report';
   await expect('CHECK_WIRE=report: a bare concept', 'passes', bare('bare-report'));
   process.env.CHECK_WIRE = 'off';
   await expect('CHECK_WIRE=off: another', 'passes', bare('bare-off'));
-  delete process.env.CHECK_WIRE;
+  process.env.CHECK_WIRE = 'enforce';
   await expect('enforce again, a good write over those broken ends', 'passes', call('create-element', { concept: teahouse, name: 'White Door' }));
 
   await db.run("MATCH (s:TapestryNode {tapestryKey: $s}) UNWIND range(1, $n) AS i CREATE (e:TapestryNode:ListItem {tapestryKey: randomUUID(), uuid: $p + toString(i), name: 'extra ' + toString(i), created_at: 1}) CREATE (s)-[:HAS_ELEMENT]->(e)", { s: teaSet, n: require('neo4j-driver').int(EXTRA), p: `39999:${E.TA}:extra-` });

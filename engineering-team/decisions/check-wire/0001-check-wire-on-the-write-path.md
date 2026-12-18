@@ -11,7 +11,7 @@ Every graph operation's write runs in one transaction that `src/operations/write
 ## Options considered
 
 ### Option A: port the evaluator to JavaScript and read the shared rules
-One rulebook for any app. The evaluator compares facts pair by pair, so its time grows faster than the graph.
+One rulebook for any app. As first vendored, the evaluator compared facts pair by pair, so its time grew faster than the graph; since fibercode `4eeb6b7` it looks facts up by index.
 
 ### Option B: keep writing the rules in JavaScript and Cypher
 Fast, since each rule is its own query. The rules are then written again in each app, and can drift apart.
@@ -23,16 +23,17 @@ We chose **Option A**, the owner's choice of 2026-12-18.
 1. **Vendored.** `checkwire.mjs` and `rules.dl` are copied unedited, with their commit and sums in the folder's README and a test on the sums. The server is CommonJS, so the module is loaded with `import()`.
 2. **Bindings.** Each `#const` in `rules.dl` is given this instance's tapestryKey for the firmware node it names, through the installed-firmware reader: a concept by its slug, a relationship type by its slug through the new `typeAddress(slug)`. Nothing is hardcoded. A name with no single node skips the check, with a log line, since a graph with no firmware has nothing to judge by.
 3. **Snapshot.** The nodes are the ones R1 of `rules check-brain` judges: no tags, change entries, people, placeholders or trust-pipeline cards. Every write makes a change entry, which is in no concept, so counting those would refuse every write. The triples are the links of firmware's relationship types, with the type's own node in the middle, but not links to tags, which no rule reads.
-4. **Before and after.** `attempt` takes one snapshot before the write's first statement and one after its last. A finding there after and not before refuses the write `broken-end` (409), with `brokenEnds`. The ones there before are logged. A batch runs inside one attempt, so it is judged once.
+4. **Before and after.** `attempt` takes one snapshot before the write's first statement and one after its last. In `enforce`, a finding there after and not before refuses the write `broken-end` (409), with `brokenEnds`; in `report` it is logged. The ones there before are logged. A batch runs inside one attempt, so it is judged once.
 5. **Fewer runs.** Findings are kept for the last four graphs, by hash. A write usually starts from the graph the last one left, so it runs the evaluator once. A write that changes nothing the rules read runs it not at all.
-6. **Setting.** `CHECK_WIRE` is `enforce` (the default), `report` or `off`.
+6. **Setting.** `CHECK_WIRE` is `report` (the default), `enforce` or `off`. Default report until the app runs firmware v2; decided by Vinney 2026-12-18.
 
 ## Consequences
 
-- A write can't add a broken end through this path, whichever operation makes it.
+- By default a write that adds a broken end is kept, and the log names it. The three consequences below about refusals hold in `enforce` only.
+- In `enforce`, a write can't add a broken end through this path, whichever operation makes it.
 - A new element of a firmware concept that word's class thread doesn't reach, such as dog, tag or graph rule, is refused by R10 on firmware 1.0.0.
-- On a graph the older install made (`POST /api/firmware/install`), `graph create-concept` is refused, with nine new R10 findings: its core nodes join firmware concepts that word doesn't reach there. Such an instance needs its firmware repaired, or `CHECK_WIRE=report`, first.
-- The evaluator runs on the server's one thread, inside the transaction. While it runs, the server answers nothing else. Its cost should come down in fibercode before a large graph uses `enforce`.
+- On a graph the older install made (`POST /api/firmware/install`), `graph create-concept` is refused, with nine new R10 findings: its core nodes join firmware concepts that word doesn't reach there. Such an instance needs its firmware repaired before it uses `enforce`.
+- The evaluator runs on the server's one thread, inside the transaction. While it runs, the server answers nothing else. `report` pays this cost too; only `off` avoids it. With the per-position indexes of fibercode `4eeb6b7`, one check took 69 ms on fresh firmware (461 nodes) and 175 ms with 2,000 more elements, on a busy machine (2026-12-18).
 - The guards and scans here state some of the same rules. Retiring them is a later story.
 - **Firmware reinstall required?** No.
 

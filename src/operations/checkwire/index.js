@@ -1,15 +1,15 @@
 'use strict';
 /**
  * The check wire on the write path (ADR check-wire/0001): the firmware rules R1 to R11, as rules.dl states them, judged over
- * the graph before and after a write, inside its transaction. A write may not add a broken end; the ones already there
- * are logged and let be.
+ * the graph before and after a write, inside its transaction. In enforce, a write may not add a broken end; in
+ * report, the default, one it adds is logged. The ones already there are logged and let be.
  *
  *   begin(read)                    the state before the write: a watch, or null when CHECK_WIRE is off or a name the rules
  *                                  use has no node (logged: the write then goes unchecked)
  *   finish(watch, read, operation) judges the state after it. In enforce, throws the refusal broken-end when a finding is
  *                                  there that wasn't before; in report, logs it. → { added, existing } or null
  *   mode()                         'off' | 'report' | 'enforce': CHECK_WIRE in the environment, else in brainstorm.conf,
- *                                  else enforce. Anything else is logged and read as enforce
+ *                                  else report. Anything else is logged and read as report
  *   plan(firmware), bind(rows, plan), snapshot(read, plan), diff(before, after), judge(snap)   its parts, for the suites
  *
  * checkwire.mjs and rules.dl are vendored and never edited here (README.md). The rules name nodes by #const; plan and bind
@@ -23,6 +23,8 @@ const { refusal } = require('../refusal');
 
 const RULES_FILE = path.join(__dirname, 'rules.dl');
 const MODES = Object.freeze(['off', 'report', 'enforce']);
+/** Report until the app runs firmware v2: the owner's decision of 2026-12-18 (ADR check-wire/0001 Decision 6). */
+const DEFAULT_MODE = 'report';
 const NAMED_IN_MESSAGE = 10;
 
 /** The refusal, as the built-in refusals list it (declaration.js). */
@@ -63,10 +65,10 @@ function fromConf() {
 }
 
 function mode() {
-  const said = process.env.CHECK_WIRE || fromConf() || 'enforce';
+  const said = process.env.CHECK_WIRE || fromConf() || DEFAULT_MODE;
   if (MODES.includes(said)) return said;
-  console.warn(`[check wire] CHECK_WIRE is ${JSON.stringify(said)}, not off, report or enforce; read as enforce`);
-  return 'enforce';
+  console.warn(`[check wire] CHECK_WIRE is ${JSON.stringify(said)}, not off, report or enforce; read as ${DEFAULT_MODE}`);
+  return DEFAULT_MODE;
 }
 
 // ── the bindings ──

@@ -21,8 +21,9 @@
  * (Decision 10): graph writes never sign (design D1).
  *
  * The check wire (ADR check-wire/0001, src/operations/checkwire/) judges the whole transaction, a batch's steps together:
- * attempt snapshots the graph before the write's first statement and after its last, and a write that leaves a broken
- * end the graph didn't have is refused broken-end, which rolls it back. CHECK_WIRE is off, report or enforce.
+ * attempt snapshots the graph before the write's first statement and after its last, and a broken end the graph didn't
+ * have is logged (CHECK_WIRE=report, the default) or refused broken-end, which rolls the write back (enforce). off checks
+ * nothing.
  *
  * The owner's protected concepts (story graph-operations-first-slice #100, ADR graph-operations-first-slice/0100
  * Decision 4) hold every write here by a caller other than the owner and a local one: writeStep reads the protected

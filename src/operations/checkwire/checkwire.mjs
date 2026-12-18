@@ -129,10 +129,33 @@ function strata (rules) {
 
 const keyOf = f => JSON.stringify(f)
 
+// A relation's facts, with an index per argument position (value -> facts), kept up to date as
+// facts are added, so a lookup with any bound argument doesn't scan the whole relation.
 class Rel {
-  constructor () { this.rows = new Map() }
-  add (f) { const k = keyOf(f); if (this.rows.has(k)) return false; this.rows.set(k, f); return true }
+  constructor () { this.rows = new Map(); this.index = [] }
+  add (f) {
+    const k = keyOf(f)
+    if (this.rows.has(k)) return false
+    this.rows.set(k, f)
+    f.forEach((v, i) => {
+      if (!this.index[i]) this.index[i] = new Map()
+      const m = this.index[i]
+      if (!m.has(v)) m.set(v, [])
+      m.get(v).push(f)
+    })
+    return true
+  }
   has (f) { return this.rows.has(keyOf(f)) }
+  candidates (args, env) {
+    let best = null
+    args.forEach((a, i) => {
+      const v = isVar(a) ? env[a] : a
+      if (v === undefined) return
+      const rows = (this.index[i] && this.index[i].get(v)) || []
+      if (best === null || rows.length < best.length) best = rows
+    })
+    return best === null ? [...this.rows.values()] : best
+  }
   * [Symbol.iterator] () { yield * this.rows.values() }
 }
 
@@ -152,10 +175,12 @@ function * solve (body, db, env = {}, i = 0) {
   if (i === body.length) { yield env; return }
   const l = body[i]
   if (l[0] === 'pos') {
-    for (const f of db.get(l[1]) || []) { const e = unify(l[2], f, env); if (e) yield * solve(body, db, e, i + 1) }
+    const r = db.get(l[1])
+    for (const f of r ? r.candidates(l[2], env) : []) { const e = unify(l[2], f, env); if (e) yield * solve(body, db, e, i + 1) }
   } else if (l[0] === 'not') {
     let any = false
-    for (const f of db.get(l[1]) || []) if (unify(l[2], f, env)) { any = true; break }
+    const r = db.get(l[1])
+    for (const f of r ? r.candidates(l[2], env) : []) if (unify(l[2], f, env)) { any = true; break }
     if (!any) yield * solve(body, db, env, i + 1)
   } else {
     const [op, a, b] = l
