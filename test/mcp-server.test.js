@@ -1080,6 +1080,14 @@ test('N2: instructions are generated at run time from SKILL.md, not hand-copied 
   }
 });
 
+/** The real catalog's reads that are not never-offered, as tool names, from the loader (no count pinned). */
+function realAllowedReads() {
+  const { loadOperations } = require(path.join(ROOT, 'src/operations'));
+  return loadOperations().operations
+    .filter((o) => o.kind === 'read' && o.access !== 'owner-only' && o.group !== 'lifecycle' && !DELETE_LIKE_NAMES.includes(o.name))
+    .map((o) => toolName(o.group, o.name));
+}
+
 // ── W: Gated write phases (Story 2, ADR mcp-server/0002) ────────────────────────────────────────────────────────
 
 const PHASE_1_TOOLS = ['graph_add_relationship', 'graph_create_element'];
@@ -1114,7 +1122,7 @@ test('W1: TAPESTRY_MCP_WRITES unset or off offers zero writes while reads remain
 
 test('W2: invalid TAPESTRY_MCP_WRITES values stop the server at start with a plain error and zero requests (Story 2 AC1; ADR 0002)', async () => {
   const mark = WRITES_INST.mark();
-  for (const bad of ['phase-3', 'all', 'on', 'true', 'PHASE-1', 'Off', 'writes']) {
+  for (const bad of ['phase-3', 'all', 'on', 'true', 'PHASE-1', 'Off', 'writes', '', ' ', 'toString', '__proto__', 'constructor', 'hasOwnProperty']) {
     const r = await spawnRawMcp({
       TAPESTRY_INSTANCE: WRITES_INST.url,
       TAPESTRY_HOME: newHome(),
@@ -1129,7 +1137,7 @@ test('W2: invalid TAPESTRY_MCP_WRITES values stop the server at start with a pla
   assert(WRITES_INST.since(mark).length === 0, 'invalid TAPESTRY_MCP_WRITES must send zero requests to the instance');
 });
 
-test('W3: TAPESTRY_MCP_WRITES=phase-1 on the real catalog offers 44 reads plus phase-1 writes with write annotations (Story 2 AC2; ADR 0002)', async () => {
+test('W3: TAPESTRY_MCP_WRITES=phase-1 on the real catalog offers every allowed read plus phase-1 writes with write annotations (Story 2 AC2; ADR 0002)', async () => {
   const mcp = await connectMcp({
     TAPESTRY_INSTANCE: REAL.url,
     TAPESTRY_HOME: newHome(),
@@ -1139,7 +1147,7 @@ test('W3: TAPESTRY_MCP_WRITES=phase-1 on the real catalog offers 44 reads plus p
   try {
     const { tools } = await mcp.client.listTools();
     const names = tools.map((t) => t.name).sort();
-    assert(tools.length === 46, `phase-1 on real catalog must offer 46 tools (44 reads + 2 writes); got ${tools.length}`);
+    assert(tools.length === realAllowedReads().length + PHASE_1_TOOLS.length, `phase-1 on real catalog must offer every allowed read plus ${PHASE_1_TOOLS.length} writes (no count pinned); got ${tools.length}`);
     for (const w of PHASE_1_TOOLS) {
       const tool = tools.find((t) => t.name === w);
       assert(tool, `phase-1 must offer ${w}`);
@@ -1157,7 +1165,7 @@ test('W3: TAPESTRY_MCP_WRITES=phase-1 on the real catalog offers 44 reads plus p
   }
 });
 
-test('W4: TAPESTRY_MCP_WRITES=phase-2 on the real catalog offers 44 reads plus all 6 phase-1 and phase-2 writes (Story 2 AC2; ADR 0002)', async () => {
+test('W4: TAPESTRY_MCP_WRITES=phase-2 on the real catalog offers every allowed read plus all 6 phase-1 and phase-2 writes (Story 2 AC2; ADR 0002)', async () => {
   const mcp = await connectMcp({
     TAPESTRY_INSTANCE: REAL.url,
     TAPESTRY_HOME: newHome(),
@@ -1167,7 +1175,7 @@ test('W4: TAPESTRY_MCP_WRITES=phase-2 on the real catalog offers 44 reads plus a
   try {
     const { tools } = await mcp.client.listTools();
     const names = tools.map((t) => t.name).sort();
-    assert(tools.length === 50, `phase-2 on real catalog must offer 50 tools (44 reads + 6 writes); got ${tools.length}`);
+    assert(tools.length === realAllowedReads().length + PHASE_2_TOOLS.length, `phase-2 on real catalog must offer every allowed read plus ${PHASE_2_TOOLS.length} writes (no count pinned); got ${tools.length}`);
     for (const w of PHASE_2_TOOLS) {
       const tool = tools.find((t) => t.name === w);
       assert(tool, `phase-2 must offer ${w}`);
@@ -1348,6 +1356,8 @@ test('W9: calling a write outside the active phase returns an MCP error and neve
     for (const disallowed of ['graph_update_node', 'graph_add_to_concept', 'graph_write_thing', 'graph_delete_node', 'lifecycle_owner_thing']) {
       const res = await mcp.client.callTool({ name: disallowed, arguments: { node: 'n-1', n: 1 } });
       assert(res.isError === true, `phase-1 must refuse ${disallowed} as isError: true; got ${show(res)}`);
+      const body = json(textOf(res));
+      assert(body && body.code === 'tool-not-offered', `phase-1 must refuse ${disallowed} as tool-not-offered by the server itself; got ${show(body)}`);
     }
     const sent = WRITES_INST.since(mark);
     assert(sent.length === 0, `disallowed writes must never reach instance; sent ${show(sent.map((r) => `${r.method} ${r.path}`))}`);
@@ -1519,6 +1529,19 @@ test('U5: a 2xx answer that says success: false comes back as a tool error, neve
   assert(bare.isError === true && typeof json(bare.content[0].text).code === 'string', `a 200 with success: false must be an error with a code; got ${show(bare)}`);
   const good = m.formatOperationResult(op({ name: 'x', kind: 'read' }), { status: 200, json: { success: true, data: { n: 1 } } });
   assert(!good.isError && same(json(good.content[0].text), { success: true, data: { n: 1 } }), `a 200 success must come back unchanged; got ${show(good)}`);
+});
+
+test('U6: under phase-2, an operation of another kind that bears a phase write\'s name is still never offered (Story 2; ADR 0002)', async () => {
+  const m = await mapping();
+  const { resolveWritePhase } = await import(pathToFileURL(path.join(MCP_DIR, 'src/phases.js')).href);
+  const { allowedWrites } = resolveWritePhase('phase-2');
+  for (const kind of ['other', 'admin', undefined, 'READ']) {
+    for (const full of allowedWrites) {
+      const [group, name] = full.split(' ');
+      const odd = { group, name, kind, access: 'owner-and-admins', summary: 's', inputs: {} };
+      assert(m.isOperationOffered(odd, { allowedWrites }) === false, `${full} of kind ${show(kind)} must not be offered under phase-2`);
+    }
+  }
 });
 
 // ── P: Package, bin, Docker isolation, CI, README, CLI export (AC6, AC7) ────────────────────────────────────────
