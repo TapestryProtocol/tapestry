@@ -1,6 +1,6 @@
 # ADR 0001: The MCP server — a thin client made from the instance's list of operations
 
-**Status:** Proposed
+**Status:** Proposed. Merging the pull request that holds this record does not accept it; the maintainers accept it in a change of its own.
 **Date:** 2026-12-19
 **Story:** `engineering-team/stories/mcp-server/1-mcp-server-reads.md`
 
@@ -155,10 +155,10 @@ for the `mcp-server` epic:
 
 **Instructions generation (`clients/mcp/src/instructions.js`).** Generated at startup from
 `clients/cli/skill/SKILL.md`: parses the markdown table under `## The operations, by job`, maps each `<group> <name>`
-through `toolNameFor`, keeps only operations offered by this server, and prepends general answering rules (resolve
-names to `tapestryKey`s; follow the links of what you found with `graph_walk` before answering; say something is not in
-the graph only after a search and a walk found nothing; prefer one call returning many nodes to many calls returning
-one; paged reads return one page and a cursor).
+through `toolNameFor`, keeps only operations offered by this server, and puts before the table the bullets of the
+skill's `## Answering` section, each `<group> <name>` in them named as its tool. The answering rules are the skill's text,
+so the CLI's agents and the MCP server's read the same rules, and `clients/mcp` holds none of its own. A skill without
+either heading stops the server at start, naming the heading.
 
 **List-refresh choice (Option 4C).** When a client connects (at startup for stdio), the server fetches
 `GET /api/tapestry/operations` once so the initial `initialize` response carries instructions built from the instance's
@@ -169,10 +169,28 @@ fetches on `tools/list` so transient startup races surface cleanly as MCP errors
 local configuration (missing instance, missing key, loose key permissions, invalid URL) exits non-zero immediately with
 a plain message on stderr.
 
+What is refreshed and what is not: the tool map follows the instance's list on every `tools/list` after the first, and
+a `tools/call` is checked against the latest map, so a tool the instance has dropped is refused locally
+(`tool-not-offered`) once the client has listed again (test L1). The instructions are built once per connection and are
+not rebuilt. The server does not advertise `listChanged` and sends no `notifications/tools/list_changed`: over HTTP each
+request gets a fresh server with no channel to notify on, so a client sees a changed list only when it lists again. A
+client that lists once per session keeps the tools it first saw until it reconnects.
+
 **Low-level `Server` with dynamic JSON Schema.** Because tool definitions come from the instance as JSON Schema at run
 time rather than compile-time Zod schemas, `src/server.js` uses `@modelcontextprotocol/server`'s low-level `Server`
 with `setRequestHandler('tools/list', ...)` and `setRequestHandler('tools/call', ...)` so raw JSON Schemas pass through
 unchanged and the instance stays the only validator of inputs.
+
+## Decisions for the owner
+
+1. **How the server's dependencies reach CI** (Options considered, 2). Built as 2B: a second `npm ci` in `clients/mcp`
+   in `.github/workflows/test.yml`. 2A (the SDK in the root `package.json`) would put it in every instance image; 2C
+   (no SDK) would mean a hand-written protocol layer.
+2. **Tool names are `<group>_<operation>`** (Decision 7). Once clients and prompts use them, a rename breaks them.
+3. **Where the never-offered list lives** (Decision 6). Built in `clients/mcp/src/mapping.js`, matched by operation name
+   for the delete-like writes, because a declaration says nothing about what a write removes. Story 4 proposes moving
+   read-only into the instance; a field in the declaration would retire the hand list.
+4. **List refresh without `listChanged`** (Option 4C, as above). A client sees a changed list when it lists again.
 
 ## Consequences
 

@@ -70,8 +70,9 @@ agent key the instance's owner has made an admin.
   `graph list-concepts` becomes `graph_list_concepts`, `graph walk` becomes `graph_walk`).
 - **Answers:** Successful calls return the instance's JSON answer unchanged as text. Paged reads return one page and
   its `cursor` without auto-following. Refusals return an MCP tool error (`isError: true`) naming the refusal's `code`.
-- **Instructions:** Sent at MCP initialization and generated at start from `clients/cli/skill/SKILL.md`'s jobs table
-  (mapped to offered tool names) plus general answering rules.
+- **Instructions:** Sent at MCP initialization and generated at start from `clients/cli/skill/SKILL.md`: its
+  `## Answering` section and its jobs table, with each operation named as its tool and the table kept to offered
+  tools. A skill without either section stops the server at start.
 
 ## What is never offered and the read-only stopgap
 

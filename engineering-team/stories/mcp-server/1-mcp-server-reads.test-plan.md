@@ -55,6 +55,17 @@ under test.
 - [x] Missing `clients/mcp/node_modules`: fails immediately with a plain error naming `cd clients/mcp && npm ci`, never skips.
 - [x] Every "never" assertion is paired with a positive path check (`A1`/`A2` assert positive request/sign-in counts; `G4` asserts the server answered valid calls on the same connection; `S5` asserts the server started cleanly with valid config).
 
+## Added after review
+
+| ID | What it holds |
+|---|---|
+| N3 | The answering rules in the instructions are the bullets of SKILL.md's `## Answering`, operations named as tools; `instructions.js` holds none of its own. |
+| N4 | A skill without `## Answering` or `## The operations, by job` stops the server at start, naming the heading. |
+| L1 | On one connection, a later `tools/list` follows the instance's list as it gains and drops an operation, and a call to a dropped tool is refused locally (`tool-not-offered`). The fake instance's control port gains `POST /hide` for it. |
+| U1 to U5 | The pure mapping, for list shapes the loader never serves: an unknown `kind` is never offered; delete-like writes stay unoffered when a policy names them; non-object entries are skipped; a tool-name collision throws; a 2xx with `success: false` is a tool error. |
+
+G4 now also asserts the refusal's code, `tool-not-offered`. T4, G3 and N1 no longer pin catalog counts; they compare against sets built from the loader, with a floor.
+
 ## Test infrastructure
 
 - **Runner:** `node test/mcp-server.test.js` standalone, or `GATE_JOBS=6 npm test` via `test/registry.js`.

@@ -48,6 +48,9 @@ jobs:
         with:
           node-version: '22'   # production Dockerfile parity (nodesource 22.x)
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            clients/mcp/package-lock.json
       - run: npm ci
       - run: npm ci
         working-directory: clients/mcp
