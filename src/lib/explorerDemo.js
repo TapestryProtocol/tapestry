@@ -10,6 +10,8 @@
  *   REPAIR  deletes the node BREAK made, found by its mark, with its links. Nothing else carries the mark.
  */
 
+const { keyNode } = require('./tapestry-key-cypher');
+
 const RELAY = 'brainstorm#100054'; // nos lol
 const OTHER_RELAY = 'brainstorm#100050'; // dcosl brainstorm world
 const LINK = { from: RELAY, to: OTHER_RELAY, type: 'FIBER_DEMO_LINK' };
@@ -29,13 +31,13 @@ const TRIES = Object.freeze({
 });
 
 const MARK = 'break-behind-the-check-wire';
-const NODE = 'f1be0000-0000-4000-8000-0000000000de';
 
 const BREAK = `MATCH (s:TapestryNode {tapestryKey: '99008'}), (e:TapestryNode {tapestryKey: '${RELAY}'}) `
-  + `MERGE (d:TapestryNode:ListHeader:ConceptHeader {tapestryKey: '${NODE}'}) `
-  + `SET d.fiberDemo = '${MARK}', d.name = 'demo: half-made concept', d.tapestryValue = 'demo: half-made concept', d.uuid = 'fiber-demo:half-made', d.kind = 39998, d.created_at = 1 `
+  + `MERGE (d:TapestryNode:ListHeader:ConceptHeader {fiberDemo: '${MARK}'}) `
+  + `${keyNode('d')} `
+  + "SET d.name = 'demo: half-made concept', d.tapestryValue = 'demo: half-made concept', d.uuid = 'fiber-demo:half-made', d.kind = 39998, d.created_at = 1 "
   + 'MERGE (s)-[:HAS_ELEMENT]->(d) MERGE (d)-[:HAS_ELEMENT]->(e) '
   + 'RETURN d.name AS made';
 const REPAIR = `MATCH (d:TapestryNode {fiberDemo: '${MARK}'}) DETACH DELETE d RETURN count(*) AS removed`;
 
-module.exports = { TRIES, BREAK, REPAIR, MARK, NODE };
+module.exports = { TRIES, BREAK, REPAIR, MARK };

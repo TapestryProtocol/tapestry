@@ -215,7 +215,7 @@ test('FV14 the demo panel shows only where it is turned on, and only to the owne
   }
   // The repair finds what the break made by its mark alone.
   const D = require('../../src/lib/explorerDemo');
-  assert(D.BREAK.includes(`d.fiberDemo = '${D.MARK}'`) && D.REPAIR.includes(`{fiberDemo: '${D.MARK}'}`), 'the mark');
+  assert(D.BREAK.includes(`{fiberDemo: '${D.MARK}'}`) && D.REPAIR.includes(`{fiberDemo: '${D.MARK}'}`), 'the mark');
 });
 
 module.exports = { run };

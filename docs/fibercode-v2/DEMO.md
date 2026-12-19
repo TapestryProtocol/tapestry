@@ -37,7 +37,7 @@ fiber -w '\nHTTP %{http_code}' -X POST $API/tapestry/graph/link-set -H "$JSON" \
 
 ```bash
 fiber -X POST $API/neo4j/query -H "$JSON" -d @- <<'EOF'
-{"cypher":"MATCH (s:TapestryNode {tapestryKey: '99008'}), (e:TapestryNode {tapestryKey: 'brainstorm#100054'}) MERGE (d:TapestryNode:ListHeader:ConceptHeader {tapestryKey: 'f1be0000-0000-4000-8000-0000000000de'}) SET d.fiberDemo = 'break-behind-the-check-wire', d.name = 'demo: half-made concept', d.tapestryValue = 'demo: half-made concept', d.uuid = 'fiber-demo:half-made', d.kind = 39998, d.created_at = 1 MERGE (s)-[:HAS_ELEMENT]->(d) MERGE (d)-[:HAS_ELEMENT]->(e) RETURN d.name AS made"}
+{"cypher":"MATCH (s:TapestryNode {tapestryKey: '99008'}), (e:TapestryNode {tapestryKey: 'brainstorm#100054'}) MERGE (d:TapestryNode:ListHeader:ConceptHeader {fiberDemo: 'break-behind-the-check-wire'}) FOREACH (_ IN CASE WHEN NOT d:TapestryNode OR d.tapestryKey IS NULL OR d.tapestryKey = '{}' THEN [1] ELSE [] END | SET d:TapestryNode, d.tapestryKey = CASE WHEN d.tapestryKey IS NULL OR d.tapestryKey = '{}' THEN randomUUID() ELSE d.tapestryKey END) SET d.name = 'demo: half-made concept', d.tapestryValue = 'demo: half-made concept', d.uuid = 'fiber-demo:half-made', d.kind = 39998, d.created_at = 1 MERGE (s)-[:HAS_ELEMENT]->(d) MERGE (d)-[:HAS_ELEMENT]->(e) RETURN d.name AS made"}
 EOF
 ```
 
