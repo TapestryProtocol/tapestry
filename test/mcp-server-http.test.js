@@ -1627,10 +1627,12 @@ test('A3: invalid transport, non-loopback bind without HTTPS public URL, and bad
   const badPub = await spawnMcpExpectExit({
     TAPESTRY_INSTANCE: INST.url,
     TAPESTRY_HOME: newHome(),
-    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    // Signed in as the owner, so the owner default can't answer for a parser that skipped the bad entry.
+    TAPESTRY_KEY_FILE: OWNER_KEY_FILE,
     TAPESTRY_MCP_ALLOWED_PUBKEYS: 'not-a-pubkey',
   });
-  assert(badPub.code !== 0 && /TAPESTRY_MCP_ALLOWED_PUBKEYS/i.test(badPub.stderr), `bad allowed pubkey should fail fast: ${show(badPub)}`);
+  assert(badPub.code === 2 && /must contain 64-char hex pubkeys or npub1/.test(badPub.stderr) && /'not-a-pubkey'/.test(badPub.stderr),
+    `a bad allowed pubkey must stop the server with the parser's own message: ${show(badPub)}`);
 
   const badNonLoopback = await spawnMcpExpectExit({
     TAPESTRY_INSTANCE: INST.url,
@@ -1641,6 +1643,33 @@ test('A3: invalid transport, non-loopback bind without HTTPS public URL, and bad
   });
   assert(badNonLoopback.code !== 0 && /TAPESTRY_MCP_PUBLIC_URL/i.test(badNonLoopback.stderr),
     `non-loopback bind without TAPESTRY_MCP_PUBLIC_URL should fail fast: ${show(badNonLoopback)}`);
+});
+
+test('A4: every HTTP start-up setting the server cannot use stops it before it listens, with exit 2 and a message naming the setting (AC1, AC4)', async () => {
+  const base = { TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: OWNER_KEY_FILE };
+  const cases = [
+    ['an unknown option', {}, ['--http', '--bogus'], /Unknown option '--bogus'/],
+    ['a public URL with a path', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com/mcp' }, null, /origin without path, query or fragment/],
+    ['a public URL with a query', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com/?a=1' }, null, /origin without path, query or fragment/],
+    ['an http public URL off loopback', { TAPESTRY_MCP_PUBLIC_URL: 'http://mcp.example.com' }, null, /must use https:\/\//],
+    ['a public URL that is no URL', { TAPESTRY_MCP_PUBLIC_URL: 'not a url' }, null, /TAPESTRY_MCP_PUBLIC_URL must be a valid URL/],
+    ['a bad hex pubkey beside a good one', { TAPESTRY_MCP_ALLOWED_PUBKEYS: `${OWNER.pubkey},abc123` }, null, /invalid entry 'abc123'/],
+    ['a bad npub', { TAPESTRY_MCP_ALLOWED_PUBKEYS: 'npub1qqqqqqqq' }, null, /contains an invalid npub/],
+    ['a zero TTL', { TAPESTRY_MCP_ACCESS_TOKEN_TTL_SEC: '0' }, null, /TAPESTRY_MCP_ACCESS_TOKEN_TTL_SEC must be a positive number/],
+    ['a negative TTL', { TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC: '-5' }, null, /TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC must be a positive number/],
+    ['a TTL that is no number', { TAPESTRY_MCP_AUTH_CODE_TTL_SEC: 'soon' }, null, /TAPESTRY_MCP_AUTH_CODE_TTL_SEC must be a positive number/],
+    ['a port past 65535', { TAPESTRY_MCP_PORT: '70000' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
+    ['a port that is no number', { TAPESTRY_MCP_PORT: 'eighty' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
+    ['a boolean that is neither', { TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: 'maybe' }, null, /Invalid boolean value 'maybe'/],
+  ];
+  const mark = INST.mark();
+  for (const [label, env, args, re] of cases) {
+    const r = await spawnMcpExpectExit({ ...base, ...env }, args || ['--http'], 5000);
+    assert(r.code === 2 && re.test(r.stderr), `${label} must stop the server with exit 2 and ${re}; got ${show(r)}`);
+    assert(!/listening on/.test(r.stderr), `${label} must stop the server before it listens; got ${show(r.stderr)}`);
+  }
+  const sent = INST.since(mark).filter((q) => q.path.startsWith('/api/tapestry/'));
+  assert(sent.length === 0, `settings the server can't use must stop it before it calls an operation; sent ${show(sent.map((q) => q.path))}`);
 });
 
 // ── Runner ───────────────────────────────────────────────────────────────────────────────────────────────────────
