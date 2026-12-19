@@ -14,8 +14,7 @@ import {
   formatOperationResult,
   formatToolError,
 } from './mapping.js';
-import { formatWritesNote } from './config.js';
-import { buildInstructions, loadSkillMarkdown, readSkillSections } from './instructions.js';
+import { buildInstructions, formatWritesNote, loadSkillMarkdown, readSkillSections } from './instructions.js';
 
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 

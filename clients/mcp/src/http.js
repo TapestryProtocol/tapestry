@@ -23,6 +23,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createTapestryMcpFactory } from './server.js';
+import { loadHttpConfig } from './http-config.js';
 import { FileOAuthStore } from './oauth/store.js';
 import { handleMetadataRequest, protectedResourceMetadataUrl } from './oauth/metadata.js';
 import { createClientRegistry } from './oauth/clients.js';
@@ -64,11 +65,11 @@ async function resolveAllowedPubkeys(client, configuredPubkeys) {
 export async function startHttpServer({
   client,
   config,
+  http: httpCfg = loadHttpConfig(config.env, config.httpArgs),
   store: customStore,
   onWarning = (msg) => process.stderr.write(`${msg}\n`),
   onError = (err) => process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`),
 }) {
-  const httpCfg = config.http;
   const allowedPubkeys = await resolveAllowedPubkeys(client, httpCfg.allowedPubkeys);
 
   const storePath = httpCfg.storePath || path.join(client.home, 'mcp-oauth.json');

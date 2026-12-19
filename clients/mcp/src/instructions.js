@@ -122,3 +122,12 @@ export function buildInstructions({ skillMarkdown, offeredToolNames = null, writ
 
   return sections.join('\n');
 }
+
+/** The line of the instructions that says which writes are on (ADR mcp-server/0002). */
+export function formatWritesNote(phase, offeredWriteTools) {
+  if (phase === 'off') return 'Writes are disabled (TAPESTRY_MCP_WRITES=off; reads only).';
+  if (offeredWriteTools && offeredWriteTools.length > 0) {
+    return `Writes enabled (${phase}): ${offeredWriteTools.map((t) => `\`${t}\``).join(', ')}. All other writes, deletes, lifecycle and owner-only operations remain disabled.`;
+  }
+  return `Writes configured (${phase}), but none of this phase's writes are listed by this instance (reads only).`;
+}
