@@ -29,10 +29,11 @@ export const VALID_WRITE_PHASES = Object.freeze(Object.keys(WRITE_PHASES));
 
 /**
  * Resolve `TAPESTRY_MCP_WRITES` to `{ phase, allowedWrites }`.
- * Unset or empty string defaults to `off`. Any unrecognized value throws a plain error naming valid values.
+ * Unset defaults to `off`. Any other value that isn't one of the phases' own names (an empty value, or a name every
+ * object carries, such as `toString`) throws a plain error naming the valid values.
  */
 export function resolveWritePhase(raw) {
-  const value = raw === undefined || raw === null || raw === '' ? 'off' : String(raw);
+  const value = raw === undefined || raw === null ? 'off' : String(raw);
   if (!Object.prototype.hasOwnProperty.call(WRITE_PHASES, value)) {
     throw new Error(
       `Invalid TAPESTRY_MCP_WRITES value ${JSON.stringify(raw)}. Valid values: ${VALID_WRITE_PHASES.join(', ')}.`,
