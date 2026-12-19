@@ -119,6 +119,16 @@ When you make or change a node, hand your person a link to it, so they can see w
 - The link opens the node's page in the Explorer, which only the instance's owner and its admins can open.
 - Give your person one link for each node you made or changed. Never open the page yourself: you read the graph through the operations.
 
+## Answering
+
+When your person asks something the graph may hold:
+
+- Operations take nodes by tapestryKey, not by name: find the key first with `graph resolve` or `graph search`, and keep the keys each answer gives you.
+- Before you answer, follow the links of what you found with `graph walk`, so you don't miss what is connected to it.
+- Say something is not in the graph only after both `graph search` and `graph walk` found nothing.
+- Prefer one call that answers many nodes to many calls that answer one each.
+- An operation that takes `cursor` answers one page a call: pass the `cursor` it answers to get the next page.
+
 ## Answers, refusals and exit codes
 
 stdout carries only the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. Everything else goes to stderr.
@@ -131,16 +141,6 @@ stdout carries only the instance's JSON answer: `{ "success": true, "data": … 
 | 3 | failed | the instance failed, couldn't be reached, timed out (`TAPESTRY_TIMEOUT`, in seconds, 300 by default) or answered something that isn't its JSON: read stderr. A read may be tried once more. A write may have run before it failed, so read back what it would have changed before you try it again |
 
 An operation that takes `cursor` answers one page a call, with `data.cursor` for the next page, null on the last. `tapestry --all-pages <group> <operation> …` follows it to the last page and answers `{ "success": true, "pages": <n>, "data": [ … ] }`, each page's `data` in order, so the last element holds any totals. A page that is refused or fails ends the call with that page's answer and its exit code. A page that gets no answer, because the instance couldn't be reached or timed out, ends it with exit 3 and nothing on stdout. Either way the pages before it are not printed, and stderr says which page it was. A cursor the instance repeats, or more pages than `--max-pages <n>` allows (1000 by default), fails the call, exit 3, with nothing on stdout: read stderr.
-
-## Answering
-
-When your person asks something the graph may hold:
-
-- Operations take nodes by tapestryKey, not by name: find the key first with `graph resolve` or `graph search`, and keep the keys each answer gives you.
-- Before you answer, follow the links of what you found with `graph walk`, so you don't miss what is connected to it.
-- Say something is not in the graph only after both `graph search` and `graph walk` found nothing.
-- Prefer one call that answers many nodes to many calls that answer one each.
-- An operation that takes `cursor` answers one page a call: pass the `cursor` it answers to get the next page.
 
 ## The operations, by job
 
