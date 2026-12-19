@@ -95,14 +95,16 @@ export function toAnnotations(op) {
 }
 
 /**
- * Pure mapping from the instance's operations array and policy to `{ tools, byName }`.
+ * Pure mapping from the instance's operations array and policy to `{ tools, byName, missingWrites }`.
  * Throws if two distinct offered operations collide on the same normalized tool name.
  */
 export function mapOperationsToTools(operations, policy = {}) {
   const tools = [];
   const byName = new Map();
   const list = Array.isArray(operations) ? operations : [];
+  const listedKeys = new Set();
   for (const op of list) {
+    if (op && typeof op === 'object') listedKeys.add(`${op.group} ${op.name}`);
     if (!isOperationOffered(op, policy)) continue;
     const name = toolNameFor(op.group, op.name);
     if (byName.has(name)) {
@@ -118,7 +120,14 @@ export function mapOperationsToTools(operations, policy = {}) {
     });
   }
   tools.sort((a, b) => a.name.localeCompare(b.name));
-  return { tools, byName };
+  const missingWrites = [];
+  if (policy && policy.allowedWrites instanceof Set) {
+    for (const full of policy.allowedWrites) {
+      if (!listedKeys.has(full)) missingWrites.push(full);
+    }
+    missingWrites.sort();
+  }
+  return { tools, byName, missingWrites };
 }
 
 /** Convert MCP tool-call arguments to an operation input map, dropping undefined entries. */
