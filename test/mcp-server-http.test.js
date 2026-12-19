@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Streamable HTTP transport and OAuth 2.1 with NIP-07 consent — mcp-server #3.
+ * Streamable HTTP transport and OAuth 2.1 with NIP-07 consent (mcp-server #3).
  *   Story: engineering-team/stories/mcp-server/3-mcp-server-http-oauth.md
  *   ADR:   engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md
  *   Plan:  engineering-team/stories/mcp-server/3-mcp-server-http-oauth.test-plan.md
@@ -13,9 +13,17 @@
  *   F1–F4  end-to-end SDK flows (dynamic registration, CIMD HTTPS), writes gating, consent denial   [AC1, AC3, AC4, AC6; ADR 0003 D1–D5]
  *   K1–K6  audience/resource binding, tampered/unknown token, expiry, refresh rotation, code replay,
  *          hash-only 0600 store                                                                     [AC5; ADR 0003 D4, D5]
- *   R1–R7  redirect URI, PKCE S256, allowed signer, invalid consent, consent replay, expired code,
- *          registration validation                                                                  [AC3, AC4; ADR 0003 D3, D4]
- *   A1–A3  no token passthrough audit, package pins & boundaries, startup config validation         [AC1, AC6; ADR 0003 D1, D5]
+ *   R1–R7  redirect URI, PKCE S256, allowed signer, the NIP-98 approval's binding, replay, expired code,
+ *          registration validation                                                                  [AC3, AC4; ADR 0003 D3, D4, D6]
+ *   A1–A4  no token passthrough audit, package pins & boundaries, startup config validation         [AC1, AC6; ADR 0003 D1, D5]
+ *   C1–C4  consent page contents and headers, same-origin approval, approval vs instance sign-in,
+ *          pending caps and expiry                                                                  [AC4, AC5; ADR 0003 D4, D6, D7]
+ *   L1–L4  rate limits, body caps, registration bounds, grant cap                                   [AC5; ADR 0003 D3, D5, D7]
+ *   W1–W3  redirect allowlist at start-up, registration, metadata documents and authorize           [AC3; ADR 0003 D3]
+ *   G1     grants list and revoke against a running server                                         [AC5; ADR 0003 D5]
+ *   S1     FileOAuthStore passes the store contract (test/helpers/oauthStoreContract.js)            [AC5; ADR 0003 D4]
+ *   T1–T3, U1  token gates in the endpoint and the token service                                    [AC5; ADR 0003 D4, D5]
+ *   O1, D5, M3  foreign Origin, public Host only, pinned metadata document fetch                    [AC2, AC3; ADR 0003 D2, D3]
  */
 
 const fs = require('fs');
@@ -68,15 +76,27 @@ const OWNER = makeKey();
 const ADMIN = makeKey();
 const STRANGER = makeKey();
 
-function signConsentEvent(key, challenge, overrides = {}) {
+/**
+ * Sign a NIP-98 approval (kind 27235) of `body` (the exact text to be posted) for `url`, with `content` as the words.
+ * `overrides` replace any field or tag, to build each refusal case.
+ */
+function signApproval(key, { url, body, content }, overrides = {}) {
+  const tags = overrides.tags !== undefined ? overrides.tags : [
+    ['u', overrides.u !== undefined ? overrides.u : url],
+    ['method', overrides.method !== undefined ? overrides.method : 'POST'],
+    ['payload', overrides.payload !== undefined ? overrides.payload : crypto.createHash('sha256').update(body).digest('hex')],
+    ...(overrides.extraTags || []),
+  ];
   const template = {
-    kind: overrides.kind !== undefined ? overrides.kind : 22242,
+    kind: overrides.kind !== undefined ? overrides.kind : 27235,
     created_at: overrides.created_at !== undefined ? overrides.created_at : Math.floor(Date.now() / 1000),
-    tags: overrides.tags !== undefined ? overrides.tags : [['challenge', challenge]],
-    content: overrides.content !== undefined ? overrides.content : 'Tapestry authentication',
+    tags,
+    content: overrides.content !== undefined ? overrides.content : content,
   };
   return NT.finalizeEvent(template, key.sk);
 }
+
+const nostrAuth = (event) => `Nostr ${Buffer.from(JSON.stringify(event)).toString('base64')}`;
 
 function keyFile(k) {
   const f = path.join(tmp('tapestry-mcp-http-key-'), 'key');
@@ -357,7 +377,7 @@ function makeLoopbackTls() {
     '-keyout', keyPath, '-out', certPath,
     '-days', '1',
     '-subj', '/CN=127.0.0.1',
-    '-addext', 'subjectAltName=IP:127.0.0.1,DNS:localhost',
+    '-addext', 'subjectAltName=IP:127.0.0.1,DNS:localhost,DNS:cimd.invalid',
   ], { stdio: 'pipe' });
   return {
     key: fs.readFileSync(keyPath),
@@ -369,9 +389,16 @@ function makeLoopbackTls() {
 /** Start a loopback HTTPS server hosting Client ID Metadata Documents. */
 function startCimdServer(tls, redirectUri) {
   return new Promise((resolve, reject) => {
+    const hits = [];
     const server = https.createServer({ key: tls.key, cert: tls.cert }, (req, res) => {
+      hits.push(req.url);
       const addr = server.address();
       const base = `https://127.0.0.1:${addr.port}`;
+      if (req.url === '/error-with-doc.json') {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ client_id: `${base}/error-with-doc.json`, client_name: 'Error', redirect_uris: [redirectUri], token_endpoint_auth_method: 'none' }));
+        return;
+      }
       if (req.url === '/client.json') {
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=60' });
         res.end(JSON.stringify({
@@ -394,13 +421,29 @@ function startCimdServer(tls, redirectUri) {
         }));
         return;
       }
+      if (req.url === '/big.json' || req.url === '/big-chunked.json') {
+        const doc = JSON.stringify({ client_id: `${base}${req.url}`, client_name: 'Big', redirect_uris: [redirectUri], padding: 'x'.repeat(20000) });
+        res.writeHead(200, req.url === '/big.json' ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(doc) } : { 'Content-Type': 'application/json' });
+        res.end(doc);
+        return;
+      }
+      if (req.url === '/bad.json') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"client_id": UPSTREAM-SECRET-TEXT');
+        return;
+      }
+      if (req.url === '/outside.json') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ client_id: `${base}/outside.json`, client_name: 'Outside', redirect_uris: ['https://elsewhere.example/cb'], token_endpoint_auth_method: 'none' }));
+        return;
+      }
       if (req.url === '/redirect.json') {
         res.writeHead(302, { Location: `${base}/client.json` });
         res.end();
         return;
       }
       res.writeHead(404);
-      res.end('not found');
+      res.end('UPSTREAM-SECRET-TEXT not found');
     });
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
@@ -411,6 +454,7 @@ function startCimdServer(tls, redirectUri) {
         validUrl: `https://127.0.0.1:${addr.port}/client.json`,
         mismatchUrl: `https://127.0.0.1:${addr.port}/bad-mismatch.json`,
         redirectUrl: `https://127.0.0.1:${addr.port}/redirect.json`,
+        hits,
         close,
       });
     });
@@ -418,14 +462,76 @@ function startCimdServer(tls, redirectUri) {
   });
 }
 
-/** Extract hidden request_id and challenge from the HTML consent page. */
+/** Read the consent page's data block: the body to post, the words to sign and the URL. */
 function parseConsentPage(html) {
-  const reqIdMatch = html.match(/name="request_id"\s+value="([^"]+)"/i) || html.match(/data-request-id="([^"]+)"/i);
-  const chalMatch = html.match(/name="challenge"\s+value="([^"]+)"/i) || html.match(/data-challenge="([^"]+)"/i);
-  return {
-    requestId: reqIdMatch ? reqIdMatch[1] : null,
-    challenge: chalMatch ? chalMatch[1] : null,
+  const m = html.match(/<script type="application\/json" id="consent-data">([^<]*)<\/script>/);
+  if (!m) return { requestId: null, challenge: null, data: null };
+  const data = JSON.parse(m[1]);
+  return { requestId: data.body.request_id, challenge: data.body.challenge, csrf: data.body.csrf, data };
+}
+
+/** GET an authorize URL; returns status, html, parsed data and the per-request cookie it set. */
+async function openConsent(authUrl) {
+  const res = await fetch(authUrl, { redirect: 'manual' });
+  const html = await res.text();
+  const setCookie = res.headers.get('set-cookie') || '';
+  const cookie = setCookie.split(';')[0];
+  return { status: res.status, headers: res.headers, html, cookie, setCookie, ...parseConsentPage(html) };
+}
+
+/**
+ * POST an approval for `page` signed by `key`, the way the page's own script does. `opts.body` changes posted fields,
+ * `opts.event` changes the signed event, `opts.headers` changes or drops headers (null drops), `opts.rawEvent` posts a
+ * prepared event as is.
+ */
+async function approveConsent(origin, page, key, opts = {}) {
+  const body = JSON.stringify({ ...page.data.body, ...(opts.body || {}) });
+  const signedBody = opts.signedBody !== undefined ? opts.signedBody : body;
+  const event = opts.rawEvent || signApproval(key, { url: page.data.url, body: signedBody, content: page.data.content }, opts.event || {});
+  const headers = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    Origin: origin,
+    Cookie: page.cookie,
+    Authorization: nostrAuth(event),
+    ...(opts.headers || {}),
   };
+  for (const [k, v] of Object.entries(headers)) if (v === null) delete headers[k];
+  const res = await fetch(`${origin}/oauth/authorize`, { method: 'POST', headers, body, redirect: 'manual' });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* not json */ }
+  return { status: res.status, json, text, event, body };
+}
+
+/** POST a denial for `page`. */
+async function denyConsent(origin, page, opts = {}) {
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json', Origin: origin, Cookie: page.cookie, ...(opts.headers || {}) };
+  for (const [k, v] of Object.entries(headers)) if (v === null) delete headers[k];
+  const res = await fetch(`${origin}/oauth/authorize`, {
+    method: 'POST', headers, body: JSON.stringify({ request_id: page.requestId, decision: 'deny', csrf: page.csrf, ...(opts.body || {}) }),
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* not json */ }
+  return { status: res.status, json, text };
+}
+
+/** Build an authorize URL for a registered client. */
+function authorizeUrl(origin, { clientId, redirectUri = 'http://127.0.0.1:43210/callback', verifier = 'v'.repeat(43), scope = 'mcp offline_access', state = randHex(8), resource = `${origin}/mcp`, extra = {} }) {
+  const u = new URL(`${origin}/oauth/authorize`);
+  u.searchParams.set('response_type', 'code');
+  u.searchParams.set('client_id', clientId);
+  u.searchParams.set('redirect_uri', redirectUri);
+  if (scope !== null) u.searchParams.set('scope', scope);
+  u.searchParams.set('state', state);
+  u.searchParams.set('code_challenge', sha256B64u(verifier));
+  u.searchParams.set('code_challenge_method', 'S256');
+  if (resource !== null) u.searchParams.set('resource', resource);
+  for (const [k, v] of Object.entries(extra)) {
+    if (v === null) u.searchParams.delete(k); else u.searchParams.set(k, v);
+  }
+  return u;
 }
 
 /** Minimal OAuthClientProvider for driving @modelcontextprotocol/client in tests. */
@@ -509,22 +615,16 @@ async function directAuthorizeAndExchange(origin, {
   authUrl.searchParams.set('code_challenge_method', 'S256');
   if (resource !== null) authUrl.searchParams.set('resource', resource);
 
-  const pageRes = await fetch(authUrl, { redirect: 'manual' });
-  const html = await pageRes.text();
-  assert(pageRes.status === 200, `expected 200 consent page; got ${pageRes.status}: ${html}`);
-  const parsed = parseConsentPage(html);
+  const page = await openConsent(authUrl);
+  const html = page.html;
+  assert(page.status === 200, `expected 200 consent page; got ${page.status}: ${html}`);
+  const parsed = page;
   assert(parsed.requestId && parsed.challenge, `consent page must expose request_id and challenge; html=${html.slice(0, 400)}`);
 
-  const signedEvent = signConsentEvent(signerKey, parsed.challenge);
-  const approveRes = await fetch(`${origin}/oauth/authorize`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ request_id: parsed.requestId, decision: 'approve', event: signedEvent }),
-    redirect: 'manual',
-  });
-  const approveText = await approveRes.text();
-  assert(approveRes.status === 200, `expected 200 approve response; got ${approveRes.status}: ${approveText}`);
-  const approveBody = JSON.parse(approveText);
+  const approved = await approveConsent(origin, page, signerKey);
+  const signedEvent = approved.event;
+  assert(approved.status === 200, `expected 200 approve response; got ${approved.status}: ${approved.text}`);
+  const approveBody = approved.json;
   assert(typeof approveBody.redirect_to === 'string', `expected redirect_to; got ${show(approveBody)}`);
   const cbUrl = new URL(approveBody.redirect_to);
   assert(cbUrl.searchParams.get('iss') === origin, `expected iss=${origin}; got ${cbUrl.searchParams.get('iss')}`);
@@ -548,7 +648,7 @@ async function directAuthorizeAndExchange(origin, {
   });
   const tokens = await tokRes.json();
   assert(tokRes.status === 200, `expected 200 token response; got ${tokRes.status}: ${show(tokens)}`);
-  return { verifier, code, tokens, signedEvent, consentHtml: html, requestId: parsed.requestId, challenge: parsed.challenge };
+  return { verifier, code, tokens, signedEvent, consentHtml: html, requestId: parsed.requestId, challenge: parsed.challenge, page };
 }
 
 /** Raw HTTP request with custom Host header (fetch forbids overriding Host). */
@@ -743,24 +843,17 @@ test('F1: full end-to-end flow with @modelcontextprotocol/client via dynamic reg
     assert(state.lastAuthorizationUrl.searchParams.get('code_challenge_method') === 'S256', 'SDK client must use S256');
 
     // Fetch consent page and verify client name & redirect host are shown
-    const pageRes = await fetch(state.lastAuthorizationUrl, { redirect: 'manual' });
-    assert(pageRes.status === 200, `consent page returned ${pageRes.status}`);
-    const html = await pageRes.text();
+    const page = await openConsent(state.lastAuthorizationUrl);
+    assert(page.status === 200, `consent page returned ${page.status}`);
+    const html = page.html;
     assert(html.includes('SDK Dynamic Client'), 'consent page must show client_name');
     assert(html.includes('127.0.0.1:43211'), 'consent page must show redirect URI host');
-    const { requestId, challenge } = parseConsentPage(html);
-    assert(requestId && challenge, 'consent page must expose request_id and challenge');
+    assert(page.requestId && page.challenge, 'consent page must expose request_id and challenge');
 
-    // Approve with kind 22242 Nostr event signed by allowed key
-    const event = signConsentEvent(OWNER, challenge);
-    const postRes = await fetch(`${mcp.origin}/oauth/authorize`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ request_id: requestId, decision: 'approve', event }),
-    });
-    const postText = await postRes.text();
-    assert(postRes.status === 200, `approve failed: ${postRes.status} ${postText}`);
-    const { redirect_to } = JSON.parse(postText);
+    // Approve with a NIP-98 (kind 27235) event signed by the allowed key
+    const approved = await approveConsent(mcp.origin, page, OWNER);
+    assert(approved.status === 200, `approve failed: ${approved.status} ${approved.text}`);
+    const { redirect_to } = approved.json;
     const cb = new URL(redirect_to);
     assert(cb.origin + cb.pathname === redirectUri, `unexpected callback redirect: ${redirect_to}`);
     assert(cb.searchParams.get('state') === state.stateValue, 'state mismatch');
@@ -851,19 +944,12 @@ test('F2: full end-to-end flow with @modelcontextprotocol/client via HTTPS Clien
     assert(state.lastAuthorizationUrl.searchParams.get('client_id') === cimd.validUrl,
       `SDK must use clientMetadataUrl as client_id; got ${state.lastAuthorizationUrl.searchParams.get('client_id')}`);
 
-    const pageRes = await fetch(state.lastAuthorizationUrl, { redirect: 'manual' });
-    assert(pageRes.status === 200, `CIMD consent page returned ${pageRes.status}`);
-    const html = await pageRes.text();
-    assert(html.includes('CIMD Loopback Client'), 'consent page must render client_name fetched from CIMD');
-    const { requestId, challenge } = parseConsentPage(html);
-    const event = signConsentEvent(OWNER, challenge);
-    const postRes = await fetch(`${mcp.origin}/oauth/authorize`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ request_id: requestId, decision: 'approve', event }),
-    });
-    assert(postRes.status === 200, `CIMD approve failed: ${postRes.status}`);
-    const { redirect_to } = await postRes.json();
+    const page = await openConsent(state.lastAuthorizationUrl);
+    assert(page.status === 200, `CIMD consent page returned ${page.status}`);
+    assert(page.html.includes('CIMD Loopback Client'), 'consent page must render client_name fetched from CIMD');
+    const approved = await approveConsent(mcp.origin, page, OWNER);
+    assert(approved.status === 200, `CIMD approve failed: ${approved.status} ${approved.text}`);
+    const { redirect_to } = approved.json;
     await transport1.finishAuth(new URL(redirect_to).searchParams);
     await client1.close().catch(() => {});
 
@@ -886,48 +972,40 @@ test('F2: full end-to-end flow with @modelcontextprotocol/client via HTTPS Clien
   }
 });
 
-test('F3: writes stay gated by TAPESTRY_MCP_WRITES over HTTP and unoffered writes never reach the instance (AC1; ADR 0002)', async () => {
-  const { Client, StreamableHTTPClientTransport } = await loadSdk();
-  const mcp = await startMcpHttp({
+test('F3: writes over HTTP are refused at start-up, naming the open decision, and the HTTP server offers reads only (AC1; ADR 0003 owner decisions)', async () => {
+  for (const phase of ['phase-1', 'phase-2']) {
+    const r = await spawnMcpExpectExit({
+      TAPESTRY_INSTANCE: INST.url,
+      TAPESTRY_HOME: newHome(),
+      TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+      TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+      TAPESTRY_MCP_WRITES: phase,
+    });
+    assert(r.code === 2 && new RegExp(`TAPESTRY_MCP_WRITES=${phase} is refused over HTTP`).test(r.stderr) && /Decisions for the owner/.test(r.stderr),
+      `writes=${phase} over HTTP must stop the server naming the open decision; got ${show(r)}`);
+    assert(!/listening on/.test(r.stderr), 'must stop before it listens');
+  }
+  const off = await startMcpHttp({
     TAPESTRY_INSTANCE: INST.url,
     TAPESTRY_HOME: newHome(),
     TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
     TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
-    TAPESTRY_MCP_WRITES: 'phase-1',
+    TAPESTRY_MCP_WRITES: 'off',
   });
   try {
-    const reg = await registerClient(mcp.origin);
-    const { tokens } = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id });
-    const authProvider = { token: async () => tokens.access_token };
-    const client = new Client({ name: 'test-http-writes', version: '1.0.0' });
-    const transport = new StreamableHTTPClientTransport(new URL(mcp.mcpUrl), { authProvider });
-    try {
-      await client.connect(transport);
-      const { tools } = await client.listTools();
-      const names = tools.map((t) => t.name).sort();
-      assert(JSON.stringify(names) === JSON.stringify(['graph_add_relationship', 'graph_create_element', 'graph_read_thing']),
-        `phase-1 HTTP tools mismatch: ${show(names)}`);
-
-      const createRes = await client.callTool({ name: 'graph_create_element', arguments: { concept: 'c1', name: 'E1' } });
-      assert(!createRes.isError && JSON.parse(createRes.content[0].text).data.outcome === 'created',
-        `phase-1 write should succeed over HTTP; got ${show(createRes)}`);
-
-      // Unoffered phase-2 / delete / owner-only writes must fail locally without reaching instance
-      const mark = INST.mark();
-      const updBefore = await runsOf(INST, 'graph update-node');
-      const delBefore = await runsOf(INST, 'graph delete-node');
-      for (const blocked of ['graph_update_node', 'graph_delete_node', 'lifecycle_owner_thing']) {
-        const res = await client.callTool({ name: blocked, arguments: { node: 'n1' } });
-        assert(res.isError === true, `unoffered ${blocked} must return isError: true; got ${show(res)}`);
-      }
-      assert(INST.since(mark).length === 0, `unoffered HTTP tool calls must not contact instance; sent ${show(INST.since(mark))}`);
-      assert((await runsOf(INST, 'graph update-node')) === updBefore, 'update-node must not run');
-      assert((await runsOf(INST, 'graph delete-node')) === delBefore, 'delete-node must not run');
-    } finally {
-      await client.close();
-    }
+    const reg = await registerClient(off.origin);
+    const { tokens } = await directAuthorizeAndExchange(off.origin, { clientId: reg.data.client_id });
+    const mark = INST.mark();
+    const res = await fetch(off.mcpUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokens.access_token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'graph_create_element', arguments: { concept: 'c1', name: 'E1' } } }),
+    });
+    const text = await res.text();
+    assert(res.status === 200 && /tool-not-offered/.test(text), `a write over HTTP must be refused as not offered; got ${res.status} ${text}`);
+    assert(!INST.since(mark).some((q) => /create-element/.test(q.path)), 'a refused write must not reach the instance');
   } finally {
-    await mcp.close();
+    await off.close();
   }
 });
 
@@ -950,15 +1028,10 @@ test('F4: consent denial redirects with error=access_denied, state and iss witho
     authUrl.searchParams.set('code_challenge_method', 'S256');
     authUrl.searchParams.set('resource', mcp.mcpUrl);
 
-    const page = await fetch(authUrl, { redirect: 'manual' });
-    const { requestId } = parseConsentPage(await page.text());
-    const denyRes = await fetch(`${mcp.origin}/oauth/authorize`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ request_id: requestId, decision: 'deny' }),
-    });
-    assert(denyRes.status === 200, `expected 200 deny JSON; got ${denyRes.status}`);
-    const { redirect_to } = await denyRes.json();
+    const page = await openConsent(authUrl);
+    const denied = await denyConsent(mcp.origin, page);
+    assert(denied.status === 200, `expected 200 deny JSON; got ${denied.status} ${denied.text}`);
+    const { redirect_to } = denied.json;
     const cb = new URL(redirect_to);
     assert(cb.searchParams.get('error') === 'access_denied', `expected access_denied; got ${redirect_to}`);
     assert(cb.searchParams.get('state') === 'deny-state-1', 'state must round-trip on deny');
@@ -990,7 +1063,7 @@ test('K1: token audience binding refuses wrong resource, token from second serve
   try {
     const regA = await registerClient(mcpA.origin);
 
-    // (a) Wrong resource on /oauth/authorize -> redirect with error=invalid_target & iss
+    // (a) Wrong resource on /oauth/authorize -> 400 page, no redirect (M4)
     const badResUrl = new URL(`${mcpA.origin}/oauth/authorize`);
     badResUrl.searchParams.set('response_type', 'code');
     badResUrl.searchParams.set('client_id', regA.data.client_id);
@@ -1000,10 +1073,8 @@ test('K1: token audience binding refuses wrong resource, token from second serve
     badResUrl.searchParams.set('code_challenge_method', 'S256');
     badResUrl.searchParams.set('resource', 'https://other.example/mcp');
     const badAuth = await fetch(badResUrl, { redirect: 'manual' });
-    assert(badAuth.status === 302, `wrong resource on authorize should redirect with invalid_target; got ${badAuth.status}`);
-    const badLoc = new URL(badAuth.headers.get('location'));
-    assert(badLoc.searchParams.get('error') === 'invalid_target', `expected invalid_target; got ${badLoc}`);
-    assert(badLoc.searchParams.get('iss') === mcpA.origin, 'iss required on error redirect');
+    assert(badAuth.status === 400 && !badAuth.headers.get('location'), `wrong resource on authorize must be refused on a page, not redirected; got ${badAuth.status}`);
+    assert(/must be/.test(await badAuth.text()), 'the page must say which resource is expected');
 
     // Mint a valid token on Server A (written to sharedStore with resource = mcpA.mcpUrl)
     const { tokens: tokA } = await directAuthorizeAndExchange(mcpA.origin, { clientId: regA.data.client_id });
@@ -1248,9 +1319,10 @@ test('K6: OAuth store file is mode 0600 (dir 0700) and stores zero plaintext cod
     assert(!raw.includes(signedEvent.id), 'store file must NOT contain plaintext consent event id');
     // Verify hashes ARE persisted
     const parsed = JSON.parse(raw);
-    assert(parsed.version === 1, `expected store version 1; got ${show(parsed.version)}`);
+    assert(parsed.version === 2, `expected store version 2; got ${show(parsed.version)}`);
     assert(Object.keys(parsed.accessTokens || {}).length >= 1, 'expected hashed access token in store');
-    assert(Object.keys(parsed.refreshTokens || {}).length >= 1, 'expected hashed refresh token in store');
+    const grants = Object.values(parsed.grants || {});
+    assert(grants.length === 1 && /^[0-9a-f]{64}$/.test(grants[0].refreshHash), `expected one grant holding a hashed refresh token; got ${show(grants)}`);
   } finally {
     await mcp.close();
   }
@@ -1302,7 +1374,7 @@ test('R2: missing or plain PKCE on authorize and wrong code_verifier on token ar
     const redirectUri = 'http://127.0.0.1:43210/callback';
     const reg = await registerClient(mcp.origin, { redirect_uris: [redirectUri] });
 
-    // Missing code_challenge, missing method, and plain method -> 302 error=invalid_request with iss
+    // Missing code_challenge, missing method, and plain method -> 400 page, never a redirect (M4)
     const badPkceParams = [
       {},
       { code_challenge: sha256B64u('f'.repeat(43)) },
@@ -1317,10 +1389,7 @@ test('R2: missing or plain PKCE on authorize and wrong code_verifier on token ar
       u.searchParams.set('resource', mcp.mcpUrl);
       for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v);
       const r = await fetch(u, { redirect: 'manual' });
-      assert(r.status === 302, `bad PKCE (${show(extra)}) must redirect with error; got ${r.status}`);
-      const loc = new URL(r.headers.get('location'));
-      assert(loc.searchParams.get('error') === 'invalid_request', `expected invalid_request; got ${loc}`);
-      assert(loc.searchParams.get('iss') === mcp.origin, 'iss required on error redirect');
+      assert(r.status === 400 && !r.headers.get('location'), `bad PKCE (${show(extra)}) must be refused on a page, not redirected; got ${r.status}`);
     }
 
     // Valid authorize, then WRONG code_verifier at /oauth/token -> 400 invalid_grant
@@ -1334,14 +1403,8 @@ test('R2: missing or plain PKCE on authorize and wrong code_verifier on token ar
     authUrl.searchParams.set('code_challenge_method', 'S256');
     authUrl.searchParams.set('resource', mcp.mcpUrl);
 
-    const page = await fetch(authUrl, { redirect: 'manual' });
-    const { requestId, challenge } = parseConsentPage(await page.text());
-    const approve = await fetch(`${mcp.origin}/oauth/authorize`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ request_id: requestId, decision: 'approve', event: signConsentEvent(OWNER, challenge) }),
-    });
-    const code = new URL((await approve.json()).redirect_to).searchParams.get('code');
+    const approve = await approveConsent(mcp.origin, await openConsent(authUrl), OWNER);
+    const code = new URL(approve.json.redirect_to).searchParams.get('code');
 
     const badTok = await fetch(`${mcp.origin}/oauth/token`, {
       method: 'POST',
@@ -1379,74 +1442,75 @@ test('R3: consent signed by a Nostr key not in TAPESTRY_MCP_ALLOWED_PUBKEYS is r
     u.searchParams.set('code_challenge_method', 'S256');
     u.searchParams.set('resource', mcp.mcpUrl);
 
-    const page = await fetch(u, { redirect: 'manual' });
-    const { requestId, challenge } = parseConsentPage(await page.text());
-    const badKeyEvent = signConsentEvent(STRANGER, challenge);
-    const res = await fetch(`${mcp.origin}/oauth/authorize`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ request_id: requestId, decision: 'approve', event: badKeyEvent }),
-    });
+    const res = await approveConsent(mcp.origin, await openConsent(u), STRANGER);
     assert(res.status === 403, `non-allowed signer pubkey must be refused 403; got ${res.status}`);
-    const body = await res.json();
+    const body = res.json;
     assert(!body.redirect_to || !String(body.redirect_to).includes('code='), 'must not issue a code for non-allowed pubkey');
   } finally {
     await mcp.close();
   }
 });
 
-test('R4: malformed consent events (bad signature, wrong kind, wrong challenge, wrong content, stale timestamp) are refused (AC4)', async () => {
+test('R4: approval events that are not bound to this request, client, redirect, URL, body, words and time are refused, each alone (AC4; ADR 0003 D4)', async () => {
   const mcp = await startMcpHttp({
     TAPESTRY_INSTANCE: INST.url,
     TAPESTRY_HOME: newHome(),
     TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
     TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+    TAPESTRY_MCP_RATE_LIMITS: 'consent=500,authorize=500',
   });
   try {
     const reg = await registerClient(mcp.origin);
-    const getPending = async () => {
-      const u = new URL(`${mcp.origin}/oauth/authorize`);
-      u.searchParams.set('response_type', 'code');
-      u.searchParams.set('client_id', reg.data.client_id);
-      u.searchParams.set('redirect_uri', 'http://127.0.0.1:43210/callback');
-      u.searchParams.set('code_challenge', sha256B64u('h'.repeat(43)));
-      u.searchParams.set('code_challenge_method', 'S256');
-      u.searchParams.set('resource', mcp.mcpUrl);
-      const page = await fetch(u, { redirect: 'manual' });
-      return parseConsentPage(await page.text());
-    };
-
-    const p1 = await getPending();
-    const badSig = signConsentEvent(OWNER, p1.challenge);
-    badSig.sig = (badSig.sig[0] === '0' ? '1' : '0') + badSig.sig.slice(1);
-
+    const fresh = () => openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
+    const now = Math.floor(Date.now() / 1000);
     const cases = [
-      ['bad-sig', p1.requestId, badSig],
-      ['wrong-kind', (await getPending()).requestId, signConsentEvent(OWNER, 'ignored', { kind: 1 })],
-      ['wrong-challenge', (await getPending()).requestId, signConsentEvent(OWNER, 'not-the-challenge')],
-      ['wrong-content', (await getPending()).requestId, null],
-      ['stale-timestamp', (await getPending()).requestId, null],
+      ['bad signature', async (page) => {
+        const ev = signApproval(OWNER, { url: page.data.url, body: JSON.stringify(page.data.body), content: page.data.content });
+        ev.sig = (ev.sig[0] === '0' ? '1' : '0') + ev.sig.slice(1);
+        return approveConsent(mcp.origin, page, OWNER, { rawEvent: ev });
+      }],
+      ['kind 22242 (the sign-in kind)', (page) => approveConsent(mcp.origin, page, OWNER, { event: { kind: 22242 } })],
+      ['kind 1', (page) => approveConsent(mcp.origin, page, OWNER, { event: { kind: 1 } })],
+      ['a challenge tag added', (page) => approveConsent(mcp.origin, page, OWNER, { event: { extraTags: [['challenge', page.challenge]] } })],
+      ['u for another server', (page) => approveConsent(mcp.origin, page, OWNER, { event: { u: 'https://evil.example/oauth/authorize' } })],
+      ['u for another path', (page) => approveConsent(mcp.origin, page, OWNER, { event: { u: `${mcp.origin}/oauth/token` } })],
+      ['two u tags', (page) => approveConsent(mcp.origin, page, OWNER, { event: { extraTags: [['u', page.data.url]] } })],
+      ['method GET', (page) => approveConsent(mcp.origin, page, OWNER, { event: { method: 'GET' } })],
+      ['payload of another body', (page) => approveConsent(mcp.origin, page, OWNER, { signedBody: '{"other":1}' })],
+      ['no payload tag', (page) => approveConsent(mcp.origin, page, OWNER, { event: { tags: [['u', page.data.url], ['method', 'POST']] } })],
+      ['other words', (page) => approveConsent(mcp.origin, page, OWNER, { event: { content: 'Tapestry authentication' } })],
+      ['signed 2 minutes ago', (page) => approveConsent(mcp.origin, page, OWNER, { event: { created_at: now - 120 } })],
+      ['signed 2 minutes ahead', (page) => approveConsent(mcp.origin, page, OWNER, { event: { created_at: now + 120 } })],
+      ['body for another challenge', (page) => approveConsent(mcp.origin, page, OWNER, { body: { challenge: 'f'.repeat(64) } })],
+      ['body for another client', (page) => approveConsent(mcp.origin, page, OWNER, { body: { client_id: 'mcp_client_other' } })],
+      ['body for another redirect', (page) => approveConsent(mcp.origin, page, OWNER, { body: { redirect_uri: 'https://evil.example/cb' } })],
+      ['body for another scope', (page) => approveConsent(mcp.origin, page, OWNER, { body: { scope: 'mcp' } })],
+      ['body for another resource', (page) => approveConsent(mcp.origin, page, OWNER, { body: { resource: 'https://evil.example/mcp' } })],
+      ['no Authorization header', (page) => approveConsent(mcp.origin, page, OWNER, { headers: { Authorization: null } })],
+      ['event in the body instead of the header', async (page) => {
+        const ev = signApproval(OWNER, { url: page.data.url, body: JSON.stringify(page.data.body), content: page.data.content });
+        return approveConsent(mcp.origin, page, OWNER, { body: { event: ev }, headers: { Authorization: null } });
+      }],
     ];
-    // Fill exact challenge for wrong-content and stale-timestamp so only those fields fail
-    const pContent = await getPending();
-    cases[3] = ['wrong-content', pContent.requestId, signConsentEvent(OWNER, pContent.challenge, { content: 'wrong text' })];
-    const pStale = await getPending();
-    cases[4] = ['stale-timestamp', pStale.requestId, signConsentEvent(OWNER, pStale.challenge, { created_at: Math.floor(Date.now() / 1000) - 3600 })];
-
-    for (const [label, requestId, event] of cases) {
-      const res = await fetch(`${mcp.origin}/oauth/authorize`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ request_id: requestId, decision: 'approve', event }),
-      });
-      assert(res.status === 400 || res.status === 403, `${label}: expected 400/403; got ${res.status}`);
+    for (const [label, run] of cases) {
+      const page = await fresh();
+      assert(page.status === 200, `${label}: consent page failed ${page.status}`);
+      const res = await run(page);
+      assert(res.status === 400 || res.status === 403, `${label}: expected 400/403; got ${res.status} ${res.text}`);
+      assert(!(res.json && res.json.redirect_to), `${label}: no redirect_to may be issued`);
+      // The request is used up by the attempt: the right signature cannot follow on the same request.
+      const after = await approveConsent(mcp.origin, page, OWNER);
+      assert(after.status === 400, `${label}: the request must be spent after one attempt; got ${after.status}`);
     }
+    // And the right event on a fresh request works, so each refusal above is that one field.
+    const ok = await approveConsent(mcp.origin, await fresh(), OWNER);
+    assert(ok.status === 200 && /code=/.test(ok.json.redirect_to), `a well-formed approval must pass; got ${ok.status} ${ok.text}`);
   } finally {
     await mcp.close();
   }
 });
 
-test('R5: replaying a previously accepted consent signature is refused (same request and new request) (AC4; ADR 0003 D4)', async () => {
+test('R5: a signed approval is single use: replay on the same or a new request is refused, and parallel posts of one signature yield one code (AC4; ADR 0003 D4)', async () => {
   const mcp = await startMcpHttp({
     TAPESTRY_INSTANCE: INST.url,
     TAPESTRY_HOME: newHome(),
@@ -1455,34 +1519,22 @@ test('R5: replaying a previously accepted consent signature is refused (same req
   });
   try {
     const reg = await registerClient(mcp.origin);
-    const { signedEvent, requestId } = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id });
+    const { signedEvent, page } = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id });
 
-    // Replay against the same request_id
-    const rSame = await fetch(`${mcp.origin}/oauth/authorize`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ request_id: requestId, decision: 'approve', event: signedEvent }),
-    });
+    const rSame = await approveConsent(mcp.origin, page, OWNER, { rawEvent: signedEvent });
     assert(rSame.status === 400 || rSame.status === 403, `replaying consent on same request_id must fail; got ${rSame.status}`);
 
-    // Replay exact signed event against a fresh authorize request
-    const u = new URL(`${mcp.origin}/oauth/authorize`);
-    u.searchParams.set('response_type', 'code');
-    u.searchParams.set('client_id', reg.data.client_id);
-    u.searchParams.set('redirect_uri', 'http://127.0.0.1:43210/callback');
-    u.searchParams.set('code_challenge', sha256B64u('i'.repeat(43)));
-    u.searchParams.set('code_challenge_method', 'S256');
-    u.searchParams.set('resource', mcp.mcpUrl);
-    const page2 = await fetch(u, { redirect: 'manual' });
-    const parsed2 = parseConsentPage(await page2.text());
-    assert(parsed2.challenge !== signedEvent.tags[0][1], 'each authorize request must issue a fresh unique challenge');
-
-    const rFresh = await fetch(`${mcp.origin}/oauth/authorize`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ request_id: parsed2.requestId, decision: 'approve', event: signedEvent }),
-    });
+    const page2 = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
+    assert(page2.challenge !== page.challenge, 'each authorize request must issue a fresh unique challenge');
+    const rFresh = await approveConsent(mcp.origin, page2, OWNER, { rawEvent: signedEvent, body: page.data.body });
     assert(rFresh.status === 400 || rFresh.status === 403, `replaying consent on new request must fail; got ${rFresh.status}`);
+
+    const page3 = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
+    const body = JSON.stringify(page3.data.body);
+    const ev = signApproval(OWNER, { url: page3.data.url, body, content: page3.data.content });
+    const results = await Promise.all(Array.from({ length: 10 }, () => approveConsent(mcp.origin, page3, OWNER, { rawEvent: ev })));
+    const codes = results.filter((r) => r.status === 200);
+    assert(codes.length === 1, `ten parallel posts of one approval must give one code; got ${show(results.map((r) => r.status))}`);
   } finally {
     await mcp.close();
   }
@@ -1507,14 +1559,8 @@ test('R6: expired authorization code is refused with 400 invalid_grant (AC5; ADR
     u.searchParams.set('code_challenge', sha256B64u(verifier));
     u.searchParams.set('code_challenge_method', 'S256');
     u.searchParams.set('resource', mcp.mcpUrl);
-    const page = await fetch(u, { redirect: 'manual' });
-    const { requestId, challenge } = parseConsentPage(await page.text());
-    const approve = await fetch(`${mcp.origin}/oauth/authorize`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ request_id: requestId, decision: 'approve', event: signConsentEvent(OWNER, challenge) }),
-    });
-    const code = new URL((await approve.json()).redirect_to).searchParams.get('code');
+    const approve = await approveConsent(mcp.origin, await openConsent(u), OWNER);
+    const code = new URL(approve.json.redirect_to).searchParams.get('code');
 
     await sleep(1250);
     const tokRes = await fetch(`${mcp.origin}/oauth/token`, {
@@ -1663,6 +1709,12 @@ test('A4: every HTTP start-up setting the server cannot use stops it before it l
     ['a port in exponent form', { TAPESTRY_MCP_PORT: '1e3' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
     ['a port in hex', { TAPESTRY_MCP_PORT: '0x50' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
     ['a boolean that is neither', { TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: 'maybe' }, null, /Invalid boolean value 'maybe'/],
+    ['writes over HTTP', { TAPESTRY_MCP_WRITES: 'phase-1' }, null, /TAPESTRY_MCP_WRITES=phase-1 is refused over HTTP/],
+    ['a public URL with no redirect allowlist', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com' }, null, /requires TAPESTRY_MCP_ALLOWED_REDIRECT_URIS/],
+    ['a redirect allowlist entry that is no redirect', { TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'javascript:alert(1)' }, null, /invalid redirect URI/],
+    ['a rate limit for no route', { TAPESTRY_MCP_RATE_LIMITS: 'everything=5' }, null, /TAPESTRY_MCP_RATE_LIMITS: unknown route 'everything'/],
+    ['a zero rate limit', { TAPESTRY_MCP_RATE_LIMITS: 'token=0' }, null, /TAPESTRY_MCP_RATE_LIMITS token must be a whole number of at least 1/],
+    ['a store cap that is no number', { TAPESTRY_MCP_MAX_CLIENTS: 'many' }, null, /TAPESTRY_MCP_MAX_CLIENTS must be a whole number of at least 1/],
   ];
   const mark = INST.mark();
   for (const [label, env, args, re] of cases) {
@@ -1672,6 +1724,592 @@ test('A4: every HTTP start-up setting the server cannot use stops it before it l
   }
   const sent = INST.since(mark).filter((q) => q.path.startsWith('/api/tapestry/'));
   assert(sent.length === 0, `settings the server can't use must stop it before it calls an operation; sent ${show(sent.map((q) => q.path))}`);
+});
+
+// ── Fixes from the security review: consent binding, same-origin approval, the page, limits, redirects,
+//    revocation, the store contract, and the gates no test held (ADR 0003; test plan "Security review fixes") ────
+
+async function tokenPost(origin, params) {
+  const res = await fetch(`${origin}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(params).toString(),
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* not json */ }
+  return { status: res.status, json, text, headers: res.headers };
+}
+
+const mcpPost = (mcp, token, extraHeaders = {}) => fetch(mcp.mcpUrl, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...extraHeaders },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+});
+
+const baseEnv = (extra = {}) => ({
+  TAPESTRY_INSTANCE: INST.url,
+  TAPESTRY_HOME: newHome(),
+  TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+  TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+  ...extra,
+});
+
+test('C1: the consent page says what is granted (graph, read only, tool count), marks the name unverified, shows the whole redirect, escapes, and forbids framing (M2; ADR 0003 D4)', async () => {
+  const mcp = await startMcpHttp(baseEnv());
+  try {
+    const evilName = '<img src=x onerror=alert(1)>"Claude"';
+    const reg = await registerClient(mcp.origin, { client_name: evilName, redirect_uris: ['https://xn--clude-jua.ai/cb', 'com.example.app://claude.ai/cb'] });
+    assert(reg.status === 201, `register failed ${reg.status} ${show(reg.data)}`);
+    const page = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id, redirectUri: 'https://xn--clude-jua.ai/cb' }));
+    assert(page.status === 200, `page failed ${page.status}`);
+    const { html, data } = page;
+    assert(!html.includes('<img src=x'), 'the client name must be escaped');
+    assert(html.includes('&lt;img src=x onerror=alert(1)&gt;'), 'the escaped name must be shown');
+    assert(/name given by the client, not verified/.test(html), 'the page must mark the name as not verified');
+    assert(html.includes(INST.url), 'the page must name the graph (the instance)');
+    assert(/Read only, through <strong>1<\/strong> tool\. No writes\./.test(html), `the page must say read only and the tool count; got ${html.match(/Access<\/dt><dd>[^<]*<strong>[^<]*<\/strong>[^<]*/)}`);
+    assert(html.includes('<dt>Sends you back to</dt><dd><code>https://xn--clude-jua.ai/cb</code></dd>') && html.includes('Host: <code>xn--clude-jua.ai</code>'), 'the redirect must be shown whole in its own row, host in punycode');
+    assert(/name not verified/.test(data.content) && data.content.includes('read only') && data.content.includes('1 tool ')
+      && data.content.includes(INST.url) && data.content.includes('https://xn--clude-jua.ai/cb') && data.content.includes(mcp.origin),
+      `the words to sign must say all of it; got ${show(data.content)}`);
+    const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    assert(html.includes(`<code id="grant-text">${esc(data.content)}</code>`), 'the page must show the exact words the signer is asked to sign');
+    const csp = page.headers.get('content-security-policy') || '';
+    assert(page.headers.get('x-frame-options') === 'DENY' && /frame-ancestors 'none'/.test(csp), 'the page must forbid framing');
+    assert(/script-src 'nonce-[^']+'/.test(csp) && !/script-src[^;]*unsafe-inline/.test(csp), `scripts must run by nonce only; got ${csp}`);
+    assert(/HttpOnly/.test(page.setCookie) && /SameSite=Strict/.test(page.setCookie) && /Path=\/oauth\/authorize/.test(page.setCookie),
+      `the per-request cookie must be HttpOnly, SameSite=Strict, scoped; got ${page.setCookie}`);
+
+    const app = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id, redirectUri: 'com.example.app://claude.ai/cb' }));
+    assert(/an app on this device, not a web address/.test(app.html), 'a custom-scheme redirect must be shown as an app, not as the host it names');
+
+    const userinfo = await registerClient(mcp.origin, { redirect_uris: ['https://claude.ai@attacker.example/cb'] });
+    assert(userinfo.status === 400 && userinfo.data.error === 'invalid_redirect_uri', `a redirect with user info must be refused; got ${userinfo.status}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('C2: the approval POST is same-origin only: Origin, the per-request token in body and cookie, JSON only; deny too (H1, finding 6)', async () => {
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_RATE_LIMITS: 'consent=500,authorize=500' }));
+  try {
+    const reg = await registerClient(mcp.origin);
+    const fresh = () => openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
+    const cases = [
+      ['no Origin', (p) => approveConsent(mcp.origin, p, OWNER, { headers: { Origin: null } })],
+      ['another Origin', (p) => approveConsent(mcp.origin, p, OWNER, { headers: { Origin: 'https://attacker.example' } })],
+      ['Origin null', (p) => approveConsent(mcp.origin, p, OWNER, { headers: { Origin: 'null' } })],
+      ['no cookie', (p) => approveConsent(mcp.origin, p, OWNER, { headers: { Cookie: null } })],
+      ['wrong cookie', (p) => approveConsent(mcp.origin, p, OWNER, { headers: { Cookie: `${p.cookie.split('=')[0]}=${'0'.repeat(48)}` } })],
+      ['wrong body token', (p) => approveConsent(mcp.origin, p, OWNER, { body: { csrf: '0'.repeat(48) } })],
+      ['deny with no Origin', (p) => denyConsent(mcp.origin, p, { headers: { Origin: null } })],
+      ['deny with no cookie', (p) => denyConsent(mcp.origin, p, { headers: { Cookie: null } })],
+    ];
+    for (const [label, run] of cases) {
+      const page = await fresh();
+      const res = await run(page);
+      assert(res.status === 403 && res.json && res.json.error === 'access_denied', `${label}: expected 403 access_denied; got ${res.status} ${res.text}`);
+      const ok = await approveConsent(mcp.origin, page, OWNER);
+      assert(ok.status === 200, `${label}: a refused cross-site post must not use up the request; got ${ok.status} ${ok.text}`);
+    }
+    const page = await fresh();
+    const form = await fetch(`${mcp.origin}/oauth/authorize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: mcp.origin, Cookie: page.cookie },
+      body: new URLSearchParams({ request_id: page.requestId, decision: 'approve', csrf: page.csrf }).toString(),
+    });
+    assert(form.status === 400, `a form post must be refused; got ${form.status}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('C3: an approval never passes as the instance\'s sign-in, and the instance\'s sign-in event never passes as an approval (H1)', async () => {
+  const mcp = await startMcpHttp(baseEnv());
+  try {
+    const reg = await registerClient(mcp.origin);
+    const { signedEvent, page } = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id });
+    assert(!signedEvent.tags.some((t) => t[0] === 'challenge'), 'an approval must carry no challenge tag');
+
+    // The instance's own login handler, given every string the approval carries as its issued challenge.
+    const auth = require(path.join(ROOT, 'src/middleware/auth.js'));
+    const candidates = [page.challenge, page.requestId, page.csrf, ...signedEvent.tags.map((t) => t[1]), signedEvent.content];
+    for (const challenge of candidates) {
+      let answer = null;
+      let regenerated = false;
+      const req = {
+        body: { event: signedEvent },
+        session: {
+          pendingAuth: { pubkey: OWNER.pubkey, challenge },
+          regenerate(cb) { regenerated = true; cb(); },
+          save(cb) { cb(); },
+        },
+      };
+      const res = { status() { return this; }, json(b) { answer = b; return this; } };
+      await auth.handleAuthLogin(req, res);
+      assert(answer && answer.success === false && !regenerated, `an approval must not sign in to the instance (challenge ${challenge}); got ${show(answer)}`);
+    }
+
+    // The instance's sign-in event, made over this request's own challenge, posted as an approval.
+    const nowSec = Math.floor(Date.now() / 1000);
+    for (const kind of [22242, 27235]) {
+      const fresh = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
+      const login = NT.finalizeEvent({ kind, created_at: nowSec, tags: [['challenge', fresh.challenge]], content: 'Tapestry authentication' }, OWNER.sk);
+      const res = await approveConsent(mcp.origin, fresh, OWNER, { rawEvent: login });
+      assert(res.status === 400, `a kind ${kind} sign-in event must not pass as an approval; got ${res.status} ${res.text}`);
+    }
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('C4: pending authorization requests expire and are capped (H2)', async () => {
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_CHALLENGE_TTL_SEC: '1', TAPESTRY_MCP_MAX_PENDING: '3' }));
+  try {
+    const reg = await registerClient(mcp.origin);
+    const page = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
+    await sleep(1300);
+    const late = await approveConsent(mcp.origin, page, OWNER);
+    assert(late.status === 400, `an approval after the request expired must be refused; got ${late.status} ${late.text}`);
+    for (let i = 0; i < 3; i += 1) {
+      const p = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
+      assert(p.status === 200, `pending ${i + 1} of 3 must open; got ${p.status}`);
+    }
+    const full = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
+    assert(full.status === 503 && /Too many sign-ins are waiting/.test(full.html), `the fourth pending request must be refused at the cap; got ${full.status}`);
+    await sleep(1300);
+    const again = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
+    assert(again.status === 200, `expired requests must free their places; got ${again.status}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('L1: register, authorize, consent and token are rate limited without trusting forwarded headers (H2)', async () => {
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_RATE_LIMITS: 'register=3,authorize=3,consent=3,token=3' }));
+  try {
+    const regs = [];
+    for (let i = 0; i < 4; i += 1) {
+      const res = await fetch(`${mcp.origin}/oauth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.0.${i}`, 'X-Real-IP': `10.0.1.${i}` },
+        body: JSON.stringify({ client_name: 'R', redirect_uris: ['http://127.0.0.1:43210/callback'] }),
+      });
+      regs.push({ status: res.status, retry: res.headers.get('retry-after'), body: await res.json() });
+    }
+    assert(regs.slice(0, 3).every((r) => r.status === 201) && regs[3].status === 429 && Number(regs[3].retry) >= 1,
+      `the fourth registration must get 429 with Retry-After, forwarded headers or not; got ${show(regs.map((r) => [r.status, r.retry]))}`);
+    const clientId = regs[0].body.client_id;
+    const pages = [];
+    for (let i = 0; i < 4; i += 1) pages.push(await openConsent(authorizeUrl(mcp.origin, { clientId })));
+    assert(pages.slice(0, 3).every((p) => p.status === 200) && pages[3].status === 429, `the fourth authorize must get 429; got ${show(pages.map((p) => p.status))}`);
+    const posts = [];
+    for (let i = 0; i < 4; i += 1) posts.push((await approveConsent(mcp.origin, pages[Math.min(i, 2)], OWNER)).status);
+    assert(posts[3] === 429, `the fourth approval post must get 429; got ${show(posts)}`);
+    const toks = [];
+    for (let i = 0; i < 4; i += 1) toks.push((await tokenPost(mcp.origin, { grant_type: 'authorization_code', code: 'x', client_id: clientId })).status);
+    assert(toks.slice(0, 3).every((st) => st === 400) && toks[3] === 429, `the fourth token request must get 429; got ${show(toks)}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('L2: every POST body is capped: 16 KiB on the OAuth routes, 1 MiB on /mcp (H2)', async () => {
+  const mcp = await startMcpHttp(baseEnv());
+  try {
+    const big = (n) => 'x'.repeat(n);
+    const reg = await fetch(`${mcp.origin}/oauth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: 'B', redirect_uris: ['http://127.0.0.1:1/cb'], pad: big(20000) }) });
+    assert(reg.status === 413, `a 20 KB registration must get 413; got ${reg.status}`);
+    const tok = await fetch(`${mcp.origin}/oauth/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `grant_type=authorization_code&code=${big(20000)}` });
+    assert(tok.status === 413, `a 20 KB token request must get 413; got ${tok.status}`);
+    const consent = await fetch(`${mcp.origin}/oauth/authorize`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: mcp.origin }, body: JSON.stringify({ decision: 'deny', pad: big(20000) }) });
+    assert(consent.status === 413, `a 20 KB approval post must get 413; got ${consent.status}`);
+    const mcpBig = await fetch(mcp.mcpUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: big(2 * 1024 * 1024) });
+    assert(mcpBig.status === 413, `a 2 MB /mcp post must get 413; got ${mcpBig.status}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('L3: registration is bounded: content type, redirect count, name length, grant and response types, the client cap (H2; RFC 7591)', async () => {
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_MAX_CLIENTS: '3' }));
+  try {
+    const ct = await fetch(`${mcp.origin}/oauth/register`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:43210/callback'] }) });
+    assert(ct.status === 400, `a registration not sent as JSON must get 400, even when its body is valid JSON; got ${ct.status}`);
+    const six = await registerClient(mcp.origin, { redirect_uris: Array.from({ length: 6 }, (_, i) => `http://127.0.0.1:${40000 + i}/cb`) });
+    assert(six.status === 400 && six.data.error === 'invalid_redirect_uri', `six redirects must be refused; got ${six.status}`);
+    const longName = await registerClient(mcp.origin, { client_name: 'n'.repeat(201) });
+    assert(longName.status === 400 && longName.data.error === 'invalid_client_metadata', `a 201-character name must be refused; got ${longName.status}`);
+    const grant = await registerClient(mcp.origin, { grant_types: ['client_credentials'] });
+    assert(grant.status === 400 && grant.data.error === 'invalid_client_metadata', `client_credentials must be refused; got ${grant.status}`);
+    const rtype = await registerClient(mcp.origin, { response_types: ['token'] });
+    assert(rtype.status === 400 && rtype.data.error === 'invalid_client_metadata', `response_types token must be refused; got ${rtype.status}`);
+    const httpRemote = await registerClient(mcp.origin, { redirect_uris: ['http://evil.example/cb'] });
+    assert(httpRemote.status === 400 && httpRemote.data.error === 'invalid_redirect_uri', `http off loopback must be refused; got ${httpRemote.status}`);
+    const ok = [];
+    for (let i = 0; i < 4; i += 1) ok.push((await registerClient(mcp.origin)).status);
+    assert(JSON.stringify(ok) === JSON.stringify([201, 201, 201, 503]), `the fourth client past a cap of 3 must get 503; got ${show(ok)}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('W1: on a public URL the server will not start without an exact redirect allowlist, and refuses bad entries (ruling 2)', async () => {
+  const base = { TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: OWNER_KEY_FILE, TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.test' };
+  const cases = [
+    ['no allowlist', {}, /requires TAPESTRY_MCP_ALLOWED_REDIRECT_URIS/],
+    ['a wildcard host', { TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://*.claude.ai/cb' }, /has a wildcard/],
+    ['an http remote entry', { TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'http://claude.ai/cb' }, /invalid redirect URI/],
+    ['a fragment', { TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/cb#x' }, /invalid redirect URI/],
+  ];
+  for (const [label, env, re] of cases) {
+    const r = await spawnMcpExpectExit({ ...base, ...env });
+    assert(r.code === 2 && re.test(r.stderr) && !/listening on/.test(r.stderr), `${label} must stop the server with ${re}; got ${show(r)}`);
+  }
+  const started = await startMcpHttp({ ...base, TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback' });
+  await started.close();
+});
+
+test('W2: with an allowlist, registration and metadata documents outside it are refused; loopback any-port only when listed (ruling 2; RFC 8252)', async () => {
+  const cimd = await startCimdServer(TLS, 'http://127.0.0.1:43212/callback');
+  const listed = 'https://claude.ai/api/mcp/auth_callback,http://127.0.0.1:43210/callback';
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: listed, TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: '1', NODE_EXTRA_CA_CERTS: TLS.certPath }));
+  const anyPort = await startMcpHttp(baseEnv({ TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'http://127.0.0.1:*/callback' }));
+  try {
+    const outside = await registerClient(mcp.origin, { redirect_uris: ['https://claude.ai/api/mcp/auth_callback', 'https://attacker.example/cb'] });
+    assert(outside.status === 400 && outside.data.error === 'invalid_redirect_uri', `a registration with one redirect outside the list must be refused; got ${outside.status}`);
+    const inside = await registerClient(mcp.origin, { redirect_uris: ['https://claude.ai/api/mcp/auth_callback'] });
+    assert(inside.status === 201, `a registration inside the list must pass; got ${inside.status}`);
+    const cimdOut = await fetch(authorizeUrl(mcp.origin, { clientId: `${cimd.base}/outside.json`, redirectUri: 'https://elsewhere.example/cb' }), { redirect: 'manual' });
+    assert(cimdOut.status === 400 && !cimdOut.headers.get('location'), `a metadata document with a redirect outside the list must be refused; got ${cimdOut.status}`);
+    const cimdNotListed = await fetch(authorizeUrl(mcp.origin, { clientId: cimd.validUrl, redirectUri: 'http://127.0.0.1:43212/callback' }), { redirect: 'manual' });
+    assert(cimdNotListed.status === 400, `a metadata document whose loopback port is not listed must be refused; got ${cimdNotListed.status}`);
+    const portShift = await registerClient(mcp.origin, { redirect_uris: ['http://127.0.0.1:43299/callback'] });
+    assert(portShift.status === 400, `an exact list admits no other port; got ${portShift.status}`);
+
+    const reg = await registerClient(anyPort.origin, { redirect_uris: ['http://127.0.0.1/callback'] });
+    assert(reg.status === 201, `the any-port rule must admit the portless loopback registration; got ${reg.status} ${show(reg.data)}`);
+    const { tokens } = await directAuthorizeAndExchange(anyPort.origin, { clientId: reg.data.client_id, redirectUri: 'http://127.0.0.1:51234/callback' });
+    assert(tokens.access_token, 'a listed any-port rule must allow a flow on any port');
+    const otherPath = await fetch(authorizeUrl(anyPort.origin, { clientId: reg.data.client_id, redirectUri: 'http://127.0.0.1:51234/other' }), { redirect: 'manual' });
+    assert(otherPath.status === 400, `the any-port rule admits only its own path; got ${otherPath.status}`);
+    const localhost = await fetch(authorizeUrl(anyPort.origin, { clientId: reg.data.client_id, redirectUri: 'http://localhost:51234/callback' }), { redirect: 'manual' });
+    assert(localhost.status === 400, `the any-port rule admits only its own host; got ${localhost.status}`);
+  } finally {
+    await mcp.close();
+    await anyPort.close();
+    await cimd.close();
+  }
+});
+
+test('G1: `tapestry-mcp grants list` and `grants revoke <id>`, honoured by the running server without a restart (M1)', async () => {
+  const home = newHome();
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home }));
+  const runGrants = (args) => new Promise((resolve) => {
+    const proc = spawn(process.execPath, [BIN, 'grants', ...args], { env: cleanEnv({ TAPESTRY_HOME: home }), stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    proc.stdout.on('data', (d) => { out += d; });
+    proc.stderr.on('data', (d) => { err += d; });
+    proc.on('exit', (code) => resolve({ code, out, err }));
+  });
+  try {
+    const reg = await registerClient(mcp.origin, { client_name: 'Grant Client' });
+    const { tokens } = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id });
+    const other = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id });
+    const listed = await runGrants(['list', '--json']);
+    assert(listed.code === 0, `grants list failed: ${show(listed)}`);
+    const rows = JSON.parse(listed.out).grants;
+    assert(rows.length === 2 && rows.every((r) => r.state === 'active' && r.client_name === 'Grant Client' && r.pubkey === OWNER.pubkey),
+      `grants list must show both grants; got ${show(rows)}`);
+    const plain = await runGrants(['list']);
+    assert(plain.code === 0 && plain.out.includes(rows[0].id), 'the plain list must name each grant');
+
+    assert((await mcpPost(mcp, tokens.access_token)).status === 200, 'the token works before revocation');
+    // Find which grant holds `tokens`: revoke the first, see which token stops.
+    const target = rows[0].id;
+    const revoked = await runGrants(['revoke', target]);
+    assert(revoked.code === 0 && revoked.out.includes(target), `grants revoke failed: ${show(revoked)}`);
+    const a = (await mcpPost(mcp, tokens.access_token)).status;
+    const b = (await mcpPost(mcp, other.tokens.access_token)).status;
+    assert([a, b].sort().join() === '200,401', `exactly the revoked grant's token must stop at once; got ${a}, ${b}`);
+    const dead = a === 401 ? tokens : other.tokens;
+    const refresh = await tokenPost(mcp.origin, { grant_type: 'refresh_token', refresh_token: dead.refresh_token, client_id: reg.data.client_id });
+    assert(refresh.status === 400 && refresh.json.error === 'invalid_grant', `the revoked grant's refresh token must be refused; got ${refresh.status}`);
+    const after = JSON.parse((await runGrants(['list', '--json'])).out).grants;
+    assert(after.find((r) => r.id === target).state === 'revoked', `the list must show the grant revoked; got ${show(after)}`);
+    const unknown = await runGrants(['revoke', 'grant_nope']);
+    assert(unknown.code === 1 && /no grant 'grant_nope'/.test(unknown.err), `an unknown grant id must fail with exit 1; got ${show(unknown)}`);
+    const usage = await runGrants(['frobnicate']);
+    assert(usage.code === 2 && /Usage: tapestry-mcp grants/.test(usage.err), `an unknown subcommand must print usage; got ${show(usage)}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('S1: FileOAuthStore passes the OAuth store contract (atomic single redemption, caps, expiry, copies, revocation) (M5)', async () => {
+  const mod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/store.js')).href);
+  const { runOAuthStoreContract } = require(path.join(ROOT, 'test/helpers/oauthStoreContract.js'));
+  const result = await runOAuthStoreContract(async (limits = {}) => new mod.FileOAuthStore(path.join(tmp('tapestry-mcp-store-'), 'store.json'), limits), mod);
+  assert(result.failures.length === 0, `store contract failures:\n  ${result.failures.join('\n  ')}`);
+  assert(result.checks >= 10, `the contract must run its checks; ran ${result.checks}`);
+
+  // A store in a directory that already exists with wider rights makes it 0700.
+  if (process.platform !== 'win32') {
+    const wide = path.join(tmp('tapestry-mcp-store-'), 'wide');
+    fs.mkdirSync(wide, { mode: 0o755 });
+    fs.chmodSync(wide, 0o755);
+    await new mod.FileOAuthStore(path.join(wide, 'store.json')).saveClient({ client_id: 'c', redirect_uris: [] });
+    const dirMode = fs.statSync(wide).mode & 0o777;
+    assert(dirMode === 0o700, `the store directory must be made 0700; got 0${dirMode.toString(8)}`);
+  }
+
+  // Revocation through the side file reaches a live store without reopening it.
+  const file = path.join(tmp('tapestry-mcp-store-'), 'store.json');
+  const live = new mod.FileOAuthStore(file);
+  const now = Date.now();
+  await live.createGrant({ id: 'g1', clientId: 'c', pubkey: 'a'.repeat(64), scope: 'mcp', resource: 'http://x/mcp', createdAt: now, lastUsedAt: now, expiresAt: now + 60000, refreshHash: null, refreshExpiresAt: null });
+  await live.saveAccessToken('t1', { grantId: 'g1', expiresAt: now + 60000, createdAt: now });
+  assert(mod.requestGrantRevocation(file, 'g1').ok, 'revocation request written');
+  assert(await live.getAccessToken('t1') === null && (await live.getGrant('g1')).revoked, 'a live store must apply the revocation file');
+  assert(!mod.requestGrantRevocation(file, 'missing').ok, 'an unknown grant is refused');
+});
+
+test('T1: codes are bound to their client, redirect and resource; unknown clients are refused at the token endpoint (gates T3, T3a, T3b, T4, R7)', async () => {
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_RATE_LIMITS: 'consent=500,authorize=500,token=500' }));
+  try {
+    const two = ['http://127.0.0.1:43210/callback', 'http://127.0.0.1:43211/callback'];
+    const a = await registerClient(mcp.origin, { redirect_uris: two });
+    const b = await registerClient(mcp.origin, { redirect_uris: two });
+    const issue = async () => {
+      const verifier = crypto.randomBytes(32).toString('base64url');
+      const page = await openConsent(authorizeUrl(mcp.origin, { clientId: a.data.client_id, verifier }));
+      const ok = await approveConsent(mcp.origin, page, OWNER);
+      return { verifier, code: new URL(ok.json.redirect_to).searchParams.get('code') };
+    };
+    const base = (c) => ({ grant_type: 'authorization_code', code: c.code, redirect_uri: two[0], client_id: a.data.client_id, code_verifier: c.verifier, resource: mcp.mcpUrl });
+    const c1 = await issue();
+    const otherClient = await tokenPost(mcp.origin, { ...base(c1), client_id: b.data.client_id });
+    assert(otherClient.status === 400 && otherClient.json.error === 'invalid_grant', `another client must not redeem the code; got ${otherClient.text}`);
+    const c2 = await issue();
+    const otherRedirect = await tokenPost(mcp.origin, { ...base(c2), redirect_uri: two[1] });
+    assert(otherRedirect.status === 400 && otherRedirect.json.error === 'invalid_grant', `another registered redirect must not redeem the code; got ${otherRedirect.text}`);
+    const c3 = await issue();
+    const otherResource = await tokenPost(mcp.origin, { ...base(c3), resource: 'https://other.example/mcp' });
+    assert(otherResource.status === 400 && otherResource.json.error === 'invalid_target', `another resource must not redeem the code; got ${otherResource.text}`);
+    const c4 = await issue();
+    const unknown = await tokenPost(mcp.origin, { ...base(c4), client_id: 'mcp_client_unknown' });
+    assert(unknown.status === 400 && unknown.json.error === 'invalid_client', `an unknown client must get invalid_client; got ${unknown.text}`);
+    const c5 = await issue();
+    assert((await tokenPost(mcp.origin, base(c5))).status === 200, 'the right exchange must pass');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('T2: refresh tokens expire, stay with their client and resource, may narrow scope but never widen it, and come only with offline_access (gates T7, T8, T9, T10, T14, H3)', async () => {
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_RATE_LIMITS: 'consent=500,authorize=500,token=500' }));
+  const short = await startMcpHttp(baseEnv({ TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC: '1' }));
+  try {
+    const reg = await registerClient(mcp.origin);
+    const other = await registerClient(mcp.origin);
+    const fresh = async () => (await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id })).tokens;
+    const refresh = (t, extra = {}) => tokenPost(mcp.origin, { grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: reg.data.client_id, ...extra });
+
+    const t1 = await fresh();
+    const wrongClient = await refresh(t1, { client_id: other.data.client_id });
+    assert(wrongClient.status === 400 && wrongClient.json.error === 'invalid_grant', `another client must not refresh; got ${wrongClient.text}`);
+    const wrongResource = await refresh(t1, { resource: 'https://other.example/mcp' });
+    assert(wrongResource.status === 400 && wrongResource.json.error === 'invalid_target', `another resource must not refresh; got ${wrongResource.text}`);
+    const widen = await refresh(t1, { scope: 'mcp admin' });
+    assert(widen.status === 400 && widen.json.error === 'invalid_scope', `a refresh must not widen scope; got ${widen.text}`);
+    const narrow = await refresh(t1, { scope: 'offline_access' });
+    assert(narrow.status === 200 && narrow.json.scope === 'offline_access', `a refresh may narrow scope; got ${narrow.text}`);
+    const noMcp = await mcpPost(mcp, narrow.json.access_token);
+    assert(noMcp.status === 403, `a token without the mcp scope must be refused at /mcp; got ${noMcp.status}`);
+
+    const noOffline = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id, scope: 'mcp' });
+    assert(!noOffline.tokens.refresh_token, 'no refresh token without offline_access');
+    const noRefreshGrant = await registerClient(mcp.origin, { grant_types: ['authorization_code'] });
+    const noRefresh = await directAuthorizeAndExchange(mcp.origin, { clientId: noRefreshGrant.data.client_id });
+    assert(!noRefresh.tokens.refresh_token, 'no refresh token for a client without the refresh_token grant');
+
+    const sreg = await registerClient(short.origin);
+    const st = (await directAuthorizeAndExchange(short.origin, { clientId: sreg.data.client_id })).tokens;
+    await sleep(1300);
+    const expired = await tokenPost(short.origin, { grant_type: 'refresh_token', refresh_token: st.refresh_token, client_id: sreg.data.client_id });
+    assert(expired.status === 400 && expired.json.error === 'invalid_grant', `an expired refresh token must be refused; got ${expired.text}`);
+  } finally {
+    await mcp.close();
+    await short.close();
+  }
+});
+
+test('T3: authorize refuses on a page, never by redirect: response_type, scope, resource; and the allowlist of keys is re-checked on every token (M4, gates R3, R6)', async () => {
+  const mcp = await startMcpHttp(baseEnv());
+  try {
+    const reg = await registerClient(mcp.origin);
+    for (const [label, extra] of [
+      ['response_type=token', { response_type: 'token' }],
+      ['no response_type', { response_type: null }],
+      ['scope admin', { scope: 'mcp admin' }],
+      ['resource elsewhere', { resource: 'https://attacker.example/mcp' }],
+    ]) {
+      const r = await fetch(authorizeUrl(mcp.origin, { clientId: reg.data.client_id, extra }), { redirect: 'manual' });
+      assert(r.status === 400 && !r.headers.get('location'), `${label}: must be refused with a page, no Location; got ${r.status} ${r.headers.get('location')}`);
+      assert(/text\/html/.test(r.headers.get('content-type') || '') && r.headers.get('x-frame-options') === 'DENY', `${label}: the error page must carry the page headers`);
+    }
+
+    // The key allowlist is re-checked on every token: the same store under a server that no longer allows the key.
+    const home = newHome();
+    const store = path.join(tmp('tapestry-mcp-http-keys-'), 'mcp-oauth.json');
+    const first = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home, TAPESTRY_MCP_OAUTH_STORE: store, TAPESTRY_MCP_PORT: '0' }));
+    const r1 = await registerClient(first.origin);
+    const t = (await directAuthorizeAndExchange(first.origin, { clientId: r1.data.client_id })).tokens;
+    const pendingCode = { verifier: crypto.randomBytes(32).toString('base64url') };
+    const cpage = await openConsent(authorizeUrl(first.origin, { clientId: r1.data.client_id, verifier: pendingCode.verifier }));
+    pendingCode.code = new URL((await approveConsent(first.origin, cpage, OWNER)).json.redirect_to).searchParams.get('code');
+    const port = new URL(first.origin).port;
+    await first.close();
+    const second = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home, TAPESTRY_MCP_OAUTH_STORE: store, TAPESTRY_MCP_PORT: port, TAPESTRY_MCP_ALLOWED_PUBKEYS: STRANGER.pubkey }));
+    try {
+      assert(pendingCode.code, 'a code was issued before the restart');
+      const late = await tokenPost(second.origin, { grant_type: 'authorization_code', code: pendingCode.code, redirect_uri: 'http://127.0.0.1:43210/callback', client_id: r1.data.client_id, code_verifier: pendingCode.verifier, resource: second.mcpUrl });
+      assert(late.status === 400 && late.json.error === 'invalid_grant', `a code approved by a key no longer allowed must not be redeemed; got ${late.text}`);
+      assert((await mcpPost(second, t.access_token)).status === 401, 'a token from a key no longer allowed must get 401');
+      const rr = await tokenPost(second.origin, { grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: r1.data.client_id });
+      assert(rr.status === 400 && rr.json.error === 'invalid_grant', `its refresh token must be refused; got ${rr.text}`);
+    } finally {
+      await second.close();
+    }
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('O1: /mcp refuses a request whose Origin is not this server, and accepts its own or none (MCP transport rule; finding 4)', async () => {
+  const mcp = await startMcpHttp(baseEnv());
+  try {
+    const reg = await registerClient(mcp.origin);
+    const { tokens } = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id });
+    assert((await mcpPost(mcp, tokens.access_token, { Origin: 'https://evil.example' })).status === 403, 'a foreign Origin must get 403');
+    assert((await mcpPost(mcp, tokens.access_token, { Origin: 'null' })).status === 403, 'Origin null must get 403');
+    assert((await mcpPost(mcp, tokens.access_token, { Origin: mcp.origin })).status === 200, 'its own Origin passes');
+    assert((await mcpPost(mcp, tokens.access_token)).status === 200, 'no Origin passes');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('D5: on a public URL only that host is accepted, not the loopback names (gate H5)', async () => {
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.test', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback' }));
+  try {
+    // The server listens on 127.0.0.1 with an ephemeral port; read it from the OS.
+    const lsof = execFileSync('lsof', ['-nP', '-a', '-p', String(mcp.proc.pid), '-iTCP', '-sTCP:LISTEN'], { encoding: 'utf8' });
+    const m = lsof.match(/127\.0\.0\.1:(\d+)/);
+    assert(m, `could not find the listening port: ${lsof}`);
+    const origin = `http://127.0.0.1:${m[1]}`;
+    const viaPublic = await rawHttpRequest(origin, '/.well-known/oauth-authorization-server', { method: 'GET', headers: { Host: 'mcp.example.test' } });
+    assert(viaPublic.status === 200, `the public host must be served; got ${viaPublic.status}`);
+    for (const host of ['localhost', `127.0.0.1:${m[1]}`, `localhost:${m[1]}`]) {
+      const r = await rawHttpRequest(origin, '/.well-known/oauth-authorization-server', { method: 'GET', headers: { Host: host } });
+      assert(r.status === 403, `Host ${host} must be refused on a public URL; got ${r.status}`);
+    }
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('M3: metadata documents are fetched from the checked address only, capped, and their failures never echo upstream text', async () => {
+  const cimd = await startCimdServer(TLS, 'http://127.0.0.1:43212/callback');
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: '1', NODE_EXTRA_CA_CERTS: TLS.certPath }));
+  try {
+    for (const p of ['/big.json', '/big-chunked.json', '/bad.json', '/missing.json', '/error-with-doc.json']) {
+      const r = await fetch(authorizeUrl(mcp.origin, { clientId: `${cimd.base}${p}`, redirectUri: 'http://127.0.0.1:43212/callback' }), { redirect: 'manual' });
+      const text = await r.text();
+      assert(r.status === 400 && !r.headers.get('location'), `${p}: must be refused; got ${r.status}`);
+      assert(!/UPSTREAM-SECRET-TEXT|404|Unexpected token|JSON/.test(text), `${p}: the refusal must not echo upstream text; got ${text}`);
+      assert(/could not be used/.test(text), `${p}: the refusal must be the generic one; got ${text}`);
+    }
+    for (const bad of [`${cimd.base}/`, `${cimd.base}/a/../client.json`, `https://user@127.0.0.1:${new URL(cimd.base).port}/client.json`, `${cimd.base}/client.json#x`, `http://127.0.0.1:${new URL(cimd.base).port}/client.json`]) {
+      const before = cimd.hits.length;
+      const r = await fetch(authorizeUrl(mcp.origin, { clientId: bad, redirectUri: 'http://127.0.0.1:43212/callback' }), { redirect: 'manual' });
+      assert(r.status === 400, `client_id ${bad} has a bad shape and must be refused; got ${r.status}`);
+      assert(cimd.hits.length === before, `client_id ${bad} has a bad shape and must not be fetched at all; fetched ${show(cimd.hits.slice(before))}`);
+    }
+
+    const clients = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/clients.js')).href);
+    // A host resolving to a private address is refused before any connection.
+    let refused = null;
+    try {
+      await clients.resolveCheckedAddress(new URL('https://cimd.example/x.json'), { lookup: async () => [{ address: '93.184.216.34', family: 4 }, { address: '10.0.0.5', family: 4 }] });
+    } catch (e) { refused = e; }
+    assert(refused && /blocked/.test(refused.message), `any private answer must refuse the host; got ${refused}`);
+    // The connection goes to the pinned address: this name has no DNS at all.
+    const port = new URL(cimd.base).port;
+    const got = await clients.fetchPinned(new URL(`https://cimd.invalid:${port}/client.json`), { address: '127.0.0.1', family: 4 }, { ca: TLS.cert });
+    assert(JSON.parse(got.text).client_name === 'CIMD Loopback Client', 'the document must come from the pinned address');
+  } finally {
+    await mcp.close();
+    await cimd.close();
+  }
+});
+
+
+test('U1: the token service refuses a token whose grant is gone or revoked, expired, for another audience, or from a key no longer allowed, whatever the store holds', async () => {
+  const tokensMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/tokens.js')).href);
+  const now = Date.now();
+  const sha = (v) => crypto.createHash('sha256').update(v).digest('hex');
+  const grants = { live: { id: 'live', revoked: false }, dead: { id: 'dead', revoked: true } };
+  const records = {
+    [sha('ok')]: { grantId: 'live', scope: 'mcp', resource: 'http://127.0.0.1:9/mcp', pubkey: OWNER.pubkey, expiresAt: now + 60000 },
+    [sha('revoked')]: { grantId: 'dead', scope: 'mcp', resource: 'http://127.0.0.1:9/mcp', pubkey: OWNER.pubkey, expiresAt: now + 60000 },
+    [sha('orphan')]: { grantId: 'gone', scope: 'mcp', resource: 'http://127.0.0.1:9/mcp', pubkey: OWNER.pubkey, expiresAt: now + 60000 },
+    [sha('expired')]: { grantId: 'live', scope: 'mcp', resource: 'http://127.0.0.1:9/mcp', pubkey: OWNER.pubkey, expiresAt: now - 1 },
+    [sha('elsewhere')]: { grantId: 'live', scope: 'mcp', resource: 'http://127.0.0.1:8/mcp', pubkey: OWNER.pubkey, expiresAt: now + 60000 },
+    [sha('stranger')]: { grantId: 'live', scope: 'mcp', resource: 'http://127.0.0.1:9/mcp', pubkey: STRANGER.pubkey, expiresAt: now + 60000 },
+  };
+  const store = { getAccessToken: async (h) => records[h] || null, getGrant: async (id) => grants[id] || null };
+  const svc = tokensMod.createTokenService({ store, issuer: 'http://127.0.0.1:9', canonicalResource: 'http://127.0.0.1:9/mcp', allowedPubkeys: new Set([OWNER.pubkey]) });
+  assert((await svc.verifyAccessToken('ok')).clientId === undefined, 'a good token verifies');
+  for (const bad of ['revoked', 'orphan', 'expired', 'elsewhere', 'stranger', 'unknown']) {
+    let err = null;
+    try { await svc.verifyAccessToken(bad); } catch (e) { err = e; }
+    assert(err, `the '${bad}' token must be refused`);
+  }
+});
+
+test('L4: grants are capped; past the cap a new sign-in gets 503 naming the revoke command (H2)', async () => {
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_MAX_GRANTS: '1' }));
+  try {
+    const reg = await registerClient(mcp.origin);
+    await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id });
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    const page = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id, verifier }));
+    const code = new URL((await approveConsent(mcp.origin, page, OWNER)).json.redirect_to).searchParams.get('code');
+    const res = await tokenPost(mcp.origin, { grant_type: 'authorization_code', code, redirect_uri: 'http://127.0.0.1:43210/callback', client_id: reg.data.client_id, code_verifier: verifier, resource: mcp.mcpUrl });
+    assert(res.status === 503 && /tapestry-mcp grants revoke/.test(res.json.error_description), `the second grant past a cap of 1 must get 503; got ${res.status} ${res.text}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('W3: a redirect taken off the allowlist stops working for clients registered before, after a restart on the same store (ruling 2)', async () => {
+  const home = newHome();
+  const store = path.join(tmp('tapestry-mcp-http-wl-'), 'mcp-oauth.json');
+  const first = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home, TAPESTRY_MCP_OAUTH_STORE: store, TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'http://127.0.0.1:43210/callback' }));
+  const reg = await registerClient(first.origin);
+  assert(reg.status === 201, 'registered under the first list');
+  const port = new URL(first.origin).port;
+  await first.close();
+  const second = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home, TAPESTRY_MCP_OAUTH_STORE: store, TAPESTRY_MCP_PORT: port, TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback' }));
+  try {
+    const r = await fetch(authorizeUrl(second.origin, { clientId: reg.data.client_id }), { redirect: 'manual' });
+    assert(r.status === 400 && !r.headers.get('location'), `a redirect no longer listed must be refused; got ${r.status}`);
+  } finally {
+    await second.close();
+  }
 });
 
 // ── Runner ───────────────────────────────────────────────────────────────────────────────────────────────────────
