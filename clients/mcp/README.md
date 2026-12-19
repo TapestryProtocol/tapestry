@@ -67,30 +67,50 @@ agent key the instance's owner has made an admin.
 | `TAPESTRY_SECRET_KEY` | Agent secret key in the environment (`nsec` or hex) |
 | `TAPESTRY_SIGNER` + `TAPESTRY_PUBKEY` | External signer command receiving the unsigned sign-in event on stdin, plus its public key |
 | `TAPESTRY_TIMEOUT` | Request timeout in seconds (default `300`) |
-| `TAPESTRY_MCP_WRITES` | Write phase: `off` (default, reads only), `phase-1`, or `phase-2`. Any other value exits at startup |
+| `TAPESTRY_MCP_WRITES` | Write phase: `off` (default, reads only), `phase-1`, or `phase-2`. Any other value exits at startup. Over HTTP only `off` starts |
 | `TAPESTRY_MCP_TRANSPORT` | Transport: `stdio` (default) or `http` (or pass `--http`) |
 | `TAPESTRY_MCP_HOST` | HTTP listen host (default `127.0.0.1`) |
 | `TAPESTRY_MCP_PORT` | HTTP listen port (default `8787`; `0` for an ephemeral port) |
 | `TAPESTRY_MCP_PUBLIC_URL` | Public origin (`https://…`, or `http://` on loopback) used as OAuth `issuer` and `<origin>/mcp` `resource`; required when binding non-loopback |
 | `TAPESTRY_MCP_ALLOWED_PUBKEYS` | Comma-separated hex pubkeys or `npub` values allowed to approve NIP-07 consent in HTTP mode; defaults to the instance owner when signed in as owner, required when signed in as admin |
 | `TAPESTRY_MCP_OAUTH_STORE` | Path to the `0600` hash-only OAuth state file (default `<TAPESTRY_HOME>/mcp-oauth.json`) |
+| `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS` | Comma-separated exact redirect URIs clients may use; required in HTTP mode on a public URL that is not loopback. `http://127.0.0.1:*/path` admits that loopback path on any port |
+| `TAPESTRY_MCP_RATE_LIMITS` | Requests per minute per OAuth route, shared by all callers (default `register=10,authorize=60,consent=30,token=60`) |
+| `TAPESTRY_MCP_MAX_CLIENTS`, `TAPESTRY_MCP_MAX_PENDING`, `TAPESTRY_MCP_MAX_GRANTS` | Caps on registered clients (100), pending sign-ins (100) and live grants (50) |
 
 ## Streamable HTTP mode with OAuth 2.1 (`--http`)
 
-For remote MCP clients (such as `claude.ai` behind a TLS reverse proxy), run `tapestry-mcp` over Streamable HTTP (ADR [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md)):
+HTTP mode serves remote MCP clients over Streamable HTTP (ADR [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md)). The ADR is still a proposal with open decisions for the owner, so HTTP mode is not yet meant for the public internet; use it on loopback or for trials.
 
 ```sh
 TAPESTRY_INSTANCE=https://tapestry.example.com \
 TAPESTRY_PROFILE=agent \
 TAPESTRY_MCP_PUBLIC_URL=https://mcp.example.com \
 TAPESTRY_MCP_ALLOWED_PUBKEYS=npub1... \
+TAPESTRY_MCP_ALLOWED_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback \
   node clients/mcp/bin/tapestry-mcp.js --http --host 127.0.0.1 --port 8787
 ```
 
-- **MCP endpoint:** `/mcp` (Streamable HTTP). Requests without a valid Bearer token receive `401` with `WWW-Authenticate: Bearer … resource_metadata="…"`.
+The two redirect URIs in the example are the OAuth callbacks Claude's connectors use, as listed in Anthropic's connector authentication guide (claude.com/docs/connectors/building/authentication). Claude Code signs in through a loopback redirect on a port it picks, which needs an entry such as `http://127.0.0.1:*/callback`; whether to admit that is one of the owner's open decisions, and the server admits it only when it is listed.
+
+- **MCP endpoint:** `/mcp` (Streamable HTTP). Requests without a valid Bearer token receive `401` with `WWW-Authenticate: Bearer … resource_metadata="…"`. A browser request from another origin is refused with `403`.
+- **Reads only:** with `--http`, any `TAPESTRY_MCP_WRITES` other than `off` stops the server at start-up. Every remote client acts as the server's one instance key; ADR `mcp-server/0004` proposes an instance-side read-only role.
 - **Discovery:** `/.well-known/oauth-protected-resource/mcp` (RFC 9728) and `/.well-known/oauth-authorization-server` (RFC 8414), advertising `S256` PKCE, Client ID Metadata Documents, dynamic registration (`/oauth/register`), RFC 9207 `iss`, and `offline_access` for rotating refresh tokens.
-- **Consent:** `/oauth/authorize` shows the client's name and redirect host and asks the operator to sign a one-time kind `22242` challenge (`Tapestry authentication`) with a NIP-07 extension. Only keys listed in `TAPESTRY_MCP_ALLOWED_PUBKEYS` (or the instance owner when running with the owner key) are admitted, and each signed event is single-use.
+- **Redirects:** a client may only use a redirect URI in `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS`. Errors at `/oauth/authorize` are shown as a page and never redirected.
+- **Consent:** `/oauth/authorize` shows what is granted (the graph, read only, and how many tools), the client's name marked as not verified, and the whole redirect URI. The operator approves with a NIP-07 extension by signing a NIP-98 event (kind `27235`) bound to this server's URL and to a hash of the request's fields: a single-use challenge, the client and the redirect URI. Its content is the grant in words, so the extension's prompt shows it. Only keys listed in `TAPESTRY_MCP_ALLOWED_PUBKEYS` (or the instance owner when running with the owner key) are admitted.
 - **Tokens & isolation:** Short-lived access tokens bound to `<publicOrigin>/mcp`, rotating refresh tokens with reuse-triggered grant revocation, and hash-only atomic `0600` storage (single-process only). Client Bearer tokens are never sent to the Tapestry instance; upstream calls always sign in with the server's own agent key via `clients/cli`.
+- **Limits:** every OAuth route has a per-minute budget shared by all callers (`429` with `Retry-After` past it), POST bodies are capped (16 KiB on OAuth routes, 1 MiB on `/mcp`), and clients, pending sign-ins and grants are capped.
+
+### Grants
+
+Each approval is a grant. List them, and revoke one, with the same `TAPESTRY_HOME` (or `TAPESTRY_MCP_OAUTH_STORE`) the server uses:
+
+```sh
+node clients/mcp/bin/tapestry-mcp.js grants list          # add --json for JSON
+node clients/mcp/bin/tapestry-mcp.js grants revoke <grant-id>
+```
+
+A running server honours a revocation before its next request, with no restart: that grant's access and refresh tokens stop working.
 
 ## Write phases (`TAPESTRY_MCP_WRITES`)
 

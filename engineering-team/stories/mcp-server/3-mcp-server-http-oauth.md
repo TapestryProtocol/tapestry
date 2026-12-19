@@ -12,13 +12,14 @@ spawning a local stdio process.
 
 Because a remote MCP endpoint must authenticate callers before forwarding operations to a Tapestry instance, Story 3
 adds Streamable HTTP at `/mcp` and embeds an OAuth 2.1 Authorization Server conforming to the MCP Authorization
-Specification (revision `2026-07-28`). A human authorizes a client once through a browser consent page by signing a
-one-time kind `22242` Nostr challenge with a NIP-07 extension; the server verifies the signature against its allowed
-pubkeys, issues audience-bound short-lived access tokens and rotating refresh tokens, and signs in to the Tapestry
+Specification (revision `2026-07-28`). A human authorizes a client once through a browser consent page by signing,
+with a NIP-07 extension, a NIP-98 approval bound to this server, that one request, the client and its redirect URI; the
+server verifies the signature against its allowed pubkeys, issues audience-bound short-lived access tokens and rotating refresh tokens, and signs in to the Tapestry
 instance solely with its own agent key through `clients/cli` — never passing a client's OAuth token to the instance.
 
 This story delivers code and loopback tests only: no reverse proxy, tunnel, DNS domain, TLS termination or production
-deployment manifest is included.
+deployment manifest is included. HTTP mode is not meant for the public internet until the owner rules on the open
+decisions in ADR 0003; until then writes over HTTP are refused and a public URL needs an exact redirect allowlist.
 
 ## User-facing description
 
@@ -38,8 +39,10 @@ from outside over loopback HTTP.
   - `tapestry-mcp` continues to run stdio by default; HTTP mode starts only when explicitly selected (`--http` or
     `TAPESTRY_MCP_TRANSPORT=http`), binding `127.0.0.1` by default.
   - Streamable HTTP serves MCP at `/mcp` using `@modelcontextprotocol/server`'s `createMcpHandler` over the same
-    transport-agnostic factory (`src/server.js`), pure mapping (`src/mapping.js`), generated instructions
-    (`src/instructions.js`), and `TAPESTRY_MCP_WRITES` gating (`src/phases.js`) from Stories 1 and 2.
+    transport-agnostic factory (`src/server.js`), pure mapping (`src/mapping.js`) and generated instructions
+    (`src/instructions.js`) from Stories 1 and 2. Over HTTP, `TAPESTRY_MCP_WRITES` other than `off` stops the server at
+    start-up, naming the open owner decision.
+  - A request to `/mcp` with an `Origin` other than the server's own is refused with `403`. Every POST body is capped.
   - `src/http.js` imports nothing from `src/stdio.js`, and `src/server.js` remains free of transport code.
 - [ ] **AC2 — Discovery metadata (RFC 9728 and RFC 8414) and 401 Bearer challenges.**
   - Any request to `/mcp` without a valid Bearer token receives HTTP `401` with
@@ -54,21 +57,31 @@ from outside over loopback HTTP.
     `client_id_metadata_document_supported: true`, and `authorization_response_iss_parameter_supported: true`.
 - [ ] **AC3 — Client ID Metadata Documents, dynamic registration (RFC 7591), exact redirects and mandatory PKCE S256.**
   - `POST /oauth/register` registers public (`token_endpoint_auth_method: "none"`) clients with validated
-    `redirect_uris` and returns an opaque `client_id`.
+    `redirect_uris` (at most 5, no user info) and returns an opaque `client_id`. Registrations are capped, and unused
+    ones expire.
+  - `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS` lists the exact redirect URIs clients may use; on a non-loopback public URL the
+    server will not start without it. Registrations and metadata documents with a redirect outside it are refused.
+    Loopback redirects on any port are admitted only for a listed `http://127.0.0.1:*/path` entry.
   - URL-formatted `client_id` values (`https://…` with non-root path) are fetched as Client ID Metadata Documents with
     strict schema checks (`client_id` match, `redirect_uris`, `token_endpoint_auth_method` absent or `"none"`), no HTTP
     redirects, response size cap, timeout, and SSRF protection blocking private and loopback addresses by default (with
-    an explicit loopback opt-in for local test harnesses).
+    an explicit loopback opt-in for local test harnesses). The connection goes to the address that was checked, and a
+    failure never echoes upstream text.
   - `/oauth/authorize` enforces exact `redirect_uri` matching (refusing unknown clients or mismatched `redirect_uri`
     directly with `400` without redirecting), requires PKCE with `code_challenge_method=S256` (refusing missing or
     `plain` PKCE), validates `resource` (RFC 8707), and returns `iss=<issuer>` (RFC 9207) on authorization redirects.
-- [ ] **AC4 — NIP-07 kind `22242` consent over a one-time challenge.**
-  - `GET /oauth/authorize` renders an HTML consent page showing the client's name, redirect URI host, target resource
-    and requested scopes, prompting the user to sign a kind `22242` event (`content: "Tapestry authentication"`,
-    `tags: [["challenge", "<one-time challenge>"]]`) with a NIP-07 extension.
-  - `POST /oauth/authorize` verifies the event signature, kind (`22242`), content, exact one-time challenge, freshness
-    window (±600 s), allowed pubkey membership, and single-use replay protection (both the pending challenge and the
-    accepted event id are consumed so replaying a consent signature is refused).
+    Every refusal at this endpoint is a page, never a redirect.
+- [ ] **AC4 — A signed approval bound to this server, this request, the client and the redirect URI.**
+  - `GET /oauth/authorize` renders an HTML consent page that states the graph, read only, and the tool count; marks the
+    client's name as not verified; shows the whole redirect URI (host in punycode, an app scheme shown as an app); and
+    shows the words to be signed. It forbids framing.
+  - The page signs a NIP-98 event (kind `27235`; `u` the authorize URL, `method` `POST`, `payload` the SHA-256 of the
+    posted body, which holds the request id, a fresh single-use challenge, client id, redirect URI, scope and resource),
+    with the grant in words as content.
+  - `POST /oauth/authorize` accepts only same-origin JSON (`Origin` and a per-request token in body and cookie), takes the
+    pending request once, and checks kind, each tag, the body hash, the words, a 60 s window, the signature, the body's
+    fields against the request, and allowed pubkey membership. An approval carries no `challenge` tag and is never the
+    shape of a sign-in event for the instance, in either direction.
   - Allowed consent pubkeys come from `TAPESTRY_MCP_ALLOWED_PUBKEYS` (hex or `npub`), defaulting when unset to the
     instance's owner pubkey read from `GET /api/tapestry/operations`'s `caller` when `caller.role === "owner"` (failing
     fast at startup when running with an admin key and no `TAPESTRY_MCP_ALLOWED_PUBKEYS`).
@@ -79,9 +92,14 @@ from outside over loopback HTTP.
     authorization code is replayed).
   - Access tokens are short-lived, bound to this server's canonical resource URI, and refused (`401`) if unknown,
     tampered, expired, revoked, issued for another resource, or minted by another server instance.
-  - Persistent OAuth state sits behind a store interface with one file-based implementation written whole via temporary
-    file and rename, readable only by its user (`0600` inside a `0700` directory), storing only SHA-256 hashes of
-    authorization codes, access tokens, refresh tokens and spent consent event ids — never plaintext tokens.
+  - Persistent OAuth state sits behind a written store interface with atomic single redemption of codes and refresh
+    tokens, and a contract test any second store must pass. The one file-based implementation is written whole via
+    temporary file and rename, readable only by its user (`0600` inside a `0700` directory), stores only SHA-256 hashes
+    of authorization codes, access tokens and refresh tokens, and stays bounded by caps and expiry.
+  - Pending requests, registrations, grants and every OAuth route are bounded (caps, expiry, shared rate limits that
+    trust no forwarded header).
+  - `tapestry-mcp grants list` and `tapestry-mcp grants revoke <id>` list and revoke grants; a running server honours a
+    revocation without a restart.
 - [ ] **AC6 — No token passthrough and end-to-end verification with `@modelcontextprotocol/client`.**
   - Client Bearer tokens authenticate requests to `/mcp` only and are never forwarded to the Tapestry instance; the
     server signs in to the instance exclusively with its own agent key via `clients/cli`.
@@ -99,7 +117,10 @@ None.
 - Reverse proxies, tunnels, TLS certificates, public domains, container images or deployment manifests.
 - Multi-replica / shared external OAuth stores (Redis/Postgres); Story 3 is single-process with a clean store seam.
 - Instance-side read-only roles or new graph operations (Stories 4 and 5).
-- OAuth token revocation (`RFC 7009`) or introspection (`RFC 7662`) endpoints beyond internal token validation.
+- OAuth token revocation (`RFC 7009`) or introspection (`RFC 7662`) endpoints; revocation is the owner's
+  `tapestry-mcp grants revoke` command.
+- Giving each remote person their own instance identity: every remote client acts as the server's one key (ADR 0004
+  proposes the instance-side read-only role).
 
 ## Open questions
 
