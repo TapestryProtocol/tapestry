@@ -14,7 +14,7 @@ import {
   formatOperationResult,
   formatToolError,
 } from './mapping.js';
-import { buildInstructions, loadSkillMarkdown } from './instructions.js';
+import { buildInstructions, loadSkillMarkdown, readSkillSections } from './instructions.js';
 
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -30,6 +30,7 @@ const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.ur
  *   sends a request to the instance.
  */
 export function createTapestryMcpFactory({ client, config, skillMarkdown = loadSkillMarkdown(), onWarning = (msg) => process.stderr.write(`${msg}\n`) }) {
+  readSkillSections(skillMarkdown); // a skill without the sections the instructions need stops the server at start
   const policy = config.policy;
   const writesNote = config.writesNote;
 

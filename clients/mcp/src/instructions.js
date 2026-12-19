@@ -17,13 +17,46 @@ export function loadSkillMarkdown(skillPath = DEFAULT_SKILL_PATH) {
   return fs.readFileSync(skillPath, 'utf8');
 }
 
+export const ANSWERING_HEADING = '## Answering';
+export const JOBS_HEADING = '## The operations, by job';
+
+/** The lines of one `## ` section of the skill, without its heading; null when the skill has no such heading. */
+function sectionLines(skillMarkdown, heading) {
+  const lines = skillMarkdown.split('\n');
+  const at = lines.findIndex((l) => l.trim() === heading);
+  if (at < 0) return null;
+  const out = [];
+  for (const line of lines.slice(at + 1)) {
+    if (line.startsWith('## ')) break;
+    out.push(line);
+  }
+  return out;
+}
+
+/**
+ * The two sections of `clients/cli/skill/SKILL.md` the instructions are made from. Throws, naming the heading, when
+ * either is missing, so a renamed heading stops the server at start rather than leaving the instructions without it.
+ */
+export function readSkillSections(skillMarkdown) {
+  const text = String(skillMarkdown || '');
+  const answering = sectionLines(text, ANSWERING_HEADING);
+  if (!answering) throw new Error(`clients/cli/skill/SKILL.md has no "${ANSWERING_HEADING}" section; the MCP server takes its answering rules from it.`);
+  const jobs = sectionLines(text, JOBS_HEADING);
+  if (!jobs) throw new Error(`clients/cli/skill/SKILL.md has no "${JOBS_HEADING}" section; the MCP server takes its jobs table from it.`);
+  return { answering: answering.filter((l) => l.startsWith('- ')), jobs: parseJobsTable(text) };
+}
+
+/** Name each `group operation` the skill shows in backticks as its MCP tool. */
+function asToolNames(line) {
+  return line.replace(/`([a-z]+) ([a-z][a-z0-9-]*)`/g, (m, group, name) => `\`${toolNameFor(group, name)}\``);
+}
+
 /**
  * Parse `## The operations, by job` markdown table from `skillMarkdown`.
  * Returns `[{ job, ops: [{ group, name }] }]`.
  */
 export function parseJobsTable(skillMarkdown) {
-  const heading = '## The operations, by job';
-  const start = skillMarkdown.indexOf(heading);
+  const start = skillMarkdown.indexOf(JOBS_HEADING);
   if (start < 0) return [];
   const lines = skillMarkdown.slice(start).split('\n');
   const rows = [];
@@ -52,7 +85,7 @@ export function parseJobsTable(skillMarkdown) {
  * @returns {string}
  */
 export function buildInstructions({ skillMarkdown, offeredToolNames = null, writesNote = 'Writes are disabled (reads only).' }) {
-  const rows = parseJobsTable(skillMarkdown);
+  const { answering, jobs: rows } = readSkillSections(skillMarkdown);
   const tableLines = [];
   for (const { job, ops } of rows) {
     const names = ops
@@ -68,11 +101,7 @@ export function buildInstructions({ skillMarkdown, offeredToolNames = null, writ
     writesNote,
     '',
     '## Answering rules',
-    '- Operations address nodes by `tapestryKey`, not by name: resolve or search first and keep the keys returned.',
-    '- Before answering, follow the links of what you found (`graph_walk` from it) so connected context is not missed.',
-    '- Say something is not in the graph only after both a search and a walk found nothing.',
-    '- Prefer one call that returns many nodes to many calls that return one.',
-    '- A paged read returns one page and a `cursor`; pass `cursor` to retrieve further pages when needed.',
+    ...answering.map(asToolNames),
   ];
 
   if (tableLines.length > 0) {

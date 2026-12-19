@@ -8,7 +8,13 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createTapestryMcpFactory } from './server.js';
 
 export function runStdioServer({ client, config, skillMarkdown, onWarning, onError }) {
-  const factory = createTapestryMcpFactory({ client, config, skillMarkdown, onWarning });
+  let factory;
+  try {
+    factory = createTapestryMcpFactory({ client, config, skillMarkdown, onWarning });
+  } catch (err) {
+    process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`);
+    process.exit(2);
+  }
   return serveStdio(factory, {
     onerror: onError || ((err) => {
       process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`);
