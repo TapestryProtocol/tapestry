@@ -1,6 +1,6 @@
 # ADR 0003: Streamable HTTP transport and OAuth 2.1 sign-in with NIP-07 consent
 
-**Status:** Proposed
+**Status:** Proposed. Merging the pull request that holds this record does not accept it; the maintainers accept it in a change of its own.
 **Date:** 2026-12-19
 **Story:** `engineering-team/stories/mcp-server/3-mcp-server-http-oauth.md`
 
@@ -147,6 +147,16 @@ We chose **Options 1A, 2A, 3A and 4A**.
    - Client Bearer tokens are never sent to the Tapestry instance; upstream calls always use `createTapestryClient`
      (which signs in with the server's own agent key via `clients/cli`).
 
+## Decisions for the owner
+
+1. **The server is its own authorization server** (Decision 2), with a NIP-07 consent page, rather than delegating to
+   an outside identity provider.
+2. **Who may consent** (Decision 3). By default only the instance's owner, read from the operations list when the
+   server signs in as the owner; signed in as an admin, `TAPESTRY_MCP_ALLOWED_PUBKEYS` is required.
+3. **Token lifetimes** (Decision 5): access tokens one hour, refresh tokens 30 days, rotated on use, each overridable.
+4. **One process per instance.** The OAuth store is a single-process file; a second replica needs the shared store
+   named under Consequences.
+
 ## Consequences
 
 - **What this enables:** Remote MCP clients supporting MCP `2026-07-28` or `2025` Streamable HTTP can discover,
@@ -192,8 +202,10 @@ We chose **Options 1A, 2A, 3A and 4A**.
   - `src/http.js` — `startHttpServer(...)` composing Host validation, metadata routes, OAuth router, `requireBearerAuth`
     and `createMcpHandler` mounted on `node:http` via `@modelcontextprotocol/node`'s `toNodeHandler`.
 - **Changed files:**
-  - `clients/mcp/src/config.js` — HTTP transport, bind host/port, `TAPESTRY_MCP_PUBLIC_URL`,
-    `TAPESTRY_MCP_ALLOWED_PUBKEYS`, `TAPESTRY_MCP_OAUTH_STORE`, TTL overrides and loopback CIMD test flag.
+  - `clients/mcp/src/http-config.js` (new) — the HTTP transport's settings: bind host/port, `TAPESTRY_MCP_PUBLIC_URL`,
+    `TAPESTRY_MCP_ALLOWED_PUBKEYS`, `TAPESTRY_MCP_OAUTH_STORE`, TTL overrides and loopback CIMD test flag. Kept out of
+    `config.js`, which reads only the transport and the write policy and passes `--host`, `--port` and `--public-url` on,
+    so the transport and its settings are replaced together. The writes note moved to `instructions.js`.
   - `clients/mcp/src/server.js` — factory-level cached operations snapshot refreshed on `tools/list` so per-request HTTP
     `tools/call` for unoffered tools never hits the instance.
   - `clients/mcp/bin/tapestry-mcp.js` — dispatches stdio (default) vs HTTP (`--http` / `TAPESTRY_MCP_TRANSPORT=http`).

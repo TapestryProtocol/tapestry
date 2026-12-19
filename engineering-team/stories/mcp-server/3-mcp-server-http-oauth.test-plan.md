@@ -30,3 +30,8 @@
 1. Break the token audience check (`src/oauth/tokens.js`) -> `K1` fails; restore.
 2. Break the PKCE `S256` verification (`src/oauth/crypto.js` / `src/oauth/tokens.js`) -> `R2` fails; restore.
 3. Break the consent allowed-pubkey check (`src/oauth/consent.js`) -> `R3` fails; restore.
+
+## Added after review
+
+- `A3`'s bad-pubkey case runs with the owner key and matches the parser's own message, so the owner default can't answer for it.
+- `A4`: every HTTP start-up setting the server cannot use (unknown option, public URL with a path or query or on http off loopback, bad hex or npub pubkeys, TTLs of zero, below zero or not a number, ports out of range or not a number, a boolean that is neither) stops it with exit 2 before it listens, naming the setting.
