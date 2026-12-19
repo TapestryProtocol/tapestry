@@ -830,6 +830,7 @@ const WEFTS = {
   stratum: '{name} (stratum)',
   warpAlone: 'the warp alone',
   of: '{n} of {of}',
+  unexported: 'not exported yet',
   unseeded: 'The graph holds no firmware yet, so no weft can be loaded.',
   elsewhere: 'Load or export a .weft file on the Tapestries page',
 };

@@ -15,6 +15,7 @@
  */
 
 const { refusal } = require('../../refusal');
+const K = require('../../../lib/tapestry-key-cypher');
 
 const MAX_NODES = 5000;
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -31,7 +32,8 @@ const NOT_APPEND_ONLY = R('not-append-only', 409, 'A newer version of a loaded w
 const WONT_WEAVE = R('wont-weave', 409, "Fibercode's weaver refuses it beside the loaded wefts: it names a number nothing defines, or shares a number block with a weft beneath it");
 const MISSING_NODE = R('missing-node', 409, 'It links to nodes of the warp or of a loaded weft that were deleted from this graph since');
 const ALIAS_TAKEN = R('alias-taken', 409, 'It declares a link type by a name another node declares already. Neo4j could not tell their links apart');
-const REFUSALS = Object.freeze([NOT_SEEDED, NO_ASSISTANT, BAD_WEFT, TOO_BIG, WRONG_WARP, MISSING_STRATUM, ALREADY_LOADED, NOT_APPEND_ONLY, WONT_WEAVE, MISSING_NODE, ALIAS_TAKEN]);
+const RESERVED = R('reserved-name', 409, "Its name is one this app numbers its own nodes by (tag, change, person, card, counter), or it is another local.weft than this instance's, whose numbers this graph uses already");
+const REFUSALS = Object.freeze([RESERVED, NOT_SEEDED, NO_ASSISTANT, BAD_WEFT, TOO_BIG, WRONG_WARP, MISSING_STRATUM, ALREADY_LOADED, NOT_APPEND_ONLY, WONT_WEAVE, MISSING_NODE, ALIAS_TAKEN]);
 
 const NOTHING = 'Nothing was loaded.';
 const no = (r, message) => refusal(r.code, `${message} ${NOTHING}`);
@@ -71,6 +73,7 @@ async function readWeft(text, warp, loaded) {
   const file = await orRefuse(() => fibercode.read(text), BAD_WEFT, "This isn't a weft in canonical fibercode");
   if (!file.weft) throw no(BAD_WEFT, 'This is a .warp, the firmware itself, and not a .weft.');
   const { name, version, beneath } = file.weft;
+  if (K.SERIES.includes(name) && name !== K.LOCAL || name === 'counter') throw no(RESERVED, `A weft can't be named ${name}: the app numbers nodes of its own by that name. Give it another.`);
   if (file.nodes.size > MAX_NODES) throw no(TOO_BIG, `The weft ${name} has ${file.nodes.size} nodes; one load takes at most ${MAX_NODES}.`);
   if (file.weft.warp !== warp.sha256) throw no(WRONG_WARP, `The weft ${name} is woven onto the warp ${file.weft.warp.slice(0, 12)}…, and this graph runs ${warp.sha256.slice(0, 12)}….`);
   const was = loaded.get(name) || null;
@@ -96,6 +99,17 @@ const HELD = `UNWIND $keys AS key
      RETURN key, n.alias AS alias`;
 const ADDRESSES = 'MATCH (n:TapestryNode) WHERE n.uuid STARTS WITH $headers OR n.uuid STARTS WITH $items RETURN n.tapestryKey AS key, n.uuid AS uuid';
 
+/** A local.weft fits where nothing was made in the app yet, or where it numbers on from what was, in the same block. */
+async function localFits(read, file, added) {
+  const now = await require('./_local').counter(read);
+  if (!now || now.next === now.first || !added.size) return;
+  const numbers = [...file.nodes.keys()];
+  const taken = (await read(HELD, { keys: [...added] })).map((r) => r.key);
+  const below = [...added].some((k) => Number(k.slice(k.indexOf('#') + 1)) < now.next);
+  if (!taken.length && !below && Math.floor(numbers[0] / 100000) === Math.floor(now.first / 100000)) return;
+  throw no(RESERVED, `This graph has nodes of its own named local, up to local#${now.next - 1}, and the file gives some of those numbers to others. Export it under another name, or load it where nothing was made yet.`);
+}
+
 async function planLoad(read, text) {
   const fibercode = require('../../../firmware/v2/fibercode');
   const W = require('./_warp');
@@ -119,6 +133,8 @@ async function planLoad(read, text) {
   const added = new Set(woven.nodes.filter((n) => !had.has(n.key)).map((n) => n.key));
   const triples = woven.triples.filter((t) => !said.has(`${t.a} ${t.b} ${t.c}`));
   const relabelled = woven.nodes.filter((n) => had.has(n.key) && JSON.stringify(n.contents) !== JSON.stringify(had.get(n.key))).length;
+
+  if (name === K.LOCAL) await localFits(read, file, added);
 
   // The same against the graph, where a loaded weft's nodes may have been edited or deleted since.
   const contents = new Map(woven.nodes.map((n) => [n.key, n.contents]));

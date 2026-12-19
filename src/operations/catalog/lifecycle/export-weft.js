@@ -6,6 +6,8 @@
  */
 
 const { refusal } = require('../../refusal');
+const L = require('./_local');
+const { result, answerOf } = require('./_exported');
 
 const R = (code, status, when) => Object.freeze({ code, status, when });
 const NO_WARP = R('no-warp', 404, 'The graph holds no firmware that lifecycle seed-warp wrote');
@@ -22,31 +24,13 @@ module.exports = {
   description: [
     "Writes one weft back as a canonical .weft file, in `text`, under the name in `file`. It holds the weft's own nodes with their labels, the links the weft was loaded with, and each link made here since that runs between its nodes, the warp's and those of the wefts beneath it. With no `weft` it writes the warp as a .warp file.",
     "A weft unchanged since it was loaded is the same file, byte for byte (`changed` false). One changed here is written with the next version number (`changed` true), as long as the change only adds or relabels. When a node or a link was taken out it is refused not-append-only: a weft's versions never remove anything.",
-    'Nodes made in the app have no number, so no weft can hold them: `leftOut` counts the links to them, and to wefts this one does not sit on. It changes nothing.',
+    'Nodes made in the app are in the weft local, so `leftOut` counts the links to them, and to wefts this one does not sit on. With weft local it shows that file as lifecycle export-local would write it, and keeps no version of it; `sharesBlock` and `leftNodes` then say what it could not hold, and are empty for any other. It changes nothing.',
   ].join('\n\n'),
   inputs: {
     weft: { schema: { type: 'string', pattern: '^[a-z][a-z0-9-]{0,62}$' }, required: false, description: "The weft's name, as lifecycle list-wefts gives it. Leave it out for the warp" },
   },
-  result: {
-    description: 'The file',
-    schema: {
-      type: 'object',
-      required: ['weft', 'version', 'loadedVersion', 'changed', 'file', 'sha256', 'nodes', 'triples', 'leftOut', 'text'],
-      properties: {
-        weft: { type: 'string', nullable: true, description: "The weft's name; null for the warp" },
-        version: { type: 'integer', nullable: true, description: 'The version the file says; null for the warp' },
-        loadedVersion: { type: 'integer', nullable: true, description: 'The version loaded last; null for the warp' },
-        changed: { type: 'boolean', description: 'Whether the file differs from the one loaded' },
-        file: { type: 'string', description: 'A name for the file' },
-        sha256: { type: 'string', description: "The file's sha256" },
-        nodes: { type: 'integer', description: 'How many nodes it holds' },
-        triples: { type: 'integer', description: 'How many triples' },
-        leftOut: { type: 'integer', description: "Links of the weft's nodes that no version of it could hold" },
-        text: { type: 'string', description: 'The file' },
-      },
-    },
-  },
-  refusals: [NO_WARP, NOT_LOADED, NOT_APPEND_ONLY, WARP_CHANGED],
+  result,
+  refusals: [NO_WARP, NOT_LOADED, L.NO_LOCAL, NOT_APPEND_ONLY, WARP_CHANGED],
 
   async run(inputs) {
     const graph = require('../../graph');
@@ -58,13 +42,14 @@ module.exports = {
     if (!warpSum) throw refusal(NO_WARP.code, 'The graph holds no firmware v2. lifecycle seed-warp writes it into an empty graph.');
     const loaded = await W.loadedWefts(read);
     const name = inputs.weft || null;
+    if (name === L.LOCAL) return answerOf(await L.localNow(read, loaded));
     const was = name && loaded.find((w) => w.name === name);
     if (name && !was) throw refusal(NOT_LOADED.code, `No weft named ${name} is loaded. Loaded: ${loaded.map((w) => w.name).join(', ') || 'none'}.`);
 
     const now = await W.fileNow(read, name, loaded);
     const answer = (text, weft, changed, file) => ({
       weft: name, version: weft && weft.version, loadedVersion: was ? was.version : null, changed, file,
-      sha256: fibercode.sha256(text), nodes: now.nodes.size, triples: now.triples.length, leftOut: now.leftOut, text,
+      sha256: fibercode.sha256(text), nodes: now.nodes.size, triples: now.triples.length, leftOut: now.leftOut, leftNodes: [], sharesBlock: [], text,
     });
     if (!name) {
       const text = fibercode.write(now.nodes, now.triples);

@@ -10,7 +10,7 @@
  *   REPAIR  deletes the node BREAK made, found by its mark, with its links. Nothing else carries the mark.
  */
 
-const { keyNode } = require('./tapestry-key-cypher');
+const { numberNode } = require('./tapestry-key-cypher');
 
 const RELAY = 'nostr#200028'; // nos lol
 const OTHER_RELAY = 'nostr#200024'; // dcosl brainstorm world
@@ -34,7 +34,7 @@ const MARK = 'break-behind-the-check-wire';
 
 const BREAK = `MATCH (s:TapestryNode {tapestryKey: '99008'}), (e:TapestryNode {tapestryKey: '${RELAY}'}) `
   + `MERGE (d:TapestryNode:ListHeader:ConceptHeader {fiberDemo: '${MARK}'}) `
-  + `${keyNode('d')} `
+  + `${numberNode('d').replace(/\s+/g, ' ')} `
   + "SET d.name = 'demo: half-made concept', d.tapestryValue = 'demo: half-made concept', d.uuid = 'fiber-demo:half-made', d.kind = 39998, d.created_at = 1 "
   + 'MERGE (s)-[:HAS_ELEMENT]->(d) MERGE (d)-[:HAS_ELEMENT]->(e) '
   + 'RETURN d.name AS made';

@@ -147,6 +147,12 @@ function save(name, text) {
 
 /** What an export answers, in words. */
 function told(d) {
+  if (d.weft === 'local') {
+    const shares = d.sharesBlock.map((s) => `${s.weft} numbers its nodes in the same block as ${s.with}, and one file can't sit on both.`).join(' ');
+    const nodes = d.leftNodes.length ? ` Left out with it: ${d.leftNodes.map((n) => n.name).join(', ')}.` : '';
+    const links = d.leftOut ? ` ${count(d.leftOut, 'link')} left out.${shares ? ` ${shares}` : ''}${nodes}` : '';
+    return d.changed ? `Exported ${d.file}, and kept as version ${d.version}.${links}` : `Exported ${d.file}: nothing was made or changed since, so it is the same file.${links}`;
+  }
   const left = d.leftOut ? ` ${count(d.leftOut, 'link')} to nodes made in the app, or in wefts it doesn't sit on, ${d.leftOut === 1 ? 'was' : 'were'} left out.` : '';
   if (!d.changed) return `Exported ${d.file}: the same file that was loaded, byte for byte.${left}`;
   return `Exported ${d.file}. ${d.weft} was changed here since version ${d.loadedVersion}, so the file is version ${d.version}.${left}`;
@@ -164,9 +170,9 @@ function Group({ title, note, rows, button }) {
             {rows.map((w) => (
               <tr key={w.name}>
                 <td>{w.name}</td>
-                <td>{w.version}</td>
+                <td>{w.version || 'not exported yet'}</td>
                 <td>{w.inGraph === w.nodes ? num(w.nodes) : `${num(w.inGraph)} of ${num(w.nodes)}`}</td>
-                <td>{sitsOn(w.beneath)}</td>
+                <td>{w.version ? sitsOn(w.beneath) : ''}</td>
                 {button && <td>{button(w.name, 'Export .weft')}</td>}
               </tr>
             ))}
@@ -178,20 +184,24 @@ function Group({ title, note, rows, button }) {
 }
 
 /** The three groups, under the page's own table of tapestries. */
-export default function WeftFiles({ wefts }) {
+export default function WeftFiles({ wefts, onExported = () => {} }) {
   const [outcome, setOutcome] = useState(null); // { busy } | { said } | { error, name }
   if (!wefts) return null;
   const run = async (name) => {
     setOutcome({ busy: true });
-    const { data, error } = await ask(`export-weft${name ? `?${new URLSearchParams({ weft: name })}` : ''}`);
+    const { data, error } = await (name === 'local'
+      ? ask('export-local', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      : ask(`export-weft${name ? `?${new URLSearchParams({ weft: name })}` : ''}`));
     if (!data) { setOutcome({ error, name: name || 'The warp' }); return; }
     save(data.file, data.text);
     setOutcome({ said: told(data) });
+    if (name === 'local') onExported();
   };
   const button = wefts.mayLoad
     ? (name, label) => <button type="button" className="btn btn-secondary" aria-label={`${label}: ${name || 'the warp'}`} disabled={!!(outcome && outcome.busy)} onClick={() => run(name)}>{label}</button>
     : null;
-  const own = wefts.wefts.filter((w) => !w.stratum);
+  const own = wefts.wefts.filter((w) => !w.stratum && !w.own);
+  const local = wefts.wefts.filter((w) => w.own);
   return (
     <>
       {wefts.mayLoad && (
@@ -201,6 +211,7 @@ export default function WeftFiles({ wefts }) {
           {outcome && outcome.error && <p className="error" role="alert">{outcome.name} can&apos;t be exported. {outcome.error}</p>}
         </div>
       )}
+      <Group title="Made here" note={local.length ? 'Everything made in the app, as one weft named local.' : 'Nothing has been made in the app yet. What is made is numbered in one weft, local.'} rows={local} button={button} />
       <Group title="Tapestries from .weft files" note={own.length ? 'Each is one weft. Its nodes can be edited and deleted.' : 'None is loaded yet.'} rows={own} button={button} />
       <Group title="Strata" note="The wefts that ship with the app, for other tapestries to sit on. Their nodes can be edited and deleted too." rows={wefts.wefts.filter((w) => w.stratum)} button={button} />
       <section aria-label="Firmware (warp)" style={APART}>

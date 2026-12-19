@@ -33,6 +33,11 @@
  *   FV20 a concept whose name another has gets an address of its own
  *   FV22 export-weft gives each file back byte for byte, the warp too; a weft changed here is the next version with its new
  *        links, one that lost a node is refused, and a link to a node made here is left out
+ *   FV23 every key is a number: what each write makes is local#, tags and change entries have series of their own
+ *   FV24 a deleted node's number is never given again, and local leaves the block of a weft loaded before it
+ *   FV25 export-local: local.weft checks tight over the strata, comes back byte for byte, and grows by version
+ *   FV26 a weft whose block another has is left out of local.weft, with the nodes only it holds
+ *   FV27 local.weft loads where nothing was made yet, and numbering goes on after it; a name the app numbers by is refused
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
  */
 
@@ -402,6 +407,102 @@ test('FV22 export-weft: the same file back, a changed weft as its next version, 
   const cut = v2(state, [at('gone', 'POST', 'graph/delete-node', { node: 'dogs#100007' }), out('dogs', 'dogs')]);
   F.data(cut, 'gone');
   assert(/removes 1 node \(100007\)/.test(F.refused(cut, 'dogs', 409, 'not-append-only').error), 'the deleted node is named');
+});
+
+// ── local, the weft of what is made here (ADR fibercode-v2/0003) ──
+const NUMBER = /^(?:[a-z][a-z0-9-]*#)?[1-9][0-9]*$/;
+const odd = (state) => state.nodes.filter((n) => !NUMBER.test(String(n.props.tapestryKey))).map((n) => [n.labels, n.props.tapestryKey]);
+const local = (id) => at(id, 'POST', 'lifecycle/export-local', {});
+
+let SHELF = null;
+/** A concept with a property, two elements, a set and a link of a type made here, over the strata. */
+function shelf() {
+  if (!SHELF) {
+    const one = v2(seeded().state, [at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' }), at('type', 'POST', 'graph/create-element', { concept: '99001', name: 'shines on', fields: { alias: 'SHINES_ON' } })]);
+    const { concept } = F.data(one, 'lamp');
+    const two = v2(one.state(), [
+      at('a', 'POST', 'graph/create-element', { concept: concept.conceptHeader, name: 'Anglepoise' }),
+      at('b', 'POST', 'graph/create-element', { concept: concept.conceptHeader, name: 'Tizio' }),
+      at('set', 'POST', 'graph/create-set', { parent: concept.nodes.superset, name: 'desk lamps' }),
+      at('prop', 'POST', 'graph/add-property', { concept: concept.conceptHeader, name: 'colour', type: 'string' }),
+    ]);
+    const key = (id) => F.data(two, id).element.tapestryKey;
+    F.data(two, 'set'); F.data(two, 'prop');
+    const three = v2(two.state(), [at('link', 'POST', 'graph/add-relationship', { from: key('a'), to: key('b'), type: 'SHINES_ON' }), wire]);
+    F.data(three, 'link');
+    assert(F.data(three, 'wire').tight === true, show(F.data(three, 'wire').brokenEnds));
+    SHELF = { concept, a: key('a'), b: key('b'), state: three.state() };
+  }
+  return SHELF;
+}
+
+test('FV23 every key is a number, and what is made here is numbered in local', () => {
+  const s = shelf();
+  assert(odd(s.state).length === 0, show(odd(s.state)));
+  assert([s.concept.conceptHeader, ...Object.values(s.concept.nodes), s.a, s.b].every((k) => /^local#5000\d\d$/.test(k)), show([s.concept, s.a, s.b]));
+  const numbers = s.state.nodes.map((n) => n.props.tapestryKey).filter((k) => k.startsWith('local#')).map((k) => Number(k.slice(6))).sort((a, b) => a - b);
+  assert(numbers[0] === 500000 && numbers.at(-1) === 500000 + numbers.length - 1, `in a row from 500000: ${show(numbers)}`);
+  assert(s.state.nodes.filter((n) => n.labels.includes('NostrEventTag')).every((n) => n.props.tapestryKey.startsWith('tag#')), 'tags');
+});
+
+test("FV24 a deleted node's number is never given again, and local keeps out of a loaded weft's block", () => {
+  const s = shelf();
+  const a = v2(s.state, [at('gone', 'POST', 'graph/delete-node', { node: s.b }), at('next', 'POST', 'graph/create-element', { concept: s.concept.conceptHeader, name: 'Arco' })]);
+  F.data(a, 'gone');
+  const key = F.data(a, 'next').element.tapestryKey;
+  assert(!s.state.nodes.some((n) => n.props.tapestryKey === key) && key !== s.b, key);
+  const five = DOGS.replace('weft dogs 1', 'weft cats 1').replace(/([ ])1000(\d\d)/g, '$15000$2');
+  const b = v2(seeded().state, [load('cats', five), at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' })]);
+  F.data(b, 'cats');
+  assert(F.data(b, 'lamp').concept.conceptHeader === 'local#600000', F.data(b, 'lamp').concept.conceptHeader);
+});
+
+test('FV25 export-local: a tight weft, the same bytes again, and a next version that only adds', async () => {
+  const s = shelf();
+  const a = v2(s.state, [out('seen', 'local'), local('one'), local('again'), out('read', 'local'), wefts('list'), at('more', 'POST', 'graph/create-element', { concept: s.concept.conceptHeader, name: 'Arco' }), local('two'), at('gone', 'POST', 'graph/delete-node', { node: s.b }), local('cut')]);
+  const one = F.data(a, 'one');
+  assert(one.version === 1 && one.file === 'local-1.weft' && one.leftOut === 0 && one.leftNodes.length === 0 && one.change.changes[0].change === 'weft-exported' && F.data(a, 'seen').text === one.text, show({ ...one, text: undefined }));
+  const file = await fibercode.read(one.text);
+  assert(fibercode.write(file.nodes, file.triples, file.weft) === one.text && file.weft.beneath.some(([n, v]) => n === 'meaning' && v === 1), show(file.weft));
+  assert([...file.nodes.values()].some((c) => c.alias === 'SHINES_ON') && [...file.nodes.values()].some((c) => c.name === 'lamp' && c.plural === 'lamps'), one.text.slice(0, 900));
+  // The vendored weaver and check wire, with nothing of the app's between.
+  const { weave } = await import('../../src/firmware/v2/fibercode/js/weave.mjs');
+  const whole = weave(WARP.text, [...CARRIED.map((w) => w.text), one.text]);
+  const { check } = await import('../../src/firmware/v2/fibercode/js/checkwire.mjs');
+  const rules = require('fs').readFileSync(require('../../src/operations/checkwire').RULES_FILE, 'utf8');
+  const ends = check([...whole.nodes.keys()], whole.triples, rules);
+  assert(ends.length === 0, show(ends));
+  const again = F.data(a, 'again');
+  assert(again.changed === false && again.change === null && again.text === one.text && F.data(a, 'read').text === one.text, 'the same file, and no new record');
+  const row = F.data(a, 'list').wefts.find((w) => w.own);
+  assert(row.name === 'local' && row.version === 1 && row.nodes === one.nodes && row.sha256 === one.sha256, show(row));
+  const two = F.data(a, 'two');
+  assert(two.version === 2 && two.loadedVersion === 1 && two.nodes === one.nodes + 1 && fibercode.compat(file, await fibercode.read(two.text)).length === 0, show({ ...two, text: undefined }));
+  F.data(a, 'gone');
+  assert(/removes 1 node/.test(F.refused(a, 'cut', 409, 'not-append-only').error), 'nothing may go');
+  F.refused(v2(seeded().state, [local('none')]), 'none', 404, 'nothing-local');
+});
+
+test('FV26 a weft whose block meaning has is left out, with the nodes only it holds', async () => {
+  const s = shelf();
+  const a = v2(s.state, [load('dogs', DOGS), at('lassie', 'POST', 'graph/create-element', { concept: 'dogs#100000', name: 'Lassie' }), local('file')]);
+  const d = F.data(a, 'file');
+  assert(show(d.sharesBlock) === show([{ weft: 'dogs', with: 'meaning' }]) && show(d.leftNodes) === show([{ key: F.data(a, 'lassie').element.tapestryKey, name: 'Lassie' }]) && d.leftOut === 1, show({ ...d, text: undefined }));
+  assert(!d.text.includes('Lassie') && !/^on dogs/m.test(d.text), 'neither is in the file');
+});
+
+test('FV27 local.weft loads where nothing was made yet, and numbering goes on after it', () => {
+  const s = shelf();
+  const { text, nodes, triples } = F.data(v2(s.state, [local('file')]), 'file');
+  const a = v2(seeded().state, [load('preview', text, '?dryRun=true'), load('local', text), out('back', 'local'), at('cup', 'POST', 'graph/create-concept', { name: 'cup' }), wire]);
+  const seen = F.data(a, 'preview');
+  assert(seen.tight === true && seen.nodes === nodes && seen.triples === triples, show(seen));
+  F.data(a, 'local');
+  assert(F.data(a, 'back').text === text && F.data(a, 'back').changed === false, 'byte for byte');
+  assert(F.data(a, 'cup').concept.conceptHeader === `local#${500000 + nodes}` && F.data(a, 'wire').tight === true, F.data(a, 'cup').concept.conceptHeader);
+  const b = v2(lamp().state, [load('taken', text)]);
+  F.refused(b, 'taken', 409, 'reserved-name');
+  F.refused(v2(seeded().state, [load('tag', DOGS.replace('weft dogs 1', 'weft tag 1'))]), 'tag', 409, 'reserved-name');
 });
 
 const runReady = async (...args) => { await ready; return run(...args); };

@@ -36,10 +36,13 @@ function searchUrl(q, { limit = PAGE_SIZE, offset = 0, tapestry } = {}) {
   return `/api/tapestry/graph/search-explorer?${params.toString()}`;
 }
 
+// A weft node's key stands in an address with its # written %23: a bare # would begin a fragment.
+const inAddress = (key) => String(key).replace(/#/g, '%23');
+
 /** Destination href for a search result row (always with no route: B25 / B13 rule f). */
 function resultHref(item) {
   if (!item || !item.tapestryKey) return '/explorer/concepts';
-  return item.kind === 'concept' ? `/explorer/concept/${item.tapestryKey}` : `/explorer/node/${item.tapestryKey}`;
+  return item.kind === 'concept' ? `/explorer/concept/${inAddress(item.tapestryKey)}` : `/explorer/node/${inAddress(item.tapestryKey)}`;
 }
 
 function splitBold(template, values) {

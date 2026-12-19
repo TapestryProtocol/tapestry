@@ -31,9 +31,9 @@ export default function WeftPanel() {
             {value.wefts.map((w) => (
               <tr key={w.name}>
                 <th scope="row">{w.stratum ? fill(WEFTS.stratum, { name: w.name }) : w.name}</th>
-                <td>{w.version}</td>
+                <td>{w.version || WEFTS.unexported}</td>
                 <td>{w.inGraph === w.nodes ? number(w.nodes) : fill(WEFTS.of, { n: number(w.inGraph), of: number(w.nodes) })}</td>
-                <td>{sitsOn(w.beneath)}</td>
+                <td>{w.version ? sitsOn(w.beneath) : ''}</td>
               </tr>
             ))}
           </tbody>

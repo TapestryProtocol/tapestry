@@ -87,6 +87,7 @@ module.exports = {
     if (inputs.dryRun === true) return answer(await X.planLoad((cypher, params) => graph.read(cypher, params), text), { dryRun: true, change: null });
 
     const W = require('./_warp');
+    const L = require('./_local');
     const store = require('./_store');
     const lock = await C.begin('load-weft');
     let loaded;
@@ -100,6 +101,8 @@ module.exports = {
         await W.write(tx, p.target, { sums: p.sums, at });
         const { name, version } = p.weft;
         const change = await W.recordWeft(tx, { name, version, sha256: p.sha256, text, nodes: p.target.nodes.length, was: p.was && p.was.version }, { at, caller: context && context.caller, operation: 'lifecycle load-weft' });
+        if (name === L.LOCAL) await L.pass(tx, Math.max(...p.target.nodes.map((n) => W.partsOf(n.key)[1])), read);
+        await L.place(tx, await W.loadedWefts(read), read);
         await CW.finish({ ...p.watch, mode: accepted ? 'report' : 'enforce' }, read, 'lifecycle load-weft');
         return { p, change };
       });

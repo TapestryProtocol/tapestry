@@ -16,7 +16,7 @@ export async function resolveJsonValue(raw) {
   if (isLmdbRef(raw)) {
     const key = raw.replace('lmdb:', '');
     try {
-      const resp = await fetch(`/api/tapestry-key/${key}`);
+      const resp = await fetch(`/api/tapestry-key/${encodeURIComponent(key)}`);
       const d = await resp.json();
       return d.success ? d.data?.data : null;
     } catch {

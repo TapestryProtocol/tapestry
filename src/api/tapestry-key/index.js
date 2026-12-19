@@ -9,21 +9,14 @@
  *   POST /api/tapestry-key/:key           — write tapestryJSON to LMDB and update Neo4j timestamp
  */
 
-const crypto = require('crypto');
 const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
 const store = require('../../lib/tapestry-store');
+const { keyNode } = require('../../lib/tapestry-key-cypher');
 const { deriveByKey, deriveAll, registeredLabels } = require('../../lib/tapestry-derive');
 const { registerAll } = require('../../lib/derivers');
 
 // Register all derivers on first load
 registerAll();
-
-/**
- * Generate a v4 UUID.
- */
-function uuidv4() {
-  return crypto.randomUUID();
-}
 
 // ── Status ──
 
@@ -103,7 +96,7 @@ async function handleStatus(req, res) {
 
 /**
  * POST /api/tapestry-key/initialize
- * Assigns a tapestryKey (v4 UUID) and tapestryJSON='{}' to every node
+ * Assigns a tapestryKey (tapestry-key-cypher.js: a v4 UUID, or a number on firmware v2) and tapestryJSON='{}' to every node
  * that doesn't already have a tapestryKey (or has tapestryKey='{}').
  * Returns the count of nodes initialized.
  */
@@ -127,17 +120,12 @@ async function handleInitialize(req, res) {
 
     for (let i = 0; i < nodes.length; i += BATCH_SIZE) {
       const batch = nodes.slice(i, i + BATCH_SIZE);
-      const assignments = batch.map(n => ({
-        elementId: n.elementId,
-        tapestryKey: uuidv4(),
-      }));
-
       await writeCypher(`
-        UNWIND $assignments AS a
-        MATCH (n) WHERE elementId(n) = a.elementId
-        SET n.tapestryKey = a.tapestryKey,
-            n.tapestryJsonUpdatedAt = null
-      `, { assignments });
+        UNWIND $ids AS id
+        MATCH (n) WHERE elementId(n) = id
+        SET n.tapestryJsonUpdatedAt = null
+        ${process.env.TAPESTRY_FIRMWARE === 'v2' ? keyNode('n') : 'SET n.tapestryKey = randomUUID()'}
+      `, { ids: batch.map((n) => n.elementId) });
 
       total += batch.length;
     }

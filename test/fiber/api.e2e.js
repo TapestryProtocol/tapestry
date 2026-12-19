@@ -65,7 +65,7 @@ const tight = async (after) => { const r = await get('rules/check-wire'); check(
     { op: 'create-element', inputs: { concept: lamp.conceptHeader, name: 'Anglepoise' } },
   ] });
   check('a batch with one bad step is refused, naming R10 and the element', batch.status === 409 && batch.code === 'broken-end' && batch.brokenEnds.some((e) => e.rule === 'r10' && e.name === 'Anglepoise' && e.inGraph === false), batch);
-  const dogs = await get(`graph/list-elements?concept=${C.conceptHeader}`);
+  const dogs = await get(`graph/list-elements?concept=${encodeURIComponent(C.conceptHeader)}`);
   const rolled = await get('rules/check-wire');
   check("the batch's good step is rolled back with it", !JSON.stringify(dogs.data.elements).includes('Batch Dog') && rolled.data.nodes === ready.nodes && rolled.data.triples === ready.triples, [ready, rolled.data]);
   cypher(`MATCH ${ends} CREATE (w)-[:IS_A_SUPERSET_OF]->(s)`);
@@ -92,7 +92,7 @@ const tight = async (after) => { const r = await get('rules/check-wire'); check(
   ];
   for (const [op, inputs] of steps) { const r = await post(`graph/${op}`, inputs); check(op, kept(r), r); }
   await tight('every other write');
-  for (const read of ['graph/list-nodes', `graph/describe-concept?concept=${C.conceptHeader}`, 'graph/describe-concept?concept=99000', 'graph/describe-concept?concept=nostr%23200000', 'graph/describe-node?node=99004', 'graph/describe-node?node=nostr%23200024', 'graph/list-elements?concept=nostr%23200006', 'graph/list-sets?concept=nostr%23200006', 'graph/list-properties?concept=99019', 'graph/list-core-nodes?concept=99000', 'graph/list-relationship-types', 'graph/list-misfits', 'graph/search-explorer?q=relay', 'graph/picture', 'graph/list-tapestries', 'graph/list-graphs', 'rules/list-rules', 'lifecycle/status', 'graph/history']) {
+  for (const read of ['graph/list-nodes', `graph/describe-concept?concept=${encodeURIComponent(C.conceptHeader)}`, 'graph/describe-concept?concept=99000', 'graph/describe-concept?concept=nostr%23200000', 'graph/describe-node?node=99004', 'graph/describe-node?node=nostr%23200024', 'graph/list-elements?concept=nostr%23200006', 'graph/list-sets?concept=nostr%23200006', 'graph/list-properties?concept=99019', 'graph/list-core-nodes?concept=99000', 'graph/list-relationship-types', 'graph/list-misfits', 'graph/search-explorer?q=relay', 'graph/picture', 'graph/list-tapestries', 'graph/list-graphs', 'rules/list-rules', 'lifecycle/status', 'graph/history']) {
     const r = await get(read); check(`read ${read}`, kept(r), r);
   }
   const brain = await get('rules/check-brain?scope=graph&limit=50');

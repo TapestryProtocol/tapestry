@@ -163,7 +163,7 @@ export default function TapestriesIndex() {
           />
         </>
       )}
-      <WeftFiles wefts={wefts} />
+      <WeftFiles wefts={wefts} onExported={refreshWefts} />
     </div>
   );
 }

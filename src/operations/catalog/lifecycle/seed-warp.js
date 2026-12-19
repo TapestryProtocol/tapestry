@@ -21,7 +21,7 @@ module.exports = {
   kind: 'write',
   access: 'owner-only',
   summary: 'Write firmware v2, from its fibercode files, into an empty graph',
-  description: "Writes the firmware v2 files the app carries into an empty graph: the warp (firmware-slim.warp), then the wefts woven onto it, each on those before it (meaning.weft, nostr.weft, app.weft). It makes one node for each of their nodes and one link for each triple. A warp node's tapestryKey is its number, and a weft node's is the weft's name and its number (nostr#200000). Only the warp's nodes are firmware, which the app protects; a weft's are edited and deleted like any others. lifecycle load-weft adds more wefts. `wefts` lists each weft written, with its sha256. Addresses under the instance's assistant, labels and JSON are added for the app. The firmware's rules R1 to R11 are judged before the commit, and nothing is written if any is broken. A graph that holds any node is refused (`not-empty`). Nothing is signed or sent to any relay. The instance must run with TAPESTRY_FIRMWARE=v2.",
+  description: "Writes the firmware v2 files the app carries into an empty graph: the warp (firmware-slim.warp), then the wefts woven onto it, each on those before it (meaning.weft, nostr.weft, app.weft). It makes one node for each of their nodes and one link for each triple. A warp node's tapestryKey is its number, and a weft node's is the weft's name and its number (nostr#200000). Only the warp's nodes are firmware, which the app protects; a weft's are edited and deleted like any others. lifecycle load-weft adds more wefts. `wefts` lists each weft written, with its sha256. What is made in the app afterwards is numbered in a weft of its own, local (local#500000). Addresses under the instance's assistant, labels and JSON are added for the app. The firmware's rules R1 to R11 are judged before the commit, and nothing is written if any is broken. A graph that holds any node is refused (`not-empty`). Nothing is signed or sent to any relay. The instance must run with TAPESTRY_FIRMWARE=v2.",
   inputs: {},
   result: {
     description: 'What was written',
@@ -56,7 +56,8 @@ module.exports = {
     const W = require('./_warp');
     const graph = require('../../graph');
     const store = require('./_store');
-    const { KEY_RULE, UUID_INDEX } = require('../../../lib/tapestry-key-cypher');
+    const { KEY_RULE, UUID_INDEX, COUNTER, COUNTER_RULE } = require('../../../lib/tapestry-key-cypher');
+    const L = require('./_local');
     const lock = await C.begin('seed-firmware');
     try {
       const at = new Date().toISOString();
@@ -64,11 +65,13 @@ module.exports = {
       await graph.writeTransaction(async (tx) => {
         await tx.run(`CREATE CONSTRAINT ${KEY_RULE} IF NOT EXISTS FOR (n:TapestryNode) REQUIRE n.tapestryKey IS UNIQUE`);
         await tx.run(`CREATE INDEX ${UUID_INDEX} IF NOT EXISTS FOR (n:TapestryNode) ON (n.uuid)`);
+        await tx.run(`CREATE CONSTRAINT ${COUNTER_RULE} IF NOT EXISTS FOR (c:${COUNTER}) REQUIRE c.name IS UNIQUE`);
       });
       const change = await graph.writeTransaction(async (tx) => {
         const read = (cypher, params) => tx.read(cypher, params);
         const there = await W.held(read);
         if (there.count) throw refusal(NOT_EMPTY.code, `The graph already holds ${there.count} node${there.count === 1 ? '' : 's'} (${there.labels.map((l) => l.join(':')).join(', ')}). seed-warp writes into an empty graph only. Nothing changed.`);
+        await L.start(tx); // a counter left from before counts on: no number is given twice
         await W.write(tx, target, { sums, at });
         // The reader finds the firmware as this transaction holds it, so the check knows the nodes the rules name.
         F.invalidate();

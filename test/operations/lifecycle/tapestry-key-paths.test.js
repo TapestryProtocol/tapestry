@@ -72,6 +72,8 @@ const NOT_RUN = [
   'src/manage/concept-graph/apocCypherCommand2_conceptGraph',
 ];
 /** Copies kept beside live scripts: …-backup.sh, …_backup.sh, …_backup_…, …-deprecated, …maybeWorks…. */
+/** What makes the counters of firmware v2's numbers (ADR fibercode-v2/0003): each gets its key, counter#<n>, as it is made. */
+const COUNTERS = ['src/lib/tapestry-key-cypher.js', 'src/operations/catalog/lifecycle/_local.js'];
 const COPY = /(?:[-_]backup\.sh$|_backup_|-deprecated|maybeWorks)/;
 /** Files whose Cypher is built at run time; G6–G8 check what they build. */
 const BUILT = ['src/api/neo4j/eventSync.js'];
@@ -132,7 +134,7 @@ test('G4: every node a CREATE or MERGE makes, in every file the instance runs, g
   const { keyNode } = lib();
   const files = liveFiles().filter((r) => !BUILT.includes(r));
   const all = [];
-  for (const r of files) all.push(...C.fileSites(r, read(r)).map((s) => ({ ...s, src: r })));
+  for (const r of files.filter((x) => !COUNTERS.includes(x))) all.push(...C.fileSites(r, read(r)).map((s) => ({ ...s, src: r })));
   const perFile = new Set(all.map((s) => s.file));
   const lost = KNOWN.filter((k) => !perFile.has(k));
   assert(lost.length === 0, `the guard finds the node-making Cypher in every file known to have it; none found in ${show(lost)} (scanner broken, or a file moved — update KNOWN with why)`);
@@ -140,7 +142,8 @@ test('G4: every node a CREATE or MERGE makes, in every file the instance runs, g
   const bad = [];
   for (const s of all) {
     if (!s.variable) { bad.push(`${s.file}:${s.line}: ${s.clause.slice(0, 90)} — the node names no variable, so no key can be set on it`); continue; }
-    if (!C.appliesKey(s, keyNode, read(s.file))) bad.push(`${s.file}:${s.line}: (${s.variable}:${s.labels.join(':')}) — add keyNode('${s.variable}') in the same Cypher`);
+    // numberNode is keyNode's v2 form, which a v2-only file names outright.
+    if (!C.appliesKey(s, keyNode, read(s.file)) && !read(s.file).includes(`numberNode('${s.variable}')`)) bad.push(`${s.file}:${s.line}: (${s.variable}:${s.labels.join(':')}) — add keyNode('${s.variable}') in the same Cypher`);
   }
   assert(bad.length === 0, `${bad.length} of ${all.length} node-making sites don't set the key and the label (ADR Decision 8):${NL}          ${bad.join(`${NL}          `)}`);
 });

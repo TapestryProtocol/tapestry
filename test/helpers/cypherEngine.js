@@ -1187,7 +1187,7 @@ const zero = () => ({ nodesCreated: 0, nodesDeleted: 0, relationshipsCreated: 0,
  *   statement back. test/helpers/cypherGraphFake.js passes false: it drops the whole transaction's copy instead.
  */
 /** The schema statements lifecycle seed-warp sends, which change nothing here. */
-const SCHEMA = /^CREATE (?:CONSTRAINT \w+ IF NOT EXISTS FOR \(n:TapestryNode\) REQUIRE n\.tapestryKey IS UNIQUE|INDEX \w+ IF NOT EXISTS FOR \(n:TapestryNode\) ON \(n\.uuid\))$/;
+const SCHEMA = /^CREATE (?:CONSTRAINT \w+ IF NOT EXISTS FOR \(n:TapestryNode\) REQUIRE n\.tapestryKey IS UNIQUE|CONSTRAINT \w+ IF NOT EXISTS FOR \(c:TapestryCounter\) REQUIRE c\.name IS UNIQUE|INDEX \w+ IF NOT EXISTS FOR \(n:TapestryNode\) ON \(n\.uuid\))$/;
 
 function run(state, cypher, params = {}, { write = true, atomic = true } = {}) {
   const q = String(cypher);

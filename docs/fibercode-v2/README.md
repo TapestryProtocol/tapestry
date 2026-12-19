@@ -22,11 +22,25 @@ Only the warp is firmware, and only its nodes are locked. The three strata are w
 
 A warp node's tapestryKey is its number, `99004`. A weft node's is the weft's name and its number, `nostr#200000`; in an address its `#` is written `%23`.
 
+## Keys
+
+A node's tapestryKey is its number. No node this app makes through its operations gets a random one.
+
+| Key | What has it |
+|---|---|
+| `99004` | A warp node |
+| `nostr#200000`, `dogs#100100` | A loaded weft's node |
+| `local#500000` | What is made here: a concept and its core nodes, elements, sets, properties, relationship types, imported nostr events |
+| `tag#1`, `change#1`, `person#1`, `card#1`, `counter#1` | The app's own bookkeeping: tag nodes, change entries, people, trust cards and the counters. They are in no weft |
+
+`local` is this instance's own weft. Everything made in the app goes into it, also when you make it inside a loaded tapestry, until there is a way to choose. It counts up from 500000, the first block no loaded weft uses, and holds 100,000 nodes. If you load a weft in that block before making anything here, `local` moves to the next free one; after the first node its block is fixed. A number is never used again, also after its node is deleted. The counters are `TapestryCounter` nodes in the graph.
+
 ## Wefts
 
 A weft is a tapestry. The Tapestries page (`/tapestry/tapestries`) lists the loaded ones, the strata and the warp, for the owner and admins. The owner can:
 
 - **Load .weft**: choose a file and see what it would add, with the check wire's verdict on the whole graph. Nothing is saved until you press Load. A file that can't fit is refused with the reason: another warp, a stratum missing or too old, numbers already used, or a newer version that takes something out.
+- **Export .weft** on `local`, under "Made here": what was made in the app, as a file. Each export with something new is the next version, and the app keeps it. The file names the wefts beneath it at the versions loaded here.
 - **Export .weft**, or **Export .warp**: the file as the graph holds it now. Nothing changed gives back the loaded file, byte for byte; links added here make it the next version. A weft that lost a node or a link here can't be exported, since a weft's versions only grow.
 
 From a shell:
@@ -35,9 +49,16 @@ From a shell:
 docker exec -i tapestry-fiber tapestry lifecycle load-weft --dryRun < test/fiber/wefts/dogs.weft
 docker exec -i tapestry-fiber tapestry lifecycle load-weft < test/fiber/wefts/dogs.weft
 docker exec tapestry-fiber tapestry lifecycle list-wefts
+docker exec tapestry-fiber tapestry lifecycle export-local
 ```
 
-A file holds at most 5,000 nodes and 16 MiB. Nodes made in the app have no number, so they are in no weft, and an export leaves out links to them.
+A file holds at most 5,000 nodes and 16 MiB. Links to a node of `local` are in `local`'s file, not in the other weft's.
+
+What `local.weft` can't hold:
+
+- A field other than a name, plural, slug or a link type's alias, so no description, JSON schema or other JSON. Fibercode has no place for them.
+- Links to a weft that shares its block with another beneath it. Dogs numbers its nodes in meaning's block, so no file can sit on both. The export leaves those links out and says how many, and leaves out a node whose only concept is in such a weft.
+- Once a version is exported, a node or link of it deleted here makes the next export refuse, since a weft's versions only grow.
 
 ## First start
 
@@ -62,11 +83,14 @@ docker compose -f docker-compose.fiber.yml --env-file .env.fiber down -v
 To empty the graph alone and seed it again, keeping the assistant key:
 
 ```
+docker exec tapestry-fiber rm -rf /var/lib/brainstorm/tapestry-lmdb
 docker compose -f docker-compose.fiber.yml --env-file .env.fiber down
 docker volume rm tapestry-fiber-neo4j
 docker compose -f docker-compose.fiber.yml --env-file .env.fiber up -d
 docker exec tapestry-fiber tapestry lifecycle seed-warp
 ```
+
+The first line empties the app's cache of nodes' JSON. It is kept by key, and after a wipe the numbers start again, so an old entry would be read for a new node.
 
 `down -v` deletes this stand-up's graph and its assistant key. After it, go through "First start" again.
 
@@ -95,6 +119,13 @@ The wefts' test needs a fresh seed of its own, and leaves Dogs and Stem loaded:
 STEM=<fibercode>/wefts/stem/stem-0.4.0.weft node test/fiber/wefts.e2e.js
 ```
 
+The test of `local` runs on any seeded graph. It makes a teapot concept and leaves it. The second opens it in a browser:
+
+```
+docker exec -i tapestry-fiber node - < test/fiber/local.e2e.js
+node test/fiber/local.ui.e2e.js
+```
+
 ## Settings
 
 - `TAPESTRY_FIRMWARE=v2`: the app reads its firmware from the seeded files' nodes. Without it, everything is as on v1.
@@ -107,7 +138,9 @@ STEM=<fibercode>/wefts/stem/stem-0.4.0.weft node test/fiber/wefts.e2e.js
 - The second checks: SHACL and values.
 - Writes that don't go through `src/operations/write.js` (imports, the older routes, the relay stream, raw Cypher) aren't refused. What they break shows under Findings.
 - Nothing but the check wire guards a weft's nodes, the strata's among them. Deleting one the app uses itself, such as `properties set` in `app`, can break making a concept, and the same version can't be loaded again to bring it back.
-- A tapestry made in the app, rather than loaded, has no `.weft` export yet. It keeps the older Export to file, marked deprecated.
+- A tapestry made in the app has no `.weft` of its own: its nodes are in `local`, with everything else made here. It keeps the older Export to file, marked deprecated.
+- The trust pipeline's shell scripts and APOC files (follows, mutes, reports, score cards) still give the people and cards they make random UUIDs. They don't run on this stand-up.
+- Fibercode's own registry gives block 5 to a weft called `ops`. If that weft is loaded where `local` already counts in block 5, it is refused.
 - The Findings page's words stand in `src/lib/explorerWords.js` as `FINDINGS`; the design words file has no row for them yet.
 - A loaded weft can't be unloaded.
 - The warp's and the wefts' concepts have a header, a superset and a JSON schema, and not the five other core nodes the app gives a concept. Their Properties tab is empty. Concepts made in the app have all eight. The app refuses to add a property to one, since it has no primary property.
@@ -118,4 +151,4 @@ STEM=<fibercode>/wefts/stem/stem-0.4.0.weft node test/fiber/wefts.e2e.js
 
 ## Screens
 
-`screens/`: the concepts table, Findings with nothing broken, a refused delete, and Findings with two broken ends. `5` to `8` are the demo's: the panel, a refused try, Findings after the break, and after the repair. `9` to `13` are the wefts': Stem's preview, a weft with broken ends, the Tapestries page with Stem loaded, a refusal, and Findings with the loaded wefts.
+`screens/`: the concepts table, Findings with nothing broken, a refused delete, and Findings with two broken ends. `5` to `8` are the demo's: the panel, a refused try, Findings after the break, and after the repair. `9` to `13` are the wefts': Stem's preview, a weft with broken ends, the Tapestries page with Stem loaded, a refusal, and Findings with the loaded wefts. `14` is `local` on the Tapestries page.

@@ -24,7 +24,7 @@ Fibercode split the `brainstorm` weft into three strata, `meaning`, `nostr` and 
 
 - The page shows a refusal's own sentence, unlike the Explorer's forms: fixed words can't say which weft, version or line is wrong.
 - Deleting a node the app itself uses isn't stopped unless it breaks a rule.
-- A node made in the app has no number, so no export holds it, and a tapestry made in the app has no `.weft` yet.
+- A node made in the app has no number, so no export holds it, and a tapestry made in the app has no `.weft` yet. (Replaced by ADR 0003.)
 - **Firmware reinstall required?** A v2 graph seeded before this is emptied and seeded again.
 
 ## Out of scope

@@ -42,7 +42,7 @@ const check = (what, ok, got) => { if (!ok) failed++; console.log(`${ok ? 'pass'
     for (let i = 0; i < 20 && !made; i++) { made = (await api('graph/list-concepts?limit=200')).concepts.find((c) => c.names.singular === name); if (!made) await page.waitForTimeout(250); }
     check('a concept made in the Explorer', !!made, await text());
 
-    await page.goto(`${base}/explorer/concept/${made.tapestryKey}/elements`);
+    await page.goto(`${base}/explorer/concept/${encodeURIComponent(made.tapestryKey)}/elements`);
     await page.getByRole('button', { name: /^New / }).first().click();
     await page.getByRole('textbox', { name: /^name/i }).first().fill(robin);
     await page.getByRole('button', { name: /^(Make|Create|Save|Add) / }).last().click();
@@ -56,7 +56,7 @@ const check = (what, ok, got) => { if (!ok) failed++; console.log(`${ok ? 'pass'
 
     // A refused write: "barks at" is a relationship type, and a link between two dogs uses it.
     const type = (await api('graph/list-relationship-types')).types.find((t) => t.type === 'BARKS_AT').element.tapestryKey;
-    await page.goto(`${base}/explorer/node/${type}`);
+    await page.goto(`${base}/explorer/node/${encodeURIComponent(type)}`);
     await page.getByRole('button', { name: 'Delete barks at…' }).first().click();
     const confirm = page.getByRole('button', { name: /^Delete/ }).filter({ hasNotText: '…' }).first();
     await confirm.waitFor({ timeout: 8000 }).catch(() => {});

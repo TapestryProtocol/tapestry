@@ -10,7 +10,7 @@ module.exports = {
   kind: 'read',
   access: 'owner-and-admins',
   summary: 'The warp the graph runs and the wefts loaded onto it, each with its version and how many nodes it has',
-  description: 'Lists the wefts lifecycle seed-warp and load-weft wrote, in the order they were loaded, at the version loaded last. Each of `wefts` gives the name, version and sha256 of its file: `nodes` is how many the file has, and `inGraph` how many of them the graph still holds: a weft\'s nodes can be edited and deleted like any others. `on` is false on an instance that doesn\'t run firmware v2, and `warp` is null until it is seeded. It changes nothing.',
+  description: 'Lists the wefts lifecycle seed-warp and load-weft wrote, in the order they were loaded, at the version loaded last. Each of `wefts` gives the name, version and sha256 of its file: `nodes` is how many the file has, and `inGraph` how many of them the graph still holds: a weft\'s nodes can be edited and deleted like any others. Nodes made in the app are in `local`, which is `own`: it is listed once it has a node, its `version`, `sha256`, `beneath` and `loadedAt` are those of the last export (version 0 and null before one), and its `nodes` are those the graph holds. `on` is false on an instance that doesn\'t run firmware v2, and `warp` is null until it is seeded. It changes nothing.',
   inputs: {},
   result: {
     description: 'The warp and its wefts',
@@ -25,16 +25,17 @@ module.exports = {
           type: 'array',
           items: {
             type: 'object',
-            required: ['name', 'stratum', 'version', 'sha256', 'beneath', 'nodes', 'inGraph', 'loadedAt'],
+            required: ['name', 'own', 'stratum', 'version', 'sha256', 'beneath', 'nodes', 'inGraph', 'loadedAt'],
             properties: {
               name: { type: 'string', description: "The weft's name, which begins its nodes' keys" },
+              own: { type: 'boolean', description: 'Whether it is local, the weft of what was made in the app' },
               stratum: { type: 'boolean', description: 'Whether it is one of the strata that ship with the app' },
               version: { type: 'integer', description: 'The version loaded' },
-              sha256: { type: 'string', description: "Its file's sha256" },
+              sha256: { type: 'string', nullable: true, description: "Its file's sha256" },
               beneath: { type: 'array', description: 'The wefts it sits on', items: { type: 'object', properties: { name: { type: 'string' }, least: { type: 'integer', description: 'The least version it needs' } } } },
               nodes: { type: 'integer', description: 'How many nodes the file has' },
               inGraph: { type: 'integer', description: 'How many of them the graph holds' },
-              loadedAt: { type: 'string', description: 'When this version was loaded' },
+              loadedAt: { type: 'string', nullable: true, description: 'When this version was loaded' },
             },
           },
         },
@@ -55,9 +56,14 @@ module.exports = {
     const sha256 = await W.warpOf(read);
     const held = await W.countByWeft(read);
     const wefts = [];
-    for (const w of await W.loadedWefts(read)) {
+    const L = require('./_local');
+    const own = await L.inGraph(read);
+    const loaded = await W.loadedWefts(read);
+    if (own && !loaded.some((w) => w.name === L.LOCAL)) wefts.push({ name: L.LOCAL, own: true, stratum: false, version: 0, sha256: null, beneath: [], nodes: own, inGraph: own, loadedAt: null });
+    for (const w of loaded) {
       const { weft, nodes } = await readFile(w.text);
-      wefts.push({ name: w.name, stratum: WEFTS.some((s) => s.file.endsWith(`/${w.name}.weft`)), version: w.version, sha256: w.sha256, beneath: weft.beneath.map(([name, least]) => ({ name, least })), nodes: nodes.size, inGraph: held.get(w.name) || 0, loadedAt: w.at });
+      const mine = w.name === L.LOCAL;
+      wefts.push({ name: w.name, own: mine, stratum: WEFTS.some((s) => s.file.endsWith(`/${w.name}.weft`)), version: w.version, sha256: w.sha256, beneath: weft.beneath.map(([name, least]) => ({ name, least })), nodes: mine ? own : nodes.size, inGraph: mine ? own : held.get(w.name) || 0, loadedAt: w.at });
     }
     return { on, mayLoad, warp: sha256 ? { sha256, inGraph: held.get(null) || 0 } : null, wefts };
   },
