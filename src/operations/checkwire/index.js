@@ -4,8 +4,10 @@
  * the graph before and after a write, inside its transaction. In enforce, a write may not add a broken end; in
  * report, one it adds is logged. The ones already there are logged and let be.
  *
- *   begin(read)                    the state before the write: a watch, or null when CHECK_WIRE is off or a name the rules
- *                                  use has no node (logged: the write then goes unchecked)
+ *   begin(read, { as })            the state before the write: a watch, or null when CHECK_WIRE is off or a name the rules
+ *                                  use has no node (logged: the write then goes unchecked). `as` stands in for the setting
+ *   foresee(watch, { nodes, triples })  what those would leave, added to the watched graph: nodes [{ key, name }], triples
+ *                                  [[a, b, c]] by key → { nodes, triples, brokenEnds: the new ones, existing: how many more }
  *   finish(watch, read, operation) judges the state after it. In enforce, throws the refusal broken-end when a finding is
  *                                  there that wasn't before; in report, logs it. → { added, existing } or null
  *   mode()                         'off' | 'report' | 'enforce': CHECK_WIRE in the environment, else in brainstorm.conf,
@@ -15,7 +17,8 @@
  *   requireTight(read)             refuses broken-end when the graph has any (lifecycle seed-warp)
  *   plan(firmware), bind(rows, plan), snapshot(read, plan), diff(before, after), judge(snap)   its parts, for the suites
  *
- * checkwire.mjs and rules.dl are vendored and never edited here (README.md). The rules name nodes by #const; plan and bind
+ * checkwire.mjs and rules.dl are fibercode's, vendored in src/firmware/v2/fibercode/ and never edited there. The rules
+ * name nodes by #const; plan and bind
  * give each name this instance's own key, found from the installed firmware.
  */
 
@@ -24,7 +27,7 @@ const fs = require('fs');
 const path = require('path');
 const { refusal } = require('../refusal');
 
-const RULES_FILE = path.join(__dirname, 'rules.dl');
+const RULES_FILE = path.join(require('../../firmware/v2/fibercode').DIR, 'checkwire/rules.dl');
 const MODES = Object.freeze(['off', 'report', 'enforce']);
 /** Report until the app runs firmware v2, then enforce (ADR check-wire/0001 Decision 6; ADR fibercode-v2/0001). */
 const defaultMode = () => (require('../../lib/installedFirmware').isV2() ? 'enforce' : 'report');
@@ -169,9 +172,10 @@ async function snapshot(read, planned) {
     }
   }
   const triples = [...new Set(links.map((l) => JSON.stringify([l.a, middle.get(l.type), l.b])))].sort();
-  const id = crypto.createHash('sha256').update(JSON.stringify([consts, nodes, triples])).digest('hex');
-  return { id, consts, nodes, triples, names };
+  return snapOf({ consts, nodes, triples, names });
 }
+/** A snapshot with its hash; nodes and triples are sorted. */
+const snapOf = ({ consts, nodes, triples, names }) => ({ id: crypto.createHash('sha256').update(JSON.stringify([consts, nodes, triples])).digest('hex'), consts, nodes, triples, names });
 
 // ── the verdict ──
 
@@ -179,7 +183,7 @@ let loaded = null;
 /** The evaluator and the rules' text. */
 async function rulebook() {
   if (!loaded) {
-    const { check } = await import('./checkwire.mjs');
+    const { check } = await import('../../firmware/v2/fibercode/js/checkwire.mjs');
     const source = fs.readFileSync(RULES_FILE, 'utf8');
     loaded = { check, source };
   }
@@ -226,8 +230,8 @@ function logExisting(operation, ends) {
   lastListed = all;
 }
 
-async function begin(read) {
-  const now = mode();
+async function begin(read, { as = null } = {}) {
+  const now = as || mode();
   if (now === 'off') return null;
   const planned = plan();
   if (planned.missing.length) { unbound(planned.missing, 'before the write'); return null; }
@@ -260,6 +264,19 @@ async function finish(watch, read, operation) {
   throw refused(answer.added);
 }
 
+/** What nodes and triples not written yet would leave (lifecycle load-weft's preview). It reads nothing. */
+async function foresee({ before }, { nodes, triples }) {
+  const after = snapOf({
+    consts: before.consts,
+    nodes: [...new Set([...before.nodes, ...nodes.map((n) => n.key)])].sort(),
+    triples: [...new Set([...before.triples, ...triples.map((t) => JSON.stringify(t))])].sort(),
+    names: new Map([...before.names, ...nodes.map((n) => [n.key, n.name])]),
+  });
+  const found = await judge(after);
+  const { added, existing } = found.length ? diff(await judge(before), found) : { added: [], existing: [] };
+  return { nodes: after.nodes.length, triples: after.triples.length, brokenEnds: added.map(endOf(after.names, new Set(before.nodes))), existing: existing.length };
+}
+
 function refused(added) {
   const shown = added.slice(0, NAMED_IN_MESSAGE).map((b) => `${line(b)} (${b.says})`).join('; ');
   const more = added.length - NAMED_IN_MESSAGE;
@@ -282,4 +299,4 @@ async function requireTight(read) {
   if (s.brokenEnds.length) throw refused(s.brokenEnds);
 }
 
-module.exports = { BROKEN_END, CONCEPTS, TYPES, SAYS, RULES_FILE, survey, requireTight, mode, plan, bind, snapshot, judge, diff, begin, finish };
+module.exports = { BROKEN_END, CONCEPTS, TYPES, SAYS, RULES_FILE, survey, requireTight, mode, plan, bind, snapshot, judge, diff, begin, foresee, finish, refused };

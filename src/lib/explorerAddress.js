@@ -24,7 +24,7 @@
  *   a node step        the node's tapestryKey alone, its word page                         → { node }
  *   ~                  steps the address did not keep (X18)                                 → { cut: true }
  * A tapestryKey is a UUID, or on firmware v2 a warp node's number (99004) or a weft node's name and number
- * (brainstorm#100000), so c- never begins one, and a concept's page and its header's word page, which share a key, stay
+ * (nostr#200000), so c- never begins one, and a concept's page and its header's word page, which share a key, stay
  * two steps.
  *
  *   TABLE_STEPS          the table steps' words, B24's

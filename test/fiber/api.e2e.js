@@ -17,7 +17,7 @@ const tight = async (after) => { const r = await get('rules/check-wire'); check(
   const start = await tight('the start');
   check('it enforces', start.mode === 'enforce', start.mode);
   const list = await get('graph/list-concepts?limit=200&counts=true&placement=true');
-  check("list-concepts lists the warp's 9 concepts and the weft's 19", kept(list) && list.data.concepts.filter((c) => /^(99\d{3}|brainstorm#\d+)$/.test(c.tapestryKey)).length === 28, list.data ? list.data.concepts.length : list);
+  check("list-concepts lists the warp's 9 concepts and the strata's 19", kept(list) && list.data.concepts.filter((c) => /^(99\d{3}|(meaning|nostr|app)#\d+)$/.test(c.tapestryKey)).length === 28, list.data ? list.data.concepts.length : list);
 
   const dog = await post('graph/create-concept', { name: 'dog', description: 'A dog.' });
   check('create-concept dog', kept(dog), dog);
@@ -39,9 +39,9 @@ const tight = async (after) => { const r = await get('rules/check-wire'); check(
   const link = await post('graph/add-relationship', { from: a, to: b, type: 'BARKS_AT' });
   check('add-relationship Rex BARKS_AT Fido', kept(link), link);
   await tight('elements, a set and a relationship');
-  const relay = await make('brainstorm#100032', 'my relay');
+  const relay = await make('nostr#200006', 'my relay');
   check('an element in a concept of the weft (nostr relay)', kept(relay), relay);
-  const weird = await post('graph/add-to-concept', { node: 'brainstorm#100054', concept: C.conceptHeader, tolerate: true });
+  const weird = await post('graph/add-to-concept', { node: 'nostr#200028', concept: C.conceptHeader, tolerate: true });
   check('a weird element, the relay nos.lol as a dog, is allowed', kept(weird), weird);
   await tight('the weird element');
 
@@ -92,7 +92,7 @@ const tight = async (after) => { const r = await get('rules/check-wire'); check(
   ];
   for (const [op, inputs] of steps) { const r = await post(`graph/${op}`, inputs); check(op, kept(r), r); }
   await tight('every other write');
-  for (const read of ['graph/list-nodes', `graph/describe-concept?concept=${C.conceptHeader}`, 'graph/describe-concept?concept=99000', 'graph/describe-concept?concept=brainstorm%23100026', 'graph/describe-node?node=99004', 'graph/describe-node?node=brainstorm%23100050', 'graph/list-elements?concept=brainstorm%23100032', 'graph/list-sets?concept=brainstorm%23100032', 'graph/list-properties?concept=99019', 'graph/list-core-nodes?concept=99000', 'graph/list-relationship-types', 'graph/list-misfits', 'graph/search-explorer?q=relay', 'graph/picture', 'graph/list-tapestries', 'graph/list-graphs', 'rules/list-rules', 'lifecycle/status', 'graph/history']) {
+  for (const read of ['graph/list-nodes', `graph/describe-concept?concept=${C.conceptHeader}`, 'graph/describe-concept?concept=99000', 'graph/describe-concept?concept=nostr%23200000', 'graph/describe-node?node=99004', 'graph/describe-node?node=nostr%23200024', 'graph/list-elements?concept=nostr%23200006', 'graph/list-sets?concept=nostr%23200006', 'graph/list-properties?concept=99019', 'graph/list-core-nodes?concept=99000', 'graph/list-relationship-types', 'graph/list-misfits', 'graph/search-explorer?q=relay', 'graph/picture', 'graph/list-tapestries', 'graph/list-graphs', 'rules/list-rules', 'lifecycle/status', 'graph/history']) {
     const r = await get(read); check(`read ${read}`, kept(r), r);
   }
   const brain = await get('rules/check-brain?scope=graph&limit=50');

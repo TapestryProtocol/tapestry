@@ -182,14 +182,15 @@ function isV2() {
 }
 
 /**
- * Firmware v2's list: the nodes and links seed-warp marked, the warp's and its wefts' alike. There is no
- * installed-firmware node, which is nothing a warp or a weft holds. → a list as listOf gives it, or null when nothing is marked.
+ * Firmware v2's list: the nodes and links seed-warp marked as the warp's. Only the warp is firmware, so a weft's nodes are
+ * the instance's own, to edit and delete (the owner, 2026-12-19; ADR fibercode-v2/0002). There is no installed-firmware
+ * node, which is nothing a warp holds. → a list as listOf gives it, or null when nothing is marked.
  */
 async function warpListOf(read) {
-  const nodes = await read('MATCH (n:TapestryNode) WHERE n.warp IS NOT NULL OR n.weft IS NOT NULL RETURN n.uuid AS uuid, n.warp AS warp ORDER BY uuid', {});
-  const ofWarp = nodes.find((n) => typeof n.warp === 'string');
+  const nodes = await read('MATCH (n:TapestryNode) WHERE n.warp IS NOT NULL RETURN n.uuid AS uuid, n.warp AS warp ORDER BY uuid', {});
+  const [ofWarp] = nodes;
   if (!ofWarp) return null;
-  const links = await read('MATCH (a:TapestryNode)-[r]->(b:TapestryNode) WHERE r.warp IS NOT NULL OR r.weft IS NOT NULL RETURN a.uuid AS from, type(r) AS type, b.uuid AS to', {});
+  const links = await read('MATCH (a:TapestryNode)-[r]->(b:TapestryNode) WHERE r.warp IS NOT NULL RETURN a.uuid AS from, type(r) AS type, b.uuid AS to', {});
   return deepFreeze({ source: 'seed-warp', version: `v2 (${ofWarp.warp.slice(0, 12)})`, at: null, nodes: nodes.map((n) => n.uuid), relationships: links.map((l) => ({ from: l.from, type: l.type, to: l.to })), kept: [] });
 }
 

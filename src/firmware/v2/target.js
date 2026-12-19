@@ -1,16 +1,21 @@
 'use strict';
 /**
- * What lifecycle seed-warp writes for a warp and its wefts woven together (./fibercode.js): each of their nodes as a node
- * of the app's, and each triple as a link.
+ * What lifecycle seed-warp and load-weft write for a warp and its wefts woven together (./fibercode.js): each of their
+ * nodes as a node of the app's, and each triple as a link.
  *
- *   buildTarget({ woven, ta })  { nodes: [{ key, weft, uuid, kind, labels, contents, tags }],
- *                               links: [{ from, type, to, weft }] }, from and to being keys, weft the file's name or null
+ *   buildTarget({ woven, ta, held, only })  { nodes: [{ key, weft, uuid, kind, labels, contents, tags }],
+ *                               links: [{ from, by, type, to, weft }] }, from, by and to being keys, weft the file's name or null
+ *                               held is a Map from the key of each node the graph holds already to its address, and only
+ *                               the Set of keys to answer nodes for; links are answered for every triple
  *   CONTENTS                    the node properties that hold a node's contents, word for word
  *
- * A node's tapestryKey is its key in the whole concept graph ("99004", "brainstorm#100000"), and its contents are its
- * properties, so lifecycle export-warp can write the files back out of the graph. What kind of node it is comes from the triples alone. The rest is what the app needs and
- * the files don't hold: an address under the instance's assistant, labels, and tags with a JSON body. That JSON is the
- * app's default form for such a node, not firmware content.
+ * A node's tapestryKey is its key in the whole concept graph ("99004", "nostr#200000"), and its contents are its
+ * properties, so lifecycle export-warp can write the files back out of the graph. What kind of node it is comes from the
+ * triples alone. The rest is what the app needs and the files don't hold: an address under the instance's assistant,
+ * labels, and tags with a JSON body. That JSON is the app's default form for such a node, not firmware content.
+ *
+ * A concept's address is its slug, as graph create-concept gives it. Where another concept has that address already, the
+ * weft's name and the node's number follow the slug, so two wefts may each have a concept of one name.
  */
 
 const dtag = require('../../lib/dtag');
@@ -60,7 +65,7 @@ function namesOf(c) {
   return names;
 }
 
-function buildTarget({ woven, ta }) {
+function buildTarget({ woven, ta, held = new Map(), only = null }) {
   const K = require('../../operations/catalog/graph/_concepts');
   const { KERNEL } = require('../../lib/installedFirmware');
   const nodes = new Map(woven.nodes.map((n) => [n.key, n.contents]));
@@ -81,15 +86,21 @@ function buildTarget({ woven, ta }) {
 
   // The concepts, with the app's own form of a header, a superset and a JSON schema for each.
   const concepts = new Map();
-  for (const n of S.supersets.keys()) {
-    const names = namesOf(of(n));
-    concepts.set(n, { names, slug: names.oSlugs.singular, key: names.oKeys.singular, header: `39998:${ta}:${names.oSlugs.singular}` });
-  }
   const zOf = (slug) => `39998:${ta}:${slug}`;
   const made = new Map(); // key → conceptNodes' node for it
-  for (const [n, c] of concepts) {
+  const taken = new Set(held.values());
+  const dOf = (address) => address.split(':').slice(2).join(':');
+  for (const n of S.supersets.keys()) {
+    const names = namesOf(of(n));
     // requires: [] leaves an element free of fields the files don't ask for (value checks come later, with SHACL).
-    const built = K.conceptNodes({ names: c.names, d: c.slug, ta, zOf, aliases, oTags: true, requires: [] });
+    const build = (d) => K.conceptNodes({ names, d, ta, zOf, aliases, oTags: true, requires: [] });
+    const slug = names.oSlugs.singular;
+    let built = build(held.has(n) ? dOf(held.get(n)) : slug);
+    const parts = () => [built.nodes.conceptHeader, built.nodes.superset, built.nodes.jsonSchema].map((x) => x.uuid);
+    if (!held.has(n) && (!slug || parts().some((a) => taken.has(a)))) built = build(`${slug || 'concept'}-${n.replace('#', '-')}`);
+    parts().forEach((a) => taken.add(a));
+    const c = { names, key: names.oKeys.singular, header: built.nodes.conceptHeader.uuid };
+    concepts.set(n, c);
     made.set(n, built.nodes.conceptHeader);
     made.set(S.supersets.get(n)[0], built.nodes.superset);
     for (const [i, [validated]] of S.intensions) if (validated === n) made.set(i, built.nodes.jsonSchema);
@@ -97,11 +108,12 @@ function buildTarget({ woven, ta }) {
 
   const out = [];
   for (const [n, c] of nodes) {
+    if (only && !only.has(n)) continue;
     const base = made.get(n);
     const reached = [...S.conceptsOf.get(n)].filter((x) => x !== N.WORD);
     const json = base ? JSON.parse(JSON.stringify(base.json)) : { word: { slug: dtag.slug(c.slug || c.name), name: c.name, title: CN.toTitleName(c.name), wordTypes: [] } };
     json.word.name = c.name;
-    json.word.wordTypes = ['word', ...reached.map((x) => concepts.get(x).key)];
+    json.word.wordTypes = [...new Set(['word', ...reached.map((x) => concepts.get(x).key)])];
     for (const x of reached) {
       const key = concepts.get(x).key;
       if (!json[key]) json[key] = { name: c.name, slug: json.word.slug };
@@ -131,9 +143,10 @@ function buildTarget({ woven, ta }) {
     }
     out.push({ key: n, weft: weftOf.get(n), uuid, kind: base ? base.kind : 39999, labels, contents: c, tags });
   }
-  const twice = out.filter((x, i) => out.findIndex((y) => y.uuid === x.uuid) !== i);
+  const seen = new Set();
+  const twice = out.filter((x) => seen.size === seen.add(x.uuid).size);
   if (twice.length) throw new Error(`two nodes would share an address: ${twice.map((x) => x.uuid).join(', ')}`);
-  return { nodes: out, links: triples.map(({ a, b, c, weft }) => ({ from: a, type: alias(b), to: c, weft })) };
+  return { nodes: out, links: triples.map(({ a, b, c, weft }) => ({ from: a, by: b, type: alias(b), to: c, weft })) };
 }
 
 module.exports = { CONTENTS, buildTarget };

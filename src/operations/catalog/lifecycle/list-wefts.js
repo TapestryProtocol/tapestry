@@ -1,0 +1,64 @@
+'use strict';
+/**
+ * lifecycle list-wefts: the warp the graph runs and each weft loaded onto it (ADR fibercode-v2/0002). The Explorer's
+ * Findings page shows it. So does the Tapestries page, which offers a load when `mayLoad` says this caller may.
+ */
+
+module.exports = {
+  group: 'lifecycle',
+  name: 'list-wefts',
+  kind: 'read',
+  access: 'owner-and-admins',
+  summary: 'The warp the graph runs and the wefts loaded onto it, each with its version and how many nodes it has',
+  description: 'Lists the wefts lifecycle seed-warp and load-weft wrote, in the order they were loaded, at the version loaded last. Each of `wefts` gives the name, version and sha256 of its file: `nodes` is how many the file has, and `inGraph` how many of them the graph still holds: a weft\'s nodes can be edited and deleted like any others. `on` is false on an instance that doesn\'t run firmware v2, and `warp` is null until it is seeded. It changes nothing.',
+  inputs: {},
+  result: {
+    description: 'The warp and its wefts',
+    schema: {
+      type: 'object',
+      required: ['on', 'mayLoad', 'warp', 'wefts'],
+      properties: {
+        on: { type: 'boolean', description: 'Whether the instance runs firmware v2' },
+        mayLoad: { type: 'boolean', description: 'Whether this caller may load a weft: the owner, or a direct-local caller' },
+        warp: { type: 'object', nullable: true, properties: { sha256: { type: 'string', description: "The warp's sha256" }, inGraph: { type: 'integer', description: 'How many of its nodes the graph holds' } } },
+        wefts: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['name', 'stratum', 'version', 'sha256', 'beneath', 'nodes', 'inGraph', 'loadedAt'],
+            properties: {
+              name: { type: 'string', description: "The weft's name, which begins its nodes' keys" },
+              stratum: { type: 'boolean', description: 'Whether it is one of the strata that ship with the app' },
+              version: { type: 'integer', description: 'The version loaded' },
+              sha256: { type: 'string', description: "Its file's sha256" },
+              beneath: { type: 'array', description: 'The wefts it sits on', items: { type: 'object', properties: { name: { type: 'string' }, least: { type: 'integer', description: 'The least version it needs' } } } },
+              nodes: { type: 'integer', description: 'How many nodes the file has' },
+              inGraph: { type: 'integer', description: 'How many of them the graph holds' },
+              loadedAt: { type: 'string', description: 'When this version was loaded' },
+            },
+          },
+        },
+      },
+    },
+  },
+  refusals: [],
+
+  async run(inputs, context) {
+    const on = require('../../../lib/installedFirmware').isV2();
+    const caller = context && context.caller;
+    const mayLoad = on && !!caller && ['owner', 'local'].includes(caller.role);
+    if (!on) return { on, mayLoad, warp: null, wefts: [] };
+    const graph = require('../../graph');
+    const { read: readFile, WEFTS } = require('../../../firmware/v2/fibercode');
+    const W = require('./_warp');
+    const read = (cypher, params) => graph.read(cypher, params);
+    const sha256 = await W.warpOf(read);
+    const held = await W.countByWeft(read);
+    const wefts = [];
+    for (const w of await W.loadedWefts(read)) {
+      const { weft, nodes } = await readFile(w.text);
+      wefts.push({ name: w.name, stratum: WEFTS.some((s) => s.file.endsWith(`/${w.name}.weft`)), version: w.version, sha256: w.sha256, beneath: weft.beneath.map(([name, least]) => ({ name, least })), nodes: nodes.size, inGraph: held.get(w.name) || 0, loadedAt: w.at });
+    }
+    return { on, mayLoad, warp: sha256 ? { sha256, inGraph: held.get(null) || 0 } : null, wefts };
+  },
+};

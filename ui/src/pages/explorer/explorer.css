@@ -3775,6 +3775,22 @@
 }
 
 /* The Findings page's demo panel (docs/fibercode-v2/DEMO.md). */
+.explorer .explorer-wefts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: var(--container-prose);
+}
+.explorer .explorer-weft-table {
+  border-collapse: collapse;
+}
+.explorer .explorer-weft-table th,
+.explorer .explorer-weft-table td {
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  border-bottom: var(--line-1) solid var(--border-default);
+  text-align: left;
+}
 .explorer .explorer-demo {
   display: flex;
   flex-direction: column;

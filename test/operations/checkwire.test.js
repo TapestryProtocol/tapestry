@@ -29,13 +29,15 @@ const CW = require('../../src/operations/checkwire');
 
 const { assert, show, ROOT, TA } = F;
 const { test, run } = S.makeSuite('operations: the check wire on the write path');
-const DIR = path.join(ROOT, 'src/operations/checkwire');
+const DIR = path.join(ROOT, 'src/firmware/v2/fibercode');
 const copy = (x) => JSON.parse(JSON.stringify(x));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 test('CW1 the vendored files are the ones README.md records, byte for byte', () => {
   const readme = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
-  for (const f of ['checkwire.mjs', 'rules.dl']) {
+  const files = ['js', 'checkwire', 'warps', 'wefts'].flatMap((d) => fs.readdirSync(path.join(DIR, d)).map((f) => `${d}/${f}`));
+  assert(files.length === 8, show(files));
+  for (const f of files) {
     const sha = crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f))).digest('hex');
     assert(readme.includes(sha), `README.md records ${f}'s sha256, ${sha}: vendor it again from fibercode rather than editing it here`);
   }

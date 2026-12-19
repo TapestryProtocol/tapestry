@@ -84,6 +84,7 @@ const OTHERS = Object.freeze([
   'src/operations/catalog/graph/create-set.js',
   'src/operations/catalog/graph/declare-shared.js',
   'src/operations/catalog/graph/wire-to-shared.js',
+  'src/operations/catalog/lifecycle/_weft.js', // the addresses a new weft's concepts must not collide with
   'src/operations/resolve.js',
   'ui/src/pages/brain/GoalSets.jsx',
   'ui/src/pages/dictionary/NewConcept.jsx',

@@ -68,10 +68,11 @@ const BUILT_IN_REFUSALS = Object.freeze([
   // Every write through the write path, whose transaction the check wire judges at its end (ADR check-wire/0001).
   { ...BROKEN_END, applies: (d) => typeof d.apply === 'function' },
 ]);
-// Two codes are reserved only where they apply: a read that answers with a file may declare its own `too-large` (ADR
+// Three codes are reserved only where they apply: a read that answers with a file may declare its own `too-large` (ADR
 // graph-operations-foundation/0002 Decision 1), and `wrong-content-type` is every write's (ADR 0004 Decision 8).
+// A write that keeps its own transaction may declare `broken-end`, as lifecycle load-weft does (ADR fibercode-v2/0002).
 // Every other built-in code is reserved everywhere.
-const WHERE_THEY_APPLY = new Set(['wrong-content-type', 'too-large']);
+const WHERE_THEY_APPLY = new Set(['wrong-content-type', 'too-large', 'broken-end']);
 const RESERVED_CODES = new Set([...BUILT_IN_REFUSALS.map((r) => r.code).filter((c) => !WHERE_THEY_APPLY.has(c)), 'failed']);
 const reservedFor = (decl) => new Set([...RESERVED_CODES,
   ...(decl.kind === 'write' ? ['wrong-content-type'] : []),

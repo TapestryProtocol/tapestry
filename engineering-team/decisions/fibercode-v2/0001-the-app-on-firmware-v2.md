@@ -1,6 +1,6 @@
 # ADR 0001: The app on firmware v2
 
-**Status:** Proposed
+**Status:** Proposed (Decisions 1 and 4 amended by ADR 0002: the strata, and locking the warp alone)
 **Date:** 2026-12-18
 **Story:** `engineering-team/stories/fibercode-v2/1-the-app-on-firmware-v2.md`
 

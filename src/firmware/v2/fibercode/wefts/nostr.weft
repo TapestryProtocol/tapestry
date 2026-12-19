@@ -1,0 +1,160 @@
+fibercode 1
+weft nostr 1
+warp 620b30036b4bf970f56da0ba984ac0cae0117d2b2a2c11ea1ad7559fdf21c437
+on meaning 1
+n 200000 {"layer":"F1d","name":"nostr user","plural":"nostr users"}
+n 200001 {"layer":"F1d","name":"superset of nostr users","sym":"S·nostr user"}
+n 200002 {"layer":"F1d","name":"intension of nostr user","sym":"I·nostr user"}
+n 200003 {"layer":"F1d","name":"nostr event","plural":"nostr events"}
+n 200004 {"layer":"F1d","name":"superset of nostr events","sym":"S·nostr event"}
+n 200005 {"layer":"F1d","name":"intension of nostr event","sym":"I·nostr event"}
+n 200006 {"layer":"F1d","name":"nostr relay","plural":"nostr relays"}
+n 200007 {"layer":"F1d","name":"superset of nostr relays","sym":"S·nostr relay"}
+n 200008 {"layer":"F1d","name":"intension of nostr relay","sym":"I·nostr relay"}
+n 200009 {"alias":"AUTHORS","layer":"F1d","name":"authorship","sym":"AUTHORS","verb":"authors"}
+n 200010 {"alias":"HAS_TAG","layer":"F1d","name":"tag","sym":"HAS_TAG","verb":"has tag"}
+n 200011 {"alias":"REFERENCES","layer":"F1d","name":"reference","sym":"REFERENCES","verb":"references"}
+n 200012 {"layer":"F1d","name":"organization by firmware"}
+n 200013 {"layer":"F1d","name":"organization by monetization"}
+n 200014 {"layer":"F1d","name":"outbox relays"}
+n 200015 {"layer":"F1d","name":"profile relays"}
+n 200016 {"layer":"F1d","name":"safe mode relays"}
+n 200017 {"layer":"F1d","name":"trusted assertion relays"}
+n 200018 {"layer":"F1d","name":"trusted list relays"}
+n 200019 {"layer":"F1d","name":"web of trust relays"}
+n 200020 {"layer":"F1d","name":"dlist relays"}
+n 200021 {"layer":"F1d","name":"general purpose relays"}
+n 200022 {"layer":"F1d","name":"paid relays"}
+n 200023 {"layer":"F1d","name":"free relays"}
+n 200024 {"layer":"F1d","name":"dcosl brainstorm world","url":"wss://dcosl.brainstorm.world"}
+n 200025 {"layer":"F1d","name":"nip85 brainstorm world","url":"wss://nip85.brainstorm.world"}
+n 200026 {"layer":"F1d","name":"nip85 nostr band","url":"wss://nip85.nostr.band"}
+n 200027 {"layer":"F1d","name":"nip85 nostr1 com","url":"wss://nip85.nostr1.com"}
+n 200028 {"layer":"F1d","name":"nos lol","url":"wss://nos.lol"}
+n 200029 {"layer":"F1d","name":"nostr wine","url":"wss://nostr.wine"}
+n 200030 {"layer":"F1d","name":"profiles nostr1 com","url":"wss://profiles.nostr1.com"}
+n 200031 {"layer":"F1d","name":"purplepag es","url":"wss://purplepag.es"}
+n 200032 {"layer":"F1d","name":"relay nostr band","url":"wss://relay.nostr.band"}
+n 200033 {"layer":"F1d","name":"relay primal net","url":"wss://relay.primal.net"}
+n 200034 {"layer":"F1d","name":"wot grapevine network","url":"wss://wot.grapevine.network"}
+n 200035 {"layer":"F1d","name":"nostr"}
+n 200036 {"layer":"F1h","name":"tag","plural":"tags"}
+n 200037 {"layer":"F1h","name":"superset of tags","sym":"S·tag"}
+n 200038 {"layer":"F1h","name":"intension of tag","sym":"I·tag"}
+n 200039 {"layer":"F1h","name":"nostr user tag","plural":"nostr user tags"}
+n 200040 {"layer":"F1h","name":"superset of nostr user tags","sym":"S·nostr user tag"}
+n 200041 {"layer":"F1h","name":"intension of nostr user tag","sym":"I·nostr user tag"}
+n 200042 {"layer":"F1h","name":"nostr event tag","plural":"nostr event tags"}
+n 200043 {"layer":"F1h","name":"superset of nostr event tags","sym":"S·nostr event tag"}
+n 200044 {"layer":"F1h","name":"intension of nostr event tag","sym":"I·nostr event tag"}
+n 200045 {"layer":"F1h","name":"tagging with specific tag","plural":"taggings with specific tags"}
+n 200046 {"layer":"F1h","name":"superset of taggings with specific tags","sym":"S·tagging with specific tag"}
+n 200047 {"layer":"F1h","name":"intension of tagging with specific tag","sym":"I·tagging with specific tag"}
+n 200048 {"alias":"TAGS","layer":"F1h","name":"tagging","sym":"TAGS","verb":"tags"}
+n 200049 {"alias":"FOLLOWS","layer":"F1k","name":"follow","sym":"FOLLOWS"}
+n 200050 {"alias":"MUTES","layer":"F1k","name":"mute","sym":"MUTES"}
+n 200051 {"alias":"REPORTS","layer":"F1k","name":"report","sym":"REPORTS"}
+n 200052 {"alias":"WOT_METRICS_CARDS","layer":"F1k","name":"wot metrics cards","sym":"WOT_METRICS_CARDS"}
+t 99008 99004 200000
+t 99008 99004 200003
+t 99008 99004 200006
+t 99008 99004 200036
+t 99008 99004 200039
+t 99008 99004 200042
+t 99008 99004 200045
+t 99009 99004 200009
+t 99009 99004 200010
+t 99009 99004 200011
+t 99009 99004 200048
+t 99009 99004 200049
+t 99009 99004 200050
+t 99009 99004 200051
+t 99009 99004 200052
+t 99009 99007 200035
+t 99010 99004 200001
+t 99010 99004 200004
+t 99010 99004 200007
+t 99010 99004 200037
+t 99010 99004 200040
+t 99010 99004 200043
+t 99010 99004 200046
+t 99011 99004 200002
+t 99011 99004 200005
+t 99011 99004 200008
+t 99011 99004 200038
+t 99011 99004 200041
+t 99011 99004 200044
+t 99011 99004 200047
+t 99017 99004 200012
+t 99017 99004 200013
+t 99017 99004 200014
+t 99017 99004 200015
+t 99017 99004 200016
+t 99017 99004 200017
+t 99017 99004 200018
+t 99017 99004 200019
+t 99017 99004 200020
+t 99017 99004 200021
+t 99017 99004 200022
+t 99017 99004 200023
+t 99017 99004 200035
+t 99020 99007 200001
+t 99020 99007 200004
+t 99020 99007 200007
+t 99020 99007 200037
+t 99020 99007 200040
+t 99020 99007 200043
+t 99029 99004 200002
+t 99029 99004 200005
+t 99029 99004 200008
+t 99029 99004 200038
+t 99029 99004 200041
+t 99029 99004 200044
+t 99029 99004 200047
+t 100027 99007 200046
+t 200000 99005 200001
+t 200002 99006 200000
+t 200003 99005 200004
+t 200005 99006 200003
+t 200006 99005 200007
+t 200007 99007 200012
+t 200007 99007 200013
+t 200008 99006 200006
+t 200012 99007 200014
+t 200012 99007 200015
+t 200012 99007 200016
+t 200012 99007 200017
+t 200012 99007 200018
+t 200012 99007 200019
+t 200012 99007 200020
+t 200012 99007 200021
+t 200013 99007 200022
+t 200013 99007 200023
+t 200015 99004 200030
+t 200015 99004 200031
+t 200016 99004 200024
+t 200016 99004 200025
+t 200016 99004 200034
+t 200017 99004 200025
+t 200017 99004 200026
+t 200017 99004 200027
+t 200018 99004 200024
+t 200018 99004 200025
+t 200019 99004 200034
+t 200020 99004 200024
+t 200021 99004 200028
+t 200021 99004 200032
+t 200021 99004 200033
+t 200022 99004 200029
+t 200023 99004 200024
+t 200035 99004 200009
+t 200035 99004 200010
+t 200035 99004 200011
+t 200036 99005 200037
+t 200038 99006 200036
+t 200039 99005 200040
+t 200041 99006 200039
+t 200042 99005 200043
+t 200044 99006 200042
+t 200045 99005 200046
+t 200047 99006 200045

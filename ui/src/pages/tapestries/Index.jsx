@@ -9,6 +9,7 @@ import { hasAdminAccess } from '../../utils/auth';
 import { queryRelay } from '../../api/relay';
 import { cypher } from '../../api/cypher';
 import ImportFromFile from './ImportFromFile';
+import WeftFiles, { LoadWeft, useWefts } from './WeftFiles';
 import {
   TAPESTRY_KIND, HELD_TAPESTRIES_CYPHER,
   heldTapestries, recordFilters, mergeTapestryRows,
@@ -30,6 +31,7 @@ export default function TapestriesIndex() {
   const navigate = useNavigate();
   const concept = useTapestryConcept();
   const { user } = useAuth();
+  const { wefts, refresh: refreshWefts } = useWefts(); // the .weft files of an instance on firmware v2
   const isOwner = hasAdminAccess(user); // creating a tapestry is owner-only (tapestries #3)
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -122,6 +124,7 @@ export default function TapestriesIndex() {
         <h1>🧵 View Tapestries</h1>
         {isOwner && (
           <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <LoadWeft wefts={wefts} onLoaded={refreshWefts} />
             {user?.classification === 'owner' && <ImportFromFile />}
             <button className="btn btn-primary" onClick={() => navigate('/tapestry/tapestries/new')}>
               + Create New Tapestry
@@ -160,6 +163,7 @@ export default function TapestriesIndex() {
           />
         </>
       )}
+      <WeftFiles wefts={wefts} />
     </div>
   );
 }

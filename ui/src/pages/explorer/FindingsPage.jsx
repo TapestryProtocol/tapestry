@@ -6,6 +6,7 @@ import DemoPanel from './DemoPanel';
 import FailurePanel from './FailurePanel';
 import GraphHead from './GraphHead';
 import GraphTabs from './GraphTabs';
+import WeftPanel from './WeftPanel';
 import { Button } from './ds/Button';
 import { FAILED, READING, useReadOne } from './readAll';
 
@@ -63,6 +64,7 @@ export default function FindingsPage() {
             <Verdict found={value} />
             <p className="body-small">{FINDINGS.modes[value.mode]}</p>
             <Button variant="secondary" type="button" onClick={retry}>{FINDINGS.again}</Button>
+            <WeftPanel />
             <DemoPanel onChanged={refresh} />
             <h2 className="h4">{FINDINGS.rules}</h2>
             <ul className="explorer-rule-list">

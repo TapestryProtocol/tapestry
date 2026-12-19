@@ -1,0 +1,130 @@
+fibercode 1
+weft app 1
+warp 620b30036b4bf970f56da0ba984ac0cae0117d2b2a2c11ea1ad7559fdf21c437
+on meaning 1
+on nostr 1
+n 300000 {"layer":"F1e","name":"tapestry link names a node"}
+n 300001 {"layer":"F1e","name":"enumerated value allowed"}
+n 300002 {"layer":"F1e","name":"word types hold concept keys"}
+n 300003 {"layer":"F1f","name":"class thread types"}
+n 300004 {"layer":"F1f","name":"core node types"}
+n 300005 {"layer":"F1j","name":"primary property","plural":"primary properties"}
+n 300006 {"layer":"F1j","name":"superset of primary properties","sym":"S·primary property"}
+n 300007 {"layer":"F1j","name":"intension of primary property","sym":"I·primary property"}
+n 300008 {"layer":"F1j","name":"properties set","plural":"properties sets"}
+n 300009 {"layer":"F1j","name":"superset of properties sets","sym":"S·properties set"}
+n 300010 {"layer":"F1j","name":"intension of properties set","sym":"I·properties set"}
+n 300011 {"layer":"F1j","name":"property tree graph","plural":"property tree graphs"}
+n 300012 {"layer":"F1j","name":"superset of property tree graphs","sym":"S·property tree graph"}
+n 300013 {"layer":"F1j","name":"intension of property tree graph","sym":"I·property tree graph"}
+n 300014 {"layer":"F1j","name":"concept graph","plural":"concept graphs"}
+n 300015 {"layer":"F1j","name":"superset of concept graphs","sym":"S·concept graph"}
+n 300016 {"layer":"F1j","name":"intension of concept graph","sym":"I·concept graph"}
+n 300017 {"layer":"F1j","name":"core nodes graph","plural":"core nodes graphs"}
+n 300018 {"layer":"F1j","name":"superset of core nodes graphs","sym":"S·core nodes graph"}
+n 300019 {"layer":"F1j","name":"intension of core nodes graph","sym":"I·core nodes graph"}
+n 300020 {"layer":"F1j","name":"graph type","plural":"graph types"}
+n 300021 {"layer":"F1j","name":"superset of graph types","sym":"S·graph type"}
+n 300022 {"layer":"F1j","name":"intension of graph type","sym":"I·graph type"}
+n 300023 {"alias":"IS_THE_PRIMARY_PROPERTY_FOR","layer":"F1j","name":"primary property","sym":"IS_THE_PRIMARY_PROPERTY_FOR","verb":"is the primary property for"}
+n 300024 {"alias":"IS_THE_PROPERTIES_SET_FOR","layer":"F1j","name":"properties set","sym":"IS_THE_PROPERTIES_SET_FOR","verb":"is the properties set for"}
+n 300025 {"alias":"IS_THE_PROPERTY_TREE_GRAPH_FOR","layer":"F1j","name":"property tree graph","sym":"IS_THE_PROPERTY_TREE_GRAPH_FOR","verb":"is the property tree graph for"}
+n 300026 {"alias":"IS_THE_CORE_GRAPH_FOR","layer":"F1j","name":"core nodes graph","sym":"IS_THE_CORE_GRAPH_FOR","verb":"is the core nodes graph for"}
+n 300027 {"alias":"IS_THE_CONCEPT_GRAPH_FOR","layer":"F1j","name":"concept graph","sym":"IS_THE_CONCEPT_GRAPH_FOR","verb":"is the concept graph for"}
+n 300028 {"alias":"INHERITS_FROM","layer":"F1k","name":"inheritance","sym":"INHERITS_FROM"}
+n 300029 {"alias":"PROVIDED_THE_TEMPLATE_FOR","layer":"F1k","name":"template","sym":"PROVIDED_THE_TEMPLATE_FOR"}
+n 300030 {"alias":"IMPORT","layer":"F1k","name":"import","sym":"IMPORT"}
+n 300031 {"alias":"SUPERCEDES","layer":"F1k","name":"supersession","sym":"SUPERCEDES"}
+n 300032 {"alias":"SPECIFIC_INSTANCE","layer":"F1k","name":"specific instance","sym":"SPECIFIC_INSTANCE"}
+n 300033 {"alias":"SERVES","layer":"F1k","name":"service","sym":"SERVES"}
+n 300034 {"layer":"F1k","name":"neo4j property","plural":"neo4j properties"}
+n 300035 {"layer":"F1k","name":"superset of neo4j properties","sym":"S·neo4j property"}
+n 300036 {"layer":"F1k","name":"intension of neo4j property","sym":"I·neo4j property"}
+n 300037 {"layer":"F1k","name":"neo4j only properties"}
+n 300038 {"layer":"F1k","name":"neo4j properties that are also fields"}
+t 99008 99004 300005
+t 99008 99004 300008
+t 99008 99004 300011
+t 99008 99004 300014
+t 99008 99004 300017
+t 99008 99004 300020
+t 99008 99004 300034
+t 99009 99004 300023
+t 99009 99004 300024
+t 99009 99004 300025
+t 99009 99004 300026
+t 99009 99004 300027
+t 99009 99004 300028
+t 99009 99004 300029
+t 99009 99004 300030
+t 99009 99004 300031
+t 99009 99004 300032
+t 99009 99004 300033
+t 99009 99007 300003
+t 99009 99007 300004
+t 99010 99004 300006
+t 99010 99004 300009
+t 99010 99004 300012
+t 99010 99004 300015
+t 99010 99004 300018
+t 99010 99004 300021
+t 99010 99004 300035
+t 99011 99004 300007
+t 99011 99004 300010
+t 99011 99004 300013
+t 99011 99004 300016
+t 99011 99004 300019
+t 99011 99004 300022
+t 99011 99004 300036
+t 99017 99004 300003
+t 99017 99004 300004
+t 99017 99004 300037
+t 99017 99004 300038
+t 99017 99007 300009
+t 99020 99007 300021
+t 99020 99007 300035
+t 99023 99007 300006
+t 99029 99004 300007
+t 99029 99004 300010
+t 99029 99004 300013
+t 99029 99004 300016
+t 99029 99004 300019
+t 99029 99004 300022
+t 99029 99004 300036
+t 99092 99004 300000
+t 99092 99004 300001
+t 99092 99004 300002
+t 100019 99007 300012
+t 100019 99007 300015
+t 100019 99007 300018
+t 300003 99004 99004
+t 300003 99004 99005
+t 300003 99004 99007
+t 300004 99004 99005
+t 300004 99004 99006
+t 300004 99004 300023
+t 300004 99004 300024
+t 300004 99004 300025
+t 300004 99004 300026
+t 300004 99004 300027
+t 300005 99005 300006
+t 300007 99006 300005
+t 300008 99005 300009
+t 300010 99006 300008
+t 300011 99005 300012
+t 300013 99006 300011
+t 300014 99005 300015
+t 300016 99006 300014
+t 300017 99005 300018
+t 300019 99006 300017
+t 300020 99005 300021
+t 300021 99004 100021
+t 300021 99004 300011
+t 300021 99004 300014
+t 300021 99004 300017
+t 300021 99032 100025
+t 300022 99006 300020
+t 300034 99005 300035
+t 300035 99007 300037
+t 300035 99007 300038
+t 300036 99006 300034

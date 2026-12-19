@@ -90,18 +90,18 @@ const check = (what, ok, got) => { if (!ok) failed++; console.log(`${ok ? 'pass'
     // By its links, a weft's node keeps its whole key: the # stays escaped in the address and in the trail.
     await page.goto(`${base}/explorer/concepts`);
     await page.getByRole('link', { name: 'nostr relay', exact: true }).click();
-    await page.waitForURL(/\/explorer\/concept\/brainstorm%23100032/);
+    await page.waitForURL(/\/explorer\/concept\/nostr%23200006/);
     await page.getByRole('link', { name: 'Elements' }).first().click();
     await page.getByRole('link', { name: 'nos lol', exact: true }).first().click();
-    await page.waitForURL(/\/explorer\/node\/brainstorm%23100054/);
+    await page.waitForURL(/\/explorer\/node\/nostr%23200028/);
     await page.getByRole('heading', { name: 'nos lol' }).first().waitFor();
     const trail = page.locator('nav.explorer-trail');
     await trail.getByRole('link', { name: /nostr relay/ }).first().click();
-    await page.waitForURL(/\/explorer\/concept\/brainstorm%23100032/);
+    await page.waitForURL(/\/explorer\/concept\/nostr%23200006/);
     check("links and the trail lead to a weft's nodes and back", true);
 
     // The other pages open on firmware v2 nodes, whose keys are numbers, or a weft's name and a number.
-    for (const p of ['nodes', 'picture', 'concept/brainstorm%23100032', 'concept/brainstorm%23100032/elements', 'concept/brainstorm%23100032/sets', 'concept/brainstorm%23100032/core', 'concept/brainstorm%23100032/properties', 'concept/brainstorm%23100032/relationships', 'concept/brainstorm%23100032/pictures', 'node/brainstorm%23100050', 'node/brainstorm%23100050/relationships', 'relationship/HAS_ELEMENT/brainstorm%23100049/brainstorm%23100050', 'search?q=relay']) {
+    for (const p of ['nodes', 'picture', 'concept/nostr%23200006', 'concept/nostr%23200006/elements', 'concept/nostr%23200006/sets', 'concept/nostr%23200006/core', 'concept/nostr%23200006/properties', 'concept/nostr%23200006/relationships', 'concept/nostr%23200006/pictures', 'node/nostr%23200024', 'node/nostr%23200024/relationships', 'relationship/HAS_ELEMENT/nostr%23200023/nostr%23200024', 'search?q=relay']) {
       await page.goto(`${base}/explorer/${p}`);
       await page.waitForLoadState('networkidle');
       const t = await text();

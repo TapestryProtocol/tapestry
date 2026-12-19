@@ -1,7 +1,7 @@
 'use strict';
 /**
  * What the Findings page's demo panel sends (docs/fibercode-v2/DEMO.md gives the same requests for curl). Firmware v2
- * only: the keys are nodes of its warp and its brainstorm weft, so a fresh stand-up needs nothing made first.
+ * only: the keys are nodes of its warp and its nostr weft, so a fresh stand-up needs nothing made first.
  *
  *   TRIES   writes through the main path that a rule refuses, by id. `inputs` go to the operation at `path`. The last one
  *           needs a link type in use: `before` makes one, its key is the batch's label `type`, and `after` takes it out.
@@ -12,12 +12,12 @@
 
 const { keyNode } = require('./tapestry-key-cypher');
 
-const RELAY = 'brainstorm#100054'; // nos lol
-const OTHER_RELAY = 'brainstorm#100050'; // dcosl brainstorm world
+const RELAY = 'nostr#200028'; // nos lol
+const OTHER_RELAY = 'nostr#200024'; // dcosl brainstorm world
 const LINK = { from: RELAY, to: OTHER_RELAY, type: 'FIBER_DEMO_LINK' };
 
 const TRIES = Object.freeze({
-  concept: { path: '/api/tapestry/graph/link-set', inputs: { set: 'brainstorm#100049', parent: '99008' } },
+  concept: { path: '/api/tapestry/graph/link-set', inputs: { set: 'nostr#200023', parent: '99008' } },
   sorts: { path: '/api/tapestry/graph/add-to-concept', inputs: { node: '99004', concept: '99003', tolerate: true } },
   type: {
     path: '/api/tapestry/graph/delete-node',

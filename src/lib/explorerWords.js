@@ -821,6 +821,19 @@ const FINDINGS = {
   refusedMissing: 'This change would take away a node the firmware’s rules need, so nothing was changed.',
 };
 
+/** The words of the Findings page's list of wefts (WeftPanel.jsx, ADR fibercode-v2/0002). */
+const WEFTS = {
+  title: 'Wefts loaded',
+  heads: ['Name', 'Version', 'Nodes', 'Sits on'],
+  warp: 'Firmware (warp)',
+  locked: 'Nothing. Its nodes are the only locked ones.',
+  stratum: '{name} (stratum)',
+  warpAlone: 'the warp alone',
+  of: '{n} of {of}',
+  unseeded: 'The graph holds no firmware yet, so no weft can be loaded.',
+  elsewhere: 'Load or export a .weft file on the Tapestries page',
+};
+
 /** The words of a demo stand-up's panel on the Findings page (DemoPanel.jsx; docs/fibercode-v2/DEMO.md). */
 const DEMO = {
   title: 'Try a bad write',
@@ -868,4 +881,4 @@ function within(template, slot, inner) {
   return String(template).split(`{${slot}}`).join(String(inner));
 }
 
-module.exports = { WORDS, FILLS, FINDINGS, DEMO, SHOW_DETAILS, PROBLEM_LINES, MONTHS, fill, parts, within };
+module.exports = { WORDS, FILLS, FINDINGS, WEFTS, DEMO, SHOW_DETAILS, PROBLEM_LINES, MONTHS, fill, parts, within };

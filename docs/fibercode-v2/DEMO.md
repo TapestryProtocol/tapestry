@@ -30,14 +30,14 @@ JSON='Content-Type: application/json'
 
 ```bash
 fiber -w '\nHTTP %{http_code}' -X POST $API/tapestry/graph/link-set -H "$JSON" \
-  -d '{"set":"brainstorm#100049","parent":"99008"}'
+  -d '{"set":"nostr#200023","parent":"99008"}'
 ```
 
 **(b) A bad change by a route nothing checks.** Raw Cypher adds a half-made concept.
 
 ```bash
 fiber -X POST $API/neo4j/query -H "$JSON" -d @- <<'EOF'
-{"cypher":"MATCH (s:TapestryNode {tapestryKey: '99008'}), (e:TapestryNode {tapestryKey: 'brainstorm#100054'}) MERGE (d:TapestryNode:ListHeader:ConceptHeader {fiberDemo: 'break-behind-the-check-wire'}) FOREACH (_ IN CASE WHEN NOT d:TapestryNode OR d.tapestryKey IS NULL OR d.tapestryKey = '{}' THEN [1] ELSE [] END | SET d:TapestryNode, d.tapestryKey = CASE WHEN d.tapestryKey IS NULL OR d.tapestryKey = '{}' THEN randomUUID() ELSE d.tapestryKey END) SET d.name = 'demo: half-made concept', d.tapestryValue = 'demo: half-made concept', d.uuid = 'fiber-demo:half-made', d.kind = 39998, d.created_at = 1 MERGE (s)-[:HAS_ELEMENT]->(d) MERGE (d)-[:HAS_ELEMENT]->(e) RETURN d.name AS made"}
+{"cypher":"MATCH (s:TapestryNode {tapestryKey: '99008'}), (e:TapestryNode {tapestryKey: 'nostr#200028'}) MERGE (d:TapestryNode:ListHeader:ConceptHeader {fiberDemo: 'break-behind-the-check-wire'}) FOREACH (_ IN CASE WHEN NOT d:TapestryNode OR d.tapestryKey IS NULL OR d.tapestryKey = '{}' THEN [1] ELSE [] END | SET d:TapestryNode, d.tapestryKey = CASE WHEN d.tapestryKey IS NULL OR d.tapestryKey = '{}' THEN randomUUID() ELSE d.tapestryKey END) SET d.name = 'demo: half-made concept', d.tapestryValue = 'demo: half-made concept', d.uuid = 'fiber-demo:half-made', d.kind = 39998, d.created_at = 1 MERGE (s)-[:HAS_ELEMENT]->(d) MERGE (d)-[:HAS_ELEMENT]->(e) RETURN d.name AS made"}
 EOF
 ```
 
@@ -61,7 +61,7 @@ The app's older checks stop those first, with their own refusals (`reserved-type
 
 ```bash
 fiber -X POST $API/tapestry/graph/add-relationship -H "$JSON" \
-  -d '{"from":"brainstorm#100054","to":"99004","type":"HAS_ELEMENT"}'
+  -d '{"from":"nostr#200028","to":"99004","type":"HAS_ELEMENT"}'
 ```
 
 ## From outside the container

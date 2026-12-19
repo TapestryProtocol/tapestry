@@ -7,6 +7,7 @@ import { exportFileUrl, fileNameFrom, reportGroups, countRows } from './exportFi
  * that same document to disk, and Cancel discards it. A refusal shows its message, with nothing to save. The page shows
  * it to the owner and admins only; the route refuses anyone else. buttonClassName lets the Explorer's TEMPORARY file
  * controls (owner request 2026-12-15; explorer/TemporaryFileControls.jsx) give the button its own look.
+ * Deprecated: a tapestry's file is to be its .weft (WeftFiles.jsx; ADR fibercode-v2/0002).
  */
 export default function ExportToFile({ uuid, buttonClassName = 'btn btn-secondary' }) {
   const [state, setState] = useState(null); // null | { loading } | { error } | { text, doc, name }
@@ -48,8 +49,8 @@ export default function ExportToFile({ uuid, buttonClassName = 'btn btn-secondar
 
   return (
     <>
-      <button type="button" className={buttonClassName} onClick={start} disabled={!!(state && state.loading)}>
-        {state && state.loading ? 'Exporting…' : 'Export to file'}
+      <button type="button" className={buttonClassName} title="Deprecated: the .weft file takes its place. Export .weft is on the Tapestries page, for each tapestry loaded from one." onClick={start} disabled={!!(state && state.loading)}>
+        {state && state.loading ? 'Exporting…' : 'Export to file (deprecated)'}
       </button>
       {state && !state.loading && (
         <div className="tsm-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
