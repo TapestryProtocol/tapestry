@@ -42,3 +42,10 @@ delete-like operations).
 The new tests fail with the current code. Confirmed on 2026-12-19 on branch `feat/mcp-server-writes` at commit `17065b01c` plus this phase's uncommitted files:
 
 `node test/mcp-server.test.js`, exit 1: `mcp-server: 33 passed, 8 failed, 0 skipped` (W2, W3, W4, W5, W6, W7, W9 and W10 fail because `clients/mcp/src/phases.js` and `TAPESTRY_MCP_WRITES` gating are not yet implemented).
+
+## Added after review
+
+- `W2` also refuses an empty value, a blank one and names every object carries (`toString`, `__proto__`, `constructor`, `hasOwnProperty`).
+- `W3` and `W4` count the real catalog's allowed reads from the loader rather than pinning 44.
+- `W9` asserts the refusal's code, `tool-not-offered`.
+- `U6`: under phase 2, an operation of another `kind` that bears a phase write's name is never offered.

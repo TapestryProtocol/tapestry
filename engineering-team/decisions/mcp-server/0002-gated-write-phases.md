@@ -1,6 +1,6 @@
 # ADR 0002: Gated write phases in the MCP server
 
-**Status:** Proposed
+**Status:** Proposed. Merging the pull request that holds this record does not accept it; the maintainers accept it in a change of its own.
 **Date:** 2026-12-19
 **Story:** `engineering-team/stories/mcp-server/2-mcp-server-writes.md`
 
@@ -22,7 +22,7 @@ name operations solely to filter them) and Decision 6 (never-offered exclusions 
 ### Option A — Named phases in one pure module (`TAPESTRY_MCP_WRITES=off|phase-1|phase-2`), tested against the real catalog
 
 A single module (`clients/mcp/src/phases.js`) defines the exact phase lists:
-- `off` (default when unset or empty): no writes;
+- `off` (default when unset): no writes;
 - `phase-1`: `graph create-element`, `graph add-relationship`;
 - `phase-2`: `phase-1` plus `graph update-node`, `graph add-to-concept`, `graph add-property`, `graph update-property`.
 
@@ -50,9 +50,9 @@ before any phase check so `owner-only`, `lifecycle` and delete-like operations r
 We chose **Option A** (default).
 
 1. **Single phase-table module (`clients/mcp/src/phases.js`).** Exports `WRITE_PHASES`, `VALID_WRITE_PHASES` and
-   `resolveWritePhase(raw)`. Unset, empty string or `'off'` resolves to `{ phase: 'off', allowedWrites: new Set() }`.
+   `resolveWritePhase(raw)`. Unset or `'off'` resolves to `{ phase: 'off', allowedWrites: new Set() }`.
    `'phase-1'` and `'phase-2'` resolve to frozen sets of `<group> <name>` entries (`phase-2` is a strict superset of
-   `phase-1`). Any other value throws an error naming the invalid value and listing `off`, `phase-1`, `phase-2`, which
+   `phase-1`). Any other value, an empty one or a name every object carries (`toString`) included, throws an error naming the invalid value and listing `off`, `phase-1`, `phase-2`, which
    stops `tapestry-mcp` at startup before connecting to any transport or instance.
 2. **Never-offered precedence (ADR 0001 Decision 6).** `isOperationOffered(op, policy)` always evaluates
    `isNeverOffered(op)` first. Even if a future edit or custom policy passed an owner-only, `lifecycle` or delete-like
@@ -69,6 +69,17 @@ We chose **Option A** (default).
    offered write tool names into `buildInstructions`, so both the header note and the generated `SKILL.md` jobs table
    (`Make` / `Change` rows) reflect exactly which writes are on. `clients/mcp/README.md` documents `TAPESTRY_MCP_WRITES`
    and each phase.
+
+## Decisions for the owner
+
+1. **The phase roster.** Phase 1 is `graph create-element` and `graph add-relationship`; phase 2 adds `graph update-node`,
+   `graph add-to-concept`, `graph add-property` and `graph update-property`. Phase 2's writes change what is already
+   there, so a wrong call can overwrite a value; that is why it is a separate step.
+2. **Phases live in the server, not the instance.** The instance admits every `owner-and-admins` write for an admin
+   key, so the phases are a client-side limit, not a boundary. Story 4's read-only role is the first instance-side
+   step; per-key write scopes would be a later one.
+3. **An empty value is refused**, not read as `off`, so a client config that sets the variable to nothing fails at
+   start rather than silently.
 
 ## Consequences
 
