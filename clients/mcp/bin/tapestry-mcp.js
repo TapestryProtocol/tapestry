@@ -5,12 +5,24 @@
  *
  * Defaults to stdio (only MCP JSON-RPC frames on stdout; diagnostics on stderr).
  * With `--http` or `TAPESTRY_MCP_TRANSPORT=http`, starts the Streamable HTTP + OAuth 2.1 server.
+ * `tapestry-mcp grants list | revoke <id>` lists and revokes OAuth grants without starting a server.
  */
 
 import { loadConfig } from '../src/config.js';
 import { createTapestryClient } from '../src/client.js';
 
 async function main() {
+  const argv = process.argv.slice(2);
+  if (argv[0] === 'grants') {
+    const { runGrantsCommand } = await import('../src/grants.js');
+    try {
+      process.exit(runGrantsCommand(argv.slice(1)));
+    } catch (err) {
+      process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`);
+      process.exit(2);
+    }
+  }
+
   const io = { err: (s) => process.stderr.write(s) };
   let config;
   let client;

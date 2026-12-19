@@ -2,7 +2,10 @@
  * OAuth 2.1 authorization codes, audience-bound short-lived access tokens and rotating refresh tokens
  * (MCP Authorization Specification 2026-07-28; RFC 7636; RFC 8707; ADR mcp-server/0003 Decision 5).
  *
- * Only SHA-256 hex digests of codes and tokens are persisted in the store.
+ * Every code and token belongs to a grant: one approval on the consent page. A grant can be listed and revoked
+ * (`tapestry-mcp grants`), and revoking it ends its access and refresh tokens at once. Only SHA-256 digests of codes
+ * and tokens reach the store. Single use of codes and refresh tokens is the store's atomic `consumeAuthCode` and
+ * `rotateRefreshToken`, so it holds for any store that passes the contract test.
  */
 
 import { OAuthError, OAuthErrorCode } from '@modelcontextprotocol/server';
@@ -24,191 +27,192 @@ export function verifyTokenAudience(tokenResource, expectedResource) {
   return actual !== null && expected !== null && actual === expected;
 }
 
+const fail = (error, description, status = 400) => ({ ok: false, status, error, description });
+
 export function createTokenService({
   store,
   issuer,
   canonicalResource,
+  allowedPubkeys,
   accessTokenTtlSec = 3600,
   refreshTokenTtlSec = 2592000,
   authCodeTtlSec = 300,
 }) {
   const expectedResource = normalizeResourceUri(canonicalResource);
+  const stillAllowed = (pubkey) => !allowedPubkeys || allowedPubkeys.has(String(pubkey).toLowerCase());
+  const resourceMismatch = (resource, bound) => {
+    if (resource === undefined || resource === null || resource === '') return false;
+    const norm = normalizeResourceUri(resource);
+    return !norm || norm !== bound || norm !== expectedResource;
+  };
 
-  async function issueAuthorizationCode({ clientId, redirectUri, codeChallenge, scope, resource, pubkey }) {
+  async function issueAuthorizationCode({ clientId, clientName, redirectUri, codeChallenge, scope, resource, pubkey }) {
     const code = randomToken(32);
-    const codeHash = sha256Hex(code);
     const now = Date.now();
-    await store.saveAuthCode(codeHash, {
+    await store.saveAuthCode(sha256Hex(code), {
       clientId,
+      clientName,
       redirectUri,
       codeChallenge,
       codeChallengeMethod: 'S256',
       scope,
       resource: normalizeResourceUri(resource) || expectedResource,
       pubkey,
-      grantId: null,
       createdAt: now,
       expiresAt: now + Math.round(authCodeTtlSec * 1000),
-      used: false,
     });
     return code;
   }
 
-  async function mintTokenPair({ grantId, clientId, scope, resource, pubkey, issueRefresh }) {
+  async function mintAccessToken({ grantId, clientId, scope, resource, pubkey }) {
     const now = Date.now();
     const accessToken = randomToken(32);
-    const accessHash = sha256Hex(accessToken);
-    const accessExpiresAt = now + Math.round(accessTokenTtlSec * 1000);
-
-    await store.saveAccessToken(accessHash, {
-      grantId,
-      clientId,
-      scope,
-      resource,
-      issuer,
-      pubkey,
-      createdAt: now,
-      expiresAt: accessExpiresAt,
-      revoked: false,
+    const expiresAt = now + Math.round(accessTokenTtlSec * 1000);
+    await store.saveAccessToken(sha256Hex(accessToken), {
+      grantId, clientId, scope, resource, issuer, pubkey, createdAt: now, expiresAt,
     });
-
-    const response = {
-      access_token: accessToken,
-      token_type: 'Bearer',
-      expires_in: Math.max(1, Math.round(accessTokenTtlSec)),
-      scope,
-    };
-
-    if (issueRefresh) {
-      const refreshToken = randomToken(32);
-      const refreshHash = sha256Hex(refreshToken);
-      const refreshExpiresAt = now + Math.round(refreshTokenTtlSec * 1000);
-      await store.saveRefreshToken(refreshHash, {
-        grantId,
-        clientId,
+    return {
+      expiresAt,
+      body: {
+        access_token: accessToken,
+        token_type: 'Bearer',
+        expires_in: Math.max(1, Math.round(accessTokenTtlSec)),
         scope,
-        resource,
-        issuer,
-        pubkey,
-        createdAt: now,
-        expiresAt: refreshExpiresAt,
-        rotated: false,
-        revoked: false,
-      });
-      response.refresh_token = refreshToken;
-    }
-
-    return response;
+      },
+    };
   }
 
   async function exchangeAuthorizationCode({ code, redirectUri, clientId, codeVerifier, resource, client }) {
     if (!code || !redirectUri || !clientId || !codeVerifier) {
-      return { ok: false, status: 400, error: 'invalid_request', description: 'code, redirect_uri, client_id and code_verifier are required.' };
+      return fail('invalid_request', 'code, redirect_uri, client_id and code_verifier are required.');
     }
-
     const codeHash = sha256Hex(code);
-    const record = await store.getAuthCode(codeHash);
-    if (!record) {
-      return { ok: false, status: 400, error: 'invalid_grant', description: 'Authorization code is invalid.' };
-    }
+    // Atomic: exactly one caller sees reused === false for a code, whatever happens after.
+    const consumed = await store.consumeAuthCode(codeHash);
+    if (!consumed) return fail('invalid_grant', 'Authorization code is invalid.');
+    const { record, reused } = consumed;
 
     // OAuth 2.1 §4.1.2: replay of a used authorization code revokes any grant issued from it.
-    if (record.used) {
-      if (record.grantId) {
-        await store.revokeGrant(record.grantId);
-      }
-      return { ok: false, status: 400, error: 'invalid_grant', description: 'Authorization code has already been used.' };
+    if (reused) {
+      if (record.grantId) await store.revokeGrant(record.grantId);
+      return fail('invalid_grant', 'Authorization code has already been used.');
     }
-
-    // Mark used immediately before further checks so a failed attempt cannot retry the code.
-    await store.markAuthCodeUsed(codeHash);
-
-    if (Date.now() >= record.expiresAt) {
-      return { ok: false, status: 400, error: 'invalid_grant', description: 'Authorization code has expired.' };
-    }
+    if (Date.now() >= record.expiresAt) return fail('invalid_grant', 'Authorization code has expired.');
     if (record.clientId !== clientId || record.redirectUri !== redirectUri) {
-      return { ok: false, status: 400, error: 'invalid_grant', description: 'Authorization code does not match client_id or redirect_uri.' };
+      return fail('invalid_grant', 'Authorization code does not match client_id or redirect_uri.');
     }
-    if (resource !== undefined && resource !== null && resource !== '') {
-      const norm = normalizeResourceUri(resource);
-      if (!norm || norm !== record.resource || norm !== expectedResource) {
-        return { ok: false, status: 400, error: 'invalid_target', description: 'Requested resource does not match authorized resource.' };
-      }
+    if (resourceMismatch(resource, record.resource)) {
+      return fail('invalid_target', 'Requested resource does not match authorized resource.');
     }
     if (!verifyPkceS256(codeVerifier, record.codeChallenge)) {
-      return { ok: false, status: 400, error: 'invalid_grant', description: 'PKCE code_verifier verification failed.' };
+      return fail('invalid_grant', 'PKCE code_verifier verification failed.');
     }
-
-    const grantId = `grant_${randomHex(16)}`;
-    // Record grantId on the used auth code so any later replay can revoke the grant.
-    await store.saveAuthCode(codeHash, { ...record, used: true, grantId });
+    if (!stillAllowed(record.pubkey)) return fail('invalid_grant', 'The key that approved this code is no longer allowed.');
 
     const scopes = record.scope.split(' ').filter(Boolean);
     const allowsRefresh = !client || !Array.isArray(client.grant_types) || client.grant_types.includes('refresh_token');
     const issueRefresh = allowsRefresh && scopes.includes('offline_access');
 
-    const body = await mintTokenPair({
-      grantId,
-      clientId: record.clientId,
-      scope: record.scope,
-      resource: record.resource,
-      pubkey: record.pubkey,
-      issueRefresh,
+    const now = Date.now();
+    const grantId = `grant_${randomHex(16)}`;
+    const refreshToken = issueRefresh ? randomToken(32) : null;
+    const refreshExpiresAt = issueRefresh ? now + Math.round(refreshTokenTtlSec * 1000) : null;
+    const accessExpiresAt = now + Math.round(accessTokenTtlSec * 1000);
+    try {
+      await store.createGrant({
+        id: grantId,
+        clientId: record.clientId,
+        clientName: record.clientName || null,
+        pubkey: record.pubkey,
+        scope: record.scope,
+        resource: record.resource,
+        createdAt: now,
+        lastUsedAt: now,
+        expiresAt: Math.max(accessExpiresAt, refreshExpiresAt || 0),
+        refreshHash: refreshToken ? sha256Hex(refreshToken) : null,
+        refreshExpiresAt,
+      });
+    } catch (err) {
+      if (err && err.name === 'StoreFullError') {
+        return fail('temporarily_unavailable', 'This server holds as many grants as it allows; revoke one with `tapestry-mcp grants revoke`.', 503);
+      }
+      throw err;
+    }
+    // Record the grant on the spent code so a later replay can revoke it.
+    await store.setAuthCodeGrant(codeHash, grantId);
+    await store.markClientUsed(record.clientId, now);
+
+    const access = await mintAccessToken({
+      grantId, clientId: record.clientId, scope: record.scope, resource: record.resource, pubkey: record.pubkey,
     });
+    const body = { ...access.body };
+    if (refreshToken) body.refresh_token = refreshToken;
     return { ok: true, body };
   }
 
   async function exchangeRefreshToken({ refreshToken, clientId, scope, resource }) {
-    if (!refreshToken || !clientId) {
-      return { ok: false, status: 400, error: 'invalid_request', description: 'refresh_token and client_id are required.' };
-    }
+    if (!refreshToken || !clientId) return fail('invalid_request', 'refresh_token and client_id are required.');
 
-    const refreshHash = sha256Hex(refreshToken);
-    const record = await store.getRefreshToken(refreshHash);
-    if (!record) {
-      return { ok: false, status: 400, error: 'invalid_grant', description: 'Refresh token is invalid.' };
-    }
+    const now = Date.now();
+    const nextRefresh = randomToken(32);
+    let grantedScope = null;
+    let revokeAfterRefusal = false;
 
-    // OAuth 2.1 §4.3.1: reuse of a rotated or revoked refresh token revokes the entire grant.
-    if (record.revoked || record.rotated) {
-      await store.revokeGrant(record.grantId);
-      return { ok: false, status: 400, error: 'invalid_grant', description: 'Refresh token has already been rotated or revoked.' };
-    }
-    if (Date.now() >= record.expiresAt) {
-      await store.revokeGrant(record.grantId);
-      return { ok: false, status: 400, error: 'invalid_grant', description: 'Refresh token has expired.' };
-    }
-    if (record.clientId !== clientId) {
-      return { ok: false, status: 400, error: 'invalid_grant', description: 'Refresh token does not belong to this client_id.' };
-    }
-    if (resource !== undefined && resource !== null && resource !== '') {
-      const norm = normalizeResourceUri(resource);
-      if (!norm || norm !== record.resource || norm !== expectedResource) {
-        return { ok: false, status: 400, error: 'invalid_target', description: 'Requested resource does not match grant resource.' };
+    const rotated = await store.rotateRefreshToken(
+      sha256Hex(refreshToken),
+      {
+        hash: sha256Hex(nextRefresh),
+        expiresAt: now + Math.round(refreshTokenTtlSec * 1000),
+        accessExpiresAt: now + Math.round(accessTokenTtlSec * 1000),
+      },
+      (grant) => {
+        if (grant.revoked) return fail('invalid_grant', 'Refresh token has been revoked.');
+        if (grant.refreshExpiresAt === null || now >= grant.refreshExpiresAt) {
+          revokeAfterRefusal = true;
+          return fail('invalid_grant', 'Refresh token has expired.');
+        }
+        if (grant.clientId !== clientId) return fail('invalid_grant', 'Refresh token does not belong to this client_id.');
+        if (resourceMismatch(resource, grant.resource)) {
+          return fail('invalid_target', 'Requested resource does not match grant resource.');
+        }
+        if (!stillAllowed(grant.pubkey)) {
+          revokeAfterRefusal = true;
+          return fail('invalid_grant', 'The key that approved this grant is no longer allowed.');
+        }
+        grantedScope = grant.scope;
+        if (scope !== undefined && scope !== null && scope !== '') {
+          const original = new Set(grant.scope.split(' ').filter(Boolean));
+          const requested = scope.split(/\s+/).filter(Boolean);
+          if (requested.length === 0 || !requested.every((s) => original.has(s))) {
+            return fail('invalid_scope', 'Refresh request cannot expand scope beyond original grant.');
+          }
+          grantedScope = requested.join(' ');
+        }
+        return null;
+      },
+    );
+
+    if (!rotated) return fail('invalid_grant', 'Refresh token is invalid.');
+    // OAuth 2.1 §4.3.1: reuse of a rotated refresh token revokes the entire grant (done by the store).
+    if (rotated.reused) return fail('invalid_grant', 'Refresh token has already been rotated or revoked.');
+    if (rotated.refused) {
+      if (revokeAfterRefusal) {
+        const grant = await findGrantByRefresh(refreshToken);
+        if (grant) await store.revokeGrant(grant.id);
       }
+      return rotated.refused;
     }
 
-    let grantedScope = record.scope;
-    if (scope !== undefined && scope !== null && scope !== '') {
-      const original = new Set(record.scope.split(' ').filter(Boolean));
-      const requested = scope.split(/\s+/).filter(Boolean);
-      if (requested.length === 0 || !requested.every((s) => original.has(s))) {
-        return { ok: false, status: 400, error: 'invalid_scope', description: 'Refresh request cannot expand scope beyond original grant.' };
-      }
-      grantedScope = requested.join(' ');
-    }
-
-    await store.markRefreshTokenRotated(refreshHash);
-
-    const body = await mintTokenPair({
-      grantId: record.grantId,
-      clientId: record.clientId,
-      scope: grantedScope,
-      resource: record.resource,
-      pubkey: record.pubkey,
-      issueRefresh: true,
+    const { grant } = rotated;
+    const access = await mintAccessToken({
+      grantId: grant.id, clientId: grant.clientId, scope: grantedScope, resource: grant.resource, pubkey: grant.pubkey,
     });
-    return { ok: true, body };
+    return { ok: true, body: { ...access.body, refresh_token: nextRefresh } };
+  }
+
+  async function findGrantByRefresh(refreshToken) {
+    const hash = sha256Hex(refreshToken);
+    return (await store.listGrants()).find((g) => g.refreshHash === hash) || null;
   }
 
   /**
@@ -218,16 +222,16 @@ export function createTokenService({
     if (typeof token !== 'string' || !token) {
       throw new OAuthError(OAuthErrorCode.InvalidToken, 'Missing bearer token.');
     }
-    const tokenHash = sha256Hex(token);
-    const record = await store.getAccessToken(tokenHash);
-    if (!record || record.revoked) {
-      throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token is unknown or revoked.');
-    }
-    if (Date.now() >= record.expiresAt) {
-      throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token has expired.');
-    }
+    const record = await store.getAccessToken(sha256Hex(token));
+    if (!record) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token is unknown or revoked.');
+    const grant = await store.getGrant(record.grantId);
+    if (!grant || grant.revoked) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token is unknown or revoked.');
+    if (Date.now() >= record.expiresAt) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token has expired.');
     if (!verifyTokenAudience(record.resource, expectedResource)) {
       throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token audience does not match this server resource.');
+    }
+    if (!stillAllowed(record.pubkey)) {
+      throw new OAuthError(OAuthErrorCode.InvalidToken, 'The key that approved this token is no longer allowed.');
     }
     return {
       token,
@@ -235,10 +239,7 @@ export function createTokenService({
       scopes: record.scope.split(' ').filter(Boolean),
       expiresAt: Math.ceil(record.expiresAt / 1000),
       resource: new URL(record.resource),
-      extra: {
-        pubkey: record.pubkey,
-        grantId: record.grantId,
-      },
+      extra: { pubkey: record.pubkey, grantId: record.grantId },
     };
   }
 

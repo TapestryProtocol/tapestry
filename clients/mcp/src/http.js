@@ -4,17 +4,19 @@
  * Mounts:
  * - RFC 9728 Protected Resource Metadata (/.well-known/oauth-protected-resource/mcp and root fallback)
  * - RFC 8414 Authorization Server Metadata (/.well-known/oauth-authorization-server)
- * - Embedded OAuth 2.1 Authorization Server (/oauth/register, /oauth/authorize, /oauth/token) with
- *   NIP-07 kind 22242 consent over one-time challenges
+ * - Embedded OAuth 2.1 Authorization Server (/oauth/register, /oauth/authorize, /oauth/token) with a
+ *   NIP-98 signed consent bound to this server, this request, the client and the redirect URI
  * - Bearer-protected MCP Streamable HTTP endpoint at /mcp via createMcpHandler (@modelcontextprotocol/server)
  *   adapted to node:http with toNodeHandler (@modelcontextprotocol/node)
  *
  * Imports nothing from other transports. Client Bearer tokens are verified only at /mcp and are never
- * forwarded to the Tapestry instance (no token passthrough).
+ * forwarded to the Tapestry instance (no token passthrough). A request to /mcp that carries an Origin other than this
+ * server's own is refused (MCP transport rule against DNS rebinding and cross-site calls); clients that send no Origin
+ * (servers, CLIs) are unaffected. Every POST body is capped, and the unauthenticated OAuth routes are rate limited
+ * (oauth/limits.js).
  */
 
 import http from 'node:http';
-import path from 'node:path';
 import {
   createMcpHandler,
   requireBearerAuth,
@@ -23,8 +25,10 @@ import {
 } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createTapestryMcpFactory } from './server.js';
-import { loadHttpConfig } from './http-config.js';
-import { FileOAuthStore } from './oauth/store.js';
+import { loadHttpConfig, resolveStorePath } from './http-config.js';
+import { FileOAuthStore, assertOAuthStore } from './oauth/store.js';
+import { createRateLimiter, MAX_MCP_BODY_BYTES } from './oauth/limits.js';
+import { mapOperationsToTools } from './mapping.js';
 import { handleMetadataRequest, protectedResourceMetadataUrl } from './oauth/metadata.js';
 import { createClientRegistry } from './oauth/clients.js';
 import { createConsentManager } from './oauth/consent.js';
@@ -72,8 +76,20 @@ export async function startHttpServer({
 }) {
   const allowedPubkeys = await resolveAllowedPubkeys(client, httpCfg.allowedPubkeys);
 
-  const storePath = httpCfg.storePath || path.join(client.home, 'mcp-oauth.json');
-  const store = customStore || new FileOAuthStore(storePath);
+  // The same path `tapestry-mcp grants` reads (http-config.js resolveStorePath).
+  const storePath = httpCfg.storePath || resolveStorePath(config.env);
+  const store = assertOAuthStore(customStore || new FileOAuthStore(storePath, httpCfg.storeLimits || {}));
+
+  // The consent page states how many tools the grant reaches; the count is the instance's own list, re-read at most
+  // every 30 seconds.
+  let toolCountCache = null;
+  const toolCount = async () => {
+    if (toolCountCache && toolCountCache.at > Date.now() - 30000) return toolCountCache.count;
+    const data = await client.fetchOperations();
+    const count = mapOperationsToTools(data.operations, config.policy).tools.length;
+    toolCountCache = { count, at: Date.now() };
+    return count;
+  };
 
   const factory = createTapestryMcpFactory({ client, config, onWarning });
   const mcpHandler = createMcpHandler(factory, { onerror: onError });
@@ -81,7 +97,7 @@ export async function startHttpServer({
   let fetchDispatcher = null;
   const nodeHandler = toNodeHandler({
     fetch: (request, opts) => fetchDispatcher(request, opts),
-  }, { onerror: onError });
+  }, { onerror: onError, maxRequestBodySize: MAX_MCP_BODY_BYTES });
 
   const server = http.createServer((req, res) => {
     void nodeHandler(req, res);
@@ -111,16 +127,20 @@ export async function startHttpServer({
   const clients = createClientRegistry({
     store,
     allowLoopbackClientMetadata: httpCfg.allowLoopbackClientMetadata,
+    allowedRedirects: httpCfg.allowedRedirects || null,
+    onWarning,
   });
   const consent = createConsentManager({
     store,
     allowedPubkeys,
+    issuer: publicOrigin,
     challengeTtlMs: httpCfg.challengeTtlSec * 1000,
   });
   const tokens = createTokenService({
     store,
     issuer: publicOrigin,
     canonicalResource,
+    allowedPubkeys,
     accessTokenTtlSec: httpCfg.accessTokenTtlSec,
     refreshTokenTtlSec: httpCfg.refreshTokenTtlSec,
     authCodeTtlSec: httpCfg.authCodeTtlSec,
@@ -132,6 +152,8 @@ export async function startHttpServer({
     clients,
     consent,
     tokens,
+    limiter: createRateLimiter(httpCfg.rateLimits || undefined),
+    toolCount,
   });
 
   // Audience verification is enforced inside tokens.verifyAccessToken (verifyTokenAudience).
@@ -153,6 +175,13 @@ export async function startHttpServer({
 
     const { pathname } = new URL(request.url);
     if (pathname === '/mcp') {
+      const origin = request.headers.get('origin');
+      if (origin && origin !== publicOrigin) {
+        return new Response(JSON.stringify({ error: 'forbidden', error_description: 'Cross-origin requests to /mcp are refused.' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       const auth = await bearerGate(request);
       if (auth instanceof Response) return auth;
       return mcpHandler.fetch(request, { authInfo: auth });

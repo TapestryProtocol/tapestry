@@ -6,10 +6,16 @@
  *   POST /oauth/token
  *
  * Implements MCP Authorization Specification (2026-07-28), RFC 7591, RFC 7636, RFC 8707 and RFC 9207.
+ *
+ * Errors at GET /oauth/authorize are shown on a page here and never sent to the redirect URI: any caller can register a
+ * client, so a redirect on error would make this server an open redirector (RFC 9700 §4.11.2). The redirect URI only
+ * ever receives a code, after a signed approval, or access_denied, after the person pressed Deny.
  */
 
+import crypto from 'node:crypto';
 import { isValidPkceChallenge, normalizeResourceUri } from './crypto.js';
-import { renderConsentPage } from './consent.js';
+import { renderConsentPage, renderErrorPage, csrfCookieName } from './consent.js';
+import { MAX_OAUTH_BODY_BYTES } from './limits.js';
 
 const SUPPORTED_SCOPES = new Set(['mcp', 'offline_access']);
 
@@ -18,14 +24,16 @@ const NO_STORE_HEADERS = {
   Pragma: 'no-cache',
 };
 
-const CONSENT_SECURITY_HEADERS = {
-  ...NO_STORE_HEADERS,
-  'Content-Type': 'text/html; charset=utf-8',
-  'X-Frame-Options': 'DENY',
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
-  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
-};
+function pageHeaders(nonce) {
+  return {
+    ...NO_STORE_HEADERS,
+    'Content-Type': 'text/html; charset=utf-8',
+    'X-Frame-Options': 'DENY',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src ${nonce ? `'nonce-${nonce}'` : "'none'"}; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+  };
+}
 
 function jsonResponse(status, body, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -38,11 +46,15 @@ function jsonResponse(status, body, extraHeaders = {}) {
   });
 }
 
-function oauthError(status, error, description) {
+function oauthError(status, error, description, extraHeaders = {}) {
   return jsonResponse(status, {
     error,
     ...(description ? { error_description: description } : {}),
-  });
+  }, extraHeaders);
+}
+
+function errorPage(status, title, message) {
+  return new Response(renderErrorPage(title, message), { status, headers: pageHeaders(null) });
 }
 
 function buildRedirectUrl(redirectUri, params) {
@@ -55,22 +67,12 @@ function buildRedirectUrl(redirectUri, params) {
   return u.toString();
 }
 
-function errorRedirect(redirectUri, { error, description, state, issuer }) {
-  const location = buildRedirectUrl(redirectUri, {
-    error,
-    error_description: description,
-    state,
-    iss: issuer,
-  });
-  return new Response(null, {
-    status: 302,
-    headers: { ...NO_STORE_HEADERS, Location: location },
-  });
-}
-
-function wantsJson(request) {
-  const accept = request.headers.get('accept') || '';
-  return accept.includes('application/json');
+/** Read a request body as text, refusing anything over `max` bytes. Returns null when too large. */
+async function readBody(request, max = MAX_OAUTH_BODY_BYTES) {
+  const declared = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > max) return null;
+  const buf = Buffer.from(await request.arrayBuffer());
+  return buf.length > max ? null : buf.toString('utf8');
 }
 
 export function createOAuthRouter({
@@ -80,200 +82,183 @@ export function createOAuthRouter({
   clients,
   consent,
   tokens,
+  limiter,
+  toolCount,
 }) {
   const expectedResource = normalizeResourceUri(canonicalResource);
+  const secureCookie = issuer.startsWith('https://');
+
+  function limited(route) {
+    const r = limiter ? limiter.take(route) : { ok: true };
+    if (r.ok) return null;
+    return oauthError(429, 'slow_down', 'Too many requests to this endpoint; try again shortly.', { 'Retry-After': String(r.retryAfterSec) });
+  }
 
   async function handleRegister(request) {
     if (request.method !== 'POST') {
       return oauthError(405, 'invalid_request', 'POST required for client registration.');
     }
+    const tooMany = limited('register');
+    if (tooMany) return tooMany;
     const ct = (request.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/json')) {
       return oauthError(400, 'invalid_client_metadata', 'Content-Type must be application/json.');
     }
+    const text = await readBody(request);
+    if (text === null) return oauthError(413, 'invalid_client_metadata', 'Registration body is too large.');
     let body;
     try {
-      body = await request.json();
+      body = JSON.parse(text);
     } catch {
       return oauthError(400, 'invalid_client_metadata', 'Request body must be valid JSON.');
     }
     const result = await clients.registerDynamicClient(body);
     if (!result.ok) {
-      return oauthError(400, result.error, result.description);
+      return oauthError(result.status || 400, result.error, result.description);
     }
     return jsonResponse(201, result.client);
   }
 
   async function handleAuthorizeGet(request) {
+    const tooMany = limited('authorize');
+    if (tooMany) return errorPage(429, 'Too many requests', 'Too many sign-in requests reached this server; wait a minute and try again.');
     const url = new URL(request.url);
     const p = url.searchParams;
     const clientId = p.get('client_id') || '';
     const redirectUri = p.get('redirect_uri') || '';
     const state = p.get('state') || '';
 
-    // Validate client_id and exact redirect_uri BEFORE redirecting anywhere (OAuth 2.1 security).
+    // Validate client_id and exact redirect_uri first (OAuth 2.1 security); then every other check.
     const resolved = await clients.resolveClient(clientId);
     if (!resolved.ok) {
-      return oauthError(400, resolved.error, resolved.description);
+      return errorPage(400, 'This client cannot sign in', resolved.description);
     }
     if (!clients.hasExactRedirectUri(resolved.client, redirectUri)) {
-      return oauthError(400, 'invalid_request', 'redirect_uri is missing or does not exactly match any registered redirect URI.');
+      return errorPage(400, 'This client cannot sign in', 'redirect_uri is missing or does not exactly match any registered redirect URI.');
     }
-
-    const responseType = p.get('response_type');
-    if (responseType !== 'code') {
-      return errorRedirect(redirectUri, {
-        error: 'unsupported_response_type',
-        description: 'Only response_type=code is supported.',
-        state,
-        issuer,
-      });
+    if (p.get('response_type') !== 'code') {
+      return errorPage(400, 'Unsupported request', 'Only response_type=code is supported.');
     }
-
     const codeChallenge = p.get('code_challenge') || '';
-    const codeChallengeMethod = p.get('code_challenge_method') || '';
-    if (!codeChallenge || codeChallengeMethod !== 'S256' || !isValidPkceChallenge(codeChallenge)) {
-      return errorRedirect(redirectUri, {
-        error: 'invalid_request',
-        description: 'PKCE with code_challenge_method=S256 and a valid code_challenge is required.',
-        state,
-        issuer,
-      });
+    if (!codeChallenge || p.get('code_challenge_method') !== 'S256' || !isValidPkceChallenge(codeChallenge)) {
+      return errorPage(400, 'Unsupported request', 'PKCE with code_challenge_method=S256 and a valid code_challenge is required.');
     }
-
     const rawResource = p.get('resource');
     let boundResource = expectedResource;
     if (rawResource !== null && rawResource !== '') {
       const norm = normalizeResourceUri(rawResource);
       if (!norm || norm !== expectedResource) {
-        return errorRedirect(redirectUri, {
-          error: 'invalid_target',
-          description: `Requested resource must match ${expectedResource}.`,
-          state,
-          issuer,
-        });
+        return errorPage(400, 'Wrong server', `The requested resource must be ${expectedResource}.`);
       }
       boundResource = norm;
     }
-
     const rawScope = (p.get('scope') || '').trim();
     const requestedScopes = rawScope ? [...new Set(rawScope.split(/\s+/).filter(Boolean))] : ['mcp'];
     if (!requestedScopes.every((s) => SUPPORTED_SCOPES.has(s))) {
-      return errorRedirect(redirectUri, {
-        error: 'invalid_scope',
-        description: 'Requested scope is not supported.',
+      return errorPage(400, 'Unsupported request', 'Requested scope is not supported.');
+    }
+    if (!requestedScopes.includes('mcp')) requestedScopes.unshift('mcp');
+
+    let count;
+    try {
+      count = await toolCount();
+    } catch {
+      return errorPage(503, 'The graph is not answering', 'The Tapestry instance did not list its tools; try again shortly.');
+    }
+
+    let entry;
+    try {
+      entry = await consent.createPendingRequest({
+        clientId: resolved.client.client_id,
+        clientName: resolved.client.client_name,
+        cimdHost: resolved.client.cimd_host || null,
+        redirectUri,
         state,
-        issuer,
+        scope: requestedScopes.join(' '),
+        resource: boundResource,
+        codeChallenge,
+        toolCount: count,
+        instanceOrigin,
       });
+    } catch (err) {
+      if (err && err.name === 'StoreFullError') {
+        return errorPage(503, 'Too many sign-ins waiting', 'Too many sign-ins are waiting on this server; try again in a few minutes.');
+      }
+      throw err;
     }
-    if (!requestedScopes.includes('mcp')) {
-      requestedScopes.unshift('mcp');
-    }
-    const scope = requestedScopes.join(' ');
 
-    const pending = consent.createPendingRequest({
-      clientId: resolved.client.client_id,
-      clientName: resolved.client.client_name,
-      redirectUri,
-      state,
-      scope,
-      resource: boundResource,
-      codeChallenge,
-    });
-
-    const html = renderConsentPage({
-      requestId: pending.requestId,
-      challenge: pending.challenge,
-      clientName: pending.clientName,
-      clientId: pending.clientId,
-      redirectUri: pending.redirectUri,
-      scope: pending.scope,
-      resource: pending.resource,
-      instanceOrigin,
-    });
-
-    return new Response(html, { status: 200, headers: CONSENT_SECURITY_HEADERS });
+    const nonce = crypto.randomBytes(16).toString('base64');
+    const html = renderConsentPage({ entry, issuer, instanceOrigin, nonce });
+    const maxAge = Math.max(1, Math.ceil((entry.expiresAt - Date.now()) / 1000));
+    const cookie = `${csrfCookieName(entry.requestId)}=${entry.csrf}; Path=/oauth/authorize; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${secureCookie ? '; Secure' : ''}`;
+    return new Response(html, { status: 200, headers: { ...pageHeaders(nonce), 'Set-Cookie': cookie } });
   }
 
   async function handleAuthorizePost(request) {
+    const tooMany = limited('consent');
+    if (tooMany) return tooMany;
     const ct = (request.headers.get('content-type') || '').toLowerCase();
-    let payload;
+    if (!ct.includes('application/json')) {
+      return oauthError(400, 'invalid_request', 'Expected application/json from the consent page.');
+    }
+    const rawBody = await readBody(request);
+    if (rawBody === null) return oauthError(413, 'invalid_request', 'Approval body is too large.');
+    let body;
     try {
-      if (ct.includes('application/json')) {
-        payload = await request.json();
-      } else if (ct.includes('application/x-www-form-urlencoded')) {
-        const params = new URLSearchParams(await request.text());
-        payload = {
-          request_id: params.get('request_id') || '',
-          decision: params.get('decision') || '',
-          event: params.get('event') ? JSON.parse(params.get('event')) : null,
-        };
-      } else {
-        return oauthError(400, 'invalid_request', 'Expected application/json or application/x-www-form-urlencoded.');
-      }
+      body = JSON.parse(rawBody);
     } catch {
       return oauthError(400, 'invalid_request', 'Could not parse authorization submission.');
     }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return oauthError(400, 'invalid_request', 'Could not parse authorization submission.');
+    }
+    const decision = typeof body.decision === 'string' ? body.decision : '';
+    if (decision !== 'approve' && decision !== 'deny') {
+      return oauthError(400, 'invalid_request', 'decision must be "approve" or "deny".');
+    }
 
-    const requestId = payload && typeof payload.request_id === 'string' ? payload.request_id : '';
-    const decision = payload && typeof payload.decision === 'string' ? payload.decision : '';
+    const taken = await consent.takeForDecision(request, body);
+    if (!taken.ok) return oauthError(taken.status, taken.error, taken.description);
+    const { entry } = taken;
 
     if (decision === 'deny') {
-      const entry = consent.consumePendingRequest(requestId);
-      if (!entry) {
-        return oauthError(400, 'invalid_request', 'Authorization request is unknown, expired or already used.');
-      }
       const redirectTo = buildRedirectUrl(entry.redirectUri, {
         error: 'access_denied',
         error_description: 'The user denied the authorization request.',
         state: entry.state,
         iss: issuer,
       });
-      return wantsJson(request)
-        ? jsonResponse(200, { redirect_to: redirectTo })
-        : new Response(null, { status: 302, headers: { ...NO_STORE_HEADERS, Location: redirectTo } });
+      return jsonResponse(200, { redirect_to: redirectTo });
     }
 
-    if (decision !== 'approve') {
-      return oauthError(400, 'invalid_request', 'decision must be "approve" or "deny".');
-    }
+    const verified = consent.verifyApproval(entry, rawBody, body, request.headers.get('authorization'));
+    if (!verified.ok) return oauthError(verified.status, verified.error, verified.description);
 
-    const verified = await consent.verifyConsentApproval(requestId, payload.event);
-    if (!verified.ok) {
-      return oauthError(verified.status, verified.error, verified.description);
-    }
-
-    const { entry, pubkey } = verified;
     const code = await tokens.issueAuthorizationCode({
       clientId: entry.clientId,
+      clientName: entry.clientName,
       redirectUri: entry.redirectUri,
       codeChallenge: entry.codeChallenge,
       scope: entry.scope,
       resource: entry.resource,
-      pubkey,
+      pubkey: verified.pubkey,
     });
-
-    const redirectTo = buildRedirectUrl(entry.redirectUri, {
-      code,
-      state: entry.state,
-      iss: issuer,
-    });
-
-    return wantsJson(request)
-      ? jsonResponse(200, { redirect_to: redirectTo })
-      : new Response(null, { status: 302, headers: { ...NO_STORE_HEADERS, Location: redirectTo } });
+    return jsonResponse(200, { redirect_to: buildRedirectUrl(entry.redirectUri, { code, state: entry.state, iss: issuer }) });
   }
 
   async function handleToken(request) {
     if (request.method !== 'POST') {
       return oauthError(405, 'invalid_request', 'POST required for token endpoint.');
     }
+    const tooMany = limited('token');
+    if (tooMany) return tooMany;
     const ct = (request.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/x-www-form-urlencoded')) {
       return oauthError(400, 'invalid_request', 'Token endpoint requires application/x-www-form-urlencoded.');
     }
-
-    const params = new URLSearchParams(await request.text());
+    const text = await readBody(request);
+    if (text === null) return oauthError(413, 'invalid_request', 'Token request body is too large.');
+    const params = new URLSearchParams(text);
     const grantType = params.get('grant_type') || '';
 
     if (grantType === 'authorization_code') {
@@ -305,7 +290,7 @@ export function createOAuthRouter({
       return jsonResponse(200, res.body);
     }
 
-    return oauthError(400, 'unsupported_grant_type', `Unsupported grant_type: ${grantType || '(missing)'}`);
+    return oauthError(400, 'unsupported_grant_type', 'Unsupported grant_type.');
   }
 
   /**

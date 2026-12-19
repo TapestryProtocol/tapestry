@@ -1,6 +1,18 @@
 /**
- * Browser consent page rendering and kind 22242 NIP-07 signature verification
- * (ADR mcp-server/0003 Decision 3 & 4; Tapestry ADR security-auth-exposure/0003).
+ * The consent page and its signature (ADR mcp-server/0003 Decisions 3 and 4).
+ *
+ * Approval is an HTTP request signed the NIP-98 way: the page posts the authorization request's fields as a JSON body
+ * and sends, in `Authorization: Nostr <base64>`, a kind 27235 event whose tags bind it to this server's authorize URL
+ * (`u`), to POST (`method`) and to the SHA-256 of that exact body (`payload`). The body carries the request id, a
+ * fresh single-use challenge, the client id, the redirect URI, the scope and the resource, so one signature approves
+ * one request for one client and one redirect, on this server only. The event's content says in words what is
+ * granted, so the signer's own prompt shows it, and the server checks it against the text it rendered.
+ *
+ * Such an event carries no `challenge` tag, and one that does is refused, so it is never the same shape as a sign-in
+ * event for the instance, in either direction. The time window is NIP-98's: 60 seconds either side.
+ *
+ * The approval POST also needs the page's own origin in `Origin` and a per-request token sent twice, in the body and
+ * in a cookie set by the page (SameSite=Strict, HttpOnly), so another site cannot submit it.
  *
  * Loads nostr-tools/pure from clients/cli so clients/mcp adds no duplicate crypto dependencies.
  */
@@ -11,12 +23,12 @@ import { randomHex, sha256Hex, timingSafeEqualStr } from './crypto.js';
 const cliRequire = createRequire(new URL('../../../cli/package.json', import.meta.url));
 const { verifyEvent } = cliRequire('nostr-tools/pure');
 
-export const CONSENT_EVENT_KIND = 22242;
-export const CONSENT_EVENT_CONTENT = 'Tapestry authentication';
-export const CONSENT_EVENT_MAX_AGE_SEC = 600;
-const SPENT_EVENT_RETENTION_MS = 24 * 60 * 60 * 1000;
+export const CONSENT_EVENT_KIND = 27235; // NIP-98 HTTP Auth
+export const CONSENT_EVENT_MAX_SKEW_SEC = 60;
+export const CSRF_COOKIE_PREFIX = 'tapestry_mcp_consent_';
+const MAX_AUTH_HEADER_BYTES = 8 * 1024;
 
-function escapeHtml(value) {
+export function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -25,9 +37,8 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function isLoopbackHost(host) {
-  const h = String(host || '').toLowerCase();
-  return h.startsWith('localhost') || h.startsWith('127.0.0.1') || h.startsWith('[::1]');
+function jsonForScript(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
 }
 
 /**
@@ -39,39 +50,62 @@ export function isConsentPubkeyAllowed(pubkey, allowedPubkeys) {
   return allowedPubkeys.has(pubkey.toLowerCase());
 }
 
-/**
- * Render the HTML consent page displaying client name, redirect URI host, scopes, target resource,
- * and NIP-07 signing script over the server's one-time challenge.
- */
-export function renderConsentPage({
-  requestId,
-  challenge,
-  clientName,
-  clientId,
-  redirectUri,
-  scope,
-  resource,
-  instanceOrigin,
-}) {
-  const redirectUrl = new URL(redirectUri);
-  const redirectHost = redirectUrl.host || redirectUrl.protocol;
-  const loopbackNotice = isLoopbackHost(redirectHost)
-    ? '<p class="warn">Note: This client redirects to a local loopback address. Verify you started this client on your own machine before approving.</p>'
+/** How the redirect is shown: the whole URI, and its host in the ASCII (punycode) form the URL parser gives. */
+export function describeRedirect(redirectUri) {
+  const u = new URL(redirectUri);
+  const web = u.protocol === 'https:' || u.protocol === 'http:';
+  return {
+    uri: u.href,
+    where: web ? u.host : `${u.protocol} (an app on this device, not a web address)`,
+    loopback: web && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname),
+  };
+}
+
+/** The words the signer is asked to sign; also shown on the page. */
+export function describeGrant({ clientName, cimdHost, redirectUri, instanceOrigin, issuer, toolCount, challenge }) {
+  const who = cimdHost
+    ? `"${clientName}" (name not verified; client document at ${cimdHost})`
+    : `"${clientName}" (name not verified)`;
+  const tools = `${toolCount} tool${toolCount === 1 ? '' : 's'}`;
+  return `Allow ${who} to read the Tapestry graph at ${instanceOrigin}, read only, through ${tools}`
+    + ` of the MCP server at ${issuer}. Access goes to ${describeRedirect(redirectUri).uri}.`
+    + ` Request ${String(challenge).slice(0, 8)}.`;
+}
+
+export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
+  const redirect = describeRedirect(entry.redirectUri);
+  const loopbackNotice = redirect.loopback
+    ? '<p class="warn">This client sends you back to an address on this computer. Approve only if you started the client here yourself.</p>'
     : '';
+  const data = {
+    url: `${issuer}/oauth/authorize`,
+    content: entry.content,
+    body: {
+      request_id: entry.requestId,
+      decision: 'approve',
+      csrf: entry.csrf,
+      challenge: entry.challenge,
+      client_id: entry.clientId,
+      redirect_uri: entry.redirectUri,
+      scope: entry.scope,
+      resource: entry.resource,
+    },
+  };
 
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Authorize MCP Access — Tapestry</title>
+  <title>Approve access to your Tapestry graph</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1.25rem; color: #111; line-height: 1.5; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 38rem; margin: 3rem auto; padding: 0 1.25rem; color: #111; line-height: 1.5; }
     .card { border: 1px solid #d4d4d8; border-radius: 10px; padding: 1.5rem; }
     h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
-    dl { margin: 1rem 0; }
-    dt { font-weight: 600; font-size: 0.85rem; color: #52525b; margin-top: 0.5rem; }
-    dd { margin: 0.15rem 0 0; font-family: ui-monospace, SFMono-Regular, monospace; word-break: break-all; }
+    dt { font-weight: 600; font-size: 0.85rem; color: #52525b; margin-top: 0.6rem; }
+    dd { margin: 0.15rem 0 0; word-break: break-all; }
+    code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    .unverified { color: #b45309; font-weight: 600; }
     .warn { background: #fef3c7; border: 1px solid #f59e0b; padding: 0.75rem; border-radius: 6px; font-size: 0.9rem; }
     .err { color: #b91c1c; font-weight: 600; min-height: 1.25rem; margin-top: 0.75rem; }
     .actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
@@ -81,70 +115,70 @@ export function renderConsentPage({
   </style>
 </head>
 <body>
-  <div class="card" data-request-id="${escapeHtml(requestId)}" data-challenge="${escapeHtml(challenge)}">
-    <h1>Authorize MCP Client</h1>
-    <p><strong>${escapeHtml(clientName)}</strong> is requesting MCP access to your Tapestry server.</p>
-    ${loopbackNotice}
+  <div class="card">
+    <h1>Approve read-only access to your Tapestry graph</h1>
     <dl>
-      <dt>Client</dt><dd>${escapeHtml(clientName)} (${escapeHtml(clientId)})</dd>
-      <dt>Redirect host</dt><dd>${escapeHtml(redirectHost)}</dd>
-      <dt>Resource</dt><dd>${escapeHtml(resource)}</dd>
-      <dt>Tapestry instance</dt><dd>${escapeHtml(instanceOrigin)}</dd>
-      <dt>Scopes</dt><dd>${escapeHtml(scope)}</dd>
+      <dt>Client</dt>
+      <dd><strong>${escapeHtml(entry.clientName)}</strong> <span class="unverified">(name given by the client, not verified)</span></dd>
+      <dd><code>${escapeHtml(entry.clientId)}</code></dd>
+      <dt>Graph</dt><dd><code>${escapeHtml(instanceOrigin)}</code></dd>
+      <dt>Access</dt><dd>Read only, through <strong>${escapeHtml(entry.toolCount)}</strong> tool${entry.toolCount === 1 ? '' : 's'}. No writes.</dd>
+      <dt>Sends you back to</dt><dd><code>${escapeHtml(redirect.uri)}</code></dd>
+      <dd>Host: <code>${escapeHtml(redirect.where)}</code></dd>
+      <dt>MCP server</dt><dd><code>${escapeHtml(issuer)}</code></dd>
     </dl>
-    <p>Approve by signing a one-time Nostr challenge (kind 22242) with your NIP-07 browser extension.</p>
-    <form id="consent-form" method="post" action="/oauth/authorize">
-      <input type="hidden" name="request_id" value="${escapeHtml(requestId)}" />
-      <input type="hidden" name="challenge" value="${escapeHtml(challenge)}" />
-      <div class="actions">
-        <button type="button" id="approve-btn" class="primary">Sign with Nostr &amp; Approve</button>
-        <button type="button" id="deny-btn" class="secondary">Deny</button>
-      </div>
-    </form>
+    ${loopbackNotice}
+    <p>Your Nostr extension will ask you to sign these words:</p>
+    <p><code id="grant-text">${escapeHtml(entry.content)}</code></p>
+    <div class="actions">
+      <button type="button" id="approve-btn" class="primary">Sign and approve</button>
+      <button type="button" id="deny-btn" class="secondary">Deny</button>
+    </div>
     <div id="status" class="err" role="alert"></div>
   </div>
-  <script>
+  <script type="application/json" id="consent-data">${jsonForScript(data)}</script>
+  <script nonce="${escapeHtml(nonce)}">
     (function () {
-      const form = document.getElementById('consent-form');
+      const data = JSON.parse(document.getElementById('consent-data').textContent);
       const statusEl = document.getElementById('status');
-      const requestId = form.querySelector('input[name="request_id"]').value;
-      const challenge = form.querySelector('input[name="challenge"]').value;
 
-      async function submitDecision(payload) {
+      async function sha256Hex(text) {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      async function post(body, authorization) {
         statusEl.textContent = '';
-        const res = await fetch('/oauth/authorize', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.redirect_to) {
-          window.location.assign(data.redirect_to);
-          return;
-        }
-        statusEl.textContent = data.error_description || data.error || ('Authorization failed (' + res.status + ')');
+        const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+        if (authorization) headers['Authorization'] = authorization;
+        const res = await fetch(data.url, { method: 'POST', headers, body, credentials: 'same-origin' });
+        const out = await res.json().catch(() => ({}));
+        if (res.ok && out.redirect_to) { window.location.assign(out.redirect_to); return; }
+        statusEl.textContent = out.error_description || out.error || ('Authorization failed (' + res.status + ')');
       }
 
       document.getElementById('approve-btn').addEventListener('click', async () => {
         if (!window.nostr || typeof window.nostr.signEvent !== 'function') {
-          statusEl.textContent = 'No NIP-07 Nostr browser extension found (window.nostr.signEvent unavailable).';
+          statusEl.textContent = 'No Nostr browser extension found (NIP-07).';
           return;
         }
         try {
+          const body = JSON.stringify(data.body);
           const event = await window.nostr.signEvent({
             kind: ${CONSENT_EVENT_KIND},
             created_at: Math.floor(Date.now() / 1000),
-            tags: [['challenge', challenge]],
-            content: ${JSON.stringify(CONSENT_EVENT_CONTENT)},
+            tags: [['u', data.url], ['method', 'POST'], ['payload', await sha256Hex(body)]],
+            content: data.content,
           });
-          await submitDecision({ request_id: requestId, decision: 'approve', event });
+          const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(event))));
+          await post(body, 'Nostr ' + b64);
         } catch (err) {
           statusEl.textContent = (err && err.message) ? err.message : 'Signing cancelled or failed.';
         }
       });
 
       document.getElementById('deny-btn').addEventListener('click', async () => {
-        await submitDecision({ request_id: requestId, decision: 'deny' });
+        await post(JSON.stringify({ request_id: data.body.request_id, decision: 'deny', csrf: data.body.csrf }));
       });
     })();
   </script>
@@ -153,120 +187,138 @@ export function renderConsentPage({
 `;
 }
 
-export function createConsentManager({ store, allowedPubkeys, challengeTtlMs = 5 * 60 * 1000 }) {
-  const pending = new Map(); // requestId -> pending authorization request
+export function renderErrorPage(title, message) {
+  return `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>${escapeHtml(title)}</title>
+<style>body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1.25rem; }</style></head>
+<body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p></body>
+</html>
+`;
+}
 
-  function prunePending(now = Date.now()) {
-    for (const [id, entry] of pending.entries()) {
-      if (entry.expiresAt <= now) pending.delete(id);
-    }
+function parseCookies(header) {
+  const out = new Map();
+  for (const part of String(header || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out.set(part.slice(0, i).trim(), part.slice(i + 1).trim());
   }
+  return out;
+}
 
-  function createPendingRequest(params) {
+export function csrfCookieName(requestId) {
+  return `${CSRF_COOKIE_PREFIX}${String(requestId).slice(0, 16)}`;
+}
+
+/** Decode `Authorization: Nostr <base64 event>` (NIP-98). Returns the event object or null. */
+export function decodeNostrAuthorization(header) {
+  if (typeof header !== 'string' || header.length > MAX_AUTH_HEADER_BYTES) return null;
+  const m = header.match(/^Nostr\s+([A-Za-z0-9+/=_-]+)$/);
+  if (!m) return null;
+  try {
+    const event = JSON.parse(Buffer.from(m[1], 'base64').toString('utf8'));
+    return event && typeof event === 'object' && !Array.isArray(event) ? event : null;
+  } catch {
+    return null;
+  }
+}
+
+const refuse = (description, status = 400, error = 'invalid_request') => ({ ok: false, status, error, description });
+
+export function createConsentManager({ store, allowedPubkeys, issuer, challengeTtlMs = 5 * 60 * 1000 }) {
+  const authorizeUrl = `${issuer}/oauth/authorize`;
+
+  /** Create and store one pending authorization request. Throws StoreFullError at the store's cap. */
+  async function createPendingRequest(params) {
     const now = Date.now();
-    prunePending(now);
     const requestId = randomHex(24);
     const challenge = randomHex(32);
+    const csrf = randomHex(24);
     const entry = {
+      ...params,
       requestId,
       challenge,
-      ...params,
+      csrf,
       createdAt: now,
       expiresAt: now + challengeTtlMs,
     };
-    pending.set(requestId, entry);
-    return entry;
-  }
-
-  function getPendingRequest(requestId) {
-    if (typeof requestId !== 'string' || !requestId) return null;
-    const entry = pending.get(requestId);
-    if (!entry) return null;
-    if (entry.expiresAt <= Date.now()) {
-      pending.delete(requestId);
-      return null;
-    }
-    return entry;
-  }
-
-  function consumePendingRequest(requestId) {
-    const entry = getPendingRequest(requestId);
-    if (entry) pending.delete(requestId);
+    entry.content = describeGrant({ ...params, issuer, challenge });
+    await store.savePending(requestId, entry);
     return entry;
   }
 
   /**
-   * Verify a NIP-07 signed kind 22242 consent event against the one-time pending challenge,
-   * allowed pubkeys and spent-event replay store.
+   * Same-origin checks for any POST to the consent endpoint, then take the pending request (single use: whatever
+   * follows, a request can be decided once).
    */
-  async function verifyConsentApproval(requestId, rawEvent) {
-    const entry = getPendingRequest(requestId);
-    if (!entry) {
-      return { ok: false, status: 400, error: 'invalid_request', description: 'Authorization request is unknown, expired or already used.' };
+  async function takeForDecision(request, body) {
+    const origin = request.headers.get('origin');
+    if (!origin || origin !== issuer) {
+      return refuse('The approval must come from this server\'s own consent page.', 403, 'access_denied');
     }
+    const requestId = body && typeof body.request_id === 'string' ? body.request_id : '';
+    const entry = requestId ? await store.getPending(requestId) : null;
+    if (!entry) return refuse('Authorization request is unknown, expired or already used.');
+    const cookie = parseCookies(request.headers.get('cookie')).get(csrfCookieName(requestId));
+    if (typeof body.csrf !== 'string' || !timingSafeEqualStr(body.csrf, entry.csrf)
+      || typeof cookie !== 'string' || !timingSafeEqualStr(cookie, entry.csrf)) {
+      return refuse('The approval must come from this server\'s own consent page.', 403, 'access_denied');
+    }
+    const taken = await store.takePending(requestId);
+    if (!taken) return refuse('Authorization request is unknown, expired or already used.');
+    return { ok: true, entry: taken };
+  }
 
-    if (!rawEvent || typeof rawEvent !== 'object' || Array.isArray(rawEvent)) {
-      return { ok: false, status: 400, error: 'invalid_request', description: 'Signed Nostr consent event is required.' };
-    }
+  /**
+   * Verify a NIP-98 signed approval of `entry` (already taken). `rawBody` is the exact posted text.
+   */
+  function verifyApproval(entry, rawBody, body, authorizationHeader) {
+    const event = decodeNostrAuthorization(authorizationHeader);
+    if (!event) return refuse('A NIP-98 signed approval (Authorization: Nostr …) is required.');
+    if (event.kind !== CONSENT_EVENT_KIND) return refuse(`The approval event must be kind ${CONSENT_EVENT_KIND}.`);
 
-    let event;
-    try {
-      // JSON round-trip prevents untrusted getters or forged verified symbols on the event object.
-      event = JSON.parse(JSON.stringify(rawEvent));
-    } catch {
-      return { ok: false, status: 400, error: 'invalid_request', description: 'Consent event is not serializable JSON.' };
+    const tags = Array.isArray(event.tags) ? event.tags.filter((t) => Array.isArray(t)) : [];
+    const only = (name) => {
+      const found = tags.filter((t) => t[0] === name);
+      return found.length === 1 && typeof found[0][1] === 'string' ? found[0][1] : null;
+    };
+    if (tags.some((t) => t[0] === 'challenge')) return refuse('The approval event must not carry a challenge tag.');
+    if (only('u') !== authorizeUrl) return refuse('The approval event is for another URL.');
+    if (only('method') !== 'POST') return refuse('The approval event is for another HTTP method.');
+    const payload = only('payload');
+    if (!payload || !timingSafeEqualStr(payload.toLowerCase(), sha256Hex(rawBody))) {
+      return refuse('The approval event does not match the posted request.');
     }
+    if (event.content !== entry.content) return refuse('The approval event does not carry the words shown on the page.');
 
-    if (event.kind !== CONSENT_EVENT_KIND) {
-      return { ok: false, status: 400, error: 'invalid_request', description: `Consent event must be kind ${CONSENT_EVENT_KIND}.` };
-    }
-    if (event.content !== CONSENT_EVENT_CONTENT) {
-      return { ok: false, status: 400, error: 'invalid_request', description: 'Consent event content does not match expected Tapestry sign-in text.' };
-    }
-    const challengeTag = Array.isArray(event.tags) && event.tags.find((t) => Array.isArray(t) && t[0] === 'challenge');
-    if (!challengeTag || typeof challengeTag[1] !== 'string' || !timingSafeEqualStr(challengeTag[1], entry.challenge)) {
-      return { ok: false, status: 400, error: 'invalid_request', description: 'Consent event challenge does not match this authorization request.' };
-    }
     const nowSec = Math.floor(Date.now() / 1000);
-    if (!Number.isFinite(Number(event.created_at)) || Math.abs(nowSec - Number(event.created_at)) > CONSENT_EVENT_MAX_AGE_SEC) {
-      return { ok: false, status: 400, error: 'invalid_request', description: 'Consent event timestamp is outside the allowed freshness window.' };
+    if (!Number.isInteger(event.created_at) || Math.abs(nowSec - event.created_at) > CONSENT_EVENT_MAX_SKEW_SEC) {
+      return refuse('The approval event is outside the allowed time window.');
     }
-    if (typeof event.id !== 'string' || !/^[0-9a-f]{64}$/i.test(event.id) || typeof event.pubkey !== 'string') {
-      return { ok: false, status: 400, error: 'invalid_request', description: 'Consent event id or pubkey is malformed.' };
+    if (typeof event.id !== 'string' || !/^[0-9a-f]{64}$/.test(event.id)
+      || typeof event.pubkey !== 'string' || !/^[0-9a-f]{64}$/.test(event.pubkey)) {
+      return refuse('The approval event id or pubkey is malformed.');
     }
-
     let sigOk = false;
     try {
-      sigOk = verifyEvent(event) === true;
+      // JSON round-trip prevents untrusted getters or forged verified symbols on the event object.
+      sigOk = verifyEvent(JSON.parse(JSON.stringify(event))) === true;
     } catch {
       sigOk = false;
     }
-    if (!sigOk) {
-      return { ok: false, status: 400, error: 'invalid_request', description: 'Consent event signature is invalid.' };
-    }
+    if (!sigOk) return refuse('The approval event signature is invalid.');
 
-    const eventIdHash = sha256Hex(event.id.toLowerCase());
-    if (await store.hasSpentConsentEvent(eventIdHash)) {
-      pending.delete(requestId);
-      return { ok: false, status: 403, error: 'access_denied', description: 'This signed consent event has already been used.' };
+    // The body must be this request's own fields.
+    const same = (a, b) => typeof a === 'string' && typeof b === 'string' && timingSafeEqualStr(a, b);
+    if (!same(body.challenge, entry.challenge) || body.client_id !== entry.clientId
+      || body.redirect_uri !== entry.redirectUri || body.scope !== entry.scope || body.resource !== entry.resource) {
+      return refuse('The posted request does not match this authorization request.');
     }
-
     if (!isConsentPubkeyAllowed(event.pubkey, allowedPubkeys)) {
-      pending.delete(requestId);
-      return { ok: false, status: 403, error: 'access_denied', description: 'This Nostr key is not allowed to authorize access to this server.' };
+      return refuse('This Nostr key is not allowed to authorize access to this server.', 403, 'access_denied');
     }
-
-    // Consume pending request and persist spent event hash before issuing an authorization code.
-    pending.delete(requestId);
-    await store.recordSpentConsentEvent(eventIdHash, Date.now() + SPENT_EVENT_RETENTION_MS);
-
-    return { ok: true, entry, pubkey: event.pubkey.toLowerCase() };
+    return { ok: true, pubkey: event.pubkey };
   }
 
-  return {
-    createPendingRequest,
-    getPendingRequest,
-    consumePendingRequest,
-    verifyConsentApproval,
-  };
+  return { createPendingRequest, takeForDecision, verifyApproval };
 }

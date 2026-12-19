@@ -2,11 +2,20 @@
  * OAuth 2.1 client resolution: RFC 7591 Dynamic Client Registration, MCP 2026-07-28 Client ID Metadata
  * Documents (CIMD) with SSRF/redirect/size guards, and exact redirect URI validation
  * (ADR mcp-server/0003 Decision 3).
+ *
+ * Every redirect a client declares must be in `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS` when that list is set (it is
+ * required on a public URL). A metadata document is fetched from the address that was checked: the host is resolved
+ * once, every address checked, and the connection made to that address, so a second DNS answer cannot swap it.
+ * Errors from that fetch never echo the upstream's status or text.
  */
 
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import https from 'node:https';
 import { randomHex } from './crypto.js';
+import { validateRedirectUri, isRedirectAllowed, matchesRegisteredRedirect } from './redirects.js';
+
+export { validateRedirectUri };
 
 const MAX_CIMD_BYTES = 16 * 1024;
 const CIMD_TIMEOUT_MS = 5000;
@@ -14,13 +23,11 @@ const CIMD_MAX_CACHE_TTL_MS = 5 * 60 * 1000;
 const CIMD_DEFAULT_CACHE_TTL_MS = 60 * 1000;
 const CIMD_MAX_CACHE_ENTRIES = 128;
 
-const ALLOWED_GRANTS = new Set(['authorization_code', 'refresh_token']);
-const FORBIDDEN_REDIRECT_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:', 'file:', 'blob:']);
+export const MAX_REDIRECT_URIS = 5;
+export const MAX_CLIENT_NAME_CHARS = 200;
+const CIMD_UNUSABLE = 'The client metadata document could not be used.';
 
-function isLoopbackHostname(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1';
-}
+const ALLOWED_GRANTS = new Set(['authorization_code', 'refresh_token']);
 
 function parseIpv4(ip) {
   const parts = ip.split('.');
@@ -82,24 +89,6 @@ function isBlockedIp(ip, { allowLoopback = false } = {}) {
 }
 
 /**
- * Validate a single OAuth redirect_uri.
- * Allows https:, loopback http:, or custom native schemes; forbids fragments and unsafe schemes.
- */
-export function validateRedirectUri(raw) {
-  if (typeof raw !== 'string' || !raw.trim() || raw.length > 2048) return false;
-  let url;
-  try {
-    url = new URL(raw);
-  } catch {
-    return false;
-  }
-  if (url.hash) return false;
-  if (FORBIDDEN_REDIRECT_SCHEMES.has(url.protocol)) return false;
-  if (url.protocol === 'http:' && !isLoopbackHostname(url.hostname)) return false;
-  return true;
-}
-
-/**
  * Validate a URL-formatted client_id per MCP 2026-07-28 Client ID Metadata Documents.
  */
 export function isClientMetadataUrl(clientId) {
@@ -121,7 +110,7 @@ export function isClientMetadataUrl(clientId) {
   return true;
 }
 
-function validateClientDocument(doc, expectedClientId) {
+function validateClientDocument(doc, expectedClientId, allowedRedirects) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
     return { ok: false, error: 'invalid_client_metadata', description: 'Client metadata must be a JSON object.' };
   }
@@ -131,9 +120,15 @@ function validateClientDocument(doc, expectedClientId) {
   if (!Array.isArray(doc.redirect_uris) || doc.redirect_uris.length === 0) {
     return { ok: false, error: 'invalid_redirect_uri', description: 'redirect_uris must be a non-empty array.' };
   }
+  if (doc.redirect_uris.length > MAX_REDIRECT_URIS) {
+    return { ok: false, error: 'invalid_redirect_uri', description: `At most ${MAX_REDIRECT_URIS} redirect_uris are accepted.` };
+  }
   for (const uri of doc.redirect_uris) {
     if (!validateRedirectUri(uri)) {
-      return { ok: false, error: 'invalid_redirect_uri', description: `Invalid redirect_uri: ${String(uri)}` };
+      return { ok: false, error: 'invalid_redirect_uri', description: 'A redirect_uri is not an allowed form.' };
+    }
+    if (!isRedirectAllowed(allowedRedirects, uri)) {
+      return { ok: false, error: 'invalid_redirect_uri', description: 'A redirect_uri is not in this server\'s allowed list.' };
     }
   }
   const authMethod = doc.token_endpoint_auth_method === undefined ? 'none' : doc.token_endpoint_auth_method;
@@ -148,8 +143,11 @@ function validateClientDocument(doc, expectedClientId) {
   if (!Array.isArray(responseTypes) || responseTypes.length === 0 || !responseTypes.every((r) => r === 'code')) {
     return { ok: false, error: 'invalid_client_metadata', description: 'Only response_types ["code"] is supported.' };
   }
+  if (typeof doc.client_name === 'string' && doc.client_name.trim().length > MAX_CLIENT_NAME_CHARS) {
+    return { ok: false, error: 'invalid_client_metadata', description: `client_name is longer than ${MAX_CLIENT_NAME_CHARS} characters.` };
+  }
   const clientName = typeof doc.client_name === 'string' && doc.client_name.trim()
-    ? doc.client_name.trim().slice(0, 200)
+    ? doc.client_name.trim()
     : (expectedClientId ? null : 'MCP Client');
   if (!clientName) {
     return { ok: false, error: 'invalid_client_metadata', description: 'Client metadata document must include a non-empty client_name.' };
@@ -159,38 +157,13 @@ function validateClientDocument(doc, expectedClientId) {
     client: {
       client_id: expectedClientId || null,
       client_name: clientName,
+      ...(expectedClientId ? { cimd_host: new URL(expectedClientId).host } : {}),
       redirect_uris: [...doc.redirect_uris],
       grant_types: [...grantTypes],
       response_types: [...responseTypes],
       token_endpoint_auth_method: 'none',
     },
   };
-}
-
-async function readBoundedText(response, maxBytes) {
-  const contentLength = response.headers.get('content-length');
-  if (contentLength && Number(contentLength) > maxBytes) {
-    throw new Error('Client metadata document exceeds size limit.');
-  }
-  const reader = response.body && typeof response.body.getReader === 'function' ? response.body.getReader() : null;
-  if (!reader) {
-    const text = await response.text();
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) throw new Error('Client metadata document exceeds size limit.');
-    return text;
-  }
-  const chunks = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      try { await reader.cancel(); } catch { /* ignore */ }
-      throw new Error('Client metadata document exceeds size limit.');
-    }
-    chunks.push(Buffer.from(value));
-  }
-  return Buffer.concat(chunks).toString('utf8');
 }
 
 function parseCacheTtlMs(cacheControl) {
@@ -201,11 +174,89 @@ function parseCacheTtlMs(cacheControl) {
   return Math.min(Number(m[1]) * 1000, CIMD_MAX_CACHE_TTL_MS);
 }
 
-export function createClientRegistry({ store, allowLoopbackClientMetadata = false, fetchFn = globalThis.fetch }) {
+/**
+ * Resolve a metadata URL's host once and check every address. Returns the address to connect to.
+ * Throws an Error whose message is for the server's log, never for the response.
+ */
+export async function resolveCheckedAddress(url, { allowLoopback = false, lookup = dns.lookup } = {}) {
+  const hostname = url.hostname.replace(/^\[|\]$/g, '');
+  if (net.isIP(hostname)) {
+    if (isBlockedIp(hostname, { allowLoopback })) throw new Error(`blocked address ${hostname}`);
+    return { address: hostname, family: net.isIP(hostname) };
+  }
+  if (hostname.toLowerCase() === 'localhost' && !allowLoopback) throw new Error('blocked host localhost');
+  const records = await lookup(hostname, { all: true, verbatim: true });
+  if (!records || records.length === 0) throw new Error(`${hostname} did not resolve`);
+  for (const r of records) {
+    if (isBlockedIp(r.address, { allowLoopback })) throw new Error(`${hostname} resolves to blocked address ${r.address}`);
+  }
+  return { address: records[0].address, family: records[0].family };
+}
+
+/**
+ * GET a metadata document over HTTPS from the checked address only: the socket's `lookup` returns that address, the
+ * TLS name stays the URL's host, redirects are not followed, the body is capped and the request times out.
+ */
+export function fetchPinned(url, pinned, { maxBytes = MAX_CIMD_BYTES, timeoutMs = CIMD_TIMEOUT_MS, ca } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = https.request({
+      protocol: 'https:',
+      hostname: url.hostname.replace(/^\[|\]$/g, ''),
+      port: url.port || 443,
+      path: `${url.pathname}${url.search}`,
+      method: 'GET',
+      headers: { Accept: 'application/json', Host: url.host },
+      servername: net.isIP(url.hostname.replace(/^\[|\]$/g, '')) ? undefined : url.hostname,
+      lookup: (_host, opts, cb) => {
+        if (opts && opts.all) cb(null, [{ address: pinned.address, family: pinned.family }]);
+        else cb(null, pinned.address, pinned.family);
+      },
+      timeout: timeoutMs,
+      ...(ca ? { ca } : {}),
+    }, (res) => {
+      if (res.statusCode !== 200) {
+        res.resume();
+        reject(new Error(`status ${res.statusCode}`));
+        return;
+      }
+      const declared = Number(res.headers['content-length']);
+      if (Number.isFinite(declared) && declared > maxBytes) {
+        res.destroy();
+        reject(new Error('document too large'));
+        return;
+      }
+      const chunks = [];
+      let total = 0;
+      res.on('data', (chunk) => {
+        total += chunk.length;
+        if (total > maxBytes) {
+          res.destroy();
+          reject(new Error('document too large'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      res.on('end', () => resolve({ text: Buffer.concat(chunks).toString('utf8'), cacheControl: res.headers['cache-control'] }));
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('timed out')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+export function createClientRegistry({
+  store,
+  allowLoopbackClientMetadata = false,
+  allowedRedirects = null,
+  fetchDocument = fetchPinned,
+  resolveAddress = resolveCheckedAddress,
+  onWarning = () => {},
+}) {
   const cimdCache = new Map(); // url -> { client, expiresAt }
 
   async function registerDynamicClient(body) {
-    const check = validateClientDocument(body, null);
+    const check = validateClientDocument(body, null, allowedRedirects);
     if (!check.ok) return check;
     const clientId = `mcp_client_${randomHex(16)}`;
     const issuedAt = Math.floor(Date.now() / 1000);
@@ -214,30 +265,15 @@ export function createClientRegistry({ store, allowLoopbackClientMetadata = fals
       client_id: clientId,
       client_id_issued_at: issuedAt,
     };
-    await store.saveClient(record);
+    try {
+      await store.saveClient(record);
+    } catch (err) {
+      if (err && err.name === 'StoreFullError') {
+        return { ok: false, status: 503, error: 'temporarily_unavailable', description: 'This server holds as many registered clients as it allows. Unused ones expire after an hour.' };
+      }
+      throw err;
+    }
     return { ok: true, client: record };
-  }
-
-  async function assertHostAllowed(url) {
-    const hostname = url.hostname.replace(/^\[|\]$/g, '');
-    if (net.isIP(hostname)) {
-      if (isBlockedIp(hostname, { allowLoopback: allowLoopbackClientMetadata })) {
-        throw new Error('Client metadata URL resolves to a blocked address.');
-      }
-      return;
-    }
-    if (hostname.toLowerCase() === 'localhost' && !allowLoopbackClientMetadata) {
-      throw new Error('Client metadata URL resolves to a blocked address.');
-    }
-    const records = await dns.lookup(hostname, { all: true });
-    if (!records || records.length === 0) {
-      throw new Error('Client metadata URL hostname did not resolve.');
-    }
-    for (const r of records) {
-      if (isBlockedIp(r.address, { allowLoopback: allowLoopbackClientMetadata })) {
-        throw new Error('Client metadata URL resolves to a blocked address.');
-      }
-    }
   }
 
   async function fetchClientMetadataDocument(clientId) {
@@ -246,40 +282,26 @@ export function createClientRegistry({ store, allowLoopbackClientMetadata = fals
       return { ok: true, client: cached.client };
     }
     const url = new URL(clientId);
+    let fetched;
     try {
-      await assertHostAllowed(url);
+      const pinned = await resolveAddress(url, { allowLoopback: allowLoopbackClientMetadata });
+      fetched = await fetchDocument(url, pinned);
     } catch (err) {
-      return { ok: false, error: 'invalid_client', description: err.message };
-    }
-
-    let response;
-    try {
-      response = await fetchFn(clientId, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        redirect: 'error',
-        signal: AbortSignal.timeout(CIMD_TIMEOUT_MS),
-      });
-    } catch (err) {
-      return { ok: false, error: 'invalid_client', description: `Could not fetch client metadata document: ${err && err.message ? err.message : err}` };
-    }
-
-    if (!response.ok) {
-      return { ok: false, error: 'invalid_client', description: `Client metadata document returned HTTP ${response.status}.` };
+      onWarning(`tapestry-mcp: client metadata document ${url.host}: ${err && err.message ? err.message : err}`);
+      return { ok: false, error: 'invalid_client', description: CIMD_UNUSABLE };
     }
 
     let doc;
     try {
-      const text = await readBoundedText(response, MAX_CIMD_BYTES);
-      doc = JSON.parse(text);
-    } catch (err) {
-      return { ok: false, error: 'invalid_client_metadata', description: `Invalid client metadata JSON: ${err.message}` };
+      doc = JSON.parse(fetched.text);
+    } catch {
+      return { ok: false, error: 'invalid_client_metadata', description: CIMD_UNUSABLE };
     }
 
-    const validated = validateClientDocument(doc, clientId);
+    const validated = validateClientDocument(doc, clientId, allowedRedirects);
     if (!validated.ok) return validated;
 
-    const ttlMs = parseCacheTtlMs(response.headers.get('cache-control'));
+    const ttlMs = parseCacheTtlMs(fetched.cacheControl);
     if (ttlMs > 0) {
       if (cimdCache.size >= CIMD_MAX_CACHE_ENTRIES) {
         const oldestKey = cimdCache.keys().next().value;
@@ -308,8 +330,8 @@ export function createClientRegistry({ store, allowLoopbackClientMetadata = fals
   }
 
   function hasExactRedirectUri(client, redirectUri) {
-    if (typeof redirectUri !== 'string' || !redirectUri) return false;
-    return Array.isArray(client.redirect_uris) && client.redirect_uris.includes(redirectUri);
+    return isRedirectAllowed(allowedRedirects, redirectUri)
+      && matchesRegisteredRedirect(allowedRedirects, client.redirect_uris, redirectUri);
   }
 
   return {

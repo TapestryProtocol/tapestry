@@ -1,14 +1,21 @@
 /**
  * The Streamable HTTP transport's settings (ADR mcp-server/0003): `--host`, `--port`, `--public-url`, and
  * `TAPESTRY_MCP_HOST`, `TAPESTRY_MCP_PORT`, `TAPESTRY_MCP_PUBLIC_URL`, `TAPESTRY_MCP_ALLOWED_PUBKEYS`,
- * `TAPESTRY_MCP_OAUTH_STORE`, the `TAPESTRY_MCP_*_TTL_SEC` overrides and `TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA`.
+ * `TAPESTRY_MCP_OAUTH_STORE`, the `TAPESTRY_MCP_*_TTL_SEC` overrides, `TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA`,
+ * `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS` (required when the public URL is not loopback), `TAPESTRY_MCP_RATE_LIMITS`
+ * and the `TAPESTRY_MCP_MAX_*` store caps.
  * Kept apart from `config.js` so the transport and its settings are replaced together.
  */
 
 import { createRequire } from 'node:module';
+import path from 'node:path';
+import { parseRedirectAllowlist } from './oauth/redirects.js';
+import { DEFAULT_RATE_LIMITS, LIMITED_ROUTES } from './oauth/limits.js';
+import { DEFAULT_LIMITS } from './oauth/store.js';
 
 const cliRequire = createRequire(new URL('../../cli/package.json', import.meta.url));
 const nip19 = cliRequire('nostr-tools/nip19');
+const cliIdentity = cliRequire('./src/identity.js');
 
 const HEX64 = /^[0-9a-f]{64}$/i;
 
@@ -63,6 +70,33 @@ function parsePublicUrl(raw) {
   return u.origin;
 }
 
+function parsePositiveInt(raw, name, defaultValue) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return defaultValue;
+  if (!/^\d+$/.test(String(raw).trim()) || Number(raw) < 1) {
+    throw new Error(`${name} must be a whole number of at least 1; got '${raw}'.`);
+  }
+  return Number(String(raw).trim());
+}
+
+function parseRateLimits(raw) {
+  const out = { ...DEFAULT_RATE_LIMITS };
+  if (raw === undefined || raw === null || String(raw).trim() === '') return Object.freeze(out);
+  for (const item of String(raw).split(',').map((s) => s.trim()).filter(Boolean)) {
+    const [route, value] = item.split('=').map((s) => s.trim());
+    if (!LIMITED_ROUTES.includes(route)) {
+      throw new Error(`TAPESTRY_MCP_RATE_LIMITS: unknown route '${route}'; routes are ${LIMITED_ROUTES.join(', ')}.`);
+    }
+    out[route] = parsePositiveInt(value, `TAPESTRY_MCP_RATE_LIMITS ${route}`, null);
+  }
+  return Object.freeze(out);
+}
+
+/** Where the OAuth store lives: `TAPESTRY_MCP_OAUTH_STORE`, else `mcp-oauth.json` in the CLI's home. */
+export function resolveStorePath(env = process.env) {
+  const configured = env.TAPESTRY_MCP_OAUTH_STORE && env.TAPESTRY_MCP_OAUTH_STORE.trim();
+  return configured || path.join(cliIdentity.homeDir(env), 'mcp-oauth.json');
+}
+
 function parseAllowedPubkeys(raw) {
   if (raw === undefined || raw === null || String(raw).trim() === '') return null;
   const entries = String(raw).split(',').map((s) => s.trim()).filter(Boolean);
@@ -100,6 +134,14 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
       `Non-loopback bind host '${host}' requires TAPESTRY_MCP_PUBLIC_URL to be set to an https:// origin.`,
     );
   }
+  const allowedRedirects = parseRedirectAllowlist(env.TAPESTRY_MCP_ALLOWED_REDIRECT_URIS);
+  const publicIsLoopback = !publicUrl || isLoopbackHost(new URL(publicUrl).hostname);
+  if (!publicIsLoopback && !allowedRedirects) {
+    throw new Error(
+      `HTTP mode on the public URL ${publicUrl} requires TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: the exact redirect URIs `
+      + 'clients may use, comma-separated (see clients/mcp/README.md). There is no default.',
+    );
+  }
   const allowedPubkeys = parseAllowedPubkeys(env.TAPESTRY_MCP_ALLOWED_PUBKEYS);
   const storePath = env.TAPESTRY_MCP_OAUTH_STORE && env.TAPESTRY_MCP_OAUTH_STORE.trim()
     ? env.TAPESTRY_MCP_OAUTH_STORE.trim()
@@ -116,5 +158,12 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     authCodeTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_AUTH_CODE_TTL_SEC, 'TAPESTRY_MCP_AUTH_CODE_TTL_SEC', 300),
     challengeTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_CHALLENGE_TTL_SEC, 'TAPESTRY_MCP_CHALLENGE_TTL_SEC', 300),
     allowLoopbackClientMetadata: parseBool(env.TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA, false),
+    allowedRedirects,
+    rateLimits: parseRateLimits(env.TAPESTRY_MCP_RATE_LIMITS),
+    storeLimits: Object.freeze({
+      maxClients: parsePositiveInt(env.TAPESTRY_MCP_MAX_CLIENTS, 'TAPESTRY_MCP_MAX_CLIENTS', DEFAULT_LIMITS.maxClients),
+      maxPending: parsePositiveInt(env.TAPESTRY_MCP_MAX_PENDING, 'TAPESTRY_MCP_MAX_PENDING', DEFAULT_LIMITS.maxPending),
+      maxGrants: parsePositiveInt(env.TAPESTRY_MCP_MAX_GRANTS, 'TAPESTRY_MCP_MAX_GRANTS', DEFAULT_LIMITS.maxGrants),
+    }),
   });
 }

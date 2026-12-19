@@ -5,6 +5,7 @@
  * `TAPESTRY_TIMEOUT`, and `config.json`), plus:
  *   - `TAPESTRY_MCP_WRITES` (`off` | `phase-1` | `phase-2`)
  *   - `TAPESTRY_MCP_TRANSPORT` (`stdio` | `http`) or `--http` / `--stdio`
+ * Over HTTP, writes stay off: any other `TAPESTRY_MCP_WRITES` stops the server (an open owner decision, ADR 0003).
  * It returns the transport, the write policy and the writes note. The HTTP transport's own settings (`--host`,
  * `--port`, `--public-url` and the `TAPESTRY_MCP_*` HTTP variables) are read by `http-config.js`, so the HTTP
  * transport can be replaced without touching this module; this one only passes the HTTP flags on as `httpArgs`.
@@ -41,6 +42,12 @@ export function loadConfig(env = process.env, argv = []) {
   }
 
   const { phase, allowedWrites } = resolveWritePhase(env.TAPESTRY_MCP_WRITES);
+  if (rawTransport === 'http' && phase !== 'off') {
+    throw new Error(
+      `TAPESTRY_MCP_WRITES=${phase} is refused over HTTP: whether a remote client may write is an open decision for the `
+      + 'owner (ADR mcp-server/0003, "Decisions for the owner"). Unset TAPESTRY_MCP_WRITES or set it to off.',
+    );
+  }
   const configuredTools = [...allowedWrites].map((full) => {
     const [group, name] = full.split(' ');
     return toolNameFor(group, name);
