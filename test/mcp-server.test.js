@@ -582,20 +582,21 @@ test('T3: tool descriptions, JSON Schema inputSchema, and read-only annotations 
   }
 });
 
-test('T4: against the real catalog, all 44 allowed read operations are listed with normalized names, schemas and readOnlyHint (AC1; ADR 0001 D1, D7)', async () => {
+test('T4: against the real catalog, every allowed read operation are listed with normalized names, schemas and readOnlyHint (AC1; ADR 0001 D1, D7)', async () => {
   const { loadOperations } = require(path.join(ROOT, 'src/operations'));
   const { operations } = loadOperations();
   const expectedReads = operations
     .filter((o) => o.kind === 'read' && o.access !== 'owner-only' && o.group !== 'lifecycle' && !DELETE_LIKE_NAMES.includes(o.name))
     .map((o) => toolName(o.group, o.name))
     .sort();
-  assert(expectedReads.length === 44, `sanity check: real catalog has 44 allowed reads; got ${expectedReads.length}`);
+  // No count is pinned (as test/operations/catalog-counts.test.js, CC4): the expected set comes from the loader.
+  assert(expectedReads.length > 0, `sanity check: the real catalog has allowed reads; got ${expectedReads.length}`);
 
   const mcp = await connectMcp({ TAPESTRY_INSTANCE: REAL.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
   try {
     const { tools } = await mcp.client.listTools();
     const got = tools.map((t) => t.name).sort();
-    assert(same(got, expectedReads), `expected all 44 real-catalog reads; missing=${show(expectedReads.filter((n) => !got.includes(n)))}, extra=${show(got.filter((n) => !expectedReads.includes(n)))}`);
+    assert(same(got, expectedReads), `expected every real-catalog read; missing=${show(expectedReads.filter((n) => !got.includes(n)))}, extra=${show(got.filter((n) => !expectedReads.includes(n)))}`);
     for (const t of tools) {
       assert(/^[A-Za-z0-9_]+$/.test(t.name), `tool name must match [A-Za-z0-9_]+; got ${show(t.name)}`);
       assert(t.annotations && t.annotations.readOnlyHint === true, `${t.name} must have readOnlyHint: true`);
@@ -644,13 +645,13 @@ test('G3: never-offered exclusions hold on the real catalog for both owner and a
       .filter((o) => o.kind !== 'read' || o.access === 'owner-only' || o.group === 'lifecycle' || DELETE_LIKE_NAMES.includes(o.name))
       .map((o) => toolName(o.group, o.name)),
   );
-  assert(forbidden.size === 43, `sanity check: 43 of 87 real operations are excluded in reads-only mode; got ${forbidden.size}`);
+  assert(forbidden.size > 0, `sanity check: some real operations are excluded in reads-only mode; got ${forbidden.size}`);
 
   for (const [label, kf] of [['owner', OWNER_KEY_FILE], ['admin', ADMIN_KEY_FILE]]) {
     const mcp = await connectMcp({ TAPESTRY_INSTANCE: REAL.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: kf });
     try {
       const names = (await mcp.client.listTools()).tools.map((t) => t.name);
-      assert(names.length === 44, `${label}: expected 44 tools; got ${names.length}`);
+      assert(names.length > 0, `${label}: expected some tools; got ${names.length}`);
       const leaked = names.filter((n) => forbidden.has(n));
       assert(leaked.length === 0, `${label}: forbidden tools leaked: ${show(leaked)}`);
       assert(!names.some((n) => n.startsWith('lifecycle_')), `${label}: no lifecycle_* tool allowed`);
@@ -675,6 +676,8 @@ test('G4: calling an unoffered tool returns an MCP tool error and sends no reque
       const res = await mcp.client.callTool({ name: forbidden, arguments: { n: 1, node: 'x' } });
       assert(res.isError === true, `calling unoffered ${forbidden} must return isError: true; got ${show(res)}`);
       assert(textOf(res).length > 0, `error text for ${forbidden} must be non-empty`);
+      const body = json(textOf(res));
+      assert(body && body.code === 'tool-not-offered', `calling unoffered ${forbidden} must be refused as tool-not-offered by the server itself; got ${show(body)}`);
     }
     const sent = INST.since(mark);
     assert(sent.length === 0, `no unoffered tool call may reach the instance; sent ${show(sent.map((r) => `${r.method} ${r.path}`))}`);
@@ -962,7 +965,7 @@ test('N1: MCP instructions carry answering rules and match SKILL.md jobs table m
         assert(!jobLine, `instructions jobs table must not list empty/unoffered job "${job}"`);
       }
     }
-    assert(checkedOffered === 44, `every one of the 44 offered real-catalog reads must appear in instructions; got ${checkedOffered}`);
+    assert(checkedOffered > 0, `the offered real-catalog reads the skill names must appear in instructions; got ${checkedOffered}`);
   } finally {
     await mcp.close();
   }
@@ -984,6 +987,128 @@ test('N2: instructions are generated at run time from SKILL.md, not hand-copied 
       assert(!src.includes(token), `${path.relative(ROOT, f)} must not hardcode read operation '${token}' (generate from SKILL.md and the instance list)`);
     }
   }
+});
+
+test('N3: the answering rules come from SKILL.md\'s "## Answering" section, with operations named as tools; clients/mcp holds none of its own (AC5; ADR 0001 D1)', async () => {
+  const skillText = fs.readFileSync(SKILL, 'utf8');
+  const at = skillText.indexOf(`${NL}## Answering${NL}`);
+  assert(at >= 0, 'SKILL.md must have a "## Answering" section');
+  const after = skillText.slice(at + 1);
+  const next = after.indexOf(`${NL}## `);
+  const rules = (next >= 0 ? after.slice(0, next) : after).split(NL).filter((l) => l.startsWith('- '));
+  assert(rules.length >= 4, `the skill's Answering section must hold its rules as bullets; got ${show(rules)}`);
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: REAL.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const instructions = mcp.client.getInstructions();
+    for (const rule of rules) {
+      const asTools = rule.replace(/`([a-z]+) ([a-z][a-z0-9-]*)`/g, (m, g, n) => `\`${toolName(g, n)}\``);
+      assert(instructions.includes(asTools), `instructions must carry the skill's rule as written, operations named as tools: ${show(asTools)}`);
+    }
+  } finally {
+    await mcp.close();
+  }
+  const src = fs.readFileSync(path.join(MCP_DIR, 'src/instructions.js'), 'utf8');
+  for (const phrase of ['not in the graph', 'Prefer one call', 'follow the links']) {
+    assert(!src.includes(phrase), `clients/mcp/src/instructions.js must not hold the answering rule "${phrase}" itself; it lives in SKILL.md`);
+  }
+});
+
+test('N4: a skill missing "## Answering" or "## The operations, by job" stops the server before it serves (AC5; ADR 0001 D1)', async () => {
+  const skillText = fs.readFileSync(SKILL, 'utf8');
+  const { createTapestryMcpFactory } = await import(pathToFileURL(path.join(MCP_DIR, 'src/server.js')).href);
+  const config = { policy: { writes: 'off', allowedWrites: new Set() }, writesNote: 'Writes are disabled.' };
+  const client = { origin: 'http://127.0.0.1:1', fetchOperations: async () => { throw new Error('must not be called'); } };
+  for (const heading of ['## Answering', '## The operations, by job']) {
+    const broken = skillText.split(`${NL}${heading}${NL}`).join(`${NL}## Renamed${NL}`);
+    assert(broken !== skillText, `fixture: SKILL.md must contain ${heading}`);
+    let threw = null;
+    try { createTapestryMcpFactory({ client, config, skillMarkdown: broken, onWarning: () => {} }); } catch (e) { threw = e; }
+    assert(threw && threw.message.includes(heading), `a skill without "${heading}" must stop the server at start, naming the heading; got ${show(threw && threw.message)}`);
+  }
+});
+
+test('L1: on one connection, a later tools/list follows the instance\'s list as it changes, and a call follows the latest list (AC1; ADR 0001 D1, Option 4C)', async () => {
+  const op = encodeURIComponent('graph added-later');
+  await control(INST2, 'POST', `/hide?op=${op}&on=1`);
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST2.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const first = (await mcp.client.listTools()).tools.map((t) => t.name);
+    assert(!first.includes('graph_added_later'), `while the instance doesn't list it, graph_added_later must not be offered; got ${show(first)}`);
+    await control(INST2, 'POST', `/hide?op=${op}&on=0`);
+    const second = (await mcp.client.listTools()).tools.map((t) => t.name);
+    assert(second.includes('graph_added_later'), `once the instance lists it, the next tools/list must offer graph_added_later; got ${show(second)}`);
+    const ok = await mcp.client.callTool({ name: 'graph_added_later', arguments: {} });
+    assert(!ok.isError, `graph_added_later must run once listed; got ${show(ok)}`);
+    await control(INST2, 'POST', `/hide?op=${op}&on=1`);
+    const third = (await mcp.client.listTools()).tools.map((t) => t.name);
+    assert(!third.includes('graph_added_later'), `once the instance drops it, the next tools/list must drop graph_added_later; got ${show(third)}`);
+    const mark = INST2.mark();
+    const gone = await mcp.client.callTool({ name: 'graph_added_later', arguments: {} });
+    assert(gone.isError === true && json(textOf(gone)) && json(textOf(gone)).code === 'tool-not-offered', `a call to a dropped tool must be refused as tool-not-offered; got ${show(gone)}`);
+    assert(INST2.since(mark).length === 0, 'a call to a dropped tool must send nothing to the instance');
+  } finally {
+    await control(INST2, 'POST', `/hide?op=${op}&on=0`);
+    await mcp.close();
+  }
+});
+
+// ── U: The pure mapping, for list shapes the instance's loader never serves (ADR 0001 D4, D6, D7, D8) ────────────
+// The loader refuses a declaration of another kind, a name two tools would share, and a 2xx answer that says it
+// failed, so a fixture instance can't serve them. These cases hold the mapping's own gates for the day one does.
+
+async function mapping() {
+  return import(pathToFileURL(path.join(MCP_DIR, 'src/mapping.js')).href);
+}
+const op = (fields) => ({ group: 'graph', access: 'owner-and-admins', summary: 's', inputs: {}, ...fields });
+
+test('U1: an operation of any kind but read or write is never offered, even when a policy names it (ADR 0001 D4)', async () => {
+  const m = await mapping();
+  for (const kind of ['other', 'admin', 'action', undefined, null, 'READ']) {
+    const odd = op({ name: 'odd', kind });
+    assert(m.isOperationOffered(odd, {}) === false, `kind ${show(kind)} must not be offered with writes off`);
+    assert(m.isOperationOffered(odd, { allowedWrites: new Set(['graph odd']) }) === false, `kind ${show(kind)} must not be offered even when a policy names it`);
+    assert(m.mapOperationsToTools([odd], { allowedWrites: new Set(['graph odd']) }).tools.length === 0, `kind ${show(kind)} must map to no tool`);
+  }
+});
+
+test('U2: every delete-like write stays unoffered even when a policy names it (ADR 0001 D6)', async () => {
+  const m = await mapping();
+  assert(same([...m.NEVER_OFFERED_DELETE_NAMES].sort(), [...DELETE_LIKE_NAMES].sort()),
+    `the server's delete-like list must match the suite's; got ${show([...m.NEVER_OFFERED_DELETE_NAMES])}`);
+  for (const name of DELETE_LIKE_NAMES) {
+    const del = op({ name, kind: 'write' });
+    const policy = { allowedWrites: new Set([`graph ${name}`]) };
+    assert(m.isNeverOffered(del) === true, `${name} must be never offered`);
+    assert(m.isOperationOffered(del, policy) === false, `${name} must not be offered even when a policy names it`);
+  }
+});
+
+test('U3: entries that are not objects are skipped, never offered, and break nothing (ADR 0001 D6)', async () => {
+  const m = await mapping();
+  for (const bad of [null, undefined, 'graph walk', 42, true]) {
+    assert(m.isNeverOffered(bad) === true, `${show(bad)} must count as never offered`);
+    assert(m.isOperationOffered(bad, { allowedWrites: new Set(['graph walk']) }) === false, `${show(bad)} must not be offered`);
+  }
+  const { tools } = m.mapOperationsToTools([null, 'x', 7, op({ name: 'walk', kind: 'read' })], {});
+  assert(same(tools.map((t) => t.name), ['graph_walk']), `only the real entry may map to a tool; got ${show(tools.map((t) => t.name))}`);
+});
+
+test('U4: two offered operations whose names map to one tool name are refused, naming both (ADR 0001 D7)', async () => {
+  const m = await mapping();
+  let threw = null;
+  try { m.mapOperationsToTools([op({ name: 'a-b', kind: 'read' }), op({ name: 'a.b', kind: 'read' })], {}); } catch (e) { threw = e; }
+  assert(threw && /graph a-b/.test(threw.message) && /graph a\.b/.test(threw.message) && /graph_a_b/.test(threw.message),
+    `a tool-name collision must throw naming both operations and the tool; got ${show(threw && threw.message)}`);
+});
+
+test('U5: a 2xx answer that says success: false comes back as a tool error, never as an answer (ADR 0001 D8)', async () => {
+  const m = await mapping();
+  const coded = m.formatOperationResult(op({ name: 'x', kind: 'read' }), { status: 200, json: { success: false, code: 'odd-refusal', error: 'no' } });
+  assert(coded.isError === true && json(coded.content[0].text).code === 'odd-refusal', `a 200 with success: false and a code must be an error naming it; got ${show(coded)}`);
+  const bare = m.formatOperationResult(op({ name: 'x', kind: 'read' }), { status: 200, json: { success: false } });
+  assert(bare.isError === true && typeof json(bare.content[0].text).code === 'string', `a 200 with success: false must be an error with a code; got ${show(bare)}`);
+  const good = m.formatOperationResult(op({ name: 'x', kind: 'read' }), { status: 200, json: { success: true, data: { n: 1 } } });
+  assert(!good.isError && same(json(good.content[0].text), { success: true, data: { n: 1 } }), `a 200 success must come back unchanged; got ${show(good)}`);
 });
 
 // ── P: Package, bin, Docker isolation, CI, README, CLI export (AC6, AC7) ────────────────────────────────────────
