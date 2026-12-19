@@ -28,6 +28,7 @@ export function createTapestryClient({ env = process.env, io = { err: (s) => pro
 
   return {
     origin: baseCtx.origin,
+    home,
     identity: {
       npub: baseCtx.identity.npub,
       pubkey: baseCtx.identity.pubkey,

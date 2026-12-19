@@ -1,33 +1,50 @@
 #!/usr/bin/env node
 /**
- * `tapestry-mcp` — thin stdio entry point for the MCP server over a Tapestry instance's operations
- * (story mcp-server #1, ADR mcp-server/0001, design D14).
+ * `tapestry-mcp` — thin entry point for the MCP server over a Tapestry instance's operations
+ * (stories mcp-server #1–#3, ADRs mcp-server/0001–0003, design D14).
  *
- * Writes only MCP JSON-RPC frames to stdout; all diagnostics and errors go to stderr.
+ * Defaults to stdio (only MCP JSON-RPC frames on stdout; diagnostics on stderr).
+ * With `--http` or `TAPESTRY_MCP_TRANSPORT=http`, starts the Streamable HTTP + OAuth 2.1 server.
  */
 
 import { loadConfig } from '../src/config.js';
 import { createTapestryClient } from '../src/client.js';
-import { runStdioServer } from '../src/stdio.js';
 
-function main() {
+async function main() {
   const io = { err: (s) => process.stderr.write(s) };
   let config;
   let client;
   try {
-    config = loadConfig(process.env);
+    config = loadConfig(process.env, process.argv.slice(2));
     client = createTapestryClient({ env: process.env, io });
   } catch (err) {
     process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`);
     process.exit(2);
   }
 
-  runStdioServer({
-    client,
-    config,
-    onWarning: (msg) => process.stderr.write(`${msg}\n`),
-    onError: (err) => process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`),
-  });
+  const onWarning = (msg) => process.stderr.write(`${msg}\n`);
+  const onError = (err) => process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`);
+
+  if (config.transport === 'http') {
+    const { startHttpServer } = await import('../src/http.js');
+    let running;
+    try {
+      running = await startHttpServer({ client, config, onWarning, onError });
+    } catch (err) {
+      process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`);
+      process.exit(2);
+    }
+    process.stderr.write(`tapestry-mcp: listening on ${running.mcpUrl}\n`);
+    const shutdown = () => {
+      running.close().finally(() => process.exit(0));
+    };
+    process.once('SIGTERM', shutdown);
+    process.once('SIGINT', shutdown);
+    return;
+  }
+
+  const { runStdioServer } = await import('../src/stdio.js');
+  runStdioServer({ client, config, onWarning, onError });
 }
 
 main();

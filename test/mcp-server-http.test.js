@@ -510,8 +510,8 @@ async function directAuthorizeAndExchange(origin, {
   if (resource !== null) authUrl.searchParams.set('resource', resource);
 
   const pageRes = await fetch(authUrl, { redirect: 'manual' });
-  assert(pageRes.status === 200, `expected 200 consent page; got ${pageRes.status}: ${await pageRes.text()}`);
   const html = await pageRes.text();
+  assert(pageRes.status === 200, `expected 200 consent page; got ${pageRes.status}: ${html}`);
   const parsed = parseConsentPage(html);
   assert(parsed.requestId && parsed.challenge, `consent page must expose request_id and challenge; html=${html.slice(0, 400)}`);
 
@@ -522,8 +522,9 @@ async function directAuthorizeAndExchange(origin, {
     body: JSON.stringify({ request_id: parsed.requestId, decision: 'approve', event: signedEvent }),
     redirect: 'manual',
   });
-  assert(approveRes.status === 200, `expected 200 approve response; got ${approveRes.status}: ${await approveRes.text()}`);
-  const approveBody = await approveRes.json();
+  const approveText = await approveRes.text();
+  assert(approveRes.status === 200, `expected 200 approve response; got ${approveRes.status}: ${approveText}`);
+  const approveBody = JSON.parse(approveText);
   assert(typeof approveBody.redirect_to === 'string', `expected redirect_to; got ${show(approveBody)}`);
   const cbUrl = new URL(approveBody.redirect_to);
   assert(cbUrl.searchParams.get('iss') === origin, `expected iss=${origin}; got ${cbUrl.searchParams.get('iss')}`);
@@ -757,8 +758,9 @@ test('F1: full end-to-end flow with @modelcontextprotocol/client via dynamic reg
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ request_id: requestId, decision: 'approve', event }),
     });
-    assert(postRes.status === 200, `approve failed: ${postRes.status} ${await postRes.text()}`);
-    const { redirect_to } = await postRes.json();
+    const postText = await postRes.text();
+    assert(postRes.status === 200, `approve failed: ${postRes.status} ${postText}`);
+    const { redirect_to } = JSON.parse(postText);
     const cb = new URL(redirect_to);
     assert(cb.origin + cb.pathname === redirectUri, `unexpected callback redirect: ${redirect_to}`);
     assert(cb.searchParams.get('state') === state.stateValue, 'state mismatch');
@@ -1129,8 +1131,9 @@ test('K4: refresh token rotates to a new pair; old refresh token fails and revok
         resource: mcp.mcpUrl,
       }).toString(),
     });
-    assert(rot1Res.status === 200, `refresh rotation failed: ${rot1Res.status} ${await rot1Res.text()}`);
-    const pair2 = await rot1Res.json();
+    const rot1Text = await rot1Res.text();
+    assert(rot1Res.status === 200, `refresh rotation failed: ${rot1Res.status} ${rot1Text}`);
+    const pair2 = JSON.parse(rot1Text);
     assert(pair2.access_token && pair2.access_token !== pair1.access_token, 'refresh must mint a new access_token');
     assert(pair2.refresh_token && pair2.refresh_token !== pair1.refresh_token, 'refresh must rotate refresh_token');
 
