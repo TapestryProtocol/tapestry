@@ -15,6 +15,8 @@
  *   C1–C6   calling tools, raw JSON answers, paging without auto-follow, refusals and errors       [AC3; ADR 0001 D8]
  *   S1–S6   sign-in, session reuse, repeated 401 retry, declared 401, CLI config, startup errors   [AC4; ADR 0001 D2, D3]
  *   N1–N2   MCP instructions generated from clients/cli/skill/SKILL.md and drift detection         [AC5]
+ *   W1–W10  gated write phases (Story 2, ADR mcp-server/0002): off default, phase-1, phase-2,
+ *           catalog validation, missing-write warnings, never-offered & unoffered call guards     [Story 2 AC1–AC6]
  *   P1–P6   package pins, bin, .dockerignore, CI workflow, README, CLI context export              [AC6, AC7]
  *   A1–A3   audit over all requests: only sign-in & /api/tapestry/, no leaked secrets, no relays   [AC4]
  */
@@ -321,6 +323,93 @@ const ADDED_LATER = {
   }),
 };
 
+const PHASE_WRITES_FIXTURE = {
+  'graph/create-element.js': declSource({
+    ...BASE,
+    group: 'graph',
+    name: 'create-element',
+    kind: 'write',
+    summary: 'Create a fixture element',
+    description: 'Fixture phase-1 write with object fields and boolean tolerate.',
+    inputs: {
+      concept: { schema: { type: 'string' }, required: true, description: 'Concept header key' },
+      name: { schema: { type: 'string' }, required: true, description: 'Element name' },
+      fields: { schema: { oneOf: [{ type: 'object' }, { type: 'string' }] }, required: false, description: 'Element fields' },
+      tolerate: { schema: { type: 'boolean', default: false }, required: false, description: 'Allow misfits' },
+    },
+    refusals: [{ code: 'invalid-fields', status: 400, when: 'Fields rejected' }],
+  }, {
+    head: `const { refusal } = require(${show(REFUSAL)});`,
+    run: `async run(inputs, context) { ${COUNT('graph create-element')} if (inputs.name === '__bad__') throw refusal('invalid-fields', 'Invalid element fields.'); return { outcome: 'created', inputs, role: context.caller.role }; }`,
+  }),
+  'graph/add-relationship.js': declSource({
+    ...BASE,
+    group: 'graph',
+    name: 'add-relationship',
+    kind: 'write',
+    summary: 'Add a fixture relationship',
+    inputs: {
+      from: { schema: { type: 'string' }, required: true, description: 'From node' },
+      to: { schema: { type: 'string' }, required: true, description: 'To node' },
+      type: { schema: { type: 'string' }, required: true, description: 'Relationship type' },
+    },
+  }, {
+    run: `async run(inputs) { ${COUNT('graph add-relationship')} return { linked: true, inputs }; }`,
+  }),
+  'graph/update-node.js': declSource({
+    ...BASE,
+    group: 'graph',
+    name: 'update-node',
+    kind: 'write',
+    summary: 'Update a fixture node',
+    inputs: {
+      node: { schema: { type: 'string' }, required: true, description: 'Node key' },
+      name: { schema: { type: 'string' }, required: false, description: 'New name' },
+    },
+  }, {
+    run: `async run(inputs) { ${COUNT('graph update-node')} return { updated: true, inputs }; }`,
+  }),
+  'graph/add-to-concept.js': declSource({
+    ...BASE,
+    group: 'graph',
+    name: 'add-to-concept',
+    kind: 'write',
+    summary: 'Add a fixture node to a concept',
+    inputs: {
+      node: { schema: { type: 'string' }, required: true, description: 'Node key' },
+      concept: { schema: { type: 'string' }, required: true, description: 'Concept key' },
+    },
+  }, {
+    run: `async run(inputs) { ${COUNT('graph add-to-concept')} return { added: true, inputs }; }`,
+  }),
+  'graph/add-property.js': declSource({
+    ...BASE,
+    group: 'graph',
+    name: 'add-property',
+    kind: 'write',
+    summary: 'Add a fixture property',
+    inputs: {
+      concept: { schema: { type: 'string' }, required: true, description: 'Concept key' },
+      name: { schema: { type: 'string' }, required: true, description: 'Property name' },
+    },
+  }, {
+    run: `async run(inputs) { ${COUNT('graph add-property')} return { addedProperty: true, inputs }; }`,
+  }),
+  'graph/update-property.js': declSource({
+    ...BASE,
+    group: 'graph',
+    name: 'update-property',
+    kind: 'write',
+    summary: 'Update a fixture property',
+    inputs: {
+      property: { schema: { type: 'string' }, required: true, description: 'Property key' },
+      description: { schema: { type: 'string' }, required: false, description: 'Description' },
+    },
+  }, {
+    run: `async run(inputs) { ${COUNT('graph update-property')} return { updatedProperty: true, inputs }; }`,
+  }),
+};
+
 // ── Throwaway instances (externalCliServer.js) ───────────────────────────────────────────────────────────────────
 
 const READY = 'externalCliServer-ready ';
@@ -500,6 +589,7 @@ function parseSkillJobs(skillText) {
 
 let INST;
 let INST2;
+let WRITES_INST;
 let REAL;
 let ADMIN_KEY_FILE;
 let OWNER_KEY_FILE;
@@ -509,9 +599,10 @@ async function setup() {
   ADMIN_KEY_FILE = keyFile(ADMIN);
   OWNER_KEY_FILE = keyFile(OWNER);
   STRANGER_KEY_FILE = keyFile(STRANGER);
-  [INST, INST2, REAL] = await Promise.all([
+  [INST, INST2, WRITES_INST, REAL] = await Promise.all([
     startInstance('fixture1', { files: fixtureCatalog() }),
     startInstance('fixture2', { files: fixtureCatalog(ADDED_LATER) }),
+    startInstance('fixture-writes', { files: fixtureCatalog(PHASE_WRITES_FIXTURE) }),
     startInstance('real', { catalogDir: REAL_CATALOG }),
   ]);
 }
@@ -989,6 +1080,325 @@ test('N2: instructions are generated at run time from SKILL.md, not hand-copied 
   }
 });
 
+// ── W: Gated write phases (Story 2, ADR mcp-server/0002) ────────────────────────────────────────────────────────
+
+const PHASE_1_TOOLS = ['graph_add_relationship', 'graph_create_element'];
+const PHASE_2_TOOLS = [
+  'graph_add_property',
+  'graph_add_relationship',
+  'graph_add_to_concept',
+  'graph_create_element',
+  'graph_update_node',
+  'graph_update_property',
+];
+
+test('W1: TAPESTRY_MCP_WRITES unset or off offers zero writes while reads remain available (Story 2 AC1; ADR 0002)', async () => {
+  for (const val of [undefined, 'off']) {
+    const mcp = await connectMcp({
+      TAPESTRY_INSTANCE: WRITES_INST.url,
+      TAPESTRY_HOME: newHome(),
+      TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+      ...(val !== undefined ? { TAPESTRY_MCP_WRITES: val } : {}),
+    });
+    try {
+      const names = (await mcp.client.listTools()).tools.map((t) => t.name);
+      assert(names.includes('graph_echo_inputs'), `mode ${show(val)}: reads must be offered`);
+      for (const w of PHASE_2_TOOLS) {
+        assert(!names.includes(w), `mode ${show(val)}: write ${w} must not be offered`);
+      }
+    } finally {
+      await mcp.close();
+    }
+  }
+});
+
+test('W2: invalid TAPESTRY_MCP_WRITES values stop the server at start with a plain error and zero requests (Story 2 AC1; ADR 0002)', async () => {
+  const mark = WRITES_INST.mark();
+  for (const bad of ['phase-3', 'all', 'on', 'true', 'PHASE-1', 'Off', 'writes']) {
+    const r = await spawnRawMcp({
+      TAPESTRY_INSTANCE: WRITES_INST.url,
+      TAPESTRY_HOME: newHome(),
+      TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+      TAPESTRY_MCP_WRITES: bad,
+    }, 3000);
+    assert(r.code !== 0, `TAPESTRY_MCP_WRITES=${show(bad)} must exit non-zero; got ${r.code}`);
+    assert(r.stdout.trim() === '', `invalid writes setting must write nothing to stdout; got ${show(r.stdout)}`);
+    assert(/TAPESTRY_MCP_WRITES/.test(r.stderr) && /phase-1/.test(r.stderr) && /phase-2/.test(r.stderr) && /off/.test(r.stderr),
+      `stderr for ${show(bad)} must name TAPESTRY_MCP_WRITES and valid values; got ${show(r.stderr)}`);
+  }
+  assert(WRITES_INST.since(mark).length === 0, 'invalid TAPESTRY_MCP_WRITES must send zero requests to the instance');
+});
+
+test('W3: TAPESTRY_MCP_WRITES=phase-1 on the real catalog offers 44 reads plus phase-1 writes with write annotations (Story 2 AC2; ADR 0002)', async () => {
+  const mcp = await connectMcp({
+    TAPESTRY_INSTANCE: REAL.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+  });
+  try {
+    const { tools } = await mcp.client.listTools();
+    const names = tools.map((t) => t.name).sort();
+    assert(tools.length === 46, `phase-1 on real catalog must offer 46 tools (44 reads + 2 writes); got ${tools.length}`);
+    for (const w of PHASE_1_TOOLS) {
+      const tool = tools.find((t) => t.name === w);
+      assert(tool, `phase-1 must offer ${w}`);
+      assert(tool.annotations && tool.annotations.readOnlyHint === false, `${w} must have readOnlyHint: false; got ${show(tool.annotations)}`);
+      assert(tool.annotations.destructiveHint === true, `${w} must have destructiveHint: true`);
+      assert(tool.annotations.idempotentHint === true, `${w} has repeatKey so idempotentHint must be true`);
+      assert(tool.inputSchema && tool.inputSchema.type === 'object' && Object.keys(tool.inputSchema.properties || {}).length > 0,
+        `${w} must carry its declared input schema`);
+    }
+    for (const p2Only of ['graph_update_node', 'graph_add_to_concept', 'graph_add_property', 'graph_update_property']) {
+      assert(!names.includes(p2Only), `phase-1 must NOT offer phase-2-only write ${p2Only}`);
+    }
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('W4: TAPESTRY_MCP_WRITES=phase-2 on the real catalog offers 44 reads plus all 6 phase-1 and phase-2 writes (Story 2 AC2; ADR 0002)', async () => {
+  const mcp = await connectMcp({
+    TAPESTRY_INSTANCE: REAL.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_WRITES: 'phase-2',
+  });
+  try {
+    const { tools } = await mcp.client.listTools();
+    const names = tools.map((t) => t.name).sort();
+    assert(tools.length === 50, `phase-2 on real catalog must offer 50 tools (44 reads + 6 writes); got ${tools.length}`);
+    for (const w of PHASE_2_TOOLS) {
+      const tool = tools.find((t) => t.name === w);
+      assert(tool, `phase-2 must offer ${w}`);
+      assert(tool.annotations && tool.annotations.readOnlyHint === false, `${w} must have readOnlyHint: false`);
+    }
+    for (const excludedWrite of ['graph_create_concept', 'graph_batch', 'graph_set_schema', 'export_nostr', 'import_nostr', 'rules_repair']) {
+      assert(!names.includes(excludedWrite), `phase-2 must NOT offer ${excludedWrite}`);
+    }
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('W5: every operation named in clients/mcp/src/phases.js is a non-excluded write in the real catalog (Story 2 AC3; ADR 0002)', async () => {
+  const phasesFile = path.join(MCP_DIR, 'src/phases.js');
+  mustExist(phasesFile, 'ADR mcp-server/0002 Implementation notes');
+  const mod = await import(pathToFileURL(phasesFile).href);
+  assert(mod.WRITE_PHASES && typeof mod.WRITE_PHASES === 'object', 'phases.js must export WRITE_PHASES');
+  const { loadOperations } = require(path.join(ROOT, 'src/operations'));
+  const { operations } = loadOperations();
+  const byFull = new Map(operations.map((o) => [`${o.group} ${o.name}`, o]));
+
+  assert(same(Object.keys(mod.WRITE_PHASES).sort(), ['off', 'phase-1', 'phase-2']),
+    `WRITE_PHASES keys must be off, phase-1, phase-2; got ${show(Object.keys(mod.WRITE_PHASES))}`);
+  assert(mod.WRITE_PHASES.off.length === 0, 'off phase must be empty');
+  assert(mod.WRITE_PHASES['phase-1'].length === 2, `phase-1 must have 2 writes; got ${show(mod.WRITE_PHASES['phase-1'])}`);
+  assert(mod.WRITE_PHASES['phase-2'].length === 6, `phase-2 must have 6 writes; got ${show(mod.WRITE_PHASES['phase-2'])}`);
+
+  for (const [phase, entries] of Object.entries(mod.WRITE_PHASES)) {
+    for (const full of entries) {
+      const op = byFull.get(full);
+      assert(op, `phase '${phase}' names '${full}', which does not exist in src/operations/catalog`);
+      assert(op.kind === 'write', `phase '${phase}' entry '${full}' must be kind 'write'; got ${show(op.kind)}`);
+      assert(op.access !== 'owner-only', `phase '${phase}' entry '${full}' must not be owner-only`);
+      assert(op.group !== 'lifecycle', `phase '${phase}' entry '${full}' must not be in lifecycle`);
+      assert(!DELETE_LIKE_NAMES.includes(op.name), `phase '${phase}' entry '${full}' must not be delete-like`);
+    }
+  }
+  for (const p1 of mod.WRITE_PHASES['phase-1']) {
+    assert(mod.WRITE_PHASES['phase-2'].includes(p1), `phase-2 must include phase-1 entry '${p1}'`);
+  }
+});
+
+test('W6: calling enabled phase-1 and phase-2 writes sends POST with typed JSON body and surfaces refusals with codes (Story 2 AC2; ADR 0002)', async () => {
+  const mcp1 = await connectMcp({
+    TAPESTRY_INSTANCE: WRITES_INST.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+  });
+  try {
+    const mark = WRITES_INST.mark();
+    const res = await mcp1.client.callTool({
+      name: 'graph_create_element',
+      arguments: { concept: 'c-1', name: 'Widget', fields: { color: 'blue', count: 2 }, tolerate: true },
+    });
+    assert(!res.isError, `phase-1 create-element must succeed; got ${show(res)}`);
+    const body = json(textOf(res));
+    assert(body && body.success === true && body.data.outcome === 'created', `expected created outcome; got ${show(body)}`);
+    assert(same(body.data.inputs, { concept: 'c-1', name: 'Widget', fields: { color: 'blue', count: 2 }, tolerate: true }),
+      `write body must arrive typed as JSON; got ${show(body.data.inputs)}`);
+    const sent = WRITES_INST.since(mark).filter((r) => r.path === '/api/tapestry/graph/create-element');
+    assert(sent.length === 1 && sent[0].method === 'POST', `expected one POST to create-element; got ${show(sent)}`);
+
+    // Declared write refusal
+    const refused = await mcp1.client.callTool({
+      name: 'graph_create_element',
+      arguments: { concept: 'c-1', name: '__bad__' },
+    });
+    assert(refused.isError === true, `write refusal must return isError: true; got ${show(refused)}`);
+    assert(textOf(refused).includes('invalid-fields'), `write refusal must name code invalid-fields; got ${show(textOf(refused))}`);
+  } finally {
+    await mcp1.close();
+  }
+
+  const mcp2 = await connectMcp({
+    TAPESTRY_INSTANCE: WRITES_INST.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_WRITES: 'phase-2',
+  });
+  try {
+    const res = await mcp2.client.callTool({
+      name: 'graph_update_node',
+      arguments: { node: 'n-1', name: 'Renamed' },
+    });
+    assert(!res.isError, `phase-2 update-node must succeed; got ${show(res)}`);
+    const body = json(textOf(res));
+    assert(body && body.success === true && body.data.updated === true, `expected updated: true; got ${show(body)}`);
+  } finally {
+    await mcp2.close();
+  }
+});
+
+test('W7: a write named in a phase that the instance does not list is omitted and warned once on stderr (Story 2 AC5; ADR 0002)', async () => {
+  // INST does not declare graph create-element or graph add-relationship.
+  const mcp = await connectMcp({
+    TAPESTRY_INSTANCE: INST.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+  });
+  try {
+    const r1 = await mcp.client.listTools();
+    const names = r1.tools.map((t) => t.name);
+    assert(!names.includes('graph_create_element') && !names.includes('graph_add_relationship'),
+      'missing phase writes must not appear in tools/list');
+    // Call tools/list a second time to verify warning is emitted only once per missing write.
+    await mcp.client.listTools();
+    // Give stderr pipe a brief tick to flush
+    await new Promise((r) => setTimeout(r, 100));
+    const err = mcp.stderr();
+    const ceMatches = (err.match(/graph create-element/g) || []).length;
+    const arMatches = (err.match(/graph add-relationship/g) || []).length;
+    assert(ceMatches === 1, `expected 'graph create-element' warned exactly once on stderr; got ${ceMatches} in ${show(err)}`);
+    assert(arMatches === 1, `expected 'graph add-relationship' warned exactly once on stderr; got ${arMatches} in ${show(err)}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('W8: Rule 6 (no owner-only, lifecycle or delete-like tool) holds on every phase across fixture and real catalogs (Story 2 AC4; ADR 0002)', async () => {
+  const { loadOperations } = require(path.join(ROOT, 'src/operations'));
+  const realOps = loadOperations().operations;
+  const realNever = new Set(
+    realOps
+      .filter((o) => o.access === 'owner-only' || o.group === 'lifecycle' || DELETE_LIKE_NAMES.includes(o.name))
+      .map((o) => toolName(o.group, o.name)),
+  );
+  for (const phase of ['off', 'phase-1', 'phase-2']) {
+    for (const [label, inst, kf] of [
+      ['fixture-owner', WRITES_INST, OWNER_KEY_FILE],
+      ['real-owner', REAL, OWNER_KEY_FILE],
+      ['real-admin', REAL, ADMIN_KEY_FILE],
+    ]) {
+      const mcp = await connectMcp({
+        TAPESTRY_INSTANCE: inst.url,
+        TAPESTRY_HOME: newHome(),
+        TAPESTRY_KEY_FILE: kf,
+        TAPESTRY_MCP_WRITES: phase,
+      });
+      try {
+        const names = (await mcp.client.listTools()).tools.map((t) => t.name);
+        assert(!names.some((n) => n.startsWith('lifecycle_')), `${phase}/${label}: no lifecycle_* allowed`);
+        assert(!names.includes('graph_owner_read'), `${phase}/${label}: owner-only read must never appear`);
+        for (const del of DELETE_LIKE_NAMES) {
+          assert(!names.includes(toolName('graph', del)), `${phase}/${label}: delete-like ${del} must never appear`);
+        }
+        if (inst === REAL) {
+          const leaked = names.filter((n) => realNever.has(n));
+          assert(leaked.length === 0, `${phase}/${label}: never-offered real ops leaked: ${show(leaked)}`);
+        }
+      } finally {
+        await mcp.close();
+      }
+    }
+  }
+});
+
+test('W9: calling a write outside the active phase returns an MCP error and never reaches the instance (Story 2 AC5; ADR 0002)', async () => {
+  // Server runs phase-1; client attempts cached phase-2 write + unapproved write + delete.
+  const mcp = await connectMcp({
+    TAPESTRY_INSTANCE: WRITES_INST.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: OWNER_KEY_FILE,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+  });
+  try {
+    // Control call proves connection works.
+    const ok = await mcp.client.callTool({ name: 'graph_add_relationship', arguments: { from: 'a', to: 'b', type: 'T' } });
+    assert(!ok.isError, `phase-1 control call must succeed; got ${show(ok)}`);
+
+    const mark = WRITES_INST.mark();
+    const uBefore = await runsOf(WRITES_INST, 'graph update-node');
+    const wBefore = await runsOf(WRITES_INST, 'graph write-thing');
+    const dBefore = await runsOf(WRITES_INST, 'graph delete-node');
+
+    for (const disallowed of ['graph_update_node', 'graph_add_to_concept', 'graph_write_thing', 'graph_delete_node', 'lifecycle_owner_thing']) {
+      const res = await mcp.client.callTool({ name: disallowed, arguments: { node: 'n-1', n: 1 } });
+      assert(res.isError === true, `phase-1 must refuse ${disallowed} as isError: true; got ${show(res)}`);
+    }
+    const sent = WRITES_INST.since(mark);
+    assert(sent.length === 0, `disallowed writes must never reach instance; sent ${show(sent.map((r) => `${r.method} ${r.path}`))}`);
+    assert((await runsOf(WRITES_INST, 'graph update-node')) === uBefore, 'update-node must not run in phase-1');
+    assert((await runsOf(WRITES_INST, 'graph write-thing')) === wBefore, 'write-thing must not run in phase-1');
+    assert((await runsOf(WRITES_INST, 'graph delete-node')) === dBefore, 'delete-node must not run in phase-1');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('W10: instructions and README state which writes are on for each phase (Story 2 AC6; ADR 0002)', async () => {
+  const mcp1 = await connectMcp({
+    TAPESTRY_INSTANCE: REAL.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+  });
+  try {
+    const ins1 = mcp1.client.getInstructions();
+    assert(/phase-1/.test(ins1), `phase-1 instructions must name phase-1; got ${show(ins1.slice(0, 300))}`);
+    assert(ins1.includes('`graph_create_element`') && ins1.includes('`graph_add_relationship`'),
+      'phase-1 instructions must name phase-1 write tools');
+    assert(!ins1.includes('`graph_update_node`'), 'phase-1 instructions must NOT list phase-2-only writes');
+  } finally {
+    await mcp1.close();
+  }
+
+  const mcp2 = await connectMcp({
+    TAPESTRY_INSTANCE: REAL.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_WRITES: 'phase-2',
+  });
+  try {
+    const ins2 = mcp2.client.getInstructions();
+    assert(/phase-2/.test(ins2), `phase-2 instructions must name phase-2; got ${show(ins2.slice(0, 300))}`);
+    for (const w of PHASE_2_TOOLS) {
+      assert(ins2.includes(`\`${w}\``), `phase-2 instructions must name ${w}`);
+    }
+    assert(!ins2.includes('`graph_delete_node`'), 'phase-2 instructions must NOT list delete tools');
+  } finally {
+    await mcp2.close();
+  }
+
+  const readme = fs.readFileSync(README, 'utf8');
+  for (const re of [/TAPESTRY_MCP_WRITES/, /phase-1/, /phase-2/, /create-element/, /add-relationship/, /update-node/, /add-to-concept/, /add-property/, /update-property/]) {
+    assert(re.test(readme), `clients/mcp/README.md must cover ${re}`);
+  }
+});
+
 test('N3: the answering rules come from SKILL.md\'s "## Answering" section, with operations named as tools; clients/mcp holds none of its own (AC5; ADR 0001 D1)', async () => {
   const skillText = fs.readFileSync(SKILL, 'utf8');
   const at = skillText.indexOf(`${NL}## Answering${NL}`);
@@ -1178,7 +1588,7 @@ test('P6: clients/cli/src/main.js exports context for reuse by clients/mcp (AC6;
 // ── A: Audit over all requests recorded by the test instances (AC4) ─────────────────────────────────────────────
 
 test('A1: across this suite, the MCP server reached instances only through sign-in and /api/tapestry/, using CLI User-Agent (AC4)', () => {
-  const all = [INST, INST2, REAL].flatMap((i) => i.requests());
+  const all = [INST, INST2, WRITES_INST, REAL].flatMap((i) => i.requests());
   assert(all.length >= 20, `suite must have reached test instances; got ${all.length} requests`);
   const allowed = (x) => (x.method === 'POST' && SIGN_IN.includes(x.path)) || x.path.startsWith('/api/tapestry/');
   const other = all.filter((x) => !allowed(x));
@@ -1189,7 +1599,7 @@ test('A1: across this suite, the MCP server reached instances only through sign-
 });
 
 test('A2: only kind-22242 sign-in events went to login-user, no other request carried a signature, and no secret leaked (AC4)', () => {
-  const all = [INST, INST2, REAL].flatMap((i) => i.requests());
+  const all = [INST, INST2, WRITES_INST, REAL].flatMap((i) => i.requests());
   const withEvent = all.filter((x) => x.body && typeof x.body === 'object' && x.body.event);
   assert(withEvent.length >= 5, `suite must have signed in several times; got ${withEvent.length}`);
   for (const x of withEvent) {
