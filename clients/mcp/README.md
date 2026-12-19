@@ -5,9 +5,13 @@ API, beside the external CLI (`clients/cli`). It reuses the CLI's library for id
 operations listing and calls, and turns each offered operation from `GET /api/tapestry/operations` into an MCP tool at
 run time. It defines no operations of its own.
 
-- **Design:** ADR [`mcp-server/0001`](../../engineering-team/decisions/mcp-server/0001-mcp-server-made-from-the-operations-list.md)
-  and ADR [`graph-operations-foundation/0006`](../../engineering-team/decisions/graph-operations-foundation/0006-external-cli-made-from-the-operations-list.md).
-- **Story:** [`mcp-server` #1](../../engineering-team/stories/mcp-server/1-mcp-server-reads.md).
+- **Design:** ADRs [`mcp-server/0001`](../../engineering-team/decisions/mcp-server/0001-mcp-server-made-from-the-operations-list.md),
+  [`mcp-server/0002`](../../engineering-team/decisions/mcp-server/0002-gated-write-phases.md),
+  [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md)
+  and [`graph-operations-foundation/0006`](../../engineering-team/decisions/graph-operations-foundation/0006-external-cli-made-from-the-operations-list.md).
+- **Stories:** [`mcp-server` #1](../../engineering-team/stories/mcp-server/1-mcp-server-reads.md),
+  [#2](../../engineering-team/stories/mcp-server/2-mcp-server-writes.md),
+  [#3](../../engineering-team/stories/mcp-server/3-mcp-server-http-oauth.md).
 - **Design handoff:** D14 in [`docs/GRAPH_OPERATIONS_DESIGN_HANDOFF.md`](../../docs/GRAPH_OPERATIONS_DESIGN_HANDOFF.md).
 
 ## Install from a checkout
@@ -64,6 +68,29 @@ agent key the instance's owner has made an admin.
 | `TAPESTRY_SIGNER` + `TAPESTRY_PUBKEY` | External signer command receiving the unsigned sign-in event on stdin, plus its public key |
 | `TAPESTRY_TIMEOUT` | Request timeout in seconds (default `300`) |
 | `TAPESTRY_MCP_WRITES` | Write phase: `off` (default, reads only), `phase-1`, or `phase-2`. Any other value exits at startup |
+| `TAPESTRY_MCP_TRANSPORT` | Transport: `stdio` (default) or `http` (or pass `--http`) |
+| `TAPESTRY_MCP_HOST` | HTTP listen host (default `127.0.0.1`) |
+| `TAPESTRY_MCP_PORT` | HTTP listen port (default `8787`; `0` for an ephemeral port) |
+| `TAPESTRY_MCP_PUBLIC_URL` | Public origin (`https://…`, or `http://` on loopback) used as OAuth `issuer` and `<origin>/mcp` `resource`; required when binding non-loopback |
+| `TAPESTRY_MCP_ALLOWED_PUBKEYS` | Comma-separated hex pubkeys or `npub` values allowed to approve NIP-07 consent in HTTP mode; defaults to the instance owner when signed in as owner, required when signed in as admin |
+| `TAPESTRY_MCP_OAUTH_STORE` | Path to the `0600` hash-only OAuth state file (default `<TAPESTRY_HOME>/mcp-oauth.json`) |
+
+## Streamable HTTP mode with OAuth 2.1 (`--http`)
+
+For remote MCP clients (such as `claude.ai` behind a TLS reverse proxy), run `tapestry-mcp` over Streamable HTTP (ADR [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md)):
+
+```sh
+TAPESTRY_INSTANCE=https://tapestry.example.com \
+TAPESTRY_PROFILE=agent \
+TAPESTRY_MCP_PUBLIC_URL=https://mcp.example.com \
+TAPESTRY_MCP_ALLOWED_PUBKEYS=npub1... \
+  node clients/mcp/bin/tapestry-mcp.js --http --host 127.0.0.1 --port 8787
+```
+
+- **MCP endpoint:** `/mcp` (Streamable HTTP). Requests without a valid Bearer token receive `401` with `WWW-Authenticate: Bearer … resource_metadata="…"`.
+- **Discovery:** `/.well-known/oauth-protected-resource/mcp` (RFC 9728) and `/.well-known/oauth-authorization-server` (RFC 8414), advertising `S256` PKCE, Client ID Metadata Documents, dynamic registration (`/oauth/register`), RFC 9207 `iss`, and `offline_access` for rotating refresh tokens.
+- **Consent:** `/oauth/authorize` shows the client's name and redirect host and asks the operator to sign a one-time kind `22242` challenge (`Tapestry authentication`) with a NIP-07 extension. Only keys listed in `TAPESTRY_MCP_ALLOWED_PUBKEYS` (or the instance owner when running with the owner key) are admitted, and each signed event is single-use.
+- **Tokens & isolation:** Short-lived access tokens bound to `<publicOrigin>/mcp`, rotating refresh tokens with reuse-triggered grant revocation, and hash-only atomic `0600` storage (single-process only). Client Bearer tokens are never sent to the Tapestry instance; upstream calls always sign in with the server's own agent key via `clients/cli`.
 
 ## Write phases (`TAPESTRY_MCP_WRITES`)
 
@@ -107,5 +134,6 @@ From the repository root:
 
 ```sh
 (cd clients/mcp && npm ci) && node test/mcp-server.test.js
+node test/mcp-server-http.test.js
 node test/external-cli.test.js
 ```
