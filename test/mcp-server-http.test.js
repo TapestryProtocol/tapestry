@@ -1660,6 +1660,8 @@ test('A4: every HTTP start-up setting the server cannot use stops it before it l
     ['a TTL that is no number', { TAPESTRY_MCP_AUTH_CODE_TTL_SEC: 'soon' }, null, /TAPESTRY_MCP_AUTH_CODE_TTL_SEC must be a positive number/],
     ['a port past 65535', { TAPESTRY_MCP_PORT: '70000' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
     ['a port that is no number', { TAPESTRY_MCP_PORT: 'eighty' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
+    ['a port in exponent form', { TAPESTRY_MCP_PORT: '1e3' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
+    ['a port in hex', { TAPESTRY_MCP_PORT: '0x50' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
     ['a boolean that is neither', { TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: 'maybe' }, null, /Invalid boolean value 'maybe'/],
   ];
   const mark = INST.mark();
