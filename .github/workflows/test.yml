@@ -49,6 +49,8 @@ jobs:
           node-version: '22'   # production Dockerfile parity (nodesource 22.x)
           cache: npm
       - run: npm ci
+      - run: npm ci
+        working-directory: clients/mcp
       - run: npm test
 
   # The check main's ruleset requires by name, and it carries the parts' verdict. It runs even when a part failed or
