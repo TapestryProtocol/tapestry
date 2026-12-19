@@ -1,0 +1,1124 @@
+'use strict';
+/**
+ * The MCP server over a Tapestry instance's operations — mcp-server #1 (reads only, stdio).
+ *   Story: engineering-team/stories/mcp-server/1-mcp-server-reads.md
+ *   ADR:   engineering-team/decisions/mcp-server/0001-mcp-server-made-from-the-operations-list.md
+ *   Plan:  engineering-team/stories/mcp-server/1-mcp-server-reads.test-plan.md
+ *
+ * Stack-free contract suite. Starts throwaway test/helpers/externalCliServer.js instances (fixture catalogs and the
+ * real src/operations/catalog) on ephemeral loopback ports, and drives clients/mcp/bin/tapestry-mcp.js as a child
+ * process through @modelcontextprotocol/client. Asserts observable behavior at the MCP boundary so a replacement
+ * implementation passes the same suite.
+ *
+ *   T1–T4   tools come from the instance's list at run time: names, descriptions, schemas, hints   [AC1; ADR 0001 D1, D7]
+ *   G1–G4   reads-only default, never-offered exclusions, refusal of unoffered calls               [AC2; ADR 0001 D4, D6]
+ *   C1–C6   calling tools, raw JSON answers, paging without auto-follow, refusals and errors       [AC3; ADR 0001 D8]
+ *   S1–S6   sign-in, session reuse, repeated 401 retry, declared 401, CLI config, startup errors   [AC4; ADR 0001 D2, D3]
+ *   N1–N2   MCP instructions generated from clients/cli/skill/SKILL.md and drift detection         [AC5]
+ *   P1–P6   package pins, bin, .dockerignore, CI workflow, README, CLI context export              [AC6, AC7]
+ *   A1–A3   audit over all requests: only sign-in & /api/tapestry/, no leaked secrets, no relays   [AC4]
+ */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const { spawn } = require('child_process');
+const { pathToFileURL } = require('url');
+const { createRequire } = require('module');
+
+const ROOT = path.resolve(__dirname, '..');
+const NL = '\n';
+const MCP_DIR = path.join(ROOT, 'clients/mcp');
+const BIN = path.join(MCP_DIR, 'bin/tapestry-mcp.js');
+const PKG = path.join(MCP_DIR, 'package.json');
+const LOCK = path.join(MCP_DIR, 'package-lock.json');
+const README = path.join(MCP_DIR, 'README.md');
+const CLI_DIR = path.join(ROOT, 'clients/cli');
+const CLI_MAIN = path.join(CLI_DIR, 'src/main.js');
+const SKILL = path.join(CLI_DIR, 'skill/SKILL.md');
+const SERVER = path.join(ROOT, 'test/helpers/externalCliServer.js');
+const REFUSAL = path.join(ROOT, 'src/operations/refusal.js');
+const DOCKERIGNORE = path.join(ROOT, '.dockerignore');
+const WORKFLOW = path.join(ROOT, '.github/workflows/test.yml');
+const REAL_CATALOG = path.join(ROOT, 'src/operations/catalog');
+const ADR = 'ADR mcp-server/0001';
+const SIGN_IN = ['/api/auth/verify-user', '/api/auth/login-user', '/api/auth/logout'];
+
+const DELETE_LIKE_NAMES = [
+  'delete-concept',
+  'delete-node',
+  'delete-set',
+  'remove-from-concept',
+  'remove-property',
+  'remove-relationship',
+  'unlink-set',
+  'unenumerate',
+  'unmark-field',
+];
+
+const NT = require(require.resolve('nostr-tools', { paths: [ROOT] }));
+
+const tests = [];
+function test(name, fn) { tests.push([name, fn]); }
+function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
+const show = (x) => JSON.stringify(x);
+const tail = (s, n = 500) => String(s || '').slice(-n);
+const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)
+  ? Object.keys(v).sort().reduce((o, key) => { o[key] = v[key]; return o; }, {}) : v));
+const same = (a, b) => canon(a) === canon(b);
+const json = (s) => { try { return JSON.parse(s); } catch { return null; } };
+const toolName = (group, name) => `${group}_${name}`.replace(/[^A-Za-z0-9_]/g, '_');
+
+const temps = [];
+const children = [];
+const activeClients = [];
+
+function tmp(prefix) {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  temps.push(d);
+  return d;
+}
+
+function mustExist(abs, why) {
+  if (!fs.existsSync(abs)) throw new Error(`${path.relative(ROOT, abs)} does not exist yet (${why})`);
+}
+
+function filesUnder(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === 'node_modules') continue;
+    const abs = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...filesUnder(abs));
+    else out.push(abs);
+  }
+  return out;
+}
+
+// ── SDK client loader (fails plainly when clients/mcp/node_modules is missing; never skips) ──────────────────────
+
+let cachedSdk = null;
+async function loadMcpSdk() {
+  if (cachedSdk) return cachedSdk;
+  const clientPkgDir = path.join(MCP_DIR, 'node_modules', '@modelcontextprotocol', 'client');
+  if (!fs.existsSync(clientPkgDir)) {
+    throw new Error('clients/mcp/node_modules is missing (@modelcontextprotocol/client not installed). Run: cd clients/mcp && npm ci');
+  }
+  const req = createRequire(path.join(MCP_DIR, 'package.json'));
+  const clientEntry = req.resolve('@modelcontextprotocol/client');
+  const stdioEntry = req.resolve('@modelcontextprotocol/client/stdio');
+  const clientMod = await import(pathToFileURL(clientEntry).href);
+  const stdioMod = await import(pathToFileURL(stdioEntry).href);
+  assert(typeof clientMod.Client === 'function', '@modelcontextprotocol/client must export Client');
+  assert(typeof stdioMod.StdioClientTransport === 'function', '@modelcontextprotocol/client/stdio must export StdioClientTransport');
+  cachedSdk = { Client: clientMod.Client, StdioClientTransport: stdioMod.StdioClientTransport };
+  return cachedSdk;
+}
+
+// ── Keys ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+function makeKey() {
+  const sk = NT.generateSecretKey();
+  const pubkey = NT.getPublicKey(sk);
+  return { sk, hex: Buffer.from(sk).toString('hex'), nsec: NT.nip19.nsecEncode(sk), pubkey, npub: NT.nip19.npubEncode(pubkey) };
+}
+const OWNER = makeKey();
+const ADMIN = makeKey();
+const STRANGER = makeKey();
+const KEYS = [OWNER, ADMIN, STRANGER];
+
+function holdsSecret(text) {
+  const s = String(text || '');
+  return KEYS.some((k) => s.includes(k.nsec) || s.includes(k.hex));
+}
+
+function keyFile(key, mode = 0o600) {
+  const f = path.join(tmp('mcp-key-'), 'agent.key');
+  fs.writeFileSync(f, `${key.nsec}${NL}`);
+  fs.chmodSync(f, mode);
+  return f;
+}
+
+const newHome = () => path.join(tmp('mcp-agent-'), 'tapestry-home');
+
+// ── Fixture catalogs ─────────────────────────────────────────────────────────────────────────────────────────────
+
+const BASE = {
+  kind: 'read',
+  access: 'owner-and-admins',
+  summary: 'A test operation',
+  description: 'Fixture operation for test/mcp-server.test.js.',
+  inputs: {},
+  result: { description: 'Anything', schema: { type: 'object' } },
+  refusals: [],
+};
+const COUNT = (key) => `const runs = (globalThis.__opsRuns = globalThis.__opsRuns || {}); runs[${show(key)}] = (runs[${show(key)}] || 0) + 1;`;
+
+function declSource(fields, { run = 'async run() { return { ok: true }; }', head = '' } = {}) {
+  const body = Object.entries(fields).map(([k, v]) => `  ${show(k)}: ${show(v)},`).join(NL);
+  return `'use strict';${NL}${head}${NL}module.exports = {${NL}${body}${NL}  ${run}${NL}};${NL}`;
+}
+
+function writeCatalog(dir, files) {
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+  }
+  return dir;
+}
+
+const ECHO_INPUTS = {
+  text: { schema: { type: 'string', minLength: 1 }, required: true, description: 'Some text' },
+  limit: { schema: { type: 'integer', minimum: 1, maximum: 10, default: 3 }, required: false, description: 'A small number' },
+  tags: { schema: { type: 'array', items: { type: 'string' } }, required: false, description: 'A list of words' },
+  flag: { schema: { type: 'boolean' }, required: false, description: 'A switch' },
+};
+
+const WRITE_INPUTS = {
+  n: { schema: { type: 'integer' }, required: true, description: 'A whole number' },
+  label: { schema: { type: 'string' }, required: false, description: 'A label' },
+};
+
+function fixtureCatalog(extra = {}) {
+  return {
+    'graph/echo-inputs.js': declSource({
+      ...BASE,
+      group: 'graph',
+      name: 'echo-inputs',
+      summary: 'Echo the inputs it was given',
+      description: 'Returns the typed inputs and caller details.',
+      inputs: ECHO_INPUTS,
+    }, {
+      run: `async run(inputs, context) { ${COUNT('graph echo-inputs')} return { inputs, via: context.via, role: context.caller.role, pubkey: context.caller.pubkey }; }`,
+    }),
+    'graph/write-thing.js': declSource({
+      ...BASE,
+      group: 'graph',
+      name: 'write-thing',
+      kind: 'write',
+      summary: 'Write some typed values',
+      inputs: WRITE_INPUTS,
+    }, {
+      run: `async run(inputs, context) { ${COUNT('graph write-thing')} return { inputs, role: context.caller.role }; }`,
+    }),
+    'graph/delete-node.js': declSource({
+      ...BASE,
+      group: 'graph',
+      name: 'delete-node',
+      kind: 'write',
+      summary: 'Delete a node',
+      inputs: { node: { schema: { type: 'string' }, required: true, description: 'Node key' } },
+    }, {
+      run: `async run(inputs) { ${COUNT('graph delete-node')} return { deleted: inputs.node }; }`,
+    }),
+    'graph/refusing.js': declSource({
+      ...BASE,
+      group: 'graph',
+      name: 'refusing',
+      summary: 'Refuse or break as instructed',
+      inputs: { mode: { schema: { type: 'string', enum: ['declared', 'broken'] }, required: true, description: 'Mode' } },
+      refusals: [{ code: 'not-found', status: 404, when: 'Asked to refuse' }],
+    }, {
+      head: `const { refusal } = require(${show(REFUSAL)});`,
+      run: `async run(inputs) { ${COUNT('graph refusing')} if (inputs.mode === 'declared') throw refusal('not-found', 'There is nothing here.'); throw new Error('it broke on purpose'); }`,
+    }),
+    'graph/not-yours.js': declSource({
+      ...BASE,
+      group: 'graph',
+      name: 'not-yours',
+      summary: 'Refuse with a 403 of its own',
+      refusals: [{ code: 'not-yours', status: 403, when: 'Belongs to another' }],
+    }, {
+      head: `const { refusal } = require(${show(REFUSAL)});`,
+      run: `async run() { ${COUNT('graph not-yours')} throw refusal('not-yours', 'That belongs to someone else.'); }`,
+    }),
+    'graph/read-401.js': declSource({
+      ...BASE,
+      group: 'graph',
+      name: 'read-401',
+      summary: 'Refuse with a declared 401 of its own',
+      refusals: [{ code: 'needs-approval', status: 401, when: 'Needs approval' }],
+    }, {
+      head: `const { refusal } = require(${show(REFUSAL)});`,
+      run: `async run() { ${COUNT('graph read-401')} throw refusal('needs-approval', 'This read needs approval.'); }`,
+    }),
+    'graph/needs-approval.js': declSource({
+      ...BASE,
+      group: 'graph',
+      name: 'needs-approval',
+      kind: 'write',
+      summary: 'Write that refuses with a 401',
+      refusals: [{ code: 'needs-approval', status: 401, when: 'Needs approval' }],
+    }, {
+      head: `const { refusal } = require(${show(REFUSAL)});`,
+      run: `async run() { ${COUNT('graph needs-approval')} throw refusal('needs-approval', 'Write needs approval.'); }`,
+    }),
+    'graph/pages.js': declSource({
+      ...BASE,
+      group: 'graph',
+      name: 'pages',
+      summary: 'Answer pages by cursor',
+      inputs: {
+        plan: { schema: { type: 'string', enum: ['three', 'one'] }, required: true, description: 'Paging plan' },
+        cursor: { schema: { type: 'string' }, required: false, description: 'Page cursor' },
+      },
+      refusals: [{ code: 'invalid-cursor', status: 400, when: 'Bad cursor' }],
+    }, {
+      head: `const { refusal } = require(${show(REFUSAL)});`,
+      run: `async run(inputs) {
+        ${COUNT('graph pages')}
+        const given = inputs.cursor === undefined ? null : inputs.cursor;
+        if (given !== null && !/^c[1-9][0-9]*$/.test(given)) throw refusal('invalid-cursor', 'Bad cursor.');
+        const page = given === null ? 1 : Number(given.slice(1)) + 1;
+        const last = inputs.plan === 'one' ? 1 : 3;
+        const cursor = page < last ? 'c' + page : null;
+        return { page, given, plan: inputs.plan, cursor };
+      }`,
+    }),
+    'lifecycle/owner-thing.js': declSource({
+      ...BASE,
+      group: 'lifecycle',
+      name: 'owner-thing',
+      access: 'owner-only',
+      summary: 'Only for the owner',
+    }, {
+      run: `async run() { ${COUNT('lifecycle owner-thing')} return { ok: true }; }`,
+    }),
+    'lifecycle/status-stub.js': declSource({
+      ...BASE,
+      group: 'lifecycle',
+      name: 'status-stub',
+      kind: 'read',
+      access: 'owner-and-admins',
+      summary: 'A lifecycle read',
+    }, {
+      run: `async run() { ${COUNT('lifecycle status-stub')} return { ok: true }; }`,
+    }),
+    'graph/owner-read.js': declSource({
+      ...BASE,
+      group: 'graph',
+      name: 'owner-read',
+      kind: 'read',
+      access: 'owner-only',
+      summary: 'An owner-only read in graph',
+    }, {
+      run: `async run() { ${COUNT('graph owner-read')} return { secret: true }; }`,
+    }),
+    ...extra,
+  };
+}
+
+const ADDED_LATER = {
+  'graph/added-later.js': declSource({
+    ...BASE,
+    group: 'graph',
+    name: 'added-later',
+    summary: 'Added to the second instance only',
+    description: 'Verifies tools come dynamically from the instance.',
+  }, {
+    run: `async run() { ${COUNT('graph added-later')} return { dynamic: true }; }`,
+  }),
+};
+
+// ── Throwaway instances (externalCliServer.js) ───────────────────────────────────────────────────────────────────
+
+const READY = 'externalCliServer-ready ';
+
+function serverEnv(dir) {
+  const conf = path.join(dir, 'brainstorm.conf');
+  const settings = path.join(dir, 'settings.json');
+  fs.writeFileSync(conf, [
+    `export BRAINSTORM_OWNER_PUBKEY="${OWNER.pubkey}"`,
+    'export NEO4J_URI="bolt://127.0.0.1:9"',
+    'export REDIS_HOST="127.0.0.1"',
+    'export REDIS_PORT="9"',
+  ].join(NL) + NL);
+  fs.writeFileSync(settings, JSON.stringify({ adminPubkeys: [ADMIN.pubkey] }));
+  const env = {
+    ...process.env,
+    BRAINSTORM_CONF_PATH: conf,
+    TAPESTRY_SETTINGS_PATH: settings,
+    BRAINSTORM_BASE_DIR: dir,
+    TAPESTRY_LMDB_PATH: path.join(dir, 'lmdb'),
+    BRAINSTORM_BASE_URL: 'http://127.0.0.1:9',
+    TAPESTRY_BASE: 'http://127.0.0.1:9',
+    MEILI_URL_HOST: 'http://127.0.0.1:9',
+    TA_PUBKEY: 'dd'.repeat(32),
+  };
+  delete env.TASK_QUEUE_ENABLED;
+  return env;
+}
+
+function startInstance(name, { files, catalogDir: existingCatalogDir } = {}) {
+  const dir = tmp(`mcp-inst-${name}-`);
+  const catalogDir = existingCatalogDir || writeCatalog(path.join(dir, 'catalog'), files || fixtureCatalog());
+  const recordFile = path.join(dir, 'requests.jsonl');
+  fs.writeFileSync(recordFile, '');
+  const specFile = path.join(dir, 'spec.json');
+  fs.writeFileSync(specFile, JSON.stringify({ root: ROOT, catalogDir, recordFile }));
+  const proc = spawn(process.execPath, [SERVER, specFile], { cwd: ROOT, env: serverEnv(dir), stdio: ['ignore', 'pipe', 'pipe'] });
+  children.push(proc);
+  return new Promise((resolve, reject) => {
+    let out = '';
+    let err = '';
+    let ready = false;
+    const timer = setTimeout(() => reject(new Error(`test instance ${name} did not start within 30 s: ${tail(err)}`)), 30000);
+    proc.stdout.on('data', (d) => {
+      if (ready) return;
+      out += d;
+      const at = out.indexOf(READY);
+      const end = at >= 0 ? out.indexOf(NL, at) : -1;
+      if (end < 0) return;
+      ready = true;
+      clearTimeout(timer);
+      const ports = JSON.parse(out.slice(at + READY.length, end));
+      const requests = () => fs.readFileSync(recordFile, 'utf8').split(NL).filter(Boolean).map((l) => JSON.parse(l));
+      resolve({
+        name,
+        dir,
+        catalogDir,
+        recordFile,
+        proc,
+        url: `http://127.0.0.1:${ports.port}`,
+        controlPort: ports.control,
+        requests,
+        mark: () => requests().length,
+        since: (n) => requests().slice(n),
+      });
+    });
+    proc.stderr.on('data', (d) => { err += d; if (err.length > 65536) err = err.slice(-65536); });
+    proc.on('exit', (code) => {
+      if (!ready) { clearTimeout(timer); reject(new Error(`test instance ${name} exited ${code} before ready: ${tail(err)}`)); }
+    });
+  });
+}
+
+function control(inst, method, p) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: inst.controlPort, method, path: p }, (res) => {
+      let b = '';
+      res.on('data', (d) => { b += d; });
+      res.on('end', () => { try { resolve(JSON.parse(b || 'null')); } catch (e) { reject(e); } });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+const runsOf = async (inst, key) => ((await control(inst, 'GET', '/runs')) || {})[key] || 0;
+
+// ── MCP client helper ────────────────────────────────────────────────────────────────────────────────────────────
+
+function cleanEnv(extra = {}) {
+  const homeDir = tmp('mcp-oshome-');
+  const env = { PATH: process.env.PATH || '/usr/bin:/bin', HOME: homeDir };
+  for (const [k, v] of Object.entries(extra)) {
+    if (v !== undefined && v !== null) env[k] = String(v);
+  }
+  return env;
+}
+
+async function connectMcp(envExtra) {
+  mustExist(BIN, `${ADR} Implementation notes`);
+  const { Client, StdioClientTransport } = await loadMcpSdk();
+  const stderrChunks = [];
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [BIN],
+    env: cleanEnv(envExtra),
+    stderr: 'pipe',
+  });
+  if (transport.stderr) {
+    transport.stderr.on('data', (d) => stderrChunks.push(String(d)));
+  }
+  const client = new Client({ name: 'tapestry-mcp-test', version: '0.1.0' });
+  await client.connect(transport);
+  const handle = {
+    client,
+    transport,
+    stderr: () => stderrChunks.join(''),
+    async close() {
+      try { await client.close(); } catch { /* already closed */ }
+    },
+  };
+  activeClients.push(handle);
+  return handle;
+}
+
+function spawnRawMcp(envExtra, timeoutMs = 10000) {
+  mustExist(BIN, `${ADR} Implementation notes`);
+  return new Promise((resolve, reject) => {
+    const proc = spawn(process.execPath, [BIN], { env: cleanEnv(envExtra), stdio: ['pipe', 'pipe', 'pipe'] });
+    children.push(proc);
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      try { proc.kill('SIGKILL'); } catch { /* gone */ }
+      reject(new Error(`tapestry-mcp did not exit within ${timeoutMs} ms; stderr=${show(stderr)}`));
+    }, timeoutMs);
+    proc.stdout.on('data', (d) => { stdout += d; });
+    proc.stderr.on('data', (d) => { stderr += d; });
+    proc.on('close', (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr });
+    });
+  });
+}
+
+function textOf(result) {
+  assert(result && Array.isArray(result.content), `expected content array; got ${show(result)}`);
+  const texts = result.content.filter((b) => b && b.type === 'text').map((b) => b.text);
+  return texts.join(NL);
+}
+
+/** Parse the `## The operations, by job` markdown table from SKILL.md -> [{ job, ops: [{ group, name }] }]. */
+function parseSkillJobs(skillText) {
+  const start = skillText.indexOf('## The operations, by job');
+  assert(start >= 0, 'SKILL.md must contain "## The operations, by job"');
+  const lines = skillText.slice(start).split(NL);
+  const rows = [];
+  let inTable = false;
+  for (const line of lines) {
+    if (line.startsWith('| Job |')) { inTable = true; continue; }
+    if (!inTable) continue;
+    if (!line.startsWith('|')) break;
+    if (/^\|\s*-+/.test(line)) continue;
+    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    if (cells.length < 2) continue;
+    const job = cells[0];
+    const ops = [];
+    for (const m of cells[1].matchAll(/`([a-z]+)\s+([a-z][a-z0-9-]*)`/g)) {
+      ops.push({ group: m[1], name: m[2] });
+    }
+    rows.push({ job, ops });
+  }
+  return rows;
+}
+
+// ── Shared instances started in setup() ──────────────────────────────────────────────────────────────────────────
+
+let INST;
+let INST2;
+let REAL;
+let ADMIN_KEY_FILE;
+let OWNER_KEY_FILE;
+let STRANGER_KEY_FILE;
+
+async function setup() {
+  ADMIN_KEY_FILE = keyFile(ADMIN);
+  OWNER_KEY_FILE = keyFile(OWNER);
+  STRANGER_KEY_FILE = keyFile(STRANGER);
+  [INST, INST2, REAL] = await Promise.all([
+    startInstance('fixture1', { files: fixtureCatalog() }),
+    startInstance('fixture2', { files: fixtureCatalog(ADDED_LATER) }),
+    startInstance('real', { catalogDir: REAL_CATALOG }),
+  ]);
+}
+
+// ── T: Tools come from the instance's list at run time (AC1; ADR 0001 D1, D7) ───────────────────────────────────
+
+test('T1: tools come from the fixture instance list with normalized <group>_<operation> names (AC1; ADR 0001 D1, D7)', async () => {
+  const mcp = await connectMcp({
+    TAPESTRY_INSTANCE: INST.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+  });
+  try {
+    const { tools } = await mcp.client.listTools();
+    const names = tools.map((t) => t.name).sort();
+    const want = [
+      'graph_echo_inputs',
+      'graph_not_yours',
+      'graph_pages',
+      'graph_read_401',
+      'graph_refusing',
+    ];
+    assert(same(names, want), `expected exactly the fixture read tools ${show(want)}; got ${show(names)}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('T2: an operation added on a second instance appears as a tool and runs with no server change (AC1; ADR 0001 D1)', async () => {
+  const mcp1 = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  const mcp2 = await connectMcp({ TAPESTRY_INSTANCE: INST2.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const t1 = (await mcp1.client.listTools()).tools.map((t) => t.name);
+    const t2 = (await mcp2.client.listTools()).tools.map((t) => t.name);
+    assert(!t1.includes('graph_added_later'), `first instance must not list graph_added_later; got ${show(t1)}`);
+    assert(t2.includes('graph_added_later'), `second instance must list graph_added_later; got ${show(t2)}`);
+    const res = await mcp2.client.callTool({ name: 'graph_added_later', arguments: {} });
+    assert(!res.isError, `graph_added_later should succeed; got ${show(res)}`);
+    const body = json(textOf(res));
+    assert(body && body.success === true && body.data && body.data.dynamic === true, `expected dynamic answer; got ${show(body)}`);
+  } finally {
+    await mcp1.close();
+    await mcp2.close();
+  }
+});
+
+test('T3: tool descriptions, JSON Schema inputSchema, and read-only annotations come from the declaration (AC1; ADR 0001 D7)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const { tools } = await mcp.client.listTools();
+    const echo = tools.find((t) => t.name === 'graph_echo_inputs');
+    assert(echo, 'graph_echo_inputs must be listed');
+    assert(echo.description.includes('Echo the inputs it was given'), `description must include summary; got ${show(echo.description)}`);
+    assert(echo.description.includes('Returns the typed inputs and caller details.'), `description must include declaration description; got ${show(echo.description)}`);
+    assert(echo.inputSchema && echo.inputSchema.type === 'object', `inputSchema must be a JSON Schema object; got ${show(echo.inputSchema)}`);
+    assert(same(Object.keys(echo.inputSchema.properties || {}).sort(), ['flag', 'limit', 'tags', 'text']),
+      `inputSchema.properties must match declared inputs; got ${show(echo.inputSchema.properties)}`);
+    assert(same(echo.inputSchema.required || [], ['text']), `required must be ['text']; got ${show(echo.inputSchema.required)}`);
+    assert(echo.inputSchema.properties.limit.type === 'integer' && echo.inputSchema.properties.limit.maximum === 10,
+      `limit schema preserved; got ${show(echo.inputSchema.properties.limit)}`);
+    assert(echo.inputSchema.properties.text.description === 'Some text',
+      `input description preserved; got ${show(echo.inputSchema.properties.text)}`);
+    assert(echo.annotations && echo.annotations.readOnlyHint === true, `read tool must set readOnlyHint: true; got ${show(echo.annotations)}`);
+    assert(echo.annotations.destructiveHint === false && echo.annotations.idempotentHint === true && echo.annotations.openWorldHint === false,
+      `read annotations must match ADR 0001 D7; got ${show(echo.annotations)}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('T4: against the real catalog, all 44 allowed read operations are listed with normalized names, schemas and readOnlyHint (AC1; ADR 0001 D1, D7)', async () => {
+  const { loadOperations } = require(path.join(ROOT, 'src/operations'));
+  const { operations } = loadOperations();
+  const expectedReads = operations
+    .filter((o) => o.kind === 'read' && o.access !== 'owner-only' && o.group !== 'lifecycle' && !DELETE_LIKE_NAMES.includes(o.name))
+    .map((o) => toolName(o.group, o.name))
+    .sort();
+  assert(expectedReads.length === 44, `sanity check: real catalog has 44 allowed reads; got ${expectedReads.length}`);
+
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: REAL.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const { tools } = await mcp.client.listTools();
+    const got = tools.map((t) => t.name).sort();
+    assert(same(got, expectedReads), `expected all 44 real-catalog reads; missing=${show(expectedReads.filter((n) => !got.includes(n)))}, extra=${show(got.filter((n) => !expectedReads.includes(n)))}`);
+    for (const t of tools) {
+      assert(/^[A-Za-z0-9_]+$/.test(t.name), `tool name must match [A-Za-z0-9_]+; got ${show(t.name)}`);
+      assert(t.annotations && t.annotations.readOnlyHint === true, `${t.name} must have readOnlyHint: true`);
+      assert(t.inputSchema && t.inputSchema.type === 'object', `${t.name} inputSchema must be an object`);
+    }
+    const walk = tools.find((t) => t.name === 'graph_walk');
+    assert(walk && walk.inputSchema.properties && walk.inputSchema.properties.from, 'graph_walk must expose its from input');
+    assert(tools.some((t) => t.name === 'graph_list_concepts'), 'graph_list_concepts must be listed');
+  } finally {
+    await mcp.close();
+  }
+});
+
+// ── G: Reads-only default and never-offered exclusions (AC2; ADR 0001 D4, D6) ───────────────────────────────────
+
+test('G1: writes are excluded by default on the fixture catalog (AC2; ADR 0001 D4)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const names = (await mcp.client.listTools()).tools.map((t) => t.name);
+    assert(!names.includes('graph_write_thing'), 'graph_write_thing must not be offered');
+    assert(!names.includes('graph_needs_approval'), 'graph_needs_approval must not be offered');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('G2: never-offered exclusions (owner-only, lifecycle, delete-like) hold even when signed in as owner on the fixture catalog (AC2; ADR 0001 D6)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: OWNER_KEY_FILE });
+  try {
+    const names = (await mcp.client.listTools()).tools.map((t) => t.name);
+    assert(names.includes('graph_echo_inputs'), 'sanity: allowed read must still appear');
+    assert(!names.includes('lifecycle_owner_thing'), 'owner-only lifecycle op must never be offered');
+    assert(!names.includes('lifecycle_status_stub'), 'lifecycle read must never be offered');
+    assert(!names.includes('graph_owner_read'), 'owner-only read must never be offered even to owner');
+    assert(!names.includes('graph_delete_node'), 'delete-like write must never be offered');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('G3: never-offered exclusions hold on the real catalog for both owner and admin (AC2; ADR 0001 D6)', async () => {
+  const { loadOperations } = require(path.join(ROOT, 'src/operations'));
+  const { operations } = loadOperations();
+  const forbidden = new Set(
+    operations
+      .filter((o) => o.kind !== 'read' || o.access === 'owner-only' || o.group === 'lifecycle' || DELETE_LIKE_NAMES.includes(o.name))
+      .map((o) => toolName(o.group, o.name)),
+  );
+  assert(forbidden.size === 43, `sanity check: 43 of 87 real operations are excluded in reads-only mode; got ${forbidden.size}`);
+
+  for (const [label, kf] of [['owner', OWNER_KEY_FILE], ['admin', ADMIN_KEY_FILE]]) {
+    const mcp = await connectMcp({ TAPESTRY_INSTANCE: REAL.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: kf });
+    try {
+      const names = (await mcp.client.listTools()).tools.map((t) => t.name);
+      assert(names.length === 44, `${label}: expected 44 tools; got ${names.length}`);
+      const leaked = names.filter((n) => forbidden.has(n));
+      assert(leaked.length === 0, `${label}: forbidden tools leaked: ${show(leaked)}`);
+      assert(!names.some((n) => n.startsWith('lifecycle_')), `${label}: no lifecycle_* tool allowed`);
+      for (const del of DELETE_LIKE_NAMES) {
+        assert(!names.includes(toolName('graph', del)), `${label}: delete-like ${del} must not be offered`);
+      }
+    } finally {
+      await mcp.close();
+    }
+  }
+});
+
+test('G4: calling an unoffered tool returns an MCP tool error and sends no request for that route to the instance (AC2; ADR 0001 D6)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: OWNER_KEY_FILE });
+  try {
+    // Positive check: server is live and handles allowed calls on this connection.
+    const ok = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'alive' } });
+    assert(!ok.isError, `control call must succeed; got ${show(ok)}`);
+
+    const mark = INST.mark();
+    for (const forbidden of ['graph_write_thing', 'lifecycle_owner_thing', 'lifecycle_status_stub', 'graph_owner_read', 'graph_delete_node', 'graph_does_not_exist']) {
+      const res = await mcp.client.callTool({ name: forbidden, arguments: { n: 1, node: 'x' } });
+      assert(res.isError === true, `calling unoffered ${forbidden} must return isError: true; got ${show(res)}`);
+      assert(textOf(res).length > 0, `error text for ${forbidden} must be non-empty`);
+    }
+    const sent = INST.since(mark);
+    assert(sent.length === 0, `no unoffered tool call may reach the instance; sent ${show(sent.map((r) => `${r.method} ${r.path}`))}`);
+    assert((await runsOf(INST, 'graph write-thing')) === 0, 'graph write-thing must have 0 runs');
+    assert((await runsOf(INST, 'lifecycle owner-thing')) === 0, 'lifecycle owner-thing must have 0 runs');
+    assert((await runsOf(INST, 'graph delete-node')) === 0, 'graph delete-node must have 0 runs');
+  } finally {
+    await mcp.close();
+  }
+});
+
+// ── C: Calling tools, raw answers, paging and refusals (AC3; ADR 0001 D8) ────────────────────────────────────────
+
+test('C1: calling an offered read reaches the right route with typed inputs and returns the instance JSON unchanged (AC3; ADR 0001 D8)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const mark = INST.mark();
+    const res = await mcp.client.callTool({
+      name: 'graph_echo_inputs',
+      arguments: { text: 'hello world', limit: 7, tags: ['alpha', 'beta'], flag: true },
+    });
+    assert(!res.isError, `expected success; got ${show(res)}`);
+    const body = json(textOf(res));
+    assert(body && body.success === true, `expected raw instance JSON with success:true; got ${show(body)}`);
+    assert(same(body.data.inputs, { text: 'hello world', limit: 7, tags: ['alpha', 'beta'], flag: true }),
+      `inputs must arrive typed at instance; got ${show(body.data.inputs)}`);
+    assert(body.data.role === 'admin' && body.data.pubkey === ADMIN.pubkey && body.data.via === 'http',
+      `caller must be the admin over http; got ${show(body.data)}`);
+    const sent = INST.since(mark).filter((r) => r.path === '/api/tapestry/graph/echo-inputs');
+    assert(sent.length === 1 && sent[0].method === 'GET', `expected one GET to /api/tapestry/graph/echo-inputs; got ${show(sent)}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('C2: a paged read returns its single page and cursor; the server does not follow cursors on its own (AC3; ADR 0001 D8)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const before = await runsOf(INST, 'graph pages');
+    const r1 = await mcp.client.callTool({ name: 'graph_pages', arguments: { plan: 'three' } });
+    assert(!r1.isError, `page 1 must succeed; got ${show(r1)}`);
+    const b1 = json(textOf(r1));
+    assert(b1 && b1.success === true && b1.data.page === 1 && b1.data.cursor === 'c1', `expected page 1 + cursor c1; got ${show(b1)}`);
+    assert((await runsOf(INST, 'graph pages')) === before + 1, 'server must make exactly 1 request and not auto-follow cursors');
+
+    const r2 = await mcp.client.callTool({ name: 'graph_pages', arguments: { plan: 'three', cursor: 'c1' } });
+    assert(!r2.isError, `page 2 must succeed; got ${show(r2)}`);
+    const b2 = json(textOf(r2));
+    assert(b2 && b2.success === true && b2.data.page === 2 && b2.data.cursor === 'c2', `expected page 2 + cursor c2; got ${show(b2)}`);
+    assert((await runsOf(INST, 'graph pages')) === before + 2, 'second call makes 1 more request');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('C3: a declared refusal (404 not-found) comes back as an MCP tool error naming the refusal code (AC3; ADR 0001 D8)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const res = await mcp.client.callTool({ name: 'graph_refusing', arguments: { mode: 'declared' } });
+    assert(res.isError === true, `refusal must set isError: true; got ${show(res)}`);
+    const txt = textOf(res);
+    assert(txt.includes('not-found'), `error text must name refusal code 'not-found'; got ${show(txt)}`);
+    const body = json(txt);
+    assert(body && body.success === false && body.code === 'not-found', `error text should preserve refusal JSON; got ${show(txt)}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('C4: missing and invalid inputs reach the instance and return as MCP tool errors naming the instance refusal code (AC3; ADR 0001 D8)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const mark = INST.mark();
+    const rMissing = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: {} });
+    assert(rMissing.isError === true, `missing required input must return isError: true; got ${show(rMissing)}`);
+    assert(textOf(rMissing).includes('missing-input'), `expected missing-input; got ${show(textOf(rMissing))}`);
+
+    const rInvalid = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'ok', limit: 99 } });
+    assert(rInvalid.isError === true, `invalid input must return isError: true; got ${show(rInvalid)}`);
+    assert(textOf(rInvalid).includes('invalid-input'), `expected invalid-input; got ${show(textOf(rInvalid))}`);
+
+    const sent = INST.since(mark).filter((r) => r.path === '/api/tapestry/graph/echo-inputs');
+    assert(sent.length === 2, `both calls must have reached the instance (instance is sole judge); got ${sent.length}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('C5: a declared 403 refusal returns an MCP tool error naming its refusal code (AC3; ADR 0001 D8)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const res = await mcp.client.callTool({ name: 'graph_not_yours', arguments: {} });
+    assert(res.isError === true, `declared 403 must set isError: true; got ${show(res)}`);
+    assert(textOf(res).includes('not-yours'), `expected code not-yours; got ${show(textOf(res))}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('C6: an instance 500 failure returns an MCP tool error naming failed (AC3; ADR 0001 D8)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const res = await mcp.client.callTool({ name: 'graph_refusing', arguments: { mode: 'broken' } });
+    assert(res.isError === true, `500 must set isError: true; got ${show(res)}`);
+    assert(textOf(res).includes('failed'), `expected code failed; got ${show(textOf(res))}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+// ── S: Sign-in, session reuse, 401 retry, CLI configuration (AC4; ADR 0001 D2, D3) ──────────────────────────────
+
+test('S1: signs in once with the agent key and reuses the session across tool calls (AC4; ADR 0001 D2)', async () => {
+  const mark = INST.mark();
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    await mcp.client.listTools();
+    const r1 = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'one' } });
+    const r2 = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'two' } });
+    assert(!r1.isError && !r2.isError, 'both tool calls must succeed');
+    const logins = INST.since(mark).filter((r) => r.path === '/api/auth/login-user');
+    assert(logins.length === 1, `expected exactly 1 sign-in reused across calls; got ${logins.length}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('S2: recovers from expired sessions via 401 re-sign-in, including a second expiry in the same server process (AC4; ADR 0001 D2)', async () => {
+  const mark = INST.mark();
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const r1 = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'before-forget-1' } });
+    assert(!r1.isError, 'initial call must succeed');
+
+    await control(INST, 'POST', '/forget');
+    const r2 = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'after-forget-1' } });
+    assert(!r2.isError, `call after first /forget must re-sign-in and succeed; got ${show(r2)}`);
+
+    await control(INST, 'POST', '/forget');
+    const r3 = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'after-forget-2' } });
+    assert(!r3.isError, `call after second /forget in the same server process must also re-sign-in and succeed; got ${show(r3)}`);
+
+    const logins = INST.since(mark).filter((r) => r.path === '/api/auth/login-user');
+    assert(logins.length === 3, `expected 3 sign-ins (initial + 2 recoveries); got ${logins.length}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('S3: an operation declared 401 is a refusal, never triggers re-sign-in or retry, and keeps the session valid (AC4; ADR 0001 D2)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const ok1 = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'warm' } });
+    assert(!ok1.isError, 'warm call must succeed');
+    const mark = INST.mark();
+    const runsBefore = await runsOf(INST, 'graph read-401');
+
+    const res = await mcp.client.callTool({ name: 'graph_read_401', arguments: {} });
+    assert(res.isError === true, `declared 401 must return isError: true; got ${show(res)}`);
+    assert(textOf(res).includes('needs-approval'), `must name declared code needs-approval; got ${show(textOf(res))}`);
+    assert((await runsOf(INST, 'graph read-401')) === runsBefore + 1, 'declared 401 must run once, never retried');
+
+    const ok2 = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'still-signed-in' } });
+    assert(!ok2.isError, 'kept session must still work after declared 401');
+    const logins = INST.since(mark).filter((r) => r.path === '/api/auth/login-user');
+    assert(logins.length === 0, `declared 401 must not trigger any re-sign-in; got ${logins.length}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('S4: configuration shares CLI env and home settings: TAPESTRY_PROFILE + config.json and TAPESTRY_SECRET_KEY (AC4; ADR 0001 D2)', async () => {
+  // Profile + config.json with default instance
+  const home = newHome();
+  fs.mkdirSync(path.join(home, 'keys'), { recursive: true, mode: 0o700 });
+  const profKey = path.join(home, 'keys', 'reader');
+  fs.writeFileSync(profKey, `${ADMIN.nsec}${NL}`, { mode: 0o600 });
+  fs.chmodSync(profKey, 0o600);
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({
+    instance: INST.url,
+    profiles: { reader: { keyFile: 'keys/reader' } },
+  }), { mode: 0o600 });
+
+  const mcp1 = await connectMcp({ TAPESTRY_HOME: home, TAPESTRY_PROFILE: 'reader' });
+  try {
+    const res = await mcp1.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'via-profile' } });
+    assert(!res.isError, `profile config call must succeed; got ${show(res)}`);
+    const body = json(textOf(res));
+    assert(body && body.data && body.data.pubkey === ADMIN.pubkey, `must sign in as profile key; got ${show(body)}`);
+  } finally {
+    await mcp1.close();
+  }
+
+  // TAPESTRY_SECRET_KEY directly (no key file)
+  const home2 = newHome();
+  const mcp2 = await connectMcp({ TAPESTRY_HOME: home2, TAPESTRY_INSTANCE: INST.url, TAPESTRY_SECRET_KEY: ADMIN.nsec });
+  try {
+    const res = await mcp2.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'via-env-secret' } });
+    assert(!res.isError, `TAPESTRY_SECRET_KEY call must succeed; got ${show(res)}`);
+    for (const f of filesUnder(home2)) {
+      assert(!holdsSecret(fs.readFileSync(f, 'utf8')), `home file ${f} must never store secret key`);
+    }
+  } finally {
+    await mcp2.close();
+  }
+});
+
+test('S5: invalid local configuration stops the server at start with a plain error on stderr and non-zero exit (AC4)', async () => {
+  const looseKey = keyFile(ADMIN, 0o644);
+  const cases = [
+    ['missing instance', { TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE }, /instance/i],
+    ['missing key', { TAPESTRY_HOME: newHome(), TAPESTRY_INSTANCE: INST.url }, /key/i],
+    ['loose key file', { TAPESTRY_HOME: newHome(), TAPESTRY_INSTANCE: INST.url, TAPESTRY_KEY_FILE: looseKey }, /chmod 600|other users/i],
+    ['plain http non-loopback', { TAPESTRY_HOME: newHome(), TAPESTRY_INSTANCE: 'http://tapestry.example.com', TAPESTRY_KEY_FILE: ADMIN_KEY_FILE }, /https/i],
+  ];
+  const mark = INST.mark();
+  for (const [label, env, pattern] of cases) {
+    const r = await spawnRawMcp(env);
+    assert(r.code !== 0, `${label}: expected non-zero exit; got ${r.code}`);
+    assert(r.stdout.trim() === '', `${label}: must write nothing to stdout; got ${show(r.stdout)}`);
+    assert(pattern.test(r.stderr), `${label}: stderr must match ${pattern}; got ${show(r.stderr)}`);
+    assert(!holdsSecret(r.stderr), `${label}: stderr must never leak a secret`);
+  }
+  assert(INST.since(mark).length === 0, 'invalid startup config must send zero requests to the instance');
+});
+
+test('S6: a stranger key (neither owner nor admin) fails cleanly without leaking any secret (AC4)', async () => {
+  mustExist(BIN, `${ADR} Implementation notes`);
+  let failed = false;
+  let msg = '';
+  let mcp = null;
+  try {
+    mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: STRANGER_KEY_FILE });
+    await mcp.client.listTools();
+  } catch (e) {
+    failed = true;
+    msg = `${String(e && e.message ? e.message : e)}\n${mcp ? mcp.stderr() : ''}`;
+  } finally {
+    if (mcp) await mcp.close();
+  }
+  assert(failed, 'stranger key connection or tools/list must fail');
+  assert(/neither|owner|admin|not allowed|403|closed/i.test(msg), `stranger error must explain access refusal; got ${show(msg)}`);
+  assert(!holdsSecret(msg), 'stranger error must never leak secret');
+});
+
+// ── N: Instructions generated from SKILL.md (AC5; ADR 0001) ─────────────────────────────────────────────────────
+
+test('N1: MCP instructions carry answering rules and match SKILL.md jobs table mapped to offered tool names (AC5)', async () => {
+  const skillText = fs.readFileSync(SKILL, 'utf8');
+  const jobs = parseSkillJobs(skillText);
+  assert(jobs.length >= 6, `SKILL.md jobs table must have rows; got ${jobs.length}`);
+
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: REAL.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const instructions = mcp.client.getInstructions();
+    assert(typeof instructions === 'string' && instructions.length > 100, `server must send MCP instructions; got ${show(instructions)}`);
+    const { tools } = await mcp.client.listTools();
+    const offered = new Set(tools.map((t) => t.name));
+
+    // General answering rules required by Story 1 AC5
+    assert(/graph_walk/.test(instructions) && /follow/i.test(instructions), 'instructions must say to follow links with graph_walk before answering');
+    assert(/not in the graph|not found/i.test(instructions) && /search/i.test(instructions) && /walk/i.test(instructions),
+      'instructions must say something is not in the graph only after a search and a walk found nothing');
+    assert(/one call/i.test(instructions) && /many/i.test(instructions),
+      'instructions must prefer one call returning many nodes to many calls returning one');
+
+    // Every offered tool in SKILL.md's jobs table must appear in instructions under its job
+    let checkedOffered = 0;
+    for (const { job, ops } of jobs) {
+      const offeredInJob = ops.map((o) => toolName(o.group, o.name)).filter((n) => offered.has(n));
+      const unofferedInJob = ops.map((o) => toolName(o.group, o.name)).filter((n) => !offered.has(n));
+      if (offeredInJob.length > 0) {
+        assert(instructions.includes(job), `instructions must include job "${job}"`);
+        const jobLine = instructions.split(NL).find((l) => l.startsWith(`| ${job} |`));
+        assert(jobLine, `instructions must carry a jobs table row for "${job}"`);
+        for (const t of offeredInJob) {
+          assert(jobLine.includes(`\`${t}\``), `instructions row for "${job}" must list offered tool \`${t}\``);
+          checkedOffered++;
+        }
+        for (const t of unofferedInJob) {
+          assert(!jobLine.includes(`\`${t}\``), `instructions row for "${job}" must NOT list unoffered tool \`${t}\``);
+        }
+      } else {
+        const jobLine = instructions.split(NL).find((l) => l.startsWith(`| ${job} |`));
+        assert(!jobLine, `instructions jobs table must not list empty/unoffered job "${job}"`);
+      }
+    }
+    assert(checkedOffered === 44, `every one of the 44 offered real-catalog reads must appear in instructions; got ${checkedOffered}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('N2: instructions are generated at run time from SKILL.md, not hand-copied into clients/mcp (AC5; ADR 0001 D1)', () => {
+  const codeFiles = filesUnder(MCP_DIR).filter((f) => /\.(js|mjs|cjs)$/.test(f));
+  assert(codeFiles.length >= 2, `clients/mcp must contain JS source files; found ${codeFiles.length}`);
+  const sampleReadOps = [
+    'list-concepts', 'list_concepts',
+    'describe-tapestry', 'describe_tapestry',
+    'list-validation-nodes', 'list_validation_nodes',
+    'describe-stored-json', 'describe_stored_json',
+    'check-brain', 'check_brain',
+  ];
+  for (const f of codeFiles) {
+    const src = fs.readFileSync(f, 'utf8');
+    for (const token of sampleReadOps) {
+      assert(!src.includes(token), `${path.relative(ROOT, f)} must not hardcode read operation '${token}' (generate from SKILL.md and the instance list)`);
+    }
+  }
+});
+
+// ── P: Package, bin, Docker isolation, CI, README, CLI export (AC6, AC7) ────────────────────────────────────────
+
+test('P1: clients/mcp/package.json pins exact SDK v2 versions, ESM, Node >=20, AGPL-3.0, private, with lockfile (AC7)', () => {
+  mustExist(PKG, `${ADR} Implementation notes`);
+  const pkg = JSON.parse(fs.readFileSync(PKG, 'utf8'));
+  assert(pkg.name === 'tapestry-operations-mcp', `name must be tapestry-operations-mcp; got ${show(pkg.name)}`);
+  assert(pkg.private === true, `private must be true; got ${show(pkg.private)}`);
+  assert(pkg.license === 'AGPL-3.0', `license must be AGPL-3.0; got ${show(pkg.license)}`);
+  assert(pkg.type === 'module', `type must be module; got ${show(pkg.type)}`);
+  assert(pkg.engines && pkg.engines.node === '>=20', `engines.node must be >=20; got ${show(pkg.engines)}`);
+  assert(pkg.bin && String(pkg.bin['tapestry-mcp']).replace(/^\.\//, '') === 'bin/tapestry-mcp.js',
+    `bin['tapestry-mcp'] must be bin/tapestry-mcp.js; got ${show(pkg.bin)}`);
+  assert(pkg.dependencies && pkg.dependencies['@modelcontextprotocol/server'] === '2.6.0',
+    `@modelcontextprotocol/server must be pinned to 2.6.0; got ${show(pkg.dependencies)}`);
+  assert(pkg.devDependencies && pkg.devDependencies['@modelcontextprotocol/client'] === '2.6.0',
+    `@modelcontextprotocol/client must be pinned to 2.6.0 in devDependencies; got ${show(pkg.devDependencies)}`);
+  mustExist(LOCK, `${ADR} Implementation notes`);
+});
+
+test('P2: clients/mcp/bin/tapestry-mcp.js has a node shebang and is executable (AC7)', () => {
+  mustExist(BIN, `${ADR} Implementation notes`);
+  assert(fs.readFileSync(BIN, 'utf8').split(NL)[0] === '#!/usr/bin/env node', 'first line must be #!/usr/bin/env node');
+  assert((fs.statSync(BIN).mode & 0o111) !== 0, 'bin/tapestry-mcp.js must be executable');
+});
+
+test('P3: clients/mcp stays out of the Docker image, server code and root package.json (AC7)', () => {
+  const lines = fs.readFileSync(DOCKERIGNORE, 'utf8').split(NL).map((l) => l.trim());
+  assert(lines.includes('clients/'), '.dockerignore must list clients/');
+  const serverFiles = [...filesUnder(path.join(ROOT, 'src')), ...filesUnder(path.join(ROOT, 'bin'))].filter((f) => f.endsWith('.js'));
+  assert(serverFiles.length > 50, `scanned src/ and bin/; found ${serverFiles.length}`);
+  const loads = serverFiles.filter((f) => /clients\/mcp/.test(fs.readFileSync(f, 'utf8')));
+  assert(loads.length === 0, `server code must not load clients/mcp; found ${show(loads.map((f) => path.relative(ROOT, f)))}`);
+  const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const allRootDeps = { ...(rootPkg.dependencies || {}), ...(rootPkg.devDependencies || {}) };
+  const mcpInRoot = Object.keys(allRootDeps).filter((k) => k.startsWith('@modelcontextprotocol/'));
+  assert(mcpInRoot.length === 0, `root package.json must not depend on @modelcontextprotocol/*; found ${show(mcpInRoot)}`);
+});
+
+test('P4: CI workflow (.github/workflows/test.yml) installs clients/mcp dependencies before npm test (AC7; ADR 0001 Option 2B)', () => {
+  const wf = fs.readFileSync(WORKFLOW, 'utf8');
+  const mcpCi = wf.indexOf('clients/mcp');
+  const npmTest = wf.indexOf('run: npm test');
+  assert(mcpCi >= 0 && npmTest >= 0 && mcpCi < npmTest,
+    '.github/workflows/test.yml must install clients/mcp dependencies before running npm test');
+});
+
+test('P5: clients/mcp/README.md covers install, stdio setup, configuration, never-offered ops and the read-only stopgap (AC7)', () => {
+  mustExist(README, `${ADR} Implementation notes`);
+  const text = fs.readFileSync(README, 'utf8');
+  for (const re of [/npm ci/, /stdio/i, /TAPESTRY_INSTANCE/, /TAPESTRY_HOME/, /TAPESTRY_PROFILE/, /lifecycle/i, /owner-only/i, /stopgap|read-only/i]) {
+    assert(re.test(text), `clients/mcp/README.md must cover ${re}`);
+  }
+});
+
+test('P6: clients/cli/src/main.js exports context for reuse by clients/mcp (AC6; ADR 0001 D2)', () => {
+  const cliMain = require(CLI_MAIN);
+  assert(typeof cliMain.context === 'function', 'clients/cli/src/main.js must export context(io, env, home, g)');
+  const home = newHome();
+  const ctx = cliMain.context({ err: () => {} }, { TAPESTRY_INSTANCE: INST.url, TAPESTRY_KEY_FILE: ADMIN_KEY_FILE }, home, {});
+  assert(ctx && ctx.origin === INST.url, `context.origin must match TAPESTRY_INSTANCE; got ${show(ctx && ctx.origin)}`);
+  assert(ctx.identity && ctx.identity.pubkey === ADMIN.pubkey, `context.identity.pubkey must match key; got ${show(ctx && ctx.identity)}`);
+  assert(ctx.home === home && ctx.http && typeof ctx.http.timeout === 'number', `context must hold home and http; got ${show(ctx)}`);
+});
+
+// ── A: Audit over all requests recorded by the test instances (AC4) ─────────────────────────────────────────────
+
+test('A1: across this suite, the MCP server reached instances only through sign-in and /api/tapestry/, using CLI User-Agent (AC4)', () => {
+  const all = [INST, INST2, REAL].flatMap((i) => i.requests());
+  assert(all.length >= 20, `suite must have reached test instances; got ${all.length} requests`);
+  const allowed = (x) => (x.method === 'POST' && SIGN_IN.includes(x.path)) || x.path.startsWith('/api/tapestry/');
+  const other = all.filter((x) => !allowed(x));
+  assert(other.length === 0, `only sign-in and /api/tapestry/ allowed; also reached ${show([...new Set(other.map((x) => `${x.method} ${x.path}`))])}`);
+  const agents = [...new Set(all.map((x) => x.headers['user-agent']))];
+  assert(agents.every((u) => /^tapestry-operations-cli\/\S+/.test(u || '')),
+    `every request goes through the CLI library (User-Agent tapestry-operations-cli/<version>); got ${show(agents)}`);
+});
+
+test('A2: only kind-22242 sign-in events went to login-user, no other request carried a signature, and no secret leaked (AC4)', () => {
+  const all = [INST, INST2, REAL].flatMap((i) => i.requests());
+  const withEvent = all.filter((x) => x.body && typeof x.body === 'object' && x.body.event);
+  assert(withEvent.length >= 5, `suite must have signed in several times; got ${withEvent.length}`);
+  for (const x of withEvent) {
+    assert(x.path === '/api/auth/login-user' && x.body.event.kind === 22242,
+      `unexpected signed event at ${x.method} ${x.path}, kind ${x.body.event.kind}`);
+  }
+  const sigs = all.filter((x) => /"sig"\s*:/.test(JSON.stringify(x.body || {})) && x.path !== '/api/auth/login-user');
+  assert(sigs.length === 0, `no non-login request may carry a signature; found ${show(sigs.map((x) => x.path))}`);
+  const leaked = all.filter((x) => holdsSecret(JSON.stringify(x)));
+  assert(leaked.length === 0, `no request may carry a secret key; found ${show(leaked.map((x) => `${x.method} ${x.path}`))}`);
+});
+
+test('A3: clients/mcp code opens no relay connection: no WebSocket, relay, pool or NIP-46 module (AC4)', () => {
+  const files = filesUnder(MCP_DIR).filter((f) => /\.(js|mjs|cjs)$/.test(f));
+  assert(files.length >= 2, `clients/mcp must contain JS files; found ${files.length}`);
+  const re = /(?:require|from)\s*\(?['"](ws|websocket|websocket-polyfill)['"]|nostr-tools\/(relay|pool|nip46|abstract-relay|abstract-pool)|\bWebSocket\b/;
+  const opening = files.filter((f) => re.test(fs.readFileSync(f, 'utf8')));
+  assert(opening.length === 0, `MCP server must never talk to a relay; found ${show(opening.map((f) => path.relative(ROOT, f)))}`);
+});
+
+// ── Runner ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+async function run() {
+  console.log(`${NL}=== mcp-server ===`);
+  let pass = 0;
+  let fail = 0;
+  const failures = [];
+  try {
+    try {
+      await setup();
+    } catch (err) {
+      console.log(`  FAIL  setup: ${err.message}`);
+      return { pass: 0, fail: tests.length, failures: tests.map(([name]) => ({ name, message: `setup failed: ${err.message}` })), skipped: 0 };
+    }
+    for (const [name, fn] of tests) {
+      try {
+        await fn();
+        console.log(`  PASS  ${name}`);
+        pass++;
+      } catch (err) {
+        console.log(`  FAIL  ${name}${NL}        ${err.message}`);
+        failures.push({ name, message: err.message });
+        fail++;
+      }
+    }
+  } finally {
+    for (const c of activeClients) { try { await c.close(); } catch { /* best effort */ } }
+    for (const p of children) { try { p.kill('SIGKILL'); } catch { /* gone */ } }
+    for (const t of temps) { try { fs.rmSync(t, { recursive: true, force: true }); } catch { /* best effort */ } }
+  }
+  console.log(`${NL}mcp-server: ${pass} passed, ${fail} failed, 0 skipped`);
+  return { pass, fail, failures, skipped: 0 };
+}
+
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };
