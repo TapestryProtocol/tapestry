@@ -15,7 +15,7 @@ const check = (what, ok, got) => { if (!ok) failed++; console.log(`${ok ? 'pass'
 const ask = async (path, body) => (await fetch(`${API}/${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
 const op = async (name, body) => { const r = await ask(`tapestry/${name}`, body); check(name, r.success === true, r); return r.data; };
 const rows = async (cypher) => (await ask('neo4j/query', { cypher })).data;
-const LOCAL = /^local#5\d{5}$/;
+const LOCAL = /^local#7\d{5}$/;
 
 (async () => {
   const pot = (await op('graph/create-concept', { name: 'teapot' })).concept;
@@ -28,7 +28,7 @@ const LOCAL = /^local#5\d{5}$/;
   await op('graph/add-property', { concept: pot.conceptHeader, name: 'glaze', type: 'string' });
   const batch = await op('graph/batch', { steps: [{ op: 'create-element', as: 'kyusu', inputs: { concept: pot.conceptHeader, name: 'Kyusu' } }, { op: 'add-relationship', inputs: { from: { ref: 'kyusu' }, to: betty, type: 'POURS_BETTER_THAN' } }] });
   const made = [...Object.values(pot.nodes), betty, gong, type, set];
-  check(`every key is local's: ${made.join(' ')}`, made.every((k) => LOCAL.test(k)) && /local#5\d{5}/.test(JSON.stringify(batch)), made);
+  check(`every key is local's: ${made.join(' ')}`, made.every((k) => LOCAL.test(k)) && /local#7\d{5}/.test(JSON.stringify(batch)), made);
 
   const seen = await op(`graph/describe-node?node=${encodeURIComponent(betty)}`);
   check('a node is read by its number', JSON.stringify(seen).includes('Brown Betty'), seen);

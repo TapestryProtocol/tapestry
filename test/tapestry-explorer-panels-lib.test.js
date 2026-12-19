@@ -135,10 +135,10 @@ test('LP-L4: listRowAddress replaces last step of trail, preserves tab when supp
   );
   assert(urlRelToConcept === `/explorer/concept/${dog}`, `concept from concepts drops single concepts route step: ${urlRelToConcept}`);
 
-  const rel = P.listRowAddress({ target: { relationship: { type: 'HAS_ELEMENT', from: 'local#500001', to: 'dogs#100100' } } }, {}, null);
-  assert(rel === '/explorer/relationship/HAS_ELEMENT/local%23500001/dogs%23100100', `a weft node's # is written %23: ${rel}`);
-  const node = P.listRowAddress({ target: { node: 'local#500001' } }, {}, null);
-  assert(node === '/explorer/node/local%23500001', `and in a node's address: ${node}`);
+  const rel = P.listRowAddress({ target: { relationship: { type: 'HAS_ELEMENT', from: 'local#700001', to: 'dogs#100100' } } }, {}, null);
+  assert(rel === '/explorer/relationship/HAS_ELEMENT/local%23700001/dogs%23100100', `a weft node's # is written %23: ${rel}`);
+  const node = P.listRowAddress({ target: { node: 'local#700001' } }, {}, null);
+  assert(node === '/explorer/node/local%23700001', `and in a node's address: ${node}`);
 });
 
 test('LP-L5: panelLayoutMode docks when work column keeps >= 640 px beside panels and floats below 640 px', () => {

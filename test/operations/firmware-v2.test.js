@@ -439,9 +439,9 @@ function shelf() {
 test('FV23 every key is a number, and what is made here is numbered in local', () => {
   const s = shelf();
   assert(odd(s.state).length === 0, show(odd(s.state)));
-  assert([s.concept.conceptHeader, ...Object.values(s.concept.nodes), s.a, s.b].every((k) => /^local#5000\d\d$/.test(k)), show([s.concept, s.a, s.b]));
+  assert([s.concept.conceptHeader, ...Object.values(s.concept.nodes), s.a, s.b].every((k) => /^local#7000\d\d$/.test(k)), show([s.concept, s.a, s.b]));
   const numbers = s.state.nodes.map((n) => n.props.tapestryKey).filter((k) => k.startsWith('local#')).map((k) => Number(k.slice(6))).sort((a, b) => a - b);
-  assert(numbers[0] === 500000 && numbers.at(-1) === 500000 + numbers.length - 1, `in a row from 500000: ${show(numbers)}`);
+  assert(numbers[0] === 700000 && numbers.at(-1) === 700000 + numbers.length - 1, `in a row from 700000: ${show(numbers)}`);
   assert(s.state.nodes.filter((n) => n.labels.includes('NostrEventTag')).every((n) => n.props.tapestryKey.startsWith('tag#')), 'tags');
 });
 
@@ -451,10 +451,13 @@ test("FV24 a deleted node's number is never given again, and local keeps out of 
   F.data(a, 'gone');
   const key = F.data(a, 'next').element.tapestryKey;
   assert(!s.state.nodes.some((n) => n.props.tapestryKey === key) && key !== s.b, key);
-  const five = DOGS.replace('weft dogs 1', 'weft cats 1').replace(/([ ])1000(\d\d)/g, '$15000$2');
-  const b = v2(seeded().state, [load('cats', five), at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' })]);
+  const seven = DOGS.replace('weft dogs 1', 'weft cats 1').replace(/([ ])1000(\d\d)/g, '$17000$2');
+  const b = v2(seeded().state, [load('cats', seven), at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' })]);
   F.data(b, 'cats');
-  assert(F.data(b, 'lamp').concept.conceptHeader === 'local#600000', F.data(b, 'lamp').concept.conceptHeader);
+  const ops = v2(seeded().state, [load('ops', seven.replace('weft cats 1', 'weft ops 1').replace(/([ ])7000(\d\d)/g, '$15000$2')), at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' })]);
+  F.data(ops, 'ops');
+  assert(F.data(ops, 'lamp').concept.conceptHeader === 'local#700000', `a weft in block 5 doesn't move it: ${F.data(ops, 'lamp').concept.conceptHeader}`);
+  assert(F.data(b, 'lamp').concept.conceptHeader === 'local#800000', F.data(b, 'lamp').concept.conceptHeader);
 });
 
 test('FV25 export-local: a tight weft, the same bytes again, and a next version that only adds', async () => {
@@ -499,7 +502,7 @@ test('FV27 local.weft loads where nothing was made yet, and numbering goes on af
   assert(seen.tight === true && seen.nodes === nodes && seen.triples === triples, show(seen));
   F.data(a, 'local');
   assert(F.data(a, 'back').text === text && F.data(a, 'back').changed === false, 'byte for byte');
-  assert(F.data(a, 'cup').concept.conceptHeader === `local#${500000 + nodes}` && F.data(a, 'wire').tight === true, F.data(a, 'cup').concept.conceptHeader);
+  assert(F.data(a, 'cup').concept.conceptHeader === `local#${700000 + nodes}` && F.data(a, 'wire').tight === true, F.data(a, 'cup').concept.conceptHeader);
   const b = v2(lamp().state, [load('taken', text)]);
   F.refused(b, 'taken', 409, 'reserved-name');
   F.refused(v2(seeded().state, [load('tag', DOGS.replace('weft dogs 1', 'weft tag 1'))]), 'tag', 409, 'reserved-name');

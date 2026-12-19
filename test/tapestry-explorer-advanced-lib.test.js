@@ -213,7 +213,7 @@ test('AL8: rawRows keeps the read\'s order and gives each row its name, its text
   }
   const addr = [[`https://home.tapestry.example`, `https://home.tapestry.example/explorer/node/${K.rover}`], [`https://home.tapestry.example/`, `https://home.tapestry.example/explorer/node/${K.rover}`]];
   for (const [o, want] of addr) if (M.shortAddress(o, K.rover) !== want) wrong.push(`shortAddress(${show(o)}) is ${show(M.shortAddress(o, K.rover))}, want ${show(want)}`);
-  if (M.shortAddress('https://home.tapestry.example', 'local#500000') !== 'https://home.tapestry.example/explorer/node/local%23500000') wrong.push('a weft node\'s # is written %23 in its short address');
+  if (M.shortAddress('https://home.tapestry.example', 'local#700000') !== 'https://home.tapestry.example/explorer/node/local%23700000') wrong.push('a weft node\'s # is written %23 in its short address');
   assert(wrong.length === 0, `AL8: ${wrong.join('; ')} (${ADR} Decision 4: "A long value"; item 1, "Address of this node")`);
 });
 

@@ -30,10 +30,10 @@ A node's tapestryKey is its number. No node this app makes through its operation
 |---|---|
 | `99004` | A warp node |
 | `nostr#200000`, `dogs#100100` | A loaded weft's node |
-| `local#500000` | What is made here: a concept and its core nodes, elements, sets, properties, relationship types, imported nostr events |
+| `local#700000` | What is made here: a concept and its core nodes, elements, sets, properties, relationship types, imported nostr events |
 | `tag#1`, `change#1`, `person#1`, `card#1`, `counter#1` | The app's own bookkeeping: tag nodes, change entries, people, trust cards and the counters. They are in no weft |
 
-`local` is this instance's own weft. Everything made in the app goes into it, also when you make it inside a loaded tapestry, until there is a way to choose. It counts up from 500000, the first block no loaded weft uses, and holds 100,000 nodes. If you load a weft in that block before making anything here, `local` moves to the next free one; after the first node its block is fixed. A number is never used again, also after its node is deleted. The counters are `TapestryCounter` nodes in the graph.
+`local` is this instance's own weft. Everything made in the app goes into it, also when you make it inside a loaded tapestry, until there is a way to choose. It counts up from 700000: block 7, which fibercode's registry (`SPEC.md`, "Blocks in use") keeps for `local`, as it keeps 5 for `ops` and 6 for `app-ops`. It holds 100,000 nodes. If you load a weft in that block before making anything here, `local` moves to the next free one; after the first node its block is fixed. A number is never used again, also after its node is deleted. The counters are `TapestryCounter` nodes in the graph.
 
 ## Wefts
 
@@ -139,8 +139,7 @@ node test/fiber/local.ui.e2e.js
 - Writes that don't go through `src/operations/write.js` (imports, the older routes, the relay stream, raw Cypher) aren't refused. What they break shows under Findings.
 - Nothing but the check wire guards a weft's nodes, the strata's among them. Deleting one the app uses itself, such as `properties set` in `app`, can break making a concept, and the same version can't be loaded again to bring it back.
 - A tapestry made in the app has no `.weft` of its own: its nodes are in `local`, with everything else made here. It keeps the older Export to file, marked deprecated.
-- The trust pipeline's shell scripts and APOC files (follows, mutes, reports, score cards) still give the people and cards they make random UUIDs. They don't run on this stand-up.
-- Fibercode's own registry gives block 5 to a weft called `ops`. If that weft is loaded where `local` already counts in block 5, it is refused.
+- The trust pipeline's shell scripts and APOC files (follows, mutes, reports, score cards) still give the people and cards they make random UUIDs. They don't run on this stand-up, and must not run on any v2 graph until they give numbered keys (`person#1`, `card#1`) as the app's own writes do.
 - The Findings page's words stand in `src/lib/explorerWords.js` as `FINDINGS`; the design words file has no row for them yet.
 - A loaded weft can't be unloaded.
 - The warp's and the wefts' concepts have a header, a superset and a JSON schema, and not the five other core nodes the app gives a concept. Their Properties tab is empty. Concepts made in the app have all eight. The app refuses to add a property to one, since it has no primary property.

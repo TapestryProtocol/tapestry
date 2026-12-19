@@ -5,7 +5,7 @@
  * file.
  *
  *   start(tx)                     makes the counters in an empty graph
- *   place(tx, loaded, read)       until a first node is numbered, moves `local` to the first block from 5 that no loaded
+ *   place(tx, loaded, read)       until a first node is numbered, moves `local` to the first block from 7 that no loaded
  *                                 weft uses. After that its block never changes
  *   pass(tx, number)              has `local` count from past `number`, after a local.weft was loaded
  *   reserve(tx, n)                the next n keys of `local`, taken: import file names its nodes before it makes them
