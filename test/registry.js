@@ -253,6 +253,7 @@ const suites = [
   { file: 'add-node-as-element-restore.test.js' },
   { file: 'concept-count-canonical.test.js' },
   { file: 'summaries-element-count.test.js' },
+  { file: 'audit-elements-walk-down.test.js' },
   { file: 'dlist-curation-tl-panel.test.js' },
   { file: 'dlist-curation-header-endpoint.test.js' },
   { file: 'dlist-curation-panel.test.js' },
