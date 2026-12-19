@@ -35,7 +35,7 @@ const KEEP_PROPERTIES = Object.freeze(['aTag', 'content', 'name', 'pubkey', 'slu
 /** Dropped silently: lifted into the record (uuid, kind), a letter's, an install's, or this instance's own. */
 const DROP_PROPERTIES = Object.freeze(['uuid', 'kind', 'id', 'created_at', 'sentTo', 'sentIds', 'cameFrom', 'installed', 'tapestryKey', 'tapestryJsonUpdatedAt']);
 const DROP_LABELS = Object.freeze(['NostrEvent', 'TapestryNode']);
-const KEY_LINK = /tapestry:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/g;
+const KEY_LINK = /tapestry:((?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-])))/g;
 const BECH32 = /\b(?:npub1|nprofile1|naddr1|nevent1)[02-9ac-hj-np-z]{6,}/g;
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);

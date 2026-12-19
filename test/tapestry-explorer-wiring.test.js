@@ -140,6 +140,8 @@ const ADDRESSES = [
   '/api/tapestry/graph/list-nodes', '/api/tapestry/graph/list-labels',
   // Story tapestry-explorer-read #7 (ADR tapestry-explorer-read/0007 Decisions 2 and 3): the Elements table's marks.
   '/api/tapestry/graph/check-elements',
+  // The Findings page (ADR fibercode-v2/0001).
+  '/api/tapestry/rules/check-wire',
   // Story tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001 Decision 1): the graph picture read.
   '/api/tapestry/graph/picture',
   // Story tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002 Decision 1): a word's Relationships tab read.

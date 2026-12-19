@@ -14,6 +14,7 @@ import WordOverview from './WordOverview';
 import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
+import FindingsPage from './FindingsPage';
 import RelationshipPage from './RelationshipPage';
 import SearchResultsPage from './SearchResultsPage';
 
@@ -27,6 +28,7 @@ import SearchResultsPage from './SearchResultsPage';
  *   /explorer/concepts                 the Concepts page: K1's head and the Concepts table
  *   /explorer/nodes                    the Nodes page: K1's head and the Nodes table
  *   /explorer/picture                  the Picture page: K1's head and the whole graph's picture
+ *   /explorer/findings                 the Findings page: where the graph breaks the firmware's rules
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and
  *                                      /relationships open its tables
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
@@ -86,6 +88,7 @@ const explorerRoutes = [
   },
   { path: 'nodes', element: <NodesPage /> },
   { path: 'picture', element: <PicturePage /> },
+  { path: 'findings', element: <FindingsPage /> },
   { path: 'search', element: <SearchResultsPage /> },
   { path: 'relationship/:type/:from/:to', element: <RelationshipPage /> },
   { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },

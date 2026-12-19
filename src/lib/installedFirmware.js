@@ -176,6 +176,23 @@ RETURN e.uuid AS address, e.pubkey AS author, e.name AS name, t.value AS json`;
 const LIST = (TAG) => `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid})-[:${TAG}]->(t:NostrEventTag {type: 'json'})
 RETURN t.value AS json, n.installed AS installed`;
 
+/** Whether this instance runs firmware v2, seeded by lifecycle seed-warp (ADR fibercode-v2/0001). */
+function isV2() {
+  return process.env.TAPESTRY_FIRMWARE === 'v2';
+}
+
+/**
+ * Firmware v2's list: the nodes and links seed-warp marked, the warp's and its wefts' alike. There is no
+ * installed-firmware node, which is nothing a warp or a weft holds. → a list as listOf gives it, or null when nothing is marked.
+ */
+async function warpListOf(read) {
+  const nodes = await read('MATCH (n:TapestryNode) WHERE n.warp IS NOT NULL OR n.weft IS NOT NULL RETURN n.uuid AS uuid, n.warp AS warp ORDER BY uuid', {});
+  const ofWarp = nodes.find((n) => typeof n.warp === 'string');
+  if (!ofWarp) return null;
+  const links = await read('MATCH (a:TapestryNode)-[r]->(b:TapestryNode) WHERE r.warp IS NOT NULL OR r.weft IS NOT NULL RETURN a.uuid AS from, type(r) AS type, b.uuid AS to', {});
+  return deepFreeze({ source: 'seed-warp', version: `v2 (${ofWarp.warp.slice(0, 12)})`, at: null, nodes: nodes.map((n) => n.uuid), relationships: links.map((l) => ({ from: l.from, type: l.type, to: l.to })), kept: [] });
+}
+
 function assistant() {
   const { getOwnerAssistantPubkey } = require('../utils/assistantKeys');
   return getOwnerAssistantPubkey() || null;
@@ -298,11 +315,12 @@ async function load(read, at, gen) {
   const listAddress = installedGraphAddress(ta);
   const TAG = kernelAlias('HAS_TAG');
   const rows = await read(ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle });
-  const listRows = await read(LIST(TAG), { uuid: listAddress });
+  const warpList = isV2() ? await warpListOf(read) : null;
+  const listRows = warpList ? [] : await read(LIST(TAG), { uuid: listAddress });
   // F3, the rulebook (story graph-operations-first-slice #111).
   const ruleRows = await read(RULE_ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle: addressOf(ta, 'graph-rule') });
   const problems = [];
-  const found = listOf(listRows[0] || null, listAddress);
+  const found = warpList ? { list: warpList } : listOf(listRows[0] || null, listAddress);
   if (found.problem) problems.push(found.problem);
   const list = found.list || NO_LIST;
   const listed = found.list ? new Set(found.list.nodes) : null;
@@ -631,5 +649,5 @@ function unlisted() {
 
 module.exports = {
   KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, typeAddress, conceptAddress, installed, problems, concepts, basis,
-  graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, madeRelationship, madeReference, madeInto, listAddress, unlisted,
+  graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, madeRelationship, madeReference, madeInto, listAddress, unlisted, isV2,
 };

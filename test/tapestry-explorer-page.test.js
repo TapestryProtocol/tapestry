@@ -1367,8 +1367,9 @@ test('P12: the owner\'s page opens on the Concepts table at /explorer/concepts; 
     assert(pos.every((v, i) => v >= 0 && (i === 0 || v > pos[i - 1])), `P12: the main area reads, in order, ${show([w.K1.kind, w.K1.title, tabConcepts, tabNodes, tabPicture, w.CP1, ...w.X86, 'the rows'])} (story, The Concepts table; P1 and B5; the tabs under the title); positions ${show(pos)} in ${show(t)}`);
     const afterTitle = order[placeOf(main, order, w.K1.title).last + 1];
     assert(placeOf(main, order, tabConcepts).first === placeOf(main, order, w.K1.title).last + 1, `P12: no sentence stands under "${w.K1.title}" (K1: none): the tabs come next (ADR tapestry-explorer-nodes/0001 Decision 7); after it comes ${show(afterTitle && afterTitle.text)}`);
-    const afterTabs = order[placeOf(main, order, tabPicture).last + 1];
-    assert(placeOf(main, order, w.CP1).first === placeOf(main, order, tabPicture).last + 1, `P12: CP1 comes right after the tabs; after "${tabPicture}" comes ${show(afterTabs && afterTabs.text)}`);
+    // The last tab is Findings (ADR fibercode-v2/0001).
+    const afterTabs = order[placeOf(main, order, 'Findings').last + 1];
+    assert(placeOf(main, order, 'Findings').first === placeOf(main, order, tabPicture).last + 1 && placeOf(main, order, w.CP1).first === placeOf(main, order, 'Findings').last + 1, `P12: CP1 comes right after the tabs; after "Findings" comes ${show(afterTabs && afterTabs.text)}`);
     assert(show(columnHeaders(main)) === show(w.X86), `P12: the table's column headers are ${show(w.X86)} (X86, all five since story #2); got ${show(columnHeaders(main))}`);
     const card = tableCard(tree);
     assert(card, `P12: the table stands in one card under the page head: an element inside the main region, holding the table, and holding neither the h1 "${w.K1.title}" nor the kind line (story, "then one card"); the main region holds ${all(main, (n) => n.type === 'table' || n.props.role === 'table').length} table(s)`);
@@ -1527,7 +1528,7 @@ test('P16: while the names read is held, a role="status" element holds X85 and n
     // Story tapestry-explorer-change #15: the owner (this page's reader) also has "New concept" (CH2) in the card's head,
     // as a button, never as text in a skeleton row.
     assert(buttonsReading(main, w.CH2).length === 1, `P16: the owner's Concepts card holds one "${w.CH2}" button (CH2) while the names read; main buttons ${show(buttons(main).map((b) => vtext(b).trim()))}`);
-    const allowed = [w.K1.kind, w.K1.title, ...w.X172, w.CP1, w.CH2, w.X85, ...w.X86];
+    const allowed = [w.K1.kind, w.K1.title, ...w.X172, 'Findings', w.CP1, w.CH2, w.X85, ...w.X86];
     const allowedEls = new Set(visibleAll(main, (n) => allowed.includes(vtext(n).trim())));
     const heard = visibleStrings(main).filter((l) => !l.within.some((el) => allowedEls.has(el))).map((l) => l.text);
     assert(heard.length === 0, `P16: the skeleton rows hold no text a screen reader reads: while the names read, the main area reads only the page head, CP1, "New concept" (CH2), X85 and the column headings; it also reads ${show(heard)}`);

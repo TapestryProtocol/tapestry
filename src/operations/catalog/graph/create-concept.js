@@ -115,7 +115,7 @@ module.exports = {
       throw refusal(K.KEY_IN_USE.code, held.message, { holder: K.holderOf(held) });
     }
 
-    const supersets = await K.supersetsOf(read, K.FIRMWARE_SLUGS);
+    const supersets = await K.supersetsOf(read, K.firmwareSlugs());
     const d = await K.freeD(read, given.name, ta);
     if (!d) {
       const { refusal } = require('../../refusal');

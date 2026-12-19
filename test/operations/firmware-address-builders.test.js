@@ -73,6 +73,7 @@ const OTHERS = Object.freeze([
   'src/api/dlists/itemCounts.js',
   'src/api/normalize/helpers.js',
   'src/api/normalize/index.js',
+  'src/firmware/v2/target.js', // builds v2's own nodes before any firmware is installed
   'src/lib/conceptHeaderCopy.js',
   'src/lib/duty-menu/index.js',
   'src/lib/self-map/index.js',

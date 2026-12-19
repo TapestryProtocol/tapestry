@@ -1,0 +1,139 @@
+'use strict';
+/**
+ * What lifecycle seed-warp writes for a warp and its wefts woven together (./fibercode.js): each of their nodes as a node
+ * of the app's, and each triple as a link.
+ *
+ *   buildTarget({ woven, ta })  { nodes: [{ key, weft, uuid, kind, labels, contents, tags }],
+ *                               links: [{ from, type, to, weft }] }, from and to being keys, weft the file's name or null
+ *   CONTENTS                    the node properties that hold a node's contents, word for word
+ *
+ * A node's tapestryKey is its key in the whole concept graph ("99004", "brainstorm#100000"), and its contents are its
+ * properties, so lifecycle export-warp can write the files back out of the graph. What kind of node it is comes from the triples alone. The rest is what the app needs and
+ * the files don't hold: an address under the instance's assistant, labels, and tags with a JSON body. That JSON is the
+ * app's default form for such a node, not firmware content.
+ */
+
+const dtag = require('../../lib/dtag');
+const CN = require('../../lib/conceptNames');
+
+const CONTENTS = Object.freeze(['alias', 'layer', 'name', 'plural', 'slug', 'sym', 'url', 'verb']);
+/** The warp's keys for what this file reads the structure by: the same numbers rules.dl names. */
+const N = Object.freeze({ RELATIONSHIP_TYPE: '99001', HAS_ELEMENT: '99004', INITIATION: '99005', VALIDATES: '99006', PROPAGATION: '99007', WORD: '99019', PROPERTY: '99022', GRAPH_RULE: '99091' });
+
+/** Who is whose superset, and which concepts' class threads reach each node. */
+function shape(nodes, triples) {
+  const out = (type) => {
+    const m = new Map();
+    for (const { a, b, c } of triples) if (b === type) m.set(a, [...(m.get(a) || []), c]);
+    return m;
+  };
+  const supersets = out(N.INITIATION);
+  const intensions = out(N.VALIDATES);
+  const below = out(N.PROPAGATION);
+  const elements = out(N.HAS_ELEMENT);
+  const sets = new Set();
+  const conceptsOf = new Map([...nodes.keys()].map((n) => [n, new Set()]));
+  const directly = new Map([...nodes.keys()].map((n) => [n, new Set()]));
+  for (const [concept, [superset]] of supersets) {
+    const seen = new Set();
+    const queue = [superset];
+    while (queue.length) {
+      const s = queue.pop();
+      if (seen.has(s)) continue;
+      seen.add(s);
+      sets.add(s);
+      for (const x of elements.get(s) || []) conceptsOf.get(x).add(concept);
+      queue.push(...(below.get(s) || []));
+    }
+    for (const x of elements.get(superset) || []) directly.get(x).add(concept);
+  }
+  return { supersets, intensions, sets, conceptsOf, directly };
+}
+
+/** A concept's names. A slug in the file is the concept's address, its slug and its key; its name stays the file's. */
+function namesOf(c) {
+  const names = CN.deriveAllNames(c.name, c.plural || `${c.name}s`);
+  if (c.slug) {
+    names.oSlugs.singular = c.slug;
+    names.oKeys.singular = CN.toKeyName(c.slug.replace(/-/g, ' '));
+  }
+  return names;
+}
+
+function buildTarget({ woven, ta }) {
+  const K = require('../../operations/catalog/graph/_concepts');
+  const { KERNEL } = require('../../lib/installedFirmware');
+  const nodes = new Map(woven.nodes.map((n) => [n.key, n.contents]));
+  const weftOf = new Map(woven.nodes.map((n) => [n.key, n.weft]));
+  const { triples } = woven;
+  const of = (n) => nodes.get(n);
+  const S = shape(nodes, triples);
+  for (const [n, c] of nodes) {
+    const odd = Object.keys(c).filter((k) => !CONTENTS.includes(k) || typeof c[k] !== 'string');
+    if (odd.length) throw new Error(`node ${n} holds ${odd.join(', ')}, which the app has no property for`);
+  }
+  const alias = (n) => of(n).alias;
+  const aliases = Object.fromEntries(Object.entries({
+    INIT: 'CLASS_THREAD_INITIATION', PROP: 'CLASS_THREAD_PROPAGATION', TERM: 'CLASS_THREAD_TERMINATION', SCHEMA: 'CORE_NODE_JSON_SCHEMA',
+    PRIMARY: 'CORE_NODE_PRIMARY_PROPERTY', PROPERTIES: 'CORE_NODE_PROPERTIES', TREE: 'CORE_NODE_PROPERTY_TREE_GRAPH', CORE: 'CORE_NODE_CORE_GRAPH',
+    GRAPH: 'CORE_NODE_CONCEPT_GRAPH', MEMBER: 'PROPERTY_MEMBERSHIP', ENUM: 'PROPERTY_ENUMERATION',
+  }).map(([k, slug]) => [k, KERNEL.types.find((t) => t.slug === slug).alias]));
+
+  // The concepts, with the app's own form of a header, a superset and a JSON schema for each.
+  const concepts = new Map();
+  for (const n of S.supersets.keys()) {
+    const names = namesOf(of(n));
+    concepts.set(n, { names, slug: names.oSlugs.singular, key: names.oKeys.singular, header: `39998:${ta}:${names.oSlugs.singular}` });
+  }
+  const zOf = (slug) => `39998:${ta}:${slug}`;
+  const made = new Map(); // key → conceptNodes' node for it
+  for (const [n, c] of concepts) {
+    // requires: [] leaves an element free of fields the files don't ask for (value checks come later, with SHACL).
+    const built = K.conceptNodes({ names: c.names, d: c.slug, ta, zOf, aliases, oTags: true, requires: [] });
+    made.set(n, built.nodes.conceptHeader);
+    made.set(S.supersets.get(n)[0], built.nodes.superset);
+    for (const [i, [validated]] of S.intensions) if (validated === n) made.set(i, built.nodes.jsonSchema);
+  }
+
+  const out = [];
+  for (const [n, c] of nodes) {
+    const base = made.get(n);
+    const reached = [...S.conceptsOf.get(n)].filter((x) => x !== N.WORD);
+    const json = base ? JSON.parse(JSON.stringify(base.json)) : { word: { slug: dtag.slug(c.slug || c.name), name: c.name, title: CN.toTitleName(c.name), wordTypes: [] } };
+    json.word.name = c.name;
+    json.word.wordTypes = ['word', ...reached.map((x) => concepts.get(x).key)];
+    for (const x of reached) {
+      const key = concepts.get(x).key;
+      if (!json[key]) json[key] = { name: c.name, slug: json.word.slug };
+    }
+    if (reached.includes(N.RELATIONSHIP_TYPE)) {
+      const kernel = KERNEL.types.find((t) => t.alias === c.alias);
+      json.relationshipType = { slug: kernel ? kernel.slug : c.alias, alias: c.alias, name: c.name, category: kernel ? kernel.category : null };
+    }
+    if (reached.includes(N.PROPERTY)) json.property = { key: c.name, title: CN.toTitleName(c.name), type: 'string' };
+    if (reached.includes(N.GRAPH_RULE)) {
+      const numbered = /^R(\d+)$/.exec(c.name);
+      json.graphRule = { name: numbered ? c.name.toLowerCase() : dtag.slug(c.name), ...(numbered ? { number: Number(numbered[1]) } : {}), status: 'enforced' };
+    }
+    const labels = base ? [...base.labels] : ['ListItem'];
+    if (!base && S.sets.has(n)) labels.push('Set');
+    if (!base && reached.includes(N.PROPERTY)) labels.push('Property');
+    let tags;
+    let uuid;
+    if (base) {
+      ({ uuid } = base);
+      tags = base.tags.map((t) => (t[0] === 'json' ? ['json', JSON.stringify(json)] : t[0] === 'name' ? ['name', c.name] : t));
+    } else {
+      const d = `${dtag.slug(c.alias ? c.alias.replace(/_/g, ' ') : c.name)}-${n.replace('#', '-')}`; // the key: two nodes can share a name
+      uuid = `39999:${ta}:${d}`;
+      const direct = [...S.directly.get(n)].filter((x) => x !== N.WORD);
+      tags = [['d', d], ['name', c.name], ...(direct.length ? direct : reached).map((x) => ['z', concepts.get(x).header]), ['json', JSON.stringify(json)]];
+    }
+    out.push({ key: n, weft: weftOf.get(n), uuid, kind: base ? base.kind : 39999, labels, contents: c, tags });
+  }
+  const twice = out.filter((x, i) => out.findIndex((y) => y.uuid === x.uuid) !== i);
+  if (twice.length) throw new Error(`two nodes would share an address: ${twice.map((x) => x.uuid).join(', ')}`);
+  return { nodes: out, links: triples.map(({ a, b, c, weft }) => ({ from: a, type: alias(b), to: c, weft })) };
+}
+
+module.exports = { CONTENTS, buildTarget };

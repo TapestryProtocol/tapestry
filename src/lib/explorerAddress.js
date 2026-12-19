@@ -7,6 +7,7 @@
  *   CONCEPTS_PATH        the Concepts table: /explorer/concepts
  *   NODES_PATH           the Nodes table: /explorer/nodes
  *   PICTURE_PATH         the Picture tab: /explorer/picture
+ *   FINDINGS_PATH        the Findings tab, of the whole graph alone: /explorer/findings
  *   TABS                 a concept page's tabs, in order: overview, elements, sets, properties, core, relationships
  *   conceptPath(key, tab)  /explorer/concept/{key} for overview (or no tab), /explorer/concept/{key}/{tab} for the rest
  *   tabOf(segment)       the tab an address's last segment names: overview for none, the tab for any other entry of
@@ -22,8 +23,9 @@
  *   a concept step     c- and the concept's tapestryKey, the concept's page                 → { concept }
  *   a node step        the node's tapestryKey alone, its word page                         → { node }
  *   ~                  steps the address did not keep (X18)                                 → { cut: true }
- * A tapestryKey is a UUID, so c- never begins one, and a concept's page and its header's word page, which share a key,
- * stay two steps.
+ * A tapestryKey is a UUID, or on firmware v2 a warp node's number (99004) or a weft node's name and number
+ * (brainstorm#100000), so c- never begins one, and a concept's page and its header's word page, which share a key, stay
+ * two steps.
  *
  *   TABLE_STEPS          the table steps' words, B24's
  *   readRoute(text)      the steps, or null for no route: an absent or empty text, or one with a part of none of the forms
@@ -97,6 +99,7 @@ function conceptPicturePath(key, view = 'main', search = '') {
 const RELATIONSHIP_PATH = '/explorer/relationship';
 const NODES_PATH = '/explorer/nodes';
 const PICTURE_PATH = '/explorer/picture';
+const FINDINGS_PATH = '/explorer/findings';
 const SEARCH_PATH = '/explorer/search';
 
 function graphOf(search) {
@@ -131,9 +134,11 @@ function searchPath(q, page = 1, graphKey = null) {
   return qs ? `${SEARCH_PATH}?${qs}` : SEARCH_PATH;
 }
 
-// A tapestryKey is a UUID, so it stands in the address as it is.
+// A key stands in the address as it is, but a weft node's #, which would begin a fragment.
+const inAddress = (key) => String(key).replace(/#/g, '%23');
+
 function conceptPath(key, tab) {
-  const base = `${CONCEPT_PATH}/${key}`;
+  const base = `${CONCEPT_PATH}/${inAddress(key)}`;
   return !tab || tab === 'overview' ? base : `${base}/${tab}`;
 }
 
@@ -143,28 +148,25 @@ function tabOf(segment) {
 }
 
 function nodePath(key, from, tab) {
-  const base = !tab || tab === 'overview' ? `${NODE_PATH}/${key}` : `${NODE_PATH}/${key}/${tab}`;
-  return typeof from === 'string' && from !== '' ? `${base}?from=${from}` : base;
+  const base = !tab || tab === 'overview' ? `${NODE_PATH}/${inAddress(key)}` : `${NODE_PATH}/${inAddress(key)}/${tab}`;
+  return typeof from === 'string' && from !== '' ? `${base}?from=${inAddress(from)}` : base;
 }
 
 function relationshipPath(type, from, to) {
-  return `${RELATIONSHIP_PATH}/${type}/${from}/${to}`;
+  return `${RELATIONSHIP_PATH}/${type}/${inAddress(from)}/${inAddress(to)}`;
 }
 
 const TABLE_STEPS = ['concepts', 'nodes', 'elements', 'sets', 'properties', 'core', 'relationships'];
-const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+const KEY = /^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-]))$/;
+// The UUID first: one can begin with eight digits, which alone are a number.
+const REL_STEP = /^r-([A-Za-z0-9_]+)-([0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[0-9]{1,16})-([0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[0-9]{1,16})$/;
 const TYPE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 
 function readRelStep(part) {
-  // r-{TYPE}-{36-char-from}-{36-char-to}: `-` never appears in TYPE, and UUIDs are fixed 36 chars.
-  if (!part.startsWith('r-') || part.length < 77) return null;
-  const to = part.slice(-36);
-  const dashTo = part.charAt(part.length - 37);
-  const from = part.slice(-73, -37);
-  const dashFrom = part.charAt(part.length - 74);
-  const type = part.slice(2, -74);
-  if (dashTo !== '-' || dashFrom !== '-' || !TYPE.test(type) || !KEY.test(from) || !KEY.test(to)) return null;
-  return { relationship: { type, from, to } };
+  // r-{TYPE}-{from}-{to}: `-` never appears in TYPE, and a key is a UUID or a firmware v2 node's number, with its weft's name before it or none.
+  const m = REL_STEP.exec(part);
+  if (!m || !TYPE.test(m[1]) || !KEY.test(m[2]) || !KEY.test(m[3])) return null;
+  return { relationship: { type: m[1], from: m[2], to: m[3] } };
 }
 
 function readStep(part) {
@@ -258,7 +260,8 @@ function pageOf(pathname, search) {
   return page;
 }
 
-const HEX_RUN = /[0-9A-Fa-f-]+/g;
+// A weft node's key whole, else a run a UUID or a number could be.
+const KEY_RUN = /[a-z][a-z0-9-]{0,62}#[1-9][0-9]{0,15}(?![0-9A-Za-z-])|[0-9A-Fa-f-]+/g;
 // A word's tabs as path segments: "Overview" is the word's own address, so only "relationships" follows a key.
 const NODE_TAB_SEGMENTS = NODE_TABS.filter((t) => t !== 'overview');
 const tabOfSegment = (segment) => NODE_TAB_SEGMENTS.find((t) => t === String(segment).toLowerCase()) || null;
@@ -302,7 +305,7 @@ function nodeAddressOf(pathname) {
   // An escape left as it arrived bounds a run of hex digits, as a mark does; a % that an escape decodes to is a mark
   // already (Amendment 2, item 4).
   const scanned = segs.slice(2).map((seg) => decoded(seg, ' ')).join('/');
-  const keys = [...new Set((scanned.match(HEX_RUN) || []).filter((run) => KEY.test(run)).map((k) => k.toLowerCase()))];
+  const keys = [...new Set((scanned.match(KEY_RUN) || []).filter((run) => KEY.test(run)).map((k) => k.toLowerCase()))];
   // Open as the routes take it (Amendment 3, item 2): one segment holding no key (Amendment 1), alone or before a word's
   // tab in either case, as the router matches it; or the key first, written as the short address writes it, alone or
   // before its tab written so. Other path after that key is more: the guard moves it before the page reads, to the tab
@@ -316,4 +319,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, FINDINGS_PATH, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };

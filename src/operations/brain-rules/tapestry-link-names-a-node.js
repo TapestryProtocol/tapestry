@@ -26,7 +26,7 @@ const { DEPTH } = require('./_rho');
 const TAPESTRY = 'tapestry:';
 const LMDB = 'lmdb:';
 /** A key in the graph's form, as export nostr's rewrite and the enumeration guard read one. */
-const KEY_FORM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const KEY_FORM = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-]))$/;
 /** The keys looked up in one read. */
 const LOOKUP = 1000;
 /** The links a finding's message names; the rest are counted. */

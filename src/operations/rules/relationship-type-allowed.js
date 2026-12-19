@@ -18,7 +18,7 @@
 
 const NAME = 'relationship-type-allowed';
 /** A tapestryKey's shape: a UUID. '{}', the placeholder an older import left, and anything else is no key. */
-const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+const KEY = /^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-]))$/;
 const CONCEPT_SLUG = 'relationship-type';
 
 /** What the instance's own code writes that firmware doesn't declare, and what makes each (ADR Context 4, Amendment 1). */

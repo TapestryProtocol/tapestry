@@ -1,14 +1,16 @@
 import { NavLink } from 'react-router-dom';
-import { WORDS, fill } from '@tapestry/explorerWords';
-import { conceptsPath, nodesPath, picturePath } from '@tapestry/explorerAddress';
+import { FINDINGS, WORDS, fill } from '@tapestry/explorerWords';
+import { FINDINGS_PATH, conceptsPath, nodesPath, picturePath } from '@tapestry/explorerAddress';
 import { useGraph } from './GraphContext';
 
 /**
  * Concepts, Nodes, Picture — shared between the whole graph (`K1`) and a tapestry (`K2`, P4: no Relationships tab).
+ * The whole graph has a fourth, Findings: the firmware's rules judge the graph whole (ADR fibercode-v2/0001).
  * Uses conceptsPath / nodesPath / picturePath so clicking any tab preserves `?graph={tapestryKey}`.
  */
 
 const TAB_PATHS = [conceptsPath, nodesPath, picturePath];
+const tabClass = ({ isActive }) => (isActive ? 'explorer-tab explorer-tab-current body-small' : 'explorer-tab body-small');
 
 export default function GraphTabs() {
   const { graphKey, tapestryName, tapestryData } = useGraph();
@@ -22,11 +24,12 @@ export default function GraphTabs() {
           key={i}
           to={buildPath(graphKey)}
           end
-          className={({ isActive }) => (isActive ? 'explorer-tab explorer-tab-current body-small' : 'explorer-tab body-small')}
+          className={tabClass}
         >
           {WORDS.X172[i]}
         </NavLink>
       ))}
+      {graphKey ? null : <NavLink to={FINDINGS_PATH} end className={tabClass}>{FINDINGS.tab}</NavLink>}
     </nav>
   );
 }

@@ -47,7 +47,7 @@
 
 const { refusal } = require('../../refusal');
 
-const KEY_PATTERN = '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$';
+const KEY_PATTERN = '^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-]))$';
 // Only a plain name ever reaches Cypher's text, in backticks: a relationship type can't be a parameter (Decision 6).
 const TYPE_PATTERN = '^[A-Za-z][A-Za-z0-9_]{0,63}$';
 

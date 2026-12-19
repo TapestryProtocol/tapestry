@@ -53,7 +53,7 @@ import useDeleteWord from './useDeleteWord';
 const PAGE = '/api/tapestry/graph/list-validation-nodes';
 const CHECK = '/api/tapestry/graph/check-node';
 const NON_WORD = '/api/tapestry/graph/describe-non-word';
-const KEY_RE = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+const KEY_RE = /^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-]))$/;
 
 const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
 

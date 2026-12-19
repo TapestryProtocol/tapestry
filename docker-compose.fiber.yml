@@ -1,0 +1,73 @@
+# A separate stand-up on firmware v2 (fibercode), beside any other instance on the machine. It shares nothing with
+# docker-compose.yml: its own project, container names, ports, network and volumes, all named tapestry-fiber.
+# Every port is bound to this machine only. Start, seed, stop and wipe: docs/fibercode-v2/README.md.
+#
+#   docker compose -f docker-compose.fiber.yml up -d
+#
+# TAPESTRY_FIRMWARE_ON_BOOT is false here, so the firmware 1.0.0 install never runs on its own.
+name: tapestry-fiber
+
+services:
+  app:
+    container_name: tapestry-fiber
+    image: tapestry-fiber-app
+    build:
+      context: .
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:17778:7778"
+      - "127.0.0.1:18877:80"
+      - "127.0.0.1:17474:7474"
+      - "127.0.0.1:17687:7687"
+    environment:
+      - OWNER_PUBKEY=${OWNER_PUBKEY:-unassigned}
+      - ADMIN_PUBKEYS=${ADMIN_PUBKEYS:-}
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD:?set NEO4J_PASSWORD in .env.fiber}
+      - DOMAIN_NAME=localhost
+      - TAPESTRY_FIRMWARE_ON_BOOT=false
+      - TAPESTRY_FIRMWARE=v2
+      - CHECK_WIRE=${CHECK_WIRE:-enforce}
+      - BRAINSTORM_PUBLISH_LOCAL_ONLY=true
+      - BRAINSTORM_NEO4J_HEAP_MB=1024
+      - BRAINSTORM_NEO4J_CACHE_MB=512
+      - BRAINSTORM_NEO4J_TX_MAX_MB=512
+    volumes:
+      - .:/usr/local/lib/node_modules/brainstorm
+      - node-modules:/usr/local/lib/node_modules/brainstorm/node_modules
+      - ui-node-modules:/usr/local/lib/node_modules/brainstorm/ui/node_modules
+      - neo4j:/var/lib/neo4j/data
+      - strfry:/var/lib/strfry
+      - data:/var/lib/brainstorm
+      - logs:/var/log/brainstorm
+    restart: unless-stopped
+
+  redis:
+    container_name: tapestry-fiber-redis
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --appendfsync everysec
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - redis:/data
+    restart: unless-stopped
+
+volumes:
+  neo4j:
+    name: tapestry-fiber-neo4j
+  strfry:
+    name: tapestry-fiber-strfry
+  data:
+    name: tapestry-fiber-data
+  logs:
+    name: tapestry-fiber-logs
+  redis:
+    name: tapestry-fiber-redis
+  node-modules:
+    name: tapestry-fiber-node-modules
+  ui-node-modules:
+    name: tapestry-fiber-ui-node-modules

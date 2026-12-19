@@ -2,14 +2,17 @@
 /**
  * The check wire on the write path (ADR check-wire/0001): the firmware rules R1 to R11, as rules.dl states them, judged over
  * the graph before and after a write, inside its transaction. In enforce, a write may not add a broken end; in
- * report, the default, one it adds is logged. The ones already there are logged and let be.
+ * report, one it adds is logged. The ones already there are logged and let be.
  *
  *   begin(read)                    the state before the write: a watch, or null when CHECK_WIRE is off or a name the rules
  *                                  use has no node (logged: the write then goes unchecked)
  *   finish(watch, read, operation) judges the state after it. In enforce, throws the refusal broken-end when a finding is
  *                                  there that wasn't before; in report, logs it. → { added, existing } or null
  *   mode()                         'off' | 'report' | 'enforce': CHECK_WIRE in the environment, else in brainstorm.conf,
- *                                  else report. Anything else is logged and read as report
+ *                                  else defaultMode(). Anything else is logged and read as that
+ *   defaultMode()                  enforce on firmware v2, report on v1
+ *   survey(read)                   the whole graph's broken ends now, for rules check-wire
+ *   requireTight(read)             refuses broken-end when the graph has any (lifecycle seed-warp)
  *   plan(firmware), bind(rows, plan), snapshot(read, plan), diff(before, after), judge(snap)   its parts, for the suites
  *
  * checkwire.mjs and rules.dl are vendored and never edited here (README.md). The rules name nodes by #const; plan and bind
@@ -23,8 +26,8 @@ const { refusal } = require('../refusal');
 
 const RULES_FILE = path.join(__dirname, 'rules.dl');
 const MODES = Object.freeze(['off', 'report', 'enforce']);
-/** Report until the app runs firmware v2: the owner's decision of 2026-12-18 (ADR check-wire/0001 Decision 6). */
-const DEFAULT_MODE = 'report';
+/** Report until the app runs firmware v2, then enforce (ADR check-wire/0001 Decision 6; ADR fibercode-v2/0001). */
+const defaultMode = () => (require('../../lib/installedFirmware').isV2() ? 'enforce' : 'report');
 const NAMED_IN_MESSAGE = 10;
 
 /** The refusal, as the built-in refusals list it (declaration.js). */
@@ -53,6 +56,21 @@ const TYPES = Object.freeze({
   ENUMERATES: 'PROPERTY_ENUMERATION',
 });
 
+/** What each rule asks, in plain words, for the answers and the screens. */
+const SAYS = Object.freeze({
+  r1: 'Every node is an instance of some concept.',
+  r2: 'Every link type is a declared relationship type.',
+  r3: 'Anything with instances is a concept.',
+  r4: 'No node is of two sorts.',
+  r5: 'Every concept has exactly one superset.',
+  r6: 'Only sets have elements or subsets.',
+  r7: 'Every concept has exactly one intension.',
+  r8: 'IS_A_SUPERSET_OF is a relationship type.',
+  r9: 'Every set is an element of the set concept.',
+  r10: 'A node is a word exactly when every other concept it belongs to has a JSON schema.',
+  r11: 'Every enumeration runs from a set to a property.',
+});
+
 // ── the setting ──
 
 /** CHECK_WIRE's line in brainstorm.conf, or null. Read here: getConfigFromFile starts a shell for a key that is absent. */
@@ -65,10 +83,10 @@ function fromConf() {
 }
 
 function mode() {
-  const said = process.env.CHECK_WIRE || fromConf() || DEFAULT_MODE;
+  const said = process.env.CHECK_WIRE || fromConf() || defaultMode();
   if (MODES.includes(said)) return said;
-  console.warn(`[check wire] CHECK_WIRE is ${JSON.stringify(said)}, not off, report or enforce; read as ${DEFAULT_MODE}`);
-  return DEFAULT_MODE;
+  console.warn(`[check wire] CHECK_WIRE is ${JSON.stringify(said)}, not off, report or enforce; read as ${defaultMode()}`);
+  return defaultMode();
 }
 
 // ── the bindings ──
@@ -110,6 +128,9 @@ function bind(rows, { names, types }) {
 
 // ── the snapshot ──
 
+/** What stands for a link type no element declares: not a key, so an answer gives it as a name with no key. */
+const UNDECLARED = 'type:';
+
 /**
  * The nodes are those R1 of rules check-brain judges: not tags or change entries (every write adds one), people,
  * placeholders or the trust pipeline's cards.
@@ -117,34 +138,50 @@ function bind(rows, { names, types }) {
 const nodesRead = () => `MATCH (n:TapestryNode)
      WHERE ${require('../brain-rules/r1').JUDGED}
      RETURN n.tapestryKey AS key, n.uuid AS address, n.name AS name`;
-/** A tag's HAS_TAG links are left out with it: no rule reads them, and there are thousands. */
+/**
+ * A tag's HAS_TAG links are left out with it: no rule reads them, and there are thousands. So are the trust pipeline's
+ * links between people, for the same reason.
+ */
+const PEOPLE_LINKS = Object.freeze(['FOLLOWS', 'MUTES', 'REPORTS']);
 const TRIPLES = `MATCH (a:TapestryNode)-[r]->(b:TapestryNode)
-     WHERE type(r) IN $types AND NOT a:NostrEventTag AND NOT b:NostrEventTag AND NOT a:GraphChange AND NOT b:GraphChange
+     WHERE NOT type(r) IN $without AND NOT a:NostrEventTag AND NOT b:NostrEventTag AND NOT a:GraphChange AND NOT b:GraphChange
        AND a.tapestryKey IS NOT NULL AND b.tapestryKey IS NOT NULL
      RETURN a.tapestryKey AS a, type(r) AS type, b.tapestryKey AS b`;
 
-/** The graph as the rules read it, through the write's own transaction: two reads. → { missing } when it can't be bound. */
+/** The graph as the rules read it, through the write's own transaction: three reads, or four when a link has a type firmware doesn't declare. → { missing } when it can't be bound. */
 async function snapshot(read, planned) {
   const rows = await read(nodesRead(), {});
   const { consts, middle, missing } = bind(rows, planned);
   if (missing.length) return { missing };
-  const links = await read(TRIPLES, { types: [...middle.keys()] });
+  const links = await read(TRIPLES, { without: PEOPLE_LINKS });
   const nodes = [...new Set(rows.map((r) => r.key))].sort();
+  // A type firmware doesn't declare: the key of the element that does, else a name of its own, which R2 finds.
+  const others = [...new Set(links.map((l) => l.type))].filter((t) => !middle.has(t));
+  const names = new Map(rows.map((r) => [r.key, typeof r.name === 'string' ? r.name : null]));
+  if (others.length) {
+    const T = require('../rules/relationship-type-allowed');
+    const { elements } = await T.declarations(read, T.conceptHandle());
+    const declared = elements.filter((e) => typeof e.key === 'string').sort((a, b) => (a.key < b.key ? -1 : 1));
+    for (const t of others) {
+      const e = declared.find((x) => x.alias === t);
+      middle.set(t, e ? e.key : `${UNDECLARED}${t}`);
+      if (!e) names.set(`${UNDECLARED}${t}`, t);
+    }
+  }
   const triples = [...new Set(links.map((l) => JSON.stringify([l.a, middle.get(l.type), l.b])))].sort();
   const id = crypto.createHash('sha256').update(JSON.stringify([consts, nodes, triples])).digest('hex');
-  return { id, consts, nodes, triples, names: new Map(rows.map((r) => [r.key, typeof r.name === 'string' ? r.name : null])) };
+  return { id, consts, nodes, triples, names };
 }
 
 // ── the verdict ──
 
 let loaded = null;
-/** The evaluator, the rules' text, and each rule's sentence from its heading in rules.dl. */
+/** The evaluator and the rules' text. */
 async function rulebook() {
   if (!loaded) {
     const { check } = await import('./checkwire.mjs');
     const source = fs.readFileSync(RULES_FILE, 'utf8');
-    const says = new Map([...source.matchAll(/^\/\/ -+ (R\d+): (.+?)(?: -+)?$/gm)].map((m) => [m[1].toLowerCase(), m[2]]));
-    loaded = { check, source, says };
+    loaded = { check, source };
   }
   return loaded;
 }
@@ -175,7 +212,9 @@ function diff(before, after) {
   return { added, existing };
 }
 
-const line = (b) => `${b.rule.toUpperCase()} ${b.tapestryKey}${b.name ? ` "${b.name}"` : ''}`;
+/** A finding as answered. `held` is the keys of the nodes the graph keeps: not one a refused write would have made. */
+const endOf = (names, held) => ([rule, key]) => ({ rule, says: SAYS[rule] || null, tapestryKey: key.startsWith(UNDECLARED) ? null : key, name: names.get(key) || null, inGraph: held.has(key) });
+const line = (b) => `${b.rule.toUpperCase()} ${b.tapestryKey || 'link type'}${b.name ? ` "${b.name}"` : ''}`;
 const unbound = (names, when) => console.warn(`[check wire] ${when}: no single node in the graph for ${names.join(', ')}; the write is not checked. Is the firmware installed?`);
 
 /** The existing broken ends are listed in full when they change, and counted otherwise. */
@@ -200,12 +239,17 @@ async function begin(read) {
 async function finish(watch, read, operation) {
   if (!watch) return null;
   const after = await snapshot(read, watch.planned);
-  if (after.missing) { unbound(after.missing, `after ${operation}`); return null; }
+  if (after.missing) {
+    // The write took away a node the rules name, so nothing after it could be checked.
+    if (watch.mode === 'enforce') throw refusal(BROKEN_END.code, `The write would leave no single node in the graph for ${after.missing.join(', ')}, which the firmware's rules name. Nothing changed.`, { brokenEnds: [] });
+    unbound(after.missing, `after ${operation}`);
+    return null;
+  }
   if (after.id === watch.before.id) return { added: [], existing: [] };
   const found = await judge(after);
   // With nothing broken after, nothing can be new.
   const { added, existing } = found.length ? diff(await judge(watch.before), found) : { added: [], existing: [] };
-  const ends = (list) => list.map(([rule, key]) => ({ rule, tapestryKey: key, name: after.names.get(key) || watch.before.names.get(key) || null }));
+  const ends = (list) => list.map(endOf(new Map([...watch.before.names, ...after.names]), new Set(watch.before.nodes)));
   const answer = { added: ends(added), existing: ends(existing) };
   logExisting(operation, answer.existing);
   if (!answer.added.length) return answer;
@@ -213,12 +257,29 @@ async function finish(watch, read, operation) {
     console.warn(`[check wire] ${operation}: ${answer.added.length} new broken end${answer.added.length === 1 ? '' : 's'}, kept (CHECK_WIRE=report): ${answer.added.map(line).join('; ')}`);
     return answer;
   }
-  const { says } = await rulebook();
-  const shown = answer.added.slice(0, NAMED_IN_MESSAGE).map((b) => `${line(b)} (${says.get(b.rule) || 'no sentence'})`).join('; ');
-  const more = answer.added.length - NAMED_IN_MESSAGE;
-  throw refusal(BROKEN_END.code,
-    `The write would leave ${answer.added.length} new broken end${answer.added.length === 1 ? '' : 's'} in the graph: ${shown}${more > 0 ? `; and ${more} more` : ''}. Nothing changed.`,
-    { brokenEnds: answer.added });
+  throw refused(answer.added);
 }
 
-module.exports = { BROKEN_END, CONCEPTS, TYPES, RULES_FILE, mode, plan, bind, snapshot, judge, diff, begin, finish };
+function refused(added) {
+  const shown = added.slice(0, NAMED_IN_MESSAGE).map((b) => `${line(b)} (${b.says})`).join('; ');
+  const more = added.length - NAMED_IN_MESSAGE;
+  return refusal(BROKEN_END.code,
+    `The write would leave ${added.length} new broken end${added.length === 1 ? '' : 's'} in the graph: ${shown}${more > 0 ? `; and ${more} more` : ''}. Nothing changed.`,
+    { brokenEnds: added });
+}
+
+/** The graph as it is → { missing: [], nodes, triples, brokenEnds }; with a name the rules use unbound, missing alone. */
+async function survey(read) {
+  const planned = plan();
+  const snap = planned.missing.length ? { missing: planned.missing } : await snapshot(read, planned);
+  if (snap.missing) return { missing: snap.missing, nodes: 0, triples: 0, brokenEnds: [] };
+  return { missing: [], nodes: snap.nodes.length, triples: snap.triples.length, brokenEnds: (await judge(snap)).map(endOf(snap.names, new Set(snap.nodes))) };
+}
+
+async function requireTight(read) {
+  const s = await survey(read);
+  if (s.missing.length) throw new Error(`the rules name ${s.missing.join(', ')}, and the graph has no single node for each`);
+  if (s.brokenEnds.length) throw refused(s.brokenEnds);
+}
+
+module.exports = { BROKEN_END, CONCEPTS, TYPES, SAYS, RULES_FILE, survey, requireTight, mode, plan, bind, snapshot, judge, diff, begin, finish };

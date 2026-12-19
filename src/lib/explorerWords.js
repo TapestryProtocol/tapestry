@@ -791,6 +791,36 @@ const FILLS = {
   propertyUnder: 'under {group}',
 };
 
+/**
+ * The Findings page's words, and a refused change's list of broken ends (ADR fibercode-v2/0001). The words file has no row
+ * for them yet, so they stand beside WORDS. What each rule asks comes with the answer, from rules check-wire.
+ */
+const FINDINGS = {
+  tab: 'Findings',
+  checking: 'Checking the whole graph…',
+  failed: 'The check could not be run',
+  unjudged: ['The rules could not be checked', 'The graph lacks nodes the rules need: {names}. Is the firmware seeded?'],
+  tight: ['Tight: no broken ends', 'All {rules} rules hold over {nodes} and {links}.'],
+  broken: ['{n} broken end', '{n} broken ends', 'Found over {nodes} and {links}.'],
+  nodes: ['{n} node', '{n} nodes'],
+  links: ['{n} link', '{n} links'],
+  modes: {
+    enforce: 'A change that would break a rule is refused, and nothing is saved.',
+    report: 'A change that breaks a rule is saved, and the break is logged and shown here.',
+    off: 'Changes are not checked as they are made. This page checks the graph when you open it.',
+  },
+  again: 'Check again',
+  rules: 'The rules',
+  verdict: ['Holds', 'Broken'],
+  brokenBy: 'Broken by',
+  linkType: 'the link type',
+  notSaved: '(not saved)',
+  noName: 'a node with no name',
+  noSentence: 'A rule of the firmware.',
+  refused: ['This change would break one of the firmware’s rules, so nothing was changed. What it would break:', 'This change would break the firmware’s rules, so nothing was changed. What it would break:'],
+  refusedMissing: 'This change would take away a node the firmware’s rules need, so nothing was changed.',
+};
+
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the
 // month's first three letters, the year, then the hour and minute in UTC (W7's change entry; RS5's {date}). graph
 // list-nodes reads the parts of a change entry's `at` by position and takes the month's name from here.
@@ -817,4 +847,4 @@ function within(template, slot, inner) {
   return String(template).split(`{${slot}}`).join(String(inner));
 }
 
-module.exports = { WORDS, FILLS, SHOW_DETAILS, PROBLEM_LINES, MONTHS, fill, parts, within };
+module.exports = { WORDS, FILLS, FINDINGS, SHOW_DETAILS, PROBLEM_LINES, MONTHS, fill, parts, within };

@@ -67,7 +67,7 @@ const EL = require('./_elements');
 const P = require('./_properties');
 
 /** A value: tapestry: and a tapestryKey as the graph mints one, lowercase, in the UUID's 8-4-4-4-12 form (Decision 6). */
-const REF = /^tapestry:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const REF = /^tapestry:((?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-])))$/;
 /** The reference a piece must accept (Decision 4). Every reference is 45 characters long, as this one is. */
 const SAMPLE = 'tapestry:00000000-0000-4000-8000-000000000000';
 /** `n` references, each naming a different key, SAMPLE first: what a list piece is tried with (Amendment 2, item 1). */

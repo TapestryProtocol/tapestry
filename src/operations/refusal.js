@@ -28,8 +28,9 @@
  * values come from. And, for graph enumerate's not-enumerable, what the property `holds`, a
  * string, and for its refuses-references the `keywords` that refuse, a list kept to its strings (ADR
  * tapestry-explorer-change/0016 Decision 5).
- * And, for broken-end, the `brokenEnds` the write would make: a list, each { rule, tapestryKey, name }, name a string or
- * null (ADR check-wire/0001).
+ * And, for broken-end, the `brokenEnds` the write would make: a list, each { rule, says, tapestryKey, name, inGraph }:
+ * what the rule asks in words, the node's key and name, each a string or null, and whether the node is in the graph once
+ * the write is refused (ADR check-wire/0001, ADR fibercode-v2/0001).
  */
 
 const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author']);
@@ -78,7 +79,7 @@ class Refusal extends Error {
     if (extra && Array.isArray(extra.concepts)) this.extra.concepts = extra.concepts;
     if (extra && Array.isArray(extra.problems)) this.extra.problems = extra.problems;
     if (extra && Array.isArray(extra.keywords)) this.extra.keywords = extra.keywords.filter((k) => typeof k === 'string');
-    if (extra && Array.isArray(extra.brokenEnds)) this.extra.brokenEnds = extra.brokenEnds.map((b) => ({ rule: b.rule, tapestryKey: b.tapestryKey, name: typeof b.name === 'string' ? b.name : null }));
+    if (extra && Array.isArray(extra.brokenEnds)) this.extra.brokenEnds = extra.brokenEnds.map((b) => ({ rule: b.rule, says: typeof b.says === 'string' ? b.says : null, tapestryKey: typeof b.tapestryKey === 'string' ? b.tapestryKey : null, name: typeof b.name === 'string' ? b.name : null, inGraph: b.inGraph === true }));
     const step = extra ? stepOf(extra.step) : null;
     if (step) this.extra.step = step;
     const holder = extra ? holderOf(extra.holder) : null;

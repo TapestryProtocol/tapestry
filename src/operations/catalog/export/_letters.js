@@ -30,9 +30,9 @@
 const HEX64 = /^[0-9a-f]{64}$/;
 const ADDRESS = /^(0|[1-9][0-9]{0,4}):([0-9a-f]{64}):([\s\S]*)$/;
 /** A whole value naming a node: tapestry: and a tapestryKey as the graph mints one (graph/_enumerations.js's REF). */
-const REF = /^tapestry:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const REF = /^tapestry:((?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-])))$/;
 /** Every tapestryKey a string's tapestry: values could name: a fetch of the nodes, never how a link is found. */
-const MENTION = /tapestry:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/g;
+const MENTION = /tapestry:((?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-])))/g;
 const TAPESTRY = 'tapestry:';
 const LMDB = 'lmdb:';
 /** The tags whose value can name another node, for unsent-reference (Decision 9). */

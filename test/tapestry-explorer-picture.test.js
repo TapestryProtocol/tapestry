@@ -629,7 +629,7 @@ test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture" (X1
     const nav = graphTabs(tree);
     const navName = fill(w.L4, { name: w.K1title });
     assert(nav && nav.props['aria-label'] === navName, `nav carries aria-label "${navName}"`);
-    const wantPic = [[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, null], [w.X172[2], PICTURE, 'page']];
+    const wantPic = [[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, null], [w.X172[2], PICTURE, 'page'], ['Findings', '/explorer/findings', null]]; // and Findings (ADR fibercode-v2/0001)
     assert(show(tabState(nav)) === show(wantPic), `Picture tab is aria-current="page"; got ${show(tabState(nav))}`);
     assert(hasText(tree, w.X172[2]) && hasText(tree, w.X185), `Picture card shows title "${w.X172[2]}" and X185 "${w.X185}"`);
 
@@ -643,12 +643,12 @@ test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture" (X1
     assert(p.router.location().pathname === CONCEPTS && p.router.navs.slice(before).some((n) => n.to === CONCEPTS && !n.replace),
       'pressing Concepts pushes browser history');
     const navOnConcepts = graphTabs(p.env.tree);
-    assert(show(tabState(navOnConcepts)) === show([[w.X172[0], CONCEPTS, 'page'], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null]]),
+    assert(show(tabState(navOnConcepts)) === show([[w.X172[0], CONCEPTS, 'page'], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], ['Findings', '/explorer/findings', null]]),
       'Concepts page draws all three tabs with Concepts current');
 
     await press(p, linkNamed(navOnConcepts, w.X172[1]), 'Nodes tab');
     const navOnNodes = graphTabs(p.env.tree);
-    assert(p.router.location().pathname === NODES && show(tabState(navOnNodes)) === show([[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, 'page'], [w.X172[2], PICTURE, null]]),
+    assert(p.router.location().pathname === NODES && show(tabState(navOnNodes)) === show([[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, 'page'], [w.X172[2], PICTURE, null], ['Findings', '/explorer/findings', null]]),
       'Nodes page draws all three tabs with Nodes current');
 
     await press(p, linkNamed(navOnNodes, w.X172[2]), 'Picture tab');

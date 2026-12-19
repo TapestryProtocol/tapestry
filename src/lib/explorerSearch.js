@@ -12,7 +12,7 @@ const MIN_CHARS = 2;
 const PANEL_LIMIT = 8;
 const PAGE_SIZE = 25;
 
-const UUID_RE = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+const UUID_RE = /^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-]))$/;
 
 /**
  * Parse a pasted tapestryKey or `tapestry:<uuid>`. Returns lowercased UUID or null.

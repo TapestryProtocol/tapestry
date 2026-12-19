@@ -47,7 +47,7 @@ const UNREACHED_DEPTH = SET_DEPTHS + 1;
 const BATCH = 500;
 const HEX64 = /^[0-9a-f]{64}$/;
 const TYPE = /^[A-Z][A-Z0-9_]{0,63}$/;
-const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+const KEY = /^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-]))$/;
 /** The tags through which a letter names another, for the order letters go out in (Decision 2). */
 const NAMING_TAGS = Object.freeze(['z', 'n', 's', 'a', 'e', 'nodeFrom', 'nodeTo', 'concept-graph']);
 /** Before every node: the position a cursor starts from. */

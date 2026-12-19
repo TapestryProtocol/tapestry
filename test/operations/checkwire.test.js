@@ -11,7 +11,7 @@
  *   CW2  every #const of rules.dl is bound, and nothing else is
  *   CW3  bind: each name gets this instance's key; a name with no node, and one whose address two nodes share, is missing
  *   CW4  diff: what is new, and what was there
- *   CW5  mode: the environment, then the conf, then report; a word it doesn't know is report
+ *   CW5  mode: the environment, then the conf, then report on firmware v1 and enforce on v2; a word it doesn't know is the default
  *   CW6  a write that makes a concept with no superset is refused broken-end, naming R5 and R7, and nothing is written
  *   CW7  an element of an odd kind under a concept is allowed, over the broken ends firmware came with
  *   CW8  create-concept, then create-element in it, pass; the route refuses an element of firmware's dog 409, with brokenEnds;
@@ -86,10 +86,13 @@ async function logged(fn) {
   try { return { value: await fn(), lines: lines.filter((l) => l.startsWith('[check wire]')) }; } finally { Object.assign(console, saved); }
 }
 
-test('CW5 mode: the environment, then the conf, then report', async () => {
+test('CW5 mode: the environment, then the conf, then report on v1 and enforce on v2', async () => {
   const conf = path.join(S.tmp('checkwire-conf-'), 'brainstorm.conf');
-  const at = (text, env) => { fs.writeFileSync(conf, text); return withEnv({ BRAINSTORM_CONF_PATH: conf, CHECK_WIRE: env }, () => logged(() => CW.mode())); };
+  const at = (text, env, firmware) => { fs.writeFileSync(conf, text); return withEnv({ BRAINSTORM_CONF_PATH: conf, CHECK_WIRE: env, TAPESTRY_FIRMWARE: firmware }, () => logged(() => CW.mode())); };
   assert((await at('', undefined)).value === 'report', 'report by default');
+  assert((await at('', undefined, 'v2')).value === 'enforce', 'enforce by default on v2');
+  assert((await at('', 'report', 'v2')).value === 'report', 'v2 can be told to report');
+  assert((await at('', 'on', 'v2')).value === 'enforce', "a word it doesn't know is enforce on v2");
   assert((await at('export CHECK_WIRE="enforce"\n', undefined)).value === 'enforce', 'the conf says enforce');
   assert((await at('# export CHECK_WIRE=off\n', undefined)).value === 'report', 'a comment says nothing');
   assert((await at('CHECK_WIRE=report\n', 'off')).value === 'off', 'the environment comes first');
@@ -126,8 +129,8 @@ function bareConcept(state) {
 test('CW6 a concept with no superset is refused, naming each rule and node', async () => {
   const r = await checked(bareConcept);
   assert(r.refused && r.refused.code === 'broken-end', show(r));
-  assert(same(r.refused.extra.brokenEnds, [{ rule: 'r5', tapestryKey: 'bare-key', name: 'bare' }, { rule: 'r7', tapestryKey: 'bare-key', name: 'bare' }]), show(r.refused.extra));
-  assert(/R5 bare-key "bare" \(every concept has exactly one superset\)/.test(r.refused.message), r.refused.message);
+  assert(same(r.refused.extra.brokenEnds, [['r5', 'Every concept has exactly one superset.'], ['r7', 'Every concept has exactly one intension.']].map(([rule, says]) => ({ rule, says, tapestryKey: 'bare-key', name: 'bare', inGraph: false }))), show(r.refused.extra));
+  assert(/R5 bare-key "bare" \(Every concept has exactly one superset\.\)/.test(r.refused.message), r.refused.message);
 });
 
 test('CW7 an element of an odd kind is allowed, over the broken ends firmware came with', async () => {

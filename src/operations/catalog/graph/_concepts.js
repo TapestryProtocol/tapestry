@@ -76,6 +76,8 @@ const UNDER = Object.freeze(['word']);
 const PROPERTIES_SET = Object.freeze({ label: 'Set', under: 'property' });
 /** The firmware concepts a new concept's nodes name: each z tag's, and concept-header for the header. All must be installed. */
 const FIRMWARE_SLUGS = Object.freeze(['concept-header', 'superset', 'set', 'word', 'json-schema', 'primary-property', 'property', 'properties-set', 'property-tree-graph', 'graph', 'concept-graph', 'core-nodes-graph']);
+/** The same for the firmware installed: v2's rules put a JSON schema in validation-tool as well (ADR fibercode-v2/0001). */
+const firmwareSlugs = () => (require('../../../lib/installedFirmware').isV2() ? [...FIRMWARE_SLUGS, 'validation-tool'] : FIRMWARE_SLUGS);
 /**
  * Each node's memberships (D9), as a firmware reinstall leaves them (ADR graph-operations-first-slice/0016 Amendment 2,
  * the owner's ruling; measured on firmware 1.0.0): a reinstall prunes the rest of what the z tags name, which the class
@@ -91,6 +93,11 @@ const MEMBERSHIPS = Object.freeze({
   conceptGraph: Object.freeze(['concept-graph']),
   coreNodesGraph: Object.freeze(['core-nodes-graph']),
 });
+/**
+ * The same on firmware v2, whose rules sort them (ADR fibercode-v2/0001): a superset is in the superset of supersets
+ * alone, which is under the superset of sets; an intension is in the superset of intensions as well as the json schemas'.
+ */
+const MEMBERSHIPS_V2 = Object.freeze({ ...MEMBERSHIPS, superset: Object.freeze(['superset']), jsonSchema: Object.freeze(['validation-tool', 'json-schema']) });
 const MAX_NONCE = 99;
 const MAX_SIMILAR = 10;
 /** How many headers the word read offers at most, and the most a caller may ask for (ADR graph-operations-first-slice/0075 Decision 5). */
@@ -477,6 +484,14 @@ function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null,
     },
   };
 
+  // Firmware v2 puts every concept in list too, and an intension's own concept reaches a JSON schema directly: the JSON
+  // holds a section and a word type for each (word-types-hold-concept-keys).
+  if (require('../../../lib/installedFirmware').isV2()) {
+    headerWord.word.wordTypes.push('list');
+    headerWord.list = { slug: names.oSlugs.plural, name: names.oNames.plural };
+    schemaWord.validationTool = { slug: slugOf.jsonSchema, name: schemaWord.word.name };
+  }
+
   const core = (role, word, zs, describe) => {
     const tags = [['d', `${coreD}-${CORE[role].suffix}`], ['name', word.word.name], ...zs.map((s) => ['z', z(s)])];
     if (oTags) tags.push(['o', uuid.conceptHeader, CORE[role].o]);
@@ -512,7 +527,7 @@ function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null,
   // Properties Set a real set (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127 Decisions 2
   // and 5): its label, and the firmware concept whose superset it goes under. create-concept applies it with
   // alignPropertiesSet; firmware's target doesn't read it, so the target is as before.
-  return { nodes, wiring, memberships: MEMBERSHIPS, membershipType: R.TERM, under: UNDER, propertiesSet: { ...PROPERTIES_SET } };
+  return { nodes, wiring, memberships: require('../../../lib/installedFirmware').isV2() ? MEMBERSHIPS_V2 : MEMBERSHIPS, membershipType: R.TERM, under: UNDER, propertiesSet: { ...PROPERTIES_SET } };
 }
 
 // ── reading concepts ──
@@ -1251,7 +1266,7 @@ const SIMILAR = Object.freeze({
 });
 
 module.exports = {
-  ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR, WORD_CANDIDATES, MAX_WORD_CANDIDATES,
+  ROLES, CORE, FIRMWARE_SLUGS, firmwareSlugs, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR, WORD_CANDIDATES, MAX_WORD_CANDIDATES,
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_ASSISTANT_KEY, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,

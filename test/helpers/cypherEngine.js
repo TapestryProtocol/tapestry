@@ -51,6 +51,8 @@
  * the expression reduce(acc = init, x IN list | e) too, with which Neo4j 5 joins a list of text, as Decision 4 joins a
  * row's labels for the order by labels: null for a null list. And ORDER BY (with min and max) compares two lists as
  * Neo4j does, item by item, a list that runs out first coming first, two equal lists tying.
+ * The story of the app on firmware v2 (ADR fibercode-v2/0001, lifecycle seed-warp) adds two whole statements that do
+ * nothing here: CREATE CONSTRAINT or CREATE INDEX … IF NOT EXISTS over TapestryNode. The rule it makes is in CONSTRAINTS.
  * Anything else throws "the fake graph can't run this Cypher (…)", naming what it met, so a failure at the fake's
  * limits says so. Nothing here opens Neo4j, a file or the network.
  */
@@ -1184,8 +1186,12 @@ const zero = () => ({ nodesCreated: 0, nodesDeleted: 0, relationshipsCreated: 0,
  *   write nothing; atomic (the default) puts the state back as it was when the statement fails, as Neo4j rolls a failed
  *   statement back. test/helpers/cypherGraphFake.js passes false: it drops the whole transaction's copy instead.
  */
+/** The schema statements lifecycle seed-warp sends, which change nothing here. */
+const SCHEMA = /^CREATE (?:CONSTRAINT \w+ IF NOT EXISTS FOR \(n:TapestryNode\) REQUIRE n\.tapestryKey IS UNIQUE|INDEX \w+ IF NOT EXISTS FOR \(n:TapestryNode\) ON \(n\.uuid\))$/;
+
 function run(state, cypher, params = {}, { write = true, atomic = true } = {}) {
   const q = String(cypher);
+  if (write && SCHEMA.test(q)) return { rows: [], counters: zero() };
   const plan = parse(q);
   if (plan.writes && !write) throw new Error(`a read must write nothing; it sent: ${oneLine(q).slice(0, 300)}`);
   const last = plan.clauses[plan.clauses.length - 1];
