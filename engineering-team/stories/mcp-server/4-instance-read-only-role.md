@@ -8,7 +8,7 @@
 
 Today, a Tapestry instance recognizes three privileged caller roles in `src/operations/http.js` (`callerOf`):
 `local` (direct loopback without `X-Forwarded-For`), `owner` (`BRAINSTORM_OWNER_PUBKEY`), and `admin`
-(`settings.json`'s `adminPubkeys` / `BRAINSTORM_ADMIN_PUBKEYS`). Every `owner-and-admins` operation — 48 reads and 33
+(`settings.json`'s `adminPubkeys` / `BRAINSTORM_ADMIN_PUBKEYS`). Every `owner-and-admins` operation — 48 reads and 34
 writes in the current catalog — is open to every admin key.
 
 Because of this, `clients/mcp` currently enforces its default read-only posture with a client-side filter

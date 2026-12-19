@@ -1,6 +1,6 @@
 # ADR 0005: General context-for-a-question read operation (`graph context`)
 
-**Status:** Proposed
+**Status:** Proposed. A proposal for the maintainers to rule on; nothing here is built.
 **Date:** 2026-12-19
 **Story:** `engineering-team/stories/mcp-server/5-instance-context-read.md`
 
@@ -119,6 +119,22 @@ Specifically:
    - **Refusals:** `invalid-input` (400), `unknown-node` (404, for `concept`), `not-a-concept` (400, for `concept`),
      `unknown-pov` (400), `search-unavailable` (503).
 
+## The catalog row, if accepted
+
+If the maintainers accept this record, this row goes into `docs/GRAPH_OPERATIONS_CATALOG.md` §1 (Graph reads), after
+`walk`, and "At a glance" goes from 106 operations and 42 graph reads to 107 and 43:
+
+| `context` | Bounded context for a question in one read: search top seed matches, then walk out from them through `src/operations/walk.js` under a byte budget, answering seeds, reached nodes, shortest connecting paths and short passages, from a point of view | `q` (1 to 300 characters), `concept?` (a concept header's tapestryKey), `depth?` (1 to 3, 1 by default), `direction?` (`out`, `in` or `both`, the default), `types?` (1 to 50), `maxSeeds?` (1 to 20, 5 by default), `budgetBytes?` (4,096 to 262,144, 65,536 by default), `pov?` → `q`, `words`, `pov`, `seeds` (matched nodes with `kind`, `concepts`, `field`, `passage` up to 200 characters and `score`), `nodes` (reached nodes nearest first with `depth`, `start`, `concepts` and `passage`), deduplicated shortest `paths`, `kept`, `leftOut`, `tagsLeftOut`, `offloaded`, `complete`, `stoppedReason` (`budget`, `walk-bound`, `search-bound` or null) and `budget` (`limitBytes`, `usedBytes`). No paging. Changes nothing | New. Today an agent chains `graph search`, `graph walk` and `graph describe-node`. |
+
+## Decisions for the owner
+
+1. **Whether to add `graph context` at all.** The recommendation is conditional: only if answering trials over a
+   snapshot graph show answers lost with `graph search`, `graph walk` and `graph describe-node` that tuning the skill
+   does not recover.
+2. **Its bounds,** if added: up to 20 seeds, a walk of depth 1 to 3, and a byte budget of 4,096 to 262,144 (65,536 by
+   default), with no paging.
+3. **A new operation rather than a `walkDepth` input on `graph search`** (Option C), so search keeps its paging.
+
 ## Alignment with `CLAUDE.md` architecture invariants
 
 1. **POV-first:** Every seed query and every walk hop runs under the caller's explicit `pov` (`owner` by default, or
@@ -135,8 +151,8 @@ Specifically:
 ## Consequences
 
 - **What this enables:** Gives the owner a concrete, catalog-aligned design and a falsifiable empirical gate before
-  investing engineering time in a new composite read operation; reserves `graph context` in
-  `docs/GRAPH_OPERATIONS_CATALOG.md` so naming and boundaries stay coherent with `graph search` and `graph walk`.
+  investing engineering time in a new composite read operation. Nothing is added to `docs/GRAPH_OPERATIONS_CATALOG.md`
+  until the maintainers accept this record; the row to add then is under "The catalog row, if accepted".
 - **What this constrains:** Keeps `graph search` clean and focused on ranked paged matching (rejecting Option C), and
   requires any future implementation to reuse `src/operations/walk.js` and enforce a hard byte budget.
 - **New debt and stopgaps:** None (planned operation only; no code added until the empirical gate is met).

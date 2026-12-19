@@ -1,6 +1,6 @@
 # ADR 0004: Instance-side read-only role for operations callers
 
-**Status:** Proposed
+**Status:** Proposed. A proposal for the maintainers to rule on; nothing here is built.
 **Date:** 2026-12-19
 **Story:** `engineering-team/stories/mcp-server/4-instance-read-only-role.md`
 
@@ -8,7 +8,7 @@
 
 In `src/operations/http.js`, `callerOf(req)` classifies every caller as `local`, `owner`, `admin`, `signed-in`, or
 `null`, and `gate(access, caller)` checks only two declaration tiers: `'owner-only'` and `'owner-and-admins'`. Any
-agent key granted `admin` access to read the graph via `/api/tapestry/` automatically gains permission to call all 33
+agent key granted `admin` access to read the graph via `/api/tapestry/` automatically gains permission to call all 34
 `owner-and-admins` write operations (including `graph delete-node`, `graph delete-concept`, `graph set-schema`,
 `export nostr`, and `lifecycle backup`).
 
@@ -122,6 +122,14 @@ We recommend **Option A (a third role `reader` beside `owner` and `admin`)** for
      The MCP server's client-side read-only stopgap can then be removed for `reader` keys (retaining only its
      never-offered safety belt for `admin` keys and opt-in write phases).
 
+## Decisions for the owner
+
+1. **A `reader` role (Option A)** rather than per-key operation kinds (B) or down-scoped sessions (C).
+2. **Lifecycle reads for a reader.** Whether `lifecycle status`, `lifecycle list-backups` and
+   `lifecycle auto-adopt-results` are open to a reader (the default here, following `kind: 'read'`) or kept to admins.
+3. **Managing readers.** Whether `readerPubkeys` is edited only in `settings.json` and `READER_PUBKEYS` at first, or also
+   through management routes like the admins' in the same change.
+
 ## Alignment with `CLAUDE.md` architecture invariants
 
 1. **POV-first:** The `reader` role governs *instance API authorization* (which delegated keys may call read operations
@@ -167,4 +175,7 @@ We recommend **Option A (a third role `reader` beside `owner` and `admin`)** for
   (`whoami`) and any caller inspecting `caller.role` to handle `'reader'`. Does not by itself replace write-phase
   gating for keys that do need limited writes (Story 2).
 - **New debt and stopgaps:** None (this proposal retires an existing stopgap).
+- **What it does not retire:** the MCP server's hand list of delete-like writes (ADR `mcp-server/0001` Decision 6). A
+  declaration says nothing about what a write removes. A `destructive` (or `effect`) field in the declaration, listed
+  by `GET /api/tapestry/operations`, would let every client read it there and retire the hand list.
 - **Firmware reinstall required?** No: no concept definitions change.

@@ -95,6 +95,6 @@ None.
 
 - Epic: `engineering-team/epics/mcp-server.md`
 - ADR: `engineering-team/decisions/mcp-server/0005-instance-context-read-operation.md`
-- Catalog entry (planned): `docs/GRAPH_OPERATIONS_CATALOG.md` §1 (`context`)
+- Catalog entry: none yet. ADR 0005 holds the row to add to `docs/GRAPH_OPERATIONS_CATALOG.md` §1 if it is accepted.
 - Prior decisions: ADR `graph-operations-first-slice/0008` (Decision 8), ADR `graph-operations-first-slice/0014`,
   `docs/GRAPH_OPERATIONS_DESIGN_HANDOFF.md` §5 Question 7
