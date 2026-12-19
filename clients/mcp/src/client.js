@@ -1,0 +1,50 @@
+/**
+ * Client adapter over `clients/cli` (ADR mcp-server/0001 Decisions 2 and 3).
+ * Reuses the CLI's library directly for identity, configuration, sign-in, session reuse,
+ * 401 retry, operations listing and operation calls — zero copied code.
+ *
+ * Imports nothing from the MCP SDK or any transport.
+ */
+
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const cliMain = require('../../cli/src/main.js');
+const cliIdentity = require('../../cli/src/identity.js');
+const cliOps = require('../../cli/src/operations.js');
+const cliErrors = require('../../cli/src/errors.js');
+
+export const { CliError, Usage, Setup, Refused, Failed } = cliErrors;
+
+/**
+ * Create a narrow Tapestry operations client backed by the external CLI's library.
+ * Eagerly validates instance URL, key/profile/signer config and timeout through `clients/cli/src/main.js#context`.
+ */
+export function createTapestryClient({ env = process.env, io = { err: (s) => process.stderr.write(s) }, flags = {} } = {}) {
+  const home = cliIdentity.homeDir(env);
+  const baseCtx = cliMain.context(io, env, home, flags);
+
+  const freshCtx = () => ({ ...baseCtx, signedInAgain: false });
+
+  return {
+    origin: baseCtx.origin,
+    identity: {
+      npub: baseCtx.identity.npub,
+      pubkey: baseCtx.identity.pubkey,
+      source: baseCtx.identity.source,
+      profile: baseCtx.identity.profile,
+    },
+    /** Fetch `GET /api/tapestry/operations` via the CLI library; throws Refused if neither owner nor admin. */
+    async fetchOperations() {
+      const ctx = freshCtx();
+      const data = await cliOps.fetchList(ctx);
+      if (data.neither) throw new Refused(cliOps.notOwnerOrAdmin(ctx), data.neither);
+      return data;
+    },
+    /** Call one listed operation via the CLI library; returns `{ status, json }`. */
+    async callOperation(op, inputs) {
+      const ctx = freshCtx();
+      return cliOps.callOperation(ctx, op, inputs);
+    },
+  };
+}
