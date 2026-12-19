@@ -484,6 +484,7 @@ async function register(app) {
     // One route per operation declared in src/operations/catalog/, and the list at GET /api/tapestry/operations. Each
     // route's access comes from its declaration, through the route table, and the handler checks it again.
     require('../operations/http').registerOperationRoutes(app);
+    app.get('/api/fiber-demo', require('./fiber-demo').handleFiberDemo); // Whether the Findings page shows its demo panel
 
     const { registerNegentropySyncRoutes } = require('./strfry/negentropySync');
     registerNegentropySyncRoutes(app);

@@ -73,6 +73,7 @@ node test/fiber/ui.e2e.js
 
 - `TAPESTRY_FIRMWARE=v2`: the app reads its firmware from the seeded files' nodes. Without it, everything is as on v1.
 - `CHECK_WIRE`: `enforce`, `report` or `off`. Not set, it is `enforce` on v2 and `report` on v1.
+- `FIBER_DEMO=on`, which only `docker-compose.fiber.yml` sets: the owner's Findings page gets the panel "Try a bad write". DEMO.md says what it does, and gives the same as curl commands.
 
 ## What doesn't work on v2 yet
 
@@ -90,4 +91,4 @@ node test/fiber/ui.e2e.js
 
 ## Screens
 
-`screens/`: the concepts table, Findings with nothing broken, a refused delete, and Findings with two broken ends.
+`screens/`: the concepts table, Findings with nothing broken, a refused delete, and Findings with two broken ends. `5` to `8` are the demo's: the panel, a refused try, Findings after the break, and after the repair.

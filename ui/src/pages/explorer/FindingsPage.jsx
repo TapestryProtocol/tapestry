@@ -2,6 +2,7 @@ import { useOutletContext } from 'react-router-dom';
 import { brokenEndsOf } from '@tapestry/explorerChange';
 import { FINDINGS, fill } from '@tapestry/explorerWords';
 import BrokenEnds from './BrokenEnds';
+import DemoPanel from './DemoPanel';
 import FailurePanel from './FailurePanel';
 import GraphHead from './GraphHead';
 import GraphTabs from './GraphTabs';
@@ -48,7 +49,7 @@ function Verdict({ found }) {
 
 export default function FindingsPage() {
   const { onReadStatus } = useOutletContext();
-  const { state, value, failure, retry } = useReadOne(CHECK, {}, read, onReadStatus);
+  const { state, value, failure, retry, refresh } = useReadOne(CHECK, {}, read, onReadStatus);
   const broken = new Set(value ? value.brokenEnds.map((e) => e.rule) : []);
   return (
     <>
@@ -62,6 +63,7 @@ export default function FindingsPage() {
             <Verdict found={value} />
             <p className="body-small">{FINDINGS.modes[value.mode]}</p>
             <Button variant="secondary" type="button" onClick={retry}>{FINDINGS.again}</Button>
+            <DemoPanel onChanged={refresh} />
             <h2 className="h4">{FINDINGS.rules}</h2>
             <ul className="explorer-rule-list">
               {value.rules.map(({ rule, says }) => (

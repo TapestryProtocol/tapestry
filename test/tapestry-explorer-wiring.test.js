@@ -142,6 +142,8 @@ const ADDRESSES = [
   '/api/tapestry/graph/check-elements',
   // The Findings page (ADR fibercode-v2/0001).
   '/api/tapestry/rules/check-wire',
+  // Its demo panel, on a demo stand-up alone (docs/fibercode-v2/DEMO.md): whether it shows, and the raw Cypher it sends.
+  '/api/fiber-demo', '/api/neo4j/query',
   // Story tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001 Decision 1): the graph picture read.
   '/api/tapestry/graph/picture',
   // Story tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002 Decision 1): a word's Relationships tab read.

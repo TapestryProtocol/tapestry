@@ -3572,6 +3572,29 @@ paths:
                   data:
                     type: object
 
+  /api/fiber-demo:
+    get:
+      tags: [Firmware]
+      summary: Whether the Explorer's Findings page shows its demo panel
+      description: >-
+        On only on a demo stand-up (FIBER_DEMO=on, firmware v2, the check wire enforcing), and only for the owner or a
+        direct-local caller. It grants nothing. See docs/fibercode-v2/DEMO.md.
+      responses:
+        '200':
+          description: Whether the panel shows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      on:
+                        type: boolean
+
   /api/firmware/versions:
     get:
       tags: [Firmware]

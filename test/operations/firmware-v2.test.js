@@ -21,6 +21,7 @@
  *   FV11 a weft on another warp, a weft naming a number nobody defines, and two wefts of one name are refused
  *   FV12 every name the rules use is bound to the number rules.dl gives it
  *   FV13 an address holds a weft node's key, escaped, and reads back as that key
+ *   FV14 the demo panel shows only with FIBER_DEMO=on, on v2, enforcing, and only to the owner or a local caller
  */
 
 const F = require('../helpers/seedFirmwareFixtures');
@@ -192,6 +193,29 @@ test("FV13 an address holds a weft node's key, escaped, and reads back as that k
   assert(rel.from === key && rel.to === '99004', show(rel));
   const steps = [{ concept: key }, { node: '99004' }, { relationship: { type: 'HAS_ELEMENT', from: key, to: 'brainstorm#100055' } }, { relationship: { type: 'X', from: '12345678-abcd-4bcd-8bcd-123456789012', to: key } }];
   assert(show(A.readRoute(A.writeRoute(steps))) === show(steps), show(A.readRoute(A.writeRoute(steps))));
+});
+
+test('FV14 the demo panel shows only where it is turned on, and only to the owner or a local caller', () => {
+  const { handleFiberDemo } = require('../../src/api/fiber-demo');
+  const was = { env: { ...process.env } };
+  const said = (req) => { let body; handleFiberDemo(req, { json: (b) => { body = b; } }); return body.data.on; };
+  const local = { localTrusted: true };
+  try {
+    Object.assign(process.env, { FIBER_DEMO: 'on', TAPESTRY_FIRMWARE: 'v2', CHECK_WIRE: 'enforce' });
+    assert(said(local) === true, 'on for a local caller');
+    assert(said({}) === false && said({ session: { authenticated: true, pubkey: 'b'.repeat(64) } }) === false, 'off for a visitor and for another signed-in person');
+    for (const [name, value] of [['FIBER_DEMO', ''], ['TAPESTRY_FIRMWARE', ''], ['CHECK_WIRE', 'report']]) {
+      const kept = process.env[name];
+      process.env[name] = value;
+      assert(said(local) === false, `off with ${name}=${value || 'nothing'}`);
+      process.env[name] = kept;
+    }
+  } finally {
+    for (const k of ['FIBER_DEMO', 'TAPESTRY_FIRMWARE', 'CHECK_WIRE']) { if (was.env[k] === undefined) delete process.env[k]; else process.env[k] = was.env[k]; }
+  }
+  // The repair finds what the break made by its mark alone.
+  const D = require('../../src/lib/explorerDemo');
+  assert(D.BREAK.includes(`d.fiberDemo = '${D.MARK}'`) && D.REPAIR.includes(`{fiberDemo: '${D.MARK}'}`), 'the mark');
 });
 
 module.exports = { run };

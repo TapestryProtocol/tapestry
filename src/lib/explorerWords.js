@@ -821,6 +821,27 @@ const FINDINGS = {
   refusedMissing: 'This change would take away a node the firmware’s rules need, so nothing was changed.',
 };
 
+/** The words of a demo stand-up's panel on the Findings page (DemoPanel.jsx; docs/fibercode-v2/DEMO.md). */
+const DEMO = {
+  title: 'Try a bad write',
+  intro: 'Each of these sends a real change that would break a rule. It is refused, and the graph stays as it was.',
+  tries: {
+    concept: ['Make a relay a concept', 'Puts the set “free relays” under the superset of concepts. The relay in it would become a concept with no superset and no intension.'],
+    sorts: ['Make a link type an intension too', 'Adds the relationship type “has element” to the concept “intension”. It would be of two sorts.'],
+    type: ['Delete a link type still in use', 'Makes a link type and one link of it, then deletes the type, which would leave the link with no declared type. The type and its link are taken out again afterwards.'],
+  },
+  behind: ['Go round the check wire', 'This sends raw Cypher to the database, which nothing checks. It adds one half-made concept, and the page shows what it broke. Repair deletes that concept and its links, and nothing else.'],
+  break: 'Break it behind the check wire',
+  repair: 'Repair demo damage',
+  sending: 'Sending…',
+  broke: 'The bad change was saved. The broken ends are listed above.',
+  repaired: 'The demo’s damage is gone.',
+  nothing: 'There was no demo damage to repair.',
+  failed: 'The change could not be made. Only the owner can send raw Cypher.',
+  saved: 'This change was saved: no rule refused it.',
+  leftover: 'The demo’s link type could not be taken out again. Press the button once more to retry.',
+};
+
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the
 // month's first three letters, the year, then the hour and minute in UTC (W7's change entry; RS5's {date}). graph
 // list-nodes reads the parts of a change entry's `at` by position and takes the month's name from here.
@@ -847,4 +868,4 @@ function within(template, slot, inner) {
   return String(template).split(`{${slot}}`).join(String(inner));
 }
 
-module.exports = { WORDS, FILLS, FINDINGS, SHOW_DETAILS, PROBLEM_LINES, MONTHS, fill, parts, within };
+module.exports = { WORDS, FILLS, FINDINGS, DEMO, SHOW_DETAILS, PROBLEM_LINES, MONTHS, fill, parts, within };

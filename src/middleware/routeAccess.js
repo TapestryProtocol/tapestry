@@ -214,6 +214,7 @@ const ROUTE_ACCESS = Object.freeze({
   'GET /api/event-tags/notes-by-author': PUBLIC_READ,
   'POST /api/export-whitelist': OWNER_ACTION,
   'GET /api/feed': PUBLIC_READ,
+  'GET /api/fiber-demo': PUBLIC_READ,
   'GET /api/firmware/concept/:slug': PUBLIC_READ,
   'POST /api/firmware/install': OWNER_ONLY_ACTION,
   'GET /api/firmware/install-status': PUBLIC_READ,

@@ -39,6 +39,7 @@ const appearanceCore = fileURLToPath(new URL('../src/lib/appearance.js', import.
 // words. Node suites drive them without rendering. Same cross-boundary CJS treatment.
 const explorerGateCore = fileURLToPath(new URL('../src/lib/explorerGate.js', import.meta.url))
 const explorerConceptsCore = fileURLToPath(new URL('../src/lib/explorerConcepts.js', import.meta.url))
+const explorerDemoCore = fileURLToPath(new URL('../src/lib/explorerDemo.js', import.meta.url))
 const explorerWordsCore = fileURLToPath(new URL('../src/lib/explorerWords.js', import.meta.url))
 // The rules every Explorer table shares (ADR tapestry-explorer-read/0002 Decision 4). Same cross-boundary CJS treatment.
 const explorerTableCore = fileURLToPath(new URL('../src/lib/explorerTable.js', import.meta.url))
@@ -99,6 +100,7 @@ export default defineConfig({
       '@tapestry/explorerGate': explorerGateCore,
       '@tapestry/explorerConcepts': explorerConceptsCore,
       '@tapestry/explorerWords': explorerWordsCore,
+      '@tapestry/explorerDemo': explorerDemoCore,
       '@tapestry/explorerTable': explorerTableCore,
       '@tapestry/explorerAddress': explorerAddressCore,
       '@tapestry/explorerConcept': explorerConceptCore,
@@ -126,7 +128,7 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /node_modules/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerDemo\.js/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /node_modules/],
     },
   },
   server: {
