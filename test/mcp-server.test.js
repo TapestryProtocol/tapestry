@@ -12,7 +12,7 @@
  *
  *   T1–T4   tools come from the instance's list at run time: names, descriptions, schemas, hints   [AC1; ADR 0001 D1, D7]
  *   G1–G4   reads-only default, never-offered exclusions, refusal of unoffered calls               [AC2; ADR 0001 D4, D6]
- *   C1–C6   calling tools, raw JSON answers, paging without auto-follow, refusals and errors       [AC3; ADR 0001 D8]
+ *   C1–C7   calling tools, compact raw JSON answers, paging without auto-follow, refusals & errors [AC3; ADR 0001 D8]
  *   S1–S6   sign-in, session reuse, repeated 401 retry, declared 401, CLI config, startup errors   [AC4; ADR 0001 D2, D3]
  *   N1–N2   MCP instructions generated from clients/cli/skill/SKILL.md and drift detection         [AC5]
  *   W1–W10  gated write phases (Story 2, ADR mcp-server/0002): off default, phase-1, phase-2,
@@ -879,6 +879,28 @@ test('C6: an instance 500 failure returns an MCP tool error naming failed (AC3; 
   }
 });
 
+test('C7: tool answers and errors return compact JSON without pretty-print indentation (AC3; ADR 0001 D8)', async () => {
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const calls = [
+      ['success', { name: 'graph_echo_inputs', arguments: { text: 'hello world', limit: 7, tags: ['alpha', 'beta'], flag: true } }],
+      ['declared refusal', { name: 'graph_refusing', arguments: { mode: 'declared' } }],
+      ['instance 500', { name: 'graph_refusing', arguments: { mode: 'broken' } }],
+      ['unoffered tool error', { name: 'graph_write_thing', arguments: { n: 1 } }],
+    ];
+    for (const [label, req] of calls) {
+      const res = await mcp.client.callTool(req);
+      const txt = textOf(res);
+      const parsed = json(txt);
+      assert(parsed !== null, `${label}: answer must be valid JSON; got ${show(txt)}`);
+      assert(txt === JSON.stringify(parsed), `${label}: answer must be compact JSON (no indentation/newlines); got ${show(txt)}`);
+      assert(!txt.includes(NL), `${label}: compact JSON text must contain no unescaped newlines; got ${show(txt)}`);
+    }
+  } finally {
+    await mcp.close();
+  }
+});
+
 // ── S: Sign-in, session reuse, 401 retry, CLI configuration (AC4; ADR 0001 D2, D3) ──────────────────────────────
 
 test('S1: signs in once with the agent key and reuses the session across tool calls (AC4; ADR 0001 D2)', async () => {
@@ -1541,6 +1563,23 @@ test('U6: under phase-2, an operation of another kind that bears a phase write\'
       const odd = { group, name, kind, access: 'owner-and-admins', summary: 's', inputs: {} };
       assert(m.isOperationOffered(odd, { allowedWrites }) === false, `${full} of kind ${show(kind)} must not be offered under phase-2`);
     }
+  }
+});
+
+test('U7: formatToolError and all formatOperationResult branches emit compact JSON (ADR 0001 D8)', async () => {
+  const m = await mapping();
+  const readOp = op({ name: 'x', kind: 'read' });
+  const samples = [
+    ['formatToolError', m.formatToolError('tool-not-offered', 'not offered')],
+    ['formatOperationResult 2xx', m.formatOperationResult(readOp, { status: 200, json: { success: true, data: { items: [1, 2], nested: { a: true } } } })],
+    ['formatOperationResult coded refusal', m.formatOperationResult(readOp, { status: 404, json: { success: false, code: 'not-found', error: 'missing' } })],
+    ['formatOperationResult fallback error', m.formatOperationResult(readOp, { status: 502, json: 'Bad Gateway' })],
+  ];
+  for (const [label, res] of samples) {
+    const txt = res.content[0].text;
+    const parsed = json(txt);
+    assert(parsed !== null, `${label}: must emit valid JSON; got ${show(txt)}`);
+    assert(txt === JSON.stringify(parsed), `${label}: must emit compact JSON without indentation; got ${show(txt)}`);
   }
 });
 
