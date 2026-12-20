@@ -34,6 +34,24 @@ All of it is stack-free. Nothing here installs firmware, reads the live instance
 
 FE9 (a relationship counts only for a change with its type and both ends, in that direction) and FE11 (an unreadable entry is skipped) cover Decision 1's matching rule and its implementation note.
 
+### Review round 1 (ADR 0001 Amendment 2)
+
+Added to `test/operations/lifecycle/firmware-edits.test.js`, written before the fixes:
+
+| Finding | Case | What it holds |
+|---|---|---|
+| Blocking 1 | FE13 | `concept-updated` counts its concept's header: a description alone, a slug alone, and a rename beside `core-nodes-renamed`'s core nodes |
+| Blocking 1 (guard) | FE17 | every change kind `src/operations/catalog/graph/` records (`change: '<kind>'`, `entry('<kind>'`) is classed in the suite's `KINDS`, and every kind there is still recorded |
+| Blocking 1, non-blocking 1 (guard) | FE18 | each kind in `KINDS`, in the shape its operation records, counts as its class says (node, concept, relationship, deletion, nothing) |
+| Non-blocking 1 | FE14 | a relationship change's `node` and `nodes` count for nothing; firmware's own kept relationship still counts |
+| Non-blocking 1 | FE15 | `misfit-tolerated` counts for nothing; the write it came with counts |
+| Non-blocking 6 | FE16 | two entries at the same `at`: `last` is the greater id, in either order |
+| Non-blocking 4 | FE19 | `readFirmwareEdits`, in a child with `_concepts.assistant` and `_seed`'s `readState` and `plan` patched: none, reading no change entries, with no assistant key, a held address and plan's `address-held`; through the same patches, a kept node an entry names counts |
+
+FE6 changes with the amendment: its other change naming the node in `nodes` is now `core-nodes-renamed`, since `enumeration-added` changes a relationship.
+
+Before the fixes, FE13, FE14, FE15, FE16 and FE18 fail. FE18 names `concept-updated`, the four membership and enumeration kinds, and `misfit-tolerated`. FE17 and FE19 pass already. FE17 holds the table to the catalog as it is. FE19 covers early returns the code already has. Each one's bite is checked with a scratch edit after the fixes.
+
 ## Edge cases
 
 - [x] **No edits.** RS4, RE2 and BK3 show today's answer and today's log, unchanged.

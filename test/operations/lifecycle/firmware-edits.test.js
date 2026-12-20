@@ -3,7 +3,8 @@
  * What counts as a firmware edit: its own suite, run by test/operations.test.js.
  *   Story: engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md ("What counts as a
  *          firmware edit"; AC-2, AC-4)
- *   ADR:   engineering-team/decisions/firmware-safety-switch/0001-reinstall-stops-for-firmware-edits.md (Decision 1)
+ *   ADR:   engineering-team/decisions/firmware-safety-switch/0001-reinstall-stops-for-firmware-edits.md (Decision 1,
+ *          Amendment 2)
  *   Plan:  engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.test-plan.md
  *
  * Stack-free and pure. src/operations/catalog/lifecycle/_edits.js's editsOf(plan, state, entries, { first }) is given
@@ -23,9 +24,23 @@
  *   FE10  an item's last is the latest entry that counted it, with by.pubkey null for the instance
  *   FE11  an entry whose changes can't be read is skipped, and the others still count
  *   FE12  the order (nodes by address, then relationships by type, from, to), the cap, and the counts
+ *
+ * Review round 1 and ADR 0001 Amendment 2 change FE6 and add FE13 to FE19:
+ *   FE6   its other change naming the node in `nodes` is now core-nodes-renamed: enumeration-added changes a relationship
+ *   FE13  concept-updated counts its concept's header: a description or a slug alone, and a rename beside its core nodes
+ *   FE14  a relationship change (type, from and to) counts only by the relationship rule: its node and nodes count for
+ *         nothing, so a firmware element with leftover differences the owner only put in a set isn't listed
+ *   FE15  misfit-tolerated counts for nothing; the write it came with counts
+ *   FE16  two entries at the same `at`: last is the one with the greater id, in whatever order they come
+ *   FE17  every change kind the graph catalog records is in KINDS, and every kind in KINDS is still recorded there
+ *   FE18  each kind in KINDS, in its recorded shape, counts as KINDS says
+ *   FE19  readFirmwareEdits answers none with no assistant key, a held address and plan's address-held, reading no
+ *         change entries; through the same patches, a kept node an entry names counts
  */
 
+const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 
 const { ROOT, OWNER, assert, show } = S;
@@ -136,8 +151,9 @@ test('FE6 [story: doesn\'t count (deletions); Decision 1]: a deletion\'s change 
   ];
   const r = editsOf(plan, stateOf(), deletions, {});
   assert(same(r, NONE), `deletions: ${show(NONE)}; got ${show(r)}`);
-  const listed = editsOf(plan, stateOf(), [...deletions, entry('gc-9', T3, 'graph enumerate', [{ change: 'enumeration-added', type: 'ENUMERATES', from: 'kx', to: 'ky', nodes: ['ka'] }])], {});
-  assert(listed.count === 1 && listed.first[0].tapestryKey === 'ka' && listed.first[0].last.entry === 'gc-9', `enumeration-added's nodes counts ka, its last gc-9; got ${show(listed)}`);
+  // Amendment 2 item 2: enumeration-added changes a relationship, so its nodes no longer count; core-nodes-renamed's do.
+  const listed = editsOf(plan, stateOf(), [...deletions, entry('gc-9', T3, 'graph update-concept', [{ change: 'core-nodes-renamed', concept: 'kz', nodes: ['ka'], count: 1 }])], {});
+  assert(listed.count === 1 && listed.first[0].tapestryKey === 'ka' && listed.first[0].last.entry === 'gc-9', `core-nodes-renamed's nodes counts ka, its last gc-9; got ${show(listed)}`);
 });
 
 test('FE7 [story: doesn\'t count (own items placed under firmware\'s); ADR Context]: a change to a section kept beside, property tapestryOwnSections, counts for nothing', () => {
@@ -213,6 +229,203 @@ test('FE12 [AC-2 (count plus the first ones in a fixed order); Decision 1]: node
   const state = { found: new Map(many.map((id) => [`addr-${id}`, node(id, id)])), letters: new Map() };
   const big = editsOf({ nodes: many.map((id) => kept(id)), relationships: [] }, state, [entry('gc-15', T1, 'graph batch', many.map((id) => ({ change: 'node-renamed', node: `k${id}` })))], {});
   assert(big.count === 25 && big.first.length === 20 && big.more === 5 && big.first[0].tapestryKey === 'kn00' && big.first[19].tapestryKey === 'kn19', `25 counted, the first 20 shown in order, 5 more; got count ${big.count}, ${big.first && big.first.length} shown, more ${big.more}`);
+});
+
+// ── review round 1; ADR 0001 Amendment 2 ──
+
+test('FE13 [story: what counts (a firmware node\'s name, JSON, tags); AC-2; Amendment 2 item 1]: concept-updated counts its concept\'s header: a description or a slug alone, and a rename beside its core nodes', () => {
+  const header = (field, was, now) => ({ change: 'concept-updated', concept: 'kh', field, was, now });
+  for (const [field, parts] of [['description', ['json', 'tags:description']], ['slug', ['tags:slug']]]) {
+    const plan = { nodes: [kept('h', parts)], relationships: [] };
+    const r = editsOf(plan, stateOf(['h']), [entry(`gc-${field}`, T1, 'graph update-concept', [header(field, 'was', 'now')])], {});
+    const item = r && r.first && r.first[0];
+    assert(r.count === 1 && item && item.tapestryKey === 'kh' && same(item.differs, parts) && item.last.operation === 'graph update-concept' && item.last.entry === `gc-${field}`,
+      `${field} alone: the header kh counts, differs ${show(parts)}, last gc-${field}; got ${show(r)}`);
+  }
+  const plan = { nodes: [kept('h'), kept('s'), kept('t')], relationships: [] };
+  const changes = [header('name', 'dog', 'hound'), { change: 'core-nodes-renamed', concept: 'kh', nodes: ['ks', 'kt'], count: 2 }];
+  const r = editsOf(plan, stateOf(['h', 's', 't']), [entry('gc-rename', T1, 'graph update-concept', changes)], {});
+  const keys = (r.first || []).map((x) => x.tapestryKey);
+  assert(r.count === 3 && same(keys, ['kh', 'ks', 'kt']), `a rename lists the header with its core nodes, kh, ks and kt; got ${show(r)}`);
+});
+
+test('FE14 [story: doesn\'t count (leftover differences); AC-4 (c); Amendment 2 item 2]: a relationship change counts only by the relationship rule; its node and nodes count for nothing', () => {
+  const plan = { nodes: [kept('a', ['json'])], relationships: [] };
+  const rels = [
+    ['graph add-to-concept', { change: 'membership-added', type: 'HAS_ELEMENT', from: 'kmine', to: 'ka', node: 'ka', concept: 'kmine-c' }],
+    ['graph remove-from-concept', { change: 'membership-removed', type: 'HAS_ELEMENT', from: 'kmine', to: 'ka', node: 'ka', concept: 'kmine-c' }],
+    ['graph enumerate', { change: 'enumeration-added', type: 'ENUMERATES', from: 'kx', to: 'ky', concept: 'kz', nodes: ['ka'] }],
+    ['graph unenumerate', { change: 'enumeration-removed', type: 'ENUMERATES', from: 'kx', to: 'ky', nodes: ['ka'], count: 1 }],
+  ];
+  for (const [operation, change] of rels) {
+    const r = editsOf(plan, stateOf(), [entry('gc-rel', T1, operation, [change])], {});
+    assert(same(r, NONE), `${change.change} naming the kept node ka: ${show(NONE)}; got ${show(r)}`);
+  }
+  const withRel = { nodes: [pn('b', 'unchanged'), kept('a', ['json'])], relationships: [pr('HAS_ELEMENT', 'b', 'a', 'kept', { missing: true })] };
+  const r = editsOf(withRel, stateOf(), [entry('gc-out', T1, 'graph remove-from-concept', [{ change: 'membership-removed', type: 'HAS_ELEMENT', from: 'kb', to: 'ka', node: 'ka', concept: 'kz' }])], {});
+  assert(r.count === 1 && r.nodes === 0 && r.relationships === 1, `firmware's own membership taken out counts as the relationship alone; got ${show(r)}`);
+});
+
+test('FE15 [Amendment 2 item 3]: misfit-tolerated counts for nothing; the write it came with counts', () => {
+  const plan = { nodes: [kept('a', ['json'])], relationships: [] };
+  const misfit = { change: 'misfit-tolerated', node: 'ka', concept: 'kz', rule: 'element-fits-schema', problems: [{ path: '/x', message: 'm' }] };
+  const r = editsOf(plan, stateOf(), [entry('gc-m', T1, 'graph add-to-concept', [misfit])], {});
+  assert(same(r, NONE), `misfit-tolerated alone: ${show(NONE)}; got ${show(r)}`);
+  const w = editsOf(plan, stateOf(), [entry('gc-w', T1, 'graph update-node', [{ change: 'field-changed', node: 'ka', concept: 'kz', field: 'x', was: 1, now: 2 }, misfit])], {});
+  assert(w.count === 1 && w.first[0].last.entry === 'gc-w', `with the field-changed it came with, ka counts; got ${show(w)}`);
+});
+
+test('FE16 [AC-2 (when and by whom); Amendment 2 item 6]: two entries at the same at: last is the one with the greater id, in whatever order they come', () => {
+  const plan = { nodes: [kept('a')], relationships: [] };
+  const one = entry('gc-b', T1, 'graph update-node', [renamed('a')]);
+  const two = entry('gc-a', T1, 'graph move-element', [{ change: 'tag-added', node: 'ka', field: 'n', now: 'x' }], { role: 'admin', pubkey: ADMIN });
+  for (const order of [[one, two], [two, one]]) {
+    const r = editsOf(plan, stateOf(), order, {});
+    const last = r && r.first && r.first[0] && r.first[0].last;
+    assert(last && last.entry === 'gc-b' && last.operation === 'graph update-node', `given ${show(order.map((e) => e.id))}: last is gc-b; got ${show(last)}`);
+  }
+});
+
+/**
+ * Every change kind the graph catalog records, with how a firmware edit counts it (ADR 0001 Amendment 2 item 5), and a
+ * change in the shape the catalog records it, naming the kept node ka. Classes:
+ *   node          counts the nodes its `node` and `nodes` name
+ *   concept       counts the header its `concept` names
+ *   relationship  changes a relationship (type, from, to): counts it when it is firmware's kept one, and no node
+ *   deletion      counts for nothing: the next install puts a deleted item back
+ *   nothing       counts for nothing: it writes nothing a node's name, JSON or tags hold
+ * A new kind goes in here, classed, before its operation lands.
+ */
+const K = 'ka';
+const KINDS = {
+  'node-renamed': ['node', { node: K, was: 'x', now: 'y' }],
+  'field-changed': ['node', { node: K, concept: 'kz', field: 'f', was: 1, now: 2 }],
+  'tag-added': ['node', { node: K, field: 'n', now: 'x' }],
+  'tag-removed': ['node', { node: K, field: 'n', was: 'x' }],
+  'section-added': ['node', { node: K, concept: 'kz', field: 'f', was: null, now: {} }],
+  'section-removed': ['node', { node: K, concept: 'kz', field: 'f', was: {}, now: null }],
+  'schema-changed': ['node', { concept: 'kz', node: K, was: {}, now: {} }],
+  'properties-set-aligned': ['node', { concept: 'kz', node: K, labelled: 1, linked: 0, elementsAdded: 0 }],
+  'property-added': ['node', { concept: 'kz', node: K, field: 'f', path: ['f'], now: {} }],
+  'property-changed': ['node', { concept: 'kz', node: K, field: 'f', path: ['f'], was: {}, now: {} }],
+  'property-removed': ['node', { concept: 'kz', node: K, field: 'f', path: ['f'], was: {} }],
+  'core-nodes-renamed': ['node', { concept: 'kz', nodes: [K], count: 1 }],
+  'copies-set': ['node', { property: 'p', nodes: [K], count: 1 }],
+  'copies-removed': ['node', { property: 'p', nodes: [K], count: 1 }],
+  'field-marked': ['node', { node: K, concept: 'kz', field: 'f', property: 'kp' }],
+  'field-unmarked': ['node', { node: K, concept: 'kz', field: 'f', property: 'kp' }],
+  'element-created': ['node', { node: K, concept: 'kz', from: 'kz2', name: 'n', slug: 's' }],
+  'set-created': ['node', { node: K, from: 'kz2', name: 'n', slug: 's' }],
+  'concept-created': ['node', { concept: 'kz', nodes: [K], count: 1, name: 'n', slug: 's' }],
+  'concept-updated': ['concept', { concept: K, field: 'description', was: 'a', now: 'b' }],
+  'relationship-added': ['relationship', { type: 'R', from: 'kx', to: K }],
+  'relationship-removed': ['relationship', { type: 'R', from: 'kx', to: K, count: 1 }],
+  'set-linked': ['relationship', { type: 'R', from: 'kx', to: K }],
+  'set-unlinked': ['relationship', { type: 'R', from: 'kx', to: K }],
+  'membership-added': ['relationship', { type: 'R', from: 'kx', to: K, node: K, concept: 'kz' }],
+  'membership-removed': ['relationship', { type: 'R', from: 'kx', to: K, node: K, concept: 'kz' }],
+  'enumeration-added': ['relationship', { type: 'R', from: 'kx', to: 'ky', concept: 'kz', nodes: [K] }],
+  'enumeration-removed': ['relationship', { type: 'R', from: 'kx', to: 'ky', nodes: [K], count: 1 }],
+  'node-deleted': ['deletion', { node: 'kgone', nodes: [K], was: {} }],
+  'concept-deleted': ['deletion', { node: 'kgone', nodes: [K], count: 1 }],
+  'misfit-tolerated': ['nothing', { node: K, concept: 'kz', rule: 'element-fits-schema', problems: [] }],
+  'item-adopted': ['nothing', { item: 'x', author: 'y', concept: K, path: 'item', tolerated: [], element: K, externalSource: null, reused: false }],
+};
+
+/** The change kinds src/operations/catalog/graph/ records: change: '<kind>', and _properties.js's entry('<kind>', …). */
+function recordedKinds(root = ROOT) {
+  const found = new Map(); // kind → the first file that records it
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.js')) {
+        const text = fs.readFileSync(p, 'utf8');
+        for (const m of text.matchAll(/\bchange: '([a-z][a-z-]*)'|\bentry\('([a-z][a-z-]*)'/g)) {
+          const kind = m[1] || m[2];
+          if (!found.has(kind)) found.set(kind, path.relative(root, p));
+        }
+      }
+    }
+  };
+  walk(path.join(root, 'src/operations/catalog/graph'));
+  return found;
+}
+
+test('FE17 [Amendment 2 item 5]: every change kind the graph catalog records is in KINDS, and every kind in KINDS is still recorded there', () => {
+  const found = recordedKinds();
+  assert(found.size >= 30, `the scan finds the catalog's change kinds (at least 30); got ${found.size}: ${show([...found.keys()])}`);
+  const unclassed = [...found].filter(([k]) => !(k in KINDS)).map(([k, f]) => `${k} (${f})`);
+  assert(unclassed.length === 0, `each recorded kind is classed in KINDS, so a firmware edit counts it on purpose; not classed: ${unclassed.join(', ')}`);
+  const gone = Object.keys(KINDS).filter((k) => !found.has(k));
+  assert(gone.length === 0, `each kind in KINDS is still recorded under src/operations/catalog/graph/; not found: ${gone.join(', ')}`);
+});
+
+test('FE18 [Amendment 2 items 1 to 5]: each kind in KINDS, in its recorded shape, counts as KINDS says', () => {
+  const state = stateOf(['a', 'x', 'y']);
+  const wrong = [];
+  for (const [kind, [cls, shape]] of Object.entries(KINDS)) {
+    const e = entry(`gc-${kind}`, T1, 'graph batch', [{ change: kind, ...shape }]);
+    const r = editsOf({ nodes: [pn('x', 'unchanged'), kept('a'), pn('y', 'unchanged')], relationships: [] }, state, [e], {});
+    const nodeCounted = r.count === 1 && r.nodes === 1 && r.first[0].tapestryKey === K;
+    if ((cls === 'node' || cls === 'concept') && !nodeCounted) wrong.push(`${kind} (${cls}) should count ka; got ${show(r)}`);
+    if (cls !== 'node' && cls !== 'concept' && r.count !== 0) wrong.push(`${kind} (${cls}) should count no node; got ${show(r)}`);
+    if (cls === 'relationship') {
+      const to = shape.to === K ? 'a' : 'y';
+      const plan = { nodes: [pn('x', 'unchanged'), kept('a'), pn('y', 'unchanged')], relationships: [pr('R', 'x', to, 'kept', { missing: true })] };
+      const rr = editsOf(plan, state, [e], {});
+      if (!(rr.count === 1 && rr.relationships === 1 && rr.nodes === 0)) wrong.push(`${kind} should count firmware's kept relationship R kx->k${to} alone; got ${show(rr)}`);
+    }
+  }
+  assert(wrong.length === 0, `every kind counts as KINDS says:\n        ${wrong.join('\n        ')}`);
+});
+
+/** readFirmwareEdits in a child, through patched _concepts.assistant and _seed's readState and plan. */
+function readIn(cases) {
+  const dir = S.tmp('firmware-edits-read-');
+  const script = `
+    const path = require('path');
+    const ROOT = ${show(ROOT)};
+    const C = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));
+    const Seed = require(path.join(ROOT, 'src/operations/catalog/lifecycle/_seed.js'));
+    const { readFirmwareEdits } = require(path.join(ROOT, 'src/operations/catalog/lifecycle/_edits.js'));
+    const realRead = Seed.readState, realPlan = Seed.plan;
+    const cases = ${JSON.stringify(cases)};
+    (async () => {
+      const out = {};
+      for (const c of cases) {
+        C.assistant = () => c.ta;
+        Seed.readState = c.state ? async () => ({ ...c.state, found: new Map(c.state.found || []), letters: new Map() }) : realRead;
+        Seed.plan = c.plan === 'held' ? () => { const e = new Error('held'); e.code = Seed.ADDRESS_HELD.code; throw e; } : c.plan ? () => c.plan : realPlan;
+        const asked = [];
+        const read = async (cypher, params) => { asked.push(cypher); return c.entries || []; };
+        try { out[c.name] = { answer: await readFirmwareEdits(read), asked: asked.length }; } catch (err) { out[c.name] = { threw: err.message }; }
+      }
+      process.stdout.write(JSON.stringify(out));
+    })();
+  `;
+  const r = spawnSync(process.execPath, ['-e', script], { cwd: dir, env: S.childEnv(dir), encoding: 'utf8', timeout: 60000 });
+  assert(r.status === 0, `the child runs; got ${r.status}: ${r.stderr}`);
+  return JSON.parse(r.stdout);
+}
+
+test('FE19 [Decision 1 (when it answers none); review round 1 non-blocking 4; Amendment 2 item 8]: readFirmwareEdits answers none with no assistant key, a held address or plan\'s address-held, reading no change entries; through the same patches a kept node an entry names counts', () => {
+  const last = { key: 'kig', version: '1.0.0' };
+  const found = [['addr-a', { key: 'ka', address: 'addr-a', name: 'alpha' }]];
+  const keptPlan = { nodes: [{ address: 'addr-a', target: 'addr-a', tapestryKey: 'ka', role: 'element', outcome: 'kept', parts: ['name'] }], relationships: [] };
+  const named = [{ id: 'gc-1', at: T1, byRole: 'owner', byPubkey: OWNER, operation: 'graph update-node', changes: JSON.stringify([{ change: 'node-renamed', node: 'ka' }]) }];
+  const out = readIn([
+    { name: 'no key', ta: null, state: { held: null, last, found }, plan: keptPlan, entries: named },
+    { name: 'held', ta: S.TA, state: { held: 'run-1', last, found }, plan: keptPlan, entries: named },
+    { name: 'address-held', ta: S.TA, state: { held: null, last, found }, plan: 'held', entries: named },
+    { name: 'counts', ta: S.TA, state: { held: null, last, found }, plan: keptPlan, entries: named },
+  ]);
+  for (const name of ['no key', 'held', 'address-held']) {
+    const x = out[name] || {};
+    assert(x.answer && same(x.answer, NONE) && x.asked === 0, `${name}: ${show(NONE)}, no change entries read; got ${show(x)}`);
+  }
+  const c = out.counts || {};
+  assert(c.answer && c.answer.count === 1 && c.answer.first[0].tapestryKey === 'ka' && c.asked === 1, `through the same patches, ka counts after one read of the change entries; got ${show(c)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
