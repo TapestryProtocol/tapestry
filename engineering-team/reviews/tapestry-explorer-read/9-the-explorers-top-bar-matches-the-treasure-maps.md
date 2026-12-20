@@ -167,3 +167,112 @@ This commit's only job is to make the record of the departures accurate and comp
 **CHANGES_REQUESTED**
 
 Findings 1 and 2 above are the two blocking items. Each is a wording fix in the records, with the file and line given.
+
+## Round 3
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-19
+**Diff:** `git show 77aa88d9d` ("docs: fix review round 2's findings"). Five files: ADR 0009 (`:112`), the open epic `tapestry-explorer-change` (one new guardrail, `:48`), the story's Deviations (`:50`) and the two ledger rows. It changes no code and writes nothing under `product-team/` (`git show --stat` checked).
+**Scope:** only this commit. Round 1's verdict on the code stands.
+
+### Quality gates (run by reviewer)
+- `bash scripts/harness-lint.sh` at 77aa88d9d with a clean tree: `harness-lint: clean (0 violations)`. L15 (ledger ids and header fields) and L2 are clean.
+- Through the safe wrapper: `test/ledger-row-ids.test.js`, `test/harness-lint.test.js`, `test/live-link-checks.test.js`: `TOTAL 3 suites: 117 pass, 0 fail, 0 skipped, 0 crashed`. No `safebin:` line. The runner prints a line for any suite whose output holds one, and it printed none.
+- `npm test`: not run, by this machine's rule (live personal instance). So there is no `npm run gate:status` line. CI's full gate on the PR is still the remaining check.
+- The optional independent check (`workflows/5-review.md:36`) was not applied.
+
+### Each round-2 finding
+1. **Answered.** ADR `:112` and the row (`:1`, `:22`) now say that story 9's *epic's* book closed. They name the open book `tapestry-explorer-change-the-graph` as a current reader of the documents. They keep the ledger row as the surface, and they leave to the owner whether story 9 counts in the open book. The row's new title is accurate. One citation in the new text is loose: see non-blocking finding 2.
+2. **Partly answered.** Every place round 2 named is now listed, in the cells round 2 asked for:
+   - V23 (guide `:453`) and principle 12 (PRD `:774`) under departure 1.
+   - PRD `:747` under departure 3.
+   - The Phase 2 wireframes.
+   - Call 69 (guide `:2970`), as history.
+
+   But round 2's count of the Phase 2 wireframes was wrong, and the fix now states that count as a closed list. See blocking finding 1.
+3. **Answered.** The meta row's Pointer (`ledger/2026-12-20-intake-misses-closed-book-epics.md:16`) cites "OPEN.md row `2026-12-20-explorer-top-bar-departs-design-guide`" by id. It names "non-blocking findings 2 and 3, and harness friction 1", this review's own numbering.
+4. **Answered.** The meta row's Fix shape (`:14`) adds a third option, joining an open book of the same PRD, and says the owner picks among the three. Its premise is slightly loose: see non-blocking finding 2.
+
+### Claims checked against the files they cite
+Accurate:
+- **Design guide** (`product-team/guides/tapestry-explorer-design-guide.md`):
+  - `:287`: the white wordmark in place of the black one.
+  - `:453`: V23, "The top bar holds the design system's Wordmark".
+  - `:1182`, `:1184` and `:1185`: inside the Top bar section, `:1180-1195`.
+  - `:1306`: the Wordmark "in its black form and its white form".
+  - `:2970`: call 69, "The screens mount the button, the card and the wordmark as they are".
+  - The guide's other wordmark lines (`:117`, `:1194`, `:1345` (B1), `:2528`, `:2881`) say only "the wordmark". The built bar still holds a wordmark, so none of them is a departure.
+- **PRD** (`product-team/prd/tapestry-explorer.md`):
+  - `:747` (§5.20): "the top bar shows the white wordmark".
+  - `:774` (§5.21, principle 12): "mounts the Brainstorm design system's Button, Card and Wordmark as they are".
+  - `:271` and `:749` say only "the wordmark".
+- **Queue:** `product-team/stories-queue.md:757` says "the top bar shows the white wordmark".
+- **The first-version canvas:** `R3-TopBar.dc.html:20-21` mounts the design system's Wordmark, `variant="black"` in Light and `"white"` in Dark, at `wordmarkHeight: 24` (`:104`). It is the only first-version board that draws the wordmark, and 103 of that folder's boards import an R3 top-bar board. So naming the R3-TopBar artboards covers that canvas.
+- **`Sets.dc.html`:** `:49` is a 24 px image with alt "Brainstorm", and `:224` switches the image on `dark`. The two images are canvas blobs that are not in the repository. So I could check that the image switches, but not its colours. "Black for white" rests on the guide's rule at `:1185`.
+- **"Five other places"** (ADR `:112`) reads correctly as the guide's other lines, the PRD, the queue and the two canvases.
+- **The books and the intake workflow:**
+  - `engineering-team/audits/tapestry-explorer-first-version/book.md:4` is Closed, `:6` gives 2026-12-13, and its `prd-addendum.md` exists.
+  - `engineering-team/epics/tapestry-explorer-read.md:5` names that book.
+  - `engineering-team/audits/tapestry-explorer-change-the-graph/book.md:4` is Open, and `:10` anchors it on the same PRD.
+  - `engineering-team/workflows/0-intake.md:35-39` gives step 4's four cases.
+  - `workflows/5-review.md:42` is § "Completion detection".
+- **Ledger form:** both ids are unchanged and repeat their filenames. The header fields follow `templates/open-row.md`, with Status OPEN and Done —. Every citation of the departures row in the changed text (the ADR, the story, the epic and the meta row) is by id. The departures row's title changed. The row is not on staging yet, and OPEN.md:21 fixes only a row's id and its place.
+
+Not accurate: the count of Phase 2 wireframes (blocking finding 1), and the `:7` citation for the PRD (non-blocking finding 2).
+
+### The new guardrail (`engineering-team/epics/tapestry-explorer-change.md:48`)
+Round 2 did not ask for this bullet, so I judged it on its own.
+- **Accurate.** It describes the built bar as ADR 0009 and the code give it:
+  - a router `Link to="/"` around `/brainstorm-wordmark.svg`, one image in both looks (`ui/src/pages/explorer/ExplorerFrame.jsx:59-60`);
+  - a `color-mix` ground with a backdrop blur, and no border (`ui/src/pages/explorer/explorer.css:232-240`).
+
+  Its sentence "The guide, the PRD and the Phase 2 wireframes still draw the earlier bar" is true and gives no count, so finding 1 does not touch it. "Since 2026-12-19" is the ADR's date. The bar reaches staging only when this PR merges, but the guardrail merges with it, so a reader sees both at once.
+- **Within the records, and it does not overstep.**
+  - It does not count story 9 in the open book. The ADR (`:112`) and the row (`:22`) still leave that to the owner.
+  - It does not decide how the product team updates its documents.
+  - Its one rule is that a review does not count the old-bar difference against a story. That restates what follows from a story the owner asked for and an accepted ADR. Round 1 treated the departure the same way: "The departure itself is ratified".
+  - It answers the hazard named in round 2's finding 1: "Nothing tells them ADR 0009 made that departure on purpose".
+  - No story or ADR in `stories/tapestry-explorer-change/` or `decisions/tapestry-explorer-change/` mentions the top bar or the wordmark, so the bullet contradicts none of them.
+- Not blocking. No change asked.
+
+### Correcting round 2 (reviewer rule 10)
+Round 2's finding 2 said "The ten phase-2 wireframes ... Each draws a 24 px wordmark that swaps black for white". **That count was wrong.** It counted the screens whose markup contains the word "wordmark". Seven more screens draw the same bar with a literal image address and never use the word. The fix adopted the number and made it a closed list. This is rule 10's case: my own phrase, checked only now.
+
+### Findings
+
+#### Blocking
+1. **Every Phase 2 wireframe draws the earlier bar, not ten of them.** The folder `product-team/guides/tapestry-explorer-wireframes-phase2/` holds nineteen screens, and each one draws the bar:
+   - **Seventeen draw it in their own markup,** all the same way: a header with `min-height: 64px` on `hsl(var(--card))`, a 1 px `hsl(var(--border))` line at the bottom, and a 24 px image with alt "Brainstorm".
+     - Ten of them switch between two images on `dark`, for example `Sets.dc.html:49` and `:224`. These are the ten the records name.
+     - Seven are Light-only and draw just the image the ten use in Light: Main, NewElement, NameTaken, EditFields, FieldProblems, Saved and Refused (for example `Main.dc.html:31` and `:33`). They carry departures 1, 2, 4 and 5, and the Light half of departure 3.
+   - **Two draw it through a `dc-import`:** DarkConfirm imports ConfirmDelete (`DarkConfirm.dc.html:18`), and NarrowNewElement imports NewElement (`NarrowNewElement.dc.html:18`).
+   - **Why it matters.** The first canvas has one shared top-bar part, R3-TopBar. The Phase 2 canvas has none. A product-team PR that follows the row's list would leave seven screens drawing the old bar. Main is one of them: the folder's README describes it as "Rover's page with every change control in its place". That leaves round 2's finding 2 half open.
+   - **The wrong text:**
+     - `engineering-team/decisions/tapestry-explorer-read/0009-the-top-bar-takes-the-design-shells-look-and-its-wordmark-goes-home.md:112`: "the ten Phase 2 wireframes ... that draw the bar, each with a 24 px wordmark that swaps black for white".
+     - `ledger/2026-12-20-explorer-top-bar-departs-design-guide.md:20` says the same and lists the ten names, which reads as a closed list. The row's Fix shape (`:24`) says "the ten Phase 2 wireframes".
+     - `engineering-team/stories/tapestry-explorer-read/9-the-explorers-top-bar-matches-the-treasure-maps.md:50` says "including ten Phase 2 wireframes" and "ADR 0009 Consequences lists all six departures and every place".
+   - **Asked change:** in those three files, say that every Phase 2 wireframe draws the earlier bar. Give the split: seventeen in their own markup (ten switch images in Dark, seven are Light-only) and two through an import. Either name the seven or drop the closed list. In the Fix shape, ask for all of them. Prefer "swaps the Light image for the Dark one", which can be checked from the files, over "black for white", which cannot, since the images are not in the repository. Round 4 will check the new wording as a fresh claim, including any wording suggested here.
+
+#### Non-blocking
+2. **The open book's tie to the PRD is cited loosely.** ADR `:112` and row `:22` say the open book "binds the same PRD, guide, words file and Phase 2 wireframes at review (`engineering-team/epics/tapestry-explorer-change.md:7`)".
+   - `:7` binds the guide, its words file and the Phase 2 wireframes. It does not mention the PRD.
+   - The PRD is the book's anchor, and only at §9 (the epic's `:6`; the book's `:10`, "as Loom capability A12 bounds it"). The two stale PRD lines are in §5.20 (`:747`) and §5.21 (`:774`).
+   - The conclusion still stands: the guide and the wireframes alone give the stale documents a live reader.
+   - The meta row has the same gap. It says an open book of the same PRD "could have taken it" (`ledger/2026-12-20-intake-misses-closed-book-epics.md:9`, and the third option at `:14`). Intake's join case adds the request's *epic* to that book (`0-intake.md:36`), and story 9's epic sits in the closed book. So joining means filing the story in `tapestry-explorer-change` or widening that book's anchor. Either way, that is the owner's call.
+   - **Asked change:** cite `:6-7` with the book's `:10`, or write "the same guide, words file and Phase 2 wireframes, and the PRD's §9". In the meta row, say what joining would take.
+3. **PRD open question 35 (`product-team/prd/tapestry-explorer.md:1483`) records the same choice as call 69.** It says "The screens mount the button, the card and the wordmark as they are". The row's Fix shape (`:24`) names call 69 as history but leaves out the PRD's record of the same choice. **Asked change:** name `:1483` beside call 69, as the same product-team call.
+
+#### Harness friction
+None new. Reviewer rule 10 caught round 2's own count, which is the rule working.
+
+### Reasoning
+As in round 2, the record is the deliverable here, so a false claim in it blocks. Round 2's findings 1, 3 and 4 are answered as asked, and finding 2 is answered for every place it named. The new guardrail is accurate and stays within bounds. Harness-lint and the three suites are clean.
+
+One claim is still false, and it is the claim round 2 blocked on: where the earlier bar is still drawn. Nine of the nineteen Phase 2 screens are missing from the list. Seven of them draw the bar in their own markup, so the product team's fix would miss them. The error began in round 2's own count, but the record is still wrong.
+
+The fix is a few words in three files. Round 4 needs to check only those words, plus findings 2 and 3 if they are taken. The story's Status can stay Done, since the code is not in question.
+
+### Verdict
+**CHANGES_REQUESTED**
+
+Finding 1 above is the one blocking item, with its files and lines given.
