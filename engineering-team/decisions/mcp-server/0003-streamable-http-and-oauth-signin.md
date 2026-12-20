@@ -198,14 +198,16 @@ pairing, per-caller limits and follow-up hardening recorded in detail in ADR `mc
      unauthenticated callers cannot trigger outbound fetches. A failure answers with one generic message and never
      echoes the upstream status or text. The document must name its own URL as `client_id`.
    - Registered clients are capped (`100` by default, `TAPESTRY_MCP_MAX_CLIENTS`). Unused registrations expire after
-     `10` minutes and store only a truncated hash of the registrant key (grouped by IPv6 `/48`). Clients opened for
-     authorize by a paired browser, awaiting consent, holding a live authorization code, or already used (`lastUsedAt`)
-     are protected from eviction; at the cap, only unprotected unused entries evict (oldest from the heaviest
-     registrant key), and a cap full of protected/active clients returns `503`. Active clients expire only after 30
-     days with no live grant and no use. (See ADR `mcp-server/0006` "Open risks" for the pre-authorize distributed
-     burst trade-off.)
+     `10` minutes and store only a truncated HMAC-SHA-256 tag of the registrant key (grouped by IPv6 `/48` and keyed
+     with an ephemeral per-process secret never written to disk, so IP addresses cannot be recovered from the store
+     file). Clients awaiting consent (5-minute pending TTL), holding a live authorization code (60 s), or already used
+     (`lastUsedAt`) are protected from eviction; at the cap, only unprotected unused entries evict (oldest from the
+     heaviest registrant key tag), and a cap full of protected/active clients returns `503`. Active clients expire only
+     after 30 days with no live grant and no use. (See ADR `mcp-server/0006` "Open risks" for the pre-authorize
+     distributed burst and paired-browser authorize-lure trade-offs.)
 4. **Authorization, PKCE, RFC 9207 `iss` and the signed approval.**
-   - `GET /oauth/authorize` validates `client_id` and the redirect URI first. Every refusal at this endpoint is an HTML
+   - `GET /oauth/authorize` refuses browser prefetch headers (`400`) and validates `client_id` and the redirect URI
+     first. Every refusal at this endpoint is an HTML
      page with status 400 and no redirect: any caller can register a client, so a redirect on error would make the server
      an open redirector (RFC 9700 §4.11.2). The redirect URI only ever receives a code, after a signed approval, or
      `access_denied`, after the person pressed Deny, each with `iss=<issuer>` and `state`.
@@ -312,13 +314,13 @@ internet. The code ships the safe default named in each.
     subscriptions are enabled later.
   - Over HTTP, no writes until the owner rules (item 5); over stdio, `TAPESTRY_MCP_WRITES` is unchanged from Story 2.
   - Every remote client acts as the server's one instance key until instance-side roles (Story 4, ADR 0004) are adopted.
-  - Every browser used to approve sign-ins must first be paired via a one-time link, its out-of-band pairing code, and
-    an owner NIP-07 signature (ADR `mcp-server/0006`). An unauthenticated flood cannot lock out existing grants,
-    `/mcp`, refresh, paired approvals, or CIMD sign-ins, and clients already opened for authorize by a paired browser
-    are protected from eviction mid-sign-in; behind a tunnel without `TAPESTRY_MCP_CLIENT_IP_HEADER`, unauthenticated
-    `/oauth/register` callers share the proxy's loopback bucket until a proxy-overwritten IP header is configured. A
-    stranger-started sign-in completed in the owner's paired browser has not yet been tested against `claude.ai` (see
-    ADR `mcp-server/0006` "Open risks and untested areas").
+  - Every browser used to approve sign-ins must first be paired via a one-time link, the separate pairing code printed
+    beside it (never in the URL), and an owner NIP-07 signature (ADR `mcp-server/0006`). An unauthenticated flood cannot
+    lock out existing grants, `/mcp`, refresh, paired approvals, or CIMD sign-ins, and clients awaiting consent or
+    holding a live code are protected from eviction mid-sign-in; behind a tunnel without `TAPESTRY_MCP_CLIENT_IP_HEADER`,
+    unauthenticated `/oauth/register` callers share the proxy's loopback bucket until a proxy-overwritten IP header is
+    configured. A stranger-started sign-in completed in the owner's paired browser has not yet been tested against
+    `claude.ai` (see ADR `mcp-server/0006` "Open risks and untested areas").
 - **New debt and stopgaps:**
   - **Stopgap — single-process file OAuth store (`clients/mcp/src/oauth/store.js`):** Appropriate for a single-box
     Tapestry deployment; replaced behind `OAuthStore` by a shared transactional backend if multi-replica serving is ever
