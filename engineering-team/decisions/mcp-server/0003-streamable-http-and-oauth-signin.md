@@ -192,14 +192,18 @@ pairing, per-caller limits and follow-up hardening recorded in detail in ADR `mc
      `TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA=1`, for local tests), and the connection is made to the checked
      address, so a second DNS answer cannot swap it. Redirects are not followed, only status 200 is read, the body is
      capped at 16 KiB, a single shared wall-clock deadline of 5 s covers both DNS resolution and HTTPS body reads,
-     concurrent fetches are capped and deduplicated with separate owner-lane slots, and failures are negatively cached
-     (ADR `mcp-server/0006`). `POST /oauth/token` checks the authorization code before resolving `client_id` so
+     concurrent fetches are capped and deduplicated (all runtime URL fetches run in the owner concurrency pool because
+     authorize requires a paired browser and token checks for a live matching code first), and failures are negatively
+     cached (ADR `mcp-server/0006`). `POST /oauth/token` checks the authorization code before resolving `client_id` so
      unauthenticated callers cannot trigger outbound fetches. A failure answers with one generic message and never
      echoes the upstream status or text. The document must name its own URL as `client_id`.
    - Registered clients are capped (`100` by default, `TAPESTRY_MCP_MAX_CLIENTS`). Unused registrations expire after
-     `10` minutes and evict fairly at the cap (oldest unused from the caller with the most unused entries) so unused
-     churn cannot lock out new registrations; active clients that have reached a token exchange enforce the hard cap
-     and expire only after 30 days with no live grant and no use.
+     `10` minutes and store only a truncated hash of the registrant key (grouped by IPv6 `/48`). Clients opened for
+     authorize by a paired browser, awaiting consent, holding a live authorization code, or already used (`lastUsedAt`)
+     are protected from eviction; at the cap, only unprotected unused entries evict (oldest from the heaviest
+     registrant key), and a cap full of protected/active clients returns `503`. Active clients expire only after 30
+     days with no live grant and no use. (See ADR `mcp-server/0006` "Open risks" for the pre-authorize distributed
+     burst trade-off.)
 4. **Authorization, PKCE, RFC 9207 `iss` and the signed approval.**
    - `GET /oauth/authorize` validates `client_id` and the redirect URI first. Every refusal at this endpoint is an HTML
      page with status 400 and no redirect: any caller can register a client, so a redirect on error would make the server
@@ -308,9 +312,10 @@ internet. The code ships the safe default named in each.
     subscriptions are enabled later.
   - Over HTTP, no writes until the owner rules (item 5); over stdio, `TAPESTRY_MCP_WRITES` is unchanged from Story 2.
   - Every remote client acts as the server's one instance key until instance-side roles (Story 4, ADR 0004) are adopted.
-  - Every browser used to approve sign-ins must first be paired via a one-time link and owner NIP-07 signature (ADR
-    `mcp-server/0006`). An unauthenticated flood cannot lock out existing grants, `/mcp`, refresh, live pairing links,
-    paired approvals, or CIMD sign-ins; behind a tunnel without `TAPESTRY_MCP_CLIENT_IP_HEADER`, unauthenticated
+  - Every browser used to approve sign-ins must first be paired via a one-time link, its out-of-band pairing code, and
+    an owner NIP-07 signature (ADR `mcp-server/0006`). An unauthenticated flood cannot lock out existing grants,
+    `/mcp`, refresh, paired approvals, or CIMD sign-ins, and clients already opened for authorize by a paired browser
+    are protected from eviction mid-sign-in; behind a tunnel without `TAPESTRY_MCP_CLIENT_IP_HEADER`, unauthenticated
     `/oauth/register` callers share the proxy's loopback bucket until a proxy-overwritten IP header is configured. A
     stranger-started sign-in completed in the owner's paired browser has not yet been tested against `claude.ai` (see
     ADR `mcp-server/0006` "Open risks and untested areas").

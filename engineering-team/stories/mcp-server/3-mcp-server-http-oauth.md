@@ -74,11 +74,13 @@ from outside over loopback HTTP.
     Every refusal at this endpoint is a page, never a redirect.
 - [ ] **AC4 — A signed approval bound to this server, this request, the client and the redirect URI.**
   - `GET /oauth/authorize` and `POST /oauth/authorize` require a paired browser cookie obtained from a one-time link
-    issued by `tapestry-mcp pair` (behind the `PairingLinkIssuer` seam; ADR 0006) whose confirmation page requires an
-    allowed owner's NIP-07 signature on `POST /oauth/pair` (`GET` never pairs and never spends the link); unpaired
-    browsers receive `403` with instructions naming what to run and where, and never receive an authorization code.
-    Paired browsers can be listed and revoked (`tapestry-mcp pair list`, `tapestry-mcp pair revoke <id>`), and revoking
-    a browser also revokes every grant and unexchanged code it approved.
+    and out-of-band pairing code issued by `tapestry-mcp pair` (behind the `PairingLinkIssuer` seam; ADR 0006) whose
+    confirmation page requires typing the pairing code (never in the URL) into the signed body and an allowed owner's
+    NIP-07 signature on `POST /oauth/pair` (`GET` never pairs and never spends the link; wrong codes fail without
+    spending the link under a per-caller attempt limit that a link holder without the owner key cannot advance);
+    unpaired browsers receive `403` with instructions naming what to run and where, and never receive an authorization
+    code. Paired browsers can be listed and revoked (`tapestry-mcp pair list`, `tapestry-mcp pair revoke <id>`), and
+    revoking a browser also revokes every grant and unexchanged code it approved.
   - `GET /oauth/authorize` renders an HTML consent page that states the graph, read only, and the tool count; marks the
     client's name as not verified; shows the whole redirect URI (host in punycode, an app scheme shown as an app); warns
     to approve only a sign-in started yourself just now and delays enabling the approve button for `1.5 s` of continuous
