@@ -9,7 +9,7 @@
  *   ADR:   engineering-team/decisions/tapestry-explorer-concept-headers-only/0001-the-picture-concept-headers-only.md
  *          (Decisions 1 to 3)
  *   Plan:  engineering-team/stories/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.test-plan.md
- *          (CI1 to CI16)
+ *          (CI1 to CI17)
  *
  * Stack-free. Runs through test/helpers/operationsHarness.js with engine: 'cypher' (test/helpers/cypherEngine.js) and
  * firmwareList: false, over hand-seeded concept structures and over the saved read of the owner's instance
@@ -65,6 +65,17 @@
  *        a) a seeded differential of 1,500 small random graphs against a full listing of the simple routes;
  *        b) a lattice of 54 levels holds routesLeftOut at 2^53 - 1, one of 52 counts exactly;
  *        c) a 20-level lattice that only leads back answers within 1 s under a 256 MB heap
+ *   CI17 (review round 4, Amendment 1 revised at round 4) the share pinned, and the direct routes bounded:
+ *        a) the line floors: on the owner's saved read, one added concept over a 9-set cluster that only leads back,
+ *           above custom nip and then above dog, leaves every owner line as it was;
+ *        b) to e) on a small budget given for the test (integrationLines' second argument, { stepBudget }), every line's
+ *           routes and routesLeftOut worked out by hand: the concept floors and the concepts' order (b), the line floors
+ *           and the lines' order (c), the charge cap (d), the check before a search and the stop after it fails (e);
+ *        f) 3,000 concepts sharing a superset that enumerates 30 properties list at most 50,000 relationships, their
+ *           target served first and last;
+ *        g) 2,000 lines over one far end with 20,000 children answer within 1 s under a 256 MB heap;
+ *        h) 3,000 concepts sharing a superset that enumerates 3,000 properties answer within 1 s under a 256 MB heap;
+ *        i) direct routes are a full listing's, over one superset and several, out of key order and duplicated
  *
  * EXPECTED NOW (pre-implementation): CI1 to CI7 FAIL because src/operations/catalog/graph/concept-integration.js does
  * not exist yet (and CI7 also finds concept-integration absent from GRAPH_OPERATIONS_CATALOG.md and SKILL.md).
@@ -78,6 +89,12 @@
  * with no route, since one budget is served first come, first served; CI15 because, over the chain with a back edge, a
  * line served past the budget answers no route and a routesLeftOut of 0. CI12 (changed), CI15's chain with no loop and
  * CI16 pass, as gaps that pin what the rule does: CI16 fails on each of the seven changes round 3 named.
+ *
+ * EXPECTED NOW (review round 4, before its fixes): CI17b to CI17e FAIL, since round 4's rule takes no second argument,
+ * so on the budgets worked out by hand every line keeps all its routes; CI17h because the child runs out of its 256 MB
+ * heap, each of the 3,000 lines building all 3,000 of its direct routes. CI17a, CI17f, CI17g and CI17i pass, as gaps
+ * that pin what the rule does: between them CI17 fails on each change to the share and to the direct routes the plan
+ * lists.
  */
 
 const fs = require('fs');
@@ -803,6 +820,7 @@ const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
  *     names     give each route as { nodes, steps, chained }: its nodes' names top down, joined by ',', its count of steps,
  *               and whether every step is an IS_A_SUPERSET_OF that starts where the last one ended (CI12, whose answer on
  *               round 2's rule is too large to send whole)
+ *     keys      give each route as its steps' keys, `from>to` joined by '|' (CI17's large answers)
  */
 const RULE_RUN = `
   const fs = require('fs');
@@ -820,6 +838,9 @@ const RULE_RUN = `
     out.lines = lines.map((l) => ({ type: l.type, from: l.from, to: l.to, properties: l.properties, routesLeftOut: l.routesLeftOut,
       routes: l.routes.map((r) => ({ nodes: [r[0].from.name].concat(r.map((s) => s.to.name)).join(','), steps: r.length,
         chained: r.every((s, i) => s.type === 'IS_A_SUPERSET_OF' && (i === 0 || s.from.tapestryKey === r[i - 1].to.tapestryKey)) })) }));
+  } else if (opts.keys) {
+    out.lines = lines.map((l) => ({ type: l.type, from: l.from, to: l.to, properties: l.properties, routesLeftOut: l.routesLeftOut,
+      routes: l.routes.map((r) => r.map((s) => s.from.tapestryKey + '>' + s.to.tapestryKey).join('|')) }));
   } else out.lines = lines;
   if (opts.shuffles) {
     let a = opts.seed >>> 0;
@@ -1547,7 +1568,10 @@ function randomInput(rand, i) {
   return { concepts, supersetsOf, arrivals, upEdges, enumerations, scope };
 }
 
-/** CI16a's child: runs integrationLines on each input of a file, and gives each line with its routes as their keys. */
+/**
+ * CI16a's child: runs integrationLines on each input of a file, and gives each line with its routes as their keys. An
+ * input with a `stepBudget` (CI17) passes it as the second argument, `{ stepBudget }`; one without passes none.
+ */
 const BATCH_RUN = `
   const fs = require('fs');
   const [RULE, FILE] = process.argv.slice(1);
@@ -1555,7 +1579,8 @@ const BATCH_RUN = `
   const cases = JSON.parse(fs.readFileSync(FILE, 'utf8'));
   const key = (r) => r.map((s) => s.from.tapestryKey + '>' + s.to.tapestryKey).join('|');
   const t0 = process.hrtime.bigint();
-  const answers = cases.map((c) => integrationLines(Object.assign({}, c, { supersetsOf: new Map(Object.entries(c.supersetsOf)) }))
+  const answers = cases.map((c) => integrationLines(Object.assign({}, c, { supersetsOf: new Map(Object.entries(c.supersetsOf)) }),
+    c.stepBudget ? { stepBudget: c.stepBudget } : undefined)
     .map((l) => ({ type: l.type, from: l.from, to: l.to, properties: l.properties, routesLeftOut: l.routesLeftOut, routes: l.routes.map(key) })));
   process.stdout.write(JSON.stringify({ ms: Number(process.hrtime.bigint() - t0) / 1e6, answers }));
 `;
@@ -1648,6 +1673,445 @@ test('CI16c (review round 3): a lattice of 20 levels under one set, whose last j
     `${where}: one line, 0 y SUBSUMES 0 x, by its one simple route SY → P → SX, and routesLeftOut 0, a lower bound that can't pass the true 0 (${ADR} Decision 2; ${REVISED}, routesLeftOut); got ${show(res.lines.map(brief))}`);
   assert(res.ms < 1000,
     `${where} answers within 1 s (${REVISED}: "A budget of 1,000,000 steps covers the work that can grow past the walks: each search entry added, each step comparing or looking back along entries"; round 3's reviewer measured 21 ms, and 4,900 ms with a search that ignores the budget); took ${Math.round(res.ms)} ms`);
+});
+
+// ── Review round 4 (CI17): the share pinned, and the direct routes bounded (Amendment 1, revised at round 4) ─────────
+
+const ROUND4 = `${ADR} Amendment 1, revised at round 4`;
+const SHARE = `${ROUND4}, "One budget for the read, shared fairly"`;
+
+/**
+ * CI17a's structure on the owner's saved read: one concept, 0 x, which sorts before every owner concept, whose superset
+ * SX sits over a set H, and H over the superset of one owner concept B, so 0 x SUBSUMES B by SX ─▶ H ─▶ B's superset,
+ * its one route; and a cluster of 9 sets on H, k0 … k8, each a child and a parent of H and of every other: 2 + 18 + 72 =
+ * 92 IS_A_SUPERSET_OF. 0 x's line is the first served into B, and after its one route its search walks the cluster's
+ * dead ends with whatever part it is given. Round 4's reviewer found both of custom nip's lines left with no route once
+ * the line floors were removed.
+ */
+function clusterAbove(ownerSuperset) {
+  const r = refIn('ci17a');
+  const up = isSuperset(r);
+  const concept = r('0 x');
+  const upEdges = [up('SX', 'H'), { type: 'IS_A_SUPERSET_OF', from: r('H'), to: ownerSuperset }];
+  for (let i = 0; i < 9; i++) {
+    upEdges.push(up('H', `k${i}`), up(`k${i}`, 'H'));
+    for (let j = 0; j < 9; j++) if (i !== j) upEdges.push(up(`k${i}`, `k${j}`));
+  }
+  return { concept, supersetsOf: { [concept.tapestryKey]: [r('SX')] }, upEdges };
+}
+
+test('CI17a (review round 4, Amendment 1 revised at round 4): the line floors: on the owner\'s saved read, one added concept that sorts first, whose superset sits over a cluster of 9 sets that only leads back and over one owner concept\'s superset, leaves that concept\'s lines and every other owner line as they were, within 1 s under a 256 MB heap: custom nip\'s SUBSUMES and HAS_INSTANCE lines, and dog\'s three, one of each kind', () => {
+  needDecl();
+  const { input } = ownersRuleInput();
+  const plain = ruleAnswered('the owner\'s saved read', runRule(input));
+  assert(plain.lines.length === 244, `the shape itself: the owner's saved read, rebuilt as the rule's input, gives its 244 lines; got ${plain.lines.length}`);
+  const owners = new Set(input.concepts.map((c) => c.tapestryKey));
+  const brief = (l) => ({ type: l.type, from: l.from, to: l.to, properties: l.properties, routesLeftOut: l.routesLeftOut, routes: l.routes.map((x) => x.map(stepText)) });
+  const problems = [];
+  for (const [target, kinds] of [['custom nip', ['SUBSUMES', 'HAS_INSTANCE']], ['dog', TYPES]]) {
+    const B = input.concepts.find((c) => c.name === target);
+    const SB = input.supersetsOf[B.tapestryKey][0];
+    const st = clusterAbove(SB);
+    assert(st.upEdges.length === 92, `the shape itself: the cluster above ${target} is 92 IS_A_SUPERSET_OF; got ${st.upEdges.length}`);
+    const into = plain.lines.filter((l) => l.to === B.tapestryKey && l.from !== l.to);
+    assert(show(into.map((l) => l.type).sort((p, q) => TYPES.indexOf(p) - TYPES.indexOf(q))) === show(kinds) && into.every((l) => l.routes.length > 0),
+      `the shape itself: ${target} has ${kinds.length} lines from other concepts, ${kinds.join(', ')}, each with its route; got ${show(into.map((l) => [l.type, l.routes.length]))}`);
+    const concepts = [st.concept, ...input.concepts].sort(FX.nameOrder);
+    assert(concepts[0] === st.concept, 'the shape itself: 0 x sorts before every owner concept');
+    const where = `the owner's saved read with 0 x's cluster above ${target} (92 relationships)`;
+    const res = ruleAnswered(where, runRule({ ...input, concepts, supersetsOf: { ...input.supersetsOf, ...st.supersetsOf }, upEdges: [...input.upEdges, ...st.upEdges] }));
+
+    // 0 x's own line is drawn, by its one route, so the read took the cluster in. That route is its only one, and a
+    // lower bound can't pass the true 0 left out.
+    const theirs = res.lines.filter((l) => !owners.has(l.from) || !owners.has(l.to)).map(brief);
+    const wantTheirs = [{ type: 'SUBSUMES', from: st.concept.tapestryKey, to: B.tapestryKey, properties: 0, routesLeftOut: 0,
+      routes: [[['IS_A_SUPERSET_OF', 'SX', 'H'], ['IS_A_SUPERSET_OF', 'H', SB.name]]] }];
+    assert(show(theirs) === show(wantTheirs),
+      `${where}: one line of 0 x's, 0 x SUBSUMES ${target} by SX → H → ${SB.name}, routesLeftOut 0, and no other (${ADR} Decision 2); got ${show(theirs)}`);
+
+    const mine = res.lines.filter((l) => owners.has(l.from) && owners.has(l.to));
+    const changed = mine.filter((l, i) => show(l) !== show(plain.lines[i]));
+    if (mine.length !== 244 || changed.length) {
+      const nameOf = new Map(input.concepts.map((c) => [c.tapestryKey, c.name]));
+      problems.push(`${where}: ${changed.length} of the owner's ${mine.length} lines changed, ${changed.filter((l) => !l.routes.length).length} left with no route: ${show(changed.slice(0, 4).map((l) => `${nameOf.get(l.from)} ${l.type} ${nameOf.get(l.to)}: ${l.routes.length} routes, ${l.routesLeftOut} left out`))}`);
+    }
+    if (!(res.ms < 1000)) problems.push(`${where}: took ${Math.round(res.ms)} ms, past 1 s (measured at about 15 ms)`);
+  }
+  assert(problems.length === 0,
+    `under an added concept's cluster that only leads back, an owner concept's lines keep their routes (${ROUND4}, "The tests": "which pins the line floors"; ${SHARE}: "Each of that concept's lines, in turn, may spend what is left of the concept's part less a floor kept back for each of its lines after it"); ${problems.join(' | ')}`);
+});
+
+/**
+ * CI17's small graphs, keyed from a prefix: concepts in the order they are added, each with its supersets, and the rows
+ * between them. Each builder returns the step it adds, so a test can state its routes.
+ */
+function smallGraph(prefix) {
+  const r = refIn(prefix);
+  const up = isSuperset(r);
+  const input = { concepts: [], supersetsOf: {}, arrivals: [], upEdges: [], enumerations: [] };
+  return {
+    r,
+    input,
+    concept(name, ...sups) {
+      const c = r(name);
+      input.concepts.push(c);
+      input.supersetsOf[c.tapestryKey] = sups.map(r);
+      return c;
+    },
+    up(from, to) {
+      const st = up(from, to);
+      input.upEdges.push(st);
+      return st;
+    },
+    holds(x, c) {
+      const st = { type: 'HAS_ELEMENT', from: r(x), to: r(c) };
+      input.arrivals.push(st);
+      return st;
+    },
+    enumerates(s, c, prop) {
+      const st = { type: 'ENUMERATES', from: r(s), to: r(`${c} ${prop}`), toKind: 'property' };
+      input.enumerations.push({ concept: r(c).tapestryKey, step: st });
+      return st;
+    },
+  };
+}
+
+/** n names, p00, p01 … (or p0000 … with width 4). */
+const numbered = (n, p, width = 2) => Array.from({ length: n }, (_, i) => `${p}${String(i).padStart(width, '0')}`);
+
+/** Routes in the answer's order: by length, then by their keys in order (Decision 1). */
+const answerOrder = (routes) => routes.slice().sort((x, y) => x.length - y.length || byCode(routeKeyOf(x), routeKeyOf(y)));
+
+/** A line as runBatch gives it, its routes as their keys. */
+const keyedLine = (type, from, to, properties, routes, routesLeftOut) =>
+  ({ type, from: from.tapestryKey, to: to.tapestryKey, properties, routesLeftOut, routes: routes.map(routeKeyOf) });
+
+/** Lines in brief, for a message. */
+function linesInBrief(lines, input) {
+  const names = new Map(input.concepts.map((c) => [c.tapestryKey, c.name]));
+  return lines.map((l) => `${names.get(l.from)} ${l.type} ${names.get(l.to)}: ${l.routes.length} route${l.routes.length === 1 ? '' : 's'}, ${l.routesLeftOut} left out, properties ${l.properties}`);
+}
+
+/**
+ * Run CI17's small cases in one child, each { name, input, stepBudget, want }, and give one note for each answer that
+ * isn't the lines worked out by hand.
+ */
+function handWorked(where, cases) {
+  const res = ruleAnswered(where, runBatch(cases.map((c) => ({ ...c.input, stepBudget: c.stepBudget }))));
+  const wrong = [];
+  cases.forEach((c, i) => {
+    const got = res.answers[i];
+    if (show(got) === show(c.want)) return;
+    const w = linesInBrief(c.want, c.input);
+    const g = linesInBrief(got, c.input);
+    wrong.push(`${c.name}: want ${show(w)}, got ${show(g)}${show(w) === show(g) ? ', the same counts but other routes kept or another order' : ''}`);
+  });
+  return wrong;
+}
+
+/**
+ * CI17b: concepts a, b and c, in that order, with supersets SA, SB and SC. SA ENUMERATES 25 of b's properties and 2 of
+ * c's, so a PROVIDES_VALUES_FOR b by 25 routes of one step and c by 2. Each route kept costs 20 (LISTED_STEP_COST).
+ * On a budget of 240:
+ *   - each concept's floor is ⌊240 / (2 × 3)⌋ = 40, kept back for each concept after it;
+ *   - a, first, may spend 240 − 2 × 40 = 160. No line runs to it, so it spends nothing, and is charged nothing;
+ *   - b, second, may spend 240 − 40 = 200. Its one line may spend all of it, as no line after it keeps a floor, and
+ *     lists 200 ÷ 20 = 10 routes, the first 10 in key order, leaving 15 out;
+ *   - c, last, may spend the 40 left: its line lists both its routes.
+ * So the concept floors keep c's routes: with none, b would take all 240 and c list none, and with floors a quarter as
+ * large c would list one. c served before b would leave b 8 routes, and a charged its whole part, not the nothing it
+ * spent, would leave b 2.
+ */
+test('CI17b (review round 4, Amendment 1 revised at round 4): the concept floors, worked out by hand on a budget of 240 given for the test: concepts are served in their place, each may spend what is left less a floor of ⌊240 / 6⌋ = 40 for each concept after it, and a part is charged what it spent, so a PROVIDES_VALUES_FOR b keeps 10 of its 25 routes and c both of its 2', () => {
+  needDecl();
+  const g = smallGraph('ci17b');
+  const a = g.concept('a', 'SA');
+  const b = g.concept('b', 'SB');
+  const c = g.concept('c', 'SC');
+  const toB = answerOrder(numbered(25, 'p').map((p) => [g.enumerates('SA', 'b', p)]));
+  const toC = answerOrder(numbered(2, 'p').map((p) => [g.enumerates('SA', 'c', p)]));
+  const wrong = handWorked('CI17b\'s graph', [
+    { name: 'a budget of 240', input: g.input, stepBudget: 240,
+      want: [keyedLine('PROVIDES_VALUES_FOR', a, b, 25, toB.slice(0, 10), 15), keyedLine('PROVIDES_VALUES_FOR', a, c, 2, toC, 0)] },
+    { name: 'the shape itself, the default budget', input: g.input,
+      want: [keyedLine('PROVIDES_VALUES_FOR', a, b, 25, toB, 0), keyedLine('PROVIDES_VALUES_FOR', a, c, 2, toC, 0)] },
+  ]);
+  assert(wrong.length === 0,
+    `each line keeps the routes its share pays for, worked out by hand (${SHARE}: "Each concept in scope, in turn, may spend what is left of the budget less a floor kept back for each concept after it. The floors are half the budget, in equal parts"; "A part is charged what it spent"; "\`integrationLines\` takes a second argument, \`{ stepBudget }\`"); ${wrong.join(' | ')}`);
+});
+
+/**
+ * CI17c: concepts a0, a1, a2 and b, in that order. SA0 ENUMERATES 25 of b's properties and SA1 2 more, and SA2 sits
+ * over SB. So b has three lines, served SUBSUMES first, then by from-concept's place: a2 SUBSUMES b, though a2 is placed
+ * after a0 and a1; a0 PROVIDES_VALUES_FOR b; a1 PROVIDES_VALUES_FOR b. On a budget of 300, a0, a1 and a2 have no line
+ * and spend nothing, so b, last, may spend all 300, and each of its lines' floors is ⌊300 / (2 × 3)⌋ = 50:
+ *   - a2 SUBSUMES b may spend 300 − 2 × 50 = 200. Listing its shortest route costs 20, so it searches: it pushes SA2 (1)
+ *     and SB under it (1), finds SB a start and pushes its route (1), and lists the route's one step (20): 23 spent.
+ *   - a0 PROVIDES_VALUES_FOR b may spend 300 − 23 − 50 = 227: 11 routes (220), 14 left out.
+ *   - a1 PROVIDES_VALUES_FOR b may spend the 57 left: both its routes.
+ * With no line floors a0 would take 277 and list 13, leaving a1 none; served in reverse, a0 would list 10; a found
+ * route listed free would leave a0 12.
+ */
+test('CI17c (review round 4, Amendment 1 revised at round 4): the line floors and the order lines are served, worked out by hand on a budget of 300: SUBSUMES first, then PROVIDES_VALUES_FOR by from-concept\'s place, each line may spend what is left of its concept\'s part less a floor of a sixth of it for each line after it, and a route kept costs 20 a step, found or direct: a2 SUBSUMES b keeps its route, a0 PROVIDES_VALUES_FOR b 11 of its 25 and a1 both of its 2', () => {
+  needDecl();
+  const g = smallGraph('ci17c');
+  const a0 = g.concept('a0', 'SA0');
+  const a1 = g.concept('a1', 'SA1');
+  const a2 = g.concept('a2', 'SA2');
+  const b = g.concept('b', 'SB');
+  const from0 = answerOrder(numbered(25, 'p').map((p) => [g.enumerates('SA0', 'b', p)]));
+  const from1 = answerOrder(numbered(2, 'q').map((p) => [g.enumerates('SA1', 'b', p)]));
+  const sub = [[g.up('SA2', 'SB')]];
+  const wrong = handWorked('CI17c\'s graph', [
+    { name: 'a budget of 300', input: g.input, stepBudget: 300,
+      want: [keyedLine('PROVIDES_VALUES_FOR', a0, b, 25, from0.slice(0, 11), 14), keyedLine('PROVIDES_VALUES_FOR', a1, b, 2, from1, 0), keyedLine('SUBSUMES', a2, b, 0, sub, 0)] },
+    { name: 'the shape itself, the default budget', input: g.input,
+      want: [keyedLine('PROVIDES_VALUES_FOR', a0, b, 25, from0, 0), keyedLine('PROVIDES_VALUES_FOR', a1, b, 2, from1, 0), keyedLine('SUBSUMES', a2, b, 0, sub, 0)] },
+  ]);
+  assert(wrong.length === 0,
+    `each line keeps the routes its share pays for, worked out by hand (${SHARE}: "Lines are served by their to-concept's place, then SUBSUMES, HAS_INSTANCE and PROVIDES_VALUES_FOR, then their from-concept's place"; "Each of that concept's lines, in turn, may spend what is left of the concept's part less a floor kept back for each of its lines after it. These floors are half the concept's part, in equal parts"; "20 steps for each relationship of a route kept, direct or found"); ${wrong.join(' | ')}`);
+});
+
+/**
+ * CI17d: concepts a0, a1 and b. SA0 sits over 40 sets, x00 … x39, each over SB, so a0 SUBSUMES b by 40 routes of two
+ * steps; SA1 ENUMERATES 3 of b's properties. On a budget of 81, a0 and a1 spend nothing, so b may spend all 81, and each
+ * of its two lines' floors is ⌊81 / 4⌋ = 20:
+ *   - a0 SUBSUMES b may spend 81 − 20 = 61. Listing its shortest route costs 40, so it searches. It pushes SA0 (1), then
+ *     SA0's children in key order: the first for 1, and each after it for 2, one comparison with its parent in the heap
+ *     (1 step, as both hang from the same entry) and the push (1). After the 30th child it has spent 60, the 31st takes
+ *     it to 62, past its 61, and the search stops there, before it reaches a route. So the line keeps no route, its
+ *     routesLeftOut is its sum, 40, exact with no loop below, and it is charged its 61, not the 62 it spent.
+ *   - a1 PROVIDES_VALUES_FOR b may spend the 81 − 61 = 20 left: one route, the first in key order, and 2 left out.
+ * Charged the 62 it spent, a0 would leave a1 19 steps and no route; charged their whole parts, a0 and a1 would leave b 13.
+ */
+test('CI17d (review round 4, Amendment 1 revised at round 4): the charge cap, worked out by hand on a budget of 81: a line whose search runs past its part is charged its part, never more, so a0 SUBSUMES b keeps none of its 40 routes, having spent 62 of its 61 searching, and a1 PROVIDES_VALUES_FOR b keeps one of its 3 with the 20 left', () => {
+  needDecl();
+  const g = smallGraph('ci17d');
+  const a0 = g.concept('a0', 'SA0');
+  const a1 = g.concept('a1', 'SA1');
+  const b = g.concept('b', 'SB');
+  const sub = answerOrder(numbered(40, 'x').map((x) => [g.up('SA0', x), g.up(x, 'SB')]));
+  const vals = answerOrder(numbered(3, 'p').map((p) => [g.enumerates('SA1', 'b', p)]));
+  const wrong = handWorked('CI17d\'s graph', [
+    { name: 'a budget of 81', input: g.input, stepBudget: 81,
+      want: [keyedLine('SUBSUMES', a0, b, 0, [], 40), keyedLine('PROVIDES_VALUES_FOR', a1, b, 3, vals.slice(0, 1), 2)] },
+    { name: 'the shape itself, the default budget', input: g.input,
+      want: [keyedLine('SUBSUMES', a0, b, 0, sub.slice(0, 25), 15), keyedLine('PROVIDES_VALUES_FOR', a1, b, 3, vals, 0)] },
+  ]);
+  assert(wrong.length === 0,
+    `each line keeps the routes its share pays for, worked out by hand (${SHARE}: "A part is charged what it spent, never more than its steps, so one that runs over takes nothing from those after it"; "each search entry added, each step comparing or looking back along entries"; "How little leaves a line with no route": "The check prices listing, not searching"); ${wrong.join(' | ')}`);
+});
+
+/**
+ * CI17e: concepts a, c and z. SA sits over x and y, x and y over each other, a loop, and over h, which holds z's header.
+ * So a HAS_INSTANCE z by four routes: SA → x → h and SA → y → h, then h's HAS_ELEMENT, 3 steps each, and SA → x → y → h
+ * and SA → y → x → h, then the HAS_ELEMENT, 4 steps each. SC ENUMERATES 3 of z's properties. a and c have no line and
+ * spend nothing, so z may spend the whole budget, and its two lines' floors are a quarter of it each.
+ *   - Budget 78: a HAS_INSTANCE z may spend 78 − ⌊78 / 4⌋ = 59. Listing its shortest route costs 3 × 20 = 60, the
+ *     HAS_ELEMENT counted, so it neither searches nor lists the loop's routes to count them, and spends nothing: no
+ *     route, and routesLeftOut 1, since a line has at least one route. c PROVIDES_VALUES_FOR z may spend all 78: its 3
+ *     routes (60).
+ *   - Budget 80: a HAS_INSTANCE z may spend 80 − 20 = 60, which pays for listing its shortest route, so it searches. The
+ *     search pushes SA (1) and its two children (1, then 2 with a comparison), then from the first child h (1 and 2 to
+ *     compare) and, looking back along the route for the loop (2), the other child (1), then the route (1 and 2 to
+ *     compare): 13. Listing the route costs 60, and 47 are left, so it keeps none. Then it lists the loop's routes to
+ *     count them, two steps from SA, two from each child under it and two from the other child under that: 10, and 4
+ *     routes. So no route, routesLeftOut 4, and 23 spent. c may spend 80 − 23 = 57: 2 routes, 1 left out.
+ *   - The default budget: a keeps its four routes in the answer's order, and c its three.
+ * A check that left out the HAS_ELEMENT, or priced the route at one step, or none, would search at 59; a line that
+ * counted the loop's routes after the check failed would answer 4 at 59.
+ */
+test('CI17e (review round 4, Amendment 1 revised at round 4): the check before a search and the stop after it, worked out by hand: a HAS_INSTANCE line over a loop searches only if its part pays for listing its shortest route, HAS_ELEMENT included, 60 steps here; with 59 it neither searches nor counts, keeps no route and answers routesLeftOut 1, and spends nothing; with 60 it searches and counts', () => {
+  needDecl();
+  const g = smallGraph('ci17e');
+  const a = g.concept('a', 'SA');
+  const c = g.concept('c', 'SC');
+  const z = g.concept('z', 'SZ');
+  const [sx, sy, xy, yx, xh, yh] = [['SA', 'x'], ['SA', 'y'], ['x', 'y'], ['y', 'x'], ['x', 'h'], ['y', 'h']].map(([p, q]) => g.up(p, q));
+  const hz = g.holds('h', 'z');
+  const owned = answerOrder([[sx, xh, hz], [sy, yh, hz], [sx, xy, yh, hz], [sy, yx, xh, hz]]);
+  const vals = answerOrder(numbered(3, 'p').map((p) => [g.enumerates('SC', 'z', p)]));
+  const wrong = handWorked('CI17e\'s graph', [
+    { name: 'a budget of 78 (a\'s line may spend 59)', input: g.input, stepBudget: 78,
+      want: [keyedLine('HAS_INSTANCE', a, z, 0, [], 1), keyedLine('PROVIDES_VALUES_FOR', c, z, 3, vals, 0)] },
+    { name: 'a budget of 80 (a\'s line may spend 60)', input: g.input, stepBudget: 80,
+      want: [keyedLine('HAS_INSTANCE', a, z, 0, [], 4), keyedLine('PROVIDES_VALUES_FOR', c, z, 3, vals.slice(0, 2), 1)] },
+    { name: 'the shape itself, the default budget', input: g.input,
+      want: [keyedLine('HAS_INSTANCE', a, z, 0, owned, 0), keyedLine('PROVIDES_VALUES_FOR', c, z, 3, vals, 0)] },
+  ]);
+  assert(wrong.length === 0,
+    `each line keeps the routes its share pays for, worked out by hand (${SHARE}: "Then, if what is left pays for listing its shortest route, it searches and lists a loop's routes; if not, it spends nothing more"; "A line has at least one route, so one that keeps none has a \`routesLeftOut\` of at least 1"); ${wrong.join(' | ')}`);
+});
+
+/**
+ * CI17f's and CI17h's shape: `count` concepts, 0 a0000 …, sharing one superset SA, and b, with superset SB, served first
+ * (named 0 0 b) or last (b). SA ENUMERATES `properties` of b's properties, so each of the concepts PROVIDES_VALUES_FOR b
+ * by that many routes of one step. `routes` gives those routes' keys in the answer's order.
+ */
+function sharedSuperset(prefix, { count, properties, first }) {
+  const g = smallGraph(prefix);
+  const early = first ? g.concept('0 0 b', 'SB') : null;
+  const them = numbered(count, '0 a', 4).map((name) => g.concept(name, 'SA'));
+  const b = early || g.concept('b', 'SB');
+  const routes = answerOrder(numbered(properties, 'p', 4).map((p) => [g.enumerates('SA', b.name, p)])).map(routeKeyOf);
+  return { input: g.input, b, them, routes };
+}
+
+/**
+ * The checks CI17f, CI17g and CI17h share, on an answer with its routes as keys: one line of `type` from each of `them`
+ * into b, in order; each with `properties`, its routes the first of `routes` in order, and its routes kept plus its
+ * routesLeftOut the whole of them; at most 50,000 relationships listed; at least one line keeping 25 routes. Gives the
+ * relationships listed, or the problems found.
+ */
+function sharedChecks(res, { type, b, them, routes, properties }) {
+  const problems = [];
+  const lines = res.lines || [];
+  const ends = lines.map((l) => `${l.type}|${l.from}|${l.to}`);
+  const wantEnds = them.map((c) => `${type}|${c.tapestryKey}|${b.tapestryKey}`);
+  if (show(ends) !== show(wantEnds)) problems.push(`want ${them.length} ${type} lines into ${b.name}, one from each concept in order, and no other; got ${lines.length}`);
+  const notFirst = lines.filter((l) => l.routes.length > 25 || l.routes.some((x, i) => x !== routes[i]));
+  if (notFirst.length) problems.push(`${notFirst.length} lines keep routes that aren't the first in the answer's order, or more than 25`);
+  const props = lines.filter((l) => l.properties !== properties);
+  if (props.length) problems.push(`${props.length} lines don't answer properties ${properties}, first ${show(props[0].properties)}`);
+  const uneven = lines.filter((l) => l.routes.length + l.routesLeftOut !== routes.length);
+  if (uneven.length) problems.push(`${uneven.length} lines don't have their routes kept plus routesLeftOut making ${routes.length}, first ${show(uneven.slice(0, 2).map((l) => [l.routes.length, l.routesLeftOut]))}`);
+  const listed = lines.reduce((n, l) => n + l.routes.reduce((m, x) => m + x.split('|').length, 0), 0);
+  if (listed > 50000) problems.push(`the answer lists ${listed.toLocaleString('en-US')} relationships, past 50,000`);
+  if (!lines.some((l) => l.routes.length === 25)) problems.push('no line keeps 25 routes');
+  return { listed, problems };
+}
+
+/** As ruleAnswered, but a run stopped at the limit or out of memory names `why`, round 4's reason, not round 2's. */
+function answeredInTime(where, res, why) {
+  assert(!res.timedOut, `${where} must answer; the child was still working when stopped at ${LIMIT_MS / 1000} s (${why})`);
+  assert(!res.outOfMemory, `${where} must answer within a ${HEAP_MB} MB heap; the child ran out of memory (${why}); ${res.stderr}`);
+  return ruleAnswered(where, res);
+}
+
+test('CI17f (review round 4, Amendment 1 revised at round 4): the charge for direct routes: 3,000 concepts sharing a superset that enumerates 30 properties list at most 50,000 relationships, whether their target is served first or last; each line keeps the first of its routes in order and counts the rest', () => {
+  needDecl();
+  const problems = [];
+  const figures = [];
+  for (const first of [true, false]) {
+    const shape = sharedSuperset(`ci17f-${first ? 'first' : 'last'}`, { count: 3000, properties: 30, first });
+    const where = `3,000 concepts sharing a superset that enumerates 30 of ${shape.b.name}'s properties, ${shape.b.name} served ${first ? 'first' : 'last'}`;
+    const res = ruleAnswered(where, runRule(shape.input, { keys: true }));
+    const { listed, problems: found } = sharedChecks(res, { type: 'PROVIDES_VALUES_FOR', properties: 30, ...shape });
+    figures.push(`${listed.toLocaleString('en-US')} with ${shape.b.name} served ${first ? 'first' : 'last'}`);
+    for (const p of found) problems.push(`${where}: ${p}`);
+  }
+  assert(problems.length === 0,
+    `the answer lists at most 50,000 relationships, direct routes charged as found ones (${SHARE}: "20 steps for each relationship of a route kept, direct or found. So the answer lists at most 50,000 relationships"; "A line lists its direct routes while its part pays for them"; Direct routes: "A line takes the first 25 of its supersets' routes in that order and counts the rest"); listed ${figures.join(' and ')} (the r5 prototype: 25,100 and 50,000); ${problems.join(' | ')}`);
+});
+
+/**
+ * CI17g's fan-out: 2,000 concepts, 0 a0000 …, sharing one superset SA, and b, last, with superset SB; SA ─▶ f00000 …
+ * f19999 ─▶ SB. Each of the 2,000 lines into b has one far end, SA, and 20,000 routes of two steps, and each search
+ * starts by pushing SA's 20,000 children. A search stops pushing once its part is spent, so the read's searches come to
+ * about the budget, 1,000,000 steps; one that pushed every child before it looked would push 2,000 × 20,000 = 40,000,000.
+ * Measured on the Mac the bound was set on, the call alone in this child: the r5 prototype 159 to 177 ms over five runs;
+ * with the stop inside the expansion removed, 5.6 to 7.3 s over three, and 6.0 s in the suite. The bound, 1 s, sits
+ * about 6 times above the first and about 6 times under the second; CI runners vary about 1.9 times.
+ */
+test('CI17g (review round 4, Amendment 1 revised at round 4): the stop inside a search\'s expansion: 2,000 concepts sharing one superset over 20,000 sets that each sit over b\'s superset answer within 1 s under a 256 MB heap, each of the 2,000 lines keeping the first of its 20,000 routes in order and counting the rest exactly', () => {
+  needDecl();
+  const g = smallGraph('ci17g');
+  const them = numbered(2000, '0 a', 4).map((name) => g.concept(name, 'SA'));
+  const b = g.concept('b', 'SB');
+  const routes = answerOrder(numbered(20000, 'f', 5).map((f) => [g.up('SA', f), g.up(f, 'SB')])).map(routeKeyOf);
+  assert(g.input.upEdges.length === 40000, `the shape itself: 40,000 IS_A_SUPERSET_OF; got ${g.input.upEdges.length}`);
+  const where = '2,000 concepts sharing one superset over 20,000 sets over b\'s superset';
+  const res = answeredInTime(where, runRule(g.input, { keys: true }),
+    `${SHARE}: "each search entry added" is in the budget, so a search stops once its part is spent, even while it pushes one entry's children; with the stop inside the expansion removed the r5 prototype took 5.6 to 7.3 s`);
+  const { listed, problems } = sharedChecks(res, { type: 'SUBSUMES', b, them, routes, properties: 0 });
+  assert(problems.length === 0,
+    `${where}: each line keeps the first of its routes in order, at most 25, its sum exact with no loop below, and the answer lists at most 50,000 relationships (${ADR} Decision 2; ${ROUND4}, routesLeftOut; listed ${listed.toLocaleString('en-US')}); ${problems.join(' | ')}`);
+  assert(res.ms < 1000,
+    `${where} answers within 1 s (${SHARE}: "A budget of 1,000,000 steps covers the work of finding, counting and listing routes: each search entry added, each step comparing or looking back along entries"; the r5 prototype took 159 to 177 ms, and 5.6 to 7.3 s with the stop inside a search's expansion removed); took ${Math.round(res.ms)} ms`);
+});
+
+test('CI17h (review round 4, Amendment 1 revised at round 4): direct routes bounded: 3,000 concepts sharing a superset that enumerates 3,000 properties answer within 1 s under a 256 MB heap, each line keeping the first of its 3,000 routes in order and counting the rest', () => {
+  needDecl();
+  const shape = sharedSuperset('ci17h', { count: 3000, properties: 3000, first: false });
+  const where = '3,000 concepts sharing a superset that enumerates 3,000 of b\'s properties';
+  const res = answeredInTime(where, runRule(shape.input, { keys: true }),
+    `${ROUND4}, Direct routes: "each superset's ENUMERATES into B" are put in order once, "however many concepts share that superset", and a line "never holds more than 25 of them"; round 4's code took 18 s and 1.27 GB`);
+  const { listed, problems } = sharedChecks(res, { type: 'PROVIDES_VALUES_FOR', properties: 3000, ...shape });
+  assert(problems.length === 0,
+    `${where}: each line keeps the first of its routes in order and counts the rest, and the answer lists at most 50,000 relationships (${ROUND4}, Direct routes: "B's holders are put in order once, and so are each superset's ENUMERATES into B, however many concepts share that superset. A line takes the first 25 of its supersets' routes in that order and counts the rest"; listed ${listed.toLocaleString('en-US')}); ${problems.join(' | ')}`);
+  assert(res.ms < 1000,
+    `${where} answers within 1 s (${ROUND4}, Measured: "3,000 of each", round 4's code 18 s and 1.27 GB, this rule 72 ms and 93 MB); took ${Math.round(res.ms)} ms`);
+});
+
+/** A fixed-seed shuffle, by mulberry32. */
+function shuffled(xs, rand) {
+  const ys = xs.slice();
+  for (let i = ys.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const t = ys[i];
+    ys[i] = ys[j];
+    ys[j] = t;
+  }
+  return ys;
+}
+
+/**
+ * CI17i's direct routes. Three supersets, named here by their keys' order, K1 < K2 < K3, ENUMERATE b's properties: K1 10
+ * of them, p00 … p09; K2 30, p05 … p34, so 5 are K1's too; K3 28, p40 … p67, none another's. Five concepts hold them as
+ * supersets, each listed out of key order: d1 { K2 } and also U00; d2 { K1, K2 } and d3 { K1, K3 }, two different sets
+ * of one size; d4 { K2, K3 }; d5 { K1, K2, K3 }. And u has 30 supersets, U00 … U29, each holding c's header, so u
+ * HAS_INSTANCE c by 30 routes of one step, and d1, through U00, by one. Every ENUMERATES and HAS_ELEMENT row is given in a
+ * fixed-seed shuffle, and each of K2's rows and 5 of the HAS_ELEMENT twice.
+ *
+ * By hand, from Decision 2 (routes by length, then keys, so all of one superset's routes come before another's with a
+ * larger key; the first 25 kept; properties the distinct targets):
+ *   d1 PROVIDES_VALUES_FOR b: 30 routes, properties 30, 25 kept, 5 left out
+ *   d2: K1's 10 then K2's first 15 of 40 routes, properties 10 + 30 − 5 = 35, 15 left out
+ *   d3: K1's 10 then K3's first 15 of 38, properties 38, 13 left out
+ *   d4: K2's first 25 of 58, properties 58, 33 left out
+ *   d5: K1's 10 then K2's first 15 of 68, properties 63, 43 left out
+ *   d1 HAS_INSTANCE c: 1 route; u HAS_INSTANCE c: the 25 holders with the smallest keys, 5 left out
+ * The test checks these on the full listing, then that the answer is the full listing's.
+ */
+test('CI17i (review round 4, Amendment 1 revised at round 4): direct routes right: a line\'s first 25 direct routes, its count and its properties are what a full listing gives, over one superset and over several, with properties that overlap and that do not, more than 25 ENUMERATES and 30 holding supersets given out of key order, duplicated rows, and two concepts whose different sets of supersets are of one size', () => {
+  needDecl();
+  const g = smallGraph('ci17i');
+  const [K1, K2, K3] = ['V one', 'V two', 'V three'].sort((x, y) => byCode(g.r(x).tapestryKey, g.r(y).tapestryKey));
+  const holders = numbered(30, 'U');
+  const b = g.concept('b', 'SB');
+  const c = g.concept('c', 'SC');
+  const d = [[K2, holders[0]], [K2, K1], [K3, K1], [K3, K2], [K3, K1, K2]].map((sups, i) => g.concept(`d${i + 1}`, ...sups));
+  const u = g.concept('u', ...holders.slice().reverse());
+  const rows = (s, from, n) => Array.from({ length: n }, (_, i) => ({ concept: b.tapestryKey,
+    step: { type: 'ENUMERATES', from: g.r(s), to: g.r(`b p${String(from + i).padStart(2, '0')}`), toKind: 'property' } }));
+  const k2 = rows(K2, 5, 30);
+  const rand = seeded(DIFF_SEED);
+  g.input.enumerations = shuffled([...rows(K1, 0, 10), ...k2, ...k2, ...rows(K3, 40, 28)], rand);
+  const held = holders.map((h) => ({ type: 'HAS_ELEMENT', from: g.r(h), to: c }));
+  g.input.arrivals = shuffled([...held, ...held.slice(0, 5)], rand);
+  const inKeyOrder = (steps) => steps.every((s, i) => i === 0 || byCode(routeKeyOf([steps[i - 1]]), routeKeyOf([s])) <= 0);
+  assert(!inKeyOrder(g.input.enumerations.map((x) => x.step)) && !inKeyOrder(g.input.arrivals),
+    'the shape itself: the ENUMERATES and HAS_ELEMENT rows are given out of key order');
+
+  const ref = fullListing(g.input);
+  const want = ref.lines.map(({ all, ...l }) => l);
+  const of = (type, from, to) => ref.lines.find((l) => l.type === type && l.from === from.tapestryKey && l.to === to.tapestryKey);
+  const figures = (l) => l && [l.all, l.properties, l.routes.length, l.routesLeftOut];
+  const handWant = [
+    [d[0], b, [30, 30, 25, 5]], [d[1], b, [40, 35, 25, 15]], [d[2], b, [38, 38, 25, 13]], [d[3], b, [58, 58, 25, 33]], [d[4], b, [68, 63, 25, 43]],
+  ].map(([from, to, f]) => ['PROVIDES_VALUES_FOR', from, to, f]).concat([['HAS_INSTANCE', d[0], c, [1, 0, 1, 0]], ['HAS_INSTANCE', u, c, [30, 0, 25, 5]]]);
+  const off = handWant.filter(([type, from, to, f]) => show(figures(of(type, from, to))) !== show(f));
+  assert(off.length === 0 && ref.lines.length === 7,
+    `the shape itself: the full listing gives 7 lines, with the routes, properties, routes kept and routesLeftOut worked out by hand; ${off.map(([type, from, to, f]) => `${from.name} ${type} ${to.name}: want ${show(f)}, got ${show(figures(of(type, from, to)))}`).join('; ')}; ${ref.lines.length} lines`);
+  const startsWith = (l, s, n) => l.routes.slice(0, n).every((k) => k.startsWith(`${g.r(s).tapestryKey}>`));
+  assert(startsWith(of('PROVIDES_VALUES_FOR', d[1], b), K1, 10) && startsWith({ routes: of('PROVIDES_VALUES_FOR', d[1], b).routes.slice(10) }, K2, 15),
+    'the shape itself: d2\'s first 25 routes are K1\'s 10, then 15 of K2\'s');
+
+  const res = ruleAnswered('CI17i\'s direct routes', runBatch([g.input]));
+  const got = res.answers[0];
+  const wrong = want.map((l, i) => [l, got[i]]).filter(([l, x]) => show(l) !== show(x));
+  assert(show(got) === show(want),
+    `the answer is the full listing's: each line's first 25 routes in order, its routesLeftOut and its properties (${ADR} Decision 2; ${ROUND4}, Direct routes: "B's holders are put in order once, and so are each superset's ENUMERATES into B … A line takes the first 25 of its supersets' routes in that order and counts the rest … Its \`properties\` are the distinct Property targets over all of its supersets"); ${got.length} lines given, ${wrong.length} differ: ${wrong.slice(0, 3).map(([l, x]) => `want ${show(linesInBrief([l], g.input))}, got ${show(x && linesInBrief([x], g.input))}`).join('; ')}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

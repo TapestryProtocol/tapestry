@@ -341,7 +341,7 @@ The round 3 reviewer's patterns (`review-r3/mutate.py`) were applied one at a ti
 | M09: a route no longer passes through one holding set to another | CI16a (642) | CI16a | the route through the first holding set is missing, and is counted as left out |
 | M10: a start's sum doesn't pass on to the nodes above it | CI16a (39) | CI16a | `routesLeftOut` comes out low on lines of more than 25 routes |
 | M13: no cap at 2^53 − 1 | CI16b | CI16b | 9,007,199,254,740,966 where 2^53 − 1 is held |
-| M14: the search ignores the budget | CI16c | CI16c and CI14 | CI16c's lattice takes 2,255 ms on round 3's code and 2,247 ms on the prototype, past 1 s; on the prototype, CI14's cluster also runs out of its heap |
+| M14: the search ignores the budget | CI16c | CI16c and CI14 | CI16c's lattice takes 2,255 ms on round 3's code and 2,247 ms on the prototype, past 1 s; on the prototype, CI14's cluster also runs out of its heap. *Added at round 4 (its Non-blocking 5):* round 3's version of this change, the search's loop condition alone (`!budget.spent` dropped from its `while`), now passes the whole suite, CI17 included, on the r5 prototype: three other stops back it up, the check before each far end is pushed, the check before looking back along the route, and the stop inside an expansion. M14 as written removes all four. |
 | M15: the one-step routes of a holding stop are put after the search's | CI16a (254) | CI16a | the one-step route comes last, out of Decision 1's order |
 
 ### What the amendment left open, and how the tests read it
@@ -377,3 +377,120 @@ operations: graph concept-integration: 19 passed, 2 failed, 0 skipped
 ```
 
 The same suite in a scratch copy with the r4 prototype (`scratchpad/r4/integration.js`) over `_integration.js`, run with the wrapper's environment: **21 passed, 0 failed**. The suite takes about 6.5 s, about 2 s more than at round 2's fixes, most of it CI16a's reference listing.
+
+## Added at review round 4
+
+Review round 4 found that the tests pinned little of the budget's share: seven changes to it passed all 21 tests (Blocking 1). It also found each line's direct routes gathered and sorted outside the budget, so that 3,000 concepts sharing a superset that enumerates 3,000 properties took 18 s and 1.27 GB (Blocking 3), and it asked the amendment to state how little leaves a line with no route (Blocking 2, a text change). The Architect revised Amendment 1 (commit `c8b3ccf0b`): direct routes gathered once and kept by selection, a second argument `integrationLines(input, { stepBudget })` that only tests pass, the serving order stated, and the limit stated with figures. Its bullet "The tests", in its CI17 sentences, is the contract for the cases below. They were written from the amendment and from the r5 prototype (`scratchpad/r5/integration.js`), which the Implementer will land byte for byte as `_integration.js`, before the fixes. Each fails on the code as reviewed (`76905c6f7`) unless marked a gap. A gap only pins what the code already does.
+
+All of CI17 is in `test/operations/graph/concept-integration.test.js`. Like rounds 2 and 3, each case calls `integrationLines` in a child process with a 256 MB heap, stopped at 10 s, and times the call alone. Inputs are built in the test with made-up keys (`FX.keyOf`); no stack and no graph state are needed. Two children each gain an option that CI1 to CI16 never send: round 2's (`RULE_RUN`) can give routes as their keys (`keys`), and round 3's (`BATCH_RUN`) passes an input's `stepBudget` as the second argument.
+
+### What CI17 covers, against round 4's findings
+
+| Round 4's finding | The change it named | CI17 case |
+|---|---|---|
+| Blocking 1 | No line floors | CI17a (the reviewer's shape), CI17c |
+| Blocking 1 | No charge cap | CI17d |
+| Blocking 1 | No shortest-route check, or one priced at one step | CI17e |
+| Blocking 1 | No "spends nothing more" gate | CI17e |
+| Blocking 1 | Direct routes neither charged nor checked | CI17f, and CI17b to CI17d |
+| Blocking 1 | No mid-expansion stop | CI17g |
+| Blocking 1 | Serving order reversed | CI17b (the concepts), CI17c (the lines in one concept) |
+| Blocking 3 | Direct routes built outside the budget | CI17h (bounded), CI17i (right) |
+| Blocking 2 | The limit not stated | A text change. CI17d and CI17e show one of its residuals by hand: a line passes the check, searches, and keeps nothing. |
+
+### The cases
+
+- **CI17a** (Blocking 1, the line floors). The owner's saved read, rebuilt as CI14 rebuilds it, with one concept added, 0 x, which sorts before every owner concept. Its superset SX sits over a set H, H over one owner concept's superset, and a cluster of 9 sets on H leads only back: 92 IS_A_SUPERSET_OF and one concept, the shape of the round 4 reviewer's probe (`review-r4/fair.js`, `hubOne` with one concept and a cluster of 9; the review counts 95 relationships). 0 x's line is the first served into that concept, and after its one route its search walks dead ends with whatever part it gets. The case runs twice: over custom nip, whose two lines (a SUBSUMES and a HAS_INSTANCE) the reviewer saw emptied with no line floors, and over dog, which has a line of each kind. Each read must draw 0 x's one line, by SX → H → the owner's superset with `routesLeftOut` 0, and leave all 244 owner lines equal, as JSON, to the read without it, within 1 s. **A gap:** round 4's code passes. With no line floors, custom nip's two lines and dog's three keep no route.
+- **CI17b to CI17e** (Blocking 1, the shares worked out by hand). Small graphs on a small budget given for the test, each with every line's routes and `routesLeftOut` stated, and each also run on the default budget as a check on the shape. The formulas, from the amendment: concept i of k (in their place) may spend `left − (k−1−i) × ⌊budget / 2k⌋`; line j of n under it may spend `mine − (n−1−j) × ⌊mine / 2n⌋`, `mine` being the concept's part at its start; a part is charged `min(lent, spent)`; each relationship of a route kept costs 20; a search spends 1 for each entry it pushes and a step for each step comparing or looking back. The comments in the test work out every figure.
+  - **CI17b**, the concept floors and the concepts' order. Concepts a, b and c; a's superset ENUMERATES 25 of b's properties and 2 of c's. Budget 240, so floors of 40: a spends nothing of its 160; b's part is 200, so a PROVIDES_VALUES_FOR b keeps 10 routes, 15 left out; with the 40 left, a PROVIDES_VALUES_FOR c keeps both of its.
+  - **CI17c**, the line floors and the lines' order in one concept. a2 SUBSUMES b by one step; a0 and a1 PROVIDES_VALUES_FOR b by 25 and 2. Budget 300, so b's three line floors are 50. The SUBSUMES line, served first though a2 is placed last, spends 23 on its one route; a0's line may spend 227 and keeps 11, 14 left out; a1's keeps both of its with the 57 left.
+  - **CI17d**, the charge cap. a0 SUBSUMES b by 40 two-step routes, through 40 sets; a1 PROVIDES_VALUES_FOR b by 3. Budget 81: a0's line may spend 61, which pays for listing a route (40), so it searches. It pushes its far end's children one by one, 2 steps each after the first, reaches 62 at the 31st and stops with no route. It keeps none, 40 left out, and is charged its 61. With the 20 left, a1's line keeps one route, 2 left out.
+  - **CI17e**, the check before a search, and the stop after it fails. a HAS_INSTANCE z by four routes over a loop (two of 3 steps and two of 4, the HAS_ELEMENT counted); c PROVIDES_VALUES_FOR z by 3. Budget 78: a's line may spend 59, short of the 60 its shortest route costs to list, so it neither searches nor counts the loop: no route, `routesLeftOut` 1, nothing spent, and c's line keeps all 3. Budget 80: a's line may spend 60, so it searches (13 steps) and counts the loop's four routes (10), but can't list one with the 47 left: no route, 4 left out, and c's line keeps 2 of its 3 with 57.
+
+  **Fail:** all four, on the budgets worked out by hand. Round 4's rule takes no second argument, so every line keeps all its routes.
+- **CI17f** (Blocking 1, the charge for direct routes). 3,000 concepts sharing a superset that ENUMERATES 30 of b's properties, once with b served first and once with b served last. Each answer must hold the 3,000 lines in order, each with properties 30, its routes the first of the 30 in key order, at most 25, and its routes kept plus `routesLeftOut` making 30; at least one line keeps 25, and at most 50,000 relationships are listed. The prototype lists 25,100 with b served first (b's part is half the budget plus one floor, 502,000 steps) and exactly 50,000 with b served last. **A gap:** round 4's code passes, with the same figures. With direct routes listed free, or charged without the check, both list 75,000.
+- **CI17g** (Blocking 1, the stop inside a search's expansion). 2,000 concepts sharing a superset SA, and SA over 20,000 sets, f00000 … f19999, each over b's superset: 2,000 lines with one far end and 20,000 routes of 2 steps each. Every line's search starts by pushing SA's 20,000 children. With the stop, each stops once its part is spent, about 1,000,000 steps for the read; without it each pushes all 20,000, 40,000,000 entries in all. The case must answer within 1 s under a 256 MB heap, every line keeping the first of its routes in key order, its sum exact (routes kept plus `routesLeftOut` making 20,000), and at most 50,000 relationships listed. Measured on this Mac, the call alone in the test's child: the r5 prototype 159 to 177 ms over five runs; with the stop inside the expansion removed (S07 below), 5.6 to 7.3 s over three, and 6.0 s in the suite. So 1 s sits about 6 times above the first and about 6 times under the second, wide of the 1.9 times CI runners vary by. **A gap:** round 4's code passes, in 213 to 238 ms.
+- **CI17h** (Blocking 3, direct routes bounded). 3,000 concepts sharing a superset that ENUMERATES 3,000 of b's properties must answer within 1 s under a 256 MB heap, with CI17f's checks. **Fails:** the child runs out of its heap. With no heap limit, round 4's code took 8.5 s and 1.3 GB here (the amendment measured 18 s and 1.27 GB); the r5 prototype answers in 27 to 30 ms.
+- **CI17i** (Blocking 3, direct routes right). Three supersets, named by their keys' order K1 < K2 < K3, ENUMERATE b's properties: K1 10, K2 30 (5 of them K1's too) and K3 28 (none another's). Five concepts hold them as supersets: {K2}, {K1, K2} and {K1, K3} (two different sets of one size), {K2, K3}, and {K1, K2, K3}. And u has 30 supersets, each holding c's header; d1 holds the first of them too, so it HAS_INSTANCE c by one route. The rows come in a fixed-seed shuffle, each of K2's twice and 5 of the HAS_ELEMENT twice. The full listing (CI16a's `fullListing`) is checked first against figures worked out by hand: {K1, K2}, for one, has 40 routes and properties 35, and keeps K1's 10 routes then 15 of K2's, 15 left out; u keeps the 25 holders with the smallest keys, 5 left out. The answer must then equal the full listing. **A gap:** round 4's code passes.
+
+### What the amendment left open at round 4, and how CI17 reads it
+
+- **What a comparison costs.** The amendment counts "each step comparing or looking back along entries", and says two entries compare "in steps logarithmic in their length", with no figure. CI17d and CI17e count as the r5 prototype does: 1 step for two entries that hang from the same entry, 2 for an entry against one a level above it, and `depth + 1` to look back along a route. CI17d's 62 and CI17e's 13 rest on those counts. An implementation that priced a comparison otherwise could keep every bound and still give other figures there; the Implementer lands the prototype byte for byte, so the figures stand.
+- **The search that passes the check and keeps nothing** (Amendment 1, "How little leaves a line with no route": "The check prices listing, not searching"). CI17d and CI17e (budget 80) pin it as the amendment states it: a line that passes the check, searches, and can't list a route keeps none. A later change that priced the search into the check would change those two figures, and the amendment with them.
+- **CI17f's figures.** The brief gives the prototype's 25,100 relationships, which is b served first. Served last, b's part is the whole budget less nothing, and it lists exactly 50,000, the bound itself, so both are asserted against "at most 50,000" and neither is pinned as an exact figure.
+- **CI17a's size.** The review counts the reviewer's structure as 95 relationships. Rebuilt from `review-r4/fair.js` (`hubOne`, one concept, a cluster of 9), it is 92 IS_A_SUPERSET_OF and one concept, and it gives the reviewer's result: with no line floors, both of custom nip's lines keep no route.
+- **The prototype against the amendment.** No disagreement was found in anything CI17 touches: the floors and their order, the charge cap, direct routes charged and checked like found ones, the check before a search, nothing more spent after it fails, the serving order, and the direct routes gathered once, kept by selection, and counted over all of a line's supersets.
+
+### The changes, and the case that catches each
+
+The patterns (`scratchpad/tester-r4/mutants.py`) were applied one at a time to the r5 prototype in a scratch copy of the branch (`scratchpad/tester-r4/copy-proto`), never in the worktree, and the whole suite ran once for each, with `safebin:` 0 in every log. 33 changes are marked to fail, and all 33 fail at least one test; the 4 marked to report pass every test. Without CI17, 17 of the 33 fail no test: every S change but S01, S04, S10 and S19, and D04 and D05. Nine fail one test only: S03 (CI17d); S05, S06, S11 and S20 (CI17e); S07 (CI17g); S18 (CI17b); D04 and D05 (CI17i).
+
+| Change | Fails |
+|---|---|
+| S01: no concept floors | CI14, CI17b |
+| S02: no line floors | CI17a, CI17c, CI17d, CI17e |
+| S03: no charge cap (a part charged all it spent) | CI17d |
+| S04: a part charged in whole | CI12, CI17b to CI17h |
+| S05: no check before a search | CI17e |
+| S06: the check priced at one step | CI17e |
+| S07: no stop inside a search's expansion | CI17g (6.0 s, past 1 s) |
+| S10: no "at least 1" | CI15, CI17e |
+| S11: a loop's routes counted after the check fails | CI17e |
+| S12: a concept's lines served in reverse | CI17c, CI17d, CI17e |
+| S13: concepts served in reverse | CI17b, CI17c, CI17d, CI17e |
+| S14: direct routes listed free | CI17b to CI17f, CI17h (75,000 listed in CI17f) |
+| S15: direct routes charged with no check | CI17b to CI17f, CI17h (75,000 listed in CI17f) |
+| S16: line floors of 0 | CI17a, CI17c, CI17d, CI17e |
+| S17: lines served from the concept's own part | CI17a, CI17c, CI17d, CI17e |
+| S18: floors a quarter of the budget, not half | CI17b |
+| S19: found routes listed free | CI12, CI17c |
+| S20: the check leaves out the HAS_ELEMENT | CI17e |
+| S21: `{ stepBudget }` ignored | CI17b, CI17c, CI17d, CI17e |
+| D01: properties over several supersets summed | CI16a, CI17i |
+| D02: properties of the largest superset only | CI16a, CI17i |
+| D03: a line over several supersets takes its first routes from one | CI16a, CI17i |
+| D04: a line over several supersets counts one's routes | CI17i |
+| D05: unions shared by the number of supersets, not which | CI17i |
+| D06: holding stops not put in key order | CI16a, CI17i |
+| D07: a superset's ENUMERATES not put in key order | CI2, CI16a, CI17b, CI17c, CI17d, CI17f, CI17h, CI17i |
+| D08: duplicated ENUMERATES rows kept | CI16a, CI17i |
+| M07, M08, M09, M10 (round 3's) | CI16a |
+| M13 (round 3's) | CI16b |
+| M14 (round 3's, all four stops) | CI14, CI16c, CI17a, CI17g |
+
+The four kept to report, each run like the others:
+
+- **S08, no stop before a far end is pushed:** passes every test. The search pushes the line's other far ends after its part is spent, at least a step each, then stops at the check in its `while`. A part is charged no more than its steps, so the answer is the same; the work it adds is a push for each far end of the line, each a stop the walk already reached.
+- **S09, no check before looking back:** passes every test. A search looks back along its route without first checking it can pay, so it can overspend by about a route's length for each child it looks back from before its next push stops it. The charge cap keeps that from later lines, and no route is listed unpaid. Over CI17e's graph and three looped cliques, at every budget from 1 to 3,000, its answers were the prototype's (`scratchpad/tester-r4/explore/s0809.js`, S08 too). By reading the code, the one thing it could move is a looped line's `routesLeftOut`, a lower bound: where the prototype stops before a look back it can't pay for, with steps left for its loop listing to count, S09 spends them first.
+- **D09 and D10, direct routes gathered past 25:** pass every test, the same answer by construction, since a line stops taking routes at 25.
+
+### Verification at review round 4
+
+Confirmed on 2026-12-20 at commit `c8b3ccf0b`, with the tests added and the code as reviewed (`_integration.js` as at `76905c6f7`). The suite ran alone through the safe wrapper, with `safebin:` 0 in the log:
+
+```
+operations: graph concept-integration: 25 passed, 5 failed, 0 skipped
+  PASS  CI1 to CI16c, CI17a, CI17f, CI17g, CI17i
+  FAIL  CI17b  each line keeps the routes its share pays for, worked out by hand (… Amendment 1, revised at round 4, "One
+               budget for the read, shared fairly": …); a budget of 240: want ["a PROVIDES_VALUES_FOR b: 10 routes, 15
+               left out, properties 25","a PROVIDES_VALUES_FOR c: 2 routes, 0 left out, properties 2"], got ["a
+               PROVIDES_VALUES_FOR b: 25 routes, 0 left out, properties 25", …]
+  FAIL  CI17c  …; a budget of 300: want ["a0 PROVIDES_VALUES_FOR b: 11 routes, 14 left out, properties 25", …], got ["a0
+               PROVIDES_VALUES_FOR b: 25 routes, 0 left out, properties 25", …]
+  FAIL  CI17d  …; a budget of 81: want ["a0 SUBSUMES b: 0 routes, 40 left out, properties 0","a1 PROVIDES_VALUES_FOR b: 1
+               route, 2 left out, properties 3"], got ["a0 SUBSUMES b: 25 routes, 15 left out, properties 0","a1
+               PROVIDES_VALUES_FOR b: 3 routes, 0 left out, properties 3"]
+  FAIL  CI17e  …; a budget of 78 (a's line may spend 59): want ["a HAS_INSTANCE z: 0 routes, 1 left out, properties 0", …],
+               got ["a HAS_INSTANCE z: 4 routes, 0 left out, properties 0", …] | a budget of 80 (a's line may spend 60):
+               want ["a HAS_INSTANCE z: 0 routes, 4 left out, properties 0","c PROVIDES_VALUES_FOR z: 2 routes, 1 left
+               out, properties 3"], got ["a HAS_INSTANCE z: 4 routes, 0 left out, properties 0","c PROVIDES_VALUES_FOR
+               z: 3 routes, 0 left out, properties 3"]
+  FAIL  CI17h  3,000 concepts sharing a superset that enumerates 3,000 of b's properties must answer within a 256 MB heap;
+               the child ran out of memory (… Amendment 1, revised at round 4, Direct routes: "each superset's ENUMERATES
+               into B" are put in order once, "however many concepts share that superset", …); FATAL ERROR: Ineffective
+               mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+```
+
+CI17b to CI17e fail because round 4's rule takes no second argument, so on each small budget every line keeps all its routes; CI17h because each of the 3,000 lines builds all 3,000 of its direct routes. Neither is a typo or an import error: the same file passes in full on the prototype.
+
+The same suite in a scratch copy with the r5 prototype (`scratchpad/r5/integration.js`) over `_integration.js`, run with the wrapper's environment: **30 passed, 0 failed**. The suite takes about 8.5 s, about 2 s more than at round 3's fixes, most of it CI17g's fan-out and CI17a's two reads of the owner's graph.
