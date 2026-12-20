@@ -169,6 +169,7 @@ export function writeAtomicPrivate(filePath, text) {
  *   - stale lock reclamation verifies the renamed tombstone's inode and mtime before deleting it (restoring it if
  *     another waiter created a fresh lock in between), and
  *   - release unlinks the lockfile only if it still holds this holder's inode and owner token.
+ * `_onBeforeStaleRename` is a test-only seam invoked immediately before stale lockfile renaming.
  */
 export function withFileLock(targetPath, fn, { staleLockMs = STALE_LOCK_MS, lockTimeoutMs = LOCK_TIMEOUT_MS, _onBeforeStaleRename = null } = {}) {
   const lockPath = `${path.resolve(targetPath)}.lock`;

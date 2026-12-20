@@ -27,7 +27,7 @@
  *   P1–P6  one-time browser pairing, separate pairing code, cookie traps, list/revoke, issuer seam,
  *          and per-field NIP-98 pairing signature verification                                      [ADR 0006]
  *   E1–E2  per-caller rate limits, owner lane isolation under floods, anti-self-reset limiter,
- *          IPv6 /64 & /48 grouping, authorized-client eviction protection, proxy IP header rules    [ADR 0006]
+ *          IPv6 /64 & /48 grouping, active-sign-in client eviction protection, proxy IP header rules [ADR 0006]
  *   E3–E10 CIMD deadline/cap/neg-cache & token code-first & IPv6 SSRF, loopback tunnel guard,
  *          name sanitization, fail-closed side files, code-replay race, CLI locks, max grant age,
  *          and revoke-then-refresh / CSRF / redirect-query / decision edge cases                    [ADR 0006]
@@ -3602,7 +3602,7 @@ test('E2: per-caller rate limiter groups IPv6 by /64 and /48, resists self-reset
   assert(lim.take('register', 'peer:198.51.100.0').ok, 'an evicted exhausted key remembered only in the Bloom filter must recover after rotation');
 
   // 3. HTTP integration: TAPESTRY_MCP_CLIENT_IP_HEADER separates callers, IPv6 /48 groups /oauth/register,
-  //    a client opened for authorize by a paired browser is NEVER evicted by unused registration churn,
+  //    a client with a pending consent page or live authorization code is never evicted by unused registration churn,
   //    and plaintext registrant IPs are never written to disk.
   const pubOrigin = 'https://limit.example.test';
   const pubCb = 'https://claude.ai/api/mcp/auth_callback';
