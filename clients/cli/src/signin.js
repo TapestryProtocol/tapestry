@@ -58,19 +58,24 @@ function isNotAllowed(r) {
   return r.status === 403 && (!r.json || r.json.code === undefined || r.json.code === 'not-allowed');
 }
 
-/** A call made with the kept sign-in, signing in when there's none, and once more after the instance's sign-in 401. */
-async function authed(ctx, method, route, body) {
+/** Run one call with the kept sign-in, signing in when there's none, and once more after the instance's sign-in 401. */
+async function authedWith(ctx, call, { retry = () => true } = {}) {
   const kept = sessions.get(ctx.home, ctx.origin, ctx.identity.pubkey);
   let cookie = kept ? kept.cookie : await signIn(ctx);
-  let r = await send(ctx.origin, method, route, { cookie, body, ...ctx.http });
-  if (isSignInRefusal(r) && !ctx.signedInAgain) {
+  let r = await call(cookie);
+  if (isSignInRefusal(r) && !ctx.signedInAgain && retry()) {
     ctx.signedInAgain = true;
     sessions.drop(ctx.home, ctx.origin, ctx.identity.pubkey);
     cookie = await signIn(ctx);
-    r = await send(ctx.origin, method, route, { cookie, body, ...ctx.http });
+    r = await call(cookie);
   }
   if (isSignInRefusal(r)) sessions.drop(ctx.home, ctx.origin, ctx.identity.pubkey);
   return r;
+}
+
+/** A JSON call made with the kept sign-in, signing in when there's none, and once more after the instance's sign-in 401. */
+async function authed(ctx, method, route, body) {
+  return authedWith(ctx, (cookie) => send(ctx.origin, method, route, { cookie, body, ...ctx.http }));
 }
 
 /** End the kept sign-in on the instance, and forget it here, even when the instance can't be reached. */
@@ -84,4 +89,4 @@ async function signOut(ctx) {
   return { hadSignIn: !!kept, problem };
 }
 
-module.exports = { signIn, authed, signOut, isSignInRefusal, isNotAllowed, SIGN_IN_KIND, SIGN_IN_CONTENT };
+module.exports = { signIn, authed, authedWith, signOut, isSignInRefusal, isNotAllowed, SIGN_IN_KIND, SIGN_IN_CONTENT };

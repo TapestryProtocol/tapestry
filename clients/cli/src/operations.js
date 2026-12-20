@@ -12,18 +12,33 @@
  */
 
 const Ajv = require('ajv');
-const { authed } = require('./signin');
+const { authed, authedWith } = require('./signin');
+const { sendFile, receiveFile } = require('./instance');
 const { Refused, Failed, messageOf } = require('./errors');
-const { COMMANDS, RESERVED, GLOBAL_FLAGS, FLAG_VALUES, PAGING, INSTANCE_SETTINGS, FILE_FORM } = require('./commands');
+const { COMMANDS, RESERVED, GLOBAL_FLAGS, FLAG_VALUES, PAGING, FILES, INSTANCE_SETTINGS, FILE_FORM } = require('./commands');
 
 const LIST_ROUTE = '/api/tapestry/operations';
 const PREFIX = '/api/tapestry/';
 const ADMIN_PAGE = '/pages/manage/manage-administrators.html';
 const typer = new Ajv({ allErrors: true, strict: false, coerceTypes: 'array', useDefaults: false });
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const commas = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 /** The help's line on the file form, after an operation's inputs (ADR graph-operations-first-slice/0115 Decision 15). */
 const FILE_FORM_LINE = `  Any input's value can come from a file: --<input>${FILE_FORM.suffix} <path>, or --<input>${FILE_FORM.suffix} ${FILE_FORM.stdin} for standard input.`;
 /** The help's line on the paging flags (ADR graph-operations-first-slice/0129 Decision 8). */
 const PAGING_LINE = `For an operation that takes a cursor, also before the command: ${PAGING.all} follows the cursor to the last page, one call a page, and prints every page's data as one answer; ${PAGING.max} <${PAGING.maxValue}> fails the call when there are more than <${PAGING.maxValue}> pages (default ${PAGING.maxDefault}).`;
+/** The help's line on file transfers (ADR graph-operations-first-slice/0130). */
+const FILES_LINE = `For an operation that carries a file, also before the command: ${FILES.body} <${FILES.bodyValue}> (or ${FILES.body} ${FILES.stdin} for standard input) streams a file body; ${FILES.output} <${FILES.outputValue}> saves a file answer (${FILES.overwrite} allows replacing an existing file), or pipe stdout.`;
+
+/** Whether a listed operation takes a file as its request body. */
+function hasFileBody(op) {
+  return !!(op && isObject(op.body) && isObject(op.body.file));
+}
+
+/** Whether a listed operation answers with a file. */
+function hasFileResult(op) {
+  return !!(op && isObject(op.result) && isObject(op.result.file));
+}
 
 function notOwnerOrAdmin(ctx) {
   return `${ctx.identity.npub} is signed in to ${ctx.origin}, but the instance treats it as neither its owner nor an admin. The owner can make this key an admin on the instance's administrators page (${ADMIN_PAGE}).`;
@@ -77,6 +92,7 @@ function ownCommands() {
     '',
     `Before the command: ${GLOBAL_FLAGS.map((f) => `${f} <${FLAG_VALUES[f]}>`).join(', ')}. Also: tapestry --version.`,
     PAGING_LINE,
+    FILES_LINE,
     '',
   ].join('\n');
 }
@@ -122,8 +138,19 @@ function helpFor(op, data) {
     lines.push(`  --${name} <${typeOf(input.schema)}>  ${notes.join(', ')}${input.description ? ` — ${input.description}` : ''}`);
   }
   if (inputs.length) lines.push(FILE_FORM_LINE);
+  if (hasFileBody(op)) {
+    const f = op.body.file;
+    const types = Array.isArray(f.contentTypes) ? f.contentTypes.join(' or ') : 'a file';
+    const cap = Number.isInteger(f.maxBytes) ? `, up to ${commas(f.maxBytes)} bytes` : '';
+    lines.push('', `Body: file (${types}${cap}). Give ${FILES.body} <${FILES.bodyValue}> (or ${FILES.body} ${FILES.stdin} for standard input) before the command.`);
+  }
   if (pages(op)) lines.push(`  It pages by cursor: tapestry ${PAGING.all} ${op.group} ${op.name} … follows it and gives every page in one answer (${PAGING.max} <${PAGING.maxValue}>, default ${PAGING.maxDefault}, bounds the pages).`);
-  lines.push('', `Result: ${(op.result && op.result.description) || "see the route's /docs entry"}`, '', 'Refusals:');
+  lines.push('', `Result: ${(op.result && op.result.description) || "see the route's /docs entry"}`);
+  if (hasFileResult(op)) {
+    const ct = op.result.file.contentType ? ` (${op.result.file.contentType})` : '';
+    lines.push(`  File answer${ct}: give ${FILES.output} <${FILES.outputValue}> before the command (add ${FILES.overwrite} to replace an existing file), or pipe stdout.`);
+  }
+  lines.push('', 'Refusals:');
   for (const r of op.refusals || []) lines.push(`  ${r.status} ${r.code} — ${r.when}`);
   return `${lines.join('\n')}\n`;
 }
@@ -158,10 +185,53 @@ function underPrefix(route) {
   return normalized === route && normalized.startsWith(PREFIX);
 }
 
-/** Call an operation from its list entry: the instance's { status, json }. */
-async function callOperation(ctx, op, inputs) {
+/** Call an operation from its list entry: the instance's `{ status, json }`, or `{ status, file }` for a file result. */
+async function callOperation(ctx, op, inputs, transfer) {
   if (!underPrefix(op.route)) {
     throw new Failed(`${ctx.origin} lists ${op.group} ${op.name} at ${JSON.stringify(op.route)}, which isn't under ${PREFIX}; this CLI calls nothing else.`);
+  }
+  if (transfer && transfer.upload) {
+    if (op.method !== 'POST') {
+      throw new Failed(`${ctx.origin} lists ${op.group} ${op.name} with the method ${JSON.stringify(op.method)}, which this CLI doesn't use for a file body.`);
+    }
+    const spec = op.body && op.body.file;
+    const contentType = spec && Array.isArray(spec.contentTypes) && spec.contentTypes[0];
+    if (typeof contentType !== 'string' || !contentType) {
+      throw new Failed(`${ctx.origin} lists ${op.group} ${op.name} as taking a file body without declaring a content type.`);
+    }
+    const maxBytes = spec && Number.isInteger(spec.maxBytes) && spec.maxBytes > 0 ? spec.maxBytes : undefined;
+    const q = queryOf(inputs);
+    const route = q ? `${op.route}?${q}` : op.route;
+    return authedWith(
+      ctx,
+      (cookie) => sendFile(ctx.origin, op.method, route, {
+        ...transfer.upload,
+        contentType,
+        maxBytes,
+        cookie,
+        ...ctx.http,
+      }),
+      { retry: transfer.upload.canRetry || (() => false) },
+    );
+  }
+  if (transfer && transfer.download) {
+    if (op.method !== 'GET') {
+      throw new Failed(`${ctx.origin} lists ${op.group} ${op.name} with the method ${JSON.stringify(op.method)}, which this CLI doesn't use for a file answer.`);
+    }
+    const expectedContentType = op.result && op.result.file && op.result.file.contentType;
+    const q = queryOf(inputs);
+    const route = q ? `${op.route}?${q}` : op.route;
+    return authedWith(
+      ctx,
+      (cookie) => receiveFile(ctx.origin, op.method, route, {
+        expectedContentType,
+        output: transfer.download.output,
+        overwrite: !!transfer.download.overwrite,
+        stdout: transfer.download.stdout,
+        cookie,
+        ...ctx.http,
+      }),
+    );
   }
   if (op.method === 'GET') {
     const q = queryOf(inputs);
@@ -171,4 +241,7 @@ async function callOperation(ctx, op, inputs) {
   throw new Failed(`${ctx.origin} lists ${op.group} ${op.name} with the method ${JSON.stringify(op.method)}, which this CLI doesn't use.`);
 }
 
-module.exports = { fetchList, listFor, listing, ownCommands, operationsPage, helpFor, pages, callOperation, queryOf, bodyOf, notOwnerOrAdmin, localNote, ADMIN_PAGE, FILE_FORM_LINE };
+module.exports = {
+  fetchList, listFor, listing, ownCommands, operationsPage, helpFor, pages, hasFileBody, hasFileResult,
+  callOperation, queryOf, bodyOf, notOwnerOrAdmin, localNote, ADMIN_PAGE, FILE_FORM_LINE,
+};

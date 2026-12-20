@@ -15,6 +15,10 @@
  *   tapestry --all-pages [--max-pages <n>] <group> <operation> […]   an operation that takes a cursor, followed to its
  *            last page, one call a page: { success, pages, data: [each page's data] } (ADR
  *            graph-operations-first-slice/0129); --max-pages bounds the pages, 1000 by default
+ *   tapestry --file-body <path|-> <group> <operation> […]            an operation whose body is a file, streamed from
+ *            <path> or standard input (ADR graph-operations-first-slice/0130)
+ *   tapestry [--output <path|-> [--overwrite]] <group> <operation> […]  an operation that answers with a file, saved
+ *            atomically via a temporary file beside <path> or streamed to a non-terminal stdout (ADR 0130)
  *   tapestry whoami | login | logout | use <url> | key new [--file <path> | --profile <name>] | key show | key list
  *            | help | --version
  *
@@ -22,9 +26,12 @@
  * through its sign-in and the routes under /api/tapestry/, and the agent's key signs nothing but the sign-in challenge.
  */
 
+const fs = require('fs');
 const path = require('path');
-const { parseFlags, parseGlobal, resolveValues } = require('./flags');
-const { EXIT, PAGING, RESERVED } = require('./commands');
+const tty = require('tty');
+const { Readable } = require('stream');
+const { parseFlags, parseGlobal, resolveValues, guardOf, isGuarded, namesStdin, STDIN_PATHS, reasonOf, idOf } = require('./flags');
+const { EXIT, PAGING, FILES, RESERVED } = require('./commands');
 const { CliError, Usage, Setup, Failed, messageOf } = require('./errors');
 const identity = require('./identity');
 const { resolveInstance, originOf, timeoutMs } = require('./instance');
@@ -162,6 +169,137 @@ function noPaging(what) {
   return new Usage(`${what} does not page, so ${PAGING.all} has nothing to follow. It goes before an operation that takes a cursor; leave it out here.`);
 }
 
+const commas = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/** File-transfer flag used with a CLI command or group listing instead of a file-carrying operation. */
+function noFileFlag(g, what) {
+  const flag = g.fileBody !== undefined ? FILES.body : FILES.output;
+  return new Usage(`${what} does not carry a file, so ${flag} cannot be used with it.`);
+}
+
+/** Peek the first non-empty chunk of a non-seekable stream (stdin/FIFO) to catch empty or over-cap input before sending. */
+async function peekStream(stream, maxBytes, label, what) {
+  const it = stream[Symbol.asyncIterator]();
+  let first = null;
+  try {
+    for (;;) {
+      const step = await it.next();
+      if (step.done) break;
+      const buf = Buffer.isBuffer(step.value) ? step.value : Buffer.from(step.value);
+      if (buf.length > 0) { first = buf; break; }
+    }
+  } catch (e) {
+    throw new Usage(`${label}: can't read (${reasonOf(e)}).`);
+  }
+  if (!first) throw new Usage(`${label}: ${what} is empty (0 bytes).`);
+  if (maxBytes !== null && first.length > maxBytes) {
+    if (typeof it.return === 'function') await it.return().catch(() => {});
+    throw new Usage(`${label} holds more than ${commas(maxBytes)} bytes, the most this operation takes.`);
+  }
+  let pulledMore = false;
+  let finishedOnFirst = false;
+  const open = () => Readable.from((async function* () {
+    yield first;
+    for (;;) {
+      const step = await it.next();
+      if (step.done) { if (!pulledMore) finishedOnFirst = true; break; }
+      const buf = Buffer.isBuffer(step.value) ? step.value : Buffer.from(step.value);
+      if (buf.length > 0) { pulledMore = true; yield buf; }
+    }
+  })());
+  return { open, contentLength: null, canRetry: () => finishedOnFirst && !pulledMore, label };
+}
+
+/** Validate and prepare the file body source before calling a file-body operation (ADR graph-operations-first-slice/0130). */
+async function prepareUpload(io, op, g, { home, env, words }) {
+  const maxBytes = op.body && op.body.file && Number.isInteger(op.body.file.maxBytes) ? op.body.file.maxBytes : null;
+  const guard = guardOf({ home, get keyFiles() { return identity.keyFilesOf({ keyFile: g.keyFile, env, home }); } });
+  let fd0;
+  try { fd0 = fs.fstatSync(0, { bigint: true }); } catch { fd0 = null; }
+  const typed = g.fileBody;
+  const abs = typed === FILES.stdin ? null : path.resolve(process.cwd(), typed);
+  let real = null;
+  if (abs) { try { real = fs.realpathSync(abs); } catch { real = null; } }
+  const isStdin = typed === FILES.stdin || STDIN_PATHS.has(abs) || STDIN_PATHS.has(real) || (abs && namesStdin(abs, fd0));
+
+  if (isStdin) {
+    const stdin = io.stdin();
+    if (!stdin || stdin.isTTY) {
+      throw new Usage(`${FILES.body} ${typed} reads standard input, not from a terminal. Send the file in:\n  ${words} < <file>`);
+    }
+    if (typeof stdin.fd === 'number') {
+      let st = null;
+      try { st = fs.fstatSync(stdin.fd, { bigint: true }); } catch { st = null; }
+      if (st && st.isFile() && isGuarded(null, st, guard)) {
+        throw new Usage(`${FILES.body} ${typed}: standard input is in this CLI's home or is its key file, and the CLI sends neither.`);
+      }
+    }
+    return peekStream(stdin, maxBytes, `${FILES.body} ${typed}: standard input`, 'standard input');
+  }
+
+  const label = `${FILES.body} ${typed}: ${abs}`;
+  let fh;
+  try { fh = await fs.promises.open(abs, 'r'); } catch (e) {
+    throw new Usage(`${FILES.body} ${typed}: can't read ${abs} (${reasonOf(e)}).`);
+  }
+  let ownedByStream = false;
+  try {
+    const stat = await fh.stat({ bigint: true });
+    if (stat.isDirectory()) throw new Usage(`${FILES.body} ${typed}: can't read ${abs} (it is a folder).`);
+    if (isGuarded(abs, stat, guard)) throw new Usage(`${label} is in this CLI's home or is its key file, and the CLI sends neither.`);
+    if (!stat.isFile() && fd0 && idOf(stat) === idOf(fd0) && tty.isatty(fh.fd)) {
+      throw new Usage(`${FILES.body} ${typed} reads standard input, not from a terminal. Send the file in:\n  ${words} < <file>`);
+    }
+    if (stat.isFile()) {
+      if (stat.size === 0n) throw new Usage(`${label} is empty (0 bytes).`);
+      if (maxBytes !== null && stat.size > BigInt(maxBytes)) {
+        throw new Usage(`${label} holds ${commas(stat.size)} bytes, over ${op.group} ${op.name}'s limit of ${commas(maxBytes)} bytes.`);
+      }
+      return {
+        open: () => fs.createReadStream(abs, { highWaterMark: 64 * 1024 }),
+        contentLength: Number(stat.size),
+        canRetry: () => true,
+        label,
+      };
+    }
+    const stream = fh.createReadStream({ highWaterMark: 64 * 1024 });
+    ownedByStream = true;
+    return await peekStream(stream, maxBytes, label, abs);
+  } finally {
+    if (!ownedByStream) await fh.close().catch(() => {});
+  }
+}
+
+/** Validate and prepare the download destination before calling a file-result operation (ADR graph-operations-first-slice/0130). */
+function prepareDownload(io, op, g, { words }) {
+  const toStdout = g.output === undefined || g.output === FILES.stdout;
+  if (toStdout) {
+    if (io.stdout && io.stdout.isTTY) {
+      throw new Usage(`${op.group} ${op.name} answers with a file, which isn't written to a terminal. Give ${FILES.output} <${FILES.outputValue}> before the command, or redirect it:\n  ${words} > <file>`);
+    }
+    return { output: null, overwrite: false, stdout: io.stdout };
+  }
+  const target = path.resolve(process.cwd(), g.output);
+  let parentStat;
+  try { parentStat = fs.statSync(path.dirname(target)); } catch (e) {
+    throw new Usage(`${FILES.output} ${g.output}: can't write ${target} (${reasonOf(e)}).`);
+  }
+  if (!parentStat.isDirectory()) throw new Usage(`${FILES.output} ${g.output}: can't write ${target} (parent is not a folder).`);
+  let existing = null;
+  try { existing = fs.lstatSync(target); } catch (e) { if (e.code !== 'ENOENT') throw new Usage(`${FILES.output} ${g.output}: can't write ${target} (${reasonOf(e)}).`); }
+  if (existing) {
+    let isDir = existing.isDirectory();
+    if (!isDir && existing.isSymbolicLink()) {
+      try { isDir = fs.statSync(target).isDirectory(); } catch { isDir = false; }
+    }
+    if (isDir) throw new Usage(`${FILES.output} ${g.output}: ${target} is a folder.`);
+    if (!g.overwrite) {
+      throw new Usage(`${FILES.output} ${g.output}: ${target} already exists. Give ${FILES.overwrite} before the command to replace it, or choose another path.`);
+    }
+  }
+  return { output: target, overwrite: g.overwrite, stdout: null };
+}
+
 /**
  * The single call's answer: the instance's JSON on stdout, a line on stderr when it is refused or fails, and the exit
  * code. Each page of --all-pages that doesn't succeed is printed by it too (ADR graph-operations-first-slice/0129
@@ -227,8 +365,9 @@ function notListed(ctx, what, data) {
 async function operation(io, env, home, g, group, rest) {
   const [name, ...flags] = rest;
   const listing = !name || name === 'help' || name === '--help' || name === '-h';
-  // A group's listing never pages: refused before anything is read or sent (ADR 0129 Decision 2).
+  // A group's listing never pages or carries files: refused before anything is read or sent.
   if (g.allPages && listing) throw noPaging(`tapestry ${group}, with no operation after it,`);
+  if ((g.fileBody !== undefined || g.output !== undefined) && listing) throw noFileFlag(g, `tapestry ${group}, with no operation after it,`);
   const ctx = context(io, env, home, g);
   const data = await ops.listFor(ctx);
   const inGroup = data.operations.filter((o) => o.group === group);
@@ -239,24 +378,57 @@ async function operation(io, env, home, g, group, rest) {
   const f = parseFlags(flags);
   if (f.usage) throw new Usage(`${f.usage}\nRun \`tapestry ${group} ${name} --help\` for its inputs.`);
   if (f.help) { io.out(ops.helpFor(op, data)); return EXIT.ANSWERED; }
-  // Before the file form, so --all-pages with an operation that doesn't page reads no file (ADR 0129 Decision 2).
-  if (g.allPages && !ops.pages(op)) throw noPaging(`${group} ${name} takes no cursor input: it`);
+  const isFileBody = ops.hasFileBody(op);
+  const isFileResult = ops.hasFileResult(op);
+  // Before the file form, so --all-pages or a mismatched file flag reads no file.
+  if (g.allPages && (!ops.pages(op) || isFileBody || isFileResult)) {
+    throw noPaging(isFileBody || isFileResult ? `${group} ${name} carries a file: it` : `${group} ${name} takes no cursor input: it`);
+  }
+  if (g.fileBody !== undefined && !isFileBody) {
+    throw new Usage(`${group} ${name} does not take a file as its body, so ${FILES.body} cannot be used with it.`);
+  }
+  if (g.output !== undefined && !isFileResult) {
+    throw new Usage(`${group} ${name} does not answer with a file, so ${FILES.output} cannot be used with it.`);
+  }
 
   // The file form (ADR graph-operations-first-slice/0115 Decision 11): after help, so help reads nothing, and before
   // the call, so a problem sends nothing to the operation's route.
+  const words = ['tapestry', ...io.argv].join(' ');
   const resolved = await resolveValues(f.inputs, {
     declared: Object.keys(op.inputs || {}),
     get stdin() { return io.stdin(); },
     cwd: process.cwd(),
-    fileBody: !!(op.body && op.body.file),
+    fileBody: isFileBody,
     // A getter, read the first time a file is checked, so a call that checks none reads no config.json (ADR 0115
     // Amendment 10).
     guarded: { home, get keyFiles() { return identity.keyFilesOf({ keyFile: g.keyFile, env, home }); } },
-    words: ['tapestry', ...io.argv].join(' '),
+    words,
     operation: `${group} ${name}`,
   });
   if (resolved.usage) throw new Usage(`${resolved.usage}\nRun \`tapestry ${group} ${name} --help\` for its inputs.`);
   for (const note of resolved.notes) io.err(`${note}\n`);
+
+  if (isFileBody) {
+    if (g.fileBody === undefined) {
+      throw new Usage(`${group} ${name} takes a file as its body. Give ${FILES.body} <${FILES.bodyValue}> (or ${FILES.body} ${FILES.stdin} for standard input) before the command.`);
+    }
+    const upload = await prepareUpload(io, op, g, { home, env, words });
+    return answer(io, ctx, op, await ops.callOperation(ctx, op, resolved.inputs, { upload }));
+  }
+
+  if (isFileResult) {
+    const download = prepareDownload(io, op, g, { words });
+    const r = await ops.callOperation(ctx, op, resolved.inputs, { download });
+    if (r.file) {
+      if (r.file.path !== null) {
+        const summary = { success: true, file: r.file.path, bytes: r.file.bytes, contentType: r.file.contentType };
+        if (r.file.name) summary.name = r.file.name;
+        io.out(json(summary));
+      }
+      return EXIT.ANSWERED;
+    }
+    return answer(io, ctx, op, r);
+  }
 
   if (g.allPages) return allPages(io, ctx, op, resolved.inputs, g.maxPages);
   return answer(io, ctx, op, await ops.callOperation(ctx, op, resolved.inputs));
@@ -268,6 +440,9 @@ async function run(argv, io, env) {
   const [first, ...rest] = g.words;
   if (g.allPages && (g.version || g.help || first === undefined || RESERVED.has(first))) {
     throw noPaging(`tapestry ${g.version ? '--version' : g.help ? '--help' : first || 'alone'} is one of the CLI's own commands, and it`);
+  }
+  if ((g.fileBody !== undefined || g.output !== undefined) && (g.version || g.help || first === undefined || RESERVED.has(first))) {
+    throw noFileFlag(g, `tapestry ${g.version ? '--version' : g.help ? '--help' : first || 'alone'}`);
   }
   if (g.version) { io.out(`${BANNER}\n`); return EXIT.ANSWERED; }
   const home = identity.homeDir(env);
@@ -300,7 +475,7 @@ async function main(argv, io = { stdin: undefined, stdout: process.stdout, stder
   try {
     if (typeof fetch !== 'function' || typeof AbortSignal.timeout !== 'function' || typeof Headers === 'undefined'
       || typeof Headers.prototype.getSetCookie !== 'function') throw new Usage(`This CLI needs Node 20 or later (this is Node ${process.versions.node}).`);
-    return await run(argv || [], { out, err, stdin, argv: argv || [] }, env);
+    return await run(argv || [], { out, err, stdin, stdout: io.stdout, argv: argv || [] }, env);
   } catch (e) {
     if (e instanceof CliError) {
       if (e.body !== undefined) out(json(e.body));

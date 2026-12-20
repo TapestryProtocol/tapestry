@@ -525,11 +525,12 @@ test('FV14 [AC8]: for an operation whose body is a file, --note-file - is refuse
   const dash = await ext(['graph', 'take-file', '--note-file', '-'], { cwd: d, stdin: { text: 'marker-body-6a7' } });
   usageAt(dash, TAKE_FILE, 'standard input kept for the file');
   assert(dash.r.stderr.includes(KEPT), `says standard input is kept for its file; ${said(dash.r)}`);
-  const file = await ext(['graph', 'take-file', '--note-file', 'note.txt'], { cwd: d });
+  // ADR graph-operations-first-slice/0130: the external CLI streams a file body with --file-body, so --note-file works
+  // beside the file body from standard input, matching the command inside the instance.
+  const file = await ext(['--file-body', '-', 'graph', 'take-file', '--note-file', 'note.txt'], { cwd: d, stdin: { text: 'the file body' } });
   const sent = lastCall(file.reqs, TAKE_FILE);
-  const j = json(file.r.stdout);
-  assert(sent && sent.body && sent.body.note === 'a note', `the note reaches the instance; got ${show(sent && sent.body)}`);
-  assert(file.r.code === 1 && j && j.code === 'wrong-content-type', `the JSON body is then refused 415, as before; ${said(file.r)}`);
+  assert(sent && queryOf(sent).get('note') === 'a note', `the note reaches the instance in the query; got ${show(sent && sent.url)}`);
+  assert(file.r.code === 0 && same(dataOf(file.r), { note: 'a note', file: 'the file body' }), `outside, the note from its file and the body from standard input; ${said(file.r)}`);
   const inside = await internal(['graph', 'take-file', '--note-file', 'note.txt'], { cwd: d, stdin: piped('the file body') });
   assert(inside.code === 0 && same(dataOf(inside), { note: 'a note', file: 'the file body' }), `inside, the note from its file and the body from standard input; ${said(inside)}`);
   const insideDash = await internal(['graph', 'take-file', '--note-file', '-'], { cwd: d, stdin: piped('the file body') });

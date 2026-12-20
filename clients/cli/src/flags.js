@@ -20,7 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const tty = require('tty');
-const { GLOBAL_FLAGS, FLAG_VALUES, PAGING, FILE_FORM } = require('./commands');
+const { GLOBAL_FLAGS, FLAG_VALUES, PAGING, FILES, FILE_FORM } = require('./commands');
 
 /** The flags after `<group> <operation>`: { inputs, help } or { usage } for a stray word. */
 function parseFlags(args) {
@@ -350,13 +350,19 @@ async function resolveValues(inputs, opts) {
 }
 
 /**
- * The global flags at the front of argv: { instance, keyFile, profile, allPages, maxPages, version, help, words } or
- * { usage }. `--version`, `--help` and `-h` count there too, and so do the paging flags (ADR
- * graph-operations-first-slice/0129 Decision 1): `--all-pages` takes no value, and `--max-pages <n>`, a whole number
- * from 1, goes only with it; maxPages is PAGING.maxDefault when it is left out.
+ * The global flags at the front of argv: { instance, keyFile, profile, allPages, maxPages, fileBody, output, overwrite,
+ * version, help, words } or { usage }. `--version`, `--help` and `-h` count there too, and so do the paging flags (ADR
+ * graph-operations-first-slice/0129 Decision 1) and the file-transfer flags (ADR graph-operations-first-slice/0130):
+ * `--file-body <path>` (or `-`), `--output <path>` (or `-`), and `--overwrite` (no value, only with `--output` to a
+ * file).
  */
 function parseGlobal(argv) {
-  const out = { instance: undefined, keyFile: undefined, profile: undefined, allPages: false, maxPages: undefined, version: false, help: false, words: [] };
+  const out = {
+    instance: undefined, keyFile: undefined, profile: undefined,
+    allPages: false, maxPages: undefined,
+    fileBody: undefined, output: undefined, overwrite: false,
+    version: false, help: false, words: [],
+  };
   const maxUsage = `${PAGING.max} needs a whole number from 1: ${PAGING.max} <${PAGING.maxValue}>.`;
   let i = 0;
   for (; i < argv.length; i++) {
@@ -370,7 +376,12 @@ function parseGlobal(argv) {
       out.allPages = true;
       continue;
     }
-    if (!GLOBAL_FLAGS.includes(name) && name !== PAGING.max) break;
+    if (name === FILES.overwrite) {
+      if (eq >= 0) return { usage: `${FILES.overwrite} takes no value: give it alone, with ${FILES.output} <${FILES.outputValue}>, before the command.` };
+      out.overwrite = true;
+      continue;
+    }
+    if (!GLOBAL_FLAGS.includes(name) && name !== PAGING.max && name !== FILES.body && name !== FILES.output) break;
     let value;
     if (eq >= 0) value = a.slice(eq + 1);
     else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) value = argv[++i];
@@ -378,6 +389,18 @@ function parseGlobal(argv) {
       if (!value || !/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(Number(value))) return { usage: maxUsage };
       if (out.maxPages !== undefined && out.maxPages !== Number(value)) return { usage: `${PAGING.max} is given twice, as ${out.maxPages} and ${value}. Give one.` };
       out.maxPages = Number(value);
+      continue;
+    }
+    if (name === FILES.body) {
+      if (!value) return { usage: `${FILES.body} needs a path: ${FILES.body} <${FILES.bodyValue}>, or ${FILES.body} ${FILES.stdin} for standard input.` };
+      if (out.fileBody !== undefined) return { usage: `${FILES.body} is given twice. Give one.` };
+      out.fileBody = value;
+      continue;
+    }
+    if (name === FILES.output) {
+      if (!value) return { usage: `${FILES.output} needs a path: ${FILES.output} <${FILES.outputValue}>, or ${FILES.output} ${FILES.stdout} for standard output.` };
+      if (out.output !== undefined) return { usage: `${FILES.output} is given twice. Give one.` };
+      out.output = value;
       continue;
     }
     if (!value) return { usage: `${name} needs a value: ${name} <${FLAG_VALUES[name]}>.` };
@@ -390,9 +413,11 @@ function parseGlobal(argv) {
     else out.keyFile = value;
   }
   if (out.maxPages !== undefined && !out.allPages) return { usage: `${PAGING.max} goes with ${PAGING.all}: give both before the command, or neither.` };
+  if (out.overwrite && out.output === undefined) return { usage: `${FILES.overwrite} goes with ${FILES.output} <${FILES.outputValue}>: give both before the command, or neither.` };
+  if (out.overwrite && out.output === FILES.stdout) return { usage: `${FILES.overwrite} goes with ${FILES.output} <${FILES.outputValue}> to a file, not standard output (${FILES.stdout}).` };
   if (out.maxPages === undefined) out.maxPages = PAGING.maxDefault;
   out.words = argv.slice(i);
   return out;
 }
 
-module.exports = { parseFlags, resolveValues, parseGlobal, MAX_VALUE_BYTES };
+module.exports = { parseFlags, resolveValues, parseGlobal, MAX_VALUE_BYTES, guardOf, isGuarded, namesStdin, STDIN_PATHS, reasonOf, idOf };

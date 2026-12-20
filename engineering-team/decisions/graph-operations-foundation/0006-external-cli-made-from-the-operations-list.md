@@ -4,6 +4,7 @@
 **Amended by:** graph-operations-first-slice ADR 0090 (2026-12-10): Decision 3's "one agent per home" is no longer the only way. A home may hold named profiles, each with its own key, picked by --profile or TAPESTRY_PROFILE. With none picked, Decision 3 holds as written.
 **Amended by:** graph-operations-first-slice ADR 0115 (2026-12-10): Decision 1's flag rules gain a step after them, in both commands. `--<input>-file <path>` gives an input's value as the text of a file, and `--<input>-file -` as the text on standard input. Every other flag is read as Decision 1 says.
 **Amended by:** the amendment of 2026-12-11 at the end of this ADR (accepted 2026-12-11): Decision 8's skill names the operations, grouped by job, and a test holds it to the catalog. The rest of Decision 8 holds.
+**Amended by:** graph-operations-first-slice ADR 0130 (2026-12-20): Decisions 2, 4 and 6 gain streaming file transfers (`--file-body`, `--output`, `--overwrite` before the command, via `clients/cli/src/files.js`) for operations whose listing declares `body.file` or `result.file`.
 **Date:** 2026-11-08
 **Story:** `engineering-team/stories/graph-operations-foundation/6-external-cli-and-agent-skill.md`
 
