@@ -1,6 +1,6 @@
 # Story 1: `remove-from-concept` says first what a take-out would take: `dryRun`
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-20
 **Type:** Feature
 
@@ -73,5 +73,5 @@ Left to the Architect, not product questions (the spec leaves them to the ADR):
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/concept-sets-workspace/0001-remove-from-concept-dry-run.md`
-- Test plan: (filled in after Test Design phase)
-- Review: (filled in after Review phase)
+- Test plan: `engineering-team/stories/concept-sets-workspace/1-remove-from-concept-dry-run.test-plan.md`
+- Review: `engineering-team/reviews/concept-sets-workspace/1-remove-from-concept-dry-run.md` (PASS, 2026-12-20)
