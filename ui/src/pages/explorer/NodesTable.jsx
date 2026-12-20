@@ -306,19 +306,21 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
 
   // How many nodes carry the view's labels ({n} of a mark choice's total line), and how many nodes there are ("All"): the
   // total of the server answer on screen when it was read for those labels, else a count read. With no label pressed the
-  // two are one read. On a graph too large to list, none (null).
+  // two are one read, held by everyRead, whose key does not change as labels are pressed or lifted: so lifting the last
+  // label reads nothing again (review round 2, R2-N2). On a graph too large to list, none (null).
   const labels = labelsIn(view);
   const totalOn = (want) => (shown && sameLabels(labelsIn(shown.view), want) ? (shown.answer.listed === false ? null : shown.answer.total) : undefined);
   const nKey = source === 'marks' && totalOn(labels) === undefined ? countRequest(view, labels) : null;
   const everyKey = full === 'in' && totalOn([]) === undefined ? countRequest(view, []) : null;
-  const nRead = useCount(nKey, onReadStatus);
-  const everyRead = useCount(everyKey === nKey ? null : everyKey, onReadStatus);
+  const oneRead = nKey !== null && nKey === everyKey;
+  const nRead = useCount(oneRead ? null : nKey, onReadStatus);
+  const everyRead = useCount(everyKey, onReadStatus);
   const countOr = (shownTotal, read) => {
     const t = shownTotal === undefined ? read.total : shownTotal;
     return typeof t === 'number' ? t : null;
   };
-  const nTotal = countOr(totalOn(labels), nRead);
-  const all = countOr(totalOn([]), everyKey !== null && everyKey === nKey ? nRead : everyRead);
+  const nTotal = countOr(totalOn(labels), oneRead ? everyRead : nRead);
+  const all = countOr(totalOn([]), everyRead);
   const countFailed = nRead.failed || everyRead.failed;
   const retryN = nRead.retry;
   const retryEvery = everyRead.retry;

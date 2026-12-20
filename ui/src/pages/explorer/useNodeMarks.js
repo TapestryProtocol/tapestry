@@ -9,15 +9,17 @@ import { readAnswer } from './readAll';
  *
  * The page in view. Whenever the rows on screen change (onShown, with their word keys in row order), one request asks
  * for those keys that have no entry and no request on its way, at most one page of them. A page with no such key sends
- * none. A failed page request sets pageFailed and sends what waits for a place; retryPage asks again for the shown keys
- * with no entry.
+ * none. A failed page request sends what waits for a place, and pageFailed holds while a word on screen has no mark
+ * because a failed page request asked for it (review round 2, R2-N1); retryPage asks again for the shown keys with no
+ * entry.
  *
  * "Check every word" (checkAll). It drops every entry, then reads graph list-words, PAGE_OF_WORDS keys a page, one page
  * after another by its cursor; each page's keys join the queue as they arrive, and the first answer's total is
  * `total`. Meanwhile it asks check-nodes for batches of up to BATCH keys with no entry and no request on its way, the
  * keys on screen first, then the queue in list order (explorerConcept.js's nextBatch). A request that fails, or answers
- * anything but a success, ends the job as useMarks.js does: nothing new starts, those on their way still land, and what
- * arrived stays; retry() goes on from there, asking only for the keys with no entry. A 401 or a 403 on either read goes
+ * anything but a success, ends the job as useMarks.js does: nothing new starts for it, those on their way still land,
+ * and what arrived stays; its place goes to the page in view's request if one waits (review round 2, R2-B1). retry()
+ * goes on from there, asking only for the keys with no entry. A 401 or a 403 on either read goes
  * to the gate through onReadStatus, and no request follows. Each request carries the run it was sent in: a request sent
  * before "Check every word" was pressed again that fails ends nothing, and frees its place (review round 1, NB6).
  *
@@ -46,6 +48,7 @@ export default function useNodeMarks(onReadStatus) {
   const [total, setTotal] = useState(null);
   const [pageFailed, setPageFailed] = useState(false);
   const [missed, setMissed] = useState(() => new Set());
+  const [shownKeys, setShownKeys] = useState([]);
   // onReadStatus is read when an answer lands, so a new one on a render restarts nothing.
   const refused = useRef(onReadStatus);
   refused.current = onReadStatus;
@@ -108,7 +111,9 @@ export default function useNodeMarks(onReadStatus) {
     if (!data) {
       if (run !== s.run) { send(); return; }
       miss(batch, true);
-      if (page) { setPageFailed(true); send(); } else { s.failing = true; setJob('failed'); }
+      if (page) setPageFailed(true);
+      else { s.failing = true; setJob('failed'); }
+      send();
       return;
     }
     const answered = new Map(data.entries.filter((e) => e && typeof e.node === 'string').map((e) => [e.node, e]));
@@ -188,6 +193,7 @@ export default function useNodeMarks(onReadStatus) {
   const onShown = useCallback((keys) => {
     const s = S.current;
     s.shown = keys;
+    setShownKeys(keys);
     s.pageWant = true;
     send();
   }, [send]);
@@ -196,5 +202,6 @@ export default function useNodeMarks(onReadStatus) {
   let state = 'idle';
   if (job === 'failed') state = 'failed';
   else if (job === 'checking') state = listDone && arrived >= listed.length ? 'in' : 'checking';
-  return { state, entries, missed, arrived, total, pageFailed, checkAll, retry, retryPage, onShown };
+  const pageMissing = useMemo(() => pageFailed && shownKeys.some((k) => missed.has(k)), [pageFailed, shownKeys, missed]);
+  return { state, entries, missed, arrived, total, pageFailed: pageMissing, checkAll, retry, retryPage, onShown };
 }
