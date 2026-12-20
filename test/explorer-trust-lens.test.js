@@ -79,7 +79,7 @@ async function mountPicture({ ownerAnswer = okBody(owner(true)), scope = 'whole'
   return { env, calls };
 }
 
-const cards = (tree) => all(tree, (n) => typeof n.props.className === 'string' && /\bexplorer-picture-node\b/.test(n.props.className) && n.type === 'div');
+const cards = (tree) => all(tree, (n) => n.type === 'div' && typeof n.props.className === 'string' && n.props.className.split(' ').includes('explorer-picture-node'));
 const cardOf = (tree, name) => cards(tree).find((c) => text(c).includes(name));
 const btn = (tree, re) => all(tree, (n) => n.type === 'button' && re.test(text(n)))[0];
 async function click(env, b) { assert(b, 'button not found'); await b.props.onClick({ preventDefault() {} }); return env.settle(); }
@@ -90,7 +90,8 @@ test('LR1: off on every visit: unpressed toggle, no owner read, no trust look on
   const toggle = btn(env.tree, new RegExp(TRUST_WORDS.toggle));
   assert(toggle && toggle.props['aria-pressed'] === false, `toggle ${toggle && toggle.props['aria-pressed']}`);
   assert(calls.length === 0, `no read expected while off, got ${show(calls)}`);
-  assert(cards(env.tree).length === 4 && cards(env.tree).every((c) => c.props['data-trust'] === undefined), 'cards must carry no trust while off');
+  // Seven cards: a concept card and a superset card for each of three pairs, and the lone header.
+  assert(cards(env.tree).length === 7 && cards(env.tree).every((c) => c.props['data-trust'] === undefined), `cards must carry no trust while off (${cards(env.tree).length} cards)`);
   assert(env.errors.length === 0, `render errors: ${env.errors.map(String).join('; ')}`);
 });
 
@@ -127,7 +128,7 @@ test('LR4: only trusted hides the below-cutoff card and its lines, and says how 
   assert(only && only.props.disabled !== true, 'only-trusted should be offered when scored');
   await click(env, only);
   assert(!cardOf(env.tree, 'below concept'), 'the below-cutoff card must be hidden');
-  assert(cards(env.tree).length === 3, `cards ${cards(env.tree).length}`);
+  assert(cards(env.tree).length === 5, `the below pair's two cards go: ${cards(env.tree).length} cards`);
   assert(all(env.tree, (n) => n.type === 'svg').length < before, 'its line must go with it');
   assert(text(lensBox(env.tree)).includes(TRUST_WORDS.showing.replace('{n}', '3').replace('{total}', '4')), `showing line: ${text(lensBox(env.tree))}`);
 });
@@ -145,7 +146,7 @@ test('LR5: unscored: other authors read "not scored yet", only-trusted is disabl
 test('LR6: a failed owner read leaves the picture as it was and says so (AC-7)', async () => {
   const { env } = await mountPicture({ ownerAnswer: { status: 500, body: { success: false, error: 'no' } } });
   await click(env, btn(env.tree, new RegExp(TRUST_WORDS.toggle)));
-  assert(cards(env.tree).length === 4, 'all cards stay');
+  assert(cards(env.tree).length === 7, 'all cards stay');
   assert(cards(env.tree).every((c) => c.props['data-trust'] === undefined || c.props['data-trust'] === 'unknown' || c.props['data-trust'] === 'own' || c.props['data-trust'] === 'noAuthor'), 'no card may read as trusted or untrusted without the read');
   assert(text(lensBox(env.tree)).includes(TRUST_WORDS.failed), `failure words missing: ${text(lensBox(env.tree))}`);
 });
@@ -163,9 +164,9 @@ test('LR8: turning the lens off restores every card and clears only-trusted', as
   await click(env, toggle());
   await click(env, btn(env.tree, new RegExp(TRUST_WORDS.onlyTrusted)));
   await click(env, toggle());
-  assert(cards(env.tree).length === 4 && cards(env.tree).every((c) => c.props['data-trust'] === undefined), 'all four cards back, no trust look');
+  assert(cards(env.tree).length === 7 && cards(env.tree).every((c) => c.props['data-trust'] === undefined), 'all seven cards back, no trust look');
   await click(env, toggle());
-  assert(cards(env.tree).length === 4, 'only-trusted does not come back by itself when the lens turns on again');
+  assert(cards(env.tree).length === 7, 'only-trusted does not come back by itself when the lens turns on again');
 });
 
 async function run() {
