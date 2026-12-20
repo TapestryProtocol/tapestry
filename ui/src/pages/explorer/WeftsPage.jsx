@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { WEFTS } from '@tapestry/explorerWords';
-import WeftFiles, { LoadWeft, useWefts } from '../tapestries/WeftFiles';
+import WeftFiles, { LoadWeft, useWeftExport, useWefts } from '../tapestries/WeftFiles';
 import FailurePanel from './FailurePanel';
 import { useGraph } from './GraphContext';
 import GraphHead from './GraphHead';
@@ -22,6 +22,7 @@ export default function WeftsPage() {
   const { onReadStatus } = useOutletContext();
   const { retry: readGraphs } = useGraph();
   const { wefts, answer, refresh } = useWefts();
+  const exporting = useWeftExport(wefts, refresh);
   const status = answer && answer.error ? answer.status : null;
   useEffect(() => { if (status === 401 || status === 403) onReadStatus(status); }, [status, onReadStatus]);
   const onLoaded = () => { refresh(); readGraphs(); }; // a loaded weft can bring a tapestry, which the graph picker lists
@@ -35,7 +36,7 @@ export default function WeftsPage() {
         {answer && answer.error ? <FailurePanel title={WEFTS.failed} detail={answer.error} onTryAgain={refresh} /> : null}
         {answer && answer.data && !wefts ? <p className="body-small">{answer.data.on ? WEFTS.unseeded : WEFTS.off}</p> : null}
         <LoadWeft wefts={wefts} onLoaded={onLoaded} />
-        <WeftFiles wefts={wefts} onExported={refresh} />
+        <WeftFiles wefts={wefts} exporting={exporting} />
       </section>
     </>
   );

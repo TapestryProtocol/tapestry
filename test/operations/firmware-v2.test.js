@@ -38,6 +38,10 @@
  *   FV25 export-local: local.weft checks tight over the strata, comes back byte for byte, and grows by version
  *   FV26 a weft whose block another has is left out of local.weft, with the nodes only it holds
  *   FV27 local.weft loads where nothing was made yet, and numbering goes on after it; a name the app numbers by is refused
+ *   FV28 export-tapestry: a tapestry made here is a weft of its own, with local's numbers: tight, and the same bytes where
+ *        it is loaded and where it was made; loaded back here it is already present
+ *   FV29 an empty tapestry is a file with no node, one named as a loaded weft gets another name, and it only grows
+ *   FV30 what a tapestry's nodes link to and it doesn't hold is told, and is not in its file
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
  */
 
@@ -506,6 +510,83 @@ test('FV27 local.weft loads where nothing was made yet, and numbering goes on af
   const b = v2(lamp().state, [load('taken', text)]);
   F.refused(b, 'taken', 409, 'reserved-name');
   F.refused(v2(seeded().state, [load('tag', DOGS.replace('weft dogs 1', 'weft tag 1'))]), 'tag', 409, 'reserved-name');
+});
+
+// ── a tapestry made here, as a weft (ADR fibercode-v2/0004) ──
+const tapestry = (id, title) => at(id, 'POST', 'graph/create-element', { concept: 'meaning#100021', name: title });
+const exportOne = (id, key) => at(id, 'POST', 'lifecycle/export-tapestry', { tapestry: key });
+/** The state with a tapestry's list set to these nodes, as the Tapestries page's own writes leave it. */
+function listing(state, key, keys) {
+  const s = copy(state);
+  const of = (k) => s.nodes.find((n) => n.props.tapestryKey === k);
+  const tags = new Set(s.rels.filter((r) => r.type === 'HAS_TAG' && r.from === of(key).eid).map((r) => r.to));
+  const tag = s.nodes.find((n) => tags.has(n.eid) && n.props.type === 'json');
+  const json = JSON.parse(tag.props.value);
+  json.graph = { graphType: 'tapestry', nodes: keys.map((k) => ({ slug: k, uuid: of(k).props.uuid })), relationships: [], imports: [] };
+  tag.props.value = JSON.stringify(json);
+  return s;
+}
+
+test('FV28 export-tapestry: a weft of its own, tight, the same bytes where it is loaded, and already present where it was made', async () => {
+  const s = shelf();
+  const a = v2(s.state, [tapestry('t', 'Desk things'), at('cup', 'POST', 'graph/create-concept', { name: 'cup' })]);
+  const t = F.data(a, 't').element.tapestryKey;
+  const state = listing(a.state(), t, [s.concept.conceptHeader]);
+  const b = v2(state, [wefts('before'), exportOne('one', t), exportOne('again', t), wefts('after'), local('local')]);
+  const one = F.data(b, 'one');
+  const row = (id) => F.data(b, id).tapestries.find((x) => x.key === t);
+  assert(row('before').weft === 'desk-things' && row('before').version === 0 && row('after').version === 1 && row('after').nodes === one.nodes, show([row('before'), row('after')]));
+  assert(!F.data(b, 'after').wefts.some((w) => w.name === 'desk-things'), 'it is not a loaded weft here');
+  const file = await fibercode.read(one.text);
+  assert(file.weft.name === 'desk-things' && file.weft.version === 1 && one.file === 'desk-things-1.weft' && one.leftOut === 0 && one.outside.length === 0 && one.elsewhere.length === 0, show({ ...one, text: undefined }));
+  const whole = await fibercode.read(F.data(b, 'local').text);
+  const names = [...file.nodes.values()].map((c) => c.name);
+  assert(['lamp', 'Anglepoise', 'Tizio', 'desk lamps', 'colour', 'shines on'].every((n) => names.includes(n)) && !names.some((n) => /cup|Desk things/.test(n)), show(names));
+  assert([...file.nodes].every(([n, c]) => show(whole.nodes.get(n)) === show(c)), "local's numbers and contents");
+  assert(F.data(b, 'again').text === one.text && F.data(b, 'again').changed === false && F.data(b, 'again').change === null, 'the same file again, and no new record');
+  const c = v2(seeded().state, [load('seen', one.text, '?dryRun=true'), load('load', one.text), out('back', 'desk-things'), wire]);
+  assert(F.data(c, 'seen').tight === true && F.data(c, 'seen').nodes === one.nodes, show(F.data(c, 'seen')));
+  F.data(c, 'load');
+  assert(F.data(c, 'back').text === one.text && F.data(c, 'wire').tight === true, 'byte for byte, and tight');
+  assert(c.state().nodes.some((n) => n.props.tapestryKey === s.concept.conceptHeader.replace('local#', 'desk-things#')), 'the same number under its own name');
+  const back = v2(b.state(), [load('same', one.text, '?dryRun=true'), load('other', one.text.replace('weft desk-things 1', 'weft desk-things 2'))]);
+  assert(/already present/.test(F.refused(back, 'same', 409, 'already-loaded').error) && /second copy/.test(F.refused(back, 'other', 409, 'already-loaded').error), 'no second copy');
+});
+
+test('FV29 an empty tapestry, one named as a loaded weft, and a weft that only grows', async () => {
+  const s = shelf();
+  const a = v2(s.state, [tapestry('t', 'Lights'), tapestry('u', 'Dogs'), load('dogs', DOGS)]);
+  const [t, u] = ['t', 'u'].map((id) => F.data(a, id).element.tapestryKey);
+  const b = v2(a.state(), [exportOne('empty', t), exportOne('twin', u), exportOne('none', s.a)]);
+  const empty = F.data(b, 'empty');
+  assert(empty.nodes === 0 && empty.triples === 0 && empty.text.split('\n').length === 4 && F.data(b, 'twin').weft === `dogs-${u.slice(6)}`, show([empty, F.data(b, 'twin').weft]));
+  F.refused(b, 'none', 404, 'unknown-tapestry');
+  const l = v2(seeded().state, [load('load', empty.text), out('back', 'lights'), wire]);
+  assert(F.data(l, 'load').nodes === 0 && F.data(l, 'back').text === empty.text && F.data(l, 'wire').tight === true, 'an empty weft loads and comes back');
+  const c = v2(listing(b.state(), t, [s.concept.conceptHeader]), [exportOne('two', t), at('gone', 'POST', 'graph/delete-node', { node: s.b }), exportOne('cut', t)]);
+  assert(F.data(c, 'two').version === 2 && F.data(c, 'two').loadedVersion === 1, show({ ...F.data(c, 'two'), text: undefined }));
+  F.data(c, 'gone');
+  assert(/lights was changed.*removes 2 nodes/.test(F.refused(c, 'cut', 409, 'not-append-only').error), 'nothing may go');
+  F.refused(v2(listing(c.state(), t, []), [exportOne('unlisted', t)]), 'unlisted', 409, 'not-append-only');
+});
+
+test("FV30 what a tapestry's nodes link to and it doesn't hold is told, and is not in its file", async () => {
+  const s = shelf();
+  const a = v2(s.state, [tapestry('t', 'Cups'), at('cup', 'POST', 'graph/create-concept', { name: 'cup' }), load('dogs', DOGS)]);
+  const t = F.data(a, 't').element.tapestryKey;
+  F.data(a, 'dogs');
+  const cup = F.data(a, 'cup').concept.conceptHeader;
+  const b = v2(a.state(), [at('mug', 'POST', 'graph/create-element', { concept: cup, name: 'Mug' })]);
+  const mug = F.data(b, 'mug').element.tapestryKey;
+  const c = v2(b.state(), [at('link', 'POST', 'graph/add-relationship', { from: mug, to: s.a, type: 'SHINES_ON' })]);
+  F.data(c, 'link');
+  const d = v2(listing(c.state(), t, [cup, 'dogs#100000', s.b]), [exportOne('file', t)]);
+  const one = F.data(d, 'file');
+  assert(one.outside.some((x) => x.key === s.a && x.name === 'Anglepoise') && one.elsewhere.length === 1 && one.elsewhere[0].weft === 'dogs', show({ ...one, text: undefined }));
+  assert(one.leftNodes.some((x) => x.key === s.b) && !/Anglepoise|Tizio/.test(one.text) && /Mug/.test(one.text), show(one.leftNodes));
+  const e = v2(seeded().state, [load('load', one.text), wire]);
+  F.data(e, 'load');
+  assert(F.data(e, 'wire').tight === true, show(F.data(e, 'wire').brokenEnds));
 });
 
 const runReady = async (...args) => { await ready; return run(...args); };

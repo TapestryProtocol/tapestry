@@ -149,4 +149,4 @@ function buildTarget({ woven, ta, held = new Map(), only = null }) {
   return { nodes: out, links: triples.map(({ a, b, c, weft }) => ({ from: a, by: b, type: alias(b), to: c, weft })) };
 }
 
-module.exports = { CONTENTS, buildTarget };
+module.exports = { CONTENTS, NUMBERS: N, buildTarget };

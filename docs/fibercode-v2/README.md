@@ -41,6 +41,7 @@ A weft is a tapestry. The Explorer's Wefts tab (`/explorer/wefts`), and the olde
 
 - **Load .weft**: choose a file and see what it would add, with the check wire's verdict on the whole graph. Nothing is saved until you press Load. A file that can't fit is refused with the reason: another warp, a stratum missing or too old, numbers already used, or a newer version that takes something out.
 - **Export .weft** on `local`, under "Made here": what was made in the app, as a file. Each export with something new is the next version, and the app keeps it. The file names the wefts beneath it at the versions loaded here.
+- **Export .weft** on a tapestry made here, under "Your tapestries" in the Explorer and on its row on the Tapestries page: the concepts it lists, with their sets, properties and elements, as a weft named by its slug. The numbers are the ones they have in `local`, so `local#700000` here is `weft-test#700000` where the file is loaded. Each export with something new is the next version. It says what it couldn't hold: links to things made here that the tapestry doesn't hold, and concepts another weft has.
 - **Export .weft**, or **Export .warp**: the file as the graph holds it now. Nothing changed gives back the loaded file, byte for byte; links added here make it the next version. A weft that lost a node or a link here can't be exported, since a weft's versions only grow.
 
 From a shell:
@@ -50,11 +51,16 @@ docker exec -i tapestry-fiber tapestry lifecycle load-weft --dryRun < test/fiber
 docker exec -i tapestry-fiber tapestry lifecycle load-weft < test/fiber/wefts/dogs.weft
 docker exec tapestry-fiber tapestry lifecycle list-wefts
 docker exec tapestry-fiber tapestry lifecycle export-local
+docker exec tapestry-fiber tapestry lifecycle export-tapestry --tapestry 'local#700017'
 ```
 
 A file holds at most 5,000 nodes and 16 MiB. Links to a node of `local` are in `local`'s file, not in the other weft's.
 
-What `local.weft` can't hold:
+A tapestry's file offered back to the graph that made it is refused as already present, since its nodes are here in `local`. A version of it changed elsewhere is refused too: it would make a second copy.
+
+Two tapestries that hold the same concept each have it in their file. Loaded together elsewhere, those are two concepts, and if both files declare the same link type, the second is refused.
+
+What `local.weft` and a tapestry's file can't hold:
 
 - A field other than a name, plural, slug or a link type's alias, so no description, JSON schema or other JSON. Fibercode has no place for them.
 - Links to a weft that shares its block with another beneath it. Dogs numbers its nodes in meaning's block, so no file can sit on both. The export leaves those links out and says how many, and leaves out a node whose only concept is in such a weft.
@@ -126,7 +132,7 @@ docker exec -i tapestry-fiber node - < test/fiber/local.e2e.js
 node test/fiber/local.ui.e2e.js
 ```
 
-Two that write nothing to the graph, on a stand-up with Dogs, Stem and something in `local`: signing in on the Tapestries page, and the Explorer's Wefts tab.
+Two that add no node or link, on a stand-up with Dogs, Stem and the tapestry `weft-test` (the second may keep a version of it): signing in on the Tapestries page, and the Explorer's Wefts tab.
 
 ```
 node test/fiber/signin.ui.e2e.js
@@ -145,7 +151,7 @@ node test/fiber/explorer-wefts.ui.e2e.js
 - The second checks: SHACL and values.
 - Writes that don't go through `src/operations/write.js` (imports, the older routes, the relay stream, raw Cypher) aren't refused. What they break shows under Findings.
 - Nothing but the check wire guards a weft's nodes, the strata's among them. Deleting one the app uses itself, such as `properties set` in `app`, can break making a concept, and the same version can't be loaded again to bring it back.
-- A tapestry made in the app has no `.weft` of its own: its nodes are in `local`, with everything else made here. It keeps the older Export to file, marked deprecated.
+- A tapestry's description, and its own node, aren't in its `.weft`. Where the file is loaded it is listed among the wefts, and isn't an element of the concept tapestry.
 - The trust pipeline's shell scripts and APOC files (follows, mutes, reports, score cards) still give the people and cards they make random UUIDs. They don't run on this stand-up, and must not run on any v2 graph until they give numbered keys (`person#1`, `card#1`) as the app's own writes do.
 - The Findings page's words stand in `src/lib/explorerWords.js` as `FINDINGS`; the design words file has no row for them yet.
 - A loaded weft can't be unloaded.
@@ -157,4 +163,4 @@ node test/fiber/explorer-wefts.ui.e2e.js
 
 ## Screens
 
-`screens/`: the concepts table, Findings with nothing broken, a refused delete, and Findings with two broken ends. `5` to `8` are the demo's: the panel, a refused try, Findings after the break, and after the repair. `9` to `13` are the wefts': Stem's preview, a weft with broken ends, the Tapestries page with Stem loaded, a refusal, and Findings with the loaded wefts. `14` is `local` on the Tapestries page. `15` to `17` are the Explorer's Wefts tab, in Light and in Dark, and its Load .weft preview.
+`screens/`: the concepts table, Findings with nothing broken, a refused delete, and Findings with two broken ends. `5` to `8` are the demo's: the panel, a refused try, Findings after the break, and after the repair. `9` to `13` are the wefts': Stem's preview, a weft with broken ends, the Tapestries page with Stem loaded, a refusal, and Findings with the loaded wefts. `14` is `local` on the Tapestries page. `15` to `17` are the Explorer's Wefts tab, in Light and in Dark, and its Load .weft preview. `18` is the Tapestries page with the button on weft-test's row.

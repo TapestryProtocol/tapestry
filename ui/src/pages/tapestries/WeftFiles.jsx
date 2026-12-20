@@ -4,10 +4,10 @@ import { brokenEndsOf } from '@tapestry/explorerChange';
 
 /**
  * The .weft files of an instance that runs firmware v2, on the Tapestries page and the Explorer's Wefts tab
- * (explorer/WeftsPage.jsx; ADR fibercode-v2/0002): the tapestries
- * loaded from one, the strata they sit on, and the warp, each with Export .weft (or .warp) for the owner, and Load .weft.
- * A weft is a tapestry. The strata, which ship with the app, are wefts too. Only the warp is firmware, and only its nodes
- * are locked.
+ * (explorer/WeftsPage.jsx; ADR fibercode-v2/0002): the tapestries made here and those loaded from a file, the strata they
+ * sit on, and the warp, each with Export .weft (or .warp) for the owner, and Load .weft. A weft is a tapestry, and one made
+ * here is written as a weft of its own (ADR fibercode-v2/0004). The strata, which ship with the app, are wefts too. Only
+ * the warp is firmware, and only its nodes are locked.
  *
  * The page holds the list through useWefts, so it can put <LoadWeft> among its own buttons. Choosing a file sends it as a
  * preview: what it would add, and what the check wire finds over the whole graph with it. Nothing is written until the
@@ -17,6 +17,7 @@ import { brokenEndsOf } from '@tapestry/explorerChange';
 const API = '/api/tapestry/lifecycle';
 const NO_ANSWER = "The server didn't answer, or its answer couldn't be read. Look at the list before you try again.";
 const SHOWN_ENDS = 50;
+const SHOWN_NAMES = 5;
 const INDENT = { paddingLeft: '1.5rem' };
 const APART = { marginTop: '2rem' };
 const num = (n) => Number(n).toLocaleString('en-US');
@@ -29,7 +30,7 @@ async function ask(path, options) {
     const res = await fetch(`${API}/${path}`, { credentials: 'same-origin', ...options });
     const body = await res.json().catch(() => null);
     if (res.ok && body && body.success === true) return { data: body.data };
-    return { error: (body && body.error) || NO_ANSWER, brokenEnds: brokenEndsOf(body && body.brokenEnds), status: res.status };
+    return { error: (body && body.error) || NO_ANSWER, code: body && body.code, brokenEnds: brokenEndsOf(body && body.brokenEnds), status: res.status };
   } catch {
     return { error: NO_ANSWER, brokenEnds: [], status: null };
   }
@@ -108,7 +109,8 @@ export function LoadWeft({ wefts, onLoaded }) {
     setState({ file, done: got.data });
     onLoaded();
   };
-  const { file, busy, preview, error, brokenEnds, done } = state || {};
+  const { file, busy, preview, error, code, brokenEnds, done } = state || {};
+  const here = code === 'already-loaded';
   const close = () => { if (!busy) setState(null); };
   const title = 'Load .weft';
 
@@ -126,7 +128,8 @@ export function LoadWeft({ wefts, onLoaded }) {
             <div className="tsm-body" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
               {preview && <Preview of={preview} />}
               {busy && <p role="status">{busy}</p>}
-              {error && <><p className="tsm-status tsm-error" role="alert">⚠️ It can&apos;t be loaded. {error}</p>{brokenEnds && brokenEnds.length ? <BrokenEnds ends={brokenEnds} /> : null}</>}
+              {error && here && <p className="tsm-status" role="status">Nothing to load. {error}</p>}
+              {error && !here && <><p className="tsm-status tsm-error" role="alert">⚠️ It can&apos;t be loaded. {error}</p>{brokenEnds && brokenEnds.length ? <BrokenEnds ends={brokenEnds} /> : null}</>}
               {done && (
                 <p role="status">
                   Loaded <strong>{done.weft.name}</strong> {done.weft.version}: {count(done.nodes, 'node')} and {count(done.triples, 'link')}.
@@ -158,11 +161,18 @@ function save(name, text) {
 
 /** What an export answers, in words. */
 function told(d) {
-  if (d.weft === 'local') {
+  if (d.weft === 'local' || d.outside) {
     const shares = d.sharesBlock.map((s) => `${s.weft} numbers its nodes in the same block as ${s.with}, and one file can't sit on both.`).join(' ');
     const nodes = d.leftNodes.length ? ` Left out with it: ${d.leftNodes.map((n) => n.name).join(', ')}.` : '';
     const links = d.leftOut ? ` ${count(d.leftOut, 'link')} left out.${shares ? ` ${shares}` : ''}${nodes}` : '';
-    return d.changed ? `Exported ${d.file}, and kept as version ${d.version}.${links}` : `Exported ${d.file}: nothing was made or changed since, so it is the same file.${links}`;
+    const some = (list) => `${list.slice(0, SHOWN_NAMES).join(', ')}${list.length > SHOWN_NAMES ? ` and ${list.length - SHOWN_NAMES} more` : ''}`;
+    const more = [
+      d.outside && !d.nodes ? 'The tapestry holds nothing made here, so the file has no nodes.' : '',
+      d.outside && d.outside.length ? `Its nodes link to ${some(d.outside.map((n) => n.name))}, made here too but not in this tapestry, so the file doesn't have those links.` : '',
+      d.elsewhere && d.elsewhere.length ? `Not in the file, since another weft has it: ${some(d.elsewhere.map((c) => `${c.name} (${c.weft})`))}.` : '',
+      d.missing && d.missing.length ? `It lists what the graph doesn't hold: ${some(d.missing)}.` : '',
+    ].filter(Boolean).map((s) => ` ${s}`).join('');
+    return `${d.changed ? `Exported ${d.file}, and kept as version ${d.version}.` : `Exported ${d.file}: nothing was made or changed since, so it is the same file.`}${links}${more}`;
   }
   const left = d.leftOut ? ` ${count(d.leftOut, 'link')} to nodes made in the app, or in wefts it doesn't sit on, ${d.leftOut === 1 ? 'was' : 'were'} left out.` : '';
   if (!d.changed) return `Exported ${d.file}: the same file that was loaded, byte for byte.${left}`;
@@ -179,12 +189,12 @@ function Group({ title, note, rows, button }) {
           <thead><tr><th>Name</th><th>Version</th><th>Nodes</th><th>Sits on</th>{button && <th>File</th>}</tr></thead>
           <tbody>
             {rows.map((w) => (
-              <tr key={w.name}>
-                <td>{w.name}</td>
+              <tr key={w.key || w.name}>
+                <td>{w.title && w.title !== w.name ? `${w.title} (${w.name})` : w.name}</td>
                 <td>{w.version || 'not exported yet'}</td>
-                <td>{w.inGraph === w.nodes ? num(w.nodes) : `${num(w.inGraph)} of ${num(w.nodes)}`}</td>
+                <td>{w.key ? (w.version ? num(w.nodes) : '') : w.inGraph === w.nodes ? num(w.nodes) : `${num(w.inGraph)} of ${num(w.nodes)}`}</td>
                 <td>{w.version ? sitsOn(w.beneath) : ''}</td>
-                {button && <td>{button(w.name, 'Export .weft')}</td>}
+                {button && <td>{button(w.name, 'Export .weft', w.key)}</td>}
               </tr>
             ))}
           </tbody>
@@ -194,34 +204,56 @@ function Group({ title, note, rows, button }) {
   );
 }
 
-/** The three groups, under the page's own table of tapestries. */
-export default function WeftFiles({ wefts, onExported = () => {} }) {
+/**
+ * Exporting, for a page: { outcome, button }. button(name, label, tapestry) is the control for one file: the warp's for a
+ * null name, or a tapestry made here by its key; null for a reader who may not export. outcome is what the last one gave,
+ * which WeftFiles shows.
+ */
+export function useWeftExport(wefts, onExported) {
   const [outcome, setOutcome] = useState(null); // { busy } | { said } | { error, name }
-  if (!wefts) return null;
-  const run = async (name) => {
+  if (!wefts || !wefts.mayLoad) return { outcome: null, button: null };
+  const run = async (name, tapestry) => {
     setOutcome({ busy: true });
-    const { data, error } = await (name === 'local'
-      ? ask('export-local', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      : ask(`export-weft${name ? `?${new URLSearchParams({ weft: name })}` : ''}`));
+    const post = (op, body) => ask(op, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const { data, error } = await (tapestry ? post('export-tapestry', { tapestry })
+      : name === 'local' ? post('export-local', {})
+        : ask(`export-weft${name ? `?${new URLSearchParams({ weft: name })}` : ''}`));
     if (!data) { setOutcome({ error, name: name || 'The warp' }); return; }
     save(data.file, data.text);
     setOutcome({ said: told(data) });
-    if (name === 'local') onExported();
+    if (tapestry || name === 'local') onExported();
   };
-  const button = wefts.mayLoad
-    ? (name, label) => <button type="button" className="btn btn-secondary" aria-label={`${label}: ${name || 'the warp'}`} disabled={!!(outcome && outcome.busy)} onClick={() => run(name)}>{label}</button>
-    : null;
+  const button = (name, label, tapestry) => (
+    <button type="button" className="btn btn-secondary" aria-label={`${label}: ${name || 'the warp'}`} disabled={!!(outcome && outcome.busy)} onClick={(e) => { e.stopPropagation(); run(name, tapestry); }}>{label}</button>
+  );
+  return { outcome, button };
+}
+
+/** What the last export gave, in words. */
+export function ExportOutcome({ outcome }) {
+  return (
+    <div aria-live="polite">
+      {outcome && outcome.busy && <p>Writing the file…</p>}
+      {outcome && outcome.said && <p>{outcome.said}</p>}
+      {outcome && outcome.error && <p className="error" role="alert">{outcome.name} can&apos;t be exported. {outcome.error}</p>}
+    </div>
+  );
+}
+
+/**
+ * The groups. `exporting` is the page's useWeftExport. A page that lists the tapestries made here in a table of its own,
+ * each with its button, and shows the outcome there, says so with `tapestriesAbove`.
+ */
+export default function WeftFiles({ wefts, exporting, tapestriesAbove = false }) {
+  if (!wefts) return null;
+  const { outcome, button } = exporting;
   const own = wefts.wefts.filter((w) => !w.stratum && !w.own);
   const local = wefts.wefts.filter((w) => w.own);
+  const made = (wefts.tapestries || []).map((m) => ({ ...m, name: m.weft }));
   return (
     <>
-      {wefts.mayLoad && (
-        <div aria-live="polite">
-          {outcome && outcome.busy && <p>Writing the file…</p>}
-          {outcome && outcome.said && <p>{outcome.said}</p>}
-          {outcome && outcome.error && <p className="error" role="alert">{outcome.name} can&apos;t be exported. {outcome.error}</p>}
-        </div>
-      )}
+      {!tapestriesAbove && <ExportOutcome outcome={outcome} />}
+      {!tapestriesAbove && <Group title="Your tapestries" note={made.length ? 'Each tapestry made here, as a weft of its own: its concepts, with the numbers they have in local.' : 'No tapestry has been made here yet.'} rows={made} button={button} />}
       <Group title="Made here" note={local.length ? 'Everything made in the app, as one weft named local.' : 'Nothing has been made in the app yet. What is made is numbered in one weft, local.'} rows={local} button={button} />
       <Group title="Tapestries from .weft files" note={own.length ? 'Each is one weft. Its nodes can be edited and deleted.' : 'None is loaded yet.'} rows={own} button={button} />
       <Group title="Strata" note="The wefts that ship with the app, for other tapestries to sit on. Their nodes can be edited and deleted too." rows={wefts.wefts.filter((w) => w.stratum)} button={button} />

@@ -14,6 +14,9 @@
  *   localNow(read, loaded)        the file as the graph is now: { weft, was, changed, nodes, triples, leftOut, leftNodes,
  *                                 sharesBlock, text }. `was` is the version kept last, or null; text is that version's
  *                                 when nothing changed, else the next version's
+ *   sliceNow(read, loaded, { name, was, pick })  the same of some of local's nodes, as a weft of another name: one
+ *                                 tapestry's (_tapestryWeft.js). was is that weft's last version kept, or null. pick({ nodes,
+ *                                 links }) gives the Set of the keys to take, from all of local's nodes and links
  *
  * Which links are local's: each made here that no loaded weft could say itself, because it names a node of `local`, or
  * nodes of wefts that don't sit on each other. The rest go into that weft's own next version (_warp.js's fileNow).
@@ -133,6 +136,12 @@ function contentsOf({ key, p, json }) {
 }
 
 async function localNow(read, loaded) {
+  const was = loaded.find((w) => w.name === LOCAL) || null;
+  if (!was && !(await inGraph(read))) throw refusal(NO_LOCAL.code, 'Nothing has been made in the app yet, so there is no local.weft to write.');
+  return sliceNow(read, loaded, { name: LOCAL, was, pick: null });
+}
+
+async function sliceNow(read, loaded, { name: called, was, pick }) {
   const W = require('./_warp');
   const fibercode = require('../../../firmware/v2/fibercode');
   const rows = await read(
@@ -140,12 +149,17 @@ async function localNow(read, loaded) {
      OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
      RETURN n.tapestryKey AS key, properties(n) AS p, head(collect(t.value)) AS json`, {},
   );
-  const was = loaded.find((w) => w.name === LOCAL) || null;
-  if (!rows.length && !was) throw refusal(NO_LOCAL.code, 'Nothing has been made in the app yet, so there is no local.weft to write.');
   const nodes = new Map(rows.map((r) => [W.partsOf(r.key)[1], contentsOf(r)]));
   const old = was && await fibercode.read(was.text);
 
-  const { links, nameless } = await W.linksOf(read, LOCAL, loaded);
+  const all = await W.linksOf(read, LOCAL, loaded);
+  let { links } = all;
+  if (pick) {
+    const taken = await pick({ nodes, links });
+    for (const n of [...nodes.keys()]) if (!taken.has(`${LOCAL}#${n}`)) nodes.delete(n);
+    // A link to a node of local the slice doesn't take is another tapestry's to say; pick's caller tells of those.
+    links = links.filter((l) => l.some((k) => taken.has(k)) && l.every((k) => taken.has(k) || W.partsOf(k)[0] !== LOCAL));
+  }
   // The wefts its links name, those it sat on first, each taken with what is beneath it unless a block is taken twice.
   const blocks = await blocksOf(loaded);
   const beneathOf = new Map();
@@ -159,17 +173,17 @@ async function localNow(read, loaded) {
   const under = new Set();
   const sharesBlock = [];
   for (const name of order) {
-    const all = [...closure(name)];
-    const clash = all.map((n) => [n, holder.get(blocks.get(n))]).find(([n, has]) => has && has !== n);
+    const whole = [...closure(name)];
+    const clash = whole.map((n) => [n, holder.get(blocks.get(n))]).find(([n, has]) => has && has !== n);
     if (clash) { sharesBlock.push({ weft: name, with: clash[1] }); continue; }
     under.add(name);
-    for (const n of all) if (blocks.has(n)) holder.set(blocks.get(n), n);
+    for (const n of whole) if (blocks.has(n)) holder.set(blocks.get(n), n);
   }
   const reach = new Set([...holder.values(), null]);
 
   // A link that can't be said, and then each node no concept in the file reaches any more, with its links.
   let kept = links.filter((l) => l.every((k) => reach.has(W.partsOf(k)[0])));
-  const hadConcept = new Set(links.filter((l) => l[1] === HAS_ELEMENT).map((l) => l[2]));
+  const hadConcept = new Set(all.links.filter((l) => l[1] === HAS_ELEMENT).map((l) => l[2]));
   const leftNodes = [];
   for (;;) {
     const has = new Set(kept.filter((l) => l[1] === HAS_ELEMENT).map((l) => l[2]));
@@ -185,17 +199,17 @@ async function localNow(read, loaded) {
   const least = new Map(old ? old.weft.beneath : []);
   for (const w of loaded) if (named.has(w.name) && under.has(w.name)) least.set(w.name, Math.max(w.version, least.get(w.name) || 0));
   const beneath = [...least].sort(([a], [b]) => (a < b ? -1 : 1));
-  const told = { nodes, triples, leftOut: nameless + links.length - kept.length, leftNodes, sharesBlock };
+  const told = { nodes, triples, leftOut: (pick ? 0 : all.nameless) + links.length - kept.length, leftNodes, sharesBlock };
   // A stratum loaded in a newer version since is no change of local's own.
   if (old && fibercode.write(nodes, triples, old.weft) === was.text) return { ...told, weft: old.weft, was: was.version, changed: false, text: was.text };
-  const weft = { name: LOCAL, version: was ? was.version + 1 : 1, warp: await W.warpOf(read), beneath };
+  const weft = { name: called, version: was ? was.version + 1 : 1, warp: await W.warpOf(read), beneath };
   const text = fibercode.write(nodes, triples, weft);
   const fresh = await fibercode.read(text); // fibercode's own reader takes it: one block, in order
   if (old) {
     const why = fibercode.compat(old, fresh);
-    if (why.length) throw refusal(NOT_APPEND_ONLY.code, `local was changed in a way no newer version of it may say: compared with local ${was.version}, ${why.join('; ')}. A weft's versions only grow. Put back what was taken out.`);
+    if (why.length) throw refusal(NOT_APPEND_ONLY.code, `${called} was changed in a way no newer version of it may say: compared with ${called} ${was.version}, ${why.join('; ')}. A weft's versions only grow. Put back what was taken out.`);
   }
   return { ...told, weft, was: was ? was.version : null, changed: true, text };
 }
 
-module.exports = { LOCAL, NO_LOCAL, NOT_APPEND_ONLY, start, counter, place, pass, reserve, inGraph, localNow };
+module.exports = { LOCAL, NO_LOCAL, NOT_APPEND_ONLY, start, counter, place, pass, reserve, inGraph, localNow, sliceNow };

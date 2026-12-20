@@ -27,7 +27,7 @@ const BAD_WEFT = R('bad-weft', 400, "The file isn't a weft in canonical fibercod
 const TOO_BIG = R('too-big', 413, `The weft has more than ${MAX_NODES} nodes`);
 const WRONG_WARP = R('wrong-warp', 409, 'The weft is woven onto another warp than the one the graph runs');
 const MISSING_STRATUM = R('missing-stratum', 409, "A weft it sits on isn't loaded, or is loaded in an older version than it needs");
-const ALREADY_LOADED = R('already-loaded', 409, 'This version of the weft, or a later one, is loaded already');
+const ALREADY_LOADED = R('already-loaded', 409, 'This version of the weft, or a later one, is loaded already, or it is the file of a tapestry made here, whose nodes are in local');
 const NOT_APPEND_ONLY = R('not-append-only', 409, 'A newer version of a loaded weft that removes a node, a triple or a weft beneath it. Wefts only grow: taking something out needs a new name');
 const WONT_WEAVE = R('wont-weave', 409, "Fibercode's weaver refuses it beside the loaded wefts: it names a number nothing defines, or shares a number block with a weft beneath it");
 const MISSING_NODE = R('missing-node', 409, 'It links to nodes of the warp or of a loaded weft that were deleted from this graph since');
@@ -67,8 +67,8 @@ function oddNode(contents) {
   return null;
 }
 
-/** The weft read, and judged by its header alone against the warp and the wefts loaded. */
-async function readWeft(text, warp, loaded) {
+/** The weft read, and judged by its header alone against the warp, the wefts loaded and the tapestries exported here. */
+async function readWeft(text, warp, loaded, made) {
   const fibercode = require('../../../firmware/v2/fibercode');
   const file = await orRefuse(() => fibercode.read(text), BAD_WEFT, "This isn't a weft in canonical fibercode");
   if (!file.weft) throw no(BAD_WEFT, 'This is a .warp, the firmware itself, and not a .weft.');
@@ -77,6 +77,12 @@ async function readWeft(text, warp, loaded) {
   if (file.nodes.size > MAX_NODES) throw no(TOO_BIG, `The weft ${name} has ${file.nodes.size} nodes; one load takes at most ${MAX_NODES}.`);
   if (file.weft.warp !== warp.sha256) throw no(WRONG_WARP, `The weft ${name} is woven onto the warp ${file.weft.warp.slice(0, 12)}…, and this graph runs ${warp.sha256.slice(0, 12)}….`);
   const was = loaded.get(name) || null;
+  const mine = was ? null : made.find((w) => w.name === name);
+  if (mine) {
+    throw no(ALREADY_LOADED, mine.sha256 === fibercode.sha256(text)
+      ? `${name} ${version} is already present: it was exported from this graph, and its nodes are here in local.`
+      : `${name} is a tapestry made in this graph, exported last as version ${mine.version}, and its nodes are here in local. Loading ${name} ${version} would make a second copy of them.`);
+  }
   if (was) {
     if (version <= was.version) {
       const same = was.sha256 === fibercode.sha256(text);
@@ -120,7 +126,7 @@ async function planLoad(read, text) {
   const there = await W.warpOf(read);
   if (there !== warp.sha256) throw no(NOT_SEEDED, there ? `The graph was seeded from the warp ${there.slice(0, 12)}…, and the app carries ${warp.sha256.slice(0, 12)}….` : 'The graph holds no firmware v2 yet: the owner seeds it with lifecycle seed-warp.');
   const loaded = new Map((await W.loadedWefts(read)).map((w) => [w.name, w]));
-  const { file, was } = await readWeft(text, warp, loaded);
+  const { file, was } = await readWeft(text, warp, loaded, [...(await W.tapestryWefts(read)).values()]);
   const { name } = file.weft;
 
   // What it adds to the whole concept graph: the weave with it, less the weave as it is.
