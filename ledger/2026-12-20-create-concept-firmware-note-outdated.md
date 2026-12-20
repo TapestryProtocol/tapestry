@@ -10,4 +10,4 @@ create-concept of a concept that is firmware's own answers `already-exists` with
 
 The likely fix is a note that says those writes are refused while firmware safety is on, in story firmware-safety-switch #3 or a follow-up. The note names no operation, so the fix touches no other answer.
 
-**Pointer:** `src/operations/catalog/graph/create-concept.js` (`FIRMWARE_NOTE`, used where it answers `already-exists`); ADR firmware-safety-switch/0002 Decision 5.
+**Pointer:** `src/operations/catalog/graph/create-concept.js` (`FIRMWARE_NOTE`, used where it answers `already-exists`, and the operation's description, which says the same); the suites that pin the note's words, `test/operations/graph/create-concept.test.js` and `test/operations/graph/concepts-agent-through-cli.test.js`; ADR firmware-safety-switch/0002 Decision 5.
