@@ -144,26 +144,26 @@ export function toOperationInputs(args) {
 export function formatToolError(code, error) {
   return {
     isError: true,
-    content: [{ type: 'text', text: JSON.stringify({ success: false, code, error }, null, 2) }],
+    content: [{ type: 'text', text: JSON.stringify({ success: false, code, error }) }],
   };
 }
 
 /**
  * Format the instance's HTTP `{ status, json }` response as an MCP tool result (ADR 0001 Decision 8).
- * Successful answers come back unchanged as JSON text; refusals and failures come back as `isError: true`
+ * Successful answers come back unchanged as compact JSON text; refusals and failures come back as `isError: true`
  * naming the refusal's code.
  */
 export function formatOperationResult(op, response) {
   const { status, json } = response;
   if (status >= 200 && status < 300 && !(json && json.success === false)) {
     return {
-      content: [{ type: 'text', text: JSON.stringify(json, null, 2) }],
+      content: [{ type: 'text', text: JSON.stringify(json) }],
     };
   }
   if (json && typeof json === 'object' && typeof json.code === 'string' && json.code) {
     return {
       isError: true,
-      content: [{ type: 'text', text: JSON.stringify(json, null, 2) }],
+      content: [{ type: 'text', text: JSON.stringify(json) }],
     };
   }
   let fallbackCode = 'refused';
@@ -175,6 +175,6 @@ export function formatOperationResult(op, response) {
     : { success: false, code: fallbackCode, status, error: String(json) };
   return {
     isError: true,
-    content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+    content: [{ type: 'text', text: JSON.stringify(payload) }],
   };
 }

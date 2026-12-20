@@ -81,7 +81,7 @@ If an enabled write is absent from the instance's operations list, it is omitted
 
 - **Names:** `<group>_<operation>` with characters outside `[A-Za-z0-9_]` normalized to `_` (for example,
   `graph list-concepts` becomes `graph_list_concepts`, `graph walk` becomes `graph_walk`).
-- **Answers:** Successful calls return the instance's JSON answer unchanged as text. Paged reads return one page and
+- **Answers:** Successful calls return the instance's JSON answer unchanged as compact JSON text. Paged reads return one page and
   its `cursor` without auto-following. Refusals return an MCP tool error (`isError: true`) naming the refusal's `code`.
 - **Instructions:** Sent at MCP initialization and generated at start from `clients/cli/skill/SKILL.md`: its
   `## Answering` section and its jobs table, with each operation named as its tool and the table kept to offered

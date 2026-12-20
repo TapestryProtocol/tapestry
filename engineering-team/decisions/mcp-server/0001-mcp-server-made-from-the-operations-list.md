@@ -147,7 +147,7 @@ for the `mcp-server` epic:
      `write` operations (used in Story 2) derive `{ readOnlyHint: false, destructiveHint: true, idempotentHint: Array.isArray(op.repeatKey) && op.repeatKey.length > 0, openWorldHint: op.group === 'import' || op.group === 'export' }` solely from the list entry.
 8. **Answers and errors.**
    - A successful response (`2xx` and `json.success !== false`, covering both `{ success: true, data }` and JSON file
-     reads such as `export file`) returns `{ content: [{ type: 'text', text: JSON.stringify(r.json, null, 2) }] }`.
+     reads such as `export file`) returns `{ content: [{ type: 'text', text: JSON.stringify(r.json) }] }` (compact JSON).
    - A paged read returns its single page and `cursor` verbatim; the server never follows cursors on its own.
    - An instance refusal (`4xx`) or failure (`5xx`) returns `{ isError: true, content: [{ type: 'text', text }] }`
      carrying the instance's JSON answer and naming the refusal's `code` (with `sign-in-required`, `not-allowed` or
