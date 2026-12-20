@@ -3727,3 +3727,180 @@
     width: 100%;
   }
 }
+
+/* The picture "Concept headers only" (tapestry-explorer-concept-headers-only #1; ADR 0001 Decision 5; design guide
+   "Concept headers only" and "Count on a card"): the choice links of a graph's two pictures, the cards with their counts
+   and own-line buttons, the three kinds of line told apart by dash, the band, the line targets and Fit all. Tokens only,
+   and nothing in it moves (B35). */
+.explorer .explorer-picture-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.explorer .explorer-picture-choice {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--text-link);
+}
+.explorer .explorer-picture-choice[aria-current="page"] {
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-headers-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.explorer .explorer-headers-line,
+.explorer .explorer-headers-line-over {
+  color: var(--text-muted);
+}
+.explorer .explorer-headers-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--line-2);
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+.explorer .explorer-headers-head {
+  fill: currentColor;
+  stroke: none;
+}
+.explorer .explorer-headers-line[data-type="HAS_INSTANCE"] .explorer-headers-stroke,
+.explorer .explorer-headers-line-over[data-type="HAS_INSTANCE"] .explorer-headers-stroke {
+  stroke-dasharray: 2 4;
+}
+.explorer .explorer-headers-line[data-type="PROVIDES_VALUES_FOR"] .explorer-headers-stroke,
+.explorer .explorer-headers-line-over[data-type="PROVIDES_VALUES_FOR"] .explorer-headers-stroke {
+  stroke-dasharray: 6 6;
+}
+.explorer .explorer-headers-line.is-dim {
+  color: var(--border-hairline);
+}
+.explorer .explorer-headers-line.is-lit,
+.explorer .explorer-headers-line-over {
+  color: var(--text-link);
+}
+.explorer .explorer-headers-line.is-lit .explorer-headers-stroke,
+.explorer .explorer-headers-line-over .explorer-headers-stroke {
+  stroke-width: var(--line-3);
+}
+.explorer .explorer-headers-card {
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+}
+.explorer .explorer-headers-card.is-selected {
+  outline: var(--line-2) solid var(--text-link);
+  outline-offset: var(--line-2);
+}
+.explorer .explorer-headers-card.is-selected .explorer-picture-node-btn {
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-headers-card.is-muted .explorer-picture-node-btn {
+  color: var(--text-muted);
+}
+.explorer .explorer-headers-card.is-tinted {
+  background: var(--tone-brand-bg);
+  border-color: var(--tone-brand-border);
+}
+.explorer .explorer-headers-card-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: none;
+  height: 70px;
+  min-width: 0;
+}
+.explorer .explorer-headers-count-row,
+.explorer .explorer-headers-own-row {
+  flex: none;
+  min-width: 0;
+}
+.explorer .explorer-headers-count,
+.explorer .explorer-headers-own {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  text-align: left;
+  cursor: pointer;
+}
+.explorer .explorer-headers-count[aria-pressed="true"],
+.explorer .explorer-headers-own[aria-pressed="true"] {
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-headers-count-names {
+  height: 32px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+}
+.explorer .explorer-headers-band-rule {
+  position: absolute;
+  left: 0;
+  height: 0;
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-headers-band-words {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.explorer .explorer-headers-band-words p {
+  margin: 0;
+}
+.explorer .explorer-headers-band-head {
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-headers-band-caption {
+  color: var(--text-muted);
+}
+.explorer .explorer-headers-target {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.explorer .explorer-headers-fit {
+  display: block;
+  overflow: visible;
+}
+.explorer .explorer-headers-fit-line {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: var(--line-1);
+}
+.explorer .explorer-headers-fit-line.is-lit {
+  stroke: var(--text-link);
+  stroke-width: var(--line-2);
+}
+.explorer .explorer-headers-fit-mark {
+  fill: var(--surface-card);
+  stroke: var(--text-muted);
+  stroke-width: var(--line-1);
+}
+.explorer .explorer-headers-fit-mark.is-matched {
+  fill: var(--text-link);
+  stroke: none;
+}
+.explorer .explorer-headers-fit-mark.is-selected {
+  fill: var(--text-link);
+  stroke: var(--text-body);
+  stroke-width: var(--line-2);
+}
+.explorer .explorer-headers-fit-name {
+  fill: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}

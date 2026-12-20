@@ -11,9 +11,13 @@ import { Status } from './Reading';
  *
  * Keeps the card head visible across reading, failed, empty, and ready states, and mounts the status live region once
  * right under the head so screen readers hear reading announcements across retries.
+ *
+ * `choices` (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): a graph's two pictures (X248) as a row of text
+ * links under the title, each { label, to, current }; the one in view is plain text marked aria-current="page".
  */
 export default function PictureCard({
   title,
+  choices = null,
   subtitle = null,
   state,
   readingCaption,
@@ -40,6 +44,15 @@ export default function PictureCard({
     <Card className="explorer-picture-card">
       <div className="explorer-picture-head">
         <h2 className="h4">{title}</h2>
+        {choices && (
+          <div className="explorer-picture-choice-row">
+            {choices.map((c) => (c.current ? (
+              <span key={c.label} className="explorer-picture-choice body-small" aria-current="page">{c.label}</span>
+            ) : (
+              <Link key={c.label} to={c.to} className="explorer-picture-choice body-small">{c.label}</Link>
+            )))}
+          </div>
+        )}
         {subtitle && <p className="body-small">{subtitle}</p>}
       </div>
 

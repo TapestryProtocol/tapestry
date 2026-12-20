@@ -8,7 +8,22 @@ import { legendLines } from '@tapestry/explorerPicture';
  *
  * Order: two-line X182 legend, X181 instruction sentence, X180 zoom and view controls, optional L9 + X186
  * relationship-type choice buttons, and X188 with the "Open {table}" link.
+ *
+ * The picture "Concept headers only" (ADR tapestry-explorer-concept-headers-only/0001 Decision 5) passes `legend`, the
+ * items of X250 each with the dash of its sample line or none, `types`, X251, and `tableWords`, X263, in place of X182,
+ * X186 and X188.
  */
+const DASH = { SUBSUMES: null, HAS_INSTANCE: '2 4', PROVIDES_VALUES_FOR: '6 6' };
+
+function KindSample({ type }) {
+  return (
+    <svg aria-hidden="true" className="explorer-picture-legend-sample" width="40" height="8" viewBox="0 0 40 8">
+      <path d="M 1 4 L 30 4" strokeDasharray={DASH[type] || undefined} />
+      <path className="explorer-picture-arrow" d="M 30 0 L 39 4 L 30 8 Z" />
+    </svg>
+  );
+}
+
 export default function PictureFoot({
   mode = 'reading',
   canZoomIn = true,
@@ -22,11 +37,24 @@ export default function PictureFoot({
   onToggleType = null,
   tableName,
   tablePath,
+  legend = null,
+  types = WORDS.X186,
+  tableWords = WORDS.X188,
 }) {
   const [solidLegend, dashedLegend] = legendLines(WORDS.X182);
 
   return (
     <div className="explorer-picture-foot">
+      {legend ? (
+        <ul className="explorer-picture-legend">
+          {legend.map((item) => (
+            <li key={item.text} className="explorer-picture-legend-item body-small">
+              {item.type && <KindSample type={item.type} />}
+              <span>{item.text}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
       <ul className="explorer-picture-legend">
         <li className="explorer-picture-legend-item body-small">
           <svg
@@ -56,6 +84,7 @@ export default function PictureFoot({
           </li>
         )}
       </ul>
+      )}
 
       <p className="body-small">{WORDS.X181}</p>
 
@@ -110,7 +139,7 @@ export default function PictureFoot({
       {showTypes && onToggleType && (
         <div className="explorer-picture-types">
           <h3 className="explorer-picture-types-head body-small">{WORDS.L9}</h3>
-          {WORDS.X186.map((type) => (
+          {types.map((type) => (
             <button
               key={type}
               type="button"
@@ -126,7 +155,7 @@ export default function PictureFoot({
 
       {tableName && tablePath && (
         <p className="body-small">
-          {fill(WORDS.X188, { table: tableName })}
+          {fill(tableWords, { table: tableName })}
           {' '}
           <Link to={tablePath} className="explorer-picture-table-link">
             {fill(WORDS.X45[1], { table: tableName })}
