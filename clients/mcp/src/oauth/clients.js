@@ -1,7 +1,7 @@
 /**
  * OAuth 2.1 client resolution: RFC 7591 Dynamic Client Registration, MCP 2026-07-28 Client ID Metadata
  * Documents (CIMD) with SSRF/redirect/size/deadline/concurrency guards, negative caching, and exact redirect
- * URI validation (ADR mcp-server/0003 Decision 3; N3 & M3 of ADR mcp-server/0006).
+ * URI validation (ADR mcp-server/0003 Decision 3; ADR mcp-server/0006).
  *
  * Every redirect a client declares must be in `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS` when that list is set (it is
  * required on a public URL). A metadata document is fetched from the address that was checked: the host is resolved
@@ -334,7 +334,7 @@ export async function resolveCheckedAddress(url, { allowLoopback = false, lookup
 /**
  * GET a metadata document over HTTPS from the checked address only: the socket's `lookup` returns that address, the
  * TLS name stays the URL's host, redirects are not followed, the body is capped, and an overall wall-clock deadline
- * aborts slow trickle responses (N3).
+ * aborts slow trickle responses.
  */
 export function fetchPinned(url, pinned, { maxBytes = MAX_CIMD_BYTES, timeoutMs = CIMD_TIMEOUT_MS, ca } = {}) {
   return new Promise((resolve, reject) => {

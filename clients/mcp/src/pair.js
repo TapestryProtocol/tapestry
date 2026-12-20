@@ -1,6 +1,6 @@
 /**
- * `tapestry-mcp pair` — issue one-time browser pairing links, list paired browsers, and revoke one
- * (N1; ADR mcp-server/0006).
+ * `tapestry-mcp pair` — issue one-time browser pairing links and codes, list paired browsers, and revoke one
+ * (ADR mcp-server/0006).
  *
  * Usage:
  *   tapestry-mcp pair [--label <name>] [--ttl <seconds>] [--public-url <url>] [--json]

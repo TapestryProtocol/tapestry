@@ -62,7 +62,7 @@ function isLoopbackUrlOrigin(raw) {
 
 /**
  * Refuse requests that arrive at a loopback-only server carrying tunnel/proxy forwarding headers or a non-loopback
- * Origin or Referer (N4; ADR mcp-server/0006). Prevents a Host-rewriting tunnel from bypassing the public-URL
+ * Origin or Referer (ADR mcp-server/0006). Prevents a Host-rewriting tunnel from bypassing the public-URL
  * redirect allowlist.
  */
 function loopbackTunnelGuard(request) {

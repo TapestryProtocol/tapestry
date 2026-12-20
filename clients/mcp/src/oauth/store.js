@@ -164,20 +164,26 @@ export function writeAtomicPrivate(filePath, text) {
 }
 
 /**
- * Serialize external CLI writes to a side file using an exclusive `0600` lockfile (N9).
+ * Serialize external CLI writes to a side file using an exclusive `0600` lockfile.
  * Prevents concurrent `grants revoke` or `pair` invocations from clobbering each other.
- * Stale locks are reclaimed atomically via rename so concurrent waiters cannot delete a fresh lock.
+ * Each acquisition writes a unique owner token and records the inode so:
+ *   - stale lock reclamation verifies the renamed tombstone's inode and mtime before deleting it (restoring it if
+ *     another waiter created a fresh lock in between), and
+ *   - release unlinks the lockfile only if it still holds this holder's inode and owner token.
  */
 export function withFileLock(targetPath, fn, { staleLockMs = STALE_LOCK_MS, lockTimeoutMs = LOCK_TIMEOUT_MS } = {}) {
   const lockPath = `${path.resolve(targetPath)}.lock`;
   ensurePrivateDir(path.dirname(lockPath));
   const deadline = Date.now() + lockTimeoutMs;
+  const ownerToken = `${process.pid}:${crypto.randomBytes(12).toString('hex')}`;
   let acquired = false;
+  let acquiredIno = null;
   while (!acquired) {
     try {
       const fd = fs.openSync(lockPath, 'wx', 0o600);
       try {
-        fs.writeSync(fd, `${process.pid}\n`);
+        fs.writeSync(fd, `${ownerToken}\n`);
+        acquiredIno = fs.fstatSync(fd).ino;
       } finally {
         fs.closeSync(fd);
       }
@@ -190,7 +196,13 @@ export function withFileLock(targetPath, fn, { staleLockMs = STALE_LOCK_MS, lock
           const tombstone = `${lockPath}.stale.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
           try {
             fs.renameSync(lockPath, tombstone);
-            try { fs.unlinkSync(tombstone); } catch { /* already gone */ }
+            const moved = fs.statSync(tombstone);
+            if (moved.ino === st.ino && moved.mtimeMs === st.mtimeMs) {
+              try { fs.unlinkSync(tombstone); } catch { /* already gone */ }
+            } else {
+              try { fs.linkSync(tombstone, lockPath); } catch { /* already re-acquired */ }
+              try { fs.unlinkSync(tombstone); } catch { /* already gone */ }
+            }
           } catch {
             /* another waiter reclaimed it first */
           }
@@ -208,7 +220,12 @@ export function withFileLock(targetPath, fn, { staleLockMs = STALE_LOCK_MS, lock
   try {
     return fn();
   } finally {
-    try { fs.unlinkSync(lockPath); } catch { /* already removed */ }
+    try {
+      const cur = fs.statSync(lockPath);
+      if (cur.ino === acquiredIno && fs.readFileSync(lockPath, 'utf8').trim() === ownerToken) {
+        fs.unlinkSync(lockPath);
+      }
+    } catch { /* already removed or replaced */ }
   }
 }
 
@@ -547,7 +564,7 @@ export class FileOAuthStore {
     return changed;
   }
 
-  /** Apply `tapestry-mcp grants revoke` and `pair revoke` requests written since the last look. Fails closed (N6). */
+  /** Apply `tapestry-mcp grants revoke` and `pair revoke` requests written since the last look. Fails closed. */
   _syncRevocations() {
     let st;
     try {
@@ -558,7 +575,7 @@ export class FileOAuthStore {
     }
     const stamp = `${st.mtimeMs}:${st.size}`;
     if (stamp === this._revocationStamp) return;
-    // Parse and validate BEFORE recording the stamp so a malformed file fails closed on every request (N6).
+    // Parse and validate BEFORE recording the stamp so a malformed file fails closed on every request.
     const doc = readRevocationDoc(this.filePath);
     let changed = false;
     const now = Date.now();
@@ -871,7 +888,7 @@ export class FileOAuthStore {
       ? copy(this._state.accessTokens[tokenHash]) : null;
   }
 
-  // ── browser pairing (N1; ADR 0006) ──
+  // ── browser pairing (ADR 0006) ──
   async savePairingToken(tokenHash, record) {
     const now = Date.now();
     this._syncPairingTokens();

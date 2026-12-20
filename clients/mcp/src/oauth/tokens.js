@@ -148,7 +148,7 @@ export function createTokenService({
       }
       throw err;
     }
-    // Record the grant on the spent code; if a replay raced between consumeAuthCode and here, revoke immediately (N7).
+    // Record the grant on the spent code; if a replay raced between consumeAuthCode and here, revoke immediately.
     const linked = await store.setAuthCodeGrant(codeHash, grantId);
     if (linked && linked.revoked) {
       return fail('invalid_grant', 'Authorization code replay detected; grant revoked.');

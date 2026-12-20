@@ -1,5 +1,5 @@
 /**
- * One-time browser pairing for HTTP OAuth consent (N1, N8; ADR mcp-server/0006).
+ * One-time browser pairing for HTTP OAuth consent (ADR mcp-server/0006).
  *
  * Splits issuance from verification cleanly:
  * - `PairingLinkIssuer` (`PAIRING_ISSUER_METHODS`, `assertPairingIssuer`) issues one-time links, lists paired

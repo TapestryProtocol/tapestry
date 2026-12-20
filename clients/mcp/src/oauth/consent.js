@@ -73,7 +73,7 @@ export function sanitizeClientNameForDisplay(raw) {
 }
 
 /**
- * Sanitize a client name for inclusion in the signed NIP-98 grant text (N5): drop controls, bidi overrides and
+ * Sanitize a client name for inclusion in the signed NIP-98 grant text: drop controls, bidi overrides and
  * double quotes so an unverified name cannot break out of quotes or spoof another clause, and cap at 60 characters.
  */
 export function sanitizeClientNameForConsent(raw) {
@@ -82,7 +82,7 @@ export function sanitizeClientNameForConsent(raw) {
   return truncated || 'MCP Client';
 }
 
-/** The words the signer is asked to sign; also shown on the page. Redirect URI comes first (N5). */
+/** The words the signer is asked to sign; also shown on the page. Redirect URI comes first. */
 export function describeGrant({ clientName, cimdHost, redirectUri, instanceOrigin, issuer, toolCount, challenge }) {
   const safeName = sanitizeClientNameForConsent(clientName);
   const who = cimdHost
@@ -140,7 +140,7 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
 <body>
   <div class="card">
     <h1>Approve read-only access to your Tapestry graph</h1>
-    <p class="warn" id="self-initiated-warning">Approve only if you started this sign-in yourself just now in your own MCP client (opened at ${escapeHtml(new Date(entry.createdAt || Date.now()).toISOString())}). If a link or another website brought you here, press Deny.</p>
+    <p class="warn" id="self-initiated-warning">Approve only if you started this sign-in yourself just now in your own MCP client. If a link or another website brought you here, press Deny.</p>
     <dl>
       <dt>Client</dt>
       <dd><strong>${escapeHtml(sanitizeClientNameForDisplay(entry.clientName))}</strong> <span class="unverified">(name given by the client, not verified)</span></dd>

@@ -68,6 +68,11 @@ function buildRedirectUrl(redirectUri, params) {
   return u.toString();
 }
 
+function hasMediaType(request, expected) {
+  const raw = request.headers.get('content-type') || '';
+  return raw.split(';', 1)[0].trim().toLowerCase() === expected;
+}
+
 /** Read a request body as text, refusing anything over `max` bytes. Returns null when too large. */
 async function readBody(request, max = MAX_OAUTH_BODY_BYTES) {
   const declared = Number(request.headers.get('content-length'));
@@ -136,8 +141,7 @@ export function createOAuthRouter({
   async function handlePairPost(request) {
     const peerKey = getPeerKey(request);
     const peer = `peer:${peerKey}`;
-    const ct = (request.headers.get('content-type') || '').toLowerCase();
-    if (!ct.includes('application/json')) {
+    if (!hasMediaType(request, 'application/json')) {
       const tooMany = limited('pair', peer, { lane: 'caller' });
       if (tooMany) return tooMany;
       return oauthError(400, 'invalid_request', 'Expected application/json from the pairing page.');
@@ -196,8 +200,7 @@ export function createOAuthRouter({
     const peerKey = getPeerKey(request, { ipv6Prefix: 48 });
     const tooMany = limited('register', `peer:${peerKey}`, { lane: 'caller' });
     if (tooMany) return tooMany;
-    const ct = (request.headers.get('content-type') || '').toLowerCase();
-    if (!ct.includes('application/json')) {
+    if (!hasMediaType(request, 'application/json')) {
       return oauthError(400, 'invalid_client_metadata', 'Content-Type must be application/json.');
     }
     const text = await readBody(request);
@@ -309,8 +312,7 @@ export function createOAuthRouter({
       ? limited('consent', `paired:${auth.browser.id}`, { lane: 'owner' })
       : limited('consent', `peer:${getPeerKey(request)}`, { lane: 'caller' });
     if (tooMany) return tooMany;
-    const ct = (request.headers.get('content-type') || '').toLowerCase();
-    if (!ct.includes('application/json')) {
+    if (!hasMediaType(request, 'application/json')) {
       return oauthError(400, 'invalid_request', 'Expected application/json from the consent page.');
     }
     const rawBody = await readBody(request);
@@ -374,8 +376,7 @@ export function createOAuthRouter({
       return oauthError(405, 'invalid_request', 'POST required for token endpoint.');
     }
     const peer = `peer:${getPeerKey(request)}`;
-    const ct = (request.headers.get('content-type') || '').toLowerCase();
-    if (!ct.includes('application/x-www-form-urlencoded')) {
+    if (!hasMediaType(request, 'application/x-www-form-urlencoded')) {
       const tooMany = limited('token', peer, { lane: 'caller' });
       if (tooMany) return tooMany;
       return oauthError(400, 'invalid_request', 'Token endpoint requires application/x-www-form-urlencoded.');
