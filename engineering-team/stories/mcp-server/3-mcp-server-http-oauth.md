@@ -19,7 +19,8 @@ instance solely with its own agent key through `clients/cli` — never passing a
 
 This story delivers code and loopback tests only: no reverse proxy, tunnel, DNS domain, TLS termination or production
 deployment manifest is included. HTTP mode is not meant for the public internet until the owner rules on the open
-decisions in ADR 0003; until then writes over HTTP are refused and a public URL needs an exact redirect allowlist.
+decisions in ADRs 0003 and 0006; until then writes over HTTP are refused, browsers must be paired via one-time link,
+and a public URL needs an exact redirect allowlist.
 
 ## User-facing description
 
@@ -72,16 +73,21 @@ from outside over loopback HTTP.
     `plain` PKCE), validates `resource` (RFC 8707), and returns `iss=<issuer>` (RFC 9207) on authorization redirects.
     Every refusal at this endpoint is a page, never a redirect.
 - [ ] **AC4 — A signed approval bound to this server, this request, the client and the redirect URI.**
+  - `GET /oauth/authorize` and `POST /oauth/authorize` require a paired browser cookie obtained from a one-time link
+    issued by `tapestry-mcp pair` (behind the `PairingLinkIssuer` seam; ADR 0006); unpaired browsers receive `403` with
+    instructions naming what to run and where, and never receive an authorization code. Paired browsers can be listed
+    and revoked (`tapestry-mcp pair list`, `tapestry-mcp pair revoke <id>`).
   - `GET /oauth/authorize` renders an HTML consent page that states the graph, read only, and the tool count; marks the
     client's name as not verified; shows the whole redirect URI (host in punycode, an app scheme shown as an app); and
-    shows the words to be signed. It forbids framing.
+    shows the words to be signed (redirect URI first, client name sanitized and capped at 60 characters). It forbids
+    framing.
   - The page signs a NIP-98 event (kind `27235`; `u` the authorize URL, `method` `POST`, `payload` the SHA-256 of the
     posted body, which holds the request id, a fresh single-use challenge, client id, redirect URI, scope and resource),
     with the grant in words as content.
-  - `POST /oauth/authorize` accepts only same-origin JSON (`Origin` and a per-request token in body and cookie), takes the
-    pending request once, and checks kind, each tag, the body hash, the words, a 60 s window, the signature, the body's
-    fields against the request, and allowed pubkey membership. An approval carries no `challenge` tag and is never the
-    shape of a sign-in event for the instance, in either direction.
+  - `POST /oauth/authorize` accepts only same-origin JSON (`Origin`, paired-browser cookie matching the pending request,
+    and per-request CSRF token in body and cookie — `__Host-` + `Path=/` + `Secure` on `https://`), takes the pending
+    request once, and checks kind, each tag, the body hash, the words, a 60 s window, the signature, the body's fields
+    against the request, and allowed pubkey membership. An approval carries no `challenge` tag.
   - Allowed consent pubkeys come from `TAPESTRY_MCP_ALLOWED_PUBKEYS` (hex or `npub`), defaulting when unset to the
     instance's owner pubkey read from `GET /api/tapestry/operations`'s `caller` when `caller.role === "owner"` (failing
     fast at startup when running with an admin key and no `TAPESTRY_MCP_ALLOWED_PUBKEYS`).
@@ -96,10 +102,11 @@ from outside over loopback HTTP.
     tokens, and a contract test any second store must pass. The one file-based implementation is written whole via
     temporary file and rename, readable only by its user (`0600` inside a `0700` directory), stores only SHA-256 hashes
     of authorization codes, access tokens and refresh tokens, and stays bounded by caps and expiry.
-  - Pending requests, registrations, grants and every OAuth route are bounded (caps, expiry, shared rate limits that
-    trust no forwarded header).
-  - `tapestry-mcp grants list` and `tapestry-mcp grants revoke <id>` list and revoke grants; a running server honours a
-    revocation without a restart.
+  - Pending requests, registrations, grants, paired browsers and every OAuth route are bounded (caps, expiry, absolute
+    maximum grant age of 90 days default, and per-caller rate limits with isolated owner lanes that do not trust
+    forwarded headers by default).
+  - `tapestry-mcp grants list` and `tapestry-mcp grants revoke <id>` list and revoke grants; `tapestry-mcp pair`,
+    `pair list` and `pair revoke <id>` manage paired browsers; a running server honours changes without a restart.
 - [ ] **AC6 — No token passthrough and end-to-end verification with `@modelcontextprotocol/client`.**
   - Client Bearer tokens authenticate requests to `/mcp` only and are never forwarded to the Tapestry instance; the
     server signs in to the instance exclusively with its own agent key via `clients/cli`.
@@ -131,6 +138,6 @@ None.
 ## Linked artifacts
 
 - Epic: `engineering-team/epics/mcp-server.md`
-- ADR: `engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md`
+- ADRs: `engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md`, `engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md`
 - Test plan: `engineering-team/stories/mcp-server/3-mcp-server-http-oauth.test-plan.md`
 - Predecessors: Story 1 (`1-mcp-server-reads.md`), Story 2 (`2-mcp-server-writes.md`)

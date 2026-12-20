@@ -7,7 +7,8 @@ run time. It defines no operations of its own.
 
 - **Design:** ADRs [`mcp-server/0001`](../../engineering-team/decisions/mcp-server/0001-mcp-server-made-from-the-operations-list.md),
   [`mcp-server/0002`](../../engineering-team/decisions/mcp-server/0002-gated-write-phases.md),
-  [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md)
+  [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md),
+  [`mcp-server/0006`](../../engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md)
   and [`graph-operations-foundation/0006`](../../engineering-team/decisions/graph-operations-foundation/0006-external-cli-made-from-the-operations-list.md).
 - **Stories:** [`mcp-server` #1](../../engineering-team/stories/mcp-server/1-mcp-server-reads.md),
   [#2](../../engineering-team/stories/mcp-server/2-mcp-server-writes.md),
@@ -75,12 +76,15 @@ agent key the instance's owner has made an admin.
 | `TAPESTRY_MCP_ALLOWED_PUBKEYS` | Comma-separated hex pubkeys or `npub` values allowed to approve NIP-07 consent in HTTP mode; defaults to the instance owner when signed in as owner, required when signed in as admin |
 | `TAPESTRY_MCP_OAUTH_STORE` | Path to the `0600` hash-only OAuth state file (default `<TAPESTRY_HOME>/mcp-oauth.json`) |
 | `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS` | Comma-separated exact redirect URIs clients may use; required in HTTP mode on a public URL that is not loopback. `http://127.0.0.1:*/path` admits that loopback path on any port |
-| `TAPESTRY_MCP_RATE_LIMITS` | Requests per minute per OAuth route, shared by all callers (default `register=10,authorize=60,consent=30,token=60`) |
-| `TAPESTRY_MCP_MAX_CLIENTS`, `TAPESTRY_MCP_MAX_PENDING`, `TAPESTRY_MCP_MAX_GRANTS` | Caps on registered clients (100), pending sign-ins (100) and live grants (50) |
+| `TAPESTRY_MCP_RATE_LIMITS` | Per-caller requests per minute per OAuth route (default `pair=20,register=10,authorize=60,consent=30,token=60`); verified owner credentials use isolated buckets |
+| `TAPESTRY_MCP_CLIENT_IP_HEADER` | Optional header (for example `CF-Connecting-IP`) used to separate unauthenticated callers behind a trusted tunnel; unset by default and refused on loopback-only servers |
+| `TAPESTRY_MCP_MAX_GRANT_AGE_SEC` | Absolute maximum lifetime of a grant across refresh rotations in seconds (default `7776000`, 90 days) |
+| `TAPESTRY_MCP_PAIR_LINK_TTL_SEC`, `TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC` | One-time pairing link lifetime (default `300` s) and paired browser cookie lifetime (default `2592000` s, 30 days) |
+| `TAPESTRY_MCP_MAX_CLIENTS`, `TAPESTRY_MCP_MAX_PENDING`, `TAPESTRY_MCP_MAX_GRANTS`, `TAPESTRY_MCP_MAX_PAIRED_BROWSERS` | Caps on registered clients (100), pending sign-ins (100), live grants (50) and paired browsers (20) |
 
 ## Streamable HTTP mode with OAuth 2.1 (`--http`)
 
-HTTP mode serves remote MCP clients over Streamable HTTP (ADR [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md)). The ADR is still a proposal with open decisions for the owner, so HTTP mode is not yet meant for the public internet; use it on loopback or for trials.
+HTTP mode serves remote MCP clients over Streamable HTTP (ADRs [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md) and [`mcp-server/0006`](../../engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md)). Both ADRs are still proposals with open decisions for the owner, so HTTP mode is not yet meant for the public internet; use it on loopback or for trials.
 
 ```sh
 TAPESTRY_INSTANCE=https://tapestry.example.com \
@@ -93,13 +97,27 @@ TAPESTRY_MCP_ALLOWED_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https
 
 The two redirect URIs in the example are the OAuth callbacks Claude's connectors use, as listed in Anthropic's connector authentication guide (claude.com/docs/connectors/building/authentication). Claude Code signs in through a loopback redirect on a port it picks, which needs an entry such as `http://127.0.0.1:*/callback`; whether to admit that is one of the owner's open decisions, and the server admits it only when it is listed.
 
+**Tunnels:** A tunnel that rewrites `Host` to loopback (such as `cloudflared` `httpHostHeader` or `ngrok --host-header=rewrite`) is unsupported and refused (`403`): a loopback-only server refuses proxy/tunnel forwarding headers and non-loopback `Origin`/`Referer`. Behind a tunnel, pass the public `Host` through and set `TAPESTRY_MCP_PUBLIC_URL` and `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS`.
+
 - **MCP endpoint:** `/mcp` (Streamable HTTP). Requests without a valid Bearer token receive `401` with `WWW-Authenticate: Bearer … resource_metadata="…"`. A browser request from another origin is refused with `403`.
 - **Reads only:** with `--http`, any `TAPESTRY_MCP_WRITES` other than `off` stops the server at start-up. Every remote client acts as the server's one instance key; ADR `mcp-server/0004` proposes an instance-side read-only role.
 - **Discovery:** `/.well-known/oauth-protected-resource/mcp` (RFC 9728) and `/.well-known/oauth-authorization-server` (RFC 8414), advertising `S256` PKCE, Client ID Metadata Documents, dynamic registration (`/oauth/register`), RFC 9207 `iss`, and `offline_access` for rotating refresh tokens.
 - **Redirects:** a client may only use a redirect URI in `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS`. Errors at `/oauth/authorize` are shown as a page and never redirected.
-- **Consent:** `/oauth/authorize` shows what is granted (the graph, read only, and how many tools), the client's name marked as not verified, and the whole redirect URI. The operator approves with a NIP-07 extension by signing a NIP-98 event (kind `27235`) bound to this server's URL and to a hash of the request's fields: a single-use challenge, the client and the redirect URI. Its content is the grant in words, so the extension's prompt shows it. Only keys listed in `TAPESTRY_MCP_ALLOWED_PUBKEYS` (or the instance owner when running with the owner key) are admitted.
-- **Tokens & isolation:** Short-lived access tokens bound to `<publicOrigin>/mcp`, rotating refresh tokens with reuse-triggered grant revocation, and hash-only atomic `0600` storage (single-process only). Client Bearer tokens are never sent to the Tapestry instance; upstream calls always sign in with the server's own agent key via `clients/cli`.
-- **Limits:** every OAuth route has a per-minute budget shared by all callers (`429` with `Retry-After` past it), POST bodies are capped (16 KiB on OAuth routes, 1 MiB on `/mcp`), and clients, pending sign-ins and grants are capped.
+- **Browser pairing & consent:** Only a browser paired by the server owner via a one-time link (`tapestry-mcp pair`) may view or submit `/oauth/authorize` (ADR `mcp-server/0006`). Browser pairing is what closes the server-side approval relay: signature binding and the redirect allowlist alone do not prevent a caller from fetching `/oauth/authorize` server-side and receiving the code in the response. On `https://`, both the pairing cookie (`SameSite=Lax`) and per-request CSRF cookie (`SameSite=Strict`) use the `__Host-` prefix with `Path=/`, `HttpOnly`, and `Secure`. `/oauth/authorize` shows what is granted (the graph, read only, and how many tools), the client's name marked as not verified, and the whole redirect URI. The operator approves with a NIP-07 extension by signing a NIP-98 event (kind `27235`) bound to this server's URL and to a hash of the request's fields, with the redirect URI first in the signed grant words. Only keys listed in `TAPESTRY_MCP_ALLOWED_PUBKEYS` (or the instance owner when running with the owner key) are admitted.
+- **Tokens & isolation:** Short-lived access tokens bound to `<publicOrigin>/mcp`, rotating refresh tokens with reuse-triggered grant revocation, an absolute maximum grant age (90 days by default), and hash-only atomic `0600` storage (single-process only). Client Bearer tokens are never sent to the Tapestry instance; upstream calls always sign in with the server's own agent key via `clients/cli`.
+- **Limits:** OAuth routes use bounded per-caller token buckets (`429` with `Retry-After`), with isolated owner lanes for paired browsers, live refresh grants, live authorization codes, and live pairing links so one caller's flood cannot lock out the owner. POST bodies are capped (16 KiB on OAuth routes, 1 MiB on `/mcp`), CIMD fetches have a 5 s total deadline, concurrency cap, negative cache, and IPv4/IPv6 SSRF blocking, and clients, pending sign-ins, grants, and paired browsers are capped.
+
+### Pairing a browser
+
+Before signing in from a browser, pair that browser once on the machine running the server (with the same `TAPESTRY_HOME` or `TAPESTRY_MCP_OAUTH_STORE`):
+
+```sh
+node clients/mcp/bin/tapestry-mcp.js pair [--label "My Browser"]  # prints a one-time link (5 min TTL)
+node clients/mcp/bin/tapestry-mcp.js pair list                    # add --json for JSON
+node clients/mcp/bin/tapestry-mcp.js pair revoke <browser-id>
+```
+
+Open the printed one-time link in the owner's browser. A running server honours newly issued links and browser revocations immediately, with no restart.
 
 ### Grants
 

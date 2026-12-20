@@ -1,8 +1,8 @@
 # ADR 0003: Streamable HTTP transport and OAuth 2.1 sign-in with NIP-07 consent
 
 **Status:** Proposed. Merging the pull request that holds this record does not accept it; the maintainers accept it in a change of its own.
-HTTP mode is not meant for the public internet until the owner has ruled on every item under "Decisions for the owner".
-**Date:** 2026-12-19
+HTTP mode is not meant for the public internet until the owner has ruled on every item under "Decisions for the owner" here and in ADR `mcp-server/0006`.
+**Date:** 2026-12-19 (updated 2026-12-20; see ADR `mcp-server/0006` for browser pairing and per-caller limits)
 **Story:** `engineering-team/stories/mcp-server/3-mcp-server-http-oauth.md`
 
 ## Context
@@ -94,8 +94,10 @@ needs an authentication boundary facing remote MCP clients that:
 
 The first version signed kind `22242` with content `Tapestry authentication` and one `challenge` tag. A review found that
 form bound the signature to nothing but the challenge: not to this server, not to the client, not to the redirect URI.
-A page that relays our challenge to the owner, under a client name of its choosing and with its own redirect URI, could
-collect a valid approval. The words the signer saw named no grant at all.
+The words the signer saw named no grant at all. Note that signature binding and the redirect allowlist alone do **not**
+stop a server-side relay of a signed approval (a caller that fetches `/oauth/authorize` server-side for a listed redirect
+still receives the authorization code in the JSON response); browser pairing (ADR `mcp-server/0006`) is what closes the
+relay.
 
 - **Option 6A — NIP-98 HTTP Auth (kind `27235`).** The page posts the authorization request's own fields as a JSON body
   (request id, a fresh single-use challenge, client id, redirect URI, scope, resource, and a per-request token) and sends
@@ -118,18 +120,24 @@ We found no concrete reason NIP-98 is worse, so we chose 6A.
 
 ### Decision 7 — Bounds on what an unauthenticated caller can grow
 
-- **Option 7A — A cap or expiry on every table, a body cap on every POST, and one shared token bucket per OAuth route.**
-  The server sits behind a tunnel, so the peer address is the tunnel's, and forwarded headers can be forged. A per-caller
-  limit would trust one or the other. A shared bucket holds without either.
+- **Option 7A (superseded by ADR `mcp-server/0006` Decision 4) — A cap or expiry on every table, a body cap on every POST, and one shared token bucket per OAuth route.**
+  The initial revision used one shared bucket per route so memory and the store file stayed bounded without trusting
+  forwarded headers.
   - *Pros:* Memory and the store file stay bounded whatever arrives.
-  - *Cons:* A flood can use up a route's budget, so the owner's own sign-in waits up to a minute (the 429 carries
-    `Retry-After`).
-- **Option 7B — Per-address limits using `X-Forwarded-For`.**
-  - *Cons:* Trusts a header any caller can set, unless the tunnel is known and configured, which this server cannot check.
+  - *Cons:* Because the bucket is shared by everyone, one unauthenticated caller sending ~1 request/second can exhaust
+    `/oauth/token` or `/oauth/authorize` **indefinitely** — locking out the owner's sign-in, token refresh, and (once
+    the access token expires) `/mcp` for as long as the flood continues, not merely for a minute.
+- **Option 7B — Per-address limits trusting `X-Forwarded-For` by default.**
+  - *Cons:* Trusts a header any caller can forge, unless the tunnel is known and explicitly configured.
+- **Option 7C (adopted in ADR `mcp-server/0006`) — Bounded per-caller buckets with isolated owner lanes.**
+  Verified live credentials (paired browser cookie, live refresh token grant, live auth code, live pairing link) use an
+  isolated per-credential owner lane; unauthenticated callers use a bounded per-peer bucket map (socket address by
+  default, or an explicit opt-in `TAPESTRY_MCP_CLIENT_IP_HEADER` on an `https://` public URL).
 
 ## Decision
 
-We chose **Options 1A, 2A, 3A, 4A, 6A and 7A**.
+We chose **Options 1A, 2A, 3A, 4A, 6A and 7C** (with browser pairing, per-caller limits and follow-up hardening recorded
+in detail in ADR `mcp-server/0006`).
 
 1. **Transport and SDK wiring (`src/http.js`, `@modelcontextprotocol/node@2.1.3`).**
    - `clients/mcp/package.json` pins `"@modelcontextprotocol/node": "2.1.3"` alongside `"@modelcontextprotocol/server": "2.6.0"`.
@@ -159,8 +167,10 @@ We chose **Options 1A, 2A, 3A, 4A, 6A and 7A**.
      `client_id_metadata_document_supported: true`, `authorization_response_iss_parameter_supported: true`, and
      `/oauth/register`, `/oauth/authorize`, `/oauth/token`.
    - Every request validates `Host` (DNS rebinding guard). On a public URL only that host is accepted, not the loopback
-     names. A request to `/mcp` with an `Origin` other than this server's own is refused with 403; clients that send no
-     `Origin` (servers, command-line tools) are unaffected.
+     names. On a loopback-only server, proxy/tunnel forwarding headers (`CF-Connecting-IP`, `X-Forwarded-For`,
+     `Forwarded`, `ngrok-*`) and non-loopback `Origin`/`Referer` headers are refused (`403`) so a Host-rewriting tunnel
+     cannot bypass the public-URL redirect allowlist (ADR `mcp-server/0006`). A request to `/mcp` with an `Origin` other
+     than this server's own is refused with 403; clients that send no `Origin` (servers, command-line tools) are unaffected.
    - Every `/mcp` request enforces Bearer authentication via
      `requireBearerAuth` + explicit audience verification against `<publicOrigin>/mcp`. Unauthorized requests receive
      `401` with `WWW-Authenticate: Bearer … resource_metadata="<publicOrigin>/.well-known/oauth-protected-resource/mcp"`.
@@ -176,11 +186,13 @@ We chose **Options 1A, 2A, 3A, 4A, 6A and 7A**.
      `http://127.0.0.1:*/path` (or `localhost`, `[::1]`) admits that loopback path on any port, as RFC 8252 §7.3 asks for
      native apps such as Claude Code. It applies only when listed.
    - URL-formatted `client_id` values (`https://` with non-root path, no traversal segments, no user info, no fragment)
-     are fetched once: the host is resolved, every address is checked against private and special-purpose ranges
-     (loopback only with `TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA=1`, for local tests), and the connection is made to
-     the checked address, so a second DNS answer cannot swap it. Redirects are not followed, only status 200 is read, the
-     body is capped at 16 KiB and the fetch times out after 5 s. A failure answers with one generic message and never
-     echoes the upstream status or text. The document must name its own URL as `client_id`.
+     are fetched once: the host is resolved, every address is checked against IPv4 and canonical IPv6 private, loopback
+     and transition/special ranges (loopback only with `TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA=1`, for local tests),
+     and the connection is made to the checked address, so a second DNS answer cannot swap it. Redirects are not followed,
+     only status 200 is read, the body is capped at 16 KiB, an overall wall-clock deadline of 5 s aborts slow trickle
+     responses, concurrent fetches are capped and deduplicated, and failures are negatively cached (ADR `mcp-server/0006`).
+     A failure answers with one generic message and never echoes the upstream status or text. The document must name its
+     own URL as `client_id`.
    - Registered clients are capped (100 by default, `TAPESTRY_MCP_MAX_CLIENTS`). A client that never obtains a token
      expires after an hour; one with no live grant and no use for 30 days expires too.
 4. **Authorization, PKCE, RFC 9207 `iss` and the signed approval.**
@@ -193,10 +205,14 @@ We chose **Options 1A, 2A, 3A, 4A, 6A and 7A**.
      verified, the client id, the whole redirect URI with its host in the ASCII (punycode) form, and an app-scheme
      redirect as an app on the device rather than as the host it names. It shows the words the signer will sign.
    - The page forbids framing (`X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`), runs its one script by nonce, and
-     sets a per-request token in a cookie (`HttpOnly`, `SameSite=Strict`, path `/oauth/authorize`, `Secure` on https).
-   - `POST /oauth/authorize` accepts JSON only. It needs this server's own origin in `Origin` and the per-request token in
-     both the body and the cookie; otherwise 403, and the request stays open for the real page. Past that check the
-     pending request is taken, so whatever follows, it is decided once.
+     requires a paired browser cookie (`__Host-tapestry_mcp_pair`, `Path=/`, `HttpOnly`, `SameSite=Lax`, `Secure` on
+     `https://`; ADR `mcp-server/0006`) plus a per-request CSRF cookie (`__Host-tapestry_mcp_consent_<id16>`, `Path=/`,
+     `HttpOnly`, `SameSite=Strict`, `Secure` on `https://`; unprefixed without `Secure` on plain-HTTP loopback). The
+     signed grant text places the redirect URI first and sanitizes/truncates `client_name`.
+   - `POST /oauth/authorize` accepts JSON only. It needs a valid, unrevoked pairing cookie bound to the pending request,
+     this server's own origin in `Origin`, and the per-request token in both the body and the CSRF cookie; otherwise 403,
+     with no code in the response, and the request stays open for the real paired page. Past that check the pending
+     request is taken, so whatever follows, it is decided once.
    - An approval is checked as Decision 6 sets out: kind `27235`, exactly one `u` equal to `<issuer>/oauth/authorize`,
      one `method` of `POST`, one `payload` equal to the SHA-256 of the posted body, no `challenge` tag, content equal to
      the words the page showed, `created_at` within 60 s, a valid signature (`nostr-tools/pure`, loaded from
@@ -211,10 +227,11 @@ We chose **Options 1A, 2A, 3A, 4A, 6A and 7A**.
      5 live access tokens; grants are capped at 50 live (`TAPESTRY_MCP_MAX_GRANTS`), and past the cap a new sign-in gets
      503 naming the revoke command.
    - A refresh token comes only with `offline_access` and a client that lists the `refresh_token` grant. It rotates on
-     every use; presenting a rotated one, or replaying a used authorization code, revokes the whole grant. A code is
-     spent by the first exchange that presents it, even one that then fails its client or redirect check, as OAuth 2.1
-     advises; so whoever sees a code can block its exchange, though never use it. A refresh may narrow scope, never
-     widen it, and stays with its client and resource.
+     every use; presenting a rotated one, or replaying a used authorization code (including a replay racing grant
+     creation), revokes the whole grant. Every grant has an absolute maximum age (`TAPESTRY_MCP_MAX_GRANT_AGE_SEC`,
+     default 90 days) that refresh rotation cannot extend past. A code is spent by the first exchange that presents it,
+     even one that then fails its client or redirect check, as OAuth 2.1 advises; so whoever sees a code can block its
+     exchange, though never use it. A refresh may narrow scope, never widen it, and stays with its client and resource.
    - Every token check also checks that the key that approved the grant is still allowed, so removing a key from
      `TAPESTRY_MCP_ALLOWED_PUBKEYS` ends its grants at the next restart.
    - `tapestry-mcp grants list` shows each grant (client, key, scope, created, last used, ends, state).
@@ -233,8 +250,9 @@ We chose **Options 1A, 2A, 3A, 4A, 6A and 7A**.
    - `FileOAuthStore` keeps only SHA-256 digests of codes and tokens at `<TAPESTRY_HOME>/mcp-oauth.json` (`0600` atomic
      write inside a `0700` directory, made so even when the directory existed). Expired records are dropped on write and
      every table is capped, so the file it rewrites stays bounded.
-7. **Limits (`src/oauth/limits.js`).** Each OAuth route has one token bucket shared by every caller, per minute:
-   register 10, authorize 60, consent 30, token 60 (`TAPESTRY_MCP_RATE_LIMITS`, for example `register=5,token=30`).
+7. **Limits (`src/oauth/limits.js`).** Each OAuth route (`pair`, `register`, `authorize`, `consent`, `token`) uses
+   bounded per-caller buckets with isolated owner lanes for verified live credentials (ADR `mcp-server/0006` Decision 4):
+   defaults per minute are `pair=20, register=10, authorize=60, consent=30, token=60` (`TAPESTRY_MCP_RATE_LIMITS`).
    Every POST body is capped: 16 KiB on the OAuth routes, 1 MiB on `/mcp`.
 
 ## Decisions for the owner
@@ -246,7 +264,8 @@ internet. The code ships the safe default named in each.
    an outside identity provider.
 2. **Who may consent** (Decision 3). By default only the instance's owner, read from the operations list when the
    server signs in as the owner; signed in as an admin, `TAPESTRY_MCP_ALLOWED_PUBKEYS` is required.
-3. **Token lifetimes** (Decision 5): access tokens one hour, refresh tokens 30 days, rotated on use, each overridable.
+3. **Token lifetimes** (Decision 5): access tokens one hour, refresh tokens 30 days rotated on use, absolute maximum grant
+   age 90 days (`TAPESTRY_MCP_MAX_GRANT_AGE_SEC`), each overridable.
 4. **One process per instance.** The OAuth store is a single-process file; a second replica needs the shared store
    named under Consequences.
 5. **Whether remote clients may write.** Default: refused. `--http` with `TAPESTRY_MCP_WRITES` other than `off` will
@@ -257,9 +276,12 @@ internet. The code ships the safe default named in each.
    claude.ai's callbacks as the example.
 8. **Loopback redirects on any port** (RFC 8252, which Claude Code needs). Default: not admitted; supported only for
    an `http://127.0.0.1:*/path` entry listed in the allowlist.
-9. **Limits and caps** (Decision 7): one shared bucket per route rather than per caller, and the default numbers.
+9. **Limits and caps** (Decision 7 & ADR `mcp-server/0006` Decision 4): bounded per-caller buckets with isolated owner
+   lanes, optional `TAPESTRY_MCP_CLIENT_IP_HEADER`, and the default numbers.
 10. **Every remote person shares one admin session** (Decision 1). Stays as it is here; proposed ADR mcp-server/0004 on
     the stacked docs branch is where it changes.
+11. **Browser pairing** (ADR `mcp-server/0006`): one-time pairing link (`tapestry-mcp pair`) setting a paired-browser
+    cookie required for approval, with its default link/browser lifetimes and caps.
 
 ## Consequences
 
@@ -278,7 +300,9 @@ internet. The code ships the safe default named in each.
     subscriptions are enabled later.
   - Over HTTP, no writes until the owner rules (item 5); over stdio, `TAPESTRY_MCP_WRITES` is unchanged from Story 2.
   - Every remote client acts as the server's one instance key until instance-side roles (Story 4, ADR 0004) are adopted.
-  - A flood at an OAuth route can delay the owner's own sign-in by up to a minute (Decision 7).
+  - Every browser used to approve sign-ins must first be paired via a one-time link (ADR `mcp-server/0006`); an
+    unauthenticated flood on OAuth routes is contained to caller buckets and cannot lock out a paired owner's sign-in,
+    refresh, or `/mcp` calls.
 - **New debt and stopgaps:**
   - **Stopgap — single-process file OAuth store (`clients/mcp/src/oauth/store.js`):** Appropriate for a single-box
     Tapestry deployment; replaced behind `OAuthStore` by a shared transactional backend if multi-replica serving is ever
@@ -286,10 +310,11 @@ internet. The code ships the safe default named in each.
   - **Stopgap — in-memory pending authorization challenges:** Pending consent requests live in process memory (TTL 5
     minutes, capped) rather than on disk; a server restart during an in-flight browser consent requires refreshing the
     authorize URL. Replaced by the shared store's pending table if a second replica is ever needed.
-  - **Stopgap — revocation through a side file:** `grants revoke` writes `<store>.revoked.json`, which the running server
-    reads when it changes. A shared store replaces it with a direct write the server sees.
-  - **Stopgap — global buckets:** replaced by per-caller limits only if the tunnel in front is known and passes a peer
-    address the server can trust.
+  - **Stopgap — CLI side files with POSIX locks (`.revoked.json`, `.pair-tokens.json`):** `grants revoke` and `pair`
+    write locked sibling files that the running server syncs fail-closed when they change. A shared store replaces them
+    with direct transactional writes.
+  - **Stopgap — in-memory per-caller rate limiter:** replaced by a shared or edge-proxy limiter if running multiple
+    replicas (see ADR `mcp-server/0006`).
 - **Firmware reinstall required?** No: no concept definitions change.
 
 ## Implementation notes

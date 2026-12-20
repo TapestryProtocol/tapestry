@@ -1,7 +1,7 @@
 # Test Plan: Streamable HTTP transport with OAuth 2.1 and NIP-07 consent (mcp-server #3)
 
 - **Story:** `engineering-team/stories/mcp-server/3-mcp-server-http-oauth.md`
-- **ADR:** `engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md`
+- **ADRs:** `engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md`, `engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md`
 - **Suite:** `test/mcp-server-http.test.js` (registered in `test/registry.js`; runs standalone via `node test/mcp-server-http.test.js`)
 
 ## Test boundary & isolation
@@ -32,6 +32,8 @@
 | **S** (Store contract) | `S1` | `FileOAuthStore` passes `test/helpers/oauthStoreContract.js` (interface, copies, own-property lookup, caps, unused-client expiry, pending take-once and expiry, atomic code redemption, single rotation with reuse revocation, refusal leaves the token, revocation ends access tokens); a 0755 directory is made 0700; the revocation file reaches a live store | AC5; ADR 0003 D4 |
 | **T** (Token gates) | `T1`–`T3`, `U1` | Codes bound to client, redirect and resource, unknown client refused at the token endpoint; refresh expiry, client, resource, scope narrowing and widening, no refresh without `offline_access` or the refresh grant, a token without `mcp` refused at `/mcp`; authorize refusals on a page; a key removed from the allowlist ends its codes, tokens and refresh tokens; the token service refuses revoked, orphaned, expired, other-audience and no-longer-allowed tokens whatever the store holds | AC5; ADR 0003 D4, D5 |
 | **O, D5, M3** | `O1`, `D5`, `M3` | Foreign `Origin` on `/mcp` refused; on a public URL only that host is served; metadata documents fetched from the pinned address, capped, status 200 only, bad shapes never fetched, failures never echo upstream text | AC2, AC3; ADR 0003 D2, D3 |
+| **P** (Browser pairing & cookies) | `P1`–`P5` | Unpaired browser refused `403` on GET/POST (no code, no CIMD fetch, no pending slot), cross-browser POST refused; one-time link single-use even in parallel, HEAD/prefetch ignored, expiry; `pair list`/`pair revoke` live without restart, browser expiry and cap; `SameSite=Lax` vs `Strict` and scheme-aware `__Host-` + `Secure` + `Path=/` on `https://` vs loopback `http://`; `PairingLinkIssuer` seam identical across file and store issuers | AC4, AC5; ADR 0006 D1–D3 |
+| **N, M1, V1** (Per-caller limits & hardening) | `N2a`–`N2b`, `N3`–`N9`, `M1`, `V1` | Flood leaves paired owner unaffected across `/mcp`, refresh, pairing, and new sign-in; bounded caller buckets, refill rate, opt-in `TAPESTRY_MCP_CLIENT_IP_HEADER`; CIMD overall deadline, concurrency cap, negative cache, canonical IPv6 SSRF blocks; loopback tunnel header/Origin/Referer guard; sanitized redirect-first consent text; fail-closed side files; atomic code-replay race; concurrent CLI lockfiles; absolute maximum grant age; revoke-then-refresh, multi-cookie CSRF, any-port query refusal, unknown decision refusal | AC2–AC5; ADR 0006 D4–D5 |
 
 ## Mutation checks (manual, not committed)
 

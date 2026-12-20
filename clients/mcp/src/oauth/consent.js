@@ -11,8 +11,9 @@
  * Such an event carries no `challenge` tag, and one that does is refused, so it is never the same shape as a sign-in
  * event for the instance, in either direction. The time window is NIP-98's: 60 seconds either side.
  *
- * The approval POST also needs the page's own origin in `Origin` and a per-request token sent twice, in the body and
- * in a cookie set by the page (SameSite=Strict, HttpOnly), so another site cannot submit it.
+ * The approval POST also needs the page's own origin in `Origin`, a paired-browser cookie matching the pending request
+ * (pairing.js, ADR mcp-server/0006 — which closes server-side approval relays), and a per-request CSRF token sent
+ * twice, in the body and in a SameSite=Strict HttpOnly cookie (`__Host-` with `Path=/` and `Secure` on https).
  *
  * Loads nostr-tools/pure from clients/cli so clients/mcp adds no duplicate crypto dependencies.
  */
