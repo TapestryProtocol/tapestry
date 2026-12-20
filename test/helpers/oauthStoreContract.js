@@ -126,6 +126,53 @@ const CHECKS = [
     await store.createGrant(grantRecord('g5'));
     assert(await store.revokeGrant('missing') === false, 'revoking an unknown grant is false');
   }],
+  ['issuer: setIssuer and getIssuer persist the server origin', async (makeStore) => {
+    const store = await makeStore();
+    assert(await store.getIssuer() === null, 'fresh store has no issuer');
+    await store.setIssuer('https://mcp.example.test');
+    assert(await store.getIssuer() === 'https://mcp.example.test', 'issuer must persist');
+  }],
+  ['pairing tokens: capped, expiring, and consumed once even in parallel', async (makeStore, mod) => {
+    const store = await makeStore({ maxPairingTokens: 2 });
+    const now = NOW();
+    await store.savePairingToken('pt1', { id: 'pair_1', label: 'A', createdAt: now, expiresAt: now + 60000 });
+    await store.savePairingToken('pt2', { id: 'pair_2', label: 'B', createdAt: now, expiresAt: now + 60000 });
+    let err = null;
+    try { await store.savePairingToken('pt3', { id: 'pair_3', label: 'C', createdAt: now, expiresAt: now + 60000 }); } catch (e) { err = e; }
+    assert(err instanceof mod.StoreFullError, 'the third pairing token must throw StoreFullError');
+    const results = await Promise.all(Array.from({ length: 20 }, () => store.consumePairingToken('pt1')));
+    assert(results.every(Boolean), 'every caller sees the pairing token record');
+    assert(results.filter((r) => !r.reused).length === 1, `exactly one caller may redeem a pairing token; got ${results.filter((r) => !r.reused).length}`);
+    assert(await store.consumePairingToken('missing') === null, 'unknown pairing token is null');
+    assert(await store.consumePairingToken('__proto__') === null, 'inherited property name is null');
+  }],
+  ['paired browsers: capped, lookup by hash, touch, list and revoke', async (makeStore, mod) => {
+    const store = await makeStore({ maxPairedBrowsers: 1 });
+    const now = NOW();
+    const b1 = { id: 'browser_1', cookieHash: 'ch1', label: 'Laptop', createdAt: now, lastUsedAt: now, expiresAt: now + 60000 };
+    await store.savePairedBrowser(b1);
+    let err = null;
+    try {
+      await store.savePairedBrowser({ id: 'browser_2', cookieHash: 'ch2', label: 'Phone', createdAt: now, lastUsedAt: now, expiresAt: now + 60000 });
+    } catch (e) { err = e; }
+    assert(err instanceof mod.StoreFullError, 'a second live paired browser past cap must throw StoreFullError');
+    const got = await store.getPairedBrowserByHash('ch1');
+    assert(got && got.id === 'browser_1' && got.label === 'Laptop', 'lookup by cookieHash returns browser');
+    got.label = 'mutated';
+    assert((await store.getPairedBrowserByHash('ch1')).label === 'Laptop', 'getPairedBrowserByHash must return a copy');
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      assert(await store.getPairedBrowserByHash(name) === null, `getPairedBrowserByHash('${name}') must be null`);
+    }
+    await store.touchPairedBrowser('browser_1', now + 5000);
+    assert((await store.getPairedBrowserByHash('ch1')).lastUsedAt === now + 5000, 'touchPairedBrowser updates lastUsedAt');
+    assert(await store.revokePairedBrowser('browser_1') === true, 'revoke known paired browser');
+    const afterRevoke = await store.getPairedBrowserByHash('ch1');
+    assert(afterRevoke && afterRevoke.revoked === true, 'revoked browser is marked revoked');
+    assert((await store.listPairedBrowsers()).some((b) => b.id === 'browser_1' && b.revoked), 'revoked browser stays listed');
+    // Revoking frees a slot under maxPairedBrowsers.
+    await store.savePairedBrowser({ id: 'browser_3', cookieHash: 'ch3', label: 'Desktop', createdAt: now, lastUsedAt: now, expiresAt: now + 60000 });
+    assert(await store.revokePairedBrowser('missing') === false, 'revoking unknown browser is false');
+  }],
 ];
 
 async function runOAuthStoreContract(makeStore, mod) {
