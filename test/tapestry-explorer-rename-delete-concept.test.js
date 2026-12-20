@@ -1790,7 +1790,8 @@ test('RS2: with safety off, the confirm card for deleting firmware\'s concept ho
       }
       const line = textNode(card, sentence);
       if (!line) { wrong.push(`${what}: the card holds CH341's second form, for a concept: ${show(sentence)}; got ${show(flat(vtext(card)))}`); return; }
-      if (flat(vtext(card)).includes(anyForm[1])) wrong.push(`${what}: not CH341's first form, which is for a node or a set`);
+      // The concept form holds the node form word for word, so look for the node form in what is left once the concept form is taken out.
+      if (flat(vtext(card)).split(sentence).join('').includes(anyForm[1])) wrong.push(`${what}: not CH341's first form, which is for a node or a set`);
       const want = boldParts(fill(forConcept, { concept: 'set' }));
       if (show(bolds(line)) !== show(want)) wrong.push(`${what}: the concept is bold in CH341, as the words file marks it: ${show(want)}; got ${show(bolds(line))}`);
       const items = visibleAll(card, (x) => x.type === 'li');
