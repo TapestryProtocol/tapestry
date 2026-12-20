@@ -23,14 +23,17 @@
  * run by their from-concept's place, then SUBSUMES, HAS_INSTANCE, PROVIDES_VALUES_FOR, then their to-concept's place; a
  * line's routes run by length, then by their keys in order, and it keeps the first ROUTE_CAP, counting the rest.
  *
- * The work and the answer are bounded (Amendment 1). An IS_A_SUPERSET_OF from a node to itself is dropped. For each
- * concept B in scope and each kind, one breadth-first walk goes up from all of B's starts at once, never into B's header
- * for HAS_INSTANCE, and never on past a stop: the stops it reaches are the far ends of B's lines. A sum from the starts
- * up counts each node's routes, up to MAX_COUNT, where no loop lies below it. Each line's routes come from a best-first
- * search down from its far ends, in the answer's order, loop or not. Where a loop lies below a far end, a depth-first
- * listing of at most LOOP_STEPS steps for each line counts its routes, exactly if it finishes and as a lower bound if
- * not. One budget of STEP_BUDGET steps covers the searches, the listings and each relationship a kept route lists, at
- * LISTED_STEP_COST each; once it is spent, a line keeps the routes it got, perhaps none.
+ * The answer and the work past the walks are bounded (Amendment 1). An IS_A_SUPERSET_OF from a node to itself is
+ * dropped. For each concept B in scope and each kind, one breadth-first walk goes up from all of B's starts at once,
+ * never into B's header for HAS_INSTANCE, and never on past a stop: the stops it reaches are the far ends of B's lines.
+ * The walks are not bounded; their cost is the concepts in scope times the sets above their starts. A sum from the
+ * starts up counts each node's routes, up to MAX_COUNT, where no loop lies below it. Each line's routes come from a
+ * best-first search down from its far ends, in the answer's order, loop or not. Where a loop lies below a far end, a
+ * depth-first listing of at most LOOP_STEPS steps for each line counts its routes, exactly if it finishes and as a lower
+ * bound if not. One budget of STEP_BUDGET steps covers the searches, the listings and each relationship a kept route
+ * lists, at LISTED_STEP_COST each, and it is shared fairly: each concept, and each line within it, keeps a floor that no
+ * concept or line before it can spend. A line lists no route its part cannot pay for, and one that keeps none has a
+ * routesLeftOut of at least 1.
  */
 
 const TYPES = Object.freeze(['SUBSUMES', 'HAS_INSTANCE', 'PROVIDES_VALUES_FOR']);
@@ -96,13 +99,23 @@ function makeHeap(less) {
   };
 }
 
-/** The read's one budget of steps. */
+/**
+ * A budget of steps. `part(steps, use)` lends `use` a budget of its own and charges back what it spent, never more than
+ * its steps, so a part that runs over takes nothing from the parts after it.
+ */
 function makeBudget(steps) {
   let left = steps;
   return {
     spend(n) { left -= n; },
     affords(n) { return left >= n; },
     get spent() { return left <= 0; },
+    get left() { return left; },
+    part(n, use) {
+      const lent = Math.max(0, n);
+      const p = makeBudget(lent);
+      use(p);
+      left -= Math.min(lent, lent - p.left);
+    },
   };
 }
 
@@ -251,6 +264,7 @@ function firstRoutes(walk, roots, want, budget, arrival) {
   };
   const heap = makeHeap(less);
   for (const root of roots) {
+    if (budget.spent) return [];
     const least = walk.dist.has(root) ? walk.dist.get(root) : Infinity;
     heap.push({ node: root, up: null, jumps: [], step: null, depth: 0, f: walk.reached.get(root), least });
     budget.spend(1);
@@ -278,6 +292,7 @@ function firstRoutes(walk, roots, want, budget, arrival) {
       const under = step.to.tapestryKey;
       const fewest = walk.dist.get(under);
       if (fewest >= entry.least && walk.loopy(under)) {
+        if (!budget.affords(entry.depth + 1)) return out;
         let met = false;
         for (let e = entry; e && !met; e = e.up) met = e.node === under;
         budget.spend(entry.depth + 1);
@@ -285,6 +300,7 @@ function firstRoutes(walk, roots, want, budget, arrival) {
       }
       heap.push({ node: under, up: entry, jumps: jumpsFrom(entry), step, depth: entry.depth + 1, f: entry.depth + 1 + fewest, least: Math.min(entry.least, fewest) });
       budget.spend(1);
+      if (budget.spent) return out;
     }
   }
   return out;
@@ -376,24 +392,29 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
     return l;
   };
 
-  // A line's routes: its direct ones first (each one step), then the search's, and its count.
-  const serve = (l, direct, walk, roots, arrival) => {
+  // A line's routes within its part `p` of the budget: its direct ones first (each one step), then, if what is left can
+  // pay for listing its shortest route, the search's and a loop's listing; its sums count its routes in any case.
+  const serve = ({ l, direct, walk, roots, arrival }, p) => {
     const kept = ordered(direct);
     l.total = sum(l.total, kept.length);
     let whole = true;
     for (const r of kept) {
       if (l.routes.length >= ROUTE_CAP) break;
-      if (!budget.affords(r.length * LISTED_STEP_COST)) { whole = false; break; }
-      budget.spend(r.length * LISTED_STEP_COST);
+      if (!p.affords(r.length * LISTED_STEP_COST)) { whole = false; break; }
+      p.spend(r.length * LISTED_STEP_COST);
       l.routes.push(r);
     }
     if (!roots.length) return;
-    if (whole && l.routes.length < ROUTE_CAP && !budget.spent) {
-      l.routes.push(...firstRoutes(walk, roots, ROUTE_CAP - l.routes.length, budget, arrival));
+    let shortest = Infinity;
+    for (const root of roots) shortest = Math.min(shortest, walk.reached.get(root) + (arrival ? 1 : 0));
+    const affords = whole && p.affords(shortest * LISTED_STEP_COST);
+    if (affords && l.routes.length < ROUTE_CAP) {
+      l.routes.push(...firstRoutes(walk, roots, ROUTE_CAP - l.routes.length, p, arrival));
     }
     const limit = { left: LOOP_STEPS };
     for (const root of roots) {
-      l.total = sum(l.total, walk.loopy(root) ? loopCount(walk, root, limit, budget).n : walk.rootCount.get(root));
+      if (!walk.loopy(root)) l.total = sum(l.total, walk.rootCount.get(root));
+      else if (affords) l.total = sum(l.total, loopCount(walk, root, limit, p).n);
     }
   };
   const farEnds = (walk, b, others) => {
@@ -409,14 +430,21 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
     return of;
   };
 
-  // Each concept B in scope in turn, so each walk is dropped once its lines are served.
-  for (const b of [...inScope].sort(byPlace)) {
+  // Each concept B in scope in turn: its lines once both its walks are made, the walks dropped once they are served.
+  // The budget is shared so that no concept or line can take what another is owed. Each concept may spend what is left
+  // less a floor kept for each concept after it, the floors half the budget in all; each of its lines may spend what is
+  // left of the concept's less a floor kept for each of its lines after it, the floors half the concept's.
+  const order = [...inScope].sort(byPlace);
+  const conceptFloor = Math.floor(STEP_BUDGET / (2 * Math.max(1, order.length)));
+  order.forEach((b, i) => {
+    const jobs = [];
+
     // SUBSUMES: up from B's supersets.
     const sups = [...new Set((supersets.get(b) || []).map((s) => s.tapestryKey))].sort(byCode);
     if (sups.length) {
       const walk = walkUp(sups, new Set(), parents, stops);
       const of = farEnds(walk, b, true);
-      for (const a of [...of.keys()].sort(byPlace)) serve(line('SUBSUMES', a, b), [], walk, of.get(a), null);
+      for (const a of [...of.keys()].sort(byPlace)) jobs.push({ l: line('SUBSUMES', a, b), direct: [], walk, roots: of.get(a), arrival: null });
     }
 
     // HAS_INSTANCE: a stop that holds B's header gives its route directly; the walk goes up from every other holder,
@@ -439,7 +467,7 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
       of = farEnds(walk, b, false);
     }
     for (const a of [...new Set([...direct.keys(), ...of.keys()])].sort(byPlace)) {
-      serve(line('HAS_INSTANCE', a, b), direct.get(a) || [], walk, of.get(a) || [], arrival);
+      jobs.push({ l: line('HAS_INSTANCE', a, b), direct: direct.get(a) || [], walk, roots: of.get(a) || [], arrival });
     }
 
     // PROVIDES_VALUES_FOR: one route for each ENUMERATES from A's superset into B's property tree or JSON Schema node.
@@ -454,9 +482,14 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
     for (const a of [...values.keys()].sort(byPlace)) {
       const l = line('PROVIDES_VALUES_FOR', a, b);
       l.props = values.get(a).props;
-      serve(l, values.get(a).routes, null, [], null);
+      jobs.push({ l, direct: values.get(a).routes, walk: null, roots: [], arrival: null });
     }
-  }
+
+    budget.part(budget.left - (order.length - 1 - i) * conceptFloor, (mine) => {
+      const lineFloor = Math.floor(mine.left / (2 * Math.max(1, jobs.length)));
+      jobs.forEach((job, j) => mine.part(mine.left - (jobs.length - 1 - j) * lineFloor, (p) => serve(job, p)));
+    });
+  });
 
   return lines
     .filter((l) => !(l.type === 'PROVIDES_VALUES_FOR' && l.from === l.to && l.props.size === 0))
@@ -467,7 +500,7 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
       to: l.to,
       properties: l.type === 'PROVIDES_VALUES_FOR' ? l.props.size : 0,
       routes: l.routes,
-      routesLeftOut: l.total >= MAX_COUNT ? MAX_COUNT : Math.max(0, l.total - l.routes.length),
+      routesLeftOut: l.total >= MAX_COUNT ? MAX_COUNT : Math.max(l.total, l.routes.length, 1) - l.routes.length,
     }));
 }
 
