@@ -3149,11 +3149,14 @@ test('N2a: a flood from one caller leaves a paired owner unaffected across /mcp,
 
 test('N2b: per-caller rate limiter groups IPv6 by /64, uses LRU eviction without a poisoned overflow bucket, checks refill rate (V13), isolates fair client eviction, and enforces safe client IP header rules (N2)', async () => {
   const limitsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/limits.js')).href);
-  // 1. IPv6 /64 grouping & extractPeerKey rightmost + normalization.
+  // 1. IPv6 /64 (default) and /48 (registration) grouping & extractPeerKey rightmost + normalization.
   assert(limitsMod.normalizeRemoteAddress('2001:0db8:0001:0002::1') === '2001:db8:1:2::/64',
     `IPv6 must normalize to /64; got ${limitsMod.normalizeRemoteAddress('2001:0db8:0001:0002::1')}`);
   assert(limitsMod.normalizeRemoteAddress('2001:db8:1:2:ffff:ffff:ffff:ffff') === '2001:db8:1:2::/64',
     'any host inside the same IPv6 /64 must map to the same caller key');
+  assert(limitsMod.normalizeRemoteAddress('2001:db8:0:1::1', { ipv6Prefix: 48 }) === '2001:db8:0::/48'
+    && limitsMod.normalizeRemoteAddress('2001:db8:0:99::1', { ipv6Prefix: 48 }) === '2001:db8:0::/48',
+    'IPv6 /48 grouping must collapse distinct /64 subnets inside one /48 to a single key');
   assert(limitsMod.normalizeRemoteAddress('::1') === '::1', '::1 stays ::1');
   assert(limitsMod.normalizeRemoteAddress('::ffff:198.51.100.9') === '198.51.100.9', 'IPv4-mapped IPv6 normalizes to IPv4');
   const multiHdrReq = new Request('https://limit.example.test/oauth/register', {
@@ -3161,8 +3164,10 @@ test('N2b: per-caller rate limiter groups IPv6 by /64, uses LRU eviction without
   });
   assert(limitsMod.extractPeerKey(multiHdrReq, '127.0.0.1', 'cf-connecting-ip') === '2001:db8:a:b::/64',
     `extractPeerKey must take rightmost entry and normalize IPv6 to /64; got ${limitsMod.extractPeerKey(multiHdrReq, '127.0.0.1', 'cf-connecting-ip')}`);
+  assert(limitsMod.extractPeerKey(multiHdrReq, '127.0.0.1', 'cf-connecting-ip', { ipv6Prefix: 48 }) === '2001:db8:a::/48',
+    `extractPeerKey with ipv6Prefix 48 must normalize IPv6 to /48; got ${limitsMod.extractPeerKey(multiHdrReq, '127.0.0.1', 'cf-connecting-ip', { ipv6Prefix: 48 })}`);
 
-  // 2. Unit tests with fake clock: per-caller isolation, IPv6 /64 flood containment, refill rate (V13), LRU eviction (NO poisoned overflow bucket).
+  // 2. Unit tests with fake clock: per-caller isolation, IPv6 flood containment, refill rate, anti-self-reset under churn.
   let now = 1_000_000;
   const lim = limitsMod.createRateLimiter({ pair: 2, register: 2, authorize: 2, consent: 2, token: 6 }, () => now, { maxCallerBuckets: 8 });
   assert(lim.take('register', 'peer:1.1.1.1').ok && lim.take('register', 'peer:1.1.1.1').ok, 'caller A uses 2 tokens');
@@ -3177,30 +3182,55 @@ test('N2b: per-caller rate limiter groups IPv6 by /64, uses LRU eviction without
   assert(lim.take('register', v6Key0).ok && lim.take('register', v6Key1).ok && !lim.take('register', v6Key2).ok,
     '3rd host in same IPv6 /64 must be rate limited');
 
-  // V13: refill rate for token=6/min is 1 token every 10,000 ms (NOT every 1,000 ms).
+  // Refill rate for token=6/min is 1 token every 10,000 ms (NOT every 1,000 ms).
   for (let i = 0; i < 6; i += 1) assert(lim.take('token', 'grant:g1', { lane: 'owner' }).ok, `drain ${i}`);
   assert(!lim.take('token', 'grant:g1', { lane: 'owner' }).ok, 'drained');
   now += 1500;
-  assert(!lim.take('token', 'grant:g1', { lane: 'owner' }).ok, '1.5s is NOT enough to refill a 6/min bucket (V13)');
+  assert(!lim.take('token', 'grant:g1', { lane: 'owner' }).ok, '1.5s is NOT enough to refill a 6/min bucket');
   now += 9000; // total +10.5s -> 1.05 tokens
   assert(lim.take('token', 'grant:g1', { lane: 'owner' }).ok, '10.5s refills one token');
 
-  // Bounded caller memory WITHOUT shared overflow lock-out: flooding 200 distinct IPv4s caps the caller table at 8,
-  // keeps active flooder throttled, never touches owner lane, AND a fresh honest caller gets ok === true immediately!
+  // LRU recency refresh: among buckets with equal remaining tokens, touching a key keeps it in the table
+  // ahead of older untouched peers when a new caller forces eviction.
+  const lruLim = limitsMod.createRateLimiter({ pair: 3, register: 3, authorize: 3, consent: 3, token: 3 }, () => now, { maxCallerBuckets: 4 });
+  assert(lruLim.take('authorize', 'peer:hot').ok, 'hot #1 (2 left)');
+  assert(lruLim.take('authorize', 'peer:cold-1').ok && lruLim.take('authorize', 'peer:cold-1').ok, 'cold-1 (1 left)');
+  assert(lruLim.take('authorize', 'peer:cold-2').ok && lruLim.take('authorize', 'peer:cold-2').ok, 'cold-2 (1 left)');
+  assert(lruLim.take('authorize', 'peer:cold-3').ok && lruLim.take('authorize', 'peer:cold-3').ok, 'cold-3 (1 left)');
+  assert(lruLim.take('authorize', 'peer:hot').ok, 'hot #2 (1 left, refreshed to MRU)');
+  assert(lruLim.take('authorize', 'peer:newcomer').ok, 'newcomer evicts cold-1, NOT recently touched peer:hot');
+  assert(lruLim.take('authorize', 'peer:hot').ok, 'hot #3 uses its last token (0 left)');
+  assert(!lruLim.take('authorize', 'peer:hot').ok, 'hot #4 must be refused (proving peer:hot was not evicted & reset)');
+
+  // Anti-self-reset: draining caller A, then churning 200 distinct decoy keys (both 1-shot AND fully drained)
+  // MUST NOT reset caller A's limit, while keeping memory bounded <= 8 and allowing a fresh honest caller!
+  assert(lim.take('register', 'peer:A').ok && lim.take('register', 'peer:A').ok && !lim.take('register', 'peer:A').ok, 'peer:A exhausted');
+  for (let i = 0; i < 200; i += 1) {
+    lim.take('register', `peer:decoy-once-${i}`);
+  }
+  assert(!lim.take('register', 'peer:A').ok, '1-shot decoy churn MUST NOT evict/reset exhausted peer:A');
   for (let i = 0; i < 200; i += 1) {
     lim.take('register', `peer:198.51.100.${i}`);
     lim.take('register', `peer:198.51.100.${i}`);
     lim.take('register', `peer:198.51.100.${i}`);
   }
-  assert(lim.stats().callerBuckets.register <= 8, `caller bucket map must stay <= cap 8 (no overflow key); got ${show(lim.stats())}`);
+  assert(lim.stats().callerBuckets.register <= 8, `caller bucket map must stay <= cap 8; got ${show(lim.stats())}`);
+  assert(!lim.take('register', 'peer:A').ok, 'fully drained decoy churn MUST STILL NOT reset exhausted peer:A');
   assert(!lim.take('register', 'peer:198.51.100.199').ok, 'most-recent flooder stays throttled');
   assert(lim.take('register', 'peer:203.0.113.7').ok, 'fresh honest caller MUST NOT be locked out by a poisoned overflow bucket');
   assert(lim.take('register', 'paired:owner-1', { lane: 'owner' }).ok, 'owner lane must survive caller-map flood');
+  // After the refill window passes, peer:A recovers cleanly.
+  now += 65_000;
+  assert(lim.take('register', 'peer:A').ok, 'peer:A must recover after the refill window passes');
 
-  // 3. HTTP integration: TAPESTRY_MCP_CLIENT_IP_HEADER separates callers and fair unused-client eviction prevents cap lock-out.
+  // 3. HTTP integration: TAPESTRY_MCP_CLIENT_IP_HEADER separates callers, IPv6 /48 groups /oauth/register,
+  //    a client opened for authorize by a paired browser is NEVER evicted by unused registration churn,
+  //    and plaintext registrant IPs are never written to disk.
   const pubOrigin = 'https://limit.example.test';
   const pubCb = 'https://claude.ai/api/mcp/auth_callback';
+  const withHdrStore = path.join(tmp('tapestry-mcp-n2b-store-'), 'mcp-oauth.json');
   const withHdr = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_OAUTH_STORE: withHdrStore,
     TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
     TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
     TAPESTRY_MCP_RATE_LIMITS: 'register=2',
@@ -3226,14 +3256,66 @@ test('N2b: per-caller rate limiter groups IPv6 by /64, uses LRU eviction without
     assert((await regVia(p1, '198.51.100.1')).status === 201, 'IP1 #1');
     assert((await regVia(p1, '198.51.100.1')).status === 201, 'IP1 #2');
     assert((await regVia(p1, '198.51.100.1')).status === 429, 'IP1 #3 limited');
-    // IP2 succeeds even while IP1 is at 429, and rotating 5 more IPs past maxClients=3 STILL lets honest caller 203.0.113.7 register 201!
-    const honest1 = await regVia(p1, '203.0.113.2', 'Honest1');
-    assert(honest1.status === 201, `IP2 unaffected by IP1; got ${honest1.status}`);
-    for (let i = 2; i <= 7; i += 1) {
-      assert((await regVia(p1, `198.51.100.${i}`, `Flood${i}`)).status === 201, `churn IP ${i} evicts oldest unused`);
+
+    // Distinct /64s inside one IPv6 /48 share ONE /oauth/register rate-limit bucket (limit 2 -> 3rd gets 429).
+    assert((await regVia(p1, '2001:db8:0:1::1', 'V6a')).status === 201, 'IPv6 /48 #1');
+    assert((await regVia(p1, '2001:db8:0:2::1', 'V6b')).status === 201, 'IPv6 /48 #2');
+    assert((await regVia(p1, '2001:db8:0:3::1', 'V6c')).status === 429, '3rd /64 in same IPv6 /48 must get 429 on /oauth/register');
+
+    // Mid-sign-in eviction protection: honest client registers from 203.0.113.7, paired browser opens authorize,
+    // then 8 distinct IPv4 addresses register past maxClients=3 -> honest client MUST NOT be evicted and token exchange MUST return 200!
+    const pubPair = await pairBrowser(withHdr, { hostHeader: 'limit.example.test', rawPort: p1 });
+    const honestReg = await regVia(p1, '203.0.113.7', 'Claude');
+    assert(honestReg.status === 201, `honest register must succeed; got ${honestReg.status}`);
+    const honestCid = JSON.parse(honestReg.body).client_id;
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    const au = authorizeUrl(pubOrigin, { clientId: honestCid, redirectUri: pubCb, verifier });
+    const consentRes = await rawHttpRequest(`http://127.0.0.1:${p1}`, `${au.pathname}${au.search}`, {
+      method: 'GET',
+      headers: { Host: 'limit.example.test', Cookie: pubPair.cookie },
+    });
+    assert(consentRes.status === 200, `paired authorize for honest client must open; got ${consentRes.status}`);
+    const pg = parseConsentPage(consentRes.body);
+    const csrfCookie = (Array.isArray(consentRes.headers['set-cookie']) ? consentRes.headers['set-cookie'][0] : (consentRes.headers['set-cookie'] || '')).split(';')[0];
+
+    for (let i = 2; i <= 9; i += 1) {
+      assert((await regVia(p1, `198.51.100.${i}`, `Flood${i}`)).status === 201, `distinct IP ${i} evicts only unprotected unused clients`);
     }
-    const honestFresh = await regVia(p1, '203.0.113.7', 'Claude');
-    assert(honestFresh.status === 201, `honest caller after unused client-cap flood MUST get 201 (never 503); got ${honestFresh.status} ${honestFresh.body}`);
+
+    // Complete owner approval + token exchange for honestCid -> must succeed 200!
+    const approveBody = JSON.stringify(pg.data.body);
+    const approveEv = signApproval(OWNER, { url: pg.data.url, body: approveBody, content: pg.data.content });
+    const approveRes = await rawHttpRequest(`http://127.0.0.1:${p1}`, '/oauth/authorize', {
+      method: 'POST',
+      headers: {
+        Host: 'limit.example.test',
+        Origin: pubOrigin,
+        'Content-Type': 'application/json',
+        Cookie: mergeCookies(pubPair.cookie, csrfCookie),
+        Authorization: nostrAuth(approveEv),
+      },
+      body: approveBody,
+    });
+    assert(approveRes.status === 200 && /code=/.test(approveRes.body), `owner approval must succeed; got ${approveRes.status} ${approveRes.body}`);
+    const code = new URL(JSON.parse(approveRes.body).redirect_to).searchParams.get('code');
+    const tokRes = await rawHttpRequest(`http://127.0.0.1:${p1}`, '/oauth/token', {
+      method: 'POST',
+      headers: { Host: 'limit.example.test', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: pubCb,
+        client_id: honestCid,
+        code_verifier: verifier,
+      }).toString(),
+    });
+    assert(tokRes.status === 200 && JSON.parse(tokRes.body).access_token,
+      `authorized client must survive distinct-IP flood and complete token exchange 200; got ${tokRes.status} ${tokRes.body}`);
+
+    // Plaintext registrant IP addresses must NOT be stored on disk in mcp-oauth.json.
+    const rawStore = fs.readFileSync(withHdrStore, 'utf8');
+    assert(!rawStore.includes('203.0.113.7') && !rawStore.includes('198.51.100.'),
+      'store file must not persist plaintext registrant IP addresses');
 
     const p2 = listeningPortOf(withoutHdr.proc);
     assert((await regVia(p2, '198.51.100.1')).status === 201, 'unset #1');

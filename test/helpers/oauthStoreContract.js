@@ -68,6 +68,30 @@ const CHECKS = [
     try { await store.saveClient({ client_id: 'c3', redirect_uris: [] }, { callerKey: 'caller-c' }); } catch (e) { err = e; }
     assert(err instanceof mod.StoreFullError, `a client past a cap full of used clients must throw StoreFullError; got ${err}`);
   }],
+  ['clients: a client opened for authorize, with pending consent, or with a live auth code is never evicted by unused churn', async (makeStore) => {
+    const store = await makeStore({ maxClients: 2 });
+    const now = NOW();
+    await store.saveClient({ client_id: 'honest', redirect_uris: [] }, { callerKey: 'caller-honest' });
+    await store.markClientAuthorized('honest', now);
+    // Churn from many distinct callers past maxClients: 'honest' must survive and authorizedAt must not leak.
+    for (let i = 0; i < 6; i += 1) {
+      await store.saveClient({ client_id: `churn-${i}`, redirect_uris: [] }, { callerKey: `caller-${i}` });
+    }
+    const got = await store.getClient('honest');
+    assert(got && got.client_id === 'honest' && got.authorizedAt === undefined && got.callerKeyHash === undefined,
+      'an authorized client must survive unused churn from distinct callers without leaking internal fields');
+
+    // A client referenced by a pending consent request or live auth code is also protected from eviction.
+    const store2 = await makeStore({ maxClients: 2 });
+    await store2.saveClient({ client_id: 'with-pending', redirect_uris: [] }, { callerKey: 'p-caller' });
+    await store2.savePending('req-1', { requestId: 'req-1', clientId: 'with-pending', expiresAt: now + 60000 });
+    await store2.saveClient({ client_id: 'with-code', redirect_uris: [] }, { callerKey: 'c-caller' });
+    await store2.saveAuthCode('code-h1', { clientId: 'with-code', expiresAt: now + 60000 });
+    let fullErr = null;
+    try { await store2.saveClient({ client_id: 'extra', redirect_uris: [] }, { callerKey: 'other' }); } catch (e) { fullErr = e; }
+    assert(fullErr && fullErr.name === 'StoreFullError', 'clients with pending consent or live auth codes must not be evicted');
+    assert(await store2.getClient('with-pending') !== null && await store2.getClient('with-code') !== null, 'protected clients remain');
+  }],
   ['clients: a registration never used expires', async (makeStore) => {
     const store = await makeStore({ maxClients: 1, unusedClientTtlMs: 30 });
     await store.saveClient({ client_id: 'old', redirect_uris: [] });
