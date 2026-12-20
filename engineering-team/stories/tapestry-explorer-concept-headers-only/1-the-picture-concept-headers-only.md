@@ -115,4 +115,4 @@ Logged at Implementation (2026-12-20). None changes a criterion or the ADR's des
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-concept-headers-only/0001-the-picture-concept-headers-only.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.md` (round 1, CHANGES_REQUESTED)
