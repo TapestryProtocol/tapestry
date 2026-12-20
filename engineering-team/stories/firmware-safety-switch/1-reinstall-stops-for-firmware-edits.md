@@ -116,4 +116,4 @@ Left to the Architect, not product questions (the design leaves them to the buil
 
 - ADR: `engineering-team/decisions/firmware-safety-switch/0001-reinstall-stops-for-firmware-edits.md`
 - Test plan: `engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md`
