@@ -23,6 +23,7 @@ const S = require('./_sets');
 const X = require('./_elements');
 const N = require('./_nodes');
 const M = require('./_memberships');
+const FS = require('./_firmwareSafety');
 
 const RULE = 'node-has-a-concept';
 const PROPERTY = 'tapestryOwnSections';
@@ -122,7 +123,8 @@ module.exports = {
 
     // 6. Whose claim it is, and the concepts the call didn't name (Decision 10's checks, in order).
     const made = await M.firmwareMembership(read, { facts, ways, left: judged });
-    if (made) throw refusal(M.FIRMWARE_MEMBERSHIP.code, M.say.firmwareMembership(facts, made), { input: 'node' });
+    // Firmware's lock follows the owner's firmware safety switch (ADR firmware-safety-switch/0002 § 2).
+    if (made && FS.firmwareLocked()) throw refusal(M.FIRMWARE_MEMBERSHIP.code, M.say.firmwareMembership(facts, made), { input: 'node' });
     const tags = await M.tagsOf(read, key);
     const claim = M.authorClaim({ facts, tags, ways, left: judged });
     if (claim) throw refusal(M.AUTHOR_CLAIM.code, M.say.authorClaim(facts, claim), { input: 'node', author: claim.author });

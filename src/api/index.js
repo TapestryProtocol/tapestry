@@ -667,6 +667,12 @@ async function register(app) {
     // The owner's switch (publish-switch ADR 0001 § 2): owner-only in the route table.
     app.put('/api/publish-policy', publishPolicyApi.handlePutPublishPolicy);
 
+    // ── The owner's firmware safety switch (firmware-safety-switch ADR 0002 § 1) ──
+    // GET is an owner read, PUT owner-only, in the route table.
+    const firmwareSafetyApi = require('./firmware-safety');
+    app.get('/api/firmware-safety', firmwareSafetyApi.handleGetFirmwareSafety);
+    app.put('/api/firmware-safety', firmwareSafetyApi.handlePutFirmwareSafety);
+
     // ── Tapestry Property API ──
     const { registerPropertyRoutes } = require('./property');
     registerPropertyRoutes(app);

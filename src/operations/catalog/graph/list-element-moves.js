@@ -26,6 +26,7 @@ const F = require('./_fields');
 const S = require('./_sets');
 const X = require('./_elements');
 const M = require('./_memberships');
+const FS = require('./_firmwareSafety');
 const { types } = require('./_walk');
 const { setsWalk, nameOrder } = require('./_conceptParts');
 const { wordOf, UNKNOWN_NODE } = require('./_word');
@@ -132,6 +133,8 @@ module.exports = {
     };
     const tags = await M.tagsOf(read, key);
     const T = types();
+    // move-element's firmware lock follows the owner's firmware safety switch (ADR firmware-safety-switch/0002 § 4).
+    const firmwareLocked = FS.firmwareLocked();
 
     const concepts = [];
     for (const c of word.concepts) {
@@ -149,7 +152,7 @@ module.exports = {
         if (await propertiesSet(from)) { row('properties-set'); continue; }
         const ways = (await M.waysIn(read, { anchor: from, node: key })).filter((w) => w.from === from);
         if (!ways.length) continue;
-        if (await M.firmwareMembership(read, { facts, ways, left: [] })) { row('firmware-membership'); continue; }
+        if (firmwareLocked && await M.firmwareMembership(read, { facts, ways, left: [] })) { row('firmware-membership'); continue; }
         const claim = M.authorClaim({ facts, tags, ways, left: [] });
         if (claim) { row('author-claim', text(claim.author)); continue; }
 
