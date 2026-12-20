@@ -117,10 +117,15 @@
  *   PS-P1 with safety off, relationship type shows "Add a property" and alias's "Change" and "Delete", for the owner and
  *        an admin, with no CH335, no lock line and no line under the caption
  *   PS-P2 the owner's "Open firmware safety" (CH330) after CH335 calls the context's openSwitch once, and sends nothing
+ *   PS-P3 relationship type's add form and alias's change card, each opened with safety off and typed into, stay open
+ *        with what was typed when safety comes back on (locked, version 2), and nothing is sent; alias's confirm card
+ *        still follows its control and closes (ADR § 4, "An open form is never closed by a change"; guide decision 54)
  *
  * EXPECTED NOW (pre-implementation): PP2 fails at its firmware rows, PS-P1 and PS-P2 at once, each at the missing
  * FirmwareSafetyContext.jsx, which a case that passes a safety value loads. PP2's other three concepts pass before
- * its firmware rows run. Every other case passes, run with no safety value.
+ * its firmware rows run. Every other case passes, run with no safety value. PS-P3, added after PS-P1 and PS-P2 were
+ * built, fails at the add form and the change card: PropertiesTable draws them only while the writer's controls show,
+ * so they close as safety comes back on. Its confirm-card half passes now and stays a guard.
  */
 
 const fs = require('fs');
@@ -903,6 +908,14 @@ function loadSafety(env) {
 function spy() { const f = (...args) => { f.calls.push(args); }; f.calls = []; return f; }
 /** "Unlocked" in the plan: safety read off, for this role. */
 const unlocked = (role, more = {}) => ({ locked: false, on: false, role, ...more });
+/** Give the safety context a new value, { ...DEFAULT_SAFETY, ...next }, as the provider's state changes, and let the page
+ *  draw again. The renderer keeps every hook by its place, so the page stays mounted, as under ExplorerPage. */
+async function resafe(p, next) {
+  assert(typeof p.setSafety === 'function', 'the case passed a safety value, so the stand-in can give it a new one');
+  p.setSafety(next);
+  await calm(p);
+  return p.env.tree;
+}
 async function calm(p) {
   await p.env.settle();
   await new Promise((r) => setTimeout(r, 2));
@@ -2171,6 +2184,48 @@ test('PS-P2: the owner\'s "Open firmware safety" (CH330) after CH335 calls the s
     assert(openSwitch.calls.length === 1, `PS-P2: pressing CH330 calls openSwitch() once (${SAFETY_ADR} § 6: "CH330 is a text control that calls openSwitch()"; story AC-9); got ${openSwitch.calls.length}`);
     assert(!p.f.calls.some((x) => x.method !== 'GET'), `PS-P2: the press sends nothing; got ${show(p.f.calls.filter((x) => x.method !== 'GET').map((x) => x.op))}`);
   });
+});
+
+test('PS-P3: relationship type\'s add form and alias\'s change card, opened with safety off and typed into, stay open with what was typed when safety comes back on; the confirm card follows its control', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const relocked = { role: 'owner', version: 2 };
+  // The add form.
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    p.concept = rel;
+    await openAdd(p, 'PS-P3 (add)');
+    await type(p, nameInput(addFormOf(p.env.tree, rel)), 'symbol');
+    assert(nameInput(addFormOf(p.env.tree, rel)).props.value === 'symbol', 'PS-P3 (add): Name takes the typing (the path under test ran)');
+    await resafe(p, relocked);
+    const form = addFormOf(p.env.tree, rel);
+    if (!form) wrong.push(`add: the form titled "${said(W().CH166, { concept: rel })}" (CH166) stays open when safety comes back on`);
+    else if (!nameInput(form) || nameInput(form).props.value !== 'symbol') wrong.push(`add: Name keeps what was typed, symbol; got ${show(nameInput(form) && nameInput(form).props.value)}`);
+    if (p.f.calls.some((x) => x.method !== 'GET')) wrong.push('add: nothing is sent');
+  });
+  // alias's change card.
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const b = changeControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P3 (change): alias's row holds "${fill(W().CH195[0], { property: 'alias' })}" (CH195) with safety off`);
+    await press(p, b, `"${changeName('alias', rel)}"`);
+    assert(changeCardOf(p.env.tree, 'alias'), `PS-P3 (change): the press opens the card titled "${said(W().CH176, { property: 'alias' })}" (CH176)`);
+    await type(p, descInput(changeCardOf(p.env.tree, 'alias')), 'Another name for it.');
+    await resafe(p, relocked);
+    const card = changeCardOf(p.env.tree, 'alias');
+    if (!card) wrong.push(`change: the card titled "${said(W().CH176, { property: 'alias' })}" (CH176) stays open when safety comes back on`);
+    else if (!descInput(card) || descInput(card).props.value !== 'Another name for it.') wrong.push(`change: Description keeps what was typed; got ${show(descInput(card) && descInput(card).props.value)}`);
+    if (p.f.calls.some((x) => x.method !== 'GET')) wrong.push('change: nothing is sent');
+  });
+  // alias's confirm card follows its control, as a word's does (ADR § 4, useDeleteWord).
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const b = deleteControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P3 (delete): alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" (CH161) with safety off`);
+    await press(p, b, `"${deleteName('alias', rel)}"`);
+    assert(confirmCardOf(p.env.tree, 'alias'), `PS-P3 (delete): the press opens the confirm card titled "${said(W().CH55, { name: 'alias' })}" (CH55)`);
+    await resafe(p, relocked);
+    if (confirmCardOf(p.env.tree, 'alias')) wrong.push('delete: the confirm card closes with its control when safety comes back on');
+    if (calls(p, 'remove').length) wrong.push('delete: nothing is deleted');
+  });
+  assert(wrong.length === 0, `PS-P3 (story AC-5; ${SAFETY_ADR} § 4, "An open form is never closed by a change"; guide decision 54): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

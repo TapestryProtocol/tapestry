@@ -111,10 +111,14 @@
  *        concept bold, after the list and before CH58; a dry run answering firmware: false holds no CH341
  *   RS3  set's page rendered locked, then with locked false and version 1: the two controls appear in place, and no
  *        second list-concepts read is sent
+ *   RS4  set's rename form, opened with safety off and typed into, stays open with what was typed when safety comes
+ *        back on (locked, version 2); the title row loses its controls, and nothing is sent (ADR § 4, "An open form is
+ *        never closed by a change"; guide decision 54)
  *
  * EXPECTED NOW (pre-implementation): RS1 to RS3 fail at the missing FirmwareSafetyContext.jsx, which a case that passes
  * a safety value loads. RS1's first half, set with no safety value, holds now, as RD2 does. Every RD case passes, run
- * with no safety value.
+ * with no safety value. RS4, added after RS1 to RS3 were built, fails at the form: ConceptHead draws the rename form
+ * only while the title row shows "Rename set", so the form closes as safety comes back on.
  */
 
 const fs = require('fs');
@@ -1818,6 +1822,25 @@ test('RS3: firmware\'s concept rendered locked, then with locked false and versi
     if (!visibleAll(p.env.tree, (x) => x.type === 'h1' && flat(vtext(x)) === 'set').length) wrong.push('the page stays drawn, with no reading state');
     if (writes(p).length) wrong.push(`no write; got ${show(writes(p).map((c) => c.op))}`);
     assert(wrong.length === 0, `RS3 (story AC-5; ${SAFETY_ADR} § 1, the context's locked and version, and § 3): ${wrong.join('; ')}`);
+  });
+});
+
+test('RS4: set\'s rename form, opened with safety off and typed into, stays open with what was typed when safety comes back on', async () => {
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const wrong = [];
+    await openRename(p, 'set', 'RS4');
+    await type(p, nameInput(p), 'collection');
+    await type(p, pluralInput(p), 'collections');
+    assert(nameInput(p) && nameInput(p).props.value === 'collection', `RS4: Name takes the typing (the path under test ran); got ${show(nameInput(p) && nameInput(p).props.value)}`);
+    await resafe(p, { role: 'owner', version: 2 });
+    if (!renameForm(p.env.tree)) wrong.push('the rename form stays open when safety comes back on');
+    else {
+      if (!nameInput(p) || nameInput(p).props.value !== 'collection') wrong.push(`Name keeps what was typed, collection; got ${show(nameInput(p) && nameInput(p).props.value)}`);
+      if (!pluralInput(p) || pluralInput(p).props.value !== 'collections') wrong.push(`Plural keeps what was typed, collections; got ${show(pluralInput(p) && pluralInput(p).props.value)}`);
+    }
+    if (headControls(p.env.tree).length) wrong.push(`the title row loses its controls, as for firmware's concept with safety on (guide, "With safety off", P5); got ${show(headControls(p.env.tree))}`);
+    if (writes(p).length) wrong.push(`nothing is sent; got ${show(writes(p).map((c) => c.op))}`);
+    assert(wrong.length === 0, `RS4 (story AC-5; ${SAFETY_ADR} § 4, "An open form is never closed by a change"; guide decision 54): ${wrong.join('; ')}`);
   });
 });
 
