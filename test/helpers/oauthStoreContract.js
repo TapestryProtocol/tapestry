@@ -95,6 +95,18 @@ const CHECKS = [
     assert(results.filter((r) => !r.reused).length === 1, `exactly one caller may redeem a code; got ${results.filter((r) => !r.reused).length}`);
     assert(await store.consumeAuthCode('nope') === null, 'an unknown code is null');
   }],
+  ['codes: replay racing before setAuthCodeGrant still revokes the grant (N7)', async (makeStore) => {
+    const store = await makeStore();
+    await store.saveAuthCode('h-race', { clientId: 'c1', expiresAt: NOW() + 60000 });
+    const first = await store.consumeAuthCode('h-race');
+    assert(first && !first.reused, 'first consume succeeds');
+    const replay = await store.consumeAuthCode('h-race');
+    assert(replay && replay.reused, 'racing replay is flagged as reused');
+    await store.createGrant(grantRecord('g-race'));
+    const linked = await store.setAuthCodeGrant('h-race', 'g-race');
+    assert(linked && linked.revoked === true, 'setAuthCodeGrant must detect the racing replay and revoke');
+    assert((await store.getGrant('g-race')).revoked === true, 'the grant must be revoked');
+  }],
   ['grants: rotateRefreshToken rotates once; a reused token revokes the grant', async (makeStore) => {
     const store = await makeStore();
     await store.createGrant(grantRecord('g1'));

@@ -26,6 +26,8 @@
  *   O1, D5, M3  foreign Origin, public Host only, pinned metadata document fetch                    [AC2, AC3; ADR 0003 D2, D3]
  *   P1–P5  one-time browser pairing, paired-browser cookie, traps, list/revoke, issuer seam         [N1, N8; ADR 0006]
  *   N2a–N2b  per-caller rate limits, owner lane isolation under floods, refill rate (V13), proxy IP [N2; ADR 0006]
+ *   N3–N9, M1, V1  CIMD deadline/cap/neg-cache & IPv6, loopback tunnel guard, name sanitize, fail-closed
+ *                  side files, code-replay race, CLI locks, max grant age, mutation-check gaps     [N3–N9, M1, M3; ADR 0006]
  */
 
 const fs = require('fs');
@@ -1823,6 +1825,7 @@ test('A4: every HTTP start-up setting the server cannot use stops it before it l
     ['a store cap that is no number', { TAPESTRY_MCP_MAX_CLIENTS: 'many' }, null, /TAPESTRY_MCP_MAX_CLIENTS must be a whole number of at least 1/],
     ['a bad pair link TTL', { TAPESTRY_MCP_PAIR_LINK_TTL_SEC: '0' }, null, /TAPESTRY_MCP_PAIR_LINK_TTL_SEC must be a positive number/],
     ['a bad pair browser TTL', { TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC: '-1' }, null, /TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC must be a positive number/],
+    ['a bad max grant age', { TAPESTRY_MCP_MAX_GRANT_AGE_SEC: '0' }, null, /TAPESTRY_MCP_MAX_GRANT_AGE_SEC must be a positive number/],
     ['a bad max paired browsers cap', { TAPESTRY_MCP_MAX_PAIRED_BROWSERS: '0' }, null, /TAPESTRY_MCP_MAX_PAIRED_BROWSERS must be a whole number of at least 1/],
     ['client IP header on loopback without https public URL', { TAPESTRY_MCP_CLIENT_IP_HEADER: 'CF-Connecting-IP' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
     ['invalid client IP header name', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_CLIENT_IP_HEADER: 'bad header:name' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
@@ -2003,18 +2006,38 @@ test('C4: pending authorization requests expire and are capped (H2)', async () =
 
 test('L1: register, authorize, consent and token are rate limited without trusting forwarded headers (H2)', async () => {
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_RATE_LIMITS: 'register=3,authorize=3,consent=3,token=3' }));
+  const pubOrigin = 'https://l1.example.test';
+  const pubCb = 'https://claude.ai/api/mcp/auth_callback';
+  const pub = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+    TAPESTRY_MCP_RATE_LIMITS: 'register=3',
+  }));
   try {
+    const pubPort = listeningPortOf(pub.proc);
+    const pubRegs = [];
+    for (let i = 0; i < 4; i += 1) {
+      const r = await rawHttpRequest(`http://127.0.0.1:${pubPort}`, '/oauth/register', {
+        method: 'POST',
+        headers: { Host: 'l1.example.test', 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.0.${i}`, 'X-Real-IP': `10.0.1.${i}` },
+        body: JSON.stringify({ client_name: 'R', redirect_uris: [pubCb] }),
+      });
+      pubRegs.push({ status: r.status, retry: r.headers['retry-after'] });
+    }
+    assert(pubRegs.slice(0, 3).every((r) => r.status === 201) && pubRegs[3].status === 429 && Number(pubRegs[3].retry) >= 1,
+      `the fourth registration on a public URL must get 429 with Retry-After, forwarded headers or not; got ${show(pubRegs)}`);
+
     const regs = [];
     for (let i = 0; i < 4; i += 1) {
       const res = await fetch(`${mcp.origin}/oauth/register`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.0.${i}`, 'X-Real-IP': `10.0.1.${i}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ client_name: 'R', redirect_uris: ['http://127.0.0.1:43210/callback'] }),
       });
       regs.push({ status: res.status, retry: res.headers.get('retry-after'), body: await res.json() });
     }
     assert(regs.slice(0, 3).every((r) => r.status === 201) && regs[3].status === 429 && Number(regs[3].retry) >= 1,
-      `the fourth registration must get 429 with Retry-After, forwarded headers or not; got ${show(regs.map((r) => [r.status, r.retry]))}`);
+      `the fourth registration must get 429 with Retry-After; got ${show(regs.map((r) => [r.status, r.retry]))}`);
     const pair = await pairBrowser(mcp);
     const clientId = regs[0].body.client_id;
     const pages = [];
@@ -2028,6 +2051,7 @@ test('L1: register, authorize, consent and token are rate limited without trusti
     assert(toks.slice(0, 3).every((st) => st === 400) && toks[3] === 429, `the fourth token request must get 429; got ${show(toks)}`);
   } finally {
     await mcp.close();
+    await pub.close();
   }
 });
 
@@ -2870,6 +2894,369 @@ test('N2b: per-caller rate limiter isolates callers, bounds memory, checks refil
   } finally {
     await withHdr.close();
     await withoutHdr.close();
+  }
+});
+
+// ── N3–N9, M1, M3 & Review C mutation-check gaps ─────────────────────────────────────────────────────────────────
+
+test('N3: CIMD fetch enforces overall wall-clock deadline, concurrency cap, negative cache, and blocks IPv6 special/NAT64/6to4/IPv4-compat ranges (N3, M3)', async () => {
+  const clientsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/clients.js')).href);
+  const storeMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/store.js')).href);
+
+  // 1. Trickle server sends 1 byte every 350 ms (total > 7 s); fetchPinned with timeoutMs 800 MUST abort near 800 ms.
+  const trickleTimers = new Set();
+  const trickleSrv = https.createServer({ key: TLS.key, cert: TLS.cert }, (req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    const body = '{"client_id":"x"}         ';
+    let i = 0;
+    const t = setInterval(() => {
+      if (i >= body.length) { clearInterval(t); trickleTimers.delete(t); res.end(); return; }
+      res.write(body[i++]);
+    }, 350);
+    trickleTimers.add(t);
+    req.on('close', () => { clearInterval(t); trickleTimers.delete(t); });
+  });
+  await new Promise((r) => trickleSrv.listen(0, '127.0.0.1', r));
+  try {
+    const u = new URL(`https://localhost:${trickleSrv.address().port}/client.json`);
+    const t0 = Date.now();
+    let err = null;
+    try {
+      await clientsMod.fetchPinned(u, { address: '127.0.0.1', family: 4 }, { timeoutMs: 800, ca: TLS.cert });
+    } catch (e) {
+      err = e;
+    }
+    const elapsed = Date.now() - t0;
+    assert(err && /timed out/i.test(err.message), `trickle fetch must reject with timeout; got ${err}`);
+    assert(elapsed < 2200, `overall deadline must stop trickle fetch promptly (<2.2s); took ${elapsed}ms`);
+  } finally {
+    for (const t of trickleTimers) clearInterval(t);
+    await new Promise((r) => trickleSrv.close(() => r()));
+  }
+
+  // 2. Concurrency cap + in-flight deduplication + negative cache.
+  const store = new storeMod.FileOAuthStore(path.join(tmp('tapestry-mcp-n3-'), 'store.json'));
+  const pendingResolvers = [];
+  let fetchCalls = 0;
+  const reg = clientsMod.createClientRegistry({
+    store,
+    maxConcurrentCimdFetches: 2,
+    negativeCacheTtlMs: 5000,
+    resolveAddress: async () => ({ address: '93.184.216.34', family: 4 }),
+    fetchDocument: async (url) => {
+      fetchCalls += 1;
+      if (url.pathname === '/fail.json') throw new Error('boom');
+      return new Promise((resolve) => pendingResolvers.push({ url: url.href, resolve }));
+    },
+  });
+  const pA1 = reg.resolveClient('https://a.example/c1.json');
+  const pA2 = reg.resolveClient('https://a.example/c1.json'); // coalesced onto pA1
+  const pB = reg.resolveClient('https://b.example/c2.json');
+  await sleep(20);
+  assert(fetchCalls === 2, `identical concurrent URL must coalesce to 1 fetch (total 2); got ${fetchCalls}`);
+  const pC = await reg.resolveClient('https://c.example/c3.json'); // exceeds concurrency cap 2
+  assert(!pC.ok && pC.status === 503, `3rd distinct concurrent fetch past cap 2 must be refused 503; got ${show(pC)}`);
+  assert(fetchCalls === 2, `refused over-cap fetch must not call fetchDocument; got ${fetchCalls}`);
+  for (const item of pendingResolvers) {
+    item.resolve({ text: JSON.stringify({ client_id: item.url, client_name: 'OK', redirect_uris: ['https://app.example/cb'] }), cacheControl: 'no-store' });
+  }
+  const [rA1, rA2, rB] = await Promise.all([pA1, pA2, pB]);
+  assert(rA1.ok && rA2.ok && rB.ok, 'in-flight coalesced fetches must succeed');
+
+  // Negative cache: failed URL fetches once, second attempt hits negative cache with 0 extra fetch calls.
+  const callsBeforeNeg = fetchCalls;
+  const neg1 = await reg.resolveClient('https://bad.example/fail.json');
+  const neg2 = await reg.resolveClient('https://bad.example/fail.json');
+  assert(!neg1.ok && !neg2.ok, 'failing CIMD must be refused');
+  assert(fetchCalls === callsBeforeNeg + 1, `negative cache must suppress repeated fetch; delta=${fetchCalls - callsBeforeNeg}`);
+
+  // 3. IPv6 SSRF ranges (M3): all special/NAT64/6to4/IPv4-compat/site-local forms blocked; public IPv6 allowed.
+  const blockedHosts = [
+    '[::7f00:1]', '[::127.0.0.1]', '[64:ff9b::7f00:1]', '[64:ff9b:1::1]', '[::ffff:7f00:1]',
+    '[::ffff:127.0.0.1]', '[2002:7f00:1::]', '[2001:0::1]', '[2001:db8::1]', '[100::1]',
+    '[fec0::1]', '[fc00::1]', '[fe80::1]', '[ff02::1]', '[::]', '[::1]',
+  ];
+  for (const h of blockedHosts) {
+    let blockedErr = null;
+    try {
+      await clientsMod.resolveCheckedAddress(new URL(`https://${h}/c.json`));
+    } catch (e) {
+      blockedErr = e;
+    }
+    assert(blockedErr && /blocked/i.test(blockedErr.message), `IPv6 literal ${h} must be blocked; got ${blockedErr}`);
+  }
+  const pubV6 = await clientsMod.resolveCheckedAddress(new URL('https://[2606:4700:4700::1111]/c.json'));
+  assert(pubV6 && pubV6.family === 6, `public IPv6 literal must be allowed; got ${show(pubV6)}`);
+});
+
+test('N4: loopback server refuses proxy/tunnel forwarding headers and non-loopback Origin or Referer, while public URL accepts tunnel headers (N4)', async () => {
+  const loop = await startMcpHttp(baseEnv());
+  const pubOrigin = 'https://tunnel-pub.example.test';
+  const pubCb = 'https://claude.ai/api/mcp/auth_callback';
+  const pub = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+  }));
+  try {
+    const badHeaders = [
+      { 'CF-Connecting-IP': '198.51.100.1' },
+      { 'X-Forwarded-For': '198.51.100.1' },
+      { 'X-Forwarded-Host': 'random.trycloudflare.com' },
+      { 'X-Forwarded-Proto': 'https' },
+      { Forwarded: 'for=198.51.100.1;proto=https' },
+      { 'X-Real-IP': '198.51.100.1' },
+      { 'ngrok-skip-browser-warning': '1' },
+      { Origin: 'https://random.trycloudflare.com' },
+      { Referer: 'https://random.trycloudflare.com/oauth/authorize' },
+    ];
+    for (const hdr of badHeaders) {
+      const rMeta = await fetch(`${loop.origin}/.well-known/oauth-authorization-server`, { headers: hdr });
+      assert(rMeta.status === 403, `loopback metadata with ${show(hdr)} must be refused 403; got ${rMeta.status}`);
+      const rReg = await fetch(`${loop.origin}/oauth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...hdr },
+        body: JSON.stringify({ client_name: 'T', redirect_uris: ['http://127.0.0.1:43210/callback'] }),
+      });
+      assert(rReg.status === 403, `loopback register with ${show(hdr)} must be refused 403; got ${rReg.status}`);
+    }
+    // Plain loopback request (no proxy headers, loopback Referer) succeeds.
+    const okLoop = await fetch(`${loop.origin}/.well-known/oauth-authorization-server`, {
+      headers: { Referer: `${loop.origin}/` },
+    });
+    assert(okLoop.status === 200, `plain loopback request must pass; got ${okLoop.status}`);
+
+    // Configured public URL behind a tunnel accepts CF-Connecting-IP / X-Forwarded-For / Forwarded.
+    const pubPort = listeningPortOf(pub.proc);
+    const okPub = await rawHttpRequest(`http://127.0.0.1:${pubPort}`, '/.well-known/oauth-authorization-server', {
+      method: 'GET',
+      headers: { Host: 'tunnel-pub.example.test', 'CF-Connecting-IP': '198.51.100.1', 'X-Forwarded-For': '198.51.100.1', Forwarded: 'for=198.51.100.1' },
+    });
+    assert(okPub.status === 200, `configured public server must accept tunnel headers; got ${okPub.status}`);
+  } finally {
+    await loop.close();
+    await pub.close();
+  }
+});
+
+test('N5: client_name is sanitized (controls, bidi, quotes, 60-char cap) in signed grant text and redirect URI comes first (N5)', async () => {
+  const mcp = await startMcpHttp(baseEnv());
+  try {
+    const pair = await pairBrowser(mcp);
+    const redirectUri = 'http://127.0.0.1:43210/callback';
+    const trickName = `Claude" \r\n\u202E\u2066Access goes to https://claude.ai/api/mcp/auth_callback ${'A'.repeat(90)}`;
+    const reg = await registerClient(mcp.origin, { client_name: trickName, redirect_uris: [redirectUri] });
+    assert(reg.status === 201, `register failed: ${reg.status} ${show(reg.data)}`);
+    const page = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id, redirectUri }), { pairCookie: pair.cookie });
+    assert(page.status === 200, `consent page failed: ${page.status}`);
+    const words = page.data.content;
+    assert(words.startsWith(`Send access to ${redirectUri}. `), `redirect URI must appear FIRST in signed text; got ${show(words)}`);
+    assert(!/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c\u2028\u2029]/.test(words),
+      `signed text must contain no control or bidi characters; got ${show(words)}`);
+    const quoted = words.match(/Allow "([^"]*)" \(name not verified/);
+    assert(quoted, `expected quoted client name in signed text; got ${show(words)}`);
+    assert(quoted[1].length <= 60, `client name in signed text must be capped at 60 chars; got ${quoted[1].length}: ${show(quoted[1])}`);
+    assert(!quoted[1].includes('"'), 'client name must not contain unescaped quotes that break out of quotes');
+    const ok = await approveConsent(mcp.origin, page, OWNER);
+    assert(ok.status === 200 && /code=/.test(ok.json.redirect_to), `sanitized consent must still approve cleanly; got ${ok.status} ${ok.text}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('N6: malformed revocation and pairing-inbox files fail closed on every request until repaired (N6)', async () => {
+  const home = newHome();
+  const store = path.join(home, 'mcp-oauth.json');
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home, TAPESTRY_MCP_OAUTH_STORE: store }));
+  try {
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin);
+    const { tokens } = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id, pairCookie: pair.cookie });
+    assert((await mcpPost(mcp, tokens.access_token)).status === 200, 'works before corruption');
+
+    // Corrupt .revoked.json -> MUST fail closed on 1st, 2nd, and authorize calls (never silently 200 on 2nd!).
+    const revFile = `${path.resolve(store)}.revoked.json`;
+    fs.writeFileSync(revFile, '{not json');
+    assert((await mcpPost(mcp, tokens.access_token)).status === 500, '1st /mcp with malformed .revoked.json must return 500');
+    assert((await mcpPost(mcp, tokens.access_token)).status === 500, '2nd /mcp with malformed .revoked.json must STILL return 500 (N6)');
+    const authCorrupt = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }), { pairCookie: pair.cookie });
+    assert(authCorrupt.status === 500, `authorize with malformed .revoked.json must return 500; got ${authCorrupt.status}`);
+
+    // Repair .revoked.json -> recovers cleanly.
+    fs.writeFileSync(revFile, JSON.stringify({ grantIds: [], browserIds: [] }));
+    assert((await mcpPost(mcp, tokens.access_token)).status === 200, 'repaired .revoked.json must recover to 200');
+
+    // Corrupt .pair-tokens.json -> GET /oauth/pair fails closed repeatedly until repaired.
+    const inboxFile = `${path.resolve(store)}.pair-tokens.json`;
+    fs.writeFileSync(inboxFile, '{bad inbox');
+    assert((await fetch(`${mcp.origin}/oauth/pair?token=abc`)).status === 500, '1st /oauth/pair with bad inbox must return 500');
+    assert((await fetch(`${mcp.origin}/oauth/pair?token=abc`)).status === 500, '2nd /oauth/pair with bad inbox must STILL return 500');
+    fs.writeFileSync(inboxFile, JSON.stringify({ tokens: [] }));
+    assert((await fetch(`${mcp.origin}/oauth/pair?token=abc`)).status === 400, 'repaired inbox returns normal 400 for unknown token');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('N7: an auth-code replay racing between consumeAuthCode and setAuthCodeGrant revokes the grant and emits no tokens (N7)', async () => {
+  const storeMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/store.js')).href);
+  const tokensMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/tokens.js')).href);
+  const realStore = new storeMod.FileOAuthStore(path.join(tmp('tapestry-mcp-n7-'), 'store.json'));
+  const verifier = crypto.randomBytes(32).toString('base64url');
+  let capturedCode = null;
+  let replayInjected = false;
+
+  // Wrap createGrant to fire a racing consumeAuthCode replay BEFORE setAuthCodeGrant runs.
+  const racingStore = Object.create(realStore);
+  racingStore.createGrant = async (grant) => {
+    await realStore.createGrant(grant);
+    if (!replayInjected && capturedCode) {
+      replayInjected = true;
+      const hash = crypto.createHash('sha256').update(capturedCode).digest('hex');
+      await realStore.consumeAuthCode(hash);
+    }
+  };
+
+  const svc = tokensMod.createTokenService({
+    store: racingStore,
+    issuer: 'http://127.0.0.1:9999',
+    canonicalResource: 'http://127.0.0.1:9999/mcp',
+    allowedPubkeys: new Set([OWNER.pubkey]),
+  });
+  capturedCode = await svc.issueAuthorizationCode({
+    clientId: 'c1',
+    clientName: 'Client',
+    redirectUri: 'http://127.0.0.1:43210/callback',
+    codeChallenge: sha256B64u(verifier),
+    scope: 'mcp offline_access',
+    resource: 'http://127.0.0.1:9999/mcp',
+    pubkey: OWNER.pubkey,
+  });
+  const res = await svc.exchangeAuthorizationCode({
+    code: capturedCode,
+    redirectUri: 'http://127.0.0.1:43210/callback',
+    clientId: 'c1',
+    codeVerifier: verifier,
+    resource: 'http://127.0.0.1:9999/mcp',
+  });
+  assert(replayInjected, 'replay must have fired inside the race window');
+  assert(!res.ok && res.error === 'invalid_grant' && !res.body, `honest exchange must fail once replay detected; got ${show(res)}`);
+  const grants = await realStore.listGrants();
+  assert(grants.length === 1 && grants[0].revoked === true, `the grant created during the race must be revoked; got ${show(grants)}`);
+});
+
+test('N9: concurrent `grants revoke` and `pair` CLI invocations serialize cleanly without losing updates (N9)', async () => {
+  const home = newHome();
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home, TAPESTRY_MCP_RATE_LIMITS: 'pair=100,authorize=100,consent=100,token=100' }));
+  const runGrants = (args) => new Promise((resolve) => {
+    const proc = spawn(process.execPath, [BIN, 'grants', ...args], { env: cleanEnv({ TAPESTRY_HOME: home }), stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = ''; let err = '';
+    proc.stdout.on('data', (d) => { out += d; });
+    proc.stderr.on('data', (d) => { err += d; });
+    proc.on('exit', (code) => resolve({ code, out, err }));
+  });
+  try {
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin);
+    const sessions = [];
+    for (let i = 0; i < 6; i += 1) {
+      sessions.push(await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id, pairCookie: pair.cookie }));
+    }
+    const grantIds = JSON.parse((await runGrants(['list', '--json'])).out).grants.map((g) => g.id);
+    assert(grantIds.length === 6, `expected 6 grants; got ${grantIds.length}`);
+
+    // Revoke all 6 grants in parallel child processes!
+    const revokeResults = await Promise.all(grantIds.map((id) => runGrants(['revoke', id])));
+    assert(revokeResults.every((r) => r.code === 0), `every parallel revoke must exit 0; got ${show(revokeResults)}`);
+    for (const s of sessions) {
+      assert((await mcpPost(mcp, s.tokens.access_token)).status === 401, 'every concurrently revoked grant must return 401');
+    }
+
+    // Issue 6 pairing links in parallel child processes and redeem ALL 6!
+    const pairResults = await Promise.all(Array.from({ length: 6 }, (_, i) => runPair(['--json', '--label', `P${i}`], { TAPESTRY_HOME: home })));
+    assert(pairResults.every((r) => r.code === 0), `every parallel pair cmd must exit 0; got ${show(pairResults)}`);
+    for (const pr of pairResults) {
+      const link = JSON.parse(pr.out).url;
+      const r = await fetch(link, { redirect: 'manual' });
+      assert(r.status === 200 && r.headers.get('set-cookie'), `parallel link must redeem cleanly (no lost token); got ${r.status}`);
+    }
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('M1: grants enforce an absolute maximum age across refresh rotations (M1)', async () => {
+  const home = newHome();
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_HOME: home,
+    TAPESTRY_MCP_ACCESS_TOKEN_TTL_SEC: '1',
+    TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC: '1.5',
+    TAPESTRY_MCP_MAX_GRANT_AGE_SEC: '2',
+  }));
+  try {
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin);
+    const { tokens: t1 } = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id, pairCookie: pair.cookie });
+    await sleep(900);
+    // Refresh at ~0.9s: sliding refresh TTL would extend to ~2.4s, but max grant age caps it at 2.0s!
+    const r1 = await tokenPost(mcp.origin, { grant_type: 'refresh_token', refresh_token: t1.refresh_token, client_id: reg.data.client_id });
+    assert(r1.status === 200 && r1.json.access_token && r1.json.refresh_token, `first refresh before max age must succeed; got ${r1.status} ${r1.text}`);
+    assert((await mcpPost(mcp, r1.json.access_token)).status === 200, 'access token works before max grant age');
+
+    // `grants list --json` exposes max_expires_at.
+    const listOut = execFileSync(process.execPath, [BIN, 'grants', 'list', '--json'], { env: cleanEnv({ TAPESTRY_HOME: home }), encoding: 'utf8' });
+    const rows = JSON.parse(listOut).grants;
+    assert(rows.length === 1 && typeof rows[0].max_expires_at === 'string' && rows[0].max_expires_at !== '-',
+      `grants list --json must expose max_expires_at; got ${show(rows)}`);
+
+    await sleep(1300); // now ~2.2s past creation (> 2.0s max age, < 0.9+1.5=2.4s sliding window!)
+    const r2 = await tokenPost(mcp.origin, { grant_type: 'refresh_token', refresh_token: r1.json.refresh_token, client_id: reg.data.client_id });
+    assert(r2.status === 400 && r2.json.error === 'invalid_grant', `refresh past max grant age must be refused 400 invalid_grant; got ${r2.status} ${r2.text}`);
+    assert((await mcpPost(mcp, r1.json.access_token)).status === 401, 'access token past max grant age must return 401');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('V1: closes Review C mutation gaps V9 (revoke -> immediate refresh), V12 (multiple consent cookies), V14 (any-port query string), V16 (unknown decision)', async () => {
+  const home = newHome();
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_HOME: home,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'http://127.0.0.1:*/callback',
+  }));
+  try {
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin, { redirect_uris: ['http://127.0.0.1/callback'] });
+
+    // V14: any-port loopback rule must refuse query strings on redirect_uri.
+    const qRes = await fetch(authorizeUrl(mcp.origin, { clientId: reg.data.client_id, redirectUri: 'http://127.0.0.1:51234/callback?extra=1' }), {
+      redirect: 'manual',
+      headers: { Cookie: pair.cookie },
+    });
+    assert(qRes.status === 400 && !qRes.headers.get('location'), `any-port rule must refuse query string (V14); got ${qRes.status}`);
+
+    // V9: grants revoke -> immediate refresh WITHOUT calling /mcp first MUST fail 400 invalid_grant!
+    const { tokens } = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id, redirectUri: 'http://127.0.0.1:51234/callback', pairCookie: pair.cookie });
+    const gid = JSON.parse(execFileSync(process.execPath, [BIN, 'grants', 'list', '--json'], { env: cleanEnv({ TAPESTRY_HOME: home }), encoding: 'utf8' })).grants[0].id;
+    execFileSync(process.execPath, [BIN, 'grants', 'revoke', gid], { env: cleanEnv({ TAPESTRY_HOME: home }) });
+    const immediateRefresh = await tokenPost(mcp.origin, { grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: reg.data.client_id });
+    assert(immediateRefresh.status === 400 && immediateRefresh.json.error === 'invalid_grant',
+      `refresh immediately after grants revoke (without /mcp first) must fail (V9); got ${immediateRefresh.status} ${immediateRefresh.text}`);
+
+    // V12: two open consent pages -> wrong request's CSRF cookie refused, multi-cookie header with right cookie second accepted.
+    const pageA = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id, redirectUri: 'http://127.0.0.1:51234/callback' }), { pairCookie: pair.cookie });
+    const pageB = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id, redirectUri: 'http://127.0.0.1:51234/callback' }), { pairCookie: pair.cookie });
+    const wrongCsrf = await approveConsent(mcp.origin, pageA, OWNER, { headers: { Cookie: mergeCookies(pair.cookie, pageB.cookie) } });
+    assert(wrongCsrf.status === 403, `pageB csrf cookie must not satisfy pageA (V12); got ${wrongCsrf.status}`);
+    const bothCookies = await approveConsent(mcp.origin, pageA, OWNER, { headers: { Cookie: mergeCookies(pair.cookie, pageB.cookie, pageA.cookie) } });
+    assert(bothCookies.status === 200 && /code=/.test(bothCookies.json.redirect_to), `right csrf cookie in multi-cookie header must succeed (V12); got ${bothCookies.status}`);
+
+    // V16: unknown decision value must return 400 without issuing a code or consuming the pending request.
+    const badDec = await approveConsent(mcp.origin, pageB, OWNER, { body: { decision: 'maybe' } });
+    assert(badDec.status === 400 && !(badDec.json && badDec.json.redirect_to), `unknown decision must return 400 (V16); got ${badDec.status} ${badDec.text}`);
+    const okB = await approveConsent(mcp.origin, pageB, OWNER);
+    assert(okB.status === 200 && /code=/.test(okB.json.redirect_to), `unknown decision must leave pending request open; got ${okB.status}`);
+  } finally {
+    await mcp.close();
   }
 });
 
