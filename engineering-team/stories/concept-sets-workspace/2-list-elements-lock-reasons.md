@@ -109,7 +109,7 @@ Left to the Architect, not product questions:
 
 ## Deviations
 
-- The loops sweep changed at implementation, a test change the test plan records. Its SW24 found `_locks.js`, a new file that walks a class thread, missing from its list: the sweep now lists it and runs `list-elements` with `sets` over the six loops (SW42). OPEN.md row `2026-12-20-loops-sweep-unnamed-in-harness` asks the harness to name the sweep before Implementation.
+- The loops sweep changed at implementation, a test change the test plan records. Its SW24 found `_locks.js`, a new file that walks a class thread, missing from its list: the sweep now lists it and runs `list-elements` with `sets` over the six loops (SW44). OPEN.md row `2026-12-20-loops-sweep-unnamed-in-harness` asks the harness to name the sweep before Implementation.
 - For a set's listing, ADR Decision 2's "only when it holds for each" concept is read code by code. A refusal of the concept itself (`reserved-key`, or `made-elsewhere` for a concept header) counts when every concept reaching the set gives that same code. When they give different codes, or one gives none, the row goes on: `not-a-set` when the set isn't a set (Decision 2, item 3, whichever concept is named), then the guard and the claims. So on commonSet, which beagle and word reach, a row gives what beagle's take-out gives, not word's `reserved-key`.
 
 ## Linked artifacts

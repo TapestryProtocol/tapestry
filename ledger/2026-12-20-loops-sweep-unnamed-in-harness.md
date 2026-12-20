@@ -10,7 +10,7 @@
 
 No harness document names that obligation: not the Architect's role or the ADR template's implementation notes, not the Tester's role, workflow or test-plan template. So the ADR and the test plan of a story that adds such a walk leave the sweep out, and the Implementer's scoped gate is the first to find it.
 
-- In story concept-sets-workspace #2, `_locks.js`' two paths failed SW24 at the gate. The Implementer added the `READERS` entry and SW42 (commit 3ea0a29b9), which is a test change, the Tester's lane.
+- In story concept-sets-workspace #2, `_locks.js`' two paths failed SW24 at the gate. The Implementer added the `READERS` entry and SW44 (commit 3ea0a29b9), which is a test change, the Tester's lane.
 - The same happened before: `engineering-team/reviews/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md:227`.
 
 Fix shape: one line where the Architect and the Tester will see it. For example, the ADR template's implementation notes, or the Tester's checklist, could ask: "Does this add a class-thread walk? Then the loops sweep's `READERS` lists the file with its count of paths, and the sweep calls the operation over the loops."
