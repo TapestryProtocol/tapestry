@@ -1,6 +1,6 @@
 # ADR 0001: The older reinstall stops for firmware edits, and the boot install keeps them
 
-**Status:** Accepted (David, 2026-12-19); Amendment 1 ratified (David, 2026-12-19)
+**Status:** Accepted (David, 2026-12-19); Amendment 1 ratified (David, 2026-12-19); Amendment 2 chosen by the Architect (2026-12-19), for the owner to ratify at review round 2's gate
 **Date:** 2026-12-19
 **Story:** `engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md`
 
@@ -209,6 +209,22 @@ David chose the first. So:
 - `docs/STACK.md`'s bullet begins "Six files" and names `_edits.js`. BIBLE §7's paragraph says "Six files" and names it too. `test/operations/firmware-reading-docs.test.js` holds both: DR7 looks for "Six files", and DR8's added path is now a seventh.
 - `_edits.js` itself is unchanged.
 
+## Amendment 2 (review round 1, 2026-12-19; the Architect's choice, for the owner to ratify): what a change entry counts
+
+Review round 1 found that Decision 1's node rule misses one edit and over-counts others. The owner chose to fix the findings before the PR ("Fix findings first"). Where a finding left a choice, the Architect made it, as below.
+
+1. **`concept-updated` counts its concept's header.** `graph update-concept` changes a header's name, JSON and `slug` and `description` tags. Its change entry names the header as `concept` (`src/operations/catalog/graph/update-concept.js:182`), with no `node`. Decision 1's rule read only `node` and `nodes`, so a firmware concept's description, slug or plural, once changed, counted for nothing, and a rename listed its core nodes without its header. Story 2 unlocks update-concept for firmware (`docs/loom/A12.15.md`), so the stop would have let today's install undo those edits. Now a `concept-updated` change counts the node its `concept` names. No other change kind names a node it changes outside `node` and `nodes`: the review's sweep of `src/operations/catalog/graph/` found none.
+2. **A relationship change counts only by the relationship rule.** A change that holds `type`, `from` and `to` changes a relationship. `membership-added`, `membership-removed`, `enumeration-added` and `enumeration-removed` also name an end in `node` or `nodes`. Decision 1 counted that end as an edited node, though nothing about the node changed: a write that changes a node's JSON or tags records that in a change of its own. So a firmware element still carrying the older installer's leftover differences, which the owner only put into a set of their own, was listed as last changed by the owner (AC-4 (c)). Now such a change's `node` and `nodes` count for nothing. The relationship counts when it is one of firmware's own kept relationships, as before.
+3. **A tolerated misfit's record counts for nothing.** `misfit-tolerated` records a finding a write let through with tolerate, and writes nothing of its own. The write that let it through has its own change (`field-changed`, `section-added`, `membership-added`), and that change is the one judged.
+4. **What still counts though it may not change what seed-firmware compares.** `copies-set`, `copies-removed`, `field-marked`, `field-unmarked` and `properties-set-aligned` still count the nodes they name. Each may leave a node's name, JSON and tags as they were, so a node with leftover differences that one of them names is still listed. That fails safe: the stop fires and nothing is lost. Narrowing them needs proof that each never touches those three parts, and that is outside this round.
+5. **A guard over every change kind.** `test/operations/lifecycle/firmware-edits.test.js` holds a table of every change kind the graph catalog records, each with how it counts: a node by `node` and `nodes`, the header by `concept`, a relationship, a deletion, or nothing. A case reads the kinds from `src/operations/catalog/graph/` (`change: '<kind>'` and `entry('<kind>'`) and fails, naming each kind that isn't in the table. Another case drives `editsOf` with each kind in its recorded shape and checks it counts as the table says. A new kind must then be classed before its operation lands.
+6. **`last` breaks ties by entry id.** When two counting entries have the same `at`, the one with the greater tapestryKey is `last`, so the answer is the same on every run.
+7. **The keep branch's failure answer** (the Implementer's deviation 5). With `keepFirmwareEdits` and seed-firmware refused or thrown, the answer is 500 `list-not-written`, as Decision 2.4 says. Its words say firmware wasn't installed, since the older install didn't run. It carries `edits` where today's answer carries `install`.
+8. **Two more tests.** `readFirmwareEdits` answers none with no assistant key and with a held address. Each is now tested, as the review asked.
+
+Docs follow: BIBLE §7's bullet says what a change entry counts; `src/api/openapi.yaml`'s 200 says a dry run with edits adds `edits`.
+
+## Out of scope
 
 - The safety switch, and any graph operation's firmware guard (story 2, ADR 0002).
 - How story 4 shows "Restore firmware's version", and whether it exposes the helper as an operation.
