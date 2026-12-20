@@ -107,6 +107,6 @@ Left to the Architect, not product questions (the design leaves them to the buil
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/firmware-safety-switch/0002-safety-switch-opens-firmware-guards.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
