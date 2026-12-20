@@ -37,6 +37,56 @@ import { createPairingService } from './oauth/pairing.js';
 import { createTokenService } from './oauth/tokens.js';
 import { createOAuthRouter } from './oauth/router.js';
 
+const LOOPBACK_TUNNEL_HEADERS = new Set([
+  'cf-connecting-ip',
+  'cf-ray',
+  'cf-visitor',
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'x-real-ip',
+  'forwarded',
+]);
+
+function isLoopbackUrlOrigin(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return false;
+  let u;
+  try { u = new URL(raw.trim()); } catch { return false; }
+  return (u.protocol === 'http:' || u.protocol === 'https:') && isLoopbackBindHost(u.hostname);
+}
+
+/**
+ * Refuse requests that arrive at a loopback-only server carrying tunnel/proxy forwarding headers or a non-loopback
+ * Origin or Referer (N4; ADR mcp-server/0006). Prevents a Host-rewriting tunnel from bypassing the public-URL
+ * redirect allowlist.
+ */
+function loopbackTunnelGuard(request) {
+  for (const [name] of request.headers.entries()) {
+    const lower = name.toLowerCase();
+    if (LOOPBACK_TUNNEL_HEADERS.has(lower) || lower.startsWith('ngrok-')) {
+      return new Response(JSON.stringify({
+        error: 'access_denied',
+        error_description: 'Forwarded tunnel requests are refused on a loopback server. Set TAPESTRY_MCP_PUBLIC_URL and TAPESTRY_MCP_ALLOWED_REDIRECT_URIS to serve behind a tunnel.',
+      }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+    }
+  }
+  const origin = request.headers.get('origin');
+  if (origin !== null && origin !== '' && !isLoopbackUrlOrigin(origin)) {
+    return new Response(JSON.stringify({
+      error: 'access_denied',
+      error_description: 'Non-loopback Origin is refused on a loopback server.',
+    }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+  }
+  const referer = request.headers.get('referer');
+  if (referer !== null && referer !== '' && !isLoopbackUrlOrigin(referer)) {
+    return new Response(JSON.stringify({
+      error: 'access_denied',
+      error_description: 'Non-loopback Referer is refused on a loopback server.',
+    }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+  }
+  return null;
+}
+
 function isLoopbackBindHost(host) {
   const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
   return h === '127.0.0.1' || h === 'localhost' || h === '::1';
@@ -127,7 +177,8 @@ export async function startHttpServer({
   await store.setIssuer(publicOrigin, { pairLinkTtlSec: httpCfg.pairLinkTtlSec });
 
   const publicHostname = new URL(publicOrigin).hostname;
-  const allowedHostnames = isLoopbackBindHost(httpCfg.host) && isLoopbackBindHost(publicHostname)
+  const publicIsLoopback = isLoopbackBindHost(publicHostname);
+  const allowedHostnames = isLoopbackBindHost(httpCfg.host) && publicIsLoopback
     ? [...new Set([publicHostname, ...localhostAllowedHostnames()])]
     : [publicHostname];
 
@@ -155,6 +206,7 @@ export async function startHttpServer({
     allowedPubkeys,
     accessTokenTtlSec: httpCfg.accessTokenTtlSec,
     refreshTokenTtlSec: httpCfg.refreshTokenTtlSec,
+    maxGrantAgeSec: httpCfg.maxGrantAgeSec,
     authCodeTtlSec: httpCfg.authCodeTtlSec,
   });
   const oauthRouter = createOAuthRouter({
@@ -180,6 +232,11 @@ export async function startHttpServer({
   fetchDispatcher = async (request) => {
     const hostRejected = hostHeaderValidationResponse(request, allowedHostnames);
     if (hostRejected) return hostRejected;
+
+    if (publicIsLoopback) {
+      const tunnelRejected = loopbackTunnelGuard(request);
+      if (tunnelRejected) return tunnelRejected;
+    }
 
     const metadataRes = handleMetadataRequest(request, publicOrigin);
     if (metadataRes) return metadataRes;

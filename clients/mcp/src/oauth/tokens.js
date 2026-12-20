@@ -27,6 +27,8 @@ export function verifyTokenAudience(tokenResource, expectedResource) {
   return actual !== null && expected !== null && actual === expected;
 }
 
+export const DEFAULT_MAX_GRANT_AGE_SEC = 90 * 24 * 60 * 60;
+
 const fail = (error, description, status = 400) => ({ ok: false, status, error, description });
 
 export function createTokenService({
@@ -36,6 +38,7 @@ export function createTokenService({
   allowedPubkeys,
   accessTokenTtlSec = 3600,
   refreshTokenTtlSec = 2592000,
+  maxGrantAgeSec = DEFAULT_MAX_GRANT_AGE_SEC,
   authCodeTtlSec = 300,
 }) {
   const expectedResource = normalizeResourceUri(canonicalResource);
@@ -64,10 +67,11 @@ export function createTokenService({
     return code;
   }
 
-  async function mintAccessToken({ grantId, clientId, scope, resource, pubkey }) {
+  async function mintAccessToken({ grantId, clientId, scope, resource, pubkey, maxExpiresAt = null }) {
     const now = Date.now();
     const accessToken = randomToken(32);
-    const expiresAt = now + Math.round(accessTokenTtlSec * 1000);
+    const rawExpiresAt = now + Math.round(accessTokenTtlSec * 1000);
+    const expiresAt = typeof maxExpiresAt === 'number' ? Math.min(rawExpiresAt, maxExpiresAt) : rawExpiresAt;
     await store.saveAccessToken(sha256Hex(accessToken), {
       grantId, clientId, scope, resource, issuer, pubkey, createdAt: now, expiresAt,
     });
@@ -76,7 +80,7 @@ export function createTokenService({
       body: {
         access_token: accessToken,
         token_type: 'Bearer',
-        expires_in: Math.max(1, Math.round(accessTokenTtlSec)),
+        expires_in: Math.max(1, Math.round((expiresAt - now) / 1000)),
         scope,
       },
     };
@@ -115,9 +119,10 @@ export function createTokenService({
 
     const now = Date.now();
     const grantId = `grant_${randomHex(16)}`;
+    const maxExpiresAt = now + Math.round(maxGrantAgeSec * 1000);
     const refreshToken = issueRefresh ? randomToken(32) : null;
-    const refreshExpiresAt = issueRefresh ? now + Math.round(refreshTokenTtlSec * 1000) : null;
-    const accessExpiresAt = now + Math.round(accessTokenTtlSec * 1000);
+    const refreshExpiresAt = issueRefresh ? Math.min(now + Math.round(refreshTokenTtlSec * 1000), maxExpiresAt) : null;
+    const accessExpiresAt = Math.min(now + Math.round(accessTokenTtlSec * 1000), maxExpiresAt);
     try {
       await store.createGrant({
         id: grantId,
@@ -129,6 +134,7 @@ export function createTokenService({
         createdAt: now,
         lastUsedAt: now,
         expiresAt: Math.max(accessExpiresAt, refreshExpiresAt || 0),
+        maxExpiresAt,
         refreshHash: refreshToken ? sha256Hex(refreshToken) : null,
         refreshExpiresAt,
       });
@@ -138,12 +144,15 @@ export function createTokenService({
       }
       throw err;
     }
-    // Record the grant on the spent code so a later replay can revoke it.
-    await store.setAuthCodeGrant(codeHash, grantId);
+    // Record the grant on the spent code; if a replay raced between consumeAuthCode and here, revoke immediately (N7).
+    const linked = await store.setAuthCodeGrant(codeHash, grantId);
+    if (linked && linked.revoked) {
+      return fail('invalid_grant', 'Authorization code replay detected; grant revoked.');
+    }
     await store.markClientUsed(record.clientId, now);
 
     const access = await mintAccessToken({
-      grantId, clientId: record.clientId, scope: record.scope, resource: record.resource, pubkey: record.pubkey,
+      grantId, clientId: record.clientId, scope: record.scope, resource: record.resource, pubkey: record.pubkey, maxExpiresAt,
     });
     const body = { ...access.body };
     if (refreshToken) body.refresh_token = refreshToken;
@@ -157,6 +166,7 @@ export function createTokenService({
     const nextRefresh = randomToken(32);
     let grantedScope = null;
     let revokeAfterRefusal = false;
+    let hardEnd = null;
 
     const rotated = await store.rotateRefreshToken(
       sha256Hex(refreshToken),
@@ -167,6 +177,13 @@ export function createTokenService({
       },
       (grant) => {
         if (grant.revoked) return fail('invalid_grant', 'Refresh token has been revoked.');
+        hardEnd = typeof grant.maxExpiresAt === 'number'
+          ? grant.maxExpiresAt
+          : grant.createdAt + Math.round(maxGrantAgeSec * 1000);
+        if (now >= hardEnd) {
+          revokeAfterRefusal = true;
+          return fail('invalid_grant', 'This grant has reached its maximum age; sign in again.');
+        }
         if (grant.refreshExpiresAt === null || now >= grant.refreshExpiresAt) {
           revokeAfterRefusal = true;
           return fail('invalid_grant', 'Refresh token has expired.');
@@ -205,7 +222,7 @@ export function createTokenService({
 
     const { grant } = rotated;
     const access = await mintAccessToken({
-      grantId: grant.id, clientId: grant.clientId, scope: grantedScope, resource: grant.resource, pubkey: grant.pubkey,
+      grantId: grant.id, clientId: grant.clientId, scope: grantedScope, resource: grant.resource, pubkey: grant.pubkey, maxExpiresAt: hardEnd,
     });
     return { ok: true, body: { ...access.body, refresh_token: nextRefresh } };
   }
@@ -226,6 +243,9 @@ export function createTokenService({
     if (!record) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token is unknown or revoked.');
     const grant = await store.getGrant(record.grantId);
     if (!grant || grant.revoked) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token is unknown or revoked.');
+    if (typeof grant.maxExpiresAt === 'number' && Date.now() >= grant.maxExpiresAt) {
+      throw new OAuthError(OAuthErrorCode.InvalidToken, 'Grant has reached its maximum age.');
+    }
     if (Date.now() >= record.expiresAt) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token has expired.');
     if (!verifyTokenAudience(record.resource, expectedResource)) {
       throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token audience does not match this server resource.');

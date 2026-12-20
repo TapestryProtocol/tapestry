@@ -647,8 +647,10 @@ export class FileOAuthStore {
     if (refusal) return { refused: refusal };
     current.prevRefreshHashes = [...(current.prevRefreshHashes || []), oldHash].slice(-this.limits.maxPreviousRefreshHashes);
     current.refreshHash = next.hash;
-    current.refreshExpiresAt = next.expiresAt;
-    const rawExpires = Math.max(current.expiresAt, next.expiresAt, next.accessExpiresAt || 0);
+    current.refreshExpiresAt = typeof current.maxExpiresAt === 'number'
+      ? Math.min(next.expiresAt, current.maxExpiresAt)
+      : next.expiresAt;
+    const rawExpires = Math.max(current.expiresAt, current.refreshExpiresAt, next.accessExpiresAt || 0);
     current.expiresAt = typeof current.maxExpiresAt === 'number' ? Math.min(rawExpires, current.maxExpiresAt) : rawExpires;
     current.lastUsedAt = Date.now();
     this._persist();

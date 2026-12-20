@@ -21,7 +21,7 @@ function iso(ms) {
 function stateOf(g, pending, now) {
   if (g.revoked) return 'revoked';
   if (pending.has(g.id)) return 'revoking';
-  if (g.expiresAt <= now) return 'expired';
+  if (g.expiresAt <= now || (typeof g.maxExpiresAt === 'number' && g.maxExpiresAt <= now)) return 'expired';
   return 'active';
 }
 
@@ -47,6 +47,7 @@ export function runGrantsCommand(args, { env = process.env, out = (s) => process
         created_at: iso(g.createdAt),
         last_used_at: iso(g.lastUsedAt),
         expires_at: iso(g.expiresAt),
+        max_expires_at: iso(g.maxExpiresAt),
       }));
     if (json) {
       out(`${JSON.stringify({ store: storePath, grants: rows }, null, 2)}\n`);

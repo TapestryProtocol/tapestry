@@ -183,7 +183,7 @@ export function createOAuthRouter({
     // Validate client_id and exact redirect_uri first (OAuth 2.1 security); then every other check.
     const resolved = await clients.resolveClient(clientId);
     if (!resolved.ok) {
-      return errorPage(400, 'This client cannot sign in', resolved.description);
+      return errorPage(resolved.status || 400, 'This client cannot sign in', resolved.description);
     }
     if (!clients.hasExactRedirectUri(resolved.client, redirectUri)) {
       return errorPage(400, 'This client cannot sign in', 'redirect_uri is missing or does not exactly match any registered redirect URI.');

@@ -13,6 +13,7 @@ import { parseRedirectAllowlist } from './oauth/redirects.js';
 import { DEFAULT_RATE_LIMITS, LIMITED_ROUTES } from './oauth/limits.js';
 import { DEFAULT_LIMITS } from './oauth/store.js';
 import { DEFAULT_PAIR_LINK_TTL_SEC, DEFAULT_PAIR_BROWSER_TTL_SEC } from './oauth/pairing.js';
+import { DEFAULT_MAX_GRANT_AGE_SEC } from './oauth/tokens.js';
 
 const cliRequire = createRequire(new URL('../../cli/package.json', import.meta.url));
 const nip19 = cliRequire('nostr-tools/nip19');
@@ -172,6 +173,7 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     storePath,
     accessTokenTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_ACCESS_TOKEN_TTL_SEC, 'TAPESTRY_MCP_ACCESS_TOKEN_TTL_SEC', 3600),
     refreshTokenTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC, 'TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC', 2592000),
+    maxGrantAgeSec: parsePositiveSeconds(env.TAPESTRY_MCP_MAX_GRANT_AGE_SEC, 'TAPESTRY_MCP_MAX_GRANT_AGE_SEC', DEFAULT_MAX_GRANT_AGE_SEC),
     authCodeTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_AUTH_CODE_TTL_SEC, 'TAPESTRY_MCP_AUTH_CODE_TTL_SEC', 300),
     challengeTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_CHALLENGE_TTL_SEC, 'TAPESTRY_MCP_CHALLENGE_TTL_SEC', 300),
     pairLinkTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_PAIR_LINK_TTL_SEC, 'TAPESTRY_MCP_PAIR_LINK_TTL_SEC', DEFAULT_PAIR_LINK_TTL_SEC),

@@ -1,12 +1,12 @@
 /**
  * OAuth 2.1 client resolution: RFC 7591 Dynamic Client Registration, MCP 2026-07-28 Client ID Metadata
- * Documents (CIMD) with SSRF/redirect/size guards, and exact redirect URI validation
- * (ADR mcp-server/0003 Decision 3).
+ * Documents (CIMD) with SSRF/redirect/size/deadline/concurrency guards, negative caching, and exact redirect
+ * URI validation (ADR mcp-server/0003 Decision 3; N3 & M3 of ADR mcp-server/0006).
  *
  * Every redirect a client declares must be in `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS` when that list is set (it is
  * required on a public URL). A metadata document is fetched from the address that was checked: the host is resolved
- * once, every address checked, and the connection made to that address, so a second DNS answer cannot swap it.
- * Errors from that fetch never echo the upstream's status or text.
+ * once, every address checked against IPv4 and canonical IPv6 special/private/transition ranges, and the connection
+ * made to that address under an overall wall-clock deadline and concurrency cap. Errors never echo upstream text.
  */
 
 import dns from 'node:dns/promises';
@@ -21,7 +21,9 @@ const MAX_CIMD_BYTES = 16 * 1024;
 const CIMD_TIMEOUT_MS = 5000;
 const CIMD_MAX_CACHE_TTL_MS = 5 * 60 * 1000;
 const CIMD_DEFAULT_CACHE_TTL_MS = 60 * 1000;
+const CIMD_NEGATIVE_CACHE_TTL_MS = 30 * 1000;
 const CIMD_MAX_CACHE_ENTRIES = 128;
+const CIMD_MAX_CONCURRENT_FETCHES = 8;
 
 export const MAX_REDIRECT_URIS = 5;
 export const MAX_CLIENT_NAME_CHARS = 200;
@@ -42,9 +44,7 @@ function parseIpv4(ip) {
   return out >>> 0;
 }
 
-function isPrivateOrSpecialIpv4(ip) {
-  const v = parseIpv4(ip);
-  if (v === null) return true;
+function isPrivateOrSpecialIpv4Int(v) {
   const first = (v >>> 24) & 0xff;
   const second = (v >>> 16) & 0xff;
   if (first === 0) return true; // 0.0.0.0/8
@@ -59,16 +59,100 @@ function isPrivateOrSpecialIpv4(ip) {
   return false;
 }
 
+function isPrivateOrSpecialIpv4(ip) {
+  const v = parseIpv4(ip);
+  if (v === null) return true;
+  return isPrivateOrSpecialIpv4Int(v);
+}
+
+/**
+ * Parse any valid IPv6 literal (with `::` compression and optional embedded IPv4 dotted-quad tail) into 8 16-bit
+ * words. Returns null if malformed.
+ */
+function parseIpv6(ip) {
+  const noZone = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  if (!noZone || net.isIP(noZone) !== 6) return null;
+  const halves = noZone.split('::');
+  if (halves.length > 2) return null;
+
+  const expandPart = (part) => {
+    if (!part) return [];
+    const tokens = part.split(':');
+    const words = [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      const tok = tokens[i];
+      if (tok.includes('.')) {
+        if (i !== tokens.length - 1) return null;
+        const v4 = parseIpv4(tok);
+        if (v4 === null) return null;
+        words.push((v4 >>> 16) & 0xffff, v4 & 0xffff);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+        words.push(Number.parseInt(tok, 16));
+      }
+    }
+    return words;
+  };
+
+  const left = expandPart(halves[0]);
+  const right = halves.length === 2 ? expandPart(halves[1]) : [];
+  if (!left || !right) return null;
+  if (halves.length === 1) {
+    if (left.length !== 8) return null;
+    return Uint16Array.from(left);
+  }
+  const zeros = 8 - left.length - right.length;
+  if (zeros < 1) return null;
+  return Uint16Array.from([...left, ...Array(zeros).fill(0), ...right]);
+}
+
 function isLoopbackIp(ip) {
   const clean = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '');
-  if (clean === '::1') return true;
-  if (clean.startsWith('::ffff:')) {
-    const v4 = clean.slice(7);
-    const parsed = parseIpv4(v4);
+  const family = net.isIP(clean);
+  if (family === 4) {
+    const parsed = parseIpv4(clean);
     return parsed !== null && ((parsed >>> 24) & 0xff) === 127;
   }
-  const parsed = parseIpv4(clean);
-  return parsed !== null && ((parsed >>> 24) & 0xff) === 127;
+  if (family === 6) {
+    const g = parseIpv6(clean);
+    if (!g) return false;
+    // ::1
+    if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0 && g[6] === 0 && g[7] === 1) {
+      return true;
+    }
+    // ::ffff:127.0.0.0/104
+    if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0xffff) {
+      return ((g[6] >>> 8) & 0xff) === 127;
+    }
+  }
+  return false;
+}
+
+function isBlockedIpv6Words(g) {
+  const zero0to5 = g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0;
+  // ::/96 covers ::/128 (unspecified), ::1/128 (loopback), and deprecated IPv4-compatible ::w.x.y.z (e.g. ::7f00:1)
+  if (zero0to5) return true;
+  // ::ffff:0:0/96 IPv4-mapped IPv6 -> apply IPv4 checks to the embedded 32-bit address
+  if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0xffff) {
+    return isPrivateOrSpecialIpv4Int(((g[6] << 16) | g[7]) >>> 0);
+  }
+  // ::ffff:0:0:0/96 IPv4-translated (RFC 2765)
+  if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0xffff && g[5] === 0) return true;
+  // 64:ff9b::/96 (NAT64 well-known, RFC 6052) and 64:ff9b:1::/48 (NAT64 local-use, RFC 8215)
+  if (g[0] === 0x0064 && g[1] === 0xff9b && ((g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0) || g[2] === 0x0001)) {
+    return true;
+  }
+  // 100::/64 discard-only (RFC 6666)
+  if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
+  // 2001::/32 Teredo (RFC 4380) and 2001:db8::/32 documentation (RFC 3849)
+  if (g[0] === 0x2001 && (g[1] === 0x0000 || g[1] === 0x0db8)) return true;
+  // 2002::/16 6to4 (RFC 3056 — embeds arbitrary IPv4)
+  if (g[0] === 0x2002) return true;
+  if ((g[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
+  if ((g[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if ((g[0] & 0xffc0) === 0xfec0) return true; // fec0::/10 site-local (deprecated, RFC 3879)
+  if ((g[0] & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+  return false;
 }
 
 function isBlockedIp(ip, { allowLoopback = false } = {}) {
@@ -77,13 +161,8 @@ function isBlockedIp(ip, { allowLoopback = false } = {}) {
   const family = net.isIP(clean);
   if (family === 4) return isPrivateOrSpecialIpv4(clean);
   if (family === 6) {
-    if (clean === '::' || clean === '::1') return true;
-    if (clean.startsWith('::ffff:')) return isPrivateOrSpecialIpv4(clean.slice(7));
-    const head = Number.parseInt(clean.split(':')[0] || '0', 16);
-    if ((head & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
-    if ((head & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
-    if ((head & 0xff00) === 0xff00) return true; // ff00::/8 multicast
-    return false;
+    const words = parseIpv6(clean);
+    return !words || isBlockedIpv6Words(words);
   }
   return true;
 }
@@ -195,11 +274,33 @@ export async function resolveCheckedAddress(url, { allowLoopback = false, lookup
 
 /**
  * GET a metadata document over HTTPS from the checked address only: the socket's `lookup` returns that address, the
- * TLS name stays the URL's host, redirects are not followed, the body is capped and the request times out.
+ * TLS name stays the URL's host, redirects are not followed, the body is capped, and an overall wall-clock deadline
+ * aborts slow trickle responses (N3).
  */
 export function fetchPinned(url, pinned, { maxBytes = MAX_CIMD_BYTES, timeoutMs = CIMD_TIMEOUT_MS, ca } = {}) {
   return new Promise((resolve, reject) => {
-    const req = https.request({
+    let settled = false;
+    let activeRes = null;
+    let req = null;
+
+    const finish = (fn) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      fn();
+    };
+
+    const deadline = setTimeout(() => {
+      finish(() => {
+        const err = new Error('timed out');
+        if (activeRes) activeRes.destroy(err);
+        if (req) req.destroy(err);
+        reject(err);
+      });
+    }, timeoutMs);
+    if (typeof deadline.unref === 'function') deadline.unref();
+
+    req = https.request({
       protocol: 'https:',
       hostname: url.hostname.replace(/^\[|\]$/g, ''),
       port: url.port || 443,
@@ -214,35 +315,53 @@ export function fetchPinned(url, pinned, { maxBytes = MAX_CIMD_BYTES, timeoutMs 
       timeout: timeoutMs,
       ...(ca ? { ca } : {}),
     }, (res) => {
+      activeRes = res;
       if (res.statusCode !== 200) {
         res.resume();
-        reject(new Error(`status ${res.statusCode}`));
+        finish(() => reject(new Error(`status ${res.statusCode}`)));
         return;
       }
       const declared = Number(res.headers['content-length']);
       if (Number.isFinite(declared) && declared > maxBytes) {
         res.destroy();
-        reject(new Error('document too large'));
+        finish(() => reject(new Error('document too large')));
         return;
       }
       const chunks = [];
       let total = 0;
       res.on('data', (chunk) => {
+        if (settled) return;
         total += chunk.length;
         if (total > maxBytes) {
           res.destroy();
-          reject(new Error('document too large'));
+          finish(() => reject(new Error('document too large')));
           return;
         }
         chunks.push(chunk);
       });
-      res.on('end', () => resolve({ text: Buffer.concat(chunks).toString('utf8'), cacheControl: res.headers['cache-control'] }));
-      res.on('error', reject);
+      res.on('end', () => finish(() => resolve({
+        text: Buffer.concat(chunks).toString('utf8'),
+        cacheControl: res.headers['cache-control'],
+      })));
+      res.on('error', (err) => finish(() => reject(err)));
     });
-    req.on('timeout', () => req.destroy(new Error('timed out')));
-    req.on('error', reject);
+    req.on('timeout', () => {
+      const err = new Error('timed out');
+      if (activeRes) activeRes.destroy(err);
+      req.destroy(err);
+      finish(() => reject(err));
+    });
+    req.on('error', (err) => finish(() => reject(err)));
     req.end();
   });
+}
+
+function setBoundedCache(map, key, value, maxEntries) {
+  if (map.size >= maxEntries) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) map.delete(oldestKey);
+  }
+  map.set(key, value);
 }
 
 export function createClientRegistry({
@@ -251,9 +370,13 @@ export function createClientRegistry({
   allowedRedirects = null,
   fetchDocument = fetchPinned,
   resolveAddress = resolveCheckedAddress,
+  maxConcurrentCimdFetches = CIMD_MAX_CONCURRENT_FETCHES,
+  negativeCacheTtlMs = CIMD_NEGATIVE_CACHE_TTL_MS,
   onWarning = () => {},
 }) {
   const cimdCache = new Map(); // url -> { client, expiresAt }
+  const cimdNegativeCache = new Map(); // url -> { result, expiresAt }
+  const inFlight = new Map(); // url -> Promise<result>
 
   async function registerDynamicClient(body) {
     const check = validateClientDocument(body, null, allowedRedirects);
@@ -276,11 +399,14 @@ export function createClientRegistry({
     return { ok: true, client: record };
   }
 
-  async function fetchClientMetadataDocument(clientId) {
-    const cached = cimdCache.get(clientId);
-    if (cached && cached.expiresAt > Date.now()) {
-      return { ok: true, client: cached.client };
+  function rememberNegative(clientId, result) {
+    if (negativeCacheTtlMs > 0) {
+      setBoundedCache(cimdNegativeCache, clientId, { result, expiresAt: Date.now() + negativeCacheTtlMs }, CIMD_MAX_CACHE_ENTRIES);
     }
+    return result;
+  }
+
+  async function runCimdFetch(clientId) {
     const url = new URL(clientId);
     let fetched;
     try {
@@ -288,28 +414,50 @@ export function createClientRegistry({
       fetched = await fetchDocument(url, pinned);
     } catch (err) {
       onWarning(`tapestry-mcp: client metadata document ${url.host}: ${err && err.message ? err.message : err}`);
-      return { ok: false, error: 'invalid_client', description: CIMD_UNUSABLE };
+      return rememberNegative(clientId, { ok: false, error: 'invalid_client', description: CIMD_UNUSABLE });
     }
 
     let doc;
     try {
       doc = JSON.parse(fetched.text);
     } catch {
-      return { ok: false, error: 'invalid_client_metadata', description: CIMD_UNUSABLE };
+      return rememberNegative(clientId, { ok: false, error: 'invalid_client_metadata', description: CIMD_UNUSABLE });
     }
 
     const validated = validateClientDocument(doc, clientId, allowedRedirects);
-    if (!validated.ok) return validated;
+    if (!validated.ok) return rememberNegative(clientId, validated);
 
     const ttlMs = parseCacheTtlMs(fetched.cacheControl);
     if (ttlMs > 0) {
-      if (cimdCache.size >= CIMD_MAX_CACHE_ENTRIES) {
-        const oldestKey = cimdCache.keys().next().value;
-        if (oldestKey) cimdCache.delete(oldestKey);
-      }
-      cimdCache.set(clientId, { client: validated.client, expiresAt: Date.now() + ttlMs });
+      setBoundedCache(cimdCache, clientId, { client: validated.client, expiresAt: Date.now() + ttlMs }, CIMD_MAX_CACHE_ENTRIES);
     }
     return { ok: true, client: validated.client };
+  }
+
+  async function fetchClientMetadataDocument(clientId) {
+    const now = Date.now();
+    const cached = cimdCache.get(clientId);
+    if (cached && cached.expiresAt > now) {
+      return { ok: true, client: cached.client };
+    }
+    const neg = cimdNegativeCache.get(clientId);
+    if (neg && neg.expiresAt > now) {
+      return neg.result;
+    }
+    if (neg) cimdNegativeCache.delete(clientId);
+
+    const existing = inFlight.get(clientId);
+    if (existing) return existing;
+
+    if (inFlight.size >= maxConcurrentCimdFetches) {
+      return { ok: false, status: 503, error: 'temporarily_unavailable', description: CIMD_UNUSABLE };
+    }
+
+    const work = runCimdFetch(clientId).finally(() => {
+      inFlight.delete(clientId);
+    });
+    inFlight.set(clientId, work);
+    return work;
   }
 
   async function resolveClient(clientId) {

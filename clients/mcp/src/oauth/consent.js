@@ -61,15 +61,35 @@ export function describeRedirect(redirectUri) {
   };
 }
 
-/** The words the signer is asked to sign; also shown on the page. */
+export const MAX_CONSENT_CLIENT_NAME_CHARS = 60;
+const CONTROL_AND_BIDI_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b-\u200f\u061c\ufeff]/g;
+
+/** Strip control and bidi characters from a client name before rendering it on the consent page. */
+export function sanitizeClientNameForDisplay(raw) {
+  const cleaned = String(raw ?? '').replace(CONTROL_AND_BIDI_RE, ' ').replace(/\s+/g, ' ').trim();
+  return cleaned || 'MCP Client';
+}
+
+/**
+ * Sanitize a client name for inclusion in the signed NIP-98 grant text (N5): drop controls, bidi overrides and
+ * double quotes so an unverified name cannot break out of quotes or spoof another clause, and cap at 60 characters.
+ */
+export function sanitizeClientNameForConsent(raw) {
+  const cleaned = sanitizeClientNameForDisplay(raw).replace(/"/g, '').replace(/\s+/g, ' ').trim();
+  const truncated = cleaned.slice(0, MAX_CONSENT_CLIENT_NAME_CHARS).trim();
+  return truncated || 'MCP Client';
+}
+
+/** The words the signer is asked to sign; also shown on the page. Redirect URI comes first (N5). */
 export function describeGrant({ clientName, cimdHost, redirectUri, instanceOrigin, issuer, toolCount, challenge }) {
+  const safeName = sanitizeClientNameForConsent(clientName);
   const who = cimdHost
-    ? `"${clientName}" (name not verified; client document at ${cimdHost})`
-    : `"${clientName}" (name not verified)`;
+    ? `"${safeName}" (name not verified; client document at ${cimdHost})`
+    : `"${safeName}" (name not verified)`;
   const tools = `${toolCount} tool${toolCount === 1 ? '' : 's'}`;
-  return `Allow ${who} to read the Tapestry graph at ${instanceOrigin}, read only, through ${tools}`
-    + ` of the MCP server at ${issuer}. Access goes to ${describeRedirect(redirectUri).uri}.`
-    + ` Request ${String(challenge).slice(0, 8)}.`;
+  return `Send access to ${describeRedirect(redirectUri).uri}. `
+    + `Allow ${who} to read the Tapestry graph at ${instanceOrigin}, read only, through ${tools}`
+    + ` of the MCP server at ${issuer}. Request ${String(challenge).slice(0, 8)}.`;
 }
 
 export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
@@ -119,7 +139,7 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
     <h1>Approve read-only access to your Tapestry graph</h1>
     <dl>
       <dt>Client</dt>
-      <dd><strong>${escapeHtml(entry.clientName)}</strong> <span class="unverified">(name given by the client, not verified)</span></dd>
+      <dd><strong>${escapeHtml(sanitizeClientNameForDisplay(entry.clientName))}</strong> <span class="unverified">(name given by the client, not verified)</span></dd>
       <dd><code>${escapeHtml(entry.clientId)}</code></dd>
       <dt>Graph</dt><dd><code>${escapeHtml(instanceOrigin)}</code></dd>
       <dt>Access</dt><dd>Read only, through <strong>${escapeHtml(entry.toolCount)}</strong> tool${entry.toolCount === 1 ? '' : 's'}. No writes.</dd>
