@@ -73,4 +73,4 @@ tapestry-explorer-pressed-choice-bar: 3 passed, 1 failed
 
 PB1 fails for the reason the story names, 1.00:1 in both looks, not from an import or parse error. PB2 to PB4 are guards that pass before and after. The suites touched beside it pass: `tapestry-explorer-appearance-a11y` 7 of 7, `tapestry-explorer-tokens` 9 of 9, `stack-free-npm-test` 6 passed with G2 skipped (it needs the live stack, which the wrapper refuses). No suite reached a stub (`grep -c safebin:` is 0 on every log).
 
-The figures 1.13 and 1.35 are the design guide's row 60 (1.14, 1.36), computed from the tokens' HSL values rather than the guide's rounded hex values.
+The figures 1.13 and 1.35 are the design guide's row 60 measured another way. The suite rounds the tokens' HSL values to 8-bit channels, as the browser paints them, and those channels are the guide's own hex values (`#f0f1ef` on `#ffffff`, `#2a3441` on `#151c29`). The guide's 1.14 and 1.36 come from the unrounded HSL. PB1 measures both sides of its comparison the same way, so the difference does not touch it (review round 1, finding 1).
