@@ -3245,14 +3245,122 @@ test('N3: CIMD fetch enforces overall wall-clock deadline, concurrency cap, nega
   const pB = reg.resolveClient('https://b.example/c2.json');
   await sleep(20);
   assert(fetchCalls === 2, `identical concurrent URL must coalesce to 1 fetch (total 2); got ${fetchCalls}`);
-  const pC = await reg.resolveClient('https://c.example/c3.json'); // exceeds concurrency cap 2
+  // M14: timeout race guarantees removing the concurrency cap fails cleanly instead of hanging.
+  const pC = await Promise.race([
+    reg.resolveClient('https://c.example/c3.json'),
+    sleep(1000).then(() => { throw new Error('over-cap resolveClient hung instead of returning 503 (M14)'); }),
+  ]);
   assert(!pC.ok && pC.status === 503, `3rd distinct concurrent fetch past cap 2 must be refused 503; got ${show(pC)}`);
   assert(fetchCalls === 2, `refused over-cap fetch must not call fetchDocument; got ${fetchCalls}`);
+
+  // Owner-lane CIMD fetches have their own reserved slots and MUST NOT be blocked by full non-owner slots!
+  const pOwner = reg.resolveClient('https://owner.example/c-owner.json', { ownerLane: true });
+  await sleep(20);
+  assert(fetchCalls === 3, `owner-lane CIMD fetch must bypass full non-owner slots; got fetchCalls=${fetchCalls}`);
+
   for (const item of pendingResolvers) {
     item.resolve({ text: JSON.stringify({ client_id: item.url, client_name: 'OK', redirect_uris: ['https://app.example/cb'] }), cacheControl: 'no-store' });
   }
-  const [rA1, rA2, rB] = await Promise.all([pA1, pA2, pB]);
-  assert(rA1.ok && rA2.ok && rB.ok, 'in-flight coalesced fetches must succeed');
+  const [rA1, rA2, rB, rOwner] = await Promise.all([pA1, pA2, pB, pOwner]);
+  assert(rA1.ok && rA2.ok && rB.ok && rOwner.ok, 'in-flight coalesced and owner-lane fetches must succeed');
+
+  // Whole-fetch deadline includes DNS resolution (hung lookup or hung resolveAddress aborts at deadline).
+  const dnsHangStart = Date.now();
+  let dnsHangErr = null;
+  try {
+    await Promise.race([
+      clientsMod.resolveCheckedAddress(new URL('https://hang-dns.example/c.json'), {
+        timeoutMs: 250,
+        lookup: () => new Promise(() => {}),
+      }),
+      sleep(1500).then(() => { throw new Error('test guard: resolveCheckedAddress hung past deadline'); }),
+    ]);
+  } catch (e) {
+    dnsHangErr = e;
+  }
+  const dnsHangMs = Date.now() - dnsHangStart;
+  assert(dnsHangErr && /timed out/i.test(dnsHangErr.message) && !/test guard/.test(dnsHangErr.message) && dnsHangMs < 1200,
+    `hung DNS lookup must abort at deadline (<1.2s); took ${dnsHangMs}ms err=${dnsHangErr}`);
+
+  let fetchCalledAfterSlowDns = 0;
+  const regDeadline = clientsMod.createClientRegistry({
+    store,
+    cimdTimeoutMs: 300,
+    negativeCacheTtlMs: 0,
+    resolveAddress: async () => {
+      await sleep(220);
+      return { address: '93.184.216.34', family: 4 };
+    },
+    fetchDocument: async (_url, _pinned, opts) => {
+      fetchCalledAfterSlowDns += 1;
+      assert(opts && typeof opts.timeoutMs === 'number' && opts.timeoutMs > 0 && opts.timeoutMs <= 120,
+        `fetchDocument must receive only the remaining deadline budget; got ${show(opts)}`);
+      return new Promise(() => {});
+    },
+  });
+  const totalStart = Date.now();
+  const timedOutRes = await Promise.race([
+    regDeadline.resolveClient('https://slow-all.example/c.json'),
+    sleep(1500).then(() => { throw new Error('test guard: overall CIMD deadline hung'); }),
+  ]);
+  const totalMs = Date.now() - totalStart;
+  assert(!timedOutRes.ok && fetchCalledAfterSlowDns === 1 && totalMs < 1200,
+    `overall CIMD deadline must span DNS + fetch combined (<1.2s); took ${totalMs}ms res=${show(timedOutRes)}`);
+
+  // /oauth/token checks the authorization code BEFORE resolving client_id: junk, replayed, or mismatched URL client_id makes ZERO outbound CIMD fetches!
+  const cimd = await startCimdServer(TLS, 'http://127.0.0.1:43212/callback');
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: '1', NODE_EXTRA_CA_CERTS: TLS.certPath }));
+  try {
+    const hitsBeforeJunk = cimd.hits.length;
+    const junkRes = await tokenPost(mcp.origin, {
+      grant_type: 'authorization_code',
+      code: 'definitely-not-a-live-code',
+      redirect_uri: 'http://127.0.0.1:43212/callback',
+      client_id: `${cimd.base}/client.json`,
+      code_verifier: 'v'.repeat(43),
+    });
+    assert(junkRes.status === 400 && junkRes.json.error === 'invalid_grant',
+      `junk code + URL client_id on /oauth/token must return 400 invalid_grant; got ${junkRes.status} ${junkRes.text}`);
+    assert(cimd.hits.length === hitsBeforeJunk,
+      `junk code on /oauth/token must trigger ZERO outbound CIMD fetches; got ${show(cimd.hits.slice(hitsBeforeJunk))}`);
+
+    // Even with a live code for a DCR client, posting an attacker URL client_id must trigger ZERO outbound fetches!
+    const pair = await pairBrowser(mcp);
+    const dcr = await registerClient(mcp.origin);
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    const cPage = await openConsent(authorizeUrl(mcp.origin, { clientId: dcr.data.client_id, verifier }), { pairCookie: pair.cookie });
+    const liveCode = new URL((await approveConsent(mcp.origin, cPage, OWNER)).json.redirect_to).searchParams.get('code');
+    const hitsBeforeMismatch = cimd.hits.length;
+    const mismatchRes = await tokenPost(mcp.origin, {
+      grant_type: 'authorization_code',
+      code: liveCode,
+      redirect_uri: 'http://127.0.0.1:43210/callback',
+      client_id: `${cimd.base}/client.json`,
+      code_verifier: verifier,
+    });
+    assert(mismatchRes.status === 400 && mismatchRes.json.error === 'invalid_grant',
+      `mismatched URL client_id on live code must return 400 invalid_grant; got ${mismatchRes.status} ${mismatchRes.text}`);
+    assert(cimd.hits.length === hitsBeforeMismatch,
+      `mismatched URL client_id on /oauth/token must trigger ZERO outbound CIMD fetches; got ${show(cimd.hits.slice(hitsBeforeMismatch))}`);
+
+    // Replaying a spent code with a URL client_id must also trigger ZERO outbound fetches and still revoke the grant!
+    const { code: usedCode, tokens: usedToks } = await directAuthorizeAndExchange(mcp.origin, { clientId: dcr.data.client_id, pairCookie: pair.cookie });
+    assert((await mcpPost(mcp, usedToks.access_token)).status === 200, 'grant works before replay');
+    const hitsBeforeReplay = cimd.hits.length;
+    const replayRes = await tokenPost(mcp.origin, {
+      grant_type: 'authorization_code',
+      code: usedCode,
+      redirect_uri: 'http://127.0.0.1:43210/callback',
+      client_id: `${cimd.base}/client.json`,
+      code_verifier: 'v'.repeat(43),
+    });
+    assert(replayRes.status === 400 && replayRes.json.error === 'invalid_grant', `replayed code must return invalid_grant; got ${replayRes.status}`);
+    assert(cimd.hits.length === hitsBeforeReplay, `replayed code with URL client_id must trigger ZERO outbound fetches; got ${show(cimd.hits.slice(hitsBeforeReplay))}`);
+    assert((await mcpPost(mcp, usedToks.access_token)).status === 401, 'replayed code must still revoke its grant');
+  } finally {
+    await mcp.close();
+    await cimd.close();
+  }
 
   // Negative cache: failed URL fetches once, second attempt hits negative cache with 0 extra fetch calls.
   const callsBeforeNeg = fetchCalls;

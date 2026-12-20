@@ -238,8 +238,11 @@ const CHECKS = [
     assert(await store.findLiveRefreshGrantId('rh-live') === null, 'revoked grant refresh hash returns null');
 
     await store.saveAuthCode('ac-live', { clientId: 'c-live', expiresAt: now + 60000 });
+    assert((await store.getAuthCode('ac-live')).clientId === 'c-live', 'getAuthCode returns stored code without consuming');
+    assert(await store.getAuthCode('__proto__') === null, 'getAuthCode rejects inherited names');
     assert(await store.findLiveAuthCodeClientId('ac-live') === 'c-live', 'live auth code resolves clientId');
     await store.consumeAuthCode('ac-live');
+    assert((await store.getAuthCode('ac-live')).used === true, 'getAuthCode reflects consumed code');
     assert(await store.findLiveAuthCodeClientId('ac-live') === null, 'used auth code returns null');
 
     await store.savePairingToken('pt-live', { id: 'pair_live', label: null, createdAt: now, expiresAt: now + 60000 });
