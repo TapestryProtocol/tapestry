@@ -193,9 +193,9 @@ Phase 3 owns these changes. Each is listed with what moves and why.
 | Criterion | Tests | File | Level |
 |---|---|---|---|
 | AC1 The column and a word's mark | NV1, NV2, NV3, NV26, VL3, VL4, CN4, CN5 | validation, validation-lib, check-nodes | page, unit, integration |
-| AC2 The page in view | NV4, NV5, NV6, NV7, NV27, NV30, CN3 | validation, check-nodes | page, integration |
+| AC2 The page in view | NV4, NV5, NV6, NV7, NV27, NV30, NV32, NV33, NV34, CN3 | validation, check-nodes | page, integration |
 | AC3 "Check every word" | NV8, NV9, NV10, NV11, NV24, NV28, NV29, NV31, LW2 to LW8, VL5 | validation, list-words, validation-lib | page, integration, unit |
-| AC4 The filter by mark and the sort | NV12 to NV16, NV22, NV23, NV24, NV31, VL6 to VL9, CN11, LN29 to LN34 | validation, validation-lib, check-nodes, list-nodes | page, unit, integration |
+| AC4 The filter by mark and the sort | NV12 to NV16, NV22, NV23, NV24, NV31, NV35, VL6 to VL9, CN11, LN29 to LN34 | validation, validation-lib, check-nodes, list-nodes | page, unit, integration |
 | AC5 When "Check every word" fails | NV17, NV18, NV25; Light and Dark through T8 | validation; `tapestry-explorer-tokens.test.js` | page; existing guard |
 
 ### The ADR's seams with no criterion of their own
@@ -460,10 +460,31 @@ Added at review round 1 (2026-12-20), one test for each finding the owner asked 
   - the read with the view's labels, under "Fails" with ConceptHeader pressed: after "Try again", "8 of 41 nodes · …";
   - the read with no labels, under "All" opened at `?label=ConceptHeader`: after "Try again", "All 29,708".
 
+Added at review round 2 (2026-12-20), one test for each finding the owner asked to be fixed with a test. R2-N3 (X35's words) stays as it is, by the owner's call, and R2-N4 is a story fix; neither has a test.
+- **NV32: the page in view after a failed full check** (R2-B1).
+  - Three full requests are on their way. Page 2 is shown, and its request waits for a place: none of the three holds a page 2 key, and its words read "Checking…".
+  - The three then fail together. Page 2's 25 word keys go out in one request, with nothing pressed, and its words read "Checking…" while it is on its way.
+  - **It lands:** its words show their marks. No request of the full job follows (NV17's and NV25's rule), and the full strip still reads X36.
+  - **It fails:** its words read "No mark", and no request of any kind follows.
+- **NV33: the page strip on a page with no word** (R2-N1, the reviewer's PB path). Opened at page 122, its request fails and the strip stands (X36, X37, "Try again"). The reader goes to page 123, which holds no word, and no strip reads X36 or X37 there.
+- **NV34: the page strip once every mark is in** (R2-N1, the reviewer's PB2 path).
+  - The full check fails. Page 2's own request then fails, and its words read "No mark" under the full strip.
+  - The full strip's "Try again" runs to the end. The choices read "All 29,708", "Passes 2,426", "Fails 610", "Could not be checked 0", and page 2's words show their marks.
+  - No strip then reads X36 or X37.
+  - NV33 and NV34 pin the asked rule: the page strip stands only while a word on screen has no mark because its own request failed. NV7 and NV27 already pin the other half, a strip that stands while such a word is on screen.
+- **NV35: lifting the last label under a mark choice** (R2-N2, the reviewer's PC path).
+  - Opened at `?label=ConceptHeader`, every word checked, "Fails" pressed: "8 of 41 nodes · nodes with ConceptHeader" under "All 29,708", from a count read with no labels that answered.
+  - ConceptHeader is lifted, with any further count read with no labels held, so a state in between stays on screen.
+  - **No count read with no labels goes out after the lift.** The answer "All" shows is already held, and with no label pressed it is also `{n}`.
+  - **"All 29,708" keeps its count in every tree the page builds,** read through the harness's new `p.onCommit`, so a state that lasts one render is seen too.
+  - **The total line goes from "8 of 41 nodes · nodes with ConceptHeader" straight to "1 to 25 of 610 that match, of 29,708",** never "… of 3,036".
+  - `markReadsWrong` runs unchanged on the reads after the lift.
+
 ## Edge cases
 
 - **Empty input:** `check-nodes` with no `nodes` (CN7). A page with no words sends no request (NV5). A graph with no words gives `list-words` total 0 with an empty page and cursor null (LW7 with no concept reached).
-- **Concurrent calls:** at most three requests on their way, the page-in-view request included (NV8, NV9). An answer that lands after the user leaves paints nothing (NV6). A request of an earlier run that fails does not fail a new run (NV29), and a failed page request sends what waits for a place (NV30).
+- **Concurrent calls:** at most three requests on their way, the page-in-view request included (NV8, NV9). An answer that lands after the user leaves paints nothing (NV6). A request of an earlier run that fails does not fail a new run (NV29), and a failed page request sends what waits for a place (NV30). So does a failed full request, for the page in view's request alone (NV32).
+- **A strip over marks that are in:** the page strip goes when no word on screen lacks its mark through a failed request, on a page with no word (NV33) or once a later check brought every mark in (NV34).
 - **A word with no check:** an answered entry with `word: true` and no check has an empty cell (NV26, Decision 6).
 - **Concept Graph API unavailable:** the reads' failures are covered by NV7, NV17 and NV18. No suite reads the live API.
 - **A node that stopped being a word:** an entry with `word: false` reads "No mark" in the cell, and drops out of the mark views (VL6, NV2's fake).
@@ -590,3 +611,31 @@ The cases each test reaches only after its first case were run apart, from a scr
 - NV24 on the large graph with NostrEventTag pressed: "All" with a count, not bare.
 - NV25 with every request failing: "3,036 of 3,036 words have no mark".
 - NV31 under "All" at `?label=ConceptHeader`: no count read with no labels went out.
+
+**Changed at Review round 2 (2026-12-20).** Review round 2 (same file, from `# Round 2`) asked for changes. The owner asked for the findings to be fixed, tests first. Only `tapestry-explorer-validation.test.js` changed. It gains NV32 to NV35 (see the NV list) and one harness hook. No test or guard is loosened:
+- **`open()` gains `p.onCommit`,** null unless a test sets it. When set, it sees every tree the page builds, through `jsxRender`'s own `onCommit`, after `attachRefs`. NV35 alone sets it, to see a state that lasts one render. Every other test runs exactly as before.
+- **`markReadsWrong` is unchanged.** NV35 calls it as NV12, NV19 and NV24 do, and adds its own check that no count read with no labels goes out after the lift. The guard alone would let that read through: with no label pressed, a read with no labels counts as the labels' own.
+
+Confirmed on 2026-12-20 at `23c1f1edf` (the code as of `c5179d12c`; the commits after it are docs) with these changes in the working tree, through the safe gate wrapper, `HOME` an empty folder that stayed empty. `grep -c safebin:` gave 0. Before the change, the suite read 31 passed, 0 failed.
+
+```
+SUMMARY tapestry-explorer-validation.test.js {"pass":31,"fail":4,"skipped":0}
+```
+
+NV1 to NV31 still pass. Each new test fails at the finding it pins:
+
+| Test | First failure |
+|---|---|
+| NV32 | once the three full requests failed, places are free and page 2's word keys wait for one, so they go out in one request with nothing pressed …; 0 request(s) after the failures: no request went out; 0 on their way, page 2's cells reading ["Checking…"] |
+| NV33 | page 123 holds no word, so no word on screen lacks its mark, and the page strip goes …; a strip reads "The Explorer could not work out the marks. The rows are complete. Only the marks are missing.Try again", and its "Try again" would ask for nothing |
+| NV34 | every mark is in, page 2's included, so no word on screen lacks its mark and no marks strip stands …; a strip reads "… The rows are complete. Only the marks are missing.Try again", over marks that are all in |
+| NV35 | 1 list-nodes count read(s) with no labels went out after the lift, where the answer "All" shows is already held …; "All 29,708" keeps its count in every tree; 2 of 3 tree(s) read ["All"]; … it read ["8 of 41 nodes · nodes with ConceptHeader","1 to 25 of 610 that match, of 3,036","1 to 25 of 610 that match, of 29,708"] |
+
+**Checked apart, on a scratch copy outside the repository** (the files the suite loads, copied to the Tester's scratchpad):
+- **NV32's second case** ("it fails"), which the first case's failure keeps from running, was run alone with the first case skipped. It fails at the same point: no request went out for page 2.
+- **A reference fix, three edits in the scratch copy and none in the worktree,** makes all 35 pass, NV32's second case too. So the four tests can be met, and NV1 to NV31 hold under the fix:
+  - a failed full request calls `send()` (R2-B1);
+  - the page strip stands while a word row on screen is in `missed` (R2-N1);
+  - when `nKey` equals `everyKey`, the held no-labels answer serves both, and `nRead` reads nothing (R2-N2).
+
+  It shows the tests can be met, not how the Implementer must meet them.
