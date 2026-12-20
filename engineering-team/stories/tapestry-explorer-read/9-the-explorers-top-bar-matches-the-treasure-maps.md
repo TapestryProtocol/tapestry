@@ -1,6 +1,6 @@
 # Story 9: The Explorer's top bar matches the Treasure Map's, and its wordmark goes home
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-19
 **Type:** Bug
 
@@ -42,7 +42,7 @@ None. This story changes only how the Explorer page looks. It reads and writes n
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-read/0009-the-top-bar-takes-the-design-shells-look-and-its-wordmark-goes-home.md` (supersedes in part `tapestry-explorer-read/0001` Decisions 4 and 7, and `tapestry-explorer-finish/0003`'s Dark wordmark)
 - Test plan: `engineering-team/stories/tapestry-explorer-read/9-the-explorers-top-bar-matches-the-treasure-maps.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-read/9-the-explorers-top-bar-matches-the-treasure-maps.md`
 
 ## Deviations
 
