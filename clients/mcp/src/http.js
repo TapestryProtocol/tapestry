@@ -41,11 +41,16 @@ const LOOPBACK_TUNNEL_HEADERS = new Set([
   'cf-connecting-ip',
   'cf-ray',
   'cf-visitor',
+  'true-client-ip',
+  'fly-client-ip',
+  'fastly-client-ip',
   'x-forwarded-for',
   'x-forwarded-host',
   'x-forwarded-proto',
+  'x-forwarded-server',
   'x-real-ip',
   'forwarded',
+  'via',
 ]);
 
 function isLoopbackUrlOrigin(raw) {
@@ -178,6 +183,13 @@ export async function startHttpServer({
 
   const publicHostname = new URL(publicOrigin).hostname;
   const publicIsLoopback = isLoopbackBindHost(publicHostname);
+  if (isLoopbackBindHost(httpCfg.host) && !publicIsLoopback && !httpCfg.clientIpHeader) {
+    onWarning(
+      `tapestry-mcp: serving public URL ${publicOrigin} on loopback without TAPESTRY_MCP_CLIENT_IP_HEADER; `
+      + 'unauthenticated /oauth/register callers behind a proxy share one rate-limit bucket. '
+      + 'Set TAPESTRY_MCP_CLIENT_IP_HEADER (for example CF-Connecting-IP behind Cloudflare Tunnel) to isolate callers by proxy-overwritten IP.',
+    );
+  }
   const allowedHostnames = isLoopbackBindHost(httpCfg.host) && publicIsLoopback
     ? [...new Set([publicHostname, ...localhostAllowedHostnames()])]
     : [publicHostname];

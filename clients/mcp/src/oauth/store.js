@@ -105,7 +105,7 @@ export const DEFAULT_LIMITS = Object.freeze({
   maxPreviousRefreshHashes: 20,
   maxPairingTokens: 20,
   maxPairedBrowsers: 20,
-  unusedClientTtlMs: 60 * 60 * 1000, // a registered client that never gets a token is dropped after an hour
+  unusedClientTtlMs: 10 * 60 * 1000, // a registered client that never gets a token is dropped after 10 minutes
   idleClientTtlMs: 30 * 24 * 60 * 60 * 1000, // a client with no live grant and no use for 30 days is dropped
   endedGrantRetentionMs: 24 * 60 * 60 * 1000, // a revoked or expired grant stays listed for a day
   codeRetentionMs: 60 * 60 * 1000, // a spent or expired code stays an hour, so a replay can still revoke its grant
@@ -599,11 +599,41 @@ export class FileOAuthStore {
   }
 
   // ── clients ──
-  async saveClient(client) {
+  async saveClient(client, { callerKey = null } = {}) {
     const now = Date.now();
     this._prune(now);
-    if (Object.keys(this._state.clients).length >= this.limits.maxClients) throw new StoreFullError('clients');
-    this._state.clients[client.client_id] = { ...copy(client), registeredAt: now, lastUsedAt: null };
+    const entries = Object.entries(this._state.clients);
+    if (entries.length >= this.limits.maxClients) {
+      const unused = entries.filter(([, c]) => !c.lastUsedAt);
+      if (unused.length === 0) throw new StoreFullError('clients');
+      // Fair eviction: evict the oldest unused client owned by whichever caller holds the most unused slots
+      // (tie-break: oldest registeredAt overall), keeping active (used) clients untouched and total <= maxClients.
+      const counts = new Map();
+      for (const [, c] of unused) {
+        const k = c.callerKey || '__none__';
+        counts.set(k, (counts.get(k) || 0) + 1);
+      }
+      let maxCount = 0;
+      for (const n of counts.values()) if (n > maxCount) maxCount = n;
+      let victimId = null;
+      let victimAt = Infinity;
+      for (const [id, c] of unused) {
+        const k = c.callerKey || '__none__';
+        if (counts.get(k) !== maxCount) continue;
+        const regAt = typeof c.registeredAt === 'number' ? c.registeredAt : 0;
+        if (regAt < victimAt) {
+          victimAt = regAt;
+          victimId = id;
+        }
+      }
+      if (victimId) delete this._state.clients[victimId];
+    }
+    this._state.clients[client.client_id] = {
+      ...copy(client),
+      registeredAt: now,
+      lastUsedAt: null,
+      ...(typeof callerKey === 'string' && callerKey ? { callerKey } : {}),
+    };
     this._persist(now);
   }
 
@@ -612,6 +642,7 @@ export class FileOAuthStore {
     const c = copy(this._state.clients[clientId]);
     delete c.registeredAt;
     delete c.lastUsedAt;
+    delete c.callerKey;
     return c;
   }
 

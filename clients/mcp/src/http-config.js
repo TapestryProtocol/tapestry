@@ -10,7 +10,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseRedirectAllowlist } from './oauth/redirects.js';
-import { DEFAULT_RATE_LIMITS, LIMITED_ROUTES } from './oauth/limits.js';
+import { ALLOWED_CLIENT_IP_HEADERS, DEFAULT_RATE_LIMITS, LIMITED_ROUTES } from './oauth/limits.js';
 import { DEFAULT_LIMITS } from './oauth/store.js';
 import { DEFAULT_PAIR_LINK_TTL_SEC, MAX_PAIR_LINK_TTL_SEC, DEFAULT_PAIR_BROWSER_TTL_SEC } from './oauth/pairing.js';
 import { DEFAULT_MAX_GRANT_AGE_SEC } from './oauth/tokens.js';
@@ -129,7 +129,7 @@ function parseAllowedPubkeys(raw) {
  * `--public-url` (each undefined when not given), which win over the environment. Throws a plain error naming the
  * setting at fault.
  */
-function parseClientIpHeader(raw, publicIsLoopback) {
+function parseClientIpHeader(raw, { publicIsLoopback, hostIsLoopback }) {
   if (raw === undefined || raw === null || String(raw).trim() === '') return null;
   const name = String(raw).trim();
   if (!/^[A-Za-z][A-Za-z0-9-]{0,63}$/.test(name)) {
@@ -140,7 +140,18 @@ function parseClientIpHeader(raw, publicIsLoopback) {
       'TAPESTRY_MCP_CLIENT_IP_HEADER is allowed only with a non-loopback https:// TAPESTRY_MCP_PUBLIC_URL behind a trusted proxy or tunnel.',
     );
   }
-  return name.toLowerCase();
+  if (!hostIsLoopback) {
+    throw new Error(
+      'TAPESTRY_MCP_CLIENT_IP_HEADER requires a loopback bind host (127.0.0.1, ::1 or localhost) so external callers cannot reach the server directly and spoof the header.',
+    );
+  }
+  const lower = name.toLowerCase();
+  if (!ALLOWED_CLIENT_IP_HEADERS.includes(lower)) {
+    throw new Error(
+      `TAPESTRY_MCP_CLIENT_IP_HEADER '${raw}' is not allowed; only single-value proxy-overwritten headers are accepted (${ALLOWED_CLIENT_IP_HEADERS.join(', ')}).`,
+    );
+  }
+  return lower;
 }
 
 export function loadHttpConfig(env = process.env, httpArgs = {}) {
@@ -148,7 +159,8 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
   const host = (cli.host || env.TAPESTRY_MCP_HOST || '127.0.0.1').trim();
   const port = parsePort(cli.port !== undefined ? cli.port : env.TAPESTRY_MCP_PORT, 8787);
   const publicUrl = parsePublicUrl(cli.publicUrl !== undefined ? cli.publicUrl : env.TAPESTRY_MCP_PUBLIC_URL);
-  if (!isLoopbackHost(host) && (!publicUrl || !publicUrl.startsWith('https://'))) {
+  const hostIsLoopback = isLoopbackHost(host);
+  if (!hostIsLoopback && (!publicUrl || !publicUrl.startsWith('https://'))) {
     throw new Error(
       `Non-loopback bind host '${host}' requires TAPESTRY_MCP_PUBLIC_URL to be set to an https:// origin.`,
     );
@@ -162,7 +174,7 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     );
   }
   const allowedPubkeys = parseAllowedPubkeys(env.TAPESTRY_MCP_ALLOWED_PUBKEYS);
-  const clientIpHeader = parseClientIpHeader(env.TAPESTRY_MCP_CLIENT_IP_HEADER, publicIsLoopback);
+  const clientIpHeader = parseClientIpHeader(env.TAPESTRY_MCP_CLIENT_IP_HEADER, { publicIsLoopback, hostIsLoopback });
   const storePath = env.TAPESTRY_MCP_OAUTH_STORE && env.TAPESTRY_MCP_OAUTH_STORE.trim()
     ? env.TAPESTRY_MCP_OAUTH_STORE.trim()
     : null;

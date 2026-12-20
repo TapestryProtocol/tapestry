@@ -190,10 +190,8 @@ export function createOAuthRouter({
     if (request.method !== 'POST') {
       return oauthError(405, 'invalid_request', 'POST required for client registration.');
     }
-    const auth = await pairing.authenticateBrowser(request);
-    const tooMany = auth.paired
-      ? limited('register', `paired:${auth.browser.id}`, { lane: 'owner' })
-      : limited('register', `peer:${getPeerKey(request)}`, { lane: 'caller' });
+    const peerKey = getPeerKey(request);
+    const tooMany = limited('register', `peer:${peerKey}`, { lane: 'caller' });
     if (tooMany) return tooMany;
     const ct = (request.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/json')) {
@@ -207,7 +205,7 @@ export function createOAuthRouter({
     } catch {
       return oauthError(400, 'invalid_client_metadata', 'Request body must be valid JSON.');
     }
-    const result = await clients.registerDynamicClient(body);
+    const result = await clients.registerDynamicClient(body, { callerKey: peerKey });
     if (!result.ok) {
       return oauthError(result.status || 400, result.error, result.description);
     }

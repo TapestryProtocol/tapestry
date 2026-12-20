@@ -439,7 +439,7 @@ export function createClientRegistry({
   const inFlightOwner = new Map(); // url -> Promise<result> (reserved for paired authorize & live-code token exchange)
   const inFlightOther = new Map(); // url -> Promise<result>
 
-  async function registerDynamicClient(body) {
+  async function registerDynamicClient(body, { callerKey = null } = {}) {
     const check = validateClientDocument(body, null, allowedRedirects);
     if (!check.ok) return check;
     const clientId = `mcp_client_${randomHex(16)}`;
@@ -450,10 +450,10 @@ export function createClientRegistry({
       client_id_issued_at: issuedAt,
     };
     try {
-      await store.saveClient(record);
+      await store.saveClient(record, { callerKey });
     } catch (err) {
       if (err && err.name === 'StoreFullError') {
-        return { ok: false, status: 503, error: 'temporarily_unavailable', description: 'This server holds as many registered clients as it allows. Unused ones expire after an hour.' };
+        return { ok: false, status: 503, error: 'temporarily_unavailable', description: 'This server holds as many active registered clients as it allows.' };
       }
       throw err;
     }

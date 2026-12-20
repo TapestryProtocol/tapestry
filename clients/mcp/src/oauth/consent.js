@@ -27,6 +27,7 @@ const { verifyEvent } = cliRequire('nostr-tools/pure');
 export const CONSENT_EVENT_KIND = 27235; // NIP-98 HTTP Auth
 export const CONSENT_EVENT_MAX_SKEW_SEC = 60;
 export const CSRF_COOKIE_PREFIX = 'tapestry_mcp_consent_';
+export const APPROVE_BUTTON_DELAY_MS = 1500;
 const MAX_AUTH_HEADER_BYTES = 8 * 1024;
 
 export function escapeHtml(value) {
@@ -131,6 +132,7 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
     .err { color: #b91c1c; font-weight: 600; min-height: 1.25rem; margin-top: 0.75rem; }
     .actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
     button { padding: 0.6rem 1.1rem; border-radius: 6px; border: 1px solid #27272a; cursor: pointer; font-size: 0.95rem; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.primary { background: #18181b; color: #fff; }
     button.secondary { background: #fff; color: #18181b; }
   </style>
@@ -138,6 +140,7 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
 <body>
   <div class="card">
     <h1>Approve read-only access to your Tapestry graph</h1>
+    <p class="warn" id="self-initiated-warning">Approve only if you started this sign-in yourself just now in your own MCP client (opened at ${escapeHtml(new Date(entry.createdAt || Date.now()).toISOString())}). If a link or another website brought you here, press Deny.</p>
     <dl>
       <dt>Client</dt>
       <dd><strong>${escapeHtml(sanitizeClientNameForDisplay(entry.clientName))}</strong> <span class="unverified">(name given by the client, not verified)</span></dd>
@@ -152,7 +155,7 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
     <p>Your Nostr extension will ask you to sign these words:</p>
     <p><code id="grant-text">${escapeHtml(entry.content)}</code></p>
     <div class="actions">
-      <button type="button" id="approve-btn" class="primary">Sign and approve</button>
+      <button type="button" id="approve-btn" class="primary" disabled>Sign and approve</button>
       <button type="button" id="deny-btn" class="secondary">Deny</button>
     </div>
     <div id="status" class="err" role="alert"></div>
@@ -162,6 +165,33 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
     (function () {
       const data = JSON.parse(document.getElementById('consent-data').textContent);
       const statusEl = document.getElementById('status');
+      const approveBtn = document.getElementById('approve-btn');
+      const delayMs = ${APPROVE_BUTTON_DELAY_MS};
+      let armTimer = null;
+
+      function disarmApprove() {
+        if (armTimer) { clearTimeout(armTimer); armTimer = null; }
+        approveBtn.disabled = true;
+      }
+
+      function armApproveIfActive() {
+        if (document.visibilityState !== 'visible' || (typeof document.hasFocus === 'function' && !document.hasFocus())) {
+          disarmApprove();
+          return;
+        }
+        if (!approveBtn.disabled || armTimer) return;
+        armTimer = setTimeout(() => {
+          armTimer = null;
+          if (document.visibilityState === 'visible' && (typeof document.hasFocus !== 'function' || document.hasFocus())) {
+            approveBtn.disabled = false;
+          }
+        }, delayMs);
+      }
+
+      document.addEventListener('visibilitychange', armApproveIfActive);
+      window.addEventListener('focus', armApproveIfActive);
+      window.addEventListener('blur', disarmApprove);
+      armApproveIfActive();
 
       async function sha256Hex(text) {
         const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -178,7 +208,7 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
         statusEl.textContent = out.error_description || out.error || ('Authorization failed (' + res.status + ')');
       }
 
-      document.getElementById('approve-btn').addEventListener('click', async () => {
+      approveBtn.addEventListener('click', async () => {
         if (!window.nostr || typeof window.nostr.signEvent !== 'function') {
           statusEl.textContent = 'No Nostr browser extension found (NIP-07).';
           return;
@@ -283,6 +313,8 @@ export function createConsentManager({ store, allowedPubkeys, issuer, challengeT
     if (!origin || origin !== issuer) {
       return refuse('The approval must come from this server\'s own consent page.', 403, 'access_denied');
     }
+    // Defense in depth: router.js also requires `auth.paired`, and this check plus `entry.pairingId !== browser.id`
+    // below ensures consent verification never relies solely on the router's pre-check.
     if (!browser || !browser.id) {
       return refuse('This browser is not paired with this server.', 403, 'access_denied');
     }
