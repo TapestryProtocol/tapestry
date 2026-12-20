@@ -90,3 +90,7 @@ operations: the write path rolls back a dry run: 2 passed, 5 failed, 0 skipped
 - The PAIRS take-outs answered `removed`.
 
 **Unchanged:** `remove-from-concept.test.js` passes, 36 of 36, and `gate-result-record.test.js` passes, 34 of 34, with the new files in the tree.
+
+**Changed after Test Design.**
+- **RD9's pattern (bcc22f036, during Implementation).** RD9 looked for `GraphChange` in the dry run's statements to show it records no change entry. Every write statement names it in `WHERE NOT n:GraphChange`, so no implementation could pass. It now matches the entry's own statement, `CREATE (c:GraphChange` (`src/operations/changes.js`). The same case checks that the real take-out's transaction does contain that statement, so the pattern is proven to find one.
+- **Review round 1's findings 1 and 3.** RD2 now checks the rest of each dry note against ADR Decision 4: the `left` clause only when `left` isn't empty, the beside sentence, "would still state" for letters, "after the take-out" for a cached node, and no change entry named. Each check sits beside one showing the take-out's note has the matching sentence. RD10 now checks that the result's description speaks of a dry run. Before the fix, RD2 passed with its new checks and RD10 failed at the result's description.

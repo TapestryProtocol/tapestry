@@ -17,7 +17,8 @@
  *   RD2  the take-out after each dry run takes out exactly the links the dry run listed, and its answer is the dry run's
  *        in every field but outcome, note and change: a set and a set below, a section and a z, two concepts left
  *        through a set, the owner's claim beside, a cached node, the marks' copies, a JSON in the store, firmware's own
- *        element (AC2)
+ *        element; each dry note says, in the conditional, what its take-out's note says, and never names a change
+ *        entry (AC2, ADR Decision 4)
  *   RD3  a dry run that would take the node out of the concept names it among those it leaves, and not among those it
  *        stays in; one from a set, where the concept still reaches the node, keeps the concept (AC3)
  *   RD4  every refusal is the same with dryRun as without: the same status, code, words and rule; a concept or a set
@@ -32,7 +33,8 @@
  *   RD9  a dry run holds the take-out's locks, the node's then the concept header's, and its transaction rolls back;
  *        the take-out's commits (ADR Decisions 1 and 3)
  *   RD10 the declaration: dryRun a boolean, not required; would-remove among the outcomes; its description says to run
- *        the dry run first; /docs takes dryRun; dryRun must be a boolean (AC6)
+ *        the dry run first, and its result's description speaks of a dry run too; /docs takes dryRun; dryRun must be a
+ *        boolean (AC6)
  *   RD11 the catalog's §2 row and the CLI skill's Remove section say what the dry run does (AC6)
  *   RD12 the command takes --dryRun true, and its answer is the route's (AC6)
  *
@@ -220,6 +222,25 @@ test('RD2 [AC2]: the take-out after each dry run takes out exactly the links it 
   assert(show(into(g, k.setItem)) === show([k.beagleSuperset]), `set-inner: the take-out took out the two links the dry run listed and no other: only beagle's superset still holds Set Item; got ${show(into(g, k.setItem))}`);
   const [, copies] = await pairOf('marks');
   assert(Array.isArray(copies.copies) && copies.copies.length > 0, `the path under test ran: marks takes gadget's copies off, so the copies compared above aren't empty; got ${show(copies.copies)}`);
+
+  // ADR Decision 4: the rest of the dry note, each sentence where its take-out's note has the matching one.
+  const LEFT = ', and takes the node out of each concept in left.';
+  const notes = {};
+  for (const [id] of CASES) notes[id] = (await pairOf(id))[0].note;
+  for (const [id] of CASES) assert(!/change entry/i.test(notes[id]), `${id}: a dry note never names a change entry, since a dry run records none; got ${show(notes[id])}`);
+  const [twoDry] = await pairOf('two-home');
+  const [innerDry] = await pairOf('set-inner');
+  assert(twoDry.left.length > 0 && innerDry.left.length === 0, `the path under test ran: two-home leaves a concept and set-inner none; got ${show([twoDry.left, innerDry.left])}`);
+  assert(notes['two-home'].includes(LEFT) && !notes['set-inner'].includes(LEFT), `the left clause is there when left isn't empty, and only then; two-home ${show(notes['two-home'])}, set-inner ${show(notes['set-inner'])}`);
+  const [peerDry, peerReal] = await pairOf('peer');
+  assert(peerDry.kept === 'beside' && /is left as it is/.test(peerReal.note), `the path under test ran: peer is kept beside, and its take-out's note says its JSON is left as it is; got ${show(peerDry.kept)} ${show(peerReal.note)}`);
+  assert(/would be left as it is/.test(notes.peer) && /would be taken out/.test(notes.peer), `peer's dry note says, in the conditional, that its JSON would be left as it is and only this instance's sections would be taken out; got ${show(notes.peer)}`);
+  const [, innerReal] = await pairOf('set-inner');
+  assert(innerDry.letters.length > 0 && /still state/.test(innerReal.note), `the path under test ran: set-inner has letters that still state the membership, and its take-out's note says so; got ${show(innerDry.letters)} ${show(innerReal.note)}`);
+  assert(/would still state/.test(notes['set-inner']), `set-inner's dry note says its letters would still state the membership; got ${show(notes['set-inner'])}`);
+  const [pairDry, pairReal] = await pairOf('pair');
+  assert(pairDry.cacheOutOfDate === true && /cache rebuild/.test(pairReal.note), `the path under test ran: pair is cached, and its take-out's note says so; got ${show(pairDry.cacheOutOfDate)} ${show(pairReal.note)}`);
+  assert(/after the take-out/.test(notes.pair) && /cache rebuild/.test(notes.pair), `pair's dry note says readers of the cache may see the old JSON after the take-out; got ${show(notes.pair)}`);
 });
 
 test('RD3 [AC3]: a dry run that would take the node out of a concept names it in left and not in concepts; one from a set where the concept still reaches the node keeps it', async () => {
@@ -383,6 +404,9 @@ test('RD10 [AC6, ADR Decisions 1 and 5]: the declaration lists dryRun, a boolean
   const text = String(e.description || '');
   assert(/`dryRun: true`/.test(text) && /first/i.test(text) && /would-remove/.test(text), `the description says to call it with dryRun: true first, and that it answers would-remove; got ${show(text).slice(0, 600)}`);
   assert(/same with `dryRun` as without/.test(text), `and that every refusal is the same with dryRun as without; got ${show(text).slice(0, 600)}`);
+  const said = String((e.result || {}).description || '');
+  assert(said.length > 0, `the path under test ran: the listed entry carries its result's description; got ${show(e.result).slice(0, 200)}`);
+  assert(/dry run/.test(said) && /would/.test(said), `the result's description says what a dry run answers, not only what the call did (review round 1, finding 3); got ${show(said)}`);
   const child = spawnSync(process.execPath, ['-e', `
     const { withOperationDocs } = require(${JSON.stringify(path.join(ROOT, 'src/operations/openapi.js'))});
     const p = withOperationDocs({}).paths[${JSON.stringify(ROUTE)}];
