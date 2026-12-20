@@ -107,12 +107,13 @@ export async function runPairCommand(args, {
     out(`${JSON.stringify({
       id: link.id,
       url: link.url,
+      code: link.code,
       label: link.label,
       expires_at: new Date(link.expiresAt).toISOString(),
       store: storePath,
     }, null, 2)}\n`);
     return 0;
   }
-  out(`Open this one-time link in the owner's browser before ${new Date(link.expiresAt).toISOString()}, press "Pair this browser", and sign with your Nostr extension:\n${link.url}\n`);
+  out(`Open this one-time link in the owner's browser before ${new Date(link.expiresAt).toISOString()}, enter the pairing code below, press "Pair this browser", and sign with your Nostr extension:\n${link.url}\nPairing code: ${link.code}\n`);
   return 0;
 }

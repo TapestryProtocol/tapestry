@@ -110,12 +110,13 @@ export function createOAuthRouter({
     if (isPrefetchRequest(request)) {
       return errorPage(400, 'Pairing link not opened', 'Open this one-time pairing link directly in your browser (prefetch requests are ignored).');
     }
+    const peerKey = getPeerKey(request);
     const url = new URL(request.url);
     const token = url.searchParams.get('token') || '';
     const liveTokenId = await pairing.peekLiveTokenId(token);
     const tooMany = liveTokenId
-      ? limitedPage('pair', `pair:${liveTokenId}`, { lane: 'owner' }, 'Too many pairing requests reached this server; wait a minute and try again.')
-      : limitedPage('pair', `peer:${getPeerKey(request)}`, { lane: 'caller' }, 'Too many pairing requests reached this server; wait a minute and try again.');
+      ? limitedPage('pair', `pair-get:${liveTokenId}:peer:${peerKey}`, { lane: 'owner' }, 'Too many pairing requests reached this server; wait a minute and try again.')
+      : limitedPage('pair', `peer:${peerKey}`, { lane: 'caller' }, 'Too many pairing requests reached this server; wait a minute and try again.');
     if (tooMany) return tooMany;
     const result = await pairing.openPairingPage(token);
     if (!result.ok) {
@@ -133,7 +134,8 @@ export function createOAuthRouter({
   }
 
   async function handlePairPost(request) {
-    const peer = `peer:${getPeerKey(request)}`;
+    const peerKey = getPeerKey(request);
+    const peer = `peer:${peerKey}`;
     const ct = (request.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/json')) {
       const tooMany = limited('pair', peer, { lane: 'caller' });
@@ -161,13 +163,14 @@ export function createOAuthRouter({
     }
     const liveTokenId = await pairing.peekLivePendingPairTokenId(typeof body.request_id === 'string' ? body.request_id : '');
     const tooMany = liveTokenId
-      ? limited('pair', `pair:${liveTokenId}`, { lane: 'owner' })
+      ? limited('pair', `pair-post:${liveTokenId}:peer:${peerKey}`, { lane: 'owner' })
       : limited('pair', peer, { lane: 'caller' });
     if (tooMany) return tooMany;
 
-    const result = await pairing.completePairing(request, rawBody, body);
+    const result = await pairing.completePairing(request, rawBody, body, { peerKey });
     if (!result.ok) {
-      return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
+      const extraHeaders = result.retryAfterSec ? { 'Retry-After': String(result.retryAfterSec) } : {};
+      return oauthError(result.status || 400, result.error || 'invalid_request', result.description, extraHeaders);
     }
     return jsonResponse(200, {
       paired: true,

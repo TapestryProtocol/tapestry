@@ -275,12 +275,15 @@ function readPairingInboxDoc(storePath) {
   }
   const tokens = [];
   for (const t of doc.tokens) {
-    if (!t || typeof t !== 'object' || typeof t.tokenHash !== 'string' || !/^[0-9a-f]{64}$/.test(t.tokenHash)
+    if (!t || typeof t !== 'object'
+      || typeof t.tokenHash !== 'string' || !/^[0-9a-f]{64}$/.test(t.tokenHash)
+      || typeof t.codeHash !== 'string' || !/^[0-9a-f]{64}$/.test(t.codeHash)
       || typeof t.id !== 'string' || typeof t.expiresAt !== 'number' || !Number.isFinite(t.expiresAt)) {
       throw new Error(`Malformed pairing token entry in ${file}.`);
     }
     tokens.push({
       tokenHash: t.tokenHash,
+      codeHash: t.codeHash,
       id: t.id,
       label: typeof t.label === 'string' ? t.label : null,
       createdAt: typeof t.createdAt === 'number' && Number.isFinite(t.createdAt) ? t.createdAt : Date.now(),
@@ -390,8 +393,12 @@ export function writePairingTokenToInbox(storePath, entry, { maxTokens = DEFAULT
         `Pairing link inbox already holds ${maxTokens} unredeemed links; wait for existing links to expire or be redeemed before issuing another.`,
       );
     }
+    if (typeof entry.codeHash !== 'string' || !/^[0-9a-f]{64}$/.test(entry.codeHash)) {
+      throw new Error('Pairing token entry requires a SHA-256 pairing code hash.');
+    }
     kept.push({
       tokenHash: entry.tokenHash,
+      codeHash: entry.codeHash,
       id: entry.id,
       label: entry.label || null,
       createdAt: entry.createdAt,
@@ -591,6 +598,7 @@ export class FileOAuthStore {
       if (Object.hasOwn(this._state.pairingTokens, t.tokenHash)) continue;
       this._state.pairingTokens[t.tokenHash] = {
         id: t.id,
+        codeHash: t.codeHash,
         label: t.label,
         createdAt: t.createdAt,
         expiresAt: t.expiresAt,

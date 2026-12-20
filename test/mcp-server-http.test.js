@@ -2367,12 +2367,13 @@ test('S1: FileOAuthStore passes the OAuth store contract (atomic single redempti
   assert(ran, 'withFileLock must reclaim a stale lock and execute fn');
   assert(!fs.existsSync(lockFile), 'withFileLock must clean up the lockfile on exit');
 
-  // R3-R7: writePairingTokenToInbox refuses once full instead of silently dropping earlier links.
+  // writePairingTokenToInbox refuses once full instead of silently dropping earlier links.
   const capStore = path.join(tmp('tapestry-mcp-inboxcap-'), 'store.json');
   for (let i = 0; i < 3; i += 1) {
     mod.writePairingTokenToInbox(capStore, {
       id: `pair_${i}`,
       tokenHash: String(i).padStart(64, '0'),
+      codeHash: String(i + 10).padStart(64, '0'),
       label: null,
       createdAt: now,
       expiresAt: now + 60000,
@@ -2383,6 +2384,7 @@ test('S1: FileOAuthStore passes the OAuth store contract (atomic single redempti
     mod.writePairingTokenToInbox(capStore, {
       id: 'pair_overflow',
       tokenHash: 'f'.repeat(64),
+      codeHash: 'e'.repeat(64),
       label: null,
       createdAt: now,
       expiresAt: now + 60000,
