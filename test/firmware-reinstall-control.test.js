@@ -8,6 +8,11 @@
  *
  * Stack-free. Mounts ui/src/pages/settings/FirmwareExplorer.jsx in Node via test/helpers/jsxRender.js with stubbed
  * AuthContext and global fetch.
+ *
+ * FR6-FR7: firmware-safety-switch #1, the reinstall's stop for firmware edits on this page (AC-6).
+ *   Story: engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md
+ *   ADR:   engineering-team/decisions/firmware-safety-switch/0001-reinstall-stops-for-firmware-edits.md (Decision 4)
+ *   Plan:  engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.test-plan.md
  */
 
 const fs = require('fs');
@@ -201,6 +206,72 @@ test('FR5: owner with no carried firmware files or missing Neo4j constraints see
     assert(btn && btn.props.disabled === true, 'Reinstall Firmware disabled when constraintsReady is false');
     assert(text(env.tree).includes('Neo4j constraints'), 'expected Neo4j constraints warning');
   }
+});
+
+// ── firmware-safety-switch #1: the stop for firmware edits ──
+const STOP_SENTENCE = "Firmware wasn't reinstalled: the graph holds 4 firmware edits someone made (2 nodes, 2 relationships), which the older install would undo. Nothing changed.";
+const STOP_EDITS = {
+  count: 4, nodes: 2, relationships: 2,
+  first: [
+    { kind: 'node', address: '39998:ta:dog', tapestryKey: 'k-dog', name: 'hound', differs: ['name', 'json'], last: { at: '2026-12-18T10:00:00.000Z', by: { role: 'owner', pubkey: 'aa'.repeat(32) }, operation: 'graph update-node', entry: 'gc-1' } },
+    { kind: 'relationship', type: 'HAS_ELEMENT', from: { address: '39999:ta:dogs', tapestryKey: 'k-dogs' }, to: { address: '39999:ta:rex', tapestryKey: 'k-rex' }, differs: 'missing', last: { at: '2026-12-18T11:00:00.000Z', by: { role: 'admin', pubkey: 'ad'.repeat(32) }, operation: 'graph move-element', entry: 'gc-2' } },
+    { kind: 'relationship', type: 'IS_A_SUPERSET_OF', from: { address: '39999:ta:pets', tapestryKey: 'k-pets' }, to: { address: '39999:ta:dogs', tapestryKey: 'k-dogs' }, differs: 'properties', last: { at: '2026-12-18T12:00:00.000Z', by: { role: 'local', pubkey: null }, operation: 'graph link-set', entry: 'gc-3' } },
+  ],
+  more: 1,
+};
+
+async function confirmReinstall(fetchOpts) {
+  const m = await mountFirmware({ user: { classification: 'owner' }, fetchOpts: { installed: true, carriedVersion: '1.0.0', ...fetchOpts } });
+  const btn = buttons(m.env.tree).find((b) => text(b).includes('Reinstall Firmware'));
+  assert(btn, 'Reinstall Firmware button present');
+  await withFetch(m.mock.fn, () => press(m.env, btn));
+  const confirmBtn = buttons(m.env.tree).find((b) => text(b).trim() === 'Confirm reinstall');
+  assert(confirmBtn, 'Confirm reinstall button present');
+  await withFetch(m.mock.fn, () => press(m.env, confirmBtn));
+  const posts = m.mock.calls.filter((c) => c.url === '/api/firmware/install' && c.method === 'POST');
+  assert(posts.length === 1, `confirming sends one POST /api/firmware/install; got ${posts.length}`);
+  return m;
+}
+
+test('FR6 [AC-6, AC-2; Decision 4]: a reinstall stopped for firmware edits shows the stop\'s words and list in place of the success panel, with no undo control', async () => {
+  const { env, mod } = await confirmReinstall({ installResponse: { ok: false, status: 409, body: { success: false, code: 'firmware-edited', error: STOP_SENTENCE, edits: STOP_EDITS } } });
+  const copy = mod.FIRMWARE_REINSTALL_COPY;
+  for (const k of ['stoppedHeading', 'takenOut', 'propertiesChanged']) {
+    assert(copy && typeof copy[k] === 'string' && copy[k].length > 0, `FirmwareExplorer exports FIRMWARE_REINSTALL_COPY.${k}`);
+  }
+  const all_ = text(env.tree);
+  assert(all_.includes(copy.stoppedHeading), `the stop's heading ${show(copy.stoppedHeading)} shows; got ${show(all_)}`);
+  assert(all_.includes(STOP_SENTENCE), `the answer's sentence shows; got ${show(all_)}`);
+  assert(!all_.includes(copy.reinstalledHeading), 'no success panel');
+
+  const items = all(env.tree, (n) => n.type === 'li');
+  const itemOf = (re) => items.find((li) => re.test(text(li)));
+  const dog = itemOf(/hound/);
+  assert(dog, `a list item for the node, by its name; got items ${show(items.map(text))}`);
+  assert(/\bname\b/.test(text(dog)) && /\bjson\b/.test(text(dog)), `the node's item says what differs (name, json); got ${show(text(dog))}`);
+  assert(/owner/i.test(text(dog)) && /2026/.test(text(dog)), `the node's item says when and that the owner changed it; got ${show(text(dog))}`);
+
+  const ends = (li, r) => [r.from, r.to].every((e) => text(li).includes(e.address) || text(li).includes(e.tapestryKey));
+  const missing = itemOf(/HAS_ELEMENT/);
+  assert(missing && ends(missing, STOP_EDITS.first[1]), `a list item for the relationship taken out, with its type and both ends; got ${show(items.map(text))}`);
+  assert(text(missing).includes(copy.takenOut) && /admin/i.test(text(missing)), `it says taken out, by an admin; got ${show(text(missing))}`);
+  const props = itemOf(/IS_A_SUPERSET_OF/);
+  assert(props && ends(props, STOP_EDITS.first[2]), `a list item for the relationship whose properties changed, with its type and both ends; got ${show(items.map(text))}`);
+  assert(text(props).includes(copy.propertiesChanged) && /instance/i.test(text(props)), `it says properties changed, by the instance; got ${show(text(props))}`);
+  assert(/\b1 more\b/.test(all_), `"and 1 more" for the edits not listed; got ${show(all_)}`);
+
+  const undo = buttons(env.tree).filter((b) => /undo/i.test(text(b)));
+  assert(undo.length === 0, `no undo control; got ${show(undo.map(text))}`);
+  const btnAfter = buttons(env.tree).find((b) => text(b).includes('Reinstall Firmware'));
+  assert(btnAfter && !btnAfter.props.disabled, 'the Reinstall Firmware button stays usable after the stop');
+});
+
+test('FR7 [AC-6; Decision 4]: any other failed reinstall shows the plain error, not the stop', async () => {
+  const { env, mod } = await confirmReinstall({ installResponse: { ok: false, status: 500, body: { success: false, code: 'list-not-written', error: 'Simulated list failure' } } });
+  const copy = mod.FIRMWARE_REINSTALL_COPY;
+  assert(copy && typeof copy.stoppedHeading === 'string' && copy.stoppedHeading.length > 0, 'FirmwareExplorer exports FIRMWARE_REINSTALL_COPY.stoppedHeading');
+  const t = text(env.tree);
+  assert(t.includes('Simulated list failure') && !t.includes(copy.stoppedHeading), `the plain error shows and the stop's heading doesn't; got ${show(t)}`);
 });
 
 async function run() {
