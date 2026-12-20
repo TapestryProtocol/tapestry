@@ -269,3 +269,88 @@ Round 1's items are fixed, apart from Blocking 1, and the new rule's answers are
 **CHANGES_REQUESTED**
 
 The code does what round 2 asked. Within its budget its answers are round 1's, it is deterministic, and the time, memory and answer-size bounds hold. But the one budget is served first come, first served. A few dozen relationships published by anyone, under concepts whose names sort first, take the routes from every line served after them, the owner's own included. Amendment 1 doesn't say so, and the owner ratifies it at this gate. Blocking 1 needs a design choice and a test; Blocking 2 and Non-blocking 1, 3 and 4 are text; Non-blocking 2 is tests.
+
+## Round 4
+
+**Reviewer:** Claude (acting as Reviewer), from one fresh review that re-derived everything from the artifacts. Its two main findings were reproduced at this review.
+**Date:** 2026-12-20
+**Diff:** `git diff 531d859e0..76905c6f7`, three commits: Amendment 1 revised at round 3 and its ledger row (`b121805aa`), the failing tests (`2e7c0ed59`) and the fix (`76905c6f7`). The trial merge with staging (`904d25e52`, staging at `2082b537a`) merged with no conflict.
+
+### Quality gates (run by reviewer, not trusted)
+
+- **Each suite alone, through the safe wrapper**, with no hit on the stubbed curl or docker in any log: concept-integration 21 passed, headers-picture-lib 11, headers-picture 15, loops-sweep 42, catalog-counts 15, no-task-ids-in-operation-texts 3, help-matches-answers 24. harness-lint clean.
+- **The Implementer's gates:**
+  - all 80 `test/tapestry-explorer-*` and dictionary suites on the branch;
+  - the trial merge: 264 of 267 suites pass. The three that fail, FV20, XB2 and GB36, read git history, which the trial merge lacks; all three pass on the branch.
+  - The UI builds from the trial merge, with 4,189 `{` and 4,189 `}` in its CSS and 145 `:is(` as staging's has.
+- **A differential against round 1's rule** (`8c4baa8ba`), on round 3's generator: 13,000 random graphs. 0 routes differed and 0 answers fell outside the amendment's allowances. The 250 answers that differed each had a loop listing that ran out of steps. Under budget pressure every line is still there in order, its routes a prefix of round 1's, and its count exact, or between 1 and the true total when it keeps no route.
+- **Benign graphs.** The owner's whole graph, its 7 tapestries and staging's 5 reads, each rebuilt as the rule's input, give the same answers under round 1's, round 3's and this rule. So do 700 synthetic graphs the owner's size (98 concepts, about 265 lines, routes of up to 11 steps), using at most 28,492 steps.
+- **Determinism:** 36,000 variants (shuffled rows; duplicated upEdges, arrivals and enumerations; added self-loops) gave 0 differences, budget-bound answers included.
+- **The floors hold as stated.** An instrumented copy checked about 47,000 parts over four budget-bound shapes. No concept or line got less than its floor, and the budget never went below 0.
+- **The amendment's table** re-measured on this code is within run-to-run variation. The answer never listed more than 45,388 relationships.
+
+### What round 3 asked, checked again
+
+| Round 3 item | Result | How it was checked |
+|---|---|---|
+| **Blocking 1**: one line could spend the whole budget | **Fixed for round 3's shapes.** The floors hold. But a structure about 4× round 3's empties the owner's lines again (new Blocking 2), and most of the share logic is untested (new Blocking 1). | CI14 passes; removing the concept floors fails it; probes |
+| **Blocking 2**: what drives the walks | **Fixed** for the walks: the concepts in scope times the sets above their starts, with figures, and sharing the walks named as the fix. The record is still incomplete; see new Blocking 3. | Re-ran: a 30,000-set chain took 3.1 s and 410 MB here, and a 100,000-set chain 19 s and 599 MB. Round 3's code takes 3.1 s here too, so the gap from the amendment's 2.5 s is this machine. |
+| **Non-blocking 1**: texts claimed more than holds | **Fixed for the walks.** The texts now say "though not the walks", but they are still too broad; see new Blocking 3. | Read |
+| **Non-blocking 2**: seven changes failed no test | **Fixed.** Each of the seven now fails a test (CI16a, CI16b, CI16c, CI14). | Mutation run |
+| **Non-blocking 3**: an empty line answered `routesLeftOut` 0 | **Fixed.** Removing the "at least 1" fails CI15. The empty X268, X258 and X184 previews are now recorded, and they match `PreviewPanel.jsx:443-480`. | Mutant; code read |
+| **Non-blocking 4**: records in the amendment | **Mostly fixed.** The firmware tapestry's 95 relationships on 93 lines check out against `runs.json`. The "338 of 10,000" figure needs its generator's settings; see Non-blocking 3. | Rebuilt the recorded answers |
+| **Harness friction 1** | **Fixed.** Round 3 added the ledger note, and this round's ADR text came only through the `adr:` commit. | `git show --stat` |
+
+### Findings
+
+#### Blocking
+
+1. **The tests don't pin most of the share logic** (`test/operations/graph/concept-integration.test.js:1229`; CI14 is the only fairness case). Each change below to `src/operations/catalog/graph/_integration.js` passes all 21 tests, and each changes the answer or the time:
+
+   | Change | What it does |
+   |---|---|
+   | No line floors (`:490`) | One attacker concept with a 9-set dead-end cluster above one owner concept (95 relationships) leaves both owner lines into that concept with no route. This is round 3's Blocking 1 inside one concept. |
+   | No charge cap (`:117`) | Changes which owner lines go empty under budget pressure |
+   | No shortest-route check (`:410`), or one priced at one step | Changes answers |
+   | No "spends nothing more" gate (`:417`) | Changes answers |
+   | Direct routes neither charged nor checked (`:403-404`) | 3,000 concepts sharing a superset that enumerates 30 properties list 75,000 relationships, past the 50,000 bound |
+   | No mid-expansion stop (`:303`) | 3.8× the time on a 10,000-set fan-out |
+   | Serving order reversed | Changes answers, though the amendment specifies the order |
+
+   **Asked change.** Add tests that fail on each change: one attacker line over a cluster above one owner concept; the 50,000 bound over direct routes; a budget-bound case whose shares can be worked out by hand, for the charge cap, the shortest-route check and the loop gate; a fan-out case with a time bound; the serving order pinned, or dropped from the text.
+2. **Amendment 1 says what can still empty a line, but not how little it takes** (`0001-…md:222`; the ledger row). The owner ratifies this text at this gate.
+   - **How.** A line's floor is about 1,000,000 ÷ (4 × the concepts in scope × the lines into its concept). One superset placed above all of the owner's supersets gives each new concept a line into every owner concept. Both factors then grow together, so the floor falls with the square of the concepts added.
+   - **Measured on the owner's saved read**, from everyone's point of view, with attacker concepts named to sort first, sharing one superset that sits over a set H above every owner superset:
+     - the reviewer's runs: 70 attacker concepts (345 relationships) left 86 owner lines with no route; 100 (375) left 100; 150 (425) left 200; 200 (475) left 150, among them all 55 PROVIDES_VALUES_FOR lines; 500 with no loop at all (685) left 162;
+     - reproduced at this review with its own figures: 100 attacker concepts and a 9-set cluster on H (382 relationships) left 9 owner lines with no route, and 300 with no loop (692) left 18.
+
+     Each read took under 100 ms. The attack also draws about 92 lines for each attacker concept (9,200 at 100), so it shows in the picture. In the Explorer the visible loss is in the PROVIDES_VALUES_FOR previews; CLI and MCP readers lose every route.
+   - **The text.** "When many concepts are in view … when many lines run to its concept" gives no figure, and 70 is fewer than the owner's own 98 concepts. The ledger row's "no line can take what another is owed" is true of the floors, but round 3's outcome comes back at about 4× round 3's structure.
+   - **Asked change.** The Architect either changes the share, for example by serving every line's shortest route before any line's further routes, or states the mechanism and these figures plainly in Amendment 1 and the row, with Non-blocking 1 folded in.
+3. **Each line's direct routes are built outside the budget, while five texts say the budget covers the work past the walks.**
+   - **Where.** `_integration.js:398` sorts every direct route of a line before its part is asked, and `:476-479` builds one route, and one property entry, for each ENUMERATES row, for every concept that shares the enumerating superset.
+   - **Measured.** K concepts sharing one superset that enumerates R of B's properties make K × R routes outside the budget:
+     - K = R = 1,000 (about 3,000 relationships): 0.7 s, 220 MB;
+     - K = R = 2,000: 3.0 to 3.6 s, 630 MB (reproduced at this review);
+     - K = R = 3,000 (about 9,000 relationships): 9.5 s and 1.17 GB.
+   - **Not new.** Round 3's code took 3.7 s and round 1's 12.8 s at 2,000; earlier rounds missed it. It costs an attacker less than the walks' residual.
+   - **The texts:** `_integration.js:26`; `concept-integration.js:141`; `docs/GRAPH_OPERATIONS_CATALOG.md:68`; the ADR at `:217`, `:224` (whose "What stays unbounded" lists only the walks and the lines) and `:153`; the ledger row, line 9.
+   - **Asked change.** Bound it, for example by building each superset's enumerations into B once, keeping the first 25 by selection rather than a full sort, or charging this work to the line's part. If not, name it in each of those texts, with figures, as round 3 asked for the walks.
+
+#### Non-blocking
+
+1. **The shortest-route check prices listing, not searching** (`_integration.js:410` against `:291-304`). The search first adds the other branches under each set it passes. With 8,000 attacker concepts, 7,999 of 8,000 lines had 61 steps, enough to list their 2-step route (40), and kept none. The residual list should name this cause.
+2. **Floors kept for later concepts are never handed back** (`:488`). With 1,500 concepts sharing a superset that enumerates 30 properties, demand is 750,000 steps, under the budget. This code lists 25,025 relationships, where round 1's and round 3's list 37,500. The wording is accurate, but the owner may want one sentence on it, or a closing pass that spends what is left.
+3. **Records** (`0001-…md:242`). "338 of 10,000 differed" needs its generator's settings to reproduce: the reviewer got 46 in 10,000 with up to 11 nodes, and 102 in 1,500 with up to 14. Name the settings.
+4. **`clients/cli/skill/SKILL.md:183`** says the rest is "counted in routesLeftOut", without "may be a lower bound" or "a line may list none".
+5. **Test plan `:344`** (M14). Round 3's version of that change, the loop condition at `:273`, now passes, because three other stops back it up. Say so in the plan.
+
+#### Not checked
+
+- Statement 4's growth in Neo4j, and fresh owner and staging measures: they need a live stack, the owner's yes, or both.
+- The Explorer rendering lines with no route: the code was read, and the UI suites pass.
+
+### Verdict
+**CHANGES_REQUESTED**
+
+The code does what the amendment says. Within each line's part its answers are round 1's, it is deterministic, and the floors hold as stated. But the tests pin only part of the share logic, so its main safeguards could be lost unseen. About 100 concept headers and a few hundred relationships empty some of the owner's lines, and the amendment the owner ratifies at this gate gives no such figure. And one kind of work, a line's direct routes, lies outside a budget that five texts say covers it. Blocking 1 is tests. Blocking 2 needs a design choice, then text. Blocking 3 is a fix or a disclosure.
