@@ -354,3 +354,82 @@ The code does what round 2 asked. Within its budget its answers are round 1's, i
 **CHANGES_REQUESTED**
 
 The code does what the amendment says. Within each line's part its answers are round 1's, it is deterministic, and the floors hold as stated. But the tests pin only part of the share logic, so its main safeguards could be lost unseen. About 100 concept headers and a few hundred relationships empty some of the owner's lines, and the amendment the owner ratifies at this gate gives no such figure. And one kind of work, a line's direct routes, lies outside a budget that five texts say covers it. Blocking 1 is tests. Blocking 2 needs a design choice, then text. Blocking 3 is a fix or a disclosure.
+
+## Round 5
+
+**Reviewer:** Claude (acting as Reviewer), from a fresh review that re-derived everything from the artifacts, round 4's own wording included where the amendment took it over
+**Date:** 2026-12-20
+**Diff:** `git diff ce988982f..e6da05f1f`, four commits on the branch: Amendment 1 revised at round 4 and its ledger row (`c8b3ccf0b`), the failing tests (`5917cbd01`), the fix (`5583b7aef`), and a merge of staging at `57dbb69c2` (`e6da05f1f`) with six conflicts resolved. The whole story's diff is `git diff 57dbb69c2...HEAD`. Staging has since moved to `e6c7fc49e`, whose three new commits are another epic's story and ADR; a trial merge with it (`git merge-tree`) is clean.
+
+### Quality gates (run by reviewer, not trusted)
+
+- **`npm test`: not run, by rule.** On this Mac the whole gate writes to the live agent-memory instance, so there is no `npm run gate:status` record to quote. CI runs the whole gate on the pull request.
+- **Each suite alone, through the safe wrapper, on HEAD (`e6da05f1f`)**, with no hit on the stubbed curl or docker in any log. That is 277 suites: every `test/tapestry-explorer-*` suite (81), every suite in `test/operations/` (35) and `test/operations/graph/` (153), and the dictionary, OpenAPI, external CLI, gate-side-by-side, stack-free and llms-txt suites. All exit 0. The 274 that print their counts: 4,134 passed, 0 failed, 16 skipped (llms-txt's, live stack only). Among them: concept-integration 30, loops-sweep 44, catalog-counts 15, headers-picture-lib 11, headers-picture 15, wiring 11, picture 5, help-matches-answers 24, no-task-ids-in-operation-texts 3, external-cli 69, openapi-coverage 13. The other 3 export `run()` and have no runner of their own (Harness friction 1). Run through `run()` under the same wrapper: dictionary-edit-concept 35 passed, dictionary-wired-create 28 passed, stack-free-npm-test 6 passed and 1 skipped (G2, live stack only), 0 failed.
+- **`test/mcp-server.test.js`** in a scratch copy with `clients/mcp`'s modules linked: 52 passed, 0 failed.
+- **The UI builds** (`vite build`) from a scratch copy of HEAD, and from one of staging for comparison. HEAD's built CSS has 4,189 `{` and 4,189 `}` and 145 `:is(`, as staging's has, so the merge nested nothing. `explorer.css` has 738 of each.
+- **The shipped `_integration.js` is the Tester's r5 prototype byte for byte** (`cmp`), as the test plan says it would be.
+- **The tests prove something.** I changed the shipped rule 24 ways on a scratch copy, one at a time, and ran the suite on each:
+  - Each of round 4's seven changes fails a test, spelled nine ways in all (both versions of the shortest-route check and both serving orders). They are caught by CI17a to CI17e and CI17g between them, and by CI17f and CI17h when direct routes are neither charged nor checked.
+  - The 15 new changes aim at the gathering of direct routes and the floors: floors off by one, the line floor taken from the read's budget, 19 steps a relationship, holders capped at 24, the count of kept direct routes only, properties counted over routes or with schemas, overlaps counted twice, no self-line filter, a search that lists unchecked. 12 fail a test. Two give the same answer by construction (below). One gives a wrong answer and passes every test: Non-blocking 2.
+- **A differential against round 1's rule**, on the generators and settings the amendment now names (`tmp/a11-35-measure/rule-checks/`):
+  - `fuzz.js`, seeds 1 to 5: 15,000 graphs, 5,522 with a loop, 0 differences.
+  - `fuzz3ab.js`, 2,000 graphs a seed, up to 13 nodes: 70, 68, 68, 60 and 72 differences, 338 in all. Each is only a loop's `routesLeftOut` after its listing ran out: 0 routes differ, and 0 fall outside the amendment's allowances.
+
+  Both match the amendment.
+- **Determinism**, round 4's script on the shipped rule: 8,000 cases with 8 variants each (shuffled rows and supersets, duplicated rows, added self-loops), 0 differences. Thirty shuffles of the looped lattice give one answer.
+- `bash scripts/harness-lint.sh`: clean, before the commit and after it.
+
+### What round 4 asked, checked again
+
+| Round 4 item | Result | How it was checked |
+|---|---|---|
+| **Blocking 1**: the tests didn't pin most of the share | **Fixed.** Each of the seven changes now fails a test, most of them a case whose shares are worked out by hand on a small budget. | The mutation run above. I re-worked CI17b's, CI17c's, CI17d's and CI17e's figures from the amendment's formulas, and they hold. |
+| **Blocking 2**: how little leaves a line with no route | **Stated, and the figures hold**, as the owner chose ("State it plainly"). Amendment 1, the ledger row and Consequences give the line floor's formula and why it falls with the square of the concepts added. They also give the check that prices listing rather than searching, the floors that pass on but never back, and what the Explorer then shows. Re-run on the shipped code, every figure reproduces: 60 added concepts leave all 244 owner lines; 70 leave 86, 100 leave 100, 150 leave 200, and 200 leave 150, all 55 PROVIDES_VALUES_FOR among them. 300 and 500 with no cluster leave 77 and 162. Each on its own superset, 100 leave 9 and 300 leave 18. Every read takes at most 102 ms, and at 100 the added concepts draw 9,200 lines. Two points of wording, on the shape and on what the Explorer shows, are Non-blocking 1. | `fair.js` on the shipped rule. The 8,000-concept figure has no script on record; `fair.js`'s `soak` shape at 8,000 gives it: 8,093 concepts, a floor of 61, 7,999 of 8,000 lines with no route. |
+| **Blocking 3**: direct routes built outside the budget | **Fixed.** B's holders, and each superset's ENUMERATES into B, are put in order once. A line takes its first 25 and counts the rest. Its properties are the union over its supersets, worked out once for each distinct set of supersets for each B. What is left of the gathering is named as outside the budget, with figures, in all five texts round 4 listed: the rule's header, the description, catalog row 68, the ADR (`:153`, `:218`, `:236`) and the ledger row. | Read against the code. Re-measured here: 2,000 and 3,000 concepts over 2,000 and 3,000 properties take 31 and 60 ms (round 4's code: 4.4 s and 627 MB). 300 × 300 holders take 175 ms. 30,000 lines take 1.25 s, or 0.51 s with HAS_ELEMENT. 4,950 pairs take 0.46 s and 416 MB, and 44,850 pairs 3.6 s and 916 MB. Every time is at or under the amendment's, and memory is within a few MB of it. |
+| **Non-blocking 1**: the check prices listing | **In the amendment**, with the 8,000-concept figure, which reproduces. | `fair.js`, `soak` 8,000 |
+| **Non-blocking 2**: floors never handed back | **In the amendment.** 1,500 concepts over 30 properties list 25,025 relationships here, and round 1's rule lists 37,500. | `direct.js` on both rules |
+| **Non-blocking 3**: the fuzz settings | **Named**, and they reproduce 338. | Re-run above |
+| **Non-blocking 4**: `SKILL.md` | **Fixed**: "fewer or none once the read's budget for that line is spent", "may be a lower bound where class threads loop", "at least 1 when no route is listed", as the description says. | Read |
+| **Non-blocking 5**: the test plan's M14 | **Fixed**, with why round 3's narrower change now passes: three other stops back it up. | Read |
+
+### The merge with staging
+
+The six conflicts are resolved correctly: the catalog's counts, STACK.md, SKILL.md, the wiring test, vite's CommonJS include and the loops sweep. Against staging (`git diff 57dbb69c2 HEAD`), each of the six files differs only by this story's own lines, so nothing of staging's was dropped. The counts are 109 planned, 90 built (graph 72, recounted from `src/operations/catalog/`) and 45 graph reads. Each read is listed once, `list-words`, `check-nodes` and `concept-integration` among them. In the loops sweep, staging's story took SW42 and SW43, so this story's case is now SW44. Its call still comes before the writes, and the test plan's two rows now name SW44, an edit the merge made outside the six conflicts. The operation still calls `integrationLines` with one argument, and its inputs are still `pov` and `tapestry`, so no caller can set a budget.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **"How little leaves a line with no route" describes its main shape more narrowly than the shape measured, and says more about the Explorer than holds** (ADR `0001-…md:225` and `:228`; ledger row `:14`; and "about 70" in Consequences `:153` and the row's title). Both phrasings come from round 4's review. The amendment took them over, so I checked them as fresh claims.
+   - **The shape.** "Sharing one superset that sits over a set H above every owner superset" leaves out that the shared superset also sits directly over every owner superset (`fair.js`, `hub1`). Those 92 steps are counted in the 335 and 345 relationships. They give each added line a route of one step, so its check passes at 20 steps, and its search then spends its part in the cluster. Built as worded, without them, the shape leaves all 244 owner lines at 60 and at 70 added concepts, empties 9 at 100 and 142 at 150. So "about 70" holds for the shape measured, not for the shape described.
+   - **The Explorer.** "In the Explorer the loss shows in the previews, most of all PROVIDES_VALUES_FOR's" holds for the cluster shapes from 100 on. At 70, all 86 emptied lines are SUBSUMES lines that fold into counts, so the Explorer shows none of the loss; only CLI and MCP readers see it. With no cluster, most of the emptied lines that are drawn are HAS_INSTANCE: 21 of 34 at 300 and 66 of 96 at 500 (`foldHubs` on each answer).
+   - **Optional fix:** name the direct steps in the shape, and say that at 70 the loss shows only through the CLI and MCP, and from 100 in drawn previews of every kind. Optionally, add `{"shape":"none","soak":8000}` to the rule checks' README for the 8,000-concept figure.
+2. **Test gap: the union cache's scope** (`src/operations/catalog/graph/_integration.js:513`). `unions` is made once for each B, which is right. Moved up beside the budget, so that every concept shares it, it passes all 30 tests and gives wrong answers. Reproduced with 5 rows: concept a has supersets S1 and S2, and both ENUMERATE properties of b1 and of b2. a's line into b2 then lists the ENUMERATES into b1's properties, with b1's property count. CI17i has one values target. **Optional:** a case where two concepts take values from the same set of two or more supersets.
+
+Two of the changes give the same answer by construction and need no test:
+- N12 drops `ordered()` on a line over several supersets. Its groups come in key order, each group's routes are in key order, and tapestryKeys are uuids of one length, so the joined list is already in the answer's order.
+- N15 swaps the cap check and the cost check in `serve`. `direct.first` never holds more than 25, so the cap check never fires.
+
+#### Harness friction
+
+1. **Run alone with `node`, three registered suites run nothing and exit 0.** `test/dictionary-edit-concept.test.js`, `test/dictionary-wired-create.test.js` and `test/stack-free-npm-test.test.js` export `run()` and have no `require.main` runner, unlike the others. The safe wrapper's one-suite-at-a-time sweep, this Mac's stand-in for `npm test`, therefore gives each an empty log and exit 0. The Implementer's summary (`gate/logs/branch/summary.txt`) lists all three as passing, with no count. So would this review have. The earlier rounds' sweeps left the same empty lines: `gate/logs/explorer-sweep.txt` for the two dictionary suites, and `gate/logs/merged/` for stack-free-npm-test. Through `run()` all three pass. Needs a `meta` row in OPEN.md: give the three a runner, or have the sweep treat a run with no count line as a failure.
+
+#### Not checked
+
+- Statement 4's growth in Neo4j, and fresh owner and staging measures: they need a live stack, the owner's yes, or both. The statements and the walks are unchanged since round 4.
+
+### Verdict
+**PASS**
+
+Round 4's three blocking items are met:
+- The share's safeguards are pinned: every change round 4 named fails a test.
+- Amendment 1 and the ledger row state the limit plainly, with figures that reproduce on the shipped code.
+- The direct routes are gathered once, kept by selection and bounded, and what is left of the gathering is named, with figures, wherever the budget is described.
+
+The merge with staging dropped nothing, and the gates are clean. The two non-blocking findings are a point of wording in Amendment 1 and one test case; the owner has findings fixed before the pull request.
+
+The owner ratifies Amendment 1 (the read's work and answer bounded, the budget shared fairly, and its limit stated) and Amendment 2 (a selected concept's preview has "Open") at this gate. The story is marked Done.

@@ -1,6 +1,6 @@
 # Story 1: The picture "Concept headers only"
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-19
 **Type:** Feature
 
