@@ -176,21 +176,38 @@ const mayHold = (text, owners) => {
 /** A bare number word segment: digits only (e.g. "2026", "12", "19"). */
 const BARE_NUMBER = /^\d+$/;
 
-/** An ISO-8601 date or timestamp string value (e.g. "2026-12-19", "2026-12-19T14:30:00Z"). */
-const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i;
+/** Machine-written ISO-8601 date/timestamp string (e.g. "2026-12-19", "2026-12-19T14:30:00Z"). */
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 
-/** Leaf JSON field names that hold timestamps even when formatted as epoch digits or prose dates. */
-const TIMESTAMP_FIELD_NAMES = Object.freeze(new Set([
-  'timestamp', 'created', 'updated', 'createdat', 'updatedat', 'created_at', 'updated_at',
+/** Stringified Unix epoch timestamp (9 to 13 digits); numeric JSON values are already omitted by textsOf(). */
+const EPOCH_TIMESTAMP = /^\d{9,13}$/;
+
+/**
+ * System-written JSON timestamp leaf keys (and exact paths for firmware install records).
+ *
+ * Stopgap (ADR graph-operations-first-slice/0008 Amendment 2): excluding bare numbers from system timestamp fields
+ * in holds()/check() runs after Lucene's 5,000-row BOUND read on graph_search_text, so stamp-only nodes can still
+ * occupy rows in the bound and set complete: false. Replaced by excluding system stamp fields at the index level.
+ */
+const SYSTEM_TIMESTAMP_FIELDS = Object.freeze(new Set([
+  'timestamp', 'created', 'updated', 'createdat', 'updatedat', 'created_at', 'updated_at', 'derivedat', 'lastvalidated',
+]));
+const SYSTEM_TIMESTAMP_PATHS = Object.freeze(new Set([
+  'installed.at', 'cameFrom.at',
 ]));
 
-/** Whether a text entry from textsOf(row) is a JSON timestamp field (never name or description). */
+/**
+ * Whether a text entry from textsOf(row) is a system-written timestamp field holding a machine stamp.
+ * Matches only system-written field names (never arbitrary content fields by value shape) and requires the value
+ * itself to be an ISO date/timestamp or stringified epoch (never prose stored under a stamp-like key).
+ */
 function isTimestampEntry(entry) {
   if (!entry || entry.field === 'name' || entry.field === 'description') return false;
-  if (ISO_TIMESTAMP.test(entry.text.trim())) return true;
   const dot = entry.field.lastIndexOf('.');
   const leaf = (dot >= 0 ? entry.field.slice(dot + 1) : entry.field).toLowerCase();
-  return TIMESTAMP_FIELD_NAMES.has(leaf);
+  if (!SYSTEM_TIMESTAMP_PATHS.has(entry.field) && !SYSTEM_TIMESTAMP_FIELDS.has(leaf)) return false;
+  const trimmed = entry.text.trim();
+  return ISO_TIMESTAMP.test(trimmed) || EPOCH_TIMESTAMP.test(trimmed);
 }
 
 /**
@@ -260,6 +277,6 @@ function after(item, position) {
 }
 
 module.exports = {
-  BOUND, MAX_Q, PASSAGE, LEAD, STOP_WORDS, BAD_QUERY, BARE_NUMBER, ISO_TIMESTAMP, TIMESTAMP_FIELD_NAMES,
+  BOUND, MAX_Q, PASSAGE, LEAD, STOP_WORDS, BAD_QUERY, BARE_NUMBER, ISO_TIMESTAMP, EPOCH_TIMESTAMP, SYSTEM_TIMESTAMP_FIELDS, SYSTEM_TIMESTAMP_PATHS,
   segments, formsOf, words, luceneOf, textsOf, isTimestampEntry, passageOf, holds, check, order, isPosition, after,
 };

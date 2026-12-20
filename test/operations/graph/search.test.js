@@ -740,16 +740,16 @@ test('SR36: view defaults to full, rejects invalid view, and pages through view=
     `lean paging visits the exact same keys in the same order; full=${show(fullKeys)}, lean=${show(leanKeys)}`);
 });
 
-test('SR37: bare numbers in a query do not match timestamp fields, while still matching names, descriptions and prose fields', () => {
+test('SR37: bare numbers ignore only system-written timestamp fields holding machine stamps, never content dates or prose', () => {
   const X = require(path.join(ROOT, 'src/operations/catalog/graph/_search.js'));
   const tsSeed = seedSearch();
   const s = tsSeed.state;
-  const addRec = (id, name, fields, desc = null) => {
+  const addRec = (id, name, wrapper, desc = null) => {
     const key = crypto.randomUUID();
-    const node = { eid: s.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { tapestryKey: key, kind: 39999, uuid: `39999:${TA}:${id}`, name, pubkey: TA } };
+    const node = { eid: s.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { tapestryKey: key, kind: 39999, uuid: `39999:${TA}:${id}`, name, pubkey: TA, created_at: 1700000000 } };
     s.nodes.push(node);
-    const wrapper = { word: { slug: id, name, title: name, wordTypes: ['word', 'record'] }, record: fields };
-    const jTag = { eid: s.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), type: 'json', value: JSON.stringify(wrapper) } };
+    const full = { word: { slug: id, name, title: name, wordTypes: ['word', 'record'] }, ...wrapper };
+    const jTag = { eid: s.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), type: 'json', value: JSON.stringify(full) } };
     const nTag = { eid: s.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), type: 'name', value: name } };
     s.nodes.push(jTag, nTag);
     s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: node.eid, to: jTag.eid, props: {} });
@@ -763,17 +763,28 @@ test('SR37: bare numbers in a query do not match timestamp fields, while still m
     return key;
   };
 
-  // Unrelated records that only carry dates/numbers inside timestamp fields.
-  const onlyIso = addRec('ts-iso', 'Cache refresh', { timestamp: '2026-12-19T14:30:00Z', summary: 'Refreshed local cache.' });
-  const onlyCreated = addRec('ts-created', 'Queue tuning', { created: '2026-12-19T08:12:00-05:00', updated: '2026-12-20 03:30:00', summary: 'Tuned worker queue.' });
-  const onlyWhen = addRec('ts-when', 'Index check', { when: '2026-12-19', summary: 'Checked fulltext index.' });
-  const onlyEpoch = addRec('ts-epoch', 'Epoch log', { created_at: '1766154600', summary: 'Logged heartbeat.' });
-  const onlyTextDate = addRec('ts-month', 'December check', { created: 'December 19, 2026', summary: 'Monthly routine.' });
+  // System-written timestamp fields holding ISO or stringified epoch stamps (skipped for bare numbers).
+  // Note: numeric JSON values (e.g. createdAt: 1766154600) are already excluded by textsOf, which indexes strings only.
+  const onlyIso = addRec('ts-iso', 'Cache refresh', { record: { timestamp: '2026-12-19T14:30:00Z', summary: 'Refreshed local cache.' } });
+  const onlyCreated = addRec('ts-created', 'Queue tuning', { record: { created: '2026-12-19T08:12:00-05:00', updated: '2026-12-20 03:30:00', summary: 'Tuned worker queue.' } });
+  const onlyEpochStr = addRec('ts-epoch', 'Epoch log', { record: { created_at: '1766154600', summary: 'Logged heartbeat.' } });
+  const onlyInstalledAt = addRec('ts-installed', 'Firmware stamp', { installed: { at: '2026-12-19T14:30:00Z', digest: 'abc' } });
 
-  // Records with dates/numbers in name, description, or prose fields (MUST still match).
-  const inProse = addRec('in-prose', 'Release note', { timestamp: '2026-12-20T01:00:00Z', summary: 'Merged PR 512 on 2026-12-19 after review.' });
-  const inName = addRec('in-name', 'Notes 2026-12-19', { timestamp: '2026-12-20T01:00:00Z', summary: 'Daily wrap.' });
-  const inDesc = addRec('in-desc', 'Deploy log', { timestamp: '2026-12-20T01:00:00Z', summary: 'Routine deploy.' }, 'Deployed on 2026-12-19 cleanly.');
+  // Content dates, user fields, and prose stored inside stamp-named fields (MUST still match).
+  const inStartDate = addRec('content-start', 'Spring launch', { event: { startDate: '2026-03-14' } });
+  const inPublished = addRec('content-pub', 'Archive book', { book: { published: '1999-05-03' } });
+  const inDatesArr = addRec('content-dates', 'Schedule', { record: { dates: ['2026-01-02', '2026-02-03'] } });
+  const inUpdatedProse = addRec('content-upd', 'Release status', { record: { updated: 'Version 42 shipped' } });
+  const inWhen = addRec('content-when', 'Index check', { record: { when: '2026-12-19', summary: 'Checked fulltext index.' } });
+  const inYear = addRec('content-year', 'Annual report', { record: { year: '2026' } });
+  const inId = addRec('content-id', 'Ticket', { record: { id: '12345' } });
+  const inVersion = addRec('content-ver', 'Pack release', { pack: { version: '1.0.0' } });
+
+  // Name, description, and prose fields beside system timestamps (MUST still match).
+  const inProse = addRec('in-prose', 'Release note', { record: { timestamp: '2026-12-20T01:00:00Z', summary: 'Merged PR 512 on 2026-12-19 after review.' } });
+  const inName = addRec('in-name', 'Notes 2026-12-19', { record: { timestamp: '2026-12-20T01:00:00Z', summary: 'Daily wrap.' } });
+  const inDesc = addRec('in-desc', 'Deploy log', { record: { timestamp: '2026-12-20T01:00:00Z', summary: 'Routine deploy.' } }, 'Deployed on 2026-12-19 cleanly.');
+  const reviewWithStamp = addRec('rev-stamp', 'Review log', { record: { timestamp: '2026-12-19T14:30:00Z', summary: 'Code review completed.' } });
 
   const f = fileOf(tsSeed);
   const res = runOver(f, [
@@ -783,30 +794,77 @@ test('SR37: bare numbers in a query do not match timestamp fields, while still m
     get('epoch-only', 'owner', { q: '1766154600', limit: 50 }),
     get('pr-num', 'owner', { q: '512', limit: 50 }),
     get('mixed', 'owner', { q: 'review 2026-12-19', limit: 50 }),
-    get('month-word', 'owner', { q: 'December', limit: 50 }),
+    get('start-date', 'owner', { q: '2026-03-14', limit: 50 }),
+    get('pub-year', 'owner', { q: '1999', limit: 50 }),
+    get('updated-prose', 'owner', { q: '42', limit: 50 }),
+    get('id-num', 'owner', { q: '12345', limit: 50 }),
+    get('ver-str', 'owner', { q: '1.0.0', limit: 50 }),
+    { id: 'explorer-year', method: 'GET', url: q('/api/tapestry/graph/search-explorer', { q: '2026', limit: 50 }), caller: 'owner' },
   ]);
 
   const keysOf = (id) => ok(res, id).matches.map((m) => m.tapestryKey);
-  const tsOnly = [onlyIso, onlyCreated, onlyWhen, onlyEpoch, onlyTextDate];
+  const tsOnly = [onlyIso, onlyCreated, onlyEpochStr, onlyInstalledAt];
 
   for (const id of ['date-only', 'year-only', 'day-only']) {
     const got = keysOf(id);
-    for (const k of tsOnly) assert(!got.includes(k), `${id} must not match timestamp-only record ${k}; got ${show(got)}`);
-    for (const k of [inProse, inName, inDesc]) assert(got.includes(k), `${id} must still match name/description/prose record ${k}; got ${show(got)}`);
+    for (const k of [...tsOnly, reviewWithStamp]) assert(!got.includes(k), `${id} must not match system-timestamp-only record ${k}; got ${show(got)}`);
+    for (const k of [inProse, inName, inDesc, inWhen]) assert(got.includes(k), `${id} must match name/description/prose/user-field record ${k}; got ${show(got)}`);
   }
-  assert(keysOf('epoch-only').length === 0, `epoch digits in created_at must not match bare number query; got ${show(keysOf('epoch-only'))}`);
+  assert(keysOf('epoch-only').length === 0, `stringified epoch in created_at must not match bare number query; got ${show(keysOf('epoch-only'))}`);
   assert(show(keysOf('pr-num')) === show([inProse]), `bare number 512 matches prose field; got ${show(keysOf('pr-num'))}`);
+  assert(keysOf('start-date').includes(inStartDate) && keysOf('year-only').includes(inStartDate), `content startDate must match 2026-03-14 and 2026`);
+  assert(keysOf('pub-year').includes(inPublished), `content published date must match 1999`);
+  assert(keysOf('year-only').includes(inDatesArr) && keysOf('year-only').includes(inYear), `content dates array and year must match 2026`);
+  assert(keysOf('updated-prose').includes(inUpdatedProse), `prose in updated field must match 42`);
+  assert(keysOf('id-num').includes(inId), `record.id must match 12345`);
+  assert(keysOf('ver-str').includes(inVersion), `pack.version must match 1.0.0`);
+
   const mixed = ok(res, 'mixed');
   const mixedKeys = mixed.matches.map((m) => m.tapestryKey);
   assert(mixedKeys[0] === inProse && show(mixed.matches[0].words) === show(['review', '2026', '12', '19']), `prose match ranks first with all query words; got ${show(mixed.matches[0])}`);
-  assert(show(sorted(mixedKeys)) === show(sorted([inProse, inName, inDesc])), `mixed query matches only name/description/prose hits and zero timestamp-only records; got ${show(mixedKeys)}`);
-  assert(keysOf('month-word').includes(onlyTextDate), `non-numeric word "December" still matches text inside created field; got ${show(keysOf('month-word'))}`);
+  for (const k of tsOnly) assert(!mixedKeys.includes(k), `mixed query excludes system-timestamp-only record ${k}; got ${show(mixedKeys)}`);
+  const revHit = mixed.matches.find((m) => m.tapestryKey === reviewWithStamp);
+  assert(revHit && show(revHit.words) === show(['review']), `mixed query matches prose word only (not timestamp numbers) on reviewWithStamp; got ${show(revHit)}`);
+  assert(show(sorted(mixedKeys)) === show(sorted([inProse, inName, inDesc, inWhen, inStartDate, inDatesArr, inYear, reviewWithStamp])),
+    `mixed query returns prose, name, description, content-date, and review hits only; got ${show(mixedKeys)}`);
+
+  // graph search-explorer keeps its own prefix evaluator unchanged (diverging intentionally on system timestamps).
+  const explorerReq = res.req('explorer-year');
+  const explorerData = explorerReq.body && (explorerReq.body.data || explorerReq.body);
+  assert(explorerReq.status === 200 && Array.isArray(explorerData.results), `explorer-year must answer 200; got ${explorerReq.status} ${show(explorerReq.body)}`);
+  const explorerKeys = explorerData.results.map((r) => r.tapestryKey);
+  assert(explorerKeys.includes(onlyIso), `search-explorer stays unchanged and still matches onlyIso on 2026; got ${show(explorerKeys)}`);
 
   // Direct unit check on _search.js holds/check helpers.
   const qDate = X.words('2026-12-19');
-  const row = { name: 'Plain title', description: null, json: JSON.stringify({ record: { timestamp: '2026-12-19T14:30:00Z', body: 'Nothing numeric here.' } }) };
-  assert(X.holds(row, qDate.words, qDate.forms).held.size === 0, 'holds() ignores bare numbers in ISO timestamp field');
-  assert(X.check(row, qDate.words, qDate.forms) === null, 'check() returns null when only timestamp field has the bare numbers');
+  const stampRow = { name: 'Plain title', description: null, json: JSON.stringify({ record: { timestamp: '2026-12-19T14:30:00Z', body: 'Nothing numeric here.' } }) };
+  assert(X.holds(stampRow, qDate.words, qDate.forms).held.size === 0, 'holds() ignores bare numbers in system timestamp field');
+  assert(X.check(stampRow, qDate.words, qDate.forms) === null, 'check() returns null when only system timestamp field has the bare numbers');
+  const contentRow = { name: 'Event', description: null, json: JSON.stringify({ event: { startDate: '2026-03-14' } }) };
+  const qStart = X.words('2026-03-14');
+  assert(X.holds(contentRow, qStart.words, qStart.forms).every === true, 'holds() matches content date in startDate');
+  const proseStampRow = { name: 'Status', description: null, json: JSON.stringify({ record: { updated: 'Version 42 shipped' } }) };
+  const q42 = X.words('42');
+  assert(X.holds(proseStampRow, q42.words, q42.forms).every === true, 'holds() matches prose number in updated field');
+});
+
+test('SR38: bound interplay — post-filter drops system-timestamp-only nodes after the 5,000-row index read', () => {
+  // Seed BOUND + 1 nodes that carry "2026" only in record.timestamp, verifying the documented post-filter stopgap:
+  // Lucene's 5,000-row bound triggers complete: false before the post-filter drops the stamp-only hits.
+  const b = seedSearchBound({ n: BOUND + 1 });
+  const s = b.state;
+  const stampJson = JSON.stringify({ word: { slug: 'rec', name: 'Plain note', title: 'Plain note', wordTypes: ['word', 'record'] }, record: { timestamp: '2026-12-19T00:00:00Z', summary: 'Plain note.' } });
+  const items = s.nodes.filter((n) => n.labels.includes('ListItem') && !n.labels.includes('Superset'));
+  for (const n of items) {
+    n.props.name = 'Plain note';
+    const jTag = { eid: s.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), type: 'json', value: stampJson } };
+    s.nodes.push(jTag);
+    s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: n.eid, to: jTag.eid, props: {} });
+  }
+  const f = fileOf(b);
+  const res = ok(runOver(f, [get('bound-ts', 'owner', { q: '2026', limit: 50 })]), 'bound-ts');
+  assert(res.complete === false && res.kept === 0 && res.matches.length === 0,
+    `post-filter drops all stamp-only rows while complete stays false from the 5,000-row bound; got ${show({ complete: res.complete, kept: res.kept, n: res.matches.length })}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
