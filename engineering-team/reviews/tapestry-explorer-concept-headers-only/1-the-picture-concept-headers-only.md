@@ -618,3 +618,25 @@ Round 6's finding is fixed. Amendment 1 and the ledger row now say that the pict
 The Consequences line names the measured shape exactly, and nothing else in the story's texts says the added lines are drawn. The one new finding is the ledger title's shape. The title still holds as "can", and the row's body gives the exact shape, so it does not block. The owner may want it fixed before the pull request, as with the earlier rounds' findings.
 
 The owner ratifies Amendment 1 (the read's work and answer bounded, the budget shared fairly, and its limit stated, with the wording as revised at round 6) and Amendment 2 (a selected concept's preview has "Open") at this gate. The story stays Done.
+
+### Check of bbd048285
+
+**Diff:** `git diff a6cc7d2c2..bbd048285`, one commit, wording only: the ADR's "Each read took under 130 ms" paragraph (`:228`) and the ledger row's title (`:1`). `git diff --quiet a6cc7d2c2 HEAD -- src test ui clients` confirms that no code or test changed. It answers Non-blocking 1 above and its optional part.
+
+Re-checked on the shipped rule with `r7check.js`. For each shape it counted the two hubs' lines straight from the read's answer, and checked each count's `stands` for added concepts:
+
+| Claim | Holds? | What the check gives |
+|---|---|---|
+| At 70 and at 100, one count on each added concept's card | **Yes** | 70 and 100 counts, exactly one on each added card (SUBSUMES leaving, 92 lines each) |
+| At 70 and at 100, 92 counts on the owner's cards hold the added lines, beside the 2 counts the owner alone has | **Yes** | 94 counts on the owner's cards. The `stands` of 92 of them (SUBSUMES arriving) include added concepts; the other 2 include none. Those 2 are "concept header" HAS_INSTANCE leaving (91 lines) and "word" SUBSUMES leaving (61), the same two counts the owner alone has |
+| At 500 with no cluster, 92 counts on the owner's cards, all holding added lines | **Yes** | 92 counts on the owner's cards, each SUBSUMES arriving, each `stands` including added concepts; none on the added cards |
+| At 500 the owner's own 2 counts unfold, because 91 and 61 no longer number more than a quarter of the 592 concepts in view (`foldHubs`, ADR `:120`) | **Yes** | 592 concepts in view, a quarter of which is 148. Concept header still leaves 91 HAS_INSTANCE lines and word 61 SUBSUMES lines, and neither is a count at 500. ADR `:120` gives the rule as worded |
+| The ledger title takes ADR `:153`'s wording for where the cluster sits | **Yes** | Both lines hold the same phrase, "concepts added under one shared superset, placed over every owner superset directly and through one more set that carries a cluster of 9 sets that only leads back". That is exactly `hub1` with `K` 9: 60 added concepts empty no owner line and 70 empty 86 |
+
+The paragraph claims only that the two counts unfold. Of their lines at 500, concept header's 91 HAS_INSTANCE lines are all drawn, and word's 61 SUBSUMES lines stay folded, now in the arriving counts on the owner's cards. That agrees with the paragraph's next sentence (148 lines drawn), so nothing needs changing.
+
+**Gates:** `npm test` not run, by rule. `ledger-row-ids`, through `run()` in the safe wrapper on HEAD: 6 passed, 0 failed, no hit on the stubbed curl or docker. A fresh trial merge with `origin/staging` (`3253856ff`, unchanged) is clean (tree `0cfeea460`). `bash scripts/harness-lint.sh`: clean, before the commit and after it.
+
+**Findings:** none. Non-blocking 1 and its optional part are fixed.
+
+**Verdict:** **PASS** stands. The owner ratifies Amendments 1 and 2 at this gate, with Amendment 1's wording as revised at round 7. The story stays Done.
