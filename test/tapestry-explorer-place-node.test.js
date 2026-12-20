@@ -3,7 +3,7 @@
  * tapestry-explorer-change #19: place a word in a concept, and take it out, on the word's page, rendered in Node from the
  * outside. The card "Concepts {name} is an element of" (X134): "Add {name} to a concept" (CH5) at its head and on the
  * last concept's line, "Remove {name} from {concept}" (CH6) on each other line, the last concept's sentence (CH241), the
- * add card (CH220 to CH234, CH143, CH72, CH73), the take-out (CH236 to CH240) and its panels (CH48, CH242 to CH244), the
+ * add card (CH220 to CH234, CH143, CH72, CH73), the take-out (CH236 to CH240) and its panels (CH48, CH336, CH243, CH244), the
  * shared refusals (CH43, CH47, CH52 to CH54, X33), and the looks pinned to the drawing PlaceInConcept.dc.html.
  *
  * Story: engineering-team/stories/tapestry-explorer-change/19-place-a-node.md
@@ -69,9 +69,9 @@
  *   PL15 removed: cat's line goes; dog shows CH241; K5; the toast CH237 then CH238 with the field in mono, See the
  *        change, Close, the tick; CH237 alone when no field went; CH238's many form; focus on the card's title
  *   PL16 already-removed: reads again; CH239 with Close alone, named CH240; no tick; focus on the card's title
- *   PL17 firmware-membership and author-claim: the panel under the lines and above the word types, CH48's title, CH242
- *        or CH243; no way on; that line's CH6 goes for the visit, through a re-read; focus on the panel's title; Rover
- *        stays in cat
+ *   PL17 firmware-membership and author-claim: the panel under the lines and above the word types, CH48's title, CH336
+ *        followed by CH330 (no CH340) or CH243; no way on; that line's CH6 goes for the visit, through a re-read; focus
+ *        on the panel's title; Rover stays in cat
  *   PL18 other-concept (CH244, its CH6 sends the other take-out), last-concept (CH48, CH5 and CH14, the card reads
  *        again), held (CH47), unreached (CH52, Try again sends the same take-out), any other code (CH54, CH53); each
  *        keeps the line's CH6; the panel goes when the next change starts
@@ -87,6 +87,19 @@
  *        aria-disabled and sends nothing; the take-out panel's Try again is aria-disabled and sends nothing; and while
  *        a take-out or an add goes the move panel's Try again is aria-disabled and sends no move
  *
+ * Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003; plan
+ * engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.test-plan.md) re-aims PL17 and
+ * adds one case. The harness gains `safety`: a case that passes it renders the outlet inside
+ * FirmwareSafetyContext.Provider with { ...DEFAULT_SAFETY, ...safety }, loading FirmwareSafetyContext.jsx only then, and
+ * setSafety(p, values) renders it again with those values on top. A case with no safety value runs as before, under the
+ * context's default (locked). "Followed by" is the plan's: after a lock sentence, in LockLine's root
+ * (.explorer-lock-line), CH340 only where a case says so, then CH330 as a button for the owner, or CH331 as text for an
+ * admin.
+ *   PL17 (re-aimed) firmware-membership reads CH336 in the retired sentence's place, followed by CH330, with no CH340
+ *        (the take-out went while the page read safety on)
+ *   PS1  a change of firmware safety (version 1) drops the firmware-membership refusal, so cat's line shows CH6 again;
+ *        an author-claim refusal stays for the visit, through the page's quiet re-read
+ *
  * Story 15 (ADR tapestry-explorer-change/0015, merging to staging first) brings Toast's tick, ChangeForm's className,
  * Refusal's holder and answerOf's holder: PL11's and PL16's "no tick", PL13's holder panel and PL20's last two checks
  * depend on it, and pass once it lands (or once this branch makes the same edits, ADR 0019 Decision 15).
@@ -94,6 +107,11 @@
  * EXPECTED at Test Design: PL1, PL3 to PL19 fail at the first missing control ("Add Rover to a concept" is not in the
  * card's head, or the last concept's sentence is not on the page); PL2 passes where it asks that nothing shows, as no
  * control shows today, and stands to catch a control shown to the wrong reader; PL20 at the first missing CSS rule.
+ *
+ * EXPECTED NOW (pre-implementation, story firmware-safety-switch #3): PL17 and PS1 fail at "FirmwareSafetyContext.jsx
+ * does not exist", since each passes a safety value. Once it exists, PL17 fails at the firmware-membership panel, which
+ * still reads the retired sentence, with no lock line; PS1 fails because cat's CH6 stays gone after the version change,
+ * and the page does not read itself again. PL1 to PL16 and PL18 to PL21 pass: they pass no safety value.
  */
 
 const fs = require('fs');
@@ -108,6 +126,8 @@ const CSS = path.join(EXPLORER, 'explorer.css');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/PlaceInConcept.dc.html');
 const ADR = 'ADR tapestry-explorer-change/0019';
+const SAFETY_CONTEXT = path.join(EXPLORER, 'FirmwareSafetyContext.jsx');
+const ADR_SAFETY = 'ADR firmware-safety-switch/0003';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -157,6 +177,8 @@ function W() {
     CH5: one('CH5'), CH6: one('CH6'), CH14: one('CH14'), CH27: one('CH27'), CH30: one('CH30'), CH34: one('CH34'), CH43: one('CH43'),
     CH47: one('CH47'), CH48: words('CH48').slice(0, 2), CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH64: words('CH64'),
     CH72: one('CH72'), CH73: words('CH73'), CH143: one('CH143'),
+    // firmware-safety-switch #3: the take-out's lock sentence and what follows a lock sentence.
+    CH330: one('CH330'), CH331: one('CH331'), CH336: one('CH336'), CH340: one('CH340'),
     X33: words('X33'), X43: one('X43'), X85: words('X85'), X134: one('X134'), X183: words('X183'),
     K5: words('K5', 'Kind line')[0], K6: words('K6', 'Kind line')[0],
   };
@@ -819,6 +841,8 @@ function attachRefs(p, tree) {
 /**
  * Mount the Explorer's routes at o.at (Rover's page by default) as o.role (owner by default). o.answers replaces a
  * read's or the write's answers by kind: an answer, a queue, a function of the call, hold(), or null for the fake's.
+ * o.safety (story firmware-safety-switch #3) wraps the outlet in FirmwareSafetyContext.Provider, its value
+ * { ...DEFAULT_SAFETY, ...o.safety }; setSafety(p, values) renders it again with those values on top.
  */
 async function open(o = {}) {
   assert(fs.existsSync(ROUTES), 'ui/src/pages/explorer/explorerRoutes.jsx does not exist');
@@ -844,8 +868,10 @@ async function open(o = {}) {
     const h = p.env.h;
     const { Outlet } = ref.routerModule;
     const context = { onReadStatus: (s) => { p.status.push(s); }, role: o.role === undefined ? 'owner' : o.role };
+    // Story firmware-safety-switch #3: the safety context round the outlet, only for a case that passes a value.
+    const safe = o.safety ? safetyStandIn(p, o.safety) : (kids) => kids;
     // The stand-in for ExplorerPage: the gate is story tapestry-explorer-read #1's; this passes the role and holds the toast.
-    function ExplorerShell() { return h(ToastProvider, null, h(Outlet, { context })); }
+    function ExplorerShell() { return h(ToastProvider, null, safe(h(Outlet, { context }))); }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -854,6 +880,32 @@ async function open(o = {}) {
     p.restore();
     throw err;
   }
+}
+/**
+ * Story firmware-safety-switch #3: the stand-in for ExplorerPage's FirmwareSafetyProvider. FirmwareSafetyContext.jsx is
+ * loaded here, and only here, so a case that passes no safety value never needs it. The value is held in state, so
+ * setSafety renders the page again with a new value, as a change of the switch does.
+ */
+function safetyStandIn(p, safety) {
+  assert(fs.existsSync(SAFETY_CONTEXT), `ui/src/pages/explorer/FirmwareSafetyContext.jsx does not exist (${ADR_SAFETY} § 1: the Explorer's one safety state, its context and DEFAULT_SAFETY)`);
+  let S;
+  try { S = p.env.load(SAFETY_CONTEXT); } catch (err) { throw new Error(`FirmwareSafetyContext.jsx did not load in the render harness: ${firstLine(err.message)}`); }
+  const Ctx = S && S.FirmwareSafetyContext;
+  assert(Ctx && Ctx.Provider && S.DEFAULT_SAFETY && typeof S.DEFAULT_SAFETY === 'object', `FirmwareSafetyContext.jsx exports FirmwareSafetyContext and DEFAULT_SAFETY (plan, "Names this plan fixes"); it exports ${show(S && Object.keys(S))}`);
+  const { h, React } = p.env;
+  function SafetyStandIn({ children }) {
+    const [value, setValue] = React.useState(() => ({ ...S.DEFAULT_SAFETY, ...safety }));
+    p.setSafetyValue = setValue;
+    return h(Ctx.Provider, { value }, children);
+  }
+  return (kids) => h(SafetyStandIn, null, kids);
+}
+/** Render the page again with a new safety value: the one it holds, with `values` on top. */
+async function setSafety(p, values) {
+  assert(typeof p.setSafetyValue === 'function', 'setSafety: the page was opened with no safety value');
+  p.setSafetyValue((v) => ({ ...v, ...values }));
+  await calm(p);
+  return p.env.tree;
 }
 async function calm(p) {
   await p.env.settle();
@@ -948,6 +1000,25 @@ const focusedOn = (p, type, words2) => { const f = lastFocus(p); return !!f && f
 const focusedText = (p) => { const f = lastFocus(p); return f ? `${f.type} ${show(flat(vtext(f)))}` : 'nothing'; };
 const secretShown = (tree) => flat(vtext(tree)).includes(SECRET) || /add-to-concept|remove-from-concept/.test(flat(vtext(tree)));
 const ariaOff = (b) => !!b && String(b.props['aria-disabled']) === 'true';
+/** The lock line whose words start with `sentence`: LockLine's root, .explorer-lock-line (plan, "Names this plan fixes"). */
+const lockLineOf = (scope, sentence) => (scope ? visibleAll(scope, (x) => hasClass(x, 'explorer-lock-line')).find((x) => squash(vtext(x)).startsWith(squash(plain(sentence)))) || null : null);
+/**
+ * Whether `scope` holds `sentence` followed as the plan's "What 'followed by' means" says (ADR firmware-safety-switch/0003 § 6): in
+ * LockLine's root, in reading order, the sentence, then CH340 only when `ch340`, then CH330 as a button type="button"
+ * for the owner, or CH331 as text for an admin, and nothing else. Null when it does; else what is wrong.
+ */
+function lockLineWrong(scope, sentence, { role = 'owner', ch340 = false } = {}) {
+  const w = W();
+  const line = lockLineOf(scope, sentence);
+  if (!line) return `a lock line (.explorer-lock-line, ${ADR_SAFETY} § 6) reading ${show(plain(sentence))}; lock lines here: ${show(scope ? visibleAll(scope, (x) => hasClass(x, 'explorer-lock-line')).map((x) => flat(vtext(x))) : [])}; the part reads ${show(scope && flat(vtext(scope)))}`;
+  const follow = role === 'admin' ? w.CH331 : w.CH330;
+  const parts = [plain(sentence), ...(ch340 ? [w.CH340] : []), follow];
+  if (squash(vtext(line)) !== parts.map(squash).join('')) return `the lock line reads the sentence${ch340 ? ', then CH340' : ''}, then ${role === 'admin' ? 'CH331' : 'CH330'}, and nothing else: ${show(parts.join(' '))}; got ${show(flat(vtext(line)))}`;
+  const bs = buttonsIn(line);
+  if (role === 'admin') return bs.length ? `an admin's CH331 is plain text, with no control; got ${show(bs.map(nameOf))}` : null;
+  if (bs.length !== 1 || nameOf(bs[0]) !== w.CH330 || bs[0].type !== 'button' || bs[0].props.type !== 'button') return `the owner's CH330 is the line's one control, a button type="button" reading ${show(w.CH330)}; got ${show(bs.map((b) => [b.type, b.props.type, nameOf(b)]))}`;
+  return null;
+}
 
 async function openAdd(p, what) {
   const b = headAdd(p.env.tree);
@@ -1543,20 +1614,29 @@ test('PL16: already-removed: the card reads again; CH239 with Close alone, named
   });
 });
 
-test('PL17: firmware-membership and author-claim: the panel under the lines with CH48\'s title and CH242 or CH243, no way on, and that line\'s CH6 gone for the visit', async () => {
+test('PL17: firmware-membership and author-claim: the panel under the lines with CH48\'s title and CH336 followed by CH330, or CH243, no way on, and that line\'s CH6 gone for the visit', async () => {
   const wrong = [];
+  // firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 5 and § 6): firmware-membership reads CH336 in the retired sentence's
+  // place, followed by CH330 for the owner. The take-out goes while the page reads safety on (the context's default,
+  // locked, with the owner's role for LockLine), so no CH340 (the ADR's sub-choice 3).
   const cases = [
-    ['firmware-membership', refused(409, 'firmware-membership', { input: 'node' }), plain(R(W().CH242, { concept: 'cat' }))],
-    ['author-claim', refused(409, 'author-claim', { input: 'node', author: OTHER }), plain(R(W().CH243, { concept: 'cat', author: cut8(OTHER) }))],
+    ['firmware-membership', refused(409, 'firmware-membership', { input: 'node' }), plain(R(W().CH336, { concept: 'cat' })), { role: 'owner' }],
+    ['author-claim', refused(409, 'author-claim', { input: 'node', author: OTHER }), plain(R(W().CH243, { concept: 'cat', author: cut8(OTHER) })), null],
   ];
-  for (const [code, answer, sentence] of cases) {
-    await withPage({ graph: twoGraph(), answers: { remove: [answer, null] } }, async (p) => {
+  for (const [code, answer, sentence, safety] of cases) {
+    await withPage({ graph: twoGraph(), answers: { remove: [answer, null] }, ...(safety ? { safety } : {}) }, async (p) => {
       await takeOut(p, 'cat', `PL17 (${code})`);
       const a = cardAlert(p.env.tree);
       if (!a) { wrong.push(`${code}: a panel (role alert) in the card`); return; }
       if (panelTitle(a) !== R(W().CH48[0], { concept: 'cat' })) wrong.push(`${code}: titled CH48's title; got ${show(panelTitle(a))}`);
       if (!flat(vtext(a)).includes(sentence)) wrong.push(`${code}: reads ${show(sentence)}; got ${show(flat(vtext(a)))}`);
-      if (buttonsIn(a).length || linksIn(a).length) wrong.push(`${code}: no way on`);
+      if (safety) {
+        const lw = lockLineWrong(a, sentence);
+        if (lw) wrong.push(`${code}: ${lw}`);
+        if (squash(vtext(a)).includes(squash(W().CH340))) wrong.push(`${code}: no CH340: the take-out went while the page read safety on (${ADR_SAFETY}, sub-choice 3)`);
+        const ways = buttonsIn(a).filter((b) => nameOf(b) !== W().CH330);
+        if (ways.length || linksIn(a).length) wrong.push(`${code}: no way on, CH330 aside; got ${show([...ways, ...linksIn(a)].map(nameOf))}`);
+      } else if (buttonsIn(a).length || linksIn(a).length) wrong.push(`${code}: no way on`);
       const card = cardOfConcepts(p.env.tree);
       const last = linesOf(p.env.tree).pop();
       const types = wordTypes(p.env.tree);
@@ -1576,7 +1656,7 @@ test('PL17: firmware-membership and author-claim: the panel under the lines with
   await withPage({ graph: twoGraph() }, async (p) => {
     if (!removeOf(p.env.tree, 'cat')) wrong.push('a new visit (a reload) brings cat\'s CH6 back');
   });
-  assert(wrong.length === 0, `PL17 (${ADR} Decisions 1 and 10; story criterion 8): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `PL17 (${ADR} Decisions 1 and 10; story criterion 8; CH336 and its lock line, ${ADR_SAFETY} § 5 and § 6): ${wrong.join('; ')}`);
 });
 
 test('PL18: other-concept, last-concept, held, unreached and any other code each read as Decision 10\'s table, and keep the line\'s CH6', async () => {
@@ -1843,6 +1923,29 @@ test('PL21: one busy state: while a move goes the add card is off and sends no a
     });
   }
   assert(wrong.length === 0, `PL21 (review 2 Blocking 1 and R2.1; story Deviation 15; ${ADR} Decision 6; ADR tapestry-explorer-change/0010 Decision 6): ${wrong.join('; ')}`);
+});
+
+// ── PS1: the page follows a change of the switch (story firmware-safety-switch #3) ──────────────────────────────────
+
+test('PS1: a change of firmware safety (version 1) drops the firmware-membership refusal, so cat\'s line shows CH6 again; an author-claim refusal stays for the visit', async () => {
+  const wrong = [];
+  await withPage({ graph: twoGraph(), answers: { remove: [refused(409, 'firmware-membership', { input: 'node' }), null] }, safety: { role: 'owner' } }, async (p) => {
+    await takeOut(p, 'cat', 'PS1 (firmware-membership)');
+    assert(!removeOf(p.env.tree, 'cat'), 'PS1: guard: the firmware-membership refusal took cat\'s CH6 away for the visit, as PL17 has it');
+    await setSafety(p, { locked: false, on: false, version: 1 });
+    const cat = lineOf(p.env.tree, 'cat');
+    if (!cat) wrong.push('firmware-membership: Rover is still in cat');
+    else if (!removeOf(p.env.tree, 'cat')) wrong.push(`firmware-membership: once version rises, cat's line shows "${R(W().CH6, { concept: 'cat' })}" (CH6) again (${ADR_SAFETY} § 4: WordPage drops every entry whose code is in LOCK_CODES from placing.refused); cat's line reads ${show(flat(vtext(cat)))}`);
+  });
+  await withPage({ graph: twoGraph(), answers: { remove: [refused(409, 'author-claim', { input: 'node', author: OTHER }), null] }, safety: { role: 'owner' } }, async (p) => {
+    await takeOut(p, 'cat', 'PS1 (author-claim)');
+    assert(!removeOf(p.env.tree, 'cat'), 'PS1: guard: the author-claim refusal took cat\'s CH6 away for the visit, as PL17 has it');
+    const before = reads(p, 'word').length;
+    await setSafety(p, { locked: false, on: false, version: 1 });
+    if (reads(p, 'word').length <= before) wrong.push(`author-claim: the path under test ran: once version rises, the page reads itself again quietly (list-validation-nodes; ${ADR_SAFETY} § 4: WordPage calls refreshWord()); got ${reads(p, 'word').length - before} more`);
+    else if (removeOf(p.env.tree, 'cat')) wrong.push(`author-claim: cat's CH6 stays gone for the visit, since author-claim is not one of LOCK_CODES (${ADR_SAFETY} § 4: only those entries drop)`);
+  });
+  assert(wrong.length === 0, `PS1 (story AC-5; ${ADR_SAFETY} § 4): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

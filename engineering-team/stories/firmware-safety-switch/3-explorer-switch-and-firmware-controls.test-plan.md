@@ -1,0 +1,285 @@
+# Test Plan: Story 3 — The switch and firmware's controls in the Explorer
+
+**Story:** `engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md`
+**ADR:** `engineering-team/decisions/firmware-safety-switch/0003-explorer-follows-firmware-safety.md`
+**Date:** 2026-12-20
+
+Every suite here is stack-free.
+
+**New suites.** Each is registered in `test/registry.js`.
+- `test/tapestry-explorer-firmware-safety-lib.test.js`: the pure safety module, the change helpers' `locked` input, and the words. Unit tests.
+- `test/tapestry-explorer-firmware-safety-menu.test.js`: the shared menu's three additions, the provider and the switch group, rendered in Node. Component tests, with the harness of `tapestry-explorer-menu.test.js`.
+
+**New cases in existing suites, with today's assertions re-aimed.**
+- **Explorer page suites:** each gains a few cases. Where a suite asserts one of the seven retiring sentences, it now asserts the sentence's new id and the line that follows it.
+- `test/tapestry-explorer-wiring.test.js`: S4 allows the switch's two calls.
+- `test/operations/graph/firmware-safety-locks.test.js`: the delete answers' `firmware` fact.
+
+## Names this plan fixes
+
+The ADR leaves these to the plan. The tests hold the implementation to them.
+
+**`src/lib/explorerSafety.js` exports twelve names:** `safetyStart`, `locked`, `safetyRead`, `gateStatus`, `changeAsked`, `changeKept`, `changeSent`, `changeDone`, `groupView`, `LOCK_CODES`, `lockSentence`, `lockFollow`.
+
+- **Answers.** `safetyRead(state, answer)` and `changeDone(state, answer)` take `answer = { status, body, networkError }`, the raw result of one call.
+- **`gateStatus(answer)`** gives 401 or 403 for a gate answer, else null. For a gate answer:
+  - `safetyRead` gives the state unchanged;
+  - `changeDone` gives `change: null` and `failure: null`.
+- **`changeAsked(state, to)`** changes nothing when `status` isn't `'in'`, when a change is already `'sending'`, or when `to === state.on`.
+- **State keys:** `status`, `on`, `version`, `change`, `failure`. While `status` is `'failed'` or `'reading'`, `on` is `true`.
+- **`groupView(state, role, WORDS)` gives:**
+
+  ```
+  { head,                      // CH320[0]
+    body,                      // 'reading' | 'unread' | 'switch'
+    unread,                    // { title: CH329[0], sentence: CH329[1], tryAgain: X33 } or null
+    switch,                    // { name: CH320[0], checked, halves: [CH320[1], CH320[2]], pressed: 'On'|'Off',
+                               //   disabled, label: null | CH327 } or null
+    line,                      // CH321[0] while safety is on, CH321[1] while off; null unless body is 'switch'
+    ownerOnly,                 // CH322 for an admin, else null
+    confirm,                   // { title: CH323, sentence: CH324, confirm: CH325[0] | CH325[1], keep: CH326,
+                               //   sending } or null
+    failure }                  // { title: CH328[0], sentence: CH328[1|2|3] with {state}, tryAgain: X33 | null } or null
+  ```
+
+  `pressed` and `halves` hold the words themselves. `{state}` is "on" or "off", as the graph holds it.
+- **`lockSentence(code, place, fills, WORDS)`** gives runs in explorerChange's `fillRuns` form: `[{ text, bold, mono }]`. `place` is `'move'` or `'take-out'`.
+- **`lockFollow({ role, sentOff }, WORDS)`** gives parts, each `{ text }` or `{ control }`.
+
+**`ui/src/pages/explorer/FirmwareSafetyContext.jsx` exports** `FirmwareSafetyContext` (the React context), `FirmwareSafetyProvider`, `useFirmwareSafety`, `useSafetyFollow` and `DEFAULT_SAFETY`.
+- **The context value:** `status`, `on`, `locked`, `version`, `change`, `failure`, `role`, `ask`, `keep`, `confirm`, `tryAgain`, `recheck`, `openSwitch`, `openRequest`, `focusHandled`.
+- **`DEFAULT_SAFETY`** is the value with no provider: `status: 'in'`, `on: true`, `locked: true`, `version: 0`, `role: null`, every function a no-op, `openRequest: 0`.
+- **How page suites use it.** They wrap their stand-in for ExplorerPage's outlet in `<FirmwareSafetyContext.Provider value={{ ...DEFAULT_SAFETY, ...overrides }}>`, and load the module lazily. A case that passes no value never loads it, so every case that runs today keeps running.
+
+**`ui/src/pages/explorer/FirmwareSafetyGroup.jsx`:**
+- The switch is a `button` with `role="switch"`, `aria-checked` set to "true" or "false", and `aria-label` CH320[0].
+- An admin's switch carries `aria-disabled="true"`.
+- The confirm's title has `tabIndex={-1}`.
+- Both failure panels have `role="alert"`.
+- The group's root carries the class `explorer-safety`.
+
+**`ui/src/pages/explorer/LockLine.jsx`:**
+- It draws the sentence's runs, then CH340 when `sentOff`, then for the owner a `button type="button"` reading CH330, or for an admin the text CH331.
+- Its root carries the class `explorer-lock-line`.
+
+**`useChange.js`:** a lock refusal's answer is `{ kind: 'refused', code, …, lock: { code, sentOff } }`.
+
+**BrainstormUserMenu's new props:** `extraSection` and `openSignal`.
+
+**The switch's looks the tests read:**
+- The pressed half carries the class `is-active`, as the "Searching as" pair's does. The menu suite also accepts `is-pressed` or `data-pressed="true"`.
+- The skeleton bar carries Skeleton.jsx's `explorer-bar`.
+- "Disabled" is the `disabled` attribute or `aria-disabled="true"`.
+- The menu suite's fake DOM moves focus as a browser does: a control that turns disabled hands focus to the body. So the group puts focus back on the switch when a change's answer comes (ADR Amendment 1, item 7).
+
+**Page suites re-render** through a test-local `setSafety(p, values)` (or `resafe`), which sets the stand-in's provider value. The page stays mounted.
+
+**The retired rows** hold no string, as CH20's and CH29's do (ADR Amendment 1). A suite that read one of the seven ids as words now reads its new id.
+
+**The confirm card's CH341** reads `outcome.data.firmware === true`. The confirm outcome already carries `data`, so no outcome reader changes.
+
+## Coverage map
+
+| Criterion | Cases | File | Level |
+|---|---|---|---|
+| AC-1 Where it stands, who sees what | FL7, FL10; SG1, SG2; SM1 | lib, menu | unit, component |
+| AC-2 Turning off asks once | FL4, FL5, FL8; SG4, SG5 | lib, menu | unit, component |
+| AC-3 Turning on asks nothing | FL4, FL8; SG6 | lib, menu | unit, component |
+| AC-4 The switch shows the server's state | FL2, FL3, FL6, FL9; SG3, SG7, SG12 | lib, menu | unit, component |
+| AC-5 The page follows at once | FL3; SG9, SG10; RS3, SS2, MS1, PS1, DS3, ES3 | lib, menu, pages | unit, component |
+| AC-6 Firmware's items get the instance's own controls | FB1–FB4; RS1, PS-P1, DO-S1, ES1, MS2 | lib, pages | unit, component |
+| AC-7 A firmware delete's confirm says it comes back | RS2, SS3, DS2; L11a–L11d | pages, operations | component, integration |
+| AC-8 A load-bearing write, until story 4 | FB6; DS1, SS4 | lib, pages | unit, component |
+| AC-9 The lock line | FL11, FL12, FB4, FB5, FW2; re-aimed PP2, VP2, DO, ST10, MV6, PL17, EP; PS-P2; SG8 | lib, pages, menu | unit, component |
+| AC-10 Nothing else changes | FW3; every existing case of every page suite, run with no safety value (the default, locked) | lib, pages | unit, component |
+| AC-11 An edited item reads as locked | covered by AC-9's cases: the Explorer draws an edited firmware item from the same facts and reads, so the default context locks it | pages | component |
+| AC-12 A switch flipped elsewhere | FL11, FL12; SS1, ES2 | lib, pages | unit, component |
+| AC-13 Words and looks | FW1, FW2, FW3; SG1 (a real switch), SG4, SG5 (focus), SG11 (narrow) | lib, menu | unit, component |
+
+Light and Dark against the drawing, the 2 px focus outline and the 44 px targets are checked at review, in the browser, against `FirmwareSafety.dc.html`. Stack-free tests can't measure them.
+
+## `test/tapestry-explorer-firmware-safety-lib.test.js` (new)
+
+| Id | AC | What it checks |
+|---|---|---|
+| FL1 | ADR § 1 | `src/lib/explorerSafety.js` exists, is plain CommonJS with no require or import, and exports the twelve names. |
+| FL2 | AC-4 | `safetyStart()` gives `{ status: 'reading', on: true, version: 0, change: null, failure: null }`. `locked` is true while reading, for `in`/on and for `failed`, and false only for `in`/off. |
+| FL3 | AC-4, AC-5 | `safetyRead`, as a sequence. 200 `{ success: true, on: false }` gives `in`, off, version 1. The same again leaves version at 1. `on: true` gives version 2. A network failure from off gives `failed`, `on: true`, and version rises. A 200 with no boolean `on` gives `failed`. A read leaves `change` as it was. 401 and 403 leave the state unchanged, and `gateStatus` gives the status. |
+| FL4 | AC-2, AC-3 | `changeAsked`. On, asked off, gives `change: { to: false, phase: 'confirm' }`. Off, asked on, gives `{ to: true, phase: 'sending' }`. It clears `failure`. It changes nothing while reading, after a failed read, while a change is sending, or when `to` equals `on`. |
+| FL5 | AC-2 | `changeKept` gives `change: null`. `changeSent` turns `'confirm'` into `'sending'`. |
+| FL6 | AC-4 | `changeDone`. A 200 with a boolean `on` gives `in`, that `on`, `change: null`, `failure: null`, and version rising when `locked` changes. Otherwise `on` is kept and `change` is null, with `failure`: `'unreached'` for a network failure or no status, `'settings'` for 500 `settings-unreadable`, and `'other'` for a 400, a 502 with no code, or a 200 with no boolean `on`. 401 and 403 give no failure. |
+| FL7 | AC-1, AC-13 | `groupView` for the owner. While reading, `body: 'reading'`, and `switch`, `line` and `unread` are null. After a failed read, `body: 'unread'` with CH329's title and sentence and X33. On: the switch named CH320, checked, halves "On" and "Off", "On" pressed, not disabled, no label, and the line CH321[0]. Off: unchecked, "Off" pressed, and CH321[1]. `ownerOnly` is null throughout. |
+| FL8 | AC-2, AC-3 | `groupView` with a change. Confirming: the confirm holds CH323, CH324, CH325[0] and CH326, not sending, and the switch still checked. Sending off: CH325[1], `sending: true`, and the switch disabled. Sending on: no confirm, the switch's label CH327, disabled. |
+| FL9 | AC-4 | `groupView` with a failure. `'unreached'` with on gives CH328's title and its first sentence with "on", and X33. `'settings'` with off gives the second sentence with "off", and X33. `'other'` gives the third sentence and no "Try again". |
+| FL10 | AC-1 | `groupView` for an admin. The switch is disabled, `ownerOnly` is CH322, and there is no confirm even when `change` is set. |
+| FL11 | AC-9, AC-12 | `LOCK_CODES` holds exactly the four codes. `lockSentence`: `firmware-link` gives CH333 with {name} and {parent}. `firmware-membership` in a move gives CH334 with {name} and {set}. In a take-out it gives CH336, with {concept} in bold runs. `firmware-node` gives CH339[0]. `firmware-concept` gives CH339[1], with {concept} bold. `not-own-node`, `load-bearing` and null give null. |
+| FL12 | AC-9, AC-12 | `lockFollow`. The owner with `sentOff` gives `[{ text: CH340 }, { control: CH330 }]`. The owner without it gives `[{ control: CH330 }]`. An admin with `sentOff` gives `[{ text: CH340 }, { text: CH331 }]`. |
+| FB1 | AC-6 | `conceptControls(role, row, false)`: a firmware row authored as the assistant gives rename and delete. With two arguments, or with `locked` true, it gives neither. A firmware row with `nameKeyed`, unlocked, still gives neither. An own row is unchanged by `locked`. |
+| FB2 | AC-6 | `propertiesWriter`: `{ firmware: true, locked: false }` for a writer gives `'controls'`. With no `locked`, it gives `'firmware'`. |
+| FB3 | AC-6 | `descriptionOffer`: `{ firmware: true, locked: false }` gives `show: 'offer'`. With no `locked`, it gives `show: 'firmware'`. |
+| FB4 | AC-6, AC-9 | `sectionEdit`. With `whose: 'firmware'`, unlocked, there is no CH252. With no `locked`, CH252. With `rename: 'no'`, the name line is CH338 filled. With `fields: 'firmware-node'`, the line is CH337 filled. |
+| FB5 | AC-9 | `moveSentence` for `firmware-membership` gives CH334 filled. `takeOutRefusal` for `firmware-membership` gives CH336. `PLACE_WORDS.CH336` equals the words file's row, and PLACE_WORDS holds no CH242. |
+| FB6 | AC-8 | `deleteShown`: `{ kind: 'refused', code: 'load-bearing' }` gives true. `firmware-node`, `not-own-node` and a refusal with no code give false. `would-delete` and `blocked` still give true. |
+| FW1 | AC-13 | WORDS holds CH320 to CH341, each equal to the words file's row: a row of several strings as a list, in order. WORDS holds none of CH342 to CH353. |
+| FW2 | AC-9 | The words file's rows CH71, CH120, CH135, CH162, CH242, CH251 and CH253 each read "retired" at the start of their "Where it stands" cell. WORDS holds none of them. No file under `ui/src/pages/explorer/` or `src/lib/explorer*.js` names any of them outside a comment. |
+| FW3 | AC-10, AC-13 | CH321 to CH329 are named only in `src/lib/explorerSafety.js`, `src/lib/explorerWords.js` and `FirmwareSafetyGroup.jsx`. CH330, CH331 and CH340 are named only there, in `LockLine.jsx`, and in the lib. No page draws the switch's words. |
+
+## `test/tapestry-explorer-firmware-safety-menu.test.js` (new)
+
+**The harness** is `tapestry-explorer-menu.test.js`'s, copied: the fake document and window, focus recorded through refs, and a fetch stub that throws on any address it doesn't serve. It adds:
+- **The switch's calls.** `GET /api/firmware-safety` answers from a per-case script, and `PUT /api/firmware-safety` records each body and answers from a script.
+- **What it renders.** ExplorerFrame inside FirmwareSafetyProvider, with a gate holding owner or admin, under a stub router whose path a case can change.
+
+| Id | AC | What it checks |
+|---|---|---|
+| SM1 | AC-1 (guard) | With none of the new props, BrainstormUserMenu renders as today: no section after "Searching as" but the links, and Esc closes the menu. **Passes now.** |
+| SM2 | ADR § 2 | `extraSection` is drawn in a `bs-usermenu-section` of its own, directly after the section holding "Searching as" and X6, and before the personal links. |
+| SM3 | ADR § 2 | `openSignal`: a change after mount opens the closed menu. Mounting with a value of 3 leaves it closed. |
+| SM4 | ADR § 2 | An Esc whose event a handler inside `extraSection` called `preventDefault()` on leaves the menu open. The next Esc closes it. |
+| SG1 | AC-1, AC-13 | **The owner.** One GET when the frame opens with the gate open. The open menu holds the group, head CH320, after "Searching as" and X6 and before "My Profile". The `role="switch"` button has `aria-checked="true"` and `aria-label` CH320, reads "On" and "Off", and draws "On" pressed. CH321[0] stands under it. There is no CH322. |
+| SG2 | AC-1 | **An admin.** The switch has `aria-disabled="true"`, and CH322 stands under CH321. A press sends no PUT and opens no confirm. |
+| SG3 | AC-4 | **Reading.** A menu opened before the GET answers shows the head over a skeleton bar, with no switch and no CH321. **A failed read** (500, or fetch throws) shows CH329's panel, `role="alert"`, with "Try again" and no CH321. "Try again" sends a second GET, and its success shows the switch. |
+| SG4 | AC-2, AC-13 | **The confirm.** The owner presses with safety on. The confirm opens under the switch: CH323 focused (`tabIndex -1`), CH324, CH325 and CH326. The switch still reads checked, and no PUT has gone. CH326 closes it, sends nothing, and puts focus on the switch. Reopened, Esc closes the confirm alone: the menu stays open, with focus on the switch. A second Esc closes the menu. |
+| SG5 | AC-2 | **Turning off.** CH325 sends one PUT with the body exactly `{"on":false}`. While it is out, CH325 reads "Turning safety off…", and it, CH326 and the switch are disabled. On a 200 `{ success: true, on: false, source: 'owner' }`: the confirm is gone, `aria-checked="false"`, "Off" pressed, CH321[1], focus on the switch, the menu open, and no toast. |
+| SG6 | AC-3 | **Turning on.** With safety off, a press sends PUT `{"on":true}` at once, with no confirm. While it is out, the switch reads CH327 and is disabled. Then "On" pressed, CH321[0], and focus on the switch. |
+| SG7 | AC-4 | **Failures.** A thrown fetch gives CH328's title and first sentence with "on", "Try again", `role="alert"`, and the switch still on. "Try again" sends `{"on":false}` again, with no confirm. 500 `settings-unreadable` gives the second sentence and "Try again". 400 gives the third sentence, with no "Try again". A failed turn-on says "off". The next press of the switch clears the panel. |
+| SG8 | AC-9 | **Open on request.** A probe beside the frame calls `useFirmwareSafety().openSwitch()`, as LockLine's CH330 does. The closed menu opens, and focus is on the switch. |
+| SG9 | AC-5 | **The state follows.** A probe under the provider reads `useFirmwareSafety()`. It reads `locked` true and version 0, then after turning off `locked` false and version 1, then after turning on `locked` true and version 2. |
+| SG10 | AC-5 | **Re-read per page.** A change of the stub router's path sends another GET. One that answers off, after the page read on, raises version. |
+| SG11 | AC-13 | **Narrow.** In a window under 1024 px, the group still follows "Searching as", and the confirm stands inside the menu. |
+| SG12 | AC-4 | **The gate.** A 401 on the GET goes to `onReadStatus(401)`. |
+
+## Existing suites: new cases and re-aims
+
+**How each page suite gains a safety value.** A case passes `safety: { … }`, and the suite's stand-in wraps its outlet in `FirmwareSafetyContext.Provider`, loading `FirmwareSafetyContext.jsx` only then. "Unlocked" below means `{ locked: false, on: false, role }`. A spy stands for `recheck` or `openSwitch` where a case says so.
+
+**What "followed by" means.** Wherever a case asserts a lock sentence, "followed by" means, in reading order:
+- CH340, only where the case says so;
+- then CH330 as a button for the owner, whose press calls `openSwitch`;
+- or CH331 as text for an admin.
+
+**`tapestry-explorer-rename-delete-concept.test.js`:**
+- **RS1 (AC-6).** A firmware concept row (`firmware: true`, `authorAs: 'assistant'`), unlocked, shows CH12 and CH13 on the title row. The same row with no safety value shows neither, which **passes now**.
+- **RS2 (AC-7).** Delete, unlocked, on a dry run answering `would-delete` with `firmware: true`: the card holds CH341's second form, with the concept bold, after the list and before CH58. An answer with `firmware: false` holds no CH341.
+- **RS3 (AC-5).** Rendered locked, then again with `locked: false` and version 1: CH12 and CH13 appear, and no second list-concepts read is sent.
+
+**`tapestry-explorer-properties.test.js`:**
+- **Re-aim PP2:** CH162 becomes CH335, followed by CH330 for the owner and CH331 for an admin.
+- **PS-P1 (AC-6).** The firmware concept, unlocked: CH7 and each row's controls show, and there is no CH335.
+- **PS-P2 (AC-9).** The owner's CH330 calls `openSwitch` once.
+
+**`tapestry-explorer-values.test.js`:** re-aim VP2's CH162 to CH335.
+
+**`tapestry-explorer-description-optional.test.js`:**
+- **Re-aim** CH71 to CH332, followed.
+- **DO-S1 (AC-6).** The firmware concept, unlocked: the offer CH19 shows in CH332's place.
+
+**`tapestry-explorer-change-lib.test.js`:** re-aim each retiring id that the suite reads as words, and check that WORDS no longer holds it.
+- CW5: CH332 in CH71's place.
+- CW8: CH333 in CH120's place.
+- CW9: CH334 in CH135's place.
+- CW10: CH335 in CH162's place.
+- CL47: moveSentence gives CH334 for `firmware-membership`.
+
+**`tapestry-explorer-edit-word-lib.test.js`:** re-aim CH251 to CH337 and CH253 to CH338.
+
+**`tapestry-explorer-edit-word.test.js`:**
+- **Re-aim** CH251 to CH337 and CH253 to CH338, each followed.
+- **ES1 (AC-6).** One of firmware's elements, unlocked, with describe-section answering `whose: 'firmware'`, `rename: 'yes'` and no firmware-node: the edit form has no CH252, no CH338 and no CH337, and the name input is editable.
+- **ES2 (AC-12, decision 54).**
+  - An edit form opened unlocked stays open, with what was typed, when the value turns locked with version 1.
+  - Its save refused `firmware-node` while locked shows CH339[0], followed by CH330, with no CH340. `recheck` isn't called.
+  - The same save sent while unlocked shows CH339[0], then CH340, then CH330, and `recheck` is called once.
+- **ES3 (AC-5).** A version change sends describe-section again.
+
+**`tapestry-explorer-sets-change.test.js`:**
+- **Re-aim ST10:** `firmware-link` gives CH333, followed.
+- **SS1 (AC-12).** A take-out refused `firmware-link` while unlocked: CH333, CH340, CH330, and `recheck` called once. While locked: CH333 and CH330, with no CH340 and no `recheck`.
+- **SS2 (AC-5).** A version change sends list-set-links again. A line hidden after a `firmware-link` refusal shows CH113 again once the new read answers `firmware: false`.
+- **SS3 (AC-7).** CH111 on a set whose dry run answers `would-delete` with `firmware: true`: CH341's first form after the list and before CH58.
+- **SS4 (AC-8).** A dry run refused `load-bearing`: the delete's refusal title over CH54, with `load-bearing` under CH53. Nothing is deleted.
+
+**`tapestry-explorer-move-element.test.js`:**
+- **Re-aim MV6:** CH135 becomes CH334, followed.
+- **MS1 (AC-5).** A version change sends list-element-moves again. The control hidden after a `firmware-membership` refusal shows again once the new read answers no refusal.
+- **MS2 (AC-6).** A membership whose moves answer no refusal, as with safety off: the move control shows, the move goes through, and the card shows the new set.
+
+**`tapestry-explorer-place-node-lib.test.js`:** re-aim PC10 and PW1's CH242 to CH336.
+
+**`tapestry-explorer-place-node.test.js`:**
+- **Re-aim PL17:** CH336, followed.
+- **PS1 (AC-5).** A version change drops the `firmware-membership` entry from `placing.refused`, and CH6 shows on that line again.
+
+**`tapestry-explorer-delete-node.test.js`:**
+- **DS1 (AC-8).** A check refused `load-bearing` shows CH14. Pressing it shows the card's refusal panel, with CH54 and `load-bearing` under CH53. Nothing is deleted.
+- **DS2 (AC-7).** A dry run answering `would-delete` with `firmware: true`: CH341's first form after the list and before CH58.
+- **DS3 (AC-5).** A version change sends the check again. A card open for an own word stays open when the new check still shows CH14.
+
+**`tapestry-explorer-wiring.test.js`:** re-aim S4 so that `/api/firmware-safety` is allowed, GET and PUT, from `FirmwareSafetyContext.jsx` alone. Every other file naming it fails S4. The rule that only useChange.js may POST stands.
+
+**`test/operations/graph/firmware-safety-locks.test.js`** (through `test/operations.test.js`, with `X-Test-Firmware-Safety: off`):
+- **L11a (AC-7).** delete-node on one of firmware's own elements that isn't load-bearing answers `firmware: true` in its dry run and in its delete. An own element answers `firmware: false`.
+- **L11b (AC-7).** delete-set does the same for one of firmware's sets that isn't load-bearing, and an own set.
+- **L11c (AC-7).** delete-concept does the same for a firmware concept outside `KERNEL.slugs`, and an own concept.
+- **L11d (AC-7).** Each of the three declarations' result schemas lists `firmware` as a required boolean.
+
+## Edge cases
+
+- [x] An answer to the switch's GET that arrives after a newer GET started is dropped. Covered by SG10's sequence.
+- [x] A second press while a change is out sends nothing: FL4, and SG5's disabled switch.
+- [x] A switch read that fails after a good one counts safety as on: FL3, the failure from off.
+- [x] A page suite with no safety value behaves exactly as today: every existing case in every page suite.
+
+## Test infrastructure
+
+- **Runner:** Node's built-in, through the gate's registry. Every suite is stack-free.
+- **On this Mac:** never run the full `npm test`. The scoped gate runs through the stubbed wrapper `/private/tmp/claude-501/s/332368011228/scratchpad/safe/safe-run.sh`, with `node_modules` linked for the run and removed after.
+- **Concept Graph API:** not used.
+- **Firmware state:** none.
+- **Fixtures:** each page suite's own fake graph, plus a firmware concept, set or element where a case needs one. The operations suite uses story 2's firmware fixtures and its `X-Test-Firmware-Safety` header.
+
+## How to run
+
+The scoped gate on this Mac: the two new suites, the re-aimed and extended suites, `tapestry-explorer-lib` (W1, W2), `tapestry-explorer-menu`, `tapestry-explorer-top-bar`, every suite that reads the words file, and `operations.test.js`.
+
+```
+GATE_JOBS=6 /private/tmp/claude-501/s/332368011228/scratchpad/safe/safe-run.sh /private/tmp/claude-501/s/332368011228/scratchpad/gate-entries.js a12-15-c <suites…> operations.test.js=operations
+```
+
+## Verification
+
+The new tests fail with the current code. Confirmed on 2026-12-20 on commit 76a98e929 (the accepted ADR) with the test files on top, through the safe wrapper: 75 top-level suites plus the operations suites, 346 suites in all.
+
+```
+Overall: FAIL — 5048 passed, 75 failed, 21 skipped across 346 suites · record tmp/gate-runs/20261220T221854Z-85259-7f93.json
+
+tapestry-explorer-firmware-safety-lib       1 passed, 20 failed   FL1–FL12 stop at src/lib/explorerSafety.js (missing); FB1–FB6 on today's answers; FW1, FW2 on the words
+tapestry-explorer-firmware-safety-menu      1 passed, 15 failed   SM2–SM4 on the missing props; SG1–SG12 stop at FirmwareSafetyContext.jsx (missing)
+tapestry-explorer-change-lib               54 passed,  5 failed   CW5, CW8, CW9, CW10 (WORDS lacks the new ids, holds the old); CL47 (the retiring sentence)
+tapestry-explorer-rename-delete-concept    28 passed,  3 failed   RS1–RS3 stop at the context file
+tapestry-explorer-properties               26 passed,  3 failed   PP2, PS-P1, PS-P2 stop at the context file
+tapestry-explorer-values                   14 passed,  1 failed   VP2 (CH162's sentence where CH335 stands)
+tapestry-explorer-description-optional     15 passed,  2 failed   DO5, DO-S1 stop at the context file
+tapestry-explorer-sets-change              16 passed,  4 failed   ST10, SS1, SS2 stop at the context file; SS3 (no CH341)
+tapestry-explorer-move-element             11 passed,  3 failed   MV6, MS1, MS2 stop at the context file
+tapestry-explorer-delete-node              15 passed,  3 failed   DS1 (no "Delete Fido…" on load-bearing), DS2 (no CH341); DS3 stops at the context file
+tapestry-explorer-place-node-lib           11 passed,  2 failed   PC10 (the retiring sentence), PW1 (WORDS lacks CH336)
+tapestry-explorer-place-node               20 passed,  2 failed   PL17, PS1 stop at the context file
+tapestry-explorer-edit-word-lib             8 passed,  3 failed   EL1, EL2 (CH251/CH253's sentences), EW1 (WORDS lacks CH337, CH338)
+tapestry-explorer-edit-word                16 passed,  5 failed   EP3, EP15, ES1–ES3 stop at the context file
+operations/graph/firmware-safety-locks     45 passed,  4 failed   L11a–L11c (no firmware key in any answer), L11d (no firmware in the schemas)
+```
+
+**Every other suite in the scope passes**, including tapestry-explorer-wiring (S4 re-aimed) and stack-free-npm-test (G5 sees the two new suites registered). The 75 failure messages hold no harness error: no TypeError, timeout or unhandled rejection.
+
+**Each case that stops at a missing file was also run past it**, by the writer of its suite, in a throwaway copy holding a bare stand-in of the file. There it failed on the behaviour the case names. The menu suite also ran against a throwaway build: all 16 cases passed there, and each of twelve single mistakes put into that build failed at least one case.
+
+**Pass now, by design:**
+- SM1, which guards today's menu.
+- FW3, vacuously: no file names CH321 yet.
+- SS4: a set's refused dry run already shows CH54 under CH50.
+- The guard halves inside FB1–FB4 and FB6 (no `locked`, or `locked: true`).
+- ES3's half that a value with the same version sends nothing.
+- The PS1 half that an author-claim refusal stays for the visit.
+
+These halves pass now inside cases that fail as a whole.

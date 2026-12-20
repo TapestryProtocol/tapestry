@@ -39,8 +39,9 @@
  *        property's, another author's and the stray, "Change {property}" and "Delete {property}…" with their long
  *        accessible names; the marked field "Change name" alone; "primary property" (CH165) under dog; CH164 naming
  *        microchip; describe-concept and describe-properties read once each
- *  PP2  firmware's concept reads CH162, another author's CH163 with the key cut, the owner's own key's CH163 with "The
- *        instance's owner", none recorded no line; no control and no CH165 on any of them
+ *   PP2  firmware's concept reads CH335 (CH162's place since firmware-safety-switch #3), followed by CH330 for the owner
+ *        and CH331 for an admin, in the lock line; another author's CH163 with the key cut, the owner's own key's CH163
+ *        with "The instance's owner", none recorded no line; no control and no CH165 on any of them
  *   PP3  any other reader sees the Phase 1 table: no control, not even a disabled one, no CH165, no line, no
  *        describe-concept and no describe-properties read, the columns' inline widths
  *   PP4  while the facts read is out, and after it fails, no control and no line; a 401 from it goes to the gate
@@ -104,6 +105,22 @@
  * first control story 18 adds ("Add a property" or a row's control); PP27 at the missing files, props and CSS rules
  * (the drawing's cited lines all hold). PP3 passes today and stays a guard: it fails only if the build shows a writer's
  * piece to any other reader, or drops the reader's inline widths.
+ *
+ * Story firmware-safety-switch #3, the switch and firmware's controls in the Explorer
+ * (engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md; ADR
+ * firmware-safety-switch/0003; plan 3-explorer-switch-and-firmware-controls.test-plan.md, "Existing suites: new cases
+ * and re-aims"), re-aims PP2's firmware line (above) and adds two cases on relationship type, firmware's concept.
+ * open() takes o.safety: the stand-in for ExplorerPage then wraps its outlet in FirmwareSafetyContext.Provider with the
+ * value { ...DEFAULT_SAFETY, ...o.safety }, loading FirmwareSafetyContext.jsx only then. A case with no safety value
+ * runs as before: the default context, locked. PP2's firmware rows pass { role }, still locked, since LockLine reads the
+ * role from the context.
+ *   PS-P1 with safety off, relationship type shows "Add a property" and alias's "Change" and "Delete", for the owner and
+ *        an admin, with no CH335, no lock line and no line under the caption
+ *   PS-P2 the owner's "Open firmware safety" (CH330) after CH335 calls the context's openSwitch once, and sends nothing
+ *
+ * EXPECTED NOW (pre-implementation): PP2 fails at its firmware rows, PS-P1 and PS-P2 at once, each at the missing
+ * FirmwareSafetyContext.jsx, which a case that passes a safety value loads. PP2's other three concepts pass before
+ * its firmware rows run. Every other case passes, run with no safety value.
  */
 
 const fs = require('fs');
@@ -118,6 +135,9 @@ const CSS = path.join(EXPLORER, 'explorer.css');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/Properties.dc.html');
 const ADR = 'ADR tapestry-explorer-change/0018';
+// Story firmware-safety-switch #3: the safety context, loaded only by a case that passes a safety value.
+const SAFETY_CONTEXT = path.join(EXPLORER, 'FirmwareSafetyContext.jsx');
+const SAFETY_ADR = 'ADR firmware-safety-switch/0003';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -181,7 +201,8 @@ function W() {
     CH43: one('CH43'), CH47: one('CH47'), CH50: words('CH50'), CH51: one('CH51'), CH52: one('CH52'), CH53: words('CH53'),
     CH54: one('CH54'), CH55: one('CH55'), CH56: one('CH56'), CH57: one('CH57'), CH58: one('CH58'), CH59: one('CH59'),
     CH60: one('CH60'), CH64: words('CH64'), CH109: one('CH109'),
-    CH195: words('CH195'), CH161: words('CH161'), CH162: one('CH162'), CH163: one('CH163'), CH164: words('CH164'),
+    // CH162 retires with firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7): CH335 stands in its place.
+    CH195: words('CH195'), CH161: words('CH161'), CH335: one('CH335'), CH163: one('CH163'), CH164: words('CH164'),
     CH165: one('CH165'), CH166: one('CH166'), CH167: one('CH167'), CH168: one('CH168'), CH169: one('CH169'),
     CH170: one('CH170'), CH171: words('CH171'), CH172: words('CH172'), CH173: one('CH173'), CH174: one('CH174'),
     CH175: one('CH175'), CH176: one('CH176'), CH177: one('CH177'), CH178: words('CH178'), CH179: one('CH179'),
@@ -190,6 +211,8 @@ function W() {
     CH190: one('CH190'), CH191: one('CH191'), CH192: one('CH192'), CH193: one('CH193'), CH194: one('CH194'),
     CP5: words('CP5', 'Caption')[0], X33: words('X33'), X116: words('X116'), X117: words('X117'), X118: words('X118'),
     X119: one('X119'), X127: words('X127'), X177: words('X177'), X201: words('X201'),
+    // What follows a lock sentence (firmware-safety-switch #3): CH330 for the owner, CH331 for an admin, and CH340.
+    CH330: one('CH330'), CH331: one('CH331'), CH340: one('CH340'),
   };
   wCache.CH178one = whole(wCache.CH178[1], wCache.CH178[0]);
   wCache.CH183one = whole(wCache.CH183[1], wCache.CH183[0]);
@@ -847,8 +870,15 @@ async function open(o = {}) {
     const h = p.env.h;
     const { Outlet } = ref.routerModule;
     const context = { onReadStatus: (s) => { p.status.push(s); }, role: o.role === undefined ? 'owner' : o.role };
+    // firmware-safety-switch #3: o.safety wraps the outlet in ExplorerPage's safety context; with none, nothing loads.
+    const safety = o.safety === undefined ? null : loadSafety(p.env);
     // The stand-in for ExplorerPage: the gate is story tapestry-explorer-read #1's; this passes the role and holds the toast.
-    function ExplorerShell() { return h(ToastProvider, null, h(Outlet, { context })); }
+    function ExplorerShell() {
+      if (!safety) return h(ToastProvider, null, h(Outlet, { context }));
+      const [value, setValue] = ref.React.useState(() => ({ ...safety.DEFAULT_SAFETY, ...o.safety }));
+      p.setSafety = (next) => setValue({ ...safety.DEFAULT_SAFETY, ...next });
+      return h(ToastProvider, null, h(safety.Context.Provider, { value }, h(Outlet, { context })));
+    }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -858,6 +888,21 @@ async function open(o = {}) {
     throw err;
   }
 }
+/** FirmwareSafetyContext.jsx's context and default, for a case that passes a safety value (plan, "Names this plan fixes"). */
+function loadSafety(env) {
+  assert(fs.existsSync(SAFETY_CONTEXT), `ui/src/pages/explorer/FirmwareSafetyContext.jsx does not exist yet, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1)`);
+  let mod;
+  try { mod = env.load(SAFETY_CONTEXT); } catch (err) { throw new Error(`ui/src/pages/explorer/FirmwareSafetyContext.jsx did not load in the render harness, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1): ${firstLine(err.message)}`); }
+  const Context = mod && mod.FirmwareSafetyContext;
+  const DEFAULT_SAFETY = mod && mod.DEFAULT_SAFETY;
+  assert(Context && Context.Provider, `FirmwareSafetyContext.jsx exports FirmwareSafetyContext, the React context pages read (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  assert(DEFAULT_SAFETY && typeof DEFAULT_SAFETY === 'object', `FirmwareSafetyContext.jsx exports DEFAULT_SAFETY, the value with no provider (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  return { Context, DEFAULT_SAFETY };
+}
+/** A counting function, for the context's openSwitch. */
+function spy() { const f = (...args) => { f.calls.push(args); }; f.calls = []; return f; }
+/** "Unlocked" in the plan: safety read off, for this role. */
+const unlocked = (role, more = {}) => ({ locked: false, on: false, role, ...more });
 async function calm(p) {
   await p.env.settle();
   await new Promise((r) => setTimeout(r, 2));
@@ -982,6 +1027,41 @@ const within = (tree, x, cls) => (pathTo(tree, x) || []).some((y) => y !== x && 
 const shownCopy = (p, btns) => btns.find((b) => within(p.env.tree, b, p.narrow ? 'explorer-property-under' : 'explorer-property-controls-col')) || null;
 const rowControlsOf = (scope) => buttonsIn(scope).filter((b) => / a property of .+(…)?$/.test(nameOf(b)) && /^(Change|Delete) /.test(nameOf(b)));
 const notesOf = (tree) => { const c = tableCard(tree); return c ? visibleAll(c, (x) => hasClass(x, 'explorer-properties-note')).map((x) => flat(vtext(x))) : []; };
+/** LockLine's root in a scope (firmware-safety-switch #3; plan, "Names this plan fixes"). */
+const lockLineOf = (scope) => (scope ? visibleAll(scope, (x) => hasClass(x, 'explorer-lock-line'))[0] || null : null);
+/**
+ * What is wrong with a lock sentence and what follows it in `scope`, or null (plan, "What 'followed by' means"; ADR
+ * firmware-safety-switch/0003 § 1 lockFollow and § 6 LockLine): the sentence, then CH340 only when the page had read
+ * safety off when the change was sent, then for the owner CH330 as a button type="button", or for an admin CH331 as
+ * text, all inside the lock line (explorer-lock-line).
+ */
+function followWrong(scope, sentence, { role, sentOff }) {
+  if (!scope) return 'no place to read';
+  const words = flat(vtext(scope));
+  const at = words.indexOf(sentence);
+  if (at < 0) return `the lock sentence "${sentence}"; got ${show(words)}`;
+  const out = [];
+  const after = words.slice(at + sentence.length);
+  const line = lockLineOf(scope);
+  if (!line || !flat(vtext(line)).includes(sentence)) out.push('the sentence and what follows it stand in the lock line (explorer-lock-line)');
+  const iOff = after.indexOf(W().CH340);
+  if (sentOff && iOff < 0) out.push(`"${W().CH340}" (CH340) follows the sentence, since the page had read safety off when the change was sent`);
+  if (!sentOff && words.includes(W().CH340)) out.push(`no "${W().CH340}" (CH340), since the page read safety on`);
+  const open = buttonNamed(scope, W().CH330);
+  if (role === 'owner') {
+    const iOpen = after.indexOf(W().CH330);
+    if (!open || open.props.type !== 'button') out.push(`"${W().CH330}" (CH330) follows for the owner, a button type="button"; got ${show(open && open.props.type)}`);
+    else if (iOpen < 0 || (sentOff && iOff >= 0 && iOpen < iOff)) out.push(`CH330 comes after the sentence${sentOff ? ' and CH340' : ''}`);
+    else if (line && !contains(line, open)) out.push('CH330 stands in the lock line');
+    if (words.includes(W().CH331)) out.push(`no "${W().CH331}" (CH331) for the owner`);
+  } else {
+    const iOnly = after.indexOf(W().CH331);
+    if (iOnly < 0 || (sentOff && iOff >= 0 && iOnly < iOff)) out.push(`"${W().CH331}" (CH331) follows the sentence${sentOff ? ' and CH340' : ''} for an admin`);
+    if (buttonNamed(scope, W().CH331)) out.push('CH331 is plain text, not a control');
+    if (open) out.push(`no "${W().CH330}" (CH330) for an admin`);
+  }
+  return out.length ? out.join('; ') : null;
+}
 /** A form or section in the card by its heading. */
 function formTitled(tree, title) {
   const hits = visibleAll(tree, (x) => (x.type === 'form' || x.type === 'section') && visibleAll(x, (y) => /^h[1-6]$/.test(y.type) && flat(vtext(y)) === title).length > 0);
@@ -1126,27 +1206,45 @@ test('PP1: the owner and an admin see "Add a property" in the head, a row\'s con
   }
 });
 
-test('PP2: a concept the operations will not change shows one line under the caption, CH162 or CH163, and no control and no CH165', async () => {
+test('PP2: a concept the operations will not change shows one line under the caption: CH335 (in CH162\'s place) followed by CH330 for the owner or CH331 for an admin, or CH163; and no control and no CH165', async () => {
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  for (const [key, name, line] of [
-    ['tk-rel', 'relationship type', () => said(W().CH162, { concept: 'relationship type' })],
+  // Firmware's concept, with safety on (the default value, locked), takes the lock line in CH162's place
+  // (firmware-safety-switch #3, AC-9); its role is in the safety value, since LockLine reads it there.
+  const rel = () => said(W().CH335, { concept: 'relationship type' });
+  for (const [key, name, line, role] of [
     ['tk-cat', 'cat', () => said(W().CH163, { author: cut8(OTHER), concept: 'cat' })],
     ['tk-mine', 'kennel', () => said(W().CH163, { author: cap(W().X201[1]), concept: 'kennel' })],
     ['tk-nobody', 'barn', () => null],
+    ['tk-rel', 'relationship type', rel, 'owner'],
+    ['tk-rel', 'relationship type', rel, 'admin'],
   ]) {
-    await withPage({ at: conceptPath(key, 'properties') }, async (p) => {
+    const firmware = key === 'tk-rel';
+    const who = firmware ? `${name}, ${role}` : name;
+    await withPage({ at: conceptPath(key, 'properties'), ...(firmware ? { role, safety: { role } } : {}) }, async (p) => {
       const wrong = [];
       const tree = p.env.tree;
-      assert(tableCard(tree) && propRows(tree).length > 0, `PP2 (${name}): its Properties tab shows its table`);
+      assert(tableCard(tree) && propRows(tree).length > 0, `PP2 (${who}): its Properties tab shows its table`);
       const want = line();
       const got = notesOf(tree);
-      if (want && show(got) !== show([want])) wrong.push(`one line under the caption: ${show(want)}; got ${show(got)}`);
-      if (!want && got.length) wrong.push(`no line, since no author is on record (${ADR} Decision 5, case 2); got ${show(got)}`);
+      if (firmware) {
+        const card = tableCard(tree);
+        const f = followWrong(card, want, { role, sentOff: false });
+        if (f) wrong.push(`CH335 (in CH162's place), followed by ${role === 'owner' ? 'CH330' : 'CH331'}: ${f}`);
+        const lock = lockLineOf(card);
+        const others = visibleAll(card, (x) => hasClass(x, 'explorer-properties-note')).filter((n) => !lock || (!contains(n, lock) && !contains(lock, n)));
+        if (others.length) wrong.push(`no line under the caption but the lock line; got ${show(others.map((n) => flat(vtext(n))))}`);
+        const b = lock ? bolds(lock).filter((x) => x === name) : [];
+        if (lock && b.length !== 2) wrong.push(`relationship type is bold twice in CH335, as the words file marks it; got ${show(bolds(lock))}`);
+      } else {
+        if (want && show(got) !== show([want])) wrong.push(`one line under the caption: ${show(want)}; got ${show(got)}`);
+        if (!want && got.length) wrong.push(`no line, since no author is on record (${ADR} Decision 5, case 2); got ${show(got)}`);
+      }
       if (addControl(tree)) wrong.push(`no "${W().CH7}"`);
       if (rowControlsOf(tableCard(tree)).length) wrong.push(`no row control; got ${show(rowControlsOf(tableCard(tree)).map(nameOf))}`);
       if (flat(vtext(tableCard(tree))).includes(W().CH165)) wrong.push(`no "${W().CH165}" under the primary property (the drawing's states 2 and 3)`);
       if (reads(p, 'facts').length !== 1) wrong.push(`the page asked describe-concept (the path under test ran); got ${reads(p, 'facts').length} reads`);
-      assert(wrong.length === 0, `PP2 (${name}; story AC1; ${ADR} Decision 5): ${wrong.join('; ')}`);
+      const why = firmware ? `story firmware-safety-switch #3 AC-9; ${SAFETY_ADR} § 3, propertiesWriter and the lock line in CH162's place` : `story AC1; ${ADR} Decision 5`;
+      assert(wrong.length === 0, `PP2 (${who}; ${why}): ${wrong.join('; ')}`);
     });
   }
 });
@@ -2028,6 +2126,51 @@ test('PP27: the files and props the ADR names, and explorer.css drawn to Propert
     [252, 'width: 20%;">Field name'],
   ]) if (!String(drawing[n - 1]).includes(s)) wrong.push(`Properties.dc.html line ${n} no longer holds ${show(s)}`);
   assert(wrong.length === 0, `PP27 (${ADR} Decisions 6 to 12, Implementation notes; owner decisions 3 and 4): ${wrong.join('; ')}`);
+});
+
+// ── PS-P1 and PS-P2: firmware's concept follows the safety switch (story firmware-safety-switch #3) ────────────────
+
+const REL_PROPS = conceptPath('tk-rel', 'properties');
+
+test('PS-P1: with safety off, firmware\'s concept shows "Add a property" and its rows\' controls, for the owner and an admin, and no CH335', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  for (const role of ['owner', 'admin']) {
+    await withPage({ at: REL_PROPS, role, safety: unlocked(role) }, async (p) => {
+      const tree = p.env.tree;
+      assert(tableCard(tree) && rowNamed(tree, 'alias'), `PS-P1 (${role}): relationship type's Properties tab shows its table with alias's row (the path under test ran)`);
+      const add = addControl(tree);
+      if (!add || isOff(add)) wrong.push(`${role}: "${W().CH7}" (CH7), usable, in the card's head`);
+      else if (!headOf(tree) || !contains(headOf(tree), add)) wrong.push(`${role}: CH7 stands in the card's head row, .explorer-change-head`);
+      const c = changeControls(tree, 'alias', rel);
+      const d = deleteControls(tree, 'alias', rel);
+      if (!c.length) wrong.push(`${role}: alias's row holds "${fill(W().CH195[0], { property: 'alias' })}" named "${changeName('alias', rel)}" (CH195)`);
+      if (!d.length) wrong.push(`${role}: alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" named "${deleteName('alias', rel)}" (CH161)`);
+      const pp = rowNamed(tree, 'relationshipType');
+      if (pp && rowControlsOf(pp.node).length) wrong.push(`${role}: no control on the primary property, as on an own concept; got ${show(rowControlsOf(pp.node).map(nameOf))}`);
+      const card = tableCard(tree);
+      if (flat(vtext(card)).includes(said(W().CH335, { concept: rel }))) wrong.push(`${role}: no CH335, since safety is off`);
+      if (lockLineOf(card)) wrong.push(`${role}: no lock line, since safety is off; got ${show(flat(vtext(lockLineOf(card))))}`);
+      if (notesOf(tree).length) wrong.push(`${role}: no line under the caption, as for an own concept whose properties are all its own; got ${show(notesOf(tree))}`);
+      if (p.f.calls.some((x) => x.method !== 'GET')) wrong.push(`${role}: nothing is sent as the page opens`);
+    });
+  }
+  assert(wrong.length === 0, `PS-P1 (story firmware-safety-switch #3 AC-6; ${SAFETY_ADR} § 3, propertiesWriter({ firmware: true, locked: false }) gives 'controls'): ${wrong.join('; ')}`);
+});
+
+test('PS-P2: the owner\'s "Open firmware safety" (CH330) after CH335 calls the safety context\'s openSwitch once, and sends nothing', async () => {
+  const openSwitch = spy();
+  await withPage({ at: REL_PROPS, safety: { role: 'owner', openSwitch } }, async (p) => {
+    const card = tableCard(p.env.tree);
+    assert(card && propRows(p.env.tree).length > 0, 'PS-P2: relationship type\'s Properties tab shows its table (the path under test ran)');
+    const lock = lockLineOf(card);
+    const b = buttonNamed(lock || card, W().CH330);
+    assert(b, `PS-P2: the lock line under the caption holds "${W().CH330}" (CH330) for the owner (${SAFETY_ADR} § 6, LockLine); the card reads ${show(flat(vtext(card)).slice(0, 300))}`);
+    assert(openSwitch.calls.length === 0, `PS-P2: openSwitch is not called before the press; got ${openSwitch.calls.length}`);
+    await press(p, b, `"${W().CH330}"`);
+    assert(openSwitch.calls.length === 1, `PS-P2: pressing CH330 calls openSwitch() once (${SAFETY_ADR} § 6: "CH330 is a text control that calls openSwitch()"; story AC-9); got ${openSwitch.calls.length}`);
+    assert(!p.f.calls.some((x) => x.method !== 'GET'), `PS-P2: the press sends nothing; got ${show(p.f.calls.filter((x) => x.method !== 'GET').map((x) => x.op))}`);
+  });
 });
 
 // ── runner ──

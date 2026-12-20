@@ -55,6 +55,17 @@
  *            describe-section on a set link's node, on an opened section, and on JSON it can't read (deviation 4); a
  *            firmware delete's dry run (deviation 1)
  *
+ * Story firmware-safety-switch #3 (story 3-explorer-switch-and-firmware-controls.md AC-7; ADR
+ * firmware-safety-switch/0003 § 6 "CH341" and "Amending ADR 0002"; its plan's last section) adds:
+ *   L11a-L11c the three delete answers carry `firmware`, a boolean, in the dry run and in the delete: true for firmware's
+ *            own element (FIDO), set (GUARD) and concept (list, outside KERNEL.slugs), none of them load-bearing; false
+ *            for the owner's own (REX, PLUSH, widget). Every request carries X-Test-Firmware-Safety: off.
+ *   L11d     delete-node's, delete-set's and delete-concept's result schemas declare firmware, a required boolean
+ *
+ * EXPECTED NOW (story 3, pre-implementation): L11a to L11c fail on their first answer, which is 200 with the outcome
+ * the case expects and no firmware key ("its answer carries firmware: true ...; got no firmware key"); L11d fails
+ * because none of the three result schemas declares firmware. Every case before L11 passes, as it did after story 2.
+ *
  * Nothing here signs, writes a key, reaches a stack or reads the live instance.
  */
 
@@ -1080,6 +1091,96 @@ test('L10b [AC-8, AC-11; ADR § 3]: the five load-bearing operations declare loa
     if (!(input && input.schema && input.schema.type === 'boolean' && input.required !== true)) wrong.push(`graph ${name} takes acceptBreaking, an optional boolean; got ${show(input)}`);
   }
   assert(wrong.length === 0, wrong.join(NL));
+});
+
+/* ───────────────────────── L11 — the delete answers' firmware fact (story 3) ───────────────────────── */
+
+const ADR3 = 'ADR firmware-safety-switch/0003 § 6';
+const DELETES = ['delete-node', 'delete-set', 'delete-concept'];
+
+/**
+ * FW, the owner, every request with X-Test-Firmware-Safety: off. FIDO is firmware's element and no relationship type;
+ * GUARD is firmware's set and neither of the two the code finds by address (L8's load-bearing few); REX and PLUSH are the
+ * owner's. Each dry run comes just before its delete, FIDO before GUARD and REX before PLUSH, as in L3 and L9.
+ */
+const factNodesSets = once(async () => {
+  const { state, k } = await fw();
+  return runOps(state, [
+    post('fact-fido-dry', 'delete-node', { node: k.FIDO, dryRun: true }, 'owner', 'off'),
+    post('fact-fido', 'delete-node', { node: k.FIDO }, 'owner', 'off'),
+    post('fact-rex-dry', 'delete-node', { node: k.REX, dryRun: true }, 'owner', 'off'),
+    post('fact-rex', 'delete-node', { node: k.REX }, 'owner', 'off'),
+    post('fact-guard-dry', 'delete-set', { set: k.GUARD, dryRun: true }, 'owner', 'off'),
+    post('fact-guard', 'delete-set', { set: k.GUARD }, 'owner', 'off'),
+    post('fact-plush-dry', 'delete-set', { set: k.PLUSH, dryRun: true }, 'owner', 'off'),
+    post('fact-plush', 'delete-set', { set: k.PLUSH }, 'owner', 'off'),
+  ], { flip: true, label: 'firmware-safety-fact-fw-' });
+});
+/** GADGET, the owner, every request with X-Test-Firmware-Safety: off: list, a firmware concept outside KERNEL.slugs (L3e deletes it), and widget, the owner's own. */
+const factConcepts = once(async () => {
+  const { state, k } = await gadget();
+  const { sk } = await seeded();
+  return runOps(state, [
+    post('fact-list-dry', 'delete-concept', { concept: sk.LIST_C, dryRun: true }, 'owner', 'off'),
+    post('fact-list', 'delete-concept', { concept: sk.LIST_C }, 'owner', 'off'),
+    post('fact-widget-dry', 'delete-concept', { concept: k.WIDGET, dryRun: true }, 'owner', 'off'),
+    post('fact-widget', 'delete-concept', { concept: k.WIDGET }, 'owner', 'off'),
+  ], { flip: true, label: 'firmware-safety-fact-gadget-' });
+});
+
+/** `id` answered 200 with `outcome`, and its answer's firmware is exactly `want`, a boolean. → problems */
+function factProblems(a, id, outcome, want, what) {
+  const r = a.req(id);
+  const d = (r.body && r.body.data) || {};
+  if (!(r.status === 200 && d.outcome === outcome)) return [`${what}: answers 200 ${outcome}, past firmware's lock with safety off; got ${r.status} ${show(r.body).slice(0, 300)}`];
+  if (d.firmware === want) return [];
+  return [`${what}: its answer carries firmware: ${want} (${ADR3}: "in every 200 answer, a dry run's included"); got ${'firmware' in d ? `firmware: ${show(d.firmware)}` : 'no firmware key'}`];
+}
+
+test('L11a [story 3 AC-7; ADR 0003 § 6]: safety off, delete-node of firmware\'s own element, not a load-bearing one, answers firmware: true in its dry run and in its delete; an own element\'s answers firmware: false', async () => {
+  const a = await factNodesSets();
+  check([
+    ...factProblems(a, 'fact-fido-dry', 'would-delete', true, 'delete-node FIDO (firmware\'s), dry run'),
+    ...factProblems(a, 'fact-fido', 'deleted', true, 'delete-node FIDO (firmware\'s)'),
+    ...factProblems(a, 'fact-rex-dry', 'would-delete', false, 'delete-node REX (the owner\'s), dry run'),
+    ...factProblems(a, 'fact-rex', 'deleted', false, 'delete-node REX (the owner\'s)'),
+  ]);
+});
+
+test('L11b [story 3 AC-7; ADR 0003 § 6]: safety off, delete-set of one of firmware\'s sets, not a load-bearing one, answers firmware: true in its dry run and in its delete; an own set\'s answers firmware: false', async () => {
+  const a = await factNodesSets();
+  check([
+    ...factProblems(a, 'fact-guard-dry', 'would-delete', true, 'delete-set GUARD (firmware\'s), dry run'),
+    ...factProblems(a, 'fact-guard', 'deleted', true, 'delete-set GUARD (firmware\'s)'),
+    ...factProblems(a, 'fact-plush-dry', 'would-delete', false, 'delete-set PLUSH (the owner\'s), dry run'),
+    ...factProblems(a, 'fact-plush', 'deleted', false, 'delete-set PLUSH (the owner\'s)'),
+  ]);
+});
+
+test('L11c [story 3 AC-7; ADR 0003 § 6]: safety off, delete-concept of a firmware concept outside KERNEL.slugs answers firmware: true in its dry run and in its delete; an own concept\'s answers firmware: false', async () => {
+  const a = await factConcepts();
+  check([
+    ...factProblems(a, 'fact-list-dry', 'would-delete', true, 'delete-concept list (firmware\'s), dry run'),
+    ...factProblems(a, 'fact-list', 'deleted', true, 'delete-concept list (firmware\'s)'),
+    ...factProblems(a, 'fact-widget-dry', 'would-delete', false, 'delete-concept widget (the owner\'s), dry run'),
+    ...factProblems(a, 'fact-widget', 'deleted', false, 'delete-concept widget (the owner\'s)'),
+  ]);
+});
+
+test('L11d [story 3 AC-7; ADR 0003 § 6, Implementation notes]: delete-node\'s, delete-set\'s and delete-concept\'s result schemas each declare firmware, a required boolean, with a description naming firmware\'s own', async () => {
+  const a = await fwOn.absent();
+  const ops = (a.req('list').body.data || {}).operations || a.req('list').body.data;
+  assert(Array.isArray(ops) && ops.length > 20, `the list route lists the operations; got ${show(ops).slice(0, 200)}`);
+  const wrong = [];
+  for (const name of DELETES) {
+    const o = ops.find((x) => x.group === 'graph' && x.name === name);
+    if (!o) { wrong.push(`graph ${name} is listed`); continue; }
+    const schema = (o.result || {}).schema || {};
+    const f = (schema.properties || {}).firmware;
+    if (!(f && f.type === 'boolean' && typeof f.description === 'string' && /firmware's own/.test(f.description))) wrong.push(`graph ${name}'s result schema declares firmware, a boolean, with a description saying whether the item is one of firmware's own; got ${show(f)}`);
+    if (!(Array.isArray(schema.required) && schema.required.includes('firmware'))) wrong.push(`graph ${name}'s result schema lists firmware as required; required is ${show(schema.required)}`);
+  }
+  assert(wrong.length === 0, `${ADR3} and its Implementation notes (each delete answer gains firmware in its result schema, required): ${wrong.join(NL)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

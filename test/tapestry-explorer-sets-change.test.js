@@ -59,8 +59,9 @@
  *        control opens the delete confirm; focus on the card's title after each take-out; the card reads X148 for a set
  *        in no set, open or opened again; already-unlinked: CH160 with "Close" alone
  *   ST10 refused, the card is the panel alone (role alert, focused), CH118: not-empty CH119 with "3 elements and 3 sets"
- *        and CH114; firmware-link CH120 and peer-link CH121, after which that line has no CH113; held CH47; a 500
- *        CH52 with Try again; another code CH54; a 401 to the gate; a later success takes the panel away
+ *        and CH114; firmware-link CH333 (CH120's place since firmware-safety-switch #3), followed by CH330 for the owner
+ *        and CH331 for an admin, and peer-link CH121, after which that line has no CH113; held CH47; a 500 CH52 with Try
+ *        again; another code CH54; a 401 to the gate; a later success takes the panel away
  *   ST11 CH111 sends one dry run { set, dryRun: true } and opens the confirm in the row under it: an h3 CH55, focused;
  *        CH111 open; CH56, the parent link and CH142; past 10 rows CH57; CH58; CH59 and CH60; CH60 and Esc close it
  *        and focus returns to CH111
@@ -81,6 +82,28 @@
  * EXPECTED at Test Design: ST1 and ST3 to ST13 fail at the first missing control ("New set" is not on the page, or a
  * row has no "Change where {name} sits"); ST2's reader cases pass as guards and its writer cases fail; ST14 and ST15
  * at the first missing CSS rule or file.
+ *
+ * Story firmware-safety-switch #3, the switch and firmware's controls in the Explorer
+ * (engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md; ADR
+ * firmware-safety-switch/0003; plan 3-explorer-switch-and-firmware-controls.test-plan.md), re-aims ST10's firmware-link:
+ * CH120 retires, and CH333 stands in its place, followed by CH330 as a button for the owner or CH331 as text for an
+ * admin. open() takes o.safety: the stand-in for ExplorerPage then wraps its outlet in FirmwareSafetyContext.Provider
+ * with the value { ...DEFAULT_SAFETY, ...o.safety }, loading FirmwareSafetyContext.jsx only then, and p.setSafety(next)
+ * gives the provider a new value, as its state changes. A case with no safety value runs as before: the default context
+ * is locked, today's Explorer. It adds:
+ *   SS1  a take-out refused firmware-link: sent while the page read safety off, CH333, then CH340, then CH330 as a
+ *        button, and recheck() called once; sent while it read safety on, CH333 and CH330, no CH340 and no recheck()
+ *   SS2  version 1 reads list-set-links again, and a line hidden after a firmware-link refusal takes CH113 again once
+ *        the new read answers firmware false
+ *   SS3  CH111 on one of firmware's own sets, whose dry run answers would-delete with firmware true: CH341's first form
+ *        after the list and before CH58; with firmware false, no CH341
+ *   SS4  a dry run refused load-bearing: "{name} is not deleted" (CH50) over CH54, load-bearing under CH53, nothing
+ *        deleted
+ *
+ * EXPECTED NOW (pre-implementation): ST10 (its firmware-link part), SS1 and SS2 fail at the missing
+ * FirmwareSafetyContext.jsx, which a case that passes a safety value loads; SS3 fails at the missing CH341. SS4 passes
+ * now, as a guard: a set's refused dry run already shows CH54 under CH50 (ADR firmware-safety-switch/0003, finding 3).
+ * Every other case passes, run with no safety value.
  */
 
 const fs = require('fs');
@@ -94,6 +117,9 @@ const TOAST_CONTEXT = path.join(EXPLORER, 'ToastContext.jsx');
 const CSS = path.join(EXPLORER, 'explorer.css');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const ADR = 'ADR tapestry-explorer-change/0009';
+// Story firmware-safety-switch #3: the safety context, loaded only by a case that passes a safety value.
+const SAFETY_CONTEXT = path.join(EXPLORER, 'FirmwareSafetyContext.jsx');
+const SAFETY_ADR = 'ADR firmware-safety-switch/0003';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -149,9 +175,12 @@ function W() {
     CH143: one('CH143'), W6: words('W6', 'Words'), X33: words('X33'), X84: one('X84'), X94: words('X94'), X127: words('X127'),
     X148: one('X148'), X183: words('X183'),
   };
-  for (let n = 103; n <= 126; n++) wCache[`CH${n}`] = one(`CH${n}`);
+  // CH120 retires with firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7): CH333 stands in its place.
+  for (let n = 103; n <= 126; n++) if (n !== 120) wCache[`CH${n}`] = one(`CH${n}`);
   wCache.CH159 = one('CH159');
   wCache.CH160 = one('CH160');
+  for (const id of ['CH330', 'CH331', 'CH333', 'CH340']) wCache[id] = one(id);
+  wCache.CH341 = words('CH341');
   return wCache;
 }
 const fill = (template, values) => Object.entries(values).reduce((t, [slot, v]) => t.split(`{${slot}}`).join(String(v)), template);
@@ -188,6 +217,8 @@ const refused = (status, code, extra = {}) => ({ __status: status, body: { succe
 const R500 = { __status: 500, body: { success: false, error: `graph unlink-set failed: ${SECRET}`, code: 'failed' } };
 const R401 = { __status: 401, body: { success: false, error: 'Sign in as the owner or an admin to do this.', code: 'sign-in-required' } };
 const THROW = { __throw: 'Failed to fetch' };
+// The operations' refusal of a write firmware's own code depends on, with safety off (ADR firmware-safety-switch/0002).
+const LOAD_BEARING = { __status: 409, body: { success: false, code: 'load-bearing', input: 'acceptBreaking' } };
 
 const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const byNameOf = (G) => (a, b) => String(G.sets.get(a).name).localeCompare(String(G.sets.get(b).name), 'en', { sensitivity: 'base' });
@@ -781,8 +812,15 @@ async function open(o = {}) {
     const h = p.env.h;
     const { Outlet } = ref.routerModule;
     const context = { onReadStatus: (s) => { p.status.push(s); }, role: o.role === undefined ? 'owner' : o.role };
+    // firmware-safety-switch #3: o.safety wraps the outlet in ExplorerPage's safety context; with none, nothing loads.
+    const safety = o.safety === undefined ? null : loadSafety(p.env);
     // The stand-in for ExplorerPage: the gate is story tapestry-explorer-read #1's; this passes the role and holds the toast.
-    function ExplorerShell() { return h(ToastProvider, null, h(Outlet, { context })); }
+    function ExplorerShell() {
+      if (!safety) return h(ToastProvider, null, h(Outlet, { context }));
+      const [value, setValue] = ref.React.useState(() => ({ ...safety.DEFAULT_SAFETY, ...o.safety }));
+      p.setSafety = (next) => setValue({ ...safety.DEFAULT_SAFETY, ...next });
+      return h(ToastProvider, null, h(safety.Context.Provider, { value }, h(Outlet, { context })));
+    }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -792,6 +830,28 @@ async function open(o = {}) {
     throw err;
   }
 }
+/** FirmwareSafetyContext.jsx's context and default, for a case that passes a safety value (plan, "Names this plan fixes"). */
+function loadSafety(env) {
+  let mod;
+  try { mod = env.load(SAFETY_CONTEXT); } catch (err) { throw new Error(`ui/src/pages/explorer/FirmwareSafetyContext.jsx did not load in the render harness, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1): ${firstLine(err.message)}`); }
+  const Context = mod && mod.FirmwareSafetyContext;
+  const DEFAULT_SAFETY = mod && mod.DEFAULT_SAFETY;
+  assert(Context && Context.Provider, `FirmwareSafetyContext.jsx exports FirmwareSafetyContext, the React context pages read (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  assert(DEFAULT_SAFETY && typeof DEFAULT_SAFETY === 'object', `FirmwareSafetyContext.jsx exports DEFAULT_SAFETY, the value with no provider (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  return { Context, DEFAULT_SAFETY };
+}
+/** Give the safety context a new value, { ...DEFAULT_SAFETY, ...next }, as the provider's state changes, and let the page
+ *  draw again. */
+async function resafe(p, next) {
+  assert(typeof p.setSafety === 'function', 'the case passed a safety value, so the stand-in can give it a new one');
+  p.setSafety(next);
+  await calm(p);
+  return p.env.tree;
+}
+/** A counting function, for the context's recheck. */
+function spy() { const f = (...args) => { f.calls.push(args); }; f.calls = []; return f; }
+/** "Unlocked" in the plan: safety read off, for this role. */
+const unlocked = (role, more = {}) => ({ locked: false, on: false, role, ...more });
 async function calm(p) {
   await p.env.settle();
   await new Promise((r) => setTimeout(r, 2));
@@ -896,6 +956,44 @@ function panelOf(scope) {
   if (!a) return null;
   const h = visibleAll(a, (x) => hasClass(x, 'explorer-failure-title') || /^h[1-6]$/.test(x.type))[0] || null;
   return { alert: a, title: h ? flat(vtext(h)) : null, words: flat(vtext(a)) };
+}
+/**
+ * What is wrong with a lock sentence and what follows it in `scope`, or null (plan, "What 'followed by' means"; ADR
+ * firmware-safety-switch/0003 § 1 lockFollow and § 6 LockLine): the sentence, then CH340 only when the page had read
+ * safety off when the change was sent, then for the owner CH330 as a button type="button", or for an admin CH331 as
+ * text, all inside the lock line (explorer-lock-line).
+ */
+function followWrong(scope, sentence, { role, sentOff }) {
+  if (!scope) return 'no panel';
+  const words = flat(vtext(scope));
+  const at = words.indexOf(sentence);
+  if (at < 0) return `the lock sentence "${sentence}"; got ${show(words)}`;
+  const out = [];
+  const after = words.slice(at + sentence.length);
+  const line = visibleAll(scope, (x) => hasClass(x, 'explorer-lock-line'))[0] || null;
+  if (!line || !flat(vtext(line)).includes(sentence)) out.push('the sentence and what follows it stand in the lock line (explorer-lock-line)');
+  const iOff = after.indexOf(W().CH340);
+  if (sentOff && iOff < 0) out.push(`"${W().CH340}" (CH340) follows the sentence, since the page had read safety off when the change was sent`);
+  if (!sentOff && words.includes(W().CH340)) out.push(`no "${W().CH340}" (CH340), since the page read safety on when the change was sent`);
+  const open = buttonNamed(scope, W().CH330);
+  if (role === 'owner') {
+    const iOpen = after.indexOf(W().CH330);
+    if (!open || open.props.type !== 'button') out.push(`"${W().CH330}" (CH330) follows for the owner, a button type="button"; got ${show(open && open.props.type)}`);
+    else if (iOpen < 0 || (sentOff && iOff >= 0 && iOpen < iOff)) out.push(`CH330 comes after the sentence${sentOff ? ' and CH340' : ''}`);
+    else if (line && !contains(line, open)) out.push('CH330 stands in the lock line');
+    if (words.includes(W().CH331)) out.push(`no "${W().CH331}" (CH331) for the owner`);
+  } else {
+    const iOnly = after.indexOf(W().CH331);
+    if (iOnly < 0 || (sentOff && iOff >= 0 && iOnly < iOff)) out.push(`"${W().CH331}" (CH331) follows the sentence${sentOff ? ' and CH340' : ''} for an admin`);
+    if (buttonNamed(scope, W().CH331)) out.push('CH331 is plain text, not a control');
+    if (open) out.push(`no "${W().CH330}" (CH330) for an admin`);
+  }
+  return out.length ? out.join('; ') : null;
+}
+/** The text node that reads `s`: the deepest visible element whose words are `s`. */
+function textNode(scope, s) {
+  const hits = visibleAll(scope, (x) => flat(vtext(x)) === s);
+  return hits.find((x) => !hits.some((y) => y !== x && contains(x, y))) || null;
 }
 /** The row a node lives in, and the row after it. */
 function rowAndNext(tree, node) {
@@ -1351,21 +1449,25 @@ test('ST9: taking a set out: one unlink-set at once; CH116; CH117 with "Delete {
   assert(wrong.length === 0, `ST9 (${ADR} Decisions 4 and 7): ${wrong.join('; ')}`);
 });
 
-test('ST10: a refused take-out turns the card into the panel CH118: CH119 with the counts, CH120, CH121 and their lines\' controls gone, CH47, CH52, CH54, the gate', async () => {
+test('ST10: a refused take-out turns the card into the panel CH118: CH119 with the counts, CH333 with its lock line, CH121 and their lines\' controls gone, CH47, CH52, CH54, the gate', async () => {
   const wrong = [];
-  const refusedCard = async ({ graph, ...answers }, name, parent, what, check) => {
-    await withPage({ at: SETS, graph, answers }, async (p) => {
-      await openWhere(p, name, what);
-      const b = takeOut(p.env.tree, name, parent);
-      if (!b) { wrong.push(`${what}: CH113 on ${parent}`); return; }
-      await press(p, b, 'CH113');
-      const card = whereCard(p.env.tree) || p.env.tree;
-      const panel = panelOf(card);
-      if (!panel || panel.title !== fill(W().CH118, { name })) { wrong.push(`${what}: the panel is titled "${fill(W().CH118, { name })}" (CH118); got ${show(panel && panel.words)}`); return; }
-      if (!focusedOn(p, (f) => f === panel.alert || contains(panel.alert, f) || (f.props && hasClass(f, 'explorer-set-where')))) wrong.push(`${what}: the panel takes focus`);
-      if (secretShown(p.env.tree)) wrong.push(`${what}: none of the operation's words`);
-      await check(p, panel);
-    });
+  // A page that does not open (a safety value whose module is missing) is one wrong among the rest, so each refusal
+  // below still runs (firmware-safety-switch #3).
+  const refusedCard = async ({ graph, safety, role, ...answers }, name, parent, what, check) => {
+    try {
+      await withPage({ at: SETS, graph, answers, safety, role }, async (p) => {
+        await openWhere(p, name, what);
+        const b = takeOut(p.env.tree, name, parent);
+        if (!b) { wrong.push(`${what}: CH113 on ${parent}`); return; }
+        await press(p, b, 'CH113');
+        const card = whereCard(p.env.tree) || p.env.tree;
+        const panel = panelOf(card);
+        if (!panel || panel.title !== fill(W().CH118, { name })) { wrong.push(`${what}: the panel is titled "${fill(W().CH118, { name })}" (CH118); got ${show(panel && panel.words)}`); return; }
+        if (!focusedOn(p, (f) => f === panel.alert || contains(panel.alert, f) || (f.props && hasClass(f, 'explorer-set-where')))) wrong.push(`${what}: the panel takes focus`);
+        if (secretShown(p.env.tree)) wrong.push(`${what}: none of the operation's words`);
+        await check(p, panel);
+      });
+    } catch (err) { wrong.push(`${what}: ${firstLine(err.message)}`); }
   };
   await refusedCard({ unlink: refused(409, 'not-empty', { input: 'set' }) }, 'working dogs', 'dogs', 'not-empty', async (p, panel) => {
     // working dogs holds 3 elements, and three rows sit inside it: herding dogs, show dogs and puppies' superset.
@@ -1373,15 +1475,20 @@ test('ST10: a refused take-out turns the card into the panel CH118: CH119 with t
     if (!panel.words.includes(want)) wrong.push(`not-empty: "${want}" (CH119); got ${show(panel.words)}`);
     if (!buttonNamed(panel.alert, fill(W().CH114, { name: 'working dogs' }))) wrong.push('not-empty: CH114 is its way on');
   });
-  await refusedCard({ unlink: refused(409, 'firmware-link') }, 'show dogs', 'dogs', 'firmware-link', async (p, panel) => {
-    const want = fill(W().CH120, { name: 'show dogs', parent: 'dogs' });
-    if (!panel.words.includes(want)) wrong.push(`firmware-link: "${want}" (CH120); got ${show(panel.words)}`);
-    await press(p, whereOf(p.env.tree, 'show dogs'), 'CH110 to close');
-    if (panelOf(p.env.tree)) wrong.push('the panel goes once the card closes');
-    await openWhere(p, 'show dogs', 'firmware-link');
-    if (takeOut(p.env.tree, 'show dogs', 'dogs')) wrong.push('firmware-link: that line shows no CH113 from then on');
-    if (!takeOut(p.env.tree, 'show dogs', 'working dogs')) wrong.push('firmware-link: the other line keeps its CH113');
-  });
+  // Re-aimed by firmware-safety-switch #3: CH120 retires, and CH333 stands in its place, followed by CH330 for the owner
+  // or CH331 for an admin. The safety value is the default, locked, given the role LockLine reads.
+  for (const role of ['owner', 'admin']) {
+    const what = `firmware-link as ${role}`;
+    await refusedCard({ safety: { role }, role, unlink: refused(409, 'firmware-link') }, 'show dogs', 'dogs', what, async (p, panel) => {
+      const lock = followWrong(panel.alert, fill(W().CH333, { name: 'show dogs', parent: 'dogs' }), { role, sentOff: false });
+      if (lock) wrong.push(`${what}: CH333 in CH120's place (${SAFETY_ADR} § 5): ${lock}`);
+      await press(p, whereOf(p.env.tree, 'show dogs'), 'CH110 to close');
+      if (panelOf(p.env.tree)) wrong.push(`${what}: the panel goes once the card closes`);
+      await openWhere(p, 'show dogs', what);
+      if (takeOut(p.env.tree, 'show dogs', 'dogs')) wrong.push(`${what}: that line shows no CH113 from then on`);
+      if (!takeOut(p.env.tree, 'show dogs', 'working dogs')) wrong.push(`${what}: the other line keeps its CH113`);
+    });
+  }
   // The links read said no peer claims the link; the operation, reading the letters again, finds that one does.
   const peered = makeGraph();
   peered.sets.get('tk-show').author = PEER;
@@ -1658,6 +1765,110 @@ test('ST16: a second CH111 while a dry run is out sends nothing more until the f
     if (panelOf(p.env.tree)) wrong.push('show dogs\' answer, come late, shows no panel');
   });
   assert(wrong.length === 0, `ST16 (${ADR} Decision 9; review 1): ${wrong.join('; ')}`);
+});
+
+// ── SS1 to SS4: firmware safety (firmware-safety-switch #3, ADR firmware-safety-switch/0003) ────────────────────────
+
+test('SS1: a take-out refused firmware-link: sent while the page read safety off, CH333, CH340 and CH330, and the switch is read again; sent while it read safety on, CH333 and CH330 alone', async () => {
+  const wrong = [];
+  for (const sentOff of [true, false]) {
+    const what = sentOff ? 'sent unlocked' : 'sent locked';
+    const recheck = spy();
+    const safety = sentOff ? unlocked('owner', { recheck }) : { role: 'owner', recheck };
+    try {
+      // The links read lets show dogs leave dogs; the switch came on elsewhere, so the operation refuses firmware-link.
+      await withPage({ at: SETS, safety, answers: { unlink: refused(409, 'firmware-link', { input: 'parent' }) } }, async (p) => {
+        await openWhere(p, 'show dogs', `SS1 ${what}`);
+        const b = takeOut(p.env.tree, 'show dogs', 'dogs');
+        if (!b) { wrong.push(`${what}: CH113 on dogs`); return; }
+        await press(p, b, 'CH113');
+        if (kinds(p, 'unlink').length !== 1) wrong.push(`${what}: guard: the take-out sent one unlink-set; got ${kinds(p, 'unlink').length}`);
+        const panel = panelOf(whereCard(p.env.tree) || p.env.tree);
+        if (!panel || panel.title !== fill(W().CH118, { name: 'show dogs' })) { wrong.push(`${what}: the panel titled "${fill(W().CH118, { name: 'show dogs' })}" (CH118); got ${show(panel && panel.words)}`); return; }
+        const lock = followWrong(panel.alert, fill(W().CH333, { name: 'show dogs', parent: 'dogs' }), { role: 'owner', sentOff });
+        if (lock) wrong.push(`${what}: ${lock}`);
+        const want = sentOff ? 1 : 0;
+        if (recheck.calls.length !== want) wrong.push(`${what}: recheck() is called ${sentOff ? 'once: the page had read safety off, so the switch has moved since' : 'never: a refusal while the page reads safety on is expected'}; got ${recheck.calls.length}`);
+      });
+    } catch (err) { wrong.push(`${what}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `SS1 (${SAFETY_ADR} § 5 and sub-choice 3; AC-12): ${wrong.join('; ')}`);
+});
+
+test('SS2: a change of the switch reads list-set-links again, and a line hidden after a firmware-link refusal takes CH113 again once the new read answers firmware false', async () => {
+  const wrong = [];
+  try {
+    await withPage({ at: SETS, safety: { role: 'owner' }, answers: { unlink: refused(409, 'firmware-link', { input: 'parent' }) } }, async (p) => {
+      if (kinds(p, 'links').length !== 1) wrong.push(`guard: one read of list-set-links as the tab opens; got ${kinds(p, 'links').length}`);
+      await openWhere(p, 'show dogs', 'SS2');
+      await press(p, takeOut(p.env.tree, 'show dogs', 'dogs'), 'CH113');
+      await press(p, whereOf(p.env.tree, 'show dogs'), 'CH110 to close');
+      await openWhere(p, 'show dogs', 'SS2');
+      if (takeOut(p.env.tree, 'show dogs', 'dogs')) wrong.push('guard: after the firmware-link refusal, that line shows no CH113 (ST10)');
+      const before = kinds(p, 'links').length;
+      await resafe(p, unlocked('owner', { version: 1 }));
+      const more = kinds(p, 'links').length - before;
+      if (more !== 1) wrong.push(`version 1 reads list-set-links again, once (useSafetyFollow, ${SAFETY_ADR} § 4); got ${more} more`);
+      // The where card is no form, so the case does not hold it open: it opens it again if the change closed it.
+      if (!whereCard(p.env.tree)) await openWhere(p, 'show dogs', 'SS2 after the change');
+      if (!takeOut(p.env.tree, 'show dogs', 'dogs')) wrong.push(`the line takes "${fill(W().CH113, { name: 'show dogs', parent: 'dogs' })}" (CH113) again: the new read answers firmware false, and the change dropped the refusal from refusedLinks (${SAFETY_ADR} § 4)`);
+      if (!takeOut(p.env.tree, 'show dogs', 'working dogs')) wrong.push('the other line keeps its CH113');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS2 (${SAFETY_ADR} § 4; AC-5): ${wrong.join('; ')}`);
+});
+
+/** A graph whose firmware breeds the delete may reach, as list-set-links answers with safety off (no deleteRefused). */
+function safetyOffGraph() {
+  const G = makeGraph();
+  G.sets.get('tk-fw').refused = null;
+  return G;
+}
+
+test('SS3: CH111 on one of firmware\'s own sets whose dry run answers would-delete with firmware true: CH341\'s first form after the list and before CH58', async () => {
+  const wrong = [];
+  for (const firmware of [true, false]) {
+    const G = safetyOffGraph();
+    const dry = (call) => { const a = dryAnswer(G, call.body); return a.__status === 200 ? { ...a, body: { ...a.body, data: { ...a.body.data, firmware } } } : a; };
+    await withPage({ at: SETS, graph: G, answers: { dry } }, async (p) => {
+      const what = `firmware ${firmware}`;
+      await openDelete(p, 'firmware breeds', `SS3 ${what}`);
+      const card = confirmCard(p.env.tree);
+      if (!card) { wrong.push(`${what}: the confirm card opens`); return; }
+      const lis = visibleAll(card, (x) => x.type === 'li');
+      if (!lis.length || !hasText(card, W().CH58)) { wrong.push(`${what}: guard: the card lists what goes, then CH58; got ${show(flat(vtext(card)))}`); return; }
+      const want = fill(W().CH341[0], { name: 'firmware breeds' });
+      const line = textNode(card, want);
+      if (!firmware) {
+        if (flat(vtext(card)).includes(want)) wrong.push(`${what}: no CH341`);
+        return;
+      }
+      if (!line) wrong.push(`${what}: the card holds "${want}" (CH341, its form for a set); got ${show(flat(vtext(card)))}`);
+      else if (!(order(card, lis[lis.length - 1]) < order(card, line) && order(card, line) < order(card, textNode(card, W().CH58)))) wrong.push(`${what}: CH341 stands after the list and before CH58`);
+      if (kinds(p, 'delete').length) wrong.push(`${what}: nothing is deleted`);
+    });
+  }
+  assert(wrong.length === 0, `SS3 (${SAFETY_ADR} § 6; AC-7): ${wrong.join('; ')}`);
+});
+
+test('SS4: a set\'s dry run refused load-bearing: "{name} is not deleted" over CH54, with load-bearing under CH53, and nothing is deleted', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  await withPage({ at: SETS, graph: safetyOffGraph(), answers: { dry: LOAD_BEARING } }, async (p) => {
+    await openDelete(p, name, 'SS4');
+    const panel = panelOf(p.env.tree);
+    if (!panel || panel.title !== fill(W().CH50[0], { name }) || !panel.words.includes(W().CH54)) { wrong.push(`"${fill(W().CH50[0], { name })}" (CH50) over "${W().CH54}" (CH54); got ${show(panel && panel.words)}`); return; }
+    const more = buttonNamed(panel.alert, W().CH53[0]);
+    if (!more) wrong.push(`"${W().CH53[0]}" (CH53)`);
+    else {
+      await press(p, more, 'CH53');
+      const after = panelOf(p.env.tree);
+      if (!after || !monoTexts(after.alert).includes('load-bearing')) wrong.push(`CH53 opens the code load-bearing alone, in mono; got ${show(after && monoTexts(after.alert))}`);
+    }
+    if (buttonsIn(p.env.tree).some((b) => flat(vtext(b)) === fill(W().CH59, { name }))) wrong.push('no delete button');
+    if (kinds(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `SS4 (${SAFETY_ADR} § 4; guide, "A load-bearing write, until story 4"; AC-8): ${wrong.join('; ')}`);
 });
 
 async function run() {

@@ -1,6 +1,6 @@
 # ADR 0003: The Explorer reads firmware safety once, and its firmware branches follow it
 
-**Status:** Accepted (David, 2026-12-20, at the Architecture gate: "Approve the ADR"; deviations (a) and (b) ratified)
+**Status:** Accepted (David, 2026-12-20, at the Architecture gate: "Approve the ADR"; deviations (a) and (b) ratified); Amendment 1 ratified at the test gate (David, 2026-12-20: "Approve the tests")
 **Date:** 2026-12-20
 **Story:** `engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md` (Loom A12.15.c)
 
@@ -362,3 +362,20 @@ The switch is read on every page open, so this lasts until the next read succeed
 - **The switch on the product's other pages** (story 3, question 2).
 - **Polling the switch.** It is read when the Explorer opens, as each page opens, and after a lock refusal sent while the page read safety off. Nothing else re-reads it.
 - **Any notice that safety is off** beyond the switch (the switch design's decision 7).
+
+## Amendment 1 (Test Design, 2026-12-20; ratified by the owner at the test gate, "Approve the tests"): names the tests fix
+
+Writing the failing tests showed seven places where this ADR left a name open or said slightly more than the code needs. The test plan's "Names this plan fixes" holds them; this amendment makes them the ADR's.
+
+1. **The state has five keys:** `status`, `on`, `version`, `change`, `failure`. `readFailed` is dropped, since `status: 'failed'` says the same. `safetyRead` and `changeDone` take the raw result of one call, `{ status, body, networkError }`. A twelfth export, **`gateStatus(answer)`**, gives 401 or 403 for a gate answer, else null.
+   - For a gate answer, `safetyRead` gives the state unchanged.
+   - `changeDone` gives `change: null` and `failure: null`.
+   - The provider hands the status to `onReadStatus`.
+2. **CH341 reads `outcome.data.firmware`.** A confirm outcome already carries the dry run's `data`, in `deleteOutcome`, `setOutcome` and `conceptDeleteOutcome` alike, so none of the three readers changes. § 6's "pass `firmware` through" is met by `data`.
+3. **"Every 200 answer" means every one.** That includes the blocked answers and the already-gone answers: delete-node's repeat answer, and `_removal.js`'s gone answer. Each carries `firmware`, as the result schema requires.
+4. **`ui/vite.config.js`** gains the alias `@tapestry/explorerSafety`, as each Explorer library has one.
+5. **FirmwareSafetyContext.jsx also exports** `FirmwareSafetyContext`, the React context, and `DEFAULT_SAFETY`. Page suites then hold a safety value with a plain provider.
+6. **The switch's pressed half** carries the class `is-active`, as the "Searching as" pair's does. The skeleton bar is Skeleton.jsx's `explorer-bar`.
+7. **Focus while a change is out.** A disabled control loses focus in a browser. So when the answer comes, the group puts focus back on the switch, for turning on as for turning off.
+
+**The seven retired rows** read "retired 2026-12-20" at the start of their "Where it stands" cell, and hold no string, as CH20's and CH29's do. Tests that read them as words move to the new ids.

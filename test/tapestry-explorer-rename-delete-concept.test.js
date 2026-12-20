@@ -96,6 +96,25 @@
  * rule. Depends on story 15 (Loom A12.6, not yet on staging): the words CH144 (the Plural label), CH149, CH153 and
  * CH154, read lazily so a test fails at the feature first; lookup-name's of=concepts; ChangeForm's className and
  * ChangeFailure's sentence; Toast's tick.
+ *
+ * Story firmware-safety-switch #3, the switch and firmware's controls in the Explorer
+ * (engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md; ADR
+ * firmware-safety-switch/0003; plan 3-explorer-switch-and-firmware-controls.test-plan.md, "Existing suites: new cases
+ * and re-aims"), adds three cases on set, firmware's concept. open() takes o.safety: the stand-in for ExplorerPage then
+ * wraps its outlet in FirmwareSafetyContext.Provider with the value { ...DEFAULT_SAFETY, ...o.safety }, loading
+ * FirmwareSafetyContext.jsx only then, and resafe(p, next) gives the provider a new value, as its state changes, with
+ * the page kept mounted. A case with no safety value runs as before: the default context, locked. The fake's dry run
+ * carries `firmware` only where a case asks for it (withFirmware).
+ *   RS1  with safety off, set's title row holds "Rename set" and "Delete set…", for the owner and an admin; with no
+ *        safety value, neither
+ *   RS2  with safety off, Delete set…'s card, on a dry run answering firmware: true, holds CH341's second form with the
+ *        concept bold, after the list and before CH58; a dry run answering firmware: false holds no CH341
+ *   RS3  set's page rendered locked, then with locked false and version 1: the two controls appear in place, and no
+ *        second list-concepts read is sent
+ *
+ * EXPECTED NOW (pre-implementation): RS1 to RS3 fail at the missing FirmwareSafetyContext.jsx, which a case that passes
+ * a safety value loads. RS1's first half, set with no safety value, holds now, as RD2 does. Every RD case passes, run
+ * with no safety value.
  */
 
 const fs = require('fs');
@@ -110,6 +129,9 @@ const CSS = path.join(EXPLORER, 'explorer.css');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/RenameDeleteConcept.dc.html');
 const ADR = 'ADR tapestry-explorer-change/0011';
+// Story firmware-safety-switch #3: the safety context, loaded only by a case that passes a safety value.
+const SAFETY_CONTEXT = path.join(EXPLORER, 'FirmwareSafetyContext.jsx');
+const SAFETY_ADR = 'ADR firmware-safety-switch/0003';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -279,6 +301,15 @@ function deleteAnswer(G, call) {
   G.concepts.delete(c.key);
   return ok({ outcome: 'deleted', ...base, change: change(G, 'graph delete-concept') });
 }
+/**
+ * delete-concept's answer with the fact firmware-safety-switch #3 adds to it (ADR firmware-safety-switch/0003 § 6,
+ * "CH341"): `firmware`, whether the concept is one of firmware's own, on a dry run too. A case passes it as
+ * answers: { dry: withFirmware(true) }; the fake's own answer leaves it out, as today's operation does.
+ */
+const withFirmware = (firmware) => () => (G, call) => {
+  const a = deleteAnswer(G, call);
+  return a.body && a.body.success ? { ...a, body: { ...a.body, data: { ...a.body.data, firmware } } } : a;
+};
 const goneAnswer = (G) => ok({
   outcome: 'already-gone', concept: { conceptHeader: 'tk-cat', name: 'cat', slug: 'feline', key: 'cat', address: `39998:${AUTHOR}:feline` },
   nodes: [], missing: [], doubled: [], relationships: [], counts: { nodes: 0, tags: 0, relationships: 0 }, reasons: [], letters: [], caches: [], deletion: { id: 'tk-change-0' }, note: SECRET, change: null,
@@ -758,8 +789,15 @@ async function open(o = {}) {
     const h = p.env.h;
     const { Outlet } = ref.routerModule;
     const context = { onReadStatus: (s) => { p.status.push(s); }, role: o.role === undefined ? 'owner' : o.role };
+    // firmware-safety-switch #3: o.safety wraps the outlet in ExplorerPage's safety context; with none, nothing loads.
+    const safety = o.safety === undefined ? null : loadSafety(p.env);
     // The stand-in for ExplorerPage: it passes the role and holds the toast.
-    function ExplorerShell() { return h(ToastProvider, null, h(Outlet, { context })); }
+    function ExplorerShell() {
+      if (!safety) return h(ToastProvider, null, h(Outlet, { context }));
+      const [value, setValue] = ref.React.useState(() => ({ ...safety.DEFAULT_SAFETY, ...o.safety }));
+      p.setSafety = (next) => setValue({ ...safety.DEFAULT_SAFETY, ...next });
+      return h(ToastProvider, null, h(safety.Context.Provider, { value }, h(Outlet, { context })));
+    }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -770,6 +808,27 @@ async function open(o = {}) {
     throw err;
   }
 }
+/** FirmwareSafetyContext.jsx's context and default, for a case that passes a safety value (plan, "Names this plan fixes"). */
+function loadSafety(env) {
+  assert(fs.existsSync(SAFETY_CONTEXT), `ui/src/pages/explorer/FirmwareSafetyContext.jsx does not exist yet, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1)`);
+  let mod;
+  try { mod = env.load(SAFETY_CONTEXT); } catch (err) { throw new Error(`ui/src/pages/explorer/FirmwareSafetyContext.jsx did not load in the render harness, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1): ${firstLine(err.message)}`); }
+  const Context = mod && mod.FirmwareSafetyContext;
+  const DEFAULT_SAFETY = mod && mod.DEFAULT_SAFETY;
+  assert(Context && Context.Provider, `FirmwareSafetyContext.jsx exports FirmwareSafetyContext, the React context pages read (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  assert(DEFAULT_SAFETY && typeof DEFAULT_SAFETY === 'object', `FirmwareSafetyContext.jsx exports DEFAULT_SAFETY, the value with no provider (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  return { Context, DEFAULT_SAFETY };
+}
+/** Give the safety context a new value, { ...DEFAULT_SAFETY, ...next }, as the provider's state changes, and let the page
+ *  draw again. The renderer keeps every hook by its place, so the page stays mounted, as under ExplorerPage. */
+async function resafe(p, next) {
+  assert(typeof p.setSafety === 'function', 'the case passed a safety value, so the stand-in can give it a new one');
+  p.setSafety(next);
+  await calm(p);
+  return p.env.tree;
+}
+/** "Unlocked" in the plan: safety read off, for this role. */
+const unlocked = (role, more = {}) => ({ locked: false, on: false, role, ...more });
 async function calm(p) {
   await p.env.settle();
   await new Promise((r) => setTimeout(r, 2));
@@ -1676,6 +1735,89 @@ test('RD28: explorer.css draws the three new classes to the drawing\'s values, i
   if (colors.length) wrong.push(`the new rules use tokens alone; got ${show(colors)}`);
   if (/transition|animation/.test(mine)) wrong.push('no motion in the new rules');
   assert(wrong.length === 0, `RD28 (${ADR} Decision 12; RenameDeleteConcept.dc.html lines 33 to 78): ${wrong.join('; ')}`);
+});
+
+// ── RS1 to RS3: firmware's concept follows the safety switch (story firmware-safety-switch #3) ──────────────────────
+
+/** The deepest visible element whose words are `s`. */
+function textNode(scope, s) {
+  const hits = scope ? visibleAll(scope, (x) => flat(vtext(x)) === s) : [];
+  return hits.find((x) => !hits.some((y) => y !== x && contains(x, y))) || null;
+}
+const FIRMWARE_SET = conceptPath('tk-set');
+const setControls = () => [fill(one('CH12'), { concept: 'set' }), fill(one('CH13'), { concept: 'set' })];
+
+test('RS1: with safety off, firmware\'s concept shows "Rename set" and "Delete set…" on its title row, for the owner and an admin; with no safety value it shows neither', async () => {
+  const wrong = [];
+  const want = setControls();
+  // The guard, as RD2 holds it: with no safety value (the default context, locked), firmware's concept shows neither.
+  await withPage({ at: FIRMWARE_SET }, async (p) => {
+    const row = calls(p, 'page')[0];
+    if (!visibleAll(p.env.tree, (x) => x.type === 'h1' && flat(vtext(x)) === 'set').length) wrong.push('with no safety value: the page shows set\'s head');
+    if (!row || row.query.get('identity') !== 'true') wrong.push('with no safety value: the page read asks identity=true, so the row carries firmware and authorAs');
+    if (headControls(p.env.tree).length) wrong.push(`with no safety value (locked): no control; got ${show(headControls(p.env.tree))}`);
+  });
+  for (const role of ['owner', 'admin']) {
+    await withPage({ at: FIRMWARE_SET, role, safety: unlocked(role) }, async (p) => {
+      if (!visibleAll(p.env.tree, (x) => x.type === 'h1' && flat(vtext(x)) === 'set').length) { wrong.push(`${role}, safety off: the page shows set's head`); return; }
+      const got = headControls(p.env.tree);
+      if (show(got) !== show(want)) wrong.push(`${role}, safety off: ${show(want)} (CH12, CH13), the controls an own concept shows; got ${show(got)}`);
+      const box = controlsBox(p.env.tree);
+      if (got.length && (!box || !renameControl(p.env.tree, 'set') || !contains(box, renameControl(p.env.tree, 'set')))) wrong.push(`${role}, safety off: the controls stand in div.explorer-title-controls, as cat's do`);
+      if (writes(p).length) wrong.push(`${role}, safety off: no write as the page opens; got ${show(writes(p).map((c) => c.op))}`);
+    });
+  }
+  assert(wrong.length === 0, `RS1 (story AC-6; ${SAFETY_ADR} § 3, conceptControls(role, row, locked): firmware's row with authorAs assistant, unlocked, gives rename and delete): ${wrong.join('; ')}`);
+});
+
+test('RS2: with safety off, the confirm card for deleting firmware\'s concept holds CH341\'s second form, the concept bold, after the list and before CH58; a dry run answering firmware: false holds no CH341', async () => {
+  const wrong = [];
+  const [forNode, forConcept] = words('CH341');
+  const sentence = plain(fill(forConcept, { concept: 'set' }));
+  const anyForm = [sentence, plain(fill(forNode, { name: 'set' }))];
+  for (const firmware of [true, false]) {
+    await withPage({ at: FIRMWARE_SET, safety: unlocked('owner'), answers: { dry: withFirmware(firmware) } }, async (p) => {
+      const what = `firmware: ${firmware}`;
+      const card = await openCard(p, 'set', `RS2 (${what})`);
+      const d = calls(p, 'dry');
+      if (d.length !== 1 || show(d[0].body) !== show({ concept: 'tk-set', dryRun: true })) wrong.push(`${what}: one dry run of { concept: tk-set, dryRun: true }; got ${show(d.map((c) => c.body))}`);
+      if (!card) { wrong.push(`${what}: the press opens the confirm card, explorer-confirm-card`); return; }
+      const words58 = textNode(card, one('CH58'));
+      if (!words58) wrong.push(`${what}: CH58 stands in the card`);
+      if (!firmware) {
+        if (anyForm.some((s) => flat(vtext(card)).includes(s))) wrong.push(`${what}: no CH341, since the dry run says the concept is not firmware's own; got ${show(flat(vtext(card)))}`);
+        return;
+      }
+      const line = textNode(card, sentence);
+      if (!line) { wrong.push(`${what}: the card holds CH341's second form, for a concept: ${show(sentence)}; got ${show(flat(vtext(card)))}`); return; }
+      if (flat(vtext(card)).includes(anyForm[1])) wrong.push(`${what}: not CH341's first form, which is for a node or a set`);
+      const want = boldParts(fill(forConcept, { concept: 'set' }));
+      if (show(bolds(line)) !== show(want)) wrong.push(`${what}: the concept is bold in CH341, as the words file marks it: ${show(want)}; got ${show(bolds(line))}`);
+      const items = visibleAll(card, (x) => x.type === 'li');
+      if (!items.length) wrong.push(`${what}: the card lists what goes (set's superset at least)`);
+      else if (!before(p.env.tree, items[items.length - 1], line)) wrong.push(`${what}: CH341 stands after the list`);
+      if (words58 && !before(p.env.tree, line, words58)) wrong.push(`${what}: CH341 stands before CH58`);
+      if (calls(p, 'delete').length) wrong.push(`${what}: nothing is deleted before CH59`);
+    });
+  }
+  assert(wrong.length === 0, `RS2 (story AC-7; ${SAFETY_ADR} § 6, "CH341": the confirm card reads the dry run's firmware): ${wrong.join('; ')}`);
+});
+
+test('RS3: firmware\'s concept rendered locked, then with locked false and version 1, gains "Rename set" and "Delete set…" in place, with no second list-concepts read', async () => {
+  await withPage({ at: FIRMWARE_SET, safety: { role: 'owner' } }, async (p) => {
+    const wrong = [];
+    assert(visibleAll(p.env.tree, (x) => x.type === 'h1' && flat(vtext(x)) === 'set').length, 'RS3: the page shows set\'s head (the path under test ran)');
+    if (headControls(p.env.tree).length) wrong.push(`locked (version 0): no control; got ${show(headControls(p.env.tree))}`);
+    const listReads = () => p.f.calls.filter((c) => c.op === 'list-concepts').length;
+    const readsBefore = listReads();
+    await resafe(p, unlocked('owner', { version: 1 }));
+    const got = headControls(p.env.tree);
+    if (show(got) !== show(setControls())) wrong.push(`after the switch turns off: ${show(setControls())} (CH12, CH13), with no reload; got ${show(got)}`);
+    if (listReads() !== readsBefore) wrong.push(`no second list-concepts read: the title row combines the row's firmware fact with locked on the client (${SAFETY_ADR} § 3); got ${listReads() - readsBefore} more`);
+    if (!visibleAll(p.env.tree, (x) => x.type === 'h1' && flat(vtext(x)) === 'set').length) wrong.push('the page stays drawn, with no reading state');
+    if (writes(p).length) wrong.push(`no write; got ${show(writes(p).map((c) => c.op))}`);
+    assert(wrong.length === 0, `RS3 (story AC-5; ${SAFETY_ADR} § 1, the context's locked and version, and § 3): ${wrong.join('; ')}`);
+  });
 });
 
 // ── runner ──

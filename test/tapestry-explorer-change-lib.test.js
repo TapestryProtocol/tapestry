@@ -160,6 +160,20 @@
  *   CW9  WORDS holds CH11 and CH127 to CH136 equal to the words file
  * EXPECTED at Test Design for story 10: CL45 to CL47 fail at the first function explorerChange.js does not export yet
  * (moveControls, moveOutcome, moveSentence); CW9 at the first id WORDS lacks (CH11).
+ *
+ * Story firmware-safety-switch #3, "The switch and firmware's controls in the Explorer" (ADR
+ * firmware-safety-switch/0003 § 7; plan engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.test-plan.md,
+ * "Existing suites: new cases and re-aims") retires CH71, CH120, CH135 and CH162, and re-aims:
+ *   CW5  CH332 in CH71's place, and no CH71 in WORDS
+ *   CW8  CH333 in CH120's place, and no CH120 in WORDS
+ *   CW9  CH334 in CH135's place, and no CH135 in WORDS
+ *   CW10 CH335 in CH162's place, and no CH162 in WORDS
+ *   CL47 moveSentence gives CH334 for firmware-membership
+ * Its functions are tested in test/tapestry-explorer-firmware-safety-lib.test.js (FL1 to FL12, FB1 to FB6, FW1 to FW3).
+ * EXPECTED NOW (pre-implementation): CW5 fails at WORDS with no CH332 and still holding CH71; CW8 at WORDS with no
+ * CH333 and still holding CH120; CW9 at WORDS with no CH334 and still holding CH135; CW10 at WORDS still holding CH162
+ * and with no CH335; CL47 at moveSentence still giving the retiring sentence for firmware-membership. Every other case
+ * passes now.
  */
 
 const fs = require('fs');
@@ -172,6 +186,7 @@ const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-w
 const GUIDE_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-guide.md');
 const VITE = path.join(ROOT, 'ui/vite.config.js');
 const ADR = 'ADR tapestry-explorer-change/0004';
+const ADR_FS3 = 'ADR firmware-safety-switch/0003';
 const NL = String.fromCharCode(10);
 
 const tests = [];
@@ -876,9 +891,10 @@ test('CL20: keepOrder orders the new entries by the order the form opened with, 
   assert(wrong.length === 0, `CL20 (${ADR6} Decision 5, keepOrder; approved by the owner 2026-12-15): ${wrong.join('; ')}`);
 });
 
-test('CW5: WORDS holds CH18, CH19 and CH65 to CH71 as the words file gives them, and no CH20, which is retired', () => {
+test('CW5: WORDS holds CH18, CH19, CH65 to CH70 and CH332 (in CH71\'s place) as the words file gives them, and no CH20 or CH71, which are retired', () => {
   const { WORDS } = wordsModule();
-  const ids = ['CH18', 'CH19', 'CH65', 'CH66', 'CH67', 'CH68', 'CH69', 'CH70', 'CH71'];
+  // Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7) retires CH71; CH332 stands in its place.
+  const ids = ['CH18', 'CH19', 'CH65', 'CH66', 'CH67', 'CH68', 'CH69', 'CH70', 'CH332'];
   const wrong = [];
   for (const id of ids) {
     if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
@@ -888,7 +904,8 @@ test('CW5: WORDS holds CH18, CH19 and CH65 to CH71 as the words file gives them,
   }
   if (ONE('CH18').startsWith('The concept **')) wrong.push('the words file\'s CH18 no longer leads with its 2026-12-15 wording');
   if ('CH20' in WORDS) wrong.push(`WORDS holds CH20, which is retired (${ADR6} Decision 8)`);
-  assert(wrong.length === 0, `CW5 (${ADR6} Decision 8): ${wrong.join('; ')}`);
+  if ('CH71' in WORDS) wrong.push(`WORDS holds CH71, which is retired (${ADR_FS3} § 7)`);
+  assert(wrong.length === 0, `CW5 (${ADR6} Decision 8; ${ADR_FS3} § 7): ${wrong.join('; ')}`);
 });
 
 
@@ -1294,11 +1311,13 @@ const ADR18 = 'ADR tapestry-explorer-change/0018';
 // The rows with several forms are lists in the words file's order; every other row of CH161 to CH195 is its one string.
 const MANY_FORMS = ['CH195', 'CH161', 'CH164', 'CH171', 'CH172', 'CH178', 'CH183', 'CH187'];
 
-test('CW10: WORDS holds CH161 to CH195 as the words file gives them: a list for each row with several forms, in its order, else the one string', () => {
+test('CW10: WORDS holds CH161 to CH195, with CH335 in CH162\'s place, as the words file gives them: a list for each row with several forms, in its order, else the one string; no CH162, which is retired', () => {
   const { WORDS } = wordsModule();
   const wrong = [];
-  for (let n = 161; n <= 195; n++) {
-    const id = `CH${n}`;
+  // Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7) retires CH162; CH335 stands in its place.
+  const ids = Array.from({ length: 35 }, (_, i) => `CH${161 + i}`).map((id) => (id === 'CH162' ? 'CH335' : id));
+  if ('CH162' in WORDS) wrong.push(`WORDS holds CH162, which is retired (${ADR_FS3} § 7)`);
+  for (const id of ids) {
     const q = words(id);
     const many = MANY_FORMS.includes(id);
     if (!many && q.length !== 1) { wrong.push(`the words file's ${id} holds ${q.length} strings where this plan reads one: ${show(q)}`); continue; }
@@ -1309,7 +1328,7 @@ test('CW10: WORDS holds CH161 to CH195 as the words file gives them: a list for 
   // The words file's counts of forms, so a change to it shows here rather than as a page that reads wrong.
   const counts = { CH195: 2, CH161: 2, CH164: 2, CH171: 3, CH172: 2, CH178: 2, CH183: 3, CH187: 3 };
   for (const [id, c] of Object.entries(counts)) if (words(id).length !== c) wrong.push(`the words file's ${id} holds ${c} forms; got ${show(words(id))}`);
-  assert(wrong.length === 0, `CW10 (${ADR18} Decision 13): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `CW10 (${ADR18} Decision 13; ${ADR_FS3} § 7): ${wrong.join('; ')}`);
 });
 
 
@@ -1539,9 +1558,10 @@ test('CL44: strayRows keeps a set the read lists no more, less the parent it lef
   assert(wrong.length === 0, `CL44 (${ADR9} Decision 7): ${wrong.join('; ')}`);
 });
 
-test('CW8: WORDS holds CH10, CH103 to CH126, CH143, CH159 and CH160 equal to the words file', () => {
+test('CW8: WORDS holds CH10, CH103 to CH126 (with CH333 in CH120\'s place), CH143, CH159 and CH160 equal to the words file, and no CH120, which is retired', () => {
   const { WORDS } = wordsModule();
-  const ids = ['CH10', ...Array.from({ length: 24 }, (_, i) => `CH${103 + i}`), 'CH143', 'CH159', 'CH160'];
+  // firmware-safety-switch #3: CH120 retires, and CH333 stands in its place (ADR firmware-safety-switch/0003 § 7).
+  const ids = ['CH10', ...Array.from({ length: 24 }, (_, i) => `CH${103 + i}`).map((id) => (id === 'CH120' ? 'CH333' : id)), 'CH143', 'CH159', 'CH160'];
   const wrong = [];
   for (const id of ids) {
     const w = words(id);
@@ -1549,6 +1569,7 @@ test('CW8: WORDS holds CH10, CH103 to CH126, CH143, CH159 and CH160 equal to the
     if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
     if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
   }
+  if ('CH120' in WORDS) wrong.push(`WORDS holds CH120, which is retired (${ADR_FS3} § 7)`);
   assert(wrong.length === 0, `CW8 (${ADR9} Decision 10): ${wrong.join('; ')}`);
 });
 
@@ -1676,13 +1697,13 @@ test('CL46: moveOutcome reads move-element\'s answers: moved with its change, sa
   assert(wrong.length === 0, `CL46 (${ADR10} Decision 5): ${wrong.join('; ')}`);
 });
 
-test('CL47: moveSentence: CH135 for firmware-membership, CH136 for author-claim with the author cut to 8 and "…", filled; null for any other outcome, which ChangeFailure words', () => {
+test('CL47: moveSentence: CH334 (in CH135\'s place, firmware-safety-switch #3) for firmware-membership, CH136 for author-claim with the author cut to 8 and "…", filled; null for any other outcome, which ChangeFailure words', () => {
   const moveSentence = fn(lib('CL47'), 'moveSentence', 'CL47', ADR10);
   const { WORDS } = wordsModule();
   const fills = { name: 'Rover', set: 'show dogs', author: '9a410c3d'.padEnd(64, '7') };
   const wrong = [];
   const fw = moveSentence({ kind: 'refused', code: 'firmware-membership' }, fills, WORDS);
-  if (fw !== fill(ONE('CH135'), fills)) wrong.push(`firmware-membership → ${show(fw)}`);
+  if (fw !== fill(ONE('CH334'), fills)) wrong.push(`firmware-membership → ${show(fw)}, want CH334 (${ADR_FS3} § 5)`);
   const claim = moveSentence({ kind: 'refused', code: 'author-claim' }, fills, WORDS);
   if (claim !== fill(ONE('CH136'), { ...fills, author: '9a410c3d…' })) wrong.push(`author-claim → ${show(claim)}`);
   for (const o of [{ kind: 'refused', code: 'not-in-from' }, { kind: 'refused', code: null }, { kind: 'held', concepts: ['tk-dog'] }, { kind: 'unreached' }]) {
@@ -1692,9 +1713,10 @@ test('CL47: moveSentence: CH135 for firmware-membership, CH136 for author-claim 
   assert(wrong.length === 0, `CL47 (${ADR10} Decision 6): ${wrong.join('; ')}`);
 });
 
-test('CW9: WORDS holds CH11 and CH127 to CH136 equal to the words file', () => {
+test('CW9: WORDS holds CH11 and CH127 to CH136 (with CH334 in CH135\'s place) equal to the words file, and no CH135, which is retired', () => {
   const { WORDS } = wordsModule();
-  const ids = ['CH11', ...Array.from({ length: 10 }, (_, i) => `CH${127 + i}`)];
+  // firmware-safety-switch #3: CH135 retires, and CH334 stands in its place (ADR firmware-safety-switch/0003 § 7).
+  const ids = ['CH11', ...Array.from({ length: 10 }, (_, i) => `CH${127 + i}`).map((id) => (id === 'CH135' ? 'CH334' : id))];
   const wrong = [];
   for (const id of ids) {
     const w = words(id);
@@ -1702,6 +1724,7 @@ test('CW9: WORDS holds CH11 and CH127 to CH136 equal to the words file', () => {
     if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
     if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${wordsRows().get(id).line})`);
   }
+  if ('CH135' in WORDS) wrong.push(`WORDS holds CH135, which is retired (${ADR_FS3} § 7)`);
   assert(wrong.length === 0, `CW9 (${ADR10} Decision 7): ${wrong.join('; ')}`);
 });
 

@@ -1,11 +1,11 @@
 'use strict';
 /**
  * tapestry-explorer-change #20: edit a word's fields on its page, rendered in Node from the outside. Who sees "Edit
- * {name}'s fields" (CH3) and the sentence in its place (CH250, CH251), the form in place (CH15, CH16, CH17, CH26 to CH28),
+ * {name}'s fields" (CH3) and the sentence in its place (CH250, CH337), the form in place (CH15, CH16, CH17, CH26 to CH28),
  * a value from another concept (CH255 to CH257, the chooser's CH30 and CH31), what a save sends, saving (CH32), saved and
  * shown at once with no reload (CH33, CH34, CH37, CH64), the line when the stored JSON could not be built (CH258), fields
  * that need a change and "Save anyway" (CH43 to CH46), the refusals (CH47, CH49, CH51 to CH54, CH254), another author's
- * word and firmware's (CH21, CH22, CH252, CH253), "Seen from", and the looks.
+ * word and firmware's (CH21, CH22, CH252, CH338), "Seen from", and the looks.
  *
  * Story: engineering-team/stories/tapestry-explorer-change/20-edit-a-word.md
  * ADR:   engineering-team/decisions/tapestry-explorer-change/0020-edit-a-word.md (Decisions 4 to 10)
@@ -15,7 +15,8 @@
  * state, the design system's Button and Card, the window, the tree readers and the recorded focus), copied as each page
  * suite copies it, with two additions in the stand-in for ExplorerPage: a TrailContext whose `here` records each report,
  * so the trail's name is read (ADR 0020 Decision 7), and, when a test asks, the Explorer's PanelsProvider with a probe
- * that reads usePanels(), so the list panel's `renames` is read.
+ * that reads usePanels(), so the list panel's `renames` is read. A third (story firmware-safety-switch #3): when a test
+ * passes `safety`, FirmwareSafetyContext.Provider round the outlet.
  *
  * The fake graph keeps two copies of each word, as the instance does: the graph's (its json tag, what describe-section
  * and update-node read and write) and the stored Tapestry JSON (what list-node-fields and check-node read). update-node
@@ -42,8 +43,8 @@
  *                       weight 31.5, goodBoy Yes, toys a list (read-only)
  *   Rex     (tk-rex)    another author's (9a410c3d…), the owner's dog section kept beside it; its breed plain text (X142)
  *   Ace     (tk-ace)    another author's, its dog section the letter's alone (CH250)
- *   Fido    (tk-fido)   firmware's own, its dog section firmware's file's alone (CH251)
- *   Bella   (tk-bella)  firmware's own, the owner's dog section kept beside it (CH252, CH253)
+ *   Fido    (tk-fido)   firmware's own, its dog section firmware's file's alone (CH337)
+ *   Bella   (tk-bella)  firmware's own, the owner's dog section kept beside it (CH252, CH338)
  *   Pal     (tk-pal)    a person node with the owner's dog section beside (no control: owner decision 4)
  *   Spot    (tk-spot)   the instance's own, with no dog section (X129 stays, no control)
  *   Max     (tk-max)    the instance's own, an element of dog and of pet ("Seen from")
@@ -55,8 +56,8 @@
  *   EP1  the owner and an admin see CH3 at the right end of the Fields card's head once describe-section answers fields
  *        yes, and not while it is out; one read, a GET of { node, concept } for the concept seen from
  *   EP2  any other reader: no control, not a disabled one, and no describe-section read
- *   EP3  in CH3's place: CH250 on another author's section the letter holds, CH251 on firmware's, the key and the concept
- *        key in mono; nothing on a person node, a word with no section (X129 stays) or a failed read
+ *   EP3  in CH3's place: CH250 on another author's section the letter holds, CH337 followed by CH330 on firmware's, the
+ *        key and the concept key in mono; nothing on a person node, a word with no section (X129 stays) or a failed read
  *   EP4  the form, in place: the title CH15 in the h4 look, the card's own table, one row per field in the ADR's order,
  *        each field name in mono, "required" (CH16) under name and weight, the slug and CH17, a text area, a date with
  *        CH28, a decimal number, Yes and No, a list read-only, each input holding the graph's value; focus on the first
@@ -80,8 +81,8 @@
  *   EP13 [story 15] name-in-use: "{name} keeps its name" and CH49, the concept named from the refusal's concepts
  *   EP14 [story 15] the other refusals: CH51, CH47, CH52 with "Try again" (which resends), CH54 with CH53 opening the code
  *        alone; everything typed stays; no operation's words
- *   EP15 another author's word and firmware's: CH21 or CH252 under the title, the name plain with CH22 or CH253, X142's
- *        plain text on the button, focus on the first input, no name sent
+ *   EP15 another author's word and firmware's: CH21 or CH252 under the title, the name plain with CH22, or with CH338
+ *        followed by CH330, X142's plain text on the button, focus on the first input, no name sent
  *   EP16 Cancel throws the changes away and focus returns to CH3; Esc leaves the form open; Enter in a one-line input saves
  *   EP17 "Seen from" changed with the form open closes it, asking nothing and sending nothing; the read is sent again for
  *        the new concept
@@ -89,9 +90,37 @@
  *        the narrow rule at max-width 1023px, none of story 15's four classes; ChangeForm's layout, FieldControl,
  *        EditWordFields.jsx, ChangeFailure's onSaveAnyway, PanelsContext's renamed, useReadOne's again
  *
+ * Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003; plan
+ * engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.test-plan.md) re-aims EP3 and
+ * EP15 and adds three cases. A case that passes `safety` renders the outlet inside FirmwareSafetyContext.Provider with
+ * { ...DEFAULT_SAFETY, ...safety }, loading FirmwareSafetyContext.jsx only then, and setSafety(p, values) renders it
+ * again with those values on top. A case with no safety value runs as before, under the context's default (locked).
+ * "Unlocked" is { locked: false, on: false, role: 'owner' }. offGraph() answers describe-section as the server does
+ * with safety off: Fido's and Bella's fields and rename say yes, and whose stays 'firmware', a fact (ADR
+ * firmware-safety-switch/0002 § 4). "Followed by" is the plan's: after a lock sentence, in LockLine's root
+ * (.explorer-lock-line), CH340 only where a case says so, then CH330 as a button for the owner. recheck is a spy that
+ * counts its calls.
+ *   EP3  (re-aimed) Fido: CH337 in the retired sentence's place, followed by CH330
+ *   EP15 (re-aimed) Bella: CH338 under the plain name in the retired line's place, followed by CH330; CH252 stays
+ *   ES1  one of firmware's elements, unlocked, describe-section answering whose firmware, rename yes, fields yes: CH3 and
+ *        no CH337 on the card; the edit has no CH252, no CH338 and no CH337, and the name is an input (Bella and Fido)
+ *   ES2  an edit of Fido opened unlocked stays open, with what was typed, when safety comes on (version 1); its save,
+ *        refused firmware-node, reads CH339's first form followed by CH330, with no CH340, and recheck is not called;
+ *        the same refusal on a save sent while unlocked reads CH339, then CH340, then CH330, and recheck is called once
+ *   ES3  a change of firmware safety (version 1) sends describe-section again, and the card follows its answer; a new
+ *        value with the same version sends nothing
+ *
  * EXPECTED at Test Design: every test fails at the first missing piece: EP1, EP3 to EP17 at "Edit Rover's fields" (CH3)
  * not on the page, or the line CH250 not there; EP2 passes today where it asks for nothing (no control is shown, and no
  * describe-section read is sent) and holds the rule once a page sends the read; EP18 at the first missing CSS rule.
+ *
+ * EXPECTED NOW (pre-implementation, story firmware-safety-switch #3): EP3, EP15 and ES1 to ES3 fail at
+ * "FirmwareSafetyContext.jsx does not exist", since each passes a safety value. Once it exists: EP3 fails at Fido's
+ * lock line, as the card still reads the retired sentence; EP15 at Bella's lock line under the name, for the same
+ * reason; ES1 at CH252, still under the title with safety off; ES2 at the refusal's panel, which still reads CH54 with
+ * no lock line and no recheck; ES3 at describe-section, not read again when version rises. ES2's first half (the form
+ * stays open) and ES3's guard (a value that keeps its version reads nothing) pass today. EP1, EP2, EP4 to EP14 and EP16
+ * to EP18 pass: they pass no safety value.
  */
 
 const fs = require('fs');
@@ -107,6 +136,8 @@ const PANELS = path.join(EXPLORER, 'PanelsContext.jsx');
 const CSS = path.join(EXPLORER, 'explorer.css');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const ADR = 'ADR tapestry-explorer-change/0020';
+const SAFETY_CONTEXT = path.join(EXPLORER, 'FirmwareSafetyContext.jsx');
+const ADR_SAFETY = 'ADR firmware-safety-switch/0003';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -159,7 +190,9 @@ function W() {
     CH33: one('CH33'), CH34: one('CH34'), CH37: one('CH37'), CH43: one('CH43'), CH44: words('CH44'),
     CH44oneEdit: words('CH44', 'Fill slots')[0], CH45: one('CH45'), CH46: one('CH46'), CH47: one('CH47'), CH49: words('CH49'),
     CH51: one('CH51'), CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'), CH64: words('CH64'),
-    CH250: one('CH250'), CH251: one('CH251'), CH252: one('CH252'), CH253: one('CH253'), CH254: one('CH254'),
+    // firmware-safety-switch #3: CH337 and CH338 in the retired lines' places, the lock sentences and what follows them.
+    CH250: one('CH250'), CH337: one('CH337'), CH252: one('CH252'), CH338: one('CH338'), CH254: one('CH254'),
+    CH330: one('CH330'), CH331: one('CH331'), CH339: words('CH339'), CH340: one('CH340'),
     CH255: one('CH255'), CH256: one('CH256'), CH257: one('CH257'), CH258: words('CH258'),
     X33: words('X33'), X83: one('X83'), X118: words('X118'), X129: one('X129'), X145: one('X145'), X177: words('X177'),
     L1: one('L1'),
@@ -239,6 +272,18 @@ function makeGraph() {
   add('tk-max', 'Max', { concepts: [DOG, PET], sections: { dog: { name: 'Max', slug: 'max', weight: 25 }, pet: { name: 'Max', slug: 'max', nickname: 'Maxie' } } });
   return { words: words2, refresh: {}, changes: 0, updates: [] };
 }
+/**
+ * Story firmware-safety-switch #3: describe-section as it answers with safety off (ADR firmware-safety-switch/0002 § 4:
+ * rename and fields follow the switch; whose stays a fact). Fido's and Bella's codes go, so both answer fields yes and
+ * rename yes, still whose 'firmware'. lockedCodes puts makeGraph's back, as the server answers once safety is on again.
+ */
+const FIRMWARE_WORDS = ['tk-fido', 'tk-bella'];
+function unlockedCodes(G) { for (const k of FIRMWARE_WORDS) G.words.get(k).codes = {}; return G; }
+function lockedCodes(G) { const L = makeGraph(); for (const k of FIRMWARE_WORDS) G.words.get(k).codes = { ...L.words.get(k).codes }; return G; }
+const offGraph = () => unlockedCodes(makeGraph());
+const UNLOCKED = { locked: false, on: false, role: 'owner' };
+/** A spy for the context's recheck: a function that counts its calls. */
+function spy() { const f = () => { f.calls += 1; }; f.calls = 0; return f; }
 const ok = (data) => ({ __status: 200, body: { success: true, data } });
 const refused = (status, code, extra = {}) => ({ __status: status, body: { success: false, error: SECRET, code, ...extra } });
 const R500 = { __status: 500, body: { success: false, error: `graph update-node failed: ${SECRET}`, code: 'failed' } };
@@ -840,6 +885,8 @@ const { ADVANCED_TABS } = require(path.join(ROOT, 'src/lib/explorerAddress.js'))
  * Mount the Explorer's routes at o.at (Rover's page by default) as o.role (owner by default). o.answers replaces a
  * read's or the write's answers by kind: an answer, a queue, a function of the call, hold(), or null for the fake's.
  * o.panels wraps the outlet in the Explorer's PanelsProvider, with a probe that keeps usePanels()'s value in p.panels.
+ * o.safety (story firmware-safety-switch #3) wraps the outlet in FirmwareSafetyContext.Provider, its value
+ * { ...DEFAULT_SAFETY, ...o.safety }; setSafety(p, values) renders it again with those values on top.
  */
 async function open(o = {}) {
   assert(fs.existsSync(ROUTES), 'ui/src/pages/explorer/explorerRoutes.jsx does not exist');
@@ -882,7 +929,9 @@ async function open(o = {}) {
       const wrap = inner;
       inner = (kids) => h(P.PanelsProvider, null, h(Probe), wrap(kids));
     }
-    function ExplorerShell() { return h(ToastProvider, null, inner(h(Outlet, { context }))); }
+    // Story firmware-safety-switch #3: the safety context round the outlet, only for a case that passes a value.
+    const safe = o.safety ? safetyStandIn(p, o.safety) : (kids) => kids;
+    function ExplorerShell() { return h(ToastProvider, null, inner(safe(h(Outlet, { context })))); }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -891,6 +940,32 @@ async function open(o = {}) {
     p.restore();
     throw err;
   }
+}
+/**
+ * Story firmware-safety-switch #3: the stand-in for ExplorerPage's FirmwareSafetyProvider. FirmwareSafetyContext.jsx is
+ * loaded here, and only here, so a case that passes no safety value never needs it. The value is held in state, so
+ * setSafety renders the page again with a new value, as a change of the switch does.
+ */
+function safetyStandIn(p, safety) {
+  assert(fs.existsSync(SAFETY_CONTEXT), `ui/src/pages/explorer/FirmwareSafetyContext.jsx does not exist (${ADR_SAFETY} § 1: the Explorer's one safety state, its context and DEFAULT_SAFETY)`);
+  let S;
+  try { S = p.env.load(SAFETY_CONTEXT); } catch (err) { throw new Error(`FirmwareSafetyContext.jsx did not load in the render harness: ${firstLine(err.message)}`); }
+  const Ctx = S && S.FirmwareSafetyContext;
+  assert(Ctx && Ctx.Provider && S.DEFAULT_SAFETY && typeof S.DEFAULT_SAFETY === 'object', `FirmwareSafetyContext.jsx exports FirmwareSafetyContext and DEFAULT_SAFETY (plan, "Names this plan fixes"); it exports ${show(S && Object.keys(S))}`);
+  const { h, React } = p.env;
+  function SafetyStandIn({ children }) {
+    const [value, setValue] = React.useState(() => ({ ...S.DEFAULT_SAFETY, ...safety }));
+    p.setSafetyValue = setValue;
+    return h(Ctx.Provider, { value }, children);
+  }
+  return (kids) => h(SafetyStandIn, null, kids);
+}
+/** Render the page again with a new safety value: the one it holds, with `values` on top. */
+async function setSafety(p, values) {
+  assert(typeof p.setSafetyValue === 'function', 'setSafety: the page was opened with no safety value');
+  p.setSafetyValue((v) => ({ ...v, ...values }));
+  await calm(p);
+  return p.env.tree;
 }
 async function calm(p) {
   await p.env.settle();
@@ -1019,6 +1094,25 @@ function panelOf(scope) {
   const h = visibleAll(a, (x) => hasClass(x, 'explorer-failure-title') || /^h[1-6]$/.test(x.type))[0] || null;
   return { alert: a, title: h ? flat(vtext(h)) : null, words: flat(vtext(a)) };
 }
+/** The lock line whose words start with `sentence`: LockLine's root, .explorer-lock-line (plan, "Names this plan fixes"). */
+const lockLineOf = (scope, sentence) => (scope ? visibleAll(scope, (x) => hasClass(x, 'explorer-lock-line')).find((x) => squash(vtext(x)).startsWith(squash(plain(sentence)))) || null : null);
+/**
+ * Whether `scope` holds `sentence` followed as the plan's "What 'followed by' means" says (ADR firmware-safety-switch/0003
+ * § 6): in LockLine's root, in reading order, the sentence, then CH340 only when `ch340`, then CH330 as a button
+ * type="button" for the owner, or CH331 as text for an admin, and nothing else. Null when it does; else what is wrong.
+ */
+function lockLineWrong(scope, sentence, { role = 'owner', ch340 = false } = {}) {
+  const w = W();
+  const line = lockLineOf(scope, sentence);
+  if (!line) return `a lock line (.explorer-lock-line, ${ADR_SAFETY} § 6) reading ${show(plain(sentence))}; lock lines here: ${show(scope ? visibleAll(scope, (x) => hasClass(x, 'explorer-lock-line')).map((x) => flat(vtext(x))) : [])}; the part reads ${show(scope && flat(vtext(scope)))}`;
+  const follow = role === 'admin' ? w.CH331 : w.CH330;
+  const parts = [plain(sentence), ...(ch340 ? [w.CH340] : []), follow];
+  if (squash(vtext(line)) !== parts.map(squash).join('')) return `the lock line reads the sentence${ch340 ? ', then CH340' : ''}, then ${role === 'admin' ? 'CH331' : 'CH330'}, and nothing else: ${show(parts.join(' '))}; got ${show(flat(vtext(line)))}`;
+  const bs = buttonsIn(line);
+  if (role === 'admin') return bs.length ? `an admin's CH331 is plain text, with no control; got ${show(bs.map(nameOf))}` : null;
+  if (bs.length !== 1 || nameOf(bs[0]) !== w.CH330 || bs[0].type !== 'button' || bs[0].props.type !== 'button') return `the owner's CH330 is the line's one control, a button type="button" reading ${show(w.CH330)}; got ${show(bs.map((b) => [b.type, b.props.type, nameOf(b)]))}`;
+  return null;
+}
 
 // ── EP1 to EP3: who sees "Edit", and the sentence in its place ───────────────────────────────────────────────────
 
@@ -1055,19 +1149,31 @@ test('EP2: any other reader sees no control, not even a disabled one, and the pa
   }
 });
 
-test('EP3: CH250 or CH251 in CH3\'s place when the section stays the author\'s or firmware\'s; nothing for a person node, a word with no section, or a failed read', async () => {
+test('EP3: CH250, or CH337 followed by CH330, in CH3\'s place when the section stays the author\'s or firmware\'s; nothing for a person node, a word with no section, or a failed read', async () => {
   const w = W();
+  // firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 3 and § 6): Fido's line is CH337, in the retired
+  // sentence's place, followed by CH330 for the owner; the page reads safety on (the context's default, locked, with
+  // the owner's role for LockLine).
   const cases = [
-    ['tk-ace', 'Ace', fill(w.CH250, { 'public key': short(OTHER), name: 'Ace', 'concept key': 'dog' }), [short(OTHER), 'dog'], 'another author\'s word, its dog section the letter\'s alone'],
-    ['tk-fido', 'Fido', fill(w.CH251, { name: 'Fido', 'concept key': 'dog' }), ['dog'], 'firmware\'s own element, its dog section the file\'s alone'],
+    ['tk-ace', 'Ace', fill(w.CH250, { 'public key': short(OTHER), name: 'Ace', 'concept key': 'dog' }), [short(OTHER), 'dog'], 'another author\'s word, its dog section the letter\'s alone', null],
+    ['tk-fido', 'Fido', fill(w.CH337, { name: 'Fido', 'concept key': 'dog' }), ['dog'], 'firmware\'s own element, its dog section the file\'s alone', { role: 'owner' }],
   ];
-  for (const [k, name, want, monos, what] of cases) {
-    await withPage({ at: nodePath(k) }, async (p) => {
+  for (const [k, name, want, monos, what, safety] of cases) {
+    await withPage({ at: nodePath(k), ...(safety ? { safety } : {}) }, async (p) => {
       const card = fieldsCard(p.env.tree);
       assert(card && !editControl(p.env.tree, name), `EP3 (${what}): no "${fill(w.CH3, { name })}"`);
-      const line = visibleAll(card, (x) => x.type === 'p' && flat(vtext(x)) === want)[0];
-      assert(line, `EP3 (${what}): the card says why: "${want}" (${ADR} Decision 4); the card reads ${show(flat(vtext(card)).slice(0, 300))}`);
-      assert(hasClass(line, 'explorer-fields-why') && !hasClass(line, 'explorer-field-note'), `EP3: the line takes .explorer-fields-why, not .explorer-field-note (${ADR} Decision 9); got ${show(line.props.className)}`);
+      let line;
+      if (safety) {
+        const lw = lockLineWrong(card, want);
+        assert(!lw, `EP3 (${what}): the card says why, then what follows (${ADR_SAFETY} § 3 and § 6): ${lw}`);
+        line = lockLineOf(card, want);
+        const up = pathTo(card, line) || [line];
+        assert(up.some((x) => hasClass(x, 'explorer-fields-why')) && !up.some((x) => hasClass(x, 'explorer-field-note')), `EP3: the line keeps its look, .explorer-fields-why on the lock line or on what holds it in the card, not .explorer-field-note (${ADR} Decision 9); got ${show(up.map((x) => x.props.className).filter(Boolean))}`);
+      } else {
+        line = visibleAll(card, (x) => x.type === 'p' && flat(vtext(x)) === want)[0];
+        assert(line, `EP3 (${what}): the card says why: "${want}" (${ADR} Decision 4); the card reads ${show(flat(vtext(card)).slice(0, 300))}`);
+        assert(hasClass(line, 'explorer-fields-why') && !hasClass(line, 'explorer-field-note'), `EP3: the line takes .explorer-fields-why, not .explorer-field-note (${ADR} Decision 9); got ${show(line.props.className)}`);
+      }
       for (const m of monos) assert(monoTexts(line).includes(m), `EP3 (${what}): "${m}" is in mono; mono parts: ${show(monoTexts(line))}`);
       const table = visibleAll(card, (x) => x.type === 'table')[0];
       assert(table && all(card, () => true).indexOf(line) < all(card, () => true).indexOf(table), 'EP3: the line stands under the card\'s head, above its table (EditWord.dc.html:100)');
@@ -1469,20 +1575,30 @@ test('EP14 [story 15]: the other refusals: CH51, CH47, CH52 with "Try again", CH
 
 // ── EP15 to EP17: another author's word, Cancel and keys, "Seen from" ──────────────────────────────────────────────
 
-test('EP15: another author\'s word and firmware\'s: CH21 or CH252, the name plain with CH22 or CH253, X142\'s text on the button, no name sent', async () => {
+test('EP15: another author\'s word and firmware\'s: CH21 or CH252, the name plain with CH22, or with CH338 followed by CH330, X142\'s text on the button, no name sent', async () => {
   const w = W();
+  // firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 3 and § 6): Bella's line under the name is CH338, in
+  // the retired line's place, followed by CH330 for the owner; CH252 stays while the page reads safety on (the
+  // context's default, locked, with the owner's role for LockLine).
   const cases = [
-    ['tk-rex', 'Rex', fill(w.CH21, { name: 'Rex', 'public key': short(OTHER) }), fill(w.CH22, { name: 'Rex', 'public key': short(OTHER) }), [short(OTHER)]],
-    ['tk-bella', 'Bella', fill(w.CH252, { name: 'Bella' }), fill(w.CH253, { name: 'Bella' }), []],
+    ['tk-rex', 'Rex', fill(w.CH21, { name: 'Rex', 'public key': short(OTHER) }), fill(w.CH22, { name: 'Rex', 'public key': short(OTHER) }), [short(OTHER)], null],
+    ['tk-bella', 'Bella', fill(w.CH252, { name: 'Bella' }), fill(w.CH338, { name: 'Bella' }), [], { role: 'owner' }],
   ];
-  for (const [k, name, sentence, nameLine, monos] of cases) {
-    await withPage({ at: nodePath(k) }, async (p) => {
+  for (const [k, name, sentence, nameLine, monos, safety] of cases) {
+    await withPage({ at: nodePath(k), ...(safety ? { safety } : {}) }, async (p) => {
       let form = await openEdit(p, name, 'EP15');
       const head = visibleAll(form, (x) => hasClass(x, 'explorer-edit-head'))[0];
       assert(head && flat(vtext(head)).includes(sentence), `EP15 (${name}): under the title, "${sentence}"; the head reads ${show(head && flat(vtext(head)))}`);
       for (const m of monos) assert(monoTexts(head).includes(m), `EP15 (${name}): the key is in mono`);
       const row = rowFor(form, 'name');
-      assert(row && row.controls.length === 0 && flat(vtext(row.td)).startsWith(name) && flat(vtext(row.td)).includes(nameLine), `EP15 (${name}): the name is plain text with "${nameLine}" under it; got ${show(row && flat(vtext(row.td)))}`);
+      if (safety) {
+        const inputs = row ? row.controls.filter((c) => !(c.type === 'button' && nameOf(c) === w.CH330)) : null;
+        assert(row && inputs.length === 0 && flat(vtext(row.td)).startsWith(name), `EP15 (${name}): the name is plain text, with no input; got ${show(row && [flat(vtext(row.td)), inputs.map((c) => c.type)])}`);
+        const lw = lockLineWrong(row.td, nameLine);
+        assert(!lw, `EP15 (${name}): under the name, "${nameLine}" (CH338), then what follows (${ADR_SAFETY} § 3 and § 6): ${lw}`);
+      } else {
+        assert(row && row.controls.length === 0 && flat(vtext(row.td)).startsWith(name) && flat(vtext(row.td)).includes(nameLine), `EP15 (${name}): the name is plain text with "${nameLine}" under it; got ${show(row && flat(vtext(row.td)))}`);
+      }
       const first = lastFocus(p);
       assert(first && first.props.id === controlFor(form, 'description').props.id, `EP15 (${name}): focus moves to the first input, description; got ${show(first && [first.type, first.props.id])}`);
       if (k === 'tk-rex') {
@@ -1536,6 +1652,93 @@ test('EP17: "Seen from" changed with the form open closes it, asking nothing and
   });
 });
 
+// ── ES1 to ES3: firmware's elements follow firmware safety (story firmware-safety-switch #3) ────────────────────────
+
+test('ES1: one of firmware\'s elements with safety off: CH3 and no CH337 on the card; the edit has no CH252, no CH338 and no CH337, and the name is an input', async () => {
+  const w = W();
+  for (const [k, name] of [['tk-bella', 'Bella'], ['tk-fido', 'Fido']]) {
+    await withPage({ at: nodePath(k), graph: offGraph(), safety: UNLOCKED }, async (p) => {
+      const wrong = [];
+      const card = fieldsCard(p.env.tree);
+      const w337 = fill(w.CH337, { name, 'concept key': 'dog' });
+      assert(card && editControl(p.env.tree, name), `ES1 (${name}): guard: describe-section answers fields yes, as it does with safety off, so the card shows "${fill(w.CH3, { name })}" (CH3); the card reads ${show(card && flat(vtext(card)).slice(0, 300))}`);
+      if (squash(vtext(card)).includes(squash(w337))) wrong.push('no CH337 on the card');
+      const form = await openEdit(p, name, 'ES1');
+      const text = squash(vtext(form));
+      const head = visibleAll(form, (x) => hasClass(x, 'explorer-edit-head'))[0];
+      if (text.includes(squash(fill(w.CH252, { name })))) wrong.push(`no CH252 under the title: it stands only while the page reads safety on (${ADR_SAFETY} § 3; guide decision 55); the head reads ${show(head && flat(vtext(head)))}`);
+      if (text.includes(squash(fill(w.CH338, { name })))) wrong.push('no CH338 under the name');
+      if (text.includes(squash(w337))) wrong.push('no CH337 in the form');
+      const n = controlFor(form, 'name');
+      if (!n || n.type !== 'input' || inputValue(n) !== name || n.props.disabled === true || n.props.readOnly === true) wrong.push(`the name is an input holding ${show(name)}, as for the instance's own element; got ${show(n && [n.type, inputValue(n), n.props.disabled, n.props.readOnly])}`);
+      assert(wrong.length === 0, `ES1 (${name}; story AC-6; ${ADR_SAFETY} § 3): ${wrong.join('; ')}`);
+    });
+  }
+});
+
+test('ES2: an edit opened with safety off stays open, with what was typed, when safety comes on; its save meets the lock: CH339 and CH330, with CH340 and a recheck only for a save sent while off', async () => {
+  const w = W();
+  const typed = 'Typed while safety was off.';
+  const sentence = fill(w.CH339[0], { name: 'Fido' });
+  const lock = refused(409, 'firmware-node', { input: 'node' });
+  const refusalWrong = (p, wrong, ch340) => {
+    if (updates(p).length !== 1) wrong.push(`guard: the save went, once; got ${updates(p).length}`);
+    const panel = panelOf(editForm(p.env.tree));
+    if (!panel) { wrong.push(`the refusal stands in the form, role alert; the form reads ${show(editForm(p.env.tree) && flat(vtext(editForm(p.env.tree))).slice(0, 300))}`); return; }
+    if (panel.title !== w.CH43) wrong.push(`under its own title, "${w.CH43}" (CH43); got ${show(panel.title)}`);
+    const lw = lockLineWrong(panel.alert, sentence, { ch340 });
+    if (lw) wrong.push(`CH339's first form${ch340 ? ', then CH340' : ''}, then CH330 (${ADR_SAFETY} § 5): ${lw}`);
+  };
+  // Decision 54: the form stays open when safety comes on, and its save, sent while the page reads safety on, meets the
+  // lock. The fake answers describe-section as the server does once safety is on again.
+  const recheck = spy();
+  const G = offGraph();
+  await withPage({ at: nodePath('tk-fido'), graph: G, answers: { update: lock }, safety: { ...UNLOCKED, recheck } }, async (p) => {
+    let form = await openEdit(p, 'Fido', 'ES2');
+    await type(p, controlFor(form, 'description'), typed, 'description');
+    lockedCodes(G);
+    await setSafety(p, { locked: true, on: true, version: 1 });
+    form = editForm(p.env.tree);
+    assert(form, `ES2 (decision 54; ${ADR_SAFETY} § 4: an open form is never closed by a change): the edit stays open when safety comes on, with version 1; the card reads ${show(fieldsCard(p.env.tree) && flat(vtext(fieldsCard(p.env.tree))).slice(0, 300))}`);
+    assert(inputValue(controlFor(form, 'description')) === typed, `ES2 (decision 54): what was typed stays: description holds ${show(typed)}; got ${show(inputValue(controlFor(form, 'description')))}`);
+    await save(p, 'Fido', 'ES2');
+    const wrong = [];
+    refusalWrong(p, wrong, false);
+    if (squash(vtext(p.env.tree)).includes(squash(w.CH340))) wrong.push(`no CH340: the save went while the page read safety on (${ADR_SAFETY}, sub-choice 3)`);
+    if (recheck.calls !== 0) wrong.push(`recheck is not called: a lock refusal while the page reads safety on is expected (${ADR_SAFETY} § 5); called ${recheck.calls} time(s)`);
+    assert(wrong.length === 0, `ES2 (a save sent after safety came on; story AC-12): ${wrong.join('; ')}`);
+  });
+  // The same refusal on a save sent while the page read safety off: the switch has moved since, elsewhere.
+  const recheck2 = spy();
+  await withPage({ at: nodePath('tk-fido'), graph: offGraph(), answers: { update: lock }, safety: { ...UNLOCKED, recheck: recheck2 } }, async (p) => {
+    const form = await openEdit(p, 'Fido', 'ES2');
+    await type(p, controlFor(form, 'description'), typed, 'description');
+    await save(p, 'Fido', 'ES2');
+    const wrong = [];
+    refusalWrong(p, wrong, true);
+    if (recheck2.calls !== 1) wrong.push(`recheck is called once: the page had read safety off, so it reads the switch again (${ADR_SAFETY} § 5); called ${recheck2.calls} time(s)`);
+    assert(wrong.length === 0, `ES2 (a save sent while the page read safety off; story AC-12): ${wrong.join('; ')}`);
+  });
+});
+
+test('ES3: a change of firmware safety (version 1) sends describe-section again, and the card follows its answer; a new value with the same version sends nothing', async () => {
+  const w = W();
+  const G = makeGraph();
+  await withPage({ at: nodePath('tk-fido'), graph: G, safety: { role: 'owner' } }, async (p) => {
+    const first = reads(p, 'section').length;
+    assert(first === 1, `ES3: guard: one describe-section read as the page opens; got ${first}`);
+    await setSafety(p, {});
+    assert(reads(p, 'section').length === first, `ES3: a new value with the same version sends nothing: the page follows a rising version alone (${ADR_SAFETY} § 1, useSafetyFollow); got ${reads(p, 'section').length - first} more`);
+    unlockedCodes(G);
+    await setSafety(p, { locked: false, on: false, version: 1 });
+    const more = reads(p, 'section').length - first;
+    assert(more >= 1, `ES3 (story AC-5; ${ADR_SAFETY} § 4: WordPage calls refreshWord(), which reads describe-section again): once version rises, describe-section is read again; got ${more} more`);
+    const card = fieldsCard(p.env.tree);
+    const w337 = fill(w.CH337, { name: 'Fido', 'concept key': 'dog' });
+    assert(card && editControl(p.env.tree, 'Fido') && !squash(vtext(card)).includes(squash(w337)), `ES3 (story AC-5): the card follows the new answer, fields yes: "${fill(w.CH3, { name: 'Fido' })}" (CH3) in CH337's place, with no reload; the card reads ${show(card && flat(vtext(card)).slice(0, 300))}`);
+  });
+});
+
 // ── EP18: the files ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The CSS's rules, innermost first: [{ selector, body, media }], media the @media condition a rule sits in, or null. */
@@ -1579,7 +1782,7 @@ test('EP18: explorer.css\'s edit block is built to EditWord.dc.html\'s CSS, toke
   };
   // EditWord.dc.html:95: the reading head with CH3.
   want('.explorer-fields-head (EditWord.dc.html:95)', /\.explorer-fields-head\b(?![-\w])/, [/padding:\s*var\(--space-2\)\s+var\(--space-2\)\s+var\(--space-2\)\s+var\(--space-4\)/, /display:\s*flex/, /justify-content:\s*space-between/, /align-items:\s*center/]);
-  // EditWord.dc.html:100-101: the CH250/CH251 line, and CH258's.
+  // EditWord.dc.html:100-101: the CH250 line (and CH337's, in the place firmware-safety-switch #3 retired), and CH258's.
   want('.explorer-fields-why (EditWord.dc.html:100)', /\.explorer-fields-why\b/, [/margin:\s*0\b/, /padding:\s*0\s+var\(--space-4\)\s+var\(--space-3\)/]);
   // EditWord.dc.html:117: the edit's head.
   want('.explorer-edit-head (EditWord.dc.html:117)', /\.explorer-edit-head\b/, [/padding:\s*var\(--space-4\)/, /flex-direction:\s*column/, /gap:\s*var\(--space-2\)/]);
