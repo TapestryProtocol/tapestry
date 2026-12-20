@@ -321,6 +321,9 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
   };
   const nTotal = countOr(totalOn(labels), oneRead ? everyRead : nRead);
   const all = countOr(totalOn([]), everyRead);
+  // While the read behind "All" runs, a skeleton bar stands in its count's place; a count that could not be read, or a
+  // graph too large to list, shows none (design guide line 805; review round 3, R3-N1).
+  const allReading = everyKey !== null && everyRead.total === undefined && !everyRead.failed;
   const countFailed = nRead.failed || everyRead.failed;
   const retryN = nRead.retry;
   const retryEvery = everyRead.retry;
@@ -428,7 +431,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
   // The head's second row: VN2, then X104's progress while every word is checked, then X103's four choices once they are.
   const checking = full === 'checking';
   const choices = markCounts ? [
-    { key: 'all', template: WORDS.X103[0], count: all, pressable: true },
+    { key: 'all', template: WORDS.X103[0], count: allReading ? 'pending' : all, pressable: true },
     ...MARK_CHOICES.map((k, i) => ({ key: k, template: WORDS.X103[i + 1], count: markCounts[k] })),
   ] : null;
   const progress = marks.total === null ? WORDS.X104[0] : fill(WORDS.X104[1], { m: countText(marks.arrived), n: countText(marks.total) });
