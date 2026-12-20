@@ -528,7 +528,12 @@ async function openPairPage(pairUrl, { hostHeader, rawPort, headers = {} } = {})
 
 /** POST a signed pairing request for `pairPage` using `key` (NIP-07 NIP-98 kind 27235). */
 async function submitPair(origin, pairPage, key = OWNER, opts = {}) {
-  const body = JSON.stringify({ ...pairPage.data.body, ...(opts.body || {}) });
+  const baseBody = {
+    ...pairPage.data.body,
+    ...(opts.code !== undefined ? { pairing_code: opts.code } : {}),
+    ...(opts.body || {}),
+  };
+  const body = JSON.stringify(baseBody);
   const signedBody = opts.signedBody !== undefined ? opts.signedBody : body;
   const event = opts.rawEvent || signApproval(key, { url: pairPage.data.url, body: signedBody, content: pairPage.data.content }, opts.event || {});
   const headers = {
@@ -571,13 +576,19 @@ async function pairBrowser(mcp, { label, ttl, publicUrl, hostHeader, rawPort, ke
   const res = await runPair(args, cliEnv);
   assert(res.code === 0, `tapestry-mcp pair --json failed: ${show(res)}`);
   const info = JSON.parse(res.out);
-  assert(info.url && info.id, `pair --json must return id and url: ${show(info)}`);
+  assert(info.url && info.id && typeof info.code === 'string' && /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(info.code),
+    `pair --json must return id, url, and formatted pairing code: ${show(info)}`);
+  const plainCode = info.code.replace(/-/g, '');
+  assert(!info.url.includes(info.code) && !info.url.toUpperCase().includes(plainCode),
+    `pairing code must never appear in the pairing URL: ${info.url}`);
   const u = new URL(info.url);
   const port = hostHeader ? (rawPort || listeningPortOf(mcp.proc)) : undefined;
   const page = await openPairPage(info.url, { hostHeader, rawPort: port, headers });
   assert(page.status === 200 && page.data, `GET /oauth/pair must return 200 challenge page; got ${page.status}: ${page.html}`);
-  assert(!/^(__Host-)?tapestry_mcp_pair=/.test(page.setCookie), `GET /oauth/pair must NOT set the pairing cookie; got ${page.setCookie}`);
-  const post = await submitPair(u.origin, page, key, { hostHeader, rawPort: port, headers });
+  assert(!/tapestry_mcp_pair=/.test(page.setCookie), `GET /oauth/pair must NOT set the pairing cookie; got ${page.setCookie}`);
+  assert(!page.html.includes(info.code) && !page.html.toUpperCase().includes(plainCode),
+    'GET /oauth/pair HTML must never echo the pairing code');
+  const post = await submitPair(u.origin, page, key, { code: info.code, hostHeader, rawPort: port, headers });
   assert(post.status === 200 && post.json && post.json.paired === true, `POST /oauth/pair failed (${post.status}): ${post.text}`);
   assert(post.cookie, `POST /oauth/pair must set a pairing cookie; got ${show(post.headers)}`);
   return {
@@ -1473,6 +1484,10 @@ test('K6: OAuth store file is mode 0600 (dir 0700) and stores zero plaintext cod
     assert(!raw.includes(signedEvent.id), 'store file must NOT contain plaintext consent event id');
     assert(!raw.includes(pair.post.event.id), 'store file must NOT contain plaintext pairing event id');
     assert(!raw.includes(pair.token) && !rawInbox.includes(pair.token), 'disk files must NOT contain plaintext pairing link token');
+    const plainCode = pair.code.replace(/-/g, '');
+    assert(!raw.includes(pair.code) && !rawInbox.includes(pair.code)
+      && !raw.toUpperCase().includes(plainCode) && !rawInbox.toUpperCase().includes(plainCode),
+      'disk files must NOT contain plaintext pairing code');
     assert(!raw.includes(cookieVal) && !rawInbox.includes(cookieVal), 'disk files must NOT contain plaintext pairing cookie value');
     // Verify hashes ARE persisted
     const parsed = JSON.parse(raw);
@@ -2299,23 +2314,25 @@ test('S1: FileOAuthStore passes the OAuth store contract (atomic single redempti
   assert(await live.getAccessToken('t1') === null && (await live.getGrant('g1')).revoked, 'a live store must apply the revocation file');
   assert(!mod.requestGrantRevocation(file, 'missing').ok, 'an unknown grant is refused');
 
-  // M27: a spent pairing link must NEVER be resurrected when the inbox file is updated and re-synced.
+  // Spent pairing links must NEVER be resurrected when the inbox file is updated and re-synced.
   const hashA = 'a'.repeat(64);
   const hashB = 'b'.repeat(64);
+  const codeHashA = 'c'.repeat(64);
+  const codeHashB = 'd'.repeat(64);
   const inboxPath = mod.pairingTokensFileFor(file);
   fs.writeFileSync(inboxPath, JSON.stringify({
-    tokens: [{ id: 'pair_a', tokenHash: hashA, label: 'A', createdAt: now, expiresAt: now + 60000 }],
+    tokens: [{ id: 'pair_a', tokenHash: hashA, codeHash: codeHashA, label: 'A', createdAt: now, expiresAt: now + 60000 }],
   }));
   const firstConsume = await live.consumePairingToken(hashA);
   assert(firstConsume && !firstConsume.reused, 'first consume of imported token A must succeed');
   // Rewrite inbox with BOTH spent token A and fresh token B, changing size so stamp changes and forces re-sync.
   fs.writeFileSync(inboxPath, JSON.stringify({
     tokens: [
-      { id: 'pair_a', tokenHash: hashA, label: 'A', createdAt: now, expiresAt: now + 60000 },
-      { id: 'pair_b', tokenHash: hashB, label: 'B', createdAt: now, expiresAt: now + 60000 },
+      { id: 'pair_a', tokenHash: hashA, codeHash: codeHashA, label: 'A', createdAt: now, expiresAt: now + 60000 },
+      { id: 'pair_b', tokenHash: hashB, codeHash: codeHashB, label: 'B', createdAt: now, expiresAt: now + 60000 },
     ],
   }));
-  assert(await live.peekLivePairingTokenId(hashA) === null, 'spent token A must stay spent after inbox re-sync (M27)');
+  assert(await live.peekLivePairingTokenId(hashA) === null, 'spent token A must stay spent after inbox re-sync');
   assert(await live.peekLivePairingTokenId(hashB) === 'pair_b', 'fresh token B must be imported on re-sync');
   const secondConsume = await live.consumePairingToken(hashA);
   assert(secondConsume && secondConsume.reused === true, 're-consuming token A after inbox re-sync must still report reused (M27)');
@@ -2677,19 +2694,39 @@ test('P1: unpaired browser is refused on GET and POST /oauth/authorize with no c
   }
 });
 
-test('P2: GET /oauth/pair never pairs or spends a link; POST requires Origin, CSRF and allowed owner NIP-07 signature, works once in parallel, expires after sync, bounds --ttl, and refuses full inbox (N1)', async () => {
+test('P2: GET /oauth/pair never pairs or spends a link; POST requires pairing code, Origin, CSRF and owner NIP-07 signature, isolates link rate limits, expires after sync, bounds --ttl, and refuses full inbox', async () => {
   const mcp = await startMcpHttp(baseEnv({
     TAPESTRY_MCP_PAIR_LINK_TTL_SEC: '1',
     TAPESTRY_MCP_RATE_LIMITS: 'pair=100,authorize=100,consent=100',
   }));
+  const pubOrigin = 'https://pair-limit.example.test';
+  const pubCb = 'https://claude.ai/api/mcp/auth_callback';
+  const isolated = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+    TAPESTRY_MCP_RATE_LIMITS: 'pair=2',
+    TAPESTRY_MCP_CLIENT_IP_HEADER: 'CF-Connecting-IP',
+  }));
   try {
     const cliEnv = { TAPESTRY_HOME: mcp.home };
+    // Plain-text `tapestry-mcp pair` prints both the URL and a short out-of-band pairing code that is NEVER in the URL.
+    const plainIssued = await runPair(['--ttl', '20', '--label', 'PlainCheck'], cliEnv);
+    assert(plainIssued.code === 0, `plain pair failed: ${show(plainIssued)}`);
+    const plainUrlMatch = plainIssued.out.match(/(https?:\/\/[^\s]+)/);
+    const plainCodeMatch = plainIssued.out.match(/Pairing code:\s*([A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4})/);
+    assert(plainUrlMatch && plainCodeMatch, `plain pair output must print URL and Pairing code; got ${show(plainIssued.out)}`);
+    assert(!plainUrlMatch[1].includes(plainCodeMatch[1]) && !plainUrlMatch[1].toUpperCase().includes(plainCodeMatch[1].replace(/-/g, '')),
+      `plain pair URL must never contain the pairing code: ${plainUrlMatch[1]}`);
+
     // 1. Issue a link with a 20s override; HEAD, prefetch (including X-Moz: prefetch), and repeated GETs (including link previewers) NEVER pair and NEVER spend the link.
     const issued = await runPair(['--json', '--ttl', '20', '--label', 'Main'], cliEnv);
     assert(issued.code === 0, `pair failed: ${show(issued)}`);
     const linkInfo = JSON.parse(issued.out);
     const link = linkInfo.url;
+    const code = linkInfo.code;
     const rawToken = new URL(link).searchParams.get('token');
+    assert(typeof code === 'string' && /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(code), `pair --json must return code; got ${show(linkInfo)}`);
+    assert(!link.includes(code) && !link.toUpperCase().includes(code.replace(/-/g, '')), 'pairing code must never be in the URL');
 
     const headRes = await fetch(link, { method: 'HEAD', redirect: 'manual' });
     assert(headRes.status === 405, `HEAD /oauth/pair must return 405 without consuming; got ${headRes.status}`);
@@ -2705,12 +2742,17 @@ test('P2: GET /oauth/pair never pairs or spends a link; POST requires Origin, CS
       assert(pf.status === 400 && !pf.headers.get('set-cookie'), `prefetch ${show(hdr)} must be refused without cookie; got ${pf.status}`);
     }
 
-    // Link previewers and repeated plain GETs only render the confirmation page with a "Pair this browser" button, never echo the raw token, never set the pairing cookie, and never spend the link.
+    // Link previewers and repeated plain GETs only render the confirmation page with a pairing-code input and "Pair this browser" button, never echo the raw token or pairing code, never set the pairing cookie, and never spend the link.
     const previewGet = await openPairPage(link, { headers: { 'User-Agent': 'Slackbot-LinkExpanding 1.0' } });
     assert(previewGet.status === 200 && previewGet.data, `GET /oauth/pair must render challenge page; got ${previewGet.status}`);
-    assert(!/^(__Host-)?tapestry_mcp_pair=/.test(previewGet.setCookie), `GET must NOT set the pairing cookie; got ${previewGet.setCookie}`);
+    assert(!/tapestry_mcp_pair=/.test(previewGet.setCookie), `GET must NOT set the pairing cookie anywhere; got ${previewGet.setCookie}`);
     assert(!previewGet.html.includes(rawToken), 'GET /oauth/pair HTML must NOT echo raw pairing token');
-    assert(/id="pair-btn"/.test(previewGet.html) && /Pair this browser/.test(previewGet.html), 'pairing page must render "Pair this browser" button');
+    assert(!previewGet.html.includes(code) && !previewGet.html.toUpperCase().includes(code.replace(/-/g, '')),
+      'GET /oauth/pair HTML must NOT echo pairing code');
+    assert(/id="pair-code"/.test(previewGet.html) && /id="pair-btn"/.test(previewGet.html) && /Pair this browser/.test(previewGet.html),
+      'pairing page must render pairing code input and "Pair this browser" button');
+    assert(previewGet.data.content.includes(`Sign this only on ${mcp.origin}.`),
+      `pairing signing text must warn to sign only on issuer; got ${previewGet.data.content}`);
     assert(previewGet.headers.get('cache-control') === 'no-store' && previewGet.headers.get('referrer-policy') === 'no-referrer'
       && previewGet.headers.get('x-frame-options') === 'DENY' && /history\.replaceState/.test(previewGet.html),
       'pairing page must carry no-store, no-referrer, X-Frame-Options DENY, and URL scrub');
@@ -2719,35 +2761,46 @@ test('P2: GET /oauth/pair never pairs or spends a link; POST requires Origin, CS
     assert(ownerPage.status === 200 && ownerPage.data && ownerPage.requestId !== previewGet.requestId,
       'second GET on unspent link must succeed with a fresh challenge');
 
-    // 2. Bad POSTs (Origin, CSRF, bad sig, STRANGER key, instance-login shape, authorize URL) MUST fail with no pairing cookie and MUST NOT burn the link.
+    // 2. Bad POSTs (Origin, CSRF, missing/wrong pairing code, STRANGER key, bad event shapes) MUST fail with no pairing cookie and MUST NOT burn the link.
     for (const [label, opts, wantStatus] of [
-      ['missing Origin', { headers: { Origin: null } }, 403],
-      ['foreign Origin', { headers: { Origin: 'https://evil.example' } }, 403],
-      ['missing CSRF cookie', { headers: { Cookie: null } }, 403],
-      ['wrong CSRF body', { body: { csrf: '0'.repeat(48) } }, 403],
+      ['missing Origin', { code, headers: { Origin: null } }, 403],
+      ['foreign Origin', { code, headers: { Origin: 'https://evil.example' } }, 403],
+      ['missing CSRF cookie', { code, headers: { Cookie: null } }, 403],
+      ['wrong CSRF body', { code, body: { csrf: '0'.repeat(48) } }, 403],
     ]) {
       const bad = await submitPair(mcp.origin, ownerPage, OWNER, opts);
       assert(bad.status === wantStatus && !bad.setCookie, `${label} must return ${wantStatus} with no cookie; got ${bad.status} ${bad.text}`);
     }
 
-    // Stranger with the leaked link opens their own page and signs with STRANGER key -> refused 403, link STILL unspent!
-    const strangerPage = await openPairPage(link);
-    const strangerPost = await submitPair(mcp.origin, strangerPage, STRANGER);
-    assert(strangerPost.status === 403 && strangerPost.json && strangerPost.json.error === 'access_denied' && !strangerPost.setCookie,
-      `STRANGER NIP-07 signature on /oauth/pair must be refused 403; got ${strangerPost.status} ${strangerPost.text}`);
+    // Missing or wrong pairing code (even with a valid OWNER NIP-07 signature!) MUST return 400 with no cookie and MUST NOT burn the link.
+    const missingCodePost = await submitPair(mcp.origin, ownerPage, OWNER);
+    assert(missingCodePost.status === 400 && !missingCodePost.setCookie && /code/i.test(missingCodePost.text),
+      `missing pairing code must return 400 without cookie; got ${missingCodePost.status} ${missingCodePost.text}`);
+    const wrongCodePost = await submitPair(mcp.origin, ownerPage, OWNER, { code: 'AAAA-AAAA' });
+    assert(wrongCodePost.status === 400 && !wrongCodePost.setCookie && /code/i.test(wrongCodePost.text),
+      `wrong pairing code must return 400 without cookie; got ${wrongCodePost.status} ${wrongCodePost.text}`);
+
+    // A link holder without the owner key submitting 8 wrong codes on the SAME peer cannot lock the owner out!
+    for (let i = 0; i < 8; i += 1) {
+      const sp = await openPairPage(link);
+      const spRes = await submitPair(mcp.origin, sp, STRANGER, { code: 'BBBB-BBBB' });
+      assert(spRes.status === 403 && spRes.json && spRes.json.error === 'access_denied' && !spRes.setCookie,
+        `STRANGER NIP-07 signature on /oauth/pair must be refused 403 before attempt counting; got ${spRes.status} ${spRes.text}`);
+    }
 
     // Wrong event shape (challenge tag or u=/oauth/authorize) refused 400, link STILL unspent!
     const badShapePage = await openPairPage(link);
-    const challengeTagPost = await submitPair(mcp.origin, badShapePage, OWNER, { event: { extraTags: [['challenge', badShapePage.challenge]] } });
+    const challengeTagPost = await submitPair(mcp.origin, badShapePage, OWNER, { code, event: { extraTags: [['challenge', badShapePage.challenge]] } });
     assert(challengeTagPost.status === 400 && !challengeTagPost.setCookie, `event with challenge tag must be refused 400; got ${challengeTagPost.status}`);
     const wrongUrlPage = await openPairPage(link);
-    const wrongUrlPost = await submitPair(mcp.origin, wrongUrlPage, OWNER, { event: { u: `${mcp.origin}/oauth/authorize` } });
+    const wrongUrlPost = await submitPair(mcp.origin, wrongUrlPage, OWNER, { code, event: { u: `${mcp.origin}/oauth/authorize` } });
     assert(wrongUrlPost.status === 400 && !wrongUrlPost.setCookie, `event for /oauth/authorize must be refused 400 on /oauth/pair; got ${wrongUrlPost.status}`);
 
-    // 3. Parallel valid owner POSTs for the same link: open 10 pages, submit all 10 concurrently -> exactly 1 succeeds!
+    // 3. Parallel valid owner POSTs for the same link (including lowercase/spaced normalized code): open 10 pages, submit all 10 concurrently -> exactly 1 succeeds!
+    const normalizedVariant = code.toLowerCase().replace('-', ' ');
     const pages = await Promise.all(Array.from({ length: 10 }, () => openPairPage(link)));
     assert(pages.every((p) => p.status === 200 && p.data), 'all 10 GETs before POST must render challenge pages');
-    const parallel = await Promise.all(pages.map((p) => submitPair(mcp.origin, p, OWNER)));
+    const parallel = await Promise.all(pages.map((p, i) => submitPair(mcp.origin, p, OWNER, { code: i % 2 === 0 ? code : normalizedVariant })));
     const winners = parallel.filter((r) => r.status === 200);
     assert(winners.length === 1, `10 parallel valid POSTs of one pairing link must yield exactly 1 success; got ${show(parallel.map((r) => r.status))}`);
     assert(parallel.filter((r) => r.status === 400 && !r.setCookie).length === 9, 'the other 9 POSTs must get 400 with no cookie');
@@ -2760,37 +2813,106 @@ test('P2: GET /oauth/pair never pairs or spends a link; POST requires Origin, CS
     const crossApproval = await approveConsent(mcp.origin, consentPage, OWNER, { rawEvent: winners[0].event });
     assert(crossApproval.status === 400, `a /oauth/pair NIP-98 event must not approve /oauth/authorize; got ${crossApproval.status}`);
 
-    // Second GET of the spent link is refused 400 with no cookie and warns the owner to check `tapestry-mcp pair list` (R3-R2).
+    // Second GET of the spent link is refused 400 with no cookie and warns the owner to check `tapestry-mcp pair list`.
     const reuseGet = await openPairPage(link);
     assert(reuseGet.status === 400 && !reuseGet.setCookie && /tapestry-mcp pair list/.test(reuseGet.html),
       `reusing a spent link must return 400 naming pair list; got ${reuseGet.status} ${reuseGet.html}`);
 
-    // 4. M05: Expired link AFTER syncing from inbox into _state.pairingTokens MUST be refused on both GET and POST!
-    const shortLink = JSON.parse((await runPair(['--json'], cliEnv)).out).url;
-    // Open BEFORE expiry so the server syncs the token from .pair-tokens.json into _state.pairingTokens AND creates a pending page.
+    // 4. Expired link AFTER syncing from inbox into _state.pairingTokens MUST be refused on both GET and POST!
+    const shortIssued = JSON.parse((await runPair(['--json'], cliEnv)).out);
+    const shortLink = shortIssued.url;
     const shortPage = await openPairPage(shortLink);
     assert(shortPage.status === 200 && shortPage.data, 'short link must open before expiry');
     await sleep(1250);
-    const expiredPost = await submitPair(mcp.origin, shortPage, OWNER);
-    assert(expiredPost.status === 400 && !expiredPost.setCookie, `POST on synced-then-expired pairing link must return 400 with no cookie (M05); got ${expiredPost.status} ${expiredPost.text}`);
+    const expiredPost = await submitPair(mcp.origin, shortPage, OWNER, { code: shortIssued.code });
+    assert(expiredPost.status === 400 && !expiredPost.setCookie, `POST on synced-then-expired pairing link must return 400 with no cookie; got ${expiredPost.status} ${expiredPost.text}`);
     const expiredGet = await openPairPage(shortLink);
-    assert(expiredGet.status === 400 && !expiredGet.setCookie, `GET on synced-then-expired pairing link must return 400 with no cookie (M05); got ${expiredGet.status}`);
+    assert(expiredGet.status === 400 && !expiredGet.setCookie, `GET on synced-then-expired pairing link must return 400 with no cookie; got ${expiredGet.status}`);
 
-    // 5. Bogus / missing token is refused.
+    // 5. Wrong-code attempt limit and isolated per-caller / GET-vs-POST link rate buckets.
+    const isoPort = listeningPortOf(isolated.proc);
+    const isoEnv = { TAPESTRY_HOME: isolated.home };
+    const isoIssued = JSON.parse((await runPair(['--json', '--ttl', '60', '--label', 'IsoLink'], isoEnv)).out);
+    // Stranger at IP A floods GETs on the leaked link -> 2x200 then 429; owner at IP B is unaffected (200)!
+    const sGet1 = await openPairPage(isoIssued.url, { hostHeader: 'pair-limit.example.test', rawPort: isoPort, headers: { 'CF-Connecting-IP': '198.51.100.10' } });
+    const sGet2 = await openPairPage(isoIssued.url, { hostHeader: 'pair-limit.example.test', rawPort: isoPort, headers: { 'CF-Connecting-IP': '198.51.100.10' } });
+    const sGet3 = await openPairPage(isoIssued.url, { hostHeader: 'pair-limit.example.test', rawPort: isoPort, headers: { 'CF-Connecting-IP': '198.51.100.10' } });
+    assert(sGet1.status === 200 && sGet2.status === 200 && sGet3.status === 429,
+      `stranger leaked-link GET flood must hit 429 on IP A; got ${sGet1.status}, ${sGet2.status}, ${sGet3.status}`);
+
+    // Owner at IP B opens the same link and even drains IP B's own GET bucket -> POST STILL succeeds because POST has its own bucket!
+    const oGet1 = await openPairPage(isoIssued.url, { hostHeader: 'pair-limit.example.test', rawPort: isoPort, headers: { 'CF-Connecting-IP': '203.0.113.5' } });
+    const oGet2 = await openPairPage(isoIssued.url, { hostHeader: 'pair-limit.example.test', rawPort: isoPort, headers: { 'CF-Connecting-IP': '203.0.113.5' } });
+    const oGet3 = await openPairPage(isoIssued.url, { hostHeader: 'pair-limit.example.test', rawPort: isoPort, headers: { 'CF-Connecting-IP': '203.0.113.5' } });
+    assert(oGet1.status === 200 && oGet2.status === 200 && oGet3.status === 429,
+      `owner IP B must get 200 despite IP A flood, then hit its own GET cap; got ${oGet1.status}, ${oGet2.status}, ${oGet3.status}`);
+
+    // Wrong-code attempt limit: IP A (on another server with higher pair rate limit) exhausts 5 wrong codes -> 6th returns 429 even with right code, while owner IP B still pairs 200!
+    const attemptSrv = await startMcpHttp(baseEnv({
+      TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+      TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+      TAPESTRY_MCP_RATE_LIMITS: 'pair=100',
+      TAPESTRY_MCP_CLIENT_IP_HEADER: 'CF-Connecting-IP',
+    }));
+    try {
+      const aPort = listeningPortOf(attemptSrv.proc);
+      const aIssued = JSON.parse((await runPair(['--json', '--ttl', '60', '--label', 'AttemptLink'], { TAPESTRY_HOME: attemptSrv.home })).out);
+      const aPage = await openPairPage(aIssued.url, { hostHeader: 'pair-limit.example.test', rawPort: aPort, headers: { 'CF-Connecting-IP': '198.51.100.77' } });
+      for (let i = 0; i < 5; i += 1) {
+        const w = await submitPair(pubOrigin, aPage, OWNER, {
+          code: `ZZZZ-ZZZ${i + 2}`,
+          hostHeader: 'pair-limit.example.test',
+          rawPort: aPort,
+          headers: { 'CF-Connecting-IP': '198.51.100.77' },
+        });
+        assert(w.status === 400 && !w.setCookie, `wrong code try ${i + 1}/5 must return 400; got ${w.status} ${w.text}`);
+      }
+      const aPage2 = await openPairPage(aIssued.url, { hostHeader: 'pair-limit.example.test', rawPort: aPort, headers: { 'CF-Connecting-IP': '198.51.100.77' } });
+      const sixth = await submitPair(pubOrigin, aPage2, OWNER, {
+        code: aIssued.code,
+        hostHeader: 'pair-limit.example.test',
+        rawPort: aPort,
+        headers: { 'CF-Connecting-IP': '198.51.100.77' },
+      });
+      assert(sixth.status === 429 && !sixth.setCookie, `6th attempt from locked-out IP A must return 429 even with the right code; got ${sixth.status} ${sixth.text}`);
+      // Owner at IP B opens and pairs the SAME link cleanly!
+      const bPage = await openPairPage(aIssued.url, { hostHeader: 'pair-limit.example.test', rawPort: aPort, headers: { 'CF-Connecting-IP': '203.0.113.88' } });
+      const bPair = await submitPair(pubOrigin, bPage, OWNER, {
+        code: aIssued.code,
+        hostHeader: 'pair-limit.example.test',
+        rawPort: aPort,
+        headers: { 'CF-Connecting-IP': '203.0.113.88' },
+      });
+      assert(bPair.status === 200 && bPair.setCookie, `owner at IP B must still pair 200 after IP A hit attempt limit; got ${bPair.status} ${bPair.text}`);
+    } finally {
+      await attemptSrv.close();
+    }
+
+    // Complete IP B's POST on `isolated` AFTER IP B's GET bucket was already at 429 -> proves POST has its own bucket!
+    const oPost = await submitPair(pubOrigin, oGet1, OWNER, {
+      code: isoIssued.code,
+      hostHeader: 'pair-limit.example.test',
+      rawPort: isoPort,
+      headers: { 'CF-Connecting-IP': '203.0.113.5' },
+    });
+    assert(oPost.status === 200 && oPost.setCookie, `POST /oauth/pair must succeed in its own bucket even when GET bucket is drained; got ${oPost.status} ${oPost.text}`);
+
+    // 6. Bogus / missing token is refused.
     const bogus = await fetch(`${mcp.origin}/oauth/pair?token=not-a-real-token`, { redirect: 'manual' });
     assert(bogus.status === 400 && !bogus.headers.get('set-cookie'), `bogus token must return 400; got ${bogus.status}`);
     const missing = await fetch(`${mcp.origin}/oauth/pair`, { redirect: 'manual' });
     assert(missing.status === 400 && !missing.headers.get('set-cookie'), `missing token must return 400; got ${missing.status}`);
 
-    // 6. --ttl above 3600 seconds is refused by the CLI (R1-F9 / R2-F6d).
+    // 7. --ttl above 3600 seconds is refused by the CLI.
     const badTtl = await runPair(['--ttl', '3601'], cliEnv);
     assert(badTtl.code === 2 && /3600/.test(badTtl.err), `--ttl 3601 must exit 2 mentioning 3600; got ${show(badTtl)}`);
 
-    // 7. Full inbox (20 unredeemed links) refuses the 21st instead of evicting the 1st (R3-R7).
-    const issuedUrls = [];
-    for (let i = 0; i < 20; i += 1) {
+    // 8. Full inbox (20 unredeemed links) refuses the 21st instead of evicting the 1st.
+    // Note: PlainCheck from step 0 is unredeemed in this inbox (1/20), so 19 more fill it to 20.
+    const issuedUrls = [plainUrlMatch[1]];
+    for (let i = 0; i < 19; i += 1) {
       const r = await runPair(['--json', '--ttl', '60', '--label', `Cap${i}`], cliEnv);
-      assert(r.code === 0, `link ${i + 1}/20 must succeed; got ${show(r)}`);
+      assert(r.code === 0, `link ${i + 2}/20 must succeed; got ${show(r)}`);
       issuedUrls.push(JSON.parse(r.out).url);
     }
     const twentyFirst = await runPair(['--json', '--ttl', '60', '--label', 'Overflow'], cliEnv);
@@ -2799,6 +2921,7 @@ test('P2: GET /oauth/pair never pairs or spends a link; POST requires Origin, CS
     assert(firstStillAlive.status === 200 && firstStillAlive.data, 'first issued link must still open after 21st was refused');
   } finally {
     await mcp.close();
+    await isolated.close();
   }
 });
 
@@ -2818,10 +2941,10 @@ test('P3: `tapestry-mcp pair list` (with pubkey/UA) and `pair revoke <id>` immed
     const b2 = await pairBrowser(mcp, { label: 'Tablet' });
 
     // Third browser hits cap 2 on POST -> 503 naming `tapestry-mcp pair revoke`.
-    const link3 = JSON.parse((await runPair(['--json', '--label', 'Third'], cliEnv)).out).url;
-    const page3 = await openPairPage(link3);
+    const issued3 = JSON.parse((await runPair(['--json', '--label', 'Third'], cliEnv)).out);
+    const page3 = await openPairPage(issued3.url);
     assert(page3.status === 200 && page3.data, 'third link page opens');
-    const capRes = await submitPair(mcp.origin, page3, OWNER);
+    const capRes = await submitPair(mcp.origin, page3, OWNER, { code: issued3.code });
     assert(capRes.status === 503 && !capRes.setCookie && /tapestry-mcp pair revoke/.test(capRes.text),
       `third paired browser past cap 2 must return 503 naming revoke; got ${capRes.status} ${capRes.text}`);
 
@@ -3033,14 +3156,38 @@ test('P5: PairingLinkIssuer seam works identically for CLI file issuer and direc
 
     const link = await linkIssuer.issuePairingLink({ label: name });
     assert(link.url.startsWith(`${issuerOrigin}/oauth/pair?token=`), `${name}: bad url ${link.url}`);
+    assert(typeof link.code === 'string' && /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(link.code)
+      && !link.url.includes(link.code), `${name}: must issue out-of-band pairing code not in URL; got ${show(link)}`);
     const token = new URL(link.url).searchParams.get('token');
     const opened = await svc.openPairingPage(token);
     assert(opened.ok && opened.entry && opened.setCsrfCookie.startsWith('__Host-tapestry_mcp_pair_csrf_'), `${name}: openPairingPage failed ${show(opened)}`);
+    const wrongObj = {
+      request_id: opened.entry.requestId,
+      csrf: opened.entry.csrf,
+      challenge: opened.entry.challenge,
+      token_id: opened.entry.tokenId,
+      pairing_code: 'AAAA-AAAA',
+    };
+    const wrongRaw = JSON.stringify(wrongObj);
+    const wrongEv = signApproval(OWNER, { url: `${issuerOrigin}/oauth/pair`, body: wrongRaw, content: opened.entry.content });
+    const wrongReq = new Request(`${issuerOrigin}/oauth/pair`, {
+      method: 'POST',
+      headers: {
+        Origin: issuerOrigin,
+        'Content-Type': 'application/json',
+        Cookie: opened.setCsrfCookie.split(';')[0],
+        Authorization: nostrAuth(wrongEv),
+      },
+      body: wrongRaw,
+    });
+    const wrongRes = await svc.completePairing(wrongReq, wrongRaw, wrongObj, { peerKey: '203.0.113.1' });
+    assert(!wrongRes.ok && wrongRes.status === 400, `${name}: wrong pairing code must fail 400; got ${show(wrongRes)}`);
     const bodyObj = {
       request_id: opened.entry.requestId,
       csrf: opened.entry.csrf,
       challenge: opened.entry.challenge,
       token_id: opened.entry.tokenId,
+      pairing_code: link.code.toLowerCase().replace('-', ''),
     };
     const rawBody = JSON.stringify(bodyObj);
     const ev = signApproval(OWNER, { url: `${issuerOrigin}/oauth/pair`, body: rawBody, content: opened.entry.content });
@@ -3054,7 +3201,7 @@ test('P5: PairingLinkIssuer seam works identically for CLI file issuer and direc
       },
       body: rawBody,
     });
-    const redeemed = await svc.completePairing(postReq, rawBody, bodyObj);
+    const redeemed = await svc.completePairing(postReq, rawBody, bodyObj, { peerKey: '203.0.113.1' });
     assert(redeemed.ok && redeemed.setCookie.startsWith('__Host-tapestry_mcp_pair='), `${name}: completePairing failed ${show(redeemed)}`);
     const req = new Request(`${issuerOrigin}/oauth/authorize`, { headers: { Cookie: redeemed.setCookie.split(';')[0] } });
     const auth = await svc.authenticateBrowser(req);
@@ -3718,10 +3865,10 @@ test('N9: concurrent `grants revoke` and `pair` CLI invocations serialize cleanl
     const pairResults = await Promise.all(Array.from({ length: 6 }, (_, i) => runPair(['--json', '--label', `P${i}`], { TAPESTRY_HOME: home })));
     assert(pairResults.every((r) => r.code === 0), `every parallel pair cmd must exit 0; got ${show(pairResults)}`);
     for (const pr of pairResults) {
-      const link = JSON.parse(pr.out).url;
-      const pg = await openPairPage(link);
+      const parsed = JSON.parse(pr.out);
+      const pg = await openPairPage(parsed.url);
       assert(pg.status === 200 && pg.data, `parallel link must open pairing page (no lost token); got ${pg.status}`);
-      const post = await submitPair(mcp.origin, pg, OWNER);
+      const post = await submitPair(mcp.origin, pg, OWNER, { code: parsed.code });
       assert(post.status === 200 && post.setCookie, `parallel link must complete pairing cleanly; got ${post.status} ${post.text}`);
     }
   } finally {
