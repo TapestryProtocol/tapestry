@@ -1,6 +1,6 @@
 # Story 10: A pressed choice's count bar shows while its count reads
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-20
 **Type:** Bug
 
@@ -37,7 +37,7 @@ None. This story changes only how the Explorer page looks. It reads and writes n
 ## Linked artifacts
 - ADR: none (Architecture skipped, Open question 1)
 - Test plan: `engineering-team/stories/tapestry-explorer-read/10-a-pressed-choices-count-bar-shows.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-read/10-a-pressed-choices-count-bar-shows.md`
 
 ## Deviations
 
