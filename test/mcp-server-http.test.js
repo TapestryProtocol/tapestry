@@ -2867,11 +2867,14 @@ test('P2: GET /oauth/pair never pairs or spends a link; POST requires pairing co
     assert(oGet1.status === 200 && oGet2.status === 200 && oGet3.status === 429,
       `owner IP B must get 200 despite IP A flood, then hit its own GET cap; got ${oGet1.status}, ${oGet2.status}, ${oGet3.status}`);
 
-    // Wrong-code attempt limit: IP A (on another server with higher pair rate limit) exhausts 5 wrong codes -> 6th returns 429 even with right code, while owner IP B still pairs 200!
+    // Wrong-code attempt limit AND per-link pending-pair table protection:
+    // (a) IP A exhausts 5 wrong codes -> 6th returns 429 even with right code, while owner IP B still pairs 200.
+    // (b) Flooding a leaked link from 6 distinct IPs past global maxPending=20 NEVER blocks a fresh link (200) or the owner!
     const attemptSrv = await startMcpHttp(baseEnv({
       TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
       TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
       TAPESTRY_MCP_RATE_LIMITS: 'pair=100',
+      TAPESTRY_MCP_MAX_PENDING: '20',
       TAPESTRY_MCP_CLIENT_IP_HEADER: 'CF-Connecting-IP',
     }));
     try {
@@ -2904,18 +2907,76 @@ test('P2: GET /oauth/pair never pairs or spends a link; POST requires pairing co
         headers: { 'CF-Connecting-IP': '203.0.113.88' },
       });
       assert(bPair.status === 200 && bPair.setCookie, `owner at IP B must still pair 200 after IP A hit attempt limit; got ${bPair.status} ${bPair.text}`);
+
+      // Leaked-link pending-pair table flood: 6 addresses send 30 GETs (> maxPending=20) on leakedLink;
+      // owner MUST still open a fresh link (200) AND pair on leakedLink without getting 503!
+      const leaked = JSON.parse((await runPair(['--json', '--ttl', '60', '--label', 'Leaked'], { TAPESTRY_HOME: attemptSrv.home })).out);
+      const fresh = JSON.parse((await runPair(['--json', '--ttl', '60', '--label', 'Fresh'], { TAPESTRY_HOME: attemptSrv.home })).out);
+      for (let i = 0; i < 30; i += 1) {
+        const fg = await openPairPage(leaked.url, {
+          hostHeader: 'pair-limit.example.test',
+          rawPort: aPort,
+          headers: { 'CF-Connecting-IP': `198.51.103.${(i % 6) + 1}` },
+        });
+        assert(fg.status === 200, `leaked link GET ${i} should cap per-link without filling global table; got ${fg.status}`);
+      }
+      const freshOpen = await openPairPage(fresh.url, {
+        hostHeader: 'pair-limit.example.test',
+        rawPort: aPort,
+        headers: { 'CF-Connecting-IP': '203.0.113.99' },
+      });
+      assert(freshOpen.status === 200 && freshOpen.data, `owner's fresh link MUST open 200 despite leaked-link flood; got ${freshOpen.status}`);
+      const leakedOwnerOpen = await openPairPage(leaked.url, {
+        hostHeader: 'pair-limit.example.test',
+        rawPort: aPort,
+        headers: { 'CF-Connecting-IP': '203.0.113.99' },
+      });
+      assert(leakedOwnerOpen.status === 200 && leakedOwnerOpen.data, `owner must also still open leaked link 200; got ${leakedOwnerOpen.status}`);
+      // Even if the 6 flooding IPs send 12 more GETs while owner is typing the code, owner's page stays alive!
+      for (let i = 0; i < 12; i += 1) {
+        await openPairPage(leaked.url, {
+          hostHeader: 'pair-limit.example.test',
+          rawPort: aPort,
+          headers: { 'CF-Connecting-IP': `198.51.103.${(i % 6) + 1}` },
+        });
+      }
+      const leakedOwnerPair = await submitPair(pubOrigin, leakedOwnerOpen, OWNER, {
+        code: leaked.code,
+        hostHeader: 'pair-limit.example.test',
+        rawPort: aPort,
+        headers: { 'CF-Connecting-IP': '203.0.113.99' },
+      });
+      assert(leakedOwnerPair.status === 200 && leakedOwnerPair.setCookie,
+        `owner's open pairing page must survive 6-IP churn and complete pairing 200; got ${leakedOwnerPair.status} ${leakedOwnerPair.text}`);
     } finally {
       await attemptSrv.close();
     }
 
-    // Complete IP B's POST on `isolated` AFTER IP B's GET bucket was already at 429 -> proves POST has its own bucket!
+    // Stranger at IP A exhausts IP A's POST bucket on `isolated` (pair=2: 2x403 then 429);
+    // owner at IP B MUST STILL succeed 200 on POST (proving POST is isolated both from GET and across callers)!
+    const sPost1 = await submitPair(pubOrigin, sGet1, OWNER, {
+      code: isoIssued.code, body: { csrf: '0'.repeat(48) },
+      hostHeader: 'pair-limit.example.test', rawPort: isoPort, headers: { 'CF-Connecting-IP': '198.51.100.10' },
+    });
+    const sPost2 = await submitPair(pubOrigin, sGet1, OWNER, {
+      code: isoIssued.code, body: { csrf: '0'.repeat(48) },
+      hostHeader: 'pair-limit.example.test', rawPort: isoPort, headers: { 'CF-Connecting-IP': '198.51.100.10' },
+    });
+    const sPost3 = await submitPair(pubOrigin, sGet1, OWNER, {
+      code: isoIssued.code, body: { csrf: '0'.repeat(48) },
+      hostHeader: 'pair-limit.example.test', rawPort: isoPort, headers: { 'CF-Connecting-IP': '198.51.100.10' },
+    });
+    assert(sPost1.status === 403 && sPost2.status === 403 && sPost3.status === 429,
+      `stranger IP A must exhaust its own POST bucket (403, 403, 429); got ${sPost1.status}, ${sPost2.status}, ${sPost3.status}`);
+
+    // Complete IP B's POST on `isolated` AFTER IP A drained POST and IP B drained GET -> MUST return 200!
     const oPost = await submitPair(pubOrigin, oGet1, OWNER, {
       code: isoIssued.code,
       hostHeader: 'pair-limit.example.test',
       rawPort: isoPort,
       headers: { 'CF-Connecting-IP': '203.0.113.5' },
     });
-    assert(oPost.status === 200 && oPost.setCookie, `POST /oauth/pair must succeed in its own bucket even when GET bucket is drained; got ${oPost.status} ${oPost.text}`);
+    assert(oPost.status === 200 && oPost.setCookie, `POST /oauth/pair must succeed in its own per-caller bucket; got ${oPost.status} ${oPost.text}`);
 
     // 6. Bogus / missing token is refused.
     const bogus = await fetch(`${mcp.origin}/oauth/pair?token=not-a-real-token`, { redirect: 'manual' });

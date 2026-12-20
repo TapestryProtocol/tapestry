@@ -216,6 +216,23 @@ const CHECKS = [
     assert(await store.takePendingPair('pp4') === null, 'expired pending pairing request cannot be taken');
     await store.savePendingPair('pp5', { requestId: 'pp5', tokenId: 'pair_5' });
     assert(await store.getPendingPair('pp5') === null, 'pending pairing request without finite expiresAt is treated as expired');
+
+    // Per-link pending-pair cap: flooding one link never fills the global pending table for other links,
+    // and fairly evicts multi-entry peers on that link before single-entry peers.
+    const capStore = await makeStore({ maxPending: 5, maxPendingPerPairingLink: 3 });
+    await capStore.savePendingPair('o1', { requestId: 'o1', tokenId: 'pair_leaked', peerKey: 'owner', expiresAt: now + 60000 });
+    await capStore.savePendingPair('s1', { requestId: 's1', tokenId: 'pair_leaked', peerKey: 'stranger', expiresAt: now + 60000 });
+    await capStore.savePendingPair('s2', { requestId: 's2', tokenId: 'pair_leaked', peerKey: 'stranger', expiresAt: now + 60000 });
+    // 4th entry on pair_leaked must evict stranger's oldest (s1), keeping owner's single entry (o1) intact.
+    await capStore.savePendingPair('s3', { requestId: 's3', tokenId: 'pair_leaked', peerKey: 'stranger', expiresAt: now + 60000 });
+    assert(await capStore.getPendingPair('o1') !== null, 'single-entry peer on a link must survive multi-entry peer churn');
+    assert(await capStore.getPendingPair('s1') === null, 'oldest entry of the heaviest peer on that link must be evicted');
+    // Flooding pair_leaked 10 more times from distinct peers still leaves global room for a fresh link!
+    for (let i = 0; i < 10; i += 1) {
+      await capStore.savePendingPair(`x${i}`, { requestId: `x${i}`, tokenId: 'pair_leaked', peerKey: `p${i}`, expiresAt: now + 60000 });
+    }
+    await capStore.savePendingPair('fresh1', { requestId: 'fresh1', tokenId: 'pair_fresh', peerKey: 'owner', expiresAt: now + 60000 });
+    assert(await capStore.getPendingPair('fresh1') !== null, 'a fresh link must still open after a leaked link is flooded');
   }],
   ['paired browsers: capped, lookup by hash, touch, list, and revoke cascades to grants, access tokens, auth codes, and pending requests', async (makeStore, mod) => {
     const store = await makeStore({ maxPairedBrowsers: 2 });
