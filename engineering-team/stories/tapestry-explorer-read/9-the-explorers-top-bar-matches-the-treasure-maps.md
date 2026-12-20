@@ -1,0 +1,45 @@
+# Story 9: The Explorer's top bar matches the Treasure Map's, and its wordmark goes home
+
+**Status:** Approved
+**Created:** 2026-12-19
+**Type:** Bug
+
+## Background
+The Explorer (`/explorer/…`) has its own top bar. The pages built in the Brainstorm design, such as Manage your Treasure Map (`/treasure-map`), share another one. On those pages the Brainstorm wordmark at the top left is a link to the landing page. On the Explorer it looks the same but goes nowhere when clicked. The owner reported this on david.tapestry.ninja on 2026-12-19: the wordmark should take him to the landing page, and the Explorer's bar should look like the Treasure Map's.
+
+The two bars differ in look as well as in the link:
+
+- **The wordmark:** the Treasure Map shows the purple-to-cyan Brainstorm wordmark in both Light and Dark. The Explorer shows a black one in Light and a white one in Dark, a little smaller.
+- **The bar:** the Treasure Map's bar is a translucent strip of the page's own colour, with the page blurred behind it as it scrolls, no line under it, and its contents in a centred column. The Explorer's bar is a solid card-coloured strip with a hairline under it, and its contents run from edge to edge.
+
+Story 1 of this epic built the Explorer's bar as it is now (its ADR, `tapestry-explorer-read/0001`, Decisions 4 and 7), and `tapestry-explorer-finish` #4 gave it the white wordmark in Dark. So this story changes behavior that those records describe, and the Architect will need to amend them.
+
+Affected: the owner and admins of every Tapestry instance, the only people who can open the Explorer.
+
+## User-facing description
+As an instance's owner or admin using the Explorer, I want the Brainstorm wordmark at the top left to take me to the landing page, and the Explorer's top bar to look like the rest of Brainstorm's, so that I can get home in one click and the Explorer feels like part of the same product.
+
+## Acceptance criteria
+- [ ] **The wordmark goes home.** Given any Explorer address, and whatever state the page is in (the role check running, the check failed, signed out, or the graph open), when the reader clicks the wordmark at the top left, then the browser opens the landing page at `/`. The wordmark is a link named "Brainstorm home", the same name `/treasure-map` gives its wordmark. Tab reaches it, and Enter follows it.
+- [ ] **The same wordmark.** Given Light or Dark, then the top bar shows exactly one wordmark: the purple-to-cyan image `/treasure-map` shows, at the same height.
+- [ ] **The same bar.** Given Light or Dark, then the bar has `/treasure-map`'s look: the same translucent ground with the page blurred behind it as the page scrolls, no line under it, the same height and padding, and its contents in a centred column no wider than the Explorer's main area. The bar still stays at the top of the window as the page scrolls, and the Explorer's menus and floating panels still open over the page as before.
+- [ ] **The Explorer's own items stay.** Given the bar, then to the right of the wordmark it still reads "Explorer", the web address, the role line (only while the reader is the owner or an admin), then the account menu at the right edge, in that order and with the same words. Below 1024 px the web address still moves into the open menu. No alert or setup alert is added to the bar.
+- [ ] **Nothing else changes.** The bars of `/treasure-map`, `/dictionary` and `/assistants` look and behave as before. The Explorer's context row (the trail, "Copy link" and search), its panels and its main area keep their places and behavior.
+
+## Concepts touched
+None. This story changes only how the Explorer page looks. It reads and writes nothing in the concept graph.
+
+## Out of scope
+- The attention pill `/treasure-map` shows in the middle of its bar ("Manage your Tapestry Assistant …"). The Explorer keeps leaving it out, as story 1 decided.
+- The account menu's own look and its contents.
+- Any change to the Brainstorm-design pages' shared bar.
+- The Explorer's other parts: the context row, the tables, the panels and the pictures.
+
+## Open questions
+1. Should the bar keep "Explorer", the web address and the role line ("Your instance")? This draft keeps them. They name the page and the instance, and the Treasure Map's bar has nothing in their place.
+2. Should the Explorer keep leaving out the attention pill? This draft keeps it out (Out of scope, above).
+
+## Linked artifacts
+- ADR: (filled in after Architecture phase; expected to amend `tapestry-explorer-read/0001` Decisions 4 and 7, and whatever pins the Dark wordmark for `tapestry-explorer-finish` #4)
+- Test plan: (filled in after Test Design phase)
+- Review: (filled in after Review phase)
