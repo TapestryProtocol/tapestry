@@ -1,4 +1,4 @@
-# graph concept-integration's lines, its walks and its gathering of direct routes still grow with the concepts in view and the sets above them, and about 70 concepts added under one superset placed over every owner superset, with a cluster of 9 sets that only leads back, can leave a line with no route; paging, a cap or shared walks is the owner's question
+# graph concept-integration's lines, its walks and its gathering of direct routes still grow with the concepts in view and the sets above them, and about 70 concepts added under one shared superset, placed over every owner superset directly and through one more set that carries a cluster of 9 sets that only leads back, can leave a line with no route; paging, a cap or shared walks is the owner's question
 
 **Id:** 2026-12-20-concept-integration-grows-with-concepts
 **Type:** feature
