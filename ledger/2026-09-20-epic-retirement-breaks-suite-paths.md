@@ -51,6 +51,8 @@ both locations, adopted by the four suites above — the pattern this book's sui
 line in `workflows/6-book-close.md` step 9 telling the closer to grep `test/` for the epic slug
 before moving folders. (a) is durable and (b) is free; they are not exclusive.
 
+**Recurred 2026-12-20 (book `tapestry-explorer-nodes-validation`, audit § 5 and § 7 F2), and this time it stopped the move.** Four suites hold epic `tapestry-explorer-validation`'s story or ADR as path constants: `test/tapestry-explorer-validation.test.js:167`, `test/tapestry-explorer-validation-lib.test.js:62-63`, `test/tapestry-explorer-nodes.test.js:109` and `test/tapestry-explorer-lib.test.js:228`. A book close writes no test code, so the epic was flipped Done and its folders were left outside `done/`. Across the Explorer, seven suites hold such paths (`git grep` for `path.join(ROOT, 'engineering-team/(stories|decisions)/tapestry-explorer` in `test/`): five constants for `tapestry-explorer-validation`, two for `tapestry-explorer-read` and one for `tapestry-explorer-nodes`. The Explorer's first book (`tapestry-explorer-first-version`, closed 2026-12-13) also left its five Done epics in place, and recorded no reason. So the trap now shapes what closes do, unrecorded. Fix (a), the shared `epicDoc` helper, would let those folders move.
+
 **Pointer:** `engineering-team/workflows/6-book-close.md` steps 9–10;
 `test/shared-concepts-row-detail.test.js` (`epicDoc`); audit
 `engineering-team/audits/shared-concepts-row-detail/audit.md` §7.

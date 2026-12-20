@@ -1,7 +1,7 @@
 # Epic: Tapestry Explorer, Validation across the graph
 
 **Created:** 2026-12-19
-**Status:** Open
+**Status:** Done (story 1 Done 2026-12-20; book closed `engineering-team/audits/tapestry-explorer-nodes-validation/book.md`; the story, ADR and review folders stay outside `done/`, because four suites read them by path: audit § 5)
 **Book:** `engineering-team/audits/tapestry-explorer-nodes-validation/book.md` (acceptance frame)
 **Source:** the owner's ask in conversation, 2026-12-19: a column on the whole graph's Nodes tab that says whether each node validates against its validation nodes, with a button that checks every word. Not in the Explorer's PRD (`product-team/prd/tapestry-explorer.md`), whose rules on marks (§5.9, §6, D26, D56, D57, D59) it follows.
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review for every string and piece they already hold. A string the words file lacks is marked *(new words)* in the story and binds once the owner approves it at Planning.
@@ -15,7 +15,7 @@ The Explorer checks a word against its validation nodes in two places: on the wo
 
 `stories/tapestry-explorer-validation/`, numbered within this epic from 1 in the order they are planned.
 
-1. **The Nodes tab checks each word against its validation nodes**. Approved 2026-12-19.
+1. **The Nodes tab checks each word against its validation nodes**. Approved 2026-12-19, Done 2026-12-20.
 
 ## ADRs
 
