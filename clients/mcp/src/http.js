@@ -197,7 +197,10 @@ export async function startHttpServer({
   const pairing = createPairingService({
     store,
     issuer: publicOrigin,
+    instanceOrigin: client.origin,
+    allowedPubkeys,
     browserTtlSec: httpCfg.pairBrowserTtlSec,
+    challengeTtlMs: httpCfg.challengeTtlSec * 1000,
   });
   const tokens = createTokenService({
     store,

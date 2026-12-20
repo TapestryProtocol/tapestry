@@ -31,9 +31,13 @@ import crypto from 'node:crypto';
 export const STORE_VERSION = 3;
 
 const LOCK_RETRY_MS = 10;
-const LOCK_TIMEOUT_MS = 5000;
-const STALE_LOCK_MS = 10000;
+const LOCK_TIMEOUT_MS = 10000;
+const STALE_LOCK_MS = 3000;
 const SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4));
+
+function isExpired(ts, now = Date.now()) {
+  return typeof ts !== 'number' || !Number.isFinite(ts) || now >= ts;
+}
 
 /**
  * @typedef {object} OAuthStore
@@ -70,10 +74,11 @@ export const OAUTH_STORE_METHODS = Object.freeze([
   'setIssuer', 'getIssuer',
   'saveClient', 'getClient', 'markClientUsed',
   'savePending', 'getPending', 'takePending', 'dropPending',
+  'savePendingPair', 'getPendingPair', 'takePendingPair',
   'saveAuthCode', 'consumeAuthCode', 'setAuthCodeGrant', 'findLiveAuthCodeClientId',
   'createGrant', 'getGrant', 'listGrants', 'revokeGrant', 'rotateRefreshToken', 'findLiveRefreshGrantId',
   'saveAccessToken', 'getAccessToken',
-  'savePairingToken', 'consumePairingToken', 'peekLivePairingTokenId',
+  'savePairingToken', 'peekPairingToken', 'consumePairingToken', 'peekLivePairingTokenId',
   'savePairedBrowser', 'getPairedBrowserByHash', 'touchPairedBrowser', 'listPairedBrowsers', 'revokePairedBrowser',
 ]);
 
@@ -159,11 +164,12 @@ export function writeAtomicPrivate(filePath, text) {
 /**
  * Serialize external CLI writes to a side file using an exclusive `0600` lockfile (N9).
  * Prevents concurrent `grants revoke` or `pair` invocations from clobbering each other.
+ * Stale locks are reclaimed atomically via rename so concurrent waiters cannot delete a fresh lock.
  */
-export function withFileLock(targetPath, fn) {
+export function withFileLock(targetPath, fn, { staleLockMs = STALE_LOCK_MS, lockTimeoutMs = LOCK_TIMEOUT_MS } = {}) {
   const lockPath = `${path.resolve(targetPath)}.lock`;
   ensurePrivateDir(path.dirname(lockPath));
-  const deadline = Date.now() + LOCK_TIMEOUT_MS;
+  const deadline = Date.now() + lockTimeoutMs;
   let acquired = false;
   while (!acquired) {
     try {
@@ -178,8 +184,14 @@ export function withFileLock(targetPath, fn) {
       if (!err || err.code !== 'EEXIST') throw err;
       try {
         const st = fs.statSync(lockPath);
-        if (Date.now() - st.mtimeMs > STALE_LOCK_MS) {
-          try { fs.unlinkSync(lockPath); } catch { /* raced */ }
+        if (Date.now() - st.mtimeMs > staleLockMs) {
+          const tombstone = `${lockPath}.stale.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
+          try {
+            fs.renameSync(lockPath, tombstone);
+            try { fs.unlinkSync(tombstone); } catch { /* already gone */ }
+          } catch {
+            /* another waiter reclaimed it first */
+          }
           continue;
         }
       } catch {
@@ -210,16 +222,34 @@ function readJson(file) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (err) {
-    if (err && err.code === 'ENOENT') return null;
+    if (err && err.code === 'ENOENT') return undefined;
     throw new Error(`Could not read ${file}: ${err.message}`);
+  }
+}
+
+function assertValidStoreDoc(parsed, file) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Malformed OAuth store ${file}: expected a JSON object.`);
+  }
+  if (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== STORE_VERSION) {
+    throw new Error(`Unsupported OAuth store version ${JSON.stringify(parsed.version)} in ${file}.`);
+  }
+  if (parsed.version === 1) return;
+  for (const field of ['clients', 'authCodes', 'grants', 'accessTokens', 'pairingTokens', 'pairedBrowsers']) {
+    if (parsed[field] !== undefined && (!parsed[field] || typeof parsed[field] !== 'object' || Array.isArray(parsed[field]))) {
+      throw new Error(`Malformed OAuth store ${file}: '${field}' must be a JSON object.`);
+    }
+  }
+  if (parsed.meta !== undefined && (!parsed.meta || typeof parsed.meta !== 'object' || Array.isArray(parsed.meta))) {
+    throw new Error(`Malformed OAuth store ${file}: 'meta' must be a JSON object.`);
   }
 }
 
 function readRevocationDoc(storePath) {
   const file = revocationFileFor(storePath);
   const doc = readJson(file);
-  if (doc === null) return { grantIds: [], browserIds: [] };
-  if (typeof doc !== 'object' || Array.isArray(doc)) {
+  if (doc === undefined) return { grantIds: [], browserIds: [] };
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
     throw new Error(`Malformed revocation file ${file}: expected a JSON object.`);
   }
   if (doc.grantIds !== undefined && (!Array.isArray(doc.grantIds) || !doc.grantIds.every((id) => typeof id === 'string'))) {
@@ -237,8 +267,8 @@ function readRevocationDoc(storePath) {
 function readPairingInboxDoc(storePath) {
   const file = pairingTokensFileFor(storePath);
   const doc = readJson(file);
-  if (doc === null) return { tokens: [] };
-  if (typeof doc !== 'object' || Array.isArray(doc) || !Array.isArray(doc.tokens)) {
+  if (doc === undefined) return { tokens: [] };
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc) || !Array.isArray(doc.tokens)) {
     throw new Error(`Malformed pairing token inbox ${file}: expected { tokens: [...] }.`);
   }
   const tokens = [];
@@ -260,9 +290,22 @@ function readPairingInboxDoc(storePath) {
 
 /** Read a store file without owning it (for `tapestry-mcp grants list` and `tapestry-mcp pair`). */
 export function readStoreSnapshot(storePath) {
-  const parsed = readJson(path.resolve(storePath));
+  const resolved = path.resolve(storePath);
+  const parsed = readJson(resolved);
   const rev = readRevocationDoc(storePath);
-  if (!parsed) {
+  if (parsed === undefined) {
+    return {
+      meta: { issuer: null, pairLinkTtlSec: null },
+      grants: [],
+      clients: {},
+      pairedBrowsers: [],
+      pairingTokens: {},
+      revocationRequested: rev.grantIds,
+      browserRevocationRequested: rev.browserIds,
+    };
+  }
+  assertValidStoreDoc(parsed, resolved);
+  if (parsed.version === 1) {
     return {
       meta: { issuer: null, pairLinkTtlSec: null },
       grants: [],
@@ -339,7 +382,12 @@ export function writePairingTokenToInbox(storePath, entry, { maxTokens = DEFAULT
         .map(([h]) => h),
     );
     const current = readPairingInboxDoc(storePath);
-    const kept = current.tokens.filter((t) => t.expiresAt > now && !usedHashes.has(t.tokenHash) && t.tokenHash !== entry.tokenHash);
+    const kept = current.tokens.filter((t) => !isExpired(t.expiresAt, now) && !usedHashes.has(t.tokenHash) && t.tokenHash !== entry.tokenHash);
+    if (kept.length >= maxTokens) {
+      throw new Error(
+        `Pairing link inbox already holds ${maxTokens} unredeemed links; wait for existing links to expire or be redeemed before issuing another.`,
+      );
+    }
     kept.push({
       tokenHash: entry.tokenHash,
       id: entry.id,
@@ -347,8 +395,7 @@ export function writePairingTokenToInbox(storePath, entry, { maxTokens = DEFAULT
       createdAt: entry.createdAt,
       expiresAt: entry.expiresAt,
     });
-    const trimmed = kept.slice(-maxTokens);
-    writeAtomicPrivate(file, `${JSON.stringify({ tokens: trimmed }, null, 2)}\n`);
+    writeAtomicPrivate(file, `${JSON.stringify({ tokens: kept }, null, 2)}\n`);
   });
 }
 
@@ -360,6 +407,7 @@ export class FileOAuthStore {
     this.pairingTokensFile = pairingTokensFileFor(this.filePath);
     this.limits = { ...DEFAULT_LIMITS, ...limits };
     this._pending = new Map();
+    this._pendingPair = new Map();
     this._revocationStamp = null;
     this._pairingTokensStamp = null;
     this._state = this._load();
@@ -367,8 +415,9 @@ export class FileOAuthStore {
 
   _load() {
     const parsed = readJson(this.filePath);
-    if (!parsed) return emptyState();
-    if (parsed.version !== STORE_VERSION && parsed.version !== 2) {
+    if (parsed === undefined) return emptyState();
+    assertValidStoreDoc(parsed, this.filePath);
+    if (parsed.version === 1) {
       // Version 1 held no grants table; its tokens cannot be carried over, so clients sign in again.
       return emptyState();
     }
@@ -390,22 +439,24 @@ export class FileOAuthStore {
   }
 
   _grantEnded(g, now) {
-    return !g || g.revoked || g.expiresAt <= now
-      || (typeof g.maxExpiresAt === 'number' && g.maxExpiresAt <= now);
+    return !g || g.revoked || isExpired(g.expiresAt, now)
+      || (g.maxExpiresAt !== undefined && g.maxExpiresAt !== null && isExpired(g.maxExpiresAt, now));
   }
 
   _browserEnded(b, now) {
-    return !b || b.revoked || b.expiresAt <= now;
+    return !b || b.revoked || isExpired(b.expiresAt, now);
   }
 
   _prune(now) {
     const L = this.limits;
     const s = this._state;
     for (const [k, v] of Object.entries(s.authCodes)) {
-      if (v.expiresAt + L.codeRetentionMs < now) delete s.authCodes[k];
+      if (typeof v.expiresAt !== 'number' || !Number.isFinite(v.expiresAt) || v.expiresAt + L.codeRetentionMs < now) {
+        delete s.authCodes[k];
+      }
     }
     for (const [k, v] of Object.entries(s.accessTokens)) {
-      if (v.expiresAt < now || !s.grants[v.grantId]) delete s.accessTokens[k];
+      if (isExpired(v.expiresAt, now) || !s.grants[v.grantId]) delete s.accessTokens[k];
     }
     for (const [k, g] of Object.entries(s.grants)) {
       if (this._grantEnded(g, now)) {
@@ -420,7 +471,9 @@ export class FileOAuthStore {
       else if (c.lastUsedAt && c.lastUsedAt + L.idleClientTtlMs < now) delete s.clients[k];
     }
     for (const [k, pt] of Object.entries(s.pairingTokens)) {
-      if (pt.expiresAt + L.pairingTokenRetentionMs < now) delete s.pairingTokens[k];
+      if (typeof pt.expiresAt !== 'number' || !Number.isFinite(pt.expiresAt) || pt.expiresAt + L.pairingTokenRetentionMs < now) {
+        delete s.pairingTokens[k];
+      }
     }
     for (const [k, b] of Object.entries(s.pairedBrowsers)) {
       if (this._browserEnded(b, now)) {
@@ -431,7 +484,39 @@ export class FileOAuthStore {
   }
 
   _prunePending(now) {
-    for (const [id, e] of this._pending) if (e.expiresAt <= now) this._pending.delete(id);
+    for (const [id, e] of this._pending) if (isExpired(e.expiresAt, now)) this._pending.delete(id);
+  }
+
+  _prunePendingPair(now) {
+    for (const [id, e] of this._pendingPair) if (isExpired(e.expiresAt, now)) this._pendingPair.delete(id);
+  }
+
+  /** Revoke a paired browser and cascade to every grant, access token, pending consent, and live auth code it approved. */
+  _applyBrowserRevocation(browserId, now) {
+    let changed = false;
+    const b = Object.hasOwn(this._state.pairedBrowsers, browserId) ? this._state.pairedBrowsers[browserId] : null;
+    if (b && !b.revoked) {
+      b.revoked = true;
+      b.endedAt = now;
+      changed = true;
+    }
+    for (const [reqId, entry] of this._pending) {
+      if (entry.pairingId === browserId) this._pending.delete(reqId);
+    }
+    for (const ac of Object.values(this._state.authCodes)) {
+      if (ac.pairingId === browserId && !ac.revoked) {
+        ac.revoked = true;
+        changed = true;
+      }
+    }
+    for (const g of Object.values(this._state.grants)) {
+      if (g.pairingId === browserId && !g.revoked) {
+        g.revoked = true;
+        g.endedAt = now;
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   /** Apply `tapestry-mcp grants revoke` and `pair revoke` requests written since the last look. Fails closed (N6). */
@@ -454,8 +539,7 @@ export class FileOAuthStore {
       if (g && !g.revoked) { g.revoked = true; g.endedAt = now; changed = true; }
     }
     for (const id of doc.browserIds) {
-      const b = Object.hasOwn(this._state.pairedBrowsers, id) ? this._state.pairedBrowsers[id] : null;
-      if (b && !b.revoked) { b.revoked = true; b.endedAt = now; changed = true; }
+      if (this._applyBrowserRevocation(id, now)) changed = true;
     }
     if (changed) {
       for (const [k, a] of Object.entries(this._state.accessTokens)) {
@@ -482,7 +566,7 @@ export class FileOAuthStore {
     const now = Date.now();
     let changed = false;
     for (const t of doc.tokens) {
-      if (t.expiresAt <= now) continue;
+      if (isExpired(t.expiresAt, now)) continue;
       if (Object.hasOwn(this._state.pairingTokens, t.tokenHash)) continue;
       this._state.pairingTokens[t.tokenHash] = {
         id: t.id,
@@ -549,7 +633,7 @@ export class FileOAuthStore {
   async getPending(requestId) {
     const e = this._pending.get(requestId);
     if (!e) return null;
-    if (e.expiresAt <= Date.now()) { this._pending.delete(requestId); return null; }
+    if (isExpired(e.expiresAt)) { this._pending.delete(requestId); return null; }
     return copy(e);
   }
 
@@ -557,20 +641,43 @@ export class FileOAuthStore {
     const e = this._pending.get(requestId);
     if (!e) return null;
     this._pending.delete(requestId);
-    return e.expiresAt <= Date.now() ? null : e;
+    return isExpired(e.expiresAt) ? null : e;
   }
 
   async dropPending(requestId) {
     this._pending.delete(requestId);
   }
 
+  // ── pending browser pairing requests (memory only) ──
+  async savePendingPair(requestId, entry) {
+    const now = Date.now();
+    this._prunePendingPair(now);
+    if (this._pendingPair.size >= this.limits.maxPending) throw new StoreFullError('pending pairing requests');
+    this._pendingPair.set(requestId, copy(entry));
+  }
+
+  async getPendingPair(requestId) {
+    const e = this._pendingPair.get(requestId);
+    if (!e) return null;
+    if (isExpired(e.expiresAt)) { this._pendingPair.delete(requestId); return null; }
+    return copy(e);
+  }
+
+  async takePendingPair(requestId) {
+    const e = this._pendingPair.get(requestId);
+    if (!e) return null;
+    this._pendingPair.delete(requestId);
+    return isExpired(e.expiresAt) ? null : e;
+  }
+
   // ── authorization codes ──
   async saveAuthCode(codeHash, record) {
-    this._state.authCodes[codeHash] = { ...copy(record), used: false, grantId: null, replayDetected: false };
+    this._state.authCodes[codeHash] = { ...copy(record), used: false, revoked: false, grantId: null, replayDetected: false };
     this._persist();
   }
 
   async consumeAuthCode(codeHash) {
+    this._syncRevocations();
     if (typeof codeHash !== 'string' || !Object.hasOwn(this._state.authCodes, codeHash)) return null;
     const rec = this._state.authCodes[codeHash];
     const reused = rec.used === true;
@@ -593,9 +700,10 @@ export class FileOAuthStore {
   }
 
   async findLiveAuthCodeClientId(codeHash) {
+    this._syncRevocations();
     if (typeof codeHash !== 'string' || !Object.hasOwn(this._state.authCodes, codeHash)) return null;
     const rec = this._state.authCodes[codeHash];
-    if (!rec || rec.used === true || Date.now() >= rec.expiresAt) return null;
+    if (!rec || rec.used === true || rec.revoked === true || isExpired(rec.expiresAt)) return null;
     return rec.clientId || null;
   }
 
@@ -663,7 +771,7 @@ export class FileOAuthStore {
     const now = Date.now();
     const g = Object.values(this._state.grants).find((rec) => rec.refreshHash === refreshHash) || null;
     if (!g || this._grantEnded(g, now)) return null;
-    if (g.refreshExpiresAt === null || now >= g.refreshExpiresAt) return null;
+    if (g.refreshExpiresAt === null || isExpired(g.refreshExpiresAt, now)) return null;
     return g.id;
   }
 
@@ -688,10 +796,16 @@ export class FileOAuthStore {
     const now = Date.now();
     this._syncPairingTokens();
     this._prune(now);
-    const active = Object.values(this._state.pairingTokens).filter((t) => !t.used && t.expiresAt > now);
+    const active = Object.values(this._state.pairingTokens).filter((t) => !t.used && !isExpired(t.expiresAt, now));
     if (active.length >= this.limits.maxPairingTokens) throw new StoreFullError('pairing tokens');
     this._state.pairingTokens[tokenHash] = { ...copy(record), used: false };
     this._persist(now);
+  }
+
+  async peekPairingToken(tokenHash) {
+    this._syncPairingTokens();
+    if (typeof tokenHash !== 'string' || !Object.hasOwn(this._state.pairingTokens, tokenHash)) return null;
+    return copy(this._state.pairingTokens[tokenHash]);
   }
 
   async consumePairingToken(tokenHash) {
@@ -708,7 +822,7 @@ export class FileOAuthStore {
     this._syncPairingTokens();
     if (typeof tokenHash !== 'string' || !Object.hasOwn(this._state.pairingTokens, tokenHash)) return null;
     const rec = this._state.pairingTokens[tokenHash];
-    if (!rec || rec.used === true || Date.now() >= rec.expiresAt) return null;
+    if (!rec || rec.used === true || isExpired(rec.expiresAt)) return null;
     return rec.id || null;
   }
 
@@ -749,8 +863,13 @@ export class FileOAuthStore {
     const b = typeof browserId === 'string' && Object.hasOwn(this._state.pairedBrowsers, browserId)
       ? this._state.pairedBrowsers[browserId] : null;
     if (!b) return false;
-    if (!b.revoked) { b.revoked = true; b.endedAt = Date.now(); }
-    this._persist();
+    const now = Date.now();
+    this._applyBrowserRevocation(browserId, now);
+    for (const [k, a] of Object.entries(this._state.accessTokens)) {
+      const g = Object.hasOwn(this._state.grants, a.grantId) ? this._state.grants[a.grantId] : null;
+      if (!g || g.revoked) delete this._state.accessTokens[k];
+    }
+    this._persist(now);
     return true;
   }
 }

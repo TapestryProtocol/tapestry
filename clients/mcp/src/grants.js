@@ -18,10 +18,16 @@ function iso(ms) {
   return typeof ms === 'number' && Number.isFinite(ms) ? new Date(ms).toISOString() : '-';
 }
 
-function stateOf(g, pending, now) {
+function isExpired(ts, now) {
+  return typeof ts !== 'number' || !Number.isFinite(ts) || now >= ts;
+}
+
+function stateOf(g, pendingGrants, pendingBrowsers, now) {
   if (g.revoked) return 'revoked';
-  if (pending.has(g.id)) return 'revoking';
-  if (g.expiresAt <= now || (typeof g.maxExpiresAt === 'number' && g.maxExpiresAt <= now)) return 'expired';
+  if (pendingGrants.has(g.id) || (g.pairingId && pendingBrowsers.has(g.pairingId))) return 'revoking';
+  if (isExpired(g.expiresAt, now) || (g.maxExpiresAt !== undefined && g.maxExpiresAt !== null && isExpired(g.maxExpiresAt, now))) {
+    return 'expired';
+  }
   return 'active';
 }
 
@@ -33,16 +39,18 @@ export function runGrantsCommand(args, { env = process.env, out = (s) => process
     const json = rest.includes('--json');
     if (rest.some((a) => a !== '--json')) { err(`${USAGE}\n`); return 2; }
     const snap = readStoreSnapshot(storePath);
-    const pending = new Set(snap.revocationRequested);
+    const pendingGrants = new Set(snap.revocationRequested);
+    const pendingBrowsers = new Set(snap.browserRevocationRequested);
     const now = Date.now();
     const rows = snap.grants
       .sort((a, b) => a.createdAt - b.createdAt)
       .map((g) => ({
         id: g.id,
-        state: stateOf(g, pending, now),
+        state: stateOf(g, pendingGrants, pendingBrowsers, now),
         client_id: g.clientId,
         client_name: g.clientName || (snap.clients[g.clientId] && snap.clients[g.clientId].client_name) || null,
         pubkey: g.pubkey,
+        pairing_id: g.pairingId || null,
         scope: g.scope,
         created_at: iso(g.createdAt),
         last_used_at: iso(g.lastUsedAt),

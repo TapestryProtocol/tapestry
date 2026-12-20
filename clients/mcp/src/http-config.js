@@ -12,7 +12,7 @@ import path from 'node:path';
 import { parseRedirectAllowlist } from './oauth/redirects.js';
 import { DEFAULT_RATE_LIMITS, LIMITED_ROUTES } from './oauth/limits.js';
 import { DEFAULT_LIMITS } from './oauth/store.js';
-import { DEFAULT_PAIR_LINK_TTL_SEC, DEFAULT_PAIR_BROWSER_TTL_SEC } from './oauth/pairing.js';
+import { DEFAULT_PAIR_LINK_TTL_SEC, MAX_PAIR_LINK_TTL_SEC, DEFAULT_PAIR_BROWSER_TTL_SEC } from './oauth/pairing.js';
 import { DEFAULT_MAX_GRANT_AGE_SEC } from './oauth/tokens.js';
 
 const cliRequire = createRequire(new URL('../../cli/package.json', import.meta.url));
@@ -34,11 +34,14 @@ function parseBool(raw, defaultValue = false) {
   throw new Error(`Invalid boolean value '${raw}'.`);
 }
 
-export function parsePositiveSeconds(raw, name, defaultValue) {
+export function parsePositiveSeconds(raw, name, defaultValue, { max } = {}) {
   if (raw === undefined || raw === null || raw === '') return defaultValue;
   const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) {
     throw new Error(`${name} must be a positive number of seconds; got '${raw}'.`);
+  }
+  if (typeof max === 'number' && n > max) {
+    throw new Error(`${name} must be at most ${max} seconds; got '${raw}'.`);
   }
   return n;
 }
@@ -176,7 +179,7 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     maxGrantAgeSec: parsePositiveSeconds(env.TAPESTRY_MCP_MAX_GRANT_AGE_SEC, 'TAPESTRY_MCP_MAX_GRANT_AGE_SEC', DEFAULT_MAX_GRANT_AGE_SEC),
     authCodeTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_AUTH_CODE_TTL_SEC, 'TAPESTRY_MCP_AUTH_CODE_TTL_SEC', 300),
     challengeTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_CHALLENGE_TTL_SEC, 'TAPESTRY_MCP_CHALLENGE_TTL_SEC', 300),
-    pairLinkTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_PAIR_LINK_TTL_SEC, 'TAPESTRY_MCP_PAIR_LINK_TTL_SEC', DEFAULT_PAIR_LINK_TTL_SEC),
+    pairLinkTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_PAIR_LINK_TTL_SEC, 'TAPESTRY_MCP_PAIR_LINK_TTL_SEC', DEFAULT_PAIR_LINK_TTL_SEC, { max: MAX_PAIR_LINK_TTL_SEC }),
     pairBrowserTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC, 'TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC', DEFAULT_PAIR_BROWSER_TTL_SEC),
     allowLoopbackClientMetadata: parseBool(env.TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA, false),
     allowedRedirects,

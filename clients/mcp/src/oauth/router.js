@@ -106,10 +106,7 @@ export function createOAuthRouter({
     });
   }
 
-  async function handlePair(request) {
-    if (request.method !== 'GET') {
-      return oauthError(405, 'invalid_request', 'GET required for browser pairing.');
-    }
+  async function handlePairGet(request) {
     if (isPrefetchRequest(request)) {
       return errorPage(400, 'Pairing link not opened', 'Open this one-time pairing link directly in your browser (prefetch requests are ignored).');
     }
@@ -120,19 +117,73 @@ export function createOAuthRouter({
       ? limitedPage('pair', `pair:${liveTokenId}`, { lane: 'owner' }, 'Too many pairing requests reached this server; wait a minute and try again.')
       : limitedPage('pair', `peer:${getPeerKey(request)}`, { lane: 'caller' }, 'Too many pairing requests reached this server; wait a minute and try again.');
     if (tooMany) return tooMany;
-    const result = await pairing.redeemPairingToken(token);
+    const result = await pairing.openPairingPage(token);
     if (!result.ok) {
       return errorPage(result.status || 400, result.title || 'Pairing refused', result.message);
     }
     const nonce = crypto.randomBytes(16).toString('base64');
-    const html = pairing.renderPairedSuccessPage(result.browser, nonce);
+    const html = pairing.renderPairChallengePage(result.entry, nonce);
     return new Response(html, {
       status: 200,
       headers: {
         ...pageHeaders(nonce),
-        'Set-Cookie': result.setCookie,
+        'Set-Cookie': result.setCsrfCookie,
       },
     });
+  }
+
+  async function handlePairPost(request) {
+    const peer = `peer:${getPeerKey(request)}`;
+    const ct = (request.headers.get('content-type') || '').toLowerCase();
+    if (!ct.includes('application/json')) {
+      const tooMany = limited('pair', peer, { lane: 'caller' });
+      if (tooMany) return tooMany;
+      return oauthError(400, 'invalid_request', 'Expected application/json from the pairing page.');
+    }
+    const rawBody = await readBody(request);
+    if (rawBody === null) {
+      const tooMany = limited('pair', peer, { lane: 'caller' });
+      if (tooMany) return tooMany;
+      return oauthError(413, 'invalid_request', 'Pairing body is too large.');
+    }
+    let body;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      const tooMany = limited('pair', peer, { lane: 'caller' });
+      if (tooMany) return tooMany;
+      return oauthError(400, 'invalid_request', 'Could not parse pairing submission.');
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      const tooMany = limited('pair', peer, { lane: 'caller' });
+      if (tooMany) return tooMany;
+      return oauthError(400, 'invalid_request', 'Could not parse pairing submission.');
+    }
+    const liveTokenId = await pairing.peekLivePendingPairTokenId(typeof body.request_id === 'string' ? body.request_id : '');
+    const tooMany = liveTokenId
+      ? limited('pair', `pair:${liveTokenId}`, { lane: 'owner' })
+      : limited('pair', peer, { lane: 'caller' });
+    if (tooMany) return tooMany;
+
+    const result = await pairing.completePairing(request, rawBody, body);
+    if (!result.ok) {
+      return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
+    }
+    return jsonResponse(200, {
+      paired: true,
+      browser_id: result.browser.id,
+      label: result.browser.label || null,
+      expires_at: new Date(result.browser.expiresAt).toISOString(),
+    }, {
+      'Set-Cookie': result.setCookie,
+      'Referrer-Policy': 'no-referrer',
+    });
+  }
+
+  async function handlePair(request) {
+    if (request.method === 'GET') return handlePairGet(request);
+    if (request.method === 'POST') return handlePairPost(request);
+    return oauthError(405, 'invalid_request', 'GET or POST required for /oauth/pair.');
   }
 
   async function handleRegister(request) {
@@ -307,6 +358,7 @@ export function createOAuthRouter({
       scope: entry.scope,
       resource: entry.resource,
       pubkey: verified.pubkey,
+      pairingId: entry.pairingId,
     });
     await pairing.touchBrowser(auth.browser);
     return jsonResponse(200, { redirect_to: buildRedirectUrl(entry.redirectUri, { code, state: entry.state, iss: issuer }) });

@@ -7,35 +7,66 @@
  *   SHA-256 hashes to the locked sibling inbox so a running server sees new links without a restart. Later, a hosted
  *   brain's admin page can call `createStorePairingIssuer` (or any custom `PairingLinkIssuer`) without changing a
  *   single line of the approval check.
- * - `createPairingService` redeems one-time links, sets the paired-browser cookie, verifies it on every GET/POST
- *   `/oauth/authorize`, and renders the pairing & unpaired HTML pages.
+ * - `createPairingService` renders the pairing challenge page on `GET /oauth/pair` (never pairing and never spending
+ *   the link), verifies the owner's NIP-07 NIP-98 signature on `POST /oauth/pair` before consuming the one-time link
+ *   and setting the paired-browser cookie, verifies that cookie on every `GET`/`POST /oauth/authorize`, and renders
+ *   the unpaired HTML page.
  *
  * Cookie traps settled (ADR mcp-server/0006):
  * 1. `SameSite=Lax` on the pairing cookie: browsers send it on the cross-site top-level GET redirect from a remote
  *    MCP client into `/oauth/authorize`, while blocking it on cross-site POST/fetch/iframes. The per-request CSRF
- *    cookie stays `SameSite=Strict` for the same-origin approval POST.
+ *    cookies (for both `/oauth/pair` and `/oauth/authorize`) stay `SameSite=Strict`.
  * 2. Scheme-aware `__Host-` + `Secure`: on `https://` issuers (required for every public URL and non-loopback bind),
- *    the cookie is `__Host-tapestry_mcp_pair` with `Path=/; HttpOnly; SameSite=Lax; Secure` (no `Domain`), and the
- *    server reads ONLY that `__Host-` name. On plain `http://` loopback, the cookie is `tapestry_mcp_pair` without
- *    `Secure` so Safari/WebKit, Firefox and Chrome behave identically on local loopback.
+ *    the cookies carry `__Host-` with `Path=/; HttpOnly; Secure` (no `Domain`), and the server reads ONLY those
+ *    `__Host-` names. On plain `http://` loopback, the cookies omit `__Host-` and `Secure` so Safari/WebKit, Firefox
+ *    and Chrome behave identically on local loopback.
  */
 
-import { randomHex, randomToken, sha256Hex } from './crypto.js';
+import { createRequire } from 'node:module';
+import { randomHex, randomToken, sha256Hex, timingSafeEqualStr } from './crypto.js';
 import {
   readStoreSnapshot,
   requestBrowserRevocation,
   writePairingTokenToInbox,
 } from './store.js';
-import { escapeHtml } from './consent.js';
+import {
+  CONSENT_EVENT_KIND,
+  CONSENT_EVENT_MAX_SKEW_SEC,
+  decodeNostrAuthorization,
+  escapeHtml,
+  isConsentPubkeyAllowed,
+} from './consent.js';
+
+const cliRequire = createRequire(new URL('../../../cli/package.json', import.meta.url));
+const { verifyEvent } = cliRequire('nostr-tools/pure');
 
 export const DEFAULT_PAIR_LINK_TTL_SEC = 300;
+export const MAX_PAIR_LINK_TTL_SEC = 3600;
 export const DEFAULT_PAIR_BROWSER_TTL_SEC = 30 * 24 * 60 * 60;
 export const PAIR_COOKIE_BASE = 'tapestry_mcp_pair';
+export const PAIR_CSRF_COOKIE_PREFIX = 'tapestry_mcp_pair_csrf_';
 export const PAIRING_ISSUER_METHODS = Object.freeze([
   'issuePairingLink',
   'listPairedBrowsers',
   'revokePairedBrowser',
 ]);
+
+function isExpired(ts, now = Date.now()) {
+  return typeof ts !== 'number' || !Number.isFinite(ts) || now >= ts;
+}
+
+function assertValidLinkTtlSec(ttlSec) {
+  if (typeof ttlSec !== 'number' || !Number.isFinite(ttlSec) || ttlSec <= 0) {
+    throw new Error(`Pairing link TTL must be a positive number of seconds; got '${ttlSec}'.`);
+  }
+  if (ttlSec > MAX_PAIR_LINK_TTL_SEC) {
+    throw new Error(`Pairing link TTL must be at most ${MAX_PAIR_LINK_TTL_SEC} seconds; got '${ttlSec}'.`);
+  }
+}
+
+function jsonForScript(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+}
 
 /** Throw unless `issuer` implements every method of `PairingLinkIssuer`. */
 export function assertPairingIssuer(issuer) {
@@ -53,6 +84,15 @@ export function formatPairCookie(secret, { secure, maxAgeSec }) {
   return `${pairCookieName(secure)}=${secret}; Path=/; Max-Age=${age}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
 }
 
+export function pairCsrfCookieName(requestId, secure = false) {
+  return `${secure ? '__Host-' : ''}${PAIR_CSRF_COOKIE_PREFIX}${String(requestId).slice(0, 16)}`;
+}
+
+export function formatPairCsrfCookie(requestId, csrf, { maxAgeSec, secure }) {
+  const pathAttr = secure ? '/' : '/oauth/pair';
+  return `${pairCsrfCookieName(requestId, secure)}=${csrf}; Path=${pathAttr}; Max-Age=${Math.max(1, Math.round(maxAgeSec))}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`;
+}
+
 export function parseCookieHeader(header) {
   const out = new Map();
   for (const part of String(header || '').split(';')) {
@@ -65,7 +105,7 @@ export function parseCookieHeader(header) {
 function browserStateOf(b, pendingRevocations, now) {
   if (b.revoked) return 'revoked';
   if (pendingRevocations && pendingRevocations.has(b.id)) return 'revoking';
-  if (b.expiresAt <= now) return 'expired';
+  if (isExpired(b.expiresAt, now)) return 'expired';
   return 'active';
 }
 
@@ -80,6 +120,8 @@ function formatBrowserRows(browsers, pendingRevocations, now) {
       id: b.id,
       state: browserStateOf(b, pendingRevocations, now),
       label: b.label || null,
+      pubkey: b.pubkey || null,
+      user_agent: b.userAgent || null,
       created_at: iso(b.createdAt),
       last_used_at: iso(b.lastUsedAt),
       expires_at: iso(b.expiresAt),
@@ -88,7 +130,14 @@ function formatBrowserRows(browsers, pendingRevocations, now) {
 
 function sanitizeLabel(label) {
   if (typeof label !== 'string') return null;
-  const cleaned = label.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const cleaned = label.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b-\u200f\u061c\ufeff"]/g, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, 60);
+  return cleaned || null;
+}
+
+function sanitizeUserAgent(ua) {
+  if (typeof ua !== 'string') return null;
+  const cleaned = ua.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
   return cleaned || null;
 }
 
@@ -96,6 +145,15 @@ function buildPairUrl(origin, token) {
   const u = new URL('/oauth/pair', origin);
   u.searchParams.set('token', token);
   return u.toString();
+}
+
+/** Words signed by the owner's NIP-07 extension to complete browser pairing. */
+export function describePairing({ issuer, instanceOrigin, label, challenge }) {
+  const safeLabel = sanitizeLabel(label);
+  const labelPart = safeLabel ? ` ("${safeLabel}")` : '';
+  const graphPart = instanceOrigin ? ` for graph ${instanceOrigin}` : '';
+  return `Pair this browser${labelPart} to approve sign-ins on the Tapestry MCP server at ${issuer}${graphPart}. `
+    + `Pairing request ${String(challenge).slice(0, 8)}.`;
 }
 
 /**
@@ -107,6 +165,7 @@ export function createFilePairingIssuer({ storePath, publicOrigin, defaultTtlSec
     async issuePairingLink({ label = null, ttlSec = defaultTtlSec, publicOrigin: overrideOrigin } = {}) {
       const origin = overrideOrigin || publicOrigin;
       if (!origin) throw new Error('Cannot issue a pairing link without a server origin.');
+      assertValidLinkTtlSec(ttlSec);
       const now = Date.now();
       const id = `pair_${randomHex(12)}`;
       const token = randomToken(32);
@@ -141,6 +200,7 @@ export function createStorePairingIssuer({ store, publicOrigin, defaultTtlSec = 
     async issuePairingLink({ label = null, ttlSec = defaultTtlSec, publicOrigin: overrideOrigin } = {}) {
       const origin = overrideOrigin || publicOrigin || (await store.getIssuer());
       if (!origin) throw new Error('Cannot issue a pairing link without a server origin.');
+      assertValidLinkTtlSec(ttlSec);
       const now = Date.now();
       const id = `pair_${randomHex(12)}`;
       const token = randomToken(32);
@@ -167,7 +227,7 @@ export function createStorePairingIssuer({ store, publicOrigin, defaultTtlSec = 
   };
 }
 
-/** True when the request looks like a speculative browser prefetch/preview that must not burn a one-time link. */
+/** True when the request looks like a speculative browser prefetch/preview. */
 export function isPrefetchRequest(request) {
   const secPurpose = (request.headers.get('sec-purpose') || '').toLowerCase();
   if (secPurpose.includes('prefetch') || secPurpose.includes('prerender')) return true;
@@ -175,35 +235,123 @@ export function isPrefetchRequest(request) {
   if (purpose.includes('prefetch') || purpose.includes('preview')) return true;
   const xPurpose = (request.headers.get('x-purpose') || '').toLowerCase();
   if (xPurpose.includes('prefetch') || xPurpose.includes('preview')) return true;
+  const xMoz = (request.headers.get('x-moz') || '').toLowerCase();
+  if (xMoz.includes('prefetch') || xMoz.includes('preview')) return true;
   return false;
 }
 
-export function renderPairedSuccessPage({ issuer, browser, nonce }) {
-  const labelRow = browser.label ? `<p>Label: <strong>${escapeHtml(browser.label)}</strong></p>` : '';
+/**
+ * Render the `GET /oauth/pair` confirmation page.
+ * Never embeds the raw link secret; clicking "Pair this browser" signs the one-time challenge with NIP-07 and POSTs
+ * to `/oauth/pair`.
+ */
+export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce }) {
+  const labelRow = entry.label ? `<dt>Label</dt><dd><strong>${escapeHtml(entry.label)}</strong></dd>` : '';
+  const graphRow = instanceOrigin ? `<dt>Graph</dt><dd><code>${escapeHtml(instanceOrigin)}</code></dd>` : '';
+  const data = {
+    url: `${issuer}/oauth/pair`,
+    content: entry.content,
+    body: {
+      request_id: entry.requestId,
+      csrf: entry.csrf,
+      challenge: entry.challenge,
+      token_id: entry.tokenId,
+    },
+  };
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Browser paired</title>
+  <title>Pair this browser</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1.25rem; color: #111; line-height: 1.5; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 38rem; margin: 3rem auto; padding: 0 1.25rem; color: #111; line-height: 1.5; }
     .card { border: 1px solid #d4d4d8; border-radius: 10px; padding: 1.5rem; }
     h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
+    dt { font-weight: 600; font-size: 0.85rem; color: #52525b; margin-top: 0.6rem; }
+    dd { margin: 0.15rem 0 0; word-break: break-all; }
     code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    .actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
+    button { padding: 0.6rem 1.1rem; border-radius: 6px; border: 1px solid #27272a; cursor: pointer; font-size: 0.95rem; background: #18181b; color: #fff; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .err { color: #b91c1c; font-weight: 600; min-height: 1.25rem; margin-top: 0.75rem; }
+    .ok { color: #166534; font-weight: 600; margin-top: 0.75rem; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>This browser is paired</h1>
-    <p>This browser can now approve sign-ins for <code>${escapeHtml(issuer)}</code>.</p>
-    ${labelRow}
-    <p>Browser id: <code>${escapeHtml(browser.id)}</code>. You can close this tab and start sign-in from your MCP client.</p>
+  <div class="card" id="pair-card">
+    <h1 id="pair-heading">Pair this browser</h1>
+    <p>Only pair a browser you control. Pairing lets this browser open sign-in prompts for this MCP server until you revoke it or it expires.</p>
+    <dl>
+      <dt>MCP server</dt><dd><code>${escapeHtml(issuer)}</code></dd>
+      ${graphRow}
+      ${labelRow}
+    </dl>
+    <p>Your Nostr extension will ask you to sign these words:</p>
+    <p><code id="pair-text">${escapeHtml(entry.content)}</code></p>
+    <div class="actions">
+      <button type="button" id="pair-btn">Pair this browser</button>
+    </div>
+    <div id="status" class="err" role="alert"></div>
   </div>
+  <script type="application/json" id="pair-data">${jsonForScript(data)}</script>
   <script nonce="${escapeHtml(nonce)}">
-    if (window.history && typeof window.history.replaceState === 'function') {
-      window.history.replaceState(null, '', '/oauth/pair');
-    }
+    (function () {
+      if (window.history && typeof window.history.replaceState === 'function') {
+        window.history.replaceState(null, '', '/oauth/pair');
+      }
+      const data = JSON.parse(document.getElementById('pair-data').textContent);
+      const btn = document.getElementById('pair-btn');
+      const statusEl = document.getElementById('status');
+      const headingEl = document.getElementById('pair-heading');
+
+      async function sha256Hex(text) {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      btn.addEventListener('click', async () => {
+        statusEl.className = 'err';
+        statusEl.textContent = '';
+        if (!window.nostr || typeof window.nostr.signEvent !== 'function') {
+          statusEl.textContent = 'No Nostr browser extension found (NIP-07).';
+          return;
+        }
+        btn.disabled = true;
+        try {
+          const body = JSON.stringify(data.body);
+          const event = await window.nostr.signEvent({
+            kind: ${CONSENT_EVENT_KIND},
+            created_at: Math.floor(Date.now() / 1000),
+            tags: [['u', data.url], ['method', 'POST'], ['payload', await sha256Hex(body)]],
+            content: data.content,
+          });
+          const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(event))));
+          const res = await fetch(data.url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'Authorization': 'Nostr ' + b64,
+            },
+            body,
+            credentials: 'same-origin',
+          });
+          const out = await res.json().catch(() => ({}));
+          if (res.ok && out.paired) {
+            headingEl.textContent = 'This browser is paired';
+            statusEl.className = 'ok';
+            statusEl.textContent = 'Paired (' + out.browser_id + '). You can close this tab and start sign-in from your MCP client.';
+            return;
+          }
+          btn.disabled = false;
+          statusEl.textContent = out.error_description || out.error || ('Pairing failed (' + res.status + ')');
+        } catch (err) {
+          btn.disabled = false;
+          statusEl.textContent = (err && err.message) ? err.message : 'Signing cancelled or failed.';
+        }
+      });
+    })();
   </script>
 </body>
 </html>
@@ -231,37 +379,191 @@ export function renderUnpairedPage({ issuer }) {
     <p>Only a browser paired by the server owner may approve sign-ins for <code>${escapeHtml(issuer)}</code>.</p>
     <p>On the machine running the MCP server, run:</p>
     <pre><code>tapestry-mcp pair</code></pre>
-    <p>Open the one-time link it prints in this browser, then start sign-in again.</p>
+    <p>Open the one-time link it prints in this browser, press <strong>Pair this browser</strong> and sign with your Nostr extension, then start sign-in again.</p>
   </div>
 </body>
 </html>
 `;
 }
 
+const refuseJson = (description, status = 400, error = 'invalid_request') => ({ ok: false, status, error, description });
+
 export function createPairingService({
   store,
   issuer,
+  instanceOrigin = null,
+  allowedPubkeys,
   browserTtlSec = DEFAULT_PAIR_BROWSER_TTL_SEC,
+  challengeTtlMs = 5 * 60 * 1000,
 }) {
+  const pairUrl = `${issuer}/oauth/pair`;
   const secureCookie = issuer.startsWith('https://');
   const cookieName = pairCookieName(secureCookie);
 
-  async function redeemPairingToken(token) {
+  /**
+   * Handle `GET /oauth/pair?token=...`: checks the link without consuming it and creates a short-lived
+   * pairing challenge page requiring a NIP-07 POST from the "Pair this browser" button.
+   */
+  async function openPairingPage(token) {
     if (typeof token !== 'string' || !token.trim()) {
-      return { ok: false, status: 400, title: 'Invalid pairing link', message: 'Missing pairing token. Run `tapestry-mcp pair` on the machine running the server to create a one-time link.' };
+      return {
+        ok: false,
+        status: 400,
+        title: 'Invalid pairing link',
+        message: 'Missing pairing token. Run `tapestry-mcp pair` on the machine running the server to create a one-time link.',
+      };
     }
     const tokenHash = sha256Hex(token.trim());
-    const consumed = await store.consumePairingToken(tokenHash);
-    if (!consumed || consumed.reused || Date.now() >= consumed.record.expiresAt) {
-      return { ok: false, status: 400, title: 'Pairing link refused', message: 'This pairing link is invalid, expired, or has already been used. Run `tapestry-mcp pair` on the machine running the server for a new link.' };
+    const rec = await store.peekPairingToken(tokenHash);
+    if (!rec) {
+      return {
+        ok: false,
+        status: 400,
+        title: 'Pairing link refused',
+        message: 'This pairing link is invalid, expired, or has already been used. Run `tapestry-mcp pair` on the machine running the server for a new link.',
+      };
+    }
+    if (rec.used === true) {
+      return {
+        ok: false,
+        status: 400,
+        title: 'Pairing link already used',
+        message: 'This pairing link has already been used. If you did not pair a browser with it, run `tapestry-mcp pair list` on the server host and revoke any browser you do not recognize.',
+      };
     }
     const now = Date.now();
+    if (isExpired(rec.expiresAt, now)) {
+      return {
+        ok: false,
+        status: 400,
+        title: 'Pairing link expired',
+        message: 'This pairing link has expired. Run `tapestry-mcp pair` on the machine running the server for a new link.',
+      };
+    }
+
+    const requestId = randomHex(24);
+    const challenge = randomHex(32);
+    const csrf = randomHex(24);
+    const expiresAt = Math.min(now + challengeTtlMs, rec.expiresAt);
+    const entry = {
+      requestId,
+      tokenHash,
+      tokenId: rec.id,
+      label: rec.label || null,
+      challenge,
+      csrf,
+      content: describePairing({ issuer, instanceOrigin, label: rec.label, challenge }),
+      createdAt: now,
+      expiresAt,
+    };
+    try {
+      await store.savePendingPair(requestId, entry);
+    } catch (err) {
+      if (err && err.name === 'StoreFullError') {
+        return {
+          ok: false,
+          status: 503,
+          title: 'Too many pairing requests waiting',
+          message: 'Too many pairing requests are waiting on this server; try again in a few minutes.',
+        };
+      }
+      throw err;
+    }
+    const maxAgeSec = Math.max(1, Math.ceil((expiresAt - now) / 1000));
+    return {
+      ok: true,
+      entry,
+      setCsrfCookie: formatPairCsrfCookie(requestId, csrf, { maxAgeSec, secure: secureCookie }),
+    };
+  }
+
+  function verifyPairingSignature(entry, rawBody, body, authorizationHeader) {
+    const event = decodeNostrAuthorization(authorizationHeader);
+    if (!event) return refuseJson('A NIP-98 signed pairing event (Authorization: Nostr …) is required.');
+    if (event.kind !== CONSENT_EVENT_KIND) return refuseJson(`The pairing event must be kind ${CONSENT_EVENT_KIND}.`);
+
+    const tags = Array.isArray(event.tags) ? event.tags.filter((t) => Array.isArray(t)) : [];
+    const only = (name) => {
+      const found = tags.filter((t) => t[0] === name);
+      return found.length === 1 && typeof found[0][1] === 'string' ? found[0][1] : null;
+    };
+    if (tags.some((t) => t[0] === 'challenge')) return refuseJson('The pairing event must not carry a challenge tag.');
+    if (only('u') !== pairUrl) return refuseJson('The pairing event is for another URL.');
+    if (only('method') !== 'POST') return refuseJson('The pairing event is for another HTTP method.');
+    const payload = only('payload');
+    if (!payload || !timingSafeEqualStr(payload.toLowerCase(), sha256Hex(rawBody))) {
+      return refuseJson('The pairing event does not match the posted request.');
+    }
+    if (event.content !== entry.content) return refuseJson('The pairing event does not carry the words shown on the page.');
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!Number.isInteger(event.created_at) || Math.abs(nowSec - event.created_at) > CONSENT_EVENT_MAX_SKEW_SEC) {
+      return refuseJson('The pairing event is outside the allowed time window.');
+    }
+    if (typeof event.id !== 'string' || !/^[0-9a-f]{64}$/.test(event.id)
+      || typeof event.pubkey !== 'string' || !/^[0-9a-f]{64}$/.test(event.pubkey)) {
+      return refuseJson('The pairing event id or pubkey is malformed.');
+    }
+    let sigOk = false;
+    try {
+      sigOk = verifyEvent(JSON.parse(JSON.stringify(event))) === true;
+    } catch {
+      sigOk = false;
+    }
+    if (!sigOk) return refuseJson('The pairing event signature is invalid.');
+
+    const same = (a, b) => typeof a === 'string' && typeof b === 'string' && timingSafeEqualStr(a, b);
+    if (!same(body.challenge, entry.challenge) || body.token_id !== entry.tokenId) {
+      return refuseJson('The posted request does not match this pairing challenge.');
+    }
+    if (!isConsentPubkeyAllowed(event.pubkey, allowedPubkeys)) {
+      return refuseJson('This Nostr key is not allowed to pair browsers with this server.', 403, 'access_denied');
+    }
+    return { ok: true, pubkey: event.pubkey.toLowerCase() };
+  }
+
+  /**
+   * Handle `POST /oauth/pair`: verifies same-origin `Origin`, pairing CSRF cookie + body, and an allowed owner's
+   * NIP-98 signature BEFORE consuming the one-time link and issuing the paired-browser cookie.
+   */
+  async function completePairing(request, rawBody, body) {
+    const origin = request.headers.get('origin');
+    if (!origin || origin !== issuer) {
+      return refuseJson('Pairing must be submitted from this server\'s own pairing page.', 403, 'access_denied');
+    }
+    const requestId = body && typeof body.request_id === 'string' ? body.request_id : '';
+    const entry = requestId ? await store.getPendingPair(requestId) : null;
+    if (!entry) {
+      return refuseJson('Pairing request is unknown, expired, or has already been used.');
+    }
+    const cookie = parseCookieHeader(request.headers.get('cookie')).get(pairCsrfCookieName(requestId, secureCookie));
+    if (typeof body.csrf !== 'string' || !timingSafeEqualStr(body.csrf, entry.csrf)
+      || typeof cookie !== 'string' || !timingSafeEqualStr(cookie, entry.csrf)) {
+      return refuseJson('Pairing must be submitted from this server\'s own pairing page.', 403, 'access_denied');
+    }
+    const taken = await store.takePendingPair(requestId);
+    if (!taken) {
+      return refuseJson('Pairing request is unknown, expired, or has already been used.');
+    }
+
+    // Verify NIP-07 owner signature BEFORE spending the one-time link so a stranger cannot burn the link.
+    const verified = verifyPairingSignature(taken, rawBody, body, request.headers.get('authorization'));
+    if (!verified.ok) return verified;
+
+    const consumed = await store.consumePairingToken(taken.tokenHash);
+    const now = Date.now();
+    if (!consumed || consumed.reused || isExpired(consumed.record.expiresAt, now)) {
+      return refuseJson('This pairing link is invalid, expired, or has already been used. Run `tapestry-mcp pair` on the server host for a new link.');
+    }
+
     const secret = randomToken(32);
     const expiresAt = now + Math.round(browserTtlSec * 1000);
     const browser = {
       id: `browser_${randomHex(12)}`,
       cookieHash: sha256Hex(secret),
       label: consumed.record.label || null,
+      pubkey: verified.pubkey,
+      userAgent: sanitizeUserAgent(request.headers.get('user-agent')),
       createdAt: now,
       lastUsedAt: now,
       expiresAt,
@@ -270,12 +572,11 @@ export function createPairingService({
       await store.savePairedBrowser(browser);
     } catch (err) {
       if (err && err.name === 'StoreFullError') {
-        return {
-          ok: false,
-          status: 503,
-          title: 'Too many paired browsers',
-          message: 'This server holds as many paired browsers as it allows; revoke one with `tapestry-mcp pair revoke <id>` on the server host.',
-        };
+        return refuseJson(
+          'This server holds as many paired browsers as it allows; revoke one with `tapestry-mcp pair revoke <id>` on the server host.',
+          503,
+          'temporarily_unavailable',
+        );
       }
       throw err;
     }
@@ -292,7 +593,7 @@ export function createPairingService({
     const browser = await store.getPairedBrowserByHash(sha256Hex(raw));
     if (!browser) return { paired: false, reason: 'unknown' };
     if (browser.revoked) return { paired: false, reason: 'revoked' };
-    if (Date.now() >= browser.expiresAt) return { paired: false, reason: 'expired' };
+    if (isExpired(browser.expiresAt)) return { paired: false, reason: 'expired' };
     return { paired: true, browser };
   }
 
@@ -308,14 +609,23 @@ export function createPairingService({
     return store.peekLivePairingTokenId(sha256Hex(token.trim()));
   }
 
+  async function peekLivePendingPairTokenId(requestId) {
+    if (typeof requestId !== 'string' || !requestId) return null;
+    if (typeof store.getPendingPair !== 'function') return null;
+    const entry = await store.getPendingPair(requestId);
+    return entry && entry.tokenId ? entry.tokenId : null;
+  }
+
   return {
     cookieName,
     secureCookie,
-    redeemPairingToken,
+    openPairingPage,
+    completePairing,
     authenticateBrowser,
     touchBrowser,
     peekLiveTokenId,
-    renderPairedSuccessPage: (browser, nonce) => renderPairedSuccessPage({ issuer, browser, nonce }),
+    peekLivePendingPairTokenId,
+    renderPairChallengePage: (entry, nonce) => renderPairChallengePage({ entry, issuer, instanceOrigin, nonce }),
     renderUnpairedPage: () => renderUnpairedPage({ issuer }),
   };
 }

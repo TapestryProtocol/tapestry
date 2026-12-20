@@ -13,7 +13,12 @@
 
 import { resolveStorePath, parsePublicUrl, parsePositiveSeconds } from './http-config.js';
 import { readStoreSnapshot } from './oauth/store.js';
-import { createFilePairingIssuer, assertPairingIssuer, DEFAULT_PAIR_LINK_TTL_SEC } from './oauth/pairing.js';
+import {
+  createFilePairingIssuer,
+  assertPairingIssuer,
+  DEFAULT_PAIR_LINK_TTL_SEC,
+  MAX_PAIR_LINK_TTL_SEC,
+} from './oauth/pairing.js';
 
 const USAGE = 'Usage: tapestry-mcp pair [--label <name>] [--ttl <seconds>] [--public-url <url>] [--json] | tapestry-mcp pair list [--json] | tapestry-mcp pair revoke <browser-id>';
 
@@ -56,7 +61,8 @@ export async function runPairCommand(args, {
       return 0;
     }
     for (const r of rows) {
-      out(`${r.id}  ${r.state}  ${r.label || '(no label)'}  created ${r.created_at}  last used ${r.last_used_at}  ends ${r.expires_at}\n`);
+      const keyPart = r.pubkey ? `  key ${r.pubkey.slice(0, 12)}…` : '';
+      out(`${r.id}  ${r.state}  ${r.label || '(no label)'}${keyPart}  created ${r.created_at}  last used ${r.last_used_at}  ends ${r.expires_at}\n`);
     }
     return 0;
   }
@@ -69,7 +75,7 @@ export async function runPairCommand(args, {
       err(`tapestry-mcp: no paired browser '${rest[0]}' in ${storePath}. List them with: tapestry-mcp pair list\n`);
       return 1;
     }
-    out(`Revoked ${rest[0]}. A running server stops honouring this browser at its next request.\n`);
+    out(`Revoked ${rest[0]} and any grants it approved. A running server stops honouring this browser and its grants at its next request.\n`);
     return 0;
   }
 
@@ -91,7 +97,8 @@ export async function runPairCommand(args, {
 
   const fallbackTtl = snap.meta.pairLinkTtlSec || DEFAULT_PAIR_LINK_TTL_SEC;
   const ttlRaw = opts.ttl !== null ? opts.ttl : env.TAPESTRY_MCP_PAIR_LINK_TTL_SEC;
-  const ttlSec = parsePositiveSeconds(ttlRaw, 'TAPESTRY_MCP_PAIR_LINK_TTL_SEC', fallbackTtl);
+  const ttlName = opts.ttl !== null ? '--ttl' : 'TAPESTRY_MCP_PAIR_LINK_TTL_SEC';
+  const ttlSec = parsePositiveSeconds(ttlRaw, ttlName, fallbackTtl, { max: MAX_PAIR_LINK_TTL_SEC });
 
   const linkIssuer = assertPairingIssuer(createFilePairingIssuer({ storePath, publicOrigin, defaultTtlSec: ttlSec }));
   const link = await linkIssuer.issuePairingLink({ label: opts.label, ttlSec, publicOrigin });
@@ -106,6 +113,6 @@ export async function runPairCommand(args, {
     }, null, 2)}\n`);
     return 0;
   }
-  out(`Open this one-time link in the owner's browser before ${new Date(link.expiresAt).toISOString()}:\n${link.url}\n`);
+  out(`Open this one-time link in the owner's browser before ${new Date(link.expiresAt).toISOString()}, press "Pair this browser", and sign with your Nostr extension:\n${link.url}\n`);
   return 0;
 }

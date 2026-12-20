@@ -30,6 +30,7 @@ export function verifyTokenAudience(tokenResource, expectedResource) {
 export const DEFAULT_MAX_GRANT_AGE_SEC = 90 * 24 * 60 * 60;
 
 const fail = (error, description, status = 400) => ({ ok: false, status, error, description });
+const isExpired = (ts, now = Date.now()) => typeof ts !== 'number' || !Number.isFinite(ts) || now >= ts;
 
 export function createTokenService({
   store,
@@ -49,7 +50,7 @@ export function createTokenService({
     return !norm || norm !== bound || norm !== expectedResource;
   };
 
-  async function issueAuthorizationCode({ clientId, clientName, redirectUri, codeChallenge, scope, resource, pubkey }) {
+  async function issueAuthorizationCode({ clientId, clientName, redirectUri, codeChallenge, scope, resource, pubkey, pairingId = null }) {
     const code = randomToken(32);
     const now = Date.now();
     await store.saveAuthCode(sha256Hex(code), {
@@ -61,6 +62,7 @@ export function createTokenService({
       scope,
       resource: normalizeResourceUri(resource) || expectedResource,
       pubkey,
+      pairingId: pairingId || null,
       createdAt: now,
       expiresAt: now + Math.round(authCodeTtlSec * 1000),
     });
@@ -101,7 +103,8 @@ export function createTokenService({
       if (record.grantId) await store.revokeGrant(record.grantId);
       return fail('invalid_grant', 'Authorization code has already been used.');
     }
-    if (Date.now() >= record.expiresAt) return fail('invalid_grant', 'Authorization code has expired.');
+    if (record.revoked) return fail('invalid_grant', 'The browser that approved this code has been revoked.');
+    if (isExpired(record.expiresAt)) return fail('invalid_grant', 'Authorization code has expired.');
     if (record.clientId !== clientId || record.redirectUri !== redirectUri) {
       return fail('invalid_grant', 'Authorization code does not match client_id or redirect_uri.');
     }
@@ -129,6 +132,7 @@ export function createTokenService({
         clientId: record.clientId,
         clientName: record.clientName || null,
         pubkey: record.pubkey,
+        pairingId: record.pairingId || null,
         scope: record.scope,
         resource: record.resource,
         createdAt: now,
@@ -180,11 +184,11 @@ export function createTokenService({
         hardEnd = typeof grant.maxExpiresAt === 'number'
           ? grant.maxExpiresAt
           : grant.createdAt + Math.round(maxGrantAgeSec * 1000);
-        if (now >= hardEnd) {
+        if (isExpired(hardEnd, now)) {
           revokeAfterRefusal = true;
           return fail('invalid_grant', 'This grant has reached its maximum age; sign in again.');
         }
-        if (grant.refreshExpiresAt === null || now >= grant.refreshExpiresAt) {
+        if (grant.refreshExpiresAt === null || isExpired(grant.refreshExpiresAt, now)) {
           revokeAfterRefusal = true;
           return fail('invalid_grant', 'Refresh token has expired.');
         }
@@ -243,10 +247,16 @@ export function createTokenService({
     if (!record) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token is unknown or revoked.');
     const grant = await store.getGrant(record.grantId);
     if (!grant || grant.revoked) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token is unknown or revoked.');
-    if (typeof grant.maxExpiresAt === 'number' && Date.now() >= grant.maxExpiresAt) {
+    // Defense in depth: also re-check max grant age (including v2 grants without maxExpiresAt) at token verification.
+    const hardEnd = typeof grant.maxExpiresAt === 'number' && Number.isFinite(grant.maxExpiresAt)
+      ? grant.maxExpiresAt
+      : (typeof grant.createdAt === 'number' && Number.isFinite(grant.createdAt)
+        ? grant.createdAt + Math.round(maxGrantAgeSec * 1000)
+        : null);
+    if (hardEnd !== null && Date.now() >= hardEnd) {
       throw new OAuthError(OAuthErrorCode.InvalidToken, 'Grant has reached its maximum age.');
     }
-    if (Date.now() >= record.expiresAt) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token has expired.');
+    if (isExpired(record.expiresAt)) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token has expired.');
     if (!verifyTokenAudience(record.resource, expectedResource)) {
       throw new OAuthError(OAuthErrorCode.InvalidToken, 'Access token audience does not match this server resource.');
     }
