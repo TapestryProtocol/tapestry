@@ -30,9 +30,11 @@ This guide tells a builder how the Explorer looks and how it behaves. The first 
 
 **Where the screens are.** The design step drew 111 screens in its third round. They stand on one page of the design canvas: https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#page-round3. The canvas itself opens at https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm. A screen has a canvas name, such as R3-Concepts, and this guide links a screen by that name: https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Concepts. A link of the form https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#play-R3-Concepts plays a journey from that screen. The section "Screen inventory" links every screen.
 
+**The second picture of a graph.** "Concept headers only" has no screen on the canvas. Its screens stand on one clickable page beside this guide, [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html), with a strip of fifteen states, Light and Dark, at 1440 and 760 px (PRD D68). The page is laid out from a saved read of the owner's instance on 2026-12-19. Its entry under "Pictures" says how the picture looks, and B22 how it behaves.
+
 **The version engineering keeps.** The owner reviewed round 3 on 2026-12-11 (PRD D57). Engineering keeps version 1796823049-08f2 of the canvas, the version round 3 was saved as on 2026-12-09. The folder [tapestry-explorer-wireframes](./tapestry-explorer-wireframes/README.md) beside this guide holds that version's 111 screens and the canvas's layout file, unchanged. Twelve screens are behind this guide and the words file, and each says so on its line in "Screen inventory": eleven draw the old words of RL2, and R3-WordNoConcept draws a reading that PRD D53 replaced. Where a screen and this guide differ, this guide binds.
 
-**Where the words are.** The words file of this guide stands beside it and holds the exact words of every label, sentence and accessible name. Each stands under a string id: letters and a number, such as X124 or TL1. The strings L1 to L25 give words to pieces and states that had none, and they are words of the Explorer like every other string. This guide cites a string by its id and quotes it where a builder needs the words at hand. Where a quoted string and the words file differ, the words file binds.
+**Where the words are.** The words file of this guide stands beside it and holds the exact words of every label, sentence and accessible name. Each stands under a string id: letters and a number, such as X124 or TL1. The strings L1 to L30 give words to pieces and states that had none, and they are words of the Explorer like every other string. This guide cites a string by its id and quotes it where a builder needs the words at hand. Where a quoted string and the words file differ, the words file binds.
 
 **Handles.** The later sections define the page types P1 to P15 and the behaviors B1 to B35. Each behavior stands once, in full, under its number, and a builder builds from these. The entries below cite them by those handles. The section "Visual identity" defines the visual decisions V1 to V25.
 
@@ -164,7 +166,7 @@ One accent serves every control. Success and error are the only other colors. Th
 | The accent, `--text-link` | `#7237ff` | `#a78bfa` | Every link and text button, the edge of an outlined control, the selected outline and the focus outline. |
 | The accent as a fill, `--brand-primary` | `#7237ff` | `#7237ff` | The fill of the one filled button of a page, with a white label. |
 | Hairline, `--border-hairline` | `#d6d9db` | `#2a3441` | The edge of a card, the line between table rows, the edge of a square tag. Decoration only. |
-| Selection tint, `--tone-brand-bg` with the edge `--tone-brand-border` | `#eef2ff` and `#c7d2fe` | 10% and 25% of `rgb(99 102 241)` | The selected row of a table, the row in view in the list panel, the marked search result, the kind a reader points at in the graph picker. Always on a card. |
+| Selection tint, `--tone-brand-bg` with the edge `--tone-brand-border` | `#eef2ff` and `#c7d2fe` | 10% and 25% of `rgb(99 102 241)` | The selected row of a table, the row in view in the list panel, the marked search result, the kind a reader points at in the graph picker, and in the picture "Concept headers only" the cards that a selected count stands for. Always on a card. |
 | Success, `--tone-emerald-bg`, `--tone-emerald-text`, `--tone-emerald-border` | `#ecfdf5`, `#047857`, `#a7f3d0` | 10% of `rgb(16 185 129)`, `#6ee7b7`, 25% of the same | The Passes pill, and nothing else. |
 | Error, `--tone-red-text`, `--tone-red-bg`, `--tone-red-border` | `#b91c1c`, `#fef2f2`, `#fecaca` | `#fca5a5`, 10% of `rgb(239 68 68)`, 25% of the same | The Fails pill and the failure panel, and nothing else. |
 | Warning | none | none | The first version uses no warning color. |
@@ -1045,29 +1047,29 @@ A picture is one box of a fixed size in px, the host, with every element placed 
 
 - **A node is a card with its name and its role.** No shape carries meaning alone.
 - **A line is a chain of straight segments.** Each segment runs across or down through a gap. No line is diagonal, no line curves, and no line crosses a card.
-- **Solid and dashed mean two things.** A solid line with a filled head is a relationship that the graph holds, with its type in `mono` beside it. A dashed line with no head is a join between two concepts.
+- **Solid and dashed mean two things.** A solid line with a filled head is a relationship that the graph holds, with its type in `mono` beside it. A dashed line with no head is a join between two concepts. The picture "Concept headers only" is the one exception: there solid, dotted and dashed name its three kinds of line, and every line carries a head (see its entry).
 - **Gaps are wide enough to read.** A gap is 48 px or wider. It is 96 px where a line runs. Where a label stands, it is the width of the label plus 16 px.
 - **The order inside the host is fixed:** every line, then every node card, then every line label, then every own-concept button, then every line target.
 - **A picture always stands on a card,** and it holds no motion.
 
-Four pieces build any picture: the node card, the line, the line label and the line target. The own-concept button belongs to the picture of a graph. Four layouts place them: the picture of a graph, the tree, the main picture of a concept, and Fit all.
+Four pieces build any picture: the node card, the line, the line label and the line target. The own-concept button belongs to the picture of a graph, and the count on a card to the picture "Concept headers only". Five layouts place them: the picture of a graph, the tree, the main picture of a concept, Fit all, and "Concept headers only".
 
 #### Picture card
 
 - **Source:** hand-built from tokens, with the values of the design system's Card.
 - **Screen:** [R3-PhysicsPicture](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-PhysicsPicture), and [R3-DarkPhysicsPicture](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DarkPhysicsPicture) in Dark.
 - **Visual:** The card holds four things, top to bottom.
-  1. **The head:** the title in the class `h4`. On the whole graph the line X185 stands under it. On a concept's page a row of three choice links stands under it: "Main", "Property tree" and "Set tree" (X179).
+  1. **The head:** the title in the class `h4`. On a graph's picture two choice links stand under it, "Concepts with their supersets" and "Concept headers only" (X248), as text links 44 px high, the one in view plain and semibold. Under them stands the line of the picture in view: X185 on the whole graph in "Concepts with their supersets", X249 in "Concept headers only". On a concept's page a row of three choice links stands under the title: "Main", "Property tree" and "Set tree" (X179).
   2. **The filter row:** a filter box that filters by name. A concept's pictures have no filter row.
-  3. **The scroll box:** a named region that takes focus, with the host inside it. Its name says which picture it holds: "Picture of {name}" (L8). Its padding is `--space-4` at 1440 px and `--space-10` at 760 px. For the whole graph at reading size the box is 640 px high and no higher, and it scrolls. Every other picture shows whole.
+  3. **The scroll box:** a named region that takes focus, with the host inside it. Its name says which picture it holds: "Picture of {name}" (L8). Its padding is `--space-4` at 1440 px and `--space-10` at 760 px. For the whole graph at reading size the box is 640 px high and no higher, and it scrolls. Every other picture shows whole. In "Concept headers only" a picture wider than the box scrolls sideways (its entry).
   4. **The foot**, which holds five things in this order:
-     - the legend, a list with a sample of a solid line and of a dashed line (X182). The sample lines take `--text-muted`;
+     - the legend, a list with a sample of a solid line and of a dashed line (X182). The sample lines take `--text-muted`. In "Concept headers only" the legend holds a sample of each of its three lines with a head, then one more item (X250);
      - the sentence on moving, zooming and selecting (X181);
      - the text buttons "Zoom in", "Zoom out", "Fit all" and "Reading size" (X180);
-     - on a graph's picture, the heading "Relationship types" (L9) and the relationship types as choice buttons in `mono` (X186);
-     - the line that names the table with the same content (X188).
+     - on a graph's picture, the heading "Relationship types" (L9) and the relationship types as choice buttons in `mono` (X186, or X251 in "Concept headers only");
+     - the line that names the table with the same content (X188, or X263 in "Concept headers only").
 - **Behavior:** Selecting a node or a line opens the preview panel on it (B14). Tab moves through the nodes in name order and then through the lines. Scroll zooms only after the picture has focus. Before that the page scrolls. Of "Fit all" and "Reading size", the one in use is plain text in `--text-body` and tells assistive technology that it is current. The other is a text button. On the canvas it is a link to the screen that draws the other state.
-- **Empty / loading / error:** While the Explorer reads, the head stays. The caption (X189) stands over three bars, each 312 by 16 px, in the place of the filter row, the scroll box and the foot. After a failure the failure panel stands in the card under the head (X45). With nothing to draw, the nothing-to-show block stands under the head with its link. A tapestry that lists no concept reads X190. A Property tree with only a primary property reads X120, with "Open Properties".
+- **Empty / loading / error:** While the Explorer reads, the head stays. The caption (X189) stands over three bars, each 312 by 16 px, in the place of the filter row, the scroll box and the foot. After a failure the failure panel stands in the card under the head (X45, or X262 in "Concept headers only"). With nothing to draw, the nothing-to-show block stands under the head with its link. A tapestry that lists no concept reads X190. A Property tree with only a primary property reads X120, with "Open Properties".
 
 #### Node card
 
@@ -1089,7 +1091,7 @@ Four pieces build any picture: the node card, the line, the line label and the l
   5. A line takes `--text-muted`, and a selected line takes `--text-link`. On the design canvas the four values stand as literals: `#66707f` in Light and `#a1a1aa` in Dark, and `#7237ff` and `#a78bfa` for a selected line. These literals are a limit of the design canvas. See "Gaps in the design system".
   6. Each line has one accessible name, on its last segment. The name says what the line joins and by which relationship, in the words of the cards. A solid line takes the RT sentence of its type, with the names filled and no bold. No picture of the first version draws a solid line whose type has no RT sentence. A dashed line reads "{a} and {b} are joined through a property or a set." (L10). Every other segment hides from assistive technology. A tree is the one exception: its trunk hides, and each child's own segment carries the name, whichever end the head is on.
   7. Lines may cross at right angles. No segment lies on another, except where lines share the stub into one edge of a card. No segment touches a card except at its own two ends. No segment passes under a label, an own-concept button or a line target.
-- **Behavior:** A line is a drawing. A reader cannot press it. Its line target makes it selectable. One dashed line stands for every property and every set that joins the same two concepts, and its preview lists each.
+- **Behavior:** A line is a drawing. A reader cannot press it. Its line target makes it selectable. One dashed line stands for every property and every set that joins the same two concepts, and its preview lists each. The picture "Concept headers only" keeps rules 1 and 2, keeps rules 5 and 7 with the exceptions its entry names, and changes the others.
 - **Empty / loading / error:** None.
 
 #### Line label
@@ -1112,9 +1114,17 @@ Four pieces build any picture: the node card, the line, the line label and the l
 
 - **Source:** hand-built from tokens.
 - **Screen:** [R3-GrokBotPropertyTree](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-GrokBotPropertyTree) shows a relationship selected.
-- **Visual:** A clear control, 44 px high, with the accessible name of its line and no words. On a line with a label of its own, the target lies over the label, with the label's left edge and width. On a line with no label, the target is 44 by 44 px. It is centered on the middle of the line's main segment, the one that runs farther than the others. Where it would touch a card, a label, another target or another line, it moves along that segment in steps of 48 px, first toward the segment's start and then toward its end. A segment starts at the end that the line reaches first. In a tree the target of a child's line lies on the segment that enters the child, and the shared trunk has none. The target comes last in the host.
+- **Visual:** A clear control, 44 px high, with the accessible name of its line and no words. On a line with a label of its own, the target lies over the label, with the label's left edge and width. On a line with no label, the target is 44 by 44 px. It is centered on the middle of the line's main segment, the one that runs farther than the others. Where it would touch a card, a label, another target or another line, it moves along that segment in steps of 48 px, first toward the segment's start and then toward its end. A segment starts at the end that the line reaches first. In a tree the target of a child's line lies on the segment that enters the child, and the shared trunk has none. The target comes last in the host. The picture "Concept headers only" places its targets by a rule of its own (its entry).
 - **Behavior:** A reader selects a line through its target, and Tab reaches each target after the nodes. Selecting opens the preview panel on the line.
 - **Empty / loading / error:** None.
+
+#### Count on a card
+
+- **Source:** hand-built from tokens. It belongs to the picture "Concept headers only".
+- **Screen:** [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html), state 1 (two counts), state 4 (word's count selected) and state 5 (a card's own-line button selected).
+- **Visual:** Under the role caption of a node card, one row for each count the card carries. A count is a text button in `body-small`, 36 px high, in `--text-link`: X252 for lines that leave the card's concept, X253 for lines that arrive at it. Under a count that names what it leaves out stands one line in `caption` and `--text-muted`: X254 or X256 when 5 or fewer concepts in view are left out, or X255 or X257 when none is. The names may run to two lines, so that line takes 32 px. A count with more than 5 concepts left out has no such line. Leaving counts come first, then arriving ones, each in the order SUBSUMES, HAS_INSTANCE, PROVIDES_VALUES_FOR. A card whose concept provides values for itself carries the text button X184 under them, as in the picture of a graph, and a card whose concept has itself as an instance carries the text button X258. Each is in `caption`, 36 px high. The card grows by each row it holds, and the rest of the card is as the node card entry says.
+- **Behavior:** A count is a toggle button. Its accessible name is the card's concept and then its words (L27). Selecting it gives the cards it stands for the selection tint, `--tone-brand-bg` with the edge `--tone-brand-border`, mutes every other card but its own, and opens the preview panel on the count (B14). The pressed count turns semibold in `--text-body`. X258 and X184 are toggle buttons too, with the accessible names L28 and L24. Selecting one opens the preview panel on the relationships behind it. When a reader unpresses a kind in the foot, that kind's counts, the lines of names under them and its own-line buttons hide, and the card keeps its size and its place.
+- **Empty / loading / error:** None of its own. The picture card holds the states.
 
 #### Picture of a graph
 
@@ -1163,9 +1173,29 @@ Four pieces build any picture: the node card, the line, the line label and the l
   | The filter matches it | `--text-link` | none |
   | Selected | `--text-link` | 2 px `--text-body` |
 
-  The colors are tokens, so the plot follows Dark with no literal. The three looks differ in lightness. The name of the selected concept stands in a band of 24 px under its mark. The plot draws no line, and its marks are no controls. It has one accessible name that says what it shows: "All {n} concepts of {name}, drawn small" (L11).
-- **Behavior:** Fit all is the second state of the whole graph's picture. "Fit all" and "Reading size" switch between the two. The picture opens at reading size. The owner confirmed that call on 2026-12-11 (call 48).
+  The colors are tokens, so the plot follows Dark with no literal. The three looks differ in lightness. The name of the selected concept stands in a band of 24 px under its mark. The plot draws no line, and its marks are no controls. It has one accessible name that says what it shows: "All {n} concepts of {name}, drawn small" (L11). The picture "Concept headers only" has a Fit all of its own, which draws its lines (its entry, PRD D72).
+- **Behavior:** Fit all is the second state of the whole graph's picture "Concepts with their supersets". "Fit all" and "Reading size" switch between the two. The picture opens at reading size. The owner confirmed that call on 2026-12-11 (call 48).
 - **Empty / loading / error:** None of its own. The picture card holds the states.
+
+#### Concept headers only
+
+- **Source:** hand-built from tokens. It is a layout of the node card, the line, the line target and the count on a card. It draws no line label.
+- **Screen:** [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html): the whole graph at reading size in states 1 to 5, at Fit all in states 6 and 7, filtered in state 8, with a kind hidden in state 9, the tapestries bot team and physics in states 10 and 11, and a tapestry with no line at all in state 12, a sample. Each state has Light and Dark, and 1440 and 760 px.
+- **Visual:**
+  - **Cards.** One node card for each concept header in the graph in view, with its role "concept header" (X183). The picture draws no superset, set, property or element. A card is 72 px high, and more with each row of counts and buttons it holds (Count on a card). A card's top stands on its row's top.
+  - **Three kinds of line.** Each line joins two cards and runs from the concept that does it to the other. The kind shows in the dash and the direction, never in color alone (PRD D70). SUBSUMES is solid. HAS_INSTANCE is dotted, dashes of 2 px with gaps of 4 px. PROVIDES_VALUES_FOR is dashed, dashes of 6 px with gaps of 6 px. Every line carries a filled head on its last segment, which points at the concept the line runs to and is never dashed. Its tip stops 1 px short of that card. Every line takes `--text-muted` at 2 px. Lines rules 1 and 2 hold as they stand. Rule 5 holds, and while a concept is selected the lines it does not light take `--border-hairline`. Rule 7 holds, except that a line target may lie over another line where the lanes leave no room (the line target, under Behavior).
+  - **Where a line meets a card.** SUBSUMES and HAS_INSTANCE run down, from the bottom edge of the card above to the top edge of the card below. SUBSUMES leaves and enters at a third of the card's width from its left edge, and HAS_INSTANCE at two thirds. PROVIDES_VALUES_FOR runs sideways, from the middle of a side edge to the middle of the side edge of the other card that faces it. Where the two cards stand in one column, it runs from the right edge of one to the right edge of the other, through the gutter on their right. Lines of one kind that leave one card share one trunk until they part, and so do lines of one kind that arrive at one card. On a side edge that carries PROVIDES_VALUES_FOR lines running both ways, a line that runs right there meets the edge at a third of the card's height, and a line that runs left there at two thirds, so that no stub lies on another. So where two such lines join the same two cards, one each way, the line from the card on the left stands at the upper third at both ends and the other at the lower third (PRD D77).
+  - **Groups.** Cards that the picture's lines join, directly or through other cards, form a group, and each group is laid out on its own. Here and in the families only the lines the picture draws count: a line that a count folds counts for neither. The group that holds a count stands first, then the others from the largest down, and two of a size in the name order of their first concept. Groups fill rows from the left, each row no wider than the widest group, with 48 px between two groups beyond the gutters at their edges.
+  - **Families inside a group.** A card hangs under one parent: the first concept, in name order, that subsumes it by a line the picture draws, or else the first that has it as an instance by one. A family is a parent with every card that hangs under it, drawn as a tree: a card stands centered over its children, which stand in a row under it in name order. A family that provides values for another stands to its left, as does a family with a card that another family's card hangs under through any vertical line. Where those rules make a loop, as when two families provide values for each other, the picture drops the order that closes it and keeps the order of the rest, and every line that runs against the kept order runs right to left. Families with the same place stand one under another, the one holding a count first, then the larger. Every card stands below each concept that subsumes it or has it as an instance by a line the picture draws.
+  - **Gutters and lanes.** Cards stand in columns and rows of cells. Lines run in the gutters between them, in lanes 16 px apart, and turn only at right angles. A gutter is 96 px wide or high, or 16 px for each lane it holds plus 16 px where that is more. The gutters at a group's edges are 48 px. In a gutter, a line's lanes fill from the side of the card it turns into. Where a line leaves a card's side and another arrives at the facing card's side at the same height, the leaving line takes the lane nearer its own card, so that the two never share a stub.
+  - **The band.** Cards with no line of their own once the counts fold stand last, in a band under the groups, in name order, 48 px apart, five to a row, or one row of all of them when there are fewer (PRD D77). A hairline rule spans the picture 48 px under the groups when the picture draws any line. The band's heading X259 stands 16 px under the rule in `body-small` semibold, and the caption X260 under it in `caption` and `--text-muted` when a count folds any lines. The cards start 72 px under the rule.
+  - **Size.** The host is as wide as its widest row of groups, and never narrower than the band: 48 px and then 360 px for each card in its widest row, which makes 1848 px with five. On the owner's instance on 2026-12-19 the whole graph was 5304 by 3856 px, and the box scrolls both ways. A tapestry's picture has no height limit, as the picture card says, and scrolls sideways only where it is wider than the box. On 2026-12-19 the tapestry bot team was 1224 by 456 px, and the tapestry physics 816 by 444 px.
+- **Behavior:** B22 gives how the picture behaves.
+  - **Selecting a concept** lights its lines: each turns `--text-link` at 3 px and lies over the rest, and every other line turns `--border-hairline`. Every card that no lit line joins draws its name in `--text-muted`. Selecting a line lights that line alone, and its two cards stay as they are. A count lights nothing and tints the cards it stands for (Count on a card).
+  - **The line target** of each line is 44 by 44 px, as the line target entry says, with its center on a segment of its line. The lines take their places in the order Tab reaches them (B22). A target tries the line's segments from the longest down, and its first and last segments only after the others where the line has three or more, so a line of one segment carries its target on that segment. On each segment it starts at the middle and moves toward the segment's start and then toward its end, in steps of 48 px. Where no segment gives it a place in steps of 48 px, it tries them all again, in the same order, in steps of 4 px. The first place that touches no card, no other target and no other line wins; failing that, the first that touches no card and no other target. Lanes stand 16 px apart, so in a busy gutter a target lies over the lines beside its own. Where no place is left, an earlier target in its way moves to its next place that leaves room. Its accessible name is L26.
+  - **Fit all** shows the same layout, scaled down to the width of the box and never above its own size. Every card is a mark of its own size and place, with the three looks of the Fit all entry, and every line shows, 1 px wide, with no head. A lit line is 2 px in `--text-link`. The name of the selected concept stands in a band of 24 px under its mark, in `caption` size. The plot is one image, its marks and lines are no controls, and its accessible name is L29 (PRD D72).
+  - **With no line at all**, the band holds every card and its heading reads X261 in the place of X259, with no rule over it (PRD D74).
+- **Empty / loading / error:** None of its own. The picture card holds the states, with X262 for a failure.
 
 ### The four reused parts
 
@@ -1220,7 +1250,7 @@ A builder makes each of these four parts once, and every page that needs one mou
   4. "Open", the link twin of the filled button. It is the one filled control of the page.
 
   A preview that lists several relationships gives each one a row with its sentence and a link 44 px high. The panel holds no table, no picture, no JSON viewer, no second filled control and no tabs. At 760 px it floats over the page at the right, as the list panel does at the left.
-- **Behavior:** B14 gives the panel and what a preview holds for each kind of thing. The panel opens from "Preview" on a row, or when a reader selects a node or a line in a picture. "Open" leads to the page of the thing (X194). The preview of a dashed join has "Close" and no "Open", and each of its rows links to the page of one relationship. That link reads the property's name, as in "project". The panel closes on any move to another page.
+- **Behavior:** B14 gives the panel and what a preview holds for each kind of thing. The panel opens from "Preview" on a row, or when a reader selects a node or a line in a picture. "Open" leads to the page of the thing (X194). The preview of a dashed join has "Close" and no "Open", and each of its rows links to the page of one relationship. That link reads the property's name, as in "project". In "Concept headers only" the preview of a line, of a count and of an own-line button also has "Close" and no "Open". A line's rows each link to one relationship's page, and the link reads the type as stored, in `mono`, with the accessible name L30. The panel closes on any move to another page.
 - **Empty / loading / error:** While the Explorer reads, "Close" stays and the caption (X195) stands over three bars: 160, 286 and 240 px wide, each 16 px high. After a failure the failure panel stands under "Close" with X43 and "Try again". The panel has no empty state.
 
 #### Graph picker
@@ -1463,7 +1493,11 @@ Both panels are closed on an address opened fresh, and neither is part of the ad
 | a placeholder | "Stands for" |
 | a pair selected in a graph's picture | the same as a concept |
 | a dashed line selected in a graph's picture | each relationship behind the line, one row each: its plain sentence and a link to its page. Inside a tapestry each row adds one line of X187 |
-| the button "Takes values from itself" (X184), selected | each property, one row each, with its plain sentence |
+| the button "Takes values from itself" (X184), selected | each property, one row each, with its plain sentence. In "Concept headers only" the button's accessible name L24 is the title, and each property is a link |
+| a concept selected in "Concept headers only" | the same as a concept, then the block "Its lines in this picture" (X265): a label for each kind of line the concept has, leaving and arriving, with the names of the concepts at the other end, each a link. Where a count folds that kind, X267 stands in the place of the names. With no line, X266 |
+| a line selected in "Concept headers only" | the title X264, the line's plain sentence (RT14 to RT17), then "Behind this line" (X268): each relationship that makes the line, one row each, with its type as a link and its plain sentence (RT1 to RT4). For SUBSUMES that is each IS_A_SUPERSET_OF on the route, for HAS_INSTANCE the route and its HAS_ELEMENT, for PROVIDES_VALUES_FOR each ENUMERATES. Where several routes make one line, each shows |
+| a count selected in "Concept headers only" | the count's accessible name L27 as the title, the line of names under it where the card shows one, then every concept the count stands for, in name order, one row each, as a link |
+| the button "Has itself as an instance" (X258), selected | the button's accessible name L28 as the title, then each HAS_ELEMENT that makes the line, one row each: its type as a link, named by L30, and its plain sentence (RT4) |
 
 No screen draws the description of the tapestry test ontology in a preview. The stored text is a test string.
 
@@ -1533,6 +1567,8 @@ The sheet R3-Addresses shows each form as one line in mono with the state it ope
 | Advanced | home.tapestry.example/explorer/node/{tapestryKey}?advanced=stored | a word's Stored JSON |
 | a relationship | home.tapestry.example/explorer/relationship/{TYPE}/{tapestryKey}/{tapestryKey} | a relationship's page |
 | the results page in a tapestry | home.tapestry.example/explorer/search?graph={tapestryKey}&q=random+walk | results for “random walk” inside a tapestry |
+
+A graph's Picture tab carries which of its two pictures is in view, as a concept's tab "Pictures" does. "Concept headers only" adds `picture=headers` to the tab's address, and an address with no picture opens "Concepts with their supersets". The sheet R3-Addresses draws no line for it.
 
 ### The trail
 
@@ -1668,7 +1704,7 @@ Screens: R3-AdvancedNeo4j, R3-AdvancedTagNode, R3-StoredToday, R3-StoredBuiltGon
 - No motion. State changes are instant.
 - No one-key shortcut exists. Every action has a visible control.
 - Esc closes a floating thing: a hint, the picker, the search panel, the account menu, the terms panel, the open menu of the switch.
-- The order of focus follows the reading order. In a picture Tab moves through the nodes in name order, then through the lines.
+- The order of focus follows the reading order. In a picture Tab moves through the nodes in name order, then through the lines. In "Concept headers only" a card's counts and own-line buttons follow its name, and the lines follow the cards in the order B22 gives.
 - The browser's Back and Forward follow B24.
 
 ## Page types
@@ -1776,7 +1812,7 @@ Screens: R3-Nodes, R3-NodesLabels.
 
 ### P3 · The whole graph, Picture
 
-Top to bottom: the same head and tabs as P1. Then one card: the line "Select a concept to see its lines to other concepts." (X185), the filter box, the picture, and the picture's foot.
+Top to bottom: the same head and tabs as P1. Then one card: the choice links "Concepts with their supersets" and "Concept headers only" (X248), the line of the picture in view, "Select a concept to see its lines to other concepts." (X185) or "Every line shows. Select a concept to pick out its lines." (X249), the filter box, the picture, and the picture's foot.
 
 **B22 · Pictures.**
 
@@ -1795,7 +1831,7 @@ The picture of a graph:
 - A solid line is a relationship the graph holds: IS_THE_CONCEPT_FOR inside each pair, and IS_A_SUPERSET_OF between two supersets that the picture draws.
 - A dashed line is a join between two concepts: a property of one takes its values from the other, or a set of one sits inside a set of the other. The picture draws a dashed line only where no solid line already joins the two pairs. One dashed line stands for every property and set that joins the same two concepts, and its preview lists each.
 - A property that takes its values from its own concept draws no line. Neither does a set inside another set of the same concept. The pair carries the text button "Takes values from itself · {n} properties" (X184) under the header, and selecting it lists each property in the preview. The button's accessible name is its words and then the header's concept (L24).
-- A concept header with no superset stands alone. Its preview reads "No superset in this graph". The whole graph holds 92 pairs and 6 lone headers.
+- A concept header with no superset stands alone. Its preview reads "No superset in this graph". On the owner's instance on 2026-12-08 the whole graph held 92 pairs and 6 lone headers.
 - The picture draws no superset whose concept header is outside the graph in view.
 - The picture of the whole graph has two states. At reading size the pairs stand in rows of five in name order, the names are readable, and the box scrolls. At "Fit all" every concept is a small mark with no name, and the pairs that match the filter and the selected pair take the accent. "Fit all" and "Reading size" switch between the two.
 - The whole graph opens at reading size. It draws a line between two pairs for the selected pair only. It always draws the line inside each pair.
@@ -1803,6 +1839,27 @@ The picture of a graph:
 - The filter box above the picture filters by name. A pair that does not match keeps its place and turns muted.
 - The foot of a graph's picture lists three relationship types as choice buttons (X186): IS_THE_CONCEPT_FOR, IS_A_SUPERSET_OF, HAS_ELEMENT. The first two open pressed. HAS_ELEMENT opens unpressed. Pressing it draws HAS_ELEMENT from a superset to a concept header directly in it. No screen draws that pressed state.
 - Real cases. The tapestry physics: three pairs; one dashed line, from physics manuscript to physics glossary entry; the button X184 on physics glossary entry and on physics manuscript; physics stub joined to nothing. The tapestry bot team: six pairs; nine dashed lines; the button X184 on grok bot, memory fact and ruling.
+
+The picture "Concept headers only" (PRD D63 to D67, and the design round's answers D68 to D77):
+
+- It is the second picture of a graph's tab "Picture", the whole graph's and a tapestry's alike. The choice links X248 switch between the two pictures, and each picture has its own address (B24). The tab opens on "Concepts with their supersets", the picture above, unchanged. The two pictures share the filter box, the zoom buttons, the foot's order and the preview panel.
+- It draws one card for each concept header in the graph in view, from every author, and lines of three kinds between them: SUBSUMES, HAS_INSTANCE and PROVIDES_VALUES_FOR. The Explorer works out every line from the graph when the picture opens, and reads no stored relationship of these three types (PRD D63).
+  - A SUBSUMES from A to B: A's superset sits above B's through IS_A_SUPERSET_OF, and no other concept's superset lies between them on at least one route.
+  - A HAS_INSTANCE from A to B: B's concept header is an element, through HAS_ELEMENT, of A's superset or of a set under it, and no other concept's superset lies between them on at least one route.
+  - A PROVIDES_VALUES_FOR from A to B: A's superset ENUMERATES a property in B's property tree, or B's JSON Schema node. It has no rule of nearest.
+  - Inside a tapestry, "another concept" means one of the tapestry's own concepts (PRD D66). A concept that the tapestry does not hold does not count as lying between two that it holds.
+- Every line shows at once. The legend says what each kind means in words (X250), and a kind never rests on color alone (PRD D70).
+- A concept that provides values for itself draws no line, and its card carries "Takes values from itself · {n} properties" (X184). A concept that has itself as an instance carries "Has itself as an instance" (X258). On the owner's instance on 2026-12-19 concept header has itself as an instance, and seven concepts provide values for themselves.
+- **Hubs fold** (PRD D65 and D71). The lines of one kind that leave one concept fold into a count on its card when they reach more than a quarter of the concepts in view and at least 10. So do the lines of one kind that arrive at one concept. Both counts look at every line in view, and a line that either end folds is not drawn. A folded count reads X252 or X253. Under it the card names the concepts in view that the count leaves out, when there are 5 or fewer (PRD D73): for SUBSUMES leaving a concept, those not under it at any depth; for SUBSUMES arriving, those not over it at any depth; for the other kinds, those with no such line. On the owner's instance word's card reads "subsumes 61 concepts" and "Not under word: graperank, ruling, web of trust", and concept header's reads "has 91 concepts as instances" and "Every other concept here is an instance of concept header." No arriving count occurs there.
+- The 28 concepts on the owner's instance that have no line of their own once the counts fold stand in the band at the foot, under X259 and X260.
+- Selecting a concept lights its lines and fades the rest, mutes the cards no lit line joins, and opens the preview on the concept. Selecting a line opens the preview on the relationships behind it. Selecting a count tints the cards it stands for and opens its preview. B14 gives what each preview holds.
+- The foot lists the three kinds as choice buttons (X251), all pressed as the picture opens. Unpressing one hides that kind's lines, its counts and its own-line buttons, and every card keeps its place.
+- The filter box mutes the cards that do not match and keeps every card in its place, as in the other picture.
+- "Fit all" keeps the lines (PRD D72). "Fit all" and "Reading size" switch between the two states, and the picture opens at reading size.
+- Tab moves through the cards in name order: a card's name, then its counts, then its own-line buttons. Then it moves through the lines, ordered by the name of the concept each runs from, then by kind, SUBSUMES, HAS_INSTANCE, PROVIDES_VALUES_FOR, then by the name of the concept it runs to.
+- Its states are those of every picture (B34): X189 while it reads, X262 when it fails, X190 for a tapestry that lists no concept. With concepts and no line at all, every card stands under X261 (PRD D74).
+- Reading: the reads start from the concept headers and never scan the whole graph. On a graph with millions of elements the HAS_INSTANCE read starts from the HAS_ELEMENT that arrives at each concept header. The whole picture answers within the 2 seconds of PRD D60 on a graph of staging's size, measured before review.
+- Real cases on 2026-12-19. The whole graph: 92 cards, 27 SUBSUMES, 9 HAS_INSTANCE and 48 PROVIDES_VALUES_FOR drawn between two different concepts, 84 lines, two counts and 28 cards in the band. The tapestry bot team: six cards, nine PROVIDES_VALUES_FOR lines, and X184 on grok bot, memory fact and ruling. The tapestry physics: three cards, two PROVIDES_VALUES_FOR lines, one each way between physics glossary entry and physics manuscript, at the upper and lower thirds of their facing edges, X184 on both, and physics stub alone in the band.
 
 The three pictures of a concept (X179):
 
@@ -1812,7 +1869,7 @@ The three pictures of a concept (X179):
 - **Set tree:** the superset and every set under it, joined by IS_A_SUPERSET_OF. A set inside several sets has a line to each.
 - Where one line splits to several children, the reader selects a relationship by the segment that enters the child. The shared segment is no control.
 
-Screens: R3-GraphPicture, R3-GraphPictureAll and R3-LoadingPicture for the whole graph. R3-PhysicsPicture, R3-BotTeamPicture and R3-DarkPhysicsPicture for a tapestry. R3-DogPictureMain, R3-GrokBotPropertyTree and R3-CustomNipSetTree for the three pictures of a concept.
+Screens: R3-GraphPicture, R3-GraphPictureAll and R3-LoadingPicture for the whole graph. R3-PhysicsPicture, R3-BotTeamPicture and R3-DarkPhysicsPicture for a tapestry. R3-DogPictureMain, R3-GrokBotPropertyTree and R3-CustomNipSetTree for the three pictures of a concept. [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html) for "Concept headers only", in fifteen states.
 
 ### P4 · A tapestry as the graph in view
 
@@ -2315,6 +2372,28 @@ Each screen carries its canvas name. The purpose line says what the screen shows
 | R3-States | A sheet: a control at rest, pointed at and focused, then a table, a card and a panel while reading, after a failed read and with nothing to show. | [R3-States](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-States) |
 | R3-Addresses | A sheet: each form of address as one line with the state it opens. The host and the key are samples. | [R3-Addresses](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Addresses) |
 
+### Beside the canvas · the picture "Concept headers only" (1 page, 15 states)
+
+One clickable page beside this guide, [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html), holds the screens of the second picture (PRD D68). A strip at its top picks a state, Light or Dark, and 1440 or 760 px. The strip is no part of the Explorer. Each state shows the whole page: the frame, the tabs and the picture card.
+
+| State | Purpose |
+|---|---|
+| 1 The whole graph | The whole graph at reading size: the two counts on word and concept header, the groups, and the band of 28 cards. |
+| 2 dog breed selected | dog breed's lines lit, the cards it is not joined to muted, and its preview open. |
+| 3 A line selected | The PROVIDES_VALUES_FOR from dog breed to dog selected, with its preview: X264, RT17 and its one ENUMERATES. |
+| 4 word's count selected | The 61 cards that word's count stands for, tinted, and the count's preview. |
+| 5 Takes values from itself | grok bot's button X184 selected, with the property behind it. |
+| 6 Fit all | The whole graph at Fit all, every line kept. |
+| 7 Fit all, physics document selected | Fit all with physics document's lines lit and its name under its mark. |
+| 8 Filter "phys" | The cards that do not match "phys" muted, every card in its place. |
+| 9 Values lines hidden | PROVIDES_VALUES_FOR unpressed in the foot: its lines and own-line buttons hidden. |
+| 10 Tapestry: bot team | The tapestry bot team: six cards, nine lines. |
+| 11 Tapestry: physics | The tapestry physics: three cards, two lines. |
+| 12 No line at all (sample) | A sample tapestry of three concepts that no line joins, under X261. |
+| 13 Drawing | The picture while it reads. |
+| 14 Could not draw | The picture's failure, X262. |
+| 15 The other picture | "Concepts with their supersets" chosen. The page draws no screen of it and points to R3-GraphPicture. |
+
 ## Journeys
 
 Six journeys run through the screens. On the canvas a control that leads to the next screen of a journey is a link, so a reviewer can walk each journey by pressing the control the reader would press. A play link opens the canvas on the journey's first screen.
@@ -2453,7 +2532,7 @@ Dark draws the same states with the same words.
 | the search panel and the results page | "Searching {graph}…" (X57) over three skeleton rows. Earlier results stay until new ones arrive | "The Explorer could not run the search. The graph did not answer." (X42), with "Try again". The typed words stay | "Nothing in {graph} matches “{term}”. Search looks in names, descriptions and field values." (X58). Inside a tapestry the link "Search the whole graph" (X59) follows |
 | the list panel | skeleton rows under "Reading the rows of {table}…" (X195) | X43 with "Try again". The close control stays | "No row matches “{text}”." (X193), with "Clear the filter" |
 | the preview panel | a skeleton of the summary under "Reading {name}…" (X195). "Close" stays | X43 with "Try again" and "Close" | not possible |
-| a picture | a skeleton under "Drawing the picture of {name}…" (X189) | "The Explorer could not draw this picture. {table} holds the same content." (X45), with the link "Open {table}" | X120 with "Open Properties", for a property tree with one node. "Nothing to draw. This tapestry lists no concept." (X190) |
+| a picture | a skeleton under "Drawing the picture of {name}…" (X189) | "The Explorer could not draw this picture. {table} holds the same content." (X45), with the link "Open {table}". In "Concept headers only": X262, with the link "Open Concepts" | X120 with "Open Properties", for a property tree with one node. "Nothing to draw. This tapestry lists no concept." (X190). In "Concept headers only", concepts with no line at all stand under X261 |
 | the cards of a concept's overview | skeleton lines under the card's title | X43 in the card, with "Try again" | the sentence X97 in "Under which concepts". "No tapestry lists this concept." (X98) |
 | a word's Relationships tables | as a table | as a table | "Apart from its tag nodes, no relationship starts or ends at this word." (X141). With rows in one table only, the other table's card reads "No relationship starts at this word." or "No relationship ends at this word." (L21) |
 | a set's elements, and a property's values | as a table | as a table | X109 for a set. X152 for a property |
@@ -2485,7 +2564,7 @@ The canvas does not draw every state of every part. Where the table below reads 
 | the search panel and the results page | no screen | no screen | R3-SearchNothing |
 | the list panel | R3-States | R3-States | R3-States |
 | the preview panel | no screen | no screen | not possible |
-| a picture | R3-LoadingPicture | no screen | no screen |
+| a picture | R3-LoadingPicture. For "Concept headers only", state 13 of its page | no screen. For "Concept headers only", state 14 of its page | no screen. For "Concept headers only", state 12 of its page draws X261 on a sample tapestry |
 | the cards of a concept's overview | R3-States | R3-States | R3-Dog, R3-CustomNip, R3-LongDescription, R3-DarkDog, R3-States |
 | a word's Relationships tables | no screen | no screen | R3-RoverRelationships, for one empty table. No screen draws X141 |
 | a set's elements, and a property's values | no screen | no screen | R3-PropertyDog |
@@ -2616,7 +2695,7 @@ A script measured each pair against the tokens of the Brainstorm design system o
 | AN10 | "Show details" in a failure | "Show details of this failure" |
 | AN11 | the account button | "Account menu" (X5) |
 
-The words file adds the strings L1 to L25. Eleven of them are accessible names. The others are titles, labels, captions, counts and empty states.
+The words file adds the strings L1 to L30. Sixteen of them are accessible names. The others are titles, labels, captions, counts and empty states.
 
 | Id | What it names |
 |---|---|
@@ -2643,8 +2722,13 @@ The words file adds the strings L1 to L25. Eleven of them are accessible names. 
 | L23 | the label of Neo4j's own id |
 | L24 | the button X184 in a picture |
 | L25 | a link to a tag node in Advanced |
+| L26 | the line target of a line in the picture "Concept headers only" |
+| L27 | a count on a card in that picture |
+| L28 | the button X258 on a card in that picture |
+| L29 | that picture's plot at "Fit all" |
+| L30 | the link of one relationship in the preview of a line of that picture |
 
-A solid line takes the RT sentence of its type, with the names filled and no bold.
+A solid line takes the RT sentence of its type, with the names filled and no bold. In the picture "Concept headers only" every line takes L26.
 
 ### Real controls
 
@@ -2664,17 +2748,18 @@ A solid line takes the RT sentence of its type, with the names filled and no bol
 
 ### Names for the lines in a picture
 
-- Every node is a card with its name and a caption for its role. No shape carries meaning alone. The legend says in words what a solid line and a dashed line mean.
+- Every node is a card with its name and a caption for its role. No shape carries meaning alone. The legend says in words what a solid line and a dashed line mean. In the picture "Concept headers only" it says what each of its three dashes means (X250).
 - Each line has one accessible name.
-- A drawn line takes no focus. So each line a reader can select carries one clear control over it: a button or a link, 44 px high, with the line's name and no visible words (V25). The control sits over the line's own label where the line has one, and at the middle of the line's longest segment where it has none.
+- A drawn line takes no focus. So each line a reader can select carries one clear control over it: a button or a link, 44 px high, with the line's name and no visible words (V25). The control sits over the line's own label where the line has one, and at the middle of the line's longest segment where it has none. In "Concept headers only" the entry of that picture places it.
 - In a tree, one trunk serves several relationships. The markup hides the trunk from assistive technology, and the trunk has no control. Each child's own segment carries the name and the control.
-- Under each picture one line names the table with the same content, with a link to it (X188). A reader who cannot use the picture has the table.
+- Under each picture one line names the table with the same content, with a link to it (X188). A reader who cannot use the picture has the table. In "Concept headers only" that line is X263, and the table is Concepts.
+- In "Concept headers only" each line, of every kind, takes the name L26: what the line says and its plain sentence. A count is a toggle button named L27, and its card's name says whose count it is.
 
 ### Focus
 
 - The focus outline is 2 px solid in the link color, 2 px off the control (V18). It passes 3:1 on every ground in Light and in Dark.
 - The design system's own focus ring is cyan. It fails 3:1 on every Light ground: 1.45:1 on a card and 1.38:1 on the page ground. This guide lists it as a gap in the design system. On the canvas the system's ring still shows on focus. The sheet R3-States draws the Explorer's outline once, as a still.
-- The order of focus follows the reading order. In a picture Tab moves through the nodes in name order, then through the lines.
+- The order of focus follows the reading order. In a picture Tab moves through the nodes in name order, then through the lines. In "Concept headers only" a card's counts and own-line buttons follow its name (B22).
 - A cut link in the trail shows its cut form at all times, and its accessible name holds the whole name. The page's main heading holds the whole name of the last step. The hint on a link by key shows on pointing and on focus.
 - Scroll zooms a picture only after the picture has focus. Before that the page scrolls.
 
@@ -2732,6 +2817,7 @@ The canvas is a set of stills. A still shows one state of one page. Nobody shoul
 - No screen draws sign-in. It is the product's existing one.
 - No screen draws a Tier 3 page. None exists in the first version.
 - No screen draws HAS_ELEMENT pressed in a picture's foot, the page of the Concepts table that holds the last three duplicate names, or a word whose two json tag nodes differ.
+- No state of the page [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html) draws a count of lines arriving at a concept (X253, X256, X257): no concept on the owner's instance had one on 2026-12-19. It looks as a count of lines that leave does.
 - No screen draws the caption X143 on a link that names a node outside the source concept. B12 gives it in words.
 - No screen draws L18 or L19. The product never shows L18, because it shows every line of a stored text. The canvas would show L18 only under a stored text too long to draw whole, and no screen holds one. L19 is the row of a concept whose sets no read gives, and every concept row on the screens has a set. In the product a row shows L19 when the Explorer's reads give no set of that concept that holds the word (B10).
 
@@ -2759,6 +2845,8 @@ Some things were out of reach of the saved reads. Each value that depends on one
 - the true first page of the Nodes table, because no saved read lists every node;
 - the count for each label inside a tapestry;
 - the Tapestry LMDB. No saved read shows it.
+
+The page of "Concept headers only" ([ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html)) draws from one more saved read, made on 2026-12-19 through the same public route: the concept headers, the three kinds of line worked out by the rules of B22, and every SUBSUMES at any depth. Its values are real but three. The tapestry "reading list" of state 12 is a declared sample, built from three real concepts to draw a graph with no line. The concepts of the tapestry bot team come from R3-BotTeamPicture, because a tapestry's own list sits in the Tapestry LMDB, which no public read reaches. The tapestry physics lists its three concepts as round 3 drew them.
 
 ### How the privacy pass changed the values
 
@@ -2924,6 +3012,8 @@ The owner has settled one point, and it stands here so that the record is whole:
 | 48 | Confirmed by the owner on 2026-12-11 (PRD D57, open question 29). The picture of the whole graph has two states. It opens at reading size: pairs in rows of five, in name order, with names. "Fit all" and "Reading size" are text buttons. On the whole graph a line between two pairs shows for the selected pair only. Inside a tapestry every line shows. | Open on "Fit all", a map of every concept with no names. Or draw every line at once. |
 | 49 | A concept that takes values from itself draws no line. The pair carries a text button. One dashed line stands for every property and set that joins the same two concepts. | Draw a line for each property, and a loop for a concept that takes values from itself. |
 | 50 | The picture draws no superset whose concept header is outside the graph in view. | Draw it, marked as outside. |
+
+The picture "Concept headers only" makes three calls of this table's kind, all after the owner's answers. Its design round put each open point to the owner on 2026-12-19, and PRD D68 to D77 record the answers. The two reviews of the write-up then found the page's line targets off their lines and stubs lying on each other, and the product team set three rules that the owner was not asked about (the entry "Concept headers only"): how a line target finds its place where the lanes leave no room; which lane a line takes where a leaving line and an arriving line meet at one height; and that the upper and lower thirds of D77 hold on any side edge that carries values lines running both ways, not only between two cards that provide values for each other. Each keeps a rule the owner approved working, and none changes a look the owner chose. Shown the three, the owner let them stand on 2026-12-19, choosing "They stand (Recommended)" over "Ask me each". Two things the page drew before the owner was asked, X184 on a card whose concept takes values from itself and X258 in the place of a line to itself, the owner confirmed in that review (D77).
 
 ### Search and addresses
 

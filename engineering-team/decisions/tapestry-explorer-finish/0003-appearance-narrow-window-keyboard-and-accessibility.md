@@ -1,6 +1,6 @@
 # ADR 0003: Narrow layout (`< 1024 px` / `760 px` floor), single-open floating surfaces, and accessibility audit (`B23`, `B35`)
 
-**Status:** Accepted
+**Status:** Accepted (the white wordmark in Dark superseded in part by ADR tapestry-explorer-read/0009)
 **Date:** 2026-12-13
 **Story:** `engineering-team/stories/tapestry-explorer-finish/4-appearance-narrow-window-keyboard-and-accessibility.md`
 

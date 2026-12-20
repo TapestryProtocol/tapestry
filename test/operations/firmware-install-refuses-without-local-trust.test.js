@@ -13,6 +13,10 @@
  * every variable of the environment it sets. The central check is the real src/middleware/auth.js, with the owner and
  * an admin from a conf and a settings file in a temp folder.
  *
+ * Since story firmware-safety-switch #1 (ADR firmware-safety-switch/0001 Decision 2) the route reads the firmware edits
+ * before it hands on. src/operations/catalog/lifecycle/_edits.js is stood in for too, here and in the child, with one
+ * that answers no edits: each case is a graph with nothing edited, and the route hands on as it did.
+ *
  *   FR1-FR2  with `off`, each registration's handler answers 409 and hands nothing on, for every body  [AC1]
  *   FR3      the message, word for word, holding nothing from the environment or the request            [AC2]
  *   FR4-FR5  the firmware registration passes the one export of installRoute.js, and the normalize routes register
@@ -44,6 +48,7 @@ const ROUTE_FILE = path.join(ROOT, 'src/api/firmware/installRoute.js');
 const AUTH = path.join(ROOT, 'src/middleware/auth.js');
 const ROUTES = path.join(ROOT, 'src/middleware/routeAccess.js');
 const SETTINGS_MODULE = path.join(ROOT, 'src/config/settings.js');
+const EDITS = path.join(ROOT, 'src/operations/catalog/lifecycle/_edits.js');
 const OPENAPI = path.join(ROOT, 'src/api/openapi.yaml');
 const CONFIG_DOC = path.join(ROOT, 'docs/CONFIGURATION.md');
 const DEV_DOC = path.join(ROOT, 'docs/DEVELOPMENT.md');
@@ -642,10 +647,11 @@ async function runAll() {
   const settings = path.join(dir, 'settings.json');
   fs.writeFileSync(conf, [`export BRAINSTORM_OWNER_PUBKEY="${OWNER}"`, 'export NEO4J_URI="bolt://127.0.0.1:9"'].join(NL) + NL);
   fs.writeFileSync(settings, JSON.stringify({ adminPubkeys: [ADMIN] }));
-  const ids = [INSTALL, FW_API, ROUTE_FILE, SETTINGS_MODULE].map((f) => { try { return require.resolve(f); } catch { return f; } });
+  const ids = [INSTALL, FW_API, ROUTE_FILE, SETTINGS_MODULE, EDITS].map((f) => { try { return require.resolve(f); } catch { return f; } });
   const saved = ids.map((id) => require.cache[id]);
   for (const id of ids) delete require.cache[id];
   require.cache[ids[0]] = standIn(ids[0], STAND_IN);
+  require.cache[ids[4]] = standIn(ids[4], { readFirmwareEdits: async () => ({ count: 0, nodes: 0, relationships: 0, first: [], more: 0 }) });
   try {
     return await withEnv({ BRAINSTORM_CONF_PATH: conf, TAPESTRY_SETTINGS_PATH: settings, [TRUST]: undefined }, () => run());
   } finally {

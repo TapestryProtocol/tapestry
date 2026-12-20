@@ -45,6 +45,7 @@ The owner split A12.5 into three stories at planning on 2026-12-14. Later Loom t
 - **Only a reader the operations let write sees a change control:** the instance's owner and its admins (`owner-and-admins`). Nobody else sees one, not even disabled.
 - **Strings come verbatim from the words file, by id.** No page shows an operation's own message, a design number or a command name.
 - **The open design decisions.** The guide's "Decisions for review" lists nine, open for David's review on pull request #465. The owner chose on 2026-12-14 to build on their recommendations; each story names the ones it depends on.
+- **The top bar follows ADR `tapestry-explorer-read/0009`, not the design guide's Top bar section.** Since 2026-12-19 it is the design shell's bar (`/treasure-map`'s): the product's wordmark in a home link to `/`, one form in both looks, a translucent ground with a blur, and no line. The guide, the PRD and the Phase 2 wireframes still draw the earlier bar until the product team updates them (OPEN.md row `2026-12-20-explorer-top-bar-departs-design-guide`), so a review does not count that difference against a story.
 - **The instance's assistant key is resolved at runtime and never hardcoded** (house rule).
 - **Editing a word's stored JSON in Advanced is not in this epic.** It waits on where a word's JSON lives (Loom A10.54).
 - **Out of this epic, for later:** making a tapestry and changing its members, a link by key, a reason carried on a relationship, and bringing a concept under the concept word.

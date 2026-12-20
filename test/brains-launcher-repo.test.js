@@ -67,6 +67,7 @@ case "$*" in
     ;;
   *-X\\ POST*)
     echo POST "\${@: -1}" >> "${calls}"
+    printf '%s\n' "$body" >> "${dir}/bodies"
     line="$(head -n 1 "${dir}/results")"
     [ "$(wc -l < "${dir}/results")" -gt 1 ] && sed -i.bak 1d "${dir}/results"
     printf '%s' "$line"
@@ -86,7 +87,9 @@ esac
   });
   const log = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : [];
   const written = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8') : null;
-  return { status: out.status, stdout: out.stdout, posts: log.filter((l) => l.startsWith('POST')), migrations: log.filter((l) => l.startsWith('MIGRATE')), log, marker: written };
+  // Each install POST's -d body, in order (firmware-safety-switch #1).
+  const postBodies = fs.existsSync(path.join(dir, 'bodies')) ? fs.readFileSync(path.join(dir, 'bodies'), 'utf8').split('\n').filter((l) => l !== '') : [];
+  return { status: out.status, stdout: out.stdout, posts: log.filter((l) => l.startsWith('POST')), postBodies, migrations: log.filter((l) => l.startsWith('MIGRATE')), log, marker: written };
 }
 
 const INSTALLED = '{"success":true,"installed":true,"installedCount":3,"totalCount":3,"activeVersion":"v2"}';
@@ -218,6 +221,39 @@ test('BT6 [review round 1, finding 6]: tapestry-keys still running holds the loc
   assert(given.status === 0 && given.migrations.length === 1 + 3 && /fail/i.test(given.stdout), `busy throughout: three tries, logged, the boot goes on; got ${given.status} ${given.migrations.length} ${given.stdout}`);
   const other = runFirmwareScript({ statuses: [INSTALLED], marker: 'v2', migrateResult: '{"success":false,"code":"run-tapestry-keys-first","error":"x"}', migrateTries: 3 });
   assert(other.migrations.length === 2 && /fail/i.test(other.stdout), `another refusal isn't asked again; got ${other.migrations.length} ${other.stdout}`);
+});
+
+/* ── firmware-safety-switch #1: the boot install keeps the owner's firmware edits ──
+ * Story: engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md (AC-7, AC-4)
+ * ADR:   engineering-team/decisions/firmware-safety-switch/0001-reinstall-stops-for-firmware-edits.md (Decision 3)
+ * Plan:  engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.test-plan.md
+ */
+const KEPT_LINE = /^\[firmware-on-boot\] kept the owner's firmware edits\b.*seed-firmware/;
+const SKIPPED = '{"success":true,"skipped":"firmware-edits","note":"Ran lifecycle seed-firmware alone, keeping the owner\'s firmware edits.","edits":{"count":2,"nodes":1,"relationships":1,"first":[],"more":2},"list":{"state":"written","version":"1.0.0"}}';
+
+test('BK1 [AC-7; Decision 3]: every install POST asks the route to keep the owner\'s firmware edits: {"keepFirmwareEdits":true}', () => {
+  const r = runFirmwareScript({ statuses: [MISSING, MISSING, INSTALLED], installResults: ['{"success":false,"error":"x"}', '{"success":true}'] });
+  assert(r.posts.length === 2 && r.postBodies.length === 2, `two install POSTs, each with a body; got ${JSON.stringify(r.posts)} ${JSON.stringify(r.postBodies)}`);
+  for (const b of r.postBodies) {
+    let parsed = null;
+    try { parsed = JSON.parse(b); } catch { /* reported below */ }
+    assert(parsed && JSON.stringify(parsed) === '{"keepFirmwareEdits":true}', `the install POST's body is {"keepFirmwareEdits":true}; got ${JSON.stringify(b)}`);
+  }
+});
+
+test('BK2 [AC-7; Decision 3]: the route\'s skipped firmware-edits answer writes the marker, logs one line saying the edits were kept, then runs the migrations', () => {
+  const r = runFirmwareScript({ statuses: [MISSING, INSTALLED], installResults: [SKIPPED] });
+  assert(r.status === 0, `exit ${r.status}: ${r.stdout}`);
+  assert(r.marker === 'v2', `the marker names the version, so GET /api/ready answers; got ${r.marker}`);
+  const lines = r.stdout.split('\n').filter((l) => KEPT_LINE.test(l));
+  assert(lines.length === 1, `one line matching ${KEPT_LINE}; got ${JSON.stringify(r.stdout.split('\n'))}`);
+  assert(r.migrations.length === 2 && r.log.indexOf(r.migrations[0]) > r.log.indexOf(r.posts[0]), `the two migrations run after the install; got ${JSON.stringify(r.log)}`);
+});
+
+test('BK3 [AC-4; Decision 3]: an ordinary install answer logs no line about kept edits', () => {
+  const r = runFirmwareScript({ statuses: [MISSING, INSTALLED], installResults: ['{"success":true,"created":3,"list":{"state":"written"}}'] });
+  assert(r.status === 0 && r.marker === 'v2', `exit 0 and the marker written; got ${r.status} ${r.marker}`);
+  assert(!r.stdout.split('\n').some((l) => /kept the owner's firmware edits/.test(l)), `no kept-edits line; got ${JSON.stringify(r.stdout.split('\n'))}`);
 });
 
 test('F3: it waits for Neo4j rather than installing against a database that is down', () => {
@@ -466,6 +502,27 @@ test('W7: both images carry the commit they were built from, so the launcher can
     assert(/^org\.opencontainers\.image\.revision=\$\{\{ github\.sha \}\}$/m.test(step.with.labels || ''),
       `${step.name} needs the label org.opencontainers.image.revision=\${{ github.sha }}`);
   }
+});
+
+test('W8: both images are also built for arm64, on an arm64 runner, by a job nothing a brain needs waits for', () => {
+  const jobs = publishJobs();
+  const { publish, arm64, roll } = jobs;
+  assert(arm64, 'the workflow needs an arm64 job');
+  assert([].concat(arm64.needs).includes('publish'), 'the arm64 images join the ones the publish job pushed');
+  assert(/-arm$/.test(arm64['runs-on']), 'it runs on an arm64 runner: emulating one would take the compile past the time limit');
+  assert(![].concat(roll.needs).includes('arm64'), 'the brains run amd64, so a roll must not wait for arm64 or fail with it');
+  assert(!/type=gha/.test(JSON.stringify(arm64)), "its cache stays out of GitHub's 10 GB, which the publish job's nearly fills");
+  const builds = (job) => job.steps.filter((s) => /docker\/build-push-action/.test(s.uses || ''));
+  assert(builds(arm64).length === 2, 'the arm64 job builds both images');
+  for (const [i, step] of builds(arm64).entries()) {
+    const same = builds(publish)[i];
+    for (const key of ['context', 'labels']) assert(step.with[key] === same.with[key], `${step.name}: ${key} differs from ${same.name}`);
+    assert((step.with['build-args'] || '').replace('needs.publish', 'steps.commit') === (same.with['build-args'] || ''), `${step.name}: build-args differ from ${same.name}`);
+    assert(!step.with.tags, `${step.name} must push no tag of its own: a tag that held arm64 alone would break the brains`);
+  }
+  const join = arm64.steps.map((s) => s.run || '').join('\n');
+  for (const tag of [':dogfood', ':sha-$SHORT']) assert(join.includes(tag), `the joined image needs the tag ${tag}`);
+  assert(/imagetools create/.test(join) && /@\$AMD64/.test(join) && /@\$ARM64/.test(join), 'the tags are put on both builds together, each named by its digest');
 });
 
 test('W5: a launcher-only change does not rebuild the brain image, which would restart every brain', () => {

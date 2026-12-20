@@ -1,0 +1,25 @@
+{
+  "name": "tapestry-operations-mcp",
+  "version": "0.1.0",
+  "description": "The MCP server over a Tapestry instance's graph operations (/api/tapestry/): signs in via the external CLI library and exposes tools generated from the instance's operations list.",
+  "private": true,
+  "license": "AGPL-3.0",
+  "type": "module",
+  "bin": {
+    "tapestry-mcp": "bin/tapestry-mcp.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0"
+  }
+}
