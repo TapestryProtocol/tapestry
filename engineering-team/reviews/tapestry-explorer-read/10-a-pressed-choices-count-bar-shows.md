@@ -118,3 +118,84 @@ None.
 ## On PASS (same commit)
 - [ ] Story `**Status:**` flipped to `Done` in place. Left to the committing session, as instructed. While at it, fill the story's `Review:` link (`:40`). Also flip the epic's entry for story 10 (`engineering-team/epics/tapestry-explorer-read.md:27`, "In progress") and its header Status (`:4`, "story 10, another, opened 2026-12-20"), as story 9's were.
 - [ ] Completion detection performed. This epic's book, `tapestry-explorer-first-version`, closed on 2026-12-13, and story 10 opens no book of its own (story, Open question 2). There is no book to offer to close. The result goes in the chat, not this file.
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git diff aa24e2758..988c477ee`: the two commits after the round-1 review commit. a70b9d3ce (test, finding 2) changes the suite and the test plan. 988c477ee (docs, findings 1, 3 and 4) changes the story and the test plan and adds two ledger rows. Nothing under `ui/` or `src/` has changed since 3e25954c3 (`git diff --quiet 3e25954c3 HEAD -- ui src` exits 0), and nothing under `product-team/` changed.
+**Scope:** these two commits only. I checked each fix as a fresh claim (reviewer rule 10), including fixes worded from my own round-1 suggestions. Round 1's verdict on the CSS fix stands.
+
+### Quality gates (run by reviewer)
+- `npm test`: not run, by this machine's rule (a live personal instance). So there is no `gate:status` line. CI's `stack-free` check on the PR remains the full gate.
+- Through the safe wrapper, with the stubs checked first (`7 1`):
+  - The new suite at HEAD: `tapestry-explorer-pressed-choice-bar: 4 passed, 0 failed`. Through `test/helpers/gateUnit.js`: `{"pass":4,"fail":0,"skipped":0}`, no strays, exit 0.
+  - The ledger and registry suites: `ledger-row-ids` 6/0, `harness-lint` (the suite) 85/0, `live-link-checks` 26/0, `stack-free-npm-test` 6/0 with G2 skipped by design.
+  - `grep -c safebin:` over every round-2 log: 0.
+- I didn't rerun the other 32 suites of round 1's scoped gate. The suite under review is the only test file in this diff, and no file those suites read has changed (`explorer.css`, the token files, the JSX, the helper suites).
+- `bash scripts/harness-lint.sh` at 988c477ee, clean tree: `harness-lint: clean (0 violations)`. Round 1's L1 is gone, since the story now reads Done. A rerun after this section was appended is recorded under the round-2 verdict.
+- **Merge check.** `origin/staging` has moved to e6c7fc49e (#529) since the branch was cut. None of its three commits touch `ui/src/pages/explorer/`, `test/registry.js` or the two helper suites. `git merge-tree --write-tree origin/staging HEAD` exits 0 (clean).
+
+### Each round-1 finding
+1. **Fixed.** Story `:44` and test plan `:76` now say that 1.13 and 1.35 come from 8-bit channels, which are the guide's hex values, and that the guide's 1.14 and 1.36 come from the unrounded HSL. I re-derived this rather than recognising my own words:
+   - Wherever the two methods differ, the guide's figure is the unrounded one. Row 60 is 1.14/1.36 (8-bit: 1.13/1.35). Row 61 Light is 1.41 (8-bit: 1.42). Row 62 Light is 1.27 (8-bit: 1.28). Row 57 Light is 4.40 (8-bit: 4.42). Row 63 agrees both ways.
+   - The hex claim holds for every ground the Deviations name: `#f0f1ef`, `#ffffff`, `#2a3441` and `#151c29`, plus the page and hairline values `#f3f3f1`, `#d6d9db` and `#0b0f19`. Each is the 8-bit rounding of its token's HSL.
+   - The hairline (1.25 and 1.00) and page (1.02 and 1.52) figures are 8-bit, so "These figures" is accurate. `--text-muted`'s 4.42, in the next sentence, is 8-bit too.
+2. **Fixed, with one over-reach** (round-2 finding 1). PB3 (8) (`test/tapestry-explorer-pressed-choice-bar.test.js:174-185`) refuses a ground on any selector whose last compound names `.explorer-bar` or `.explorer-bar-choice`, in either look and under any `@media`. Its only exemptions are the base rule outside `@media` and a rule that reaches the bar in a pressed choice. I ran each mutation against the round-1 suite (3e25954c3's copy, its paths pointed at the worktree) and against HEAD's:
+
+   | Added beside the fix | Round-1 suite | HEAD suite |
+   |---|---|---|
+   | A: `.explorer .explorer-bar-choice` ground | passes all | PB3 fails |
+   | B: `:root[data-appearance="dark"] .explorer .explorer-bar` ground | PB1, PB4 fail | PB1, PB3, PB4 fail |
+   | C: `.explorer-bar-choice` ground under `@media (max-width: 1023px)` | passes all | PB3 fails |
+   | D: `.explorer .explorer-bar` ground under `@media` | passes all | PB3 fails |
+   | E: `background-color` on `.explorer-bar-choice` | passes all | PB3 fails |
+   | F: `.explorer-bar-choice:hover` ground | passes all | PB3 fails |
+   | G: `.explorer-table-card .explorer-bar-choice` ground | passes all | PB3 fails |
+   | H: `.explorer-filter-row .explorer-bar` ground | passes all | PB3 fails |
+   | J: `.explorer-picker-kind-active .explorer-bar` ground (cannot reach a choice) | passes all | **PB3 fails** |
+   | K: `.explorer-picker-kind-active .explorer-picker-count-bar` ground | passes all | passes all |
+   | L: `.explorer-list-bar` ground | passes all | passes all |
+   | M: `.explorer-preview .explorer-bar` ground (cannot reach a choice) | passes all | **PB3 fails** |
+
+   Every way I found to move the bug to the unpressed choice (A to H) now fails. All twelve round-1 mutations give the same outcome on both suites. J and M are the over-reach.
+3. **Fixed.** `ledger/2026-12-20-picker-pointed-row-bar-unseen.md`, type `bug`, is cited by id from the story's Out of scope (`:29`). Its claims check out (listed below).
+4. **Fixed.** `ledger/2026-12-20-pressed-choice-bar-staging-check.md`, type `cleanup`, is cited by id from the new Deviations bullet (story `:46`). It points to the nodes-validation row without editing it. One wording nit: round-2 finding 2.
+
+### Claims checked against the files they cite
+- **The picker row:**
+  - The bar's classes are at `GraphPicker.jsx:143`.
+  - `.explorer .explorer-picker-kind-active` sets `--tone-brand-bg` and `--tone-brand-border` (`explorer.css:2240-2243`).
+  - The tapestry kind is counted (`src/lib/explorerGraphPicker.js:12`), `DEFAULT_KIND` is `'tapestry'` (`:18`), and the picker opens on it (`GraphPicker.jsx:25`).
+  - The bar on the tint measures 1.013 in Light and 1.225 in Dark, with the tint over the panel's `--surface-card`.
+  - The Fix-shape figures check out: hairline 1.268 and 1.225, card 1.118 and 1.106, muted 1.013 and 1.225.
+- **The staging-check row:**
+  - Its rgb values are the tokens' 8-bit values.
+  - The nodes-validation row's by-eye list does ask for "All"'s skeleton bar (`ledger/2026-12-20-nodes-validation-close-awaits-staging.md:14-16`).
+  - The test plan's § Manual verification exists.
+- **Ledger form:** both ids are well formed and repeat their filenames. Their headers follow `templates/open-row.md`. L15 is clean.
+- **The round-1 On-PASS items were done in aa24e2758:** story `:3` reads Done, `:40` links this review, and the epic's `:4` and `:27` read Done.
+- **The coordinator's round-2 message, corrected.** It said three rules "used to slip past". B didn't: the round-1 suite already failed it on PB1 and PB4, because in Dark the reference bar became card on card. The test plan's edge-case line (`:27`) says this correctly ("the Dark one fails PB1 and PB4 too … the first passed every PB test"). Only the message overstated it. C did pass every PB test before (8).
+
+### Findings
+
+#### Blocking
+None.
+
+#### Non-blocking
+1. **`test/tapestry-explorer-pressed-choice-bar.test.js:178-185`, with `ledger/2026-12-20-picker-pointed-row-bar-unseen.md:15`. PB3 (8) refuses rules that can't reach a choice's bar, including the natural fix for the row this round opened.**
+   - Mutation J (`.explorer .explorer-picker-kind-active .explorer-bar { background: … }`) colours only the picker's pointed-at row, yet it fails PB3. The failure message says it sets "a choice bar's ground". So does M, a bar in another panel.
+   - J is the plain way to write the "one rule that colours the bar inside `.explorer-picker-kind-active`" that the picker row's Fix shape asks for. The row gives no warning.
+   - Over-reach is the safe direction for a guard: it missed none of the eight bug-moving cases. The cost lands on future work, as a loud failure with a misleading message, not as silent harm. So it isn't blocking.
+   - Ask, either or both: add a sentence to the picker row's Fix shape. It should say PB3 (8) refuses such a rule, and that the fix should either target `.explorer-picker-count-bar` (mutation K passes, at specificity (0,3,0) over the base bar's (0,2,0)) or widen (8)'s exemptions in the same story. And word the assertion as "a bar's ground", saying the check is deliberately broad.
+2. **`ledger/2026-12-20-pressed-choice-bar-staging-check.md:13`: "One look on staging after both merges".** PR #527 is already on `origin/staging`: 57dbb69c2, this branch's base, is its merge, and `git merge-base --is-ancestor` confirms it. Only this story's merge remains. Ask: "after this story's merge".
+
+#### Harness friction
+None.
+
+### Verdict
+**PASS**
+
+The story stays Done. Both findings are optional wording or guard refinements, and nothing in this round reopens the CSS fix.
+
+`bash scripts/harness-lint.sh`, rerun with this section appended (uncommitted): `harness-lint: clean (0 violations)`.
