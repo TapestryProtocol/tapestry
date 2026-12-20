@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { cardTrustName } from '@tapestry/explorerTrust';
 
 /**
  * Reading-size picture canvas inside a focusable scroll region (story tapestry-explorer-search-tapestries/3; ADR
@@ -18,6 +19,7 @@ export default function PictureCanvas({
   onSelectOwnConcept,
   onSelectLine,
   onZoomStep,
+  trust = null,
 }) {
   const scrollBoxRef = useRef(null);
   const dragRef = useRef(null);
@@ -127,15 +129,19 @@ export default function PictureCanvas({
           }))}
 
           {layout.cards.map((card) => {
+            // The trust lens's band for this card's concept, when the lens is on (ADR explorer-trust-lens/0001).
+            const band = trust ? trust[card.conceptKey] || null : null;
             const cls = [
               'explorer-picture-node body-small',
               card.selected ? 'explorer-picture-node-selected' : '',
               card.muted ? 'explorer-picture-node-muted' : '',
+              band ? `explorer-trust-${band}` : '',
             ].filter(Boolean).join(' ');
             return (
               <div
                 key={card.key}
                 className={cls}
+                data-trust={band || undefined}
                 style={{
                   left: `${card.x}px`,
                   top: `${card.y}px`,
@@ -151,6 +157,7 @@ export default function PictureCanvas({
                     onClick={() => onSelectConcept(card.conceptKey)}
                   >
                     {card.shownName}
+                    {band && <span className="explorer-sr-only">{`, ${cardTrustName(band)}`}</span>}
                   </button>
                   <span className="explorer-picture-node-role caption">{card.roleCaption}</span>
                 </div>
