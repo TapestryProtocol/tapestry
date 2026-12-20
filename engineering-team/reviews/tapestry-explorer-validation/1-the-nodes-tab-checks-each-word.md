@@ -297,3 +297,130 @@ The exception is Non-blocking 4. Its per-key rule leaves the page in view readin
 
 - [ ] Story `**Status:**` flipped to `Done`. *Not applicable: CHANGES_REQUESTED. The story stays `Approved`, and its Review link already points here.*
 - [ ] Completion detection. *Not applicable this round.*
+
+# Round 3
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git diff 23c1f1edf..2b850f995`, commit by commit:
+- `cf1107f06`: the Tester's NV32 to NV35, an optional `p.onCommit` in the harness's `open()`, and the plan's "Added at review round 2" and "Changed at Review round 2". It touches no `src/` and no `ui/`.
+- `2b850f995`: the fixes in `ui/src/pages/explorer/useNodeMarks.js` and `NodesTable.jsx`, and the story's Deviations: two lines marked reversed, one line added. It touches no `test/`.
+
+**Safety.** As in rounds 1 and 2: no full `npm test`, no docker, no curl. Every test process went through `tmp/explorer-nodes-validation/safe/safe-run.sh` with `HOME` set to an empty scratchpad folder, which stayed empty. `grep -c safebin:` gives 0 on the gate log and on all four probe logs.
+
+**Method.**
+- **Read in full at HEAD:** `useNodeMarks.js` (207 lines) and `NodesTable.jsx` (554 lines). Also read: ExplorerTable's `onShown` effect and `ChoiceButton`, `nextBatch` in explorerConcept.js, `markPage` in explorerNodeMarks.js, and list-nodes' `total`.
+- **Probes.** I reran round 2's nine probes against HEAD with round 2's own builder, then wrote ten more on the same harness (Q1 to Q7, R1 to R3).
+- **Where they are kept:** `tmp/explorer-nodes-validation/review-3/`. The probes are `probes-r3.js` and `probes-r3b.js`; the logs are `probe-r2-at-head.log`, `probe-r2b-at-head.log`, `probe-r3.log` and `probe-r3b.log`.
+- **To run one:** `node tmp/explorer-nodes-validation/review-2/build-probe.js "$PWD" <probes> <out>`, then run `<out>` through the wrapper.
+- **A trap for the next probe.** The harness's `visibleAll` skips `aria-hidden` nodes, and the still bar is an `aria-hidden` span. Look for it with jsxRender's `all()` instead.
+
+## Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate**, the same list as rounds 1 and 2 (`tmp/explorer-nodes-validation/safe/gate-list-impl.txt`). `gate:status`, read with `GATE_RECORD_DIR` set to the run's folder: `20261220T144401Z-79462-75ed [explorer-validation-review-3] started 2026-12-20T14:44:01.903Z on 2b850f99 — PASS, exit 0, 5653 passed, 0 failed, 54 skipped, 368/368 suites · tmp/explorer-nodes-validation/safe/gate-runs/20261220T144401Z-79462-75ed.json`. The tree was clean, so there is no `+dirty`.
+  - `grep -c safebin:` on the log gives 0.
+  - **The story's own suites** (passed/failed/skipped): `tapestry-explorer-validation` 35/0/0, up from 31 by NV32 to NV35. The rest are as round 2 recorded them: `operations/graph/list-words` 11/0/0, `check-nodes` 11/0/0, `list-nodes` 34/0/0, `loops-sweep` 43/0/0, `loops` 27/0/0, `catalog-counts` 15/0/0; `tapestry-explorer-validation-lib` 9/0/0, `-nodes` 30/0/0, `-nodes-lib` 20/0/0, `-marks` 21/0/0, `-wiring` 11/0/0, `-lib` 8/0/0, `-tokens` 9/0/0.
+  - **The 54 skips** are in the same ten suites, with the same counts, as round 2's log (diffed).
+  - **Totals.** They agree with the Implementer's run `20261220T143446Z-75733-8a67` (PASS; 5,653 passed, 0 failed, 368 suites), and with round 2's 5,649 plus the four new tests.
+  - **Scope.** Round 2's fixes touch `NodesTable.jsx`, `useNodeMarks.js` and the NV suite. Every registered suite whose source names one of them is in the list.
+- [ ] **Full `npm test`:** not run here, for the reason under Safety. CI's `stack-free` check runs the whole gate on the pull request.
+- [x] **harness-lint:** `harness-lint: clean (0 violations)`, before this edit and after it.
+- [x] **UI build:** I linked `goofy-franklin-ac2976`'s `ui/node_modules`, after `cmp` showed its `ui/package.json` and `ui/package-lock.json` match ours. `npx vite build --outDir <scratchpad>/review3-vite-out` built in 12.63 s, with only the usual chunk-size warning. The main bundle holds "Check every word", VN3's "The checks did not finish", `graph/check-nodes` and `graph/list-words`. I then removed the link alone; `git status --short` was empty before this edit.
+- [x] **Phase boundaries:** each commit touches only what the list above says.
+- [ ] _Lint and typecheck not configured; no Playwright suite for this story._
+
+## Round 2's findings, each re-derived as a fresh claim
+
+| Finding | Re-derived by | Result |
+|---|---|---|
+| **R2-B1**, the page in view after a failed full check | `useNodeMarks.js:73`, `:75-79`, `:111-117`; NV32; probes PA, Q1, Q1b | A failed full request of the current run now calls `send()` (`:116`). `send()` builds a full batch only when `!s.failing` (`:73`), so after the failure it can start only a page batch, and only while `pageWant` is set. The first `send()` clears `pageWant` (`:76`) before its request goes, so the other two failures send nothing: no double page batch. <br>• **PA at HEAD:** after the three fail, one request goes, page 2's 25 keys alone (4 requests in all, 1 on its way), and its cells read "Checking…" truthfully. At round 2: 3 requests, 0 on their way. <br>• **NV32** pins both outcomes, lands and fails, with no request of the full job after either. <br>• **Q1:** page 2's keys ride a full batch, in a place a success freed, and that batch fails. Page 2 is asked again at once, in a page request of its own keys alone. Its cells read "Checking…", then "No mark" when it fails too. Only one strip shows, the full one (`NodesTable.jsx:472-477`), and the other two landing start nothing. Q1b is the control; see Noted. <br>**Fixed.** |
+| **R2-N1**, a page strip over marks that are in | `useNodeMarks.js:81`, `:196`, `:205-206`; `NodesTable.jsx:476`; NV33, NV34; probes PB, PB2, Q2 | The strip now needs the raw flag and a word key on screen in `missed`. <br>• **PB:** no strip on page 123. **PB2:** no strip once the full "Try again" has run to the end. At round 2 the strip stood in both, with a "Try again" that sent nothing. <br>• **Does it still show when it should?** Yes. A page batch clears the flag (`:81`) only as it sends. That batch carries every shown key with no entry and none on its way, at most 25, one page. So any shown key in `missed` leaves `missed` as the flag clears. <br>• **Q2:** page 1's request is out; page 2's goes, clearing the flag; the reader goes back to page 1; page 1's request fails. The strip stands. Page 2's request landing leaves it standing. "Try again" asks for page 1's keys alone, and then the strip goes. <br>• **The stale flag after a retried full check.** `retry()` asks for the shown keys first (`nextBatch` takes `shown` before the queue), so they leave `missed`. If that request fails, the job is failed and the full strip stands instead (`:472`). NV34 and PB2 show this. <br>• **No render loop from `setShownKeys`.** ExplorerTable calls `onShown` only when the joined row keys change (`ExplorerTable.jsx:305-311`), and `onShown` and `send` are stable. <br>**Fixed.** |
+| **R2-N2**, the no-labels count read again | `NodesTable.jsx:89-93`, `:313-323`; NV35; probes PC, Q3, Q5, Q6, Q7, PG | A count key carries only its labels: `countRequest` sends name order A to Z, no filter, offset 0 and `limit=1`. So `everyKey` doesn't change with the sort, the filter, the page or the choice. `everyRead` now always holds it. When the two keys are the same (`oneRead`), `nRead` reads nothing and `{n}` takes `everyRead`'s answer. Under a mark choice with no label pressed, `nKey` and `everyKey` are set under the same conditions, so `oneRead` covers every such case. <br>• **PC at HEAD:** no read after the lift (round 2: one). "All 29,708" stands while it would have been held, and the line goes straight to "of 29,708". <br>• **Q3**, seven presses and lifts under "Fails": a read goes only for a new set of labels (`count[ListItem+ConceptHeader]`, `count[ListItem]`), and none for a lift or a second press. "All 29,708" is in all 14 trees. The lines are right: ConceptHeader 41, ListItem 3,036, both 3,037. <br>• **Q5, the stitched sort:** only tail reads, and "All" never loses its count. <br>• **Q6:** the no-labels read fails under "Fails" with ConceptHeader pressed, and X35 shows. X35 stays after the lift, since `everyRead` holds the failure. "Try again" reads once, and the line reads "of 29,708". <br>• **Q7:** a failed read with labels shows X35, and "Try again" reads again, to "of 3,037". <br>• **PG at HEAD:** X35 shows over X245, and "Try again" reads again. <br>• **`totalOn` compares labels alone, which is right:** list-nodes' `total` counts the nodes that carry the asked labels, before the filter (`list-nodes.js:202`, `:225`). <br>**Fixed.** An older gap on another path is R3-N1. |
+| **R2-N3**, X35's words for a failed count read. The owner's ruling | story line 121 | It says X35 stays for now, its sentence doesn't fit over X244 or X245, and the words file has no string for this case. The wording goes to the product team at the book's close, with the three VN strings. **Recorded as ruled.** |
+| **R2-N4**, Deviations 3 and 6 | story lines 109, 112 | Each is marked "Reversed at review round 1" and names its finding. <br>• **Line 109** says "All" counts every node, from a count read with no labels, and the total line counts within the labels. Re-derived by PC, PD and Q3: "All 29,708" over "8 of 41 nodes · nodes with ConceptHeader". It names only the count read. Decision 4, which it cites, also lets an answer on screen read with no labels serve (Q4: no read then). <br>• **Line 112** says a cell reads "No mark" only when its own word's last request failed, else "Checking…" while a request for it is on its way or waits. Re-derived by PA ("Checking…" while it waits and while it is on its way), Q1 ("No mark" once it failed), NV27 and NV32. <br>**Fixed.** |
+
+**The new tests can't pass for the wrong reason.**
+- **NV32** asserts four things in order:
+  - none of the three batches holds a page 2 key;
+  - page 2's cells read "Checking…" while its request waits;
+  - exactly one request goes after the failures, holding page 2's keys alone. `requestWrong` checks the query's names, `pov` and the keys in row order;
+  - 4 requests in all afterwards, so a full-job batch or a second page batch would fail it.
+
+  Its two cases split "it lands" from "it fails".
+- **NV33** first asserts that page 122's request failed and its strip stood, and that page 123 holds no word. Only then does it check that no strip stands.
+- **NV34** first asserts that page 2's own request failed and its words read "No mark" under a strip. Then it checks that every mark came in, the choices and page 2's cells, before it checks that no strip stands.
+- **NV35** holds every no-labels count read after the lift, so a read sent again would show in two places: in its `again` count, and as a tree with "All" bare, which `p.onCommit` sees. It runs `markReadsWrong` unchanged.
+- **Each failed at `c5179d12c` at its own finding,** as the plan's table shows. My reruns of PA, PB, PB2 and PC at HEAD, beside round 2's logs, agree.
+
+**No test or guard was loosened.**
+- **What the commit's hunks touch:** the header comment, `open()`'s `p.onCommit`, and the four new tests at the end. `p.onCommit` is null unless a test sets it, and it is called after `attachRefs`.
+- **`markReadsWrong`:** its text hashes the same at `23c1f1edf` and at HEAD.
+- **Earlier tests:** none changed.
+
+## Findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+1. **R3-N1. `ui/src/pages/explorer/NodesTable.jsx:318-323` with `:431`: while its count read runs, "All" shows no count and no bar, which is the look the guide gives a count that could not be read.**
+   - **The rule.** The Choice button piece, binding at review by the story's Guides line, says: "While the Explorer reads a count, a skeleton bar of 24 by 12 px stands in the count's place. A count that the Explorer could not read is absent." (design guide, line 805).
+   - **What the code already offers.** ExplorerTable's choices take `'pending'` for this (`ExplorerTable.jsx:52`, `:113`). The Nodes table's own label buttons use it (`NodesTable.jsx:368`), and so does the Concepts table (`ConceptsTable.jsx:256`).
+   - **Why it happens.** `countOr` returns null for a count still reading (`read.total` undefined), the same value a large graph's "All" gets.
+   - **Two paths, both probed.** R3, the control, finds a label button's bar while the label counts read.
+     - **R1.** After the check, under "All" in name order, the reader presses ConceptHeader. Once its answer replaces the no-labels one, the ADR's "one more read" (line 142) goes out. Until it lands, "All" reads "All", with no bar. In the harness that is one tree of three (Q4); in a browser it lasts as long as the read. A later press of the same label reads nothing, since `everyRead` keeps the answer.
+     - **R2.** Opened at `?label=ConceptHeader`, the four choices first appear with "All" bare while the no-labels count reads.
+   - **Its age.** It dates from round 1's fix for Non-blocking 1. Round 2's code works out "All" the same way on both paths. Round 2 saw a bare "All" only as a symptom of R2-N2's second read.
+   - **Asked, the owner's call.** Either pass `'pending'` for "All" while its count read runs, with a test first, or send it to the book's close with R2-N3's words. The read itself is the ADR's, and stays.
+
+### Noted, no change asked
+
+- **Q1 against Q1b: whether the page in view gets a second request after a failed full batch depends on whether the reader turned the page during the check.**
+  - **Page turned during the check (Q1).** `onShown` sets `pageWant`. It stays set while full batches carry the shown keys, because the page path runs only when the full batch is empty (`useNodeMarks.js:75`). So after the failure, `send()` spends it on those keys.
+  - **Page shown since before the check (Q1b).** `pageWant` is false, since `checkAll` clears it (`:165`). Its keys read "No mark" at once.
+  - **Both end truthfully,** with at most one request and one strip.
+  - **Against round 2's code.** The same request went out then too, on the next landing that succeeded; the fix only makes it go at once. It matches the plan's edge case: "for the page in view's request alone".
+- **A word listed after the check, from the code and not probed.**
+  - Once every word is checked, `s.full` stays true. So a word on screen that list-words didn't list, one made after the listing, is asked for in a full batch (`:73`).
+  - If that request fails, the whole check turns failed (`:115`): its choices go, and the view settles to "All".
+  - It predates round 1, and needs a word made during the visit and a failed request. For the book's close.
+- **Round 2's notes stand:**
+  - the button no longer dims while a check runs (see Manual checks);
+  - an earlier run's answer that lands after the press is kept;
+  - round 1's four notes.
+
+### Harness friction
+
+1. None.
+
+## Manual checks still open
+
+- **Light and Dark of the new parts, by eye**, wide and narrow, from a build served by a fake that reaches no instance. It should cover:
+  - the button, including that it no longer dims while a check runs;
+  - the progress line, the four choices, "All" while its count reads (R3-N1), and the column;
+  - the strips, with X35 over X244 or X245 among them;
+  - the held and failed states.
+
+  No such check has been made at Implementation or at any review round.
+- **The check figures on david.tapestry.ninja**, after the nightly roll, signed in, with the owner's yes.
+- **"Check every word" timed on staging** after the merge, with the owner's yes (ADR Decision 8).
+
+## Verdict
+
+**PASS**
+
+Round 2's findings hold when re-derived against HEAD:
+- **R2-B1, the blocker, is fixed.** A failed full request frees its place for the page in view's request alone, and no batch of the full job follows it. Probe PA, which left page 2 at "Checking…" with nothing on its way, now sees page 2's keys go out with nothing pressed. NV32 pins both outcomes.
+- **R2-N1 and R2-N2 are fixed,** each held by its tests (NV33, NV34; NV35) and by the probes above, with nothing nearby broken.
+- **R2-N3 is recorded as ruled. R2-N4 is fixed.**
+- **No test or guard was loosened.**
+- **The gates are clean.** The gate passes on a clean `2b850f99`: 5,653 passed, 0 failed. harness-lint is clean, and the UI builds.
+
+R3-N1 is a small loading-state gap, older than round 2, and it does not block. The owner decides whether it is fixed before the pull request or goes to the book's close. The manual checks above stay open, as before.
+
+## On PASS (same commit)
+
+- [x] Story `**Status:**` flipped to `Done` in place.
+- [x] Completion detection performed. The result is in the chat, not in this file.

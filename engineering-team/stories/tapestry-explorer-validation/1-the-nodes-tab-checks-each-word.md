@@ -1,6 +1,6 @@
 # Story 1: The Nodes tab checks each word against its validation nodes
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-19
 **Type:** Feature
 
