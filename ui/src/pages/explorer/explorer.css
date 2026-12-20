@@ -3769,6 +3769,10 @@
   fill: currentColor;
   stroke: none;
 }
+/* The foot's three sample lines end square, as the canvas's do, so dotted and dashed stay apart (D70). */
+.explorer .explorer-picture-legend-sample.explorer-headers-legend-sample {
+  stroke-linecap: butt;
+}
 .explorer .explorer-headers-line[data-type="HAS_INSTANCE"] .explorer-headers-stroke,
 .explorer .explorer-headers-line-over[data-type="HAS_INSTANCE"] .explorer-headers-stroke {
   stroke-dasharray: 2 4;

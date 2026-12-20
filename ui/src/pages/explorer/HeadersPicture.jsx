@@ -117,8 +117,8 @@ function HeadersPictureInner({ scope, graphName, tablePath, choices, read }) {
     if (own.type === 'HAS_INSTANCE') {
       openPreview({ kind: 'headers-self-instance', conceptKey: own.concept, name: w.label, rows });
     } else {
-      const items = rows.map((r) => ({ key: r.to.tapestryKey, name: r.to.name || WORDS.X84, template: r.template, values: r.values, link: r.toKind !== 'schema' }));
-      openPreview({ kind: 'own-properties', conceptKey: own.concept, name: w.label, items, links: true });
+      const items = rows.map((r) => ({ key: r.to.tapestryKey, name: r.to.name || WORDS.X84, template: r.template, values: r.values }));
+      openPreview({ kind: 'own-properties', conceptKey: own.concept, name: w.label, items });
     }
   }, [selection, close, nameOf, openPreview]);
 

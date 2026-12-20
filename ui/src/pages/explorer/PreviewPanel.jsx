@@ -64,7 +64,6 @@ function kindCaptionFor(summaryKind, target) {
       return WORDS.K3.kind;
     case 'headers-line':
     case 'headers-self-instance':
-      return WORDS.K20.kind;
     case 'headers-count':
       return null;
     default:
@@ -98,9 +97,11 @@ const HEADERS_KINDS = ['headers-concept', 'headers-line', 'headers-count', 'head
 
 /**
  * Right PreviewPanel (story tapestry-explorer-finish/1; ADR tapestry-explorer-finish/0001; design guide B14, B34).
- * The picture "Concept headers only" adds four kinds, each with "Close" and no "Open" (ADR
- * tapestry-explorer-concept-headers-only/0001 Decision 5): a concept, its preview then X265's block; a line; a count;
- * and X258. Its X184 opens `own-properties` with each property a link.
+ * The picture "Concept headers only" adds four kinds (ADR tapestry-explorer-concept-headers-only/0001 Decision 5 and
+ * Amendment 2): a concept, with "Open" as a concept has it, its preview then X265's block, which comes from the
+ * picture's own answer and so stands whatever the concept's read does (B34); and a line, a count and X258, each with
+ * "Close" and no "Open" and no kind caption, as they are worked out and never stored. Its X184 opens `own-properties`
+ * with each property a link.
  */
 export default function PreviewPanel({ onReadStatus }) {
   const { preview, closePreview, layoutMode } = usePanels();
@@ -246,7 +247,7 @@ export default function PreviewPanel({ onReadStatus }) {
   const cls = ['explorer-card', 'explorer-preview-panel', layoutMode.previewFloat && 'explorer-panel-floating'].filter(Boolean).join(' ');
 
   let openTarget = null;
-  if (summaryKind === 'concept' || summaryKind === 'concept-no-superset') {
+  if (summaryKind === 'concept' || summaryKind === 'concept-no-superset' || summaryKind === 'headers-concept') {
     openTarget = link({ concept: preview.key }, { name, route: preview.route === false ? false : undefined });
   } else if (summaryKind === 'relationship' && preview.relationship) {
     openTarget = link({ relationship: preview.relationship }, {});
@@ -439,35 +440,6 @@ export default function PreviewPanel({ onReadStatus }) {
             </ul>
           )}
 
-          {summaryKind === 'headers-concept' && (
-            <div className="explorer-preview-fields explorer-headers-preview-lines">
-              <p className="body-small explorer-preview-label">{WORDS.X265[0]}</p>
-              {(preview.lines || []).length === 0 ? (
-                <p className="body-small">{WORDS.X266}</p>
-              ) : (
-                <ul className="explorer-preview-join-list">
-                  {preview.lines.map((row) => (
-                    <li key={row.label} className="explorer-preview-join-row">
-                      <p className="caption explorer-preview-label">{row.label}</p>
-                      {row.count ? (
-                        <p className="body-small">{row.count}</p>
-                      ) : (
-                        <p className="body-small explorer-headers-preview-names">
-                          {row.concepts.map((c, i) => (
-                            <span key={c.key}>
-                              {i > 0 && ', '}
-                              <Link {...link({ concept: c.key }, { name: c.name })} className="explorer-link" onClick={closePreview}>{c.name}</Link>
-                            </span>
-                          ))}
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
           {summaryKind === 'headers-line' && (
             <div className="explorer-preview-fields">
               <p className="body-small">{preview.sentence}</p>
@@ -509,6 +481,37 @@ export default function PreviewPanel({ onReadStatus }) {
               ))}
             </ul>
           )}
+        </div>
+      )}
+
+      {summaryKind === 'headers-concept' && (
+        <div className="explorer-panel-body">
+          <div className="explorer-preview-fields explorer-headers-preview-lines">
+            <p className="body-small explorer-preview-label">{WORDS.X265[0]}</p>
+            {(preview.lines || []).length === 0 ? (
+              <p className="body-small">{WORDS.X266}</p>
+            ) : (
+              <ul className="explorer-preview-join-list">
+                {preview.lines.map((row) => (
+                  <li key={row.label} className="explorer-preview-join-row">
+                    <p className="caption explorer-preview-label">{row.label}</p>
+                    {row.count ? (
+                      <p className="body-small">{row.count}</p>
+                    ) : (
+                      <p className="body-small explorer-headers-preview-names">
+                        {row.concepts.map((c, i) => (
+                          <span key={c.key}>
+                            {i > 0 && ', '}
+                            <Link {...link({ concept: c.key }, { name: c.name })} className="explorer-link" onClick={closePreview}>{c.name}</Link>
+                          </span>
+                        ))}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       )}
 

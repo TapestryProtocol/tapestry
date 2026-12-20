@@ -17,7 +17,7 @@ const DASH = { SUBSUMES: null, HAS_INSTANCE: '2 4', PROVIDES_VALUES_FOR: '6 6' }
 
 function KindSample({ type }) {
   return (
-    <svg aria-hidden="true" className="explorer-picture-legend-sample" width="40" height="8" viewBox="0 0 40 8">
+    <svg aria-hidden="true" className="explorer-picture-legend-sample explorer-headers-legend-sample" width="40" height="8" viewBox="0 0 40 8">
       <path d="M 1 4 L 30 4" strokeDasharray={DASH[type] || undefined} />
       <path className="explorer-picture-arrow" d="M 30 0 L 39 4 L 30 8 Z" />
     </svg>
