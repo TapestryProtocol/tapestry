@@ -311,7 +311,7 @@ Neo4j was restarted before each case, and each case ran in a new node process.
 | Every mark, as `useNodeMarks` schedules it, on the first visit after a start | 2,453 ms | 16,755 ms |
 | the same, later visits | 1,285–1,290 ms | 11,407–11,861 ms |
 | `list-nodes` with `words=false`, a page of 25: the first after a start | 1,651 ms | 1,753 ms |
-| the same, later (a page 1,000 rows in beside it) | 168–195 ms | 239–305 ms |
+| the same, later (a page 1,000 rows in beside it) | 168–238 ms | 239–305 ms |
 | `list-nodes` today (words true), a page of 25, after those | 186–415 ms | 280–529 ms |
 
 **What the figures show:**
