@@ -148,7 +148,7 @@ The ADR names the modules and sketches their functions. The tests need exact nam
   - It writes `sort=marks` and `dir` into the address.
 - **The three page sources** (ADR Decision 4):
   - **Server:** today's `list-nodes` read.
-  - **Marks:** a mark choice lists `markPage`'s rows, and sends no `list-nodes` read for them. Its one `list-nodes` read is `limit=1` with the view's labels and no filter, for `all` (Amendment 1, point 6).
+  - **Marks:** a mark choice lists `markPage`'s rows, and sends no `list-nodes` read for them. Its only `list-nodes` reads are count reads (`limit=1`, no filter, no `words`, `pov=everyone`): one with the view's labels, for `markPage`'s `all`, the `{n}` of its total line (Amendment 1, point 6), and one with no labels, for "All {n}" (Decision 4; review round 1, Non-blocking 1). With no label pressed they are one read.
   - **Stitched:** "All" with the marks sort lists `stitchPage`'s rows. It sends `list-nodes` with `words=false`, `sort=name`, `dir=asc`, the view's labels and filter, and `stitchPage`'s `offset` and `limit`.
 - **An address with a mark choice or `sort=marks`** starts the full check on mount.
   - Until it ends, the rows are the name order's (`requestOf` with `held: true`) under X77, no choice row shows, and the address is kept (Amendment 1, point 7).
@@ -192,11 +192,11 @@ Phase 3 owns these changes. Each is listed with what moves and why.
 
 | Criterion | Tests | File | Level |
 |---|---|---|---|
-| AC1 The column and a word's mark | NV1, NV2, NV3, VL3, VL4, CN4, CN5 | validation, validation-lib, check-nodes | page, unit, integration |
-| AC2 The page in view | NV4, NV5, NV6, NV7, CN3 | validation, check-nodes | page, integration |
-| AC3 "Check every word" | NV8, NV9, NV10, NV11, LW2 to LW8, VL5 | validation, list-words, validation-lib | page, integration, unit |
-| AC4 The filter by mark and the sort | NV12 to NV16, VL6 to VL9, CN11, LN29 to LN34 | validation, validation-lib, check-nodes, list-nodes | page, unit, integration |
-| AC5 When "Check every word" fails | NV17, NV18; Light and Dark through T8 | validation; `tapestry-explorer-tokens.test.js` | page; existing guard |
+| AC1 The column and a word's mark | NV1, NV2, NV3, NV26, VL3, VL4, CN4, CN5 | validation, validation-lib, check-nodes | page, unit, integration |
+| AC2 The page in view | NV4, NV5, NV6, NV7, NV27, NV30, CN3 | validation, check-nodes | page, integration |
+| AC3 "Check every word" | NV8, NV9, NV10, NV11, NV24, NV28, NV29, NV31, LW2 to LW8, VL5 | validation, list-words, validation-lib | page, integration, unit |
+| AC4 The filter by mark and the sort | NV12 to NV16, NV22, NV23, NV24, NV31, VL6 to VL9, CN11, LN29 to LN34 | validation, validation-lib, check-nodes, list-nodes | page, unit, integration |
+| AC5 When "Check every word" fails | NV17, NV18, NV25; Light and Dark through T8 | validation; `tapestry-explorer-tokens.test.js` | page; existing guard |
 
 ### The ADR's seams with no criterion of their own
 
@@ -430,10 +430,41 @@ Phase 3 owns these changes. Each is listed with what moves and why.
 - **NV20: the gate.** A 401 or a 403 on `check-nodes` or `list-words` goes to the gate through `onReadStatus`.
 - **NV21: the files.** `useNodeMarks.js` exists, and `explorerNodeMarks.js` exists. `MarkCell.jsx` reads a `cell` prop, and the Elements table's marks suite still passes (a guard, run beside this one).
 
+Added at review round 1 (2026-12-20), one test for each finding the owner asked fixed:
+- **NV22: a mark choice whose count is 0, from the address** (Blocking 1). Once every word is checked, the address opens "All", written again with `replace`, its sort kept: story 7's MK17 rule (ADR tapestry-explorer-read/0002 Decision 5).
+  - `?choice=unchecked` ("Could not be checked 0") shows every node by name under "1 to 25 of 29,708", and the address loses the choice.
+  - `?choice=unchecked&sort=marks&dir=desc` shows the stitched page, Passes first, and keeps `sort=marks&dir=desc`.
+- **NV23: a held mark choice whose count turns out 0** (Blocking 1).
+  - "Fails 610" is pressed, every failing word is then made to pass, and "Check every word" is pressed again.
+  - While that check runs, the address keeps `choice=fails` and no choice row shows.
+  - Once it ends, "Fails 0" stands among the choices, "All 29,708" alone is pressed over every node by name, and the address is written without the choice, with `replace`.
+- **NV24: "All" counts every node, labels pressed or not** (Non-blocking 1; Decision 4).
+  - Opened at `?label=ConceptHeader`, once every word is checked "All 29,708" shows, from a count read with no labels.
+  - Under "Fails" with ConceptHeader pressed, "All 29,708" stays, and the total line keeps point 6: "8 of 41 nodes · nodes with ConceptHeader". The only `list-nodes` reads are the two count reads (see "The page", Marks).
+  - On a large graph "All" shows no count with NostrEventTag pressed too, since the count read with no labels answers `listed: false`.
+- **NV25: no mark in, X37** (Non-blocking 2). When the check of every word ends with no listed word marked, the strip's second line is X37, not VN3, as `explorerConcept.js`'s `stripLine` gives the Elements table. Two cases:
+  - `list-words` fails on its first page, before any total. Then "Try again" goes on to every mark.
+  - Every `check-nodes` request of the run fails.
+- **NV26: a word with no check** (Non-blocking 3; Decision 6). An answered entry with `word: true` and `checks: []` has an empty cell: no "No mark", no "Checking…", no pill.
+- **NV27: "Checking…" after a failed full check** (Non-blocking 4).
+  - The run's first request, which holds page 1's words, fails, and page 1's words read "No mark".
+  - Page 2, shown next, asks for its words and is held. Its words read "Checking…" until that request lands, then show their marks.
+- **NV28: the button keeps focus** (Non-blocking 5). While checking, "Check every word" carries `aria-disabled="true"` and not `disabled`, and a press sends no `list-words` read and no `check-nodes` request.
+- **NV29: an earlier run's failure** (Non-blocking 6, first half).
+  - The first run fails while two of its requests are still held, and "Check every word" is pressed again.
+  - One of those two then fails. The new run's strip does not come back, the button stays unusable while it checks, and the run goes on to every mark.
+- **NV30: a failed page request frees a place** (Non-blocking 6, second half; the scenario the hook's contract makes observable).
+  - Pages 1, 2 and 3 each send one request, all held, and page 4 is shown with no place left.
+  - Page 1's request fails. Page 4's word keys go out in one request before pages 2 and 3 land.
+- **NV31: a failed count read** (Non-blocking 7). It shows X35 with "Try again", as a failed tail read does, and "Try again" reads it again. Two cases:
+  - the read with the view's labels, under "Fails" with ConceptHeader pressed: after "Try again", "8 of 41 nodes · …";
+  - the read with no labels, under "All" opened at `?label=ConceptHeader`: after "Try again", "All 29,708".
+
 ## Edge cases
 
 - **Empty input:** `check-nodes` with no `nodes` (CN7). A page with no words sends no request (NV5). A graph with no words gives `list-words` total 0 with an empty page and cursor null (LW7 with no concept reached).
-- **Concurrent calls:** at most three requests on their way, the page-in-view request included (NV8, NV9). An answer that lands after the user leaves paints nothing (NV6).
+- **Concurrent calls:** at most three requests on their way, the page-in-view request included (NV8, NV9). An answer that lands after the user leaves paints nothing (NV6). A request of an earlier run that fails does not fail a new run (NV29), and a failed page request sends what waits for a place (NV30).
+- **A word with no check:** an answered entry with `word: true` and no check has an empty cell (NV26, Decision 6).
 - **Concept Graph API unavailable:** the reads' failures are covered by NV7, NV17 and NV18. No suite reads the live API.
 - **A node that stopped being a word:** an entry with `word: false` reads "No mark" in the cell, and drops out of the mark views (VL6, NV2's fake).
 - **Colour and contrast:** no new colour. `tapestry-explorer-tokens.test.js` T8 (no colour literal in `explorer.css`) holds the Light and Dark looks, and the review checks both looks by eye.
@@ -528,3 +559,34 @@ Every other test in those files passes, story 7's Elements marks suite included.
 - **`test/operations/graph/loops-sweep.test.js`**, which this plan missed: SW24 lists every file that walks a class thread, and `_nodeRows.js` now does (Decision 5). So the list gains `_nodeRows.js` (list-words, list-nodes; one path), and `_walk.js`'s and `_conceptParts.js`'s entries gain check-nodes and list-nodes. Two new cases run on the sweep's loop graph:
   - SW42: list-words lists each word once, the same rows list-nodes calls words, and list-nodes with `words=false` lists the rest;
   - SW43: check-nodes gives one entry per key, each row equal to list-nodes', and each pair check-node checks, once.
+
+**Changed at Review round 1 (2026-12-20).** Review round 1 (`engineering-team/reviews/tapestry-explorer-validation/1-the-nodes-tab-checks-each-word.md`) asked for changes. The owner asked for Blocking 1 and Non-blocking 1 to 7 to be fixed, tests first; 8 was already done. Only `tapestry-explorer-validation.test.js` changed. It gains NV22 to NV31 (see the NV list), and one guard is loosened, on purpose:
+- **`markReadsWrong`** now allows a second count read under a mark choice: `limit=1` with no labels, for "All". This is Non-blocking 1's settled call: "All" counts every node, as Decision 4 says. The old read, with the view's labels, is still allowed. At most one of each is allowed, one in all when no label is pressed. Both must carry no filter, no `words` and `pov=everyone`.
+
+Confirmed on 2026-12-20 at `89dc01e86` with these changes in the working tree, through the safe gate wrapper. `grep -c safebin:` gave 0.
+
+```
+SUMMARY tapestry-explorer-validation.test.js {"pass":21,"fail":10,"skipped":0}
+```
+
+NV1 to NV21 still pass. Each new test fails at the finding it pins:
+
+| Test | First failure |
+|---|---|
+| NV22 | `?choice=unchecked`: "All 29,708" alone is pressed; pressed ["Could not be checked 0"]; … got no row; … the address … reads "choice=unchecked" |
+| NV23 | the held choice "Fails" turned out to have a count of 0 …; pressed ["Fails 0"]; … got no row; … it reads "choice=fails" |
+| NV24 | under "All" with ConceptHeader pressed, "All" counts every node, 29,708 …; the choices read ["All 41", …], after 0 such read(s) |
+| NV25 | list-words failed on its first page …; its second line reads … (X37); it holds no VN3 line …; it reads "… The checks did not finish. 0 of 0 words have no mark.Try again" |
+| NV26 | Rover's entry came back as a word with no check … its cell is empty …; it reads "No mark" |
+| NV27 | page 2's words, whose request is on its way, read "Checking…" until it lands …; word 0016: … it reads "No mark" |
+| NV28 | "Check every word" carries aria-disabled="true" and not disabled …; it carries disabled true, aria-disabled undefined |
+| NV29 | a request of the first run that fails after the new run started does not end the new run …; a strip reads "… 3,036 of 3,036 words have no mark.Try again", the button can be pressed |
+| NV30 | page 1's request failed, which frees a place, so page 4's word keys … are asked at once …; no request went out |
+| NV31 | the count read with ConceptHeader … failed (500); a strip reads … (X35) with "Try again" …; strips [], the total line "8 of 40 nodes · nodes with ConceptHeader" |
+
+The cases each test reaches only after its first case were run apart, from a scratch copy compiled in memory with the earlier cases skipped. Each fails at its own finding:
+- NV22 `?choice=unchecked&sort=marks&dir=desc`: "Could not be checked 0" stays pressed over no row.
+- NV24 under "Fails" with ConceptHeader: "All 41".
+- NV24 on the large graph with NostrEventTag pressed: "All" with a count, not bare.
+- NV25 with every request failing: "3,036 of 3,036 words have no mark".
+- NV31 under "All" at `?label=ConceptHeader`: no count read with no labels went out.

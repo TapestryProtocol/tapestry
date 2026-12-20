@@ -87,13 +87,29 @@
  *        words in a table, {n} of its total line the words; the marks sort under "All" lists the words alone
  *   NV20 a 401 or a 403 on check-nodes or list-words goes to the gate through onReadStatus
  *   NV21 the files: useNodeMarks.js and explorerNodeMarks.js exist; MarkCell.jsx takes a cell prop
+ * Review round 1 (2026-12-20) added NV22 to NV31, one for each finding the owner asked fixed:
+ *   NV22 Blocking 1: once every word is checked, an address holding a mark choice whose count is 0 opens "All", written
+ *        with replace, the sort kept (?choice=unchecked, and ?choice=unchecked&sort=marks&dir=desc)
+ *   NV23 Blocking 1: a mark choice held through a second "Check every word" whose count turns out 0 does the same
+ *   NV24 Non-blocking 1: "All" counts every node with labels pressed too, from a count read with no labels; the total
+ *        line keeps point 6 ("8 of 41 nodes · …"); on a large graph "All" shows no count, a label pressed or not
+ *   NV25 Non-blocking 2: a full check that ends with no mark in (list-words failing first, or every request failing)
+ *        reads X37 under X36, not VN3
+ *   NV26 Non-blocking 3: an answered word entry with no check has an empty cell
+ *   NV27 Non-blocking 4: after a failed full check, a word whose mark is on its way reads "Checking…"
+ *   NV28 Non-blocking 5: while checking, "Check every word" carries aria-disabled="true", not disabled; a press does nothing
+ *   NV29 Non-blocking 6: an earlier run's request that fails after a new "Check every word" does not fail the new run
+ *   NV30 Non-blocking 6: a failed page request that frees a place sends the page in view's waiting keys at once
+ *   NV31 Non-blocking 7: a failed count read (with the labels, or with none) shows X35 with "Try again", which reads again
  *
  * Rules from the ADR's Amendment 1 (settled at Test Design), and choices made where the plan leaves room:
  *   - NV12, NV16 and NV19 (Amendment 1, point 6): a mark view's total line follows B4, as the Elements table's MK5 does.
  *     {m} counts the mark's words that carry the labels and hold the filter; {n} is the list-nodes total for the view's
  *     labels with no filter ("All" when no label is pressed), or, where that is no number (a large graph), the word
  *     entries carrying the labels. To learn {n} the table may send one list-nodes read with limit=1, the view's labels
- *     and no filter; under a mark choice that is the only list-nodes read allowed.
+ *     and no filter. Review round 1 (Non-blocking 1, Decision 4) adds one more such read with no labels, for "All";
+ *     under a mark choice those two count reads (one read when no label is pressed) are the only list-nodes reads
+ *     allowed, each with no words and pov=everyone.
  *   - NV16 (Amendment 1, point 7): while a check started by an address runs, no choice row shows, nor the marks sort.
  *   - NV11 (Amendment 1, point 8): pressing "Check every word" again drops every entry, so the choices and the marks sort
  *     go until the new check ends.
@@ -110,6 +126,11 @@
  * the page does not send (Decision 4, "The page in view"). NV8 to NV15, NV17 and NV19 fail at the button "Check every
  * word", which the table card does not hold (Decision 4, "The button"). NV21 fails at the missing files (Implementation
  * notes; Amendment 1). No test is a guard that passes now.
+ *
+ * EXPECTED NOW (review round 1, against 89dc01e86): NV1 to NV21 pass; NV22 to NV31 FAIL, each at the finding it pins:
+ * NV22 and NV23 on "Could not be checked 0" or "Fails 0" left pressed over no row; NV24 on "All 41"; NV25 on VN3's
+ * "0 of 0"; NV26 on "No mark"; NV27 on "No mark" for a mark on its way; NV28 on the disabled attribute; NV29 on the
+ * strip an earlier run's failure brings back; NV30 on no request for page 4; NV31 on no strip for the failed count read.
  */
 
 const fs = require('fs');
@@ -194,7 +215,7 @@ function W() {
     AN3: words('AN3', 'Accessible name'),
     marks: words('W3', 'Words'),
     X33: x33[0], showDetails: x33[1],
-    X36: words('X36')[0], X37: words('X37')[0], X39: words('X39')[0],
+    X35: words('X35')[0], X36: words('X36')[0], X37: words('X37')[0], X39: words('X39')[0],
     X70: words('X70'), X71: words('X71'), X72: words('X72')[0], X73: words('X73')[0], X74: words('X74')[0],
     X76: words('X76')[0], X77: words('X77')[0], X78: words('X78'), X79: words('X79'), X84: words('X84')[0],
     X103: words('X103'), X104: words('X104'), X106: words('X106'), X168: words('X168'), X169: words('X169'), X171: words('X171')[0],
@@ -242,14 +263,22 @@ function markLine(page, m, total, labels = []) {
     : fill(w.X74, { a: n((page - 1) * PAGE + 1), b: n(Math.min(page * PAGE, m)), m: n(m), n: n(total) });
   return `${base}${tailOf(labels)}`;
 }
-/** The list-nodes reads since `from` that a mark choice does not allow: any but one read with limit=1, the view's labels
- *  and no filter, which learns {n} (ADR Amendment 1, point 6). Null when there are none. */
+/** A count read: list-nodes with limit=1, no filter, no words and pov=everyone. */
+const countRead = (c) => c.query.get('limit') === '1' && !c.query.get('filter') && !c.query.has('words') && show(c.query.getAll('pov')) === show(['everyone']);
+/** The list-nodes reads since `from` that a mark choice does not allow. Two count reads are allowed, one of each: one
+ *  with the view's labels, which learns {n} (ADR Amendment 1, point 6), and one with no labels, which learns "All"
+ *  (Decision 4: "all counts every node: the total of a list-nodes read with no labels"; review round 1, Non-blocking 1).
+ *  With no label pressed the two are one read. Null when there are none. */
 function markReadsWrong(p, from, labels) {
   const rs = reads(p, 'nodes').slice(from);
   const want = show(labels.slice().sort());
-  const bad = rs.filter((c) => c.query.get('limit') !== '1' || !!c.query.get('filter') || c.query.get('words') === 'false' || show(c.query.getAll('labels').slice().sort()) !== want);
-  if (bad.length) return `a list-nodes read other than one with limit=1, the labels ${want} and no filter: ${show(bad.map(queryList))}`;
-  if (rs.length > 1) return `${rs.length} list-nodes reads with limit=1, where one learns {n}: ${show(rs.map(queryList))}`;
+  const own = (c) => show(c.query.getAll('labels').slice().sort()) === want;
+  const none = (c) => c.query.getAll('labels').length === 0;
+  const bad = rs.filter((c) => !countRead(c) || !(own(c) || none(c)));
+  if (bad.length) return `a list-nodes read other than a count read (limit=1, no filter, no words, pov=everyone) with the labels ${want} or with none: ${show(bad.map(queryList))}`;
+  const ownN = rs.filter(own).length;
+  const noneN = rs.filter((c) => none(c) && !own(c)).length;
+  if (ownN > 1 || noneN > 1) return `${rs.length} count reads, where one with the view's labels learns {n} and one with no labels learns "All": ${show(rs.map(queryList))}`;
   return null;
 }
 
@@ -1942,6 +1971,351 @@ test('NV21: the page\'s new files exist, ui/src/pages/explorer/useNodeMarks.js a
   const takesCell = (sig && /\bcell\b/.test(sig[1])) || /\bprops\.cell\b/.test(src);
   if (!takesCell) wrong.push(`MarkCell.jsx takes a cell prop, { mark, reasons, lines }, which it draws as it draws today's check (${ADR} Decision 4: "MarkCell.jsx gains a second way in: a cell prop"); its props read ${show(sig ? sig[1].trim() : null)}`);
   assert(wrong.length === 0, `NV21: ${wrong.join('; ')}`);
+});
+
+// ── NV22 to NV31: review round 1's findings ──────────────────────────────────────────────────────────────────────
+
+const ROUND1 = 'review round 1';
+const ZERO_RULE = `ADR tapestry-explorer-read/0002 Decision 5: "A choice whose count turns out 0 opens "All" ... the page then writes the address it shows, with replace"; ADR tapestry-explorer-read/0007 Amendment 3; ${ADR} Decision 4: the choices work "as in the Elements table"; ${ROUND1}, Blocking 1`;
+const ALL_RULE = `${ADR} Decision 4: "all counts every node: the total of a list-nodes read with no labels, the one on screen when the view has no labels, else one more read with limit=1"; ${ROUND1}, Non-blocking 1`;
+const textOf = (x) => flat(vtext(x));
+const sortedEntries = (params) => [...params.entries()].sort((a, b) => byCodePoint(a[0], b[0]) || byCodePoint(a[1], b[1]));
+/** The wrongs of a table that should show "All" after a mark choice whose count is 0 left it: "All" alone pressed, the
+ *  rows `rows`, the total line `line`, and the address `left` (its parts in any order), written with replace and no
+ *  choice (story 7's MK17). */
+function settledWrong(p, counts, rows, left, line) {
+  const wrong = [];
+  const on = choiceButtons(p.env.tree).filter(pressed).map(textOf);
+  const all1 = fill(W().X103[0], { n: n(counts[0]) });
+  if (show(on) !== show([all1])) wrong.push(`"${all1}" alone is pressed; pressed ${show(on)}`);
+  const got = names(p.env.tree);
+  if (show(got) !== show(rows)) wrong.push(`the rows read ${show(rows.slice(0, 2))}… (${rows.length} on page 1); got ${got.length ? `${show(got.slice(0, 2))}…` : 'no row'} (${got.length})`);
+  if (totalOf(p.env.tree) !== line) wrong.push(`the total line reads "${line}"; it reads ${show(totalOf(p.env.tree))}`);
+  const here = searchHere(p);
+  if (show(sortedEntries(here)) !== show(sortedEntries(new URLSearchParams(left)))) wrong.push(`the address reads ${show(left || '(no view part)')}: the choice leaves it and the sort stays; it reads ${show(here.toString())}`);
+  const last = lastWrite(p);
+  if (!(last && !writtenParams(last).has('choice') && last.options && last.options.replace === true)) wrong.push(`the page writes the address it shows, with replace; the last write is ${show(last)}`);
+  return wrong;
+}
+/** The strip over the table that reads `words`, or null. */
+const stripWith = (p, words) => stripsIn(p.env.tree).find((s) => textOf(s).includes(words)) || null;
+
+test('NV22: once every word is checked, an address holding a mark choice whose count is 0 opens "All": ?choice=unchecked ("Could not be checked 0") shows every node by name, and ?choice=unchecked&sort=marks&dir=desc the stitched page by mark, Passes first; "All 29,708" alone is pressed, and the address is written again without the choice, with replace, the sort kept', async () => {
+  const w = W();
+  const counts = [N_NODES, N_PASS, N_FAIL, 0];
+  const cases = [
+    ['choice=unchecked', '', (G) => serverPage(G, {}).nodes.map(shownOf)],
+    ['choice=unchecked&sort=marks&dir=desc', 'sort=marks&dir=desc', (G) => marksOrder(G, 'desc').slice(0, PAGE).map(shownOf)],
+  ];
+  for (const [search, left, rowsOf] of cases) {
+    const where = `NV22 (?${search})`;
+    await onNodes({ at: nodesAt(search) }, where, async (p) => {
+      await until(p, () => countedChoices(p.env.tree), 400);
+      assert(show(choiceWords(p.env.tree)) === show(counted(counts)), `${where}: the address starts the check of every word on mount, and once it ends the choices read ${show(counted(counts))}, "Could not be checked 0" among them: the check this test makes before the rule (NV10, NV16); got ${show(choiceWords(p.env.tree))}`);
+      const rows = rowsOf(p.G);
+      await until(p, () => show(names(p.env.tree)) === show(rows), 40);
+      const wrong = settledWrong(p, counts, rows, left, fill(w.X72, { a: '1', b: '25', n: n(N_NODES) }));
+      assert(wrong.length === 0, `${where}: "Could not be checked" has a count of 0, so the view opens "All": ${wrong.join('; ')} (${ZERO_RULE}; ${STORY}, criterion 4)`);
+    });
+  }
+});
+
+test('NV23: a mark choice held through a second "Check every word" whose count turns out 0 opens "All" once that check ends: "Fails 610" pressed, every failing word then made to pass, "Check every word" pressed again; while it runs the address keeps choice=fails and no choice row shows; once every word is checked again, "Fails 0" stands among the choices, "All 29,708" alone is pressed over every node by name, and the address is written without the choice, with replace', async () => {
+  const w = W();
+  const held = [];
+  let holding = false;
+  await onNodes({ answers: { checks: (call) => (holding ? holdEach(held)(call) : null) } }, 'NV23', async (p) => {
+    const G = p.G;
+    const opening = serverPage(G, {});
+    rendered(p, 'NV23', opening);
+    await checkAll(p, 'NV23');
+    const failsWords = fill(w.X103[2], { n: n(N_FAIL) });
+    await press(p, choiceButtons(p.env.tree).find((b) => textOf(b) === failsWords), `"${failsWords}"`);
+    const fails = marksOrder(G, 'asc', 'fails');
+    await until(p, () => show(names(p.env.tree)) === show(fails.slice(0, PAGE).map(shownOf)), 40);
+    assert(searchHere(p).get('choice') === 'fails' && show(names(p.env.tree)) === show(fails.slice(0, PAGE).map(shownOf)), `NV23: "${failsWords}" lists the failing words and writes choice=fails, as NV12 pins; at ${p.router.here()}, rows ${show(names(p.env.tree).slice(0, 2))}…`);
+    fails.forEach((row) => G.over.set(row.tapestryKey, [checkOf(C_WORD, PASSES)]));
+    holding = true;
+    await press(p, checkButton(p, 'NV23 (again)'), `"${VN().VN2}", again`);
+    await until(p, () => held.length >= 1, 100);
+    assert(held.length >= 1 && searchHere(p).get('choice') === 'fails' && choiceButtons(p.env.tree).length === 0, `NV23: while the second check runs, the choice is held: the address keeps choice=fails and no choice row shows (${ADR} Amendment 1, points 7 and 8); ${held.length} request(s) held, at ${p.router.here()}, choices ${show(choiceWords(p.env.tree))}`);
+    holding = false;
+    await releaseAll(p, held);
+    const counts = [N_NODES, N_WORDS, 0, 0];
+    await until(p, () => show(choiceWords(p.env.tree)) === show(counted(counts)), 400);
+    assert(show(choiceWords(p.env.tree)) === show(counted(counts)), `NV23: once every word is checked again, every word passes, so the choices read ${show(counted(counts))}; got ${show(choiceWords(p.env.tree))}`);
+    const rows = opening.nodes.map(shownOf);
+    await until(p, () => show(names(p.env.tree)) === show(rows), 40);
+    const wrong = settledWrong(p, counts, rows, '', fill(w.X72, { a: '1', b: '25', n: n(N_NODES) }));
+    assert(wrong.length === 0, `NV23: the held choice "Fails" turned out to have a count of 0, so the view opens "All": ${wrong.join('; ')} (${ZERO_RULE}: a choice held while the marks arrived, whose count is then 0, opens All)`);
+  });
+});
+
+test('NV24: "All" counts every node, also with labels pressed: opened at ?label=ConceptHeader, once every word is checked "All 29,708", from one list-nodes count read with no labels; under "Fails" with ConceptHeader pressed "All 29,708" stays, over "8 of 41 nodes · nodes with ConceptHeader", and the only list-nodes reads are one count read with the labels and one with none; on a large graph "All" shows no count, a label pressed or not', async () => {
+  const w = W();
+  const want = counted([N_NODES, N_PASS, N_FAIL, 0]);
+  await onNodes({ at: nodesAt('label=ConceptHeader') }, 'NV24 (?label=ConceptHeader)', async (p) => {
+    rendered(p, 'NV24 (?label=ConceptHeader)', serverPage(p.G, { labels: ['ConceptHeader'] }));
+    await checkAll(p, 'NV24 (?label=ConceptHeader)');
+    await until(p, () => show(choiceWords(p.env.tree)) === show(want), 20);
+    const noLabels = reads(p, 'nodes').filter((c) => countRead(c) && c.query.getAll('labels').length === 0);
+    assert(show(choiceWords(p.env.tree)) === show(want) && noLabels.length >= 1, `NV24: under "All" with ConceptHeader pressed, "All" counts every node, 29,708, from one more list-nodes read with limit=1, no labels, no filter, no words and pov=everyone (${ALL_RULE}); the choices read ${show(choiceWords(p.env.tree))}, after ${noLabels.length} such read(s)`);
+  });
+  await onNodes({}, 'NV24 ("Fails" with ConceptHeader)', async (p) => {
+    const G = p.G;
+    rendered(p, 'NV24 ("Fails" with ConceptHeader)', serverPage(G, {}));
+    await checkAll(p, 'NV24 ("Fails" with ConceptHeader)');
+    const failsWords = fill(w.X103[2], { n: n(N_FAIL) });
+    await press(p, choiceButtons(p.env.tree).find((b) => textOf(b) === failsWords), `"${failsWords}"`);
+    const fails = marksOrder(G, 'asc', 'fails');
+    await until(p, () => show(names(p.env.tree)) === show(fails.slice(0, PAGE).map(shownOf)), 40);
+    const from = reads(p, 'nodes').length;
+    await press(p, labelButton(p.env.tree, 'ConceptHeader'), 'the label ConceptHeader');
+    const headed = fails.filter((x) => x.labels.includes('ConceptHeader')).map(shownOf);
+    await until(p, () => show(names(p.env.tree)) === show(headed), 40);
+    const line = markLine(1, headed.length, serverPage(G, { labels: ['ConceptHeader'] }).total, ['ConceptHeader']);
+    await until(p, () => totalOf(p.env.tree) === line && show(choiceWords(p.env.tree)) === show(want), 20);
+    assert(show(choiceWords(p.env.tree)) === show(want), `NV24: under "Fails" with ConceptHeader pressed, "All" still counts every node: the choices read ${show(want)} (${ALL_RULE}); they read ${show(choiceWords(p.env.tree))}`);
+    assert(totalOf(p.env.tree) === line, `NV24: the total line keeps Amendment 1 point 6, {n} the list-nodes total for the view's labels: "${line}"; it reads ${show(totalOf(p.env.tree))}`);
+    const bad = markReadsWrong(p, from, ['ConceptHeader']);
+    assert(!bad, `NV24 ("Fails" with ConceptHeader): ${bad} (${ADR} Amendment 1, point 6; ${ALL_RULE})`);
+  });
+  await onNodes({ large: true }, 'NV24 (large graph)', async (p) => {
+    const G = p.G;
+    assert(textAt(p.env.tree, w.X244[0]), `NV24 (large graph): the table's place reads X244 first, as tapestry-explorer-nodes #1 built it; got ${show(strings(p.env.tree).slice(0, 20))}`);
+    await checkAll(p, 'NV24 (large graph)');
+    const bareAll = [bare(0), ...want.slice(1)];
+    assert(show(choiceWords(p.env.tree)) === show(bareAll), `NV24 (large graph): with no label "All" shows no count, as NV19 pins; got ${show(choiceWords(p.env.tree))}`);
+    await press(p, labelButton(p.env.tree, 'NostrEventTag'), 'the label NostrEventTag');
+    const data = serverPage(G, { labels: ['NostrEventTag'] });
+    await until(p, () => show(names(p.env.tree)) === show(data.nodes.map(shownOf)), 40);
+    rendered(p, 'NV24 (large graph, NostrEventTag)', data);
+    await until(p, () => show(choiceWords(p.env.tree)) === show(bareAll), 20);
+    assert(show(choiceWords(p.env.tree)) === show(bareAll), `NV24 (large graph): with NostrEventTag pressed, "All" still counts every node, which a large graph does not list (the count read with no labels answers listed false), so "All" shows no count: ${show(bareAll)} (${ALL_RULE}; ${ADR} Decision 4: "On a large graph that read answers listed false, and All shows no count"); got ${show(choiceWords(p.env.tree))}`);
+  });
+});
+
+test('NV25: when the check of every word ends with no mark in, the strip\'s second line is X37, not VN3: list-words failing on its first page, before any total, and every check-nodes request of the run failing; "Try again" then goes on to every mark', async () => {
+  const w = W();
+  const vn3Lead = VN().VN3.split('{m}')[0].trim();
+  const why = `as explorerConcept.js's stripLine gives the Elements table when no mark arrived (${ROUND1}, Non-blocking 2)`;
+  const stripWrong = (p) => {
+    const s = stripWith(p, w.X36);
+    if (!s) return [null, `no strip reads "${w.X36}" (X36); the strips read ${show(stripsIn(p.env.tree).map(textOf))}`];
+    const t = textOf(s);
+    const wrong = [];
+    if (!(t.includes(w.X37) && t.indexOf(w.X36) < t.indexOf(w.X37))) wrong.push(`its second line reads "${w.X37}" (X37)`);
+    if (t.includes(vn3Lead)) wrong.push(`it holds no VN3 line ("${vn3Lead} …"), whose counts mean nothing when no word has a mark`);
+    if (!buttonNamed(s, w.X33)) wrong.push(`it holds "${w.X33}"`);
+    return [s, wrong.length ? `${wrong.join('; ')}; it reads ${show(t)}` : null];
+  };
+  await onNodes({ answers: { words: [R500, null] } }, 'NV25 (list-words fails first)', async (p) => {
+    rendered(p, 'NV25 (list-words fails first)', serverPage(p.G, {}));
+    await asked(p, 'NV25 (list-words fails first)');
+    await marksShown(p);
+    await press(p, checkButton(p, 'NV25 (list-words fails first)'), `"${VN().VN2}"`);
+    await until(p, () => stripsIn(p.env.tree).length > 0, 20);
+    const [s, bad] = stripWrong(p);
+    assert(!bad, `NV25: list-words failed on its first page, so no total came and no word has a mark: the strip reads X36, then X37, with "${w.X33}", ${why}; ${bad}`);
+    await press(p, buttonNamed(s, w.X33), `"${w.X33}"`);
+    await until(p, () => countedChoices(p.env.tree), 400);
+    assert(countedChoices(p.env.tree) && !stripWith(p, w.X36), `NV25: "${w.X33}" reads list-words again and goes on to every mark (${ADR} Decision 4, retry); the choices read ${show(choiceWords(p.env.tree))}, strips ${show(stripsIn(p.env.tree).map(textOf))}`);
+  });
+  const held = [];
+  await onNodes({ answers: { checks: [null, holdEach(held)] } }, 'NV25 (every request fails)', async (p) => {
+    rendered(p, 'NV25 (every request fails)', serverPage(p.G, {}));
+    await asked(p, 'NV25 (every request fails)');
+    await marksShown(p);
+    await press(p, checkButton(p, 'NV25 (every request fails)'), `"${VN().VN2}"`);
+    await until(p, () => reads(p, 'words').filter((c) => c.done).length >= 16 && held.length >= 3, 100);
+    assert(held.length === 3, `NV25: three check-nodes requests are on their way at once (${ADR} Decision 4); ${held.length} are`);
+    for (const x of held.slice(0, 3)) await release(p, x, R500);
+    await calm(p);
+    assert(held.length === 3, `NV25: no request starts after a failure (${ADR} Decision 4, step 3); ${held.length - 3} new request(s)`);
+    const [, bad] = stripWrong(p);
+    assert(!bad, `NV25: every check-nodes request of the run failed, so no listed word has a mark: the strip reads X36, then X37, with "${w.X33}", ${why}; ${bad}`);
+  });
+});
+
+test('NV26: a word whose answered entry holds no check (word true, checks []) has an empty fifth cell, as a node that is not a word has: no "No mark", no "Checking…", no pill', async () => {
+  const G = makeGraph();
+  const k = keyNamed(G, ROVER);
+  G.over.set(k, []);
+  await onNodes({ graph: G }, 'NV26', async (p) => {
+    rendered(p, 'NV26', serverPage(G, {}));
+    await asked(p, 'NV26');
+    await marksShown(p);
+    const entry = G.entryOf(k);
+    assert(entry.word === true && entry.checks.length === 0, `NV26 (the fake): Rover's entry is a word with no check; got ${show([entry.word, entry.checks])}`);
+    const asks = reads(p, 'checks').filter((c) => c.done && c.query.getAll('nodes').includes(k));
+    assert(asks.length >= 1, `NV26: the page asked check-nodes for Rover's key and the answer landed; ${asks.length} answered request(s) held it`);
+    const wrong = emptyWrong(cellNamed(p, ROVER));
+    assert(wrong.length === 0, `NV26: Rover's entry came back as a word with no check: it has no validation node, so nothing to check, and its cell is empty (${ADR} Decision 6: "A word with no check has no validation node ... null, and its cell is empty, as a node that is not a word is"; ${ROUND1}, Non-blocking 3); ${wrong.join('; ')}`);
+    const stop = cellWrong(cellNamed(p, STOP), cellWant(G, keyNamed(G, STOP)));
+    assert(stop.length === 0, `NV26: the other words keep their marks; ${STOP}: ${stop.join('; ')}`);
+  });
+});
+
+test('NV27: after a failed check of every word, a word whose mark is still on its way reads "Checking…": the run\'s first request (page 1\'s words) fails, page 1\'s words read "No mark"; page 2, shown next, asks for its words and is held, and they read "Checking…" until it lands, then their marks', async () => {
+  const w = W();
+  const held = [];
+  await onNodes({ answers: { checks: [null, holdEach(held)] } }, 'NV27', async (p) => {
+    const G = p.G;
+    const first = serverPage(G, {});
+    rendered(p, 'NV27', first);
+    await asked(p, 'NV27');
+    await marksShown(p);
+    await press(p, checkButton(p, 'NV27'), `"${VN().VN2}"`);
+    await until(p, () => reads(p, 'words').filter((c) => c.done).length >= 16 && held.length >= 3, 100);
+    const screen = wordKeysOf(first);
+    assert(held.length >= 1 && show(held[0].keys.slice(0, screen.length)) === show(screen), `NV27: the run's first request starts with page 1's word keys, as NV8 pins; its first keys are ${show(held[0] ? held[0].keys.slice(0, 3) : null)}`);
+    await release(p, held[0], R500);
+    await until(p, () => !!stripWith(p, w.X36), 20);
+    const rows1 = bodyRows(p.env.tree);
+    const noMark = first.nodes.flatMap((x, i) => (x.kind === 'word' ? cellWrong(rows1[i] && rows1[i].cells[4], { mark: null }).map((m) => `${shownOf(x)}: ${m}`) : []));
+    assert(stripWith(p, w.X36) && noMark.length === 0, `NV27: page 1's words, whose own request failed, read "${w.X39}" under the strip X36 (${STORY}, criterion 2); ${noMark.slice(0, 3).join('; ') || 'no strip reads X36'}`);
+    const before = held.length;
+    await press(p, buttonNamed(p.env.tree, w.X71[1]), `"${w.X71[1]}"`);
+    const page2 = serverPage(G, { page: 2 });
+    await until(p, () => show(names(p.env.tree)) === show(page2.nodes.map(shownOf)), 20);
+    rendered(p, 'NV27 (page 2)', page2);
+    await until(p, () => held.length > before, 20);
+    const ask = held[before];
+    const askWrong = ask ? requestWrong(ask.call, wordKeysOf(page2)) : ['no request went out'];
+    assert(askWrong.length === 0, `NV27: page 2's words have no entry and none on its way, so the page in view asks for them (${ADR} Decision 4, "The page in view"); ${askWrong.join('; ')}`);
+    const rows2 = bodyRows(p.env.tree);
+    const checking = page2.nodes.flatMap((x, i) => (x.kind === 'word' ? checkingWrong(rows2[i] && rows2[i].cells[4]).map((m) => `${shownOf(x)}: ${m}`) : []));
+    assert(checking.length === 0, `NV27: page 2's words, whose request is on its way, read "${w.X104[0]}" until it lands, though the check of every word failed: "${w.X39}" is only for a mark that could not be worked out (${STORY}, criterion 2; ${ROUND1}, Non-blocking 4); ${checking.slice(0, 3).join('; ')}`);
+    await release(p, ask);
+    const rows3 = bodyRows(p.env.tree);
+    const done = page2.nodes.flatMap((x, i) => (x.kind === 'word' ? cellWrong(rows3[i] && rows3[i].cells[4], cellWant(G, x.tapestryKey)).map((m) => `${shownOf(x)}: ${m}`) : []));
+    assert(done.length === 0, `NV27: once page 2's request lands, its words show their marks; ${done.slice(0, 3).join('; ')}`);
+    await releaseAll(p, held);
+  });
+});
+
+test('NV28: while the check of every word runs, "Check every word" stays reachable: it carries aria-disabled="true" and not the disabled attribute, so it keeps focus, and a press does nothing: no list-words read and no check-nodes request', async () => {
+  const held = [];
+  await onNodes({ answers: { checks: [null, holdEach(held)] } }, 'NV28', async (p) => {
+    rendered(p, 'NV28', serverPage(p.G, {}));
+    await asked(p, 'NV28');
+    await marksShown(p);
+    await press(p, checkButton(p, 'NV28'), `"${VN().VN2}"`);
+    await until(p, () => reads(p, 'words').filter((c) => c.done).length >= 16 && held.length >= 1, 100);
+    const b = buttonNamed(tableCard(p.env.tree), VN().VN2);
+    assert(b && b.props.disabled !== true && String(b.props['aria-disabled']) === 'true', `NV28: while the check runs, "${VN().VN2}" carries aria-disabled="true" and not disabled, so a keyboard or screen-reader user keeps it in focus, as ExplorerTable keeps an unusable choice reachable (${ROUND1}, Non-blocking 5); it carries disabled ${show(b && b.props.disabled)}, aria-disabled ${show(b && b.props['aria-disabled'])}`);
+    const lw = reads(p, 'words').length;
+    const ck = reads(p, 'checks').length;
+    if (typeof b.props.onClick === 'function') await press(p, b, `"${VN().VN2}" while it runs`);
+    const still = buttonNamed(tableCard(p.env.tree), VN().VN2);
+    assert(reads(p, 'words').length === lw && reads(p, 'checks').length === ck && still && isOff(still), `NV28: a press while it runs does nothing: no list-words read, no check-nodes request, and the check goes on; ${reads(p, 'words').length - lw} list-words read(s), ${reads(p, 'checks').length - ck} check-nodes request(s)`);
+    await releaseAll(p, held);
+  });
+});
+
+test('NV29: a check-nodes request of an earlier run that fails after "Check every word" is pressed again does not fail the new run: the first run fails while two of its requests are still on their way, the button is pressed again, one of those two then fails, and the new run goes on to every mark', async () => {
+  const w = W();
+  const held = [];
+  await onNodes({ answers: { checks: [null, holdEach(held)] } }, 'NV29', async (p) => {
+    rendered(p, 'NV29', serverPage(p.G, {}));
+    await asked(p, 'NV29');
+    await marksShown(p);
+    await press(p, checkButton(p, 'NV29'), `"${VN().VN2}"`);
+    await until(p, () => reads(p, 'words').filter((c) => c.done).length >= 16 && held.length >= 3, 100);
+    assert(held.length === 3, `NV29: three check-nodes requests are on their way at once (${ADR} Decision 4); ${held.length} are`);
+    await release(p, held[0], R500);
+    await until(p, () => !!stripWith(p, w.X36), 20);
+    const b = checkButton(p, 'NV29 (after the first run failed)');
+    assert(stripWith(p, w.X36) && !isOff(b), `NV29: the first run failed, so its strip stands and "${VN().VN2}" can be pressed again (${ADR} Decision 4: it cannot be pressed only while state is checking); strips ${show(stripsIn(p.env.tree).map(textOf))}`);
+    const lw = reads(p, 'words').length;
+    await press(p, b, `"${VN().VN2}", again`);
+    await until(p, () => reads(p, 'words').slice(lw).filter((c) => c.done).length >= 16 && held.length >= 4, 100);
+    assert(held.length >= 4 && !held[1].done && !held[2].done && !stripWith(p, w.X36), `NV29: the new run started, its strip gone, while two of the first run's requests are still on their way; ${held.length} request(s), strips ${show(stripsIn(p.env.tree).map(textOf))}`);
+    await release(p, held[1], R500);
+    await calm(p);
+    const fullStrip = stripWith(p, w.X36);
+    const bb = buttonNamed(tableCard(p.env.tree), VN().VN2);
+    assert(!fullStrip && bb && isOff(bb), `NV29: a request of the first run that fails after the new run started does not end the new run: no strip reads "${w.X36}", and "${VN().VN2}" still cannot be pressed while it checks (${ADR} Decision 4; ${ROUND1}, Non-blocking 6: a stale run's failure is ignored); ${fullStrip ? `a strip reads ${show(textOf(fullStrip))}` : 'no strip'}, the button ${bb ? (isOff(bb) ? 'cannot be pressed' : 'can be pressed') : 'is gone'}`);
+    await releaseAll(p, held);
+    await until(p, () => countedChoices(p.env.tree), 400);
+    assert(show(choiceWords(p.env.tree)) === show(counted([N_NODES, N_PASS, N_FAIL, 0])) && !stripWith(p, w.X36), `NV29: the new run goes on to every mark; the choices read ${show(choiceWords(p.env.tree))}, strips ${show(stripsIn(p.env.tree).map(textOf))}`);
+  });
+});
+
+test('NV30: a failed page request that frees a place lets the page in view\'s keys waiting for one go out at once: pages 1, 2 and 3 each ask and are held, page 4 is shown with no place left, page 1\'s request fails, and page 4\'s word keys go out in one request before pages 2 and 3 land', async () => {
+  const w = W();
+  const held = [];
+  await onNodes({ answers: { checks: holdEach(held) } }, 'NV30', async (p) => {
+    const G = p.G;
+    rendered(p, 'NV30', serverPage(G, {}));
+    await asked(p, 'NV30');
+    for (const page of [2, 3, 4]) {
+      await press(p, buttonNamed(p.env.tree, w.X71[1]), `"${w.X71[1]}" to page ${page}`);
+      const data = serverPage(G, { page });
+      await until(p, () => show(names(p.env.tree)) === show(data.nodes.map(shownOf)), 20);
+      rendered(p, `NV30 (page ${page})`, data);
+    }
+    await calm(p);
+    assert(held.length === 3 && p.f.open === 3, `NV30: pages 1, 2 and 3 each sent one request, all three held, and page 4 waits for a place: at most three on their way (${ADR} Decision 4); ${held.length} request(s), ${p.f.open} on their way`);
+    const page4 = wordKeysOf(serverPage(G, { page: 4 }));
+    await release(p, held[0], R500);
+    await until(p, () => held.length > 3, 10);
+    const next = held[3];
+    const wrong = next ? requestWrong(next.call, page4) : ['no request went out'];
+    assert(wrong.length === 0, `NV30: page 1's request failed, which frees a place, so page 4's word keys, waiting for one, are asked at once, before pages 2 and 3 land (${ADR} Decision 4: the page in view asks for the rows on screen with no entry and none on its way; ${ROUND1}, Non-blocking 6: a failed page request sends what waits); ${wrong.join('; ')}`);
+    await releaseAll(p, held);
+  });
+});
+
+test('NV31: a failed count read shows X35 with "Try again", as a failed tail read does, and "Try again" reads it again: the read with the view\'s labels under "Fails" with ConceptHeader pressed ({n} of the total line), and the read with no labels under "All" opened at ?label=ConceptHeader ("All")', async () => {
+  const w = W();
+  const why = `as a failed tail read's does (${ADR} Decision 4, "The strips"; ${ROUND1}, Non-blocking 7)`;
+  /** list-nodes answers: a 500 for the first count read that `match` takes, the fake's own otherwise. */
+  const failFirst = (match) => {
+    let done = false;
+    return (call) => {
+      if (!done && countRead(call) && match(call)) { done = true; return R500; }
+      return null;
+    };
+  };
+  await onNodes({ answers: { nodes: failFirst((c) => show(c.query.getAll('labels')) === show(['ConceptHeader'])) } }, 'NV31 ({n})', async (p) => {
+    const G = p.G;
+    rendered(p, 'NV31 ({n})', serverPage(G, {}));
+    await checkAll(p, 'NV31 ({n})');
+    const failsWords = fill(w.X103[2], { n: n(N_FAIL) });
+    await press(p, choiceButtons(p.env.tree).find((b) => textOf(b) === failsWords), `"${failsWords}"`);
+    const fails = marksOrder(G, 'asc', 'fails');
+    await until(p, () => show(names(p.env.tree)) === show(fails.slice(0, PAGE).map(shownOf)), 40);
+    const from = reads(p, 'nodes').length;
+    await press(p, labelButton(p.env.tree, 'ConceptHeader'), 'the label ConceptHeader');
+    const headed = fails.filter((x) => x.labels.includes('ConceptHeader')).map(shownOf);
+    await until(p, () => show(names(p.env.tree)) === show(headed), 40);
+    await until(p, () => !!stripWith(p, w.X35), 20);
+    const failed = reads(p, 'nodes').slice(from).filter((c) => countRead(c) && c.status === 500);
+    const s = stripWith(p, w.X35);
+    assert(s && buttonNamed(s, w.X33), `NV31: the count read with ConceptHeader, which learns {n}, ${failed.length ? 'failed (500)' : 'did not fail: no such read went out'}; a strip reads "${w.X35}" (X35) with "${w.X33}", ${why}; strips ${show(stripsIn(p.env.tree).map(textOf))}, the total line ${show(totalOf(p.env.tree))}`);
+    const n0 = reads(p, 'nodes').length;
+    await press(p, buttonNamed(s, w.X33), `"${w.X33}"`);
+    const line = markLine(1, headed.length, serverPage(G, { labels: ['ConceptHeader'] }).total, ['ConceptHeader']);
+    await until(p, () => totalOf(p.env.tree) === line && !stripWith(p, w.X35), 20);
+    const again = reads(p, 'nodes').slice(n0).filter((c) => countRead(c) && show(c.query.getAll('labels')) === show(['ConceptHeader']));
+    assert(again.length >= 1 && totalOf(p.env.tree) === line && !stripWith(p, w.X35), `NV31: "${w.X33}" reads the count again, the strip goes, and the total line reads "${line}"; ${again.length} read(s) again, the line ${show(totalOf(p.env.tree))}, ${stripWith(p, w.X35) ? 'the strip stays' : 'no strip'}`);
+  });
+  await onNodes({ at: nodesAt('label=ConceptHeader'), answers: { nodes: failFirst((c) => c.query.getAll('labels').length === 0) } }, 'NV31 ("All")', async (p) => {
+    const G = p.G;
+    rendered(p, 'NV31 ("All")', serverPage(G, { labels: ['ConceptHeader'] }));
+    await checkAll(p, 'NV31 ("All")');
+    await until(p, () => !!stripWith(p, w.X35), 20);
+    const noLabels = reads(p, 'nodes').filter((c) => countRead(c) && c.query.getAll('labels').length === 0);
+    const s = stripWith(p, w.X35);
+    assert(s && buttonNamed(s, w.X33), `NV31: under "All" with ConceptHeader pressed, the count read with no labels, which learns "All", ${noLabels.length ? `failed (${show(noLabels.map((c) => c.status))})` : 'never went out'}; a strip reads "${w.X35}" (X35) with "${w.X33}", ${why}; strips ${show(stripsIn(p.env.tree).map(textOf))}, the choices ${show(choiceWords(p.env.tree))}`);
+    const n0 = reads(p, 'nodes').length;
+    await press(p, buttonNamed(s, w.X33), `"${w.X33}"`);
+    const want = counted([N_NODES, N_PASS, N_FAIL, 0]);
+    await until(p, () => show(choiceWords(p.env.tree)) === show(want) && !stripWith(p, w.X35), 20);
+    const again = reads(p, 'nodes').slice(n0).filter((c) => countRead(c) && c.query.getAll('labels').length === 0);
+    assert(again.length >= 1 && show(choiceWords(p.env.tree)) === show(want) && !stripWith(p, w.X35), `NV31: "${w.X33}" reads the count again, the strip goes, and the choices read ${show(want)}; ${again.length} read(s) again, the choices ${show(choiceWords(p.env.tree))}, ${stripWith(p, w.X35) ? 'the strip stays' : 'no strip'}`);
+  });
 });
 
 async function run() {
