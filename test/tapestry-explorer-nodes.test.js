@@ -84,6 +84,17 @@
  *
  * Review round 1 (2026-12-12) added NP24 and NP25. Against the round 1 code, NP24 fails on its total lines and NP25 on
  * its X80 and its foot; ADR Amendment 2 gives the rule each checks.
+ *
+ * tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001, Decision 4) gives the table a fifth column,
+ * "Checked against its validation nodes" (VN1, read from that story's *(new words)* marks at run time), and has the page
+ * ask graph check-nodes for the marks of the words on screen, and graph list-words once "Check every word" is pressed.
+ * So NP4 reads X168's four, then VN1, the fifth with no sort button before every word is checked; and the fake answers
+ * two more reads: 'checks' (GET /api/tapestry/graph/check-nodes; by default every asked key is a word whose one check,
+ * against the concept word, passes) and 'words' (GET /api/tapestry/graph/list-words; by default HAND's words, by key,
+ * in one page). Those marks and that button are tested by test/tapestry-explorer-validation.test.js.
+ *
+ * EXPECTED NOW (tapestry-explorer-validation #1, pre-implementation): NP4 FAILS at its headings, which read X168's four
+ * and no fifth, until the fifth column exists; every other NP test passes.
  */
 
 const fs = require('fs');
@@ -95,6 +106,7 @@ const EXPLORER = path.join(ROOT, 'ui/src/pages/explorer');
 const ROUTES = path.join(EXPLORER, 'explorerRoutes.jsx');
 const NODES_LIB = path.join(ROOT, 'src/lib/explorerNodes.js');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
+const STORY_MD = path.join(ROOT, 'engineering-team/stories/tapestry-explorer-validation/1-the-nodes-tab-checks-each-word.md');
 const PIECES = [
   ['ui/src/pages/explorer/NodesPage.jsx', path.join(EXPLORER, 'NodesPage.jsx')],
   ['ui/src/pages/explorer/NodesTable.jsx', path.join(EXPLORER, 'NodesTable.jsx')],
@@ -197,6 +209,17 @@ function W() {
   return wCache;
 }
 const fill = (template, values) => Object.entries(values).reduce((t, [slot, v]) => t.split(`{${slot}}`).join(String(v)), template);
+/** tapestry-explorer-validation #1's three strings marked *(new words)*, in order: the marks column's heading (VN1), the
+ *  button (VN2), the strip line (VN3). Read lazily, so a story that holds other than three names itself in NP4. */
+let storyCache = null;
+function storyWords() {
+  if (storyCache) return storyCache;
+  const md = fs.readFileSync(STORY_MD, 'utf8');
+  const got = [...md.matchAll(/"([^"]+)"\s*\*\(new words/g)].map((m) => m[1]);
+  assert(got.length === 3, `tapestry-explorer-validation #1 marks three strings *(new words)*: the marks column's heading, the button and the strip line; it marks ${got.length}: ${JSON.stringify(got)}`);
+  storyCache = { VN1: got[0], VN2: got[1], VN3: got[2] };
+  return storyCache;
+}
 const n = (x) => x.toLocaleString('en-US');
 const pad = (i, w = 2) => String(i).padStart(w, '0');
 const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -340,12 +363,36 @@ function labelsAnswer(without = []) {
 }
 const emptyNodes = () => ok({ pov: POV, wordKey: WORD_KEY, total: 0, matched: 0, offset: 0, nodes: [], bound: BOUND, held: 0, listed: true });
 
+/** One check in check-node's CHECK shape (src/operations/catalog/graph/_check.js): the node against the JSON Schema
+ *  node of the concept word, passing. */
+const WORD_CHECK = {
+  schema: { tapestryKey: key('word-jsonSchema'), name: 'JSON schema for the concept of words' },
+  concept: { tapestryKey: WORD_KEY, name: 'word', key: 'word' },
+  outcome: 'passes', cause: null, problem: null, findings: [], olderWordSchema: false,
+};
+/** graph check-nodes (ADR tapestry-explorer-validation/0001 Decision 2): one entry for each distinct asked key, in the
+ *  order first asked; by default every asked key is a word, HAND's row where it has one, whose one check passes. */
+function checksAnswer(q) {
+  const entries = [...new Set(q.getAll('nodes'))].map((k) => {
+    const row = HAND.find((x) => x.tapestryKey === k) || nodeRow(k.replace(/^tk-/, ''), { name: k, kind: 'word', labels: ITEM, concepts: [WORD] });
+    return { node: k, word: true, row, built: true, builtAt: '2026-12-10T08:00:00.000Z', json: 'held', checks: [JSON.parse(JSON.stringify(WORD_CHECK))] };
+  });
+  return ok({ pov: POV, entries });
+}
+/** graph list-words (ADR tapestry-explorer-validation/0001 Decision 1): by default HAND's words, by key, in one page. */
+function wordsAnswer() {
+  const list = HAND.filter((x) => x.kind === 'word').map((x) => x.tapestryKey).sort();
+  return ok({ pov: POV, total: list.length, words: list.map((k) => ({ tapestryKey: k })), cursor: null });
+}
+
 function kindOf(op) {
-  return { 'list-nodes': 'nodes', 'list-labels': 'labels', 'list-concepts': 'concepts' }[op] || null;
+  return { 'list-nodes': 'nodes', 'list-labels': 'labels', 'list-concepts': 'concepts', 'check-nodes': 'checks', 'list-words': 'words' }[op] || null;
 }
 function defaultAnswer(call) {
   if (call.kind === 'nodes') return nodesAnswer(call.query);
   if (call.kind === 'labels') return labelsAnswer();
+  if (call.kind === 'checks') return checksAnswer(call.query);
+  if (call.kind === 'words') return wordsAnswer();
   // The Concepts page is opened for its tabs: its table reads no concept, and shows L16.
   if (call.kind === 'concepts') return ok({ pov: POV, kept: 0, leftOut: 0, counted: false, concepts: [], cursor: null });
   return R500;
@@ -960,12 +1007,15 @@ test('NP3: the route table holds `nodes`; an address with filter, labels, sort, 
 
 // ── NP4 to NP8: the columns and the cells ───────────────────────────────────────────────────────────────────────
 
-test('NP4: the table\'s headings read X168\'s four in order, "Name", "Kind", "Labels" and "Concepts"; Name and Labels carry a sort button (AN3) and aria-sort when sorted, Name sorted A to Z as it opens; Kind and Concepts carry neither', async () => {
+test('NP4: the table\'s headings read X168\'s four in order, "Name", "Kind", "Labels" and "Concepts", then "Checked against its validation nodes" (VN1, tapestry-explorer-validation #1); Name and Labels carry a sort button (AN3) and aria-sort when sorted, Name sorted A to Z as it opens; Kind and Concepts carry neither, nor does the fifth before every word is checked', async () => {
   const w = W();
   await onNodes({}, 'NP4', async (p) => {
     const hs = headings(p.env.tree);
-    assert(show(hs.map((x) => x.term)) === show(w.X168), `NP4: the headings read ${show(w.X168)} (X168); got ${show(hs.map((x) => x.term))}`);
-    const [name, kind, labels, concepts] = hs;
+    const vn1 = storyWords().VN1;
+    const want = [...w.X168, vn1];
+    assert(show(hs.map((x) => x.term)) === show(want), `NP4: the headings read ${show(want)}: X168's four, then VN1 (ADR tapestry-explorer-validation/0001 Decision 4, "The column": "A fifth column, after Concepts, headed VN1"); got ${show(hs.map((x) => x.term))}`);
+    const [name, kind, labels, concepts, marks] = hs;
+    assert(buttonsIn(marks.node).length === 0 && marks.sort === undefined, `NP4: "${vn1}" holds its words alone before every word is checked, with no sort button and no aria-sort (ADR tapestry-explorer-validation/0001 Decision 4: "Until state is in, the column is sortable: false"); got ${buttonsIn(marks.node).length} button(s), aria-sort ${show(marks.sort)}`);
     const nameButton = name.button && nameOf(name.button);
     const nameLabel = fill(w.AN3[1], { column: w.X168[0], state: w.X78[1] });
     assert(nameButton === nameLabel && name.sort === 'ascending', `NP4: "${w.X168[0]}" carries a sort button named "${nameLabel}" (AN3) and aria-sort ascending as the table opens; got ${show(nameButton)}, aria-sort ${show(name.sort)}`);

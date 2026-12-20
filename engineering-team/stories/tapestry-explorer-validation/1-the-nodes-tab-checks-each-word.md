@@ -97,5 +97,5 @@ On 2026-12-19 the Product Owner read the owner's instance with read-only calls a
 ## Linked artifacts
 
 - ADR: [0001-marks-on-the-nodes-tab.md](../../decisions/tapestry-explorer-validation/0001-marks-on-the-nodes-tab.md)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [1-the-nodes-tab-checks-each-word.test-plan.md](1-the-nodes-tab-checks-each-word.test-plan.md)
 - Review: (filled in after Review phase)

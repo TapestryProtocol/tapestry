@@ -50,6 +50,16 @@
  *   - NL5 and NL7 fail because readView gives no `labels`. NL6 fails because viewParams writes no label parameter and
  *     withView keeps the old ones.
  * No test here is a guard that passes now.
+ *
+ * Story tapestry-explorer-validation #1 changes NL4 (its test plan, "The earlier stories' suites"; ADR
+ * tapestry-explorer-validation/0001 Decision 4, "The view", and Amendment 1, point 1). SPEC becomes { choices: ['all',
+ * 'passes', 'fails', 'unchecked'], sorts: ['name', 'labels', 'marks'], labels }, so the address carries the mark choice
+ * and the marks sort (B24). nodesSpec below gives that spec. NL5 to NL7 build their spec from nodesSpec too; their first
+ * choice and first sort are unchanged ('all', 'name'), so they read and write the same addresses as before. NL16 still
+ * holds explorerNodes.js to no require: the mark rules live in src/lib/explorerNodeMarks.js, which
+ * test/tapestry-explorer-validation-lib.test.js tests.
+ * EXPECTED NOW (validation #1, pre-implementation): NL4 FAILS, because SPEC is still { choices: ['all'], sorts: ['name',
+ * 'labels'], labels }. Every other test PASSES.
  */
 
 const fs = require('fs');
@@ -209,8 +219,12 @@ function fileWords() {
 
 // ── the Nodes table's spec and views ──────────────────────────────────────────────────────────────────────────────
 
-/** SPEC as the plan defines it: { choices: ['all'], sorts: ['name', 'labels'], labels: LABELS' twelve labels }. */
-const nodesSpec = () => ({ choices: ['all'], sorts: ['name', 'labels'], labels: LABEL_NAMES() });
+/**
+ * SPEC as story tapestry-explorer-validation #1's plan defines it: { choices: ['all', 'passes', 'fails', 'unchecked'],
+ * sorts: ['name', 'labels', 'marks'], labels: LABELS' twelve labels } (ADR tapestry-explorer-validation/0001 Decision 4,
+ * "The view"). Before that story it was { choices: ['all'], sorts: ['name', 'labels'], labels }.
+ */
+const nodesSpec = () => ({ choices: ['all', 'passes', 'fails', 'unchecked'], sorts: ['name', 'labels', 'marks'], labels: LABEL_NAMES() });
 /** A spec with no labels, as every table before this story's. */
 const PLAIN_SPEC = { choices: ['all', 'word'], sorts: ['name', 'sets'] };
 const PLAIN_VIEW = { filter: '', choice: 'all', sort: 'name', dir: 'asc', page: 1 };
@@ -352,7 +366,7 @@ test('NL4: SPEC, PAGE and FILTER_PAUSE', () => {
   if (Array.isArray(N.LABELS) && N.SPEC && !same(N.SPEC.labels, N.LABELS.map((l) => l && l.label))) wrong.push(`SPEC.labels is not LABELS' labels: ${show(N.SPEC.labels)}`);
   if (N.PAGE !== 25) wrong.push(`PAGE is ${show(N.PAGE)}, want 25`);
   if (N.FILTER_PAUSE !== 300) wrong.push(`FILTER_PAUSE is ${show(N.FILTER_PAUSE)}, want 300, the filter's pause in milliseconds`);
-  assert(wrong.length === 0, `NL4: ${wrong.join('; ')} (${ADR} Decision 7: limit=25, "The filter takes effect 300 ms after its last keystroke"; ${PLAN}, PAGE, FILTER_PAUSE and SPEC)`);
+  assert(wrong.length === 0, `NL4: ${wrong.join('; ')} (${ADR} Decision 7: limit=25, "The filter takes effect 300 ms after its last keystroke"; ${PLAN}, PAGE, FILTER_PAUSE and SPEC; SPEC's choices and sorts from ADR tapestry-explorer-validation/0001 Decision 4, "The view", and Amendment 1, point 1)`);
 });
 
 // ── NL: the pressed labels in explorerTable.js ────────────────────────────────────────────────────────────────────

@@ -47,6 +47,15 @@
  * count is pinned here (CC4).
  * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for lookup-name; every other test passes.
  * Once the declaration exists and before the row does, CC2 fails too, naming graph lookup-name.
+ *
+ * Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decisions 1 and 2, and Consequences,
+ * "Catalog and counts"; plan engineering-team/stories/tapestry-explorer-validation/1-the-nodes-tab-checks-each-word.test-plan.md)
+ * adds two graph reads, which LW10 and CN9 guard with countedProblems: GUARDED gains list-words and check-nodes. The
+ * catalog's §1 rows, their names in "At a glance" and the counts raised by two are the Implementer's to write; no count
+ * is pinned here (CC4).
+ * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for list-words or check-nodes; every other
+ * test passes. Once the declarations exist and before the rows do, CC2 fails too, naming graph list-words and graph
+ * check-nodes.
  */
 
 const fs = require('fs');
@@ -77,6 +86,9 @@ const GUARDED = [
   ['DNW/LN', 'Graph reads', ['describe-non-word', 'lookup-nodes']],
   // Story tapestry-explorer-change #5 (ADR tapestry-explorer-change/0005 Implementation notes): lookup-name's suite, LK1.
   ['LK1', 'Graph reads', ['lookup-name']],
+  // Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decisions 1 and 2): list-words' suite,
+  // LW10, and check-nodes', CN9.
+  ['LW10/CN9', 'Graph reads', ['list-words', 'check-nodes']],
 ];
 
 // ── changed copies of the catalog's text; each throws when its anchor is gone, so a reworded catalog fails loudly ──

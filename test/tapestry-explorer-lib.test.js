@@ -28,6 +28,14 @@
  * EXPECTED NOW (that story pre-implementation): W1 FAILS, because WORDS holds none of the nine ids. W2 PASSES: it checks
  * the ids WORDS holds, and reads section 6.1 first, so a change there fails it. Every other test PASSES.
  *
+ * Story tapestry-explorer-validation #1 changes W2 (its test plan, "The earlier stories' suites"; ADR
+ * tapestry-explorer-validation/0001 Decision 7). WORDS gains VN1, VN2 and VN3, the story's three strings marked *(new
+ * words)*, which the words file does not hold yet. W2's GAPS gains each, derived from the story file at run time: the
+ * n-th quoted string that stands right before a *(new words mark, in order: the column heading, the button, the strip
+ * line. test/tapestry-explorer-validation-lib.test.js VL1 reads them the same way.
+ * EXPECTED NOW (validation #1, pre-implementation): W2 PASSES, since WORDS holds none of VN1 to VN3 yet and GAPS reads
+ * an id's derivation only when WORDS holds it. Every other test PASSES.
+ *
  * EXPECTED NOW (pre-implementation): every test FAILS. L1, W1 to W4, C1 and C2 fail because src/lib/explorerGate.js,
  * explorerWords.js and explorerConcepts.js do not exist yet; W5 fails because destinationLinks in
  * ui/src/config/avatarMenuLinks.js holds no entry keyed `explorer`. No test here is a guard that passes now.
@@ -212,6 +220,19 @@ function expectedFills() {
 }
 const fillLocal = (template, slot, value) => template.split(`{${slot}}`).join(value);
 
+/**
+ * Story tapestry-explorer-validation #1's new words (ADR tapestry-explorer-validation/0001 Decision 7): the quoted strings
+ * that stand right before a *(new words mark in the story, in its order (the column heading, the button, the strip
+ * line). The strip line's mark reads "*(new words; X38 says ...)*", so the match takes the mark's opening alone.
+ */
+const VALIDATION_STORY = path.join(ROOT, 'engineering-team/stories/tapestry-explorer-validation/1-the-nodes-tab-checks-each-word.md');
+function validationNewWord(n) {
+  assert(fs.existsSync(VALIDATION_STORY), `${rel(VALIDATION_STORY)} is missing; VN1 to VN3 come from it`);
+  const found = [...fs.readFileSync(VALIDATION_STORY, 'utf8').matchAll(/"([^"]*)"\s*\*\(new words/g)].map((m) => m[1]);
+  assert(found.length === 3, `the story ${rel(VALIDATION_STORY)} should mark three strings *(new words)*; it marks ${found.length}: ${show(found)}`);
+  return found[n - 1];
+}
+
 // ── L: the three modules are plain CommonJS ────────────────────────────────────────────────────────────────────────
 
 /**
@@ -295,6 +316,12 @@ test('W2: every string anywhere in WORDS appears among the quoted strings of its
         .replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
       return drawn.includes('· made by 9a410c3d… · 0a1b2c3d…') ? '{kind} · made by {who} · {key}' : 'the NameTaken drawing no longer writes a row line so';
     },
+    // ADR tapestry-explorer-validation/0001 Decision 7: the story's three strings marked *(new words)*, as the story
+    // approved them; the book's close sends them to the product team for the words file. VN1 is the column heading,
+    // VN2 the button, VN3 the strip line (test/tapestry-explorer-validation-lib.test.js VL1 derives them the same way).
+    VN1: () => validationNewWord(1),
+    VN2: () => validationNewWord(2),
+    VN3: () => validationNewWord(3),
   };
   for (const id of ids) {
     if (GAPS[id]) {

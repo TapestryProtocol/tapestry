@@ -172,7 +172,7 @@ It also holds:
 
 `list-nodes` imports these and answers exactly as before, which its suites pin. Like every `_*.js` module, it opens nothing when it loads, and the loader skips it.
 
-### Decision 6: the pure rules, in `src/lib/explorerNodes.js`
+### Decision 6: the pure rules, in `src/lib/explorerNodes.js` (moved to `src/lib/explorerNodeMarks.js` by Amendment 1)
 
 - `nodeCell(entry, WORDS)` → `{ mark, reasons, lines }`, or null for no entry or `word: false`.
   - The mark is the worst over every check: `fails` when any check fails, else `unchecked` when any could not be checked, else `passes`. A word with no check has no validation node, so it has nothing to check: null, and its cell is empty, as a node that is not a word is. No word on the owner's instance has none (story, Planning evidence), so this is a declared case. The story's "the three mark counts add up to the number of words" then holds for every word that has a validation node.
@@ -256,6 +256,34 @@ Browser and shared logic:
 Phase 3 owns every test change, including earlier suites whose pins move: list-nodes' inputs, the catalog's counts, the routes and the words.
 
 **The gate on this Mac.** The local tapestry container is the agent-memory instance. Suites run through the safe gate wrapper, with curl and docker stubbed, never as a full `npm test`.
+
+## Amendment 1 (2026-12-19, at Test Design): what the Tester's reading settles
+
+Eight points the decisions above leave open, or that an earlier suite or the design guide rules out. The test plan pins each one. The owner approved them at its gate on 2026-12-19.
+
+1. **The mark rules get a module of their own: `src/lib/explorerNodeMarks.js`.** `test/tapestry-explorer-nodes-lib.test.js` NL16 holds `src/lib/explorerNodes.js` to plain CommonJS with no `require` (ADR tapestry-explorer-nodes/0001, Implementation notes). Decision 6's `nodeCell` needs `reasonsOf` and `linesOf` from `explorerWord.js` and `markRank` from `explorerConcept.js`.
+   - `explorerNodeMarks.js` holds `nodeCell`, `markOfEntry`, `markCountsOf`, `markPage` and `stitchPage`. It is plain CommonJS that may require `./explorerWord`, `./explorerWords`, `./explorerConcept` and `./explorerNodes`, and nothing else, as `explorerAdvanced.js` and `explorerTrail.js` require their neighbours.
+   - `ui/vite.config.js` declares `@tapestry/explorerNodeMarks` and its CommonJS include, which `test/tapestry-explorer-wiring.test.js` S2 checks.
+   - `explorerNodes.js` keeps `SPEC` and `requestOf` (Decision 6's last bullet), still with no `require`.
+2. **`entries` is the hook's Map.** `markCountsOf`, `markPage` and `stitchPage` take the Map `useNodeMarks` holds, from tapestryKey to a `check-nodes` entry (Decision 4).
+3. **The stitched page's tail read** (Decision 6, `stitchPage`).
+   - **Its `limit` is at least 1.** `LIMIT_INPUT` refuses 0, so a page of 25 words asks for one row, for the counts, and shows none of it.
+   - **A page past the end is clamped.** When a tail answer is given and the page starts at or past the last row (`o ≥ W + T`, with `o > 0`), the page becomes the last one: `o = 25 × floor((W + T − 1) / 25)`. `T` is the tail answer's `matched`, or 0 when it says `listed` false (a large graph lists the words alone). The tail asked for is that page's. With no tail answer yet, nothing is clamped.
+   - **No page until the right tail is in.** With no tail answer, or one whose `offset` is not the tail asked for (and whose `matched` is above 0), `paged` is null, and `tail` names the read to send.
+   - `paged.offset` is the page's `o`, so the table writes a clamped page into the address as it does for list-nodes' answers (ADR tapestry-explorer-nodes/0001 Decision 1).
+4. **The browser reads `list-words` 200 keys a page**, the most `LIMIT_INPUT` allows, with `pov=everyone`, and `cursor` from the second page on.
+5. **The page in view asks once for at most 25 keys** (one page of the table): the word rows on screen that have no entry and no request on its way. A page with no such row sends no request.
+
+6. **A mark view's total line follows B4,** as the Elements table's does (story tapestry-explorer-read #7, MK5: "1 to 25 of 279 that match, of 284").
+   - `markPage(entries, view, all)` takes a third argument, `all`: the count `list-nodes` gives for the view's labels with no filter (the "All" count when no label is pressed).
+   - Its `matched` is the mark's words that carry the labels and hold the filter, so `{m}` counts them.
+   - Its `total` is `all` when that is a number. Otherwise (not read yet, or a large graph that lists nothing) it is the count of word entries carrying the labels, every mark included.
+   - The table writes X73 or X74 with `{m}` = `matched` and `{n}` = `total`, so Fails on the owner's instance reads "1 to 25 of 610 that match, of 29,708".
+   - To know `all` with labels pressed, the table sends `list-nodes` with the view's labels, no filter and `limit=1`. This replaces the bullet of Decision 6 that made `total` the mark's own count.
+7. **No choice row while a held check runs.** Story criterion 4 says no mark choice shows before every word is checked. So while a check started by an address runs, the choice row stays hidden, and the address keeps the choice and the sort. The rows stand in name order under X77, as Decision 4 says. Once every word is checked, the choice row shows with that choice pressed. This replaces Decision 4's "the choice button shows pressed" during the hold.
+8. **Pressing "Check every word" again** drops every entry (Decision 4), so the choices and the marks sort go until the new check ends. A view on a mark choice or the marks sort is then held, as point 7 says.
+
+Nothing else changes. Decisions 1 to 5, 7 and 8 stand.
 
 ## Out of scope
 
