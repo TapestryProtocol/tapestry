@@ -48,6 +48,13 @@
  *   L9       a firmware delete's note; an own delete's note unchanged; no answer says anything of safety (AC-9)
  *   L10      the declarations: the four codes' when, load-bearing and acceptBreaking (AC-11)
  *
+ * Review round 1 (engineering-team/reviews/firmware-safety-switch/2-safety-switch-and-firmware-guards.md) added:
+ *   L1e      finding 3: with safety on, the installed-firmware list still counts as a use (ADR Amendment 2, item 1)
+ *   L5d, L6d, L6e, L6f, L9e
+ *            finding 4: what only safety off does, which no case pinned: an opened change's letter (deviation 3);
+ *            describe-section on a set link's node, on an opened section, and on JSON it can't read (deviation 4); a
+ *            firmware delete's dry run (deviation 1)
+ *
  * Nothing here signs, writes a key, reaches a stack or reads the live instance.
  */
 
@@ -162,6 +169,7 @@ const seeded = once(async () => {
     TAPESTRY: keyAt(st, `39998:${TA}:tapestry`),
     GRAPH_RULE: keyAt(st, `39998:${TA}:graph-rule`),
     RT: keyAt(st, `39998:${TA}:relationship-type`),
+    REL: keyAt(st, `39998:${TA}:relationship`),
     REFERENCES: keyAt(st, `39999:${TA}:references-`),
     AUTHORS: keyAt(st, `39999:${TA}:authors-`),
     HAS_TAG: keyAt(st, `39999:${TA}:has-tag-`),
@@ -187,6 +195,18 @@ function relist(st, addresses) {
   const json = JSON.parse(tag.props.value);
   for (const a of addresses) json.graph.nodes.push({ slug: a, uuid: a, name: a });
   tag.props.value = JSON.stringify(json);
+}
+/** The installed-firmware list in `st` no longer names `addresses`. → { json, dropped }: the list's JSON now, and how many entries went */
+function unlist(st, addresses) {
+  const list = nodeAt(st, H.LIST);
+  assert(list, `the graph holds the installed-firmware list ${H.LIST}`);
+  const tag = outOf(st, list, 'HAS_TAG').find((t) => t.props.type === 'json');
+  const json = JSON.parse(tag.props.value);
+  const drop = new Set(addresses);
+  const before = json.graph.nodes.length;
+  json.graph.nodes = json.graph.nodes.filter((n) => !drop.has(n.uuid) && !drop.has(n.slug));
+  tag.props.value = JSON.stringify(json);
+  return { json, dropped: before - json.graph.nodes.length };
 }
 
 const gadget = once(async () => {
@@ -389,6 +409,49 @@ test('L1d [AC-1; ADR § 2]: unread (the list\'s load failed), safety on: one of 
   const a = runOps(state, [post('unread', 'update-node', { node: k.REX, name: 'Rexy' })], { firmwareList: false, graphFailures: { failReads: { times: 1 } }, firmwareLoad: 'through-graph', label: 'firmware-safety-unread-on-' });
   check(lockProblems(a, 'unread', 'firmware-node'));
   assert(nodeAt(a.state(), at.REX).props.name === nodeAt(state, at.REX).props.name, 'REX is unchanged');
+});
+
+/**
+ * Review finding 3: SEEDED with the installed-firmware list's entry for concept list's header taken out, while the list
+ * still names that concept's core nodes. delete-concept's lock asks only about the header, so it lets the call by; the
+ * list then counts as a use of the core nodes it names, as on staging (ADR Amendment 2, item 1).
+ */
+const LIST_HEADER = `39998:${TA}:list`;
+const unlistedHeader = once(async () => {
+  const { state, sk } = await seeded();
+  const st = copy(state);
+  const { json, dropped } = unlist(st, [LIST_HEADER]);
+  assert(dropped === 1, `building the graph: the installed-firmware list named list's header once; ${dropped} entries went`);
+  const parts = json.graph.nodes.map((n) => n.uuid).filter((u) => typeof u === 'string' && u.startsWith(`39999:${TA}:list-`));
+  assert(parts.length > 0, 'building the graph: the installed-firmware list still names list\'s core nodes');
+  return { state: st, parts, key: sk.LIST_C };
+});
+const unlistedOn = {};
+for (const mode of ['absent', 'on']) {
+  unlistedOn[mode] = once(async () => {
+    const { state, key } = await unlistedHeader();
+    return runOps(state, [
+      post('dc-list-dry', 'delete-concept', { concept: key, dryRun: true }),
+      post('dc-list', 'delete-concept', { concept: key }),
+    ], { mode, label: `firmware-safety-unlisted-header-${mode}-` });
+  });
+}
+
+test('L1e [AC-1; ADR Amendment 2 item 1; review finding 3]: safety on, a concept whose header the installed-firmware list doesn\'t name, while it names the concept\'s core nodes, is refused in-use by delete-concept, dry run too, naming the installed firmware graph, as staging refuses it; nothing changes', async () => {
+  const { state, parts } = await unlistedHeader();
+  const problems = [];
+  for (const mode of ['absent', 'on']) {
+    const a = await unlistedOn[mode]();
+    const dry = a.req('dc-list-dry');
+    const d = (dry.body && dry.body.data) || {};
+    const codes = (d.reasons || []).map((r) => r && r.code);
+    if (!(dry.status === 200 && d.outcome === 'blocked' && codes.includes('in-use'))) problems.push(`${mode}: the dry run answers blocked, with an in-use reason; got ${dry.status} outcome ${show(d.outcome)}, reasons ${show(codes)}`);
+    const r = a.req('dc-list');
+    if (!(r.status === 409 && r.body && r.body.code === 'in-use' && String(r.body.error).includes('installed firmware'))) problems.push(`${mode}: the delete is refused 409 in-use, naming the installed firmware graph, which lists ${parts.length} of list's core nodes; got ${r.status} ${show(r.body).slice(0, 300)}`);
+    if (!nodeAt(a.state(), LIST_HEADER)) problems.push(`${mode}: list's header is still there`);
+    if (graphOf(a.state()) !== graphOf(state)) problems.push(`${mode}: the graph must be as it was`);
+  }
+  check(problems);
 });
 
 /* ───────────────────────── L2 — safety on: the reads as today ───────────────────────── */
@@ -627,6 +690,25 @@ test('L5c [ADR § 2]: safety off, a rename of firmware\'s element changes its na
   assert(link && link.props.name === 'renamed link' && nameTag && nameTag.value === 'renamed link', `the set link's node is named renamed link, its name tag too; got ${show(link && link.props.name)} / ${show(nameTag)}`);
 });
 
+test('L5d [ADR § 2; story deviation 3; review finding 4]: safety off, renaming firmware\'s lettered element, or changing a section only its json tag holds, says its letter now differs from it, with no "kept beside" note; a change kept beside it still leaves the letter as it is', async () => {
+  const { state, at } = await fw();
+  assert(nodeAt(state, at.ROVER).props.id, 'ROVER is a letter (it has an event id), so letterOutOfDate means something for it');
+  const problems = [];
+  for (const c of CALLERS) {
+    const a = await fwOff[c]();
+    for (const id of ['rename', 'fields']) {
+      const d = data(a, id);
+      const note = String(d.note || '');
+      if (d.letterOutOfDate !== true) problems.push(`${c} ${id}: letterOutOfDate is true; got ${show(d.letterOutOfDate)} (${a.req(id).status})`);
+      if (!(note.includes(at.ROVER) && /differs/.test(note))) problems.push(`${c} ${id}: the note says ROVER's letter, ${at.ROVER}, now differs from it; got ${show(note)}`);
+      if (/kept beside/.test(note)) problems.push(`${c} ${id}: no "kept beside" note, since the node itself changed; got ${show(note)}`);
+    }
+  }
+  const b = data(await fwOff.owner(), 'fields-beside');
+  if (!(b.letterOutOfDate === false && /kept beside/.test(String(b.note || '')))) problems.push(`fields-beside: a section kept beside ROVER leaves its letter as it is: letterOutOfDate false, and the "kept beside" note; got ${show({ letterOutOfDate: b.letterOutOfDate, note: b.note })}`);
+  check(problems);
+});
+
 /* ───────────────────────── L6 — safety off: the reads match ───────────────────────── */
 
 test('L6a [AC-6; ADR § 4]: safety off, list-element-moves refuses no firmware membership, list-set-links reports no firmware link or firmware-node delete, describe-section offers ROVER\'s rename and fields', async () => {
@@ -658,6 +740,64 @@ test('L6c [AC-6; ADR § 4]: safety off, describe-concept counts firmware\'s dog 
   const a = await fwOff.owner();
   const behind = (data(a, 'r-concept').problems || []).find((p) => p.code === 'tree-behind-schema');
   assert(behind && /The next property write/.test(behind.message) && !/firmware-concept/.test(behind.message), `dog's tree-behind-schema, safety off, reads as a writable concept's; got ${show(behind)}`);
+});
+
+/** Review finding 4: SEEDED, safety off, the owner: a set link's node read and written, and a firmware concept's dry-run delete. */
+const seededReviewOff = once(async () => {
+  const { state, sk } = await seeded();
+  return runOps(state, [
+    get('r-setlink-section', 'describe-section', { node: sk.SETLINK, concept: sk.REL }),
+    post('setlink-fields', 'update-node', { node: sk.SETLINK, concept: sk.REL, fields: { description: 'A set link, edited.' } }),
+    post('dc-list-dry', 'delete-concept', { concept: sk.LIST_C, dryRun: true }),
+  ], { mode: 'off', label: 'firmware-safety-seeded-review-off-' });
+});
+/** Review finding 4: FW with LASSIE's json tag holding JSON that doesn't parse, safety off, the owner. */
+const unreadableOff = once(async () => {
+  const { state, k } = await fw();
+  const st = copy(state);
+  const lassie = nodeByKey(st, k.LASSIE);
+  const tag = outOf(st, lassie, 'HAS_TAG').find((t) => t.props.type === 'json');
+  assert(tag, 'building the graph: LASSIE has a json tag');
+  tag.props.value = '{"word": {"slug": "lassie", "name": "lassie"';
+  const a = runOps(st, [
+    get('r-broken', 'describe-section', { node: k.LASSIE, concept: k.H_DOG }),
+    post('broken-rename', 'update-node', { node: k.LASSIE, name: 'Lassie two' }),
+  ], { mode: 'off', label: 'firmware-safety-unreadable-off-' });
+  return { state: st, a };
+});
+
+test('L6d [AC-6; ADR Amendment 1 item 2; review finding 4]: safety off, describe-section on a set link\'s node answers rename yes, fields no-section, whose firmware, as update-node renames it and refuses a change to its fields no-section', async () => {
+  const a = await seededReviewOff();
+  const problems = [...okProblems(a, 'r-setlink-section')];
+  const sec = data(a, 'r-setlink-section');
+  if (!(sec.rename === 'yes' && sec.fields === 'no-section' && sec.whose === 'firmware')) problems.push(`describe-section on the set link's node: rename yes, fields no-section, whose firmware; got ${show(sec).slice(0, 400)}`);
+  const f = a.req('setlink-fields');
+  if (!(f.status === 409 && f.body && f.body.code === 'no-section')) problems.push(`update-node of the set link's node's fields: refused 409 no-section; got ${f.status} ${show(f.body).slice(0, 300)}`);
+  problems.push(...okProblems(await seededOff.owner(), 'setlink-rename').map((p) => `update-node's rename of the set link's node goes through: ${p}`));
+  check(problems);
+});
+
+test('L6e [AC-6; ADR § 2, § 4; review finding 4]: safety off, describe-section on ROVER\'s dog section, which only its json tag holds, answers fields and rename yes, and its section is the json tag\'s dog section exactly, as update-node merges into it', async () => {
+  const { state, k } = await fw();
+  const want = (jsonOf(state, nodeByKey(state, k.ROVER)) || {}).dog;
+  assert(want && typeof want === 'object', `FW: ROVER's json tag holds a dog section; got ${show(want)}`);
+  const a = await fwOff.owner();
+  const sec = data(a, 'r-section');
+  check([
+    ...okProblems(a, 'r-section'),
+    ...(sec.fields === 'yes' && sec.rename === 'yes' && show(sec.section) === show(want) ? [] : [`describe-section on ROVER's dog section: fields yes, rename yes, section ${show(want)}; got ${show(sec).slice(0, 400)}`]),
+  ]);
+});
+
+test('L6f [AC-6; story deviation 4; review finding 4]: safety off, describe-section on a firmware element whose JSON can\'t be read answers rename unreadable-json, and update-node\'s rename of it is refused unreadable-json; nothing changes', async () => {
+  const { state, a } = await unreadableOff();
+  const problems = [...okProblems(a, 'r-broken')];
+  const sec = data(a, 'r-broken');
+  if (!(sec.whose === 'firmware' && sec.rename === 'unreadable-json' && sec.fields === 'unreadable-json')) problems.push(`describe-section on LASSIE, its JSON unreadable: whose firmware, rename and fields unreadable-json; got ${show(sec).slice(0, 400)}`);
+  const r = a.req('broken-rename');
+  if (!(r.status === 409 && r.body && r.body.code === 'unreadable-json')) problems.push(`update-node's rename of LASSIE: refused 409 unreadable-json; got ${r.status} ${show(r.body).slice(0, 300)}`);
+  if (graphOf(a.state()) !== graphOf(state)) problems.push('the graph must be as it was');
+  check(problems);
 });
 
 /* ───────────────────────── L7 — still guarded ───────────────────────── */
@@ -884,13 +1024,36 @@ test('L9c [AC-9]: the owner\'s own deletes say nothing of firmware\'s install, w
   check(problems);
 });
 
+/** Review finding 4: FW as built, safety off, the owner: dry runs of a firmware node's and a firmware set's delete. */
+const dryOff = once(async () => {
+  const { state, k } = await fw();
+  return runOps(state, [
+    post('dry-delnode', 'delete-node', { node: k.FIDO, dryRun: true }),
+    post('dry-delset', 'delete-set', { set: k.GUARD, dryRun: true }),
+  ], { mode: 'off', label: 'firmware-safety-dry-off-' });
+});
+
 test('L9d [AC-9; decision 7]: no answer says anything of safety while it is off: every write, read and refusal of the off runs', async () => {
   const runs = [];
   for (const c of CALLERS) runs.push(await fwOff[c](), await seededOff[c](), await gadgetOff[c]());
-  runs.push(await loadBearingRun());
+  runs.push(await loadBearingRun(), await seededReviewOff(), (await unreadableOff()).a, await dryOff());
   const said = [];
   for (const a of runs) for (const [id, r] of Object.entries(a.requests)) if (/safety/i.test(show(r.body))) said.push(`${id}: ${show(r.body).slice(0, 200)}`);
   assert(said.length === 0, `no answer mentions safety while it is off; these do:${NL}${said.join(NL)}`);
+});
+
+test('L9e [AC-9; story deviation 1; review finding 4]: safety off, a dry run of a firmware node\'s, set\'s or concept\'s delete answers would-delete, and its note says nothing of the next firmware install: a dry run deletes nothing', async () => {
+  const a = await dryOff();
+  const b = await seededReviewOff();
+  const problems = [];
+  for (const [run, id, what] of [[a, 'dry-delnode', 'delete-node FIDO'], [a, 'dry-delset', 'delete-set GUARD'], [b, 'dc-list-dry', 'delete-concept list']]) {
+    const r = run.req(id);
+    const d = (r.body && r.body.data) || {};
+    if (!(r.status === 200 && d.outcome === 'would-delete')) problems.push(`${what}, dry run: answers would-delete, past firmware's lock; got ${r.status} ${show(r.body).slice(0, 300)}`);
+    const note = String(d.note || '');
+    if (note.includes(FW_NOTE) || /firmware install/.test(note)) problems.push(`${what}, dry run: its note says nothing of the next firmware install; got ${show(note)}`);
+  }
+  check(problems);
 });
 
 /* ───────────────────────── L10 — the declarations ───────────────────────── */
