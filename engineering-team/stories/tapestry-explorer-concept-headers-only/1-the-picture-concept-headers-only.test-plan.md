@@ -297,3 +297,83 @@ tapestry-explorer-headers-picture-lib: 10 passed, 1 failed
 ```
 
 The suite takes about 14 s against the code as reviewed, most of it the two cases that run out of memory, and about 4 s before this round.
+
+## Added at review round 3
+
+Review round 3 found that one budget, served first come, first served, lets one line spend all of it: a few dozen relationships under concepts whose names sort first took the routes from every one of the owner's 244 lines (Blocking 1). It also found a line that could answer no route with a `routesLeftOut` of 0 (Non-blocking 3), and seven changes to the rule that failed no test (Non-blocking 2). The Architect revised Amendment 1 (commit `b121805aa`): the budget is now shared fairly, with a floor for each concept and, within it, for each line. Its bullet "The tests" is the contract for the cases below, which were written from the amendment before the fixes. Each fails on the code as reviewed (`01cc4a954`) unless marked a gap. A gap only pins what the code already does.
+
+All of the new cases are in `test/operations/graph/concept-integration.test.js`. Like round 2's, they call `integrationLines` in a child process with a 256 MB heap, stopped at 10 s, and they time the call alone. Their inputs are built in the test with made-up keys (`FX.keyOf`). No stack and no graph state are needed.
+
+- **CI12, changed** (the amendment: "which lines do follows the shares, and CI12 no longer pins it"). The assertion that the lines keeping their route are the first served is gone. Everything else stays: all 2,500 lines, at most 50,000 relationships listed, routes plus `routesLeftOut` making 1 on each line, whole routes of 401 steps, at least one line keeping its route, and 2 s. Its messages now quote the revised text. `chainInput` gains an option `back`, one more IS_A_SUPERSET_OF, for CI15. **A gap:** round 3's code passes. The prototype fails the dropped assertion: its 90 lines with a route are not the first 90 served.
+- **CI14** (Blocking 1). The owner's saved read is rebuilt as the rule's input, the way round 3's reviewer rebuilt it (`review-r3/starve.js`). Each concept gets its own superset, and each relationship of each route becomes a row. As a check on the shape, the rule gives back the saved read's 244 lines exactly, as CI4 has them. Round 3's three structures are then added, one at a time, under concepts named "0 …", which sort before every one of the owner's:
+  - **a cluster:** 0 x and 0 y with SY → P → SX, and 9 sets, each a child and a parent of P and of every other (92 relationships);
+  - **a lattice:** the same two concepts with 13 levels under P, whose last join leads back only to P (55);
+  - **a grid:** 10 concepts above a looped 20-level lattice and 10 under it (101).
+
+  For each structure, the structure's own lines must be drawn (0 y SUBSUMES 0 x, or the grid's 100), so the read did take it in. Each of the owner's 244 lines must equal, as JSON, the same line in the answer without the structure, routes and `routesLeftOut` alike. Each read must answer within 1 s. The test checks all three structures before it fails, and names each one that fails. **Fails:** each of the three leaves all 244 of the owner's lines with no route.
+- **CI15** (Non-blocking 3). CI12's chain, and the same chain with the back edge c300 → c100, which puts a loop below every line's far end that no simple route can use. In each, all 2,500 lines are present and every route kept is the whole 401 steps. As a check on the shape, some lines must keep no route: the 50,000-relationship bound allows at most 124 routes of 401 steps. Every line that keeps no route must have a `routesLeftOut` of at least 1. Every line's routes kept plus its `routesLeftOut` must make 1: exact with no loop below, and with a loop a lower bound that can't pass the routes not kept, yet at least 1. **Fails:** over the looped chain, 2,384 of the 2,390 lines with no route answer 0. **A gap:** the chain with no loop already passes.
+- **CI16a** (Non-blocking 2). A seeded differential (mulberry32, seed 20261220) of 1,500 small random graphs against a full listing of their simple routes.
+  - **The reference, `fullListing`,** is round 1's rule, which listed every route, written afresh in the test. SUBSUMES goes up from each superset of B. HAS_INSTANCE goes up from each node that holds B's header, and a stop that holds it gives its line directly. Each route is a simple path that stops at the first stop it reaches. A HAS_INSTANCE route never meets B's header above its holding set. PROVIDES_VALUES_FOR takes each ENUMERATES. The reference orders lines and routes, keeps 25 and counts the rest.
+  - **Why CI11's `allSimpleRoutes` did not fit:** it lists one superset's routes to fixed ends. It has no direct routes from a holding stop and no bar on B's header, it would treat a holding stop as an end, and it has no idea of lines.
+  - **The generator** draws 2 to 5 concepts with their supersets, some second or shared, and 2 to 6 sets. Sometimes concept headers sit in the class threads. In 4 cases of 10, layers of 2 or 3 sets run between two supersets, so lines have many routes. It adds back edges (loops), self-loops and repeated rows, and holding sets: some that are stops, some low in the layers, one perhaps on a loop. It also adds a set under another that holds the same header, B's header above a set that holds B, a header that holds itself, ENUMERATES, and sometimes a scope.
+  - **Kept only where exact:** a graph is kept only where a plain depth-first listing from every stop, never past another stop, looks at no more than 2,000 steps, a fifth of a line's 10,000. So every loop's listing finishes, and every `routesLeftOut` must be exact. 43 drawn graphs were set aside to keep 1,500.
+  - **What the 1,500 hold**, asserted as a check on the shape with floors of 300, 300, 300, 300 and 100:
+    - 769 hold a loop;
+    - 824 a holding set that is a stop;
+    - 971 a holding set above another of the same header;
+    - 796 a concept header in the class threads;
+    - 296 a line of more than 25 routes, 283 of them above a loop (the most is 477 routes).
+
+    There are 10,946 lines in all. 206 graphs have a scope, 164 a self-loop and 220 a header that holds itself.
+  - **The check:** every answer must equal the reference's: the same lines in order, each with its `properties`, its first 25 routes in order (as their keys) and its `routesLeftOut`. **A gap:** round 3's code passes, as does the prototype. It fails on five of the seven changes (below).
+- **CI16b** (Non-blocking 2, the cap). With no loop, a lattice of 52 levels gives `routesLeftOut` 2^52 − 25 exactly, and one of 54 levels (2^54 routes) gives 9,007,199,254,740,991, which is 2^53 − 1. **A gap:** round 3's code passes.
+- **CI16c** (Non-blocking 2, the search's budget). 0 x and 0 y with SY → P → SX, and a 20-level lattice under P whose last join leads only back to P (83 relationships), alone. It must answer within 1 s under a 256 MB heap, with exactly one line: 0 y SUBSUMES 0 x by SY → P → SX, with `routesLeftOut` 0. That 0 is forced: a lower bound can't pass the true 0. **A gap:** round 3's code passes, in 13 ms here. With the search's budget ignored it takes 2,255 ms in the suite (2,265 ms in a bare run), and the round 3 reviewer measured 4,900 ms. The bound sits about 90 times above the prototype's 11 ms and about 2 times under that change's time on this Mac.
+- **`test/helpers/conceptHeadersFixture.js`** exports `supersetNames()`, which `graphState` already used, so CI14 takes each concept's superset from the fixture rather than copying the rule. The other two suites that load the helper pass unchanged: headers-picture-lib 11 passed, headers-picture 15 passed.
+
+### The seven changes round 3 named, and the test that now catches each
+
+The round 3 reviewer's patterns (`review-r3/mutate.py`) were applied one at a time in scratch copies of the branch, never in the worktree: once to round 3's code and once to the r4 prototype. The prototype's text differs for three of them, so the same change was spelled for it there. For M14, "the search ignores the budget" means removing all four budget stops the prototype's search has. Each copy ran the whole suite once per mutant, with `safebin:` 0 in every log. Round 3's code already fails CI14 and CI15, and the prototype fails nothing.
+
+| Change | Round 3's code fails, beyond CI14 and CI15 | The prototype fails | Why |
+|---|---|---|---|
+| M07: the loop listing no longer counts a start that lies on a loop | CI16a (217 of 1,500 differ) | CI16a | a looped line's `routesLeftOut` comes out low |
+| M08: B's header is no longer barred from its HAS_INSTANCE walk | CI16a (388) | CI16a | an extra line, through B's own header |
+| M09: a route no longer passes through one holding set to another | CI16a (642) | CI16a | the route through the first holding set is missing, and is counted as left out |
+| M10: a start's sum doesn't pass on to the nodes above it | CI16a (39) | CI16a | `routesLeftOut` comes out low on lines of more than 25 routes |
+| M13: no cap at 2^53 − 1 | CI16b | CI16b | 9,007,199,254,740,966 where 2^53 − 1 is held |
+| M14: the search ignores the budget | CI16c | CI16c and CI14 | CI16c's lattice takes 2,255 ms on round 3's code and 2,247 ms on the prototype, past 1 s; on the prototype, CI14's cluster also runs out of its heap |
+| M15: the one-step routes of a holding stop are put after the search's | CI16a (254) | CI16a | the one-step route comes last, out of Decision 1's order |
+
+### What the amendment left open, and how the tests read it
+
+- **"Held at 2^53 − 1."** CI16b reads this as `routesLeftOut` itself being 2^53 − 1 once the routes reach 2^53, not the sum less the 25 kept. The read's description says "How many of the line's routes are not listed, held at 9007199254740991 (2^53 - 1)", and round 3's code does the same.
+- **CI15's sum.** The amendment calls a looped line's count "a lower bound". A lower bound on the routes not kept can't pass the routes not kept. So on a chain where each line has one route, routes kept plus `routesLeftOut` make exactly 1 on every line, which CI15 asserts as well as "at least 1".
+- **When CI16a's counts are exact.** The amendment makes a looped count exact only "if the listing finished within its steps and the line's part". The test can't see how an implementation counts its listing's steps. So it keeps only graphs where a plain listing looks at 2,000 steps or fewer. An implementation that charged a loop's listing more than five steps for each relationship it looks at could, in principle, give a lower bound where CI16a expects an exact count. Round 3's code and the prototype charge one.
+- **Edge cases the amendment doesn't spell out,** settled as round 1's full listing settles them, on which round 3's code and the prototype agree in all 1,500 graphs:
+  - a header that holds itself is a holding set like any other;
+  - a holding set that is a stop gives only its one-step route and lies on no longer route;
+  - B's header can be the holding set at the end of a HAS_INSTANCE route, but never lies above it.
+- **CI12's "at least one line keeps its route".** The floors alone don't give it. Here a line's floor is 50 steps and a route costs 8,020. It holds because "a concept or line served early can take much of what is left", and the 50,000-relationship bound still lets up to 124 lines keep theirs.
+- **The prototype against the amendment.** No disagreement was found in anything these tests touch: the floors and their order, direct routes first, searching only when the line can pay for its shortest route, exact sums where no loop lies below, and at least 1 when no route is kept.
+
+### Verification at review round 3
+
+Confirmed on 2026-12-20 at commit `b121805aa`, with the tests added and the code as reviewed (`_integration.js` as at `01cc4a954`). The suite ran alone through the safe wrapper, with `safebin:` 0 in the log:
+
+```
+operations: graph concept-integration: 19 passed, 2 failed, 0 skipped
+  PASS  CI1 to CI13 (CI12 as changed), CI16a, CI16b, CI16c
+  FAIL  CI14  each of the owner's 244 lines keeps the routes and the routesLeftOut it has without the structure, and
+              each read answers within 1 s (… Amendment 1, revised at round 3: "On the owner's saved read, each
+              structure round 3 found, under concepts whose names sort first, leaves all 244 of the owner's lines as
+              they were"); the owner's saved read with the cluster (92 relationships): 244 of the owner's lines, 244
+              changed, 244 with no route; first changed {"type":"HAS_INSTANCE","routes":0,"routesLeftOut":1,"was":
+              {"routes":1,"routesLeftOut":0}} | … with the lattice (55 relationships): 244 of the owner's lines, 244
+              changed, 244 with no route; … | … with the grid (101 relationships): 244 of the owner's lines, 244
+              changed, 244 with no route; …
+  FAIL  CI15  CI12's chain with the back edge c300 → c100, a loop below every line's far end: a line that keeps no
+              route has a routesLeftOut of at least 1 (… "A line has at least one route, so one that keeps none has a
+              routesLeftOut of at least 1"); 2384 of the 2390 lines with no route answer [0]
+```
+
+The same suite in a scratch copy with the r4 prototype (`scratchpad/r4/integration.js`) over `_integration.js`, run with the wrapper's environment: **21 passed, 0 failed**. The suite takes about 6.5 s, about 2 s more than at round 2's fixes, most of it CI16a's reference listing.

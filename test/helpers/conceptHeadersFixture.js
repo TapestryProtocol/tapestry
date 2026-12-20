@@ -8,6 +8,7 @@
  *                       always gives the same key. Headers are keyed 'header:<name>', supersets and sets 'node:<name>',
  *                       properties 'property:<concept>:<name>', tapestries 'tapestry:<name>'.
  *   names(view)         the concepts in view, in name order: 'whole' for the whole graph, or a tapestry of the fixture.
+ *   supersetNames()     Map(concept name → the name of its own superset), as graphState gives each concept one.
  *   answer(view)        graph concept-integration's answer for that view (ADR tapestry-explorer-concept-headers-only/0001
  *                       Decision 1): { pov, kept, leftOut, tapestry, concepts, lines }, each line's routes built from the
  *                       read's rows. On 2026-12-19 neither tapestry nor the sample gains a line under the tapestry rule
@@ -181,4 +182,4 @@ function graphState(opts = {}) {
   return s;
 }
 
-module.exports = { READ, FIXTURE, TYPES, POV, keyOf, headerKey, nodeKey, propertyKey, tapestryKey, nameOrder, names, answer, graphState };
+module.exports = { READ, FIXTURE, TYPES, POV, keyOf, headerKey, nodeKey, propertyKey, tapestryKey, nameOrder, names, supersetNames, answer, graphState };

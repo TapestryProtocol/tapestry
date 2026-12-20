@@ -9,7 +9,7 @@
  *   ADR:   engineering-team/decisions/tapestry-explorer-concept-headers-only/0001-the-picture-concept-headers-only.md
  *          (Decisions 1 to 3)
  *   Plan:  engineering-team/stories/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.test-plan.md
- *          (CI1 to CI13)
+ *          (CI1 to CI16)
  *
  * Stack-free. Runs through test/helpers/operationsHarness.js with engine: 'cypher' (test/helpers/cypherEngine.js) and
  * firmwareList: false, over hand-seeded concept structures and over the saved read of the owner's instance
@@ -50,11 +50,21 @@
  *        d) 30 fixed-seed shuffles of upEdges and arrivals over looped lattices of 12 and 16 levels give one answer
  *   CI11 (review round 2) with a loop routes can use, 8 levels keep the first 25 routes of a full listing of the simple
  *        routes and count the rest exactly, for SUBSUMES and for HAS_INSTANCE from two holding sets
- *   CI12 (review round 2) 50 concepts above a chain of 400 sets and 50 under it: all 2,500 lines, at most 50,000
- *        relationships listed, routes plus routesLeftOut 1 on each line, every route kept whole, the lines served first
- *        keep theirs, within 2 s
+ *   CI12 (review round 2, changed at round 3) 50 concepts above a chain of 400 sets and 50 under it: all 2,500 lines,
+ *        at most 50,000 relationships listed, routes plus routesLeftOut 1 on each line, every route kept whole, at least
+ *        one line keeps its route, within 2 s; which lines keep theirs follows the shares and is not pinned
  *   CI13 (review round 2) a superset of B reached only by a loop back to itself makes no line; with the loop reaching
  *        B's other superset too, the line is there by that route
+ *   CI14 (review round 3, Amendment 1 revised at round 3) on the owner's saved read, each of round 3's three structures
+ *        under concepts whose names sort first (a cluster of 9 sets, a 13-level lattice that only leads back, 10
+ *        concepts above a looped 20-level lattice and 10 under it) leaves all 244 of the owner's lines as they were,
+ *        within 1 s under a 256 MB heap
+ *   CI15 (review round 3) a line that keeps no route has a routesLeftOut of at least 1: over CI12's chain, and over it
+ *        with a back edge, so a loop lies below
+ *   CI16 (review round 3) the gaps seven changes to the rule slipped through:
+ *        a) a seeded differential of 1,500 small random graphs against a full listing of the simple routes;
+ *        b) a lattice of 54 levels holds routesLeftOut at 2^53 - 1, one of 52 counts exactly;
+ *        c) a 20-level lattice that only leads back answers within 1 s under a 256 MB heap
  *
  * EXPECTED NOW (pre-implementation): CI1 to CI7 FAIL because src/operations/catalog/graph/concept-integration.js does
  * not exist yet (and CI7 also finds concept-integration absent from GRAPH_OPERATIONS_CATALOG.md and SKILL.md).
@@ -63,6 +73,11 @@
  * the rule walks and lists once for each holding set; CI10c because a self-loop counts as a loop and changes
  * routesLeftOut and the routes kept; CI10d because in a loop the routes kept follow the rows' order; CI12 because every
  * line lists its whole route, over a million relationships. CI11 and CI13 pass, as gaps that pin what the rule does.
+ *
+ * EXPECTED NOW (review round 3, before its fixes): CI14 FAILS, each structure leaving every one of the owner's 244 lines
+ * with no route, since one budget is served first come, first served; CI15 because, over the chain with a back edge, a
+ * line served past the budget answers no route and a routesLeftOut of 0. CI12 (changed), CI15's chain with no loop and
+ * CI16 pass, as gaps that pin what the rule does: CI16 fails on each of the seven changes round 3 named.
  */
 
 const fs = require('fs');
@@ -774,6 +789,7 @@ test('CI9: the route walk\'s work is bounded (Amendment 1): a lattice of 6 level
 // ── Review round 2 (CI10 to CI13): one bound for the whole read, and for the answer (Amendment 1, revised) ──────────
 
 const AMENDED = `${ADR} Amendment 1, revised at round 2`;
+const REVISED = `${ADR} Amendment 1, revised at round 3`;
 const HEAP_MB = 256;
 const LIMIT_MS = 10000;
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -1035,9 +1051,11 @@ test('CI11 (review round 2, Amendment 1 revised): with a loop that routes can us
 /**
  * CI12's chain: 50 concepts, above 00 to above 49, each superset a parent of c0; the chain c0 ─▶ c1 … ─▶ c399; and 50
  * concepts, below 00 to below 49, each superset a child of c399: 50 + 399 + 50 = 499 IS_A_SUPERSET_OF. Each above
- * concept subsumes each below one by one route of 401 steps.
+ * concept subsumes each below one by one route of 401 steps. With `back` ([from, to], CI15), one more IS_A_SUPERSET_OF
+ * from a set of the chain to one above it: a loop below every above concept's superset that no simple route can use, so
+ * each line still has one route.
  */
-function chainInput() {
+function chainInput({ back = null } = {}) {
   const r = refIn('ci12');
   const up = isSuperset(r);
   const two = (i) => String(i).padStart(2, '0');
@@ -1051,6 +1069,7 @@ function chainInput() {
     upEdges.push(up(`above ${two(i)} sup`, 'c0'));
   }
   for (let i = 0; i < 399; i++) upEdges.push(up(`c${i}`, `c${i + 1}`));
+  if (back) upEdges.push(up(back[0], back[1]));
   for (let j = 0; j < 50; j++) {
     const c = r(`below ${two(j)}`);
     concepts.push(c);
@@ -1060,7 +1079,7 @@ function chainInput() {
   return { r, two, input: { concepts, supersetsOf, arrivals: [], upEdges } };
 }
 
-test('CI12 (review round 2, Amendment 1 revised): 50 concepts above a chain of 400 sets and 50 under it give all 2,500 SUBSUMES lines and list at most 50,000 relationships; each line\'s routes plus its routesLeftOut make 1; every route kept is the whole 401 steps; the lines served first keep theirs; within 2 s under a 256 MB heap', () => {
+test('CI12 (review round 2, Amendment 1 revised; changed at round 3): 50 concepts above a chain of 400 sets and 50 under it give all 2,500 SUBSUMES lines and list at most 50,000 relationships; each line\'s routes plus its routesLeftOut make 1; every route kept is the whole 401 steps; at least one line keeps its route; within 2 s under a 256 MB heap', () => {
   needDecl();
   const { r, two, input } = chainInput();
   assert(input.upEdges.length === 499, `the shape itself: 499 IS_A_SUPERSET_OF; got ${input.upEdges.length}`);
@@ -1070,14 +1089,14 @@ test('CI12 (review round 2, Amendment 1 revised): 50 concepts above a chain of 4
   const missing = [];
   for (let i = 0; i < 50; i++) for (let j = 0; j < 50; j++) if (!have.has(`above ${two(i)}|below ${two(j)}`)) missing.push(`above ${two(i)} > below ${two(j)}`);
   assert(missing.length === 0 && res.lines.length === 2500,
-    `every above concept subsumes every below one, 2,500 lines and no other (${AMENDED}: "Once the budget is spent, a line keeps the routes it got, perhaps none ... it is still in the answer"); ${missing.length} missing, first ${show(missing.slice(0, 3))}; ${res.lines.length} lines in all`);
+    `every above concept subsumes every below one, 2,500 lines and no other (${REVISED}: "Its routes are still the first in order, and it is in the answer even with none"); ${missing.length} missing, first ${show(missing.slice(0, 3))}; ${res.lines.length} lines in all`);
 
   const listed = res.lines.reduce((n, l) => n + l.routes.reduce((m, x) => m + x.steps, 0), 0);
   assert(listed <= 50000,
-    `the answer lists at most 50,000 relationships across all its routes (${AMENDED}: one budget of 1,000,000 steps for the read, 20 steps for each relationship of a route kept); it listed ${listed.toLocaleString('en-US')}`);
+    `the answer lists at most 50,000 relationships across all its routes (${REVISED}: "20 steps for each relationship of a route kept. So the answer lists at most 50,000 relationships"); it listed ${listed.toLocaleString('en-US')}`);
   const uneven = res.lines.filter((l) => l.routes.length + l.routesLeftOut !== 1);
   assert(uneven.length === 0,
-    `each line has one route, so its routes kept plus its routesLeftOut make 1 (${AMENDED}: "routesLeftOut ... exact: the sum less the routes kept"); ${uneven.length} lines don't, first ${show(uneven.slice(0, 3).map((l) => ({ from: nameOf.get(l.from), to: nameOf.get(l.to), kept: l.routes.length, left: l.routesLeftOut })))}`);
+    `each line has one route, so its routes kept plus its routesLeftOut make 1 (${REVISED}: "Where no loop lies below a line's far ends, it is exact: the sum less the routes kept"); ${uneven.length} lines don't, first ${show(uneven.slice(0, 3).map((l) => ({ from: nameOf.get(l.from), to: nameOf.get(l.to), kept: l.routes.length, left: l.routesLeftOut })))}`);
   const chain = Array.from({ length: 400 }, (_, i) => `c${i}`).join(',');
   const broken = [];
   for (const l of res.lines) {
@@ -1086,13 +1105,12 @@ test('CI12 (review round 2, Amendment 1 revised): 50 concepts above a chain of 4
   }
   assert(broken.length === 0, `every route kept is the whole route of 401 steps, from the above concept's superset down the chain to the below one's, step to step (${ADR} Decision 1: "A route lists the relationships that make the line, from the top down"); ${broken.length} are not, first ${show(broken.slice(0, 2))}`);
 
-  // Lines are served by their to-concept's place, then type, then their from-concept's place: below 00 from above 00 to
-  // above 49, then below 01 … So the lines that keep their route are the first so served, and there is at least one.
-  const servedAt = (l) => (input.concepts.findIndex((c) => c.tapestryKey === l.to) - 50) * 50 + input.concepts.findIndex((c) => c.tapestryKey === l.from);
-  const kept = res.lines.filter((l) => l.routes.length).map(servedAt).sort((a, b) => a - b);
-  assert(kept.length > 0 && kept.every((x, i) => x === i),
-    `the lines that keep their route are the first served, by to-concept's place and then from-concept's place, and at least one does (${AMENDED}: "Lines are served by their to-concept's place, then SUBSUMES, HAS_INSTANCE and PROVIDES_VALUES_FOR, then their from-concept's place"); ${kept.length} keep theirs, at places ${show(kept.slice(0, 5))}…${show(kept.slice(-3))}`);
-  assert(res.ms < 2000, `50 concepts above a chain of 400 sets and 50 under it answer within 2 s (${AMENDED}: measured there at 40 ms); took ${Math.round(res.ms)} ms`);
+  // Which lines keep their route follows the shares of the budget (revised at round 3), so it is not pinned here; at
+  // least one does.
+  const kept = res.lines.filter((l) => l.routes.length).length;
+  assert(kept > 0,
+    `at least one line keeps its route (${REVISED}: "A concept or line served early can take much of what is left when it needs it"); none does`);
+  assert(res.ms < 2000, `50 concepts above a chain of 400 sets and 50 under it answer within 2 s (${REVISED}: measured there at 79 ms); took ${Math.round(res.ms)} ms`);
 });
 
 test('CI13 (review round 2, Amendment 1 revised): a superset of B reached only by a loop back to itself makes no line; when the loop also reaches B\'s other superset, A subsumes B by that route', () => {
@@ -1120,6 +1138,516 @@ test('CI13 (review round 2, Amendment 1 revised): a superset of B reached only b
     routes: [[['IS_A_SUPERSET_OF', r('s1').tapestryKey, 's1', r('v').tapestryKey, 'v'], ['IS_A_SUPERSET_OF', r('v').tapestryKey, 'v', r('s2').tapestryKey, 's2']]] }];
   assert(show((some.lines || []).map(brief)) === show(want),
     `when v is also a parent of s2, alpha subsumes beta by the one simple route s1 → v → s2, and nothing else makes a line (${ADR} Decision 2); got ${show((some.lines || []).map(brief))}`);
+});
+
+// ── Review round 3 (CI14 to CI16): the budget shared fairly, and the gaps seven changes to the rule slipped through ──
+
+/**
+ * The owner's saved read as integrationLines takes it, rebuilt from the fixture's answer as round 3's reviewer rebuilt
+ * it: each concept with its own superset, and each relationship of each route as a row of statement 3, 4 or 5. From it
+ * the rule gives back the saved read's 244 lines, routes and all.
+ */
+function ownersRuleInput() {
+  const answer = FX.answer('whole');
+  const supOf = FX.supersetNames();
+  const concepts = answer.concepts.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name }));
+  const supersetsOf = {};
+  for (const c of concepts) supersetsOf[c.tapestryKey] = [{ tapestryKey: FX.nodeKey(supOf.get(c.name)), name: supOf.get(c.name) }];
+  const upEdges = [];
+  const arrivals = [];
+  const enumerations = [];
+  const seen = new Set();
+  for (const l of answer.lines) {
+    for (const route of l.routes) {
+      for (const st of route) {
+        const id = `${st.type}|${st.from.tapestryKey}|${st.to.tapestryKey}|${l.to}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (st.type === 'IS_A_SUPERSET_OF') upEdges.push(st);
+        else if (st.type === 'HAS_ELEMENT') arrivals.push(st);
+        else enumerations.push({ concept: l.to, step: st });
+      }
+    }
+  }
+  return { answer, input: { concepts, supersetsOf, arrivals, upEdges, enumerations } };
+}
+
+/**
+ * Round 3's structures, each a few dozen IS_A_SUPERSET_OF that anyone may publish, under concepts named "0 …", which
+ * sort before every concept of the owner's:
+ *   cluster  concepts 0 x and 0 y, SY ─▶ P ─▶ SX, and 9 sets k0 … k8, each a child and a parent of P and of every other:
+ *            2 + 18 + 72 = 92
+ *   lattice  0 x and 0 y, SY ─▶ P ─▶ SX, and `levels` levels of a lattice under P (P ─▶ l0, r0 ─▶ j0 ─▶ l1, r1 …) whose
+ *            last join leads back only to P: 2 + 4 × levels + 1, 55 at 13 levels
+ *   grid     a looped 20-level lattice, G ─▶ gl0, gr0 ─▶ gj0 … ─▶ gj19 with the back edge gj15 ─▶ gl3, and 10 concepts
+ *            above it (0 a000 to 0 a009, SA(i) ─▶ G) and 10 under it (0 b000 to 0 b009, gj19 ─▶ SB(i)): 80 + 1 + 20 = 101
+ * In the first two, 0 y SUBSUMES 0 x by one route, and every other way down from P runs back through P, so a search for
+ * a second route walks dead ends. In the grid, a loop lies below each of the 100 lines.
+ */
+function roundThreeStructure(kind, { levels = 13 } = {}) {
+  const r = refIn(`ci14-${kind}`);
+  const up = isSuperset(r);
+  const concepts = [];
+  const supersetsOf = {};
+  const upEdges = [];
+  const concept = (name, sup) => { const c = r(name); concepts.push(c); supersetsOf[c.tapestryKey] = [r(sup)]; };
+  if (kind === 'grid') {
+    let last = 'G';
+    for (let i = 0; i < 20; i++) {
+      upEdges.push(up(last, `gl${i}`), up(last, `gr${i}`), up(`gl${i}`, `gj${i}`), up(`gr${i}`, `gj${i}`));
+      last = `gj${i}`;
+    }
+    upEdges.push(up('gj15', 'gl3'));
+    for (let i = 0; i < 10; i++) {
+      const n = String(i).padStart(3, '0');
+      concept(`0 a${n}`, `SA${i}`);
+      concept(`0 b${n}`, `SB${i}`);
+      upEdges.push(up(`SA${i}`, 'G'), up(last, `SB${i}`));
+    }
+    concepts.sort(FX.nameOrder);
+  } else {
+    concept('0 x', 'SX');
+    concept('0 y', 'SY');
+    upEdges.push(up('SY', 'P'), up('P', 'SX'));
+    if (kind === 'cluster') {
+      for (let i = 0; i < 9; i++) {
+        upEdges.push(up('P', `k${i}`), up(`k${i}`, 'P'));
+        for (let j = 0; j < 9; j++) if (i !== j) upEdges.push(up(`k${i}`, `k${j}`));
+      }
+    } else {
+      let last = 'P';
+      for (let i = 0; i < levels; i++) {
+        upEdges.push(up(last, `l${i}`), up(last, `r${i}`), up(`l${i}`, `j${i}`), up(`r${i}`, `j${i}`));
+        last = `j${i}`;
+      }
+      upEdges.push(up(last, 'P'));
+    }
+  }
+  return { r, concepts, supersetsOf, upEdges };
+}
+
+test('CI14 (review round 3, Amendment 1 revised at round 3): on the owner\'s saved read, each of round 3\'s three structures under concepts whose names sort first (a cluster of 9 sets that only leads back, a 13-level lattice that only leads back, 10 concepts above a looped 20-level lattice and 10 under it) leaves every one of the owner\'s 244 lines as it was, its routes and its routesLeftOut, within 1 s under a 256 MB heap', () => {
+  needDecl();
+  const { answer, input } = ownersRuleInput();
+  const plain = ruleAnswered('the owner\'s saved read', runRule(input));
+  assert(plain.lines.length === 244 && show(plain.lines) === show(answer.lines),
+    `the shape itself: the owner's saved read, rebuilt as the rule's input, gives back its 244 lines, routes and all, as CI4 has them; got ${plain.lines.length} lines`);
+  const owners = new Set(input.concepts.map((c) => c.tapestryKey));
+  const problems = [];
+  for (const [kind, size] of [['cluster', 92], ['lattice', 55], ['grid', 101]]) {
+    const st = roundThreeStructure(kind);
+    assert(st.upEdges.length === size, `the shape itself: the ${kind} is ${size} IS_A_SUPERSET_OF; got ${st.upEdges.length}`);
+    const concepts = [...st.concepts, ...input.concepts].sort(FX.nameOrder);
+    assert(concepts.slice(0, st.concepts.length).every((c) => !owners.has(c.tapestryKey)),
+      `the shape itself: the ${kind}'s concepts sort before every one of the owner's`);
+    const where = `the owner's saved read with the ${kind} (${size} relationships)`;
+    const res = ruleAnswered(where, runRule({ ...input, concepts, supersetsOf: { ...input.supersetsOf, ...st.supersetsOf }, upEdges: [...input.upEdges, ...st.upEdges] }));
+
+    // The structure's own lines are drawn, so the read took it in.
+    const theirs = res.lines.filter((l) => !owners.has(l.from) || !owners.has(l.to));
+    const wantTheirs = kind === 'grid' ? 100 : 1;
+    assert(theirs.length === wantTheirs && theirs.every((l) => l.type === 'SUBSUMES' && !owners.has(l.from) && !owners.has(l.to)),
+      `${where}: the structure's own lines are drawn, ${kind === 'grid' ? 'each of 0 a000 to 0 a009 SUBSUMES each of 0 b000 to 0 b009' : '0 y SUBSUMES 0 x'}, and none joins it to the owner's concepts; got ${theirs.length}: ${show(theirs.slice(0, 3).map((l) => [l.type, l.from, l.to]))}`);
+
+    // Each structure is checked, and every one that fails is named.
+    const mine = res.lines.filter((l) => owners.has(l.from) && owners.has(l.to));
+    const changed = mine.filter((l, i) => show(l) !== show(plain.lines[i]));
+    const empty = mine.filter((l) => l.routes.length === 0);
+    if (mine.length !== 244 || changed.length) {
+      const was = changed[0] && plain.lines[mine.indexOf(changed[0])];
+      problems.push(`${where}: ${mine.length} of the owner's lines, ${changed.length} changed, ${empty.length} with no route; first changed ${show(changed[0] && { type: changed[0].type, routes: changed[0].routes.length, routesLeftOut: changed[0].routesLeftOut, was: was && { routes: was.routes.length, routesLeftOut: was.routesLeftOut } })}`);
+    }
+    if (!(res.ms < 1000)) problems.push(`${where}: took ${Math.round(res.ms)} ms, past 1 s (measured there at 10 to 22 ms)`);
+  }
+  assert(problems.length === 0,
+    `each of the owner's 244 lines keeps the routes and the routesLeftOut it has without the structure, and each read answers within 1 s (${REVISED}: "On the owner's saved read, each structure round 3 found, under concepts whose names sort first, leaves all 244 of the owner's lines as they were"); ${problems.join(' | ')}`);
+});
+
+test('CI15 (review round 3, Amendment 1 revised at round 3): a line that keeps no route has a routesLeftOut of at least 1, over CI12\'s chain, where no loop lies below the lines\' far ends, and over the same chain with a back edge, where one does; each line\'s routes kept plus its routesLeftOut make its one route', () => {
+  needDecl();
+  for (const back of [null, ['c300', 'c100']]) {
+    const { input } = chainInput({ back });
+    const where = back ? 'CI12\'s chain with the back edge c300 → c100, a loop below every line\'s far end' : 'CI12\'s chain, with no loop';
+    assert(input.upEdges.length === (back ? 500 : 499), `the shape itself: ${where} is ${back ? 500 : 499} IS_A_SUPERSET_OF; got ${input.upEdges.length}`);
+    const res = ruleAnswered(where, runRule(input, { names: true }));
+    assert(res.lines.length === 2500, `${where}: all 2,500 SUBSUMES lines are in the answer (${REVISED}: "it is in the answer even with none"); got ${res.lines.length}`);
+    assert(res.lines.every((l) => l.routes.every((x) => x.chained && x.steps === 401)),
+      `${where}: every route kept is the whole route of 401 steps, which never uses the back edge (${ADR} Decision 2: each route a simple path)`);
+    const none = res.lines.filter((l) => l.routes.length === 0);
+    assert(none.length > 0,
+      `the shape itself: ${where} asks more than the budget pays for, so some lines keep no route (${REVISED}: "A line can still end with no route when its part is too small for its shortest route"); every line kept its route`);
+    const zero = none.filter((l) => !(Number.isInteger(l.routesLeftOut) && l.routesLeftOut >= 1));
+    assert(zero.length === 0,
+      `${where}: a line that keeps no route has a routesLeftOut of at least 1 (${REVISED}: "A line has at least one route, so one that keeps none has a routesLeftOut of at least 1"); ${zero.length} of the ${none.length} lines with no route answer ${show([...new Set(zero.map((l) => l.routesLeftOut))])}`);
+    const off = res.lines.filter((l) => l.routes.length + l.routesLeftOut !== 1);
+    assert(off.length === 0,
+      `${where}: each line has one route, so its routes kept plus its routesLeftOut make 1: exact with no loop below, and with one a lower bound that never passes the routes not kept, yet at least 1 when none is kept (${REVISED}, the bullet routesLeftOut); ${off.length} lines don't, first ${show(off.slice(0, 3).map((l) => ({ kept: l.routes.length, left: l.routesLeftOut })))}`);
+  }
+});
+
+/**
+ * CI16's reference: every simple route of a made-up input, listed in full, and the answer Decision 2 makes of them; round
+ * 1's rule, which listed every route, written afresh. SUBSUMES goes up from each superset of B, and HAS_INSTANCE from
+ * each node that holds B's header, a stop that holds it giving its line directly. Each route is a simple path that goes
+ * no further up once it reaches a stop, and a HAS_INSTANCE route never meets B's header above its holding set.
+ * PROVIDES_VALUES_FOR takes each ENUMERATES. Lines run in their order, and routes by length, then by their keys; the
+ * first 25 stay, and the rest are counted. `work` counts the steps it looked at. CI11's allSimpleRoutes lists one
+ * superset's routes to fixed ends; this needs every stop, holding sets that are stops, the bar on B's header and the
+ * lines' order, so it stands apart.
+ */
+function fullListing({ concepts, supersetsOf, arrivals = [], upEdges = [], enumerations = [], scope }) {
+  const at = new Map(concepts.map((c, i) => [c.tapestryKey, i]));
+  const inScope = new Set((scope || [...at.keys()]).filter((k) => at.has(k)));
+  const stops = new Map();
+  for (const c of inScope) {
+    for (const s of supersetsOf[c] || []) {
+      if (!stops.has(s.tapestryKey)) stops.set(s.tapestryKey, new Set());
+      stops.get(s.tapestryKey).add(c);
+    }
+  }
+  const parents = new Map();
+  const seen = new Set();
+  for (const st of upEdges) {
+    const id = `${st.from.tapestryKey}>${st.to.tapestryKey}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (!parents.has(st.to.tapestryKey)) parents.set(st.to.tapestryKey, []);
+    parents.get(st.to.tapestryKey).push(st);
+  }
+  const lines = new Map();
+  const add = (type, a, b, route) => {
+    const id = `${type}|${a}|${b}`;
+    if (!lines.has(id)) lines.set(id, { type, from: a, to: b, routes: new Map(), props: new Set() });
+    lines.get(id).routes.set(routeKeyOf(route), route);
+    return lines.get(id);
+  };
+  let work = 0;
+  // Up from `start`, a simple path that never meets a node of `met`; a stop ends the route and is handed to `reach`.
+  const up = (start, tail, met, reach) => {
+    const visit = (node, route) => {
+      for (const st of parents.get(node) || []) {
+        work += 1;
+        const above = st.from.tapestryKey;
+        if (met.has(above)) continue;
+        const next = [st, ...route];
+        if (stops.has(above)) { reach(above, next); continue; }
+        met.add(above);
+        visit(above, next);
+        met.delete(above);
+      }
+    };
+    visit(start, tail);
+  };
+  for (const b of inScope) {
+    for (const s of supersetsOf[b] || []) {
+      up(s.tapestryKey, [], new Set([s.tapestryKey]), (stop, route) => { for (const a of stops.get(stop)) if (a !== b) add('SUBSUMES', a, b, route); });
+    }
+  }
+  for (const st of arrivals) {
+    const b = st.to.tapestryKey;
+    const holder = st.from.tapestryKey;
+    if (!inScope.has(b)) continue;
+    if (stops.has(holder)) {
+      for (const a of stops.get(holder)) add('HAS_INSTANCE', a, b, [st]);
+      continue;
+    }
+    up(holder, [st], new Set([holder, b]), (stop, route) => { for (const a of stops.get(stop)) add('HAS_INSTANCE', a, b, route); });
+  }
+  for (const { concept: b, step } of enumerations) {
+    if (!inScope.has(b)) continue;
+    for (const a of stops.get(step.from.tapestryKey) || []) {
+      const l = add('PROVIDES_VALUES_FOR', a, b, [step]);
+      if (step.toKind === 'property') l.props.add(step.to.tapestryKey);
+    }
+  }
+  const out = [...lines.values()]
+    .filter((l) => !(l.type === 'PROVIDES_VALUES_FOR' && l.from === l.to && l.props.size === 0))
+    .sort((p, q) => at.get(p.from) - at.get(q.from) || TYPES.indexOf(p.type) - TYPES.indexOf(q.type) || at.get(p.to) - at.get(q.to))
+    .map((l) => {
+      const routes = [...l.routes.values()].sort((x, y) => x.length - y.length || byCode(routeKeyOf(x), routeKeyOf(y)));
+      return { type: l.type, from: l.from, to: l.to, properties: l.type === 'PROVIDES_VALUES_FOR' ? l.props.size : 0,
+        routesLeftOut: Math.max(0, routes.length - 25), routes: routes.slice(0, 25).map(routeKeyOf), all: routes.length };
+    });
+  return { lines: out, work, stops };
+}
+
+const routeKeyOf = (route) => route.map((s) => `${s.from.tapestryKey}>${s.to.tapestryKey}`).join('|');
+
+/**
+ * The most steps any line's listing of loops could take on an input: from every stop, a plain depth-first listing down
+ * the IS_A_SUPERSET_OF, never past another stop, each step looked at counted, one back onto the route too. CI16a keeps
+ * only inputs where this stays far under the listing's 10,000 steps for each line, so every routesLeftOut is exact.
+ */
+function listingSize({ upEdges }, stops, cap) {
+  const children = new Map();
+  const seen = new Set();
+  for (const st of upEdges) {
+    const f = st.from.tapestryKey;
+    const t = st.to.tapestryKey;
+    if (f === t || seen.has(`${f}>${t}`)) continue;
+    seen.add(`${f}>${t}`);
+    if (!children.has(f)) children.set(f, []);
+    children.get(f).push(t);
+  }
+  let n = 0;
+  const on = new Set();
+  const visit = (node) => {
+    for (const c of children.get(node) || []) {
+      n += 1;
+      if (n > cap) return;
+      if (on.has(c) || stops.has(c)) continue;
+      on.add(c);
+      visit(c);
+      on.delete(c);
+      if (n > cap) return;
+    }
+  };
+  for (const s of stops.keys()) {
+    on.clear();
+    on.add(s);
+    visit(s);
+    if (n > cap) break;
+  }
+  return n;
+}
+
+/** Whether the IS_A_SUPERSET_OF of an input hold a loop, a self-loop apart. */
+function hasLoop(upEdges) {
+  const children = new Map();
+  for (const st of upEdges) {
+    if (st.from.tapestryKey === st.to.tapestryKey) continue;
+    if (!children.has(st.from.tapestryKey)) children.set(st.from.tapestryKey, []);
+    children.get(st.from.tapestryKey).push(st.to.tapestryKey);
+  }
+  const state = new Map();
+  const visit = (n) => {
+    state.set(n, 1);
+    for (const c of children.get(n) || []) {
+      if (state.get(c) === 1) return true;
+      if (!state.get(c) && visit(c)) return true;
+    }
+    state.set(n, 2);
+    return false;
+  };
+  return [...children.keys()].some((n) => !state.get(n) && visit(n));
+}
+
+/** Whether `to` lies under `from` through IS_A_SUPERSET_OF. */
+function lies(upEdges, from, to) {
+  const children = new Map();
+  for (const st of upEdges) {
+    if (!children.has(st.from.tapestryKey)) children.set(st.from.tapestryKey, []);
+    children.get(st.from.tapestryKey).push(st.to.tapestryKey);
+  }
+  const met = new Set([from]);
+  const stack = [from];
+  while (stack.length) {
+    for (const c of children.get(stack.pop()) || []) {
+      if (c === to) return true;
+      if (!met.has(c)) { met.add(c); stack.push(c); }
+    }
+  }
+  return false;
+}
+
+/** mulberry32: a seeded random number in [0, 1). */
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * One small random input for CI16a, keyed by its number: 2 to 5 concepts, each with a superset, some with a second or
+ * one shared with another; 2 to 6 sets; and sometimes a concept header among them, in the class threads. In 4 cases of
+ * 10, layers of 2 or 3 sets run from one superset down to another, so a line has many routes, of one length or two,
+ * with a back edge in 6 of those 10, a loop. Otherwise the IS_A_SUPERSET_OF run one way at random, with a back edge or
+ * two in 6 cases of 10. Then: a self-loop and a repeated row now and then; holding sets, some of them stops and some low
+ * in the layers, one perhaps on a loop; a set under another that holds the same header, so a route passes through one
+ * holding set to another; B's header above a set that holds B, with a node above it; a header that holds itself; a few
+ * ENUMERATES; and sometimes a scope that leaves concepts out.
+ */
+function randomInput(rand, i) {
+  const ri = (n) => Math.floor(rand() * n);
+  const pick = (xs) => xs[ri(xs.length)];
+  const r = (name) => ({ tapestryKey: FX.keyOf(`ci16:${i}:${name}`), name });
+  const concepts = Array.from({ length: 2 + ri(4) }, (_, j) => r(`c${j}`));
+  const supersetsOf = {};
+  const give = (c, s) => {
+    const list = supersetsOf[c.tapestryKey] || (supersetsOf[c.tapestryKey] = []);
+    if (!list.some((x) => x.tapestryKey === s.tapestryKey)) list.push(s);
+  };
+  const sups = [];
+  for (const [j, c] of concepts.entries()) { const s = r(`S${j}`); sups.push(s); give(c, s); }
+  for (const c of concepts) {
+    if (rand() < 0.2) { const s = r(`S${sups.length}`); sups.push(s); give(c, s); }
+    if (rand() < 0.15) give(c, pick(sups));
+  }
+  const sets = Array.from({ length: 2 + ri(5) }, (_, j) => r(`s${j}`));
+  const thread = [...sups, ...sets];
+  if (rand() < 0.35) { thread.push(pick(concepts)); if (rand() < 0.4) thread.push(pick(concepts)); }
+  const upEdges = [];
+  const up = (a, b) => upEdges.push({ type: 'IS_A_SUPERSET_OF', from: a, to: b });
+  const layered = rand() < 0.4;
+  let layers = null;
+  if (layered) {
+    const top = pick(sups);
+    const bottom = pick(sups.filter((s) => s !== top).concat(sets.slice(0, 1)));
+    layers = [[top]];
+    for (let l = 0, L = 3 + ri(3); l < L; l++) layers.push(Array.from({ length: 2 + ri(2) }, (_, j) => r(`L${l}.${j}`)));
+    layers.push([bottom]);
+    for (const layer of layers.slice(1, -1)) sets.push(...layer);
+    for (let l = 0; l + 1 < layers.length; l++) for (const a of layers[l]) for (const b of layers[l + 1]) if (rand() < 0.85) up(a, b);
+    for (let l = 0; l + 2 < layers.length; l++) if (rand() < 0.3) up(pick(layers[l]), pick(layers[l + 2]));
+    if (rand() < 0.6) up(pick(layers[2 + ri(layers.length - 2)]), pick(layers[1]));
+    thread.push(...sets.filter((s) => !thread.includes(s)));
+  }
+  const rank = new Map(thread.map((n) => [n.tapestryKey, rand()]));
+  const p = layered ? 0.05 : 0.2 + rand() * 0.3;
+  for (const a of thread) for (const b of thread) if (a !== b && rank.get(a.tapestryKey) < rank.get(b.tapestryKey) && rand() < p) up(a, b);
+  if (rand() < 0.6) for (let k = 0, n = 1 + ri(2); k < n; k++) { const a = pick(thread); const b = pick(thread); if (a !== b) up(a, b); }
+  if (rand() < 0.1) { const a = pick(thread); up(a, a); }
+  if (rand() < 0.1 && upEdges.length) upEdges.push(pick(upEdges));
+  const arrivals = [];
+  const holds = (x, c) => arrivals.push({ type: 'HAS_ELEMENT', from: x, to: c });
+  for (let k = 0, n = 1 + ri(4); k < n; k++) holds(pick(rand() < 0.3 ? sups : sets), pick(concepts));
+  if (layered && rand() < 0.7) {
+    const c = pick(concepts);
+    const low = layers[layers.length - 2];
+    holds(pick(low), c);
+    if (rand() < 0.5) holds(pick(layers[layers.length - 3]), c);
+    if (rand() < 0.4) { const h = pick(low); holds(h, c); up(h, pick(layers[layers.length - 3])); }
+  }
+  if (rand() < 0.5) {
+    const e = upEdges.find((x) => sets.includes(x.from) && sets.includes(x.to));
+    if (e) { const c = pick(concepts); holds(e.from, c); holds(e.to, c); }
+  }
+  if (rand() < 0.3) {
+    const b = pick(concepts);
+    const x = pick(sets);
+    up(b, x);
+    holds(x, b);
+    up(pick([...sups, ...sets].filter((n) => n !== x)), b);
+  }
+  if (rand() < 0.15) { const c = pick(concepts); holds(c, c); }
+  if (rand() < 0.1 && arrivals.length) arrivals.push(pick(arrivals));
+  const props = [r('p0'), r('p1'), r('p2')];
+  const enumerations = [];
+  for (let k = 0, n = ri(4); k < n; k++) {
+    const b = pick(concepts);
+    const schema = rand() < 0.3;
+    enumerations.push({ concept: b.tapestryKey, step: { type: 'ENUMERATES', from: pick(sups), to: schema ? r(`schema of ${b.name}`) : pick(props), toKind: schema ? 'schema' : 'property' } });
+  }
+  const scope = rand() < 0.15 ? concepts.filter(() => rand() < 0.7).map((c) => c.tapestryKey) : undefined;
+  return { concepts, supersetsOf, arrivals, upEdges, enumerations, scope };
+}
+
+/** CI16a's child: runs integrationLines on each input of a file, and gives each line with its routes as their keys. */
+const BATCH_RUN = `
+  const fs = require('fs');
+  const [RULE, FILE] = process.argv.slice(1);
+  const { integrationLines } = require(RULE);
+  const cases = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+  const key = (r) => r.map((s) => s.from.tapestryKey + '>' + s.to.tapestryKey).join('|');
+  const t0 = process.hrtime.bigint();
+  const answers = cases.map((c) => integrationLines(Object.assign({}, c, { supersetsOf: new Map(Object.entries(c.supersetsOf)) }))
+    .map((l) => ({ type: l.type, from: l.from, to: l.to, properties: l.properties, routesLeftOut: l.routesLeftOut, routes: l.routes.map(key) })));
+  process.stdout.write(JSON.stringify({ ms: Number(process.hrtime.bigint() - t0) / 1e6, answers }));
+`;
+
+function runBatch(cases) {
+  const file = path.join(tmp(`${NAME}-r3-`), 'cases.json');
+  fs.writeFileSync(file, JSON.stringify(cases));
+  const child = spawnSync(process.execPath, [`--max-old-space-size=${HEAP_MB}`, '-e', BATCH_RUN, RULE, file], { encoding: 'utf8', timeout: LIMIT_MS, maxBuffer: 1 << 27 });
+  if (child.error && child.error.code === 'ETIMEDOUT') return { timedOut: true };
+  const err = String(child.stderr || '');
+  if (/heap out of memory|Reached heap limit|Allocation failed/i.test(err)) return { outOfMemory: true, stderr: err.slice(-300) };
+  if (child.status !== 0 || child.error) return { crashed: true, status: child.status, signal: child.signal, stderr: err.slice(-600) || String(child.error) };
+  return JSON.parse(child.stdout);
+}
+
+const DIFF_CASES = 1500;
+const DIFF_SEED = 20261220;
+const LISTING_CAP = 2000;
+
+test('CI16a (review round 3): a seeded differential: on 1,500 small random graphs with loops, holding sets that are stops, routes through one holding set to another and headers in the class threads, every answer equals a full listing of the simple routes: its lines in order, each line\'s properties, its first 25 routes in order and its routesLeftOut exact', () => {
+  needDecl();
+  const rand = seeded(DIFF_SEED);
+  const cases = [];
+  const want = [];
+  const tally = { loop: 0, holdingStop: 0, throughHolder: 0, headerInThread: 0, over25: 0, over25Loop: 0, lines: 0 };
+  for (let i = 0; cases.length < DIFF_CASES; i++) {
+    const input = randomInput(rand, i);
+    const ref = fullListing(input);
+    if (ref.work > 20000 || listingSize(input, ref.stops, LISTING_CAP) > LISTING_CAP) continue;
+    const loop = hasLoop(input.upEdges);
+    const held = input.arrivals.filter((x) => !ref.stops.has(x.from.tapestryKey));
+    const heads = new Set(input.concepts.map((c) => c.tapestryKey));
+    if (loop) tally.loop += 1;
+    if (input.arrivals.some((x) => ref.stops.has(x.from.tapestryKey))) tally.holdingStop += 1;
+    if (held.some((x) => held.some((y) => x.to.tapestryKey === y.to.tapestryKey && x.from.tapestryKey !== y.from.tapestryKey && lies(input.upEdges, x.from.tapestryKey, y.from.tapestryKey)))) tally.throughHolder += 1;
+    if (input.upEdges.some((e) => heads.has(e.from.tapestryKey) || heads.has(e.to.tapestryKey))) tally.headerInThread += 1;
+    if (ref.lines.some((l) => l.all > 25)) { tally.over25 += 1; if (loop) tally.over25Loop += 1; }
+    tally.lines += ref.lines.length;
+    cases.push(input);
+    want.push(ref.lines.map(({ all, ...l }) => l));
+  }
+  assert(tally.loop >= 300 && tally.holdingStop >= 300 && tally.throughHolder >= 300 && tally.headerInThread >= 300 && tally.over25Loop >= 100,
+    `the shape itself: of the ${DIFF_CASES} graphs at least 300 hold a loop, 300 a holding set that is a stop, 300 a holding set above another of the same header, 300 a concept header in the class threads, and 100 a line of more than 25 routes above a loop; got ${show(tally)}`);
+
+  const res = ruleAnswered(`${DIFF_CASES} small random graphs`, runBatch(cases));
+  const differ = [];
+  for (let i = 0; i < cases.length; i++) if (show(res.answers[i]) !== show(want[i])) differ.push(i);
+  let first = '';
+  if (differ.length) {
+    const i = differ[0];
+    const names = new Map();
+    const note = (x) => { if (x && x.tapestryKey) names.set(x.tapestryKey, x.name); };
+    const c = cases[i];
+    c.concepts.forEach(note);
+    Object.values(c.supersetsOf).flat().forEach(note);
+    for (const st of [...c.upEdges, ...c.arrivals, ...c.enumerations.map((x) => x.step)]) { note(st.from); note(st.to); }
+    const nm = (k) => names.get(k) || k.slice(0, 8);
+    const text = (l) => l && `${l.type} ${nm(l.from)}>${nm(l.to)} p=${l.properties} +${l.routesLeftOut} | ${l.routes.map((rk) => rk.split('|').map((s) => s.split('>').map(nm).join('>')).join(', ')).join(' ; ')}`;
+    const got = res.answers[i];
+    let at = 0;
+    while (at < Math.max(got.length, want[i].length) && show(got[at]) === show(want[i][at])) at += 1;
+    first = `; first, graph ${i} (${hasLoop(c.upEdges) ? 'with a loop' : 'no loop'}${c.scope ? ', a scope' : ''}), line ${at}: want ${show(text(want[i][at]))}, got ${show(text(got[at]))}; ${want[i].length} lines wanted, ${got.length} given`;
+  }
+  assert(differ.length === 0,
+    `every answer equals the full listing's (${ADR} Decision 2, the rule of lines; ${REVISED}: "the routes come out in the answer's order, loop or not", the sum where no loop lies below, a loop's listing exact when it finishes, and "A HAS_INSTANCE route that reaches one holding set may end there, with its HAS_ELEMENT, or go on down to another"); ${differ.length} of ${cases.length} differ${first}`);
+});
+
+test('CI16b (review round 3): with no loop a line\'s routesLeftOut is exact up to 2^53 − 1 and held there: a lattice of 52 levels counts its 2^52 routes less the 25 kept, and one of 54 levels, 2^54 routes, answers 9,007,199,254,740,991', () => {
+  needDecl();
+  for (const [k, wantLeft] of [[52, 2 ** 52 - 25], [54, Number.MAX_SAFE_INTEGER]]) {
+    const lat = latticeInput(`ci16b-${k}`, { k });
+    const res = ruleAnswered(`a lattice of ${k} levels`, runRule(lat.input));
+    const line = lineOf(res, 'SUBSUMES', lat.r('top').tapestryKey, lat.r('bottom').tapestryKey);
+    assert(line && line.routes.length === 25 && line.routesLeftOut === wantLeft,
+      `a lattice of ${k} levels keeps 25 routes and answers routesLeftOut ${wantLeft.toLocaleString('en-US')} (${REVISED}: "exact up to 2^53 − 1, where it stays"; "it is exact: the sum less the routes kept, held at 2^53 − 1"; the read's description: "held at ${Number.MAX_SAFE_INTEGER} (2^53 - 1)"); got ${show(line && { routes: line.routes.length, routesLeftOut: line.routesLeftOut })}`);
+  }
+});
+
+test('CI16c (review round 3): a lattice of 20 levels under one set, whose last join leads only back to that set, answers within 1 s under a 256 MB heap, with its one line, 0 y SUBSUMES 0 x, by its one route and routesLeftOut 0', () => {
+  needDecl();
+  const st = roundThreeStructure('lattice', { levels: 20 });
+  const { r } = st;
+  assert(st.upEdges.length === 83, `the shape itself: 2 + 4 × 20 + 1 = 83 IS_A_SUPERSET_OF; got ${st.upEdges.length}`);
+  const where = 'a lattice of 20 levels under P that only leads back to P';
+  const res = ruleAnswered(where, runRule({ concepts: st.concepts, supersetsOf: st.supersetsOf, arrivals: [], upEdges: st.upEdges }));
+  const brief = (l) => ({ type: l.type, from: l.from, to: l.to, properties: l.properties, routesLeftOut: l.routesLeftOut, routes: l.routes.map((x) => x.map(stepText)) });
+  const want = [{ type: 'SUBSUMES', from: r('0 y').tapestryKey, to: r('0 x').tapestryKey, properties: 0, routesLeftOut: 0,
+    routes: [[['IS_A_SUPERSET_OF', 'SY', 'P'], ['IS_A_SUPERSET_OF', 'P', 'SX']]] }];
+  assert(show(res.lines.map(brief)) === show(want),
+    `${where}: one line, 0 y SUBSUMES 0 x, by its one simple route SY → P → SX, and routesLeftOut 0, a lower bound that can't pass the true 0 (${ADR} Decision 2; ${REVISED}, routesLeftOut); got ${show(res.lines.map(brief))}`);
+  assert(res.ms < 1000,
+    `${where} answers within 1 s (${REVISED}: "A budget of 1,000,000 steps covers the work that can grow past the walks: each search entry added, each step comparing or looking back along entries"; round 3's reviewer measured 21 ms, and 4,900 ms with a search that ignores the budget); took ${Math.round(res.ms)} ms`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
